@@ -23,7 +23,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # L'ambiente del backend, come manage-env.sh (bin/carica-env.sh).
-# shellcheck source=bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 carica_env_zeroerp "$PWD" || exit 1
 

@@ -52,7 +52,7 @@ esac
 
 # Le stesse variabili del servizio, dal caricatore comune (bin/carica-env.sh):
 # e' con queste chiavi che il backend leggera'.
-# shellcheck source=../bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 carica_env_zeroerp "$PWD" || exit 1
 if [[ -z "${!VAR:-}" ]]; then

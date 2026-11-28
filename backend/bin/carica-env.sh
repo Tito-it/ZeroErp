@@ -55,7 +55,10 @@ verifica_env_zeroerp() {
     echo "ERRORE: $file ha righe con «export» (righe: $righe): systemd non le legge." >&2
     return 1
   fi
-  righe=$(grep -nE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=.*[$`\\]' "$file" | cut -d: -f1 | tr '\n' ' ')
+  # I tre caratteri in esadecimale (\x24 = $, \x60 = backtick, \x5c = barra
+  # rovesciata): scritti tali e quali dentro gli apici sembrerebbero
+  # un'espansione mancata, a chi legge e a shellcheck (SC2016).
+  righe=$(grep -nP '^\s*[A-Za-z_]\w*=.*[\x24\x60\x5c]' "$file" | cut -d: -f1 | tr '\n' ' ')
   if [[ -n "$righe" ]]; then
     echo "ERRORE: $file ha valori con \$, backtick o barra rovesciata (righe: $righe):" >&2
     echo "        bash e systemd li leggerebbero in due modi diversi." >&2

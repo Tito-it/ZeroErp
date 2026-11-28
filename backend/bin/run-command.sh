@@ -11,7 +11,7 @@
 # Es.:   bin/run-command.sh draina_coda_lavori --limit 200
 set -e
 cd "$(dirname "$0")/.."
-# shellcheck source=bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 carica_env_zeroerp "$PWD" || exit 1
 exec .venv/bin/python manage.py "$@"

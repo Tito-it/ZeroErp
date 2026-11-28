@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 # L'ambiente: il file unico `.env.systemd` (bin/carica-env.sh). Sotto systemd
 # l'unità l'ha gia' caricato con `EnvironmentFile=`: rileggerlo da' gli stessi
 # valori, e vale anche per l'avvio a mano. Un file ritirato rimasto ferma l'avvio.
-# shellcheck source=bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 carica_env_zeroerp "$PWD" || exit 1
 

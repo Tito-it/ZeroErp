@@ -24,7 +24,7 @@ cd "$(dirname "$0")"
 
 # L'ambiente del backend: il file unico `.env.systemd`, coi controlli del
 # caricatore comune (bin/carica-env.sh: file ritirati, righe illeggibili).
-# shellcheck source=bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 carica_env_zeroerp "$PWD" || exit 1
 

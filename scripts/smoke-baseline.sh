@@ -232,7 +232,7 @@ attendi_freno() {
 #    caricatore comune (bin/carica-env.sh). Prima era `backend/env.sh` caricato
 #    con `>/dev/null 2>&1`: un file mancante passava muto, e lo smoke cadeva
 #    dopo sull'utente vuoto.
-# shellcheck source=../backend/bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source "$ROOT_DIR/backend/bin/carica-env.sh"
 carica_env_zeroerp "$ROOT_DIR/backend" || exit 1
 

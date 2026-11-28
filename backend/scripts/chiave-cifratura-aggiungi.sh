@@ -54,7 +54,7 @@ esac
 
 # I controlli del caricatore comune: il file c'e', nessun file ritirato
 # (`env.sh`, `.env`) accanto, nessuna riga che systemd e bash leggerebbero diversa.
-# shellcheck source=../bin/carica-env.sh
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
 source ./bin/carica-env.sh
 verifica_env_zeroerp "$PWD" || exit 1
 permessi="$(stat -c '%a' "$FILE_ENV")"

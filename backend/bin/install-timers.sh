@@ -126,7 +126,7 @@ command -v python3 >/dev/null || { echo "Serve python3 per leggere $SVEGLIE" >&2
 #    bash leggerebbero diverse. Unit installati su un ambiente che poi non
 #    parte sarebbero un guasto rimandato.
 if [ "$DEST_DIR" = "$DEST_DIR_REALE" ]; then
-  # shellcheck source=carica-env.sh
+  # shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
   source "${APP_DIR}/bin/carica-env.sh"
   verifica_env_zeroerp "$APP_DIR" || exit 1
 fi
