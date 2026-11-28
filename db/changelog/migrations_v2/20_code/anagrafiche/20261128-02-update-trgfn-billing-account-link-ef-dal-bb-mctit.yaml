@@ -1,0 +1,103 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL COLLEGAMENTO DEL BILLING ACCOUNT LEGGE L'AZIENDA DAL BUILDING BLOCK
+#   anagrafiche.trgfn_billing_account_link_ef()
+#     (trg_billing_account_z90_link_ef_ins, AFTER INSERT, invariato)
+#   Brief: brief-db-utility-gestite-dall-emittente §12.4 (D-U-16 a), §8-bis (U5)
+#
+# -- CHE COSA CAMBIA ----------------------------------------------------------
+#   I passi 1 e 2 (l'azienda di chi agisce, altrimenti la predefinita) erano
+#   una copia della regola che legge anche script.fn_get_ba_emittente_sr_id.
+#   Ora sono una chiamata a script.fn_get_ba_nuovo_emittente_sr_id
+#   (20261128-01), la sede unica. Comportamento invariato: stesso ordine, stessa
+#   guardia di sessione (fn_utente_di_sessione risponde NULL o un id positivo),
+#   stesso rifiuto senza aziende, stessa idempotenza.
+#
+# -- LA FORMA ---------------------------------------------------------
+#   Corpo dal catalogo (pg_get_functiondef, 2026-11-28), tipi ancorati;
+#   attributi vivi invariati (VOLATILE, INVOKER, nessun SET); il montaggio non
+#   cambia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-02-update-trgfn-billing-account-link-ef-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261128-02-update-trgfn-billing-account-link-ef-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_billing_account_link_ef legge l'azienda del billing
+        account nato da script.fn_get_ba_nuovo_emittente_sr_id (regola del 2).
+        Comportamento invariato. brief-db-utility-gestite-dall-emittente §12.4.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_billing_account_link_ef()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_emittente_sr_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
+                  v_existing        anagrafiche.emittenti_fiscali_billing_account.id%TYPE;
+              BEGIN
+                  -- 1) L'azienda di chi agisce o, senza sessione o senza
+                  --    un'azienda di chi agisce, la predefinita: la regola sta
+                  --    in script.fn_get_ba_nuovo_emittente_sr_id. ⛔ Nessun
+                  --    blocco EXCEPTION: un app.current_user_id illeggibile lo
+                  --    rifiuta il building block, e il rifiuto sale.
+                  v_emittente_sr_id := script.fn_get_ba_nuovo_emittente_sr_id(
+                                           'anagrafiche.trgfn_billing_account_link_ef');
+
+                  -- 2) Nessuna azienda nell'installazione: il BA non nasce.
+                  IF v_emittente_sr_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'anagrafiche.trgfn_billing_account_link_ef',
+                          'E_EMITTENTE_DEFAULT_MISSING',
+                          jsonb_build_object('billing_account_id', NEW.id,
+                                             'codice',             NEW.codice),
+                          NEW.tx_id,
+                          'un billing account nasce collegato a un''azienda, e non ne esiste nessuna');
+                  END IF;
+
+                  -- 3) Idempotenza: il collegamento c'e' gia' (doppia esecuzione).
+                  SELECT efba.id
+                    INTO v_existing
+                    FROM anagrafiche.emittenti_fiscali_billing_account efba
+                   WHERE efba.billing_account_id = NEW.id;
+                  IF v_existing IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  INSERT INTO anagrafiche.emittenti_fiscali_billing_account (
+                      billing_account_id,
+                      emittente_soggetto_ruolo_id,
+                      is_default
+                  ) VALUES (
+                      NEW.id,
+                      v_emittente_sr_id,
+                      false
+                  );
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_link_ef() IS
+                'Trigger AFTER INSERT di anagrafiche.billing_account: il billing account nasce collegato a un''azienda (anagrafiche.emittenti_fiscali_billing_account). L''azienda la dice script.fn_get_ba_nuovo_emittente_sr_id: quella di chi agisce, oppure, senza sessione o senza un''azienda di chi agisce, la predefinita. Senza nessuna azienda la nascita e'' rifiutata (E_EMITTENTE_DEFAULT_MISSING). Un app.current_user_id che non e'' l''id di un utente lo rifiuta script.fn_utente_di_sessione. Se il collegamento c''e'' gia'' non ne scrive un altro. Ogni billing account ha sempre il suo collegamento: spostare la predefinita non cambia l''azienda di nessun cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo precedente si ripristina dal suo changeSet precedente
+              -- (20261126-27).
+              SELECT 1;
