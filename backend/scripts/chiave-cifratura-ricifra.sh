@@ -48,14 +48,13 @@ case "${1:-}" in
   *) echo "Opzione sconosciuta: $1 (vedi --help)" >&2; exit 2 ;;
 esac
 
-[[ -f "$ENV_FILE" ]] || { echo "ERRORE: backend/$ENV_FILE non esiste." >&2; exit 1; }
 [[ -x "$PY" ]] || { echo "ERRORE: manca la venv del backend ($PY)." >&2; exit 1; }
 
-# Le stesse variabili del servizio: e' con queste chiavi che il backend leggera'.
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
+# Le stesse variabili del servizio, dal caricatore comune (bin/carica-env.sh):
+# e' con queste chiavi che il backend leggera'.
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
+source ./bin/carica-env.sh
+carica_env_zeroerp "$PWD" || exit 1
 if [[ -z "${!VAR:-}" ]]; then
   echo "ERRORE: ${VAR} non e' in backend/$ENV_FILE." >&2
   echo "        Prima: backend/scripts/chiave-cifratura-aggiungi.sh" >&2

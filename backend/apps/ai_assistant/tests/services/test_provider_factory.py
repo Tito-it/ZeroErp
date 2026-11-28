@@ -13,6 +13,7 @@
 # 3. test_factory_returns_mistral_provider
 # 4. test_factory_raises_on_unknown_provider
 # 5. test_factory_defaults_to_mock
+# 6. test_la_suite_usa_il_mock_qualunque_sia_la_macchina
 
 import unittest
 from unittest.mock import patch
@@ -64,3 +65,17 @@ class TestProviderFactory(unittest.TestCase):
         mock_settings.configure_mock(AI_PROVIDER="mock")
         provider = get_ai_provider()
         self.assertIsInstance(provider, MockProvider)
+
+    # Scopo: ⛔ Senza impostazioni forzate, nella suite il provider e' il mock:
+    #        lo fissa il runner (`zeroerp_backend/test_runner.py`), qualunque
+    #        sia il file d'ambiente della macchina. Dal 2026-11-28 il file e' uno
+    #        solo e porta il provider vero del servizio (`anthropic`, con la sua
+    #        chiave): senza il runner un test chiamerebbe un servizio esterno, e
+    #        l'esito della suite dipenderebbe dalla macchina. In CI la variabile
+    #        manca e vale il default `mock`: qui il rosso si vede solo su una
+    #        macchina col provider vero, ed e' li' che serve.
+    def test_la_suite_usa_il_mock_qualunque_sia_la_macchina(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.AI_PROVIDER, "mock")
+        self.assertIsInstance(get_ai_provider(), MockProvider)

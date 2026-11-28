@@ -17,7 +17,7 @@
 #       -d "{...}" "${BASE_URL}/api/v1/admin/token/" > "$TMPFILE"
 # Note: il segreto e' la chiave mostrata alla configurazione (pagina Sicurezza)
 #       dell'utente degli smoke (SMOKE_USER), esportata come le altre variabili
-#       d'ambiente (env.sh). Il codice lo calcola `_smoke_totp_codice.py` col
+#       d'ambiente (backend/.env.systemd). Il codice lo calcola `_smoke_totp_codice.py` col
 #       python del venv del backend, che aspetta un passo nuovo se l'ultimo e'
 #       gia' stato usato: il DB ne accetta uno solo per intervallo.
 #       Presidio: `test_https_header.test_ogni_login_degli_smoke_passa_da_curl_login`.

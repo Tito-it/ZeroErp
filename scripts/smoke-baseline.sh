@@ -9,7 +9,7 @@
 #        - `smoke-*.py`, in-process (`manage-env.sh shell <`), in transazione
 #          ritirata: non lasciano niente;
 #        - `smoke-test-*.sh`, via HTTP contro il backend in esecuzione
-#          (BASE_URL), con l'utente degli smoke di `backend/env.sh`
+#          (BASE_URL), con l'utente degli smoke di `backend/.env.systemd`
 #          (`SMOKE_USER`, `dev.smoke`). ⚠️ Questi SCRIVONO sul database di
 #          sviluppo (documenti di prova, sull'emittente attivo dell'utente
 #          degli smoke) e lasciano quello che creano.
@@ -223,11 +223,18 @@ attendi_freno() {
   sleep "$secondi"
 }
 
-# Gli smoke bash leggono utente, password e secondo fattore da `backend/env.sh`,
-# e anche uno smoke `.py` legge l'utente da li' (`smoke-c9-…`, SMOKE_USER dal
-# 2026-10-18). ⛔ Si carica SEMPRE: fino al 2026-10-26 si caricava solo se nel
-# giro c'era un bash, e `smoke-baseline.sh c9` falliva sull'utente mancante.
-set -a; source "$ROOT_DIR/backend/env.sh" >/dev/null 2>&1; set +a
+# Gli smoke bash leggono utente, password e secondo fattore dall'ambiente del
+# backend, e anche uno smoke `.py` legge l'utente da li' (`smoke-c9-…`,
+# SMOKE_USER dal 2026-10-18). ⛔ Si carica SEMPRE: fino al 2026-10-26 si
+# caricava solo se nel giro c'era un bash, e `smoke-baseline.sh c9` falliva
+# sull'utente mancante.
+# ⭐ Dal 2026-11-28 il file e' quello unico, `backend/.env.systemd`, col
+#    caricatore comune (bin/carica-env.sh). Prima era `backend/env.sh` caricato
+#    con `>/dev/null 2>&1`: un file mancante passava muto, e lo smoke cadeva
+#    dopo sull'utente vuoto.
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
+source "$ROOT_DIR/backend/bin/carica-env.sh"
+carica_env_zeroerp "$ROOT_DIR/backend" || exit 1
 
 ESCLUSI=""
 # TEMPI: una riga per smoke, «secondi attesa_freno nome». Serve a scegliere sui

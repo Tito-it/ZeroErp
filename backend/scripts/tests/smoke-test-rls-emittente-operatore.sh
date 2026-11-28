@@ -19,7 +19,7 @@
 #   L'operatore e' `dev.emittente`, l'operatore ristretto del provisioning di
 #   sviluppo (solo l'emittente di prova A in whitelist, senza secondo fattore;
 #   brief-be-utenti-di-sviluppo §4.1, run-book §11). La password e'
-#   DEV_EMITTENTE_PASSWORD di `env.sh`, che il runner carica: lo smoke non
+#   DEV_EMITTENTE_PASSWORD di `backend/.env.systemd`, che il runner carica: lo smoke non
 #   gira piu' con SMOKE_USER, che e' `dev.smoke`, senza whitelist (fino al
 #   2026-10-22 il runner lo lanciava cosi', e finiva sempre «non conclusivo»).
 #
@@ -102,7 +102,7 @@ echo " Base URL: $BASE_URL   User: ${USERNAME:-<da impostare>}"
 echo "============================================================"
 
 if [[ -z "$PASSWORD" ]]; then
-    echo -e "${RED}ERRORE: password di '$USERNAME' mancante (DEV_EMITTENTE_PASSWORD in env.sh: run-book §11).${NC}"
+    echo -e "${RED}ERRORE: password di '$USERNAME' mancante (DEV_EMITTENTE_PASSWORD in backend/.env.systemd: run-book §11).${NC}"
     exit 2
 fi
 

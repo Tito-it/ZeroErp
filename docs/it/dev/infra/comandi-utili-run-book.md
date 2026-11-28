@@ -1,6 +1,6 @@
 # Runbook dettagliato – Nodo Proxmox + VM (dbdev/backend)
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 
 ## Indice
 
@@ -507,7 +507,7 @@ Perché un utente suo e non uno personale:
 * un codice già usato o sbagliato conta come **tentativo fallito** sul freno di
   login della credenziale: un giro di smoke andato storto frenerebbe l'accesso
   di chi lavora;
-* i due fattori dell'utente stanno in `env.sh`: meglio quelli di un'utenza di
+* i due fattori dell'utente stanno in `backend/.env.systemd`: meglio quelli di un'utenza di
   prova che quelli di un SUPER_ADMIN personale;
 * le scritture degli smoke (audit, `user_insert`, sessioni) non si confondono
   con quelle della persona.
@@ -545,7 +545,7 @@ cd backend
   tutti con `--nuove-password`. Gli altri tengono la loro.
 * Il **secondo fattore** di `dev.smoke` lo configura il comando, già
   confermato. Se è già attivo non lo tocca: la chiave buona è quella in
-  `env.sh`. Per rifarlo, un amministratore lo disattiva dal drawer
+  `backend/.env.systemd`. Per rifarlo, un amministratore lo disattiva dal drawer
   dell'operatore («Secondo fattore»), poi si rilancia il comando.
 * Si ferma, dicendo perché, se l'ambiente dell'installazione non è dichiarato
   o è `PRODUZIONE`. Si ferma anche se uno username o una sigla dell'elenco
@@ -554,17 +554,19 @@ cd backend
 * ⚠️ L'emittente di prova A è **vuoto** (listini, articoli, registri): gli
   smoke che contavano sui dati di `EMITEST` lo faranno vedere al primo giro.
 
-### 11.3 Le variabili, in `backend/env.sh`
+### 11.3 Le variabili, in `backend/.env.systemd`
 
-`env.sh` è fuori da git (`backend/.gitignore`) e con permessi `600`. Il comando
-stampa in fondo le righe **nuove** (password e chiavi date in quella corsa), da
-mettere al posto di quelle con lo stesso nome:
+Il file d'ambiente unico del backend (dal 2026-11-28 non c'è più `env.sh`) è
+fuori da git (`backend/.gitignore`) e con permessi `600`. Il comando stampa in
+fondo le righe **nuove** (password e chiavi date in quella corsa), già nel suo
+formato (`KEY='valore'`, senza `export`), da mettere al posto di quelle con lo
+stesso nome:
 
 ```bash
-export SMOKE_USER='dev.smoke'
-export SMOKE_PASSWORD='<stampata dal comando>'
-export SMOKE_TOTP_SECRET='<stampata dal comando>'
-export DEV_LETTURA_PASSWORD='<stampata dal comando>'   # e cosi' per gli altri dev.*
+SMOKE_USER='dev.smoke'
+SMOKE_PASSWORD='<stampata dal comando>'
+SMOKE_TOTP_SECRET='<stampata dal comando>'
+DEV_LETTURA_PASSWORD='<stampata dal comando>'   # e cosi' per gli altri dev.*
 ```
 
 * I codici di recupero di `dev.smoke` escono una volta sola, come commento.

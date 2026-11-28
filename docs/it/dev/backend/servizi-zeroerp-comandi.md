@@ -97,8 +97,7 @@ sudo systemctl start zeroerp-listen-permessi   # e si spegne
 
 ```bash
 cd /home/tid/apps/ZeroErp/backend
-set -a && . ./.env.systemd && set +a
-.venv/bin/python manage.py digest_presidi --cadenza giornaliera --secco
+bin/run-command.sh digest_presidi --cadenza giornaliera --secco   # lo stesso wrapper del timer
 ```
 
 `--secco` (solo per il digest) compone la mail e la stampa, senza inviarla e senza

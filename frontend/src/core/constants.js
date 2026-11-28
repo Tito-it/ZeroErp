@@ -538,7 +538,9 @@ export const MANAGE_ICONS = {
   CAMBIO_PASSWORD: 'pi pi-user-edit',
   // «Entra per un altro soggetto»: il cambio della veste della sessione
   // (scheda utente della topbar, B5 di brief-db-accessi-area-clienti §5.5.8).
-  ENTRA_PER_ALTRO_SOGGETTO: 'pi pi-retweet',
+  // ⛔ Non `pi-retweet`, che in PrimeIcons 7 non esiste (l'icona non si
+  // vedeva), ne' `pi-arrow-right-arrow-left`, che e' `SCAMBIA`.
+  ENTRA_PER_ALTRO_SOGGETTO: 'pi pi-arrow-up-right',
   // Il dialog «Informazioni» (licenza e sorgente, AGPL §13): link delle pagine
   // di accesso e voce del kebab utente. ⚠️ Ripete `STATUS_ICONS.INFO` di
   // proposito: e' lo stesso «c'e' qualcosa da sapere».

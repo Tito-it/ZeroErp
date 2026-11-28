@@ -1,6 +1,6 @@
 # Backend-dev (LXC) — la macchina
 
-> **Ultimo aggiornamento**: 26 settembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi crea, clona o mantiene il contenitore `backend-dev`.
 >
@@ -63,8 +63,7 @@ Poi `pct restart <CTID>` e si prosegue con il [Playbook](play-book-operativo-bac
   Tailscale e certificato self-signed: non si usa per clonare un ambiente nuovo
   senza sanificarlo.
 * **Clone** in un CT nuovo: rigenerare le **SSH host keys** e il **certificato**,
-  rifare `tailscale up`, e nei file d'ambiente (`backend/env.sh` e
-  `backend/.env.systemd`) cambiare `DJANGO_SECRET_KEY` e `DJANGO_FIELD_ENCRYPTION_KEYS` (prima ri-cifrando i segreti: [sicurezza](../sicurezza-e-qualita-statica.md#le-chiavi-dei-dati-cifrati)), le credenziali DB,
+  rifare `tailscale up`, e nel file d'ambiente (`backend/.env.systemd`) cambiare `DJANGO_SECRET_KEY` e `DJANGO_FIELD_ENCRYPTION_KEYS` (prima ri-cifrando i segreti: [sicurezza](../sicurezza-e-qualita-statica.md#le-chiavi-dei-dati-cifrati)), le credenziali DB,
   `DJANGO_ALLOWED_HOSTS` e `FRONTEND_URL`; nel vhost Nginx, `server_name`.
 * **Backup `vzdump`**: su storage remoto impostare `tmpdir: /var/tmp`, per
   evitare errori `tar | zstd` su share instabili o piene.
@@ -87,7 +86,7 @@ Poi `pct restart <CTID>` e si prosegue con il [Playbook](play-book-operativo-bac
 * [ ] CT attivo, TUN abilitato, Tailscale con MagicDNS
 * [ ] UFW: deny incoming, allow outgoing; aperte solo 80, 443 (e 22)
 * [ ] repository clonato, venv da `requirements.txt`
-* [ ] `backend/env.sh` e `backend/.env.systemd` valorizzati, permessi 600
+* [ ] `backend/.env.systemd` valorizzato, permessi 600 (niente `env.sh` né `.env` accanto)
 * [ ] ruoli DB dal provisioning ([Provisioning ruoli DB](provisioning-db-roles.md)), `pg_hba` con SCRAM sull'IP del CT
 * [ ] migrazioni applicate (Liquibase, poi `manage.py migrate` come migratore)
 * [ ] `zeroerp-gunicorn` attivo, in ascolto **solo** su `127.0.0.1:8000`

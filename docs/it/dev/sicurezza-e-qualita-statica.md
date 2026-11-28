@@ -1,6 +1,6 @@
 # Sicurezza e qualità statica — strumenti, presidi, configurazione
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi sviluppa su backend, frontend o DB, e chi mette in piedi una macchina.
 > La versione descrittiva, per tutti, è la guida [Sicurezza di ZeroErp](../guide/sicurezza.md).
@@ -192,11 +192,11 @@ lo mostra.
 
 ### Comandi
 
-Dalla cartella `backend/`, con la venv del backend e l'ambiente della shell caricato (`env.sh`,
+Dalla cartella `backend/`, con la venv del backend e l'ambiente caricato (`.env.systemd`,
 sezione [I file](#i-file)):
 
 ```bash
-set -a && . ./env.sh && set +a
+source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 .venv/bin/python ../scripts/check_mypy_baseline.py              # il cancello, come in CI
 .venv/bin/python ../scripts/check_mypy_baseline.py --aggiorna   # toglie le voci sanate
 .venv/bin/mypy apps/vendite/services/commesse_service.py        # i rilievi di un file, a mano
@@ -327,7 +327,7 @@ La **CSP** invece sta in Nginx, perché la pagina HTML non la serve Django:
 A mano, con l'ambiente della shell caricato:
 
 ```bash
-cd backend && set -a && . ./env.sh && set +a
+cd backend && source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 python manage.py check --deploy
 ```
 
@@ -414,8 +414,8 @@ carattere speciale), in `AUTH_PASSWORD_VALIDATORS`.
 | File | Tracciato | Contiene |
 | --- | --- | --- |
 | `backend/.env.example` | ✅ | il **modello**: nomi delle variabili e segnaposto |
-| `backend/env.sh` | ⛔ mai | l'ambiente della shell (`set -a && . ./env.sh && set +a`): mypy e `manage.py` a mano |
-| `backend/.env.systemd` | ⛔ mai | lo stesso, per il servizio e i timer (senza `export`); lo leggono anche `manage-env.sh` e `manage-test.sh` |
+| `backend/.env.systemd` | ⛔ mai | **il** file d'ambiente (`KEY=VALUE`, senza `export`): il servizio e i timer (systemd), `manage-env.sh`, `manage-test.sh`, i wrapper di `bin/`, gli smoke, mypy e `manage.py` a mano (`source bin/carica-env.sh && carica_env_zeroerp "$PWD"`) |
+| `backend/env.sh`, `backend/.env` | ⛔ mai | **ritirati** il 2026-11-28: il caricatore comune si ferma se li trova. Restano in `.gitignore` e nel perimetro di gitleaks, perché una copia vecchia non rientri nel repo |
 | `db/internal.env`, `internal*.env` | ⛔ mai | credenziali DB per pgTAP e strumenti |
 | `git.env` | ✅ | solo segnaposto e la lista degli schemi per la doc |
 
@@ -449,9 +449,9 @@ si ruoterebbe mai.
   (`config.auth_totp_device`) è `script.fn_totp_ricifra_segreto`, che sostituisce il segreto
   solo se è ancora quello letto.
 
-Le chiavi si gestiscono con due script in `backend/scripts/`, che tengono allineati i due file
-d'ambiente (`env.sh` e `.env.systemd`), non stampano mai una chiave e salvano una copia dei due
-file in `backend/var/backup-env/` prima di scriverli.
+Le chiavi si gestiscono con due script in `backend/scripts/`, che scrivono nel file d'ambiente
+(`.env.systemd`), non stampano mai una chiave e ne salvano una copia in `backend/var/backup-env/`
+prima di scriverlo.
 
 ⚠️ **I comandi qui sotto si lanciano dalla radice del repo** (`~/apps/ZeroErp`). Da dentro
 `backend/` il percorso perde il `backend/` iniziale: `scripts/chiave-cifratura-aggiungi.sh`.
@@ -473,7 +473,7 @@ Rotazione delle chiavi di cifratura:
    chiave apra tutto, poi toglie le altre;
 4. `sudo systemctl restart zeroerp-gunicorn` (i timer rileggono `.env.systemd` a ogni giro).
 
-`backend/.env.systemd` e `backend/env.sh` contengono le chiavi: permessi **600**
+`backend/.env.systemd` contiene le chiavi: permessi **600**
 (`chmod 600`); lo script lo segnala se non lo sono.
 
 ⭐ **Migrazione una-tantum** dei dati cifrati prima del 2026-09-28, su ogni macchina con dati:
