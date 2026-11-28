@@ -12,7 +12,7 @@
 --   anagrafiche.fn_guard_ba_cambio_emittente() rev N2   (20260827-02)
 --   script.fn_check_ba_cambio_emittente() rev C2-17     (20260831-19)
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 15):
 --  1) Precondizioni: mondo costruito + secondo emittente distinto
 --  2) BA appena nato: nessuna storia -> nessuna riga
 --  3) BA appena nato: il cambio di emittente PASSA        [la finestra di correzione]
@@ -26,7 +26,14 @@
 -- 11) check: cambia + storia -> un motivo, col codice giusto
 -- 12) il messaggio nomina l'emittente per CODICE, non per soggetto_ruolo_id
 -- 13) ⭐ STRUTTURALE: la madre CHIAMA la check e non contiene piu' il predicato
--- 14) ⛔ la RIGA DEL GESTORE GLOBALE non e' togliibile, e non «dipende»
+-- 14) senza billing account (la riga del gestore globale): nessun motivo di storia
+-- 15) i motivi non portano una reason_key: la check non ha una lettura per riga
+--
+-- ⭐ Rev 2026-11-28 (brief-db-revisione-anagrafiche §26.4, D-QBE5, 20261128-06):
+--   con la scheda «Billing account» in consultazione la check ha un solo
+--   lettore, la madre, che il trigger chiama solo con un billing account. Il
+--   ramo della riga del gestore globale serviva al cestino di riga ed e'
+--   ritirato (14), e i motivi non portano piu' una reason_key (15).
 --
 -- Scopo:
 --  - il caso si FABBRICA (billing account nuovo, poi una commessa sopra):
@@ -52,7 +59,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(14);
+SELECT plan(15);
 
 -- =========================================================
 -- 0) Il mondo si COSTRUISCE: un cliente nuovo, quindi un BA senza storia
@@ -294,22 +301,33 @@ SELECT ok(
 );
 
 -- =========================================================
--- 14) ⛔ LA RIGA DEL GESTORE GLOBALE, e la risposta e' INCONDIZIONATA
+-- 14) Senza billing account: nessun motivo di storia
 -- =========================================================
--- Prima la check cadeva su «senza billing account non e' il mio caso» e
--- rispondeva [] — cioe' lasciava il cestino ACCESO sulla riga che il
--- repository tiene IN TESTA (ORDER BY is_default DESC).
--- ⛔ Quella riga non si toglie MAI: il singleton pretende esattamente un
---   default. La risposta NON dipende dalla storia, ed e' il motivo per cui non
---   si e' scritta la gemella del guard raggio N — avrebbe dato un motivo
---   condizionale dove la risposta e' secca.
--- ⚠️ Si passa un `dopo` NULL, che e' esattamente cio' che resterebbe.
+-- La check dice se la STORIA di un billing account ferma il cambio della sua
+-- azienda. La riga del gestore globale non ha un billing account, e la madre
+-- non la chiede mai (trgfn_efba_guard_storia_emittente la salta): che quella
+-- riga non si tolga lo dicono trgfn_emittenti_fiscali_default_guard e il
+-- blocco della cancellazione del collegamento, non questa check.
+-- ⚠️ Fino al 2026-11-28 qui rispondeva DEFAULT_SINGLETON, per il cestino di
+--   riga della scheda «Billing account», che e' in consultazione.
 SELECT is(
     (SELECT script.fn_check_ba_cambio_emittente(
-                NULL::bigint, r.emittente_sr_ok, NULL::bigint) -> 0 ->> 'reason'
+                NULL::bigint, r.emittente_sr_ok, NULL::bigint)
        FROM tmp_refs_ba_storia r),
-    'DEFAULT_SINGLETON',
-    'la riga del gestore globale non e'' togliibile, e il motivo non e'' la storia'
+    '[]'::jsonb,
+    'senza billing account la check non ha motivi: la riga del gestore globale non e'' sua'
+);
+
+-- =========================================================
+-- 15) Nessuna reason_key: la check non ha una lettura per riga
+-- =========================================================
+-- La reason_key e' l'indirizzo del tooltip di un'azione di riga
+-- (linee-guida-sql §12.3): senza la riga, nessuno la legge.
+SELECT ok(
+    (SELECT NOT (script.fn_check_ba_cambio_emittente(
+                     t.billing_account_id, r.emittente_sr_ok, r.emittente_sr_altro) -> 0 ? 'reason_key')
+       FROM tmp_ids_ba_storia t, tmp_refs_ba_storia r),
+    'il motivo della storia non porta una reason_key'
 );
 
 SELECT * FROM finish();

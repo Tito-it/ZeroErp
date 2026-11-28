@@ -1,6 +1,6 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-27
+## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
 **Riparte: Tid**, con le decisioni D-R-0 … D-R-5 (§4). Il brief è **aperto, non iniziato**: nessuno sviluppo, nessun
 range di changeSet. Nasce dal T8c di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (§25.4), da
@@ -15,7 +15,7 @@ cui Tid ha tolto le voci del reseller il 2026-11-27.
 | 5 | team BE/FE | La richiesta al BE, se D-R-0 porta un verbo o un'interfaccia | §5 | 4 |
 | 6 | sessione DB | Archiviazione in `work-done/` | — | 4, 5 |
 
-**Decisioni aperte di Tid:** D-R-0 … D-R-5.
+**Decisioni aperte di Tid:** D-R-0 … D-R-3, D-R-5 (D-R-4 decisa il 2026-11-28).
 **Da committare:** questo brief, nato il 2026-11-27.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
@@ -99,10 +99,12 @@ facoltativo e serve «come filtro e metadato commerciale (report, provvigioni, s
 * **D-R-3 — la FK verso `resellers(soggetto_ruolo_id)`.** Proposta: sì; tipo, esistenza e «attivo» dall'automazione.
   `vendite.fatture.reseller_soggetto_ruolo_id` punta anch'essa a `soggetti_ruoli`: va con lo stesso disegno di T12
   del brief di revisione, che lo decide per tutte le colonne di documento.
-* **D-R-4 — un legame chiuso ferma lo spegnimento?** ⚠️ La domanda è di tutte le coppie dell'automazione ATTIVO: si
-  decide in [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (Tid, 2026-11-27), e qui se ne
-  prende l'esito. Proposta: no, contano i legami validi oggi o dopo. Con la FK di
-  D-R-3 il block dell'automazione conta **tutti** i figli: o si accetta, o resta un guard a mano che guarda il periodo.
+* **D-R-4 — un legame chiuso ferma lo spegnimento?** ✅ **Sì** (Tid, 2026-11-28, D-BV-0 **A** di
+  [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) §4.6): il BLOCK conta ogni figlia, anche scaduta, perché `attivo` dice se
+  una cosa esiste e la storia la nomina. Con la FK di D-R-3 il block dell'automazione conta tutti i legami, come fa
+  oggi il guard a mano `trgfn_resellers_guard_attivo`: nessun guard sul periodo. ⚠️ La proposta di prima («contano i
+  legami validi oggi o dopo») è scartata. Resta aperto come si ritira un reseller che non lavora più (con
+  `obsoleto_dal`, la ricetta della guida «uso di obsoleto»): va con D-R-0 … D-R-3.
 * **D-R-5 — il perimetro del legame per emittente** (la domanda aperta di `sviluppo-multi-face-da-completare`):
   entra qui solo se D-R-0 è (a).
 

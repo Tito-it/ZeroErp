@@ -1,0 +1,114 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RIGA CHIEDE I PARAMETRI DELL'EMITTENTE SOLO QUANDO LE SERVONO
+#   vendite.fn_parametri_importo_riga(uuid, bigint, integer)   (riscritta)
+#   Brief: brief-db-revisione-anagrafiche §26.4 (Q-BE-2, D-QBE2 di Tid, 2026-11-28)
+#
+# Il difetto: la riga chiamava anagrafiche.fn_parametri_importo_utility nel
+#   LEFT JOIN LATERAL sempre, anche quando la regola dell'articolo c'era. Le due
+#   colonne di vendite.articolo_regole_fatturazione sono NOT NULL: con la regola
+#   l'emittente non serve. Da 20261126-87 la funzione dell'emittente rifiuta il
+#   NULL (E_PARAMETRO_INVALIDO), e il gruppo delle attivita' fatturabili del BE,
+#   che passa l'emittente NULL quando il BA della riga non e' visibile sotto
+#   RLS, si fermava per intero anche sugli articoli con la regola.
+#
+# La regola: la regola dell'articolo se c'e'; altrimenti, se l'emittente e'
+#   noto, i suoi parametri per l'utility. Senza regola e con l'emittente NULL
+#   («non lo so») la risposta e' NULL, che i lettori traducono in
+#   E_CONFIG_MANCANTE. Un ruolo che non e' un emittente, senza regola, resta
+#   rifiutato dalla funzione dell'emittente, che qui non cambia.
+#
+# La forma: i parametri dell'emittente sono il secondo argomento di un
+#   COALESCE, dentro un CASE, come subquery scalari. COALESCE e CASE valutano
+#   un argomento solo quando serve: e' una garanzia dell'esecutore, non una
+#   scelta del planner. ⛔ Non un filtro nel WHERE di un LEFT JOIN LATERAL: la
+#   funzione e' una BEGIN ATOMIC di una SELECT sola, il planner la incorpora
+#   nella query di chi la chiama, gli argomenti diventano colonne del chiamante
+#   e la funzione dell'emittente parte lo stesso (provato sullo scratch il
+#   2026-11-28: due forme col filtro, test 24 rosso). Senza la regola la
+#   funzione dell'emittente si chiama due volte, una per colonna: e' STABLE e
+#   legge per chiave. Una subquery scalare senza righe (utility che non esiste)
+#   da' NULL, come prima il LEFT JOIN. Il pgTAP
+#   vendite/test-parametri-importo-utility-v1 (21-24) prova i casi.
+#
+# Lettori: vendite.trgfn_fatture_righe_importo legge l'emittente da
+#   vendite.fatture.emittente_soggetto_ruolo_id, NOT NULL: il suo comportamento
+#   non cambia. Il BE (gruppo delle attivita' fatturabili): nessun cambio.
+#
+# Il corpo di partenza: 20261127-27, verificato uguale al vivo il 2026-11-28.
+#   Attributi vivi ripetuti: LANGUAGE sql, STABLE, SECURITY INVOKER, nessuna
+#   clausola SET, COST e ROWS di default. BEGIN ATOMIC da sola nel suo sql:, il
+#   COMMENT nel successivo (linee-guida-sql §5c). La firma non cambia: i
+#   privilegi restano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261128-05-update-fn-parametri-importo-riga-emittente-solo-se-serve-mctit.yaml
+
+  - changeSet:
+      id: 20261128-05-update-fn-parametri-importo-riga-emittente-solo-se-serve
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_parametri_importo_riga chiede i parametri dell'emittente solo senza la regola
+        dell'articolo e con l'emittente noto; con l'emittente NULL e senza regola risponde NULL.
+        brief-db-revisione-anagrafiche §26.4 (D-QBE2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_parametri_importo_riga(
+                  p_articolo_id                  vendite.articolo_regole_fatturazione.articolo_id%TYPE,
+                  p_emittente_soggetto_ruolo_id  vendite.fatture.emittente_soggetto_ruolo_id%TYPE,
+                  p_utility_id                   vendite.fatture.utility_id%TYPE
+              )
+               RETURNS TABLE(
+                  arrotondamento_importi_dec     vendite.articolo_regole_fatturazione.arrotondamento_importi_dec%TYPE,
+                  metodo_arrotondamento_importi  vendite.articolo_regole_fatturazione.metodo_arrotondamento_importi%TYPE
+              )
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT COALESCE(r.arrotondamento_importi_dec,
+                                  CASE WHEN p_emittente_soggetto_ruolo_id IS NOT NULL THEN
+                                      (SELECT u.arrotondamento_importi_dec
+                                         FROM anagrafiche.fn_parametri_importo_utility(
+                                                  p_emittente_soggetto_ruolo_id, p_utility_id) u)
+                                  END),
+                         COALESCE(r.metodo_arrotondamento_importi,
+                                  CASE WHEN p_emittente_soggetto_ruolo_id IS NOT NULL THEN
+                                      (SELECT u.metodo_arrotondamento_importi
+                                         FROM anagrafiche.fn_parametri_importo_utility(
+                                                  p_emittente_soggetto_ruolo_id, p_utility_id) u)
+                                  END)
+                    FROM (SELECT 1) base
+                    LEFT JOIN vendite.articolo_regole_fatturazione r
+                      ON r.articolo_id = p_articolo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_parametri_importo_riga(
+                  vendite.articolo_regole_fatturazione.articolo_id%TYPE,
+                  vendite.fatture.emittente_soggetto_ruolo_id%TYPE,
+                  vendite.fatture.utility_id%TYPE) IS
+                  'Decimali e metodo con cui si arrotonda l''importo di una riga di fattura: la regola dell''articolo (vendite.articolo_regole_fatturazione) se c''e'', altrimenti i parametri effettivi dell''emittente per l''utility della fattura (anagrafiche.fn_parametri_importo_utility). Con la regola l''emittente non si guarda. Sempre una riga; NULL senza regole dell''articolo e senza utility, o senza emittente: l''emittente NULL e'' «non lo so» (il billing account non e'' visibile a chi legge), e i lettori lo traducono in E_CONFIG_MANCANTE. Un ruolo che non e'' un emittente, senza regola, solleva E_PARAMETRO_INVALIDO dalla funzione dell''emittente. Sede unica: la leggono vendite.trgfn_fatture_righe_importo e il backend (gruppo delle attivita'' fatturabili), che non ricopiano un valore di riserva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: per tornare indietro si scrive un changeSet nuovo.
+              SELECT 1;
