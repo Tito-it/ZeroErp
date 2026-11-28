@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -169,8 +169,11 @@ ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione divent
 
 ## Che cosa si spegne, e che cosa no
 
-* **Un conto legato non si spegne.** I legami non hanno un loro `attivo`: basta che **esistano**, di qualunque
-  validità, e lo spegnimento è rifiutato (`E_ATTIVO_BLOCK_CHILDREN_EXIST`). Prima si tolgono i legami.
+* **Un conto legato non si spegne, anche se i legami sono chiusi.** I legami non hanno un loro `attivo`: basta che
+  **esistano**, di qualunque validità, e lo spegnimento è rifiutato (`E_ATTIVO_BLOCK_CHILDREN_EXIST`). È la regola di
+  [`attivo`](/guide/uso-di-obsoleto): spento vuol dire «non esiste più», e un conto che un legame, anche chiuso,
+  nomina fa parte della storia. Si toglie un legame solo se è un errore; un legame che è stato vero si chiude con la
+  sua data di fine, e resta.
 * **Il conto di un legame è attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`).
 * **Un conto attivo sta su una filiale attiva**, controllato al COMMIT; una filiale con conti attivi non si spegne.
 * **Il soggetto di un legame del soggetto è attivo**, controllato al COMMIT; un soggetto con legami non si spegne.
@@ -220,8 +223,8 @@ attivo ha la sua data di attivazione, e c'è al più un mandato attivo per perim
 
 * **L'IBAN di un paese che non dichiara dove stanno banca e filiale** non si confronta con la filiale. Oggi lo
   dichiarano l'Italia e San Marino; un paese si aggiunge con una riga di [config.stati](/dbzero/config/tabelle/stati).
-* **Un conto con legami chiusi non si spegne**, e così un soggetto con un conto storico: lo spegnimento conta i legami
-  di qualunque validità.
+* **Un conto chiuso non si ritira.** Un conto che la banca ha chiuso resta acceso, perché i legami storici lo
+  nominano (sopra), e il conto non ha un ritiro come le voci di catalogo: resta proponibile per un legame nuovo.
 
 ---
 

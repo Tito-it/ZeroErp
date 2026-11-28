@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_parametri_importo_utility`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,7 +52,8 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 ### Chi la legge
 
 * `vendite.fn_ricalcola_totali_fattura`: una fattura si chiude anche senza la riga dell'azienda;
-* `vendite.fn_parametri_importo_riga`: per le righe di fattura senza regole dell'articolo;
+* `vendite.fn_parametri_importo_riga`: per le righe di fattura senza regole dell'articolo, e solo quando
+  l'azienda è nota (un'azienda `NULL` lì è «non lo so», e la riga risponde `NULL` senza chiamare questa);
 * `anagrafiche.fn_lookup_utilities_per_ba`: le utility di un billing account mostrano i parametri effettivi.
 
 ---
@@ -61,8 +62,9 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 
 * `E_PARAMETRO_INVALIDO` — il ruolo non è un emittente, o manca.
 
-⚠️ Con il rifiuto la funzione ha due istruzioni, e non si espande più dentro chi la chiama: una chiamata per riga
-di fattura in `vendite.fn_parametri_importo_riga`.
+⚠️ Con il rifiuto la funzione ha due istruzioni, e non si espande più dentro chi la chiama: in
+`vendite.fn_parametri_importo_riga`, per una riga senza regole dell'articolo, le chiamate sono due, una per
+valore.
 
 ---
 

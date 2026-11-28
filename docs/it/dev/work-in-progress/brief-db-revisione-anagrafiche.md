@@ -14,14 +14,15 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
 | 6 | team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 aspetta il DB | §26.1 | Q-BE-3 |
-| 6-bis | sessione DB | Le cinque domande del team BE/FE | §26.3 | — |
+| 6-bis | team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE (Tid: la baseline B-7 della riga di §26.4.1). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
 **Decisioni aperte di Tid:** D-T12-1, D-T12-2, D-T12-3 e D-U-14, prima di costruire T12 (§17.1). D-T8a-12 è passata a
-[brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md), D-T8a-6 a T12.
-**Da committare:** il brief (T12 nel §17.1, e la pulizia dei doppioni del 2026-11-28).
+[brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
+[brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
+**Da committare:** niente (committato il 2026-11-28).
 
 ## 0. Il piano da percorrere
 
@@ -153,6 +154,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8a: la richiesta al BE (§25.11.3): fatta e committata (team BE/FE, `e3b39de2b`, 2026-11-27, §26.1)
   * [x] T8a: D-T8a-14 a, colonne `text`, in questo giro (Tid, 2026-11-27): `-12`, e i file `-12 … -29` rinumerati `-13 … -30`
   * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11
+  * [x] Q-BE-2 e Q-BE-5: analisi e proposte D-QBE2, D-QBE5 a, accettate da Tid (2026-11-28, §26.4)
+  * [x] Q-BE-2 e Q-BE-5: pgTAP rosso, changeSet `20261128-05` e `-06`, pagine `manual/`, provati sullo scratch (2026-11-28, §26.4.1)
+  * [x] Q-BE-2 e Q-BE-5: apply di `20261128-05` e `-06`, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-28)
+  * [ ] Q-BE-2 e Q-BE-5: baseline B-7 sulla riga di `E_EMITTENTE_DEFAULT_SINGLETON` (§26.4.1), non ancora confermata
+  * [x] Q-BE-2 e Q-BE-5: commit (2026-11-28, «DB: anagrafiche, le risposte a Q-BE-2 e Q-BE-5»)
+  * [ ] Q-BE-2 e Q-BE-5: la richiesta al BE (§26.4.2)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -1276,8 +1283,8 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
     fatturazione dell'ultimo periodo dei contratti in corso, i job e le distinte.
   * **D-T12-3 — `attivo` dell'azienda**: resta per la sola azienda vuota (proposta), o si ritira anche lui.
   * **D-U-14** (sopra): la colonna `attivo` della riga delle utility si toglie (proposta).
-  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (il block
-  e la validità delle figlie, lo stesso trigger).
+  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (il block
+  e la validità delle figlie, lo stesso trigger; chiuso il 2026-11-28: il block conta anche le figlie scadute).
 
 ## 18. Giro 1 — Q7, lo storico continuo di indirizzi, civici e vie (2026-11-23, applicato, pgTAP verdi, committato)
 
@@ -3528,7 +3535,8 @@ guard sul soggetto del ruolo subito, o «voluta»; per D-T8a-12 un'eccezione per
 
 * **D-T8a-6 b**: esce da T8a e va a **T12**, che decide che cosa vuol dire «un ruolo acceso». In T8a l'asimmetria di
   S55c non si tocca;
-* **D-T8a-12**: tema a sé, in [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (aperto, non
+* **D-T8a-12**: tema a sé, in [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (⚠️ chiuso il
+  2026-11-28 con D-BV-0 **A**: il BB non impara la validità, il conto chiuso si ritira; un tempo aperto, non
   iniziato): il BB dell'automazione che impara la validità, per tutte le coppie, con S57e (D-R-4 del reseller) e il
   gemello del soggetto. **In T8a il BLOCK del conto resta com'è**, e D-T8a-1 **a** regge: senza D-T8a-12 un conto
   spento non ha legami, e il buco delle date non si apre. Il guard sulle date del legame va in quel brief;
@@ -3746,3 +3754,95 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
   predefinita, che il COMMENT dice esistere «per chi legge la check riga per riga»). Chi cambia per primo: il DB,
   perché il controllo i18n esige che ogni chiave emessa dal DB si risolva; il team BE/FE toglie le due chiavi dai
   `locales` nel giro successivo. Nell'attesa il testo è corretto (non parla più di «togliere il mapping»).
+
+### 26.4 Le risposte del team DB (2026-11-28: Q-BE-2 e Q-BE-5 decise da Tid come proposte, D-QBE5 **a**; scritte e provate sullo scratch)
+
+**Q-BE-2 — non è voluto: è un difetto di `vendite.fn_parametri_importo_riga`, non di `fn_parametri_importo_utility`.**
+
+* **Che cosa è deciso.** D-T8b-2 (§25.9, 2026-11-27) ha stabilito che `fn_parametri_importo_utility` rifiuta un ruolo
+  che non è un emittente, o NULL: «i valori di sistema sono quelli di un'azienda senza personalizzazioni, non la
+  risposta per chi azienda non è». La decisione regge, e qui non si tocca.
+* **Dov'è il difetto.** Il COMMENT della riga promette «sempre una riga; NULL solo senza regole dell'articolo e senza
+  utility», e la regola dell'articolo vince. Ma il corpo chiama i parametri dell'emittente nel `LEFT JOIN LATERAL`
+  **sempre**, anche quando non servono. Le due colonne di `vendite.articolo_regole_fatturazione`
+  (`arrotondamento_importi_dec`, `metodo_arrotondamento_importi`) sono `NOT NULL`: se la riga dell'articolo c'è,
+  l'emittente non serve a niente. Dal `-87` il rifiuto parte comunque, e ferma la lettura anche quando la risposta
+  c'era già. §25.9.1 ha censito il lettore senza questo caso: è il censimento saltato.
+* **Il secondo caso: niente regola dell'articolo ed emittente NULL.** L'emittente NULL non è «un ruolo che non è un
+  emittente», è «non lo so»: `vendite.fn_resolve_registro_documento` dà NULL quando il BA non è visibile sotto RLS
+  (il suo COMMENT: «"Non lo so" è una risposta»). Per la riga, «non lo so» deve dare valori NULL, che i lettori già
+  traducono in `E_CONFIG_MANCANTE` (il BE per la sola attività, `trgfn_fatture_righe_importo` per la riga di
+  fattura). Un ruolo che non è un emittente continua a essere rifiutato: lì l'errore è del chiamante.
+* **Lettori DB della riga (censiti sul catalogo).** `vendite.trgfn_fatture_righe_importo`: legge l'emittente da
+  `vendite.fatture.emittente_soggetto_ruolo_id`, che è `NOT NULL`, quindi non arriva mai col NULL: il comportamento
+  **non cambia**. Il gruppo delle attività fatturabili del BE: torna a ricevere i valori quando c'è la regola
+  dell'articolo, e NULL senza regola e senza emittente. Gli altri lettori di `fn_parametri_importo_utility`
+  (`fn_ricalcola_totali_fattura`, `fn_lookup_utilities_per_ba`, `fn_utilities_emittente`, `dbops.fn_pgtap_crea_fattura`)
+  non passano dalla riga: invariati.
+* **Proposta D-QBE2.** Un changeSet in `20_code/vendite` riscrive `fn_parametri_importo_riga` (resta `BEGIN ATOMIC`):
+  i parametri dell'emittente si chiamano solo se manca la regola dell'articolo **e** l'emittente non è NULL. COMMENT
+  al presente: «NULL senza regole dell'articolo, e senza utility o senza emittente». Un pgTAP con i tre casi
+  costruiti: regola dell'articolo + emittente NULL → i valori della regola; niente regola + emittente NULL → NULL;
+  niente regola + ruolo che non è un emittente → `E_PARAMETRO_INVALIDO`. Guida
+  [emittenti-fiscali](../../guide/emittenti-fiscali.md): **coerente** (descrive solo `fn_parametri_importo_utility`,
+  che non cambia). La riga non è citata da nessuna guida (`scripts/guide_coinvolte.py`): è un dettaglio interno della
+  fattura, non un concetto del dominio. Richiesta al BE: nessun cambiamento di codice, il test
+  `test_group_attivita_parametri_importo_db.py` può prendere i due casi col NULL.
+
+**Q-BE-5 — fattibile, ma non è meccanica: tocca la forma standard delle `fn_check_*`.**
+
+* **Che cosa c'è.** `script.fn_check_ba_cambio_emittente` restituisce motivi nella forma di linee-guida-sql §12.5.1
+  (`{codice, reason, reason_key, dettaglio, valori}`). La chiama solo `anagrafiche.fn_guard_ba_cambio_emittente`,
+  dal trigger `trgfn_efba_guard_storia_emittente`, e solo con `UPDATE` e `NEW.billing_account_id IS NOT NULL`.
+  `script.fn_raise_primo_motivo_se_presente` copia `reason` e `reason_key` del primo motivo nel contesto dell'errore.
+* **Il ramo della riga predefinita (`billing_account_id` NULL) è morto.** Il guard non lo chiama mai con il NULL, e il
+  rifiuto del singleton lo dà `trgfn_emittenti_fiscali_default_guard`. Serviva solo alla lettura per riga, ritirata
+  con D-BE-3: si toglie, insieme alla sua `reason_key`.
+* **La `reason_key` di `con_storia`.** Toglierla fa uscire questa check dalla forma di §12.5.1, che vale per tutte le
+  `fn_check_*`. Proposta **D-QBE5**: (a) la si toglie, e il COMMENT dice che la check non ha una lettura per riga
+  (oggi è l'unico caso); (b) si lascia, e il BE tiene le due voci dei `locales`, che non costano niente ma non le
+  legge nessuno. Proposta **a**: una chiave che non ha lettori è un indirizzo che non porta da nessuna parte, e la
+  regola del §12.3 esiste perché le chiavi emesse siano lette.
+
+#### 26.4.1 Che cosa è scritto (2026-11-28: applicato da Tid, pgTAP verdi, doc auto-generata rigenerata, committato)
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/vendite/20261128-05` | `vendite.fn_parametri_importo_riga`: i parametri dell'emittente stanno nel secondo argomento di un `COALESCE`, dentro un `CASE` sull'emittente noto; COMMENT al presente (D-QBE2) |
+| `20_code/script/20261128-06` | `script.fn_check_ba_cambio_emittente`: senza billing account `[]` esplicito, il motivo della storia senza `reason_key`; COMMENT al presente (D-QBE5 a) |
+| `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` | plan 20 → 24: i quattro casi della riga (21-24) |
+| `db/pgtap/anagrafiche/test-ba-cambio-emittente-storia-v1.sql` | plan 14 → 15: il 14 riscritto (senza billing account nessun motivo), il 15 nuovo (nessuna `reason_key`) |
+| pagine `manual/` | `vendite/fn_parametri_importo_riga`, `anagrafiche/fn_parametri_importo_utility`, `anagrafiche/fn_guard_ba_cambio_emittente`, `script/fn_check_ba_cambio_emittente` |
+
+* **⚠️ Due vicoli ciechi per `-05`, provati sullo scratch.** Il filtro nel `WHERE` di una subquery `LEFT JOIN
+  LATERAL`, sia con `r.articolo_id IS NULL` sia con un `NOT EXISTS` sugli argomenti, non impedisce la chiamata: la
+  funzione è una `BEGIN ATOMIC` di una sola SELECT, il planner la incorpora nella query di chi la chiama, gli
+  argomenti diventano colonne del chiamante, e la funzione dell'emittente parte lo stesso (test 24 rosso tutte e
+  due le volte). `COALESCE` e `CASE` valutano un argomento solo quando serve: è una garanzia dell'esecutore. Senza la
+  regola la funzione dell'emittente si chiama due volte, una per valore.
+* **Le prove** (`scripts/prova_changeset.py`, sullo scratch): `test-parametri-importo-utility-v1` senza 20 ok
+  (interrotto al 21) → con 24/24; `test-articolo-regole-fatturazione` 6/6 → 6/6; `test-ba-cambio-emittente-storia-v1`
+  senza 13 ok e 2 rossi (14 e 15, attesi) → con 15/15; `test-ba-storia-qualunque-documento-v1` 7/7 → 7/7;
+  `dbops/test-vw-codici-errore-motivo-nominato` 10/10 → 10/10. Guardrail di forma, COMMENT al presente,
+  `runOnChange`, trigger dell'automazione e testo di catalogo dei pgTAP: verdi.
+* **Baseline B-7.** `dbops.vw_codici_errore_forme_condizione` conta oggi `E_EMITTENTE_DEFAULT_SINGLETON` in due
+  funzioni (famiglie `IGNOTO`, `PARAMETRO`); con `-06` la check non lo nomina più e la riga cambia. È una riga del
+  giro, da confrontare dopo l'apply.
+* **Guide verificate** (`scripts/guide_coinvolte.py` sui due changeSet): [emittenti-fiscali](../../guide/emittenti-fiscali.md)
+  **coerente** (descrive `fn_parametri_importo_utility`, che non cambia, e il rifiuto del cambio d'azienda, che
+  resta). Nota [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md)
+  **coerente** (nomina la check come la regola del cambio d'azienda). Le altre guide restituite nominano le tabelle
+  (`billing_account`, `fatture`, `emittenti_fiscali`) per altro: **coerenti**. Indietro erano le quattro pagine
+  `manual/`, allineate in questo giro.
+* **Garanzie ritirate.** «La riga predefinita riceve un motivo dalla check»: nessun lettore DB (il trigger non la
+  passa); lato BE il lettore per riga è ritirato (D-BE-3). «Il contesto dell'errore porta una `reason_key`»: dopo
+  `-06` è NULL per `E_BA_EMITTENTE_CON_STORIA`; il BE ha detto che nessuno la legge (Q-BE-5).
+
+#### 26.4.2 La richiesta al team BE/FE (aperta il 2026-11-28)
+
+1. **Q-BE-2:** nessun cambiamento di codice. Il gruppo delle attività fatturabili riceve i valori della regola
+   dell'articolo anche con l'emittente NULL, e NULL (quindi `E_CONFIG_MANCANTE` per la sola attività) senza regola.
+   Se serve, `test_group_attivita_parametri_importo_db.py` prende i due casi con l'emittente NULL.
+2. **Q-BE-5:** togliere dai `locales` `amministrazione.emittenti_fiscali.ba_blocco.con_storia` e
+   `.default_singleton`, e censire i lettori del contesto di `E_BA_EMITTENTE_CON_STORIA` che contano su
+   `reason_key` (attesi: nessuno).
