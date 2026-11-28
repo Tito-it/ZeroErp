@@ -1,0 +1,101 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA A CUI NASCE LEGATO UN BILLING ACCOUNT
+#   script.fn_get_ba_nuovo_emittente_sr_id(text)   (nuova, building block)
+#   Brief: brief-db-utility-gestite-dall-emittente §12.4 (Q-DB-4, D-U-16 a), §8-bis (U5)
+#
+# -- PERCHE' UN BUILDING BLOCK -------------------------------------------------
+#   La regola «un billing account nasce legato all'azienda di chi agisce,
+#   altrimenti alla predefinita» stava in due sedi:
+#   * anagrafiche.trgfn_billing_account_link_ef, i passi 1 e 2 (il trigger z90
+#     che scrive il collegamento);
+#   * script.fn_get_ba_emittente_sr_id, i livelli 2 e 3 (la riserva per il BA
+#     non ancora collegato, che le policy leggono nel RETURNING).
+#   La terza sede sarebbe stata dbops.fn_pgtap_crea_cliente_ba, che deve
+#   sapere l'azienda PRIMA di creare il BA (l'utility del BA non cambia piu', e
+#   va scelta fra quelle che l'azienda gestisce). Regola del 2: una sede sola,
+#   qui; le due copie la leggono da 20261128-02 e -03, il builder da -04.
+#
+# -- CHE COSA RISPONDE ----------------------------------------------------------
+#   Il soggetto_ruolo_id dell'azienda:
+#   1) in sessione (app.current_user_id), l'azienda di chi agisce, con la regola
+#      di script.fn_resolve_emittente_for_user;
+#   2) altrimenti, o se chi agisce non ha un'azienda, la predefinita
+#      (is_default, al massimo una: uq_emittenti_fiscali_ba_default);
+#   3) NULL se l'installazione non ha nessuna azienda. Decide il chiamante:
+#      il trigger z90 lo rifiuta (E_EMITTENTE_DEFAULT_MISSING), le policy lo
+#      leggono come «nessuna azienda».
+#   Un app.current_user_id che non e' l'id di un utente lo rifiuta
+#   script.fn_utente_di_sessione (E_SCRIPT_CHIAMATA_NON_VALIDA), col nome del
+#   chiamante passato in p_chi.
+#
+# -- LA FORMA ----------------------------------------------------------------
+#   LANGUAGE sql BEGIN ATOMIC, STABLE, SECURITY INVOKER: legge con gli occhi di
+#   chi chiama, come le due sedi che sostituisce. Nessun COST dichiarato: e' una
+#   singola SELECT che il planner espande dentro chi la chiama.
+#   ⛔ Il CASE e' il guard: fn_resolve_emittente_for_user solleva su NULL, e
+#   senza sessione non va chiamata. Un WHERE sulla stessa riga non
+#   garantirebbe l'ordine.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261128-01-create-fn-get-ba-nuovo-emittente-sr-id-mctit.yaml
+
+  - changeSet:
+      id: 20261128-01-create-fn-get-ba-nuovo-emittente-sr-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_ba_nuovo_emittente_sr_id: l'azienda a cui nasce legato un
+        billing account (chi agisce, altrimenti la predefinita). Sede unica della
+        regola, letta dal trigger z90, dalla risoluzione del BA e dal builder dei
+        pgTAP. brief-db-utility-gestite-dall-emittente §12.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_ba_nuovo_emittente_sr_id(
+                  -- tipo esplicito: il nome del chiamante per il registro errori, non una colonna
+                  p_chi text DEFAULT NULL
+              )
+               RETURNS anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT COALESCE(
+                             (SELECT ef.soggetto_ruolo_id
+                                FROM anagrafiche.emittenti_fiscali ef
+                               WHERE ef.id = (SELECT CASE
+                                                       WHEN s.auth_user_id IS NOT NULL
+                                                       THEN script.fn_resolve_emittente_for_user(s.auth_user_id)
+                                                     END
+                                                FROM (SELECT script.fn_utente_di_sessione(
+                                                                 COALESCE(p_chi, 'script.fn_get_ba_nuovo_emittente_sr_id'))
+                                                             AS auth_user_id) s)),
+                             (SELECT d.emittente_soggetto_ruolo_id
+                                FROM anagrafiche.emittenti_fiscali_billing_account d
+                               WHERE d.is_default));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_ba_nuovo_emittente_sr_id(text) IS
+                'L''azienda (soggetto_ruolo_id dell''emittente) a cui nasce legato un billing account: in sessione quella di chi agisce (script.fn_resolve_emittente_for_user), altrimenti, o se chi agisce non ha un''azienda, la predefinita (is_default, al massimo una). NULL se l''installazione non ha nessuna azienda: decide il chiamante. Un app.current_user_id che non e'' l''id di un utente lo rifiuta script.fn_utente_di_sessione, a nome di p_chi. Sede unica della regola: la leggono anagrafiche.trgfn_billing_account_link_ef (che scrive il collegamento), script.fn_get_ba_emittente_sr_id (per il billing account non ancora collegato) e dbops.fn_pgtap_crea_cliente_ba (che sceglie l''utility fra quelle che l''azienda gestisce). STABLE, SECURITY INVOKER: legge con gli occhi di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_get_ba_nuovo_emittente_sr_id(text);

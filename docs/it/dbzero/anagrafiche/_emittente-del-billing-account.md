@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Vedi anche**
 >
@@ -10,6 +10,7 @@
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il collegamento che nasce col billing account
 > * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — la creazione con un'azienda chiesta
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — l'utente di chi agisce, letto senza ingoiarne il rifiuto
+> * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — l'azienda a cui nasce legato un billing account: la sede unica della scelta
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda di chi agisce
 > * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'azienda di un billing account, per chi agisce
 > * [script.fn_get_ba_emittente_sr_id_installazione](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id_installazione) — l'azienda di un billing account, per l'installazione
@@ -69,7 +70,8 @@ Del suo collegamento. Le due letture, `script.fn_get_ba_emittente_sr_id` (per ch
 `script.fn_get_ba_emittente_sr_id_installazione` (per l'installazione), rispondono col collegamento, e con
 ogni billing account collegato danno sempre la stessa risposta. I loro livelli successivi (l'azienda di chi
 agisce, poi la predefinita, oppure soltanto la predefinita) riguardano solo l'istante della nascita, prima che
-il collegamento sia scritto, e ripetono la scelta del trigger di nascita. Rispondono anche a un id che non è un
+il collegamento sia scritto, e danno la scelta del trigger di nascita: quella di chi agisce la leggono, come il
+trigger, da `script.fn_get_ba_nuovo_emittente_sr_id`. Rispondono anche a un id che non è un
 billing account, e non sollevano: le chiamano le policy del billing account.
 
 `anagrafiche.fn_get_emittente_fiscale_id` e `anagrafiche.fn_get_emittente_fiscale_pk`, i risolutori per chi
