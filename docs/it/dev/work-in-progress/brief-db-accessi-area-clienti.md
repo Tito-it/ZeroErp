@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
-**Riparte: Tid, col via all'iscrizione da sé (aspetta la proposta sull'emittente del cliente iscritto da sé) o al giro della veste cliente.** Il piano BE/FE dei giri 3 e 4 è chiuso: B1-B4 e B5, il login «per chi» (§5.5.8), con la sua `/verifica`, sono fatti, verdi e committati il 2026-11-28. Il collaudo a video di B5 aspetta la pagina di login del portale. B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
+**Riparte: Tid, con D-IS-1 e D-IS-2 (§5.6: l'azienda e l'utility del cliente iscritto da sé, proposta del 2026-11-28) e il via all'iscrizione da sé; poi il giro della veste cliente.** Il piano BE/FE dei giri 3 e 4 è chiuso: B1-B4 e B5, il login «per chi» (§5.5.8), con la sua `/verifica`, sono fatti, verdi e committati il 2026-11-28. Il collaudo a video di B5 aspetta la pagina di login del portale. B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
 applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10, committato il 2026-11-27).
 ⛔ **Numeri riservati al 3c: `20261127-01` … `-10`**, tutti usati; il giro 3 usa `-43` e `-44`. Il passo 3b è committato e in
 `Tito-dev` (`53420a057`, PR #266).
@@ -30,12 +30,17 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
 | 20 | ~~Tid~~ | ~~Il commit di B1-B4~~: `529e4d05d`, 2026-11-28 | — | — |
 | 15 | ~~team BE/FE~~ | ~~B5: il login «per chi» (D-BE4-1), con la sua doc e i suoi test~~: fatto e verde, 2026-11-28 | §5.5.8 | — |
 | 21 | ~~Tid~~ | ~~Il commit di B5, con la sua `/verifica`~~: 2026-11-28 | §5.5.8 | — |
+| 22 | ~~sessione DB~~ | ~~La proposta sull'azienda e sull'utility del cliente iscritto da sé~~: 2026-11-28 | §5.6 | — |
+| 23 | Tid | D-IS-1, D-IS-2 e il via al giro dell'iscrizione | §5.6.2 | — |
+| 24 | sessione DB | L'analisi e la costruzione del giro dell'iscrizione | §5.6 | 23 |
+| 25 | Tid | Il via al giro della veste cliente unica col ritiro dei rami shop (D-3c-6) | §5.3.6 | 24 |
 
 **Decisioni aperte di Tid:** nessuna per i giri 3 e 4 (D-BE4-1, D-BE4-2 decise il 2026-11-28). Dalla `/verifica` di B5 (2026-11-28): le quattro estrazioni per la regola del 2 autorizzate e fatte lo stesso giorno (§5.5.8, in fondo). D-M9 è decisa come proposto (Tid, 2026-11-28). Per i giri successivi restano D-M6
-([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7) e l'emittente del cliente iscritto da sé
-([sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6).
+([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7) e **D-IS-1, D-IS-2** (§5.6.2: l'azienda e
+l'utility del cliente iscritto da sé, la domanda di
+[sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6).
 ⚠️ ~~Fino al passaggio del BE l'invito si fermava con `42501` dopo la mail~~: chiuso dal 3c-2 (§5.3.10).
-**Da committare:** niente. B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
+**Da committare:** la proposta del §5.6 e la testata (2026-11-28, solo doc). B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
 
 ## 0. Il piano da percorrere
 
@@ -99,8 +104,13 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
   - [x] Giri 3 e 4, lato BE/FE: il censimento e il piano unico (§5.5.7) — 2026-11-28
   - [x] Giri 3 e 4, lato BE/FE: D-BE4-1, D-BE4-2 (Tid: come proposto) — 2026-11-28
   - [x] Giro 4, BE/FE: B1-B4, B6, B7 (§5.5.7) — 2026-11-28
-  - [ ] Giro 4, BE/FE: B5, il login «per chi» (§5.5.5 punto 2)
-  - [ ] l'iscrizione da sé (aspetta l'emittente); la veste cliente unica col ritiro dei rami shop
+  - [x] Giro 4, BE/FE: B5, il login «per chi» (§5.5.5 punto 2, §5.5.8) — 2026-11-28
+- **Giro dell'iscrizione da sé** (§5.6)
+  - [x] La proposta sull'azienda e sull'utility del cliente iscritto da sé (§5.6) — 2026-11-28
+  - [ ] D-IS-1, D-IS-2 (Tid) e il via al giro
+  - [ ] Analisi del giro: il verbo sopra `fn_crea_cliente`, il token della conferma (D-3c-1), R-2, il freno, la pulizia
+- **Giro della veste cliente unica**, col ritiro dei rami shop (D-3c-6): dopo l'iscrizione
+  - [ ] il via di Tid
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25. **A chi:** Tid; il team BE/FE per il §4.
 > **Origine:** T9 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
@@ -1361,6 +1371,55 @@ E il ritmo di `SceltaVesteRateThrottle` dalle impostazioni, come login e secondo
 `API_SCELTA_VESTE_THROTTLE_RATE` (env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, default `5/5m`), con il presidio di
 `test_request_context` n. 17-18; manuali `api_throttling` (la tabella diceva «fisso nella classe» anche per login e
 secondo passo, che dal 2026-10-13 leggono le impostazioni) e `configurazione-django`. Cataloghi BB e indici rigenerati.
+
+### 5.6 L'iscrizione da sé — l'azienda e l'utility del cliente nuovo (proposta del 2026-11-28)
+
+Il punto aperto in [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 («quale
+emittente riceve il cliente iscritto da sé, quando ce n'è più d'uno») e, scoperto leggendo il verbo, il secondo
+che gli sta attaccato: **con quale utility** nasce il suo billing account. Letto sulla doc auto-generata
+(`fn_crea_cliente`, `fn_crea_billing_account`) e sulla nota
+[_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md), 2026-11-28.
+
+#### 5.6.1 Che cosa dice il modello oggi
+
+- **Il cliente non ha un'azienda: ce l'ha il suo billing account**, sempre, dal collegamento che nasce con lui
+  (`trgfn_billing_account_link_ef`): l'azienda di **chi agisce**, oppure, quando non agisce nessun operatore, il
+  **gestore globale** (`is_default`), uno e uno solo nell'installazione.
+- **Il collegamento si corregge finché il billing account non ha documenti** (la «finestra di correzione»); dal
+  primo documento, anche in bozza, l'azienda è fissata.
+- **Il billing account vive su un'utility, e l'azienda deve gestirla** (`fk_emittenti_fiscali_ba_utility_gestita`,
+  verso `emittenti_fiscali_utilities`: riga accesa = utility gestita).
+- `fn_crea_cliente` vuole o un billing account esistente o una `p_utility_id`: senza utility il cliente non nasce.
+- Nell'iscrizione da sé **non agisce nessun operatore**: agisce la persona, che non ha un'azienda sua.
+
+#### 5.6.2 La proposta
+
+| # | Domanda | Proposta | Perché, sul modello |
+| --- | --- | --- | --- |
+| D-IS-1 | Sotto **quale azienda** nasce il cliente che si iscrive da sé? | **Il gestore globale.** Nessun meccanismo nuovo: è già l'azienda di un billing account che nasce «quando non c'è un operatore che lavora», e l'iscrizione è esattamente quel caso. Se l'azienda è sbagliata, l'operatore la corregge finché il cliente non ha documenti; per la partita IVA, che resta «da completare» (R-3), il momento naturale è la verifica | La persona non conosce le aziende del gruppo e non deve sceglierle: con «una porta sola» (M-3) l'area clienti non è di un'azienda. Scartate: far scegliere l'azienda a chi si iscrive (espone la struttura del gruppo, e la scelta non è sua); un'«azienda dell'area clienti» configurata a parte (un secondo «predefinito» accanto al gestore globale, che dice la stessa cosa) |
+| D-IS-2 | Con **quale utility** nasce il suo billing account? | **Un'utility dichiarata per l'iscrizione da sé**, una per installazione, che il gestore globale deve gestire. Se non è dichiarata, o il gestore globale non la gestisce, l'iscrizione **si ferma con un codice chiaro** e non nasce niente (nessun cliente a metà) | Il billing account non esiste senza utility, e scegliere «la prima utility» sarebbe un comportamento che dipende da un id. Dove si dichiara (un parametro di installazione o un segno sulla riga di `emittenti_fiscali_utilities` del gestore globale) si decide nel giro, non cambia la regola |
+
+**Il cliente già in anagrafica (R-2)** non pone la domanda: si aggancia al soggetto che esiste, e i suoi billing
+account hanno già la loro azienda. Nessun billing account nuovo.
+
+⚠️ **Che cosa cambia nel significato del gestore globale**: oggi la guida lo descrive come l'azienda «di un
+processo notturno, una migrazione». Con D-IS-1 diventa anche l'azienda di chi arriva da fuori. Spostarlo continua
+a decidere solo i clienti che **nasceranno**: è la regola già scritta, non una nuova.
+
+#### 5.6.3 Le guide (`scripts/guide_coinvolte.py`, 2026-11-28)
+
+Sugli oggetti `fn_crea_cliente`, `billing_account`, `emittenti_fiscali`, `emittenti_fiscali_billing_account`,
+`trgfn_emittenti_fiscali_default_guard`: 11 guide e 2 note.
+
+| Guida o nota | Esito |
+| --- | --- |
+| `_emittente-del-billing-account` | **coerente**: senza operatore il billing account nasce sul gestore globale, e la finestra di correzione resta |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Il gestore globale» | **indietro, al giro che costruisce**: va aggiunta l'iscrizione da sé fra i casi in cui nasce un cliente sul gestore globale |
+| `generazione-cliente`, `gestione-delle-istanze-utility` | coerenti: l'iscrizione passa da `fn_crea_cliente`, con l'istanza fittizia generata in trasparenza |
+| `architettura-multi-face-auth` §8.2 | **indietro, già dichiarata** (§3.6 di sviluppo-multi-face): si riscrive col giro dell'iscrizione |
+| `soggetti-e-ruoli-anagrafici`, `automazione-db`, `configurazione-e-gestione-parametri`, `contratto-guc-app`, `gestione-commesse`, `iva-risolutore-di-riga`, `pgtap-come-si-scrive-un-test`, `_chiave-unica-cliente` | coerenti: nominano gli stessi oggetti con regole che la proposta non tocca |
+
+Nessun cambio di modello: D-IS-1 usa una regola esistente, D-IS-2 aggiunge un dato che oggi manca.
 
 ### Giri 3-6 — Il modello dell'area clienti
 
