@@ -1252,6 +1252,32 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
 
 **Le tre decisioni aperte**, con la proposta (⚠️ decise il 2026-11-23: §17.1):
 
+  ⚠️ **T12 prende anche Q-DB-1 e D-U-14** di
+  [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
+  Un'azienda che gestisce utility non si spegne, e il rifiuto `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dà un rimedio
+  sbagliato («spegnere le righe»): la riga non si spegne, ha un `attivo` fisso a `true`. D-U-14 propone di togliere
+  quella colonna, così il rifiuto diventa `…_CHILDREN_EXIST`, il cui rimedio è «togliere le righe».
+  ⭐ **La proposta di Tid (2026-11-28): un'azienda che ha lavorato non si spegne, si ritira con una data**, come
+  le voci di catalogo con `obsoleto_dal` (guida [uso-di-obsoleto](../../guide/uso-di-obsoleto.md)). Da quella data
+  non nasce niente di nuovo, e quello che c'è resta valido, congelato a quella data. Completa la regola di sopra, non
+  la revoca. Con qualcosa associato non si spegne. `attivo` resta per l'azienda vuota creata per errore. Fatti
+  (catalogo dello scratch, 2026-11-28):
+  * il block generico risponde già `E_ATTIVO_BLOCK_SI_RITIRA` («si ritira con una data») quando il padre ha
+    `obsoleto_dal`: su `emittenti_fiscali` basta la colonna, senza codice nuovo;
+  * già oggi un'azienda con anche un solo billing account non si spegne: il collegamento del BA non ha `attivo`, e
+    il block conta ogni sua riga. Lo spegnimento funziona solo su un'azienda vuota;
+  * il confronto con la data operativa ha un BB, `script.fn_e_obsoleto`. Il rifiuto del nuovo su una voce ritirata
+    è `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, ma è agganciato per relazione: va montato dove serve.
+
+  Le domande per Tid, prima di costruire:
+  * **D-T12-1 — che cosa si ferma dalla data**: i clienti nuovi, i billing account, le utility, i preventivi; e i
+    documenti nuovi sui clienti che ci sono già?
+  * **D-T12-2 — che cosa continua**: incassi delle fatture emesse, note di credito, chiusura dei DDT aperti,
+    fatturazione dell'ultimo periodo dei contratti in corso, i job e le distinte.
+  * **D-T12-3 — `attivo` dell'azienda**: resta per la sola azienda vuota (proposta), o si ritira anche lui.
+  * **D-U-14** (sopra): la colonna `attivo` della riga delle utility si toglie (proposta).
+  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (il block
+  e la validità delle figlie, lo stesso trigger).
 | # | Domanda | Proposta |
 | --- | --- | --- |
 | S4 | Lo stesso codice fiscale su due soggetti con partite IVA diverse è ammesso? | Il difetto c'è comunque: il pre-controllo dei due verbi e l'indice unico dicono due regole diverse. Tid sceglie la regola; il giro T5 porta la seconda sede sulla prima |

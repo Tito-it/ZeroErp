@@ -159,6 +159,7 @@ search:
 - [fn_get_ba_emittente_sr_id](funzioni/fn_get_ba_emittente_sr_id.md) — Risponde a una domanda sola, e la mette per la prima volta in forma di **nome** invece che di sì/no:
 - [fn_get_ba_emittente_sr_id_installazione](funzioni/fn_get_ba_emittente_sr_id_installazione.md) — Risponde a: **di quale azienda è questo billing account, per l'installazione?**
 - [fn_get_ba_id_da_coppia](funzioni/fn_get_ba_id_da_coppia.md) — (nata il 2026-10-21, `20261021-24`)
+- [fn_get_ba_nuovo_emittente_sr_id](funzioni/fn_get_ba_nuovo_emittente_sr_id.md) — Risponde a una domanda:
 - [fn_get_catasto_source_by_istanza](funzioni/fn_get_catasto_source_by_istanza.md) — La funzione **`script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id)`** recupera il record catastale **"sorgente"** da utilizzare come base per una **clonazione** in caso di **subentro**.
 - [fn_get_cliente_testata_documento](funzioni/fn_get_cliente_testata_documento.md)
 - [fn_get_contabile_stato_origine](funzioni/fn_get_contabile_stato_origine.md) — Risponde lo **stato** e l'**origine** di una distinta contabile, letti fuori dalla row security. È il building block dei guard delle righe contabili, che devono giudicare la distinta anche quando chi scrive la riga non la vede.

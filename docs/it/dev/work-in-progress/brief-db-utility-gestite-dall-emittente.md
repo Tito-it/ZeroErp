@@ -1,10 +1,13 @@
 # Brief DB — Le utility gestite da ciascun emittente: serve un elenco per azienda?
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28 (pomeriggio)
+## ⏭️ Chi riparte — aggiornato al 2026-11-28 (sera)
 
-**Ripartono: Tid**, con D-BE-1 (§11.3), **e il team DB**, con Q-DB-1 … Q-DB-4 (§11.2, §11.5, §11.6). Il lato BE/FE
-di §10 è fatto e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276): torna in
-gioco solo quando arrivano le risposte (§11.7). Alla fine, l'archiviazione. Le decisioni sono in §6 (D-U-0 … D-U-13).
+**Riparte: il team BE/FE**, con §12.5 (l'utility del DDT senza cliente) e §12.8 (la proiezione `override_attivo`,
+gli smoke di Q-DB-4), **e Tid**, con D-BE-1. Il giro U5 è applicato su dbdev, coi pgTAP verdi e la doc
+auto-generata rigenerata (2026-11-28). Poi l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è passata a T12 di
+[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato BE/FE di §10 è fatto
+e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Torna in gioco con §12.5 e
+con i seguiti di U5. Alla fine, l'archiviazione. Le decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
 ⚠️ Il resto di questo paragrafo è del 2026-11-27. L'analisi è fatta (§4), e Tid ha
 deciso il 2026-11-27: **sì, l'elenco per azienda serve, e sta nella stessa tabella** `emittenti_fiscali_utilities`
 (la riga accesa = l'utility è attiva per l'azienda; i parametri restano facoltativi). È un **cambio di modello**:
@@ -29,13 +32,18 @@ revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla deci
 | 4 | ✅ sessione DB | Le pagine marcate ⚠️ riscritte nei giri U2 … U4; restano al BE `configurazione-liste` §11.1 e le due pagine `manual/` del BE | §7, §10 R-5 | — |
 | 5 | ✅ team BE/FE | La richiesta: censimento dei lettori, tendina e drawer sul BB, traduzione dei vincoli | §10, esito §11 | — |
 | 5-bis | ✅ team BE/FE | R-1 … R-3, R-5 fatti; R-4 sul drawer e sul pannello della matrice; D-BE-2. Committati e pushati (`4a868905e`, `503480ffd`, PR #276, 2026-11-28) | §11 | — |
-| 5-ter | team DB | Q-DB-1 (spegnimento dell'azienda), Q-DB-2 (`override_attivo`), Q-DB-3 (DDT e resi senza BA), Q-DB-4 (builder `fn_pgtap_crea_cliente_ba`). Al 2026-11-28 nessuna risposta su `origin/dev/db-tid` | §11.2, §11.5, §11.6 | — |
-| 5-quater | Tid | D-BE-1: la voce di mappa condivisa per le FK `*_utility_gestita` lato figli (regola del 2), e se sì il codice | §11.3 | — |
-| 5-quinquies | team BE/FE | I seguiti delle risposte: R-4 lato figli, `override_attivo`, le FK di DDT e resi, il messaggio dello spegnimento | §11.7 | 5-ter, 5-quater |
-| 6 | sessione DB | Archiviazione | — | 5-ter, 5-quater, 5-quinquies |
+| 5-ter | ✅ sessione DB | La verifica critica di Q-DB-1 … Q-DB-4 sul catalogo (2026-11-28): Q-DB-3 chiusa senza lavoro DB; D-U-14 … D-U-16 da decidere; il parere su D-BE-1 | §12 | — |
+| 5-quater | ✅ Tid | D-U-15 (a), Q-DB-4 si corregge (D-U-16 a), Q-DB-3 chiusa, Q-DB-1 e D-U-14 a T12 (2026-11-28) | §12.0 | — |
+| 5-quinquies | ✅ sessione DB | Il giro U5 scritto e provato sullo scratch: `override_attivo` spenta nella lista 86, il BB «l'azienda di un BA nuovo» e il builder corretto (2026-11-28) | §8-bis U5 | — |
+| 5-quinquies-bis | ✅ Tid | L'apply di U5, i pgTAP verdi, la doc auto-generata rigenerata (2026-11-28) | §8-bis U5 | — |
+| 5-sexies | Tid | D-BE-1 (il codice `E_UTILITY_NON_GESTITA`); se sì, il codice entra in U5 | §11.3, §12.6 | — |
+| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente) e §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4); R-4 lato figli se D-BE-1 è sì | §12.5, §12.8, §11.7 | — |
+| 6 | sessione DB | Archiviazione (e, se D-BE-1 è sì, prima il codice a catalogo) | — | 5-sexies, 5-septies |
 
-**Decisioni aperte di Tid:** D-BE-1 (§11.3).
-**Da committare:** niente; tutto pushato (2026-11-28).
+**Decisioni aperte di Tid:** D-BE-1 (§11.3, il parere del DB in §12.6). Q-DB-1 e D-U-14 sono ora in T12.
+**Da committare** (2026-11-28, sessione DB): il giro U5 (quattro changeSet, la cella del CSV, il pgTAP nuovo, cinque
+pagine di doc e la guida `emittenti-fiscali`), la doc auto-generata rigenerata, §12 e la testata di questo brief,
+la voce T12 di `brief-db-revisione-anagrafiche`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid, team DB e (§10) team BE/FE.
 > **Brief vicini verificati:**
@@ -329,7 +337,9 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         funzione la scrivono; nessun pgTAP la spegne o ne sposta la chiave
   * [x] `00_schema/anagrafiche/20261127-34`: decimali e metodo nullable; `chk_emittenti_fiscali_utilities_attivo`
         (`attivo IS TRUE`); COMMENT della tabella e delle tre colonne. `attivo` resta: porta l'automazione ATTIVO
-        nei due versi (D-U-13)
+        nei due versi (D-U-13).
+        ⚠️ **Premessa smentita il 2026-11-28 (§12.1)**: l'automazione monta block e require sull'`attivo` del
+        padre, non su quello della figlia. Se togliere la colonna lo decide Tid (D-U-14)
   * [x] Lucchetto su `emittente_soggetto_ruolo_id` e `utility_id` (`automation_lock_columns.csv`,
         `E_CODICE_NON_MODIFICABILE`)
   * [x] `20_code/anagrafiche/20261127-35`: `fn_parametri_importo_utility`, `personalizzata` = almeno un parametro
@@ -448,6 +458,46 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         D-U-13), poi la spegne. Censimento su tutto `db/pgtap/`: l'unico altro file che spegne un'azienda,
         `vendite/test-registri-per-emittente-v1`, si aspetta il rifiuto. Sullo scratch: 25/25 (2026-11-28)
   * [ ] La corsa di Tid su dbdev
+* **U5 — le risposte alle domande del BE** (§12.0, 2026-11-28)
+  * [x] D-U-15 (2026-11-28): la riga 965 di `ui/lista_colonna.csv` spenta (`attivo` da `t` a `f`, una cella),
+        come le altre colonne ritirate delle liste: la riga del preset (`86,965`) resta, come per loro. Nessun
+        changeSet: il mirror rilegge il CSV, e `attivo` è una colonna dell'installazione che il software scrive
+        finché la riga è intatta (§11.7). Provato sullo scratch da migratore: lo spegnimento passa, senza blocchi
+        (`ui.lista_colonna` non ha il block ATTIVO). ⚠️ Su una installazione che ha personalizzato la riga la
+        colonna resta accesa, ed è giusto così: la riga è sua
+  * [x] D-U-16 (2026-11-28): `20_code/script/20261128-01`, `script.fn_get_ba_nuovo_emittente_sr_id(text)`,
+        BEGIN ATOMIC, STABLE, INVOKER. Lo leggono `20_code/anagrafiche/20261128-02`
+        (`trgfn_billing_account_link_ef`, passi 1 e 2) e `20_code/script/20261128-03`
+        (`fn_get_ba_emittente_sr_id`, livelli 2 e 3; resta sql a stringa, STABLE, COST 5000). La guardia di sessione
+        era `IS NOT NULL` in una e `> 0` nell'altra: si equivalgono, perché `fn_utente_di_sessione` risponde NULL o
+        un id positivo. Fuori dal perimetro, perché è un'altra regola: `fn_get_emittente_fiscale_id` (senza BA, la
+        sola predefinita) e `fn_get_ba_emittente_sr_id_installazione` (collegamento, poi predefinita)
+  * [x] La prova del piano (2026-11-28, fatto datato): su dbdev, come `zeroerp_app` con un operatore, 42 billing
+        account visibili; il corpo nuovo in `pg_temp` contro il vivo, `EXCEPT ALL` a zero nei due versi (BA veri,
+        id inesistenti, NULL); il piano della policy di `billing_account` identico (la funzione resta una chiamata
+        nel filtro); tempi uguali (6-7 ms sui 42 BA, collegati e non)
+  * [x] `20_code/dbops/20261128-04`: `dbops.fn_pgtap_crea_cliente_ba`, senza utility la prima gestita, in ordine
+        di catalogo, dall'azienda del BA per il ruolo CL (`fn_utilities_emittente`); errore esplicito senza utility
+        gestite o senza aziende; COMMENT
+  * [x] pgTAP nuovo `dbops/test-fn-pgtap-crea-cliente-ba-utility-gestita-v1` (8): il BB e le sue due sedi,
+        l'azienda che gestisce una sola utility, diversa dalla prima a catalogo, col terzo parametro e con l'azienda
+        di chi agisce, l'azienda senza utility, l'utility passata e non gestita
+  * [x] Prova sullo scratch (2026-11-28), i quattro changeSet in testa a 59 pgTAP (chi nomina il trigger z90, la
+        risoluzione del BA, i risolutori dell'emittente, i builder dei clienti e le utility gestite): il nuovo 0 → 8
+        ok, 56 verdi e invariati. Due rossi c'erano già e restano identici con e senza il giro:
+        `test-rls-billing-account-returning-secondo-emittente` (1) e `test-snapshot-indirizzi-fattura-v1` (1). Non
+        provabile in transazione `vendite/test-documenti-numerazione-trasloco-v1` (non comincia con `BEGIN`).
+        ⚠️ Il builder lo usano 233 pgTAP: su un'azienda che gestisce tutto la scelta non cambia, e la suite intera
+        la lancia Tid dopo l'apply. Guardrail dei changeSet e dei pgTAP verdi
+  * [x] Doc (2026-11-28): le pagine `manual/` del BB (nuova), del trigger z90, della risoluzione e del builder;
+        `pgtap-come-si-scrive-un-test` (la tabella dei builder); `_emittente-del-billing-account.md` e il «Vedi
+        anche» di `emittenti-fiscali` (la sede della regola). Coerenti, perché il comportamento non cambia:
+        `generazione-cliente`, `soggetti-e-ruoli-anagrafici`, `architettura-permessi-e-autorizzazioni`
+  * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-28). Verificato su dbdev: i quattro
+        changeSet nel `databasechangelog`, la colonna 965 spenta, il BB presente. B-7 non serve: U5 non porta codici
+        nuovi né cambia una condizione di rifiuto
+  * [ ] Se D-BE-1 è sì: `E_UTILITY_NON_GESTITA` a catalogo (§12.6)
+  * [x] La richiesta al BE/FE, dopo l'apply: §12.8, da girare (2026-11-28)
 * [ ] Archiviazione
 
 ## 9. Verifica critica della sessione DB (2026-11-27)
@@ -671,7 +721,6 @@ mappa, con il campo dove c'è.
   `FK_CLIENTE_DIVERSO_DA_BA`, e chiede un codice a catalogo (`E_UTILITY_NON_GESTITA`, lavoro DB). Da decidere se
   farlo e con quale codice.
 
-
 ### 11.4 La verifica critica del lavoro BE/FE (2026-11-28, `/verifica`)
 
 * **Corretto.** I parametri d'importo arrivavano grezzi al DB, in POST e in PATCH: un valore non numerico usciva col
@@ -763,8 +812,168 @@ che gestiscono l'utility del preventivo di casa, e non più come «il primo atti
 | --- | --- |
 | D-BE-1 «sì» (Tid), poi il codice a catalogo (team DB) | Il BB `FK_UTILITY_NON_GESTITA` e la sua voce nei service dei figli: creazione cliente, cambio d'azienda del BA, listini, listini per categoria, commesse, fatture, registri, lotti. Chiude R-4 |
 | Q-DB-2 | La proiezione `override_attivo` esce dal repository della matrice, nello stesso giro del seed |
-| Q-DB-3 «sì» | `fk_ddt_utility_gestita` e `fk_resi_utility_gestita` entrano in `_UTILITY_FK_CONSTRAINTS` (lato padre) e, lato figli, nella decisione D-BE-1 |
+| ⚠️ Q-DB-3 «sì», caduta il 2026-11-28 (§12.3: il modello la esclude già) | `fk_ddt_utility_gestita` e `fk_resi_utility_gestita` entrano in `_UTILITY_FK_CONSTRAINTS` (lato padre) e, lato figli, nella decisione D-BE-1 |
 | Q-DB-1 | Il rifiuto dello spegnimento di un'azienda che gestisce utility, reso nel drawer dell'azienda col rimedio giusto (cancellare le righe) |
 | Q-DB-4 | Niente: i due smoke tornano verdi senza modifiche (§11.6) |
 
 Se D-BE-1 è «no», R-4 lato figli resta sul ripiego generico e il limite si scrive in §11.3 prima dell'archiviazione.
+
+## 12. Verifica critica delle domande Q-DB-1 … Q-DB-4 (sessione DB, 2026-11-28)
+
+> **Da:** sessione DB (`dev/db-tid`). **A:** Tid e, per §12.5, team BE/FE. Fatta sul catalogo dello scratch
+> (`pg_get_functiondef`, `pg_trigger`, `pg_constraint`, 2026-11-28) e sui seed di `80_data`. Nessun codice
+> scritto: le proposte aspettano il via (D-U-14 … D-U-16).
+
+### 12.0 Le decisioni di Tid (2026-11-28)
+
+* **Q-DB-1 e D-U-14 passano a T12**, lo spegnimento dell'emittente, in
+  [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, insieme alla proposta di Tid: un'azienda
+  che ha lavorato non si spegne, si ritira con una data (`obsoleto_dal`). Qui restano come storia (§12.1).
+* **D-U-15 — (a)**: `override_attivo` si ritira dalla lista 86 (§12.2).
+* **Q-DB-3**: chiusa senza risposta da costruire (§12.3); resta la verifica al BE di §12.5.
+* **Q-DB-4**: il builder si corregge (§12.4). La forma è la (a) di D-U-16: la regola dell'azienda di un BA nuovo si
+  estrae in un BB, perché il builder sarebbe la terza copia (regola del 2, `.codex/AGENTS.md`).
+* **D-BE-1**: ancora aperta (§11.3, il parere del DB in §12.6).
+
+### 12.1 Q-DB-1 — la causa è la colonna, non il codice
+
+> ⚠️ **Passata a T12** il 2026-11-28 (§12.0): si decide lì, con la data di ritiro dell'azienda.
+
+Il BE ha ragione sul sintomo: lo spegnimento di un'azienda con righe risponde `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`, il
+cui rimedio a catalogo è «disattivare le righe collegate», e la riga non si spegne. La causa sta un passo prima.
+`dbops.fn_trigger_figlie_presenti` sceglie il codice guardando **se la figlia ha una colonna `attivo`**, e
+`emittenti_fiscali_utilities` ce l'ha, fissa a `true` (`chk_emittenti_fiscali_utilities_attivo`). È una colonna di
+stato che non porta uno stato. Con D-U-11 la riga non ha uno stato suo, e la colonna lo dice ancora.
+
+⚠️ **Una premessa di U2 che il catalogo smentisce.** U2 ha tenuto la colonna perché «porta l'automazione ATTIVO nei
+due versi». Non è così: `fn_run_automations_attivo` monta il block e il require sull'`attivo` del **padre**.
+L'`attivo` della figlia serve solo a filtrare: per il block contano le figlie accese, per il require una figlia spenta
+non chiede niente. Senza la colonna il block conta **ogni** riga e risponde `E_ATTIVO_BLOCK_CHILDREN_EXIST`, che ha
+il rimedio giusto («togliere le righe collegate»). Il require resta e vale per ogni riga: niente nasce sotto
+un'azienda spenta. D-U-11 lasciava aperte tutte e due le forme («`attivo` resta fisso a `true` (un `CHECK`) o si
+toglie»). U2 ne ha scelta una senza che Tid la decidesse, e su una ragione che non regge.
+
+* **D-U-14 — la colonna `attivo` della riga.** (a) Si toglie, col suo `CHECK`. Il blocco di D-U-13 resta identico
+  e cambia solo il codice, che passa a `…_CHILDREN_EXIST` col rimedio vero. (b) Resta, e il guard generico impara a
+  riconoscere una colonna `attivo` «finta»: è una regola nuova nel BB di tutti, per un caso solo. (c) Un codice
+  dedicato: copia il blocco per una figlia sola. **Proposta (a)**: una verità, una sede (la ragione di D-U-11).
+* Per costruirla: il require generato è `AFTER INSERT OR UPDATE OF attivo, emittente_soggetto_ruolo_id`, quindi
+  dipende dalla colonna. Servono un `DROP TRIGGER IF EXISTS` (lecito, §11.5), poi il `DROP COLUMN`. Il trigger lo
+  rimonta `ci_apply` senza la colonna. Su dbdev il require manca fino alla corsa notturna. Lettori lato DB della
+  colonna (`pg_depend`, 2026-11-28): solo il require, il default, il `CHECK` e il `NOT NULL`; nessuna funzione e
+  nessuna vista. Il BE la tiene già fuori dal contratto (§11.1 R-3), ma va tolta dalle sue proiezioni.
+* **La figlia come bersaglio** (seconda metà di Q-DB-1). È un tema del guard generico, montato su tutte le coppie
+  padre e figlia: automazione-db §«I rifiuti, e a chi parlano» oggi mette il bersaglio solo sul require (il padre
+  spento). Non è un tema di questo brief. Per il drawer dell'azienda basta `…_CHILDREN_EXIST`, perché il BE sa già
+  se l'azienda ha righe (le legge da `fn_utilities_emittente`). Se serve per tutti i block, lo decide Tid come tema a
+  parte.
+
+### 12.2 Q-DB-2 — `override_attivo` si ritira: confermato
+
+La colonna non è del DB: la lista 86 (`config.utilities_tipi_ruolo_usage`, sorgente `VISTA`) la legge dalla
+proiezione del BE. Lato DB ci sono la riga 965 di `ui/lista_colonna.csv` e la riga `86,965` di
+`ui/lista_preset_colonna.csv`. Con D-U-11 è sempre vera. Si ritirano tutte e due. Sono seed di primo impianto per
+riga, quindi la forma del ritiro (§11.2 «Ritirare una riga che ha figlie», §11.7) si sceglie nel giro.
+
+* **D-U-15 — la colonna della lista.** (a) Si ritira. (b) Al suo posto «Parametri personalizzati»
+  (`personalizzata` del BB). **Proposta (a)**: la lista dice chi usa una riga della matrice, cioè chi gestisce
+  l'utility. I parametri li mostra il drawer dell'azienda.
+
+### 12.3 Q-DB-3 — DDT e resi: la coppia è già chiusa, nessuna FK nuova
+
+Il caso descritto in §11.5, un'utility su un DDT senza billing account, **il modello non lo ammette**:
+`chk_ddt_ba_utility_insieme` e `chk_resi_ba_utility_insieme` (`CHECK ((billing_account_id IS NULL) = (utility_id IS
+NULL))`) legano l'utility al BA. Con il BA la catena è intera:
+
+1. `fk_ddt_ba_cliente` e `fk_resi_ba_cliente` danno al documento l'utility del suo BA;
+2. `trgfn_doc_guard_emittente_ba` (`E_DOC_EMITTENTE_BA_INCOERENTE`) dà al documento l'azienda del suo BA;
+3. `fk_emittenti_fiscali_ba_utility_gestita` garantisce che l'azienda del BA gestisca quell'utility.
+
+La guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) («gli altri documenti di vendita prendono l'utility
+dal loro billing account») è **coerente**, e lo è anche [gestione-ddt](../../guide/gestione-ddt.md): utility
+facoltativa, ma copia di ciò che dice il BA. Niente da costruire lato DB. La richiesta al BE è in §12.5.
+
+### 12.4 Q-DB-4 — il difetto del builder è confermato, e porta una terza copia
+
+`dbops.fn_pgtap_crea_cliente_ba` senza utility prende la prima a catalogo
+(`SELECT u.id FROM config.utilities u ORDER BY u.id LIMIT 1`): su un'azienda che non la gestisce la chiusura dei
+vincoli la rifiuta. Il difetto è vero: il builder dichiara facoltativi sia l'utility sia l'azienda.
+
+Prima di creare il BA il builder deve sapere a quale azienda sarà legato, perché l'utility del BA non cambia più.
+Oggi la regola «l'azienda di un BA nuovo» (chi agisce, altrimenti la predefinita) è scritta **due volte**:
+
+* nei passi 1 e 2 di `anagrafiche.trgfn_billing_account_link_ef`, il trigger z90 che scrive il legame;
+* nei rami 2 e 3 di `script.fn_get_ba_emittente_sr_id`, la «riserva» per il BA non ancora collegato. Il suo
+  commento dice «con la STESSA funzione che usa lui», ma è la stessa solo per `fn_resolve_emittente_for_user`. Il
+  ripiego sulla predefinita è ricopiato, e la guardia di sessione è scritta in due modi: `IF v_user_id IS NOT NULL`
+  nel trigger, `auth_user_id > 0` nella funzione.
+
+Il builder sarebbe la terza copia, quindi per la regola del 2 la regola si estrae.
+
+* **D-U-16 — l'azienda di un BA nuovo.** (a) Un BB in `script` («l'azienda a cui nasce legato un BA», senza
+  argomenti) letto dal trigger z90, dalla funzione di risoluzione e dal builder. Le due copie si ritirano nello
+  stesso giro, e la guardia di sessione si scrive una volta sola. (b) Il builder ricopia la regola: è la terza
+  copia. **Proposta (a)**. Da provare nel giro: `fn_get_ba_emittente_sr_id` è `STABLE COST 5000` e sta nel percorso
+  di lettura. Passarla da sottoquery a chiamata non deve cambiarne il piano (guida
+  [database-che-resta-veloce](../../guide/database-che-resta-veloce.md)).
+* Il builder, con il BB: azienda = `COALESCE(p_emittente_soggetto_ruolo_id, BB)`; utility = la prima **gestita**
+  da quell'azienda secondo `anagrafiche.fn_utilities_emittente`, sempre in ordine di catalogo. Su un'azienda che
+  gestisce tutto il risultato non cambia, e i pgTAP di oggi restano verdi. Un'azienda che non gestisce niente dà un
+  errore esplicito, come oggi «nessuna utility a catalogo». Con `p_utility_id` passato non cambia niente (punti 1
+  … 4 di §11.6).
+* Guida indietro nel giro: [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md), la riga
+  della tabella dei builder (l'utility di default). La nota `_emittente-del-billing-account.md` nomina le due sedi
+  della regola: si aggiorna se nasce il BB.
+
+### 12.5 Richiesta al team BE/FE (nasce da §12.3)
+
+* Il form del DDT usa l'utility come **filtro** degli articoli anche senza cliente (§11.5). Va verificato che, senza
+  billing account, l'utility non arrivi alla scrittura: il database la rifiuta con `23514` su
+  `chk_ddt_ba_utility_insieme`, e su un reso con `chk_resi_ba_utility_insieme`. Se arriva, il difetto è del form.
+  Se il caso è già coperto, basta dirlo.
+* In §11.7 la riga «Q-DB-3 sì» cade: `fk_ddt_utility_gestita` e `fk_resi_utility_gestita` non nascono.
+
+### 12.6 D-BE-1, la lettura del team DB
+
+La decisione resta di Tid (§11.3). Il parere del team DB è **sì**. Il codice `E_UTILITY_NON_GESTITA` va a catalogo
+(`DATO_ERRATO`, campo `utility_id`) e lo solleva solo la traduzione del BE, mentre la FK resta il giudice. Un trigger
+DB che lo sollevasse prima della FK ricopierebbe la FK, che D-U-12 ha scelto proprio per non avere codice. Il
+precedente citato dal BE, `E_DOC_CLIENTE_DIVERSO_DA_BA`, è diverso: lo solleva un BB DB, e la FK composta è la rete
+sotto. Nel giro si verifica che i presidi del catalogo (`dbops.vw_codici_errore_da_dichiarare` e vicini) ammettano
+un codice che il DB non solleva.
+
+### 12.7 Le guide
+
+`scripts/guide_coinvolte.py --oggetti` sugli oggetti di §12.1 … §12.4 (2026-11-28):
+
+| Guida o nota | Esito |
+| --- | --- |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) | coerente: «si spegne solo dopo aver cancellato le loro righe» è già il rimedio di `…_CHILDREN_EXIST` (D-U-14) |
+| [automazione-db](../../guide/automazione-db.md) | coerente: il block conta ogni riga di una figlia senza `attivo`; il bersaglio solo sul require |
+| [gestione-ddt](../../guide/gestione-ddt.md) | coerente con §12.3 |
+| [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | guida indietro nel giro di D-U-16 |
+| `dbzero/anagrafiche/_emittente-del-billing-account.md` | guida indietro nel giro di D-U-16, se nasce il BB |
+| [generazione-cliente](../../guide/generazione-cliente.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) | coerenti: nominano il legame e la tabella per altro |
+| `database-che-resta-veloce`, `fatturazione`, `gestione-conti-bancari`, `risorse-umane-e-accessi`, `statistiche-del-planner`, `storicizzazione-tabelle` | coerenti: nominano `vendite.ddt` o il block per altro |
+
+Nessun orfano.
+
+### 12.8 La richiesta al team BE/FE dopo U5 (2026-11-28)
+
+> **Da:** sessione DB (`dev/db-tid`). **A:** team BE/FE. **Quando:** all'arrivo del giro U5 (`/arrivi-db`), dopo
+> l'apply di Tid.
+
+* **Q-DB-2, fatto lato DB.** La colonna `override_attivo` della lista 86 (`config.utilities_tipi_ruolo_usage`) è
+  spenta nel seed (`ui.lista_colonna` id 965, `attivo = false`), e la lista non la mostra più. Resta al BE la sua
+  proiezione nel repository della matrice (§11.7): si ritira nello stesso giro. Censisci anche gli altri lettori
+  di `override_attivo` in `backend/` e `frontend/` (le chiavi i18n
+  `amministrazione.matrice_utilities_ruoli.usage_col_override_attivo`, la pagina
+  `docs/it/backend/config/manual/api_utilities_tipi_ruolo.md`).
+* **Q-DB-4, fatto lato DB.** `dbops.fn_pgtap_crea_cliente_ba` senza utility sceglie la prima che l'azienda del BA
+  gestisce. Ricaduta: nessuna. I due smoke di §11.6 (`smoke-indirizzi-documento-catena.py`,
+  `smoke-pratica-doc-sorgente-cross-emittente.py`) vanno rilanciati su dbdev dopo l'apply e devono tornare verdi
+  senza modifiche.
+* **Q-DB-3, nessun lavoro DB** (§12.3): resta la verifica di §12.5 sul form del DDT.
+* Nessun contratto cambia: la regola dell'azienda di un BA nuovo ha ora una sede sola,
+  `script.fn_get_ba_nuovo_emittente_sr_id`, e il comportamento è lo stesso. Il BE non la ricopia: se gli serve
+  sapere a quale azienda nascerà un cliente, la legge da lì.
