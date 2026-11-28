@@ -1,14 +1,15 @@
 # Brief DB — Le utility gestite da ciascun emittente: serve un elenco per azienda?
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28 (sera)
+## ⏭️ Chi riparte — aggiornato al 2026-11-28 (notte)
 
-**Riparte: Tid**, con il migrate delle due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA` in
-`config/codici_errore.csv` e `config/messaggi_errore.csv`, 2026-11-28, §12.6). **Poi il team BE/FE**, con §12.5,
-§12.8 e §12.9. Il giro U5 è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Alla
-fine l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è passata a T12 di
-[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato BE/FE di §10 è fatto
-e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Torna in gioco con §12.5 e
-con i seguiti di U5. Alla fine, l'archiviazione. Le decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
+**Riparte: il team BE/FE**, con §12.5, §12.8 e §12.9. Le due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA`)
+sono migrate su dbdev (verificato dalla sessione DB sul catalogo, 2026-11-28) e committate (`304d76a12`). Il giro U5
+è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Sul ramo del BE, al
+2026-11-28, i seguiti non sono ancora partiti: `override_attivo` è ancora proiettata nel repository della matrice e
+nel drawer. Alla fine l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è
+passata a T12 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato
+BE/FE di §10 è fatto e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Le
+decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
 ⚠️ Il resto di questo paragrafo è del 2026-11-27. L'analisi è fatta (§4), e Tid ha
 deciso il 2026-11-27: **sì, l'elenco per azienda serve, e sta nella stessa tabella** `emittenti_fiscali_utilities`
 (la riga accesa = l'utility è attiva per l'azienda; i parametri restano facoltativi). È un **cambio di modello**:
@@ -38,13 +39,13 @@ revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla deci
 | 5-quinquies | ✅ sessione DB | Il giro U5 scritto e provato sullo scratch: `override_attivo` spenta nella lista 86, il BB «l'azienda di un BA nuovo» e il builder corretto (2026-11-28) | §8-bis U5 | — |
 | 5-quinquies-bis | ✅ Tid | L'apply di U5, i pgTAP verdi, la doc auto-generata rigenerata (2026-11-28) | §8-bis U5 | — |
 | 5-sexies | ✅ Tid | D-BE-1: sì (2026-11-28); il codice a catalogo scritto dalla sessione DB | §11.3, §12.6 | — |
-| 5-sexies-bis | Tid | Il migrate delle due righe di catalogo di `E_UTILITY_NON_GESTITA` | §8-bis U5 | — |
-| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente), §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4), §12.9 (R-4 lato figli col codice nuovo) | §12.5, §12.8, §12.9 | 5-sexies-bis |
-| 6 | sessione DB | Archiviazione | — | 5-sexies-bis, 5-septies |
+| 5-sexies-bis | ✅ Tid | Il migrate delle due righe di catalogo di `E_UTILITY_NON_GESTITA` (2026-11-28) | §8-bis U5 | — |
+| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente), §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4), §12.9 (R-4 lato figli col codice nuovo) | §12.5, §12.8, §12.9 | — |
+| 6 | sessione DB | Archiviazione | — | 5-septies |
 
 **Decisioni aperte di Tid:** nessuna in questo brief. Q-DB-1 e D-U-14 sono ora in T12 di `brief-db-revisione-anagrafiche`.
-**Da committare** (2026-11-28, sessione DB): le due righe di catalogo di D-BE-1, la guida `emittenti-fiscali`,
-§12.9 e la testata di questo brief. Il giro U5 è committato (`20ab9a148`).
+**Da committare** (2026-11-28, sessione DB): questa testata. Il giro U5 (`20ab9a148`) e le righe di catalogo di
+D-BE-1, con la guida `emittenti-fiscali` e §12.9 (`304d76a12`), sono committati.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid, team DB e (§10) team BE/FE.
 > **Brief vicini verificati:**

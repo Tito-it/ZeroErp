@@ -370,8 +370,9 @@ Da decidere ancora (Tid):
 - **D-R3**: il pulsante dal portale accende subito (D-4 del 2026-09-24, analisi accessi archiviata) o manda
   prima l'email di conferma (guida §8.2, S67 di `brief-db-revisione-anagrafiche`)? Con D-R6 a sì, l'email:
   crea un ruolo nuovo.
-- Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno. → proposta (2026-11-28) in
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6, D-IS-1 e D-IS-2.
+- Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno. → ✅ **decisa** (Tid, 2026-11-28):
+  l'azienda viene dall'indirizzo della porta, l'utility fra quelle aperte all'iscrizione;
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.4.
 
 Vincoli già scritti che la costruzione deve rispettare:
 
