@@ -102,6 +102,7 @@ except Exception:
         echo "  [_smoke_cliente] lookup per '${prefisso}': nessun cliente con utility e istanza visibile all'operatore" >&2
         return 0
     fi
+    # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
     read -r BA_ID UTILITY_ID ISTANZA_ID <<< "$terna"
     return 0
 }
@@ -131,6 +132,7 @@ except Exception:
     print('')
 " 2>/dev/null)
     fi
+    # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
     read -r EMITTENTE_ATTIVO_ID EMITTENTE_ATTIVO_SR_ID <<< "$coppia"
     if [[ -z "$EMITTENTE_ATTIVO_ID" ]]; then
         if [[ -n "${EMITTENTE_ID:-}" ]]; then
@@ -185,6 +187,7 @@ except Exception:
     GIRO_LAST_STATUS=$(tail -1 "$tmp")
     GIRO_LAST_BODY=$(sed '$d' "$tmp")
     rm -f "$tmp"
+    # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
     read -r GIRO_BA_ID GIRO_ISTANZA_ID <<< "$(echo "$GIRO_LAST_BODY" | python3 -c "
 import sys, json
 try:

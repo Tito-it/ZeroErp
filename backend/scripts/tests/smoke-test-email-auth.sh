@@ -29,7 +29,7 @@ PASS=0
 FAIL=0
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {

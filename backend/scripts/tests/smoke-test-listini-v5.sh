@@ -72,7 +72,7 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {
@@ -322,6 +322,7 @@ fi
 
 # Scopo: rimette la soglia dell'emittente com'era prima dello smoke.
 #        Idempotente: dal trap di uscita, una volta sola.
+# shellcheck disable=SC2317  # la chiama il trap di uscita, che shellcheck non segue
 smoke_ripristina_soglia() {
     [[ -n "$SOGLIA_TOCCATA" ]] || return 0
     SOGLIA_TOCCATA=""

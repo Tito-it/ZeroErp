@@ -214,7 +214,7 @@ PARSED=$(parse_lista < "$TMPFILE")
 FIRST_ID=$(echo "$PARSED" | sed -n 's/^FIRST_ID=//p')
 EMITTENTI=$(echo "$PARSED" | sed -n 's/^EF=//p')
 N_TOT=$(echo "$EMITTENTI" | grep -cE '[0-9]' || true)
-N_FUORI=$(echo "$EMITTENTI" | grep -vxE "[[:space:]]*$OP_EF[[:space:]]*" | grep -cE '[0-9]' || true)
+N_FUORI=$(echo "$EMITTENTI" | grep -vxE "[[:space:]]*${OP_EF}[[:space:]]*" | grep -cE '[0-9]' || true)
 
 if [[ "$N_TOT" -eq 0 ]]; then
     log_warn "lista vuota o senza campo emittente_fiscale_id. Diagnosi: (a) operatore senza contratti in scope; (b) GUC non propagati (R-GUC) → 0 righe; (c) la lista non espone emittente_fiscale_id."

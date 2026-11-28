@@ -44,7 +44,7 @@ LAST_STATUS=""
 LAST_BODY=""
 TOKEN=""
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 log_step() { echo -e "\n${YELLOW}# $1${NC}"; }
 

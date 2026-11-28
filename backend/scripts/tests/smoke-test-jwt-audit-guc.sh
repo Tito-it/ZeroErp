@@ -37,7 +37,7 @@ FAIL=0
 WARN=0
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE ${TMPFILE}.hdr" EXIT
+trap 'rm -f "$TMPFILE" "${TMPFILE}.hdr"' EXIT
 
 
 json_get() {

@@ -239,11 +239,23 @@ guardato. shellcheck li legge dal sorgente.
 
 ### Il registro
 
-Nato il 2026-11-28 con **97 rilievi in 48 file**, l'arretrato accettato (96 lo stesso giorno, dopo il ritiro delle copie di `log_*`): soprattutto `trap` fra
-virgolette doppie (SC2064, spesso voluto), variabili assegnate e mai usate (SC2034), codice che
-shellcheck crede irraggiungibile (SC2317, funzioni chiamate con un nome calcolato). Le regole del
-cricchetto sono quelle di mypy (sopra): rosso su un rilievo nuovo, su una voce sanata e non tolta,
-su un'uscita illeggibile; la chiave è per nome (`[SCnnnn] messaggio`), mai per riga. Lo stesso BB,
+Nato il 2026-11-28 con **97 rilievi in 48 file**; lo stesso giorno sceso a **31**, che sono
+**solo debito vero**: variabili assegnate e mai lette, due `json_get` mai chiamate, righe di stile
+(backtick, `sed` al posto di `${var//…}`), due virgolette mancanti, due `local x=$(…)`. Si
+sanano quando si tocca il file per altro, e `--aggiorna` toglie la voce.
+
+⭐ **Un falso positivo non sta nel registro: si annota sulla riga**, con il motivo, così chi legge
+il registro trova solo cose da fare e non deve rifare l'analisi:
+`# shellcheck disable=SC2034  # la legge lo smoke che include questa libreria`. La dichiarazione
+vale per il **solo comando che segue**: due assegnazioni separate da `;` vanno su due righe, e
+dentro una stringa su più righe non vale (va prima del comando). Il caso tipico: le variabili che
+le librerie `_smoke_*.sh` impostano per lo smoke, e una funzione chiamata solo dal `trap`. Un
+`trap` si scrive con gli apici singoli (`trap 'rm -f "$TMPFILE"' EXIT`): il nome si legge
+all'uscita, ed è fra virgolette.
+
+Le regole del cricchetto sono quelle di mypy (sopra): rosso su un rilievo nuovo, su una voce sanata
+e non tolta, su un'uscita illeggibile; la chiave è per nome (`[SCnnnn] messaggio`), mai per riga.
+Lo stesso BB,
 `scripts/registro_a_cricchetto.py`, con i suoi test (`scripts/test_cancelli_a_cricchetto.py`).
 
 ### Comandi

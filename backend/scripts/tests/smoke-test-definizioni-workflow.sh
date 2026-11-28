@@ -31,7 +31,7 @@ TS="$(date +%s)"
 SMOKE_FAIL_MOSTRA_CORPO=1
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 PASS=0; FAIL=0; LAST_STATUS=""; LAST_BODY=""
-TMPFILE="$(mktemp)"; trap "rm -f $TMPFILE" EXIT
+TMPFILE="$(mktemp)"; trap 'rm -f "$TMPFILE"' EXIT
 
 
 # Estrae un valore da JSON (stdin) valutando un'espressione Python controllata.
