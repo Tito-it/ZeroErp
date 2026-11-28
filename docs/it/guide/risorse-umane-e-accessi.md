@@ -108,7 +108,7 @@ Campi chiave:
 
 E il ponte tra una persona e un account Django. Non tutte le risorse lo hanno — solo quelle che devono accedere al software.
 
-**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE_PORTALE` verso il portale. Ogni veste e un record a se. L'unicita e per coppia: una sola identita *attiva* per (`auth_user_id`, `ruolo_applicativo`) e una sola per (`soggetto_ruolo_id`, `ruolo_applicativo`) — due indici parziali, non un vincolo unico globale.
+**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE_PORTALE` verso il portale. Ogni veste e un record a se. L'unicita dipende dal tipo, con indici parziali sulle vesti accese e non con un vincolo unico globale: l'`OPERATORE` (e l'`API_CLIENT`) e uno per credenziale e uno per persona; sui portali la regola e una veste accesa per credenziale, soggetto e tipo, quindi un cliente puo avere piu referenti e un referente puo entrare per piu soggetti. Chi ha piu vesti sulla stessa porta sceglie al login per chi entrare, e dalla scheda dell'utente puo entrare per un altro soggetto con una sessione nuova ([Architettura Multi-Face Auth §7.3](/guide/architettura-multi-face-auth#73-login-per-porta)).
 
 Le vesti ammesse (`config.ruolo_applicativo`):
 

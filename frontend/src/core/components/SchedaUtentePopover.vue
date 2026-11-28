@@ -10,6 +10,10 @@
         cambiarla di sua iniziativa non trovava la pagina. Il badge sta nel
         blocco «CHI» della topbar, ed e' la sede naturale.
         Il chiamante apre la scheda con `toggle(event)` (esposto).
+        ⭐ Dal 2026-11-28 (B5 di brief-db-accessi-area-clienti §5.5.8) anche
+        «Entra per un altro soggetto»: chi ha piu' vesti sulla porta della
+        sessione (un referente di piu' clienti) le trova qui, una voce per
+        soggetto. Il cambio e' una sessione nuova: si riparte dal boot.
 -->
 <script setup>
 import { computed, ref } from 'vue'
@@ -20,15 +24,21 @@ import Menu from 'primevue/menu'
 import { useAuthStore } from '../../stores/auth'
 import { useTabsStore } from '../../stores/tabs'
 import { useConfirmAction } from '../composables/useConfirmAction'
+import { useApiHandler } from '../composables/useApiHandler'
 import { MANAGE_ICONS } from '../constants'
 import { menuItemClass } from '../utils/rowActions'
+import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
+import { listVestiDiSessione } from '../api/veste'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
 const tabs = useTabsStore()
 const { confirmAction } = useConfirmAction()
+const { execute } = useApiHandler()
 const popover = ref(null)
+// Le altre vesti della porta della sessione, lette all'apertura della scheda.
+const altreVesti = ref([])
 
 // Stessa palette delle voci del kebab della topbar.
 const VOCE = menuItemClass(undefined, 'app-menu-item-action')
@@ -46,23 +56,51 @@ const ruolo = computed(() =>
 // ⭐ Una sede per le due pagine: fino al 2026-10-03 la conferma stava in
 //    `AppTopbar` per la sola «Sicurezza».
 function apriPaginaAccesso(nomeRotta, titolo) {
+  confermaSeSchedeModificate(titolo, () => router.push({ name: nomeRotta }), (n) =>
+    t('auth.account.uscita_conferma', { pagina: titolo, n })
+  )
+}
+
+// Scopo: un gesto che lascia la pagina (o riparte dal boot): con schede
+//        modificate chiede conferma, contandole; senza, va. ⭐ Una sede per
+//        le pagine dell'accesso e il cambio di soggetto.
+function confermaSeSchedeModificate(titolo, vai, messaggio) {
   popover.value?.hide()
-  const vai = () => router.push({ name: nomeRotta })
   if (!tabs.hasDirtyTabs()) {
     vai()
     return
   }
   confirmAction({
     header: titolo,
-    message: t('auth.account.uscita_conferma', {
-      pagina: titolo,
-      n: tabs.tabs.filter((x) => x.dirty).length,
-    }),
+    message: messaggio(tabs.tabs.filter((x) => x.dirty).length),
     onAccept: vai,
   })
 }
 
+// Scopo: entra per un altro soggetto: una sessione nuova nella sua veste. Il
+//        boot che segue chiude tutte le schede, quindi le modifiche non
+//        salvate si confermano come per le pagine dell'accesso.
+function entraPer(veste) {
+  const titolo = t('auth.account.entra_per_titolo')
+  confermaSeSchedeModificate(
+    titolo,
+    () => execute(() => auth.cambiaVeste(veste.identita_id), {
+      errorMessage: t('auth.account.entra_per_errore'),
+    }),
+    (n) => t('auth.account.entra_per_conferma', { nome: nomeDellaVeste(t, veste), n })
+  )
+}
+
 const azioni = computed(() => [
+  ...altreVesti.value.map((veste) => ({
+    label: t('auth.account.entra_per', {
+      nome: nomeDellaVeste(t, veste),
+      tipo: etichettaRuoloApplicativo(t, te, veste.ruolo_applicativo),
+    }),
+    icon: MANAGE_ICONS.ENTRA_PER_ALTRO_SOGGETTO,
+    class: VOCE,
+    command: () => entraPer(veste),
+  })),
   {
     label: t('auth.change_password'),
     icon: MANAGE_ICONS.CAMBIO_PASSWORD,
@@ -77,8 +115,18 @@ const azioni = computed(() => [
   },
 ])
 
+// Scopo: apre (o chiude) la scheda. All'apertura rilegge le altre vesti: il
+//        dato cambia quando un amministratore accende o spegne un accesso, e
+//        la scheda non resta aperta a lungo. L'operatore ne ha una sola per
+//        credenziale (D-G4-1): per lui la lettura non si fa.
 function toggle(event) {
   popover.value?.toggle(event)
+  if (auth.isOperatoreInterno) return
+  listVestiDiSessione()
+    .then((vesti) => { altreVesti.value = vesti })
+    // Un guasto della lettura toglie le voci, non la scheda: le azioni
+    // sul proprio accesso restano raggiungibili.
+    .catch(() => { altreVesti.value = [] })
 }
 
 defineExpose({ toggle })

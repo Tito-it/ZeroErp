@@ -10,12 +10,13 @@ Implementazione in `apps/core/api/throttling.py`:
 | Classe | Scope | Rate | Chiave | Dove si applica |
 |---|---|---|---|---|
 | `SearchBurstRateThrottle` | `search_burst` | da settings (vedi sotto) | IP | default DRF (`DEFAULT_THROTTLE_CLASSES`), attivo solo sulle view con `is_search_endpoint = True` |
-| `LoginRateThrottle` | `login` | `5/5m` (fisso nella classe) | IP | viste di login (`auth_views.py`) |
-| `SecondoFattoreRateThrottle` | `login_secondo_fattore` | `5/5m` (fisso nella classe) | IP | secondo passo del login (`secondo_fattore_token_views.py`). ⭐ Contatore suo: condiviso con `login`, ogni accesso col secondo fattore ne consumava due (2026-10-02) |
+| `LoginRateThrottle` | `login` | `5/5m` (default; env `DJANGO_API_LOGIN_THROTTLE_RATE`) | IP | viste di login (`auth_views.py`) |
+| `SecondoFattoreRateThrottle` | `login_secondo_fattore` | `5/5m` (default; env `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE`) | IP | secondo passo del login (`secondo_fattore_token_views.py`). ⭐ Contatore suo: condiviso con `login`, ogni accesso col secondo fattore ne consumava due (2026-10-02) |
+| `SceltaVesteRateThrottle` | `login_scelta_veste` | `5/5m` (default; env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`) | IP | passo della scelta della veste del login (`scelta_veste_views.py`, 2026-11-28). Contatore suo per la stessa ragione del secondo passo: chi ha più vesti fa un passo in più |
 | `PasswordResetRateThrottle` | `password_reset` | `3/15m` (fisso nella classe) | IP | **richiesta** del link di reset (`PasswordResetRequestView`): manda un'email a chi digita un nome, quindi stretto |
 | `ConfermaTokenRateThrottle` | `conferma_token` | `10/15m` (fisso nella classe) | IP | **conferma con un link**: nuova password del reset (`PasswordResetConfirmView`) e attivazione dell'invito, per tutte le porte (`AttivazioneVesteView`). ⭐ Contatore suo (2026-10-02): condiviso con la richiesta, una password rifiutata dalle regole consumava uno dei tre tentativi. Il token, lungo, monouso e con scadenza, resta la vera protezione |
 
-`LoginRateThrottle`, `SecondoFattoreRateThrottle`, `PasswordResetRateThrottle` e `ConfermaTokenRateThrottle` derivano da `AnonRateThrottle`, con un
+`LoginRateThrottle`, `SecondoFattoreRateThrottle`, `SceltaVesteRateThrottle`, `PasswordResetRateThrottle` e `ConfermaTokenRateThrottle` derivano da `AnonRateThrottle`, con un
 parsing del rate che accetta anche periodi in minuti/ore (`5m`, `15m`, `1h`). Una view che
 dichiara `throttle_classes` sostituisce il default.
 
@@ -50,9 +51,9 @@ Il resto di questo documento riguarda `SearchBurstRateThrottle`.
 - Configurazione rate da settings:
   - env `DJANGO_API_SEARCH_THROTTLE_RATE`
   - default `30/min`.
-- Login e secondo passo hanno il loro ritmo, per IP: env
-  `DJANGO_API_LOGIN_THROTTLE_RATE` e `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE`,
-  default `5/5m`. ⚠️ Il default è il presidio di produzione contro i tentativi a
+- Login, secondo passo e scelta della veste hanno il loro ritmo, per IP: env
+  `DJANGO_API_LOGIN_THROTTLE_RATE`, `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE` e
+  `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, default `5/5m`. ⚠️ Il default è il presidio di produzione contro i tentativi a
   raffica: si alzano **solo in sviluppo**, dove gli smoke chiamano da un IP solo
   (2026-10-13: metà del giro degli smoke era attesa sui freni).
 - In superamento limite, DRF risponde con `429`.

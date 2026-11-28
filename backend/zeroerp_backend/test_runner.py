@@ -62,7 +62,8 @@ def _prepara_ambiente_test() -> None:
     # (`apps/core/tests/api/test_https_header.py`).
     settings.SECURE_SSL_REDIRECT = False
     # Stessa natura: l'idempotenza forte (`DJANGO_API_STRONG_IDEMPOTENCY_ENABLED`,
-    # accesa da `env.sh` e spenta da `.env.systemd` e in CI) fa scrivere a ogni
+    # accesa o spenta dal file d'ambiente della macchina, `env.sh` o
+    # `.env.systemd`; in CI la variabile manca e vale il default `0`) fa scrivere a ogni
     # POST con `Idempotency-Key` in `dbops.idempotency_keys`, cioe' una query
     # dentro un `SimpleTestCase`: la suite cambiava esito secondo il file
     # d'ambiente caricato. Chi la prova la riaccende con `override_settings`

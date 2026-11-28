@@ -22,11 +22,10 @@ from django.contrib.auth.models import User
 from django.db import DatabaseError, transaction
 
 from apps.core.db.auth_repository import AuthRepository
-from apps.core.services import session_audit_service
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.nome_tentato import digest_nome_tentato, etichetta_log
-from apps.core.services.request_context import provenienza_obbligatoria, richiesta_django, sid_corrente
-from apps.core.services.revoca_token import blocca_token_sessioni
+from apps.core.services.request_context import provenienza_obbligatoria, sid_corrente
+from apps.core.services.revoca_token import chiudi_sessione
 from apps.core.services.service_errors import ServiceError
 
 logger = logging.getLogger("security")
@@ -120,12 +119,6 @@ def _chiudi_sessione(auth_user_id: int, request: Any, chi: str) -> None:
     sid = sid_corrente(request)
     if not sid:
         return
-    blocca_token_sessioni(auth_user_id, lambda s: s == sid)
-    session_audit_service.record_logout(
-        user_id=auth_user_id,
-        request=richiesta_django(request),
-        jti=sid,
-        dettaglio={"motivo": _MOTIVO_CHIUSURA},
-    )
+    chiudi_sessione(auth_user_id, sid, request=request, dettaglio={"motivo": _MOTIVO_CHIUSURA})
     # Il sid accorciato: basta per correlare con la riga LOGOUT.
     logger.warning("security.sessione_chiusa_dal_freno %s sid=%s", chi, sid[:8])

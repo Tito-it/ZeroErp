@@ -17,8 +17,9 @@ Indice test eseguiti:
  3) test_exception_default_detail — messaggio business-safe no-enumeration
  4) test_serializer_default_allowed_vuoto — la superclasse non ammette alcun ruolo
  5) test_error_policy_registrata — E_VESTE_NON_ATTIVA in error_policies (403/banner)
- 6) test_validate_happy_path_injects_claims — claim custom iniettati nel refresh
- 7) test_validate_veste_non_attiva — repo None -> VesteNonAttivaError
+ 6) test_validate_consegna_le_vesti_senza_token — l'elenco della porta, nessun token emesso (B5)
+ 7) test_validate_veste_non_attiva — elenco vuoto -> VesteNonAttivaError
+ 7-bis) test_emetti_refresh_veste_inietta_i_claim — `sid` nuovo e i due claim della veste
  8) test_admin_serializer_allowed_ruoli — solo OPERATORE
  9) test_portale_serializer_allowed_ruoli — solo clienti/fornitori portale
 10) test_shop_serializer_allowed_ruoli — solo SHOP_CUSTOMER
@@ -31,7 +32,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from rest_framework import status
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import TokenObtainSerializer
 
 from apps.core.api.multi_veste_token_serializer import (
     AdminTokenSerializer,
@@ -40,6 +41,7 @@ from apps.core.api.multi_veste_token_serializer import (
     PortaleTokenSerializer,
     ShopTokenSerializer,
     VesteNonAttivaError,
+    emetti_refresh_veste,
 )
 from apps.core.api.token_serializers import SidTokenObtainPairSerializer
 from apps.core.services.auth_constants import (
@@ -100,82 +102,76 @@ class ErrorPolicyRegistrationTests(TestCase):
 
 
 class MultiVesteTokenSerializerValidateTests(TestCase):
-    """Test sul flusso validate() con super().validate e get_token mockati.
+    """Il contratto di validate(), con l'autenticazione di SimpleJWT finta.
 
-    L'end-to-end con user Django reale + SimpleJWT completo e' coperto
-    dallo smoke test bash di §8.3.3; qui verifichiamo il contratto del
-    serializer: risoluzione identita, injection claim, errore veste.
+    Dal 2026-11-28 (B5 di brief-db-accessi-area-clienti §5.5.8) il serializer
+    verifica la credenziale e consegna le vesti utilizzabili della porta,
+    senza emettere token: la sessione (o la scelta) la apre la view. Il login
+    vero e' in `test_login_credenziale_db`.
     """
 
     def setUp(self):
         self.mock_user = MagicMock(id=42)
 
-    def _fake_super_validate(self, ser_self, attrs):
-        """Side_effect per super().validate: popola self.user come farebbe
-        l'autenticazione SimpleJWT, e ritorna il dict base con i token
-        "vecchi" che il nostro validate poi sovrascrive."""
+    def _fake_authenticate(self, ser_self, attrs):
+        """Side_effect per l'autenticazione di SimpleJWT: popola self.user."""
         ser_self.user = self.mock_user
-        return {"refresh": "r_old", "access": "a_old"}
+        return {}
 
-    @patch.object(
-        TokenObtainPairSerializer,
-        "validate",
-        autospec=True,
-    )
-    # Mock su SidTokenObtainPairSerializer (parent diretto di MultiVeste):
-    # cosi' evitiamo che Sid.get_token esegua OutstandingToken.update (query
-    # DB reale non disponibile nei test unit).
-    @patch.object(
-        SidTokenObtainPairSerializer,
-        "get_token",
-    )
+    @patch.object(TokenObtainSerializer, "validate", autospec=True)
+    @patch.object(SidTokenObtainPairSerializer, "get_token")
     @patch.object(MultiVesteTokenSerializer, "_auth_repo")
-    def test_validate_happy_path_injects_claims(
-        self, mock_repo, mock_get_token, mock_super_validate
+    def test_validate_consegna_le_vesti_senza_token(
+        self, mock_repo, mock_get_token, mock_authenticate
     ):
-        """Happy path: l'identita esiste -> il refresh riceve i 2 claim
-        custom e data viene rigenerato con i nuovi token."""
-        mock_super_validate.side_effect = self._fake_super_validate
-        mock_repo.find_veste_utilizzabile_per_ruoli.return_value = {
-            "id": 99,
-            "soggetto_ruolo_id": 7,
-            "ruolo_applicativo": RUOLO_APPLICATIVO_OPERATORE,
-        }
-        fake_refresh = MagicMock()
-        mock_get_token.return_value = fake_refresh
+        mock_authenticate.side_effect = self._fake_authenticate
+        vesti = [
+            {"id": 99, "soggetto_ruolo_id": 7, "ruolo_applicativo": RUOLO_APPLICATIVO_OPERATORE,
+             "denominazione": "Alfa"},
+        ]
+        mock_repo.list_vesti_utilizzabili_per_ruoli.return_value = vesti
 
         ser = _AdminSerializerUnderTest()
         data = ser.validate({"username": "tid", "password": "x"})
 
-        # Claim custom iniettati usando le costanti condivise
-        fake_refresh.__setitem__.assert_any_call(JWT_CLAIM_IDENTITA_ID, 99)
-        fake_refresh.__setitem__.assert_any_call(
-            JWT_CLAIM_RUOLO_APPLICATIVO, RUOLO_APPLICATIVO_OPERATORE
-        )
-        # Repo chiamato con i ruoli del namespace
-        mock_repo.find_veste_utilizzabile_per_ruoli.assert_called_once_with(
+        self.assertEqual(data, {"vesti": vesti})
+        mock_repo.list_vesti_utilizzabili_per_ruoli.assert_called_once_with(
             auth_user_id=42,
             ruoli_applicativi=(RUOLO_APPLICATIVO_OPERATORE,),
         )
-        # Tokens sovrascritti (valore stringa: str(MagicMock) != "r_old"/"a_old")
-        self.assertNotEqual(data["refresh"], "r_old")
-        self.assertNotEqual(data["access"], "a_old")
+        # Nessun token: ne' la coppia di SimpleJWT ne' quella della veste.
+        mock_get_token.assert_not_called()
 
-    @patch.object(
-        TokenObtainPairSerializer,
-        "validate",
-        autospec=True,
-    )
+    @patch.object(TokenObtainSerializer, "validate", autospec=True)
     @patch.object(MultiVesteTokenSerializer, "_auth_repo")
-    def test_validate_veste_non_attiva(self, mock_repo, mock_super_validate):
-        """Identita assente per il namespace -> VesteNonAttivaError (403)."""
-        mock_super_validate.side_effect = self._fake_super_validate
-        mock_repo.find_veste_utilizzabile_per_ruoli.return_value = None
+    def test_validate_veste_non_attiva(self, mock_repo, mock_authenticate):
+        """Nessuna veste utilizzabile sulla porta -> VesteNonAttivaError (403)."""
+        mock_authenticate.side_effect = self._fake_authenticate
+        mock_repo.list_vesti_utilizzabili_per_ruoli.return_value = []
 
         ser = _AdminSerializerUnderTest()
         with self.assertRaises(VesteNonAttivaError) as ctx:
             ser.validate({"username": "tid", "password": "x"})
         self.assertEqual(ctx.exception.status_code, 403)
+
+    # Scopo: Il BB della sessione nuova: i due claim della veste sul refresh
+    #        di `get_token` (che porta il `sid` nuovo). Portale: niente
+    #        emittente attivo.
+    @patch.object(SidTokenObtainPairSerializer, "get_token")
+    def test_emetti_refresh_veste_inietta_i_claim(self, mock_get_token):
+        fake_refresh = MagicMock()
+        mock_get_token.return_value = fake_refresh
+
+        refresh = emetti_refresh_veste(
+            self.mock_user, {"id": 99, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE},
+        )
+
+        self.assertIs(refresh, fake_refresh)
+        fake_refresh.__setitem__.assert_any_call(JWT_CLAIM_IDENTITA_ID, 99)
+        fake_refresh.__setitem__.assert_any_call(
+            JWT_CLAIM_RUOLO_APPLICATIVO, RUOLO_APPLICATIVO_CLIENTE_PORTALE
+        )
+        self.assertEqual(fake_refresh.__setitem__.call_count, 2)
 
 
 class NamespaceSerializerConcreteTests(TestCase):
@@ -259,11 +255,10 @@ class ChiaveIngressoPerPortaTests(TestCase):
         `email=` arriva a `CredenzialePerEmailBackend`."""
         user = MagicMock(id=5, is_active=True)
         with patch("rest_framework_simplejwt.serializers.authenticate", return_value=user) as mock_auth, \
-                patch.object(PortaleTokenSerializer, "_auth_repo") as repo, \
-                patch.object(PortaleTokenSerializer, "get_token", return_value=MagicMock()), \
-                patch("apps.core.api.multi_veste_token_serializer.emetti_refresh_veste") as emetti:
-            repo.find_veste_utilizzabile_per_ruoli.return_value = {"id": 1, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE}
-            emetti.return_value = MagicMock(access_token="a")
+                patch.object(PortaleTokenSerializer, "_auth_repo") as repo:
+            repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+                {"id": 1, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE, "denominazione": "Ada"},
+            ]
             ser = PortaleTokenSerializer(data={"email": " Ada@X.it ", "password": "p"})
             self.assertTrue(ser.is_valid(), ser.errors)
         self.assertEqual(mock_auth.call_args.kwargs["email"], "ada@x.it")

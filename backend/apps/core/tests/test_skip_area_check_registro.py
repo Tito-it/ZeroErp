@@ -98,6 +98,7 @@ _SKIP_MUTO: dict[str, str] = {}
 _SU_SE_STESSI: dict[str, str] = {
     "apps.core.api.change_password_view.ChangePasswordView": "cambia la PROPRIA password",
     "apps.core.api.emittente_attivo_views.EmittenteAttivoView": "sceglie il PROPRIO emittente attivo, fra quelli assegnati",
+    "apps.core.api.scelta_veste_views.VesteDiSessioneView": "entra per un altro soggetto fra le PROPRIE vesti della porta (B5)",
     "apps.core.api.logout_view.LogoutView": "chiude la PROPRIA sessione",
     "apps.core.api.secondo_fattore_views.SecondoFattoreRegistraView": "configura il PROPRIO secondo fattore",
     "apps.core.api.secondo_fattore_views.SecondoFattoreConfermaView": "conferma il PROPRIO secondo fattore",

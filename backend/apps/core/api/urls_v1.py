@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.core.api.emittente_attivo_views import EmittenteAttivoView
+from apps.core.api.scelta_veste_views import VesteDiSessioneView
 from apps.core.api.me_view import UserProfileView
 from apps.core.api.sessioni_view import (
     SessioneRevocaView,
@@ -88,6 +89,12 @@ urlpatterns = [
         "me/emittente-attivo/",
         EmittenteAttivoView.as_view(),
         name="core-emittente-attivo",
+    ),
+    # «Entra per un altro soggetto» (B5 di brief-db-accessi-area-clienti §5.5.8).
+    path(
+        "me/veste/",
+        VesteDiSessioneView.as_view(),
+        name="core-veste-di-sessione",
     ),
     path(
         "me/sessioni/",

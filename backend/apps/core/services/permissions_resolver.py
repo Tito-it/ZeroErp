@@ -99,8 +99,10 @@ class PermissionResolver:
         la GUC, letta dal building block DB `script.fn_veste_utilizzabile`
         (brief-db-veste-utilizzabile). ⛔ Non `attivo = true`: con la GUC
         una veste scaduta non ha ruolo, e il fallback non deve dargliene
-        uno. `ORDER BY id`: fra piu' vesti utilizzabili la piu' vecchia,
-        come al login (`find_veste_utilizzabile_per_ruoli`).
+        uno. `ORDER BY id`: fra piu' vesti utilizzabili la piu' vecchia.
+        ⚠️ Non e' piu' «come al login»: dal 2026-11-28 (B5) al login la
+        persona sceglie la veste quando sulla porta ne ha piu' d'una. Qui
+        non c'e' una sessione da cui leggerla, e si torna il solo TIPO.
 
         Ritorna None se l'utente non ha alcuna veste utilizzabile.
         """

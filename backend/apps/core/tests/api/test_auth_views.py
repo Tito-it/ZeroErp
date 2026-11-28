@@ -26,11 +26,10 @@ Indice test eseguiti:
  9g) AuditAuthViewsTests.test_nome_assente_nessuna_chiamata_al_db
  9h) AuditAuthViewsTests.test_guasto_nella_ricerca_ferma_il_login
  9i) AuditAuthViewsTests.test_secondo_fattore_attivo_risponde_con_la_sfida — T-2
-10) ExtractIdentitaIdFromRefreshTests.test_none_returns_none
-11) ExtractIdentitaIdFromRefreshTests.test_empty_string_returns_none
-12) ExtractIdentitaIdFromRefreshTests.test_invalid_token_fail_open
-12b) DecodeRefreshPayloadTests.test_none_returns_empty_dict
-12c) DecodeRefreshPayloadTests.test_invalid_token_returns_empty_dict
+9j) AuditAuthViewsTests.test_secondo_fattore_con_piu_vesti_non_mostra_l_elenco — D-BE4-1
+9k) AuditAuthViewsTests.test_piu_vesti_senza_secondo_fattore_risponde_con_la_scelta — B5
+(10-12c, gli aiuti `_extract_identita_id_from_refresh` e `_decode_refresh_payload`:
+ ritirati il 2026-11-28 col login che non legge piu' claim, B5.)
 13) RefreshCrossNamespaceGuardTests.test_base_astratta_guard_solleva_runtime_error
 14) RefreshCrossNamespaceGuardTests.test_admin_refresh_accetta_operatore
 15) RefreshCrossNamespaceGuardTests.test_admin_refresh_rifiuta_portale
@@ -107,6 +106,20 @@ _SECONDO_FATTORE = "apps.core.api.auth_views._secondo_fattore_repo"
 _VESTE_UTILIZZABILE = "apps.core.api.auth_views._veste_utilizzabile"
 _AUTH_REPO = "apps.core.api.auth_views._auth_repo"
 _BLOCCA = "apps.core.api.auth_views.blocca_token_sessioni"
+# Dal 2026-11-28 (B5) il serializer consegna le vesti e la sessione la emette
+# `apri_sessione` col BB `emetti_refresh_veste`: e' lui che si finge.
+_EMETTI = "apps.core.api.auth_views.emetti_refresh_veste"
+_VESTE = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"}
+_ALTRA_VESTE = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"}
+
+
+# Scopo: Il refresh di una sessione nuova, finto: `sid`, stringa e access.
+def _refresh_finto(sid: str, refresh: str = "tok.refresh", access: str = "tok.access") -> MagicMock:
+    token = MagicMock()
+    token.__getitem__.side_effect = lambda k: sid if k == "sid" else None
+    token.__str__.return_value = refresh
+    token.access_token.__str__.return_value = access
+    return token
 
 
 # Scopo: Spegne la lettura del device nel login: nessun secondo fattore.
@@ -154,7 +167,7 @@ class AuditAuthViewsTests(TestCase):
 
     # Scopo: Verifica che login con successo chiami record_login con user_id e jti.
     @patch(f"{_SERVICE}.record_login")
-    @patch.object(AuditTokenObtainPairView, "_extract_claims", return_value=(42, "jti-abc"))
+    @patch(_EMETTI, return_value=_refresh_finto("jti-abc"))
     @patch.object(AuditTokenObtainPairView, "_find_user")
     @patch("apps.core.api.auth_views._auth_repo")
     @patch(_SET_GUCS)
@@ -166,7 +179,7 @@ class AuditAuthViewsTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"access": "tok.en.jwt", "refresh": "ref.tok.en"},
+            {"vesti": [_VESTE]},
             status=200,
         )
         request = MagicMock()
@@ -247,7 +260,7 @@ class AuditAuthViewsTests(TestCase):
     # passa dalla DRF auth chain, quindi senza questo set manuale le
     # GUC restano vuote.
     @patch(f"{_SERVICE}.record_login")
-    @patch.object(AuditTokenObtainPairView, "_extract_claims", return_value=(42, "jti-abc"))
+    @patch(_EMETTI, return_value=_refresh_finto("jti-abc"))
     @patch.object(AuditTokenObtainPairView, "_find_user")
     @patch("apps.core.api.auth_views._auth_repo")
     @patch("rest_framework_simplejwt.views.TokenObtainPairView.post")
@@ -262,7 +275,7 @@ class AuditAuthViewsTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"access": "tok.en.jwt", "refresh": "ref.tok.en"},
+            {"vesti": [_VESTE]},
             status=200,
         )
         request = MagicMock()
@@ -275,7 +288,7 @@ class AuditAuthViewsTests(TestCase):
         mock_set_gucs.assert_called_once_with(
             username="alice",
             user_id=42,
-            identita_id=None,  # refresh str "ref.tok.en" non parseable → fail-open
+            identita_id=7,  # la veste che il serializer ha consegnato
             request=request._request,
         )
         # E deve essere chiamato PRIMA di record_login (audit deve
@@ -426,7 +439,7 @@ class AuditAuthViewsTests(TestCase):
     # Scopo: Login riuscito → successo registrato sulla coppia; il cambio
     # password obbligatorio si legge dalla CREDENZIALE (D-7), senza veste.
     @patch(f"{_SERVICE}.record_login")
-    @patch.object(AuditTokenObtainPairView, "_extract_claims", return_value=(42, "jti-abc"))
+    @patch(_EMETTI, return_value=_refresh_finto("jti-abc"))
     @patch.object(AuditTokenObtainPairView, "_find_user")
     @patch("apps.core.api.auth_views._auth_repo")
     @patch("rest_framework_simplejwt.views.TokenObtainPairView.post")
@@ -438,7 +451,7 @@ class AuditAuthViewsTests(TestCase):
         mock_find_user.return_value = MagicMock(id=42, username="tid")
         mock_repo.get_deve_cambiare_password.return_value = True
         mock_super_post.return_value = Response(
-            {"access": "tok.en.jwt", "refresh": "ref.tok.en"}, status=200,
+            {"vesti": [_VESTE]}, status=200,
         )
         request = MagicMock()
         request._request = MagicMock()
@@ -577,20 +590,19 @@ class AuditAuthViewsTests(TestCase):
     # sessione; una sfida legata alla credenziale, alla veste del refresh
     # appena emesso, alla porta e alla provenienza.
     @patch(f"{_SERVICE}.record_login")
-    @patch("apps.core.api.auth_views._extract_identita_id_from_refresh", return_value=7)
-    @patch.object(AuditTokenObtainPairView, "_extract_claims", return_value=(42, "sid-1"))
+    @patch(_EMETTI)
     @patch.object(AuditTokenObtainPairView, "_find_user")
     @patch("apps.core.api.auth_views._auth_repo")
     @patch(_SET_GUCS)
     @patch("rest_framework_simplejwt.views.TokenObtainPairView.post")
     def test_secondo_fattore_attivo_risponde_con_la_sfida(
-        self, mock_super_post, mock_gucs, mock_repo, mock_find_user, _extract, _identita, mock_record,
+        self, mock_super_post, mock_gucs, mock_repo, mock_find_user, mock_emetti, mock_record,
     ):
-        from apps.core.services.sfida_secondo_fattore import leggi_sfida
+        from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
 
         mock_find_user.return_value = MagicMock(id=42, username="tid")
         mock_super_post.return_value = Response(
-            {"access": "tok.access", "refresh": "tok.refresh"}, status=200,
+            {"vesti": [_VESTE]}, status=200,
         )
         with patch(_SECONDO_FATTORE) as device:
             device.get_device.return_value = {"stato": "ATTIVO"}
@@ -607,8 +619,79 @@ class AuditAuthViewsTests(TestCase):
         mock_repo.registra_tentativo_login.assert_not_called()
         mock_gucs.assert_not_called()
         mock_record.assert_not_called()
-        sfida = leggi_sfida(response.data["sfida"], porta="admin", provenienza=_IP)
+        mock_emetti.assert_not_called()
+        sfida = leggi_sfida(response.data["sfida"], porta="admin", provenienza=_IP, specie=SPECIE_CODICE)
         self.assertEqual((sfida.auth_user_id, sfida.identita_id), (42, 7))
+
+    # Scopo: Col secondo fattore e piu' vesti la sfida del codice NON porta
+    #        la veste, e l'elenco dei soggetti non esce: lo vede solo chi ha
+    #        anche il codice (D-BE4-1).
+    @patch(f"{_SERVICE}.record_login")
+    @patch(_EMETTI)
+    @patch.object(AuditTokenObtainPairView, "_find_user")
+    @patch("apps.core.api.auth_views._auth_repo")
+    @patch(_SET_GUCS)
+    @patch("rest_framework_simplejwt.views.TokenObtainPairView.post")
+    def test_secondo_fattore_con_piu_vesti_non_mostra_l_elenco(
+        self, mock_super_post, _gucs, mock_repo, mock_find_user, mock_emetti, mock_record,
+    ):
+        from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
+
+        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
+        with patch(_SECONDO_FATTORE) as device:
+            device.get_device.return_value = {"stato": "ATTIVO"}
+            request = MagicMock()
+            request._request = MagicMock()
+            request.data = {"username": "tid"}
+            response = AdminTokenView().post(request)
+
+        self.assertTrue(response.data["two_factor_required"])
+        self.assertNotIn("vesti", response.data)
+        self.assertNotIn("veste_da_scegliere", response.data)
+        mock_emetti.assert_not_called()
+        mock_record.assert_not_called()
+        sfida = leggi_sfida(response.data["sfida"], porta="admin", provenienza=_IP, specie=SPECIE_CODICE)
+        self.assertIsNone(sfida.identita_id)
+
+    # Scopo: Senza secondo fattore e con piu' vesti la password chiude
+    #        l'autenticazione ma NON l'accesso: nessuna sessione, nessun
+    #        cookie, nessun successo sul freno; la sfida della scelta e
+    #        l'elenco dei soggetti (B5). L'accesso lo chiude il passo della
+    #        scelta.
+    @patch(f"{_SERVICE}.record_login")
+    @patch(_EMETTI)
+    @patch.object(AuditTokenObtainPairView, "_find_user")
+    @patch("apps.core.api.auth_views._auth_repo")
+    @patch(_SET_GUCS)
+    @patch("rest_framework_simplejwt.views.TokenObtainPairView.post")
+    def test_piu_vesti_senza_secondo_fattore_risponde_con_la_scelta(
+        self, mock_super_post, mock_gucs, mock_repo, mock_find_user, mock_emetti, mock_record,
+    ):
+        from apps.core.services.sfida_secondo_fattore import SPECIE_SCELTA, leggi_sfida
+
+        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
+        request = MagicMock()
+        request._request = MagicMock()
+        request.data = {"username": "tid"}
+        response = AdminTokenView().post(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["veste_da_scegliere"])
+        self.assertEqual(
+            [v["identita_id"] for v in response.data["vesti"]], [7, 8],
+        )
+        self.assertEqual(response.data["vesti"][0]["denominazione"], "Alfa")
+        self.assertNotIn("soggetto_ruolo_id", response.data["vesti"][0])
+        self.assertNotIn("access", response.data)
+        self.assertNotIn(REFRESH_COOKIE_NAME, response.cookies)
+        mock_emetti.assert_not_called()
+        mock_repo.registra_tentativo_login.assert_not_called()
+        mock_gucs.assert_not_called()
+        mock_record.assert_not_called()
+        sfida = leggi_sfida(response.data["sfida"], porta="admin", provenienza=_IP, specie=SPECIE_SCELTA)
+        self.assertEqual((sfida.auth_user_id, sfida.identita_id, sfida.secondo_fattore), (42, None, None))
 
     # Scopo: Verifica il guard di astrazione. Chiamare direttamente
     # AuditTokenObtainPairView().post() senza subclasse -> RuntimeError.
@@ -622,40 +705,6 @@ class AuditAuthViewsTests(TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             view.post(request)
         self.assertIn("astratta", str(ctx.exception))
-
-
-class ExtractIdentitaIdFromRefreshTests(TestCase):
-    """Helper `_extract_identita_id_from_refresh` deve essere fail-open:
-    restituisce None per qualsiasi input non parseable, cosi' set_jwt_gucs
-    cade sul fallback legacy invece di rompere il flusso login/refresh."""
-
-    def test_none_returns_none(self):
-        from apps.core.api.auth_views import _extract_identita_id_from_refresh
-        self.assertIsNone(_extract_identita_id_from_refresh(None))
-
-    def test_empty_string_returns_none(self):
-        from apps.core.api.auth_views import _extract_identita_id_from_refresh
-        self.assertIsNone(_extract_identita_id_from_refresh(""))
-
-    def test_invalid_token_fail_open(self):
-        """Token non parseable: non deve sollevare, ritorna None."""
-        from apps.core.api.auth_views import _extract_identita_id_from_refresh
-        self.assertIsNone(_extract_identita_id_from_refresh("not.a.valid.jwt"))
-
-
-class DecodeRefreshPayloadTests(TestCase):
-    """Helper `_decode_refresh_payload` e' la base di entrambi gli
-    estrattori tipati (identita_id e ruolo_applicativo). Contratto:
-    ritorna sempre un dict; fail-open su input invalido."""
-
-    def test_none_returns_empty_dict(self):
-        from apps.core.api.auth_views import _decode_refresh_payload
-        self.assertEqual(_decode_refresh_payload(None), {})
-
-    def test_invalid_token_returns_empty_dict(self):
-        """Token non parseable: dict vuoto + log warning."""
-        from apps.core.api.auth_views import _decode_refresh_payload
-        self.assertEqual(_decode_refresh_payload("garbage.not.jwt"), {})
 
 
 class RefreshCrossNamespaceGuardTests(TestCase):
@@ -818,7 +867,7 @@ class RefreshCookieTests(TestCase):
     # Scopo: Il login risponde col solo access; il refresh e' nel cookie.
     @patch(_GET_IP, return_value=_IP)
     @patch(f"{_SERVICE}.record_login")
-    @patch.object(AuditTokenObtainPairView, "_extract_claims", return_value=(42, "sid-1"))
+    @patch(_EMETTI, return_value=_refresh_finto("sid-1"))
     @patch.object(AuditTokenObtainPairView, "_find_user")
     @patch("apps.core.api.auth_views._auth_repo")
     @patch(_SET_GUCS)
@@ -830,7 +879,7 @@ class RefreshCookieTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"access": "tok.access", "refresh": "tok.refresh"}, status=200,
+            {"vesti": [_VESTE]}, status=200,
         )
         request = MagicMock()
         request._request = MagicMock()

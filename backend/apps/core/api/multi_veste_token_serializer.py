@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Serializer login multi-veste. Post autenticazione credenziali,
-#   risolve l'identita digitale attiva dell'utente con ruolo_applicativo
-#   nel subset ammesso dal namespace chiamante (admin/portale/shop) e
-#   la inietta nei claim JWT (identita_id, ruolo_applicativo).
+# Scopo: Serializer login multi-veste. Verifica la credenziale e risolve le
+#   vesti UTILIZZABILI dell'utente sulla porta chiamante (admin/portale/
+#   shop, `ruoli_della_porta`): ne consegna l'ELENCO, e non emette token.
+#   La sessione (o la scelta della veste, se le vesti sono piu' d'una) la
+#   apre la view, dopo il freno e il secondo fattore
+#   (`auth_views.apri_sessione_o_scelta`, B5 di brief-db-accessi-area-clienti
+#   §5.5.8).
 #   Solleva VesteNonAttivaError (403 E_VESTE_NON_ATTIVA) se l'utente non
-#   ha alcuna identita valida per il namespace — distinto dal 401
+#   ha alcuna veste utilizzabile per la porta — distinto dal 401
 #   credenziali errate per non innescare blocco-tentativi.
 #   Usato da AdminTokenView / PortaleTokenView / ShopTokenView (§8.3.3).
 #   La chiave d'ingresso e' della porta (L-4, D-9): il nome utente per admin,
@@ -22,6 +25,7 @@ from typing import Any
 from django.contrib.auth.models import User
 from rest_framework import serializers, status
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.api.token_serializers import SidTokenObtainPairSerializer
@@ -30,10 +34,8 @@ from apps.core.services.auth_constants import (
     JWT_CLAIM_EMITTENTE_ATTIVO_ID,
     JWT_CLAIM_IDENTITA_ID,
     JWT_CLAIM_RUOLO_APPLICATIVO,
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-    RUOLO_APPLICATIVO_FORNITORE_PORTALE,
     RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
+    ruoli_della_porta,
 )
 from apps.core.services.credenziale_ingresso import (
     credenziale_per_email,
@@ -72,6 +74,8 @@ class VesteNonAttivaError(AuthenticationFailed):
 #            chiede di scegliere (`deve_scegliere` in /me/).
 #        Portale e shop non hanno un emittente dentro cui lavorare: un claim
 #        inerte li' sarebbe solo rumore in un token firmato.
+#        Consumatori: `apri_sessione_o_scelta` (login, secondo passo, scelta
+#        della veste), il cambio di veste in sessione, il cambio password.
 #        I claim si agganciano al refresh: SimpleJWT li copia sull'access.
 #
 #        ⛔ Regola del 2 (2026-09-24, ok Tid): fino a quel giorno la catena
@@ -100,16 +104,21 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
     senza questa catena il TOKEN_OBTAIN_SERIALIZER configurato in
     SIMPLE_JWT non viene piu' applicato.
 
-    Le sottoclassi (AdminTokenView / PortaleTokenView / ShopTokenView,
-    §8.3.3) settano `allowed_ruoli_applicativi` con i ruoli ammessi dal
-    namespace. Dopo la verifica credenziali:
-      1. cerca l'identita attiva dell'utente con ruolo in
+    Le sottoclassi (AdminTokenSerializer / PortaleTokenSerializer /
+    ShopTokenSerializer, §8.3.3) settano `allowed_ruoli_applicativi` con le
+    vesti della porta (`ruoli_della_porta`). Dopo la verifica credenziali:
+      1. elenca le vesti utilizzabili dell'utente con ruolo in
          `allowed_ruoli_applicativi`;
-      2. inietta nei token i claim `identita_id` + `ruolo_applicativo`;
-      3. solleva VesteNonAttivaError se l'utente non ha la veste.
+      2. solleva VesteNonAttivaError se l'elenco e' vuoto;
+      3. consegna `{"vesti": [...]}`: nessun token.
 
-    I claim li inietta `emetti_refresh_veste`, la catena comune a chi apre
-    una sessione (login e cambio password).
+    ⭐ Dal 2026-11-28 (B5) il serializer non emette piu' token: con piu' vesti
+    sulla stessa porta la sessione non si apre finche' la persona non sceglie
+    per chi entra, e col secondo fattore non si apre prima del codice. I
+    token li emette un punto solo, `emetti_refresh_veste`, chiamato da chi
+    apre davvero la sessione. Fino a quel giorno `validate` emetteva due
+    coppie di token (quella di SimpleJWT e quella della veste) per una
+    sessione che col secondo fattore non nasceva nemmeno.
     """
 
     allowed_ruoli_applicativi: Sequence[str] = ()
@@ -126,35 +135,28 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
     def trova_credenziale(cls, nome: str) -> User | None:
         return credenziale_per_nome_utente(nome)
 
-    # Scopo: Esegue validate SimpleJWT standard + risoluzione identita veste
-    # + injection dei claim custom. Fallisce se l'utente non ha la veste.
+    # Scopo: Verifica la credenziale e consegna le vesti utilizzabili della
+    # porta. Fallisce se non ce n'e' nessuna.
     def validate(self, attrs: dict) -> dict:
-        # Step 1: verifica credenziali. super() popola self.user.
-        data = super().validate(attrs)
-        # `super().validate` solleva AuthenticationFailed se la credenziale non
-        # passa: qui `self.user` c'e' per costruzione.
+        # Step 1: verifica credenziali, col SOLO passo di SimpleJWT che non
+        # emette token (`TokenObtainSerializer.validate`: `authenticate` e la
+        # regola dell'utente attivo, popola self.user). Il passo della coppia
+        # (`TokenObtainPairSerializer.validate`) emetterebbe un refresh senza
+        # veste e scriverebbe l'ultimo accesso prima del secondo fattore:
+        # l'ultimo accesso lo scrive `chiudi_accesso_riuscito`.
+        TokenObtainSerializer.validate(self, attrs)
+        # Solleva AuthenticationFailed se la credenziale non passa: qui
+        # `self.user` c'e' per costruzione.
         assert self.user is not None
 
-        # Step 2: risolve l'identita dell'utente per la veste del namespace.
-        identita = self._auth_repo.find_veste_utilizzabile_per_ruoli(
+        # Step 2: le vesti dell'utente per la porta.
+        vesti = self._auth_repo.list_vesti_utilizzabili_per_ruoli(
             auth_user_id=self.user.id,
             ruoli_applicativi=self.allowed_ruoli_applicativi,
         )
-        if identita is None:
+        if not vesti:
             raise VesteNonAttivaError()
-
-        # Step 3: rigenera i token con i claim della veste. super().validate
-        # ha gia' chiamato internamente get_token() e scritto i token base in
-        # `data`; qui li sovrascriviamo con quelli emessi dal BB della veste.
-        # Il doppio get_token() costa due scritture (INSERT
-        # dell'OutstandingToken e UPDATE del `sid`) per un token che non esce
-        # mai dalla view: e' preferibile all'alternativa — trasformare
-        # get_token() da classmethod a instance-method — che romperebbe il
-        # contratto SimpleJWT.
-        refresh = emetti_refresh_veste(self.user, identita)
-        data["refresh"] = str(refresh)
-        data["access"] = str(refresh.access_token)
-        return data
+        return {"vesti": vesti}
 
 
 # Scopo: Il campo d'ingresso delle porte per email: `CharField` (spazi ai bordi
@@ -193,19 +195,16 @@ class _IngressoPerEmailSerializer(MultiVesteTokenSerializer):
 class AdminTokenSerializer(MultiVesteTokenSerializer):
     """Login per /api/v1/admin/token/ — solo operatori interni."""
 
-    allowed_ruoli_applicativi = (RUOLO_APPLICATIVO_OPERATORE,)
+    allowed_ruoli_applicativi = ruoli_della_porta("admin")
 
 
 class PortaleTokenSerializer(_IngressoPerEmailSerializer):
     """Login per /api/v1/portale/token/ — clienti e fornitori del portale, con l'email."""
 
-    allowed_ruoli_applicativi = (
-        RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-        RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-    )
+    allowed_ruoli_applicativi = ruoli_della_porta("portale")
 
 
 class ShopTokenSerializer(_IngressoPerEmailSerializer):
     """Login per /api/v1/shop/token/ — shop B2C autenticato, con l'email."""
 
-    allowed_ruoli_applicativi = (RUOLO_APPLICATIVO_SHOP_CUSTOMER,)
+    allowed_ruoli_applicativi = ruoli_della_porta("shop")

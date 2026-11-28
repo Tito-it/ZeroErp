@@ -57,6 +57,12 @@ Indice test eseguiti:
     E_VESTE_NON_ATTIVA; la porta del cliente resta aperta)
 15) CicloOperatoreDbTests.test_scaduta_e_valida_sulla_stessa_porta_entra_la_valida
 16) CicloOperatoreDbTests.test_rapporto_chiuso_dal_drawer_non_entra (D-2)
+17) CicloOperatoreDbTests.test_referente_di_due_clienti_sceglie_per_chi_entra
+   (B5 di brief-db-accessi-area-clienti §5.5.8, D-BE4-1, D-B5-2: la password da' la
+    scelta e non la sessione; la scelta apre la sessione sulla veste scelta; in
+    sessione l'altra veste si offre, il cambio apre una sessione nuova e chiude la
+    vecchia, il cui refresh non rinnova piu'; l'access della vecchia non apre un
+    altro cambio, 404 E_SESSIONE_NOT_FOUND)
 """
 
 from __future__ import annotations
@@ -86,6 +92,9 @@ _URL_LOGIN_SHOP = "/api/v1/shop/token/"
 _URL_LOGIN_PORTALE = "/api/v1/portale/token/"
 _URL_REFRESH = "/api/v1/admin/token/refresh/"
 _URL_ME = "/api/v1/core/me/"
+_URL_SCELTA_PORTALE = "/api/v1/portale/token/veste/"
+_URL_REFRESH_PORTALE = "/api/v1/portale/token/refresh/"
+_URL_VESTE_DI_SESSIONE = "/api/v1/core/me/veste/"
 # Con la credenziale il DB non legge l'impronta, ma la pretende (brief §13.6):
 # un check che la volesse solo per i nomi inesistenti darebbe al backend un
 # ramo in piu' da tenere uguale.
@@ -429,6 +438,11 @@ class CicloOperatoreDbTests(_ViewVere):
         "test_veste_scaduta_non_entra_e_chiude_la_sessione_aperta",
         "test_scaduta_e_valida_sulla_stessa_porta_entra_la_valida",
         "test_rapporto_chiuso_dal_drawer_non_entra",
+        "test_referente_di_due_clienti_sceglie_per_chi_entra",
+    })
+    # Quelli che vogliono un SECONDO cliente (CL), per il referente di due.
+    _CON_SECONDO_CLIENTE = frozenset({
+        "test_referente_di_due_clienti_sceglie_per_chi_entra",
     })
     # Quelli che vogliono anche il ruolo fornitore (FO), per la seconda veste
     # della porta portale.
@@ -456,6 +470,11 @@ class CicloOperatoreDbTests(_ViewVere):
                     fornitore = cur.fetchone()[0]
                     cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'FO')", [fornitore])
                     self.ruolo_fornitore = cur.fetchone()[0]
+                if self._testMethodName in self._CON_SECONDO_CLIENTE:
+                    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Secondo cliente del referente')")
+                    secondo = cur.fetchone()[0]
+                    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [secondo])
+                    self.ruolo_secondo_cliente = cur.fetchone()[0]
                 # ⚠️ Il builder chiude la sua saga con i controlli IMMEDIATE, e
                 #    il modo vale per il resto della transazione: la madre che
                 #    crea l'operatore verrebbe controllata a meta' della sua
@@ -495,8 +514,9 @@ class CicloOperatoreDbTests(_ViewVere):
             impronte_recupero=[totp_service.impronta_codice_recupero(c) for c in totp_service.nuovi_codici_recupero()],
         )
         secondo_fattore.conferma_device(self.admin_id, passo=totp_service.passo_corrente())
-        veste_admin = AuthRepository().find_veste_utilizzabile_per_ruoli(self.admin_id, ["OPERATORE"])
-        assert veste_admin is not None, f"l'amministratore costruito {self.admin_id} non ha una veste OPERATORE utilizzabile"
+        vesti_admin = AuthRepository().list_vesti_utilizzabili_per_ruoli(self.admin_id, ["OPERATORE"])
+        assert len(vesti_admin) == 1, f"l'amministratore costruito {self.admin_id}: vesti OPERATORE utilizzabili {vesti_admin}"
+        veste_admin = vesti_admin[0]
         self.admin_access = str(emetti_refresh_veste(User.objects.get(id=self.admin_id), veste_admin).access_token)
         email_finta = self.enterContext(patch("apps.core.services.invito_veste.EmailDispatchService"))
         self.email = email_finta.return_value
@@ -805,6 +825,83 @@ class CicloOperatoreDbTests(_ViewVere):
         claims = AccessToken(r.json()["access"])
         self.assertEqual(claims["identita_id"], valida)
         self.assertEqual(claims["ruolo_applicativo"], "FORNITORE_PORTALE")
+
+    # Scopo: ⭐ B5 (D-BE4-1, D-B5-2): una persona referente di DUE clienti sul
+    #        portale (D-M8, l'indice del giro 4 lo ammette). Il caso si
+    #        costruisce: due vesti `CLIENTE_PORTALE` accese, una per cliente,
+    #        sulla stessa credenziale. Senza secondo fattore.
+    def test_referente_di_due_clienti_sceglie_per_chi_entra(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        ip = "198.51.100.52"
+        email = f"referente_{uuid.uuid4().hex[:10]}@example.invalid"
+        persona = User.objects.create_user(username=email, email=email, password=_PASSWORD)
+        vesti: dict[int, int] = {}
+        with connection.cursor() as cur:
+            for ruolo in (self.ruolo_cliente, self.ruolo_secondo_cliente):
+                cur.execute(
+                    "INSERT INTO anagrafiche.identita_digitali "
+                    "(soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo) "
+                    "VALUES (%s, %s, 'CLIENTE_PORTALE', true) RETURNING id",
+                    [ruolo, persona.id],
+                )
+                vesti[ruolo] = cur.fetchone()[0]
+        prima, seconda = vesti[self.ruolo_cliente], vesti[self.ruolo_secondo_cliente]
+
+        # 1. La password chiude l'autenticazione, non l'accesso: la scelta.
+        r = self._post(_URL_LOGIN_PORTALE, {"email": email, "password": _PASSWORD}, ip)
+        self.assertEqual(r.status_code, 200, r.content)
+        scelta = r.json()
+        self.assertTrue(scelta["veste_da_scegliere"])
+        self.assertNotIn("access", scelta)
+        self.assertNotIn(REFRESH_COOKIE_NAME, r.cookies)
+        self.assertEqual({v["identita_id"] for v in scelta["vesti"]}, {prima, seconda})
+        denominazioni = {v["identita_id"]: v["denominazione"] for v in scelta["vesti"]}
+        self.assertIn("Secondo cliente del referente", denominazioni[seconda])
+
+        # 2. La scelta apre la sessione sulla veste scelta.
+        r = self._post(_URL_SCELTA_PORTALE, {"sfida": scelta["sfida"], "identita_id": seconda}, ip)
+        self.assertEqual(r.status_code, 200, r.content)
+        access = r.json()["data"]["access"]
+        self.assertEqual(AccessToken(access)["identita_id"], seconda)
+        refresh_vecchio = r.cookies[REFRESH_COOKIE_NAME].value
+
+        # 3. In sessione l'altra veste si offre; il cambio apre una sessione
+        #    NUOVA sull'altra (sid diverso) e chiude quella di prima.
+        bearer = APIClient(REMOTE_ADDR=ip)
+        bearer.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        r = bearer.get(_URL_VESTE_DI_SESSIONE)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([v["identita_id"] for v in r.json()["data"]["altre"]], [prima])
+        sid = transaction.savepoint_create()
+        r = bearer.post(
+            _URL_VESTE_DI_SESSIONE, {"identita_id": prima}, format="json",
+            HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()),
+        )
+        transaction.savepoint_commit(sid)
+        self.assertEqual(r.status_code, 200, r.content)
+        nuovo = AccessToken(r.json()["data"]["access"])
+        self.assertEqual(nuovo["identita_id"], prima)
+        self.assertNotEqual(nuovo["sid"], AccessToken(access)["sid"])
+
+        # 3-bis. L'access della sessione chiusa vale ancora fino alla sua
+        #        scadenza, ma non apre un'altra sessione: un secondo invio
+        #        (doppio click, ripresa) risponde 404, senza refresh.
+        sid = transaction.savepoint_create()
+        r = bearer.post(
+            _URL_VESTE_DI_SESSIONE, {"identita_id": prima}, format="json",
+            HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()),
+        )
+        transaction.savepoint_commit(sid)
+        self.assertEqual(r.status_code, 404, r.content)
+        self.assertEqual(r.json()["error"]["code"], "E_SESSIONE_NOT_FOUND")
+        self.assertNotIn(REFRESH_COOKIE_NAME, r.cookies)
+
+        # 4. Il refresh della sessione di prima non rinnova piu'.
+        client_refresh = APIClient(headers={ANTI_CSRF_HEADER: ANTI_CSRF_VALORE})
+        client_refresh.cookies[REFRESH_COOKIE_NAME] = refresh_vecchio
+        r = self._post(_URL_REFRESH_PORTALE, {}, ip, client=client_refresh)
+        self.assertEqual(r.status_code, 401, r.content)
 
     # Scopo: ⭐ D-2 (strada (a)): per l'operatore conta anche il RAPPORTO. La
     # data «Valido al» del drawer scrive la fine del rapporto, non della veste,

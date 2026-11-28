@@ -908,7 +908,15 @@
       "apri_scheda": "Il mio accesso: profilo, password, sicurezza",
       "utente": "Utente",
       "uscita_conferma": "La pagina «{pagina}» esce dall'applicazione: le modifiche non salvate (schede: {n}) andranno perse. Continuare?",
-      "torna": "Torna all'applicazione"
+      "torna": "Torna all'applicazione",
+      "entra_per": "Entra per {nome} ({tipo})",
+      "entra_per_titolo": "Entra per un altro soggetto",
+      "entra_per_conferma": "Entrando per {nome} l'applicazione riparte: le modifiche non salvate (schede: {n}) andranno perse. Continuare?",
+      "entra_per_errore": "Non è stato possibile entrare per l'altro soggetto."
+    },
+    "scelta_veste": {
+      "chiedi": "Per chi vuoi entrare?",
+      "senza_nome": "Soggetto senza nome"
     }
   },
   "resolver": {

@@ -160,22 +160,27 @@ def claims_refresh_firmati(refresh: str) -> dict[str, Any] | None:
 
 
 # Scopo: `handle_post_json` per un POST che apre o riscrive la sessione
-#        (cambio password, cambio emittente attivo). Il gestore restituisce
+#        (cambio password, cambio emittente attivo, secondo passo e scelta
+#        della veste del login, cambio di veste in sessione). Il gestore restituisce
 #        `(dati, refresh)`: i dati vanno nel corpo, il refresh nel cookie —
 #        SOLO se la risposta e' un 200. Un errore sollevato dopo l'emissione
 #        (il gestore, il commit) non lascia al browser il refresh di una
 #        sessione che il corpo dichiara fallita.
 #        Estratto il 2026-09-28 (regola del 2, ok Tid): era scritto uguale
 #        nelle due view, con un dizionario di appoggio chiuso nel gestore.
+#        Un refresh `None` vuol dire «nessuna sessione aperta»: il cookie non
+#        si tocca. E' il secondo passo del login che risponde con la scelta
+#        della veste (B5 di brief-db-accessi-area-clienti §5.5.8).
 def handle_post_json_con_refresh(
     request: Any,
-    handler: Callable[[dict[str, Any]], tuple[dict[str, Any], str]],
+    handler: Callable[[dict[str, Any]], tuple[dict[str, Any], str | None]],
 ) -> JsonResponse:
     emesso: dict[str, str] = {}
 
     def _gestore(payload: dict[str, Any]) -> dict[str, Any]:
         dati, refresh = handler(payload)
-        emesso["refresh"] = refresh
+        if refresh is not None:
+            emesso["refresh"] = refresh
         return dati
 
     response = handle_post_json(request, handler=_gestore)
