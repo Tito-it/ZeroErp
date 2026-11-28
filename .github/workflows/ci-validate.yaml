@@ -1120,9 +1120,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # ⭐ shellcheck nella versione del progetto: fonte unica
+      #    scripts/shellcheck-versione.env, la stessa che il cancello a
+      #    cricchetto confronta. ⛔ Non quello di apt: versioni diverse danno
+      #    rilievi diversi, e il registro sarebbe rosso per lo strumento.
+      - name: Installa shellcheck (versione del progetto)
+        run: |
+          BIN="$(scripts/installa-shellcheck.sh)"
+          echo "$(dirname "$BIN")" >> "$GITHUB_PATH"
+
       - name: Lint script bash (bash -n + shellcheck)
         run: |
-          command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y shellcheck; }
           shellcheck --version
           rc=0
           for f in backend/bin/*.sh; do
@@ -1131,6 +1139,18 @@ jobs:
             shellcheck "$f" || rc=1
           done
           exit "$rc"
+
+      # Tutti gli script .sh versionati, a CRICCHETTO (2026-11-28): l'arretrato
+      # sta in scripts/shellcheck.baseline.json, e il cancello e' rosso su un
+      # rilievo NUOVO, su una voce SANATA e non tolta, su un'uscita illeggibile
+      # o una versione diversa, e su una `log_ok` che non finisce con `echo`
+      # (la garanzia che regge `&& log_ok || log_fail` degli smoke; SC2015 e'
+      # spento in .shellcheckrc). I file di backend/bin/ restano anche nel passo
+      # sopra, a zero rilievi: sono quelli che fanno partire servizio e timer.
+      - name: Script bash a cricchetto (shellcheck su tutti gli .sh)
+        run: |
+          python3 -m unittest scripts/test_cancelli_a_cricchetto.py
+          python3 scripts/check_shellcheck_baseline.py
 
       - name: Valida unit systemd dei worker (render template + systemd-analyze verify)
         run: |

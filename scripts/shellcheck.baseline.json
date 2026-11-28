@@ -1,0 +1,177 @@
+{
+  "_scopo": "Registro a cricchetto di shellcheck sugli script bash del repo: i rilievi ACCETTATI, per file, chiave «[SCnnnn] messaggio» e conteggio. Deve solo scendere. Lo legge e lo riscrive scripts/check_shellcheck_baseline.py; il perche' sta in docs/it/dev/sicurezza-e-qualita-statica.md §shellcheck.",
+  "totale": 96,
+  "rilievi": {
+    "backend/scripts/tests/_smoke_auth.sh": {
+      "[SC2034] SMOKE_LOGIN_FONTE appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/_smoke_cliente.sh": {
+      "[SC2034] BA_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] EMITTENTE_ATTIVO_SR_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] GIRO_ISTANZA_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] ISTANZA_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] UTILITY_ID appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/_smoke_documenti.sh": {
+      "[SC2034] ARTICOLO_UOM_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] SMOKE_EMETTI_SENZA_MODELLO appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/_smoke_pratiche.sh": {
+      "[SC2016] Expressions don't expand in single quotes, use double quotes for that.": 1
+    },
+    "backend/scripts/tests/_smoke_soggetto.sh": {
+      "[SC2034] SOGG_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] TIPO_CONTATTO_2_ID appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/archive/smoke-test-listini-v3.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-ai-assistant.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-amm-software.sh": {
+      "[SC2034] EXTRACTED appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-anagrafiche.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-audit-logging.sh": {
+      "[SC2034] LAST_BODY appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 2
+    },
+    "backend/scripts/tests/smoke-test-billing-account.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-catalogo-crud.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-catalogo-phase3.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-catalogo.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-clienti.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-conti-bancari.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-contratti-addebito-standard.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2086] Double quote to prevent globbing and word splitting.": 1
+    },
+    "backend/scripts/tests/smoke-test-contratti-overlap-annullato-20260521.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-core.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 2
+    },
+    "backend/scripts/tests/smoke-test-definizioni-workflow.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-email-auth.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-fornitori.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2076] Remove quotes from right-hand side of =~ to match as a regex rather than literally.": 1
+    },
+    "backend/scripts/tests/smoke-test-guida-inversione-preventivi.sh": {
+      "[SC2006] Use $(...) notation instead of legacy backticks `...`.": 4,
+      "[SC2086] Double quote to prevent globbing and word splitting.": 2
+    },
+    "backend/scripts/tests/smoke-test-indirizzi-ruolo.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-jwt-audit-guc.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 2,
+      "[SC2317] Command appears to be unreachable. Check usage (or ignore if invoked indirectly).": 2
+    },
+    "backend/scripts/tests/smoke-test-listini-v5.sh": {
+      "[SC2034] RIGA_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2317] Command appears to be unreachable. Check usage (or ignore if invoked indirectly).": 11
+    },
+    "backend/scripts/tests/smoke-test-ordini-giro-commessa.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-permessi-oggetto.sh": {
+      "[SC2034] EXTRACTED appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2317] Command appears to be unreachable. Check usage (or ignore if invoked indirectly).": 2
+    },
+    "backend/scripts/tests/smoke-test-pratica-preventivi-bivio.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2155] Declare and assign separately to avoid masking return values.": 1
+    },
+    "backend/scripts/tests/smoke-test-pratiche.sh": {
+      "[SC2034] CODICE appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] auth_header appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-preventivi-componenti.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-preventivi-smistamento-ordine.sh": {
+      "[SC2034] RIGA_MERCE2_ID appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-preventivi.sh": {
+      "[SC2034] extra_headers appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-resi-vendita.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-rls-emittente-operatore.sh": {
+      "[SC1087] Use braces when expanding arrays, e.g. ${array[idx]} (or ${var}[.. to quiet).": 1
+    },
+    "backend/scripts/tests/smoke-test-soggetti.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1,
+      "[SC2076] Remove quotes from right-hand side of =~ to match as a regex rather than literally.": 1,
+      "[SC2153] Possible misspelling: SMOKE_TS may not be assigned. Did you mean SMOKE_CF?": 1
+    },
+    "backend/scripts/tests/smoke-test-sospensioni.sh": {
+      "[SC2034] SOSP_COUNT appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-tracciamento.sh": {
+      "[SC2034] method appears unused. Verify use (or export if used externally).": 1,
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-ui-personalizzazioni-liste.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "backend/scripts/tests/smoke-test-vendite.sh": {
+      "[SC2064] Use single quotes, otherwise this expands now rather than when signalled.": 1
+    },
+    "scripts/ci-local.sh": {
+      "[SC1003] Want to escape a single quote? echo 'This is how it'\\''s done'.": 1,
+      "[SC1090] ShellCheck can't follow non-constant source. Use a directive to specify location.": 1
+    },
+    "scripts/liquibase5.sh": {
+      "[SC2034] LB5_HOME appears unused. Verify use (or export if used externally).": 1
+    },
+    "scripts/pgtap-baseline-ci-rientrati.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/pgtap-baseline.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 3
+    },
+    "scripts/ritira_ruoli_dismessi.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/smoke-baseline.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/testpgtap.sh": {
+      "[SC2034] BASE_DIR appears unused. Verify use (or export if used externally).": 1
+    },
+    "scripts/update-venv.sh": {
+      "[SC2155] Declare and assign separately to avoid masking return values.": 1
+    }
+  }
+}

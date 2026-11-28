@@ -46,15 +46,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/_smoke_auth.sh" "$@"
 USERNAME="${SMOKE_RLS_USER:-dev.emittente}"
 PASSWORD="${SMOKE_RLS_PASSWORD:-${DEV_EMITTENTE_PASSWORD:-}}"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 PASS=0; FAIL=0; WARN=0
 
 TMPFILE=$(mktemp); trap 'rm -f "$TMPFILE"' EXIT
 
-log_ok()   { PASS=$((PASS+1)); echo -e "  ${GREEN}OK${NC}    $1"; }
-log_fail() { FAIL=$((FAIL+1)); echo -e "  ${RED}FAIL${NC}  $1"; }
-log_warn() { WARN=$((WARN+1)); echo -e "  ${YELLOW}WARN${NC}  $1"; }
-log_info() { echo -e "  ${BLUE}info${NC}  $1"; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"

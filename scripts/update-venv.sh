@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Liquibase changelog per Zero ERP
@@ -7,8 +8,6 @@
 # Vedi LICENSE.md per il testo completo della licenza.
 # ------------------------------------------------------------       
 
-
-#!/usr/bin/env bash
 
 # come Eseguire 
 #./update-venv.sh
