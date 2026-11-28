@@ -2,29 +2,26 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
-**Riparte: sessione DB**, con le cinque domande del team BE/FE (§26.3), poi un giro per tema (T12, T3, T10, T11) al
-via di Tid. Il team BE/FE non ha lavoro libero su questo brief: il picker (D-BE-1) aspetta Q-BE-1, R-BE6 aspetta
-Q-BE-3. Il giro T8a è chiuso lato DB (2026-11-27, §25.11) e lato BE/FE (`e3b39de2b`, §26.1); T8b (§25.9) e T8c
-(§25.8) sono chiusi lato DB e censiti dal BE/FE. Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua
-sezione: qui solo chi e dove.
+**Riparte: sessione DB**, con le cinque domande del team BE/FE (§26.3) e T12 (decisioni D-T12-1 … -3 di Tid, §17.1).
+Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ team BE/FE | La richiesta del giro T8b: censita (2026-11-27) | §26.1 | — |
 | 2 | team BE/FE | ✅ La richiesta del giro T8a, committata (`e3b39de2b`). Tid: i residui di dbdev | §26.1; §25.11.2 | — |
-| 2-bis | sessione DB | Un giro per tema: T12, T3, T10, T11 | §0 fase 8; §17.1 | 2; il via di Tid per ogni giro |
+| 2-bis | sessione DB | Un giro per tema: T12, T3, T10, T11 | §0 fase 8; §17.1 | il via di Tid per ogni giro; T12: D-T12-1 … -3 |
 | 3 | team BE/FE | La richiesta del giro T8c: censita; resta il picker di vettore e PSP (D-BE-1) e la riconsegna senza vettore (D-BE-2) | §26.1, §26.2 | il picker: Q-BE-1 |
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
 | 6 | team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 aspetta il DB | §26.1 | Q-BE-3 |
 | 6-bis | sessione DB | Le cinque domande del team BE/FE | §26.3 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
-| 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2 |
+| 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna. D-T8a-12 è passata a
+**Decisioni aperte di Tid:** D-T12-1, D-T12-2, D-T12-3 e D-U-14, prima di costruire T12 (§17.1). D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md), D-T8a-6 a T12.
-**Da committare:** niente (giro T8a committato il 2026-11-27).
+**Da committare:** il brief (T12 nel §17.1, e la pulizia dei doppioni del 2026-11-28).
 
 ## 0. Il piano da percorrere
 
@@ -111,7 +108,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 6: T4, pgTAP rosso, changeSet `20261126-26 … -41`, doc, prova sullo scratch (2026-11-26, §24.7)
   * [x] Giro 6: T4, apply su scratch e dbdev e pgTAP verdi col runner (Tid, 2026-11-26)
   * [x] Giro 6: T4, commit (2026-11-26, «DB: anagrafiche giro 6 (T4)»)
-  * [ ] Giro 6: T4, il passaggio al BE (§24.5, §24.7): le policy dei sette codici fatte (`8e0ced5b2`, 2026-11-27); resta il censimento applicativo (§24.8)
+  * [x] Giro 6: T4, il passaggio al BE (§24.5): le policy dei sette codici fatte (`8e0ced5b2`), il censimento applicativo fatto, la scheda in consultazione (team BE/FE, 2026-11-27, §26.1, D-BE-3)
   * [x] Giro 6: il rosso del rubinetto sul `-39`, codice nuovo `E_BILLING_ACCOUNT_NOT_FOUND`: `-42`, CSV, pgTAP, baseline, doc, prova sullo scratch (2026-11-27, §24.9)
   * [x] Giro 6: `-42`, apply su scratch e dbdev, pgTAP verde col runner, rubinetto senza accumuli (Tid, 2026-11-27)
   * [x] Giro 6: `-42`, commit (2026-11-27)
@@ -129,7 +126,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8c: D-T8c-14 decisa **b** (Tid, 2026-11-27); `20261126-75` scritto e provato sullo scratch (§25.8.2)
   * [x] T8c: apply di `-75` su dbdev e scratch, pgTAP verdi (Tid, 2026-11-27); doc auto-generata rigenerata
   * [x] T8c: commit (2026-11-27, «DB: anagrafiche giro T8c, i ruoli d'impresa»)
-  * [ ] T8c: la richiesta al BE (§25.8.3), da girare
+  * [x] T8c: la richiesta al BE (§25.8.3): censita (team BE/FE, 2026-11-27, §26.1); il picker resta su Q-BE-1 (§26.3)
   * [x] T8b: l'analisi riverificata sul catalogo dopo il giro 6 e T8c: regge, quattro precisazioni (2026-11-27, §25.3)
   * [x] T8b: le decisioni D-T8b-1 … -4, tutte come proposte; S15 (`trgfn_emittenti_fiscali_normalize`) resta a T11
     (Tid, 2026-11-27, §25.5)
@@ -140,7 +137,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8b: baseline B-7 sulle righe del giro, confronto verde (2026-11-27, §25.9)
   * [x] T8b: doc auto-generata rigenerata (Tid, 2026-11-27)
   * [x] T8b: commit (2026-11-27, «DB: anagrafiche giro T8b, l'emittente»)
-  * [ ] T8b: la richiesta al BE (§25.9.2), da girare
+  * [x] T8b: la richiesta al BE (§25.9.2): censita (team BE/FE, 2026-11-27, §26.1)
   * [x] T8a: le decisioni D-T8a-1 … -12, tutte come proposte; D-T8a-4 senza lock della filiale, D-T8a-10 col paese
     del soggetto della banca (Tid, 2026-11-27, §25.5)
   * [x] T8a: l'analisi riverificata sul catalogo dopo T8c e T8b (2026-11-27, §25.10)
@@ -153,7 +150,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8a: doc auto-generata rigenerata (Tid, 2026-11-27)
   * [x] T8a: baseline B-7 sulle righe del giro, confronto verde su scratch e dbdev (2026-11-27, §25.11)
   * [x] T8a: commit (2026-11-27, «DB: anagrafiche giro T8a, i conti bancari»)
-  * [x] T8a: la richiesta al BE (§25.11.3), fatta e committata dal team BE/FE (`e3b39de2b`, 2026-11-27, §26.1)
+  * [x] T8a: la richiesta al BE (§25.11.3): fatta e committata (team BE/FE, `e3b39de2b`, 2026-11-27, §26.1)
   * [x] T8a: D-T8a-14 a, colonne `text`, in questo giro (Tid, 2026-11-27): `-12`, e i file `-12 … -29` rinumerati `-13 … -30`
   * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11
 * **Fase 9 — Il giro dei metadati** (§8)
@@ -580,8 +577,8 @@ colonne.
 
 ### 8.1 Le voci trovate nei giri 0a-0e (raccolte il 2026-11-23)
 
-I giri 0a-0e hanno trovato altri metadati falsi, scritti nei loro §x.2. Qui sono raccolti in un elenco solo, perché il
-giro dei metadati parta da una lista e non da sei. La colonna «Sede» dice **dove si corregge**, e decide chi lo fa:
+I giri 0a-0e hanno trovato altri metadati falsi. Questo elenco è la loro sede: i §x.2 dei giri rimandano qui, perché il
+giro dei metadati parta da una lista e non da sei. Il «(§x.2)» di ogni riga dice il giro che l'ha trovata. La colonna «Sede» dice **dove si corregge**, e decide chi lo fa:
 
 * **COMMENT**: un `COMMENT ON`, nel giro dei metadati;
 * **corpo**: un commento dentro il corpo di una funzione, che si cambia solo con un `CREATE OR REPLACE`. Lo corregge
@@ -599,7 +596,7 @@ COMMENT si scrive due volte.
 | M19 | `fn_get_emittente_fiscale_id` | La regola dell'azienda del BA a due livelli: sono tre (§12.2) | corpo |
 | M20 | `emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id` | «→ `soggetti_ruoli.id`»: la FK punta a `emittenti_fiscali.soggetto_ruolo_id` (§12.2) | COMMENT |
 | M21 | `trgfn_clienti_sync_utility_from_ba` | «Scrive se manca» vale per la utility, non per il ruolo, che il guard prima rifiuta NULL (§12.2) | COMMENT |
-| M15-bis | `trgfn_soggetti_titoli_iva_guard_coerenza`, `fn_consuma_plafond_titolo_iva_righe` | «Il nome sceglie l'ORDINE»; «l'imponibile si legge dalla riga» (il corpo usa l'importo passato) (§13.2) | COMMENT |
+| M15-bis | `trgfn_soggetti_titoli_iva_guard_coerenza`, `fn_consuma_plafond_titolo_iva_righe` | «Il nome sceglie l'ORDINE»; «l'imponibile si legge dalla riga» (il corpo usa l'importo passato e pretende che coincida) (§13.2) | COMMENT |
 | M22 | `trgfn_soggetti_titoli_iva_guard_tipo_soggetto` | Nomina come vivo `trgfn_soggetti_guard_titoli_iva_ammessi`, ritirato il 2026-11-14 (§13.2) | corpo |
 | M16 | `trgfn_soggetti_guard_forma_giuridica_natura` | ⚠️ Correzione di M16: questo COMMENT non descrive il cambio di natura, ha solo un marcatore «Brief: …» (§13.2) | COMMENT |
 | M23 | `indirizzi_dettaglio.storicizza` | «Default=True», quando è `false`. ✅ Riscritto dal giro 1 (`20261123-38`, §18), insieme a quelli di `indirizzi` e `config.stradario` | COMMENT |
@@ -690,9 +687,7 @@ Non verificate: le cancellazioni a cascata dovute alla cancellazione di un sogge
 Fuori dall'app, `dbops.fn_admin_merge_stradario` e `maintenance.proc_bump_indirizzi_dettaglio`: il
 backend non le chiama.
 
-⚠️ **R-BE5 smentisce la premessa di Q7.** La decisione «voluto» (§10) si appoggiava al ricordo che le
-scritture dell'app passino `true` (S9). Non lo fanno: oggi **nessuna modifica a un indirizzo fatta
-dall'app lascia traccia nello storico**. Tid ha riaperto Q7 e l'ha decisa di nuovo: strada (b) (§10).
+⚠️ **R-BE5 smentisce la premessa di Q7**: Q7 riaperta e decisa di nuovo, in §10.
 
 Le ricadute dei giri di codice, se nascono, si scrivono qui giro per giro, come nei brief precedenti.
 
@@ -791,10 +786,7 @@ ogni difetto sta al presente nella sezione «⚠️ Che cosa oggi non copre» de
   senza default.
 * Le policy di `clienti` e `billing_account` misurano la stessa azienda e lo stesso ruolo: la differenza «LEFT JOIN /
   JOIN interno» che le pagine di `vw_clienti_codice_ba` e `vw_clienti_lista` descrivevano non esiste.
-* **M9 è più largo**: dicono ancora «fatture o commesse» anche i COMMENT di `trgfn_billing_account_link_ef` e
-  `trgfn_efba_guard_storia_emittente`, e il commento nel corpo di `fn_get_emittente_fiscale_id` descrive la regola a due
-  livelli. Il COMMENT di `emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id` dice «→ `soggetti_ruoli.id`»,
-  la FK punta a `emittenti_fiscali.soggetto_ruolo_id`.
+* **§8**: M9 più largo, e tre metadati nuovi (M9-bis, M19, M20, M21): in §8.1.
 
 ### 12.3 Segnalazioni di codice nuove
 
@@ -907,12 +899,7 @@ societari; i titoli IVA) e uno per la guida, dai corpi del catalogo di dbdev, da
   vincolarlo.
 * Su `soggetti_ruoli` l'unica FK `RESTRICT` verso il ruolo è quella da `risorse_umane`; `fk_tipi_ruoli_config` è
   `NO ACTION`, `fk_soggetti_anagrafiche` è `CASCADE`.
-* **§8.** M16 non vale per `trgfn_soggetti_guard_forma_giuridica_natura`, che ha solo un marcatore «Brief: …» nel
-  COMMENT. M15 è più largo: dicono ancora il falso il COMMENT di `trgfn_soggetti_titoli_iva_guard_coerenza` («il nome
-  sceglie l'ORDINE») e quello di `fn_consuma_plafond_titolo_iva_righe` («l'imponibile si legge dalla riga»: il corpo
-  usa l'importo passato e pretende che coincida). Il commento nel corpo di
-  `trgfn_soggetti_titoli_iva_guard_tipo_soggetto` nomina come vivo `trgfn_soggetti_guard_titoli_iva_ammessi`,
-  ritirato il 2026-11-14 (il controllo è in `fn_check_cambio_natura_soggetto`).
+* **§8**: la correzione di M16, M15-bis e M22 in §8.1.
 
 ### 13.3 Segnalazioni di codice nuove
 
@@ -982,7 +969,7 @@ per la guida degli indirizzi.
   sulla riga è acceso: dopo ogni modifica il trigger lo rimette a `false`, quindi cancellare un indirizzo di ruolo,
   un civico o una via lascia traccia solo se la riga è stata scritta con `true` e non più modificata. Da aggiungere a
   R-BE5 e da vagliare: la decisione Q7 riguarda le modifiche, non è detto che copra le cancellazioni. Il COMMENT di
-  `indirizzi_dettaglio.storicizza` dice «Default=True» (è `false`). La guida sbagliava anche il tipo di operazione
+  `indirizzi_dettaglio.storicizza` è M23 (§8.1). La guida sbagliava anche il tipo di operazione
   dello storico (1/2/3, non A/U/D).
 * **`contatti`**: la FK del ruolo è `ON UPDATE CASCADE` senza azione in cancellazione (lo è solo quella del soggetto).
   Il falso più grosso della pagina di `fn_crea_contatto` era «il primo contatto di un ruolo diventa default».
@@ -1004,9 +991,7 @@ per la guida degli indirizzi.
 * Su `soggetti`, `soggetti_ruoli`, `indirizzi`, `indirizzi_soggetti`, `contatti` la RLS è spenta: i guard e le check
   `SECURITY INVOKER` vedono tutto, e il COMMENT di `fn_check_tipo_indirizzo_soggetto` («i tipi che chi chiama vede»)
   promette un filtro che non c'è.
-* **§8.** M17 confermato e più largo (i lettori veri dei due predicati del tipo ammesso). Il COMMENT di
-  `fn_indirizzi_con_obbligatori` porta marcatori di cantiere; quelli di `contatti.default_context` («soggetto|ruolo|
-  utility») e `contatti.is_default` («per il soggetto») sono stantii.
+* **§8**: M17 confermato e più largo, M17-bis, M24, M25 in §8.1.
 * Fuori da `anagrafiche`: `config.tipi_ruolo_tipi_indirizzo` ha due FK uguali su `tipo_ruolo_id`
   (`fk_tipi_ruoli_tipi_indirizzo_ruolo`, `fk_tipi_ruolo_tipi_indirizzo_tipo_ruolo`).
 
@@ -1069,8 +1054,7 @@ vettori, che hanno scritto il blocco dei guard di ruolo; gestori, reseller e PSP
   stesso soggetto, non su due soggetti come diceva §4.4. Le due esclusioni (soggetto e ruolo) non si incrociano, ed
   è voluto (COMMENT di `ex_scb_…`).
 * La sigla dell'emittente entra anche nel codice delle distinte d'incasso (`DIS-<sigla>-…`), non solo delle commesse.
-  Il commento nel corpo di `trgfn_emittenti_fiscali_guard_codice_forma` e il test 9 del suo pgTAP dicono
-  `varchar(10)`: la colonna è `varchar(32)`, il limite di 10 lo tiene il CHECK.
+  Il `varchar(10)` del corpo di `trgfn_emittenti_fiscali_guard_codice_forma` e del suo pgTAP è M27 (§8.1).
 * `vendite.fn_build_fattura_key` prende il reseller del BA con `ORDER BY rb.id LIMIT 1`, senza guardare il periodo:
   un legame chiuso vale come uno aperto (va con S12).
 * Le quattro tabelle dei conti, `resellers` e `psp` sono in `config.storico_set_storicizza`: storico continuo. Nessuna
@@ -1079,9 +1063,7 @@ vettori, che hanno scritto il blocco dei guard di ruolo; gestori, reseller e PSP
   rossi: il suo test 4 si aspetta un P0001 generico senza codice.
 * **Ricaduta BE**: `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md` (riga 90) nomina
   `trgfn_emittenti_fiscali_guard_attivo`, che non esiste: da correggere dal team BE (testo, non link).
-* **§8.** COMMENT stantii: `vettori.soggetto_ruolo_id` («ruolo atteso: RES»), il COMMENT della tabella `resellers`
-  («RES»: il codice è `RE`), `fornitori.rating` («0-100 o 1-5», il CHECK è 0..100), `trgfn_resellers_normalize`
-  (promette un generatore), la tabella `emittenti_fiscali` (M5).
+* **§8**: M5, M6, M12 confermati; M14-bis, M26 in §8.1.
 
 ### 15.3 Segnalazioni di codice nuove
 
@@ -1158,17 +1140,7 @@ dbdev. Con questo giro il giro 0 è finito: tutte e cinque le aree sono scritte.
   `fn_provisiona_dati_di_sviluppo` da nessuno. Nessun pgTAP chiama `fn_accendi_veste` direttamente.
 * Nella guida: la tabella dei guard citava un blocco di spegnimento per i binding di profilo, che non esiste (c'è solo
   per quelli di scope), e chiamava «trigger» `script.fn_check_user_emittente_scope`, che è una funzione booleana.
-* **`pgagent.pga_job.jobdesc` di `sync_auth_user_expired_daily`** è stantio («disattiva», «una volta per giorno
-  aziendale»): va nel giro dei metadati con §8.
-* **§8, COMMENT falsi o stantii trovati**: la tabella `identita_digitali` e `auth_user_id` (M4 confermato); la colonna
-  `tecnica` («non ha MAI il profilo SUPER_ADMIN», non presidiato, S63); `fn_sync_auth_user_expired` e
-  `maintenance.proc_sync_auth_user_expired_job` («batch notturno», «disattiva»: oggi orario e nei due versi);
-  `fn_crea_risorsa_umana_v2` (M11 confermato) e `fn_crea_operatore_v2` (elenco di revisioni con nomi di brief);
-  `trgfn_risorse_umane_guard_ruolo` (tace il controllo del soggetto; l'intestazione del corpo parla di fornitori);
-  `script.fn_veste_utilizzabile` (M18 confermato); la nota di `E_PROFILO_ULTIMO_SUPER_ADMIN` in `config.codici_errore`
-  (una sede sola, «post-cutover»); la `causa` vuota di `E_RISORSA_UMANA_SOGGETTO_MISMATCH`; i commenti nei corpi che
-  parlano ancora di `DISABILITATO` (sync della veste, `fn_crea_operatore_v2`). Senza COMMENT: la tabella
-  `risorse_umane` e quasi tutte le sue colonne, la vista `vw_risorse_umane_dettaglio`.
+* **§8**: M4, M11, M18 confermati; M28 … M32 (compreso il `jobdesc` del job) e gli oggetti senza COMMENT in §8.1.
 
 ### 16.3 Segnalazioni di codice nuove
 
@@ -1252,32 +1224,6 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
 
 **Le tre decisioni aperte**, con la proposta (⚠️ decise il 2026-11-23: §17.1):
 
-  ⚠️ **T12 prende anche Q-DB-1 e D-U-14** di
-  [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
-  Un'azienda che gestisce utility non si spegne, e il rifiuto `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dà un rimedio
-  sbagliato («spegnere le righe»): la riga non si spegne, ha un `attivo` fisso a `true`. D-U-14 propone di togliere
-  quella colonna, così il rifiuto diventa `…_CHILDREN_EXIST`, il cui rimedio è «togliere le righe».
-  ⭐ **La proposta di Tid (2026-11-28): un'azienda che ha lavorato non si spegne, si ritira con una data**, come
-  le voci di catalogo con `obsoleto_dal` (guida [uso-di-obsoleto](../../guide/uso-di-obsoleto.md)). Da quella data
-  non nasce niente di nuovo, e quello che c'è resta valido, congelato a quella data. Completa la regola di sopra, non
-  la revoca. Con qualcosa associato non si spegne. `attivo` resta per l'azienda vuota creata per errore. Fatti
-  (catalogo dello scratch, 2026-11-28):
-  * il block generico risponde già `E_ATTIVO_BLOCK_SI_RITIRA` («si ritira con una data») quando il padre ha
-    `obsoleto_dal`: su `emittenti_fiscali` basta la colonna, senza codice nuovo;
-  * già oggi un'azienda con anche un solo billing account non si spegne: il collegamento del BA non ha `attivo`, e
-    il block conta ogni sua riga. Lo spegnimento funziona solo su un'azienda vuota;
-  * il confronto con la data operativa ha un BB, `script.fn_e_obsoleto`. Il rifiuto del nuovo su una voce ritirata
-    è `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, ma è agganciato per relazione: va montato dove serve.
-
-  Le domande per Tid, prima di costruire:
-  * **D-T12-1 — che cosa si ferma dalla data**: i clienti nuovi, i billing account, le utility, i preventivi; e i
-    documenti nuovi sui clienti che ci sono già?
-  * **D-T12-2 — che cosa continua**: incassi delle fatture emesse, note di credito, chiusura dei DDT aperti,
-    fatturazione dell'ultimo periodo dei contratti in corso, i job e le distinte.
-  * **D-T12-3 — `attivo` dell'azienda**: resta per la sola azienda vuota (proposta), o si ritira anche lui.
-  * **D-U-14** (sopra): la colonna `attivo` della riga delle utility si toglie (proposta).
-  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (il block
-  e la validità delle figlie, lo stesso trigger).
 | # | Domanda | Proposta |
 | --- | --- | --- |
 | S4 | Lo stesso codice fiscale su due soggetti con partite IVA diverse è ammesso? | Il difetto c'è comunque: il pre-controllo dei due verbi e l'indice unico dicono due regole diverse. Tid sceglie la regola; il giro T5 porta la seconda sede sulla prima |
@@ -1306,6 +1252,32 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
   FK mancante di `emittenti_fiscali.valuta_id` va con S29, in T4.
   ⚠️ **T12 prende anche D-T8a-6** (Tid, 2026-11-27, §25.10): `soggetti_ruoli` non ha `attivo`, e «il legame del
   ruolo vuole un ruolo acceso» si decide insieme a che cosa vuol dire un ruolo acceso.
+  ⚠️ **T12 prende anche Q-DB-1 e D-U-14** di
+  [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
+  Un'azienda che gestisce utility non si spegne, e il rifiuto `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dà un rimedio
+  sbagliato («spegnere le righe»): la riga non si spegne, ha un `attivo` fisso a `true`. D-U-14 propone di togliere
+  quella colonna, così il rifiuto diventa `…_CHILDREN_EXIST`, il cui rimedio è «togliere le righe».
+  ⭐ **La proposta di Tid (2026-11-28): un'azienda che ha lavorato non si spegne, si ritira con una data**, come
+  le voci di catalogo con `obsoleto_dal` (guida [uso-di-obsoleto](../../guide/uso-di-obsoleto.md)). Da quella data
+  non nasce niente di nuovo, e quello che c'è resta valido, congelato a quella data. Completa la regola di sopra, non
+  la revoca. Con qualcosa associato non si spegne. `attivo` resta per l'azienda vuota creata per errore. Fatti
+  (catalogo dello scratch, 2026-11-28):
+  * il block generico risponde già `E_ATTIVO_BLOCK_SI_RITIRA` («si ritira con una data») quando il padre ha
+    `obsoleto_dal`: su `emittenti_fiscali` basta la colonna, senza codice nuovo;
+  * già oggi un'azienda con anche un solo billing account non si spegne: il collegamento del BA non ha `attivo`, e
+    il block conta ogni sua riga. Lo spegnimento funziona solo su un'azienda vuota;
+  * il confronto con la data operativa ha un BB, `script.fn_e_obsoleto`. Il rifiuto del nuovo su una voce ritirata
+    è `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, ma è agganciato per relazione: va montato dove serve.
+
+  Le domande per Tid, prima di costruire:
+  * **D-T12-1 — che cosa si ferma dalla data**: i clienti nuovi, i billing account, le utility, i preventivi; e i
+    documenti nuovi sui clienti che ci sono già?
+  * **D-T12-2 — che cosa continua**: incassi delle fatture emesse, note di credito, chiusura dei DDT aperti,
+    fatturazione dell'ultimo periodo dei contratti in corso, i job e le distinte.
+  * **D-T12-3 — `attivo` dell'azienda**: resta per la sola azienda vuota (proposta), o si ritira anche lui.
+  * **D-U-14** (sopra): la colonna `attivo` della riga delle utility si toglie (proposta).
+  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (il block
+  e la validità delle figlie, lo stesso trigger).
 
 ## 18. Giro 1 — Q7, lo storico continuo di indirizzi, civici e vie (2026-11-23, applicato, pgTAP verdi, committato)
 
@@ -1399,7 +1371,6 @@ I presidi statici (`guardrail_comment_al_presente`, `_ddl_su_trigger_automazione
 * Le pagine delle tre ombre (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`, `stradario.md`) sono nel
   formato vecchio e dicono cose non vere sullo storico (per esempio «il trigger logga l'eccezione senza bloccare»: la
   solleva). Sono dello schema `storico`, fuori da questa revisione: debito per la revisione di quello schema.
-* M23 si chiude con -38 (§8.1).
 
 ## 19. Giro 2 — T2, i permessi delle viste e delle funzioni (2026-11-23, analisi letta sul catalogo)
 
@@ -1675,21 +1646,11 @@ legge nel corpo.
 
 ### 20.6 Che cosa resta
 
-* ✅ **D-T5-6 decisa: b** (Tid, 2026-11-24): il giro 3-bis è il §20.8. Prima della decisione, la condizione di Tid
-  aveva due risposte. Il BE passa sempre il tipo di contatto:
-  `richiedi_contatto_valido` pretende un contatto `VALID`, che ha `tipo_contatto_id` (ramo `f1b8f9df7a`). I
-  chiamanti nel DB invece non lo passano:
-  * `anagrafiche.fn_crea_operatore_v2` e `anagrafiche.fn_provisiona_dati_di_sviluppo`;
-  * l'helper `dbops.fn_pgtap_crea_soggetto_pf`;
-  * circa 80 chiamate dirette nei pgTAP.
-
-  Con **a** ognuno dovrebbe scegliere un tipo da solo, e la scelta sarebbe la stessa ricopiata in tre posti. Proposta:
-  **b**, un tipo proposto dichiarato in `config` e letto da un BB come lo stato proposto. Il ripiego «il primo per
-  id» intanto resta com'era: -55 e -56 non lo toccano.
-
-  ⚠️ Fatto trovato il 2026-11-24, rileggendo i chiamanti: le scelte sono già due, e diverse. Le due porte di
-  creazione prendono «il primo per id», mentre `script.fn_crea_utente_tecnico` prende il tipo con
-  `codice_interno = 'PRINCIPALE'`, scritto nel codice. La strada b le porta tutte e due a una sede sola.
+* ✅ **D-T5-6 decisa: b** (Tid, 2026-11-24): il giro 3-bis è il §20.8, con i lettori del tipo di oggi. Perché non
+  **a**: il BE passa sempre il tipo di contatto (`richiedi_contatto_valido` pretende un contatto `VALID`, ramo
+  `f1b8f9df7a`), ma i chiamanti nel DB no (`fn_crea_operatore_v2`, `fn_provisiona_dati_di_sviluppo`,
+  `dbops.fn_pgtap_crea_soggetto_pf`, circa 80 chiamate dirette nei pgTAP): con **a** ognuno sceglierebbe un tipo da
+  solo, la stessa scelta ricopiata.
 * **Segnalazione nuova, S-T5-a** (fuori dal tema, va a T9 o al tema dell'operatore).
   `anagrafiche.fn_crea_operatore_v2`, per decidere `E_CREDENZIALE_ALTRA_PERSONA`, confronta
   `id_fiscale_univoco_cf_piva` con `UPPER(TRIM(p_codice_fiscale))`. Per una persona che ha anche una ditta individuale
@@ -1705,14 +1666,12 @@ legge nel corpo.
   `zeroerp.allow_lock_columns_override`, senza chiedere il proprietario) non è fra le porte censite da
   [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md). I due lucchetti nuovi valgono
   quanto lei. È da registrare lì.~~
-* **La doc auto-generata** degli oggetti del giro è rigenerata (Tid, 2026-11-24). -64 è applicato (2026-11-24): si
-  rigenera di nuovo, per i COMMENT, insieme al giro 3-bis.
-* **Il pre-commit `check-i18n-keys` è rosso** per il lato FE: la chiave
-  `anagrafiche.soggetti.cambio_natura_blocco.verso_nessuna`, emessa dal DB, non è ancora nei locales. La aggiunge il
-  team FE (§20.7, voce 3). È un rosso atteso, non un difetto del giro.
+* **La doc auto-generata** degli oggetti del giro è rigenerata (Tid, 2026-11-24), e di nuovo, coi COMMENT di -64,
+  insieme al giro 3-bis (§20.8).
+* La chiave i18n `anagrafiche.soggetti.cambio_natura_blocco.verso_nessuna`: ✅ nei locales (§20.7, voce 3).
 * **Il passaggio al BE**, uno solo, è §20.7.
 
-### 20.7 Il passaggio al BE (da girare dopo l'apply)
+### 20.7 Il passaggio al BE (✅ fatto, 2026-11-26, PR #257)
 
 Letto sul ramo `origin/dev/backend-tid` (`f1b8f9df7a`). Chi cambia per primo: il DB, perché nessuna voce rompe ciò
 che il BE fa oggi. L'elenco è chiuso.
@@ -1867,9 +1826,8 @@ Corse da owner (lo script): il pgTAP nuovo è scritto per girare come app, e la 
 
 **Chiusura** (2026-11-24): applicato da Tid su scratch e dbdev, pgTAP verdi. Doc auto-generata rigenerata
 (`scripts/gen_db_docs.py`): la pagina nuova del BB, quella di `fn_get_tipo_contatto_id` tolta come orfana, le due
-porte, l'utente tecnico, il builder, gli indici di `config` e `script`. `scripts/check_i18n_keys.py` segnala una
-chiave: `anagrafiche.soggetti.cambio_natura_blocco.verso_nessuna`, del giro 3, che il FE aggiunge (§20.7, voce 3).
-Il giro 3-bis non ne porta di nuove.
+porte, l'utente tecnico, il builder, gli indici di `config` e `script`. Il giro 3-bis non porta chiavi i18n nuove
+(quella del giro 3: §20.7, voce 3).
 
 ⚠️ **Resta fuori, da segnalare**: `dbops.fn_pgtap_crea_soggetto_pg` ha `p_tipo_soggetto_dettaglio_id integer`,
 un'eccezione dichiarata nel corpo (la colonna è `bigint`, ancorarla cambia l'identità della firma: `DROP`, `GRANT`
@@ -1930,7 +1888,7 @@ versioni.
 | # | Domanda | Proposta |
 | --- | --- | --- |
 | D-T7a-1 | **Un requisito nuovo blocca chi esiste?** Oggi sì: ogni scrittura del titolare rigiudica tutto (R9). È un cambio di modello: la guida e la nota lo dichiarano | **No, come per i tipi ammessi**: una matrice che cambia vale per le scritture che toccano il requisito, non per tutte. (a) Il soggetto si giudica all'INSERT e al cambio di natura (`UPDATE OF tipo_soggetto_dettaglio_id` più `WHEN`); il ruolo all'INSERT, perché tipo e soggetto sono bloccati. (b) Dal lato degli indirizzi si giudica solo la riga che esce: chi cancella un indirizzo, o ne cambia il tipo, non può togliere il **solo** indirizzo che soddisfa una riga obbligatoria. Un titolare incompleto per una matrice nuova resta modificabile, e il form lo vede da `fn_indirizzi_obbligatori_mancanti_*`, che c'è già. Argomento sul modello: la stessa matrice ha due regole, «ammesso» e «obbligatorio», che oggi rispondono in modo diverso allo stesso cambio. Si riscrivono R9 e la nota |
-| D-T7a-2 | **Una via di un comune senza provincia si usa?** Oggi no, e la guida lo dice (R7). Il modello però ammette `comuni.provincia_id NULL` | **Sì**: `via_norm` si legge da stradario, stradario generale e toponomastica, tutte colonne `NOT NULL`, e non più da `vw_indirizzo_completo`. `vw_indirizzi_dettaglio` va in `LEFT JOIN` sulla provincia. Una via c'è finché c'è la sua riga: «via non risolta» resta solo per uno `stradario_id` che non esiste, e lo dice già il «trova o crea» (`E_CODICE`). `E_INDIRIZZO_VIA_NON_RISOLTA` diventa obsoleto. Con **no**, invece, la regola va nel guard del civico (`trgfn_indirizzi_dettaglio_guard_chiave`), su ogni strada, e la vista va comunque in `LEFT JOIN`, perché una provincia si può togliere dopo |
+| D-T7a-2 | **Una via di un comune senza provincia si usa?** Oggi no, e la guida lo dice (R7). Il modello però ammette `comuni.provincia_id NULL` | **Sì**: `via_norm` si legge da stradario, stradario generale e toponomastica, tutte colonne `NOT NULL`, e non più da `vw_indirizzo_completo`. `vw_indirizzi_dettaglio` va in `LEFT JOIN` sulla provincia. Una via c'è finché c'è la sua riga: «via non risolta» resta solo per uno `stradario_id` che non esiste, e lo dice già il «trova o crea» (`E_CODICE`). `E_INDIRIZZO_VIA_NON_RISOLTA` diventa obsoleto (⚠️ superato: decisa nella forma nuova, «Esito» qui sotto). Con **no**, invece, la regola va nel guard del civico (`trgfn_indirizzi_dettaglio_guard_chiave`), su ogni strada, e la vista va comunque in `LEFT JOIN`, perché una provincia si può togliere dopo |
 | D-T7a-3 | **La posizione di un indirizzo col dettaglio** | Resta `NULL`, come comune e CAP: la dice il civico. Si ritira `trgfn_indirizzi_sync_geoloc`, con i suoi due trigger, e le righe di oggi si portano a `NULL` nello stesso giro. I lettori leggono già il civico per primo |
 | D-T7a-4 | **Gli obbligatori del soggetto: una sede** | Un BB `anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(natura, tipo, giorno)`, gemello di quello del ruolo, letto dalle sette sedi, comprese le tre degli strumenti di sviluppo e pgTAP. Il ripiego del soggetto conta solo se la natura lo ammette. `fn_indirizzi_con_obbligatori` riceve, oltre al tipo, il ripiego di ciascuna riga, e non copia un tipo il cui ripiego è già nell'elenco o sul titolare. Le copie si ritirano nello stesso giro |
 | D-T7a-5 | **Un elemento senza forma** | La forma la decide il DB dalle chiavi: un elemento senza dettaglio e senza via è libero, e lo giudica il guard della forma (`E_INDIRIZZO_LIBERO_INCOMPLETO`, campo `indirizzo_libero`). Una via nuova incompleta (manca la toponomastica, la descrizione, il comune o il CAP) ha un codice, con il campo che manca. Il «pre-check del backend» esce dal COMMENT, perché una regola del dato non si lascia al BE |
@@ -1977,11 +1935,7 @@ cosa decida Tid sul resto.
   * la via ritrovata due volte, senza versioni nuove (S-T7a-a).
 * **Le letture da fare prima di scrivere**: `linee-guida-trigger.md` per intero; di `linee-guida-sql` le §5, 5c, 5f,
   5g, 6, 7f e 11.5, e la §8.7 per la FK tolta.
-* **Ricadute sul BE**, da scrivere in un passaggio solo:
-  * i codici nuovi, e `E_INDIRIZZO_VIA_NON_RISOLTA` obsoleto se D-T7a-2 è sì;
-  * il cambio di forma della risposta su un elemento vuoto;
-  * il censimento dei lettori che contano sul blocco di R9, se D-T7a-1 è sì: è una garanzia ritirata
-    (§«Garanzie ritirate» di AGENTS), e la richiesta al BE va scritta in quella forma.
+* **Ricadute sul BE**: in un passaggio solo, a giro applicato, §21.7 (la garanzia ritirata: §21.6).
 
 ### 21.4 Il pgTAP rosso (2026-11-24, prima dei changeSet)
 
@@ -2114,7 +2068,7 @@ delle due funzioni tolte non ci sono più, e c'è quella della funzione nuova. R
 | I trigger dei titolari (-86) | «Un titolare scritto ha i suoi indirizzi obbligatori» | `script.fn_snapshot_indirizzo` e `_soggetto` ricevono l'id dell'indirizzo e rifiutano da sé quello che manca: non ne dipendono. `script.fn_get_search_detail` ha il suo ripiego (`COALESCE`): non ne dipende. Il test della frase ne dipendeva, ed è adeguato (§21.5). La proprietà non valeva nemmeno prima per un titolare nato prima della riga e mai riscritto |
 | `trgfn_indirizzi_sync_geoloc` (-93) | «Una riga col dettaglio ha in `geoloc` la posizione del civico» | nessun lettore legge la colonna: `vw_indirizzi_resolved_base` e da lei `script.fn_get_indirizzo` e `_by_ruolo` leggono il civico per primo, e il ripiego sulla riga resta per la forma libera |
 
-### 21.7 Il passaggio al BE (da girare: il giro è applicato, 2026-11-24)
+### 21.7 Il passaggio al BE (✅ fatto, 2026-11-26, PR #257; esito: §26.1)
 
 Letto sul ramo `origin/dev/backend-tid` in sola lettura. Chi cambia per primo: il DB. Nessuna voce rompe ciò che il BE
 fa oggi, salvo dove è detto.
@@ -2273,19 +2227,12 @@ nel giro qualunque cosa decida Tid sul resto.
 * **Forma**: il trigger del predefinito non ha fase nel nome (`trg_contatti_set_default_contatto_ins_upd`, T11). Se
   il giro lo rimonta, lo rimonta per funzione con la fase (`linee-guida-trigger` §«Il nome del trigger»), e la voce
   esce da T11.
-* **Ricadute sul BE**, in un passaggio solo, a giro applicato:
-  * «rendi predefinito» nel form dei contatti, se D-T7b-2 è la proposta; i due codici nuovi del predefinito;
-  * il codice del doppione dalla creazione, e la traduzione per nome che si può togliere per la creazione;
-  * i codici del tipo di contatto;
-  * il cambio di forma di `fn_get_contatti` senza reparto, che il portale legge;
-  * **garanzia ritirata**, se D-T7b-1 passa: «il contesto `ruolo` di un soggetto ha al più un predefinito» diventa
-    «ogni ruolo ha il suo». La richiesta è nella forma di AGENTS: censire i lettori di `contatti.is_default` e
-    `default_context` che contano su quella proprietà.
+* **Ricadute sul BE**: in un passaggio solo, a giro applicato, §22.6 (la garanzia ritirata: §22.5).
 
 ### 22.4 Che cosa è scritto (2026-11-25: provato sullo scratch, applicato, pgTAP verdi, doc rigenerata)
 
-Le decisioni D-T7b-1 … -7 sono di Tid, 2026-11-25, tutte come proposte. Intervallo riservato `20261125-36 … -60`
-(Tid): `-36 … -46` scritti; `-47 … -60` erano segnaposto vuoti, tolti a giro chiuso (§22.7).
+Decisioni: §22.2. Intervallo riservato `20261125-36 … -60` (Tid): `-36 … -46` scritti; `-47 … -60` erano
+segnaposto vuoti, tolti a giro chiuso (§22.7).
 
 | ChangeSet | Che cosa | Decisione |
 | --- | --- | --- |
@@ -2518,7 +2465,7 @@ della persona. Una regola «nessun titolo su chi ha il solo CF» la renderebbe i
 prima che cosa del modello la diceva già (le colonne della natura, la matrice, il guard del titolo). Il giro è stato
 costruito e provato prima di accorgersene.
 
-## 24. Giro 6 — T4, l'azienda del billing account (2026-11-26: decisioni prese, applicato, pgTAP verdi, committato; il passaggio al BE da girare)
+## 24. Giro 6 — T4, l'azienda del billing account (2026-11-26: decisioni prese, applicato, pgTAP verdi, committato; il passaggio al BE fatto, §26.1)
 
 Il perimetro è S2, S24, S25, S26, S27, S28, S29, S31, S32, S33 (§17) e la FK di `emittenti_fiscali.valuta_id` portata da
 S53 (§17.1). Corpi letti sul catalogo dello scratch (`zeroerp_ruoli`) il 2026-11-26; sul backend si è guardato solo
@@ -2600,11 +2547,8 @@ bozza di ogni famiglia nel registro dei residui, D-T4-4; il codice con la sequen
   predefinita di oggi; solo dopo il flag si sposta. ⚠️ **È un cambio di modello**: revoca il ripiego «senza
   collegamento il BA segue la predefinita» (il movimento 4, «raggio N», di
   [brief-db-billing-account-cambio-emittente](../work-done/2026/brief-db-billing-account-cambio-emittente.md) §6.2,
-  2026-08-26) e la nota `_emittente-del-billing-account` (terzo livello, quarto movimento). **La forma proposta, da
-  confermare**: un BA ha **sempre** il suo collegamento. Nasce collegato all'azienda di chi lo crea, o alla
-  predefinita se non c'è sessione (oggi `trgfn_billing_account_link_ef` senza sessione non collega); i BA esistenti
-  senza collegamento si collegano una volta, alla predefinita di oggi. Da lì la predefinita decide solo l'azienda dei
-  BA che **nasceranno**, e spostarla non cambia più nessun cliente. ⚠️ Ricadute da censire prima di costruire: il
+  2026-08-26) e la nota `_emittente-del-billing-account` (terzo livello, quarto movimento). La forma decisa
+  («un BA ha sempre il suo collegamento») è in §24.5. ⚠️ Ricadute da censire prima di costruire: il
   backend «sposta» un cliente cancellando il collegamento e creandone uno nuovo (§2.2 di quel brief), e la
   cancellazione lascerebbe un BA senza collegamento; i guard della predefinita sull'albero e sull'istanza
   (`fn_guard_*_gestore_globale`) non avrebbero più niente da cercare, e si ritirerebbero.
@@ -2653,31 +2597,37 @@ bozza di ogni famiglia nel registro dei residui, D-T4-4; il codice con la sequen
 * La «storia» diventa «qualunque documento»: `anagrafiche.fn_ba_ha_storia_emittente` e
   `anagrafiche.fn_get_storia_emittente_ba` smettono di chiedere il numero; la sede resta una.
 
-**Richiesta al team BE/FE** (da girare dopo l'apply, con l'elenco dei file già noti, e il censimento: «censisci chi
-scrive o cancella `anagrafiche.emittenti_fiscali_billing_account` e chi conta sul BA senza collegamento»):
-`backend/apps/anagrafiche/db/emittenti_fiscali_repository.py`, `create_mapping` e `delete_mapping` (righe 470-500 al
-2026-11-26): lo spostamento di un cliente diventa un `UPDATE` di `emittente_soggetto_ruolo_id` sul collegamento; la
-cancellazione di un collegamento di un BA è rifiutata; la frase del blocco per storia nomina anche le bozze.
+**Richiesta al team BE/FE** (✅ girata dopo l'apply; esito in §26.1 e D-BE-3). Il censimento: «censisci chi scrive o
+cancella `anagrafiche.emittenti_fiscali_billing_account` e chi conta sul BA senza collegamento, o sulla cancellazione
+di un BA». I file già noti:
+
+* `backend/apps/anagrafiche/db/emittenti_fiscali_repository.py`, `create_mapping` e `delete_mapping` (righe 470-500 al
+  2026-11-26): lo spostamento di un cliente diventa un `UPDATE` di `emittente_soggetto_ruolo_id` sul collegamento; la
+  cancellazione di un collegamento di un BA è rifiutata; la frase del blocco per storia nomina anche le bozze;
+* la lista dei collegamenti senza cestino (`script.fn_check_ba_cambio_emittente` col ramo «billing account NULL»
+  resta finché la lista lo legge); il drawer «Gestisci billing account» non toglie più collegamenti;
+* le pagine API in `docs/it/backend/` che descrivono la cancellazione di un collegamento;
+* `emittenti_fiscali_service.py` riga 311 (nomina il guard ritirato);
+* le policy dei sette codici nuovi (fatte, `8e0ced5b2`, 2026-11-27).
 
 ### 24.6 Il piano del giro, dopo le decisioni
 
 > Lo stato di questi passi lo tiene il piano a spunta del §0, fase 8: qui resta il contenuto del piano.
 
-* Le decisioni (Tid, 2026-11-26, §24.5)
-* pgTAP rosso: un caso costruito per ogni regola (2026-11-26, §24.7) (la nascita senza sessione collegata alla predefinita; il BA senza
+* Le decisioni (§24.5)
+* pgTAP rosso: un caso costruito per ogni regola (§24.7) (la nascita senza sessione collegata alla predefinita; il BA senza
   collegamento rifiutato a fine transazione; la predefinita che si sposta senza toccare nessuno; la bozza che blocca;
   lo spostamento per modifica; il padre di un padre, il ciclo, il secondo padre per cliente e azienda, il cambio di
   padre con attività; la fattura con l'azienda sbagliata; la valuta inesistente; l'utente illeggibile; il lookup con
   BA o ruolo sbagliati; la creazione senza sessione con l'azienda chiesta)
-* changeSet (range da Tid, `20261126-26 … -41`, 2026-11-26), prova sullo scratch; i pgTAP che il ritiro dei guard della predefinita rompe,
+* changeSet (range da Tid, `20261126-26 … -41`), prova sullo scratch; i pgTAP che il ritiro dei guard della predefinita rompe,
   riscritti nello stesso changeSet (`test-istanza-ba-gestore-globale-v1` e i gemelli)
-* (2026-11-26) la nota `_emittente-del-billing-account` riscritta (due livelli, tre movimenti, «Vedi anche» completo),
+* la nota `_emittente-del-billing-account` riscritta (due livelli, tre movimenti, «Vedi anche» completo),
   `manual/billing_account`, le pagine delle funzioni ritirate, le guide indietro
-* apply e pgTAP (Tid); commit (2026-11-26, «DB: anagrafiche giro 6 (T4)», PR #259)
+* apply e pgTAP (Tid); commit («DB: anagrafiche giro 6 (T4)», PR #259)
 * doc auto-generata rigenerata, nello stesso commit: la scheda di `fn_check_ba_padre` c'è, quelle degli oggetti
-  ritirati no, `index.ci.md` non linka più le pagine ritirate (verificato il 2026-11-26)
-* la richiesta al BE (§24.8): le policy dei sette codici fatte (`8e0ced5b2`, 2026-11-27); resta il censimento applicativo. Il 2026-11-26 il ramo BE non l'aveva ancora presa
-  (`delete_mapping` e la riga 311 di `emittenti_fiscali_service.py` ci sono ancora)
+  ritirati no, `index.ci.md` non linka più le pagine ritirate
+* la richiesta al BE (§24.5)
 
 ### 24.7 Che cosa è scritto (giro 6: chiuso lato DB il 2026-11-26)
 
@@ -2751,7 +2701,7 @@ predefinita e un padre su quell'azienda.
   `test-fn-disdetta-cliente`). Ne segue: **niente `ON DELETE CASCADE`** (il punto 1 di §24.7.1 è superato); un guard
   rifiuta la cancellazione di un BA, e il collegamento di un BA non si cancella e non si sposta su un altro conto. Il
   `-40` resta per il guard sulla cancellazione del BA.
-* **2. Il cestino della lista dei collegamenti** (Tid: «allinearsi al cambio stato»): da confermare la lettura, in chat.
+* **2. Il cestino della lista dei collegamenti** (Tid: «allinearsi al cambio stato»): da confermare la lettura, in chat. ⚠️ Chiuso da D-BE-3 (§26.2): la scheda è in consultazione.
 * **3. Il quarto guard della predefinita** (chiave unica del cliente manuale): Tid ha chiesto una spiegazione, in chat.
   Non è una decisione: con ogni BA collegato quel guard non ha più niente da cercare e si ritira con gli altri tre.
 * **4. S33: b** (Tid). I guard di nascita restano immediati; il limite (creazione senza sessione, con un'azienda chiesta
@@ -2811,12 +2761,8 @@ leggono. Il `-39` riprovato dopo il ritocco: invariato (3/3).
   `test-billing-account-guard-cf-confrontabile-v1` 1, `test-distinta-numerazione-registro-v1` 2,
   `test-rls-billing-account-returning-secondo-emittente` 1) ci sono uguali senza l'estratto: da owner, non del giro.
 * ⚠️ *Superato: la documentazione, D-T4-12, apply e pgTAP sono fatti più sotto; resta solo il passaggio al BE (§24.8).*
-  **Restava del giro 6**: la documentazione (la nota `_emittente-del-billing-account` da riscrivere: due livelli,
-  niente movimento 4, il collegamento che non si toglie; le pagine `manual/` dei sei oggetti toccati, delle due funzioni
-  nuove e delle quattro ritirate; le guide `generazione-cliente`, `emittenti-fiscali`, `fatturazione`; le tre pagine col
-  nome vecchio del test della storia, le sette che citano il test ritirato); la decisione di Tid su
-  `trg_billing_account_z90_require_istanza_ha_ba_dlt`; il passaggio al BE (§24.5, la lista dei collegamenti senza
-  cestino, `delete_mapping`, `emittenti_fiscali_service.py`); poi apply e pgTAP (Tid). Il `-35` resta di riserva.
+  **Restava del giro 6**: la documentazione, la decisione di Tid su
+  `trg_billing_account_z90_require_istanza_ha_ba_dlt`, il passaggio al BE (§24.5), apply e pgTAP (Tid).
 * ✅ **Applicato** `-26 … -40` su scratch e dbdev (letto sul `databasechangelog`, 2026-11-26). Correzioni dei pgTAP
   trovate da Tid col runner: `test-cliente-manuale-chiave-unica-v1` 25a (il BA va sulla terza azienda *dopo* la nascita
   del cliente, dentro la finestra differita: prima, come operatore, la RLS non glielo faceva più vedere, `E_CODICE`
@@ -2836,15 +2782,10 @@ leggono. Il `-39` riprovato dopo il ritocco: invariato (3/3).
   `fn_guard_istanza_ba_emittente`, `script.fn_get_ba_emittente_sr_id_installazione`,
   `script.fn_check_ba_cambio_emittente`, e il commento del ramo NULL nel corpo di `fn_ba_ha_storia_emittente`
   (rimandavano agli oggetti ritirati o alla regola del documento numerato).
-* **Debito residuo, letto dalla revisione della doc** (non del giro): `anagrafiche/index.ci.md` (generato) linka le
-  pagine `manual/` ritirate fino alla prossima rigenerazione (⚠️ chiuso: rigenerato nel commit del giro, verificato il
-  2026-11-26); `script/manual/fn_check_user_can_create_ba.md` e
+* **Debito residuo, letto dalla revisione della doc** (non del giro): `script/manual/fn_check_user_can_create_ba.md` e
   `fn_get_ba_emittente_sr_id.md` fuori standard di forma (titoli, cronaca), `famiglie_documento.md` col «Vedi anche»
-  malformato: vanno con T11.
-* **Da girare al BE** (con §24.5): la lista dei collegamenti senza cestino (`script.fn_check_ba_cambio_emittente` col
-  ramo «billing account NULL» resta finché la lista lo legge); `delete_mapping` → un `UPDATE` dell'azienda sul
-  collegamento; il drawer «Gestisci billing account» non toglie più collegamenti; le pagine API in `docs/it/backend/`
-  che descrivono la cancellazione di un collegamento; `emittenti_fiscali_service.py` riga 311 (nomina il guard ritirato).
+  malformato: vanno con T11 (§24.8).
+* Il passaggio al BE: §24.5.
 * ✅ **Confermato da Tid** (2026-11-26): «il cliente si chiude annullandolo» vale come scritto nelle guide. Nel
   percorso degli stati `AN` si raggiunge solo da pre-contrattuale e attivo; un cliente sospeso o chiuso, se è stato una
   fornitura, si chiude col suo ciclo di vita.
@@ -2854,10 +2795,9 @@ leggono. Il `-39` riprovato dopo il ritocco: invariato (3/3).
 * ✅ DB: `20261126-26 … -41` applicati su scratch e dbdev, pgTAP verdi col runner (Tid). Il range si chiude a `-41`
   (`-40` e `-41` usati: il guard della cancellazione del BA e i COMMENT al presente); nessun segnaposto avanzato.
 * ✅ Commit (2026-11-26, «DB: anagrafiche giro 6 (T4)»).
-* ⏳ Il passaggio al BE: §24.5 («Richiesta al team BE/FE») e §24.7 («Da girare al BE»). ✅ Le policy dei sette codici (`8e0ced5b2`, 2026-11-27). ⏳ Resta il censimento applicativo:
-  «censisci chi scrive o cancella `anagrafiche.emittenti_fiscali_billing_account` e chi conta sul BA senza
-  collegamento, o sulla cancellazione di un BA».
-* Debito residuo, non del giro: le pagine fuori forma (§24.7), con T11 (l'indice generato è già rigenerato); i casi 4-7 di
+* ✅ Il passaggio al BE (§24.5): policy dei sette codici (`8e0ced5b2`) e censimento applicativo fatti (team BE/FE,
+  2026-11-27, §26.1); la scheda «Billing account» in consultazione (D-BE-3, §26.2).
+* Debito residuo, non del giro: le pagine fuori forma (§24.7), con T11; i casi 4-7 di
   `test-fn-lookup-utilities-per-ba` che dipendono dai dati della macchina.
 * ✅ Il rosso del rubinetto degli accumulatori sul `-39`: chiuso col `-42` (2026-11-27, §24.9); la sua richiesta al BE è evasa (`8e0ced5b2`, 2026-11-27, esito in coda a §24.9).
 
@@ -2927,16 +2867,16 @@ Restano col loro codice, perché sono un altro caso: il BA **scritto in un paylo
 (BB `istanza_del_billing_account`, 400 sul campo col codice di validazione del dominio) e la FK
 `fk_offerte_commerciali_billing_account` tradotta in `E_VENDITE_FK`. Nessun ramo del frontend legge i codici vecchi.
 
-## 25. T8 — ruoli d'impresa, conti, emittente (2026-11-26: analisi letta sul catalogo; 2026-11-27: tre giri, decisioni dei giri aperte)
+## 25. T8 — ruoli d'impresa, conti, emittente (2026-11-26: analisi letta sul catalogo; 2026-11-27: tre giri, decisi, applicati, committati)
 
 Il perimetro è S12, S13, S15 (la parte che serve), S18, S54, S55, S56, S57, R-BE3 e R-BE4 (§17). S53 resta a T12. Corpi,
 trigger, vincoli e COMMENT letti sul catalogo dello scratch (`zeroerp_ruoli`) il 2026-11-26, confrontati con dbdev dove
 serviva; sul backend solo chi chiama, in sola lettura. Nessuna misura sui dati entra come motivo.
 
-**La forma: T8 si divide in tre giri** (D-T8-0, ✅ decisa da Tid il 2026-11-27 come proposta, ordine compreso), come T7. Le tre famiglie non condividono oggetti e
+**La forma: T8 si divide in tre giri** (D-T8-0, §25.5), come T7. Le tre famiglie non condividono oggetti e
 ognuna ha le sue decisioni: **T8a** i conti bancari (S18, S55, R-BE4), **T8b** l'emittente (S54, e il §15.2
-dell'emittente), **T8c** i ruoli d'impresa (S12, S13, S56, S57, R-BE3). Ordine proposto: T8c, che porta il fatto di
-§25.1 e tocca gli stessi ruoli di T12; poi T8b, il più piccolo; poi T8a, il più largo.
+dell'emittente), **T8c** i ruoli d'impresa (S12, S13, S56, S57, R-BE3). Perché l'ordine T8c, T8b, T8a: T8c porta il fatto di
+§25.1 e tocca gli stessi ruoli di T12; T8b è il più piccolo; T8a il più largo.
 
 **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 20 oggetti, 2026-11-26):
 
@@ -3002,7 +2942,7 @@ Ricadute BE (chi cambia): `conti_bancari_service.py` (guard del predefinito, cop
 
 | # | Il catalogo oggi | Natura | Proposta |
 | --- | --- | --- | --- |
-| S54a `fn_get_emittente_fiscale_id` e `_pk` su un id che non è un BA | regge **anche dopo il giro 6**, provato in una transazione in sola lettura: un id inesistente riceve la predefinita | difetto, più netto col «BA sempre collegato»: i livelli 2 e 3 servono solo nell'istante del RETURNING e per l'id sbagliato. Precedente: S32 nel giro 6 | **D-T8b-1**: (a) i due involucri rifiutano un id che non è un BA (`E_PARAMETRO_INVALIDO`), con una `fn_check_*` DEFINER perché sono INVOKER e `billing_account` ha la RLS; (b) com'è. ⛔ Non nel lettore `script.fn_get_ba_emittente_sr_id`, che le policy `ef_whitelist` chiamano |
+| S54a `fn_get_emittente_fiscale_id` e `_pk` su un id che non è un BA | regge **anche dopo il giro 6**, provato in una transazione in sola lettura: un id inesistente riceve la predefinita | difetto, più netto col «BA sempre collegato»: i livelli 2 e 3 servono solo nell'istante del RETURNING e per l'id sbagliato. Precedente: S32 nel giro 6 | **D-T8b-1**: (a) i due involucri rifiutano un id che non è un BA (`E_PARAMETRO_INVALIDO`; ⚠️ il codice è corretto in §25.5), con una `fn_check_*` DEFINER perché sono INVOKER e `billing_account` ha la RLS; (b) com'è. ⛔ Non nel lettore `script.fn_get_ba_emittente_sr_id`, che le policy `ef_whitelist` chiamano |
 | S54b `fn_parametri_importo_utility` con un ruolo non `EF` | regge: LEFT JOIN, ripiego silenzioso sui valori di sistema | difetto | **D-T8b-2**: (a) rifiuto; (b) zero righe; (c) com'è. Proposta **a**. Chiamanti: `fn_ricalcola_totali_fattura`, `fn_lookup_utilities_per_ba`; nessuno nel BE |
 | S54c il maiuscolo due volte (`a05`, `a15`) | regge, ma tutti e due chiamano `script.fn_codice_normalizzato`; `a05` deve giudicare il valore normalizzato prima del CHECK, `a15` è l'automazione | **voluto** | **D-T8b-3**: si chiude come voluto, la ragione nel commento del corpo di `a05` |
 | §15.2 `varchar(10)` | regge: commento del corpo di `guard_codice_forma` e test 9 del suo pgTAP; la colonna è `varchar(32)`, il limite lo tiene il CHECK | metadato stantio | si correggono commento e ragione del test |
@@ -3038,7 +2978,7 @@ Corpi, vincoli, seed e chiamanti letti sul catalogo; nessuna misura sui dati. Qu
 * **D-T8b-3: la ragione di `a05` regge anche a `varchar(32)`.** In maiuscolo la sigla si allunga (ß → SS): 32 `ß`
   danno 64 caratteri, quindi giudicare prima di assegnare serve ancora. Cambia solo il numero, nel corpo, nel COMMENT
   («oltre varchar(10)») e nel pgTAP `test-emittenti-fiscali-codice-forma.sql` (righe 26 e 148).
-* **D-T8b-4: frase, causa e soluzione ci sono, mancano `note` e `causa_fallimento`.** In `config.messaggi_errore` il
+* **D-T8b-4: frase, causa e soluzione ci sono, mancano `note` e `causa_fallimento`** (⚠️ `causa_fallimento` corretta in §25.9). In `config.messaggi_errore` il
   codice ha `messaggio`, `causa`, `soluzione` (scritte per chi sviluppa: «Verificare che un solo emittente abbia
   is_default=true…»); in `config.codici_errore` sono vuote `note` e `causa_fallimento`. Il guard differito sta su
   `emittenti_fiscali_billing_account` (`trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt`); la riga del
@@ -3096,7 +3036,7 @@ codici `E_FORNITORE_*` escono da T8c con D-18; si aggiungono le colonne modifica
 
 * ✅ **D-T8-0** (Tid, 2026-11-27): tre giri, nell'ordine **T8c** (ruoli d'impresa, con il fatto di §25.1), **T8b**
   (emittente), **T8a** (conti bancari). Ogni giro ha le sue decisioni e il suo range di changeSet, e parte al via di Tid.
-* ✅ Il reseller esce da T8c in [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27).
+* ✅ Il reseller esce da T8c (§25.4).
 * ✅ **T8c, tutte come proposte** (Tid, 2026-11-27):
   * **D-T8c-1**: il codice del PSP lo genera il database, riga in `config.sistema_codici` e trigger `gen_codice`
     come vettori e fornitori, forma `PSP-` + 7 cifre;
@@ -3204,7 +3144,7 @@ entra come motivo: tutto ciò che segue è struttura (trigger, vincoli, corpi, s
 * **D-T8c-7: il limite da scrivere è più piccolo.** `trgfn_soggetti_guard_cf_piva_obbligatori` già impedisce di
   togliere la P.IVA ai soggetti il cui dettaglio ha `piva_obbligatoria` (nel seed SP e SC). Il buco resta solo per un
   gestore con un dettaglio PG che non la chiede: la frase della pagina e della guida va scritta così.
-* **D-T8c-8: per le righe dei CSV c'è il precedente.** `fk_index_policy.csv` è un mirror dormiente
+* **D-T8c-8: per le righe dei CSV c'è il precedente.** `fk_index_policy.csv` è un mirror dormiente (⚠️ non lo è: correzione in §25.8)
   (linee-guida-sql §11.2): la riga resta nel file e la toglie un `DELETE` per coordinate in `80_data`, come
   `20260915-12`. `apply_fk_index_policy` non si rompe su una FK sparita (salta la riga), quindi è pulizia e non
   urgenza. `gestori_utilities` non ha trigger ATTIVO (non ha `attivo`) né storico: il `DROP TABLE` porta via
@@ -3224,20 +3164,11 @@ entra come motivo: tutto ciò che segue è struttura (trigger, vincoli, corpi, s
 | [linee-guida-sql](../../linee-guida-sql.md) §naming, riga dell'esempio `gestori_utilities_ruoli` | **indietro**: l'esempio nomina una tabella rinominata nel 2025 e che D-T8c-8 ritira |
 | `iva-risolutore-di-riga`, `architettura-permessi`, `catasto-delle-istanze`, `configurazione-liste`, `generazione-cliente`, `gestione-delle-istanze-utility`, `database-che-resta-veloce`, `fatturazione`, `statistiche-del-planner`, `storicizzazione-tabelle` | nominano `clienti` o `vendite.ddt` per altro: nessuna frase sul perimetro di T8c, **coerenti** per assenza |
 
-**Il brief rimasto indietro dopo lo spostamento di D-T8c-6 e del reseller** (righe di §25 da leggere così):
+Lo spostamento di D-T8c-6 e del reseller è segnato con ⚠️ nelle righe di §25 che toccava. Delle «Ricadute BE» di
+§25.4 restano `ddt_service.py`, `ddt_repository.py`, `_schema_da_contratto.py` (con D-T8c-9) e, nuove, le colonne
+modificabili delle specializzazioni con S56a.
 
-* la riga di `soggetti-e-ruoli-anagrafici` nella tabella delle guide cita D-T8c-3 e il legame reseller–BA: passati a
-  [brief-db-reseller](brief-db-reseller.md);
-* gli «Orfani» legano le due funzioni del fornitore a D-T8c-6: ora D-18;
-* le «Ricadute BE» di §25.4 nominano `invito_portale_service.py` e i codici `E_FORNITORE_*` «se D-T8c-6 è a»: escono
-  da T8c con D-18. Restano `ddt_service.py`, `ddt_repository.py`, `_schema_da_contratto.py` (con D-T8c-9) e, nuovi,
-  le colonne modificabili delle specializzazioni con S56a.
-
-**Decisioni nuove per Tid, prima del giro**: D-T8c-9 (il vettore del DDT, insieme a D-18 a); il codice di S56a e il
-perimetro (`risorse_umane`); il codice del BLOCK di D-T8c-5; il verso degli enti d'incasso (dentro T8c o no); la
-sede del singleton di S57a.
-
-**✅ Decise da Tid il 2026-11-27, tutte come proposte:**
+**Cinque decisioni nuove, ✅ decise da Tid il 2026-11-27, tutte come proposte:**
 
 * **D-T8c-9 a**: la FK di `vendite.ddt.vettore_soggetto_ruolo_id` verso `vettori(soggetto_ruolo_id)`, con la riga in
   `dbops.automazione_attivo_eccezioni` («la bolla è storia»): il vettore usato si spegne. «Una bolla nuova o un
@@ -3262,7 +3193,7 @@ guida descrive lo stato attuale: `numerazione-documenti-e-codici` (il PSP), `ges
 che non si spegne, il verso degli enti), `risorse-umane-e-accessi` §«Soggetto gestore» (il limite della P.IVA, nella
 forma di §25.7), le pagine `manual/` toccate, i COMMENT di §15.2.
 
-### 25.8 Giro T8c — che cosa è scritto (2026-11-27: provato sullo scratch, da applicare)
+### 25.8 Giro T8c — che cosa è scritto (2026-11-27: applicato, pgTAP verdi, committato)
 
 Al via di Tid (2026-11-27), range `20261126-64 … -76`: usati `-64 … -75` (il `-75` con D-T8c-14 b, §25.8.2), **il
 `-76` resta libero**. `-64 … -75` applicati da Tid su scratch e dbdev il 2026-11-27, pgTAP verdi, doc auto-generata
@@ -3317,8 +3248,8 @@ sposta, la bolla punta al vettore, «Vedi anche»), `numerazione-documenti-e-cod
 uno solo, il limite della P.IVA), `automazione-db` §4.2 (la riga dell'eccezione); nota `_ultimo-super-admin`; pagine
 `manual/` di `psp`, `vettori`, `gestori`, `fornitori`, `risorse_umane`, `enti_incasso`,
 `trgfn_enti_incasso_guard_psp`, `ddt`, e le due nuove `trgfn_psp_guard_enti_incasso_attivi`,
-`trgfn_ddt_guard_vettore_attivo`; tolta `manual/gestori_utilities.md`. ⚠️ **Doc auto-generata da rigenerare** dopo
-l'apply: fino ad allora `tabelle/gestori_utilities.md` include una pagina che non c'è più, e gli indici la nominano.
+`trgfn_ddt_guard_vettore_attivo`; tolta `manual/gestori_utilities.md`. Doc auto-generata rigenerata dopo
+l'apply (Tid, 2026-11-27): `tabelle/gestori_utilities.md` non include più la pagina tolta.
 `guide_coinvolte.py` sugli oggetti del giro: in più `gestione-commesse`, `processi-pgagent-funzionali`,
 `presidi-e-registri-del-debito`, nota `_note-partizioni`, **coerenti** per assenza (non parlano del ruolo della
 risorsa né delle eccezioni toccate); `_ultimo-super-admin` **indietro**, aggiornata. Orfani:
@@ -3356,7 +3287,7 @@ Lo dicono la nota del registro e la pagina dell'ultimo SUPER_ADMIN.
   riconsegna emessa senza scegliere il vettore afferma quindi che la merce viaggia col mezzo del venditore. Il
   passo al BE: la bozza col vettore vuoto lo chiede all'operatore prima di emettere (§25.8.3, punto 1).
 
-#### 25.8.3 La richiesta al team BE/FE (da girare dopo l'apply)
+#### 25.8.3 La richiesta al team BE/FE (✅ censita, 2026-11-27: §26.1)
 
 Censisci, oltre ai file noti, **ogni lettore e scrittore** delle colonne qui sotto che conta sul comportamento di
 prima:
@@ -3451,7 +3382,7 @@ nuovi); nota `_emittente-del-billing-account` (i risolutori per chi scrive, il �
 `fn_get_emittente_fiscale_id`, `fn_get_emittente_fiscale_pk`, `fn_parametri_importo_utility`,
 `trgfn_emittenti_fiscali_guard_codice_forma`, `trgfn_emittenti_fiscali_default_guard`, `script/fn_get_ba_emittente_sr_id`,
 e nuova `fn_check_billing_account_esiste`. `soggetti-e-ruoli-anagrafici` e `pgtap-come-si-scrive-un-test`:
-**coerenti**. ⚠️ Doc auto-generata da rigenerare dopo l'apply.
+**coerenti**. Doc auto-generata rigenerata da Tid dopo l'apply (2026-11-27).
 
 #### 25.9.1 Garanzie ritirate
 
@@ -3465,7 +3396,7 @@ e nuova `fn_check_billing_account_esiste`. `soggetti-e-ruoli-anagrafici` e `pgta
   `fn_lookup_utilities_per_ba` (da `_pk`, sempre un emittente): non ne dipendono finché le fatture portano un
   emittente vero; la FK della fattura su `emittenti_fiscali` è T12.
 
-#### 25.9.2 La richiesta al team BE/FE (da girare: il giro è applicato, 2026-11-27)
+#### 25.9.2 La richiesta al team BE/FE (✅ censita, 2026-11-27: §26.1)
 
 Censisci, oltre ai file noti, **ogni chiamante** delle funzioni qui sotto che conta sul comportamento di prima:
 
@@ -3588,19 +3519,12 @@ Le decisioni di §25.5 restano; qui ciò che il catalogo dice di diverso, e quat
 | [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **coerente**; se D-T8a-6 va a T12, nessuna frase in T8a |
 | [emittenti-fiscali](../../guide/emittenti-fiscali.md), [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | nominano `emittenti_fiscali_utilities` e `bank_branches` per altro: **coerenti** per assenza |
 
-**Decisioni nuove per Tid, prima del giro:**
-
-* **D-T8a-6**: (b) a T12, proposta; (a) guard sul soggetto del ruolo ora; (c) voluta;
-* **D-T8a-12**: il BB dell'automazione che impara la validità, come tema a sé, proposta; oppure eccezione per FK e
-  BLOCK a mano, con D-T8a-1 che passa a **b**. In tutti e due i casi, il guard sulle date del legame;
-* **D-T8a-4 bis**: `istanza_utility_id` del legame del ruolo bloccata o no;
-* **D-T8a-11**: (a) snapshot scritto sempre dal trigger, proposta; (b) colonna ritirata;
-* **D-T8a-13**: le posizioni di banca e filiale nell'IBAN su `config.stati`, al posto dell'elenco nel corpo.
-
 Le altre correzioni (il guard davanti al CHECK e all'EXCLUDE, il nome del normalize, la funzione di normalizzazione,
 i versi di D-T8a-9 e D-T8a-10, il codice ritirato) seguono dalle decisioni prese e non ne chiedono di nuove.
 
-**✅ Decise da Tid il 2026-11-27, tutte come proposte:**
+**Cinque decisioni nuove, ✅ decise da Tid il 2026-11-27, tutte come proposte.** Le strade scartate: per D-T8a-6 un
+guard sul soggetto del ruolo subito, o «voluta»; per D-T8a-12 un'eccezione per FK e BLOCK a mano, con D-T8a-1 a
+**b**; per D-T8a-11 il ritiro della colonna.
 
 * **D-T8a-6 b**: esce da T8a e va a **T12**, che decide che cosa vuol dire «un ruolo acceso». In T8a l'asimmetria di
   S55c non si tocca;
@@ -3728,7 +3652,7 @@ entrambi.
   quei codici. Il guard giudica solo le scritture nuove, quindi l'apply passa; ma la filiale non potrà cambiare
   codici, né quei conti filiale. Sono residui di test: da togliere a mano, se Tid vuole.
 
-#### 25.11.3 La richiesta al team BE/FE (da girare: il giro è applicato, 2026-11-27)
+#### 25.11.3 La richiesta al team BE/FE (✅ fatta, `e3b39de2b`, 2026-11-27: §26.1)
 
 Censisci, oltre ai file noti (`conti_bancari_service.py`, `conti_bancari_repository.py`, il lato `pagamenti` dei
 mandati), **ogni chiamante** che conta sul comportamento di prima:
