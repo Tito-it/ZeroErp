@@ -48,8 +48,9 @@
 #   backend/bin/install-timers.sh --render-only <DIR>
 #
 # Convenzione: mirror di play-book-operativo-backend.md §15/§16/§17. Gli unit
-# usano il wrapper bin/run-command.sh (env.sh) + EnvironmentFile=.env.systemd
-# (segreti, incl. DB_SYSTEM_FATTURAZIONE_* per i job di sistema / la coda stampa).
+# usano il wrapper bin/run-command.sh + EnvironmentFile=.env.systemd, il file
+# d'ambiente unico (incl. DB_SYSTEM_FATTURAZIONE_* per i job di sistema / la
+# coda stampa), che il wrapper rilegge con bin/carica-env.sh.
 #
 # Fonte di verità UNICA degli unit: i template versionati in
 # backend/deploy/systemd/*.service|*.timer (reviewabili in PR). Questo script NON
@@ -95,7 +96,6 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # APP_USER = proprietario della cartella app (portabile fra host).
 APP_USER="$(stat -c '%U' "$APP_DIR")"
 WRAPPER="${APP_DIR}/bin/run-command.sh"
-ENV_FILE="${APP_DIR}/.env.systemd"
 TEMPLATE_DIR="${APP_DIR}/deploy/systemd"
 SVEGLIE="${APP_DIR}/deploy/sveglie.json"
 
@@ -119,10 +119,16 @@ command -v python3 >/dev/null || { echo "Serve python3 per leggere $SVEGLIE" >&2
 #    non è né l'una né l'altra, perché deve attraversare `systemctl` scrivendo
 #    in una cartella temporanea — ci cadeva dentro. In CI il test moriva al
 #    primo passo, in zero secondi.
-# ⚠️ E il file non viene nemmeno LETTO: l'unit lo cita come percorso
-#    (`EnvironmentFile=`), questo è solo un controllo di pre-volo.
+# ⚠️ E il file non viene nemmeno CARICATO: l'unit lo cita come percorso
+#    (`EnvironmentFile=`), questo è solo un controllo di pre-volo. Lo fa il
+#    caricatore comune (bin/carica-env.sh, `verifica_env_zeroerp`): oltre
+#    all'esistenza, i file ritirati (`env.sh`, `.env`) e le righe che systemd e
+#    bash leggerebbero diverse. Unit installati su un ambiente che poi non
+#    parte sarebbero un guasto rimandato.
 if [ "$DEST_DIR" = "$DEST_DIR_REALE" ]; then
-  [ -f "$ENV_FILE" ] || { echo "Manca l'env file: $ENV_FILE" >&2; exit 1; }
+  # shellcheck source=carica-env.sh
+  source "${APP_DIR}/bin/carica-env.sh"
+  verifica_env_zeroerp "$APP_DIR" || exit 1
 fi
 
 echo "APP_DIR=$APP_DIR  APP_USER=$APP_USER  DEST=$DEST_DIR  render_only=$RENDER_ONLY"

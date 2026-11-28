@@ -238,7 +238,7 @@ class ServizioDbTests(_TransazioneAnnullata):
         self.servizio = SecondoFattoreService()
         self.user = _nuova_credenziale()
         # La provenienza da REMOTE_ADDR, qualunque sia la catena di proxy della
-        # macchina: il freno la vuole, e il test non deve dipendere da env.sh.
+        # macchina: il freno la vuole, e il test non deve dipendere dal file d'ambiente.
         self.enterContext(override_settings(TRUSTED_PROXY_COUNT=0))
         self.request = RequestFactory().post("/", REMOTE_ADDR="198.51.100.60")
 

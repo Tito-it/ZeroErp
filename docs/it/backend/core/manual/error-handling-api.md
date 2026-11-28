@@ -142,13 +142,7 @@ Uso consigliato:
 
 ### Come attivare/disattivare
 
-In `backend/env.sh`:
-
-```bash
-export DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1
-```
-
-In `backend/.env.systemd`:
+In `backend/.env.systemd`, il file d'ambiente unico del backend:
 
 ```bash
 DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1

@@ -39,7 +39,7 @@ from apps.core.services import crypto_service
 from apps.core.services.secondo_fattore_service import SecondoFattoreService
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 
-_RIGA_ENV = re.compile(r"^export (\w+)='([^']*)'$", re.MULTILINE)
+_RIGA_ENV = re.compile(r"^(\w+)='([^']*)'$", re.MULTILINE)
 
 
 class ProvisioningSviluppoDbTests(unittest.TestCase):
@@ -56,7 +56,7 @@ class ProvisioningSviluppoDbTests(unittest.TestCase):
         apri_transazione_annullata(self)
 
     # Scopo: Lancia il command con password nuove per tutti e ne restituisce
-    #        le righe `export` stampate per env.sh.
+    #        le righe `KEY='valore'` stampate per .env.systemd.
     def _provisiona(self) -> dict[str, str]:
         uscita = io.StringIO()
         call_command("provision_utenti_sviluppo", "--nuove-password", stdout=uscita)

@@ -520,13 +520,14 @@ RE_TOKEN = re.compile(r"<DataTable\b|</DataTable>|<Column\b")
 RE_COLONNA = re.compile(r"<Column\b(.*?)(?:/>|>(.*?)</Column>)", re.S)
 
 
-# Scopo: apre la connessione al DB leggendo backend/.env (stesse variabili del BE).
+# Scopo: apre la connessione al DB leggendo backend/.env.systemd, il file
+#        d'ambiente unico del backend (fino al 2026-11-28 `backend/.env`).
 def connetti():
     if psycopg is None:
         sys.exit("psycopg non disponibile: usa backend/.venv/bin/python "
                  "(serve solo ai comandi che leggono il DB)")
     env = {}
-    percorso = ROOT / "backend/.env"
+    percorso = ROOT / "backend/.env.systemd"
     if percorso.exists():
         for riga in percorso.read_text().splitlines():
             m = re.match(r"\s*(?:export\s+)?([A-Z_]+)=(.*)", riga)

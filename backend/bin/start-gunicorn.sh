@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")/.."
-set -a
-# shellcheck source=/dev/null  # env.sh è un file runtime per-host, non in repo
-source ./env.sh
-set +a
+# L'ambiente: il file unico `.env.systemd` (bin/carica-env.sh). Sotto systemd
+# l'unità l'ha gia' caricato con `EnvironmentFile=`: rileggerlo da' gli stessi
+# valori, e vale anche per l'avvio a mano. Un file ritirato rimasto ferma l'avvio.
+# shellcheck source=bin/carica-env.sh
+source ./bin/carica-env.sh
+carica_env_zeroerp "$PWD" || exit 1
 
 # Modalita` default (compatibile con nginx reverse proxy):
 # - bind loopback: 127.0.0.1:8000

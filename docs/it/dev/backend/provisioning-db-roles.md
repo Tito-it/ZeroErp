@@ -1,6 +1,6 @@
 # Provisioning ruoli DB (runtime, migratore, RLS)
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi prepara un database ZeroErp (sviluppo, CI, produzione) e
 > chi configura il backend che ci si collega.
@@ -338,8 +338,8 @@ satelliti, `test-rls-perimetro-scoperto.sql`).
 
 ## Configurazione Django
 
-In `backend/env.sh` **e** `backend/.env.systemd` (su una variabile presente in
-tutti e due vince `env.sh`: vedi [Configurazione Django](configurazione-django.md)):
+In `backend/.env.systemd`, il file d'ambiente unico del backend (vedi
+[Configurazione Django](configurazione-django.md)):
 
 ```bash
 DB_NAME=zeroerp

@@ -5,7 +5,7 @@ set -euo pipefail
 # Django manage wrapper with env loading (systemd-style KEY=VALUE)
 #
 # Enabled options:
-# - Loads environment variables from: ./.env.systemd
+# - Loads environment variables from: ./.env.systemd (bin/carica-env.sh)
 # - Uses venv interpreter if present: ./.venv/bin/python
 #
 # Convenience aliases:
@@ -22,17 +22,11 @@ set -euo pipefail
 # Always run from project backend dir (script directory)
 cd "$(dirname "$0")"
 
-# Load env vars for Django (systemd-compatible KEY=VALUE format)
-ENV_FILE="./.env.systemd"
-if [[ ! -f "$ENV_FILE" ]]; then
-  echo "ERROR: $ENV_FILE not found. Create it from .env or point to the correct file." >&2
-  exit 1
-fi
-
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
+# L'ambiente del backend: il file unico `.env.systemd`, coi controlli del
+# caricatore comune (bin/carica-env.sh: file ritirati, righe illeggibili).
+# shellcheck source=bin/carica-env.sh
+source ./bin/carica-env.sh
+carica_env_zeroerp "$PWD" || exit 1
 
 # Convenience alias: "run" -> runserver with safe default bind
 if [[ "${1:-}" == "run" ]]; then

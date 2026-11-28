@@ -1,6 +1,6 @@
 # Playbook operativo (SOLO COMANDI)
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi crea da zero un CT `backend-*` come `backend-dev`.
 >
@@ -119,25 +119,26 @@ chown -R $APP_USER:www-data /var/www/ZeroErp
 
 ## 6) Env (no password nel codice)
 
-Tre file per-host, **non versionati**, in `backend/`: chi legge quale, e perché
-su una variabile presente in due vince `env.sh`, sta in
-[Configurazione Django](configurazione-django.md), «Variabili d'ambiente».
+**Un** file per-host, **non versionato**: `backend/.env.systemd`, `KEY=VALUE`
+senza `export`, letto da systemd e da bash. Chi lo legge e le righe che il
+caricatore rifiuta stanno in [Configurazione Django](configurazione-django.md),
+«Variabili d'ambiente».
 
 ```bash
 sudo -u $APP_USER bash -lc "
 cd $APP_DIR/backend
-cp .env.example env.sh && chmod 600 env.sh
+cp .env.example .env.systemd && chmod 600 .env.systemd
 "
-# Poi si valorizza env.sh (DJANGO_SECRET_KEY, DJANGO_FIELD_ENCRYPTION_KEYS,
+# Poi si valorizza .env.systemd (DJANGO_SECRET_KEY, DJANGO_FIELD_ENCRYPTION_KEYS,
 # DJANGO_ALLOWED_HOSTS, DJANGO_TRUSTED_PROXY_COUNT=1,
-# FRONTEND_URL=https://${TAIL_NAME}, DB_*).
+# FRONTEND_URL=https://${TAIL_NAME}, DB_*), senza `export`.
 # SECRET_KEY: python -c "import secrets; print(secrets.token_urlsafe(64))"
 # Chiave Fernet: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-# Stesso elenco SENZA `export` in .env.systemd, per systemd:
-sudo -u $APP_USER bash -lc "cd $APP_DIR/backend && sed 's/^export //' env.sh > .env.systemd && chmod 600 .env.systemd"
 ```
 
-⛔ Nessuno dei due file si committa: li tengono fuori `.gitignore` e gitleaks.
+⛔ Il file non si committa: lo tengono fuori `.gitignore` e gitleaks. ⛔ Niente
+`env.sh` né `.env` accanto (i file ritirati il 2026-11-28): il backend non parte
+se li trova.
 
 ## 7) PostgreSQL (su VM `dbdev`) – una tantum
 
@@ -183,8 +184,9 @@ RLS li filtra come un operatore.
 
 ## 8) Gunicorn (systemd)
 
-L'avvio è il wrapper versionato `backend/bin/start-gunicorn.sh`, che legge
-`env.sh`; systemd aggiunge `.env.systemd`.
+L'avvio è il wrapper versionato `backend/bin/start-gunicorn.sh`, che carica
+`.env.systemd` (`bin/carica-env.sh`); systemd gli dà lo stesso file con
+`EnvironmentFile=`.
 
 ```bash
 cat > /etc/systemd/system/zeroerp-gunicorn.service <<EOF
@@ -258,7 +260,7 @@ quelle di `zeroerp_app`.
 ```bash
 sudo -u $APP_USER bash -lc "
 cd $APP_DIR/backend
-set -a; source ./env.sh; set +a
+source bin/carica-env.sh && carica_env_zeroerp \"\$PWD\"
 DB_USER=${DB_MIGRATOR} DB_PASSWORD='⚠️PasswordMigratore' .venv/bin/python manage.py migrate --noinput
 "
 # → ora il §7-bis
@@ -360,8 +362,8 @@ se il processo è acceso su questa installazione (`maintenance.fn_sveglia_accesa
 la scelta a mano dal drawer dei processi, altrimenti il default del processo
 per l'ambiente dell'installazione). Spento: systemd salta senza errore. Ambiente
 non dichiarato: l'unit fallisce, visibile. Ogni unit
-lancia `bin/run-command.sh <comando>`, che legge `env.sh` come
-`start-gunicorn.sh`; systemd aggiunge `EnvironmentFile=.env.systemd`.
+lancia `bin/run-command.sh <comando>`, che carica `.env.systemd` come
+`start-gunicorn.sh`; systemd gli dà lo stesso file con `EnvironmentFile=`.
 
 ⚠️ **I due giri di fatturazione sono SPENTI di default** (a catalogo, in tutti e
 due gli ambienti): un drenatore a coda vuota non fa nulla, il batch **emette

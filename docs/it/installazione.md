@@ -1,6 +1,6 @@
 # Installazione
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 
 Questa pagina dice **in che ordine** si tira su ZeroErp su una macchina nuova e
 rimanda alle pagine che spiegano ogni passo. Ciò che si configura **dentro** il
@@ -82,9 +82,8 @@ Si fanno **prima del database**, perché il passo 7 (`manage.py migrate`) le leg
 
 ```bash
 cd backend
-cp .env.example env.sh && chmod 600 env.sh
-# si valorizza env.sh, poi lo stesso elenco senza «export» per systemd:
-sed 's/^export //' env.sh > .env.systemd && chmod 600 .env.systemd
+cp .env.example .env.systemd && chmod 600 .env.systemd
+# si valorizza .env.systemd: KEY=VALUE, senza «export», lo leggono systemd e bash
 cd ..
 ```
 
@@ -93,11 +92,13 @@ Le obbligatorie sono `DJANGO_SECRET_KEY`, `DJANGO_FIELD_ENCRYPTION_KEYS`,
 `DJANGO_TRUSTED_PROXY_COUNT` e `FRONTEND_URL`. Poi `DB_HOST` e
 `DJANGO_ALLOWED_HOSTS`, che servono appena il database o il browser non sono
 sulla stessa macchina. Che cosa decide ognuna, come si generano le chiavi e
-quale dei tre file vince su quale (`env.sh`, `.env.systemd`, `.env`) è spiegato
+perché il file è **uno solo** (con le righe che il caricatore rifiuta) è spiegato
 in [Configurazione Django](dev/backend/configurazione-django.md), «Variabili
 d'ambiente»: l'elenco vale lì e non si ricopia qui.
 
-⛔ Nessuno di questi file si committa: li tengono fuori `.gitignore` e gitleaks.
+⛔ Il file non si committa: lo tengono fuori `.gitignore` e gitleaks. Niente
+`env.sh` né `.env` accanto: sono i file ritirati, e il backend non parte se li
+trova.
 
 ⚠️ Due variabili sbagliate **non danno errore**. Con `DJANGO_TRUSTED_PROXY_COUNT`
 il backend si fida dell'indirizzo sbagliato, e con `FRONTEND_URL` le email
@@ -233,7 +234,7 @@ scripts/liquibase5.sh --url=jdbc:postgresql://<DB_HOST>:5432/zeroerp \
 
 # 7. le tabelle di Django, con le credenziali di zeroerp_owner
 cd backend
-set -a; source ./env.sh; set +a
+source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 export DB_USER=zeroerp_owner DB_PASSWORD='…'
 python manage.py migrate contenttypes --noinput
 python manage.py migrate auth --noinput
@@ -313,8 +314,8 @@ cd backend
 
 Il backend gira con Gunicorn, avviato dal wrapper versionato
 `backend/bin/start-gunicorn.sh`. Il wrapper ascolta **solo** su `127.0.0.1:8000`
-e legge `env.sh`. Lo avvia l'unità systemd `zeroerp-gunicorn`, con un drop-in
-che aggiunge `.env.systemd`. L'unità, il vhost di Nginx e le impostazioni di
+e carica `.env.systemd`. Lo avvia l'unità systemd `zeroerp-gunicorn`, con un
+drop-in che dà lo stesso file con `EnvironmentFile=`. L'unità, il vhost di Nginx e le impostazioni di
 sicurezza dietro proxy sono in
 [Configurazione Django](dev/backend/configurazione-django.md) («Gunicorn con
 systemd», «Nginx»). I comandi per crearli sono nel play-book, §8 e §9.

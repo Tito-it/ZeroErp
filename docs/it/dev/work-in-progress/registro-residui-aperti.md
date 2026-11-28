@@ -382,7 +382,7 @@
   un timer è un comando che parla col DB. `systemctl restart` di un servizio
   (oggi il solo `listen_permessi`) **sì**: senza un *host* nel modello
   il pulsante riavvia «un host a caso» alla seconda macchina, in silenzio.
-  Cancello: **D1** — forma A (`ZEROERP_HOST` dichiarato in `env.sh`, `host`
+  Cancello: **D1** — forma A (`ZEROERP_HOST` dichiarato in `.env.systemd`, `host`
   obbligatorio nella richiesta, claim del drenatore filtrato) o B (registro
   `dbops.host` + `abilita` per host); l'analisi raccomanda **A subito, con
   `host` obbligatorio dal primo giorno**. Poi D2…D8 (§7) e la sequenza §9:
