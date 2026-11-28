@@ -908,7 +908,15 @@
       "apri_scheda": "My access: profile, password, security",
       "utente": "User",
       "uscita_conferma": "The «{pagina}» page leaves the application: unsaved changes (tabs: {n}) will be lost. Continue?",
-      "torna": "Back to the application"
+      "torna": "Back to the application",
+      "entra_per": "Sign in for {nome} ({tipo})",
+      "entra_per_titolo": "Sign in for another party",
+      "entra_per_conferma": "Signing in for {nome} restarts the application: unsaved changes (tabs: {n}) will be lost. Continue?",
+      "entra_per_errore": "Could not sign in for the other party."
+    },
+    "scelta_veste": {
+      "chiedi": "Who do you want to sign in for?",
+      "senza_nome": "Unnamed party"
     }
   },
   "resolver": {

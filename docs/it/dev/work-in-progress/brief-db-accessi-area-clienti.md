@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
-**Riparte: il team BE/FE con B5, il login «per chi» dopo il secondo fattore (§5.5.7, D-BE4-1).** B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
+**Riparte: Tid, col via all'iscrizione da sé (aspetta la proposta sull'emittente del cliente iscritto da sé) o al giro della veste cliente.** Il piano BE/FE dei giri 3 e 4 è chiuso: B1-B4 e B5, il login «per chi» (§5.5.8), con la sua `/verifica`, sono fatti, verdi e committati il 2026-11-28. Il collaudo a video di B5 aspetta la pagina di login del portale. B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
 applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10, committato il 2026-11-27).
 ⛔ **Numeri riservati al 3c: `20261127-01` … `-10`**, tutti usati; il giro 3 usa `-43` e `-44`. Il passo 3b è committato e in
 `Tito-dev` (`53420a057`, PR #266).
@@ -28,13 +28,14 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
 | 18 | ~~Tid~~ | ~~D-BE4-1 (il login «per chi»), D-BE4-2 (l'ordine)~~: come proposto, 2026-11-28 | §5.5.7 | — |
 | 19 | ~~team BE/FE~~ | ~~B1-B4, B6, B7: lista, policy, scheda dei referenti, invito, doc, test~~: 2026-11-28 | §5.5.7 | — |
 | 20 | ~~Tid~~ | ~~Il commit di B1-B4~~: `529e4d05d`, 2026-11-28 | — | — |
-| 15 | team BE/FE | B5: il login «per chi» (D-BE4-1), con la sua doc e i suoi test | §5.5.5 punto 2, §5.5.7 | 20 |
+| 15 | ~~team BE/FE~~ | ~~B5: il login «per chi» (D-BE4-1), con la sua doc e i suoi test~~: fatto e verde, 2026-11-28 | §5.5.8 | — |
+| 21 | ~~Tid~~ | ~~Il commit di B5, con la sua `/verifica`~~: 2026-11-28 | §5.5.8 | — |
 
-**Decisioni aperte di Tid:** nessuna per i giri 3 e 4 (D-BE4-1, D-BE4-2 decise il 2026-11-28). D-M9 è decisa come proposto (Tid, 2026-11-28). Per i giri successivi restano D-M6
+**Decisioni aperte di Tid:** nessuna per i giri 3 e 4 (D-BE4-1, D-BE4-2 decise il 2026-11-28). Dalla `/verifica` di B5 (2026-11-28): le quattro estrazioni per la regola del 2 autorizzate e fatte lo stesso giorno (§5.5.8, in fondo). D-M9 è decisa come proposto (Tid, 2026-11-28). Per i giri successivi restano D-M6
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7) e l'emittente del cliente iscritto da sé
 ([sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6).
 ⚠️ ~~Fino al passaggio del BE l'invito si fermava con `42501` dopo la mail~~: chiuso dal 3c-2 (§5.3.10).
-**Da committare:** niente. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
+**Da committare:** niente. B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
 
 ## 0. Il piano da percorrere
 
@@ -1208,6 +1209,158 @@ lega solo `AmmSoftwareRepository._set_super_admin_binding`, sulla veste `OPERATO
 | B4 | `get_stato_accessi_*` rende `{portale: [voce], shop: [voce], email_suggerita}`: elenco vuoto al posto di `NESSUNO`. `_ensure_identita` cerca per credenziale: il guard «collegata a un altro utente» si ritira, perché era il divieto di D-M7. Le tre disattivazioni vogliono `identita_id` nel corpo (`require_positive_int`, 400 `E_VALIDATION_INPUT`); una veste di un altro soggetto o tipo è 404 `E_VESTE_NON_TROVATA` (codice del giro 1). `ProfileActivateShopView` cerca la veste della credenziale della sessione: il suo guard anti-tampering si ritira per la stessa ragione. FE: `PortaleAccessoPanel` riscritto, una sezione ripetuta sui tipi al posto delle due copiate nel template; per referente lo stato, il fermo, «Invia invito» (spenta o revocata), «Reinvia» (invito in volo), «Disattiva»; sotto, «Invita un referente» con l'email del campo. `WebAccessiBadge` conta i referenti accesi. Chiavi i18n nuove (`portale.referenti_nessuno`, `*.btn_invita_referente`); la conferma della disattivazione nomina il referente |
 | B6 | Manuale `api_invito_portale_shop` (elenco, corpo della disattivazione, secondo referente, errori); guida `architettura-multi-face-auth` §8.1 (**indietro, aggiornata**: i referenti, la disattivazione per veste); `risorse-umane-e-accessi` §«Lo stato della veste» (**indietro, aggiornata**: la scheda mostra `utilizzabile` per referente); cataloghi BB BE (`PortaleRepository`, `InvitoPortaleService`, `ProfileActivateShopView`) e FE (`vesteFermaOggi`), indici rigenerati. Il §7.3 della multi-face («la veste la sceglie l'endpoint») resta **indietro** fino a B5. Le altre guide di `guide_coinvolte.py` sui file del piano: coerenti (citano gli stessi oggetti con regole che il giro non cambia) |
 | B7 | 67 test Django dei moduli toccati, col DB vero (`ZEROERP_TEST_DB_E2E=1`): `test_invito_portale_service` (nuovo: il secondo referente nasce con la sua veste; la disattivazione fuori perimetro è 404), `test_attivazione_portale_view` (la veste shop della persona della sessione; il falso utente diventa un `User` non salvato, perché il BB `utente_autenticato` vuole il tipo vero), `test_accessi_db` (costruiti due referenti accesi sullo stesso cliente, uno valido da domani: `ATTIVO` e `utilizzabile = false`), `test_revoca_veste_db`, `test_accessi_views`, `test_invito_portale_views` (nuovo, dalla `/verifica` del 2026-11-28: le tre view di disattivazione passano `identita_id` dal corpo al service col tipo dell'endpoint, e senza la chiave rispondono 400 senza toccarlo; rosso con la chiave sbagliata in una view); i presidi delle policy (`test_error_policies_classi`, `test_error_policies_divergenza_db`). Vitest: 117 su `amministrazione`, `veste.spec`, e `PortaleAccessoPanel.spec` 10/10 (nuovi: due referenti e «Disattiva» su quello della riga, la veste ferma, l'elenco vuoto). ruff, eslint, mypy (cricchetto: 0 rilievi nuovi) puliti |
+
+#### 5.5.8 B5 — il login «per chi»: il piano (sessione BE, 2026-11-28)
+
+Letti per intero gli indici BB backend e frontend; aperte le righe L326, L333-L335, L348, L349, L948 (BE) e L380,
+L386, L424, L726 (FE). `scripts/guide_coinvolte.py` sui file del login: le guide con l'esito sono in fondo.
+
+**Il percorso di oggi.** `MultiVesteTokenSerializer.validate` prende la prima veste utilizzabile della porta
+(`find_veste_utilizzabile_per_ruoli`, `ORDER BY id LIMIT 1`) e la mette nel token. Col secondo fattore attivo
+`AuditTokenObtainPairView` risponde con una sfida firmata che porta quella veste, e il secondo passo
+(`AuditSecondoFattoreTokenView`) apre la sessione su quella veste. Con due referenti, o un referente di due
+clienti, la persona entra sempre per il soggetto della veste più vecchia.
+
+**Il percorso nuovo (D-BE4-1).**
+
+| Passo | Una veste utilizzabile | Più vesti utilizzabili | Nessuna |
+| --- | --- | --- | --- |
+| Password, senza secondo fattore | la sessione, come oggi | la **scelta**: sfida di scelta + elenco | 403 `E_VESTE_NON_ATTIVA`, come oggi |
+| Password, col secondo fattore | sfida del codice con la veste, come oggi | sfida del codice **senza veste**: l'elenco non esce | 403, come oggi |
+| Codice del secondo fattore | la sessione (veste della sfida, se vale ancora) | la **scelta**: le vesti si rileggono adesso, e se ne resta una sola si entra | sfida superata, come oggi |
+| Scelta: `POST /api/v1/{porta}/token/veste/` con `sfida` e `identita_id` | — | la sessione sulla veste scelta, se è della credenziale, della porta e utilizzabile adesso | sfida superata |
+
+- **Due sfide di specie diversa.** La sfida della scelta ha un sale suo: una sfida del codice non apre la
+  scelta, e una sfida della scelta non vale come codice. È lo stesso BB (`emetti_sfida` / `leggi_sfida`),
+  con la specie nel sale, e la sfida del codice porta la veste **facoltativa** (`identita_id` assente =
+  scelta da fare dopo il codice).
+- **L'elenco** dice per ogni veste `identita_id`, il tipo (`CLIENTE_PORTALE`, `FORNITORE_PORTALE`,
+  `SHOP_CUSTOMER`) e la denominazione del soggetto, in ordine di denominazione. Lo legge un metodo solo di
+  `AuthRepository` (`list_vesti_utilizzabili_per_ruoli`), che prende il posto di
+  `find_veste_utilizzabile_per_ruoli` (regola del 2: la stessa lettura detta una volta, come elenco).
+  ⚠️ Le tabelle lette (`identita_digitali`, `soggetti_ruoli`, `soggetti`) non hanno RLS: si leggono anche
+  prima che la sessione esista, come già fa `get_nomi_credenziale`.
+- **L'accesso si chiude dove si apre la sessione.** `chiudi_accesso_riuscito` (successo sul freno, ultimo
+  accesso, riga `LOGIN`) la chiama il passo che emette i token: la scelta, quando c'è. La riga `LOGIN` della
+  scelta porta il secondo fattore usato (lo eredita dalla sfida della scelta), e la risposta della scelta porta
+  `password_change_required` e `codici_recupero_rimasti` come oggi il secondo passo.
+- **Una sede per «sessione o scelta».** Login e secondo passo decidono la stessa cosa con le stesse vesti:
+  la decisione sta in una funzione sola, accanto a `chiudi_accesso_riuscito` (regola del 2 alla nascita, due
+  consumatori; ✅ ok Tid, 2026-11-28).
+- **`handle_post_json_con_refresh`** (L20) ammette un handler che non emette il refresh: il secondo passo
+  che risponde con la scelta non scrive il cookie.
+- **In sessione, «Entra per un altro soggetto».** `/core/me/` porta le altre vesti utilizzabili della stessa
+  porta (vuoto per l'operatore: è uno per credenziale). `POST /api/v1/{portale|shop}/token/cambia-veste/` con
+  `identita_id`: il refresh nel cookie dev'essere dell'utente autenticato (lo stesso guard del cambio
+  emittente), la veste della credenziale, della porta e utilizzabile; emette una sessione **nuova** con
+  `emetti_refresh_veste` (`sid` nuovo). Il FE lo offre nella scheda dell'utente (`SchedaUtentePopover`) quando
+  le altre vesti ci sono, e riparte dal boot come dopo il login.
+- **FE.** `LoginView` ha un terzo passo, la scelta: un elenco di pulsanti, uno per soggetto, con il tipo
+  accanto. Lo store `auth` lo riceve da `login` e da `completaSecondoPasso` (`{ sceltaVeste: true, sfida,
+  vesti }`) e lo chiude con `scegliVeste(sfida, identitaId)`. Una sfida scaduta riporta alla password, come
+  quella del codice.
+
+**I file.** BE: `sfida_secondo_fattore.py`, `multi_veste_token_serializer.py`, `auth_views.py`,
+`secondo_fattore_token_views.py`, una view nuova della scelta e del cambio (con le rotte delle tre porte),
+`auth_repository.py`, `refresh_cookie.py`, `me_view.py`, `throttling.py` se la scelta vuole il suo contatore.
+FE: `stores/auth.js`, `core/views/LoginView.vue`, `core/api/` (scelta e cambio), `SchedaUtentePopover`,
+`constants.js` (i percorsi del canale), le chiavi i18n. Doc: `api_multi_veste_token`, guida
+`architettura-multi-face-auth` §7.3 (**indietro**: «la veste la sceglie l'endpoint»), cataloghi BB e indici.
+Test: i moduli toccati, e sul DB vero il login di una persona referente di due clienti, con e senza secondo
+fattore.
+
+**Le decisioni di Tid per B5:**
+
+| # | Decisione | Proposta |
+| --- | --- | --- |
+| D-B5-1 | La sfida della scelta è **monouso**? Ripresentata entro i 5 minuti aprirebbe un'altra sessione senza ridigitare niente | **no**, e si scrive: è legata a porta e provenienza, dura 5 minuti e la riceve solo chi ha finito l'autenticazione, quindi vale quanto l'access che sta per ricevere. Monouso vorrebbe un token a DB (`TokenService`) con un tipo nuovo, cioè un giro DB prima di B5. ✅ **Tid, 2026-11-28: no, e si scrive** |
+| D-B5-2 | Il cambio di soggetto in sessione **chiude** la sessione di prima? | **sì**: si mettono in blacklist i token del `sid` vecchio e si scrive la riga `LOGOUT`, poi la riga `LOGIN` della nuova. Una sessione per volta su un soggetto, come chiede il §9 dell'analisi. ✅ **Tid, 2026-11-28: sì** |
+
+**Esiti di B5 (sessione BE, 2026-11-28, committati).** Il piano è stato seguito, con tre aggiustamenti:
+
+- ⚠️ **Superato:** `/core/me/` non porta le altre vesti. C'è un endpoint suo, `GET|POST /api/v1/core/me/veste/`
+  (`VesteDiSessioneView`, gemello di `/core/me/emittente-attivo/`): la scheda dell'utente lo legge quando si
+  apre. Il cambio usa il `sid` dell'access della sessione (`sid_corrente`), non il refresh del cookie.
+- Il serializer non emette più token (`TokenObtainSerializer.validate`, la sola autenticazione): la sessione la
+  emette un punto solo, `apri_sessione`. Col secondo fattore la coppia di SimpleJWT che non usciva dalla view
+  non nasce più. Tre aiuti del login diventati codice morto sono ritirati (`_decode_refresh_payload`,
+  `_extract_identita_id_from_refresh`, `_extract_claims` della view di login), con i loro test.
+- Le vesti di ogni porta stanno in `RUOLI_DELLA_PORTA` (regola del 2). Prima i tre serializer e i tre refresh
+  ne avevano ciascuno una copia.
+
+| Pezzo | Che cosa |
+| --- | --- |
+| Sfide | `sfida_secondo_fattore`: specie `CODICE` (sale di sempre: le sfide aperte al rilascio valgono) e `SCELTA`, specie obbligatoria in `emetti_sfida` e `leggi_sfida`; `identita_id` facoltativo; `secondo_fattore` nella sfida della scelta |
+| Repository | `list_vesti_utilizzabili_per_ruoli` al posto di `find_veste_utilizzabile_per_ruoli`: l'elenco con la denominazione del soggetto, in ordine di denominazione |
+| Sessione o scelta | `auth_views.apri_sessione`, `apri_sessione_o_scelta`, `voce_scelta_veste`; il login senza secondo fattore e il secondo passo li usano |
+| Passo della scelta | `scelta_veste_views.AuditSceltaVesteTokenView` (+ Admin, Portale, Shop), `POST /api/v1/{porta}/token/veste/`, throttle `SceltaVesteRateThrottle` |
+| In sessione | `VesteDiSessioneView`, `/core/me/veste/`, in `_SU_SE_STESSI` di `test_skip_area_check_registro` |
+| Cookie | `handle_post_json_con_refresh` ammette un refresh `None` (nessuna sessione aperta) |
+| Codici | nessuno nuovo: `E_TOTP_SFIDA_NON_VALIDA`, `E_VESTE_NON_TROVATA`, `E_JWT_SENZA_SID`, `E_VALIDATION_INPUT` |
+| FE | `core/api/veste.js`; lo store (`login` e `completaSecondoPasso` riconoscono la scelta, `scegliVeste`, `cambiaVeste`); `LoginView` col passo della scelta; `SchedaUtentePopover` con «Entra per …» (non per l'operatore); `CANALE_LOGIN.*.sceltaVestePath`; `MANAGE_ICONS.ENTRA_PER_ALTRO_SOGGETTO`; chiavi `auth.scelta_veste.*`, `auth.account.entra_per*` |
+| Doc | manuali `api_multi_veste_token`, `auth_views_audit`, `api_throttling`; cataloghi BB BE (L20, L118, L327, L334-L338, L951, L955) e FE (`useAuthStore`, `secondoPassoLogin`, `veste.js`, `SchedaUtentePopover`), indici rigenerati |
+
+⚠️ **A video non si vede ancora.** `LoginView` entra solo dalla porta ADMIN (il canale è forzato, il selettore è
+nascosto), e lì la scelta non nasce: l'operatore è uno per credenziale. Lo store e la vista sanno già fare la
+scelta, e la useranno le pagine di login del portale e dello shop quando ci saranno. La scheda dell'utente offre
+«Entra per …» a chi ha una sessione del portale.
+
+**I test** (moduli toccati, col DB vero dove il caso si costruisce): `apps.core.tests.api` intero (597, 5 saltati),
+`test_auth_repository` (riscritto sull'elenco), `test_skip_area_check_registro`, `test_login_credenziale_db` con
+`ZEROERP_TEST_DB_E2E=1` (23, nuovo il n. 17: una persona con due vesti `CLIENTE_PORTALE` su due clienti costruiti;
+la password dà la scelta e non la sessione, la scelta apre la sessione sulla veste scelta, `/core/me/veste/` offre
+l'altra, il cambio apre un `sid` nuovo, e il refresh della sessione di prima risponde 401), `apps.portale`,
+`apps.shop`, `apps.amm_software.tests.api` (195). Nuovi: `test_scelta_veste_views` (13), i casi 17-20 di
+`test_secondo_fattore_token_views`, 9j e 9k di `test_auth_views`. Vitest: `stores/auth.spec` (12, nuovi 9-12),
+`LoginView.spec` (4, nuovo), `SchedaUtentePopover.spec` (3, nuovo), gli spec dei file di lingua. ruff, mypy (a
+cricchetto: 0 nuovi), eslint, oxlint, i guard FE, `check_i18n_keys` (parità it/en), `gen_indice_bb --check`: puliti.
+
+**Le guide** (`scripts/guide_coinvolte.py` sui file di codice del giro, 24 guide e 5 note):
+
+| Guida o nota | Esito |
+| --- | --- |
+| `architettura-multi-face-auth` | **indietro, aggiornata**: il §7.3 («la veste la sceglie l'endpoint»), la scelta, una veste per sessione, il cambio in sessione, l'header |
+| `risorse-umane-e-accessi` | **indietro, aggiornata**: diceva ancora gli indici di prima del giro 4 («una sola veste attiva per credenziale e tipo») |
+| `audit-e-tracciabilita` | **indietro, aggiornata**: gli eventi `LOGIN` e `LOGOUT` (anche il cambio di veste) e i percorsi del refresh |
+| `architettura-permessi-e-autorizzazioni`, `soggetti-e-ruoli-anagrafici`, `contratto-guc-app`, `emittenti-fiscali`, `_sincronizzazione-accesso`, `_ultimo-super-admin` | coerenti: la veste per soggetto, la GUC dalla veste della sessione e l'emittente al login restano come scritti |
+| le altre (`gestione-pratiche`, `generazione-cliente`, `fatturazione`, …) | coerenti per assenza: arrivano dal commento toccato in `permissions_resolver` o da nomi comuni |
+
+I 7 nomi senza guida dello script (`fn_get_totp_device`, `fn_totp_obbligatorio`, `fn_azzera_tentativi_credenziale`,
+…) c'erano già prima di B5: nessun oggetto nuovo.
+
+**La `/verifica` di B5 (2026-11-28, committata con B5).** Corretti:
+
+- **Il cambio di veste partiva anche da una sessione chiusa.** L'access di una sessione chiusa vale fino alla sua
+  scadenza, e `POST /core/me/veste/` non chiedeva se la sessione fosse ancora aperta: un secondo invio (doppio
+  click, ripresa) apriva una terza sessione e lasciava aperta la seconda (contro D-B5-2), e l'access rimasto dopo
+  un logout apriva una sessione nuova, cioè un refresh lungo da un access breve. Il commento diceva che lo
+  impediva la `Idempotency-Key`: la base ne controlla solo la presenza, e il client ne genera una per chiamata.
+  Ora `sessione_aperta(user_id, sid)` (`revoca_token`, accanto a `blocca_token_sessioni`: i refresh dell'utente
+  `FOR UPDATE`, i bloccati letti dopo il lock) dentro la transazione del cambio; una sessione chiusa è 404
+  `E_SESSIONE_NOT_FOUND` (codice esistente, nessuna policy nuova). Test: `test_cambio_da_una_sessione_chiusa_404`
+  e il passo 3-bis del n. 17 di `test_login_credenziale_db` (DB vero: il secondo cambio dall'access vecchio),
+  tutti e due rossi col codice di prima. Manuale `api_multi_veste_token`, catalogo BB (L338, L352) e indice.
+- **«Entra per» con un soggetto senza denominazione** (`ragione_sociale_completa` è nullable) mostrava un nome
+  vuoto; `LoginView` diceva già «Soggetto senza nome». `SchedaUtentePopover` ha lo stesso ripiego; test 4 dello
+  spec, rosso senza.
+
+⚠️ ~~Dichiarati a Tid, in attesa (regola del 2)~~: autorizzati da Tid e fatti lo stesso giorno (2026-11-28):
+
+- `sfida_superata(motivo)` in `sfida_secondo_fattore`: il rifiuto unico della sfida, che era scritto uguale tre
+  volte (`leggi_sfida`, il secondo passo, il passo della scelta);
+- `chiudi_sessione(user_id, sid, *, request, dettaglio)` in `revoca_token`: i refresh del `sid` in blacklist e la
+  riga `LOGOUT`, che erano scritti uguali nel logout, nel freno della password in sessione e nel cambio di veste. Un
+  `sid` vuoto non chiude niente. I test del logout e del freno ora guardano il BB; il BB ha i suoi (`test_revoca_token`
+  n. 5-9, con `sessione_aperta`);
+- `adottaSessioneRiscritta` nello store `auth`: il corpo comune di `cambiaEmittenteAttivo` e `cambiaVeste`
+  (`auth.spec` n. 13: senza access è un errore e non si riparte);
+- `nomeDellaVeste(t, veste)` in `core/utils/i18nLabel`: il ripiego «senza nome» di `LoginView` e `SchedaUtentePopover`
+  (`i18nLabel.spec`).
+
+E il ritmo di `SceltaVesteRateThrottle` dalle impostazioni, come login e secondo passo:
+`API_SCELTA_VESTE_THROTTLE_RATE` (env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, default `5/5m`), con il presidio di
+`test_request_context` n. 17-18; manuali `api_throttling` (la tabella diceva «fisso nella classe» anche per login e
+secondo passo, che dal 2026-10-13 leggono le impostazioni) e `configurazione-django`. Cataloghi BB e indici rigenerati.
 
 ### Giri 3-6 — Il modello dell'area clienti
 

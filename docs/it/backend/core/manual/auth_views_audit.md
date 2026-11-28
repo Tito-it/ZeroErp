@@ -75,13 +75,19 @@ TokenRefreshView  (SimpleJWT)
   (quello che solleva il serializer), **non** sulla classe omonima di
   SimpleJWT, che ne e' una sottoclasse: fino al 2026-09-25 l'import era
   quello, e nessuna password sbagliata arrivata dall'API veniva contata.
-- **Audit login**: dopo login OK, popola le GUC di sessione via
-  `set_jwt_gucs(username=, user_id=, identita_id=, request=)` (l'`identita_id`
-  e' estratto dal refresh appena emesso tramite `_extract_identita_id_from_refresh`;
-  al login `emittente_attivo_id` non viene passato, quindi
-  `app.current_emittente_id` resta vuota durante la scrittura dell'audit),
-  poi chiama `session_audit_service.record_login(user_id=, request=, jti=)`.
-  Il valore passato come `jti` e' il claim `sid` del refresh (`_extract_claims`).
+- **Audit login**: lo scrive il passo che apre la sessione, `apri_sessione`
+  (dal 2026-11-28, B5 di brief-db-accessi-area-clienti §5.5.8): il login senza
+  secondo fattore con una veste sola, il secondo passo, la scelta della veste.
+  Popola le GUC di sessione via `set_jwt_gucs(username=, user_id=,
+  identita_id=, request=)` con la veste della sessione (al login
+  `emittente_attivo_id` non viene passato, quindi `app.current_emittente_id`
+  resta vuota durante la scrittura dell'audit), poi chiama
+  `session_audit_service.record_login(user_id=, request=, jti=, dettaglio=)`.
+  Il `jti` e' il claim `sid` del refresh appena emesso. Con piu' vesti sulla
+  porta la password non apre la sessione (risponde con la scelta) e non scrive
+  niente: ne' il successo sul freno ne' la riga `LOGIN`.
+  Il cambio di veste in sessione (`/core/me/veste/`) scrive `LOGOUT` per la
+  sessione che chiude e `LOGIN` per quella che apre.
 - **Flag password_change_required**: se
   `AuthRepository.get_deve_cambiare_password(user.id)` ritorna True (l'obbligo
   e' della **credenziale**, vale su ogni porta), aggiunge

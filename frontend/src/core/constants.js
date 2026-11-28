@@ -214,6 +214,10 @@ export const CANALE_LOGIN = {
     // Il secondo passo del login (secondo fattore): sotto /token/, quindi
     // l'interceptor non prova a rinnovare la sessione su un suo 401.
     secondoFattorePath: '/admin/token/secondo-fattore/',
+    // Il passo della SCELTA della veste («per chi entri?», B5 di
+    // brief-db-accessi-area-clienti §5.5.8), quando sulla porta la persona ne
+    // ha più d'una. Sotto /token/ come il secondo passo, per la stessa ragione.
+    sceltaVestePath: '/admin/token/veste/',
     // La chiave d'ingresso della porta, cioè il campo del corpo del login
     // (L-4, D-9): il nome utente per l'operatore, l'email per portale e shop.
     campoIngresso: 'username',
@@ -224,6 +228,7 @@ export const CANALE_LOGIN = {
     tokenPath: '/portale/token/',
     refreshPath: '/portale/token/refresh/',
     secondoFattorePath: '/portale/token/secondo-fattore/',
+    sceltaVestePath: '/portale/token/veste/',
     campoIngresso: 'email',
     i18n: 'auth.canale.portale'
   },
@@ -232,6 +237,7 @@ export const CANALE_LOGIN = {
     tokenPath: '/shop/token/',
     refreshPath: '/shop/token/refresh/',
     secondoFattorePath: '/shop/token/secondo-fattore/',
+    sceltaVestePath: '/shop/token/veste/',
     campoIngresso: 'email',
     i18n: 'auth.canale.shop'
   }
@@ -530,6 +536,9 @@ export const MANAGE_ICONS = {
   SICUREZZA_ACCESSO: 'pi pi-key',
   // Il cambio della PROPRIA password (scheda utente della topbar).
   CAMBIO_PASSWORD: 'pi pi-user-edit',
+  // «Entra per un altro soggetto»: il cambio della veste della sessione
+  // (scheda utente della topbar, B5 di brief-db-accessi-area-clienti §5.5.8).
+  ENTRA_PER_ALTRO_SOGGETTO: 'pi pi-retweet',
   // Il dialog «Informazioni» (licenza e sorgente, AGPL §13): link delle pagine
   // di accesso e voce del kebab utente. ⚠️ Ripete `STATUS_ICONS.INFO` di
   // proposito: e' lo stesso «c'e' qualcosa da sapere».

@@ -28,6 +28,17 @@ export function etichettaRuoloApplicativo(t, te, codice) {
   return labelOrCode(t, te, `auth.ruolo_applicativo.${codice}`, codice)
 }
 
+// Scopo: Il NOME del soggetto di una veste (`denominazione` delle vesti di
+//        `…/token/veste/` e di `/core/me/veste/`), o «Soggetto senza nome»
+//        quando e' vuota: `ragione_sociale_completa` e' nullable, e un
+//        pulsante o una voce di menu senza testo non si sceglie.
+//        Estratto 2026-11-28 (regola del 2, ok Tid): la regola era scritta in
+//        `LoginView` (passo della scelta) e in `SchedaUtentePopover` («Entra
+//        per»), e la seconda copia era nata senza il ripiego.
+export function nomeDellaVeste(t, veste) {
+  return veste?.denominazione || t('auth.scelta_veste.senza_nome')
+}
+
 // Scopo: ⭐ L'INTESTAZIONE DI UNA COLONNA DI LISTA, tradotta. Il catalogo
 //        `ui.lista_colonna` porta DUE cose: l'`etichetta` (italiana, scritta
 //        nel seed) e la `etichetta_i18n_key`, che è la vera fonte multilingua.

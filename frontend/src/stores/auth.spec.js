@@ -24,6 +24,12 @@ Indice test eseguiti:
 8) emittente di scrittura dal profilo di /me/ (brief-db-emittente-del-super-admin §4.4):
    operatore configurato → la sua azienda; operatore senza riga e admin globale
    senza scelta → null; admin globale con l'emittente scelto → quello attivo
+9)  login con più vesti → la scelta, nessun access, nessun profilo (B5)
+10) secondo passo con più vesti → la scelta e i codici di recupero rimasti, nessun access
+11) scegliVeste → il percorso della scelta del canale, access in memoria, profilo
+12) cambiaVeste → access nuovo in memoria, le altre schede avvisate, si riparte dal boot
+13) cambiaEmittenteAttivo / cambiaVeste senza access nella risposta → errore, nessun boot
+    (`adottaSessioneRiscritta`, una sede per i due cambi)
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -98,7 +104,7 @@ describe('login a due passi (brief sicurezza §3.4-bis, T-4)', () => {
     )
     expect(getAccessToken()).toBe(access)
     expect(apiGet).toHaveBeenCalledWith('/core/me/')
-    expect(esito).toEqual({ codiciRecuperoRimasti: 3 })
+    expect(esito).toEqual({ codiciRecuperoRimasti: 3, sceltaVeste: false })
   })
 
   it("7) il profilo consegna il fuso dell'azienda a `core/utils/date` (F-1)", async () => {
@@ -118,7 +124,7 @@ describe('login a due passi (brief sicurezza §3.4-bis, T-4)', () => {
     const auth = useAuthStore()
     const esito = await auth.completaSecondoPasso('sfida-1', { codice: '123456' })
     expect(apiPost).toHaveBeenCalledWith('/admin/token/secondo-fattore/', { sfida: 'sfida-1', codice: '123456' })
-    expect(esito).toEqual({ codiciRecuperoRimasti: null })
+    expect(esito).toEqual({ codiciRecuperoRimasti: null, sceltaVeste: false })
   })
 
   it("6) la chiave d'ingresso è del canale: email per PORTALE e SHOP (L-4)", async () => {
@@ -179,5 +185,75 @@ describe("l'emittente di scrittura dal profilo (brief-db-emittente-del-super-adm
     }
     expect(auth.emittenteScritturaId).toBe(9)
     expect(auth.emittenteScritturaSoggettoRuoloId).toBe(90)
+  })
+})
+
+describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () => {
+  const VESTI = [
+    { identita_id: 7, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Alfa Srl' },
+    { identita_id: 8, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Beta Spa' },
+  ]
+
+  it('9) login con più vesti → la scelta, nessun access, nessun profilo', async () => {
+    apiPost.mockResolvedValue({ data: { veste_da_scegliere: true, sfida: 'scelta-1', vesti: VESTI } })
+    const auth = useAuthStore()
+    const esito = await auth.login('ada@example.it', 'pw', 'PORTALE')
+    expect(esito).toEqual({ secondoPasso: false, sceltaVeste: true, sfida: 'scelta-1', vesti: VESTI })
+    expect(getAccessToken()).toBeFalsy()
+    expect(apiGet).not.toHaveBeenCalled()
+  })
+
+  it('10) secondo passo con più vesti → la scelta e i codici rimasti, nessun access', async () => {
+    apiPost.mockResolvedValue({
+      data: { data: { veste_da_scegliere: true, sfida: 'scelta-2', vesti: VESTI, codici_recupero_rimasti: 4 } },
+    })
+    const auth = useAuthStore()
+    auth.setLoginChannel('PORTALE')
+    const esito = await auth.completaSecondoPasso('sfida-1', { codice: '123456' })
+    expect(apiPost).toHaveBeenCalledWith('/portale/token/secondo-fattore/', { sfida: 'sfida-1', codice: '123456' })
+    expect(esito).toEqual({ codiciRecuperoRimasti: 4, sceltaVeste: true, sfida: 'scelta-2', vesti: VESTI })
+    expect(getAccessToken()).toBeFalsy()
+    expect(apiGet).not.toHaveBeenCalled()
+  })
+
+  it('11) scegliVeste → il percorso della scelta del canale, access, profilo', async () => {
+    const access = accessFinto()
+    apiPost.mockResolvedValue({ data: { data: { access } } })
+    apiGet.mockResolvedValue({ data: { data: { utente: {}, obblighi_pendenti: [] } } })
+    const auth = useAuthStore()
+    auth.setLoginChannel('PORTALE')
+    await auth.scegliVeste('scelta-1', 8)
+    expect(apiPost).toHaveBeenCalledWith('/portale/token/veste/', { sfida: 'scelta-1', identita_id: 8 })
+    expect(getAccessToken()).toBe(access)
+    expect(apiGet).toHaveBeenCalledWith('/core/me/')
+  })
+
+  it('12) cambiaVeste → access nuovo, altre schede avvisate, si riparte dal boot', async () => {
+    const access = accessFinto()
+    apiPost.mockResolvedValue({ data: { data: { access } } })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    try {
+      await useAuthStore().cambiaVeste(8)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(apiPost).toHaveBeenCalledWith('/core/me/veste/', { identita_id: 8 })
+    expect(getAccessToken()).toBe(access)
+    expect(assign).toHaveBeenCalledWith('/')
+  })
+
+  it('13) i due cambi senza access nella risposta → errore, la sessione resta e niente boot', async () => {
+    apiPost.mockResolvedValue({ data: { data: {} } })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    try {
+      const auth = useAuthStore()
+      await expect(auth.cambiaVeste(8)).rejects.toThrow('Cambio di veste senza token')
+      await expect(auth.cambiaEmittenteAttivo(3)).rejects.toThrow('Cambio emittente senza token')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(assign).not.toHaveBeenCalled()
   })
 })

@@ -120,21 +120,15 @@ class LogoutViewTests(TestCase):
 
     # Scopo: refresh valido → 204, revoca della SESSIONE (tutti i token col suo
     #        sid) ed evento LOGOUT con quel sid.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_success(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_success(self, mock_chiudi):
         request, response = self._post(_jwt(sid="sid-abc-123"))
 
         self.assertEqual(response.status_code, 204)
         self._assert_cookie_cancellato(response)
-        mock_blocca.assert_called_once()
-        user_id, vale_sid = mock_blocca.call_args[0]
-        self.assertEqual(user_id, 1)
-        self.assertTrue(vale_sid("sid-abc-123"))
-        self.assertFalse(vale_sid("sid-di-un-altra-sessione"))
-        mock_audit.record_logout.assert_called_once_with(
-            user_id=1, request=request._request, jti="sid-abc-123",
-        )
+        # La sessione del refresh, per l'utente autenticato, col BB che revoca
+        # i suoi token e scrive la riga LOGOUT (`chiudi_sessione`).
+        mock_chiudi.assert_called_once_with(1, "sid-abc-123", request=request)
 
     # Scopo: POST senza cookie di refresh → 400 E_LOGOUT_NO_TOKEN.
     def test_logout_no_token(self):
@@ -143,47 +137,36 @@ class LogoutViewTests(TestCase):
         self.assertEqual(ctx.exception.code, "E_LOGOUT_NO_TOKEN")
 
     # Scopo: la sessione chiusa e' quella del token, per l'utente autenticato.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_chiude_sessione(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_chiude_sessione(self, mock_chiudi):
         self._post(_jwt(user_id=5, sid="sid-session-xyz"), user_id=5)
 
-        self.assertEqual(mock_blocca.call_args[0][0], 5)
-        call_kwargs = mock_audit.record_logout.call_args[1]
-        self.assertEqual(call_kwargs["jti"], "sid-session-xyz")
-        self.assertEqual(call_kwargs["user_id"], 5)
+        self.assertEqual(mock_chiudi.call_args.args, (5, "sid-session-xyz"))
 
     # Scopo: stringa malformata → 204 idempotente, nessuna revoca, nessun evento.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_token_invalido_idempotente(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_token_invalido_idempotente(self, mock_chiudi):
         _request, response = self._post("invalid-token-string")
 
         self.assertEqual(response.status_code, 204)
         # Anche senza niente da revocare il browser smette di portarlo.
         self._assert_cookie_cancellato(response)
-        mock_blocca.assert_not_called()
-        mock_audit.record_logout.assert_not_called()
+        mock_chiudi.assert_not_called()
 
     # Scopo: refresh SCADUTO ma nostro → la sessione si chiude lo stesso: il
     #        successore emesso da una rotazione puo' essere ancora vivo.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_token_scaduto_registra_logout(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_token_scaduto_registra_logout(self, mock_chiudi):
         request, response = self._post(_jwt(sid="sid-expired-456", scaduto=True))
 
         self.assertEqual(response.status_code, 204)
-        mock_blocca.assert_called_once()
-        mock_audit.record_logout.assert_called_once_with(
-            user_id=1, request=request._request, jti="sid-expired-456",
-        )
+        mock_chiudi.assert_called_once_with(1, "sid-expired-456", request=request)
 
     # Scopo: firma non nostra → nessuna revoca. Il sid deciderebbe QUALE
     #        sessione si chiude: da un token non verificato lo sceglierebbe
     #        chiunque.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_firma_estranea_non_revoca(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_firma_estranea_non_revoca(self, mock_chiudi):
         import jwt
 
         falso = jwt.encode(
@@ -193,39 +176,33 @@ class LogoutViewTests(TestCase):
         _request, response = self._post(falso)
 
         self.assertEqual(response.status_code, 204)
-        mock_blocca.assert_not_called()
-        mock_audit.record_logout.assert_not_called()
+        mock_chiudi.assert_not_called()
 
     # Scopo: il refresh di UN ALTRO utente → nessuna revoca (guardia anti-scambio).
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_token_altrui_non_revoca(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_token_altrui_non_revoca(self, mock_chiudi):
         _request, response = self._post(_jwt(user_id=99), user_id=1)
 
         self.assertEqual(response.status_code, 204)
-        mock_blocca.assert_not_called()
-        mock_audit.record_logout.assert_not_called()
+        mock_chiudi.assert_not_called()
 
     # Scopo: un ACCESS token al posto del refresh → nessuna revoca.
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_access_token_non_revoca(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_access_token_non_revoca(self, mock_chiudi):
         _request, response = self._post(_jwt(tipo="access"))
 
         self.assertEqual(response.status_code, 204)
-        mock_blocca.assert_not_called()
+        mock_chiudi.assert_not_called()
 
     # Scopo: refresh nostro ma SENZA sid → nessuna revoca, nessun evento: non
     #        c'e' una sessione, e l'autenticazione rifiuta ogni access token
     #        senza sid (E_JWT_SENZA_SID).
-    @patch(f"{_LOGOUT_VIEW}.session_audit_service")
-    @patch(f"{_LOGOUT_VIEW}.blocca_token_sessioni")
-    def test_logout_senza_sid_non_revoca(self, mock_blocca, mock_audit):
+    @patch(f"{_LOGOUT_VIEW}.chiudi_sessione")
+    def test_logout_senza_sid_non_revoca(self, mock_chiudi):
         _request, response = self._post(_jwt(sid=None))
 
         self.assertEqual(response.status_code, 204)
-        mock_blocca.assert_not_called()
-        mock_audit.record_logout.assert_not_called()
+        mock_chiudi.assert_not_called()
 
 
 # --------------- SessioniAttiveListView ---------------

@@ -40,6 +40,11 @@ from apps.core.api.secondo_fattore_token_views import (
     PortaleSecondoFattoreTokenView,
     ShopSecondoFattoreTokenView,
 )
+from apps.core.api.scelta_veste_views import (
+    AdminSceltaVesteTokenView,
+    PortaleSceltaVesteTokenView,
+    ShopSceltaVesteTokenView,
+)
 from apps.core.api.logout_view import LogoutView
 from apps.core.api.attivazione_view import AttivazioneValidateView, AttivazioneView
 from apps.core.api.password_reset_views import (
@@ -122,6 +127,23 @@ urlpatterns = [
         "api/v1/shop/token/secondo-fattore/",
         ShopSecondoFattoreTokenView.as_view(),
         name="shop-token-secondo-fattore",
+    ),
+    # Passo della scelta della veste (B5 di brief-db-accessi-area-clienti
+    # §5.5.8): sotto /token/ come il secondo passo, per la stessa ragione.
+    path(
+        "api/v1/admin/token/veste/",
+        AdminSceltaVesteTokenView.as_view(),
+        name="admin-token-veste",
+    ),
+    path(
+        "api/v1/portale/token/veste/",
+        PortaleSceltaVesteTokenView.as_view(),
+        name="portale-token-veste",
+    ),
+    path(
+        "api/v1/shop/token/veste/",
+        ShopSceltaVesteTokenView.as_view(),
+        name="shop-token-veste",
     ),
     path(
         "api/v1/auth/logout/",

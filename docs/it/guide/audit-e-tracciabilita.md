@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -162,9 +162,9 @@ del ciclo di vita JWT:
 
 | Evento     | Quando si genera                                           |
 | ---------- | ---------------------------------------------------------- |
-| `LOGIN`    | Emissione token al login (`/api/token/`)                   |
-| `REFRESH`  | Rinnovo token (`/api/token/refresh/`)                      |
-| `LOGOUT`   | Revoca esplicita da parte dell'utente                      |
+| `LOGIN`    | Apertura di una sessione: il login, all'ultimo dei suoi passi (password, codice del secondo fattore, scelta della veste), o il cambio di veste in sessione |
+| `REFRESH`  | Rinnovo token (`/api/v1/<porta>/token/refresh/`)           |
+| `LOGOUT`   | Chiusura della sessione da parte dell'utente: il logout, o il cambio di veste in sessione per la sessione che lascia |
 | `REVOCA`   | Token invalidato forzatamente (es. disabilitazione utente) |
 
 La scadenza naturale di un token non è un evento: non la compie nessuno, e le

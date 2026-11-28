@@ -185,50 +185,53 @@ class AuthRepository:
             )
             return fetchone_scalar(cursor)
 
-    # Scopo: Risolve la prima veste UTILIZZABILE dell'utente il cui
-    # ruolo_applicativo rientra nei ruoli ammessi dal namespace chiamante
-    # (es. ("OPERATORE",) per /admin/token/, ("CLIENTE_PORTALE",
-    # "FORNITORE_PORTALE") per /portale/token/).
-    # Post modello 1:N: un auth_user puo' avere piu' vesti con
-    # ruoli_applicativi diversi; questo helper scopre quale "veste" il
-    # namespace sta richiedendo e ritorna solo quella.
+    # Scopo: Le vesti UTILIZZABILI dell'utente il cui ruolo_applicativo
+    # rientra nei ruoli della porta di login (`ruoli_della_porta`: per
+    # /admin/token/ l'OPERATORE, per /portale/token/ cliente e fornitore),
+    # ciascuna con la denominazione del suo soggetto, in ordine di
+    # denominazione e poi di id.
+    # ⭐ Un ELENCO, non «la prima» (B5 di brief-db-accessi-area-clienti
+    #    §5.5.8, 2026-11-28): sui portali una persona puo' essere referente di
+    #    piu' soggetti (D-M8) e di cliente e fornitore insieme, e al login
+    #    sceglie per chi entra (D-BE4-1). Fino a quel giorno il metodo era
+    #    `find_veste_utilizzabile_per_ruoli`, con `ORDER BY id LIMIT 1`: la
+    #    persona entrava sempre per il soggetto della veste piu' vecchia.
+    #    L'operatore resta uno per credenziale (indice del giro 4): per lui
+    #    l'elenco ha al piu' una voce.
     # ⭐ «Utilizzabile» lo decide il DB, `script.fn_veste_utilizzabile`
     #    (brief-db-veste-utilizzabile): accesa, nelle sue date, soggetto attivo
     #    e, per l'operatore umano, rapporto attivo e nelle sue date. Il Python
-    #    non riscrive la regola e non calcola date. Fra le vesti della porta si
-    #    prende la prima utilizzabile: una scaduta non copre una valida.
-    # Ritorna None se l'utente non ha alcuna veste utilizzabile per i ruoli
-    # richiesti (la view tradurra' in 403 E_VESTE_NON_ATTIVA: spenta e fuori
-    # date hanno lo stesso esito, D-4).
-    #
-    # Invariante: per un singolo (auth_user_id, namespace) il risultato e'
-    # atteso UNIVOCO. `ORDER BY id LIMIT 1` garantisce deterministicita' (la
-    # piu' vecchia) se dovessero comunque coesistere piu' vesti utilizzabili
-    # con ruoli in `ruoli_applicativi` diversi — stato da considerarsi anomalo.
-    def find_veste_utilizzabile_per_ruoli(
+    #    non riscrive la regola e non calcola date. Una veste scaduta non
+    #    compare, e non copre una valida.
+    # Le tabelle lette non hanno RLS: l'elenco si legge anche al login, prima
+    # che la sessione esista (come `get_nomi_credenziale`).
+    # Lista vuota = nessuna veste utilizzabile sulla porta (la view traduce in
+    # 403 E_VESTE_NON_ATTIVA: spenta e fuori date hanno lo stesso esito, D-4).
+    def list_vesti_utilizzabili_per_ruoli(
         self,
         auth_user_id: int,
         ruoli_applicativi: Sequence[str],
-    ) -> dict[str, Any] | None:
-        # Short-circuit: senza ruoli ammessi non esiste veste valida;
-        # ritorna None senza toccare il DB (evita anche `ANY(ARRAY[]::text[])`
-        # che richiederebbe cast esplicito sull'enum Postgres).
+    ) -> list[dict[str, Any]]:
+        # Short-circuit: senza ruoli ammessi non esiste veste valida; niente
+        # DB (evita anche `ANY(ARRAY[]::text[])`, che vorrebbe un cast).
         if not ruoli_applicativi:
-            return None
+            return []
         sql = """
-            SELECT id,
-                   soggetto_ruolo_id,
-                   ruolo_applicativo::text AS ruolo_applicativo
-              FROM anagrafiche.identita_digitali
-             WHERE auth_user_id = %s
-               AND ruolo_applicativo::text = ANY(%s)
-               AND script.fn_veste_utilizzabile(id)
-             ORDER BY id
-             LIMIT 1
+            SELECT idg.id,
+                   idg.soggetto_ruolo_id,
+                   idg.ruolo_applicativo::text AS ruolo_applicativo,
+                   btrim(coalesce(s.ragione_sociale_completa, '')) AS denominazione
+              FROM anagrafiche.identita_digitali idg
+              JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+              JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+             WHERE idg.auth_user_id = %s
+               AND idg.ruolo_applicativo::text = ANY(%s)
+               AND script.fn_veste_utilizzabile(idg.id)
+             ORDER BY denominazione, idg.id
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [auth_user_id, list(ruoli_applicativi)])
-            return row_to_dict(cursor)
+            return rows_to_list(cursor)
 
     # Scopo: Ritorna i dettagli di una singola identita digitale per
     # l'auth_user specificato. Post modello 1:N: /me/ (§8.3.6) usa questo

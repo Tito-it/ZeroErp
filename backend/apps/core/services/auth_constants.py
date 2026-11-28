@@ -76,6 +76,41 @@ RUOLI_SHOP: frozenset[str] = frozenset({
     RUOLO_APPLICATIVO_SHOP_CUSTOMER,
 })
 
+# Scopo: Le vesti che ogni PORTA DI LOGIN fa entrare (il segmento del path:
+#        `/api/v1/<porta>/token/…`), in un posto solo. Le leggono il login,
+#        il secondo passo, la scelta della veste, il cambio di veste in
+#        sessione e il refresh: fino al 2026-11-28 il serializer e il refresh
+#        di ogni porta ne avevano una copia (regola del 2, B5 di
+#        brief-db-accessi-area-clienti §5.5.8). L'ordine e' quello delle
+#        tuple scritte qui; non decide niente.
+RUOLI_DELLA_PORTA: dict[str, tuple[str, ...]] = {
+    "admin": (RUOLO_APPLICATIVO_OPERATORE,),
+    "portale": (RUOLO_APPLICATIVO_CLIENTE_PORTALE, RUOLO_APPLICATIVO_FORNITORE_PORTALE),
+    "shop": (RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
+}
+
+
+# Scopo: Le vesti di una porta. Una porta che non e' nella mappa e' un errore
+#        di cablaggio (una view senza `porta`, o con un nome sbagliato), non
+#        una porta senza vesti: si ferma subito.
+def ruoli_della_porta(porta: str) -> tuple[str, ...]:
+    try:
+        return RUOLI_DELLA_PORTA[porta]
+    except KeyError:
+        raise RuntimeError(f"Porta di login sconosciuta: {porta!r}") from None
+
+
+# Scopo: La porta di login da cui entra una veste (il contrario della mappa
+#        sopra), None per un tipo che non entra da nessuna porta (oggi
+#        `API_CLIENT`). Serve a chi lavora DENTRO una sessione e deve sapere
+#        su quale porta sta: il cambio di veste resta sulla porta della
+#        sessione.
+def porta_di_login(ruolo_applicativo: str | None) -> str | None:
+    for porta, ruoli in RUOLI_DELLA_PORTA.items():
+        if ruolo_applicativo in ruoli:
+            return porta
+    return None
+
 
 # ── Tipo profilo accesso (classificazione profilo) ─────────
 

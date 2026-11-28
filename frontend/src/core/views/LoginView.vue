@@ -7,6 +7,7 @@ import { CANALE_LOGIN, resolveCanaleLogin } from '../constants'
 import { FRASE_MOTIVO_USCITA } from '../sessione'
 import { useNotify } from '../composables/useNotify'
 import { extractApiErrorCode } from '../utils/apiError'
+import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { provaSecondoFattore } from '../utils/provaSecondoFattore'
 import CodiceSecondoFattoreInput from '../components/CodiceSecondoFattoreInput.vue'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
@@ -18,7 +19,7 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -48,6 +49,12 @@ const notify = useNotify()
 const sfida = ref('')
 const codice = ref('')
 const usaRecupero = ref(false)
+
+// Il passo della SCELTA (B5, D-BE4-1): con più vesti sulla porta la persona
+// sceglie per chi entrare. `scelta` = `{ sfida, vesti }` della risposta, null
+// fuori da questo passo. Arriva dopo la password, o dopo il codice se il
+// secondo fattore è attivo: l'elenco non si mostra a chi ha solo la password.
+const scelta = ref(null)
 
 // Mappa codici errore DB → chiavi i18n per messaggi login specifici.
 // `E_VESTE_NON_ATTIVA` (§8.3.2) e' il caso "account valido ma senza
@@ -150,6 +157,10 @@ async function handleLogin() {
       usaRecupero.value = false
       return
     }
+    if (esito?.sceltaVeste) {
+      apriScelta(esito)
+      return
+    }
     dopoAccesso()
   } catch (err) {
     errorMessage.value = resolveLoginError(err)
@@ -164,12 +175,41 @@ async function handleSecondoPasso() {
   errorMessage.value = ''
   loading.value = true
   try {
-    const { codiciRecuperoRimasti } = await auth.completaSecondoPasso(
+    const esito = await auth.completaSecondoPasso(
       sfida.value, provaSecondoFattore(codice.value, usaRecupero.value)
     )
-    if (codiciRecuperoRimasti !== null) {
-      notify.warn(t('auth.secondo_fattore.recupero_rimasti', { n: codiciRecuperoRimasti }))
+    // Il codice di recupero è consumato anche se poi si sceglie la veste.
+    if (esito.codiciRecuperoRimasti !== null) {
+      notify.warn(t('auth.secondo_fattore.recupero_rimasti', { n: esito.codiciRecuperoRimasti }))
     }
+    if (esito.sceltaVeste) {
+      sfida.value = ''
+      codice.value = ''
+      apriScelta(esito)
+      return
+    }
+    dopoAccesso()
+  } catch (err) {
+    errorMessage.value = resolveLoginError(err)
+    if (RIFIUTI_CHE_CHIUDONO_LA_SFIDA.has(extractApiErrorCode(err))) tornaAllaPassword(false)
+  } finally {
+    loading.value = false
+  }
+}
+
+// Scopo: il passo della scelta: la sfida e l'elenco dei soggetti.
+function apriScelta(esito) {
+  password.value = ''
+  scelta.value = { sfida: esito.sfida, vesti: esito.vesti }
+}
+
+// Scopo: entra per il soggetto scelto. Una sfida scaduta, o una veste spenta
+//        nel frattempo, riporta alla password (il login deciderà di nuovo).
+async function handleScelta(veste) {
+  errorMessage.value = ''
+  loading.value = true
+  try {
+    await auth.scegliVeste(scelta.value.sfida, veste.identita_id)
     dopoAccesso()
   } catch (err) {
     errorMessage.value = resolveLoginError(err)
@@ -181,6 +221,7 @@ async function handleSecondoPasso() {
 
 // Scopo: torna al passo della password (annulla, sfida scaduta, credenziale bloccata).
 function tornaAllaPassword(azzeraMessaggio = true) {
+  scelta.value = null
   sfida.value = ''
   codice.value = ''
   password.value = ''
@@ -202,9 +243,33 @@ function tornaAllaPassword(azzeraMessaggio = true) {
         class="login-logo-bg"
       />
 
+      <!-- Scelta della veste: per chi si entra, quando sulla porta le vesti
+           sono più d'una (B5). Un pulsante per soggetto, col tipo accanto. -->
+      <div v-if="scelta" class="login-form">
+        <div v-if="errorMessage" class="login-error login-esito--sopra" role="alert">
+          {{ errorMessage }}
+        </div>
+        <p class="login-subtitle">{{ t('auth.scelta_veste.chiedi') }}</p>
+        <Button
+          v-for="veste in scelta.vesti"
+          :key="veste.identita_id"
+          :label="nomeDellaVeste(t, veste)"
+          :badge="etichettaRuoloApplicativo(t, te, veste.ruolo_applicativo)"
+          badge-severity="secondary"
+          :disabled="loading"
+          severity="secondary"
+          outlined
+          class="auth-submit-btn"
+          @click="handleScelta(veste)"
+        />
+        <a href="#" class="back-link" @click.prevent="tornaAllaPassword()">
+          {{ t('auth.back_to_login') }}
+        </a>
+      </div>
+
       <!-- Secondo passo: il codice dell'app di autenticazione, o un codice
            di recupero. -->
-      <form v-if="sfida" @submit.prevent="handleSecondoPasso" class="login-form">
+      <form v-else-if="sfida" @submit.prevent="handleSecondoPasso" class="login-form">
         <div v-if="errorMessage" class="login-error login-esito--sopra" role="alert">
           {{ errorMessage }}
         </div>

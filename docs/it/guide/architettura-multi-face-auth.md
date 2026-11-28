@@ -21,7 +21,7 @@
 >
 > **Vedi anche** — API e service backend:
 >
-> * [API multi-veste: token](/backend/core/manual/api_multi_veste_token) — login per porta, refresh, cookie, logout
+> * [API multi-veste: token](/backend/core/manual/api_multi_veste_token) — login per porta, secondo fattore, scelta della veste (`…/token/veste/`), cambio di veste in sessione (`/api/v1/core/me/veste/`), refresh, cookie, logout
 >
 > **Vedi anche** — guide correlate:
 >
@@ -404,7 +404,8 @@ RLS filtrano la query. Nessuna logica di business duplicata.
 
 ### 7.3 Login per porta
 
-Un `auth_user` può avere più vesti attive. Al login la veste la sceglie **l'endpoint**, non un parametro:
+Un `auth_user` può avere più vesti attive. Al login **l'endpoint** sceglie i tipi di veste che fa entrare
+(non un parametro), e fra le vesti utilizzabili di quei tipi sceglie **la persona**, se sono più d'una:
 
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
@@ -412,13 +413,23 @@ Un `auth_user` può avere più vesti attive. Al login la veste la sceglie **l'en
 | `/api/v1/portale/token/` | `CLIENTE_PORTALE` o `FORNITORE_PORTALE` | `403`, `E_VESTE_NON_ATTIVA` |
 | `/api/v1/shop/token/` | `SHOP_CUSTOMER` | `403`, `E_VESTE_NON_ATTIVA` |
 
-Ogni porta ha il suo `…/token/refresh/` e il suo `…/token/secondo-fattore/`; il logout è comune
-(`/api/v1/auth/logout/`).
+Ogni porta ha il suo `…/token/refresh/`, il suo `…/token/secondo-fattore/` e il suo `…/token/veste/`;
+il logout è comune (`/api/v1/auth/logout/`).
+
+* **Per chi si entra.** Sui portali una persona può essere referente di più soggetti, e insieme cliente e
+  fornitore. Con più vesti utilizzabili sulla porta la password non apre la sessione: la risposta porta
+  l'elenco dei soggetti e una sfida, e la persona sceglie (`…/token/veste/`). Col secondo fattore attivo
+  l'elenco arriva solo **dopo il codice**: a chi ha soltanto la password non si dice per quali soggetti
+  potrebbe entrare. L'operatore è uno per credenziale, quindi sulla porta admin la scelta non nasce.
+* **Una veste per sessione.** La sessione porta la veste scelta, e la visibilità la decide il suo soggetto.
+  «Entra per un altro soggetto» (`/api/v1/core/me/veste/`, nella scheda dell'utente) apre una sessione
+  **nuova** e chiude quella di prima: un cambio di soggetto non riusa mai la sessione.
 
 * **Il JWT** porta, oltre ai claim standard, `identita_id`: la riga di `identita_digitali` della sessione.
   È il dato autoritativo: non si ricava a runtime da `(auth_user, ruolo_applicativo)`, si legge dal token.
-* **Il refresh** conserva l'`identita_id` del token di origine: non cambia veste. Per entrare con un'altra
-  veste si fa login sull'altra porta.
+* **Il refresh** conserva l'`identita_id` del token di origine: non cambia veste. Per entrare con una veste
+  di un'altra porta si fa login sull'altra porta; per un altro soggetto della stessa porta, il cambio di
+  veste qui sopra.
 * **Il refresh token non viaggia mai nel corpo JSON**: sta nel cookie HttpOnly `zeroerp_refresh`
   (`SameSite=Strict`, `Path=/api/v1/`), scritto da login, refresh, cambio password e cambio emittente
   attivo; l'endpoint di refresh pretende anche l'header anti-CSRF `X-Requested-With: XMLHttpRequest`.
