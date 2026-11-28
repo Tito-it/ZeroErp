@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -21,7 +22,7 @@
 #        ⚠️ Con `set -e` un 1 ferma lo smoke, come `check` sullo status: chi
 #        vuole proseguire lo dice con `|| true`.
 # Vuole: LAST_STATUS, LAST_BODY (il `do_curl` degli smoke); `log_ok`,
-#        `log_fail` dello smoke (contano PASS e FAIL).
+#        `log_fail` di `_smoke_log.sh` (contano PASS e FAIL).
 # Note: ⭐ Codice e messaggio li legge da se', senza il `json_get` dello smoke:
 #       gli smoke ne hanno varianti diverse (con e senza indici di lista).
 # ------------------------------------------------------------

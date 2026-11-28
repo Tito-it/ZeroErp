@@ -56,7 +56,8 @@ al primo aggiornamento.
 | **header licenza, chiavi i18n, classi morte** | file nuovi, locales, CSS | ✅ hook locali | ✅ via pre-commit | `pre-commit run <id>` |
 | **guardrail SQL/Liquibase** | changeSet e definizioni live | — | ✅ `ci-validate`, un passo per guardrail | `python scripts/guardrail_*.py` |
 | **plpgsql_check, postura dei ruoli, pgTAP** | funzioni, GRANT e proprietà, RLS | — | ✅ `ci-validate` | `scripts/testpgtap.sh` |
-| **shellcheck, `systemd-analyze`** | script bash, unit dei worker | — | ✅ `ci-validate` | — |
+| **shellcheck** | script bash: tutti gli `.sh` a cricchetto, `backend/bin/` a zero | — | ✅ `ci-validate` (`validate-deploy`) | vedi sotto |
+| **`systemd-analyze`** | unit dei worker | — | ✅ `ci-validate` | — |
 | **test Django di sicurezza** | permessi, superficie, perimetro | — | ✅ `ci-validate` | `python manage.py test` |
 
 Installazione degli hook sulla propria macchina (una volta):
@@ -184,6 +185,9 @@ rosso vuol dire «l'hai introdotto tu».
   ambiente Django non caricato o incompleto: le settings rifiutano l'avvio se manca una variabile
   obbligatoria, e mypy esce con un `INTERNAL ERROR`).
 * ⚠️ Limite: due rilievi identici nello stesso file sono una chiave col conteggio 2.
+* Il registro, il confronto e le opzioni sono del BB `scripts/registro_a_cricchetto.py`, lo
+  stesso del cancello di [shellcheck](#shellcheck-gli-script-bash): `check_mypy_baseline.py`
+  porta solo come si lancia mypy e come se ne legge l'uscita.
 
 Come si sana una voce, se un `--rigenera` ne riporta: si corregge il codice (se è un difetto) o la firma (se l'annotazione era
 sbagliata), poi `--aggiorna` toglie la voce. ⛔ `--rigenera` riscrive il registro da zero, quindi
@@ -204,6 +208,55 @@ source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 
 Le dipendenze si aggiornano con `backend/scripts/update-venv.sh`, che compila e sincronizza
 **entrambi** i lock: un `piptools sync` del solo `requirements.txt` disinstallerebbe mypy.
+
+---
+
+## shellcheck — gli script bash
+
+**File**: `.shellcheckrc` (le regole spente, col perché), `scripts/shellcheck.baseline.json` (il
+registro), `scripts/check_shellcheck_baseline.py` (il cancello), `scripts/shellcheck-versione.env`
+(la versione, con lo SHA-256 dell'archivio ufficiale), `scripts/installa-shellcheck.sh` (la
+installa in `tools/shellcheck/`, fuori da git). Acceso il 2026-11-28.
+
+### Perché
+
+Bash non ha un compilatore: `bash -n` controlla solo la sintassi, e uno script sintatticamente
+giusto parte e gira anche quando fa una cosa diversa da quella che sembra (una variabile senza
+virgolette, un `cd` fallito che nessuno ferma, un `trap` valutato subito). Negli smoke e negli
+strumenti del DB sono i difetti che non danno errore: un controllo che passa perché non ha
+guardato. shellcheck li legge dal sorgente.
+
+### Le scelte
+
+| Voce | Scelta | Perché |
+| --- | --- | --- |
+| Perimetro | tutti gli `.sh` versionati (`git ls-files`) | gli script stanno in `scripts/`, `backend/bin/`, `backend/scripts/`, `frontend/scripts/`. Una libreria inclusa con `source` dichiara `# shellcheck shell=bash` in prima riga |
+| `backend/bin/` | a **zero**, in un passo suo | sono gli script che avviano servizio e timer |
+| Versione | **una**, in `scripts/shellcheck-versione.env` | versioni diverse danno rilievi diversi: il cancello è rosso (uscita 2) se lo shellcheck in uso è un altro |
+| SC2015 | spento, **con presidio** | `[[ cond ]] && log_ok … \|\| log_fail …` è la forma degli smoke, ed è corretta perché `log_ok` (e `ok`) finiscono con `echo`. Il cancello controlla quella garanzia: una `log_ok` che finisse con `((PASS++))` ritornerebbe 1 al primo successo, e ogni verifica riuscita conterebbe anche come fallita. Il presidio non va a cricchetto, e legge la definizione su una riga |
+| Funzioni di log degli smoke | **una** sede, `backend/scripts/tests/_smoke_log.sh` | erano copiate in 35 smoke (regola del 2, 2026-11-28). Il cancello è rosso su una `log_ok`/`log_fail`/`log_skip`/`log_warn`/`log_info` definita fuori dalla libreria: uno smoke nuovo la include |
+| SC1091 | spento | il cancello gira senza `-x`, e i `source` hanno percorsi calcolati a runtime: è un avviso sulla vista di shellcheck, non sullo script |
+
+### Il registro
+
+Nato il 2026-11-28 con **97 rilievi in 48 file**, l'arretrato accettato (96 lo stesso giorno, dopo il ritiro delle copie di `log_*`): soprattutto `trap` fra
+virgolette doppie (SC2064, spesso voluto), variabili assegnate e mai usate (SC2034), codice che
+shellcheck crede irraggiungibile (SC2317, funzioni chiamate con un nome calcolato). Le regole del
+cricchetto sono quelle di mypy (sopra): rosso su un rilievo nuovo, su una voce sanata e non tolta,
+su un'uscita illeggibile; la chiave è per nome (`[SCnnnn] messaggio`), mai per riga. Lo stesso BB,
+`scripts/registro_a_cricchetto.py`, con i suoi test (`scripts/test_cancelli_a_cricchetto.py`).
+
+### Comandi
+
+Dalla radice del repo:
+
+```bash
+python3 scripts/check_shellcheck_baseline.py              # il cancello, come in CI
+python3 scripts/check_shellcheck_baseline.py --aggiorna   # toglie le voci sanate
+shellcheck backend/scripts/tests/smoke-test-core.sh       # i rilievi di un file, a mano
+SHELLCHECK="$(scripts/installa-shellcheck.sh)" python3 scripts/check_shellcheck_baseline.py
+                                                          # se quello di sistema e' di un'altra versione
+```
 
 ---
 

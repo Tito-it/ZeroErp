@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Script aggiornamento dipendenze npm per Zero ERP frontend
@@ -6,8 +7,6 @@
 # Rilasciato sotto GNU AGPLv3 o versione successiva.
 # Vedi LICENSE.md per il testo completo della licenza.
 # ------------------------------------------------------------
-
-#!/usr/bin/env bash
 
 # Scopo: aggiorna tutti i pacchetti npm (patch + minor) e rigenera il lockfile.
 #

@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)

@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Liquibase changelog per Zero ERP
@@ -6,8 +7,6 @@
 # Rilasciato sotto GNU AGPLv3 o versione successiva.
 # Vedi LICENSE.md per il testo completo della licenza.
 # ------------------------------------------------------------
-
-#!/usr/bin/env bash
 
 # Aggiornamento dipendenze frontend (npm)
 #
