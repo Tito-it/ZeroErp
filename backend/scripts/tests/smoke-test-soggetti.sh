@@ -40,7 +40,7 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {
@@ -264,6 +264,7 @@ except: print('')
     # Solo tipi che la matrice del privato ammette
     # (config.tipi_soggetto_dettaglio_tipi_indirizzo): una sede non ce l'ha.
     for TIPO in FATT SPED; do
+        # shellcheck disable=SC2076  # voluto: cerca la parola esatta nell'elenco, non una regex
         if [[ ! " $TIPI_ESISTENTI " =~ " $TIPO " ]]; then
             do_curl POST "/api/v1/anagrafiche/soggetti/${SOGG_ID}/indirizzi/" \
                 "{\"tipo_indirizzo_codice_interno\": \"${TIPO}\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}}"
@@ -362,6 +363,7 @@ echo ""
 echo "-- 15. Crea privato senza sesso --"
 if [[ -n "$IND_DET_ID" && "$IND_DET_ID" != "" ]]; then
     CF_SENZA=$(genera_cf_smoke "Senzasesso")
+    # shellcheck disable=SC2153  # SMOKE_TS la imposta _smoke_soggetto.sh (smoke_crea_soggetto)
     do_curl POST "/api/v1/anagrafiche/soggetti/" \
         "{
             \"tipo_soggetto_dettaglio_id\": ${TIPO_PRIVATO_ID},

@@ -37,7 +37,7 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {
@@ -143,6 +143,7 @@ except: print('')
     log_info "Tipi esistenti: $TIPI_ESISTENTI"
     # Aggiunge i tipi comuni se mancanti (FATT, SEDE, SPED, RES, DOMFISC)
     for TIPO in FATT SEDE SPED RES DOMFISC; do
+        # shellcheck disable=SC2076  # voluto: cerca la parola esatta nell'elenco, non una regex
         if [[ ! " $TIPI_ESISTENTI " =~ " $TIPO " ]]; then
             do_curl POST "/api/v1/anagrafiche/soggetti/${SOGG_ID}/indirizzi/" \
                 "{\"tipo_indirizzo_codice_interno\": \"${TIPO}\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}}"

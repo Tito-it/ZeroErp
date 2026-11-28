@@ -154,7 +154,10 @@ MSG
   exit 1
 fi
 # shellcheck disable=SC1090
-set -a; . "$ZEROERP_RUOLI_ENV"; set +a
+set -a
+# shellcheck source=/dev/null  # file d'ambiente scelto a runtime
+. "$ZEROERP_RUOLI_ENV"
+set +a
 : "${ZEROERP_OWNER_PASSWORD:?manca ZEROERP_OWNER_PASSWORD in $ZEROERP_RUOLI_ENV}"
 : "${ZEROERP_JOB_PASSWORD:?manca ZEROERP_JOB_PASSWORD in $ZEROERP_RUOLI_ENV}"
 MIGR=zeroerp_owner
@@ -200,6 +203,7 @@ pgpass_password() {   # host porta database utente → stampa la password, o nie
     campi=(); campo=""
     for (( i = 0; i < ${#riga}; i++ )); do
       c="${riga:i:1}"
+      # shellcheck disable=SC1003  # voluto: e' il carattere barra rovesciata, non un apice da chiudere
       if [[ "$c" == '\' ]]; then (( i++ )); campo+="${riga:i:1}"
       elif [[ "$c" == ':' && ${#campi[@]} -lt 4 ]]; then campi+=("$campo"); campo=""
       else campo+="$c"

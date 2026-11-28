@@ -25,7 +25,7 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE ${TMPFILE}.hdr" EXIT
+trap 'rm -f "$TMPFILE" "${TMPFILE}.hdr"' EXIT
 
 
 json_get() {

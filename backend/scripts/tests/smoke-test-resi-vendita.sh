@@ -37,7 +37,7 @@ PASS=0; FAIL=0; SKIP=0
 EXTRACTED=""; LAST_STATUS=""; LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {

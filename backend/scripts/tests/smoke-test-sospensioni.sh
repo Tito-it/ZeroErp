@@ -45,7 +45,7 @@ LAST_BODY=""
 EXTRACTED=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 # Estrae un valore JSON con python3 (senza jq)

@@ -40,7 +40,7 @@ PASS=0; FAIL=0; SKIP=0
 EXTRACTED=""; LAST_STATUS=""; LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 json_get() {
@@ -282,6 +282,7 @@ except Exception: pass
     echo ""; echo "-- 6. Attività con segment_key CONTRATTO:<uid>:R:<riga>:M:<mese-inizio> --"
     COMMESSA_ID=""; SEG=""; COMPETENZA=""
     if [[ "$PUSH_OK" == "1" ]]; then
+        # shellcheck disable=SC2086  # voluto: COMMESSE_IDS si spezza in un argomento per commessa
         HIT=$(trova_attivita "$CONTRATTO_UID" $COMMESSE_IDS || true)
         if [[ -n "$HIT" ]]; then
             COMMESSA_ID="${HIT%%|*}"; rest="${HIT#*|}"; SEG="${rest%%|*}"; COMPETENZA="${rest##*|}"

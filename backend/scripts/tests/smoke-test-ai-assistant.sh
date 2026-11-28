@@ -29,7 +29,7 @@ LAST_BODY=""
 CONVERSATION_ID=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
 
 do_post() {
