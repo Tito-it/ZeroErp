@@ -286,8 +286,12 @@ Il database lo fa valere dove la coppia azienda e utility nasce:
 * i documenti che portano l'azienda senza passare dal billing account (listini, listini per categoria di cliente,
   commesse, fatture, registri e lotti di fatturazione) stanno su un'utility gestita. Un registro o una fattura
   **senza utility** non si giudica;
-* gli altri documenti di vendita prendono l'utility dal loro billing account. ⚠️ Un DDT senza cliente, e il reso
-  che ne discende, non ne hanno uno: la loro utility oggi non si giudica (§«Che cosa oggi non copre»).
+* gli altri documenti di vendita prendono l'utility dal loro billing account. Un DDT o un reso senza cliente non
+  hanno nemmeno l'utility: utility e billing account ci sono insieme o mancano insieme
+  (`chk_ddt_ba_utility_insieme`, `chk_resi_ba_utility_insieme`).
+
+Il rifiuto arriva come violazione della chiave esterna verso la riga dell'azienda, e l'applicazione lo traduce in
+`E_UTILITY_NON_GESTITA` («l'azienda non gestisce questa utility»), sul campo dell'utility.
 
 Un'utility attivata non si spegne: la riga resta finché l'azienda la gestisce. Un'attivazione sbagliata si
 **cancella**, finché nessun billing account e nessun documento la usano; dopo, la cancellazione è respinta. Finché
@@ -446,6 +450,7 @@ operatrice di BETA.
 | Cancellazione dell'emittente | `E_DELETE_NOT_ALLOWED` |
 | Spegnimento con righe collegate ancora vive | `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`, `E_ATTIVO_BLOCK_CHILDREN_EXIST` |
 | Una riga nuova sotto un emittente spento | `E_ATTIVO_PADRE_NON_ATTIVO` |
+| Un cliente, un listino, una commessa, una fattura, un registro o un lotto su un'utility che l'azienda non gestisce; un cliente spostato su un'azienda che non la gestisce | violazione delle chiavi esterne `fk_…_utility_gestita`, che l'applicazione traduce in `E_UTILITY_NON_GESTITA` |
 | Nessun gestore globale, con almeno un emittente (solo da una via di servizio: la sua riga non si toglie) | `E_EMITTENTE_DEFAULT_SINGLETON` |
 | Un secondo gestore globale | violazione dell'indice unico `uq_emittenti_fiscali_ba_default` |
 | L'azienda chiesta per un id che non è un billing account | `E_BILLING_ACCOUNT_NOT_FOUND` |
@@ -478,10 +483,6 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 * **Fatture e commesse non fermano lo spegnimento.** I documenti che nominano l'azienda col ruolo `EF` (fatture,
   commesse, registri, listini, lotti di fatturazione) non sono fra le righe che il controllo dello spegnimento
   guarda: un emittente con fatture aperte si spegne, uno con un ordine no.
-* **L'utility di un DDT o di un reso senza cliente non si giudica.** DDT e resi hanno billing account e utility
-  facoltativi: senza billing account nessun vincolo controlla che la loro azienda gestisca l'utility. Dall'interfaccia
-  la combo propone solo le utility dell'azienda del documento; se la regola debba valere anche nel database è una
-  decisione aperta del team DB (2026-11-28).
 
 ---
 

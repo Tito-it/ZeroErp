@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-28 (sera)
 
-**Riparte: il team BE/FE**, con §12.5 (l'utility del DDT senza cliente) e §12.8 (la proiezione `override_attivo`,
-gli smoke di Q-DB-4), **e Tid**, con D-BE-1. Il giro U5 è applicato su dbdev, coi pgTAP verdi e la doc
-auto-generata rigenerata (2026-11-28). Poi l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è passata a T12 di
+**Riparte: Tid**, con il migrate delle due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA` in
+`config/codici_errore.csv` e `config/messaggi_errore.csv`, 2026-11-28, §12.6). **Poi il team BE/FE**, con §12.5,
+§12.8 e §12.9. Il giro U5 è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Alla
+fine l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è passata a T12 di
 [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato BE/FE di §10 è fatto
 e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Torna in gioco con §12.5 e
 con i seguiti di U5. Alla fine, l'archiviazione. Le decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
@@ -36,14 +37,14 @@ revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla deci
 | 5-quater | ✅ Tid | D-U-15 (a), Q-DB-4 si corregge (D-U-16 a), Q-DB-3 chiusa, Q-DB-1 e D-U-14 a T12 (2026-11-28) | §12.0 | — |
 | 5-quinquies | ✅ sessione DB | Il giro U5 scritto e provato sullo scratch: `override_attivo` spenta nella lista 86, il BB «l'azienda di un BA nuovo» e il builder corretto (2026-11-28) | §8-bis U5 | — |
 | 5-quinquies-bis | ✅ Tid | L'apply di U5, i pgTAP verdi, la doc auto-generata rigenerata (2026-11-28) | §8-bis U5 | — |
-| 5-sexies | Tid | D-BE-1 (il codice `E_UTILITY_NON_GESTITA`); se sì, il codice entra in U5 | §11.3, §12.6 | — |
-| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente) e §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4); R-4 lato figli se D-BE-1 è sì | §12.5, §12.8, §11.7 | — |
-| 6 | sessione DB | Archiviazione (e, se D-BE-1 è sì, prima il codice a catalogo) | — | 5-sexies, 5-septies |
+| 5-sexies | ✅ Tid | D-BE-1: sì (2026-11-28); il codice a catalogo scritto dalla sessione DB | §11.3, §12.6 | — |
+| 5-sexies-bis | Tid | Il migrate delle due righe di catalogo di `E_UTILITY_NON_GESTITA` | §8-bis U5 | — |
+| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente), §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4), §12.9 (R-4 lato figli col codice nuovo) | §12.5, §12.8, §12.9 | 5-sexies-bis |
+| 6 | sessione DB | Archiviazione | — | 5-sexies-bis, 5-septies |
 
-**Decisioni aperte di Tid:** D-BE-1 (§11.3, il parere del DB in §12.6). Q-DB-1 e D-U-14 sono ora in T12.
-**Da committare** (2026-11-28, sessione DB): il giro U5 (quattro changeSet, la cella del CSV, il pgTAP nuovo, cinque
-pagine di doc e la guida `emittenti-fiscali`), la doc auto-generata rigenerata, §12 e la testata di questo brief,
-la voce T12 di `brief-db-revisione-anagrafiche`.
+**Decisioni aperte di Tid:** nessuna in questo brief. Q-DB-1 e D-U-14 sono ora in T12 di `brief-db-revisione-anagrafiche`.
+**Da committare** (2026-11-28, sessione DB): le due righe di catalogo di D-BE-1, la guida `emittenti-fiscali`,
+§12.9 e la testata di questo brief. Il giro U5 è committato (`20ab9a148`).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid, team DB e (§10) team BE/FE.
 > **Brief vicini verificati:**
@@ -327,8 +328,8 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         ⚠️ Su dbdev la prima corsa del seed riscrive anche le righe EF già configurate (stessi valori) e riaccende
         GAS-FO; dbdev ha billing account TEL ed ENE, utility che nessuna azienda ha fra le sue righe: è
         l'allineamento di U3
-  * [ ] Richiesta al BE (con U4): `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md` (righe 84 e 635)
-        dice ancora «fail-open»
+  * [x] Richiesta al BE (con U4): `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md` (righe 84 e 635)
+        dice ancora «fail-open» — ✅ girata con §10, fatta dal team BE/FE (§11.1, PR #276, 2026-11-28)
 * **U2 — la tabella** (D-U-1, D-U-11, D-U-13, §7-bis)
   * [x] Censimento dei lettori lato DB (catalogo, `pg_get_functiondef`, 2026-11-27): leggono la tabella
         `anagrafiche.fn_parametri_importo_utility` (si adegua), `vendite.fn_ricalcola_totali_fattura` (solo `%TYPE`
@@ -357,11 +358,11 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
   * [x] La pagina `manual/` della tabella riscritta (§7, 2026-11-27)
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-27); B-7 sullo scratch: zero accumuli,
         zero restringimenti, nessuna riga da cambiare (U2 non porta codici nuovi)
-  * [ ] Richiesta al BE (con U4): il drawer «Gestisci utilities» scrive decimali e metodo come obbligatori, può
+  * [x] Richiesta al BE (con U4): il drawer «Gestisci utilities» scrive decimali e metodo come obbligatori, può
         spegnere la riga (ora `23514` su `chk_emittenti_fiscali_utilities_attivo`, da aggiungere alla mappa dei
         `CHECK` del service), e cancella la riga per «togliere l'override»: ora toglie l'utility all'azienda. La
         matrice del drawer legge `record_id` null come «non configurata» e `is_personalizzata_per_ef` cambia
-        significato (§7-bis)
+        significato (§7-bis) — ✅ girata con §10, fatta dal team BE/FE (§11.1, PR #276, 2026-11-28)
 * **U3 — le FK composte** (D-U-4, D-U-9, D-U-12, V4, V5, V6)
   * [x] **Allineamento fatto il 2026-11-27** dalla sessione DB, su richiesta di Tid, dopo un primo apply di `-36`
         fermato (annullato per intero) dalla riga mancante PGTAPEF202 TEL: dbdev 6 righe, scratch 1 più le utility
@@ -432,9 +433,9 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
   * [x] Registro del guard (C3): la riga di `reseller` resta a [brief-db-reseller](brief-db-reseller.md)
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-27); B-7 sullo scratch: zero accumuli,
         zero restringimenti (U3 non porta codici nuovi: i rifiuti sono `23503` delle FK)
-  * [ ] Richiesta al BE (con U4): i sette nomi `fk_…_utility_gestita` nella traduzione dei vincoli (`23503` →
+  * [x] Richiesta al BE (con U4): i sette nomi `fk_…_utility_gestita` nella traduzione dei vincoli (`23503` →
         «l'azienda non gestisce questa utility», sulla cancellazione «la riga è usata»); il drawer del cliente non
-        propone utility che l'azienda non gestisce
+        propone utility che l'azienda non gestisce — ✅ girata con §10, fatta dal team BE/FE (§11.1, PR #276, 2026-11-28)
 * **U4 — il BB delle utility ammesse e la chiusura** (C2, §7, §7-bis)
   * [x] `20_code/anagrafiche/20261127-41`: `anagrafiche.fn_utilities_emittente(emittente, ruolo del soggetto
         facoltativo)`, sede unica della regola: una riga per utility ammessa oggi per `EF` (e per il ruolo, se
@@ -448,8 +449,8 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
   * [x] Doc: la pagina `manual/` del lookup, il «Vedi anche» e il testo di `emittenti-fiscali` (2026-11-27)
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-27); B-7 sullo scratch: zero accumuli,
         zero restringimenti. Gli oggetti nuovi dei quattro giri sono tutti citati da una guida o nota (`guide_coinvolte`)
-  * [ ] La richiesta al BE/FE (§10): da girare dopo l'apply. Restano del BE: `configurazione-liste` §11.1 (la
-        tendina, ⚠️ in §7) e le due pagine `manual/` del BE, che si riscrivono quando la tendina passa al BB
+  * [x] La richiesta al BE/FE (§10): da girare dopo l'apply. Restano del BE: `configurazione-liste` §11.1 (la
+        tendina, ⚠️ in §7) e le due pagine `manual/` del BE, che si riscrivono quando la tendina passa al BB — ✅ girata con §10, fatta dal team BE/FE (§11.1, PR #276, 2026-11-28)
 * Coda dei giri (2026-11-28): un censimento saltato da D-U-13
   * [x] Baseline di Tid del 2026-11-28: `ui/test-fn-preset-di-base-v1` si fermava al test 7 su
         `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`. Spegneva l'azienda di `dbops.fn_pgtap_crea_emittente`, che da U1 nasce
@@ -496,7 +497,15 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-28). Verificato su dbdev: i quattro
         changeSet nel `databasechangelog`, la colonna 965 spenta, il BB presente. B-7 non serve: U5 non porta codici
         nuovi né cambia una condizione di rifiuto
-  * [ ] Se D-BE-1 è sì: `E_UTILITY_NON_GESTITA` a catalogo (§12.6)
+  * [x] D-BE-1 sì (Tid, 2026-11-28): `E_UTILITY_NON_GESTITA` (`DATO_ERRATO`, messaggio 1572, frase chiusa) appeso a
+        `config/codici_errore.csv` e `config/messaggi_errore.csv`, sul modello di `E_FONDO_SOGLIE_INCOMPLETE`: lo
+        solleva il backend traducendo il `23503` per nome del vincolo. Nessun changeSet: i due mirror rileggono i
+        CSV. Provato sullo scratch con le due righe simulate: invariati e verdi i sei presidi del catalogo
+        (`test-codici-errore-identita`, `test-messaggi-errore-causa-soluzione-non-vuote-v1`,
+        `test-catalogo-messaggi-errore-completo`, `test-codici-errore-obsoleto-dal`,
+        `test-presidi-codici-corpo-leggibile-v1`, `test-punti-canale-campo-v1`); guardrail dei CSV verde. Guida
+        `emittenti-fiscali`: il codice nella tabella dei rifiuti, e corretta la frase sul DDT senza cliente (§12.9)
+  * [ ] Il migrate delle due righe (Tid)
   * [x] La richiesta al BE/FE, dopo l'apply: §12.8, da girare (2026-11-28)
 * [ ] Archiviazione
 
@@ -833,7 +842,7 @@ Se D-BE-1 è «no», R-4 lato figli resta sul ripiego generico e il limite si sc
 * **Q-DB-3**: chiusa senza risposta da costruire (§12.3); resta la verifica al BE di §12.5.
 * **Q-DB-4**: il builder si corregge (§12.4). La forma è la (a) di D-U-16: la regola dell'azienda di un BA nuovo si
   estrae in un BB, perché il builder sarebbe la terza copia (regola del 2, `.codex/AGENTS.md`).
-* **D-BE-1**: ancora aperta (§11.3, il parere del DB in §12.6).
+* **D-BE-1 — sì** (Tid, 2026-11-28): il codice `E_UTILITY_NON_GESTITA` a catalogo, sollevato dalla traduzione del BE (§12.6, §12.9).
 
 ### 12.1 Q-DB-1 — la causa è la colonna, non il codice
 
@@ -977,3 +986,22 @@ Nessun orfano.
 * Nessun contratto cambia: la regola dell'azienda di un BA nuovo ha ora una sede sola,
   `script.fn_get_ba_nuovo_emittente_sr_id`, e il comportamento è lo stesso. Il BE non la ricopia: se gli serve
   sapere a quale azienda nascerà un cliente, la legge da lì.
+
+### 12.9 La richiesta al team BE/FE per D-BE-1 (2026-11-28)
+
+> **Da:** sessione DB (`dev/db-tid`). **A:** team BE/FE. **Quando:** dopo il migrate delle due righe di catalogo.
+
+* **Il codice.** `E_UTILITY_NON_GESTITA`, classe `DATO_ERRATO` (400), messaggio chiuso «L'azienda non gestisce
+  questa utility.», con causa e soluzione a catalogo. Non lo solleva nessuna funzione DB: lo produce la traduzione
+  del `23503` per nome del vincolo, come `E_FONDO_SOGLIE_INCOMPLETE`. Campo `utility_id`.
+* **I vincoli, lato figli** (il BB `FK_UTILITY_NON_GESTITA` proposto in §11.3): `fk_emittenti_fiscali_ba_utility_gestita`
+  (creazione del cliente e cambio d'azienda del BA), `fk_categorie_clienti_listini_utility_gestita`,
+  `fk_listini_utility_gestita`, `fk_commesse_utility_gestita`, `fk_fatture_utility_gestita`,
+  `fk_registri_fatturazione_utility_gestita`, `fk_fatturazione_lotti_utility_gestita`. Sono differite: il rifiuto
+  arriva al COMMIT. Il lato del padre (la riga dell'azienda cancellata mentre è usata) resta com'è nel drawer
+  (`E_ANAG_FK`, §11.1 R-3).
+* **Censisci i service che scrivono queste sette tabelle**, oltre a quelli già elencati in §11.3: la mappa vale per
+  ogni strada che può arrivare al vincolo, comprese le importazioni e i batch.
+* **La guida `emittenti-fiscali`**: la frase del commit `4a868905e` «la loro utility oggi non si giudica», sul DDT
+  senza cliente, era falsa (§12.3: `chk_ddt_ba_utility_insieme` e `chk_resi_ba_utility_insieme`) ed è corretta dalla
+  sessione DB. Tolta anche la voce corrispondente da «Che cosa oggi non copre». Resta al BE la verifica di §12.5.
