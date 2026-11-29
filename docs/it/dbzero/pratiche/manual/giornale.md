@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.giornale`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,7 +66,9 @@ sta nel catalogo dei building block del backend.
 * `origine` — chi ha originato l'evento: `SISTEMA` (predefinito), `UTENTE`, `HANDLER`, `SCHEDULER`.
 * `dettaglio` — i dati strutturati dell'evento, per esempio lo stato precedente e quello nuovo.
 * `tx_id` — la transazione in cui l'evento è stato scritto: collega l'evento alle modifiche fatte nella
-  stessa transazione su altre tabelle. Lo valorizza l'automazione `tx_id` della tabella.
+  stessa transazione su altre tabelle. Lo valorizza l'automazione `tx_id` della tabella, e nessuna
+  funzione che scrive nel giornale lo passa: un evento di aggiornamento porta la transazione del
+  cambio, non quella della riga che lo ha prodotto. Lo presidia `pratiche/test-giornale-tx-id-via-unica`.
 
 ---
 

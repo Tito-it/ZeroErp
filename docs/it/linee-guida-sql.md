@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -2952,6 +2952,18 @@ insieme. Il proprietario esegue sempre; i grant espliciti (ruoli batch, dal
 provisioning) restano. ⚠️ Un `DROP` + `CREATE` riporterebbe `=X`: lo vede il
 pgTAP di postura, non il migrate.
 
+⛔ **Una `SECURITY DEFINER` non è di PUBLIC** (Tid, 2026-11-29). Gira come il
+proprietario: aperta a PUBLIC la chiama ogni ruolo che si connette
+(`zeroerp_job`, `zeroerp_log`, quello di domani), non solo l'app, che la riceve
+per nome. Nei quindici schemi del loop la chiude il loop stesso, per specie, a
+ogni passata `ci_apply`. Fuori dal loop (`maintenance`) il `REVOKE … FROM
+PUBLIC` sta nel changeSet che la crea. Un ruolo di sistema che ne ha bisogno la
+riceve per nome dal provisioning, fase `post`: oggi `zeroerp_job` su
+`maintenance.fn_sveglia_accesa`, il cancello dei passi pgAgent. Le INVOKER
+restano di PUBLIC: girano coi permessi di chi chiama. Le DEFINER di `postgres`
+sono l'eccezione qui sotto. Il forward che ha chiuso quelle esistenti è
+`90_end/20261128-32`; il presidio è `db/pgtap/dbops/test-definer-senza-public-v1.sql`.
+
 ⛔ **Eccezione: una `SECURITY DEFINER` di `postgres` non si chiude con l'ACL.**
 Un privilegio dato al migratore mentre la possiede in prestito non sopravvive
 alla restituzione (`ALTER … OWNER` rimappa le voci del vecchio proprietario), e
@@ -3299,6 +3311,18 @@ fase.
   a metà. Chi aggiunge un membro verifica lo stato della famiglia su ogni
   database che lo riceverà in modo incrementale, e il pgTAP della famiglia
   asserisce «tutte o nessuna» (`db/pgtap/config/test-fk-auth-user-ponte-django-v1.sql`).
+* ⭐ **Le FK del ponte django nascono con `onFail: CONTINUE`, non `MARK_RAN`**
+  (Tid, 2026-11-29). La tabella di Django arriva dopo Liquibase: «non c'è
+  ancora» non è «già fatto». Con `CONTINUE` il changeSet si salta senza segnarsi
+  e nasce al primo migrate dopo `manage.py migrate`. Le FK della famiglia nate
+  prima, sotto `MARK_RAN`, le crea `90_end/20261128-31`, che ne porta l'elenco
+  chiuso (nome, colonna, regola). Una FK nuova del ponte nasce nel **suo**
+  changeSet con `CONTINUE`, e in quell'elenco non entra: non ne ha bisogno.
+  Chi chiede «il ponte è nato?» usa
+  `script.fn_check_ponte_django_presente()`, non una sua copia.
+  Prima di creare una FK in ritardo si contano le righe orfane: con dati già
+  in uso, una FK che non si può creare deve fermare il migrate con l'elenco,
+  non a metà.
 
 ### 11.14 ⛔ Da zero l'ordine è per fase, poi per numero
 

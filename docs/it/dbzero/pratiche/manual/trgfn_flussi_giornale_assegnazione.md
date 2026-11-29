@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_flussi_giornale_assegnazione`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,9 @@ reparto o entrambi.
   prima e dopo.
 * Ogni strada che cambia l'assegnatario lascia la sua riga: la presa in carico
   (`pratiche.fn_prendi_in_carico_flusso`) come l'assegnazione esplicita del backend.
-* La transazione della riga è quella del flusso.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed): è quella in cui l'evento accade. La funzione non
+  la copia dal flusso, che su un aggiornamento tiene la transazione di chi l'ha scritta prima.
 
 ⭐ **L'origine è `UTENTE`, non `SISTEMA`** come sulla pratica: l'assegnazione di un flusso la compie un
 operatore. Un'assegnazione automatica, quando ci sarà, si distinguerà con `SISTEMA`.

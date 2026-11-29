@@ -1,0 +1,167 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO — LE FK CHE MANCANO NASCONO, ANCHE IN RITARDO
+#   Decisione di Tid, 2026-11-29 (la ❓ del registro dei residui, «Le FK verso
+#   django.auth_user non nascono su un'installazione nuova»): il ponte passa a
+#   onFail CONTINUE, con un changeSet in avanti.
+#
+# ── PERCHE' ─────────────────────────────────────────────────────────
+#   Le 22 FK verso django.auth_user nascono solo se la tabella di Django c'e'
+#   gia'. Su un database ricostruito da zero Liquibase gira prima di
+#   `manage.py migrate`: diciannove changeSet sono MARK_RAN (segnati, mai
+#   eseguiti, mai riprovati) e tre FK di 00_schema sono saltate dal loro IF. La
+#   FK aggiunta dopo il migrate di Django nasce, le sorelle no: la famiglia a
+#   meta' di linee-guida-sql §11.13 (scratch zeroerp_ruoli, 2026-11-29: una
+#   FK su 22). Cambiare la preCondition dei file vecchi non servirebbe: un
+#   changeSet registrato MARK_RAN non si riprova piu', e i file pushati non si
+#   toccano.
+#
+# ── CHE COSA FA ─────────────────────────────────────────────────────
+#   onFail CONTINUE su django.auth_user: finche' la tabella non c'e' il
+#   changeSet si salta SENZA segnarlo, e si riprova al migrate successivo.
+#   Quando c'e', crea ogni FK dell'elenco che manca, col suo nome e la sua
+#   regola (lette dal catalogo di dbdev, dove la famiglia e' intera,
+#   2026-11-29). Dove ci sono tutte (dbdev) non fa niente.
+#   ⛔ Righe orfane: se una colonna porta un id che django.auth_user non ha, la
+#   FK non si puo' creare. Il changeSet le conta TUTTE prima di creare
+#   qualcosa e, se ce ne sono, si ferma dicendo tabella, colonna e quante: i
+#   dati si sistemano a mano, poi si rilancia il migrate (il changeSet non e'
+#   stato segnato). Niente NOT VALID: una FK che non vale per le righe vecchie
+#   non e' la garanzia che i lettori si aspettano.
+#   Gli indici li mette apply_fk_index_policy (le righe del CSV ci sono gia').
+#   I COMMENT delle colonne non si toccano: l'unico riscritto insieme alla sua
+#   FK (20261127-47) e' nato dove la FK e' nata.
+#
+# ── FUORI ELENCO ────────────────────────────────────────────────────
+#   La FK di django.token_blacklist_outstandingtoken (20260306-31): due tabelle
+#   di Django, non del dominio; la lente del presidio guarda fuori da `django`.
+#
+# ── %TYPE ───────────────────────────────────────────────────────────
+#   Nessuno: le variabili sono righe e nomi del catalogo e un conteggio, non il
+#   riflesso di una colonna di dominio; e su django.* il %TYPE e' vietato.
+#
+# Presidio: config/test-fk-auth-user-ponte-django-v1 («tutte o nessuna»).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261128-31-fk-ponte-django-crea-le-mancanti-mctit.yaml
+
+  - changeSet:
+      id: 20261128-31-fk-ponte-django-crea-le-mancanti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ponte django: crea le FK verso django.auth_user che mancano (22 attese, nome e regola
+        come su dbdev). onFail CONTINUE: senza la tabella di Django si salta senza segnarsi e si
+        riprova al migrate successivo. Si ferma, senza creare niente, se trova righe orfane.
+      preConditions:
+        - onFail: CONTINUE
+        - tableExists:
+            schemaName: django
+            tableName: auth_user
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $ponte$
+              DECLARE
+                  -- Nudo: una riga dell'elenco qui sotto (tabella, colonna, nome, regola).
+                  v_fk        record;
+                  -- Nudo: un conteggio di righe orfane, non una colonna.
+                  v_orfane    bigint;
+                  -- Nudo: le righe del messaggio, «tabella.colonna: n».
+                  v_problemi  text[] := ARRAY[]::text[];
+              BEGIN
+                  CREATE TEMP TABLE tmp_ponte_attese (
+                      tabella  text,
+                      colonna  text,
+                      nome     text,
+                      regola   text
+                  ) ON COMMIT DROP;
+
+                  INSERT INTO tmp_ponte_attese VALUES
+                    ('anagrafiche.identita_digitali',     'auth_user_id',        'fk_identita_digitali_auth_user',                'ON DELETE RESTRICT'),
+                    ('anagrafiche.identita_digitali',     'revocata_da_user_id', 'fk_identita_digitali_revocata_da_auth_user',    'ON UPDATE CASCADE'),
+                    ('config.auth_totp_device',           'auth_user_id',        'fk_config_auth_totp_device_auth_user',          'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.credenziali',                'auth_user_id',        'fk_config_credenziali_auth_user',               'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.credenziali',                'bloccata_da',         'fk_config_credenziali_bloccata_da_auth_user',   'ON UPDATE CASCADE'),
+                    ('config.email_log',                  'auth_user_id',        'fk_config_email_log_auth_user',                 'ON UPDATE CASCADE ON DELETE RESTRICT'),
+                    ('config.email_log',                  'creato_da_user_id',   'fk_config_email_log_creato_da_user',            'ON UPDATE CASCADE ON DELETE RESTRICT'),
+                    ('config.email_outbox',               'auth_user_id',        'fk_config_email_outbox_auth_user',              'ON UPDATE CASCADE ON DELETE RESTRICT'),
+                    ('config.email_outbox',               'creato_da_user_id',   'fk_config_email_outbox_creato_da_user',         'ON UPDATE CASCADE ON DELETE RESTRICT'),
+                    ('config.parameter_overrides',        'django_user_id',      'fk_overrides_django_user',                      'ON UPDATE CASCADE'),
+                    ('config.token_monouso',              'auth_user_id',        'fk_config_token_monouso_auth_user',             'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.user_emittente_attivo',      'auth_user_id',        'fk_config_user_emittente_attivo_auth_user',     'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.user_emittenti_fiscali',     'auth_user_id',        'fk_config_user_emittenti_fiscali_auth_user',    'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.user_override_aree',         'auth_user_id',        'fk_config_user_override_aree_auth_user',        'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.user_override_azioni',       'auth_user_id',        'fk_config_user_override_azioni_auth_user',      'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('config.user_override_oggetti',      'auth_user_id',        'fk_config_user_override_oggetti_auth_user',     'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('dbops.credenziali_di_prova',        'auth_user_id',        'fk_credenziali_di_prova_auth_user',             'ON DELETE CASCADE'),
+                    ('documenti.documenti_generati',      'generato_da_user_id', 'fk_documenti_generati_django_auth_user',        'ON UPDATE CASCADE ON DELETE RESTRICT'),
+                    ('documenti.documenti_generati_eventi','user_id',            'fk_documenti_generati_eventi_django_auth_user', 'ON UPDATE CASCADE'),
+                    ('ui.dashboard_preferenza_utente',    'auth_user_id',        'fk_ui_dashboard_preferenza_utente_auth_user',   'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('ui.lista_preferenza_utente',        'auth_user_id',        'fk_lista_preferenza_utente_auth_user',          'ON UPDATE CASCADE ON DELETE CASCADE'),
+                    ('vendite.event_log',                 'auth_user_id',        'fk_vendite_event_log_auth_user',                'ON UPDATE CASCADE ON DELETE RESTRICT');
+
+                  -- 1. Le orfane, tutte, prima di creare qualcosa: il migrate si
+                  --    ferma una volta sola con l'elenco intero.
+                  FOR v_fk IN
+                      SELECT a.*
+                        FROM tmp_ponte_attese a
+                       WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint c
+                                          WHERE c.conrelid = a.tabella::regclass
+                                            AND c.conname  = a.nome)
+                       ORDER BY a.tabella, a.colonna
+                  LOOP
+                      EXECUTE format(
+                          'SELECT count(*) FROM %s t
+                            WHERE t.%I IS NOT NULL
+                              AND NOT EXISTS (SELECT 1 FROM django.auth_user u WHERE u.id = t.%I)',
+                          v_fk.tabella::regclass, v_fk.colonna, v_fk.colonna)
+                        INTO v_orfane;
+                      IF v_orfane > 0 THEN
+                          v_problemi := v_problemi
+                              || format('%s.%s: %s', v_fk.tabella, v_fk.colonna, v_orfane);
+                      END IF;
+                  END LOOP;
+
+                  IF cardinality(v_problemi) > 0 THEN
+                      RAISE EXCEPTION
+                          'Ponte django: righe che puntano a credenziali che non esistono, le FK non si possono creare (%)',
+                          array_to_string(v_problemi, '; ')
+                          USING HINT = 'Sistemare quelle righe (la credenziale giusta, o NULL dove la colonna lo ammette) e rilanciare il migrate: il changeSet non e'' stato segnato.';
+                  END IF;
+
+                  -- 2. Le FK che mancano, col loro nome e la loro regola.
+                  FOR v_fk IN
+                      SELECT a.*
+                        FROM tmp_ponte_attese a
+                       WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint c
+                                          WHERE c.conrelid = a.tabella::regclass
+                                            AND c.conname  = a.nome)
+                       ORDER BY a.tabella, a.colonna
+                  LOOP
+                      EXECUTE format(
+                          'ALTER TABLE %s ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES django.auth_user(id) %s',
+                          v_fk.tabella::regclass, v_fk.nome, v_fk.colonna, v_fk.regola);
+                      RAISE NOTICE 'Ponte django: creata %', v_fk.nome;
+                  END LOOP;
+              END
+              $ponte$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Le FK sono quelle dei changeSet della famiglia: chi le crea in avanti
+              -- non le toglie. Si torna indietro rimettendo i dati, non lo schema.
+              SELECT 1;

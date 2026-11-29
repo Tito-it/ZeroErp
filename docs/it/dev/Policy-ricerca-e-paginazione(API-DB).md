@@ -1,6 +1,6 @@
 # Zero ERP – Policy Ricerca e Paginazione (API/DB)
 
-> **Ultimo aggiornamento**: 26 settembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: chi scrive un endpoint di lista, di ricerca o di export (backend) e chi
 > lo mostra a video (frontend).
@@ -11,7 +11,7 @@
 > * [api.md](api.md) §«Ricerca e throttling» — la soglia di ricerca e `is_search_endpoint`
 > * [api.md](api.md) §«Endpoint attivi», voce «UI — Export liste» — l'export CSV/XLSX
 > * [catalogo BB backend](backend/catalogo-building-block-backend.md) §«Ordinamento SQL — direzione e tiebreak»
-> * [API pagination (core)](../backend/core/manual/api_pagination.md) — `pagina_da_query`, l'envelope da offset e le classi DRF (non usate)
+> * [API pagination (core)](../backend/core/manual/api_pagination.md) — `pagina_da_query`, l'envelope di lista `pagina_con_totale` e le forme ritirate
 > * [frontend-standards](frontend/frontend-standards.md) — `<ListaConfigurabile>`, che consuma tutto questo
 
 ---
@@ -35,9 +35,16 @@ tetto suo. Lo scopo è che nessuna richiesta — neanche una ricerca di una lett
 * Ogni lista a video è paginata, in **una forma sola**: `limit`/`offset`,
   letti da `pagina_da_query` (api.md §«Paginazione»). ⛔ Dal 2026-10-21
   `page`/`page_size` in query sono un 400 su ogni lista (prima erano la seconda
-  forma in uso, di una ventina di liste). La risposta conserva `page` e
-  `page_size`, ricavati dall'offset.
+  forma in uso, di una ventina di liste).
+* La risposta è l'envelope di lista `{count, results}` (`pagina_con_totale`).
+  ⛔ Dal 2026-11-24 non porta più `page`, `page_size` né `total_pages`: la
+  pagina la sa il client, che l'ha chiesta.
 * Il **tetto di pagina lo decide il server**, il client non lo supera.
+* **Senza `limit`**, una lista configurabile pagina con la sua **misura di
+  partenza**, le righe per pagina della sua configurazione (dal 2026-11-22). Un
+  endpoint fuori catalogo usa il default dell'API. Una misura a catalogo oltre
+  il tetto della view non è un errore del client: si pagina col tetto e il
+  backend scrive un warning che nomina il difetto di configurazione.
 * Il `count` della risposta è calcolato **indipendentemente** dalle righe
   consegnate, con lo stesso perimetro della lista (api.md, «Il `count` non si
   deriva MAI dalle righe»). `<ListaConfigurabile>` se ne serve per accorgersi di
@@ -53,11 +60,8 @@ tetto suo. Lo scopo è che nessuna richiesta — neanche una ricerca di una lett
 `pagina_da_query` rifiuta con `E_VALIDATION_INPUT` un `limit` fuori da
 1..tetto (`limit_fuori_limiti_1_<tetto>`), un `offset` negativo
 (`offset_negativo`) e un valore non intero: il client che chiede 500 righe e ne
-riceve 200 senza un segnale crede di averle tutte. ✅ Il debito dichiarato qui —
-la riduzione silenziosa, che fino a quel giorno valeva per le liste
-offset-based e, col dialetto unico, per tutte — è chiuso. Il clamp
-`limiti_pagina` resta solo come difesa interna dei repository, non come
-risposta all'utente.
+riceve 200 senza un segnale crede di averle tutte. Il clamp `limiti_pagina`
+resta solo come difesa interna dei repository, non come risposta all'utente.
 
 ## 2) Ordinamento — sempre deterministico
 
@@ -84,9 +88,12 @@ risposta all'utente.
     (`ui.lista_definizione.ricerca_min_caratteri`) e letta dal building block
     `add_ricerca_full_condition`. Sotto la soglia il termine **non filtra** e non
     c'è errore;
-  * **ricerche dedicate e lookup** (la ricerca universale `GET /api/v1/search/`,
-    i lookup): soglia di progetto `RICERCA_MIN_CARATTERI`, e sotto soglia un
-    `400 E_SEARCH_VALIDATION`.
+  * **ricerca universale** (`GET /api/v1/search/`): la soglia è quella della
+    sua lista a catalogo (`soglia_ricerca`), la stessa che legge il frontend,
+    ma sotto soglia la risposta è un `400 E_SEARCH_VALIDATION` (dal 2026-11-01);
+  * **lookup dedicati con una ricerca obbligata** (risorse umane, articoli):
+    soglia di progetto `RICERCA_MIN_CARATTERI`, e sotto soglia un
+    `400 E_SEARCH_VALIDATION`. Il lookup generico dei codici non ha una soglia.
 * **Throttling**: una view di ricerca o di lista si dichiara con
   `is_search_endpoint = True` e da lì la conta `SearchBurstRateThrottle`. La
   frequenza si configura con `DJANGO_API_SEARCH_THROTTLE_RATE`. Il throttle sta

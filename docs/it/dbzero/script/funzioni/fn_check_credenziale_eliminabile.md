@@ -24,7 +24,8 @@ DECLARE
     -- Nudo: la tabella di django puo' non esserci ancora (prima di
     -- manage.py migrate), quindi si risolve con to_regclass.
     v_auth_user regclass;
-    -- Le tabelle che tengono la credenziale, `schema.tabella`.
+    -- Nudo: le tabelle che tengono la credenziale, `schema.tabella`,
+    -- il text[] che restituisce script.fn_tabelle_che_trattengono.
     v_dove     text[] := ARRAY[]::text[];
 BEGIN
     -- =========================================================
@@ -36,8 +37,8 @@ BEGIN
     -- Motivi (in ordine: il primo e' quello che la madre
     -- solleva e il tooltip mostra):
     --   1. CON_VESTI: almeno una veste, anche spenta (D-1)
-    --   2. STORIA_NON_VERIFICABILE: le FK verso django.auth_user
-    --      non ci sono (fail-closed)
+    --   2. STORIA_NON_VERIFICABILE: il ponte django non e' nato,
+    --      script.fn_check_ponte_django_presente (fail-closed)
     --   3. CON_STORIA: una riga la tiene con una FK RESTRICT o
     --      NO ACTION (D-2), le tabelle derivate da pg_constraint
     --      (script.fn_tabelle_che_trattengono)
@@ -68,15 +69,13 @@ BEGIN
         RETURN v_motivi;
     END IF;
 
-    -- 2. Le FK del ponte django: senza quella di identita_digitali
-    --    i legami non ci sono, e non si sa dove sta la storia.
+    -- 2. Il ponte django: senza la FK della veste verso la sua
+    --    credenziale i legami non sono nati, e non si sa dove sta
+    --    la storia. La spia guarda quella colonna, non una FK
+    --    qualunque della tabella: una sorella nata da sola (la
+    --    famiglia a meta') non basta.
     v_auth_user := to_regclass('django.auth_user');
-    IF NOT EXISTS (
-        SELECT 1
-          FROM pg_catalog.pg_constraint c
-         WHERE c.contype   = 'f'
-           AND c.conrelid  = to_regclass('anagrafiche.identita_digitali')
-           AND c.confrelid = v_auth_user) THEN
+    IF NOT script.fn_check_ponte_django_presente() THEN
         v_motivi := v_motivi || jsonb_build_array(jsonb_build_object(
             'codice',     'E_CREDENZIALE_STORIA_NON_VERIFICABILE',
             'reason',     'STORIA_NON_VERIFICABILE',
@@ -111,7 +110,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_credenziale_eliminabile(p_auth_user_id integer)
-IS 'I motivi per cui una CREDENZIALE non si puo'' eliminare (linee-guida-sql §12.5.1): ''[]'' se si puo'', altrimenti l''array ORDINATO {codice, reason, reason_key, dettaglio, valori}. In ordine: CON_VESTI (E_CREDENZIALE_CON_VESTI, amministrazione.accessi.elimina_reason.con_vesti: almeno una veste anche spenta, script.fn_credenziale_ha_vesti, la regola di NESSUNA_VESTE del presidio; D-1), STORIA_NON_VERIFICABILE (E_CREDENZIALE_STORIA_NON_VERIFICABILE, amministrazione.accessi.elimina_reason.storia_non_verificabile: manca la FK di anagrafiche.identita_digitali verso django.auth_user, cioe'' il ponte django non e'' nato; fail-closed, decisione di Tid del 2026-10-06) e CON_STORIA (E_CREDENZIALE_CON_STORIA, amministrazione.accessi.elimina_reason.con_storia: la credenziale compare in una tabella che la tiene con una FK RESTRICT o NO ACTION, derivata da pg_constraint dal BB comune script.fn_tabelle_che_trattengono; dettaglio.dove e il valore le nominano; le righe della stessa tabella che la seguono in CASCADE non contano; D-2). Con CON_VESTI esce senza cercare la storia. La chiama script.fn_elimina_credenziale e ne solleva il primo motivo (§12.5.2); la legge il backend per can_delete/delete_reason sulle righe di «Altri accessi». SECURITY DEFINER del proprietario, search_path bloccato: la storia sta anche sotto RLS, e il motivo e'' uno stato, non una visibilita''. Restituisce solo nomi di tabelle. Id NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. STABLE. Brief: brief-db-elimina-credenziale-senza-veste §4.1. Rev 2026-10-28 (20261028-35, brief-modello-documento-vendita §16.11): l''elenco delle tabelle di storia dal BB comune script.fn_tabelle_che_trattengono, che lo usa anche la versione di listino; la regola non cambia.';
+IS 'I motivi per cui una CREDENZIALE non si puo'' eliminare (linee-guida-sql §12.5.1): ''[]'' se si puo'', altrimenti l''array ORDINATO {codice, reason, reason_key, dettaglio, valori}. In ordine: CON_VESTI (E_CREDENZIALE_CON_VESTI, amministrazione.accessi.elimina_reason.con_vesti: almeno una veste anche spenta, script.fn_credenziale_ha_vesti, la regola di NESSUNA_VESTE del presidio), STORIA_NON_VERIFICABILE (E_CREDENZIALE_STORIA_NON_VERIFICABILE, amministrazione.accessi.elimina_reason.storia_non_verificabile: il ponte django non e'' nato, cioe'' manca la FK di anagrafiche.identita_digitali.auth_user_id verso django.auth_user, letta da script.fn_check_ponte_django_presente; una FK sorella nata da sola non basta; fail-closed) e CON_STORIA (E_CREDENZIALE_CON_STORIA, amministrazione.accessi.elimina_reason.con_storia: la credenziale compare in una tabella che la tiene con una FK RESTRICT o NO ACTION, derivata da pg_constraint dal BB comune script.fn_tabelle_che_trattengono; dettaglio.dove e il valore le nominano; le righe della stessa tabella che la seguono in CASCADE non contano). Con CON_VESTI esce senza cercare la storia. La chiama script.fn_elimina_credenziale e ne solleva il primo motivo (§12.5.2); la legge il backend per can_delete/delete_reason sulle righe di «Altri accessi». SECURITY DEFINER del proprietario, search_path bloccato: la storia sta anche sotto RLS, e il motivo e'' uno stato, non una visibilita''. Restituisce solo nomi di tabelle. Id NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. STABLE.';
 ```
 
 </div>

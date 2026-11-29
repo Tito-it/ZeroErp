@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_pratiche_giornale_stato`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,8 +27,9 @@ La trigger function `pratiche.trgfn_pratiche_giornale_stato` scrive nel giornale
 * È una riga della pratica, non di un flusso: `flusso_id` resta vuoto.
 * L'origine è `SISTEMA`: la scrive il database, qualunque sia la strada che ha cambiato lo stato.
 * Il dettaglio porta lo stato precedente e il nuovo, per id.
-* Il `tx_id` è quello della pratica o, se manca, quello della sessione: la riga di giornale resta
-  correlabile alla transazione che ha cambiato lo stato.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed): è quella in cui l'evento accade. La funzione non
+  la copia dalla pratica, che su un aggiornamento tiene la transazione di chi l'ha scritta prima.
 
 Il trigger scatta dopo l'aggiornamento di `stato_id`, e solo quando il valore cambia: riscrivere lo
 stesso stato non lascia traccia.
@@ -38,6 +39,8 @@ stesso stato non lascia traccia.
 ### Test
 
 * `pratiche/test-trigger-giornale-pratiche` — il cambio di stato scrive `STATO_CAMBIATO`.
+* `pratiche/test-giornale-tx-id-via-unica` — il cambio di stato in una transazione diversa da quella
+  della pratica porta la transazione del cambio.
 
 ---
 

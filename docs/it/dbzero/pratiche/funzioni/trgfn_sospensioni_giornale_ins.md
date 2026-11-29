@@ -18,7 +18,8 @@ CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_giornale_ins()
 AS $function$
 -- Scopo: registra SOSPENSIONE_REGISTRATA nel giornale con motivo e date.
 BEGIN
-    INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+    -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+    INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio)
     VALUES (
         NEW.pratica_id,
         NEW.flusso_id,
@@ -30,8 +31,7 @@ BEGIN
             'data_inizio', NEW.data_inizio,
             'data_riattivazione_prevista', NEW.data_riattivazione_prevista,
             'livello', CASE WHEN NEW.flusso_id IS NULL THEN 'PRATICA' ELSE 'FLUSSO' END
-        ),
-        COALESCE(NEW.tx_id, gen_random_uuid())
+        )
     );
     RETURN NEW;
 END;

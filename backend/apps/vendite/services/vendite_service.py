@@ -281,7 +281,7 @@ def _valida_filtri_lotti(
 # Scopo: Restituisce elenco lotti paginato con decodifica e filtri opzionali.
 # Obiettivo: esporre lista generica lotti con validazione paginazione.
 # Perimetro: sola lettura; delega query a VenditeRepository.
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: envelope di lista `{count, results}` (`pagina_con_totale`), più `stati` (i lotti per stato) e `annullati_count`.
 def fn_list_lotti(
     *,
     competenza_mese: date | None = None,
@@ -509,7 +509,7 @@ def fn_get_lotto(*, lotto_id: int, auth_user_id: int | None) -> dict[str, Any]:
 # Scopo: Restituisce elenco fatture di un lotto con decodifiche, filtri e ordinamento opzionali.
 # Obiettivo: esporre lista paginata per lotto con validazione parametri.
 # Perimetro: sola lettura; delega query a VenditeRepository.
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: envelope di lista `{count, results}` (`pagina_con_totale`).
 def fn_list_lotto_fatture(
     *,
     lotto_id: int,
@@ -579,7 +579,7 @@ def fn_list_lotto_fatture(
 # Perimetro: sola lettura; il cancello di scope e' la TESTATA del lotto —
 #        ne' `fatturazione_lotti_gruppi` ne' `fatturazione_lotti_esiti` hanno
 #        RLS, `fatturazione_lotti` si'.
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: envelope di lista `{count, results}` (`pagina_con_totale`).
 def fn_list_lotto_gruppi(
     *,
     lotto_id: int,
@@ -743,7 +743,7 @@ def fn_dash_aperto_riepilogo() -> dict[str, Any]:
 #        futura resta drillabile senza toccare il BE; un valore sconosciuto — o
 #        COMMESSE, esclusa dal WHERE della vista — da' lista vuota, mai 400.
 # Perimetro: sola lettura; scope emittente DB-side (RLS invoker).
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_aperto_documenti(
     *,
     area: str | None = None,
@@ -1172,7 +1172,7 @@ def fn_dash_competenza_mensile(
 #        stadio del funnel e per recuperi tardivi (emessa_in_ritardo).
 #        La competenza viene normalizzata al 1° del mese (bucket mensile).
 # Perimetro: sola lettura; scope emittente DB-side (GUC fail-closed in vista).
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_competenza_attivita(
     *,
     competenza_mese: date,
@@ -1223,7 +1223,7 @@ def fn_dash_competenza_attivita(
 #        grana attivita' vive nel drawer di gestione. Stessa validazione della
 #        lista a grana attivita' (stadio whitelist, order_by/order_dir, pagina).
 # Perimetro: sola lettura; scope emittente DB-side (GUC fail-closed nella vista).
-# Risultato: dict con count (n commesse), page, page_size, total_pages, results.
+# Risultato: `{count (n commesse), results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_competenza_commesse(
     *,
     competenza_mese: date,
@@ -1375,7 +1375,7 @@ def _valida_ids_riporto(ids: object, *, function_name: str) -> list[int]:
 # Perimetro: sola lettura; scope emittente DB-side (vista `security_invoker`,
 #        fail-closed senza GUC operatore). ⛔ Il filtro `RESIDUO` sta nel
 #        repository e viene dalla vista: non si ricalcola qui.
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_competenza_residui(
     *,
     competenza_mese: date,
@@ -1412,15 +1412,6 @@ def fn_dash_competenza_residui(
     )
 
 
-# Scopo: Elenco dei GRUPPI FATTURABILI di un mese/stadio — l'unita' su cui
-#        agisce l'emissione mirata. Restituisce la pagina E il riepilogo di
-#        perimetro nella STESSA risposta: la riga di totali («7 documenti · 29
-#        attivita' · 12.500 €») e' la sola riconciliazione onesta con la card
-#        del funnel, e tenerla in un secondo endpoint significherebbe due
-#        chiamate che possono raccontare due momenti diversi.
-# Perimetro: sola lettura; scope emittente DB-side (viste security_invoker,
-#        fail-closed senza GUC operatore).
-# Risultato: dict con count, page, page_size, total_pages, results, riepilogo.
 # Scopo: il codice leggibile di un registro di fatturazione — serve alla riga
 #        «Filtri applicati» dell'export, dove un `registro_id=4` non dice niente
 #        a chi apre il foglio un mese dopo su un'altra macchina.
@@ -1464,6 +1455,17 @@ def _marca_gruppi_multi_registro(results: list[DashCompetenzaGruppoRow]) -> None
             )
 
 
+# Scopo: Elenco dei GRUPPI FATTURABILI di un mese/stadio — l'unita' su cui
+#        agisce l'emissione mirata. Restituisce la pagina E il riepilogo di
+#        perimetro nella STESSA risposta: la riga di totali («7 documenti · 29
+#        attivita' · 12.500 €») e' la sola riconciliazione onesta con la card
+#        del funnel, e tenerla in un secondo endpoint significherebbe due
+#        chiamate che possono raccontare due momenti diversi.
+# Perimetro: sola lettura; scope emittente DB-side (viste security_invoker,
+#        fail-closed senza GUC operatore).
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`)
+#        più `riepilogo`, le facet e `n_gruppi_perimetro`; con `max_rows`
+#        (l'export) solo l'envelope.
 def fn_dash_competenza_gruppi(
     *,
     competenza_mese: date,
@@ -1668,7 +1670,7 @@ def fn_dash_backlog_riepilogo() -> dict[str, Any]:
 #        L'area invece e' strutturale (discriminante fissa della union) e
 #        resta whitellistata.
 # Perimetro: sola lettura; scope emittente DB-side (RLS invoker + GUC).
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_backlog_documenti(
     *,
     classe: str | None = None,
@@ -1728,7 +1730,7 @@ def fn_dash_backlog_documenti(
 #        critical), con filtro opzionale per mese di competenza (normalizzato
 #        al 1° del mese).
 # Perimetro: sola lettura; scope emittente DB-side (GUC fail-closed in vista).
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_dash_competenza_errori(
     *,
     competenza_mese: date | None = None,
@@ -2431,7 +2433,7 @@ def get_giornale_trasversale(
 #        scrittura — la promessa di F-1 (il fondo e' un ATTO, scritto una volta
 #        e mai riscritto) cade nel momento in cui un secondo posto tocca un
 #        importo. Il BE chiama e legge.
-# Risultato: dict con count, page, page_size, total_pages, results.
+# Risultato: `{count, results, offset_effettivo}` (`_envelope_pagina_effettiva`).
 def fn_fondi_fattura_da_decidere(
     *,
     motivo: str | None = None,

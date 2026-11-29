@@ -17,8 +17,9 @@ CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_ins()
  LANGUAGE plpgsql
 AS $function$
 BEGIN
+  -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
   INSERT INTO pratiche.giornale
-    (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+    (pratica_id, flusso_id, azione, origine, dettaglio)
   VALUES (
     NEW.id,
     NULL,
@@ -30,8 +31,7 @@ BEGIN
       'priorita_id', NEW.priorita_id,
       'soggetto_id', NEW.soggetto_id,
       'canale_origine_id', NEW.canale_origine_id
-    ),
-    coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+    )
   );
   RETURN NEW;
 END;

@@ -86,6 +86,7 @@ search:
 - [fn_check_ordine_evadibile](funzioni/fn_check_ordine_evadibile.md) — **Da quest'ordine si genera una bolla di evasione? E se no, perché?**
 - [fn_check_ordine_riga_data_consegna_confermata](funzioni/fn_check_ordine_riga_data_consegna_confermata.md)
 - [fn_check_parameter_fk_surrogate](funzioni/fn_check_parameter_fk_surrogate.md) — (latest review 02-05-2026)
+- [fn_check_ponte_django_presente](funzioni/fn_check_ponte_django_presente.md)
 - [fn_check_preventivo_accettabile](funzioni/fn_check_preventivo_accettabile.md)
 - [fn_check_preventivo_annullabile](funzioni/fn_check_preventivo_annullabile.md) — Elenca i motivi che impediscono di **annullare** un preventivo: un ordine vivo già nato da esso, oppure righe già **emesse** in commessa. È la sede unica della regola: la leggono il guard dell'annullo, la porta dei passaggi di stato e la capability del preventivo.
 - [fn_check_preventivo_emettibile](funzioni/fn_check_preventivo_emettibile.md) — (rev 2026-10-31 — MOTIVO 4, la validità già finita; rev 2026-09-24 — MOTIVO 2, i prezzi non autorizzati; funzione nata il 2026-08-29)

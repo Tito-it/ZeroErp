@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -247,7 +247,9 @@ le colonne e le righe per pagina — prendendola dal primo livello che la contie
    una colonna attiva
    1. il preset del suo **ruolo** (fra più profili, quello più specifico), solo quando la
       sessione ha una veste: senza veste la cascata parte dall'emittente
-   2. il preset del suo **emittente fiscale**, solo se l'emittente è attivo
+   2. il preset del suo **emittente fiscale**, solo se l'emittente è attivo. Un emittente
+      **ritirato** resta attivo, e il suo preset continua a valere: il ritiro ferma ciò che
+      nasce sotto l'azienda, non la configurazione con cui si lavora ciò che c'è
    3. il preset di **sistema**
 
    Un preset senza colonne attive non conta, a nessun livello: la cascata passa al

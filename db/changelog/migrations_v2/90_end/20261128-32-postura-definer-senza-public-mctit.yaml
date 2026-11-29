@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA SECURITY DEFINER NON SI ESEGUE PER DEFAULT
+#   Decisione di Tid, 2026-11-29 (b): l'EXECUTE di PUBLIC si toglie a tutte le
+#   SECURITY DEFINER del proprietario, non a una per volta.
+#   ⚠️ Per le DEFINER sostituisce D-H a (brief-db-porte-aperte-dalla-sola-guc
+#   §6.5, 2026-11-24: «su maintenance niente revoca»). Le INVOKER restano come
+#   allora: girano coi permessi di chi chiama, e non danno niente in piu'.
+#
+# ── PERCHE' ─────────────────────────────────────────────────────────
+#   PostgreSQL concede EXECUTE a PUBLIC su ogni funzione nuova. Una DEFINER
+#   gira come il proprietario: aperta a PUBLIC, la puo' chiamare ogni ruolo che
+#   si connette (zeroerp_job, zeroerp_log, un ruolo futuro), non solo l'app a
+#   cui e' destinata. Sullo scratch e su dbdev, 2026-11-29: 137 DEFINER su 211
+#   aperte a PUBLIC, fra cui verbi che scrivono (fn_elimina_credenziale,
+#   fn_blocca_credenziale…), e nessuna regola: le altre 74 le aveva chiuse il
+#   loro changeSet.
+#
+# ── CHE COSA FA ─────────────────────────────────────────────────────
+#   Per ogni DEFINER posseduta da chi migra (non di un'estensione) che PUBLIC
+#   esegue:
+#     1. se l'app la esegue SOLO tramite PUBLIC, le si da' il grant esplicito:
+#        la postura dell'app non cambia di una riga (sullo scratch e su dbdev
+#        e' una sola, maintenance.fn_sveglia_accesa: maintenance sta fuori dal
+#        loop dei grant);
+#     2. REVOKE EXECUTE … FROM PUBLIC.
+#   Restano a PUBLIC le DEFINER di postgres (il registro
+#   dbops.sec_functions_owner, piu' dbops.fn_sync_functions_owner che lo
+#   applica): l'ACL non le difende, si difendono nel corpo (linee-guida-sql
+#   §11.8, l'eccezione).
+#   ⛔ Si riconoscono DAL REGISTRO, non dal proprietario del momento. Su un
+#   database ricostruito da zero sono in PRESTITO al migratore finche'
+#   fn_sync_functions_owner non le restituisce (liquibase-setup-workflow §5): un
+#   criterio «owner = current_user» le prende, toglie PUBLIC, e il changeSet
+#   runAlways 20251123-04 (SELECT dbops.fn_sync_functions_owner(), come
+#   zeroerp_owner) viene rifiutato. Successo sullo scratch rifatto --fresh,
+#   2026-11-29, con la prima versione di questo file. Le funzioni trigger perdono PUBLIC
+#   senza effetto: l'EXECUTE di una funzione trigger si controlla al CREATE
+#   TRIGGER, non quando scatta.
+#
+# ── CHI PASSAVA DA PUBLIC (censimento sul catalogo di dbdev, 2026-11-29) ──
+#   * zeroerp_app: grant esplicito su tutte tranne fn_sveglia_accesa (punto 1);
+#   * zeroerp_job: i passi pgAgent chiamano fn_sveglia_accesa e le procedure
+#     dei job. Le procedure hanno gia' il grant del provisioning; fn_sveglia_accesa
+#     lo riceve li', fase post, accanto a loro (stampo di
+#     20_code/maintenance/20261014-55). ⛔ Su un database gia' in uso la fase
+#     post si rilancia PRIMA di questo migrate: altrimenti i job si fermano al
+#     cancello della sveglia fino al rilancio;
+#   * zeroerp_log: via dblink chiama solo dbops.fn_generate_tx_id (di postgres,
+#     resta aperta); il trigger di dbops.error_log chiama funzioni di postgres o
+#     INVOKER. Nessuna policy e nessun default sulle sue due tabelle.
+#
+# ── LE ALTRE SEDI ───────────────────────────────────────────────────
+#   * il loop 90_end/ci_apply/20260205-41 toglie PUBLIC a ogni DEFINER dei suoi
+#     schemi a ogni passata: una DEFINER nuova si chiude da sola;
+#   * fuori dal loop (maintenance) la DEFINER nuova riceve il REVOKE nel
+#     changeSet che la crea;
+#   * il presidio: db/pgtap/dbops/test-definer-senza-public-v1.sql.
+#   Il provisioning non riapre PUBLIC (concede solo all'app e ai ruoli di
+#   sistema), quindi non serve una terza copia della regola.
+#
+# ── %TYPE ───────────────────────────────────────────────────────────
+#   Nessuno: le variabili sono righe del catalogo, non il riflesso di una
+#   colonna di dominio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261128-32-postura-definer-senza-public-mctit.yaml
+
+  - changeSet:
+      id: 20261128-32-postura-definer-senza-public
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le SECURITY DEFINER del proprietario perdono l'EXECUTE di PUBLIC; l'app tiene quello che
+        aveva (grant esplicito dove passava solo da PUBLIC). Restano aperte le DEFINER di postgres,
+        che si difendono nel corpo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $postura$
+              DECLARE
+                  -- Nudo: una riga del catalogo (pg_proc), non una tabella di dominio.
+                  v_fn  record;
+              BEGIN
+                  FOR v_fn IN
+                      SELECT p.oid::regprocedure AS firma,
+                             CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END AS specie,
+                             -- L'app la esegue, ma senza un grant suo: solo da PUBLIC.
+                             has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')
+                             AND NOT EXISTS (
+                                 SELECT 1
+                                   FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+                                  WHERE a.grantee = 'zeroerp_app'::regrole
+                                    AND a.privilege_type = 'EXECUTE') AS app_solo_da_public
+                        FROM pg_catalog.pg_proc p
+                       WHERE p.prosecdef
+                         AND p.proowner = current_user::regrole
+                         AND has_function_privilege('public', p.oid, 'EXECUTE')
+                         AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+                                          WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+                                            AND d.objid   = p.oid
+                                            AND d.deptype = 'e')
+                         -- Le funzioni di postgres, anche quando sono in prestito.
+                         AND NOT EXISTS (SELECT 1
+                                           FROM dbops.sec_functions_owner s
+                                           JOIN pg_catalog.pg_namespace n2 ON n2.nspname = s.schema_name
+                                          WHERE n2.oid = p.pronamespace
+                                            AND s.function_name = p.proname)
+                         AND p.oid IS DISTINCT FROM to_regprocedure('dbops.fn_sync_functions_owner()')
+                       ORDER BY 1::text
+                  LOOP
+                      IF v_fn.app_solo_da_public THEN
+                          EXECUTE format('GRANT EXECUTE ON %s %s TO zeroerp_app', v_fn.specie, v_fn.firma);
+                      END IF;
+                      EXECUTE format('REVOKE EXECUTE ON %s %s FROM PUBLIC', v_fn.specie, v_fn.firma);
+                  END LOOP;
+              END
+              $postura$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Riaprire a PUBLIC una DEFINER non si fa all'indietro: e' il difetto.
+              SELECT 1;

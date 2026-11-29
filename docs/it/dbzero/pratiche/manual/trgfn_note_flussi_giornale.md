@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_note_flussi_giornale`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,8 +26,9 @@ quando a un flusso si aggiunge una nota.
 * La riga di giornale è a livello di flusso: porta il flusso della nota e la pratica a cui il flusso
   appartiene, che la funzione risale dal flusso.
 * L'origine è `SISTEMA`; il dettaglio porta l'id della nota e il suo tipo.
-* La transazione è quella della nota, o quella di sessione se la nota non la porta: la riga di giornale
-  si lega sempre alla transazione che l'ha prodotta.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed), come a ogni riga: è quella in cui la nota nasce,
+  e la funzione non ne passa una sua.
 
 ---
 

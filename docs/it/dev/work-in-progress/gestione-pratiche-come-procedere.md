@@ -1,7 +1,7 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
 > **Tipo documento**: operativo "come procedere" — **autorevole per i prossimi
-> passi del dominio pratiche**. · **Data**: 2026-06-20 (revisione 2026-11-08: §3, la bozza abbandonata dal flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
+> passi del dominio pratiche**. · **Data**: 2026-06-20 (revisione 2026-11-29: §3, il ripiego sul `tx_id` del giornale chiuso; prima, 2026-11-08: la bozza abbandonata dal flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
 >
 > **Origine**: consolidamento dello stato pratiche dopo che il **primo consumatore
 > (PREVENTIVI)** è stato validato end-to-end (anello3 §8.5, Fase E) e dopo
@@ -142,9 +142,9 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
     salva), `trgfn_allegati_*_giornale` («tx_id NULL»: lo assegna il BB del giornale),
     `trgfn_pratiche_default_definizione` (il guard «arriverà»: c'è già), `fn_guard_prerequisiti_flusso` (codice
     senza `E_`), `trgfn_flussi_calcolo_tempo_completamento` (il flusso senza template: `template_flusso_id` è
-    NOT NULL). Il ripiego `gen_random_uuid()` dei due trigger di giornale delle sospensioni è il tema di
-    [brief-db-pratiche-giornale-tx-id-senza-ripiego](brief-db-pratiche-giornale-tx-id-senza-ripiego.md), ancora
-    aperto (verificato: il ripiego c'è ancora in tutte e due).
+    NOT NULL). Il ripiego `gen_random_uuid()` dei due trigger di giornale delle sospensioni, e quello delle
+    altre dieci funzioni del giornale, è chiuso il 2026-11-29 da
+    [brief-db-pratiche-giornale-tx-id-senza-ripiego](../work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md).
   - Restano in brief-db-sorgente-documento-e-riga, nel suo giro finale (Tid, 2026-11-08): il `REVOKE` da PUBLIC di
     `pratiche.fn_copia_definizione` (oggi eseguibile da PUBLIC, mentre `fn_fork_definizione` che la usa è
     riservata all'app) e la cancellazione della pagina `pratiche/manual/trgfn_sospensioni_giornale`, che descrive

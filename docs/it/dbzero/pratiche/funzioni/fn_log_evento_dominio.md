@@ -24,14 +24,15 @@ AS $function$
 --   tracciare DOMINIO_COMMESSA_CREATA / DOMINIO_PREVENTIVO_EVASO.
 -- Regole:
 --   - mappa p_tipo_evento -> azione, p_meta -> dettaglio;
---   - origine fissa 'HANDLER'; tx_id = session tx_id (correlazione);
+--   - origine fissa 'HANDLER'; tx_id dal trigger del giornale
+--     (l'id di sessione registrato, come ogni altra riga);
 --   - la forma DOMINIO_* la garantisce chk_giornale_azione
 --     (nome non conforme -> il constraint rifiuta l'INSERT).
 -- Ritorna l'id della riga giornale inserita.
 -- =========================================================
 DECLARE
-  v_id   bigint;
-  v_meta jsonb := COALESCE(p_meta, '{}'::jsonb);
+  v_id   pratiche.giornale.id%TYPE;
+  v_meta pratiche.giornale.dettaglio%TYPE := COALESCE(p_meta, '{}'::jsonb);
 BEGIN
   -- Guard parametri ID: errore esplicito se nullo o non positivo.
   IF p_pratica_id IS NULL OR p_pratica_id <= 0 THEN
@@ -63,15 +64,15 @@ BEGIN
   END IF;
 
   -- INSERT controllato: la conformita' DOMINIO_* e' enforce dal CHECK.
+  -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
   INSERT INTO pratiche.giornale
-    (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+    (pratica_id, flusso_id, azione, origine, dettaglio)
   VALUES (
     p_pratica_id,
     p_flusso_id,
     p_tipo_evento,
     'HANDLER',
-    v_meta,
-    dbops.fn_get_or_create_session_tx_id()
+    v_meta
   )
   RETURNING id INTO v_id;
 
