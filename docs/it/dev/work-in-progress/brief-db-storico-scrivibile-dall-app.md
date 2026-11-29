@@ -2,7 +2,7 @@
 
 > **⏭️ Chi riparte — aggiornato al 2026-11-29**
 >
-> **Riparte: Tid, con push e PR del giro 1 (committato il 2026-11-29); poi il BE/FE, con le richieste del §5.7, che il giro 2 aspetta.** Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: Tid, con push e PR del lavoro BE/FE (§5.7.1, commit `62d1590ca` su `dev/backend-tid`); poi il via del giro 2. Il team DB legge le due richieste nuove del §5.7.1 (punti 3 e 4).** Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -20,12 +20,12 @@
 > | 6c | Tid | ✅ apply del giro 1, pgTAP col runner verdi, doc rigenerata (2026-11-29) | §5.1.1 | 6b |
 > | 6d | Tid | ✅ commit del giro 1 (2026-11-29); push e PR | §5.1.1 | 6c |
 > | 6e | team DB | ✅ le richieste al BE/FE scritte, pronte per `/arrivi-db` (2026-11-29) | §5.7 | 6c |
-> | 6f | team BE/FE | le richieste del §5.7; la prima (via il campo `storicizza` dai modelli) **prima** del giro 2 | §5.7 | 6d |
+> | 6f | team BE/FE | ✅ le richieste del §5.7: censimento fatto, `storicizza` tolta dal BE/FE, P10 revocata (Tid, 2026-11-29); due richieste nuove al team DB; commit `62d1590ca` (2026-11-29), push e PR | §5.7.1 | 6d |
 > | 7 | Tid | il via del giro 2 (il registro decide, via `storicizza`) | §5.2 | 6f |
 > | 8 | team DB | giri 2-5, ciascuno col suo via | §5 | 7 |
 >
 > Decisioni aperte di Tid: il via del giro 2, dopo l'esito del BE; R-7, il `tx_id` delle versioni, resta facoltativo. Da
-> committare: niente, il giro 1 è nel commit locale del 2026-11-29 (da pushare).
+> committare: niente. Il lavoro BE/FE del §5.7.1 è nel commit locale `62d1590ca` (2026-11-29, da pushare). Il giro 1 è nel merge #307.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -412,6 +412,56 @@ prima va chiusa **prima** del via del giro 2, perché il changeSet che toglie la
   sistemazioni, la chiave di riuso della contabile manuale). Non è un elenco chiuso.
 * **«Censisci chi legge lo storico di un documento in bozza»** (giro 3), e l'eventuale ricaduta di T-1 sui movimenti
   del titolo IVA (giro 2).
+
+#### 5.7.1 L'esito del BE/FE — 2026-11-29
+
+Censimento su `dev/backend-tid` dopo il merge del giro 1 (#307), con ricerca su `backend/`, `frontend/src/` e gli
+smoke. Non è un elenco chiuso: l'SQL composto a runtime (`v.*` delle viste) non nomina la colonna.
+
+**1. `storicizza` — tolta dal BE/FE (commit `62d1590ca`, 2026-11-29).** Il DB può togliere la colonna al giro 2.
+
+| Dove | Che cosa c'era | Esito |
+| --- | --- | --- |
+| `vendite/db/pipeline_repository.py`, `aggiorna_capofila_plafond` | **scrittura** `storicizza = TRUE` sulle righe di fattura spezzate dal plafond: la decisione **P10** (Tid, 2026-08-31, `brief-be-fe-iva-fase-3` §P10, «il rubinetto è per riga») | ⚠️ cambio di modello: D-S-1/D-S-2 mettono `fatture_righe` fra le N e revocano P10. **Revoca confermata da Tid il 2026-11-29.** Scrittura tolta; il perché della spezzatura resta in `meta` (`origine`, `titolo_iva_id`) |
+| `anagrafiche/models.py` | il campo del modello `IdentitaDigitale` (`managed=False`) | tolto |
+| repository di dettaglio: catalogo articoli, template/asset/versioni dei documenti, preventivi, ordini, DDT, resi; i tipi in `documenti/types.py` e `vendite/types.py` | **lettura** esposta nel dettaglio; il FE non la usa (nessun riferimento in `frontend/src`) | tolta dall'SELECT e dai tipi: il contratto dei dettagli perde il campo |
+| test DB (`test_enti_incasso_create_db`, `test_date_consegna_righe_db`, `_ddt_consegnato`, `test_ricerca_liste_db`), la fixture di `test_preventivo_document_context_builder`, lo smoke `smoke-test-guida-inversione-preventivi.sh` | **scrittura** `storicizza = false` nelle fixture | tolta: le righe prendono il default |
+| scrittori di `storicizza = false` per saltare lo storico (import, normalizzazioni) | — | nessuno nel BE |
+
+Test dei moduli toccati e di chi li usa: 760 verdi, anche su DB reale (`ZEROERP_TEST_DB_E2E=1`).
+
+Doc BE allineata nello stesso giro: `backend/documenti/manual/api_documenti_templates.md` (dettaglio template e
+versione), `backend/vendite/manual/api_ordini.md` (dettaglio ordine), la voce `IdentitaDigitale` del catalogo BB
+backend (l'indice generato non cambia). Nessuno schema OpenAPI la dichiarava (nessun serializer). ⚠️ Restano vere
+fino al giro 2 e si riscrivono lì: `backend/core/manual/api_config_tables.md` e la voce
+`ConfigMetadataRepository` del catalogo BB, che nominano `storicizza` fra le colonne che il pannello esclude
+(l'elenco lo dà `config.fn_pannello_colonne_scrivibili`, lato DB).
+
+**2. Chi scrive in `storico.*`, chi legge `user_insert`.** Nessuna scrittura (ORM o SQL grezzo; i test che nominano
+le shadow usano cursori finti). Due lettori di `user_insert`, entrambi come «chi ha fatto la modifica»:
+`core/db/permissions_audit_repository.py` (audit dei permessi) e `amm_software_repository.list_audit_log`
+(`user_modifica`). Non dipendono dalla vecchia proprietà, ne beneficiano: le versioni nuove dicono l'operatore,
+quelle vecchie restano col ruolo. `ruolo_sessione` non si espone (facoltativo, non richiesto).
+
+**3. Chi conta sul ripiego al ruolo del DB.** Nel BE nessuno: nessun test asserisce `zeroerp_owner`; lo smoke
+`smoke-test-jwt-audit-guc.sh` conta `zeroerp_app`, che resta il ripiego fuori da una DEFINER. ⚠️ **Richiesta al
+team DB:** la doc auto-generata mostra altre copie della regola dell'operatore, oltre alle sette ritirate dal giro 1:
+`COALESCE(p_user, CURRENT_USER)` in `vendite.fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`,
+`fn_approva_commessa_attivita` (il BE passa `p_user = None` dalle pratiche, `pratiche/api/views.py`);
+`user_conferma = COALESCE(…, current_user)` in `pagamenti.fn_posta_contabile`; `user_update = current_user` scritto
+esplicito in circa quindici funzioni di `vendite` (`fn_sync_contabili_fondo_fattura`, `fn_ricalcola_totali_fattura`,
+`fn_sync_fattura_critical`, …). Da verificare se il trigger di audit le sovrascrive; `user_conferma` sembra un'ottava
+copia (regola del 2).
+
+**4. Lo storico delle bozze e T-1.**
+* `frontend/src/vendite/components/LottoDrawer.vue`, l'eliminazione di una fattura dal lotto: il commento motivava
+  l'icona `UNDO` con «il contenuto si recupera a DB» (da una misura). Con D-S-5 una bozza non lascia versioni:
+  commento riscritto, l'icona resta (la fattura in bozza la rigenera il lotto). Nessun altro lettore applicativo
+  dello storico di un documento in bozza.
+* T-1: il BE annulla già col contro-movimento (`titoli_iva_repository.annulla_movimento`, decisione Q7), ma legge
+  dalla tabella `annullato_da_movimento_id` e `is_annullato` del movimento annullato. ⚠️ **Richiesta al team DB:** se
+  il giro 2 smette di aggiornare la riga annullata, il dato va dato al BE in un'altra forma (colonna derivata o
+  vista), detta nel giro.
 
 ### 5.8 Revisione critica del piano — 2026-11-27
 

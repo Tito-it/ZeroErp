@@ -255,7 +255,7 @@ class OrdiniRepository(
 
     # Scopo: Dettaglio singolo ordine. Riusa la vista canonica (che ha gia'
     #        tutte le decodifiche + agente + documento di origine) e aggiunge
-    #        i campi non esposti in lista: `meta`, `storicizza`,
+    #        i campi non esposti in lista: `meta`,
     #        `istanza_utility_id` del BA (serve al FE per la cascata indirizzi
     #        a 3 livelli nel drawer indirizzi documento).
     #        `emittente_ragione_sociale` (ragione sociale del SOGGETTO
@@ -267,7 +267,6 @@ class OrdiniRepository(
             SELECT
                 v.*,
                 o.meta,
-                o.storicizza,
                 -- Corsia di instradamento: colonna aggiunta dalla Fase B del
                 -- brief emissione mirata. Letta dalla tabella e non dalla vista
                 -- di lista, che non la espone (la vista e' del team DB).

@@ -919,11 +919,11 @@ function buildFatturaActions(row) {
       // il lavoro rientra nel giro SUCCESSIVO, mentre sul lotto intero e' lo
       // stesso lotto a rigenerare. Icona `UNDO` come il gemello — stesso
       // verbo, granularita' diversa.
-      // 📌 Il cestino se n'e' andato con la frase che lo motivava: «il
-      // contenuto non e' recuperabile, `vendite.fatture` non e' storicizzata».
-      // Misurato il 2026-08-21: `storicizza` e' TRUE su 16 fatture su 16, il
-      // trigger `trg_fatture_z90_storico_upd_dlt` c'e', e `storico.fatture`
-      // conserva 9 snapshot da DELETE. Il contenuto si recupera a DB.
+      // 📌 Il cestino se n'e' andato perche' l'eliminazione NON distrugge
+      // lavoro: una fattura in bozza di lotto e' un dato di lavoro, e il
+      // lotto la rigenera. ⚠️ Non la si recupera dallo storico: una bozza non
+      // lascia versioni, lo storico di `vendite.fatture` parte dall'emissione
+      // (D-S-5, brief-db-storico-scrivibile-dall-app).
       icon: MANAGE_ICONS.UNDO,
       severity: 'danger',
       command: () => eliminaFattura(row),

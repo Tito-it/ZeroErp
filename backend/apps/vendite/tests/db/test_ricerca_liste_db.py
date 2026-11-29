@@ -137,10 +137,10 @@ _FIXTURE: tuple[str, ...] = (
         INSERT INTO vendite.preventivi
             (numero, rev, billing_account_id, istanza_utility_id, utility_id,
              validita_dal, validita_al, valuta_id, data,
-             fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+             fatturazione_immediata, meta, emittente_fiscale_id)
         SELECT 'RVPRV-' || %(sfx)s, 0, m.billing_account_id, m.istanza_utility_id, m.utility_id,
                DATE '2083-02-01', DATE '2083-12-31', r.valuta_id, DATE '2083-02-01',
-               false, false, '{"test_scope": "be_ricerca_liste_vendite"}'::jsonb, m.emittente_fiscale_id
+               false, '{"test_scope": "be_ricerca_liste_vendite"}'::jsonb, m.emittente_fiscale_id
           FROM _mondo m, _refs r
         RETURNING id, uid, numero
     )

@@ -730,7 +730,6 @@ class PreventivoListRow(TypedDict):
     validita_al: str | None
     competenza_mese: str | None
     fatturazione_immediata: bool
-    storicizza: bool
     data_insert: str | None
 
 
@@ -807,7 +806,6 @@ class PreventivoDetailRow(TypedDict):
     # PrimeVue 5, registro), in pari con viste e seed liste.
     emittente_ragione_sociale: str | None
     ba_ha_contratto_attivo: bool
-    storicizza: bool
     meta: dict[str, Any]
     data_insert: str | None
     user_insert: str

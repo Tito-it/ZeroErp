@@ -66,9 +66,9 @@ _FIXTURE: tuple[str, ...] = (
     """
     CREATE TEMP TABLE _conto AS
     WITH ins AS (
-        INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
+        INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
         SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'be ente incasso ' || %(sfx)s),
-               b.bank_branch_id, true, false,
+               b.bank_branch_id, true,
                '{"test_scope": "be_create_ente_incasso_db"}'::jsonb
           FROM _banca b
         RETURNING id
@@ -79,8 +79,8 @@ _FIXTURE: tuple[str, ...] = (
     CREATE TEMP TABLE _legame AS
     WITH ins AS (
         INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-        SELECT m.emittente_soggetto_ruolo_id, c.conto_id, 'INCASSO', false, false,
+            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+        SELECT m.emittente_soggetto_ruolo_id, c.conto_id, 'INCASSO', false,
                '{"test_scope": "be_create_ente_incasso_db"}'::jsonb
           FROM _mondo m, _conto c
         RETURNING id
@@ -244,16 +244,16 @@ class CreateEnteIncassoDbTests(unittest.TestCase):
         cur.execute(
             """
             WITH c AS (
-                INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
+                INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
                 SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'bis ' || %s),
-                       b.bank_branch_id, true, false,
+                       b.bank_branch_id, true,
                        '{"test_scope": "be_create_ente_incasso_db"}'::jsonb
                   FROM _banca b
                 RETURNING id
             ), l AS (
                 INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-                    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-                SELECT m.emittente_soggetto_ruolo_id, c.id, 'INCASSO', false, false,
+                    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+                SELECT m.emittente_soggetto_ruolo_id, c.id, 'INCASSO', false,
                        '{"test_scope": "be_create_ente_incasso_db"}'::jsonb
                   FROM _mondo m, c
                 RETURNING id, conto_bancario_id

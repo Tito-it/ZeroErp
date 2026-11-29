@@ -248,7 +248,7 @@ class DdtRepository(
 
     # Scopo: Dettaglio singolo DDT. Riusa la vista canonica (decodifiche +
     #        provenienza ordine) e aggiunge i campi non esposti in lista:
-    #        `meta`, `storicizza`, `istanza_utility_id` del BA (serve al FE
+    #        `meta`, `istanza_utility_id` del BA (serve al FE
     #        per la cascata indirizzi a 3 livelli: senza istanza il livello
     #        'istanza' resta invisibile nel drawer indirizzi documento).
     #        `emittente_ragione_sociale` (ragione sociale del SOGGETTO
@@ -260,7 +260,6 @@ class DdtRepository(
             SELECT
                 v.*,
                 d.meta,
-                d.storicizza,
                 -- Corsia di instradamento: colonna aggiunta dalla Fase B del
                 -- brief emissione mirata, non esposta dalla vista di lista.
                 d.fatturazione_immediata,

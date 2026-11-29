@@ -70,7 +70,6 @@ class IdentitaDigitale(models.Model):
     invito_inviato_at = models.DateTimeField(null=True, blank=True)
     # Tentativi falliti, blocco, cambio password obbligatorio e TOTP sono
     # della CREDENZIALE, non della veste: config.credenziali (2026-09-25).
-    storicizza = models.BooleanField(default=True)
     meta = models.JSONField(default=dict)
     data_insert = models.DateTimeField(auto_now_add=True)
     user_insert = models.TextField(default="")
