@@ -1,0 +1,173 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GESTORE GLOBALE E LA DATA DI RITIRO NON STANNO SULLA STESSA AZIENDA
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-4 (2) (Tid, 2026-11-29), §27.6 D5.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il gestore globale (il collegamento is_default, senza billing account)
+#   decide l'azienda dei billing account che NASCERANNO: su un'azienda ritirata
+#   e' una radice del nuovo. Con un ritiro programmato (data futura) il giorno
+#   della data ogni cliente nuovo senza un operatore che porti un'azienda
+#   morirebbe sul guard del collegamento: il conflitto si dice ADESSO, quando si
+#   scrive la data, non quel giorno. Per questo vale anche per la data futura.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · una regola, due lati, una funzione:
+#     - su anagrafiche.emittenti_fiscali, BEFORE INSERT OR UPDATE OF obsoleto_dal:
+#       l'azienda che ha il gestore globale non riceve una data di ritiro;
+#     - su anagrafiche.emittenti_fiscali_billing_account, BEFORE INSERT OR UPDATE
+#       OF emittente_soggetto_ruolo_id, is_default: il gestore globale non nasce
+#       ne' si sposta su un'azienda con una data di ritiro, anche futura;
+#   · E_EMITTENTE_RITIRO_GESTORE_GLOBALE (CONFLITTO_STATO), VARIADIC il codice
+#     dell'azienda; campo obsoleto_dal sull'azienda, emittente_soggetto_ruolo_id
+#     sul collegamento; bersaglio sull'azienda;
+#   · togliere la data passa sempre; scrivere la stessa data passa (si confronta
+#     il valore, non la menzione). Il rimedio e' «Rendi predefinita» su un'altra
+#     azienda, poi il ritiro;
+#   · le due tabelle non hanno la row security: le letture sono da invocante. Se
+#     un giorno la prendono, la lettura passa a una SECURITY DEFINER;
+#   · fase a10 (guard). Sul collegamento parla prima del guard generico del
+#     ritiro (AFTER): per una data passata la frase e' questa, che dice il rimedio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-26-create-trgfn-emittenti-fiscali-guard-ritiro-gestore-mctit.yaml
+
+  - changeSet:
+      id: 20261128-26-create-trgfn-emittenti-fiscali-guard-ritiro-gestore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuovo anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore, montato sull'azienda e sul collegamento:
+        il gestore globale e la data di ritiro non stanno sulla stessa azienda (E_EMITTENTE_RITIRO_GESTORE_GLOBALE).
+        brief-db-revisione-anagrafiche §27.6 D5 (D-T12-4).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'trgfn_emittenti_fiscali_guard_ritiro_gestore';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_sr_id        anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE;
+                  v_codice       anagrafiche.emittenti_fiscali.codice%TYPE;
+                  v_obsoleto_dal anagrafiche.emittenti_fiscali.obsoleto_dal%TYPE;
+                  -- text: il nome della colonna da accendere, che dipende dal lato montato
+                  v_campo        text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il gestore globale (il collegamento is_default) e una
+                  --   data di ritiro non stanno sulla stessa azienda, nemmeno con
+                  --   una data futura (brief-db-revisione-anagrafiche D-T12-4).
+                  --   Due montaggi: l'azienda (si scrive la data) e il collegamento
+                  --   (nasce o si sposta il gestore).
+                  -- =========================================================
+                  IF TG_TABLE_NAME = 'emittenti_fiscali' THEN
+                      -- togliere la data, o riscrivere la stessa, passa sempre
+                      IF NEW.obsoleto_dal IS NULL
+                         OR (TG_OP = 'UPDATE' AND OLD.obsoleto_dal IS NOT DISTINCT FROM NEW.obsoleto_dal) THEN
+                          RETURN NEW;
+                      END IF;
+                      IF NOT EXISTS (SELECT 1
+                                       FROM anagrafiche.emittenti_fiscali_billing_account l
+                                      WHERE l.emittente_soggetto_ruolo_id = NEW.soggetto_ruolo_id
+                                        AND l.is_default) THEN
+                          RETURN NEW;
+                      END IF;
+                      v_sr_id        := NEW.soggetto_ruolo_id;
+                      v_codice       := NEW.codice;
+                      v_obsoleto_dal := NEW.obsoleto_dal;
+                      v_campo        := 'obsoleto_dal';
+                  ELSE
+                      -- il collegamento: conta solo il gestore globale, quando nasce
+                      -- o cambia azienda (o diventa gestore)
+                      IF NOT NEW.is_default
+                         OR (TG_OP = 'UPDATE'
+                             AND OLD.is_default
+                             AND OLD.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM NEW.emittente_soggetto_ruolo_id) THEN
+                          RETURN NEW;
+                      END IF;
+                      SELECT e.soggetto_ruolo_id, e.codice, e.obsoleto_dal
+                        INTO v_sr_id, v_codice, v_obsoleto_dal
+                        FROM anagrafiche.emittenti_fiscali e
+                       WHERE e.soggetto_ruolo_id = NEW.emittente_soggetto_ruolo_id;
+                      -- azienda assente: la rifiuta la FK, col suo messaggio
+                      IF v_obsoleto_dal IS NULL THEN
+                          RETURN NEW;
+                      END IF;
+                      v_campo := 'emittente_soggetto_ruolo_id';
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME,
+                      'E_EMITTENTE_RITIRO_GESTORE_GLOBALE',
+                      jsonb_build_object(
+                          'emittente_soggetto_ruolo_id', v_sr_id,
+                          'obsoleto_dal',                v_obsoleto_dal,
+                          'campo',                       v_campo
+                      ) || jsonb_strip_nulls(jsonb_build_object(
+                          'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'emittenti_fiscali',
+                                                                   'soggetto_ruolo_id', v_sr_id::text))),
+                      NULL::uuid,
+                      VARIADIC ARRAY[v_codice::text]
+                  );
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore() IS
+                'Guard: il gestore globale (il collegamento is_default di anagrafiche.emittenti_fiscali_billing_account) e una data di ritiro (anagrafiche.emittenti_fiscali.obsoleto_dal) non stanno sulla stessa azienda, anche con una data futura -> E_EMITTENTE_RITIRO_GESTORE_GLOBALE, VARIADIC il codice dell''azienda, bersaglio sull''azienda. Montata sull''azienda (BEFORE INSERT OR UPDATE OF obsoleto_dal: l''azienda col gestore non riceve la data; campo obsoleto_dal) e sul collegamento (BEFORE INSERT OR UPDATE OF emittente_soggetto_ruolo_id, is_default: il gestore non nasce ne'' si sposta su un''azienda con la data; campo emittente_soggetto_ruolo_id). Togliere la data, o riscriverla uguale, passa. Letture da invocante: le due tabelle non hanno la row security.';
+
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd
+                ON anagrafiche.emittenti_fiscali;
+              CREATE TRIGGER trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd
+                BEFORE INSERT OR UPDATE OF obsoleto_dal
+                ON anagrafiche.emittenti_fiscali
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore();
+              COMMENT ON TRIGGER trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd
+                ON anagrafiche.emittenti_fiscali
+                IS 'Guard: l''azienda che ha il gestore globale non riceve una data di ritiro, nemmeno futura (E_EMITTENTE_RITIRO_GESTORE_GLOBALE): prima si sposta il gestore.';
+
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd
+                ON anagrafiche.emittenti_fiscali_billing_account;
+              CREATE TRIGGER trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd
+                BEFORE INSERT OR UPDATE OF emittente_soggetto_ruolo_id, is_default
+                ON anagrafiche.emittenti_fiscali_billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore();
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd
+                ON anagrafiche.emittenti_fiscali_billing_account
+                IS 'Guard: il gestore globale non nasce ne'' si sposta su un''azienda con una data di ritiro, nemmeno futura (E_EMITTENTE_RITIRO_GESTORE_GLOBALE).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd ON anagrafiche.emittenti_fiscali_billing_account;
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd ON anagrafiche.emittenti_fiscali;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore();

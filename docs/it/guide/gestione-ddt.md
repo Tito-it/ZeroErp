@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -456,7 +456,12 @@ emittente). Reti di sicurezza a DB:
   `trgfn_ddt_normalize`; senza contesto utente non solleva e lascia decidere al
   `normalize` (dal cliente) o al vincolo;
 * se il DDT ha un cliente, l'emittente deve essere **coerente** con esso:
-  `script.trgfn_doc_guard_emittente_ba` rifiuta le combinazioni incoerenti.
+  `script.trgfn_doc_guard_emittente_ba` rifiuta le combinazioni incoerenti;
+* su un'azienda **ritirata** (una data di ritiro raggiunta, guida
+  [Gli Emittenti Fiscali](/guide/emittenti-fiscali)) una bolla senza ordine non nasce
+  (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`): è una vendita nuova. La bolla di un ordine in corso
+  e quella di riconsegna nascono, perché derivano da un documento (`sorgente_tipo_id`), e il
+  reso della merce resta possibile.
 
 L'**etichetta** dell'emittente mostrata è sempre la **ragione sociale del
 soggetto** emittente, mai il codice tecnico del record.

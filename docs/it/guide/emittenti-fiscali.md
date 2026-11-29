@@ -25,6 +25,11 @@
 > * [anagrafiche.trgfn_emittenti_fiscali_regime_conferma](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_regime_conferma) — chi ha dichiarato il regime, e quando
 > * [anagrafiche.trgfn_emittenti_fiscali_default_bootstrap](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_default_bootstrap) — il primo emittente diventa il gestore globale
 > * [anagrafiche.trgfn_emittenti_fiscali_default_guard](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_default_guard) — il gestore globale è uno e uno solo
+> * [anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_guard_ritiro_gestore) — il gestore globale e la data di ritiro non stanno sulla stessa azienda
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — niente di nuovo nasce su un'azienda ritirata
+> * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — nemmeno un cliente nuovo su un billing account che c'è già
+> * [vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato](/dbzero/vendite/funzioni/trgfn_contratti_guard_rinnovo_emittente_ritirato) — il contratto di un'azienda ritirata non si rinnova
+> * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — la data di ritiro confrontata con la data operativa
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi, con quelli dell'azienda
 > * [anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente) — le utilities di un'azienda: ammesse, gestite, coi parametri effettivi
 > * [script.fn_guard_utility_tipo_ruolo](/dbzero/script/funzioni/fn_guard_utility_tipo_ruolo) e [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utilities ammesse per un ruolo nella scrittura, e quelle proponibili per un billing account
@@ -92,7 +97,7 @@ Due persone hanno a che fare con gli emittenti, in due modi diversi:
 **Cosa troverai in questa guida:**
 
 * che cos'è un emittente, e che cosa nasce con lui;
-* come il super admin lo definisce, lo collega ai clienti e lo spegne;
+* come il super admin lo definisce, lo collega ai clienti, lo spegne o lo ritira;
 * come il super admin assegna gli operatori;
 * l'emittente di lavoro: come lo vive l'operatore, come lo sceglie il super admin;
 * che cosa è rifiutato, e perché.
@@ -238,7 +243,10 @@ l'azienda di nessun cliente.
   non può sparire: si sposta modificando la sua riga, che non si cancella (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`) e non
   diventa il collegamento di un billing account (`E_BA_COLLEGAMENTO_NON_SI_SPOSTA`). Nel drawer dei billing account
   di un emittente l'unico gesto è «Rendi predefinita», che **sposta** la riga su quell'emittente (`POST` a corpo
-  vuoto); è spento quando l'emittente lo è già.
+  vuoto); è spento quando l'emittente lo è già, e quando ha una data di ritiro (lo dice sotto il pulsante).
+* Il gestore globale e una data di ritiro **non stanno sulla stessa azienda**, nemmeno con una data futura
+  (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`): prima di ritirare l'azienda che lo ha, si rende predefinita un'altra; e il
+  gestore non si sposta su un'azienda che ha una data di ritiro.
 * Senza nessun emittente non nasce nessun billing account (`E_EMITTENTE_DEFAULT_MISSING`): un cliente fattura sempre
   per un'azienda.
 * ⛔ **Il gestore globale non è l'azienda di chi lavora.** Un operatore senza assegnazione, o un super admin in
@@ -303,18 +311,41 @@ facoltativi: i decimali degli importi (da 0 a 2), il metodo di arrotondamento, l
 fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azienda e i parametri di sistema
 ([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
 
-### Spegnere un emittente, non cancellarlo
+### Spegnere o ritirare un emittente, mai cancellarlo
 
-⛔ **Un emittente non si cancella** (`E_DELETE_NOT_ALLOWED`): si spegne togliendo «Attivo». Lo spegnimento è
-respinto finché l'emittente ha ancora qualcosa di vivo collegato: billing account, utilities gestite, operatori
-assegnati, documenti come ordini, contratti, preventivi e DDT, il magazzino, i parametri per azienda
-(`E_ATTIVO_BLOCK_CHILDREN_ACTIVE` quando le righe collegate vanno spente, `E_ATTIVO_BLOCK_CHILDREN_EXIST` quando vanno
-tolte). L'elenco completo, e le eccezioni volute, stanno nella scheda
-[anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali).
+⛔ **Un emittente non si cancella** (`E_DELETE_NOT_ALLOWED`). Ha due gesti, che rispondono a due domande diverse
+(la regola è quella di ogni voce con un ritiro: [Uso di obsoleto](/guide/uso-di-obsoleto)):
 
-Il verso opposto: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`), nemmeno
-un'utility. Un'azienda che gestisce utilities si spegne solo dopo aver cancellato le loro righe, possibile senza
-billing account né documenti.
+* **Spegnere** (togliere «Attivo») vuol dire «questa azienda non esiste»: serve solo per l'azienda **vuota**,
+  creata per errore. Con qualunque cosa collegata (billing account, utilities gestite, operatori assegnati, documenti
+  come ordini, contratti, preventivi, DDT e fatture, il magazzino, i registri, le contabili, i parametri per
+  azienda) lo spegnimento è respinto con `E_ATTIVO_BLOCK_SI_RITIRA`: «si ritira con una data di ritiro».
+  L'elenco completo delle righe che lo fermano, e le eccezioni volute (le stampe, la configurazione delle liste, il
+  registro degli eventi), stanno nella scheda [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali).
+* **Ritirare** (scrivere «Ritirato dal») è per l'azienda che ha lavorato e smette. Da quella data **non nasce niente di
+  nuovo**, e quello che c'è **arriva in fondo**. Una data futura è un ritiro programmato: fino a quel giorno l'azienda
+  lavora come sempre. Togliere la data la rimette in uso.
+
+Che cosa si ferma dalla data, sempre con `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` («la voce a cui si collega è
+ritirata»):
+
+* un billing account nuovo, o il cambio d'azienda di un billing account verso di lei;
+* un cliente nuovo, anche su un billing account che c'è già;
+* un'utility attivata;
+* preventivo, offerta, contratto, ordine, anche per i clienti che ci sono già: il ritiro è dell'azienda, non del
+  cliente. Un preventivo o un'offerta accettati prima del ritiro non diventano un ordine dopo la data;
+* un listino, una categoria–listino, un magazzino;
+* una bolla senza un documento d'origine, cioè una vendita nuova.
+
+Che cosa continua, perché discende da qualcosa nato prima: la bolla di un ordine in corso, il reso, la fattura
+(anche del periodo di un contratto in corso), la nota di credito, l'incasso, le distinte, i registri (le note di
+credito di un anno nuovo vogliono il registro dell'anno), i processi automatici, gli operatori assegnati. Il
+contratto in corso arriva alla sua scadenza e non si rinnova: allungarne la scadenza, o toglierla, è respinto
+(`E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`); accorciarla resta possibile.
+
+L'azienda ritirata si può ancora scegliere come azienda di lavoro: serve per incassare e rettificare.
+
+Il verso opposto dello spegnimento: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`).
 
 ---
 
@@ -448,7 +479,10 @@ operatrice di BETA.
 | Conferma del regime scritta a mano | `E_EMITTENTE_REGIME_CONFERMA_DERIVATA` |
 | Una chiave che la creazione non conosce | `E_CAMPO_NON_AMMESSO` |
 | Cancellazione dell'emittente | `E_DELETE_NOT_ALLOWED` |
-| Spegnimento con righe collegate ancora vive | `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`, `E_ATTIVO_BLOCK_CHILDREN_EXIST` |
+| Spegnimento di un'azienda che ha qualcosa collegato | `E_ATTIVO_BLOCK_SI_RITIRA` |
+| Una radice nuova (billing account, cliente, utility, preventivo, offerta, contratto, ordine, listino, categoria–listino, magazzino, bolla senza origine) su un'azienda ritirata | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
+| La scadenza di un contratto di un'azienda ritirata allungata o tolta | `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` |
+| La data di ritiro sull'azienda del gestore globale, o il gestore spostato su un'azienda con la data | `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` |
 | Una riga nuova sotto un emittente spento | `E_ATTIVO_PADRE_NON_ATTIVO` |
 | Un cliente, un listino, una commessa, una fattura, un registro o un lotto su un'utility che l'azienda non gestisce; un cliente spostato su un'azienda che non la gestisce | violazione delle chiavi esterne `fk_…_utility_gestita`, che l'applicazione traduce in `E_UTILITY_NON_GESTITA` |
 | Nessun gestore globale, con almeno un emittente (solo da una via di servizio: la sua riga non si toglie) | `E_EMITTENTE_DEFAULT_SINGLETON` |
@@ -480,15 +514,11 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 
 ## Che cosa oggi non copre
 
-* **Fatture e commesse fermano lo spegnimento solo di riflesso.** I documenti che nominano l'azienda col ruolo `EF`
-  (fatture, commesse, registri, listini, lotti di fatturazione, contabili, sistemazioni) non sono fra le righe che il
-  controllo dello spegnimento guarda. Lo fermano lo stesso, attraverso un'altra riga: una fattura o una commessa
-  hanno sempre un billing account, e il suo collegamento all'azienda non si toglie; un listino, una commessa e una
-  fattura con l'utility nominano la riga dell'utility gestita, che non si cancella finché la nominano. Un emittente
-  con fatture, quindi, non si spegne. Restano fuori, senza nessuna riga di mezzo, le contabili, i lotti senza
-  billing account, il registro degli eventi e la coda dei lavori.
-* **Un'azienda che ha lavorato non si ritira.** Non ha una data di ritiro: l'unico gesto è lo spegnimento, che
-  riesce solo sull'azienda vuota.
+* **Dopo il rilascio, fino alla passata delle automazioni**, le fatture, le commesse, i registri, i listini, i lotti
+  di fatturazione, le contabili e le sistemazioni non fermano ancora lo spegnimento da sé: il controllo che le conta
+  lo genera l'automazione ATTIVO, la sera o alla convergenza del rilascio. Nel frattempo le fermano le righe di mezzo
+  (il collegamento del billing account, la riga dell'utility gestita).
+* **La coda dei lavori** (`dbops.coda_lavori`) non ferma lo spegnimento: un lavoro è di passaggio.
 
 ---
 
@@ -499,6 +529,8 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 * **Scegliere la sigla una volta**: corta, leggibile, stabile. Non si cambia.
 * **Dichiarare il regime** alla creazione, e tenere vuota `dbops.vw_emittenti_regime_non_confermato`.
 * **Configurare i registri delle fatture** subito dopo la creazione, prima della prima fattura.
+* **Un'azienda che smette si ritira, non si spegne**: si scrive «Ritirato dal», dopo aver spostato il gestore globale
+  se lo ha. Lo spegnimento è per l'azienda creata per errore.
 * **Assegnare subito ogni operatore nuovo** al suo emittente: finché non lo è, non vede niente. «Globale» è la
   modalità del super admin, e per un operatore normale il database non la ammette.
 * **Lavorare dentro un emittente** quando si crea; «Tutti gli emittenti» serve a guardare.
@@ -513,6 +545,9 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 * `db/pgtap/anagrafiche/test-emittenti-fiscali.sql` — il primo emittente fa nascere il gestore globale, il billing account
   che nasce collegato, il cambio d'azienda fatto modificando il collegamento, lo spegnimento respinto.
 * `db/pgtap/anagrafiche/test-emittenti-fiscali-codice-forma.sql` — la forma della sigla.
+* `db/pgtap/anagrafiche/test-emittente-ritirato-v1.sql` — il ritiro: le radici che si fermano, le conseguenze che
+  passano, il contratto che non si rinnova, la data futura, la riapertura, il gestore globale, lo spegnimento che
+  risponde «si ritira».
 * `db/pgtap/anagrafiche/test-emittente-soggetto-immutabile-v1.sql` — l'emittente resta sul suo soggetto.
 * `db/pgtap/anagrafiche/test-ba-cambio-emittente-storia-v1.sql`, `test-ba-storia-qualunque-documento-v1.sql`,
   `test-guard-albero-ba-omogeneo-v1.sql` — i cancelli dei billing account: la storia (anche una bozza), l'albero, e

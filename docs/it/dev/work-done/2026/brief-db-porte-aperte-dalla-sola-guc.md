@@ -1766,6 +1766,11 @@ Prova sullo scratch (`prova_changeset.py`, da owner): il test nuovo passa da 6 o
 14 diventano verdi; i sei rossi sono quelli che da owner sono rossi per costruzione, §6.2); le fusioni restano 37/37;
 catalogo identico, guardrail verdi. ✅ Applicato da Tid, pgTAP verdi (2026-11-24).
 
+> ⚠️ **Per le SECURITY DEFINER, D-H a è sostituita il 2026-11-29** (Tid, scelta b): nessuna DEFINER del
+> proprietario resta di PUBLIC, in nessuno schema (`90_end/20261128-32`, il loop `ci_apply/20260205-41`,
+> `zeroerp_job` su `fn_sveglia_accesa` dal provisioning, fase `post`; presidio
+> `dbops/test-definer-senza-public-v1`; linee-guida-sql §11.8). Per le INVOKER D-H a resta.
+
 **D-H decisa da Tid il 2026-11-24: a. Scritta lo stesso giorno**, nessun changeSet:
 
 | File | Che cosa |

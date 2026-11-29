@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `maintenance.fn_sveglia_accesa`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -88,6 +88,10 @@ pgAgent si collega come `zeroerp_job`, che chiama solo le procedure dei job e no
 `dbops`. La funzione gira coi privilegi del proprietario, e la porta è stretta: un codice in,
 un booleano fuori.
 
+La eseguono **per nome** l'applicazione e `zeroerp_job` (quest'ultimo dal provisioning, fase
+`post`); PUBLIC no, come ogni `SECURITY DEFINER` del proprietario
+([linee guida SQL §11.8](/linee-guida-sql)).
+
 ---
 
 ### Codici errore
@@ -129,6 +133,8 @@ su ogni processo con sveglia.
   avvolge i passi pgAgent (`brief-db-processi-accensione-per-ambiente`).
 * 2026-10-18 — la regola ignora la scelta a mano che il divieto di accensione in produzione
   non ammette.
+* 2026-11-29 — non è più eseguibile da PUBLIC: l'app e `zeroerp_job` la ricevono per nome
+  (`90_end/20261128-32`).
 
 ---
 

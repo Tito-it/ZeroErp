@@ -27,6 +27,14 @@
 --   soggetto: i tre test escono `skip` con il motivo, non `ok` per
 --   sottrazione. La condizione e' «tabella E almeno una FK del ponte»: se
 --   una c'e' e le altre no, e' rosso, come deve.
+--   ⚠️ 2026-11-29 (Tid): il ponte passa a onFail CONTINUE, e le FK nate sotto
+--   MARK_RAN le crea 90_end/20261128-31 al primo migrate dopo `manage.py
+--   migrate` (linee-guida-sql §11.13). Sul DB ricostruito da zero le FK quindi
+--   tornano al secondo migrate; in CI, dove Liquibase gira una volta sola prima
+--   di Django, il mondo resta quello senza ponte e i tre test saltano. Il
+--   criterio di questo file resta suo (colonna per colonna), e non usa la spia
+--   script.fn_check_ponte_django_presente: «tutte o nessuna» e' la domanda che
+--   la spia non fa.
 --
 -- ⭐ PERCHE' UN INVARIANTE (test 1) OLTRE AI NOMI (test 2). Il test 2 pinna
 --   le undici di questo giro con la loro regola; il test 1 dice che NESSUNA

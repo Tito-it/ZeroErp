@@ -67,7 +67,7 @@ function handleBackHome() {
 
 function handleLeafClick(item) {
   // La scheda la apre il guard del router (unico punto, anche per la
-  // sostituzione oltre il limite): qui si naviga e basta.
+  // scelta di cosa chiudere oltre il limite): qui si naviga e basta.
   router.push(item.to)
   emit('navigate')
 }

@@ -1,0 +1,101 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PONTE DJANGO C'E'? UNA DOMANDA, UNA RISPOSTA
+#
+# ── PERCHE' ─────────────────────────────────────────────────────────
+#   Le FK verso django.auth_user nascono in 90_end con onFail MARK_RAN: su un
+#   database ricostruito da zero Liquibase gira prima di `manage.py migrate`, la
+#   tabella non c'e' e la famiglia si segna senza nascere. Chi deve sapere se i
+#   legami ci sono lo chiedeva con «una FK qualunque da identita_digitali verso
+#   django.auth_user». Il 20261127-47 ha messo su identita_digitali una seconda
+#   FK verso django.auth_user (revocata_da_user_id), nata dove la tabella di
+#   Django esisteva gia', mentre le sorelle erano MARK_RAN: la famiglia a meta'
+#   di linee-guida-sql §11.13. Li' la domanda rispondeva «si'» per la FK
+#   sbagliata, e script.fn_check_credenziale_eliminabile smetteva di rifiutare
+#   per prudenza: dichiarava eliminabile una credenziale con storia, perche' le
+#   FK che la storia la mostrano non c'erano (rosso di
+#   config/test-elimina-credenziale-v1 sullo scratch, 2026-11-29).
+#
+#   La stessa domanda era scritta in quattro posti con tre definizioni (la
+#   funzione e tre pgTAP): regola del 2, la sede e' questa.
+#
+# ── CHE COSA RISPONDE ───────────────────────────────────────────────
+#   true se esiste la FK di anagrafiche.identita_digitali sulla COLONNA
+#   auth_user_id verso django.auth_user: il legame che dice «la credenziale e'
+#   una veste». Non conta quale altra FK c'e' sulla tabella. false anche quando
+#   django.auth_user non esiste (to_regclass).
+#   ⚠️ E' una spia, non il censimento della famiglia: dice che il ponte e' nato,
+#   non che e' nato tutto. «Tutte o nessuna» lo asserisce
+#   config/test-fk-auth-user-ponte-django-v1, che non usa questa funzione.
+#
+# ── FORMA ───────────────────────────────────────────────────────────
+#   LANGUAGE sql BEGIN ATOMIC (§5c): il cast a regclass di identita_digitali
+#   resta in pg_depend. django.auth_user si nomina solo come TESTO dentro
+#   to_regclass, risolto all'esecuzione: nessuna dipendenza da django.*, e il
+#   CREATE passa anche dove la tabella di Django non c'e' (CI).
+#   Legge solo il catalogo, che tutti vedono: INVOKER.
+#   %TYPE: nessuno. Niente parametri; il risultato e' un interruttore
+#   calcolato dal catalogo, non il riflesso di una colonna: boolean esplicito.
+#   pgjdbc vuole il BEGIN ATOMIC da solo nel suo sql: GRANT e COMMENT nel
+#   secondo. Nessuna preCondition: e' un CREATE, la prima volta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261128-29-create-fn-check-ponte-django-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261128-29-create-fn-check-ponte-django-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_ponte_django_presente(): true se c'e' la FK di
+        anagrafiche.identita_digitali.auth_user_id verso django.auth_user. La domanda «il
+        ponte django e' nato?» in un posto solo, per la credenziale e per i pgTAP.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_check_ponte_django_presente()
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                SELECT EXISTS (
+                         SELECT 1
+                           FROM pg_catalog.pg_constraint c
+                           JOIN pg_catalog.pg_attribute a ON a.attrelid = c.conrelid
+                                                         AND a.attnum   = c.conkey[1]
+                          WHERE c.contype   = 'f'
+                            AND c.conrelid  = 'anagrafiche.identita_digitali'::regclass
+                            AND c.confrelid = to_regclass('django.auth_user')
+                            AND cardinality(c.conkey) = 1
+                            AND a.attname   = 'auth_user_id');
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- La chiamano la check DEFINER della credenziale (dal proprietario)
+              -- e i pgTAP, che girano anche come applicazione.
+              REVOKE EXECUTE ON FUNCTION script.fn_check_ponte_django_presente() FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_check_ponte_django_presente() TO zeroerp_app;
+
+              COMMENT ON FUNCTION script.fn_check_ponte_django_presente() IS
+                  'Il ponte django e'' nato su questo database? true se esiste la FK di anagrafiche.identita_digitali sulla colonna auth_user_id verso django.auth_user, il legame fra una veste e la sua credenziale; le altre FK della tabella verso django.auth_user non contano. false anche quando django.auth_user non esiste. Le FK del ponte nascono in 90_end solo se la tabella di Django c''e'' gia'' (onFail MARK_RAN), quindi su un database ricostruito da zero mancano. E'' una spia, non il censimento della famiglia: «tutte o nessuna» lo asserisce il pgTAP config/test-fk-auth-user-ponte-django-v1. La legge script.fn_check_credenziale_eliminabile (motivo STORIA_NON_VERIFICABILE, fail-closed) e i pgTAP che provano i due mondi. Legge solo il catalogo. STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_check_ponte_django_presente();

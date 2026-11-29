@@ -1,0 +1,177 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DEI DOCUMENTI DI VENDITA PUNTA ALL'EMITTENTE — vendite
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-0 (a) (Tid, 2026-11-29), §27.6 C1-C3.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La colonna emittente_soggetto_ruolo_id nomina l'AZIENDA che emette, ma la
+#   FK la legava a un ruolo qualunque (anagrafiche.soggetti_ruoli). Il BLOCK
+#   dello spegnimento e il REQUIRE «niente nasce sotto un'azienda spenta» li
+#   genera l'automazione ATTIVO dalle FK verso un padre con attivo: verso
+#   soggetti_ruoli (che attivo non ha) non nasceva niente, e lo spegnimento
+#   era fermato solo di riflesso, dal collegamento del BA o dalla riga
+#   dell'utility gestita (§27.2). La regola di Tid (§17.1): un'azienda con
+#   qualunque cosa associata non si spegne.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · tabelle: registri_fatturazione, fatture, fatturazione_lotti, fatture_arrotondamenti_scope, fatture_fondi_fattura_source, listini, commesse, event_log;
+#   · la FK nuova ha lo STESSO NOME e la stessa azione su UPDATE della vecchia:
+#     dbops/fk_index_policy.csv e i lettori dei nomi dei vincoli restano validi.
+#     Il padre e' anagrafiche.emittenti_fiscali(soggetto_ruolo_id), vincolo unico
+#     uq_emittenti_fiscali_ruolo, come per il collegamento del BA e l'utility;
+#   · NOT VALID e poi VALIDATE nello stesso changeSet: le righe ci sono gia', e
+#     nessun seed le scrive dopo. Sullo scratch nessuna riga e' orfana
+#     (2026-11-29, fatto datato). Su dbdev, PRIMA dell'apply, il controllo
+#     (zero righe per tabella):
+#       SELECT 'vendite.registri_fatturazione', count(*) FROM vendite.registri_fatturazione x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.fatture', count(*) FROM vendite.fatture x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.fatturazione_lotti', count(*) FROM vendite.fatturazione_lotti x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.fatture_arrotondamenti_scope', count(*) FROM vendite.fatture_arrotondamenti_scope x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.fatture_fondi_fattura_source', count(*) FROM vendite.fatture_fondi_fattura_source x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.listini', count(*) FROM vendite.listini x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.commesse', count(*) FROM vendite.commesse x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'vendite.event_log', count(*) FROM vendite.event_log x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#   · BLOCK e REQUIRE li genera l'automazione (ci_apply, o la corsa notturna):
+#     nessun CREATE TRIGGER qui (linee-guida-sql §11.5);
+#   · i controlli scritti a mano che guardano gia' l'azienda accesa (madri del
+#     lotto, della contabile, del push) restano: parlano prima, il REQUIRE e' la
+#     rete per le altre strade.
+#   · vendite.event_log e' un registro append-only: la sua FK e' fra le
+#     eccezioni (dbops/automazione_attivo_eccezioni.csv), storia e non figlio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261128-12-alter-fk-emittente-verso-emittenti-fiscali-mctit.yaml
+
+  - changeSet:
+      id: 20261128-12-alter-fk-emittente-verso-emittenti-fiscali
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La FK di emittente_soggetto_ruolo_id (registri_fatturazione, fatture, fatturazione_lotti, fatture_arrotondamenti_scope, fatture_fondi_fattura_source, listini, commesse, event_log) passa da anagrafiche.soggetti_ruoli(id) a
+        anagrafiche.emittenti_fiscali(soggetto_ruolo_id), con lo stesso nome. brief-db-revisione-anagrafiche
+        §27.6 C1 (D-T12-0 a).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: vendite
+            tableName: registri_fatturazione
+        - tableExists:
+            schemaName: vendite
+            tableName: fatture
+        - tableExists:
+            schemaName: vendite
+            tableName: fatturazione_lotti
+        - tableExists:
+            schemaName: vendite
+            tableName: fatture_arrotondamenti_scope
+        - tableExists:
+            schemaName: vendite
+            tableName: fatture_fondi_fattura_source
+        - tableExists:
+            schemaName: vendite
+            tableName: listini
+        - tableExists:
+            schemaName: vendite
+            tableName: commesse
+        - tableExists:
+            schemaName: vendite
+            tableName: event_log
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.registri_fatturazione
+                DROP CONSTRAINT fk_registri_fatturazione_emitt,
+                ADD CONSTRAINT fk_registri_fatturazione_emitt FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) ON UPDATE CASCADE NOT VALID;
+              ALTER TABLE vendite.registri_fatturazione VALIDATE CONSTRAINT fk_registri_fatturazione_emitt;
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT fk_fatture_emittente,
+                ADD CONSTRAINT fk_fatture_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) ON UPDATE CASCADE NOT VALID;
+              ALTER TABLE vendite.fatture VALIDATE CONSTRAINT fk_fatture_emittente;
+              ALTER TABLE vendite.fatturazione_lotti
+                DROP CONSTRAINT fk_fatturazione_lotti_emittente_sr,
+                ADD CONSTRAINT fk_fatturazione_lotti_emittente_sr FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE vendite.fatturazione_lotti VALIDATE CONSTRAINT fk_fatturazione_lotti_emittente_sr;
+              ALTER TABLE vendite.fatture_arrotondamenti_scope
+                DROP CONSTRAINT fk_fatture_arrotondamenti_scope_emittente,
+                ADD CONSTRAINT fk_fatture_arrotondamenti_scope_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE vendite.fatture_arrotondamenti_scope VALIDATE CONSTRAINT fk_fatture_arrotondamenti_scope_emittente;
+              ALTER TABLE vendite.fatture_fondi_fattura_source
+                DROP CONSTRAINT fk_fondi_source_emittente,
+                ADD CONSTRAINT fk_fondi_source_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE vendite.fatture_fondi_fattura_source VALIDATE CONSTRAINT fk_fondi_source_emittente;
+              ALTER TABLE vendite.listini
+                DROP CONSTRAINT fk_listini_emittente_soggetto_ruolo,
+                ADD CONSTRAINT fk_listini_emittente_soggetto_ruolo FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) ON UPDATE CASCADE NOT VALID;
+              ALTER TABLE vendite.listini VALIDATE CONSTRAINT fk_listini_emittente_soggetto_ruolo;
+              ALTER TABLE vendite.commesse
+                DROP CONSTRAINT fk_commesse_emittente,
+                ADD CONSTRAINT fk_commesse_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE vendite.commesse VALIDATE CONSTRAINT fk_commesse_emittente;
+              ALTER TABLE vendite.event_log
+                DROP CONSTRAINT fk_event_log_emittente,
+                ADD CONSTRAINT fk_event_log_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE vendite.event_log VALIDATE CONSTRAINT fk_event_log_emittente;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE vendite.registri_fatturazione
+                DROP CONSTRAINT fk_registri_fatturazione_emitt,
+                ADD CONSTRAINT fk_registri_fatturazione_emitt FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id) ON UPDATE CASCADE;
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT fk_fatture_emittente,
+                ADD CONSTRAINT fk_fatture_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id) ON UPDATE CASCADE;
+              ALTER TABLE vendite.fatturazione_lotti
+                DROP CONSTRAINT fk_fatturazione_lotti_emittente_sr,
+                ADD CONSTRAINT fk_fatturazione_lotti_emittente_sr FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);
+              ALTER TABLE vendite.fatture_arrotondamenti_scope
+                DROP CONSTRAINT fk_fatture_arrotondamenti_scope_emittente,
+                ADD CONSTRAINT fk_fatture_arrotondamenti_scope_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);
+              ALTER TABLE vendite.fatture_fondi_fattura_source
+                DROP CONSTRAINT fk_fondi_source_emittente,
+                ADD CONSTRAINT fk_fondi_source_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);
+              ALTER TABLE vendite.listini
+                DROP CONSTRAINT fk_listini_emittente_soggetto_ruolo,
+                ADD CONSTRAINT fk_listini_emittente_soggetto_ruolo FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id) ON UPDATE CASCADE;
+              ALTER TABLE vendite.commesse
+                DROP CONSTRAINT fk_commesse_emittente,
+                ADD CONSTRAINT fk_commesse_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);
+              ALTER TABLE vendite.event_log
+                DROP CONSTRAINT fk_event_log_emittente,
+                ADD CONSTRAINT fk_event_log_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);

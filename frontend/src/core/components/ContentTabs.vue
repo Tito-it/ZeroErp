@@ -5,7 +5,7 @@
 // striscia che scorre, cosi' non escono mai dallo schermo.
 // Su mobile la barra diventa un dropdown Select.
 // Include bottone "Affianca" per split view read-only (solo desktop >= 1280px).
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Select from 'primevue/select'
@@ -13,9 +13,10 @@ import Popover from 'primevue/popover'
 import { useTabsStore } from '../../stores/tabs'
 import { useContextStore } from '../../stores/context'
 import { useUiStore } from '../../stores/ui'
-import { useConfirmAction } from '../composables/useConfirmAction'
 import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
-import { BREAKPOINTS, MANAGE_ICONS, TABS } from '../constants'
+import ChiudiSchedeDialog from './ChiudiSchedeDialog.vue'
+import { BREAKPOINTS, MANAGE_ICONS, SHORTCUTS, TABS } from '../constants'
+import { conScorciatoia, nomeTasto } from '../utils/scorciatoie'
 import { resolveTabDisplayLabel } from '../navigation'
 
 const { t, te } = useI18n()
@@ -24,28 +25,6 @@ const tabs = useTabsStore()
 const context = useContextStore()
 const ui = useUiStore()
 const { closeTab } = useConfirmCloseTab()
-const { confirmAction } = useConfirmAction()
-
-// ⭐ La conferma della sostituzione oltre il limite (la chiede il guard del
-//    router, vedi `stores/tabs`). La dialog NOMINA la scheda: «l'ultima» fa
-//    cercare quale sia. ⚠️ Con modifiche non salvate e' rossa e lo dice,
-//    come la X di chiusura (`useConfirmCloseTab`): sostituire e' chiudere.
-watch(() => tabs.richiestaSostituzione, (richiesta) => {
-  if (!richiesta) return
-  const nome = tabLabel(richiesta.tab)
-  const sporca = richiesta.tab.dirty === true
-  confirmAction({
-    header: t('tabs.sostituisci.titolo'),
-    message: sporca
-      ? t('tabs.sostituisci.messaggio_modifiche', { nome })
-      : t('tabs.sostituisci.messaggio', { nome }),
-    danger: sporca,
-    acceptLabel: t('tabs.sostituisci.conferma'),
-    acceptIcon: MANAGE_ICONS.CONFIRM,
-    onAccept: () => richiesta.rispondi(true),
-    onReject: () => richiesta.rispondi(false),
-  })
-})
 
 // Schede rimanenti — visibile quando <= 5
 const remainingTabs = computed(() => TABS.MAX_OPEN - tabs.tabs.length)
@@ -57,6 +36,22 @@ const remainingClass = computed(() => {
 })
 
 const splitPopover = ref(null)
+
+// ⭐ I tasti delle schede si DICONO (Tid, 2026-11-29): dalla stessa voce di
+//    `SHORTCUTS` che `AppLayout` aggancia, quindi tooltip e binding non
+//    divergono. Il nome della scheda dice anche come si passa alle vicine.
+const tastiNavigazione = computed(() => ({
+  succ: nomeTasto(t, te, SHORTCUTS.NEXT_TAB),
+  prec: nomeTasto(t, te, SHORTCUTS.PREV_TAB),
+}))
+const tooltipChiudi = computed(() => conScorciatoia(t, te, t('tabs.close'), SHORTCUTS.CLOSE_TAB))
+const tooltipSplit = computed(() => (tabs.isSplit
+  ? conScorciatoia(t, te, t('tabs.split_close'), SHORTCUTS.SPLIT_CLOSE)
+  : t('tabs.split_open')))
+
+function tooltipScheda(tab) {
+  return t('tabs.naviga', { nome: tabLabel(tab), ...tastiNavigazione.value })
+}
 
 function tabLabel(tab) {
   return resolveTabDisplayLabel(tab, t, te)
@@ -140,7 +135,7 @@ function handlePinTab(tab) {
                tooltip compaia a ogni passaggio per cliccare una tab. -->
           <span
             class="tab-label"
-            v-tooltip.top="{ value: tabLabel(tab), showDelay: 600 }"
+            v-tooltip.top="{ value: tooltipScheda(tab), showDelay: 600 }"
           >{{ tabLabel(tab) }}</span>
           <!-- Indicatore dirty -->
           <span v-if="tab.dirty" class="tab-dirty-dot" v-tooltip.top="t('common.modifiche_non_salvate.indicatore')"></span>
@@ -155,7 +150,7 @@ function handlePinTab(tab) {
             class="tab-close"
             :class="MANAGE_ICONS.CANCEL"
             @click="handleCloseTab(tab, $event)"
-            v-tooltip.top="t('tabs.close')"
+            v-tooltip.top="tooltipChiudi"
           ></i>
         </div>
       </div>
@@ -175,7 +170,7 @@ function handlePinTab(tab) {
           class="split-toggle-btn"
           :class="{ 'split-active': tabs.isSplit }"
           @click="toggleSplitPopover"
-          v-tooltip.top="tabs.isSplit ? t('tabs.split_close') : t('tabs.split_open')"
+          v-tooltip.top="tooltipSplit"
         >
           <i :class="tabs.isSplit ? MANAGE_ICONS.CANCEL : MANAGE_ICONS.AFFIANCA"></i>
         </button>
@@ -209,6 +204,10 @@ function handlePinTab(tab) {
         @update:modelValue="handleDropdownChange"
       />
     </div>
+
+    <!-- Oltre il limite: quali schede chiudere (la chiede il guard del router,
+         vedi `stores/tabs`). C'e' sempre una scheda aperta quando serve. -->
+    <ChiudiSchedeDialog />
   </div>
 </template>
 

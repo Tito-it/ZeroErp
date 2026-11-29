@@ -2,29 +2,35 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: Tid**, con le decisioni di T12 (§27.4: D-T12-0 … -6 e D-U-14), poi il via del giro. In parallelo la sessione DB
-ha Q-BE-1, -3, -4 (§26.3); Q-BE-1 si decide insieme a D-T12-6.
+**Riparte: la sessione DB** (`dev/db-tid`): il giro BE/FE di T12 e di Q-BE-5 è committato (§27.8, 2026-11-29), e
+lato BE/FE non resta niente di sbloccato: il picker di vettore e PSP aspetta Q-BE-1, R-BE6 aspetta Q-BE-3. Al DB:
+Q-BE-1 (con D-T12-6), Q-BE-3, Q-BE-4 (§26.3) e la colonna «Ritirato dal» nella lista degli emittenti (§27.8.4,
+accettata da Tid il 2026-11-29); poi T3, T10, T11, ciascuno col via. Tid, quando vuole: il collaudo a video del
+ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ team BE/FE | La richiesta del giro T8b: censita (2026-11-27) | §26.1 | — |
 | 2 | team BE/FE | ✅ La richiesta del giro T8a, committata (`e3b39de2b`). Tid: i residui di dbdev | §26.1; §25.11.2 | — |
-| 2-bis | Tid, poi sessione DB | T12: analisi fatta (2026-11-29); le decisioni, poi il giro. Dopo: T3, T10, T11 | §27; §0 fase 8; §17.1 | T12: D-T12-0 … -6, D-U-14, il via; gli altri: il via per ogni giro |
+| 2-bis | Tid | T12: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline B-7 allineata, committato (2026-11-29). Dopo: T3, T10, T11, ciascuno col via | §27.6, H4; §0 fase 8 | — |
+| 2-ter | ✅ team BE/FE | T12: il campo «Ritirato dal», i picker, i codici, il censimento dei lettori: fatto e provato (2026-11-29). Tid: commit e collaudo a video | §27.8 | — |
 | 3 | team BE/FE | La richiesta del giro T8c: censita; resta il picker di vettore e PSP (D-BE-1) e la riconsegna senza vettore (D-BE-2) | §26.1, §26.2 | il picker: Q-BE-1 |
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
 | 6 | team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 aspetta il DB | §26.1 | Q-BE-3 |
-| 6-bis | team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE (Tid: la baseline B-7 della riga di §26.4.1). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2 | — |
+| 6-bis | ✅ team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE evasa (2026-11-29: Q-BE-2 senza codice, le chiavi `ba_blocco` tolte, nessun lettore di `reason_key`). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2, §27.8 | — |
+| 6-ter | sessione DB, poi team BE/FE | La colonna «Ritirato dal» nella lista degli emittenti: il seed di `ui.lista_colonna`, poi ordinamento, chiave i18n e cella | §27.8.4 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** D-T12-0 … D-T12-6 (con D-T12-1b, -2a, -2b, -2c) e D-U-14, prima di costruire T12 (§27.4); D-T12-6
-prende D-T8a-6 e va con Q-BE-1. D-T8a-12 è passata a
+**Decisioni aperte di Tid:** nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va
+con Q-BE-1. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** il §27 di questo brief e la guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) (§«Che cosa oggi non copre», 2026-11-29).
+**Da committare:** niente (il giro BE/FE di T12 e di Q-BE-5 committato su `dev/backend-tid` il 2026-11-29). Il giro DB di T12 è
+committato («DB: anagrafiche giro T12, l'azienda che smette si ritira»).
 
 ## 0. Il piano da percorrere
 
@@ -157,14 +163,21 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8a: D-T8a-14 a, colonne `text`, in questo giro (Tid, 2026-11-27): `-12`, e i file `-12 … -29` rinumerati `-13 … -30`
   * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11
   * [x] T12: analisi sul catalogo, decisioni esistenti, guide verificate; la guida degli emittenti riallineata su S53 (2026-11-29, §27)
-  * [ ] T12: le decisioni D-T12-0 … -6 e D-U-14 (Tid, §27.4)
-  * [ ] T12: il via di Tid, il range da `scripts/prossimo_changeset.py`, il giro (§27.5)
+  * [x] T12: le decisioni D-T12-0 … -6 e D-U-14, tutte come proposte (Tid, 2026-11-29, §27.4)
+  * [x] T12: il piano a spunta del giro (2026-11-29, §27.6)
+  * [x] T12: via di Tid; range `20261128-11 … -26` occupato coi segnaposto, più `-27` (2026-11-29)
+  * [x] T12: pgTAP rosso, diciassette changeSet, CSV, pgTAP adeguati, guide e pagine, provati sullo scratch (2026-11-29, §27.6.1-§27.6.3)
+  * [x] T12: apply su scratch e dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
+  * [x] T12: baseline B-7: il giro non tocca nessuna riga, confronto di Tid su dbdev (2026-11-29, §27.6 H2)
+  * [x] T12: commit (2026-11-29, «DB: anagrafiche giro T12, l'azienda che smette si ritira»)
+  * [x] T12: la richiesta al BE (§27.7): fatta, provata e committata (team BE/FE, 2026-11-29, §27.8)
+  * [ ] T12: il collaudo a video del ritiro (Tid, §27.8.3)
   * [x] Q-BE-2 e Q-BE-5: analisi e proposte D-QBE2, D-QBE5 a, accettate da Tid (2026-11-28, §26.4)
   * [x] Q-BE-2 e Q-BE-5: pgTAP rosso, changeSet `20261128-05` e `-06`, pagine `manual/`, provati sullo scratch (2026-11-28, §26.4.1)
   * [x] Q-BE-2 e Q-BE-5: apply di `20261128-05` e `-06`, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-28)
-  * [ ] Q-BE-2 e Q-BE-5: baseline B-7 sulla riga di `E_EMITTENTE_DEFAULT_SINGLETON` (§26.4.1), non ancora confermata
+  * [x] Q-BE-2 e Q-BE-5: baseline B-7, la riga di `E_EMITTENTE_DEFAULT_SINGLETON` tolta (rientrato, 2026-11-29, §26.4.1)
   * [x] Q-BE-2 e Q-BE-5: commit (2026-11-28, «DB: anagrafiche, le risposte a Q-BE-2 e Q-BE-5»)
-  * [ ] Q-BE-2 e Q-BE-5: la richiesta al BE (§26.4.2)
+  * [x] Q-BE-2 e Q-BE-5: la richiesta al BE (§26.4.2): evasa e committata (team BE/FE, 2026-11-29, §27.8)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -3833,6 +3846,8 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
 * **Baseline B-7.** `dbops.vw_codici_errore_forme_condizione` conta oggi `E_EMITTENTE_DEFAULT_SINGLETON` in due
   funzioni (famiglie `IGNOTO`, `PARAMETRO`); con `-06` la check non lo nomina più e la riga cambia. È una riga del
   giro, da confrontare dopo l'apply.
+  ✅ **Allineata il 2026-11-29**: il confronto di Tid su dbdev l'ha dato «rientrato» (era `PARAMETRO`), e la
+  riga si è tolta a mano, la sola; sullo scratch zero rientrati (§27.6 H2).
 * **Guide verificate** (`scripts/guide_coinvolte.py` sui due changeSet): [emittenti-fiscali](../../guide/emittenti-fiscali.md)
   **coerente** (descrive `fn_parametri_importo_utility`, che non cambia, e il rifiuto del cambio d'azienda, che
   resta). Nota [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md)
@@ -3909,7 +3924,11 @@ puntano a `soggetti_ruoli`: per quelle il padre della FK non è l'emittente.
 | [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md), [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md), [contratto-guc-app](../../guide/contratto-guc-app.md), [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md), [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md), [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **coerenti**: nominano gli oggetti per altro (il perimetro, i parametri, la GUC) |
 | note [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md), [_chiave-unica-cliente](../../dbzero/anagrafiche/_chiave-unica-cliente.md), [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md) | **coerenti**; la prima prenderà il gestore globale che non sta su un'azienda ritirata (D-T12-4) |
 
-### 27.4 Le decisioni per Tid
+### 27.4 Le decisioni — ✅ prese da Tid il 2026-11-29, tutte come proposte
+
+> Tid, 2026-11-29: «procedi come da proposte». Decise D-T12-0 (a), D-T12-1 con -1b (sì), D-T12-2 con -2a (si ferma),
+> -2b (non si rinnova), -2c (passa), D-T12-3, D-T12-4 (1) e (2), D-T12-5, D-U-14 (a), D-T12-6. Il piano è in §27.6;
+> lo sviluppo parte col via e col range dei numeri.
 
 La regola che le tiene insieme, dalla proposta di Tid: **dalla data di ritiro non nasce niente di nuovo; ciò che è
 nato prima arriva in fondo**. Il ritiro si ferma alle **radici** (un rapporto nuovo, un documento d'origine), e lascia
@@ -3976,7 +3995,7 @@ credito). Così il guard sta su poche tabelle, e nessun documento deve sapere se
   = accesa **e** non ritirata, dove la specializzazione ha il ritiro (oggi l'emittente, dopo T12). Il legame del ruolo
   col conto (S55c) legge quel BB. Per T12 basta il secondo predicato sull'emittente.
 
-### 27.5 Il giro, se le proposte passano (per stimare, non per costruire)
+### 27.5 Il giro, se le proposte passano (⚠️ superato dal piano di §27.6)
 
 1. `obsoleto_dal` su `emittenti_fiscali`, col `COMMENT`; il controllo del gestore globale (D-T12-4 (2)).
 2. D-T12-0 (a): le undici FK, l'eccezione di `event_log`.
@@ -3991,3 +4010,359 @@ credito). Così il guard sta su poche tabelle, e nessun documento deve sapere se
 **Garanzie ritirate:** nessuna. Il ritiro aggiunge rifiuti e non ne toglie. D-T12-0 (a) **aggiunge** una garanzia («un
 emittente spento non è nominato da nessun documento»), D-U-14 toglie una colonna senza lettori (`pg_depend`,
 2026-11-28).
+
+### 27.6 Il piano del giro T12 (2026-11-29, dopo le decisioni; aspetta il via)
+
+**Fatti di struttura su cui poggia** (scratch, 2026-11-29):
+
+* le undici FK verso `soggetti_ruoli` hanno nomi propri (`fk_fatture_emittente`, `fk_vendite_contabili_emittente_sr`,
+  `fk_sistemazioni_emittente`, `fk_event_log_emittente`, `fk_commesse_emittente`, `fk_listini_emittente_soggetto_ruolo`,
+  `fk_registri_fatturazione_emitt`, `fk_fatturazione_lotti_emittente_sr`, `fk_fatture_arrotondamenti_scope_emittente`,
+  `fk_fondi_source_emittente`, `fk_categ_cli_listini_emittente`). Quattro sono in `dbops/fk_index_policy.csv`, che
+  lavora sul **nome**: la FK nuova riprende lo stesso nome, così la policy e i lettori dei nomi lato BE restano validi.
+  Su quattro c'è `ON UPDATE CASCADE`, e la FK nuova lo conserva tabella per tabella. Il padre nuovo,
+  `emittenti_fiscali(soggetto_ruolo_id)`, ha il vincolo unico `uq_emittenti_fiscali_ruolo`;
+* sullo scratch nessuna riga delle undici tabelle viola la FK nuova (fatto datato: è il controllo da rifare su dbdev
+  prima dell'apply, non la ragione della FK);
+* il **reso** ha `sorgente_tipo_id NOT NULL`: nasce sempre da un documento, quindi è una conseguenza (D-T12-2) e **non
+  prende il guard**. La **bolla** ha `sorgente_tipo_id` nullable: è la colonna di esenzione del guard generico
+  (D-T12-2a), come per le righe derivate degli articoli;
+* il **contratto** non ha un verbo di rinnovo (nessuna funzione `rinnov|proroga` in `vendite`). Un rinnovo è un
+  contratto nuovo, e lo ferma il guard sull'`INSERT`. L'allungamento di `valido_al` di un contratto emesso lo deve
+  fermare `trgfn_doc_testata_lock_fuori_bozza`: **da provare** nel pgTAP, non da dare per scontato (D-T12-2b);
+* il **cliente** nasce da `anagrafiche.fn_crea_cliente` e nomina il BA (`clienti.billing_account_id NOT NULL`):
+  l'emittente sta due passi sopra, BA → collegamento → azienda (D-T12-1b);
+* il guard a due passi esistente, `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` (giro del conto,
+  2026-11-29), ha il ponte scritto nel corpo. Quello del cliente è la **seconda occorrenza** dello stesso significato
+  («la riga nuova non nasce se il padre del suo ponte è ritirato»): si estrae un BB, e il guard del conto si ritira
+  nello stesso giro (regola del 2);
+* i lettori di `emittenti_fiscali_utilities.attivo` (`pg_depend`): il REQUIRE generato
+  `trg_emittenti_fiscali_utilities_a10_emittenti_fiscali_re_62dfda`, il default, il `NOT NULL`,
+  `chk_emittenti_fiscali_utilities_attivo`; nessuna funzione e nessuna vista (`fn_provisiona_dati_di_sviluppo` nomina
+  la tabella ma non la colonna). Tre pgTAP la scrivono o la leggono: `anagrafiche/test-fn-lookup-utilities-per-ba`
+  (riga 126), `vendite/test-numerazione-guard-coerenza-v1` (riga 120), `vendite/test-parametri-importo-utility-v1`
+  (riga 322);
+* a catalogo ci sono già `E_ATTIVO_BLOCK_SI_RITIRA` ed `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` (`CONFLITTO_STATO`). Nasce un
+  solo codice nuovo, quello del gestore globale.
+
+**I passi.** I numeri si prendono al via da `scripts/prossimo_changeset.py` (oggi il primo libero è `20261128-11`) e
+si occupano subito. Ordine dei file = ordine di esecuzione.
+
+* **Fase A — il pgTAP rosso, prima del codice**
+  * [x] A1 `db/pgtap/anagrafiche/test-emittente-ritirato-v1.sql`, costruito (fixture proprie, niente popolazione):
+    1. la colonna e il BLOCK: un'azienda con un ordine, spenta → `E_ATTIVO_BLOCK_SI_RITIRA`; vuota → si spegne;
+    2. le radici: con `obsoleto_dal` passato si rifiutano un collegamento di BA nuovo, il cambio d'azienda di un BA
+       verso di lei, un'utility nuova, un preventivo, un'offerta, un contratto, un ordine, un listino, una
+       categoria–listino, un magazzino, un cliente nuovo su un BA esistente → `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`;
+    3. le conseguenze: la bolla dell'ordine (con la sorgente) passa, la bolla libera no; il reso della bolla passa; la
+       fattura del periodo di un contratto in corso passa; la nota di credito passa; una riga esistente avanza di
+       stato;
+    4. il contratto emesso non allunga `valido_al` (D-T12-2b);
+    5. la data futura: fino al giorno prima tutto nasce; la riapertura (si toglie la data) riapre;
+    6. il gestore globale: l'azienda che lo ha non si ritira, neanche con una data futura (codice nuovo); il gestore
+       non si sposta su un'azienda ritirata;
+    7. D-T12-0: le undici FK puntano a `emittenti_fiscali` (per OID, `fn_pgtap_definizione_vincolo`); un'azienda con
+       sole contabili non si spegne; `event_log` non ferma lo spegnimento (eccezione);
+    8. D-U-14: `emittenti_fiscali_utilities` non ha `attivo`; lo spegnimento di un'azienda con utility risponde
+       `…_CHILDREN_EXIST` (senza ritiro) o `…_SI_RITIRA` (col ritiro).
+  * [x] A2 il test gira **rosso sui suoi motivi** sullo scratch (`scripts/prova_changeset.py --pgtap`, senza i changeSet).
+* **Fase B — la colonna e il catalogo** (`00_schema`, `70_dati_sistema` o `80_data` secondo dove stanno i due seed)
+  * [x] B1 `00_schema/anagrafiche/…-alter-emittenti-fiscali-add-obsoleto-dal`: `obsoleto_dal date NULL`, `COMMENT` al
+    presente.
+  * [x] B2 il codice `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` (`CONFLITTO_STATO`) nel CSV dei codici e il suo messaggio
+    («Prima di ritirare l'azienda, sposta il gestore globale su un'altra»), col campo sulla data; i CSV contati dopo
+    l'ultima modifica.
+  * [x] B3 la riga di `vendite.event_log.emittente_soggetto_ruolo_id` nel seed di
+    `dbops.automazione_attivo_eccezioni` (`20260925-49`, il CSV), motivo «registro append-only: storia, non un figlio
+    vivo».
+* **Fase C — D-T12-0, le FK** (`00_schema`, un file per schema: `vendite`, `pagamenti`, `anagrafiche`)
+  * [x] C1 per ogni tabella: `DROP CONSTRAINT` della FK verso `soggetti_ruoli`, `ADD CONSTRAINT` con lo **stesso
+    nome** verso `emittenti_fiscali(soggetto_ruolo_id)`, la stessa azione su `UPDATE`, `NOT VALID`, poi `VALIDATE` nello
+    stesso changeSet (le righe ci sono già; nessun seed le scrive dopo).
+  * [x] C2 per Tid, prima dell'apply su dbdev: la query di controllo delle righe orfane, tabella per tabella (nel
+    commento di testa del changeSet).
+  * [x] C3 i BLOCK e i REQUIRE nuovi li genera l'automazione ATTIVO (`ci_apply`, o la corsa notturna su dbdev): nessun
+    `CREATE TRIGGER` a mano (§11.5). La policy degli indici FK resta valida per nome; si verifica che le sette righe
+    senza voce non chiedano un indice nuovo (`apply_fk_index_policy`, `90_end`).
+* **Fase D — il BB a due passi e i guard del ritiro** (`20_code`)
+  * [x] D1 il BB `dbops.trgfn_child_requires_non_obsolete_via_ponte`: argomenti dal `CREATE TRIGGER` (colonna della
+    figlia; tabella ponte e la sua chiave; colonna del ponte verso il padre; padre e colonna referenziata; colonna della
+    data), stesso predicato (`script.fn_e_obsoleto`) e stesso codice del guard generico, `UPDATE` che conta solo il
+    cambio della colonna; argomenti sbagliati → `E_TRIGGER_ARGOMENTI_INVALIDI`. Il contesto dell'errore tiene le chiavi
+    del guard del conto (`parent_table`, `ref_col`, `ref_val`, `obsoleto_dal`, `campo`, il bersaglio sul padre) e
+    `legame_id` diventa `ponte_id`.
+  * [x] D2 il guard del conto si ritira: mandati SEPA e canali d'incasso rimontati sul BB (`DROP TRIGGER IF EXISTS` +
+    `CREATE TRIGGER` con lo stesso nome), `DROP FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato`.
+    `test-conto-bancario-ritirato-v1` deve restare verde, a parte l'eventuale chiave `legame_id` (da adeguare).
+  * [x] D3 il BB montato su `anagrafiche.clienti` (`billing_account_id` → `emittenti_fiscali_billing_account` →
+    `emittenti_fiscali.obsoleto_dal`).
+  * [x] D4 il guard generico `dbops.trgfn_child_requires_non_obsolete_parent` montato sulle radici, una riga
+    `CREATE TRIGGER` per relazione, un file per schema:
+    * `anagrafiche`: `emittenti_fiscali_billing_account`, `emittenti_fiscali_utilities`, `categorie_clienti_listini`
+      (colonna `emittente_soggetto_ruolo_id`, referenziata `soggetto_ruolo_id`);
+    * `vendite`: `preventivi`, `offerte_commerciali`, `contratti`, `ordini` (`emittente_fiscale_id`, referenziata
+      `id`); `listini` (`emittente_soggetto_ruolo_id`); `ddt` con l'esenzione `sorgente_tipo_id`;
+    * `magazzino`: `magazzini`.
+    Il gestore globale che si sposta su un'azienda ritirata lo ferma il guard sul collegamento (`UPDATE OF
+    emittente_soggetto_ruolo_id`).
+  * [x] D5 `anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore` su `emittenti_fiscali`, `BEFORE INSERT OR UPDATE
+    OF obsoleto_dal`: un'azienda col collegamento `is_default` non riceve una data di ritiro →
+    `E_EMITTENTE_RITIRO_GESTORE_GLOBALE`, bersaglio sulla data.
+  * [x] D6 il controllo dei verbi «per il nuovo» che scelgono un'azienda: `script.fn_get_ba_nuovo_emittente_sr_id`
+    (il BA nuovo nasce sull'azienda di chi agisce, poi sulla predefinita: su un'azienda ritirata lo ferma D4, e il
+    corpo non cambia; si legge e si scrive l'esito). `config.fn_imposta_emittente_attivo` invariato (D-T12-5).
+* **Fase E — D-U-14** (`20_code`, poi `00_schema`)
+  * [x] E1 un changeSet che fa una cosa sola: `DROP TRIGGER IF EXISTS` del REQUIRE generato su
+    `emittenti_fiscali_utilities` (§11.5; lo rimonta `ci_apply` senza la colonna).
+  * [x] E2 `ALTER TABLE … DROP CONSTRAINT chk_emittenti_fiscali_utilities_attivo, DROP COLUMN attivo`.
+  * [x] E3 i tre pgTAP che la nominano, adeguati (righe 126, 120, 322 citate sopra).
+* **Fase F — la prova sullo scratch** (`scripts/prova_changeset.py` con tutti i file, nell'ordine)
+  * [x] F1 il test nuovo: rosso senza, verde con.
+  * [x] F2 verdi senza e con, uguali: `test-conto-bancario-ritirato-v1`, `test-conti-bancari-forma-e-legami-v1`,
+    `pagamenti/test-enti-incasso-conto-incasso`, `pagamenti/test-enti-incasso-psp`, `test-fn-crea-emittente-fiscale-v1`,
+    `test-fn-utilities-emittente-v1`, `test-fn-lookup-utilities-per-ba`, `test-ba-cambio-emittente-storia-v1`,
+    `vendite/test-parametri-importo-utility-v1`, `vendite/test-numerazione-guard-coerenza-v1`,
+    `script/test-trgfn-default-emittente-fiscale-v1`, i presidi `dbops/test-bersaglio-guard-attivo-v1`,
+    `test-riferimenti-morti-v1`, `test-vw-bersagli-non-dichiarati`, `test-punti-canale-campo-v1`,
+    `test-vw-codici-errore-motivo-nominato`; più i test di DDT, ordini, contratti e clienti che
+    `grep -l` trova sulle tabelle montate in D4.
+  * [x] F3 i guardrail: forme dei changeSet, COMMENT al presente, `runOnChange`, DDL su trigger dell'automazione,
+    testo di catalogo dei pgTAP; `scripts/guide_coinvolte.py --base` sul diff.
+* **Fase G — la documentazione**
+  * [x] G1 guide: [emittenti-fiscali](../../guide/emittenti-fiscali.md) (§«Spegnere un emittente» diventa «spegnere o
+    ritirare»; il gestore globale; tolto il limite di §«Che cosa oggi non copre»; tabella dei codici),
+    [uso di obsoleto](../../guide/uso-di-obsoleto.md) (§«Dove è applicato»: l'emittente, le nove relazioni, il BB a due
+    passi al posto del guard del conto), [automazione-db](../../guide/automazione-db.md) (l'eccezione di `event_log`),
+    [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) (il guard dei mandati è il BB),
+    [generazione-cliente](../../guide/generazione-cliente.md) (il cliente nuovo su un'azienda ritirata),
+    [gestione-ddt](../../guide/gestione-ddt.md) e [gestione-ordini](../../guide/gestione-ordini.md) (il rifiuto),
+    la nota [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) (il gestore);
+    data di revisione su ognuna.
+  * [x] G2 pagine `manual/` del BB, del guard del gestore, di `emittenti_fiscali`, `emittenti_fiscali_utilities`, e
+    delle tabelle che prendono il guard.
+* **Fase H — Tid**
+  * [x] H1 apply su scratch e dbdev (prima, su dbdev, la query di C2), pgTAP del giro col runner: verdi (Tid, 2026-11-29).
+  * [x] H2 baseline B-7 (2026-11-29). Il confronto di Tid su dbdev: 213 codici, nessun accumulo, nessun ristretto, un
+    rientrato, `E_EMITTENTE_DEFAULT_SINGLETON` (era `PARAMETRO`), che non è di T12 ma di Q-BE-5 (§26.4.1). T12 non
+    tocca nessuna riga: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` resta nelle sue famiglie anche col BB a due passi, e i
+    due codici nuovi non hanno famiglie da presidiare. La riga rientrata si è tolta a mano, la sola (non
+    `--update`); il confronto sullo scratch: 212 codici, zero accumuli, zero ristretti, zero rientrati.
+  * [x] H3 doc auto-generata rigenerata (Tid, 2026-11-29).
+  * [x] H4 commit (2026-11-29).
+* **Fase I — la richiesta al team BE/FE** (si scrive in §27.7 col giro)
+  * [x] I1 il campo «Ritirato dal» nel drawer dell'emittente; il gestore globale che lo spegne col motivo.
+  * [x] I2 i picker dell'azienda «per il nuovo» (documenti d'origine, BA, utility) senza le ritirate
+    (`includi_obsoleti = false`); la scelta dell'azienda di lavoro invariata.
+  * [x] I3 i codici: `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` (nuovo), `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` sulle tabelle
+    di D3-D4, `E_ATTIVO_BLOCK_SI_RITIRA` sullo spegnimento; Q-DB-1 chiusa (il rimedio giusto nel drawer).
+  * [x] I4 **censisci i lettori** di `emittenti_fiscali_utilities.attivo` (proiezioni, liste, test) e della chiave
+    `legame_id` nel contesto del rifiuto del conto ritirato, che diventa `ponte_id`.
+  * [x] I5 le FK di D-T12-0 hanno lo stesso nome: si conferma che nessuna traduzione dipende dalla tabella puntata.
+
+**Garanzie ritirate:** «`emittenti_fiscali_utilities` ha una colonna `attivo`, sempre vera» (lettori DB: solo il
+REQUIRE generato e tre pgTAP; lato BE: I4). La chiave `legame_id` nel contesto del rifiuto del conto (I4). Nessun'altra:
+il resto del giro aggiunge rifiuti e una garanzia («un emittente spento non è nominato da nessun documento»).
+
+#### 27.6.1 Che cosa è scritto (2026-11-29: provato sullo scratch, applicato da Tid, pgTAP verdi, doc rigenerata)
+
+Le voci A-G e I sopra sono scritte e provate sullo scratch; l'apply, i pgTAP verdi col runner e la doc auto-generata
+sono di Tid (2026-11-29). I tre rossi «per costruzione» del test nuovo (4, 19, 24: i CSV) e i 10-11 del presidio del
+proprietario (da owner) sono verdi dopo l'apply. Committato (H4).
+
+| File | Che cosa |
+| --- | --- |
+| `00_schema/anagrafiche/20261128-11` | `emittenti_fiscali.obsoleto_dal date NULL`, `COMMENT` (B1) |
+| `00_schema/vendite/20261128-12`, `00_schema/pagamenti/20261128-13`, `00_schema/anagrafiche/20261128-14` | le undici FK verso `emittenti_fiscali(soggetto_ruolo_id)`, stessi nomi, `NOT VALID` + `VALIDATE`; nel commento di testa la query delle righe orfane per dbdev (C1, C2) |
+| `00_schema/anagrafiche/20261128-15` | il REQUIRE generato sull'utility, smontato per funzione e argomenti (E1) |
+| `00_schema/anagrafiche/20261128-16` | `emittenti_fiscali_utilities`: via `attivo` e il suo `CHECK`, senza `CASCADE` (E2) |
+| `20_code/dbops/20261128-17 … -19` | il BB a due passi: la grammatica `dbops.fn_trigger_ponte_argomenti`, la lettura `SECURITY DEFINER` `dbops.fn_trigger_padre_stato_via_ponte`, la funzione trigger `dbops.trgfn_child_requires_non_obsolete_via_ponte` (D1) |
+| `20_code/pagamenti/20261128-20`, `20_code/anagrafiche/20261128-21` | mandati e canali sul BB, stessi nomi; `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` ritirata (D2) |
+| `20_code/anagrafiche/20261128-22` | il BB sul cliente: BA → collegamento → azienda (D3) |
+| `20_code/anagrafiche/20261128-23`, `20_code/vendite/20261128-24`, `20_code/magazzino/20261128-25` | il guard generico sulle dieci radici; la bolla con l'esenzione `sorgente_tipo_id` (D4) |
+| `20_code/anagrafiche/20261128-26` | `anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore`, sull'azienda e sul collegamento (D5) |
+| `20_code/vendite/20261128-27` | `vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato`: la scadenza non si allunga (D-T12-2b, nato dalla prova: §27.6.2) |
+| CSV | `codici_errore` e `messaggi_errore`: `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` (id 1573) ed `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` (id 1574); `automazione_attivo_eccezioni`: `vendite.event_log` (B2, B3). Campi contati dopo l'ultima modifica, nessun id doppio |
+| pgTAP nuovo | `anagrafiche/test-emittente-ritirato-v1.sql`, plan 27 |
+| pgTAP adeguati | `anagrafiche/test-conto-bancario-ritirato-v1` (test 3: il BB), `dbops/test-guard-attivo-occhi-del-proprietario-v1` (plan 9 → 12: la TEMP dell'app e il presidio del proprietario per il BB), e i cinque che scrivevano o leggevano `attivo` dell'utility: `anagrafiche/test-fn-lookup-utilities-per-ba`, `vendite/test-numerazione-guard-coerenza-v1`, `vendite/test-parametri-importo-utility-v1` (test 18 riscritto), `config/test-stati-doc-fiscale-congela-fiscale`, `vendite/test-ricalcola-totali-fattura-arrotondamento`, `config/test-utilities-tipi-ruolo-guard-uscita-ef-v1`; un commento in `vendite/test-commesse-emittente-invariante-v1` |
+| guide e note | [emittenti-fiscali](../../guide/emittenti-fiscali.md), [uso di obsoleto](../../guide/uso-di-obsoleto.md), [automazione-db](../../guide/automazione-db.md), [gestione-conti-bancari](../../guide/gestione-conti-bancari.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md), [generazione-cliente](../../guide/generazione-cliente.md), [gestione-ddt](../../guide/gestione-ddt.md), [gestione-ordini](../../guide/gestione-ordini.md), [gestione-contratti](../../guide/gestione-contratti.md), la nota [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) |
+| pagine `manual/` | nuove: `dbops/trgfn_child_requires_non_obsolete_via_ponte`, `anagrafiche/trgfn_emittenti_fiscali_guard_ritiro_gestore`, `vendite/trgfn_contratti_guard_rinnovo_emittente_ritirato`; aggiornate: `anagrafiche/emittenti_fiscali`, `anagrafiche/emittenti_fiscali_utilities`, `anagrafiche/conti_bancari`, `dbops/trgfn_child_requires_non_obsolete_parent` |
+
+#### 27.6.2 Che cosa ha trovato la prova (2026-11-29, `scripts/prova_changeset.py`, scratch)
+
+* **Il test nuovo:** senza i changeSet 0 ok, interrotto (la colonna non c'è); con 24/27. I tre rossi sono **per
+  costruzione**: la prova non carica i CSV di `80_data`, e il 4 (l'eccezione di `event_log`), il 19 e il 24 (le
+  frasi dei due codici nuovi, che escono come `[MESSAGGIO NON DEFINITO: …]` col codice giusto) lo dicono. Verdi
+  dopo l'apply.
+* **Il 19 era un difetto vero**, e ha cambiato il giro: un contratto `ATTIVO` allungava `valido_al` senza che niente
+  lo fermasse. Il piano contava sul lucchetto della testata fuori bozza, che la scadenza non la blocca (accorciarla
+  deve restare possibile: cessazione e successione). D-T12-2b («non si rinnova») non era garantito: nasce
+  `20261128-27`, numero preso subito dopo il range.
+* **Il 25 aveva l'atteso sbagliato.** Con `obsoleto_dal` sull'azienda il BLOCK sceglie il codice guardando il
+  padre prima della figlia, e risponde sempre `E_ATTIVO_BLOCK_SI_RITIRA`: D-U-14 non porta mai a `…_CHILDREN_EXIST`
+  sull'emittente. Il §27.4 lo diceva già («con il ritiro dell'azienda il BLOCK risponde comunque `SI_RITIRA`»); il
+  test ora lo asserisce.
+* ⚠️ **Il censimento dei lettori di `attivo` dell'utility fatto su `pg_depend` era cieco** (2026-11-28 e §27.6):
+  le funzioni PL/pgSQL non registrano le colonne che leggono. Rifatto sui corpi (`prosrc`), nessuna funzione del
+  database la legge; ma due pgTAP la scrivevano, e un commento diceva il falso («`fn_ricalcola_totali_fattura`
+  filtra su `attivo`»). Li ha trovati la regressione, non il censimento. Lezione: il censimento di una colonna si
+  fa su `pg_depend` **e** sui corpi PL/pgSQL.
+* **La regressione:** 133 pgTAP (i 112 che scrivono direttamente le undici tabelle, quelli del piano, i presidi
+  trasversali), senza e con. 129 uguali; i due che scrivevano `attivo` dell'utility, corretti e riprovati (24 test
+  della seconda corsa, uguali); `dbops/test-automazione-attivo-senza-filtro-nome-v1` test 1 rosso **per
+  costruzione** («ogni FK verso un padre con `attivo` è legata»: le FK nuove si legano alla passata
+  dell'automazione, che la prova non esegue) — su dbdev resta rosso fino alla corsa notturna, in CI è verde perché
+  `ci_apply` gira; `vendite/test-commesse-emittente-invariante-v1` non lanciato dalla prova (comincia con un `DO`
+  fuori transazione): la sua azienda estranea è un emittente vero, la FK nuova la accetta.
+* **Il presidio del proprietario:** i test 10-11 sono rossi da owner per costruzione, come i fratelli 6-8 (la TEMP è
+  dell'owner, e la lettura la accetta): si vedono come app. Il 12 è verde.
+* **I guardrail** sui diciassette file: forme dei changeSet, COMMENT al presente, `runOnChange`, DDL sui trigger
+  dell'automazione, preCondition sul seed, GRANT ai batch, letterali SQL: puliti. pgTAP: preambolo e testo di
+  catalogo puliti.
+* Su dbdev, prima dell'apply, la query delle righe orfane (nel commento di `-12 … -14`): sullo scratch zero righe.
+
+* ⚠️ **Due rossi fuori dalla regressione, dalla baseline dello scratch** (Tid, 2026-11-29, dopo l'apply). Le
+  undici FK passate a `emittenti_fiscali` portano sull'emittente anche `vendite.registri_fatturazione`, e
+  l'azienda di `fn_crea_emittente_fiscale` nasce coi suoi registri: non si spegne più, si ritira.
+  `vendite/test-registri-per-emittente-v1` test 6 ora asserisce `E_ATTIVO_BLOCK_SI_RITIRA` (il ramo B resta
+  asserito da `script/test-fn-check-registro-disattivabile-v1` e `dbops/test-automazione-attivo-senza-filtro-nome-v1`).
+  `ui/test-fn-preset-di-base-v1` test 7 prova l'azienda **ritirata**, che applica ancora il suo preset (scelta di
+  Tid): «azienda spenta col suo preset» il modello non la raggiunge più per un'azienda vera, e il filtro su
+  `ef.attivo` di `ui.fn_preset_di_base` resta senza un test qui. Guida configurazione-liste aggiornata (il preset
+  dell'azienda ritirata vale). Verdi sullo scratch col runner.
+
+#### 27.6.3 Le guide (`scripts/guide_coinvolte.py` sui file del giro, 2026-11-29)
+
+Indietro e aggiornate nel giro: emittenti-fiscali, uso di obsoleto, automazione-db, gestione-conti-bancari,
+gestione-dei-pagamenti, generazione-cliente, gestione-ddt, gestione-ordini, gestione-contratti, la nota
+_emittente-del-billing-account. **Coerenti** le altre restituite (fatturazione, processi pgAgent, istanze utility,
+soggetti e ruoli, commesse, listini, numerazione, risorse umane, messaggi d'errore, parametri, permessi,
+multi-face, GUC, IVA, liste, storicizzazione, catasto, indirizzi, contatti, offerte, preventivi, pgTAP e le altre
+con un oggetto in comune): nominano le tabelle toccate per altro (le colonne, i documenti, il perimetro), e nessuna
+descrive la FK dell'azienda, `attivo` dell'utility o lo spegnimento dell'emittente. Le note `_chiave-unica-cliente`,
+`_guard-di-ruolo` e le altre di `anagrafiche`: coerenti. La doc `backend/` che nomina `attivo` dell'utility
+(`api_emittenti_fiscali.md`, `api_listini.md`) va al team BE/FE (§27.7, punto 4).
+
+⚠️ Fuori dal giro: nel working tree ci sono sette pgTAP modificati da un'altra sessione
+(`create-soggetto-bank-branches`, `test-fn-is-super-admin-operatore-only`, `test-fn-resolve-regression-operatore`,
+due di `offerte_commerciali`, `test-registro-forma-numero-immutabile-v1`): non sono di T12, e il commit del giro non
+li prende.
+
+### 27.7 La richiesta al team BE/FE (aperta il 2026-11-29: il DB è applicato)
+
+1. **Il ritiro dell'azienda nel drawer dell'emittente**: il campo «Ritirato dal» (`obsoleto_dal`, una data,
+   vuota = in uso), che si scrive e si toglie con il permesso con cui oggi si modifica l'emittente (l'app scrive
+   la tabella direttamente). Lo spegnimento di un'azienda in uso risponde `E_ATTIVO_BLOCK_SI_RITIRA`, col campo
+   sulla data: il drawer accende il campo «Ritirato dal», non «Attivo». Q-DB-1 di
+   brief-db-utility-gestite-dall-emittente è chiusa così.
+2. **I picker dell'azienda «per il nuovo»** (l'azienda di un documento d'origine, di un BA, di un'utility, la
+   «Rendi predefinita» del gestore globale) non propongono le aziende ritirate (`includi_obsoleti = false`, o il
+   filtro con la data operativa). La scelta dell'azienda di lavoro (`config.fn_imposta_emittente_attivo`) resta
+   invariata: serve a incassare e rettificare.
+3. **I codici**: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` (409) sulle tabelle radice (collegamento del BA, utility,
+   categoria–listino, cliente, preventivo, offerta, contratto, ordine, listino, magazzino, bolla senza origine), col
+   bersaglio sull'azienda e il campo della colonna dell'azienda; `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` (nuovo, 409,
+   campo `obsoleto_dal` sull'azienda o `emittente_soggetto_ruolo_id` sul collegamento);
+   `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` (nuovo, 409, campo `valido_al`). Le frasi stanno nel catalogo.
+4. **Censisci i lettori** di `anagrafiche.emittenti_fiscali_utilities.attivo` (la colonna non c'è più: proiezioni,
+   repository, serializer, liste, test; noti: `api_emittenti_fiscali.md`, `api_listini.md`), di chi conta su «lo
+   spegnimento di un'azienda in uso risponde `…_CHILDREN_ACTIVE` o `…_CHILDREN_EXIST`» (ora `…_SI_RITIRA`), e della
+   chiave `legame_id` nel contesto del rifiuto del conto ritirato su mandati e canali, che diventa `ponte_id`
+   (accanto a `ponte_tabella`).
+5. **Le undici FK** di D-T12-0 hanno lo stesso nome: si conferma che nessuna traduzione dei vincoli dipende dalla
+   tabella puntata (attesi: nessuna).
+
+Chi cambia per primo: il DB. Fino al giro BE/FE il ritiro si scrive solo da SQL.
+
+### 27.8 Il giro BE/FE di T12 e di §26.4.2 (2026-11-29: fatto, provato e committato su `dev/backend-tid`)
+
+> **Da:** team BE/FE (`dev/backend-tid`), col via di Tid (2026-11-29, «procedi come da proposta»). Indici dei building
+> block BE e FE letti per intero; `scripts/guide_coinvolte.py` sugli oggetti e poi sul diff.
+
+#### 27.8.1 Che cosa è scritto, richiesta per richiesta
+
+| Richiesta | Esito |
+| --- | --- |
+| §27.7 (1), il ritiro nel drawer | **Fatto.** `obsoleto_dal` nel contratto della PATCH (`EMITTENTE_UPDATE_ALLOWED`, data validata dal service: una data malformata è un 400 sul campo, `null` toglie il ritiro); `obsoleto_dal` e `ritirato` (`script.fn_e_obsoleto`, alla data operativa) in lista e dettaglio, come per il conto bancario. Nel drawer (`EmittenteFiscaleDrawer.vue`, solo in modifica) il campo «Ritirato dal» accanto ad «Attivo», col tag «Ritirata» e la frase di che cosa si ferma e che cosa continua. Lo spegnimento rifiutato (`E_ATTIVO_BLOCK_SI_RITIRA`, campo `obsoleto_dal`) accende in rosso il campo accanto all'interruttore: il gesto «porta lo sguardo al campo» dell'articolo (`portaAlRitiro`) qui non serve, e non se ne fa una seconda copia |
+| §27.7 (2), i picker «per il nuovo» | **Fatto, dove c'è una scelta.** Il lookup `GET /amm-software/lookup/emittenti-fiscali/` porta `obsoleto_dal` e `ritirato` per riga e **continua a elencare anche le ritirate**: lo legge `useEmittenteFiscaleField` per dare il nome all'azienda di lavoro (che resta sceglibile, D-T12-5) e lo leggono i filtri e l'assegnazione degli operatori, che sono conseguenze. L'unico picker che elenca aziende per una **radice** è quello della categoria–listino (`CategoriaClienteListinoDrawer.vue`): in creazione toglie le ritirate, in modifica il campo è fermo e resta intero. Documenti d'origine, magazzino e listino prendono l'azienda di lavoro dalla sessione (campo in sola lettura dal 2026-09-02): non c'è un picker da filtrare, e il rifiuto lo dà il DB. Il BA nuovo prende l'azienda da `script.fn_get_ba_nuovo_emittente_sr_id`, senza picker. Utility: `can_attivare` è falso sull'azienda ritirata oggi, e la scheda lo dice con un avviso. «Rendi predefinita»: spento col motivo quando l'azienda ha una data di ritiro, anche futura (nuovo nel riepilogo: `emittente_con_data_ritiro`; il predicato è quello del guard, `obsoleto_dal IS NOT NULL`, e il DB resta l'autorità) |
+| §27.7 (3), i codici | **Fatto.** `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` ed `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`: policy rigenerate (`genera_error_policies`, diff con i soli due codici; `--check` allineato) e ripiego senza segnaposto in `error_messages_fallback.py`. `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` ed `E_ATTIVO_BLOCK_SI_RITIRA` erano già registrati |
+| §27.7 (4), i lettori | **Censiti.** `emittenti_fiscali_utilities.attivo`: nessun lettore BE o FE della colonna. Restava una voce morta, la traduzione di `chk_emittenti_fiscali_utilities_attivo` nel service (tolta), due commenti e la doc `api_emittenti_fiscali.md` §6.0 (riscritti). `api_listini.md` nomina solo `listini_tipologie_utilities.attivo`, che non c'entra. Una PATCH con `attivo` resta un 400 del contratto (`test_attivo_rifiutato`, verde). `…_CHILDREN_ACTIVE`/`…_EXIST` sullo spegnimento dell'emittente: nessun lettore (gli altri lettori sono di magazzino, ubicazioni e lotti). `legame_id` nel contesto del rifiuto del conto: nessun lettore (le occorrenze del nome sono alias SQL dei test e un parametro della distinta) |
+| §27.7 (5), le FK con lo stesso nome | **Confermato:** nessuna traduzione dei vincoli dipende dalla tabella puntata |
+| §26.4.2 (1), Q-BE-2 | **Nessun codice**, come atteso. Il test `test_group_attivita_parametri_importo_db.py` non prende i due casi col NULL (la richiesta diceva «se serve»): resta coperto dal pgTAP `test-parametri-importo-utility-v1` (21-24) |
+| §26.4.2 (2), Q-BE-5 | **Fatto.** Tolte da `it.json` ed `en.json` le chiavi `amministrazione.emittenti_fiscali.ba_blocco.con_storia` e `.default_singleton`; nessun lettore di `reason_key` nel contesto di `E_BA_EMITTENTE_CON_STORIA`. `scripts/check_i18n_keys.py`: pulito (nessuna chiave emessa dal DB irrisolvibile, parità it/en) |
+
+File: `anagrafiche/db/emittenti_fiscali_repository.py`, `anagrafiche/services/emittenti_fiscali_service.py`,
+`anagrafiche/api/views_emittenti_fiscali.py` (schema OpenAPI della PATCH e del riepilogo),
+`amm_software/db/amm_software_repository.py`, `core/services/error_policies_generated.py`,
+`core/services/error_messages_fallback.py`; il test nuovo `anagrafiche/tests/db/test_emittente_ritiro_db.py`; FE
+`EmittenteFiscaleDrawer.vue`, `EmittenteFiscaleBillingAccountTab.vue`, `EmittenteFiscaleUtilitiesDrawer.vue`,
+`EmittenteFiscaleUtilitiesTab.vue`, `CategoriaClienteListinoDrawer.vue`, `stores/emittentiFiscaliBA.js`,
+`EmittentiFiscaliListView.vue`, i due `locales`; doc `backend/anagrafiche/manual/api_emittenti_fiscali.md`.
+
+#### 27.8.2 Le prove
+
+* `test_emittente_ritiro_db` (sul DB vero, mondo costruito: due aziende, il gestore globale spostato sulla seconda,
+  date dal DB): 7/7 — ritiro e riapertura (dettaglio, lista cercata per codice e lookup), ritiro programmato (non ritira oggi, spegne già
+  «Rendi predefinita»), `can_attivare` prima e dopo, data malformata, i due rifiuti del gestore globale (entrambi
+  `E_EMITTENTE_RITIRO_GESTORE_GLOBALE`), lo spegnimento di un'azienda in uso (`E_ATTIVO_BLOCK_SI_RITIRA`), il
+  riepilogo di un ruolo senza azienda (`None`, poi 404: la query del riepilogo ora parte dall'azienda e senza di lei
+  non torna righe, dove prima c'era un `assert`; rosso col codice di prima, provato in revisione).
+* I moduli di test dei file toccati e di chi li chiama (emittenti, lookup, riepilogo, catalogo errori): 239 verdi,
+  1 saltato già prima. mypy a cricchetto: nessun rilievo nuovo. Vitest dell'area `amministrazione`: 116/116, più
+  `core/i18n.spec.js`. Tre spec nuovi, scritti in revisione, ciascuno rosso con la sua rottura provata:
+  `CategoriaClienteListinoDrawer.spec.js` (la ritirata non si propone in creazione, resta in modifica),
+  `EmittenteFiscaleDrawer.spec.js` (`obsoleto_dal` nella PATCH come `'YYYY-MM-DD'`, `null` quando si toglie,
+  uguale se non si tocca, assente in creazione), `EmittenteFiscaleBillingAccountTab.spec.js` (con lo store vero:
+  «Rendi predefinita» spento col motivo da `emittente_con_data_ritiro`, senza il motivo sulla predefinita). eslint sui file FE: pulito. `ruff` (quello dell'ambiente del pre-commit) sui file Python: pulito.
+  In revisione: 1100 test di `anagrafiche`, `amm_software` e dei due moduli `core` vicini, verdi sul DB vero.
+* Guide (`guide_coinvolte.py` sul diff; l'elenco è largo perché policy, ripieghi e `locales` nominano centinaia di
+  oggetti): [emittenti-fiscali](../../guide/emittenti-fiscali.md) **indietro** su una riga («Rendi predefinita»
+  spento anche sull'azienda con la data di ritiro), aggiornata; sul resto **coerente** (che cosa si ferma, che cosa
+  continua, il gestore globale). [uso di obsoleto](../../guide/uso-di-obsoleto.md) **coerente**. Le altre restituite
+  nominano gli oggetti per altro (i codici del catalogo, le chiavi dei `locales`): **coerenti**.
+
+#### 27.8.3 Il collaudo a video (Tid)
+
+Sul backend di sviluppo serve prima il `kill -HUP` del master di gunicorn (niente autoreload).
+
+1. Amm. Software → Emittenti fiscali, un'azienda in uso: togliere «Attivo» e salvare → rifiutato, «Ritirato dal» in
+   rosso, il toast dice di ritirarla.
+2. Scrivere una data futura in «Ritirato dal» e salvare → nessun tag; «Vedi billing account»: «Rendi predefinita»
+   spento con la frase sotto.
+3. Data di oggi → tag «Ritirata»; «Gestisci utilities»: l'avviso, e nessuna utility attivabile; nuova
+   categoria–listino: l'azienda non è fra quelle proposte.
+4. Sull'azienda del gestore globale scrivere una data → rifiutato (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`), campo in
+   rosso.
+5. Togliere la data → l'azienda torna in uso.
+
+#### 27.8.4 Richiesta al prossimo giro DB: la colonna «Ritirato dal» nella lista degli emittenti (Tid, 2026-11-29: sì)
+
+> Era una proposta del team BE/FE; Tid l'ha accettata il 2026-11-29 («scrivilo nel brief per il prossimo giro del
+> db»). Chi cambia per primo: il DB (il seed), poi il BE/FE (ordinamento e cella).
+
+**Che cosa manca.** La lista degli emittenti (`ui.lista_definizione` 18, `anagrafiche.emittenti_fiscali`) mostra
+«Stato» (`attivo`, riga 264 di `80_data/sql/ui/lista_colonna.csv`), ma non il ritiro. Dal giro BE/FE di T12 la riga
+della lista porta già `obsoleto_dal` (`YYYY-MM-DD` o `null`) e `ritirato` (`script.fn_e_obsoleto`, alla data
+operativa): manca solo la colonna a catalogo.
+
+**Al team DB** (`80_data`, dal CSV, mai con un `UPDATE`: linee-guida-sql §11.2):
+
+1. Una riga nuova di `ui.lista_colonna` per la lista 18: `codice` `obsoleto_dal`, `campo_sorgente` `obsoleto_dal`,
+   `tipo_colonna` `informazione`, `tipo_dato` `date`, nel gruppo «Stato» (`gruppo_ordine` 3) subito dopo
+   «Stato» (`ordine_default` fra 50 e 60), `ordinabile` `t`, `filtrabile` `f`, `esportabile` `t`, chiave i18n
+   `amministrazione.emittenti_fiscali.col_obsoleto_dal`. Il vuoto è «mai ritirata», cioè una scadenza senza fine:
+   `vuoto_ordinato_come_massimo` `t` (la regola delle date di validità). Il formato della data, la priorità di ritiro
+   dinamico e se la colonna entra nel preset `emittenti_fiscali_default` li decide il team DB sulla forma delle
+   colonne-data delle altre liste.
+2. Il presidio delle intestazioni (`check_i18n_keys.py`, «tutte le intestazioni di colonna sono tradotte») chiederà
+   la chiave nei due `locales`: la mette il team BE/FE nello stesso giro di arrivo, ed è il motivo per cui il seed
+   va prima.
+3. Le guide: [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Spegnere un emittente, non cancellarlo» può
+   dire dove si vede il ritiro in lista; [configurazione-liste](../../guide/configurazione-liste.md) solo se la
+   colonna introduce una forma nuova (attesi: no).
+
+**Al team BE/FE, dopo il seed:** `obsoleto_dal` nella whitelist d'ordinamento della lista
+(`_EMITTENTI_ORDER_COLS` di `emittenti_fiscali_repository.py`), con il vuoto come massimo dichiarato dal catalogo
+(BB `applica_vuoti_come_massimo`, mai `COALESCE` in whitelist); la chiave i18n; lo slot della cella in
+`EmittentiFiscaliListView.vue` col tag «Ritirata» quando `ritirato` (la chiave `tag_ritirata` c'è già).
+
+**Garanzie ritirate:** nessuna (una colonna in più nel catalogo della lista).

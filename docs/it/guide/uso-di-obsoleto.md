@@ -9,6 +9,7 @@
 > * [dbops.fn_get_lookup_codici](/dbzero/dbops/funzioni/fn_get_lookup_codici) — il lookup generico, con l'asse `obsoleto_dal` (`p_includi_obsoleti`)
 > * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — il guard che rifiuta le nuove istanze su una voce in pensione
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — il gemello sull'altro asse (`attivo`)
+> * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — il guard a due passi: il padre sta dietro un ponte
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — il predicato unico: «ritirato alla data operativa»
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — la check delle righe di documento, con il motivo `E_ARTICOLO_OBSOLETO`
 > * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi) — il picker degli articoli di riga, che legge la stessa check
@@ -19,11 +20,13 @@
 > * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) · [pratiche.flussi](/dbzero/pratiche/tabelle/flussi) — le tabelle figlie protette
 > * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — il secondo caso: l'articolo ritirato
 > * [anagrafiche.conti_bancari](/dbzero/anagrafiche/tabelle/conti_bancari) — il terzo caso: il conto che la banca ha chiuso
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — il quarto caso: l'azienda che ha lavorato e smette
 >
 > **Vedi anche** — guide correlate:
 >
 > * [Configurazione delle pratiche](/guide/gestione-pratiche-configurazione) — il catalogo su cui il pattern è nato
 > * [Gestione dei conti bancari](/guide/gestione-conti-bancari) — il conto chiuso si ritira, coi legami, i mandati e i canali
+> * [Gli Emittenti Fiscali](/guide/emittenti-fiscali) — l'azienda si ritira: che cosa si ferma, che cosa continua
 > * [Presidi e registri del debito](/guide/presidi-e-registri-del-debito) — gli altri ritiri che usano questo stesso asse
 > * [Linee guida SQL](/linee-guida-sql) — le regole generali su catalogo e istanze
 
@@ -249,7 +252,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 
 ## Dove è applicato
 
-**La colonna** è su tredici tabelle, in sei schemi:
+**La colonna** è su quattordici tabelle, in sei schemi:
 
 | Schema      | Cataloghi con `obsoleto_dal`                                                           |
 | ----------- | -------------------------------------------------------------------------------------- |
@@ -258,9 +261,9 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita` |
 | `dbops`     | `processi`, `presidi`                                                                  |
 | `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`                             |
-| `anagrafiche` | `conti_bancari`: non un catalogo ma un'entità, il conto che la banca ha chiuso        |
+| `anagrafiche` | `conti_bancari`, `emittenti_fiscali`: non cataloghi ma entità, il conto che la banca ha chiuso e l'azienda che smette |
 
-**Il guard generico** è agganciato su sei relazioni:
+**Il guard generico** è agganciato su sedici relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -270,12 +273,25 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `vendite.listini_kit`       | `articolo_padre_id`   | `catalogo.articoli`         | —                                      |
 | `anagrafiche.soggetti_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
 | `anagrafiche.soggetti_ruoli_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
+| `anagrafiche.emittenti_fiscali_billing_account`, `emittenti_fiscali_utilities`, `categorie_clienti_listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
+| `vendite.preventivi`, `offerte_commerciali`, `contratti`, `ordini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
+| `vendite.listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
+| `vendite.ddt` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | `sorgente_tipo_id`: la bolla derivata da un documento |
+| `magazzino.magazzini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
 
-**Il guard a due passi** serve le righe che nominano il padre attraverso un legame: il mandato SEPA e il canale
-d'incasso poggiano sul legame del ruolo, e il conto sta un passo sopra. Lo fa
-[`anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato`](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato),
-su `pagamenti.sepa_mandati` e `pagamenti.enti_incasso`, con lo stesso predicato e lo stesso codice
-(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). La vista delle candidate
+**Il guard a due passi** serve le righe che nominano il padre attraverso un **ponte**:
+[`dbops.trgfn_child_requires_non_obsolete_via_ponte`](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte),
+con lo stesso predicato e lo stesso codice (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), e il padre letto fuori dalla row
+security. Gli argomenti del montaggio dicono la colonna della figlia, il ponte (tabella, chiave unica, colonna verso
+il padre) e il padre con la sua data; la grammatica è
+[`dbops.fn_trigger_ponte_argomenti`](/dbzero/dbops/funzioni/fn_trigger_ponte_argomenti). Tre montaggi:
+
+| Figlio | Ponte | Padre |
+| --- | --- | --- |
+| `pagamenti.sepa_mandati` (`soggetto_ruolo_conto_id`) | il legame del ruolo, `soggetti_ruoli_conti_bancari` | `anagrafiche.conti_bancari` |
+| `pagamenti.enti_incasso` (`soggetto_ruolo_conto_bancario_id`) | il legame del ruolo, `soggetti_ruoli_conti_bancari` | `anagrafiche.conti_bancari` |
+| `anagrafiche.clienti` (`billing_account_id`) | il collegamento del billing account, `emittenti_fiscali_billing_account` | `anagrafiche.emittenti_fiscali` |
+ La vista delle candidate
 ([`anagrafiche.vw_conti_bancari_per_ruolo`](/dbzero/anagrafiche/views/vw_conti_bancari_per_ruolo)) non propone il
 conto ritirato: è la sua «tendina» lato database.
 

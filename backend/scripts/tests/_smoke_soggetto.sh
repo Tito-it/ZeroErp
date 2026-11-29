@@ -121,43 +121,57 @@ smoke_soggetto_privato() {
         return 0
     fi
 
-    # Data di nascita dal timestamp (anno 1950-2049, giorno 01-28): un CF
-    # diverso a ogni giro.
+    # Data di nascita: un giorno fra il 1950 e il 2049, dal timestamp PIU'
+    # `$RANDOM`, e su un CF gia' preso si riprova con un altro giorno.
+    # ⛔ Fino al 2026-11-29 era anno = TS%100, mese = TS/100%12, giorno =
+    #    TS/1200%28: 86400 e' multiplo di 100 e di 1200, quindi lo smoke
+    #    notturno, che parte ogni notte alla stessa ora, aveva anno e mese FISSI
+    #    e 7 giorni in tutto. I soggetti degli smoke restano nel DB: dopo una
+    #    settimana il CF era quasi sempre gia' preso (`E_ADMIN_CF_DUPLICATO`),
+    #    e il giro rosso non diceva niente del test.
+    # ⭐ Il ritentativo e' il contratto del BB («un soggetto NUOVO»): con i
+    #    soggetti che si accumulano una collisione resta possibile, e non e' un
+    #    fallimento dello smoke che lo chiede.
     SMOKE_TS=$(date +%s)
-    SMOKE_BDATE="$((1950 + SMOKE_TS % 100))-$(printf '%02d' $((SMOKE_TS / 100 % 12 + 1)))-$(printf '%02d' $((SMOKE_TS / 1200 % 28 + 1)))"
-    SOGG_CF=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-        -d "{\"cognome\":\"SmokeTest\",\"nome\":\"${nome}\",\"data_nascita\":\"${SMOKE_BDATE}\",\"sesso\":\"M\",\"comune_nascita_id\":${COMUNE_NASCITA_ID}}" \
-        "${BASE_URL}/api/v1/anagrafiche/soggetti/genera-cf/" 2>/dev/null \
-        | _smoke_sogg_json "data.codice_fiscale")
-    if [[ -z "$SOGG_CF" ]]; then
-        echo "  [_smoke_soggetto] generazione del codice fiscale fallita" >&2
-        return 0
-    fi
-
-    local tmp
+    local tmp tentativo
     tmp=$(mktemp)
-    curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" \
-        -H "Content-Type: application/json" \
-        -d "{
-            \"tipo_soggetto_dettaglio_id\": ${TIPO_PRIVATO_ID},
-            \"cognome\": \"SmokeTest\",
-            \"nome\": \"${nome}${SMOKE_TS}\",
-            \"codice_fiscale\": \"${SOGG_CF}\",
-            \"sesso\": \"M\",
-            \"contatto\": {\"tipo_contatto_id\": ${TIPO_CONTATTO_ID},
-                \"nominativo\": \"SmokeTest ${nome}\",
-                \"email\": \"smoke${SMOKE_TS}${nome,,}@test.it\",
-                \"telefono\": \"0123456789\"
-            },
-            \"indirizzi\": [
-                {\"tipo_indirizzo_codice_interno\": \"RES\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}},
-                {\"tipo_indirizzo_codice_interno\": \"DOMFISC\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}}
-            ],
-            \"auto_clone\": true
-        }" \
-        "${BASE_URL}/api/v1/anagrafiche/soggetti/" > "$tmp" 2>/dev/null
-    SOGG_LAST_STATUS=$(tail -1 "$tmp")
-    SOGG_LAST_BODY=$(sed '$d' "$tmp")
+    for tentativo in 1 2 3 4 5; do
+        SMOKE_BDATE=$(date -d "1950-01-01 + $(( (SMOKE_TS + RANDOM * 32768 + RANDOM) % 36500 )) days" +%F)
+        SOGG_CF=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d "{\"cognome\":\"SmokeTest\",\"nome\":\"${nome}\",\"data_nascita\":\"${SMOKE_BDATE}\",\"sesso\":\"M\",\"comune_nascita_id\":${COMUNE_NASCITA_ID}}" \
+            "${BASE_URL}/api/v1/anagrafiche/soggetti/genera-cf/" 2>/dev/null \
+            | _smoke_sogg_json "data.codice_fiscale")
+        if [[ -z "$SOGG_CF" ]]; then
+            echo "  [_smoke_soggetto] generazione del codice fiscale fallita" >&2
+            rm -f "$tmp"
+            return 0
+        fi
+
+        curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{
+                \"tipo_soggetto_dettaglio_id\": ${TIPO_PRIVATO_ID},
+                \"cognome\": \"SmokeTest\",
+                \"nome\": \"${nome}${SMOKE_TS}\",
+                \"codice_fiscale\": \"${SOGG_CF}\",
+                \"sesso\": \"M\",
+                \"contatto\": {\"tipo_contatto_id\": ${TIPO_CONTATTO_ID},
+                    \"nominativo\": \"SmokeTest ${nome}\",
+                    \"email\": \"smoke${SMOKE_TS}${nome,,}@test.it\",
+                    \"telefono\": \"0123456789\"
+                },
+                \"indirizzi\": [
+                    {\"tipo_indirizzo_codice_interno\": \"RES\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}},
+                    {\"tipo_indirizzo_codice_interno\": \"DOMFISC\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}}
+                ],
+                \"auto_clone\": true
+            }" \
+            "${BASE_URL}/api/v1/anagrafiche/soggetti/" > "$tmp" 2>/dev/null
+        SOGG_LAST_STATUS=$(tail -1 "$tmp")
+        SOGG_LAST_BODY=$(sed '$d' "$tmp")
+        [[ "$SOGG_LAST_STATUS" == "409" && "$SOGG_LAST_BODY" == *E_ADMIN_CF_DUPLICATO* ]] || break
+        echo "  [_smoke_soggetto] CF ${SOGG_CF} gia' preso (tentativo ${tentativo}/5): si riprova con un'altra data" >&2
+    done
     rm -f "$tmp"
     if [[ "$SOGG_LAST_STATUS" == "200" ]]; then
         # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria

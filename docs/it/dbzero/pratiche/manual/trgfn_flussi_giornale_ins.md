@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_flussi_giornale_ins`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,9 @@ Scatta `AFTER INSERT` su `pratiche.flussi` e scrive una riga di `pratiche.giorna
 del flusso e per il flusso stesso, con origine `SISTEMA`. Il dettaglio porta il template da cui il
 flusso nasce, lo stato iniziale e la sequenza.
 
-La transazione è quella del flusso; se il flusso non la porta, quella della sessione.
+La transazione della riga la assegna [il trigger di `tx_id` del
+giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed), come a ogni riga: è quella in cui il flusso nasce,
+e la funzione non ne passa una sua.
 
 ---
 

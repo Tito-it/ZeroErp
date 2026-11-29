@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RIGA DELL'UTILITY GESTITA PERDE attivo (1/2): si smonta il REQUIRE generato
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-U-14 (a) (Tid, 2026-11-29), §27.6 E1;
+#   brief-db-utility-gestite-dall-emittente §12.1.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il REQUIRE che l'automazione ATTIVO genera su
+#   anagrafiche.emittenti_fiscali_utilities -> emittenti_fiscali e'
+#   «AFTER INSERT OR UPDATE OF attivo, emittente_soggetto_ruolo_id»: dipende
+#   dalla colonna attivo della figlia, e 20261128-16 non la toglie finche' il
+#   trigger c'e'. Si smonta qui; lo rimonta l'automazione alla sua passata,
+#   senza la colonna (solo «UPDATE OF emittente_soggetto_ruolo_id»).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · un changeSet che fa una cosa sola (linee-guida-sql §11.5): su un database
+#     ricostruito da zero il trigger non c'e' ancora (nasce a ci_apply) e il
+#     blocco non fa niente;
+#   · il trigger si riconosce per FUNZIONE e ARGOMENTI, non per nome: il nome
+#     generato porta un hash (linee-guida-trigger, «63 caratteri»). Argomenti
+#     nella grammatica di dbops.fn_trigger_attivo_argomenti: padre
+#     anagrafiche.emittenti_fiscali, stato attivo, fk emittente_soggetto_ruolo_id;
+#   · fra il changeSet e la passata dell'automazione la riga dell'utility non ha
+#     REQUIRE: su un'azienda spenta non nasce comunque niente, perche' un'azienda
+#     spenta e' vuota (il BLOCK conta ogni sua figlia) e la nascita dell'utility
+#     la ferma anche il guard del ritiro (20261128-23).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261128-15-drop-trigger-efu-require-attivo-mctit.yaml
+
+  - changeSet:
+      id: 20261128-15-drop-trigger-efu-require-attivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Smonta il REQUIRE generato su anagrafiche.emittenti_fiscali_utilities verso emittenti_fiscali,
+        riconosciuto per funzione e argomenti: dipende dalla colonna attivo, che 20261128-16 toglie. Lo rimonta
+        l'automazione ATTIVO. brief-db-revisione-anagrafiche §27.6 E1 (D-U-14 a).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali_utilities
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $drop$
+              DECLARE
+                  v_tg record;
+              BEGIN
+                  FOR v_tg IN
+                      SELECT t.tgname
+                        FROM pg_catalog.pg_trigger t
+                        CROSS JOIN LATERAL dbops.fn_trigger_attivo_argomenti(
+                                 'trgfn_child_requires_active_parent',
+                                 dbops.fn_trigger_argomenti(t.tgargs)) a
+                       WHERE t.tgrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                         AND t.tgfoid  = 'dbops.trgfn_child_requires_active_parent'::regproc
+                         AND a.valido
+                         AND a.padre_schema  = 'anagrafiche'
+                         AND a.padre_tabella = 'emittenti_fiscali'
+                         AND a.fk_col        = 'emittente_soggetto_ruolo_id'
+                  LOOP
+                      EXECUTE format('DROP TRIGGER IF EXISTS %I ON anagrafiche.emittenti_fiscali_utilities',
+                                     v_tg.tgname);
+                  END LOOP;
+              END
+              $drop$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Niente da ricreare a mano: il REQUIRE lo genera l'automazione ATTIVO.
+              SELECT 1;

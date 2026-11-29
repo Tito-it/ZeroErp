@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MAGAZZINO NUOVO NON NASCE SU UN'AZIENDA RITIRATA
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-1, -2 (Tid, 2026-11-29), §27.6 D4.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Dalla data di ritiro non nasce niente di nuovo (D-T12-1): un magazzino nuovo
+#   e' una radice. Movimenti, inventari, rettifiche e lotti di magazzino stanno
+#   sotto un magazzino che esiste: sono conseguenze, e passano (D-T12-2).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · il guard generico del ritiro (dbops.trgfn_child_requires_non_obsolete_parent,
+#     guida «uso di obsoleto», passo 3), una riga CREATE TRIGGER per relazione:
+#     padre anagrafiche.emittenti_fiscali, colonna obsoleto_dal;
+#   · AFTER INSERT OR UPDATE OF <colonna dell'azienda>: la riga che esiste
+#     avanza (stato, date, righe) anche dopo il ritiro; conta la nascita e il
+#     cambio d'azienda. Il guard confronta OLD e NEW, e nessun trigger BEFORE di
+#     queste tabelle scrive la colonna dell'azienda dopo il default di nascita
+#     (che gira BEFORE: il guard AFTER vede il valore risolto);
+#   · il padre lo legge dbops.fn_trigger_padre_stato, fuori dalla row security;
+#   · rifiuto: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, col bersaglio sull'azienda.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261128-25-create-trigger-magazzini-emittente-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-25-create-trigger-magazzini-emittente-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del ritiro dell'azienda montato su magazzino: magazzini. brief-db-revisione-anagrafiche §27.6 D4.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- magazzino.magazzini.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_magazzini_a10_emittente_non_ritirato_ins_upd
+                ON magazzino.magazzini;
+              CREATE TRIGGER trg_magazzini_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON magazzino.magazzini
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_magazzini_a10_emittente_non_ritirato_ins_upd
+                ON magazzino.magazzini
+                IS 'Guard OBSOLETO: un magazzino nuovo non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il magazzino che esiste resta: la merce rientra dai resi e si inventaria.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_magazzini_a10_emittente_non_ritirato_ins_upd ON magazzino.magazzini;

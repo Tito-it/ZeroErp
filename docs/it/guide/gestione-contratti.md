@@ -1,6 +1,6 @@
 # Guida — Gestione Contratti vendita
 
-> **Ultimo aggiornamento**: 11 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -710,6 +710,8 @@ Codici sollevati dal dominio contratti (registrati in `config.messaggi_errore`):
 | `E_DELETE_DOC_NON_BOZZA` | 993 | 409 | Eliminazione di un contratto uscito dalla bozza: si annulla o si cessa |
 | `E_DELETE_DOC_CON_RIGHE` | 1451 | 409 | Eliminazione di una bozza con righe attive: si tolgono le righe o si annulla |
 | `E_DELETE_CONTRATTO_CON_SUCCESSIVI` | 1452 | 409 | Eliminazione di un contratto che è il precedente di altri contratti |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 500 | 409 | Un contratto nuovo (anche il rinnovo) per un'azienda ritirata ([Gli Emittenti Fiscali](/guide/emittenti-fiscali)) |
+| `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` | 1574 | 409 | La scadenza di un contratto di un'azienda ritirata allungata o tolta: il contratto in corso arriva alla sua scadenza; accorciarla (cessazione) passa |
 | `E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO`          | 450 | 422  | AGGIUNTA su articolo già presente nel listino fissato — usare OVERRIDE                                                   |
 | `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE`       | 451 | 422  | Attivazione contratto senza listino e senza almeno una riga AGGIUNTA con prezzo valorizzato                              |
 | `E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE`  | 452 | 422  | ⛔ Ritirato il 2026-10-10: il pricing di un contratto fuori bozza lo ferma `E_DOC_CONDIZIONI_FUORI_BOZZA` (§6.1)         |

@@ -1,0 +1,801 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GIORNALE PRATICHE: IL tx_id LO ASSEGNA UNA VIA SOLA, IL TRIGGER DEL GIORNALE
+#   Brief: brief-db-pratiche-giornale-tx-id-senza-ripiego §6, D-1 strada B (Tid, 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   pratiche.giornale ha il suo trigger trg_giornale_gen_tx_id_ins_upd
+#   (dbops.trgfn_tx_id_managed): con tx_id NULL assegna l'id di sessione
+#   REGISTRATO in dbops.transaction_ids, col controllo W_TXID_NOT_REGISTERED e
+#   l'interruttore di bypass; con tx_id valorizzato esce subito e lo tiene.
+#   Le dodici funzioni qui sotto passavano un tx_id loro, e quindi lo scavalcavano:
+#   · le due delle sospensioni COALESCE(NEW.tx_id, gen_random_uuid()): un id
+#     inventato, fuori registro, che il trigger accetta senza guardarlo;
+#   · nove coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id()), una
+#     NEW.tx_id nudo, fn_log_evento_dominio la funzione diretta: l'id di sessione
+#     senza il controllo sul registro.
+#   E il NEW.tx_id della riga sorgente non e' la transazione dell'evento: su un
+#   UPDATE la riga porta il tx_id di chi l'ha scritta prima (il trigger della
+#   sorgente esce subito, perche' e' gia' valorizzato), quindi STATO_CAMBIATO,
+#   ASSEGNAZIONE_CAMBIATA, PRIORITA_CAMBIATA, FLUSSO_*_CAMBIATO e
+#   SOSPENSIONE_CHIUSA correlavano alla transazione che aveva creato la riga.
+#   Senza tx_id nell'INSERT, ogni riga del giornale prende l'id della
+#   transazione in cui l'evento accade, dalla stessa regola di tutte le tabelle.
+#   Le due funzioni degli allegati erano gia' cosi': non si toccano.
+#
+#   Il motivo del ripiego (20260304-19: «resilienza quando il trigger standard
+#   non e' ancora applicato») non regge sul modello: il trigger del giornale nasce
+#   da ci_apply, ma nella prima passata nessun changeSet scrive pratiche,
+#   flussi, note, sospensioni o allegati, quindi nessuna riga di giornale nasce
+#   prima di lui.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · i corpi sono quelli vivi (pg_get_functiondef su dbdev, 2026-11-29), con
+#     una sola differenza: tx_id esce dalla lista colonne e dalla VALUES, e una
+#     riga di commento lo dice sopra l'INSERT. fn_log_evento_dominio aggiorna
+#     anche la riga «Regole» del suo commento iniziale;
+#   · %TYPE (linee-guida-sql §5g): pg_get_functiondef li scioglie, e la testata
+#     di fn_log_evento_dominio si ri-ancora qui — parametri, RETURNS e DECLARE su
+#     pratiche.giornale. Resta text p_tipo_evento, con la ragione sulla riga:
+#     giornale.azione e' varchar(50), e ancorarla cambierebbe la firma (§5f).
+#     I tipi risolti sono gli stessi (bigint, bigint, text, jsonb → bigint):
+#     una sola funzione per nome. Le funzioni trigger non hanno parametri, e
+#     l'unica variabile (trgfn_note_flussi_giornale) e' gia' ancorata;
+#   · SECURITY INVOKER esplicito sulle dodici: e' il default, pg_get_functiondef
+#     non lo rende, e l'attributo vivo resta quello;
+#   · CREATE OR REPLACE con la stessa firma: proprietario, privilegi e COMMENT
+#     restano. Attributi vivi delle dodici (letti da pg_proc): SECURITY
+#     INVOKER, VOLATILE, PARALLEL UNSAFE, COST 100, nessun SET; il CREATE OR
+#     REPLACE non ne dichiara altri, e sono gli stessi;
+#   · i trigger non si rimontano: cambia solo il corpo delle funzioni;
+#   · il rollback rimette i dodici corpi vivi, tali e quali.
+#
+# ── 🧪 PROVA ────────────────────────────────────────────────────────
+#   db/pgtap/pratiche/test-giornale-tx-id-via-unica.sql: l'evento in una
+#   transazione diversa da quella della riga sorgente porta il tx_id della sua;
+#   la sospensione con un tx_id fuori registro non lo passa al giornale; ogni
+#   riga del giornale di prova ha un tx_id del registro; nessuna funzione che
+#   scrive nel giornale nomina tx_id nella lista colonne del suo INSERT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261128-28-update-trgfn-giornale-tx-id-via-unica-mctit.yaml
+
+  - changeSet:
+      id: 20261128-28-update-trgfn-giornale-tx-id-via-unica
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le dodici funzioni che scrivono in pratiche.giornale passando un tx_id loro lo lasciano
+        assegnare a dbops.trgfn_tx_id_managed sul giornale. brief-db-pratiche-giornale-tx-id-senza-ripiego
+        §6 D-1 B.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ---- pratiche.trgfn_pratiche_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'PRATICA_CREATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'tipo_prestazione_id', NEW.tipo_prestazione_id,
+                    'stato_id', NEW.stato_id,
+                    'priorita_id', NEW.priorita_id,
+                    'soggetto_id', NEW.soggetto_id,
+                    'canale_origine_id', NEW.canale_origine_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_stato
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'STATO_CAMBIATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'stato_precedente_id', OLD.stato_id,
+                    'stato_nuovo_id', NEW.stato_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_assegnazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_assegnazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'ASSEGNAZIONE_CAMBIATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'risorsa_umana_precedente_id', OLD.risorsa_umana_id,
+                    'risorsa_umana_nuova_id', NEW.risorsa_umana_id,
+                    'unita_organizzativa_precedente_id', OLD.unita_organizzativa_id,
+                    'unita_organizzativa_nuova_id', NEW.unita_organizzativa_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_priorita
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_priorita()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'PRIORITA_CAMBIATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'priorita_precedente_id', OLD.priorita_id,
+                    'priorita_nuova_id', NEW.priorita_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_CREATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'template_flusso_id', NEW.template_flusso_id,
+                    'stato_id', NEW.stato_id,
+                    'sequenza', NEW.sequenza
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_stato
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_STATO_CAMBIATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'stato_precedente_id', OLD.stato_id,
+                    'stato_nuovo_id', NEW.stato_id,
+                    'esito', NEW.esito
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_assegnazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_assegnazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo:
+              --   Registra FLUSSO_ASSEGNAZIONE_CAMBIATA nel giornale.
+              --   Trigger AFTER UPDATE OF risorsa_umana_id, unita_organizzativa_id
+              --   su pratiche.flussi (mirror del livello pratica).
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_ASSEGNAZIONE_CAMBIATA',
+                  'UTENTE',
+                  jsonb_build_object(
+                    'risorsa_umana_precedente_id', OLD.risorsa_umana_id,
+                    'risorsa_umana_nuova_id', NEW.risorsa_umana_id,
+                    'unita_organizzativa_precedente_id', OLD.unita_organizzativa_id,
+                    'unita_organizzativa_nuova_id', NEW.unita_organizzativa_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_note_pratiche_giornale
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_note_pratiche_giornale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  NEW.pratica_id,
+                  NULL,
+                  'NOTA_AGGIUNTA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'nota_id', NEW.id,
+                    'tipo_nota_id', NEW.tipo_nota_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_note_flussi_giornale
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_note_flussi_giornale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_pratica_id pratiche.pratiche.id%TYPE;
+              BEGIN
+                SELECT f.pratica_id INTO v_pratica_id
+                  FROM pratiche.flussi f
+                 WHERE f.id = NEW.flusso_id;
+
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  v_pratica_id,
+                  NEW.flusso_id,
+                  'NOTA_AGGIUNTA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'nota_id', NEW.id,
+                    'tipo_nota_id', NEW.tipo_nota_id
+                  )
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_sospensioni_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: registra SOSPENSIONE_REGISTRATA nel giornale con motivo e date.
+              BEGIN
+                  -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                  INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio)
+                  VALUES (
+                      NEW.pratica_id,
+                      NEW.flusso_id,
+                      'SOSPENSIONE_REGISTRATA',
+                      'SISTEMA',
+                      jsonb_build_object(
+                          'sospensione_id', NEW.id,
+                          'motivo', NEW.motivo,
+                          'data_inizio', NEW.data_inizio,
+                          'data_riattivazione_prevista', NEW.data_riattivazione_prevista,
+                          'livello', CASE WHEN NEW.flusso_id IS NULL THEN 'PRATICA' ELSE 'FLUSSO' END
+                      )
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_sospensioni_giornale_riattivazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_giornale_riattivazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: registra SOSPENSIONE_CHIUSA nel giornale con data_fine.
+              BEGIN
+                  -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                  INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio)
+                  VALUES (
+                      NEW.pratica_id,
+                      NEW.flusso_id,
+                      'SOSPENSIONE_CHIUSA',
+                      'SISTEMA',
+                      jsonb_build_object(
+                          'sospensione_id', NEW.id,
+                          'data_inizio', NEW.data_inizio,
+                          'data_fine', NEW.data_fine,
+                          'motivo', NEW.motivo,
+                          'livello', CASE WHEN NEW.flusso_id IS NULL THEN 'PRATICA' ELSE 'FLUSSO' END
+                      )
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.fn_log_evento_dominio
+              CREATE OR REPLACE FUNCTION pratiche.fn_log_evento_dominio(
+                  p_pratica_id  pratiche.giornale.pratica_id%TYPE,
+                  p_flusso_id   pratiche.giornale.flusso_id%TYPE,
+                  -- text e non pratiche.giornale.azione%TYPE: la colonna e' varchar(50), e
+                  -- ancorarla cambierebbe la firma (una seconda funzione accanto a questa)
+                  p_tipo_evento text,
+                  p_meta        pratiche.giornale.dettaglio%TYPE DEFAULT '{}'::jsonb
+              )
+               RETURNS pratiche.giornale.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo:
+              --   Canale controllato per registrare un evento di dominio
+              --   (DOMINIO_*) sul giornale pratiche append-only. Usato dagli
+              --   handler applicativi (es. vendita.push_preventivo) per
+              --   tracciare DOMINIO_COMMESSA_CREATA / DOMINIO_PREVENTIVO_EVASO.
+              -- Regole:
+              --   - mappa p_tipo_evento -> azione, p_meta -> dettaglio;
+              --   - origine fissa 'HANDLER'; tx_id dal trigger del giornale
+              --     (l'id di sessione registrato, come ogni altra riga);
+              --   - la forma DOMINIO_* la garantisce chk_giornale_azione
+              --     (nome non conforme -> il constraint rifiuta l'INSERT).
+              -- Ritorna l'id della riga giornale inserita.
+              -- =========================================================
+              DECLARE
+                v_id   pratiche.giornale.id%TYPE;
+                v_meta pratiche.giornale.dettaglio%TYPE := COALESCE(p_meta, '{}'::jsonb);
+              BEGIN
+                -- Guard parametri ID: errore esplicito se nullo o non positivo.
+                IF p_pratica_id IS NULL OR p_pratica_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_pratica_id', 'valore', p_pratica_id),
+                    NULL::uuid, 'p_pratica_id'
+                  );
+                END IF;
+
+                -- p_flusso_id e' opzionale (eventi a livello pratica): se valorizzato deve essere positivo.
+                IF p_flusso_id IS NOT NULL AND p_flusso_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_flusso_id', 'valore', p_flusso_id),
+                    NULL::uuid, 'p_flusso_id'
+                  );
+                END IF;
+
+                IF p_tipo_evento IS NULL OR btrim(p_tipo_evento) = '' THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_tipo_evento'),
+                    NULL::uuid, 'p_tipo_evento'
+                  );
+                END IF;
+
+                -- INSERT controllato: la conformita' DOMINIO_* e' enforce dal CHECK.
+                -- tx_id: non si passa. Lo assegna dbops.trgfn_tx_id_managed sul giornale (via unica).
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio)
+                VALUES (
+                  p_pratica_id,
+                  p_flusso_id,
+                  p_tipo_evento,
+                  'HANDLER',
+                  v_meta
+                )
+                RETURNING id INTO v_id;
+
+                RETURN v_id;
+              END;
+              $function$;
+
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ---- pratiche.trgfn_pratiche_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'PRATICA_CREATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'tipo_prestazione_id', NEW.tipo_prestazione_id,
+                    'stato_id', NEW.stato_id,
+                    'priorita_id', NEW.priorita_id,
+                    'soggetto_id', NEW.soggetto_id,
+                    'canale_origine_id', NEW.canale_origine_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_stato
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'STATO_CAMBIATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'stato_precedente_id', OLD.stato_id,
+                    'stato_nuovo_id', NEW.stato_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_assegnazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_assegnazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'ASSEGNAZIONE_CAMBIATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'risorsa_umana_precedente_id', OLD.risorsa_umana_id,
+                    'risorsa_umana_nuova_id', NEW.risorsa_umana_id,
+                    'unita_organizzativa_precedente_id', OLD.unita_organizzativa_id,
+                    'unita_organizzativa_nuova_id', NEW.unita_organizzativa_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_pratiche_giornale_priorita
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_giornale_priorita()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.id,
+                  NULL,
+                  'PRIORITA_CAMBIATA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'priorita_precedente_id', OLD.priorita_id,
+                    'priorita_nuova_id', NEW.priorita_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_CREATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'template_flusso_id', NEW.template_flusso_id,
+                    'stato_id', NEW.stato_id,
+                    'sequenza', NEW.sequenza
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_stato
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_STATO_CAMBIATO',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'stato_precedente_id', OLD.stato_id,
+                    'stato_nuovo_id', NEW.stato_id,
+                    'esito', NEW.esito
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_flussi_giornale_assegnazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_giornale_assegnazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo:
+              --   Registra FLUSSO_ASSEGNAZIONE_CAMBIATA nel giornale.
+              --   Trigger AFTER UPDATE OF risorsa_umana_id, unita_organizzativa_id
+              --   su pratiche.flussi (mirror del livello pratica).
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.pratica_id,
+                  NEW.id,
+                  'FLUSSO_ASSEGNAZIONE_CAMBIATA',
+                  'UTENTE',
+                  jsonb_build_object(
+                    'risorsa_umana_precedente_id', OLD.risorsa_umana_id,
+                    'risorsa_umana_nuova_id', NEW.risorsa_umana_id,
+                    'unita_organizzativa_precedente_id', OLD.unita_organizzativa_id,
+                    'unita_organizzativa_nuova_id', NEW.unita_organizzativa_id
+                  ),
+                  NEW.tx_id
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_note_pratiche_giornale
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_note_pratiche_giornale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  NEW.pratica_id,
+                  NULL,
+                  'NOTA_AGGIUNTA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'nota_id', NEW.id,
+                    'tipo_nota_id', NEW.tipo_nota_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_note_flussi_giornale
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_note_flussi_giornale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                v_pratica_id pratiche.pratiche.id%TYPE;
+              BEGIN
+                SELECT f.pratica_id INTO v_pratica_id
+                  FROM pratiche.flussi f
+                 WHERE f.id = NEW.flusso_id;
+
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  v_pratica_id,
+                  NEW.flusso_id,
+                  'NOTA_AGGIUNTA',
+                  'SISTEMA',
+                  jsonb_build_object(
+                    'nota_id', NEW.id,
+                    'tipo_nota_id', NEW.tipo_nota_id
+                  ),
+                  coalesce(NEW.tx_id, dbops.fn_get_or_create_session_tx_id())
+                );
+                RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_sospensioni_giornale_ins
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_giornale_ins()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: registra SOSPENSIONE_REGISTRATA nel giornale con motivo e date.
+              BEGIN
+                  INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                  VALUES (
+                      NEW.pratica_id,
+                      NEW.flusso_id,
+                      'SOSPENSIONE_REGISTRATA',
+                      'SISTEMA',
+                      jsonb_build_object(
+                          'sospensione_id', NEW.id,
+                          'motivo', NEW.motivo,
+                          'data_inizio', NEW.data_inizio,
+                          'data_riattivazione_prevista', NEW.data_riattivazione_prevista,
+                          'livello', CASE WHEN NEW.flusso_id IS NULL THEN 'PRATICA' ELSE 'FLUSSO' END
+                      ),
+                      COALESCE(NEW.tx_id, gen_random_uuid())
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.trgfn_sospensioni_giornale_riattivazione
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_giornale_riattivazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: registra SOSPENSIONE_CHIUSA nel giornale con data_fine.
+              BEGIN
+                  INSERT INTO pratiche.giornale (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                  VALUES (
+                      NEW.pratica_id,
+                      NEW.flusso_id,
+                      'SOSPENSIONE_CHIUSA',
+                      'SISTEMA',
+                      jsonb_build_object(
+                          'sospensione_id', NEW.id,
+                          'data_inizio', NEW.data_inizio,
+                          'data_fine', NEW.data_fine,
+                          'motivo', NEW.motivo,
+                          'livello', CASE WHEN NEW.flusso_id IS NULL THEN 'PRATICA' ELSE 'FLUSSO' END
+                      ),
+                      COALESCE(NEW.tx_id, gen_random_uuid())
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+
+              -- ---- pratiche.fn_log_evento_dominio
+              CREATE OR REPLACE FUNCTION pratiche.fn_log_evento_dominio(p_pratica_id bigint, p_flusso_id bigint, p_tipo_evento text, p_meta jsonb DEFAULT '{}'::jsonb)
+               RETURNS bigint
+               LANGUAGE plpgsql
+              AS $function$
+              -- =========================================================
+              -- Scopo:
+              --   Canale controllato per registrare un evento di dominio
+              --   (DOMINIO_*) sul giornale pratiche append-only. Usato dagli
+              --   handler applicativi (es. vendita.push_preventivo) per
+              --   tracciare DOMINIO_COMMESSA_CREATA / DOMINIO_PREVENTIVO_EVASO.
+              -- Regole:
+              --   - mappa p_tipo_evento -> azione, p_meta -> dettaglio;
+              --   - origine fissa 'HANDLER'; tx_id = session tx_id (correlazione);
+              --   - la forma DOMINIO_* la garantisce chk_giornale_azione
+              --     (nome non conforme -> il constraint rifiuta l'INSERT).
+              -- Ritorna l'id della riga giornale inserita.
+              -- =========================================================
+              DECLARE
+                v_id   bigint;
+                v_meta jsonb := COALESCE(p_meta, '{}'::jsonb);
+              BEGIN
+                -- Guard parametri ID: errore esplicito se nullo o non positivo.
+                IF p_pratica_id IS NULL OR p_pratica_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_pratica_id', 'valore', p_pratica_id),
+                    NULL::uuid, 'p_pratica_id'
+                  );
+                END IF;
+
+                -- p_flusso_id e' opzionale (eventi a livello pratica): se valorizzato deve essere positivo.
+                IF p_flusso_id IS NOT NULL AND p_flusso_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_flusso_id', 'valore', p_flusso_id),
+                    NULL::uuid, 'p_flusso_id'
+                  );
+                END IF;
+
+                IF p_tipo_evento IS NULL OR btrim(p_tipo_evento) = '' THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche', 'pratiche.fn_log_evento_dominio',
+                    'E_PARAMETRO_INVALIDO',
+                    jsonb_build_object('param', 'p_tipo_evento'),
+                    NULL::uuid, 'p_tipo_evento'
+                  );
+                END IF;
+
+                -- INSERT controllato: la conformita' DOMINIO_* e' enforce dal CHECK.
+                INSERT INTO pratiche.giornale
+                  (pratica_id, flusso_id, azione, origine, dettaglio, tx_id)
+                VALUES (
+                  p_pratica_id,
+                  p_flusso_id,
+                  p_tipo_evento,
+                  'HANDLER',
+                  v_meta,
+                  dbops.fn_get_or_create_session_tx_id()
+                )
+                RETURNING id INTO v_id;
+
+                RETURN v_id;
+              END;
+              $function$;

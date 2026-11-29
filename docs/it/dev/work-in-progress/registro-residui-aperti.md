@@ -8,6 +8,8 @@
 > `work-done/` e al paragrafo, e in PROJECT_CONTEXT si aggiunge **una riga** con lo stesso titolo in grassetto.
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
+>
+> Ultima revisione: 2026-11-29 (verifica voce per voce: tolte le chiuse, corrette le stantie).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -26,15 +28,15 @@
     della lista 37 (anche sul composito, e nell'export). Di Tid;
   - **la colonna «Periodicità» della lista 37**: codice o descrizione (proposta: la descrizione, col JOIN
     nella proiezione del repository), e se ordinabile (sul ritmo `config.periodicita.mesi`, con la voce in
-    `RIGHE_ORDER_COLUMNS` e `ordinabile = t` insieme). Di Tid; poi team DB e BE;
-  - gli smoke di `backend/scripts/tests/` non lanciati nel giro BE del §7.13.6.
+    `RIGHE_ORDER_COLUMNS` e `ordinabile = t` insieme). Di Tid; poi team DB e BE.
 - **Residui di `work-done/2026/brief-db-scadenza-preventivi.md`** (ereditati il 2026-11-01 dalla chiusura, §8.10),
   nessuno bloccante:
-  - **`validita_al` dice due cose**: la scadenza dell'offerta e, come ripiego dietro `competenza_mese`, il periodo
-    di competenza (`fn_list_preventivi_da_pushare`, `vw_dash_fatturazione_preventivi`). Se la competenza debba
-    avere una sede sua lo decide Tid; poi team DB;
-  - **il verbo di chiusura del listino** (`vendite.fn_chiudi_versioni_listino_scadute`) legge ancora i letterali
-    `'ATTIVA'`/`'CHIUSA'`, mentre il gemello del preventivo legge il vocabolario. Team DB.
+  - **`validita_al` dice due cose**: la scadenza dell'offerta e, in `fn_list_preventivi_da_pushare`, il periodo di
+    competenza (`validita_dal`/`validita_al` prima di `competenza_mese`, poi `data`); `vw_dash_fatturazione_preventivi`
+    ripiega invece su `validita_dal` dietro `competenza_mese`. Se la competenza debba avere una sede sua lo decide
+    Tid; poi team DB;
+  - **il verbo di chiusura del listino** (`vendite.fn_chiudi_versioni_listino_scadute`) legge ancora gli stati
+    per codice (`'ATTIVA'`/`'CHIUSA'` via `script.fn_doc_stato_id`), mentre il gemello del preventivo legge il vocabolario. Team DB.
 - **Residui di `work-done/2026/brief-modello-documento-vendita.md`** (ereditati il 2026-10-31 dalla chiusura, §18.6),
   nessuno bloccante:
   - **i permessi `emetti_offerta`, `emetti_contratto`, `emetti_ordine`, `attiva_listino` ai profili** su dbdev:
@@ -46,19 +48,15 @@
     «Passaggi» non fa niente, senza avviso né console (visto a video il 2026-10-31). Proposto un avviso. FE, con
     l'ok di Tid.
 - **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`** (ereditati il
-  2026-10-24 dal collaudo passato, §3):
+  2026-10-24 dal collaudo passato, §3; la riga di `test-preventivi-approvazione-prezzo.sql` è uscita da
+  `baseline-rossi-ci.tsv` il 2026-11-01, `223269431`):
   - **il reset del rifiuto sta solo nel BE del preventivo** (`preventivi_service.py` `aggiorna_riga`,
     «Auto-reset stato approvazione»), nessun trigger a DB: una correzione del prezzo che non passa da lì
     lascia la riga `REJECTED` e il documento bloccato. Su contratto e offerta un reset equivalente non
     risulta: asimmetria del modello. Da decidere, di Tid, se la regola vada a DB, simmetrica su tutti i
-    documenti; brief DB nuovo;
-  - **la riga `test-preventivi-approvazione-prezzo.sql`** è ancora in `db/pgtap/baseline-rossi-ci.tsv`
-    (`ERRORE_FIXTURE`): si toglie dopo la corsa CI su `Tito-dev` (`scripts/pgtap-baseline-ci-rientrati.sh`).
-    Team DB.
+    documenti; brief DB nuovo.
 - **Residui di `work-done/2026/brief-db-modelli-documento-standard.md`** (ereditati il 2026-10-21 dalla
-  chiusura, §11.5.4 e riga 10):
-  - **il giro degli smoke su `dev.smoke`** (§7, B-11): DEVA emette con lo standard e chiude una
-    fattura. Non fatto: il brief si è chiuso col collaudo a video. BE;
+  chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
 - **Residui di `work-done/2026/brief-db-presidio-job-run-a-chi-tocca.md`** (ereditati il 2026-10-18 dalla chiusura),
@@ -109,8 +107,9 @@
   corsa **vera**, con la sua data di avvio — un campo in più nella forma condivisa con la coda lavori. Da
   decidere, di Tid.
 - **La lista dei processi non dice se un processo gira adesso** (ereditato il 2026-10-10 dalla chiusura di
-  `work-done/2026/brief-db-presidio-processi-testo-per-causa.md` §6.6): «Attivo» è il flag del catalogo, «Esito»
-  quello dell'ultima corsa registrata (per un servizio `SESSIONE`, l'avvio). Lo stato vivo (`OK`, `MUTO`,
+  `work-done/2026/brief-db-presidio-processi-testo-per-causa.md` §6.6): «Attivo» è il flag del catalogo, «Vivo» dice
+  se il processo non è ritirato, «Esito» è quello dell'ultima corsa **conclusa** (dal 2026-11-22,
+  `work-done/2026/brief-db-lista-processi-esito-con-la-sua-data.md`). Lo stato vivo (`OK`, `MUTO`,
   `JOB_SPENTO`…) lo calcola già `dbops.vw_processi_programmazione`: una colonna «Stato» in `amm.processi`
   vuole la riga nel seed della lista (DB) e la lettura nel repository. Proposta, da decidere di Tid.
 - **Presidi, i residui del brief dei testi per chi agisce** (ereditati il 2026-10-06 dalla chiusura di
@@ -159,12 +158,6 @@
     `VARIA_PREZZI_LISTINO`, `PREZZI_BUNDLE_LISTINO`, `PERIODICITA_KIT_LISTINO`, `MODIFICA_RIGA_LISTINO`,
     `RETTIFICA_RIGA_LISTINO`) leggono il motivo con `useAzioneRiga`, che ha il suo spec; il cablaggio nel drawer
     (quale riga, versione o riga di listino, dà il motivo a quale gesto) non ne ha uno.
-- **`E_ATTIVO_REQUIRE` è TECNICO anche quando il dato l'ha scelto una persona**
-  (DB, `dbops`; residuo di `work-done/2026/brief-db-modifiche-certe-ciclo-vendita-e-articolo.md`): il
-  codice del require generato dal framework ATTIVO è candidato allo split, per **tutte** le coppie
-  ATTIVO: oggi un riferimento a un dato disattivato scelto dall'operatore esce come 500, lo
-  stesso codice di un trigger montato male. Cantiere `dbops`, non di dominio; intanto il BE
-  pre-verifica «attivo» e risponde 400 col campo (§5.5 nota 2 e tabella dei residui, voce 4).
 - 🟡 **IVA per cassa: i residui del cantiere** (DB, ereditati il 2026-10-03 dalla chiusura
   di `work-done/2026/brief-db-esigibilita-iva-per-cassa-emittente.md` §12):
   **R-DB-1** — i riepiloghi IVA **memorizzati** dei preventivi non si ricalcolano
@@ -193,7 +186,7 @@
   D-6 approvata da Tid). Oggi le due voci si propongono accese su una GENERATA
   e finiscono in 409 (`E_CONTABILE_ANNULLO_NON_MANUALE`,
   `E_CONTABILE_RIAPERTURA_NON_MANUALE`): le regole vivono solo nel corpo del
-  guard `trgfn_vendite_contabili_guard_validazione` e non c'è una check da
+  guard `pagamenti.trgfn_vendite_contabili_guard_validazione` e non c'è una check da
   leggere. ⏳ Al team DB: `script.fn_check_contabile_transizione` + il guard che
   la chiama (P-9 … P-12). Poi il BE espone `transizioni_blocco` e il drawer spegne
   le voci col motivo.
@@ -216,20 +209,6 @@
   gli advisory. **Da decidere prima della produzione**, se il manutentore non si
   è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
   in meno e del codice nostro in più. È una scelta di Tid.
-- ❓ **Le FK verso `django.auth_user` non nascono su un'installazione nuova**
-  (DB, domanda di forma per Tid, ereditata il 2026-09-27 dalla chiusura di
-  `work-done/2026/brief-db-blocco-login-per-credenziale.md`, §11.5): con
-  `onFail: MARK_RAN` il changeSet del «ponte django» si segna quando Liquibase
-  gira prima di `manage.py migrate` (la tabella non esiste ancora) e non si
-  riprova più. In CI nessuna FK del ponte esiste e
-  `config/test-fk-auth-user-ponte-django-v1` salta. L'indice sull'email (D-B5 di
-  quel brief) usa invece `onFail: CONTINUE`, che salta senza segnare e riprova al
-  migrate successivo. Da decidere se portare a `CONTINUE` tutte le FK del ponte
-  (le 18 storiche e `20260925-22`/`-23`): è un cambio della forma di casa, del
-  team DB. ⚠️ Dal 2026-10-06 ha un effetto visibile: senza il ponte
-  `script.fn_elimina_credenziale` rifiuta sempre (fail-closed,
-  `E_CREDENZIALE_STORIA_NON_VERIFICABILE`, D-4 del brief elimina-credenziale),
-  quindi su un'installazione nuova nessuna credenziale si elimina (brief archiviato in `work-done/`).
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**, non
   bloccanti (brief §9.6). Il cantiere è ✅ **chiuso il 2026-10-06** (DB
   `20261004-50 → -59`, BE/FE in `b8ac544fe`, collaudo a video verde):
@@ -249,10 +228,11 @@
   [brief-db-seed-primo-impianto-non-si-riscrive](../work-done/2026/brief-db-seed-primo-impianto-non-si-riscrive.md)
   (§7, Q5). ⚠️ **Aggiornato il 2026-11-20: quel brief ha costruito il
   meccanismo, ma non ha iscritto questa tabella.** Il meccanismo è la forma per
-  colonna: il registro `dbops.seed_righe`, le colonne del software lette da
-  `dbops.fn_seed_colonne_del_software`, la superficie
-  `dbops.fn_seed_superficie`. Ci sono iscritte la posta e le tabelle di catalogo
-  di `ui`. `vendite.famiglie_documento` ha già la sua forma decisa (§7): il
+  colonna: la tabella si iscrive in `dbops.automazione_seed_primo_impianto`, le righe stanno nel registro
+  `dbops.seed_righe`, le colonne del software si leggono da
+  `dbops.fn_seed_colonne_del_software`, la superficie da
+  `dbops.fn_seed_superficie`. Ci sono iscritte la posta, le tabelle di catalogo
+  di `ui` e, dal 2026-11-27, `config.utilities_tipi_ruolo`. `vendite.famiglie_documento` ha già la sua forma decisa (§7): il
   `codice` è dell'installazione, mentre formato, colonna serie, regole fiscali e
   anno nel numero sono del software. Entra in un giro suo, dopo la lettura del
   codice che la usa. Resta aperta fino a quel giro. Il giro la iscrive al
@@ -279,20 +259,14 @@
   `vendite/tests/db/test_ricerca_liste_db` costruisce solo la riga standalone
   (la fixture di una BoM con prezzo bundle è pesante). Su quella gamba la
   ricerca non ha un rosso che la presidi
-- **La matrice di `stato_lotto` in due sedi che dissentono** (BE + DB,
-  ereditata il 2026-09-23 dalla chiusura di
-  `work-done/2026/brief-db-annullamento-chiude-la-vita.md`, §9.3): il BE ammette
-  `COMPLETATO → ERRORE`, `vendite.fn_set_fatturazione_lotto_stato` no — e
-  quella funzione è di fatto **morta**, il runner scrive `stato_lotto` con un
-  `UPDATE` diretto (è per questo che la guardia su `COMPLETATO` sta su un
-  trigger della colonna). Da decidere quale sia la sede unica della matrice e
-  ritirare l'altra. Cantiere a sé
-- **La porta dell'esito ancora aperta** (DB, stessa origine, §9.9): un
-  documento marcato `ERRORE` su un lotto **già** `COMPLETATO` produce la
-  contraddizione «COMPLETATO con documenti in errore» senza toccare
-  `stato_lotto`, quindi la guardia del trigger non la vede. Oggi la sorveglia
-  il presidio a catalogo `dbops.vw_lotti_chiusi_con_errori_da_guardare` (deve
-  restare vuoto); chiuderla a DB è una decisione a sé, di Tid
+- **La porta dell'esito ancora aperta** (DB, ereditata il 2026-09-23 dalla chiusura di
+  `work-done/2026/brief-db-annullamento-chiude-la-vita.md`, §9.9): un
+  documento marcato `ERRORE` su un lotto già **congelato** (stato fiscale non più
+  pre-fiscale) produce la contraddizione senza toccare `stato_lotto`, quindi le
+  guardie del trigger non la vedono. Oggi la sorveglia il presidio a catalogo
+  `dbops.vw_lotti_congelati_con_errori_da_guardare` (rinominato il 2026-11-08,
+  giro 6 di `work-done/2026/brief-db-revisione-dbops.md`; deve restare vuoto);
+  chiuderla a DB è una decisione a sé, di Tid
 - **`zeroerp_log` in CI non ha `USAGE` su `dbops`: ogni test Django lavora con
   `tx_id = uuid_nil`** (DB+CI, ereditata il 2026-09-19 dalla chiusura di
   `work-done/2026/brief-db-privilegio-app-job-run-log.md`, §5). La sede del
@@ -308,11 +282,10 @@
   della corsa verde `35451924195`. Due strade, **decisione a Tid**: un passo
   in `ci-validate.yaml` che lancia `provision_dblink_log_channel.sql` dopo il
   bootstrap, oppure un changeSet `90_end` gemello di `20260905-38` per
-  `dbops`. Tocca il workflow, condiviso BE/DB. In coda allo stesso brief due
-  code minori: `maintenance.test_pgagent_log` con `zeroerp_app=r` a mano su
-  dev e senza lettore (§3.3, `REVOKE` + pin nel pgTAP, o un lettore da
-  trovare) e `check_db_role_access.sql` che esclude `maintenance` per intero
-  (§3.4, da verificare)
+  `dbops`. Tocca il workflow, condiviso BE/DB. In coda allo stesso brief una
+  coda minore: `scripts/sql/check_db_role_access.sql` esclude `maintenance` per intero
+  (§3.4, da verificare). L'altra, `maintenance.test_pgagent_log`, è chiusa: la tabella è
+  ritirata dal `20261111-23`
 - **La distinta del fondo fattura fuori lotto** (DB, ereditata il 2026-09-17
   dalla chiusura di `work-done/2026/brief-db-distinta-numerata-sul-registro.md`,
   §4-bis.19): `fn_sync_contabili_fondo_fattura` passa `p_lotto_id = NULL` se la
@@ -322,22 +295,6 @@
   `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
   la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
   **fattura**. Da decidere con Tid, un changeSet
-- **`runOnChange` + `dbms:` in `80_data`/`90_end`: la ri-esecuzione una-tantum**
-  (DB, ereditata il 2026-09-17 dalla chiusura di
-  `work-done/2026/brief-db-distinta-numerata-sul-registro.md`, §9 riga del 17-09
-  pomeriggio): in Liquibase 5.0.4 un `runOnChange` con un change `dbms:` viene
-  ri-eseguito **una volta** all'update successivo alla prima esecuzione — il
-  filtro ricalcola il checksum senza `Database` nello `Scope` e salta il
-  change, quindi il checksum salvato non torna (`exectype = RERAN`, poi
-  stabile). In CI cade nella **seconda** invocazione (`ci_apply`), **fuori
-  ordine** rispetto a `80_data`: è così che `20260831-03` è morto dopo il
-  merge di PR #1598 (corretto: cancello per nome, `237ea2939`). Sono 28
-  changeSet in `80_data`/`90_end`, tolleranti tranne quel cancello. Da
-  decidere: togliere `dbms:` dai 28 (checksum deterministico, niente
-  ri-esecuzione) o accettare la ri-esecuzione e censire ogni `sqlCheck` con
-  `HALT` sul **contenuto**; e riscrivere la nota del guardrail `runOnChange`
-  in `ci-validate.yaml`, che nomina `runOnChange` come causa quando la causa è
-  `runOnChange` **+ `dbms:`**. Cantiere `dbops`, non di dominio
 - **La scala di `vendite_contabili_righe.importo`** (DB, **P-8**, ereditata il
   2026-09-18 dalla chiusura di `work-done/2026/brief-db-distinta-ricerca-rate.md`,
   §4-bis.10): la colonna è `numeric` **senza scala** (`20260213-10`), quindi una
@@ -369,7 +326,8 @@
   guard. ⚠️ **Aggiornamento 2026-09-23 (Tid), che NON cambia la decisione**:
   `solo_numerate` era scritto nel **frontend** (nei `filterDefaults` del picker)
   e da quel giorno il suo default vive nel **backend**
-  (`saldi_service.list_rate` / `list_rate_paginata`, `= True`; l'assenza del
+  (`saldi_service.list_rate`, `None` → `True`, e
+  `pagamenti_repository.list_rate_paginata`, `= True`; l'assenza del
   parametro significa «applica la regola»). ⭐ Resta **presentazione, non
   cancello** — il guard della riga non chiede ancora lo stato del documento e il
   buco dichiarato è intatto: cambia solo che la regola non dipende più dal client
@@ -400,14 +358,9 @@
   vista (le tabelle lo hanno o lo raggiungono) + la colonna a catalogo. Il
   collaudo in-app dell'osservabilità (`work-done/2026/collaudo-in-app-osservabilita-giornale-errori-pallino.md`,
   chiuso il 2026-10-06) lo dichiara al §3.15
-- **Tendine del lookup generico senza `page_size`** (FE, residuo di
-  `work-done/2026/brief-db-registri-giornale-catalogo.md` §5.1): i siti che chiamano
-  `lookupCodici(rel)` senza `page_size` ricevono la pagina di default (50) e la
-  tendina si tronca in silenzio — da rivedere uno per uno, o da far passare da
-  `useLookupCodici`
-- **Registry runtime Python multi-dominio**: modello DB pronto, ma la mappa Python per tutti i domini non è completa
 - **Builder XML SDI**: payload pronto, ma generazione file FatturaPA non ancora implementata. ⚠️ Sospeso per decisione (Tid, 2026-08-05); raccoglie anche `EsigibilitaIVA`, `DatiContratto` e le righe spezzate dal plafond (`vw_fattura_righe_esposte`, `PARTE_PLAFOND`) — dettagli in `work-done/2026/fatturazione-roadmap.md` §9
-- **Persistenza esito SDI**: `vendite.fatture_sdi` e `vendite.fatture_sdi_eventi` da popolare
+- **Persistenza esito SDI**: `vendite.fatture_sdi` riceve già la riga del tentativo da `fn_prepare_sdi_payload`
+  (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori
 - **Pratica di approvazione prezzo su revisione superata** (BE,
   `work-done/2026/refactor-prezzi.md` §4.7, residuo differito dal 2026-06-01): dal
   2026-09-14 (`20260914-14`) riguarda anche i **preventivi** — la rev N+1
@@ -432,15 +385,18 @@
   `work-done/2026/brief-db-righe-e-componenti-debiti-residui.md` §3): nessun verbo mette un componente in attesa
   né gli dà un esito, e non c'è il controllo L2. Dal `20261008-87`/`-88` uno spento in attesa si copia nella
   revisione senza marca: la nuova richiesta alla riaccensione è di quel ciclo. Un brief suo quando si costruisce
-- **`user_update` nullable su nove tabelle senza audit** (DB, stessa origine, §2 e §4.6): `dbops.fk_index_policy`,
-  `dbops.transaction_ids` e sette di `ui`. Il presidio `dbops/test-user-update-not-null-v1` le tiene a vista nel
-  registro del debito; da decidere chi scrive la colonna
+- **`user_update` nullable su `dbops.transaction_ids`** (DB, ereditata il 2026-10-09 dalla chiusura di
+  `work-done/2026/brief-db-righe-e-componenti-debiti-residui.md` §2 e §4.6): registro tecnico senza audit, lo
+  scrivono le funzioni del `tx_id`. È l'unica voce rimasta nel registro del debito di
+  `dbops/test-user-update-not-null-v1`: le altre otto (`dbops.fk_index_policy` e sette di `ui`) sono chiuse il
+  2026-11-08/09 (giro 7-bis di `work-done/2026/brief-db-revisione-dbops.md`). Da decidere chi scrive la colonna
 - **`data_update` nullable e senza default su tabelle che hanno l'audit** (DB, ereditata il 2026-11-13 dalla
   chiusura di `work-done/2026/brief-db-nullvalue-vuoto-cinque-mirror.md` §8, note): `magazzino.causali.data_update` è
   fuori da `linee-guida-sql` §7, e il suo mirror la riempie con `defaultValue: "NOW()"`. Il buco è nel contratto,
-  non nel dato: `trgfn_audit_data_user_generic` la scrive sempre, in INSERT e in UPDATE. La stessa forma, letta
-  dalla doc auto-generata il 2026-11-12, ce l'hanno altre tabelle, fra cui `config.tipi_soggetto*`,
-  `forme_giuridiche*`, `stradario` e `magazzino.assets`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
+  non nel dato: `trgfn_audit_data_user_generic` la scrive sempre, in INSERT e in UPDATE. La stessa forma (nullable,
+  quasi sempre senza default), letta dalla doc auto-generata il 2026-11-29, ce l'hanno `config.tipi_soggetto*`,
+  `forme_giuridiche*`, `sistema_codici`, `tipi_titolo_iva_tipi_soggetto_dettaglio` e `magazzino.eventi_assets`;
+  `config.stradario` e `magazzino.assets` sono nullable ma con `DEFAULT now()`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
   (2026-11-12). Da decidere: `NOT NULL DEFAULT now()` su tutte, col censimento dalla doc auto-generata. Gemella
   della voce qui sopra su `user_update`
 - **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge**
@@ -477,8 +433,8 @@
 ciascuna; qui solo la riga, perché un promemoria di stato lungo marcisce —
 lezione della §Nota di metodo di quel file):
 
-- **Esercizio fiscale come entità** (roadmap #3): zero occorrenze di `esercizio`/`anno_fiscale` in `migrations_v2` e nel backend; l'esercizio è l'anno solare derivato da `fatture.data`. Serve al primo **bilancio**, non al primo ciclo — la numerazione con reset annuale è coperta
-- **Vista push** (roadmap #5): `vendite.commesse_push_log` non ha una UI di lista/ultimo run per sorgente; i contatori `created/updated/skipped/errors` esistono nel payload e nessuno li rende — l'operatore riceve un `push_log_id` in un toast e non ha modo di aprirlo
+- **Esercizio fiscale come entità** (roadmap #3): nessuna entità né colonna di esercizio fiscale in `migrations_v2` e nel backend (`anno_fiscale` zero occorrenze; «esercizio» compare solo come «in esercizio»); l'esercizio è l'anno solare derivato da `fatture.data`. Serve al primo **bilancio**, non al primo ciclo — la numerazione con reset annuale è coperta
+- **Vista push** (roadmap #5): `vendite.commesse_push_log` non ha una UI di lista/ultimo run per sorgente; i contatori `created/updated/skipped/errors` esistono nel payload e nessuno li rende — l'operatore riceve un `push_log_id` in un toast; l'API di dettaglio `commesse/push/<id>/` esiste, ma nessuna schermata la apre e non c'è una lista per sorgente
 - **Alerting sui dati** (roadmap #6): la vitalità dei **processi** è coperta (sveglia, `dbops.processi`, digest) e dal 19-09 anche il **lotto fermo** (presidio a catalogo → digest e pallino) e la consultazione **a video** (`vendite/giornale`, «Giornale eventi»); manca ancora un **canale d'uscita** (email) per la query generica su `vendite.event_log` per severità/finestra. ⚠️ Non ha più una casa: `analisi-osservabilita-log.md` è **chiusa e archiviata** il 2026-09-19 (`work-done/`), e questa voce è uno dei residui dichiarati nel suo riquadro
 - **Diagrammi di stato** (roadmap #8): zero `stateDiagram-v2` nel repo per lotto e task_run; la sostanza è già in prosa in `guide/fatturazione.md` — è trasposizione, non analisi
-- **Preview di fatturazione del contratto** (roadmap #10): non esiste il punto in cui l'operatore veda *«su questa competenza fatturerà queste righe, per X»*; il dato lo produce `fn_list_contratti_da_pushare`. ⚠️ Non è `/contratti/<id>/righe-preview/`, che è la preview di **pricing**
+- **Preview di fatturazione del contratto** (roadmap #10): non esiste il punto in cui l'operatore veda *«su questa competenza fatturerà queste righe, per X»*; il dato lo produce `fn_list_contratti_da_pushare`. ⚠️ Non è la lista delle righe `/contratti/<id>/righe/lista/` (sorgente `fn_contratto_righe_preview`, ex `/righe-preview/` fino al 2026-10-04), che è la preview di **pricing**

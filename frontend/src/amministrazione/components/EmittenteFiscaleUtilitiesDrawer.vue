@@ -17,7 +17,9 @@ const props = defineProps({
   emittenteId: { type: Number, default: null },
   emittenteCodice: { type: String, default: '' },
   emittenteRagioneSociale: { type: String, default: '' },
-  emittenteAttivo: { type: Boolean, default: true }
+  emittenteAttivo: { type: Boolean, default: true },
+  // Ritirata oggi (il DB, alla data operativa): non prende utility nuove.
+  emittenteRitirato: { type: Boolean, default: false }
 })
 
 
@@ -47,6 +49,7 @@ const title = computed(() => {
       v-if="emittenteId"
       :emittente-id="emittenteId"
       :emittente-attivo="emittenteAttivo"
+      :emittente-ritirato="emittenteRitirato"
     />
   </AppDrawer>
 </template>

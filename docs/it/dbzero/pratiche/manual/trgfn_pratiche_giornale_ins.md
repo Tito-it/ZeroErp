@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_pratiche_giornale_ins`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,7 +25,9 @@ una pratica.
 * La riga di giornale è a livello di pratica: nessun flusso.
 * L'origine è `SISTEMA`; il dettaglio fotografa la pratica alla nascita: tipo di prestazione, stato,
   priorità, soggetto e canale di origine.
-* La transazione è quella della pratica, o quella di sessione se la pratica non la porta.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed), come a ogni riga: è quella in cui la pratica
+  nasce, e la funzione non ne passa una sua.
 
 ---
 

@@ -580,7 +580,7 @@ pesata. La valutazione resta aperta in
 
 **In breve, senza un tema proprio** — due brief nuovi: il `tx_id` inventato
 nel giornale delle sospensioni delle pratiche, pronto per il team DB
-([brief](work-in-progress/brief-db-pratiche-giornale-tx-id-senza-ripiego.md)),
+([brief](work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md)),
 e la scadenza dei preventivi, che aspetta le decisioni di Tid. pgTAP: **6 rossi** nel registro di dev (erano 7),
 **360** nel registro della CI (fermo a 361 dal 22-09: il divario resta il
 debito vero), **104** in quello dello scratch (erano 165), su **910 file**

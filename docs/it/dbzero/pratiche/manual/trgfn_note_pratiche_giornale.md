@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_note_pratiche_giornale`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,9 @@ La trigger function `pratiche.trgfn_note_pratiche_giornale` registra nel giornal
 * La riga è a livello di pratica: il flusso resta vuoto.
 * L'origine è `SISTEMA`: la scrive il database, non l'operatore.
 * Il dettaglio porta l'id della nota e il suo tipo, così dal giornale si risale alla nota.
-* La transazione è quella della nota; se la nota non la porta, quella della sessione.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed), come a ogni riga: è quella in cui la nota nasce,
+  e la funzione non ne passa una sua.
 
 ---
 

@@ -10,11 +10,11 @@ import { useEmittentiFiscaliStore } from '../stores/emittentiFiscali'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, FIELD_LENGTH } from '../../core/constants'
+import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, FIELD_LENGTH, DATE_FORMAT } from '../../core/constants'
 import { getEmittenteFormDefaults } from '../api/amministrazione'
 import { paramBool, paramNumber, paramString } from '../../core/utils/parameterCast'
 import { blockNonAlphanumeric } from '../../core/utils/string'
-import { displayTimestamp } from '../../core/utils/date'
+import { displayTimestamp, parseIsoDate, toDateString } from '../../core/utils/date'
 import { voceRegimeFiscale } from '../../core/utils/voceRegimeFiscale'
 import { codiceEmittenteInForma } from '../codiceEmittente'
 import SoggettoResolver from '../../anagrafiche/components/SoggettoResolver.vue'
@@ -25,8 +25,10 @@ import EmittenteRoundingModeSelect from './EmittenteRoundingModeSelect.vue'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
+import DatePicker from 'primevue/datepicker'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
+import Tag from 'primevue/tag'
 
 
 
@@ -81,6 +83,11 @@ function defaultForm() {
   return {
     codice: '',
     attivo: true,
+    // Il ritiro (giro T12 di brief-db-revisione-anagrafiche §27.7): la data da
+    // cui l'azienda non prende niente di nuovo; vuota = in uso. Se OGGI e'
+    // ritirata lo dice `detail.ritirato` (il DB, alla data operativa). Solo in
+    // modifica: un'azienda non nasce ritirata.
+    obsoleto_dal: null,
     // Codice del catalogo `config.regimi_fiscali` (FK). In creazione si
     // SCEGLIE: nessun precompilato, perche' il default RF01 del DB vale per
     // chi non dichiara il regime — e un emittente che nasce cosi' finisce nel
@@ -170,6 +177,7 @@ function populateFormFromDetail(d) {
   form.value = {
     codice: d.codice || '',
     attivo: !!d.attivo,
+    obsoleto_dal: parseIsoDate(d.obsoleto_dal),
     regime_fiscale_rf: d.regime_fiscale_rf ?? null,
     bollo_auto: !!d.bollo_auto,
     bollo_soglia: d.bollo_soglia,
@@ -253,6 +261,9 @@ async function save() {
   if (regimeDaDichiarare.value) payload.regime_fiscale_rf = form.value.regime_fiscale_rf
   let result
   if (isEdit.value) {
+    // ⛔ La data non la sceglie il drawer: oggi o un giorno futuro (ritiro
+    //    programmato) e' una decisione di chi compila; `null` toglie il ritiro.
+    payload.obsoleto_dal = toDateString(form.value.obsoleto_dal)
     result = await execute(
       () => store.update(props.emittenteId, payload),
       { successMessage: t('amministrazione.emittenti_fiscali.updated') }
@@ -461,13 +472,34 @@ async function save() {
             </small>
           </div>
 
-          <!-- Attivo: ultimo elemento del form (richiesta UX) -->
-          <div class="form-field">
-            <label>{{ t('amministrazione.emittenti_fiscali.field_attivo') }}</label>
-            <ToggleSwitch v-model="form.attivo"
-              :invalid="campiErrati.includes('attivo')"
-            />
+          <!-- Attivo e ritiro: ultimi elementi del form (richiesta UX), uno
+               accanto all'altro. ⭐ Un'azienda in uso non si spegne, si ritira
+               (giro T12): il DB rifiuta lo spegnimento con 409
+               `E_ATTIVO_BLOCK_SI_RITIRA` e `fields: ['obsoleto_dal']`, e il
+               campo qui sotto si accende in rosso (`campiErrati`), proprio
+               accanto all'interruttore appena toccato: non serve portarci lo
+               sguardo come fa l'articolo, che ha il pulsante altrove. -->
+          <div class="form-grid-2col">
+            <div class="form-field">
+              <label>{{ t('amministrazione.emittenti_fiscali.field_attivo') }}</label>
+              <ToggleSwitch v-model="form.attivo"
+                :invalid="campiErrati.includes('attivo')"
+              />
+            </div>
+            <div v-if="isEdit" class="form-field">
+              <label>
+                {{ t('amministrazione.emittenti_fiscali.field_obsoleto_dal') }}
+                <!-- Ritirata alla data operativa: lo dice il DB (`ritirato`). -->
+                <Tag v-if="detail?.ritirato" class="ml-05"
+                  :value="t('amministrazione.emittenti_fiscali.tag_ritirata')" severity="warn" />
+              </label>
+              <DatePicker v-model="form.obsoleto_dal" :dateFormat="DATE_FORMAT" showIcon showButtonBar
+                :invalid="campiErrati.includes('obsoleto_dal')" />
+            </div>
           </div>
+          <small v-if="isEdit" class="app-text-muted">
+            {{ t('amministrazione.emittenti_fiscali.hint_obsoleto_dal') }}
+          </small>
         </template>
       </div>
 

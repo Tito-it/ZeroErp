@@ -21,8 +21,18 @@
 --    2. User con OPERATORE + binding SUPER_ADMIN attivo (da seed)
 --       -> fn_is_super_admin = true
 --    3. User OPERATORE senza binding SUPER_ADMIN -> fn_is_super_admin = false
---    4. User con sola identita CLIENTE_PORTALE + binding SUPER_ADMIN
---       patologico -> fn_is_super_admin = false (filtro OPERATORE)
+--    4. User con sola identita CLIENTE_PORTALE: il binding SUPER_ADMIN su
+--       quella veste non nasce (E_PROFILO_PERSONALE_SOLO_OPERATORE)
+--
+-- ⚠️ Rev 2026-11-29: fino al 20261127-49 il caso 4 costruiva il binding
+--   SUPER_ADMIN su una veste CLIENTE_PORTALE («tecnicamente ammesso dal
+--   modello, nessun guard») e provava che fn_is_super_admin lo ignorasse.
+--   Dal 20261127-49 il modello non lo ammette piu': un profilo personale si
+--   lega solo a una veste OPERATORE. Il caso diventa il rifiuto; il filtro
+--   ruolo_applicativo = 'OPERATORE' di fn_is_super_admin resta come difesa in
+--   profondita', e da un pgTAP non si costruisce piu': e' un presidio, non un
+--   ramo provato. Il guard e' provato per intero in
+--   config/test-profilo-personale-solo-operatore-v1.sql.
 --
 -- BEGIN; + rollback implicito.
 -- ------------------------------------------------------------
@@ -159,22 +169,17 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 4) User con sola identita CLIENTE_PORTALE + binding SUPER_ADMIN
---    patologico -> fn_is_super_admin = false (filtro OPERATORE).
---    Crea setup on-the-fly se fixture SR CL libero e' disponibile.
+-- 4) User con sola identita CLIENTE_PORTALE: il binding SUPER_ADMIN su
+--    quella veste si ferma (E_PROFILO_PERSONALE_SOLO_OPERATORE).
+--    Crea la veste on-the-fly se il SR CL libero e' disponibile.
 -- =========================================================
+CREATE TEMP TABLE _t_veste_cl (identita_id bigint);
+
 DO $$
-DECLARE
-    v_id_digi bigint;
 BEGIN
     IF (SELECT sr_cl_libero_id FROM _t_ctx) IS NOT NULL THEN
-        v_id_digi := anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_cl_libero_id FROM _t_ctx), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true);
-
-        -- Binding patologico: SUPER_ADMIN (id 9100) su identita
-        -- non-OPERATORE. Tecnicamente ammesso dal modello (no guard
-        -- esplicito) — serve a verificare che la fn lo ignori grazie
-        -- al filtro ruolo_applicativo = 'OPERATORE'.
-        PERFORM dbops.fn_pgtap_lega_profilo_identita(9100, v_id_digi);
+        INSERT INTO _t_veste_cl (identita_id)
+        VALUES (anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_cl_libero_id FROM _t_ctx), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true));
     END IF;
 END
 $$;
@@ -182,11 +187,12 @@ $$;
 SELECT CASE
     WHEN (SELECT sr_cl_libero_id FROM _t_ctx) IS NOT NULL THEN
         is(
-            script.fn_is_super_admin(
-                (SELECT auth_user_id FROM _t_au_pool WHERE idx = 1)
-            ),
-            false,
-            '4. CLIENTE_PORTALE + binding SUPER_ADMIN patologico -> fn_is_super_admin=false (filtro OPERATORE)'
+            dbops.fn_pgtap_codice_errore(format(
+                'SELECT dbops.fn_pgtap_lega_profilo_identita(%s, %s)',
+                (SELECT pa.id FROM config.profili_accesso pa WHERE pa.codice = 'SUPER_ADMIN'),
+                (SELECT identita_id FROM _t_veste_cl))),
+            'E_PROFILO_PERSONALE_SOLO_OPERATORE',
+            '4. CLIENTE_PORTALE + binding SUPER_ADMIN -> rifiutato (E_PROFILO_PERSONALE_SOLO_OPERATORE)'
         )
     ELSE skip('Nessun SR CL libero: test 4 skippato', 1)
 END;

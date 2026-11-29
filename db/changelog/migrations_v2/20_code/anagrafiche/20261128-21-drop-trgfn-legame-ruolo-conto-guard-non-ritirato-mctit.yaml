@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRA LA COPIA: anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato
+#   Brief: brief-db-revisione-anagrafiche §27.6 D2 (regola del 2, Tid 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il suo significato («la riga nuova non nasce se il conto dietro il legame e'
+#   ritirato») e' ora del BB dbops.trgfn_child_requires_non_obsolete_via_ponte,
+#   e i suoi due montaggi sono passati a lui (20261128-20). Un BB accanto alla
+#   copia che sostituisce e' una terza versione della stessa logica: la copia si
+#   ritira nello stesso giro (.codex/AGENTS.md, regola del 2).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · DROP senza CASCADE: un montaggio rimasto deve fermare il migrate, non
+#     sparire in silenzio;
+#   · nessun altro chiamante: e' una funzione trigger, e i soli montaggi erano
+#     su pagamenti.sepa_mandati e pagamenti.enti_incasso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-21-drop-trgfn-legame-ruolo-conto-guard-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-21-drop-trgfn-legame-ruolo-conto-guard-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato: i suoi montaggi sono sul BB a due passi
+        (20261128-20). brief-db-revisione-anagrafiche §27.6 D2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+                JOIN pg_catalog.pg_proc p      ON p.oid = t.tgfoid
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'trgfn_legame_ruolo_conto_guard_non_ritirato';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- La funzione si ricrea da 20261128-09, se serve: il rollback non la ricopia.
+              SELECT 1;

@@ -1,0 +1,132 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTRATTO DI UN'AZIENDA RITIRATA NON SI RINNOVA: la scadenza non si allunga
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-2b (Tid, 2026-11-29), §27.6 (trovato da A1, test 19).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   D-T12-2b: il contratto in corso arriva alla sua scadenza e fattura, e non si
+#   rinnova. Il piano contava su due cose: il rinnovo come contratto NUOVO (lo
+#   ferma la nascita, 20261128-24) e il lucchetto della testata fuori bozza per
+#   la scadenza. La prova sullo scratch (2026-11-29) ha smentito la seconda: un
+#   contratto ATTIVO allunga valido_al senza che niente lo fermi
+#   (vendite.trgfn_doc_testata_lock_fuori_bozza non la blocca, e accorciarla
+#   deve restare possibile: cessazione e successione la scrivono). Allungare la
+#   scadenza, o toglierla, e' un rinnovo.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · BEFORE UPDATE con WHEN sul cambio di valore (linee-guida-trigger, «UPDATE o
+#     UPDATE OF»): scatta solo quando valido_al cambia davvero;
+#   · rifiuta se la scadenza si allunga (valore maggiore, o da una data a nessuna)
+#     e l'azienda del contratto e' ritirata alla data operativa
+#     (script.fn_e_obsoleto). Accorciare, chiudere, fissare una scadenza su un
+#     contratto aperto passano: vendite.fn_cessa_contratto e
+#     vendite.fn_chiudi_contratto_per_successione la accorciano;
+#   · E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA (CONFLITTO_STATO), VARIADIC il
+#     numero del contratto, campo valido_al, bersaglio sull'azienda;
+#   · anagrafiche.emittenti_fiscali non ha la row security: la lettura e' da
+#     invocante. Se un giorno la prende, passa a una SECURITY DEFINER.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261128-27-create-trgfn-contratti-guard-rinnovo-emittente-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-27-create-trgfn-contratti-guard-rinnovo-emittente-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuovo vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato: la scadenza del contratto di
+        un'azienda ritirata non si allunga (E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA). brief-db-revisione-anagrafiche
+        §27.4 D-T12-2b.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'vendite' AND p.proname = 'trgfn_contratti_guard_rinnovo_emittente_ritirato';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_obsoleto_dal anagrafiche.emittenti_fiscali.obsoleto_dal%TYPE;
+                  v_sr_id        anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: la scadenza del contratto di un'azienda ritirata non
+                  --   si allunga (D-T12-2b: il contratto in corso arriva alla sua
+                  --   scadenza, non si rinnova). Accorciare passa.
+                  -- =========================================================
+                  IF NOT (   (OLD.valido_al IS NOT NULL AND NEW.valido_al IS NULL)
+                          OR (OLD.valido_al IS NOT NULL AND NEW.valido_al > OLD.valido_al)) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT e.obsoleto_dal, e.soggetto_ruolo_id
+                    INTO v_obsoleto_dal, v_sr_id
+                    FROM anagrafiche.emittenti_fiscali e
+                   WHERE e.id = NEW.emittente_fiscale_id;
+
+                  IF script.fn_e_obsoleto(v_obsoleto_dal) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA',
+                          jsonb_build_object(
+                              'contratto_id', NEW.id,
+                              'valido_al',    OLD.valido_al,
+                              'obsoleto_dal', v_obsoleto_dal,
+                              'campo',        'valido_al'
+                          ) || jsonb_strip_nulls(jsonb_build_object(
+                              'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'emittenti_fiscali',
+                                                                       'soggetto_ruolo_id', v_sr_id::text))),
+                          NULL::uuid,
+                          VARIADIC ARRAY[NEW.numero::text]
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato() IS
+                'Guard: la scadenza (valido_al) del contratto di un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal, script.fn_e_obsoleto) non si allunga, ne'' si toglie -> E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA, VARIADIC il numero del contratto, campo valido_al, bersaglio sull''azienda. Accorciarla, o fissarla su un contratto aperto, passa (cessazione e successione). Il contratto in corso arriva alla sua scadenza e fattura; il rinnovo come contratto nuovo lo ferma la nascita. Montata BEFORE UPDATE con WHEN sul cambio di valido_al.';
+
+              DROP TRIGGER IF EXISTS trg_contratti_a10_guard_rinnovo_ritirato_upd
+                ON vendite.contratti;
+              CREATE TRIGGER trg_contratti_a10_guard_rinnovo_ritirato_upd
+                BEFORE UPDATE
+                ON vendite.contratti
+                FOR EACH ROW
+                WHEN (OLD.valido_al IS DISTINCT FROM NEW.valido_al)
+                EXECUTE FUNCTION vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato();
+              COMMENT ON TRIGGER trg_contratti_a10_guard_rinnovo_ritirato_upd
+                ON vendite.contratti
+                IS 'Guard: il contratto di un''azienda ritirata non allunga la scadenza (E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA). Accorciarla passa.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contratti_a10_guard_rinnovo_ritirato_upd ON vendite.contratti;
+              DROP FUNCTION IF EXISTS vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato();

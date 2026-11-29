@@ -99,7 +99,6 @@ WITH ins AS (
     minimo_soglia_max,
     arrotondamento_importi_dec,
     metodo_arrotondamento_importi,
-    attivo,
     meta
   )
   SELECT
@@ -109,18 +108,14 @@ WITH ins AS (
     12.00,
     0,
     'HALF_UP',
-    true,
     jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_rt))
   ON CONFLICT (emittente_soggetto_ruolo_id, utility_id) DO UPDATE
     SET minimo_soglia_min             = EXCLUDED.minimo_soglia_min,
         minimo_soglia_max             = EXCLUDED.minimo_soglia_max,
         arrotondamento_importi_dec    = EXCLUDED.arrotondamento_importi_dec,
-        metodo_arrotondamento_importi = EXCLUDED.metodo_arrotondamento_importi,
-        -- `attivo` va forzato: fn_ricalcola_totali_fattura filtra su
-        -- `attivo IS TRUE` e una configurazione disattivata farebbe cadere il
-        -- test su E_CONFIG_MANCANTE, cioe' su un guard diverso da quello in
-        -- esame.
-        attivo                        = true
+        metodo_arrotondamento_importi = EXCLUDED.metodo_arrotondamento_importi
+        -- la riga non ha attivo dal 2026-11-29 (brief-db-revisione-anagrafiche
+        -- D-U-14): c'e' finche' l'azienda gestisce l'utility.
     -- `meta` NON si tocca sul ramo di conflitto: la riga preesistente e' di
     -- qualcun altro e non va marcata come roba di test.
   RETURNING id

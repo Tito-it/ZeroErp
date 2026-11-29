@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_pratiche_giornale_priorita`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,8 +24,9 @@ La trigger function `pratiche.trgfn_pratiche_giornale_priorita` registra nel gio
 * È un evento della pratica: il flusso resta vuoto.
 * L'origine è `SISTEMA`.
 * Il dettaglio porta la priorità precedente e quella nuova, come id del catalogo.
-* Il `tx_id` è quello della pratica o, se manca, quello della sessione: l'evento resta correlato alla
-  transazione che ha cambiato la priorità.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed): è quella in cui l'evento accade. La funzione non
+  la copia dalla pratica, che su un aggiornamento tiene la transazione di chi l'ha scritta prima.
 
 ---
 

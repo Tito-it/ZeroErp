@@ -59,6 +59,17 @@ const emit = defineEmits(['update:visible', 'saved', 'cancelled'])
 const isEdit = computed(() => props.mode === 'edit')
 const isReadOnlyEffective = computed(() => props.readonly || isReadonly.value)
 
+// Le aziende fra cui scegliere. ⭐ Una categoria–listino NUOVA e' una radice
+// (giro T12 di brief-db-revisione-anagrafiche, D-T12-1): un'azienda ritirata
+// non la prende, e in creazione non si propone (`ritirato` lo calcola il DB
+// alla data operativa; il rifiuto vero resta del DB,
+// `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). In modifica il campo e' fermo e deve
+// ancora mostrare la sua azienda, anche se ritirata: l'elenco resta intero.
+const emittentiOpzioni = computed(() => {
+  const tutte = emittentiLookup.items.value || []
+  return isEdit.value ? tutte : tutte.filter((e) => !e.ritirato)
+})
+
 // Fase 4 — Campi non editabili letti dal BE detail (non hardcoded).
 // In create resta vuoto (tutti i campi modificabili). In edit popolato dal
 // detail con la lista delle dimensioni immutabili. La UI usa
@@ -244,7 +255,7 @@ async function handleSave() {
         <label>{{ t('amministrazione.matrice_categorie_listini.field_emittente') }} *</label>
         <Select
           v-model="form.emittente_soggetto_ruolo_id"
-          :options="emittentiLookup.items.value"
+          :options="emittentiOpzioni"
           option-label="ragione_sociale"
           option-value="soggetto_ruolo_id"
           :placeholder="t('amministrazione.matrice_categorie_listini.field_emittente_placeholder')"

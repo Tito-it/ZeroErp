@@ -26,7 +26,8 @@
 --    5) U3: un preset d'azienda senza colonne attive non ferma la cascata:
 --       vince il sistema
 --    6) … con una colonna attiva vince l'azienda
---    7) U7: l'azienda spenta non si applica: torna il sistema
+--    7) U7: l'azienda ritirata applica ancora il suo preset (poi il preset
+--       d'azienda si spegne, e la cascata scende al sistema)
 --    8) il preset di ruolo del profilo, con la veste: vince il ruolo
 --    9) Q28: con la veste NULL il ruolo si salta
 --   10) nessun preset con contenuto: nessuna base
@@ -216,20 +217,27 @@ SELECT p.preset_id, c.colonna_id, 2, TRUE
 
 SELECT is(pg_temp.base_lista(NULL), 'p_azienda', '6) … con una colonna attiva vince l''azienda');
 
--- ⚠️ 2026-11-28: un'azienda che gestisce utility non si spegne
---   (E_ATTIVO_BLOCK_CHILDREN_ACTIVE sulla FK di anagrafiche.emittenti_fiscali_utilities),
---   e quella di dbops.fn_pgtap_crea_emittente nasce gestendo le sue. Prima si
---   cancellano le sue righe, che non hanno billing account né documenti: e' la
---   strada che il modello ammette (brief-db-utility-gestite-dall-emittente,
---   D-U-13). Il test 7 prova l'azienda spenta, non le utility.
-DELETE FROM anagrafiche.emittenti_fiscali_utilities r
- USING anagrafiche.emittenti_fiscali ef, _e
- WHERE ef.id = _e.emittente_fiscale_id
-   AND r.emittente_soggetto_ruolo_id = ef.soggetto_ruolo_id;
+-- ⚠️ 2026-11-29: il test 7 provava «l'azienda spenta non si applica», ma da
+--   quando l'emittente ha il ritiro (giro T12 di brief-db-revisione-anagrafiche,
+--   §27) un'azienda che ha qualcosa collegato non si spegne: si ritira
+--   (E_ATTIVO_BLOCK_SI_RITIRA). Quella di fn_crea_emittente_fiscale nasce coi
+--   suoi registri, quindi lo stato «azienda spenta col suo preset» il modello
+--   non lo raggiunge piu' per un'azienda vera; il filtro su ef.attivo di
+--   ui.fn_preset_di_base resta, e qui non si prova (scelta di Tid, 2026-11-29).
+--   Si prova lo stato che il modello raggiunge: l'azienda RITIRATA continua ad
+--   applicare il suo preset. Il ritiro ferma cio' che nasce sotto l'azienda,
+--   non la configurazione con cui si lavora cio' che c'e' (guida
+--   emittenti-fiscali, «Spegnere o ritirare un emittente»).
+UPDATE anagrafiche.emittenti_fiscali SET obsoleto_dal = script.fn_data_operativa()
+ WHERE id = (SELECT emittente_fiscale_id FROM _e);
 
-UPDATE anagrafiche.emittenti_fiscali SET attivo = false WHERE id = (SELECT emittente_fiscale_id FROM _e);
+SELECT is(pg_temp.base_lista(NULL), 'p_azienda',
+          '7) U7: l''azienda ritirata applica ancora il suo preset: il ritiro non tocca la configurazione');
 
-SELECT is(pg_temp.base_lista(NULL), 'p_sistema', '7) U7: l''azienda spenta non si applica');
+-- Da qui la cascata deve scendere oltre l'azienda: si spegne il suo preset.
+--   I test 8-25 contano su «nessun preset d'azienda acceso».
+UPDATE ui.lista_preset SET attivo = false
+ WHERE id = (SELECT preset_id FROM _p WHERE codice = 'p_azienda');
 
 SELECT is(pg_temp.base_lista('OPERATORE'), 'p_ruolo', '8) con la veste vince il preset di ruolo del profilo');
 
@@ -291,7 +299,7 @@ SELECT is(
       WHERE p.codice = 'p_sistema'),
     '15) U1: lo snapshot lo scrive il DB, il valore dell''app non conta');
 
--- Senza veste (contesto del test) e con l'azienda spenta la base di oggi e' il sistema.
+-- Senza veste (contesto del test) e col preset d'azienda spento la base di oggi e' il sistema.
 CREATE OR REPLACE FUNCTION pg_temp.risolta() RETURNS jsonb LANGUAGE sql AS $$
     SELECT ui.fn_resolve_lista_config((SELECT lista_codice FROM _l), (SELECT auth_user_id FROM _u),
                                       (SELECT emittente_fiscale_id FROM _e));

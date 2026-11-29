@@ -117,8 +117,8 @@ SELECT lives_ok(
 SELECT lives_ok(
   format($$INSERT INTO anagrafiche.emittenti_fiscali_utilities
              (emittente_soggetto_ruolo_id, utility_id, arrotondamento_importi_dec,
-              metodo_arrotondamento_importi, attivo)
-           VALUES (%s, %s, 2, 'HALF_UP', true)$$,
+              metodo_arrotondamento_importi)
+           VALUES (%s, %s, 2, 'HALF_UP')$$,
          (SELECT soggetto_ruolo_id FROM _mondo), (SELECT u1 FROM _u)),
   '6) l''azienda attiva l''utility, ammessa per EF');
 

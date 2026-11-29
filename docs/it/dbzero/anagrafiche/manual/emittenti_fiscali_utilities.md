@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_utilities`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,14 +52,16 @@ Gli altri documenti di vendita prendono l'utility dal loro billing account. Per 
 
 ---
 
-### `attivo`: sempre acceso
+### Nessuno stato: la riga c'è o non c'è
 
-La riga non ha uno stato suo: `attivo` è sempre `true` (`chk_emittenti_fiscali_utilities_attivo`). Resta perché
-porta l'automazione ATTIVO verso l'azienda, nei due versi:
+La riga non ha uno stato suo, e dal 2026-11-29 non ha la colonna `attivo` (prima era fissa a `true`, con un
+`CHECK`): un'utility attivata non si spegne. L'automazione ATTIVO lega comunque la riga all'azienda, nei due versi:
 
-* una riga nuova su un'azienda spenta si rifiuta (`E_ATTIVO_PADRE_NON_ATTIVO`, al COMMIT);
-* un'azienda con righe non si spegne (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE`). Un'azienda che gestisce un'utility si
-  spegne dopo aver cancellato le sue righe; riaccesa, le utility si riattivano a mano.
+* una riga nuova su un'azienda spenta si rifiuta (`E_ATTIVO_PADRE_NON_ATTIVO`, al COMMIT); su un'azienda ritirata
+  la rifiuta il guard del ritiro (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`);
+* un'azienda con righe non si spegne: il BLOCK conta ogni riga, e poiché l'azienda ha il ritiro risponde
+  `E_ATTIVO_BLOCK_SI_RITIRA`. Un'azienda che gestisce un'utility per errore si spegne dopo aver cancellato le sue
+  righe; riaccesa, le utility si riattivano a mano.
 
 ---
 

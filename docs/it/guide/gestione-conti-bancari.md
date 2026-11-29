@@ -30,7 +30,7 @@
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto o una filiale usati non si spengono
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — il conto di un legame è attivo, al COMMIT
 > * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un legame nuovo non nasce su un conto ritirato
-> * [anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato) — un mandato o un canale d'incasso nuovi non nascono su un conto ritirato
+> * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — un mandato o un canale d'incasso nuovi non nascono su un conto ritirato (il guard a due passi: legame del ruolo, poi conto)
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — «ritirato alla data operativa», il predicato unico
 > * [config.stati](/dbzero/config/tabelle/stati) — dove l'IBAN di uno stato porta banca e filiale
 > * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — il giorno operativo su cui si misura la validità

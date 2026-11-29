@@ -250,9 +250,11 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   `work-done/2026/brief-db-revisione-ui.md`, chiuso il 2026-11-23 (BE29 e il residuo di BE25 (2)). Aperto, non
   iniziato: il copione lo scrive il team BE/FE, poi il collaudo di Tid.
 - 📝 **Revisione dello schema `anagrafiche`** (`work-in-progress/brief-db-revisione-anagrafiche.md`): la documentazione
-  (giro 0, 2026-11-22) e poi un giro di codice per tema. Chiusi lato DB i giri 1-6, T8a, T8b e T8c (2026-11-27);
-  restano T12, T3, T10, T11 (ciascuno col via di Tid) e il brief nuovo di T6; al team BE/FE i seguiti di T8c
+  (giro 0, 2026-11-22) e poi un giro di codice per tema. Chiusi lato DB i giri 1-6, T8a, T8b e T8c (2026-11-27) e
+  T12, l'azienda che smette si ritira con `obsoleto_dal` (applicato il 2026-11-29, §27); restano T3, T10, T11
+  (ciascuno col via di Tid) e il brief nuovo di T6; al team BE/FE la richiesta di T12 (§27.7) e i seguiti di T8c
   (D-BE-1, D-BE-2) e di fase 7. Stato e piano nel §0 del brief, chi riparte nella sua testata.
+- 📝 **Il `tx_id` di una riga è la transazione della sua ultima scrittura** (`work-in-progress/brief-db-tx-id-segue-ultima-modifica.md`, aperto, non iniziato, 2026-11-29): oggi un `UPDATE` lascia alla riga il `tx_id` della nascita, mentre `data_update`/`user_update` dicono l'ultima modifica. Deciso da Tid (D-2 B, da `work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md`): il BB `dbops.trgfn_tx_id_managed` riassegna su ogni `UPDATE` che non cambia `tx_id`. Attese D-3 (costo su ogni `UPDATE`) e D-4 (la ricerca per transazione), poi il via.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha
@@ -268,11 +270,11 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 > aggiunge qui la sua riga; uno chiuso si toglie da tutti e due.
 
 - **Briciole lasciate aperte da brief chiusi**: D31 resta aperta per ORARIO e CONSUMO; collaudo a video dei form di DDT e ordine; il «perché» nel tooltip di `RIGA_NON_AMMESSA`; la sorgente sugli acquisti; i residui del cliente manuale
-- **Residui di `work-done/2026/brief-db-contratto-righe-periodiche-in-commessa.md`**: il collaudo a video; la colonna «Periodicità» della lista 37; gli smoke non lanciati nel giro BE
+- **Residui di `work-done/2026/brief-db-contratto-righe-periodiche-in-commessa.md`**: il collaudo a video; la colonna «Periodicità» della lista 37
 - **Residui di `work-done/2026/brief-db-scadenza-preventivi.md`**: `validita_al` dice due cose; il verbo di chiusura del listino
 - **Residui di `work-done/2026/brief-modello-documento-vendita.md`**: i permessi `emetti_offerta`, `emetti_contratto`, `emetti_ordine`, `attiva_listino` ai profili; due rami del preventivo senza strada dall'interfaccia; `DocumentoDrawerHost` tace sul drawer che non si carica
-- **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`**: il reset del rifiuto sta solo nel BE del preventivo; la riga `test-preventivi-approvazione-prezzo.sql`
-- **Residui di `work-done/2026/brief-db-modelli-documento-standard.md`**: il giro degli smoke su `dev.smoke`; `vendite.fatture.utility_id NOT NULL`
+- **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`**: il reset del rifiuto sta solo nel BE del preventivo
+- **Residui di `work-done/2026/brief-db-modelli-documento-standard.md`**: `vendite.fatture.utility_id NOT NULL`
 - **Residui di `work-done/2026/brief-db-presidio-job-run-a-chi-tocca.md`**: errori lato client senza SQLSTATE; `SMOKE_GIRO_FALLITO`; `error_detail` con la riga `CONTEXT:`; il `%TYPE` mancato del giro 1
 - **Residui di `work-done/2026/brief-db-dati-fiscali-e-societari-del-soggetto.md`**: D-4, che cosa registra il titolo IVA `COOPERATIVA`; censimento dei titoli IVA fuori regola; `SGT-0000121` con `cliente_pa = 'S'`
 - **La commessa vuota lasciata dal push batch** [DB + BE]
@@ -286,33 +288,27 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Le versioni pubblicate stampano coi margini delle colonne (15 mm), non coi 18/16 mm del loro CSS**
 - 🟡 **L'editor dei workflow perde le righe in compilazione senza chiedere** [FE]
 - **Residui di `work-done/2026/brief-db-stati-documento-dal-vocabolario.md`**: i prezzi del kit di una versione non in bozza non si vedono; `VersioneDrawer.vue` senza uno spec sui motivi del registro [FE]
-- **`E_ATTIVO_REQUIRE` è TECNICO anche quando il dato l'ha scelto una persona** [DB, `dbops`]
 - 🟡 **IVA per cassa: i residui del cantiere** [DB]
 - 🟡 **Le variabili di una versione di template non si validano alla pubblicazione** [DB + BE]
 - ⏳ **«Annulla» e «Porta a Bozza» sulle distinte non manuali: spenti col motivo** [DB poi BE/FE]
 - 🟡 **Colori PrimeVue ancora scritti nei componenti** [FE]
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** [BE]
-- ❓ **Le FK verso `django.auth_user` non nascono su un'installazione nuova** [DB]
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**
 - **Il `codice` delle sei famiglie di documento di seed si perde al migrate** [DB]
 - **Il «ripristina il valore di fabbrica» di una riga di seed personalizzata** [DB + BE/FE]
 - **Righe di listino: la gamba dei compositi bundle non è provata sul DB** [BE]
-- **La matrice di `stato_lotto` in due sedi che dissentono** [BE + DB]
 - **La porta dell'esito ancora aperta** [DB]
 - **`zeroerp_log` in CI non ha `USAGE` su `dbops`: ogni test Django lavora con `tx_id = uuid_nil`** [DB+CI]
 - **La distinta del fondo fattura fuori lotto** [DB]
-- **`runOnChange` + `dbms:` in `80_data`/`90_end`: la ri-esecuzione una-tantum** [DB]
 - **La scala di `vendite_contabili_righe.importo`** [DB]
 - **Su quale documento si può registrare un incasso** [DB]
 - **«Riavvia» un servizio dall'interfaccia** [DB + deploy + BE]
 - **Il Giornale eventi non è multi-emittente** [DB]
-- **Tendine del lookup generico senza `page_size`** [FE]
-- **Registry runtime Python multi-dominio**
 - **Builder XML SDI** (sospeso per decisione di Tid, 2026-08-05)
 - **Persistenza esito SDI**
 - **Pratica di approvazione prezzo su revisione superata** [BE]
 - **L'L3 dei componenti non esiste** [DB + BE]
-- **`user_update` nullable su nove tabelle senza audit** [DB]
+- **`user_update` nullable su `dbops.transaction_ids`** [DB]
 - **`data_update` nullable e senza default su tabelle che hanno l'audit** [DB]
 - 📝 **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge** [Tid, poi BE + doc]
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Diagrammi di stato; Preview di fatturazione del contratto

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_sospensioni_giornale_ins`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [pratiche.trgfn_sospensioni_giornale_riattivazione](/dbzero/pratiche/funzioni/trgfn_sospensioni_giornale_riattivazione) — l'evento gemello alla chiusura della sospensione
 > * [pratiche.trgfn_sospensioni_propaga](/dbzero/pratiche/funzioni/trgfn_sospensioni_propaga) — porta a `SOSPESO` i flussi attivi
-> * [dbops.trgfn_tx_id_managed](/dbzero/dbops/funzioni/trgfn_tx_id_managed) — valorizza la transazione della sospensione prima di questo trigger
+> * [dbops.trgfn_tx_id_managed](/dbzero/dbops/funzioni/trgfn_tx_id_managed) — assegna la transazione alla riga di giornale
 
 ---
 
@@ -48,14 +48,16 @@ fuori dalla forma `DOMINIO_*` richiede di riscrivere il vincolo.
 
 ---
 
-### ⚠️ Il ripiego sulla transazione è una rete che non dovrebbe servire
+### La transazione della riga la assegna il giornale
 
-Se la sospensione non porta `tx_id`, la funzione ne genera uno nuovo. Un id inventato qui non correla
-niente: la riga di giornale risulterebbe di una transazione che non esiste altrove.
+La funzione non passa `tx_id`: lo assegna il trigger di `tx_id` del giornale, con la regola di tutte le
+tabelle tracciate (l'id di sessione registrato). La riga porta la transazione in cui la sospensione è
+registrata, anche quando la sospensione arriva con un `tx_id` suo.
 
-Non accade, perché `dbops.trgfn_tx_id_managed` valorizza `tx_id` sulla sospensione prima che questo
-trigger parta. Ma se quel trigger venisse tolto, il difetto non si manifesterebbe come errore: si
-manifesterebbe come righe di giornale non correlabili.
+⚠️ **Manutenzione (29 novembre 2026).** Fino a questa data la funzione copiava il `tx_id` della
+sospensione e, se mancava, ne inventava uno fuori registro. Chi la riscrive non rimette `tx_id`
+nell'`INSERT`, né nudo né con un ripiego: la via è una, e la presidia
+`pratiche/test-giornale-tx-id-via-unica`, che vale per ogni funzione che scrive nel giornale.
 
 ---
 

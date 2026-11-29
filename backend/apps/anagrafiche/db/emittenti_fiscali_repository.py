@@ -79,8 +79,15 @@ _RICERCA_EMITTENTE_BA = RicercaFull("anagrafiche.emittente_billing_account", {
 # dell'emittente si cambia sul SOGGETTO, non qui.
 # ⚠️ Whitelist RIGIDA del BB `execute_dynamic_update` (2026-09-26): e' anche la
 #    base del contratto PATCH che `EmittentiFiscaliService` valida (400).
+#    ⭐ `obsoleto_dal` dal 2026-11-29 (giro T12 di brief-db-revisione-anagrafiche,
+#    §27.7): il RITIRO dell'azienda. Dalla data non nasce niente di nuovo
+#    (rapporti, documenti d'origine, listini, magazzini); cio' che e' nato
+#    prima arriva in fondo. `None` lo toglie (la riapertura). `attivo` resta
+#    per la sola azienda vuota: spegnere un'azienda in uso il DB lo rifiuta
+#    con `E_ATTIVO_BLOCK_SI_RITIRA`, campo `obsoleto_dal`.
 EMITTENTE_UPDATE_ALLOWED: frozenset[str] = frozenset({
     "attivo",
+    "obsoleto_dal",
     "regime_fiscale_rf",
     "bollo_auto",
     "bollo_soglia",
@@ -187,6 +194,8 @@ class EmittentiFiscaliRepository:
                    ef.soggetto_ruolo_id,
                    ef.codice,
                    ef.attivo,
+                   ef.obsoleto_dal::text AS obsoleto_dal,
+                   script.fn_e_obsoleto(ef.obsoleto_dal) AS ritirato,
                    ef.regime_fiscale_rf,
                    ef.bollo_auto,
                    ef.bollo_soglia,
@@ -220,6 +229,11 @@ class EmittentiFiscaliRepository:
                    ef.soggetto_ruolo_id,
                    ef.codice,
                    ef.attivo,
+                   -- Il ritiro (giro T12): la data scritta, e se OGGI l'azienda
+                   -- e' ritirata, calcolato dal DB alla data operativa
+                   -- (`script.fn_e_obsoleto`), come per il conto bancario.
+                   ef.obsoleto_dal::text AS obsoleto_dal,
+                   script.fn_e_obsoleto(ef.obsoleto_dal) AS ritirato,
                    ef.regime_fiscale_rf,
                    -- Il codice a video del regime: il catalogo lo tiene
                    -- distinto da `codice_interno` (BB FE `voceRegimeFiscale`).
@@ -263,6 +277,7 @@ class EmittentiFiscaliRepository:
     #    catalogo, e un vuoto portato a NULL diventava un 23502. Lo valida il
     #    service, che rifiuta il vuoto con 400 sul campo.
     _UPDATE_NULLABLE = {
+        "obsoleto_dal",
         "rounding_policy",
         "bollo_soglia",
         "valuta_id",
@@ -429,24 +444,39 @@ class EmittentiFiscaliBillingAccountRepository:
     # Scopo: Riepilogo dei mapping per un emittente, indipendente da paginazione/search.
     #        Usato dal FE per disabilitare il pulsante "default" senza dipendere dalla
     #        pagina corrente: vedi analisi-refactor.frontend-amm-software (A8/C3).
+    #        ⭐ `emittente_con_data_ritiro` (giro T12, D-T12-4 (1)): il gestore globale
+    #        non si sposta su un'azienda ritirata (oggi o con una data futura:
+    #        la data e il gestore non stanno sulla stessa azienda), e il
+    #        pulsante si spegne prima del rifiuto del DB. Il predicato e' quello
+    #        del guard: una data di ritiro scritta, `obsoleto_dal IS NOT NULL`.
+    #        ⚠️ Dal giro T12 la query parte dall'AZIENDA, non dai collegamenti:
+    #        senza l'azienda non torna nessuna riga (prima i COUNT ne davano
+    #        sempre una). `None` = azienda che non c'e', e il service la dice 404.
     def summary_by_emittente(
         self,
         emittente_soggetto_ruolo_id: int,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
         sql = """
             SELECT
-                COUNT(*) FILTER (WHERE is_default)              AS default_count,
-                COUNT(*) FILTER (WHERE NOT is_default)          AS specifici_count
-              FROM anagrafiche.emittenti_fiscali_billing_account
-             WHERE emittente_soggetto_ruolo_id = %s
+                (SELECT COUNT(*) FILTER (WHERE is_default)
+                   FROM anagrafiche.emittenti_fiscali_billing_account
+                  WHERE emittente_soggetto_ruolo_id = ef.soggetto_ruolo_id) AS default_count,
+                (SELECT COUNT(*) FILTER (WHERE NOT is_default)
+                   FROM anagrafiche.emittenti_fiscali_billing_account
+                  WHERE emittente_soggetto_ruolo_id = ef.soggetto_ruolo_id) AS specifici_count,
+                ef.obsoleto_dal IS NOT NULL                            AS con_data_ritiro
+              FROM anagrafiche.emittenti_fiscali ef
+             WHERE ef.soggetto_ruolo_id = %s
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [emittente_soggetto_ruolo_id])
             row = cursor.fetchone()
-            assert row is not None
+            if row is None:
+                return None
             return {
                 "has_default": bool(row[0]),
                 "count_specifici": int(row[1]),
+                "emittente_con_data_ritiro": bool(row[2]),
             }
 
 
@@ -458,9 +488,9 @@ class EmittentiFiscaliBillingAccountRepository:
 # I parametri d'importo della riga, tutti facoltativi: NULL = valgono la policy
 # dell'azienda e i valori di sistema (`anagrafiche.fn_parametri_importo_utility`).
 # ⛔ `attivo` non c'e' (2026-11-27, brief-db-utility-gestite-dall-emittente
-#    D-U-11): la riga non ha uno stato suo, il CHECK
-#    `chk_emittenti_fiscali_utilities_attivo` la vuole sempre accesa. L'utility
-#    si toglie all'azienda cancellando la riga (D-U-9).
+#    D-U-11): la riga non ha uno stato suo. Dal giro T12 (2026-11-29, D-U-14 a)
+#    la colonna e il suo CHECK non esistono piu' nemmeno a DB. L'utility si
+#    toglie all'azienda cancellando la riga (D-U-9).
 UTILITIES_PARAMETRI: frozenset[str] = frozenset({
     "minimo_soglia_min",
     "minimo_soglia_max",
@@ -478,7 +508,8 @@ class EmittentiFiscaliUtilitiesRepository:
     sulla stessa riga sono facoltativi. Vincoli, tutti del DB:
       - UNIQUE (emittente_soggetto_ruolo_id, utility_id); le due colonne sono
         ferme (`E_CODICE_NON_MODIFICABILE`)
-      - la riga nasce solo sotto un emittente acceso e su un'utility che la
+      - la riga nasce solo sotto un emittente acceso e non ritirato
+        (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, giro T12) e su un'utility che la
         matrice `config.utilities_tipi_ruolo` ammette per `EF` (fail-closed)
       - la cancellazione e' rifiutata (`23503`, FK `*_utility_gestita`) finche'
         un billing account o un documento usa la coppia
