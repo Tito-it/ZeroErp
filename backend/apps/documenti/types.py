@@ -57,7 +57,6 @@ class TemplateDocumentoDetailRow(TemplateDocumentoListRow):
     """Dettaglio template — include meta + audit completo."""
 
     meta: dict[str, Any]
-    storicizza: bool
     user_insert: str
     user_update: str
     # Non e' una colonna: la forma dei dati che il builder del template
@@ -105,7 +104,6 @@ class TemplateVersioneDetailRow(TemplateVersioneListRow):
     margin_left_mm: float
     context_schema: dict[str, Any]
     meta: dict[str, Any]
-    storicizza: bool
     user_insert: str
     user_update: str
 
@@ -141,6 +139,5 @@ class TemplateAssetDetailRow(TemplateAssetListRow):
     """Dettaglio asset — include meta + audit completo."""
 
     meta: dict[str, Any]
-    storicizza: bool
     user_insert: str
     user_update: str

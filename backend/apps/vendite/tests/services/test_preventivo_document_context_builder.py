@@ -64,7 +64,6 @@ def _testata_row() -> dict[str, Any]:
         "totale_imponibile": "100.00",
         "totale_iva": "22.00",
         "totale_documento": "122.00",
-        "storicizza": False,
         "meta": {"note": "abc"},
         "data_insert": "2026-05-04T10:00:00+00:00",
         "user_insert": "tid",
