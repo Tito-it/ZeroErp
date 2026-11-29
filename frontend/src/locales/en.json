@@ -39,7 +39,17 @@
       "F5": "F5",
       "F6": "F6",
       "F8": "F8",
-      "F9": "F9"
+      "F9": "F9",
+      "CTRL": "Ctrl",
+      "CTRL_MAC": "⌘",
+      "ALT": "Alt",
+      "ALT_MAC": "⌥",
+      "SHIFT": "Shift",
+      "SHIFT_MAC": "⇧",
+      "PAGINA_GIU": "PgDn",
+      "PAGINA_GIU_MAC": "fn↓",
+      "PAGINA_SU": "PgUp",
+      "PAGINA_SU_MAC": "fn↑"
     },
     "new": "New",
     "create": "Create",
@@ -627,12 +637,14 @@
     "split_readonly": "Read only",
     "split_swap": "Swap panels",
     "remaining": "Tabs still openable: {count}",
-    "sostituisci": {
-      "titolo": "Replace tab",
-      "messaggio": "You have reached the maximum number of open tabs: the \"{nome}\" tab will be replaced. Continue?",
-      "messaggio_modifiche": "You have reached the maximum number of open tabs: the \"{nome}\" tab has unsaved changes, which will be lost. Replace it anyway?",
-      "conferma": "Replace"
-    }
+    "chiudi_schede": {
+      "titolo": "Too many open tabs",
+      "messaggio": "You have reached the maximum number of open tabs. Choose which ones to close to open the new one: the oldest is suggested.",
+      "modifiche": "unsaved changes",
+      "avviso_modifiche": "Some of the selected tabs have unsaved changes: closing them will discard those changes.",
+      "conferma": "Close and open"
+    },
+    "naviga": "{nome} — next tab {succ}, previous tab {prec}"
   },
   "errors": {
     "not_found_title": "Page not found",
@@ -1594,6 +1606,9 @@
       "field_codice": "Code",
       "field_codice_hint": "Issuer short code: {min} to {max} characters, uppercase letters and digits only. It becomes part of the job code (CMM-CODE-year-number) and cannot be changed after saving.",
       "field_attivo": "Active",
+      "field_obsoleto_dal": "Retired from",
+      "hint_obsoleto_dal": "From the retirement day the company takes nothing new (customers, utilities, quotes, offers, contracts, orders, price lists, warehouses); what was born before runs to its end: delivery notes and returns of orders, invoices, collections, credit notes. Empty = in use. «Active» off is only for a company never used.",
+      "tag_ritirata": "Retired",
       "field_regime_fiscale_rf": "Tax regime (RF)",
       "regime_fiscale_rf_hint": "Tax regime of the FatturaPA layout. It affects the VAT chargeability of invoices: a cash accounting regime makes it deferred.",
       "regime_confermato_il": "Regime confirmed on {data} by {utente}.",
@@ -1617,10 +1632,6 @@
       "action_utilities": "Manage utilities",
       "action_registri": "Numbering registers",
       "ba_help": "The customers invoiced by this issuer, read-only: a customer is born linked to its company and is not added or removed here. Here you only choose the default company, where customers created without a session are born.",
-      "ba_blocco": {
-        "con_storia": "This customer already has documents with this company, drafts included: it no longer changes company.",
-        "default_singleton": "This is the default company row, not a customer's link: it is moved with «Make default»."
-      },
       "ba_default_label": "(global default)",
       "ba_col_default": "Default",
       "ba_col_codice": "BA code",
@@ -1653,8 +1664,10 @@
       "ut_empty_matrix_hint": "Configure the system-wide Utilities/Roles matrix first, then come back here to enable utilities for this issuer.",
       "ut_empty_matrix_cta": "Open Utilities/Roles matrix",
       "ut_parent_inactive_warn": "The fiscal issuer is disabled: no utility can be activated. Re-enable the issuer to activate them.",
+      "ut_parent_ritirato_warn": "The company is retired: it takes no new utilities. Those it manages stay, with their parameters.",
       "avviso_registri": "After creating the issuer you also need its numbering registers and the document-type/nature mappings: without them, its first invoice stops with «missing configuration». There is no generic fallback register — by design: better to stop than to number on another company's sequence.",
       "ba_rendi_predefinita": "Make default",
+      "ba_predefinita_ritiro": "The company has a retirement date: the global manager does not move onto it.",
       "ba_rendi_predefinita_confirm": "Make this company the default? From now on customers created without a company in session will be born here; existing customers keep their company.",
       "ba_predefinita_impostata": "Default company set."
     },

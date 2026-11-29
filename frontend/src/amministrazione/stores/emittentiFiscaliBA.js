@@ -38,6 +38,10 @@ export const useEmittentiFiscaliBAStore = storePerIstanza('amm-emittenti-fiscali
     // paginate. Aggiornato dopo ogni write + al cambio emittenteId.
     const hasDefaultMapping = ref(false)
     const countSpecifici = ref(0)
+    // L'azienda ha una data di ritiro (anche futura): il gestore globale non ci
+    // si sposta (giro T12, D-T12-4). Lo dice il summary del BE; il rifiuto vero
+    // resta del DB (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`).
+    const conDataRitiro = ref(false)
 
     // Scopo: Carica il summary BA per l'emittente corrente.
     // ⛔ L'errore RISALE a chi chiama, che lo dice (`execute` nel tab). Fino al
@@ -51,12 +55,14 @@ export const useEmittentiFiscaliBAStore = storePerIstanza('amm-emittenti-fiscali
       if (!emittenteId.value) {
         hasDefaultMapping.value = false
         countSpecifici.value = 0
+        conDataRitiro.value = false
         return
       }
       const res = await getEmittenteBillingAccountSummary(emittenteId.value)
       const data = res.data.data
       hasDefaultMapping.value = !!data.has_default
       countSpecifici.value = data.count_specifici || 0
+      conDataRitiro.value = !!data.emittente_con_data_ritiro
     }
 
     // Scopo: Rende l'emittente l'azienda predefinita e ricarica la lista (il
@@ -73,8 +79,9 @@ export const useEmittentiFiscaliBAStore = storePerIstanza('amm-emittenti-fiscali
       resetLista()
       hasDefaultMapping.value = false
       countSpecifici.value = 0
+      conDataRitiro.value = false
     }
 
-    return { hasDefaultMapping, countSpecifici, fetchSummary, impostaPredefinito, reset }
+    return { hasDefaultMapping, countSpecifici, conDataRitiro, fetchSummary, impostaPredefinito, reset }
   },
 }))

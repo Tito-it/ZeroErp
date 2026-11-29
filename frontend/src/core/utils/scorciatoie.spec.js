@@ -3,14 +3,16 @@
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
 // Scopo: Presidio di `scorciatoie.js`: il nome del tasto viene dai locales
-//        (anche per lingua), la variante Mac vale solo se esiste, e ogni
-//        tasto dichiarato ha la sua chiave in it ed en.
+//        (anche per lingua), la variante Mac vale solo se esiste, ogni
+//        tasto dichiarato ha la sua chiave in it ed en, e una voce di
+//        `SHORTCUTS` si dice dai suoi modificatori e dal suo tasto.
 // ------------------------------------------------------------
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import it_ from '../../locales/it.json'
 import en from '../../locales/en.json'
 import { TASTO, conScorciatoia, nomeTasto } from './scorciatoie'
+import { SHORTCUTS } from '../constants'
 
 function lingua(messages) {
   const i18n = createI18n({ legacy: false, locale: 'x', messages: { x: messages } })
@@ -23,6 +25,31 @@ describe('scorciatoie', () => {
       expect(it_.common.tasti[codice]).toBeTruthy()
       expect(en.common.tasti[codice]).toBeTruthy()
     }
+  })
+
+  it('ogni pezzo delle combinazioni di SHORTCUTS ha il suo nome in it ed en', () => {
+    const codici = new Set()
+    for (const voce of Object.values(SHORTCUTS)) {
+      if (voce.ctrl) codici.add('CTRL')
+      if (voce.alt) codici.add('ALT')
+      if (voce.shift) codici.add('SHIFT')
+      if (voce.tasto) codici.add(voce.tasto)
+    }
+    for (const codice of codici) {
+      expect(it_.common.tasti[codice]).toBeTruthy()
+      expect(en.common.tasti[codice]).toBeTruthy()
+    }
+  })
+
+  it('una voce di SHORTCUTS si dice dalla sua definizione, col «+» o attaccata su Mac', () => {
+    const { t, te } = lingua(it_)
+    expect(nomeTasto(t, te, SHORTCUTS.NEXT_TAB, false)).toBe('Alt+PagGiù')
+    expect(nomeTasto(t, te, SHORTCUTS.NEXT_TAB, true)).toBe('⌥fn↓')
+    expect(nomeTasto(t, te, SHORTCUTS.CLOSE_TAB, false)).toBe('Alt+W')
+    expect(nomeTasto(t, te, SHORTCUTS.SPLIT_CLOSE, false)).toBe('Alt+Maiusc+W')
+    expect(nomeTasto(t, te, SHORTCUTS.SPLIT_CLOSE, true)).toBe('⌥⇧W')
+    expect(nomeTasto(t, te, SHORTCUTS.SEARCH, true)).toBe('⌘K')
+    expect(conScorciatoia(t, te, 'Chiudi tab', SHORTCUTS.CLOSE_TAB, false)).toBe('Chiudi tab (Alt+W)')
   })
 
   it('il nome del tasto e la forma vengono dai locales della lingua', () => {

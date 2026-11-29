@@ -75,6 +75,11 @@ const {
 // Pulsante «rendi predefinita» spento se QUESTO emittente lo e' gia' (la riga
 // puo' stare in qualsiasi pagina). La fonte di verita' e' il summary BE.
 const hasDefault = computed(() => store.hasDefaultMapping)
+// ⭐ Giro T12 (D-T12-4): il gestore globale e una data di ritiro non stanno
+//    sulla stessa azienda, nemmeno con una data futura. Il pulsante si spegne
+//    col motivo prima del rifiuto del DB (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`),
+//    che resta l'autorita'.
+const conDataRitiro = computed(() => !hasDefault.value && store.conDataRitiro)
 
 // Scopo: rende questo emittente l'azienda predefinita, con conferma: decide
 //        in quale azienda nascono i clienti creati senza sessione, e toglie il
@@ -125,10 +130,13 @@ function rendiPredefinito() {
             :label="t('amministrazione.emittenti_fiscali.ba_rendi_predefinita')"
             :icon="MANAGE_ICONS.PREDEFINITO"
             severity="secondary"
-            :disabled="hasDefault"
+            :disabled="hasDefault || conDataRitiro"
             @click="rendiPredefinito"
           />
         </div>
+        <small v-if="conDataRitiro" class="app-text-muted">
+          {{ t('amministrazione.emittenti_fiscali.ba_predefinita_ritiro') }}
+        </small>
       </div>
     </template>
 

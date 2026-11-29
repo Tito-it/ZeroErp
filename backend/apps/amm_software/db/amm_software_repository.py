@@ -1573,7 +1573,16 @@ class AmmSoftwareRepository:
                           -- (`useEmittenteFiscaleField.soggettoIdSessione`,
                           -- il super admin dentro un emittente).
                           sr.soggetto_id,
-                          s.ragione_sociale_completa AS ragione_sociale
+                          s.ragione_sociale_completa AS ragione_sociale,
+                          -- Il ritiro (giro T12 di brief-db-revisione-
+                          -- anagrafiche, §27.7): l'elenco porta ANCHE le
+                          -- ritirate, perche' serve a dare il nome all'azienda
+                          -- di lavoro (che resta sceglibile: si incassa e si
+                          -- rettifica, D-T12-5) e ai campi fermi. Chi sceglie
+                          -- un'azienda PER IL NUOVO toglie quelle `ritirato`,
+                          -- calcolato dal DB alla data operativa.
+                          ef.obsoleto_dal::text AS obsoleto_dal,
+                          script.fn_e_obsoleto(ef.obsoleto_dal) AS ritirato
                      FROM anagrafiche.emittenti_fiscali ef
                      LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
                      LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id

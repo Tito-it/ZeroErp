@@ -15,15 +15,20 @@ export const useTabsStore = defineStore('tabs', () => {
   const tabs = ref([])
   const activeTabId = ref(null)
 
-  // ⭐ OLTRE IL LIMITE LA DECIMA SI SOSTITUISCE (Tid, 2026-09-30): le prime
-  //    MAX_OPEN - 1 schede sono il tavolo di lavoro, l'ultima in fila e' la
-  //    scheda di passaggio. Fino a quel giorno l'undicesima era bloccata con un
-  //    toast, e l'operatore doveva cercare cosa chiudere e ripetere il clic.
+  // ⭐ OLTRE IL LIMITE L'OPERATORE SCEGLIE COSA CHIUDERE (Tid, 2026-11-29):
+  //    la dialog elenca le schede aperte con le spunte, e propone la PIU'
+  //    VECCHIA, cioe' la prima in fila (le schede non si riordinano). Se ne
+  //    spunta piu' d'una, si libera piu' posto; «Annulla» non chiude niente e
+  //    lo lascia dov'era.
+  //    Fino a quel giorno si sostituiva l'ultima in fila, con un si'/no
+  //    (2026-09-30): l'operatore che voleva chiuderne un'altra doveva
+  //    annullare, chiuderla a mano e ripetere il clic. Ancora prima,
+  //    l'undicesima era bloccata con un toast.
   //    La domanda la pone il guard del router (l'unico che apre le schede);
-  //    la conferma la mostra ContentTabs, perche' il guard non ha un
-  //    componente in cui aprire una dialog: qui sta solo la richiesta in
-  //    attesa, `{ tab, rispondi }`.
-  const richiestaSostituzione = ref(null)
+  //    la dialog la mostra ContentTabs, perche' il guard non ha un
+  //    componente in cui aprirla: qui sta solo la richiesta in attesa,
+  //    `{ proposta, rispondi }`.
+  const richiestaChiusura = ref(null)
 
   // Chi ha modifiche non salvate, per tab: path → insieme delle sorgenti
   // (drawer) sporche. Una tab e' sporca finche' ALMENO UNA sua sorgente lo e':
@@ -85,7 +90,7 @@ export const useTabsStore = defineStore('tabs', () => {
       return existing
     }
     // ⛔ Oltre il limite non si apre: chi arriva qui senza essere passato da
-    //    `schedaDaSostituire` + `sostituisci` ha saltato la conferma.
+    //    `serveFarePosto` + `chiediSchedeDaChiudere` ha saltato la scelta.
     if (tabs.value.length >= TABS.MAX_OPEN) return null
     const tab = {
       id: generateId(),
@@ -104,33 +109,36 @@ export const useTabsStore = defineStore('tabs', () => {
     return tab
   }
 
-  // Scopo: la scheda che l'apertura di `path` sostituirebbe — l'ultima in
-  //        fila — o null se non serve sostituire niente (la scheda c'e' gia',
-  //        o c'e' ancora posto).
-  function schedaDaSostituire(path) {
-    if (tabs.value.some(t => t.path === path)) return null
-    if (tabs.value.length < TABS.MAX_OPEN) return null
-    return tabs.value[tabs.value.length - 1]
+  // Scopo: aprire `path` chiede di far posto? No se la scheda c'e' gia' (si
+  //        riattiva) o se c'e' ancora posto.
+  function serveFarePosto(path) {
+    if (tabs.value.some(t => t.path === path)) return false
+    return tabs.value.length >= TABS.MAX_OPEN
   }
 
-  // Scopo: chiede conferma della sostituzione a chi mostra la dialog
-  //        (ContentTabs) e risponde true/false. Una richiesta ancora aperta
+  // Scopo: chiede a chi mostra la dialog (ContentTabs) quali schede chiudere,
+  //        proponendo la piu' vecchia, e risponde con i loro id — `null` se
+  //        l'operatore rinuncia. Si risponde solo con id di schede APERTE: un
+  //        id che non c'e' piu' non libera posto. Una richiesta ancora aperta
   //        quando ne arriva un'altra e' una navigazione abbandonata: risponde
-  //        false, o la sua promessa resterebbe appesa per sempre.
-  function chiediSostituzione(tab) {
-    richiestaSostituzione.value?.rispondi(false)
+  //        null, o la sua promessa resterebbe appesa per sempre.
+  function chiediSchedeDaChiudere() {
+    richiestaChiusura.value?.rispondi(null)
     return new Promise((resolve) => {
       const richiesta = {
-        tab,
-        rispondi: (ok) => {
+        proposta: tabs.value[0]?.id ?? null,
+        rispondi: (ids) => {
           // ⚠️ `toRaw`: il ref custodisce un PROXY reattivo, e `===` con
           //    l'oggetto originale e' sempre falso — la richiesta non si
           //    svuoterebbe mai.
-          if (toRaw(richiestaSostituzione.value) === richiesta) richiestaSostituzione.value = null
-          resolve(ok === true)
+          if (toRaw(richiestaChiusura.value) === richiesta) richiestaChiusura.value = null
+          const aperte = Array.isArray(ids)
+            ? ids.filter(id => tabs.value.some(t => t.id === id))
+            : []
+          resolve(aperte.length > 0 ? aperte : null)
         },
       }
-      richiestaSostituzione.value = richiesta
+      richiestaChiusura.value = richiesta
     })
   }
 
@@ -325,10 +333,10 @@ export const useTabsStore = defineStore('tabs', () => {
     tabs,
     activeTabId,
     activeTab,
-    // Sostituzione oltre il limite
-    richiestaSostituzione,
-    schedaDaSostituire,
-    chiediSostituzione,
+    // Chiusura a scelta oltre il limite
+    richiestaChiusura,
+    serveFarePosto,
+    chiediSchedeDaChiudere,
     // Split view
     pinnedTab,
     isSplit,

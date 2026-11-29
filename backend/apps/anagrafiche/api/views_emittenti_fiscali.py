@@ -123,7 +123,19 @@ class EmittentiFiscaliDetailView(AdminAPIView):
 
     @extend_schema(
         request=inline_serializer(name="EmittenteFiscaleUpdateReq", fields={
-            "attivo": serializers.BooleanField(required=False),
+            "attivo": serializers.BooleanField(
+                required=False,
+                help_text="Spegne solo l'azienda vuota: un'azienda in uso si ritira "
+                          "(409 E_ATTIVO_BLOCK_SI_RITIRA, campo obsoleto_dal).",
+            ),
+            "obsoleto_dal": serializers.DateField(
+                required=False, allow_null=True,
+                help_text="Data di ritiro dell'azienda: da quel giorno non nasce niente "
+                          "di nuovo (rapporti, documenti d'origine, listini, magazzini), "
+                          "cio' che e' nato prima arriva in fondo. null la toglie. "
+                          "Rifiutata sull'azienda del gestore globale "
+                          "(409 E_EMITTENTE_RITIRO_GESTORE_GLOBALE).",
+            ),
             "regime_fiscale_rf": serializers.CharField(
                 required=False,
                 help_text="Codice del catalogo config.regimi_fiscali. Se presente "
@@ -218,6 +230,11 @@ class EmittentiFiscaliBillingAccountSummaryView(AdminAPIView):
                     ),
                     "count_specifici": serializers.IntegerField(
                         help_text="Numero mapping specifici (con billing_account_id valorizzato).",
+                    ),
+                    "emittente_con_data_ritiro": serializers.BooleanField(
+                        help_text="True se l'emittente ha una data di ritiro (anche "
+                                  "futura): il gestore globale non ci si sposta "
+                                  "(E_EMITTENTE_RITIRO_GESTORE_GLOBALE).",
                     ),
                 },
             )},
