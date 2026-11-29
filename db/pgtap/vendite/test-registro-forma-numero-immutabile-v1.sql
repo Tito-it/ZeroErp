@@ -73,6 +73,10 @@ SELECT plan(8);
 --   uq_registri_fatturazione_prefisso_suffisso e' UNIQUE su
 --   (emittente, prefisso, suffisso) — riusare un prefisso vivo dell'emittente
 --   farebbe fallire la fixture su un vincolo che non c'entra col test.
+-- ⚠️ Rev 2026-11-29: la utility e' una di quelle che l'emittente GESTISCE
+--   (fk_registri_fatturazione_utility_gestita, 20261127-38), e il suo slot
+--   (famiglia, emittente, utility) e' libero. Fino a oggi era la prima utility
+--   del catalogo, che un emittente puo' non gestire.
 CREATE TEMP TABLE tmp_frm AS
 WITH ins AS (
   INSERT INTO vendite.registri_fatturazione (
@@ -82,13 +86,20 @@ WITH ins AS (
   SELECT 'FRM-' || r.emittente_soggetto_ruolo_id::text,
          'Registro pgTAP forma numero',
          r.emittente_soggetto_ruolo_id, 'DDT_VENDITA', 'ANNUALE', true,
-         (SELECT u.id FROM config.utilities u ORDER BY u.id LIMIT 1),
+         efu.utility_id,
          'ZQF', NULL, 7
     FROM vendite.registri_fatturazione r
+    JOIN anagrafiche.emittenti_fiscali_utilities efu
+      ON efu.emittente_soggetto_ruolo_id = r.emittente_soggetto_ruolo_id
    WHERE r.famiglia_documento = 'DDT_VENDITA'
      AND r.utility_id IS NULL
      AND r.attivo
-   ORDER BY r.id
+     AND NOT EXISTS (
+         SELECT 1 FROM vendite.registri_fatturazione r2
+          WHERE r2.famiglia_documento = r.famiglia_documento
+            AND r2.emittente_soggetto_ruolo_id = r.emittente_soggetto_ruolo_id
+            AND r2.utility_id = efu.utility_id)
+   ORDER BY r.id, efu.utility_id
    LIMIT 1
   RETURNING id
 )
