@@ -12,7 +12,9 @@ fornitori/clienti) per i parametri di fatturazione utility-specifici.
 - App Django: `apps.config` (precedentemente scaffold vuoto, attivata con questa
   funzionalita')
 - Riferimento BB cross-dominio:
-  - Repository slot/override: `apps.core.db.lookup_repository.LookupRepository.list_entity_utility_matrix`
+  - Le utility di un'azienda (ammesse per `EF`, gestite): il BB del DB
+    `anagrafiche.fn_utilities_emittente` (dal 2026-11-27; fino ad allora la copia
+    applicativa `LookupRepository.list_entity_utility_matrix`, ritirata)
   - Trigger guard DB: `script.fn_guard_utility_tipo_ruolo`
 - Pattern: amministrazione admin-only, CRUD modellato su `unita_misura`
   (catalogo) — vedi `docs/it/dev/api.md` e
@@ -108,7 +110,7 @@ query sola (pagina + totale). Parametri di query:
 |---|---|---|
 | `search` | string | Ricerca libera sulle colonne accese a catalogo (codice e ragione sociale dell'emittente) |
 | `limit` / `offset` | integer | Paginazione (default 25, massimo 200) |
-| `order_by` | string | Whitelist `USAGE_ORDER_COLS`: `emittente_codice`, `emittente_descrizione`, `emittente_attivo`, `override_attivo`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
+| `order_by` | string | Whitelist `USAGE_ORDER_COLS`: `emittente_codice`, `emittente_descrizione`, `emittente_attivo`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
 | `order_dir` | string | `asc` / `desc` (`400` su un valore diverso) |
 
 Senza ordinamento: ragione sociale, poi codice dell'emittente (ASC),
@@ -125,8 +127,7 @@ lista è `multi_emittente` (ogni riga è un emittente) e la vista è admin.
         "emittente_codice": "EF-001",
         "emittente_descrizione": "Sede principale",
         "emittente_attivo": true,
-        "override_id": 99,
-        "override_attivo": true
+        "override_id": 99
       }
     ]
   }
@@ -141,10 +142,16 @@ emittenti per ruoli diversi da Emittente Fiscale).
 
 - Le coppie `(utility_id, tipo_ruolo_id)` sono **immutabili** in update. Per
   modificarle disattivare la riga e crearne una nuova.
-- Il flag `attivo` non e' soggetto a guard DB sulla coppia: e' un disable
-  logico che influenza la lettura via
-  `LookupRepository.list_entity_utility_matrix` e
-  `LookupRepository.list_utilities_per_ruolo` (filtro `utr.attivo = true`).
+- Il flag `attivo` e' un disable logico che influenza la lettura del BB del DB
+  `anagrafiche.fn_utilities_emittente` (e da li' la combo «Utility» e il drawer
+  delle utility dell'azienda) e di `LookupRepository.list_utilities_per_ruolo`
+  (filtro `utr.attivo = true`). ⚠️ Sulla riga del ruolo `EF` c'e' un guard DB
+  (`config.trgfn_utilities_tipi_ruolo_guard_uscita_ef`, 2026-11-27): finche'
+  un'azienda gestisce l'utility la riga non si spegne, non si sposta, non si
+  cancella e non prende una data d'inizio futura (`E_UTILITY_EF_GESTITA`), e
+  non ha mai una data di fine (`E_UTILITY_EF_SENZA_SCADENZA`).
+- Un'utility **senza righe** nella matrice non e' ammessa per nessuno (guard
+  `script.fn_guard_utility_tipo_ruolo` fail-closed, dal 2026-11-27).
 - Validita' temporale (`valido_dal/al`): non gestita da questo CRUD (fuori
   scope per la prima iterazione, default DB applicato).
 - Permessi: binding `SUPER_ADMIN` o superuser (`403` `E_ACCESSO_RISERVATO_ADMIN`).

@@ -19,6 +19,7 @@ from apps.core.services.diagnostica_best_effort import diagnostica_best_effort
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_translator import ErrorTranslator
 from apps.core.services.service_errors import ServiceError
+from apps.core.services.utility_gestita import errore_utility_non_gestita
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.services.lotto_segnalazioni_service import LottoSegnalazioniService
 from apps.vendite.types import LottoPipelineMeta, PipelineStepLogMeta
@@ -192,10 +193,21 @@ class LottoPipelineRunner:
     #        nel diario (il DB ha gia' scritto la sua riga).
     # ⚠️ Solo il campo STRUTTURATO, non il testo: un `E_...` letto dal messaggio
     #    di un errore qualunque non e' una prova di dominio.
+    # ⭐ L'unica eccezione e' il NOME di un vincolo che il BE traduce lui:
+    #    le sette FK `*_utility_gestita` (BB `utility_gestita`, D-BE-1). Il
+    #    lotto nasce sull'utility e sull'azienda di chi lancia il giro, e la
+    #    FK differita risponde all'uscita dell'`atomic` di `_resolve_lotto`;
+    #    la fattura ne eredita la coppia. Senza questo ramo usciva `E_PIPELINE`.
     @staticmethod
     def _errore_di_dominio_dal_database(
         exc: Exception, *, lotto_id: int | None, tipo_lotto: str,
     ) -> ServiceError | None:
+        contesto = {"lotto_id": lotto_id, "tipo_lotto": tipo_lotto}
+        utility = errore_utility_non_gestita(
+            exc, context=contesto, function_name="vendite.run_lotto_pipeline",
+        )
+        if utility is not None:
+            return utility
         if not isinstance(exc, DatabaseError) or structured_db_error_code(exc) is None:
             return None
         try:
@@ -204,7 +216,7 @@ class LottoPipelineRunner:
                 known_markers=(),
                 fallback_code=None,
                 message="Errore nella pipeline di fatturazione.",
-                context={"lotto_id": lotto_id, "tipo_lotto": tipo_lotto},
+                context=contesto,
                 function_name="vendite.run_lotto_pipeline",
             )
         except ServiceError as dominio:
@@ -1124,7 +1136,11 @@ class LottoPipelineRunner:
                 # (TransactionManagementError).
                 # Con `defer_dry_run_rollback` il rollback e' di proprieta' del
                 # driver until_done (transazione unica sull'intera catena).
+                # ⭐ Prima di annullare, il giudizio che farebbe il COMMIT
+                #    (`_giudica_differite`): un rifiuto esce dal blocco ed e'
+                #    tradotto dai rami qui sotto, come nel giro vero.
                 if params.dry_run and not defer_dry_run_rollback:
+                    self._giudica_differite()
                     transaction.set_rollback(True)
                 return lotto_id
         except ServiceError as exc:
@@ -1175,6 +1191,104 @@ class LottoPipelineRunner:
                 log_to_db=lotto_id is None,
                 cause=exc,
             )
+
+    # Scopo: il dizionario `errore` dell'esito di `run_lotto_until_done` per
+    #        un errore di dominio che ha fermato la catena. Lo usano lo step
+    #        fallito e il giudizio delle differite a fine dry-run (2026-11-29):
+    #        una forma sola, per un consumatore a video solo.
+    # Si conserva l'errore parlante prima di degradare a esito
+    # strutturato (il `detail` porta il messaggio del DB: guard di
+    # transizione, vincoli, ecc.).
+    #
+    # 🔴 QUESTO E' UN QUINTO PUNTO DI APPIATTIMENTO, e per il
+    #    bersaglio e' IL punto (2026-08-24). Gli endpoint del runner
+    #    rispondono **200 anche quando la catena si ferma**: il
+    #    fallimento e' un campo del payload, non uno status — perche'
+    #    la catena puo' aver eseguito qualche step prima di fermarsi
+    #    e quel lavoro va raccontato. Conseguenza: `useApiHandler`
+    #    lato frontend vede un 200 e NON legge l'envelope d'errore,
+    #    quindi tutto cio' che non entra in questo dizionario a video
+    #    non arriva.
+    #    ⭐ I nomi sono gli STESSI dell'envelope (`hint`, `fields`,
+    #    `targets`) di proposito: a video il gesto lo disegna un
+    #    consumatore solo, e due nomi diversi per la stessa cosa
+    #    sarebbero due strade da tenere allineate a mano.
+    # 🔴 LE POLITICHE SI CHIEDONO A CHI LE POSSIEDE (2026-09-09).
+    #    `hint` e `targets` non sono campi che si ricopiano
+    #    dall'eccezione: sono campi su cui l'envelope applica una
+    #    REGOLA — niente bersaglio su un tecnico o su un 500, niente
+    #    suggerimento sui tre codici in cui `HINT` porta il testo di
+    #    PostgreSQL invece della soluzione a catalogo.
+    #    ⛔ Fino a oggi qui si leggeva `exc.hint` / `exc.targets`
+    #    diretti, quindi **da questa strada uscivano sempre**: stesso
+    #    nome dell'envelope, regola diversa. Ed e' peggio di due nomi
+    #    diversi — due nomi si notano, due regole no. Il difetto e'
+    #    diventato visibile il giorno in cui il frontend ha
+    #    cominciato a RENDERE il suggerimento (D4).
+    #    ⇒ Si passa da `to_api_error`, che e' la sede unica di quelle
+    #    due decisioni.
+    # ⚠️ `message` e `detail` restano quelli dell'eccezione, e NON
+    #    quelli della policy: questo blob alimenta il pannello di
+    #    diagnostica di un lotto, dove il testo grezzo del database e'
+    #    l'informazione utile. La differenza e' voluta e sta qui,
+    #    perche' e' qui che si vede.
+    @staticmethod
+    def _errore_per_esito(exc: ServiceError) -> dict[str, Any]:
+        api_error = ErrorTranslator.to_api_error(exc)
+        return {
+            "code": exc.code,
+            "message": getattr(exc, "message", None) or str(exc),
+            "detail": getattr(exc, "detail", None),
+            # La SOLUZIONE a catalogo: cosa puo' fare l'operatore adesso.
+            "hint": api_error.hint,
+            # ⚠️ Anche il CAMPO lo decide l'envelope (2026-11-29): il
+            #    `context={"field": ...}` del service vince su `exc.fields`.
+            #    Prima qui si leggeva solo `exc.fields`, e un errore col campo
+            #    nel context (es. `E_UTILITY_NON_GESTITA`) lo perdeva a video.
+            "fields": list(api_error.fields) if api_error.fields else None,
+            # ⭐ IL BERSAGLIO: su quale cosa. Sul 937 e' la fattura da
+            #    numerare prima — cioe' l'unica informazione che dice
+            #    all'operatore DOVE andare.
+            # ⚠️ Stessa conversione dell'envelope, e dallo STESSO posto:
+            #    il consumatore a video e' uno solo, e due forme
+            #    sarebbero due strade da tenere allineate a mano.
+            "targets": bersagli_envelope(api_error.targets),
+        }
+
+    # Scopo: il giudizio delle differite a fine dry-run, che non committa mai
+    #        (verifica del 2026-11-29, §13.6 di
+    #        brief-db-utility-gestite-dall-emittente): senza, una FK differita
+    #        violata (`*_utility_gestita`, ma vale per ogni differita) passava
+    #        la prova e fermava solo il giro vero. L'SQL sta nel repository.
+    # ⚠️ Solo alla FINE della prova, mai fra uno step e l'altro: dopo il
+    #    comando le differite restano immediate fino alla fine della
+    #    transazione, e gli step successivi verrebbero giudicati istruzione per
+    #    istruzione, cioe' diversamente dal giro vero.
+    def _giudica_differite(self) -> None:
+        self.repository.giudica_differite()
+
+    # Scopo: il `ServiceError` del rifiuto delle differite a fine dry-run: il
+    #        ramo di dominio di `run_pipeline` (`E_UTILITY_NON_GESTITA`, i codici
+    #        del catalogo), altrimenti `E_PIPELINE` come il suo ramo tecnico.
+    def _errore_delle_differite(
+        self, exc: DatabaseError, *, lotto_id: int | None, tipo_lotto: str,
+    ) -> ServiceError:
+        dominio = self._errore_di_dominio_dal_database(exc, lotto_id=lotto_id, tipo_lotto=tipo_lotto)
+        if dominio is not None:
+            return dominio
+        try:
+            ErrorManager.raise_error(
+                code="E_PIPELINE",
+                message="Errore nella pipeline di fatturazione.",
+                detail=str(exc),
+                context={"lotto_id": lotto_id, "tipo_lotto": tipo_lotto},
+                function_name="vendite.run_lotto_until_done",
+                cause=exc,
+            )
+        except ServiceError as tecnico:
+            return tecnico
+        # Irraggiungibile: `raise_error` solleva sempre.
+        raise AssertionError("raise_error non ha sollevato")
 
     # Guard anti-loop del driver "until done": i cataloghi reali hanno pochi step,
     # un valore alto intercetta solo bug (es. step che non avanzano).
@@ -1262,58 +1376,7 @@ class LottoPipelineRunner:
                     if exc.code == "E_PIPELINE_LOTTO_CRITICAL"
                     else "ERRORE"
                 )
-                # Conserva l'errore parlante prima di degradare a esito
-                # strutturato (il `detail` porta il messaggio del DB: guard di
-                # transizione, vincoli, ecc.).
-                #
-                # 🔴 QUESTO E' UN QUINTO PUNTO DI APPIATTIMENTO, e per il
-                #    bersaglio e' IL punto (2026-08-24). Gli endpoint del runner
-                #    rispondono **200 anche quando la catena si ferma**: il
-                #    fallimento e' un campo del payload, non uno status — perche'
-                #    la catena puo' aver eseguito qualche step prima di fermarsi
-                #    e quel lavoro va raccontato. Conseguenza: `useApiHandler`
-                #    lato frontend vede un 200 e NON legge l'envelope d'errore,
-                #    quindi tutto cio' che non entra in questo dizionario a video
-                #    non arriva.
-                #    ⭐ I nomi sono gli STESSI dell'envelope (`hint`, `fields`,
-                #    `targets`) di proposito: a video il gesto lo disegna un
-                #    consumatore solo, e due nomi diversi per la stessa cosa
-                #    sarebbero due strade da tenere allineate a mano.
-                # 🔴 LE POLITICHE SI CHIEDONO A CHI LE POSSIEDE (2026-09-09).
-                #    `hint` e `targets` non sono campi che si ricopiano
-                #    dall'eccezione: sono campi su cui l'envelope applica una
-                #    REGOLA — niente bersaglio su un tecnico o su un 500, niente
-                #    suggerimento sui tre codici in cui `HINT` porta il testo di
-                #    PostgreSQL invece della soluzione a catalogo.
-                #    ⛔ Fino a oggi qui si leggeva `exc.hint` / `exc.targets`
-                #    diretti, quindi **da questa strada uscivano sempre**: stesso
-                #    nome dell'envelope, regola diversa. Ed e' peggio di due nomi
-                #    diversi — due nomi si notano, due regole no. Il difetto e'
-                #    diventato visibile il giorno in cui il frontend ha
-                #    cominciato a RENDERE il suggerimento (D4).
-                #    ⇒ Si passa da `to_api_error`, che e' la sede unica di quelle
-                #    due decisioni.
-                # ⚠️ `message` e `detail` restano quelli dell'eccezione, e NON
-                #    quelli della policy: questo blob alimenta il pannello di
-                #    diagnostica di un lotto, dove il testo grezzo del database e'
-                #    l'informazione utile. La differenza e' voluta e sta qui,
-                #    perche' e' qui che si vede.
-                api_error = ErrorTranslator.to_api_error(exc)
-                errore = {
-                    "code": exc.code,
-                    "message": getattr(exc, "message", None) or str(exc),
-                    "detail": getattr(exc, "detail", None),
-                    # La SOLUZIONE a catalogo: cosa puo' fare l'operatore adesso.
-                    "hint": api_error.hint,
-                    "fields": list(exc.fields) if exc.fields else None,
-                    # ⭐ IL BERSAGLIO: su quale cosa. Sul 937 e' la fattura da
-                    #    numerare prima — cioe' l'unica informazione che dice
-                    #    all'operatore DOVE andare.
-                    # ⚠️ Stessa conversione dell'envelope, e dallo STESSO posto:
-                    #    il consumatore a video e' uno solo, e due forme
-                    #    sarebbero due strade da tenere allineate a mano.
-                    "targets": bersagli_envelope(api_error.targets),
-                }
+                errore = self._errore_per_esito(exc)
                 if lotto_id is None:
                     # Primo run su lotto nuovo fallito: nessun id da riportare → propaga.
                     raise
@@ -1364,6 +1427,18 @@ class LottoPipelineRunner:
                 # Step di chiusura raggiunto: catena conclusa (non proseguire oltre).
                 motivo_stop = "COMPLETATO"
                 break
+        # ⭐ Fine della prova (dry-run, transazione unica del driver): il
+        #    giudizio delle differite che il COMMIT del giro vero farebbe. Solo
+        #    se la catena non si e' gia' fermata: la prova ha gia' predetto il
+        #    fallimento, e quello resta il motivo da raccontare.
+        if params.dry_run and errore is None:
+            try:
+                self._giudica_differite()
+            except DatabaseError as exc:
+                motivo_stop = "ERRORE"
+                errore = self._errore_per_esito(
+                    self._errore_delle_differite(exc, lotto_id=lotto_id, tipo_lotto=params.tipo_lotto),
+                )
         stato_lotto = self.repository.get_lotto_job_stato(lotto_id) if lotto_id else None
         return {
             "lotto_id": lotto_id,

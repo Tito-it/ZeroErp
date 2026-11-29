@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -10,7 +10,8 @@
 > * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — per quale azienda fattura ogni billing account, e il gestore globale
 > * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il conto che fattura: ha sempre il suo collegamento, e non si cancella
 > * [config.valute](/dbzero/config/tabelle/valute) — il catalogo delle valute
-> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le eccezioni d'importo dell'azienda per una utility
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le utilities che l'azienda gestisce, coi suoi parametri d'importo facoltativi
+> * [config.utilities_tipi_ruolo](/dbzero/config/tabelle/utilities_tipi_ruolo) — la matrice delle utilities ammesse per tipo di ruolo
 > * [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) — il catalogo dei regimi fiscali (RF01…RF19)
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — l'azienda dell'operatore: una al massimo
 > * [config.user_emittente_attivo](/dbzero/config/tabelle/user_emittente_attivo) — l'azienda di lavoro scelta dal super admin, riproposta al login
@@ -24,11 +25,16 @@
 > * [anagrafiche.trgfn_emittenti_fiscali_regime_conferma](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_regime_conferma) — chi ha dichiarato il regime, e quando
 > * [anagrafiche.trgfn_emittenti_fiscali_default_bootstrap](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_default_bootstrap) — il primo emittente diventa il gestore globale
 > * [anagrafiche.trgfn_emittenti_fiscali_default_guard](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_default_guard) — il gestore globale è uno e uno solo
-> * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi, con l'eccezione dell'azienda
+> * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi, con quelli dell'azienda
+> * [anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente) — le utilities di un'azienda: ammesse, gestite, coi parametri effettivi
+> * [script.fn_guard_utility_tipo_ruolo](/dbzero/script/funzioni/fn_guard_utility_tipo_ruolo) e [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utilities ammesse per un ruolo nella scrittura, e quelle proponibili per un billing account
+> * [config.trgfn_utilities_tipi_ruolo_guard_uscita_ef](/dbzero/config/funzioni/trgfn_utilities_tipi_ruolo_guard_uscita_ef) — un'utility gestita resta ammessa per `EF`
+> * [anagrafiche.trgfn_emittenti_fiscali_ba_set_utility](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_ba_set_utility) — il collegamento del billing account porta la sua utility
 > * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) / [anagrafiche.fn_get_emittente_fiscale_pk](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_pk) — l'azienda che fattura un billing account, col suo ruolo o col suo `id`
 > * [vendite.trgfn_emittenti_fiscali_provision_registri](/dbzero/vendite/funzioni/trgfn_emittenti_fiscali_provision_registri) — i registri delle famiglie non fiscali, alla nascita e alla riattivazione
 > * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'azienda di un billing account
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato: all'azienda di chi lavora, o al gestore globale
+> * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — l'azienda a cui nasce legato un billing account: chi agisce, poi la predefinita
 > * [anagrafiche.trgfn_efba_guard_storia_emittente](/dbzero/anagrafiche/funzioni/trgfn_efba_guard_storia_emittente) / [anagrafiche.fn_guard_ba_cambio_emittente](/dbzero/anagrafiche/funzioni/fn_guard_ba_cambio_emittente) — il cambio d'azienda, solo senza documenti
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — la storia: qualunque documento, anche in bozza
 > * [anagrafiche.fn_guard_albero_ba_emittente](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_emittente) — padre e figli sulla stessa azienda
@@ -103,7 +109,7 @@ soggetto con partita IVA (chi è)
                     │
                     ├── emittenti_fiscali_billing_account   per quale azienda fattura ogni cliente
                     │       └── una riga «gestore globale» (is_default): l'azienda di riserva
-                    ├── emittenti_fiscali_utilities          eccezioni d'importo per utility
+                    ├── emittenti_fiscali_utilities          le utilities che l'azienda gestisce
                     ├── registri di numerazione              uno per famiglia di documento
                     │
                     ├── user_emittenti_fiscali               l'operatore che lavora per quest'azienda (una per operatore)
@@ -231,7 +237,8 @@ l'azienda di nessun cliente.
 * Il gestore globale è **uno e uno solo** (`E_EMITTENTE_DEFAULT_SINGLETON`): si può spostare su un'altra azienda, ma
   non può sparire: si sposta modificando la sua riga, che non si cancella (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`) e non
   diventa il collegamento di un billing account (`E_BA_COLLEGAMENTO_NON_SI_SPOSTA`). Nel drawer dei billing account
-  la riga non si rimuove, e «Crea default globale» è spento quando la riga c'è già.
+  di un emittente l'unico gesto è «Rendi predefinita», che **sposta** la riga su quell'emittente (`POST` a corpo
+  vuoto); è spento quando l'emittente lo è già.
 * Senza nessun emittente non nasce nessun billing account (`E_EMITTENTE_DEFAULT_MISSING`): un cliente fattura sempre
   per un'azienda.
 * ⛔ **Il gestore globale non è l'azienda di chi lavora.** Un operatore senza assegnazione, o un super admin in
@@ -241,7 +248,7 @@ l'azienda di nessun cliente.
 
 Il cliente non ha un emittente: ce l'ha il suo **billing account**, uno solo, e sempre. Il collegamento nasce quando
 nasce il billing account, con l'azienda in cui lavora chi lo crea o, senza, col gestore globale; dal drawer
-«Gestisci billing account» il super admin vede i collegamenti. Un collegamento **non si cancella** e **non passa a un
+«Vedi billing account» il super admin vede i collegamenti, in consultazione. Un collegamento **non si cancella** e **non passa a un
 altro billing account** (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`, `E_BA_COLLEGAMENTO_NON_SI_SPOSTA`), e il billing account
 stesso non si cancella (`E_BA_NON_SI_CANCELLA`): un cliente si chiude annullandolo. Un cliente cambia azienda solo
 **modificando l'azienda sul suo collegamento**. Come si decide l'azienda di un cliente, e quando non si può più
@@ -258,31 +265,56 @@ cancelli:
 I cancelli guardano solo il collegamento di un billing account che nasce o cambia azienda: lo spostamento del
 gestore globale non tocca nessun cliente, e non si giudica.
 
-### Le utilities: le eccezioni d'importo
+### Le utilities che l'azienda gestisce
 
-> ⚠️ **Cambio di modello deciso il 2026-11-27, non ancora costruito** ([brief-db-utility-gestite-dall-emittente](/dev/work-in-progress/brief-db-utility-gestite-dall-emittente)): la tabella diventa anche
-> l'**elenco delle utility gestite** dall'azienda (riga accesa = utility attiva; un'azienda senza righe non ne gestisce
-> nessuna), e i parametri d'importo restano facoltativi sulla riga. Questa sezione descrive il funzionamento di oggi,
-> vero finché il giro DB non è applicato: si riscrive in quel giro.
-
-Dal drawer «Gestisci utilities» il super admin vede la matrice delle utilities ammesse per il ruolo `EF` e, per
-ciascuna, può configurare un'**eccezione** dell'azienda: i decimali degli importi (da 0 a 2), il metodo di
-arrotondamento, le soglie minima e massima di fatturazione (tutte e due o nessuna). Senza una riga valgono i
-parametri di sistema ([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
-Le utilities che la matrice offre sono quelle della matrice Utilities/Ruoli
+Ogni azienda **gestisce** un elenco di utilities, e tratta solo quelle: una riga in
+[anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) per
+utility. Un'azienda senza righe non ne gestisce nessuna. L'elenco lo scrive il super admin, e un'utility si può
+attivare solo se la matrice Utilities/Ruoli la ammette per il ruolo `EF`
 ([Configurazione Liste](/guide/configurazione-liste), §11.1).
+
+Quali utilities un'azienda può attivare, quali gestisce e con quali parametri lo dice una funzione sola,
+[anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente); la tendina delle
+utilities di un billing account propone solo quelle gestite.
+
+Il database lo fa valere dove la coppia azienda e utility nasce:
+
+* un **billing account** nasce solo su un'utility che la sua azienda gestisce, e passa a un'altra azienda solo se
+  anche quella la gestisce (accanto agli altri cancelli del cambio d'azienda, sopra). Il controllo si fa alla
+  conferma, sull'azienda finale: un cliente che nasce sull'azienda predefinita e si sposta subito non si ferma a
+  metà;
+* i documenti che portano l'azienda senza passare dal billing account (listini, listini per categoria di cliente,
+  commesse, fatture, registri e lotti di fatturazione) stanno su un'utility gestita. Un registro o una fattura
+  **senza utility** non si giudica;
+* gli altri documenti di vendita prendono l'utility dal loro billing account. Un DDT o un reso senza cliente non
+  hanno nemmeno l'utility: utility e billing account ci sono insieme o mancano insieme
+  (`chk_ddt_ba_utility_insieme`, `chk_resi_ba_utility_insieme`).
+
+Il rifiuto arriva come violazione della chiave esterna verso la riga dell'azienda, e l'applicazione lo traduce in
+`E_UTILITY_NON_GESTITA` («l'azienda non gestisce questa utility»), sul campo dell'utility.
+
+Un'utility attivata non si spegne: la riga resta finché l'azienda la gestisce. Un'attivazione sbagliata si
+**cancella**, finché nessun billing account e nessun documento la usano; dopo, la cancellazione è respinta. Finché
+un'azienda gestisce un'utility, l'utility resta ammessa per il ruolo `EF` nella matrice
+(`E_UTILITY_EF_GESTITA`).
+
+Sulla stessa riga il super admin può configurare i **parametri d'importo** dell'azienda per l'utility, tutti
+facoltativi: i decimali degli importi (da 0 a 2), il metodo di arrotondamento, le soglie minima e massima di
+fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azienda e i parametri di sistema
+([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
 
 ### Spegnere un emittente, non cancellarlo
 
 ⛔ **Un emittente non si cancella** (`E_DELETE_NOT_ALLOWED`): si spegne togliendo «Attivo». Lo spegnimento è
-respinto finché l'emittente ha ancora qualcosa di vivo collegato: billing account, utilities attive, operatori
+respinto finché l'emittente ha ancora qualcosa di vivo collegato: billing account, utilities gestite, operatori
 assegnati, documenti come ordini, contratti, preventivi e DDT, il magazzino, i parametri per azienda
 (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE` quando le righe collegate vanno spente, `E_ATTIVO_BLOCK_CHILDREN_EXIST` quando vanno
 tolte). L'elenco completo, e le eccezioni volute, stanno nella scheda
 [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali).
 
-Il verso opposto: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`), e un'utility può
-essere salvata solo come inattiva.
+Il verso opposto: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`), nemmeno
+un'utility. Un'azienda che gestisce utilities si spegne solo dopo aver cancellato le loro righe, possibile senza
+billing account né documenti.
 
 ---
 
@@ -418,6 +450,7 @@ operatrice di BETA.
 | Cancellazione dell'emittente | `E_DELETE_NOT_ALLOWED` |
 | Spegnimento con righe collegate ancora vive | `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`, `E_ATTIVO_BLOCK_CHILDREN_EXIST` |
 | Una riga nuova sotto un emittente spento | `E_ATTIVO_PADRE_NON_ATTIVO` |
+| Un cliente, un listino, una commessa, una fattura, un registro o un lotto su un'utility che l'azienda non gestisce; un cliente spostato su un'azienda che non la gestisce | violazione delle chiavi esterne `fk_…_utility_gestita`, che l'applicazione traduce in `E_UTILITY_NON_GESTITA` |
 | Nessun gestore globale, con almeno un emittente (solo da una via di servizio: la sua riga non si toglie) | `E_EMITTENTE_DEFAULT_SINGLETON` |
 | Un secondo gestore globale | violazione dell'indice unico `uq_emittenti_fiscali_ba_default` |
 | L'azienda chiesta per un id che non è un billing account | `E_BILLING_ACCOUNT_NOT_FOUND` |
@@ -447,9 +480,15 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 
 ## Che cosa oggi non copre
 
-* **Fatture e commesse non fermano lo spegnimento.** I documenti che nominano l'azienda col ruolo `EF` (fatture,
-  commesse, registri, listini, lotti di fatturazione) non sono fra le righe che il controllo dello spegnimento
-  guarda: un emittente con fatture aperte si spegne, uno con un ordine no.
+* **Fatture e commesse fermano lo spegnimento solo di riflesso.** I documenti che nominano l'azienda col ruolo `EF`
+  (fatture, commesse, registri, listini, lotti di fatturazione, contabili, sistemazioni) non sono fra le righe che il
+  controllo dello spegnimento guarda. Lo fermano lo stesso, attraverso un'altra riga: una fattura o una commessa
+  hanno sempre un billing account, e il suo collegamento all'azienda non si toglie; un listino, una commessa e una
+  fattura con l'utility nominano la riga dell'utility gestita, che non si cancella finché la nominano. Un emittente
+  con fatture, quindi, non si spegne. Restano fuori, senza nessuna riga di mezzo, le contabili, i lotti senza
+  billing account, il registro degli eventi e la coda dei lavori.
+* **Un'azienda che ha lavorato non si ritira.** Non ha una data di ritiro: l'unico gesto è lo spegnimento, che
+  riesce solo sull'azienda vuota.
 
 ---
 

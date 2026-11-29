@@ -6,6 +6,9 @@
 #        percorso client -> middleware -> view. Veri: la sfida firmata, la
 #        verifica del codice (vettore RFC 6238), la cifratura del segreto.
 #        Finti: i repository, la credenziale, l'emissione della sessione.
+#        Dal 2026-11-28 (B5) anche la sfida senza veste: dopo il codice le
+#        vesti della porta si rileggono, e con piu' d'una si risponde con la
+#        scelta (D-BE4-1).
 # ------------------------------------------------------------
 
 """
@@ -26,6 +29,10 @@ Indice test eseguiti:
 14) test_segreto_illeggibile_non_e_un_tentativo — chiave tolta prima della rotazione
 15) test_cambio_password_pendente_nella_risposta
 16) test_il_secondo_passo_ha_un_contatore_suo — non dimezza i login di un IP
+17) test_senza_veste_e_piu_vesti_risponde_con_la_scelta — niente sessione, l'elenco dopo il codice
+18) test_senza_veste_e_una_veste_apre_la_sessione — la veste rimasta, senza scelta
+19) test_senza_veste_e_nessuna_veste_401
+20) test_la_sfida_della_scelta_non_vale_come_codice
 """
 
 import base64
@@ -38,10 +45,19 @@ from django.test import Client
 from apps.core.api.refresh_cookie import REFRESH_COOKIE_NAME
 from apps.core.api.secondo_fattore_token_views import AuditSecondoFattoreTokenView, _secondo_fattore
 from apps.core.services import crypto_service
-from apps.core.services.sfida_secondo_fattore import Sfida, emetti_sfida
+from apps.core.services.sfida_secondo_fattore import (
+    SPECIE_CODICE,
+    SPECIE_SCELTA,
+    Sfida,
+    emetti_sfida,
+    leggi_sfida,
+)
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 _MOD = "apps.core.api.secondo_fattore_token_views"
+# La sessione la apre il BB di `auth_views` (`apri_sessione_o_scelta`): i
+# suoi pezzi si fingono li'.
+_AUTH = "apps.core.api.auth_views"
 # Letto all'import, prima che il setUp lo spenga coi patch.
 _THROTTLE_DEL_SECONDO_PASSO = list(AuditSecondoFattoreTokenView.throttle_classes)
 _URL = "/api/v1/admin/token/secondo-fattore/"
@@ -53,8 +69,15 @@ _PASSO = 1
 
 
 # Scopo: Una sfida come la emette il primo passo della porta admin.
-def _sfida(*, porta: str = "admin", provenienza: str = _IP) -> str:
-    return emetti_sfida(Sfida(auth_user_id=42, identita_id=7, porta=porta, provenienza=provenienza))
+#        `identita_id=None`: la persona ha piu' vesti, si sceglie dopo.
+def _sfida(
+    *, porta: str = "admin", provenienza: str = _IP, identita_id: int | None = 7,
+    specie: str = SPECIE_CODICE,
+) -> str:
+    return emetti_sfida(
+        Sfida(auth_user_id=42, identita_id=identita_id, porta=porta, provenienza=provenienza),
+        specie=specie,
+    )
 
 
 # Scopo: Un rifiuto del DB col codice del catalogo, come lo solleva
@@ -83,7 +106,7 @@ class SecondoPassoTests(JwtMockedApiTest):
         # La provenienza la legge il BB `provenienza_obbligatoria`.
         for bersaglio, valore in (
             ("apps.core.services.request_context.get_client_ip", _IP),
-            (f"{_MOD}.chiudi_accesso_riuscito", False),
+            (f"{_AUTH}.chiudi_accesso_riuscito", False),
         ):
             p = patch(bersaglio, return_value=valore)
             setattr(self, f"mock_{bersaglio.rsplit('.', 1)[1]}", p.start())
@@ -136,7 +159,7 @@ class SecondoPassoTests(JwtMockedApiTest):
         refresh.__getitem__.side_effect = lambda k: "sid-nuovo" if k == "sid" else None
         refresh.__str__.return_value = "refresh.nuovo"
         refresh.access_token.__str__.return_value = "access.nuovo"
-        emetti = patch(f"{_MOD}.emetti_refresh_veste", return_value=refresh)
+        emetti = patch(f"{_AUTH}.emetti_refresh_veste", return_value=refresh)
         self.mock_emetti = emetti.start()
         self.addCleanup(emetti.stop)
 
@@ -260,3 +283,63 @@ class SecondoPassoTests(JwtMockedApiTest):
         self.assertEqual(_THROTTLE_DEL_SECONDO_PASSO, [SecondoFattoreRateThrottle])
         scope_login = {t.scope for t in AdminTokenView.throttle_classes}
         self.assertNotIn(SecondoFattoreRateThrottle.scope, scope_login)
+
+    # Scopo: La sfida SENZA veste (piu' vesti al primo passo): dopo il codice
+    #        le vesti si rileggono e, se sono ancora piu' d'una, si risponde
+    #        con la scelta. Nessuna sessione, nessun cookie, nessun successo
+    #        sul freno: l'accesso lo chiude il passo della scelta. La sfida
+    #        della scelta porta con quale prova si e' entrati.
+    def test_senza_veste_e_piu_vesti_risponde_con_la_scelta(self):
+        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+            {"id": 7, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"},
+            {"id": 8, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"},
+        ]
+        self.sf_repo.consuma_recovery.return_value = 2
+        resp = self._post({
+            "sfida": _sfida(identita_id=None), "codice_recupero": "ab01-cd23-ef45-gh67",
+        })
+        self.assertEqual(resp.status_code, 200, resp.content)
+        dati = resp.json()["data"]
+        self.assertTrue(dati["veste_da_scegliere"])
+        self.assertNotIn("access", dati)
+        self.assertEqual(
+            dati["vesti"],
+            [
+                {"identita_id": 7, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"},
+                {"identita_id": 8, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"},
+            ],
+        )
+        self.assertEqual(dati["codici_recupero_rimasti"], 2)
+        self.assertNotIn(REFRESH_COOKIE_NAME, resp.cookies)
+        self.mock_emetti.assert_not_called()
+        self.mock_chiudi_accesso_riuscito.assert_not_called()
+        self.assertEqual(
+            self.auth_repo.list_vesti_utilizzabili_per_ruoli.call_args.args,
+            (42, ("OPERATORE",)),
+        )
+        scelta = leggi_sfida(dati["sfida"], porta="admin", provenienza=_IP, specie=SPECIE_SCELTA)
+        self.assertEqual((scelta.auth_user_id, scelta.identita_id), (42, None))
+        self.assertEqual(scelta.secondo_fattore, "CODICE_RECUPERO")
+
+    def test_senza_veste_e_una_veste_apre_la_sessione(self):
+        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+            {"id": 8, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"},
+        ]
+        resp = self._post({"sfida": _sfida(identita_id=None), "codice": _CODICE})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["data"], {"access": "access.nuovo"})
+        self.assertEqual(self.mock_chiudi_accesso_riuscito.call_args.kwargs["identita_id"], 8)
+        self.auth_repo.get_veste_utilizzabile.assert_not_called()
+
+    def test_senza_veste_e_nessuna_veste_401(self):
+        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = []
+        self._assert_sfida_rifiutata(self._post({"sfida": _sfida(identita_id=None), "codice": _CODICE}))
+
+    # Scopo: Le due specie non si scambiano: chi ha la sfida della scelta non
+    #        salta il codice presentandola qui (e il sale diverso la rifiuta
+    #        prima di guardare la prova).
+    def test_la_sfida_della_scelta_non_vale_come_codice(self):
+        self._assert_sfida_rifiutata(
+            self._post({"sfida": _sfida(identita_id=None, specie=SPECIE_SCELTA), "codice": _CODICE})
+        )
+        self.auth_repo.check_blocco_login.assert_not_called()

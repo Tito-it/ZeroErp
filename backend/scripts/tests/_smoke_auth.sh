@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -182,6 +183,7 @@ smoke_login() {
     echo -e "${_SMOKE_AUTH_ROSSO}ERRORE: token JWT non trovato nella risposta${_SMOKE_AUTH_NC}"
     exit "$uscita"
   fi
+  # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
   SMOKE_LOGIN_FONTE="login"
   return 0
 }

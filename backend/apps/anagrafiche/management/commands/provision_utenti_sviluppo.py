@@ -5,7 +5,9 @@
 # Scopo: Management command del PROVISIONING DI SVILUPPO: crea, o rimette a
 #        posto, gli utenti `dev.*` e i loro dati di prova chiamando il verbo
 #        del DB, da' la password a chi non l'ha, configura il secondo fattore
-#        di chi lo deve avere e stampa le righe da mettere in `backend/env.sh`.
+#        di chi lo deve avere e stampa le righe da mettere in `backend/.env.systemd`
+#        (il file d'ambiente unico dal 2026-11-28: `KEY='valore'`, senza
+#        `export`, che systemd e bash leggono uguale).
 # Note: Brief brief-be-utenti-di-sviluppo T-1; lato DB
 #       brief-db-processi-accensione-per-ambiente §5-ter.3.
 #
@@ -29,7 +31,7 @@
 #       ⭐ IL SECONDO FATTORE lo configura `SecondoFattoreService`, gia'
 #       confermato, dentro il contesto della credenziale (il DB vuole che agisca
 #       lei). Un device gia' attivo non si tocca: la chiave buona e' quella in
-#       `env.sh`. Tutto in una transazione: o il giro intero, o niente.
+#       `.env.systemd`. Tutto in una transazione: o il giro intero, o niente.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -64,12 +66,12 @@ VESTE_OPERATORE = "OPERATORE"
 
 
 # Scopo: Una password nuova, casuale: caratteri sicuri dentro gli apici
-#        singoli della shell (`token_urlsafe`: lettere, cifre, `-` e `_`).
+#        singoli di bash e di systemd (`token_urlsafe`: lettere, cifre, `-` e `_`).
 def genera_password() -> str:
     return secrets.token_urlsafe(18)
 
 
-# Scopo: Il nome della variabile di `env.sh` che porta un segreto di un
+# Scopo: Il nome della variabile del file d'ambiente che porta un segreto di un
 #        utente di sviluppo (`PASSWORD` o `TOTP_SECRET`): `dev.lettura` →
 #        `DEV_LETTURA_PASSWORD`. Quelle dell'utente degli smoke sono
 #        `SMOKE_PASSWORD` e `SMOKE_TOTP_SECRET`, che legge `_smoke_auth.sh`.
@@ -83,7 +85,7 @@ def variabile_env(username: str, cosa: str) -> str:
 class Command(ComandoAziendale):
     help = (
         "Provisioning di sviluppo: crea o rimette a posto gli utenti dev.* e i loro dati di "
-        "prova (verbo del DB, solo su un'installazione SVILUPPO) e stampa le righe per env.sh."
+        "prova (verbo del DB, solo su un'installazione SVILUPPO) e stampa le righe per .env.systemd."
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
@@ -145,7 +147,7 @@ class Command(ComandoAziendale):
         with operator_identity_context(auth_user_id, username=user.username, identita_id=vesti[0]["id"]):
             return SecondoFattoreService().configura_confermato(user)
 
-    # Scopo: Il resoconto della corsa e, in fondo, le righe per `env.sh`: solo
+    # Scopo: Il resoconto della corsa e, in fondo, le righe per `.env.systemd`: solo
     #        quelle nuove, cioe' le password e la chiave date in questa corsa.
     def _stampa(
         self,
@@ -173,19 +175,19 @@ class Command(ComandoAziendale):
 
         righe_env: list[str] = []
         if UTENTE_SMOKE in password or secondi_fattori.get(UTENTE_SMOKE):
-            righe_env.append(f"export SMOKE_USER='{UTENTE_SMOKE}'")
+            righe_env.append(f"SMOKE_USER='{UTENTE_SMOKE}'")
         for username, pwd in password.items():
-            righe_env.append(f"export {variabile_env(username, 'PASSWORD')}='{pwd}'")
+            righe_env.append(f"{variabile_env(username, 'PASSWORD')}='{pwd}'")
         for username, fattore in secondi_fattori.items():
             if fattore is None:
                 continue
-            righe_env.append(f"export {variabile_env(username, 'TOTP_SECRET')}='{fattore['segreto']}'")
+            righe_env.append(f"{variabile_env(username, 'TOTP_SECRET')}='{fattore['segreto']}'")
             righe_env.append(f"# codici di recupero di {username}: " + " ".join(fattore["codici_recupero"]))
 
         self.stdout.write("")
         if not righe_env:
-            self.stdout.write("Nessuna password ne' chiave nuova: backend/env.sh resta com'e'.")
+            self.stdout.write("Nessuna password ne' chiave nuova: backend/.env.systemd resta com'e'.")
             return
-        self.stdout.write("# --- Da mettere in backend/env.sh (sostituiscono le righe con lo stesso nome) ---")
+        self.stdout.write("# --- Da mettere in backend/.env.systemd (sostituiscono le righe con lo stesso nome) ---")
         for riga in righe_env:
             self.stdout.write(riga)

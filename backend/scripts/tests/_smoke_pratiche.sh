@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -36,6 +37,7 @@ except Exception:
     print('')
 " "$codice" 2>/dev/null)
     if [[ -z "$TEMPLATE_FLUSSO_ID" ]]; then
+        # shellcheck disable=SC2016  # gli apici sono testo dentro le virgolette doppie: $codice si espande
         echo "  [_smoke_pratiche] percorso della pratica ${pratica_id}: nessun template${codice:+ '$codice'}" >&2
     fi
     return 0

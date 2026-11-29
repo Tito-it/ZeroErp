@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -18,10 +18,12 @@
 > * [pratiche.tipi_prestazione](/dbzero/pratiche/tabelle/tipi_prestazione) · [pratiche.template_flussi](/dbzero/pratiche/tabelle/template_flussi) — i cataloghi con la colonna **e** il guard agganciato
 > * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) · [pratiche.flussi](/dbzero/pratiche/tabelle/flussi) — le tabelle figlie protette
 > * [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — il secondo caso: l'articolo ritirato
+> * [anagrafiche.conti_bancari](/dbzero/anagrafiche/tabelle/conti_bancari) — il terzo caso: il conto che la banca ha chiuso
 >
 > **Vedi anche** — guide correlate:
 >
 > * [Configurazione delle pratiche](/guide/gestione-pratiche-configurazione) — il catalogo su cui il pattern è nato
+> * [Gestione dei conti bancari](/guide/gestione-conti-bancari) — il conto chiuso si ritira, coi legami, i mandati e i canali
 > * [Presidi e registri del debito](/guide/presidi-e-registri-del-debito) — gli altri ritiri che usano questo stesso asse
 > * [Linee guida SQL](/linee-guida-sql) — le regole generali su catalogo e istanze
 
@@ -247,7 +249,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 
 ## Dove è applicato
 
-**La colonna** è su dodici cataloghi, in cinque schemi:
+**La colonna** è su tredici tabelle, in sei schemi:
 
 | Schema      | Cataloghi con `obsoleto_dal`                                                           |
 | ----------- | -------------------------------------------------------------------------------------- |
@@ -256,8 +258,9 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita` |
 | `dbops`     | `processi`, `presidi`                                                                  |
 | `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`                             |
+| `anagrafiche` | `conti_bancari`: non un catalogo ma un'entità, il conto che la banca ha chiuso        |
 
-**Il guard generico** è agganciato su quattro relazioni:
+**Il guard generico** è agganciato su sei relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -265,6 +268,16 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `pratiche.flussi`           | `template_flusso_id`  | `pratiche.template_flussi`  | —                                      |
 | `vendite.commesse_attivita` | `articolo_id`         | `catalogo.articoli`         | `sorgente_tipo_id`; solo righe `ONERE` |
 | `vendite.listini_kit`       | `articolo_padre_id`   | `catalogo.articoli`         | —                                      |
+| `anagrafiche.soggetti_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
+| `anagrafiche.soggetti_ruoli_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
+
+**Il guard a due passi** serve le righe che nominano il padre attraverso un legame: il mandato SEPA e il canale
+d'incasso poggiano sul legame del ruolo, e il conto sta un passo sopra. Lo fa
+[`anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato`](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato),
+su `pagamenti.sepa_mandati` e `pagamenti.enti_incasso`, con lo stesso predicato e lo stesso codice
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). La vista delle candidate
+([`anagrafiche.vw_conti_bancari_per_ruolo`](/dbzero/anagrafiche/views/vw_conti_bancari_per_ruolo)) non propone il
+conto ritirato: è la sua «tendina» lato database.
 
 **Il motivo `E_ARTICOLO_OBSOLETO`** della check condivisa protegge le righe di preventivi, ordini,
 bolle, offerte, contratti, versioni di listino, distinte e promo; su preventivi, ordini, bolle e

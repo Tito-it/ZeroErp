@@ -1,0 +1,20 @@
+# Configurazione di shellcheck per tutto il repo (shellcheck la cerca risalendo
+# dalla cartella dello script). Il cancello a cricchetto e' in
+# scripts/check_shellcheck_baseline.py; il perche' in
+# docs/it/dev/sicurezza-e-qualita-statica.md §shellcheck.
+#
+# Ogni regola spenta qui dice PERCHE', e chi la sostituisce.
+
+# SC2015 «A && B || C non e' un if-then-else»: se B fallisce, parte anche C.
+# Negli smoke la forma `[[ cond ]] && log_ok "…" || log_fail "…"` e' la
+# convenzione (54 righe al 2026-11-28), ed e' corretta perche' `log_ok` (e `ok`)
+# finiscono con `echo`, che riesce sempre. ⛔ La garanzia vera e' quella, e la
+# presidia il cancello (`check_shellcheck_baseline.py`, «log_ok finisce con
+# echo»): una `log_ok` riscritta con `((PASS++))` in fondo sarebbe rossa li'.
+disable=SC2015
+
+# SC1091 «non seguo il file incluso»: il cancello lancia shellcheck senza -x,
+# e quasi ogni `source` del repo ha un percorso calcolato a runtime
+# ("$SCRIPT_DIR/_smoke_auth.sh"), che shellcheck non saprebbe risolvere
+# comunque. E' un avviso sulla PROPRIA vista, non sullo script.
+disable=SC1091

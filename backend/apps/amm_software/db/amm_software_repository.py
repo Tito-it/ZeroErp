@@ -38,7 +38,7 @@ from apps.core.services.auth_constants import (
     RUOLO_APPLICATIVO_OPERATORE,
 )
 from apps.core.services.error_manager import ErrorManager
-from apps.core.services.payload_helpers import MISSING, MissingType
+from apps.core.services.payload_helpers import MISSING
 from apps.amm_software.constants import DEFAULT_LIMIT
 from apps.amm_software.types import CredenzialePerEmailRow, OperatoreDetailRow, OperatoreRow
 
@@ -443,7 +443,7 @@ class AmmSoftwareRepository:
         last_name: str | None = None,
         is_super_admin: bool | None = None,
         unita_organizzativa_id: int | None = None,
-        valido_al: date | str | MissingType | None = MISSING,
+        valido_al: date | str | MISSING | None = MISSING,
     ) -> None:
         with transaction.atomic():
             # 1) Aggiorna auth_user (name/email)

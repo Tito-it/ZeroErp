@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTO BANCARIO CHIUSO SI RITIRA — anagrafiche.conti_bancari.obsoleto_dal
+#   Brief: brief-db-ritiro-conto-bancario §3 (D-RC-1 A, Tid 2026-11-29), §4 CS-1.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Un conto che la banca ha chiuso e' nominato dai legami storici, e un
+#   conto nominato non si spegne (attivo = «esiste»): lo spegnimento e'
+#   respinto dal BLOCK dell'automazione ATTIVO. Mancava l'altro asse, «si
+#   sceglie per un uso nuovo»: la ricetta di obsoleto_dal (guida «uso di
+#   obsoleto»), la stessa di articoli e cataloghi.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · NULL = si usa; data raggiunta (alla data operativa) = ritirato; data
+#     futura = ritiro programmato. Il confronto lo fa SOLO script.fn_e_obsoleto;
+#   · ritirato = niente uso nuovo: legame nuovo (20261128-08), mandato o
+#     canale d'incasso nuovo su un legame esistente (20261128-09). Le righe
+#     esistenti restano e si modificano (D-RC-3); la candidatura la toglie
+#     vw_conti_bancari_per_ruolo (20261128-10);
+#   · con la colonna sul padre il BLOCK del conto risponde da solo
+#     E_ATTIVO_BLOCK_SI_RITIRA, col campo sulla data: niente da scrivere;
+#   · lo storico e' uno snapshot JSONB: la colonna ci entra da sola;
+#   · niente backfill: nessun conto nasce ritirato. %TYPE non vale nel DDL.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261128-07-alter-conti-bancari-add-obsoleto-dal-mctit.yaml
+
+  - changeSet:
+      id: 20261128-07-alter-conti-bancari-add-obsoleto-dal
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.conti_bancari.obsoleto_dal (date NULL): data dalla quale il conto non si usa piu' per un
+        legame, un mandato o un canale d'incasso nuovi (NULL = si usa; data futura = ritiro programmato). Asse
+        separato da attivo. brief-db-ritiro-conto-bancario §4 CS-1.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: conti_bancari
+        - not:
+            - columnExists:
+                schemaName: anagrafiche
+                tableName: conti_bancari
+                columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.conti_bancari
+                ADD COLUMN obsoleto_dal date NULL;
+
+              COMMENT ON COLUMN anagrafiche.conti_bancari.obsoleto_dal IS
+                'Data dalla quale il conto non si usa piu'' per un uso nuovo: NULL = si usa; data raggiunta (alla data operativa) = ritirato; data futura = ritiro programmato. Il predicato e'' script.fn_e_obsoleto. Ritirato: non nasce un legame nuovo (col soggetto o col ruolo), ne'' un mandato SEPA o un canale d''incasso nuovi su un legame esistente (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA); anagrafiche.vw_conti_bancari_per_ruolo non lo propone. I legami, i mandati e i canali che esistono restano e si modificano. Un conto nominato da un legame non si spegne: si ritira (E_ATTIVO_BLOCK_SI_RITIRA). Togliere la data lo riporta in uso. NON tocca attivo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.conti_bancari DROP COLUMN obsoleto_dal;

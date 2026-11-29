@@ -14,18 +14,17 @@ from typing import Any
 from apps.core.api.constants import DEFAULT_LIMIT
 from apps.anagrafiche.db.emittenti_fiscali_repository import (
     EMITTENTE_UPDATE_ALLOWED,
+    UTILITIES_PARAMETRI,
     UTILITIES_UPDATE_ALLOWED,
     EmittentiFiscaliBillingAccountRepository,
     EmittentiFiscaliRepository,
     EmittentiFiscaliUtilitiesRepository,
 )
-from apps.anagrafiche.error_codes import E_ANAG_NOT_FOUND, E_ANAG_VALIDAZIONE
+from apps.anagrafiche.error_codes import E_ANAG_FK, E_ANAG_NOT_FOUND, E_ANAG_VALIDAZIONE
 from apps.anagrafiche.services._validators import (
     CAMPO_REGIME_FISCALE,
     create_with_constraint_mapping,
-    create_with_dedup,
     extract_optional_fields,
-    optional_str,
     require_found,
     regime_nel_catalogo,
     require_str,
@@ -38,6 +37,7 @@ from apps.core.services.payload_helpers import (
     PayloadValidator,
     translate_db_errors,
 )
+from apps.core.services.utility_gestita import VINCOLI_UTILITY_GESTITA
 
 
 # Contratti delle PATCH, validati QUI con 400 `E_ANAG_VALIDAZIONE` (2026-09-26):
@@ -55,6 +55,9 @@ _CREA_EMITTENTE_KEYS: frozenset[str] = frozenset({
     "regime_fiscale_rf", "rounding_policy", "bollo_soglia",
 })
 _UPDATE_UTILITY_KEYS: frozenset[str] = UTILITIES_UPDATE_ALLOWED
+# L'attivazione: l'utility e, facoltativi, i parametri. ⛔ `attivo` non c'e'
+# piu' (D-U-11): una POST o una PATCH che lo porta e' un 400 che lo nomina.
+_CREA_UTILITY_KEYS: frozenset[str] = UTILITIES_PARAMETRI | {"utility_id"}
 
 # Validator stateless del dominio (solo il codice errore): condivisibile.
 _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
@@ -255,7 +258,7 @@ class EmittentiFiscaliService:
 # Scopo: Helper condiviso per i sub-resource service. Risolve il soggetto_ruolo_id
 #        del padre e verifica che il record figlio appartenga effettivamente al padre.
 #        Solleva ServiceError E_ANAG_NOT_FOUND in entrambi i casi mancanti.
-#        Estratto per evitare duplicazione in elimina_mapping/aggiorna_record/elimina_record.
+#        Estratto per evitare duplicazione in aggiorna_record/elimina_record.
 def _verify_record_ownership(parent_service, repo, emittente_id, record_id, not_found_message):
     soggetto_ruolo_id = parent_service._resolve_soggetto_ruolo_id(emittente_id)
     ErrorManager.require(
@@ -283,42 +286,13 @@ class EmittentiFiscaliBillingAccountService:
         self._repo = EmittentiFiscaliBillingAccountRepository()
         self._parent = EmittentiFiscaliService()
 
-    # Scopo: Lista paginata mapping BA per un emittente con search.
-    #        Ogni riga arricchita con `can_remove` (Fase 4 — A7).
-    #        Il BA mapping non ha PATCH (solo CREATE/DELETE), quindi
-    #        `can_update`/`can_configure` non sono applicabili: il pattern
-    #        slot/override si limita a "esiste/non esiste". Espongo
-    #        `can_remove` come capability esplicita per allineare la UI col
-    #        pattern utility (delega gating al BE invece di derivarlo dalla
-    #        presenza del record).
-    #
-    #        ⭐ E DAL 2026-08-27 QUELLA PROMESSA E' MANTENUTA. Fino a ieri
-    #        `can_remove` era scritto `True` a mano su ogni riga: da quando
-    #        un billing account con storia non cambia piu' emittente
-    #        (`20260826-49`) era diventata una promessa falsa, e l'operatore
-    #        scopriva il divieto premendo — dopo aver confermato un dialog.
-    #        Ora l'esito arriva da `script.fn_check_ba_cambio_emittente`,
-    #        cioe' dallo STESSO predicato che il database usa per rifiutare
-    #        (`linee-guida-sql` §12.5.2): tooltip e rifiuto non «coincidono
-    #        oggi», non possono divergere.
-    #        ⛔ La regola NON si ricalcola qui: il backend legge il motivo e
-    #        lo trasporta, non lo deduce.
-    #        ⭐ COPERTA ANCHE LA RIGA DEL GESTORE GLOBALE (`is_default`,
-    #        senza billing account), che fino al `20260827-03` cadeva su un
-    #        «non e' il mio caso» e restava accesa — ed e' la PRIMA della
-    #        lista, perche' il repository ordina `is_default DESC`.
-    #        ⛔ E la causa non era quella che il backend aveva ipotizzato
-    #        (il guard raggio N, `fn_guard_ba_gestore_globale_storia`): a
-    #        rifiutare la cancellazione e' prima di tutto il SINGLETON
-    #        (`trgfn_emittenti_fiscali_default_guard`), quindi quella riga
-    #        non si toglie MAI — con o senza storia. La gemella `fn_check_*`
-    #        del raggio N avrebbe dato un motivo CONDIZIONALE dove la
-    #        risposta e' secca, cioe' un tooltip che manda a cercare come
-    #        soddisfare una condizione che non esiste.
-    #        ⭐ Una sola `fn_check_*` per entrambe le specie di riga, e non
-    #        per pigrizia: con due, a dedurre «che tipo di riga e' questa»
-    #        sarebbe questo servizio — la regola ricalcolata fuori sede.
-    #        `brief-db-motivo-rimozione-mapping-ba`, N7.
+    # Scopo: Lista paginata dei collegamenti BA di un emittente, con search,
+    #        IN CONSULTAZIONE (D-T4-3; Tid, brief-db-revisione-anagrafiche §26.2,
+    #        2026-11-27). ⛔ Niente piu' `can_remove` e motivo per riga: fino a
+    #        quel giorno la riga portava l'esito di
+    #        `script.fn_check_ba_cambio_emittente` per il cestino; dal giro 6
+    #        nessun collegamento si toglie (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`),
+    #        e il cestino non c'e' piu'.
     def list_mapping(
         self,
         emittente_id: int,
@@ -338,61 +312,34 @@ class EmittentiFiscaliBillingAccountService:
             order_by=order_by,
             order_dir=order_dir,
         )
-        for row in rows:
-            # `rimozione_blocco_reason` NULL = nessun motivo ostativo. Il
-            # motivo e la sua chiave i18n restano nel payload: li rende il
-            # frontend come tooltip del pulsante spento.
-            # ⛔ Accesso con `[...]` e non con `.get()`, ed e' deliberato: se
-            #    un domani la colonna sparisse dal SELECT, un `.get()`
-            #    risponderebbe `None` e riaccenderebbe OGNI pulsante — senza
-            #    che niente fallisca, che e' esattamente il difetto che questo
-            #    cantiere ha chiuso. Meglio una `KeyError` rumorosa: la
-            #    colonna e la sua lettura vivono nella stessa app e cambiano
-            #    insieme. ⚠️ Non e' il caso dei fratelli `utilities`, dove le
-            #    chiavi sono davvero opzionali (slot/override) e `.get()` e'
-            #    la lettura giusta.
-            row["can_remove"] = row["rimozione_blocco_reason"] is None
-            # ⭐ `rimozione_blocco_storia` NON si tocca: il repository lo legge
-            #    dal `dettaglio` che `fn_check_ba_cambio_emittente` compone, e
-            #    viaggia fino al client com'e'. Comporre qui la frase
-            #    «Fattura: 3, DDT: 1» sarebbe una traduzione scritta in Python,
-            #    cioe' fuori dai `locales` e non cambiabile da chi traduce.
-            # ⛔ E non si filtrano gli zeri: non ce ne sono. La funzione DB
-            #    emette una riga solo per le famiglie con almeno un documento —
-            #    «nessuna riga» E' la risposta «nessuna storia», ed e' scritto
-            #    nel suo COMMENT.
         return rows, total
 
-    # Scopo: Crea un nuovo mapping BA->emittente.
-    #        Se billing_account_id e' None nel payload, viene creato il default globale
-    #        (is_default=true). Il CHECK constraint DB garantisce coerenza.
-    #        I trigger DB (default_guard) impediscono piu' di un default.
-    def crea_mapping(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    # Scopo: Rende l'emittente l'azienda PREDEFINITA, in cui nascono i clienti
+    #        creati senza sessione (la riga `billing_account_id` NULL si sposta
+    #        qui). Payload VUOTO: un `billing_account_id` e' un 400 che lo nomina,
+    #        perche' ogni BA nasce col suo collegamento a un'azienda e non lo
+    #        perde (D-T4-3, giro 6 di brief-db-revisione-anagrafiche; la scheda
+    #        dei BA e' in sola consultazione, Tid §26.2, 2026-11-27).
+    def imposta_predefinita(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=frozenset(),
+            message="Da qui si sceglie solo l'azienda predefinita: un cliente nasce gia' collegato alla sua.",
+        )
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
-        billing_account_id = _V.optional_int(payload, "billing_account_id")
-        result = create_with_dedup(
-            lambda: {"id": self._repo.create_mapping(soggetto_ruolo_id, billing_account_id)},
-            duplicate_message=(
-                "Mapping gia' presente: questo billing account e' gia' associato "
-                "a un emittente, oppure il default globale esiste gia'."
-            ),
+        riga_id = self._repo.imposta_predefinita(soggetto_ruolo_id)
+        # La predefinita manca solo se una via di servizio ha spento i rifiuti
+        # del DB: si dice, non si ricrea (vedi il repository).
+        ErrorManager.require(
+            riga_id is not None,
+            code="E_EMITTENTE_DEFAULT_MISSING",
+            message="Emittente fiscale default non configurato.",
         )
         return {
-            "id": result["id"],
+            "id": riga_id,
             "emittente_id": emittente_id,
-            "billing_account_id": billing_account_id,
-            "is_default": billing_account_id is None,
+            "billing_account_id": None,
+            "is_default": True,
         }
-
-    # Scopo: Elimina un mapping. Verifica che appartenga all'emittente padre.
-    def elimina_mapping(self, emittente_id: int, mapping_id: int) -> dict[str, Any]:
-        _verify_record_ownership(
-            self._parent, self._repo, emittente_id, mapping_id,
-            "Mapping non trovato per l'emittente indicato.",
-        )
-        deleted = self._repo.delete_mapping(mapping_id)
-        ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND, message="Mapping non trovato.")
-        return {"deleted": True}
 
     # Scopo: Riepilogo mapping BA dell'emittente (has_default + count_specifici).
     #        Esposto al FE come bypass della dipendenza dalla pagina corrente:
@@ -459,29 +406,85 @@ _UTILITY_CHECK_CONSTRAINTS: dict[str, tuple] = {
         "Metodo di arrotondamento degli importi non ammesso.",
         "metodo_arrotondamento_importi",
     ),
+    # D-U-11 (2026-11-27): la riga non ha uno stato suo, e' sempre accesa. Il
+    # BE non scrive piu' `attivo`: la voce copre un chiamante che lo scrivesse.
+    "chk_emittenti_fiscali_utilities_attivo": (
+        E_ANAG_VALIDAZIONE,
+        "Un'utility dell'azienda non si spegne: si toglie all'azienda, "
+        "se nessun billing account e nessun documento la usa.",
+    ),
 }
+
+# ⭐ La riga tolta mentre qualcuno la usa (D-U-9, D-U-12). Le FK composte
+# verso (emittente_soggetto_ruolo_id, utility_id) stanno sui FIGLI: il nome
+# che il DB riporta alla cancellazione e' quello della FK del figlio. Sono
+# DIFFERITE, e il rifiuto arriva alla fine dell'istruzione perche' il backend
+# gira in autocommit (`ATOMIC_REQUESTS` spento, api.md §Atomicita'): dentro un
+# `transaction.atomic()` arriverebbe al COMMIT, fuori da questa traduzione.
+# Presidio sul DB vero: test_emittente_utility_gestita_db.
+# ⭐ I sette nomi li porta il BB `utility_gestita` (regola del 2, 2026-11-29):
+#    qui il lato del PADRE, `E_ANAG_FK`; il lato dei figli e' la voce
+#    `FK_UTILITY_NON_GESTITA` dello stesso BB.
+_MSG_UTILITY_IN_USO = (
+    "L'utility e' usata da billing account o documenti di questa azienda: "
+    "non si puo' togliere."
+)
+_UTILITY_FK_CONSTRAINTS: dict[str, tuple] = dict.fromkeys(
+    VINCOLI_UTILITY_GESTITA,
+    (E_ANAG_FK, _MSG_UTILITY_IN_USO),
+)
+
+
+# Scopo: I parametri d'importo PRESENTI nel payload, col tipo verificato, per
+#        l'attivazione (POST) e per la modifica (PATCH, delta): un campo
+#        assente non si scrive; null o la stringa vuota = NULL («vale la
+#        policy dell'azienda o il sistema»). L'intervallo dei decimali, il
+#        metodo ammesso e la coppia delle soglie li giudicano i CHECK del DB,
+#        tradotti col campo da `_UTILITY_CHECK_CONSTRAINTS`.
+# ⭐ 2026-11-28 (/verifica): fino a quel giorno i valori passavano grezzi al
+#    DB, e un `"abc"` nei decimali usciva col testo di PostgreSQL
+#    («invalid input syntax…») senza il campo; la POST li validava prima che i
+#    parametri diventassero facoltativi, la PATCH mai.
+def _parametri_utility(payload: dict[str, Any]) -> dict[str, Any]:
+    letti: dict[str, Any] = {}
+    for campo in UTILITIES_PARAMETRI & payload.keys():
+        valore = payload[campo]
+        if isinstance(valore, str) and not valore.strip():
+            valore = None
+        uno = {campo: valore}
+        if campo == "arrotondamento_importi_dec":
+            letti[campo] = _V.optional_smallint(uno, campo)
+        elif campo == "metodo_arrotondamento_importi":
+            letti[campo] = _V.optional_string(uno, campo)
+        else:
+            letti[campo] = _V.optional_decimal(uno, campo)
+    return letti
 
 
 class EmittentiFiscaliUtilitiesService:
-    """Service per la matrice emittente_fiscale x utility (parametri fatturazione).
+    """Le utility che un'azienda (emittente fiscale) gestisce, coi parametri.
 
-    Sub-resource montato sotto un emittente padre. Espone CRUD sui record utility
-    e una lista di utility ammesse per il ruolo EF (lookup combo).
+    Sub-resource montato sotto un emittente padre, solo SUPER_ADMIN
+    (`AdminAPIView`, D-U-5). Attivare = inserire la riga; i parametri si
+    modificano sulla riga, e «togliere i parametri» li riporta a NULL;
+    disattivare = cancellare la riga, ammesso solo senza billing account ne'
+    documenti (brief-db-utility-gestite-dall-emittente §10 R-3).
     """
 
     def __init__(self) -> None:
         self._repo = EmittentiFiscaliUtilitiesRepository()
         self._parent = EmittentiFiscaliService()
 
-    # Scopo: Lista record utility per un emittente.
-    #        Ogni riga arricchita con capability data-driven (Fase 4 — A7):
-    #          - `can_configure`: slot vuoto + emittente attivo + utility attiva
-    #            (l'admin puo' creare la configurazione)
-    #          - `can_update`: record configurato (l'admin puo' modificare i parametri)
-    #          - `can_remove`: record configurato (l'admin puo' rimuovere)
-    #        Il FE usa queste capability per gating UI invece di derivare da
-    #        `record_id`. L'autorita' resta il trigger DB
-    #        (`child_requires_active_parent`, `guard_utility_tipo_ruolo`).
+    # Scopo: Le utility dell'azienda (tutte quelle attivabili), con le
+    #        capability della riga:
+    #          - `can_attivare`: l'azienda non la gestisce e l'emittente e'
+    #            acceso (sotto un emittente spento non nasce niente)
+    #          - `can_update`: la riga c'e' (si scrivono i parametri)
+    #          - `can_reset`: la riga ha parametri suoi (si riportano a NULL)
+    #          - `can_remove`: la riga c'e'. Se un billing account o un
+    #            documento la usa, il DB rifiuta: la capability non lo
+    #            anticipa, una copia della regola divergerebbe (regola del 2)
+    #        L'autorita' resta il DB.
     def list_records(self, emittente_id: int) -> list[dict[str, Any]]:
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
         emittente = self._parent._repo.get_emittente(emittente_id)
@@ -489,18 +492,21 @@ class EmittentiFiscaliUtilitiesService:
 
         rows = self._repo.list_by_emittente(soggetto_ruolo_id)
         for row in rows:
-            is_configured = row.get("record_id") is not None
-            utility_attiva = bool(row.get("utility_attiva", False))
-            row["can_configure"] = (
-                (not is_configured) and emittente_attivo and utility_attiva
-            )
-            row["can_update"] = is_configured
-            row["can_remove"] = is_configured
+            ha_riga = row.get("record_id") is not None
+            row["can_attivare"] = (not ha_riga) and emittente_attivo
+            row["can_update"] = ha_riga
+            row["can_reset"] = ha_riga and bool(row.get("personalizzata"))
+            row["can_remove"] = ha_riga
         return rows
 
-    # Scopo: Crea un record utility per l'emittente.
-    #        Campi obbligatori: utility_id, arrotondamento_importi_dec, metodo_arrotondamento_importi.
+    # Scopo: Attiva l'utility per l'azienda: `utility_id` obbligatorio, i
+    #        parametri facoltativi (D-U-1: la riga presente e' l'elenco, i
+    #        parametri restano opzionali).
     def crea_record(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=_CREA_UTILITY_KEYS,
+            message="Payload record utility non valido.",
+        )
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
         utility_id = _V.optional_int(payload, "utility_id")
         ErrorManager.require(
@@ -509,36 +515,15 @@ class EmittentiFiscaliUtilitiesService:
             message="utility_id obbligatorio.",
         )
         assert utility_id is not None
+        parametri = _parametri_utility(payload)
 
-        arrot_dec = _V.optional_int(payload, "arrotondamento_importi_dec")
-        ErrorManager.require(
-            arrot_dec is not None,
-            code=E_ANAG_VALIDAZIONE,
-            message="arrotondamento_importi_dec obbligatorio.",
-        )
-        assert arrot_dec is not None
-
-        metodo = optional_str(payload, "metodo_arrotondamento_importi")
-        ErrorManager.require(
-            bool(metodo),
-            code=E_ANAG_VALIDAZIONE,
-            message="metodo_arrotondamento_importi obbligatorio.",
-        )
-        assert metodo is not None
-
-        attivo = _V.optional_bool(payload, "attivo")
-
-        # Non `create_with_dedup`: la tabella ha quattro CHECK oltre alla UNIQUE,
+        # Non `create_with_dedup`: la tabella ha piu' CHECK oltre alla UNIQUE,
         # e ricondurli tutti a «duplicato» diceva una cosa falsa (vedi la mappa).
         with self._vincoli_tradotti(utility_id=utility_id):
             record_id = self._repo.create_record(
                 emittente_soggetto_ruolo_id=soggetto_ruolo_id,
                 utility_id=utility_id,
-                arrotondamento_importi_dec=arrot_dec,
-                metodo_arrotondamento_importi=metodo,
-                minimo_soglia_min=payload.get("minimo_soglia_min"),
-                minimo_soglia_max=payload.get("minimo_soglia_max"),
-                attivo=attivo,
+                parametri=parametri,
             )
         return {"id": record_id}
 
@@ -556,6 +541,7 @@ class EmittentiFiscaliUtilitiesService:
             fallback_code=E_ANAG_VALIDAZIONE,
             fallback_message="Dati del record utility non validi.",
             unique_constraints=_UTILITY_UNIQUE_CONSTRAINTS,
+            fk_constraints=_UTILITY_FK_CONSTRAINTS,
             check_constraints=_UTILITY_CHECK_CONSTRAINTS,
         )
 
@@ -572,7 +558,7 @@ class EmittentiFiscaliUtilitiesService:
         # Un PATCH vuoto e' un 400, non il 404 che dava il rowcount (2026-10-14).
         _V.require_campi_da_aggiornare(payload)
         with self._vincoli_tradotti(record_id=record_id):
-            updated = self._repo.update_record(record_id, dict(payload))
+            updated = self._repo.update_record(record_id, _parametri_utility(payload))
         ErrorManager.require(
             updated,
             code=E_ANAG_NOT_FOUND,
@@ -580,12 +566,14 @@ class EmittentiFiscaliUtilitiesService:
         )
         return {"updated": True}
 
-    # Scopo: Elimina un record utility per id.
+    # Scopo: Toglie l'utility all'azienda (D-U-9): rifiutato, col messaggio
+    #        della mappa FK, se un billing account o un documento la usa.
     def elimina_record(self, emittente_id: int, record_id: int) -> dict[str, Any]:
         _verify_record_ownership(
             self._parent, self._repo, emittente_id, record_id,
             "Record utility non trovato per l'emittente indicato.",
         )
-        deleted = self._repo.delete_record(record_id)
+        with self._vincoli_tradotti(record_id=record_id):
+            deleted = self._repo.delete_record(record_id)
         ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND, message="Record utility non trovato.")
         return {"deleted": True}

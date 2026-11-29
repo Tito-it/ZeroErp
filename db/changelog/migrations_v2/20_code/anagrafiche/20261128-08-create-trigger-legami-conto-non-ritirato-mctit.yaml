@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN LEGAME NUOVO NON NASCE SU UN CONTO RITIRATO — il guard generico sui legami
+#   Brief: brief-db-ritiro-conto-bancario §3 (D-RC-2, D-RC-3), §4 CS-2.
+#
+# ── COSA FA ─────────────────────────────────────────────────────────
+#   Monta dbops.trgfn_child_requires_non_obsolete_parent (la ricetta di
+#   obsoleto_dal, una riga CREATE TRIGGER per relazione) sui due figli diretti
+#   del conto: soggetti_conti_bancari e soggetti_ruoli_conti_bancari, colonna
+#   conto_bancario_id. Rifiuto: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, col
+#   bersaglio sul conto.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · scatta all'INSERT e al cambio del conto (UPDATE OF + confronto nel
+#     corpo). conto_bancario_id e' anche lucchettato (E_CONTO_LEGAME_IMMUTABILE,
+#     BEFORE): il ramo UPDATE resta per coerenza col guard, non si raggiunge;
+#   · un legame che esiste si modifica (date, blocco, predefinito) anche sul
+#     conto ritirato: il ritiro non riscrive la storia (D-RC-3). La candidatura
+#     la toglie la vista (20261128-10);
+#   · nessuna esenzione: un legame e' sempre una scelta, mai derivato;
+#   · UPDATE OF e' la forma giusta: nessun BEFORE delle due tabelle scrive
+#     conto_bancario_id (letti su pg_trigger il 2026-11-29).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-08-create-trigger-legami-conto-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-08-create-trigger-legami-conto-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard generico dell'obsoleto sui due legami del conto bancario (soggetti_conti_bancari,
+        soggetti_ruoli_conti_bancari, colonna conto_bancario_id): un legame nuovo non nasce su un conto
+        ritirato. brief-db-ritiro-conto-bancario §4 CS-2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_attribute
+               WHERE attrelid = 'anagrafiche.conti_bancari'::regclass
+                 AND attname = 'obsoleto_dal' AND attnum > 0 AND NOT attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- anagrafiche.soggetti_conti_bancari.conto_bancario_id -> anagrafiche.conti_bancari(id)
+              DROP TRIGGER IF EXISTS trg_soggetti_conti_bancari_a10_conto_non_ritirato_ins_upd
+                ON anagrafiche.soggetti_conti_bancari;
+              CREATE TRIGGER trg_soggetti_conti_bancari_a10_conto_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF conto_bancario_id
+                ON anagrafiche.soggetti_conti_bancari
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'conti_bancari', 'obsoleto_dal', 'conto_bancario_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_soggetti_conti_bancari_a10_conto_non_ritirato_ins_upd
+                ON anagrafiche.soggetti_conti_bancari
+                IS 'Guard OBSOLETO: il legame del soggetto non nasce su un conto ritirato alla data operativa (anagrafiche.conti_bancari.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il legame che esiste si modifica anche dopo il ritiro: conta solo la nascita.';
+
+              -- anagrafiche.soggetti_ruoli_conti_bancari.conto_bancario_id -> anagrafiche.conti_bancari(id)
+              DROP TRIGGER IF EXISTS trg_soggetti_ruoli_conti_bancari_a10_conto_non_ritirato_ins_upd
+                ON anagrafiche.soggetti_ruoli_conti_bancari;
+              CREATE TRIGGER trg_soggetti_ruoli_conti_bancari_a10_conto_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF conto_bancario_id
+                ON anagrafiche.soggetti_ruoli_conti_bancari
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'conti_bancari', 'obsoleto_dal', 'conto_bancario_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_soggetti_ruoli_conti_bancari_a10_conto_non_ritirato_ins_upd
+                ON anagrafiche.soggetti_ruoli_conti_bancari
+                IS 'Guard OBSOLETO: il legame del ruolo non nasce su un conto ritirato alla data operativa (anagrafiche.conti_bancari.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il legame che esiste si modifica anche dopo il ritiro: conta solo la nascita.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_ruoli_conti_bancari_a10_conto_non_ritirato_ins_upd ON anagrafiche.soggetti_ruoli_conti_bancari;
+              DROP TRIGGER IF EXISTS trg_soggetti_conti_bancari_a10_conto_non_ritirato_ins_upd ON anagrafiche.soggetti_conti_bancari;

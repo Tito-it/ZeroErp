@@ -370,7 +370,9 @@ Da decidere ancora (Tid):
 - **D-R3**: il pulsante dal portale accende subito (D-4 del 2026-09-24, analisi accessi archiviata) o manda
   prima l'email di conferma (guida §8.2, S67 di `brief-db-revisione-anagrafiche`)? Con D-R6 a sì, l'email:
   crea un ruolo nuovo.
-- Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno.
+- Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno. → ✅ **decisa** (Tid, 2026-11-28):
+  l'azienda viene dall'indirizzo della porta, l'utility fra quelle aperte all'iscrizione;
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.4.
 
 Vincoli già scritti che la costruzione deve rispettare:
 
@@ -413,6 +415,7 @@ registrazione.
 | Data | Che cosa |
 | --- | --- |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |
+| 2026-11-28 | §3.6: la domanda sull'emittente del cliente iscritto da sé rimanda alla proposta del brief DB accessi §5.6 |
 | 2026-11-25 | §3.6: le decisioni di Tid sulla registrazione da sé (privati e partite IVA, R-1 … R-3) e le due aperte (D-R6, D-R3); §2.3: `activate-shop` non è più uno stub |
 | 2026-09-12 | Integrato il merge DB #1563: benchmark RLS **ritirato** (§1.2, §2.9), storico-scope **applicato** (§1.4) |
 | 2026-09-11 | Riscritto sullo stato reale: RLS accesa dal 2026-06-01 (asse operatore) e cresciuta a 95 tabelle; branch portale/shop **armate** sulle tabelle accese; 3 `POLICY_INERTE` a debito dichiarato; §2 riverificato sul codice; §4 riordinato. Stato letto dal catalogo di `dbdev` e da `urls.py`, non dai changeSet |

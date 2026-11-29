@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -108,7 +108,7 @@ Campi chiave:
 
 E il ponte tra una persona e un account Django. Non tutte le risorse lo hanno — solo quelle che devono accedere al software.
 
-**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE_PORTALE` verso il portale. Ogni veste e un record a se. L'unicita e per coppia: una sola identita *attiva* per (`auth_user_id`, `ruolo_applicativo`) e una sola per (`soggetto_ruolo_id`, `ruolo_applicativo`) — due indici parziali, non un vincolo unico globale.
+**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE_PORTALE` verso il portale. Ogni veste e un record a se. L'unicita dipende dal tipo, con indici parziali sulle vesti accese e non con un vincolo unico globale: l'`OPERATORE` (e l'`API_CLIENT`) e uno per credenziale e uno per persona; sui portali la regola e una veste accesa per credenziale, soggetto e tipo, quindi un cliente puo avere piu referenti e un referente puo entrare per piu soggetti. Chi ha piu vesti sulla stessa porta sceglie al login per chi entrare, e dalla scheda dell'utente puo entrare per un altro soggetto con una sessione nuova ([Architettura Multi-Face Auth §7.3](/guide/architettura-multi-face-auth#73-login-per-porta)).
 
 Le vesti ammesse (`config.ruolo_applicativo`):
 
@@ -271,7 +271,7 @@ Lo spegnimento del soggetto non chiama la sync, ma non si raggiunge: un soggetto
 
 Un invito e pendente quando un token di `config.token_monouso` della veste non e usato e non e scaduto. Insieme allo stato la funzione da la scadenza del token pendente.
 
-⚠️ `ATTIVO` legge solo `attivo`: una veste accesa ma fuori dalle sue date, o con il rapporto chiuso, compare `ATTIVO` nelle liste anche se non apre la porta. La porta la decide sempre `fn_veste_utilizzabile`.
+`ATTIVO` legge solo `attivo`: una veste accesa ma fuori dalle sue date, o con il rapporto chiuso, è `ATTIVO` anche se non apre la porta. Lo stato racconta il ciclo di vita della veste (l'invito, l'accensione, la revoca), non la porta: le due domande restano separate. Per questo la lista «Altri accessi» ([anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri)) mette accanto allo stato di ogni veste anche `utilizzabile`, letto da `fn_veste_utilizzabile`. Una veste `ATTIVO` con `utilizzabile` falso è accesa ma oggi non lascia entrare. La scheda accessi del cliente e del fornitore fa lo stesso per ogni referente. La porta la decide sempre `fn_veste_utilizzabile`.
 
 ### Le liste degli accessi
 <a id="le-liste-degli-accessi"></a>

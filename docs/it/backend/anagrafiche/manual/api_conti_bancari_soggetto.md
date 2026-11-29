@@ -26,6 +26,7 @@ Guida funzionale: [gestione-conti-bancari](../../../guide/gestione-conti-bancari
 ```
 /api/v1/anagrafiche/soggetti/{soggetto_id}/conti-bancari/
 /api/v1/anagrafiche/conti-bancari/lookup/
+/api/v1/anagrafiche/conti-bancari/{conto_id}/
 /api/v1/anagrafiche/bank-branches/lookup/
 ```
 
@@ -63,6 +64,8 @@ Nessun parametro. Ordine: `uso`, poi il predefinito prima, poi `id`.
         "intestatario_predefinito": "Mario Rossi",
         "paese": "IT",
         "conto_attivo": true,
+        "conto_obsoleto_dal": null,
+        "conto_ritirato": false,
         "bank_branch_id": 1,
         "filiale_nome": "Banca Popolare Milano",
         "bank_code": "05428",
@@ -74,7 +77,11 @@ Nessun parametro. Ordine: `uso`, poi il predefinito prima, poi `id`.
 ```
 
 Le colonne del conto (`iban` … `branch_code`) vengono dal registro e dalla
-filiale, con la stessa proiezione della lista di ruolo.
+filiale, con la stessa proiezione della lista di ruolo. `conto_obsoleto_dal` è
+la data di ritiro del conto (§7), `conto_ritirato` dice se **oggi** il conto è
+ritirato: lo calcola il DB alla data operativa (`script.fn_e_obsoleto`), e il
+client non confronta date. Una data futura è un ritiro programmato
+(`conto_ritirato` falso).
 
 ---
 
@@ -119,6 +126,8 @@ La riga del legame creato (`id`, `conto_bancario_id`, `uso`, `predefinito`,
   esclusione `ex_scb_conto_incasso_un_solo_soggetto`): è ciò che regge il
   perimetro degli incassi.
 - Soggetto e conto del registro devono essere attivi (guard DB).
+- Il conto non dev'essere ritirato (§7): un legame nuovo su un conto ritirato è
+  `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`.
 
 ---
 
@@ -165,10 +174,11 @@ Risposta: `{"data": {"deleted": true}}`. Il conto resta nel registro.
 | `search` | string | Sì | Frammento di IBAN (gli spazi non contano). Sotto i 2 caratteri la lista è vuota |
 | `limit` | int | No | Default 10, tetto e validazione delle liste (`parse_list_params`) |
 
-Solo conti **attivi** del registro, ordinati per IBAN. Risposta
+Solo conti **attivi e non ritirati** del registro (dal 2026-11-29: il ritiro,
+§7), ordinati per IBAN: sono quelli su cui può nascere un legame. Risposta
 `{"data": {"results": [...]}}` con `id`, `iban`, `bic_swift`,
 `intestatario_predefinito`, `paese`, `bank_branch_id`, `attivo`, `verificato`,
-`filiale_nome`, `bank_code`, `branch_code`. L'`id` è il `conto_bancario_id` da
+`obsoleto_dal`, `ritirato`, `filiale_nome`, `bank_code`, `branch_code`. L'`id` è il `conto_bancario_id` da
 passare alla creazione del legame.
 
 ---
@@ -187,6 +197,39 @@ per nome e codice filiale. Risposta `{"data": {"results": [...]}}` con `id`,
 
 ---
 
+## 7. Ritiro del conto
+
+| | |
+|---|---|
+| **Metodo** | `PATCH` |
+| **URL** | `/api/v1/anagrafiche/conti-bancari/{conto_id}/` |
+
+Il conto che la banca ha chiuso non si spegne: si **ritira**, con la data
+`obsoleto_dal` del conto del **registro** (guida
+[gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) §«Il conto
+chiuso si ritira»). `conto_id` è il `conto_bancario_id` delle liste.
+
+| Campo | Tipo | Obbligatorio | Descrizione |
+|---|---|---|---|
+| `obsoleto_dal` | date \| null | Sì | Oggi o passata = ritirato; futura = ritiro programmato; `null` = di nuovo in uso |
+
+È l'**unico** campo del registro che si scrive dopo la nascita: IBAN, BIC,
+filiale e intestatario restano fermi. Una chiave diversa, o un corpo vuoto, è
+400 `E_ANAG_VALIDAZIONE`; una data illeggibile è 400 col campo `obsoleto_dal`.
+Stesso oggetto permessi dei legami, senza un verbo (D-RC-4 di
+[brief-db-ritiro-conto-bancario](../../../dev/work-done/2026/brief-db-ritiro-conto-bancario.md)).
+
+⚠️ Il conto è **uno per IBAN**, condiviso: il ritiro vale per tutti i soggetti e
+i ruoli che lo usano. Da quel giorno non nasce niente di nuovo sul conto
+(legami, mandati SEPA, canali d'incasso: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), la
+vista delle candidate non lo propone più e la scelta del conto passa al gradino
+successivo; ciò che esiste resta.
+
+Risposta (200): il conto riletto, nella forma del lookup IBAN (`id`, `iban`, …,
+`obsoleto_dal`, `ritirato`). Conto inesistente: 404 `E_ANAG_CONTO_NOT_FOUND`.
+
+---
+
 ## Errori
 
 | Codice | HTTP | Quando | Sede |
@@ -194,10 +237,11 @@ per nome e codice filiale. Risposta `{"data": {"results": [...]}}` con `id`,
 | `E_ANAG_NOT_FOUND` | 404 | soggetto inesistente; PATCH su un legame inesistente o di un altro soggetto | service |
 | `E_ANAG_VALIDAZIONE` | 400 | IBAN mancante o fuori formato; filiale mancante; `uso` fuori elenco (POST e PATCH, dal service, campo `uso`); `predefinito` e `bloccato` insieme; chiave fuori elenco o corpo vuoto in PATCH; vincolo DB non mappato | service, mappa vincoli |
 | `E_DATA_AL_MINORE_DAL` | 400, campo `valido_al` | `valido_al < valido_dal` | guard comune `script.trgfn_guard_date_validita` |
-| `E_CONTO_BANCARIO` | 400 | il conto del registro non è attivo | `anagrafiche.trgfn_soggetti_conti_bancari_guard` |
+| `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | il conto del registro è spento. Il controllo è **differito** alla chiusura della transazione (dal giro T8a, 2026-11-27; prima `E_CONTO_BANCARIO`, ritirato) | REQUIRE dell'automazione ATTIVO |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `conto_bancario_id` | il conto è **ritirato** (`obsoleto_dal` raggiunta alla data operativa): un legame nuovo non nasce. Il legame che c'era si modifica ancora. Nel contesto `parent_table` = `anagrafiche.conti_bancari` e `obsoleto_dal` | guard generico `dbops.trgfn_child_requires_non_obsolete_parent` |
 | `E_ANAG_DUPLICATO` | 409 | legame già presente per lo stesso conto e uso; secondo predefinito per lo stesso uso (campo `predefinito`); conto di incasso già di un altro soggetto | mappa vincoli |
 | `E_ANAG_FK` | 400 | conto o soggetto inesistenti al momento della scrittura | mappa vincoli |
-| `E_ANAG_CONTO_NOT_FOUND` | 404 | `conto_bancario_id` non esiste nel registro | service |
+| `E_ANAG_CONTO_NOT_FOUND` | 404 | `conto_bancario_id` non esiste nel registro; PATCH del ritiro su un conto inesistente | service |
 | `E_ANAG_CONTO_SOGGETTO_NOT_FOUND` | 404 | DELETE: legame inesistente o di un altro soggetto | service |
 | `E_VALIDATION_INPUT` | 400 | corpo illeggibile o che non è un oggetto JSON | `handle_post_json` / `corpo_oggetto` |
 
@@ -219,6 +263,7 @@ validazione.» (E-1 di [analisi-be-difetti-emersi-verifica-doc-api-core.md](../.
 | `anagrafiche.conti_bancari` | tabella | Registro IBAN condiviso |
 | `anagrafiche.bank_branches` | tabella | Filiali bancarie |
 | `anagrafiche.soggetti` | tabella | Esistenza del soggetto |
-| `anagrafiche.trgfn_soggetti_conti_bancari_guard` | trigger | Conto del registro attivo |
+| `dbops.trgfn_child_requires_non_obsolete_parent` | trigger | Il legame nuovo non nasce su un conto ritirato |
+| `script.fn_e_obsoleto` | funzione | «Ritirato oggi» del conto, alla data operativa |
 | `script.trgfn_guard_date_validita` | trigger | Fine validità ≥ inizio |
 

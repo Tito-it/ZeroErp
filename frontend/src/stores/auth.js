@@ -27,6 +27,7 @@ import { useNavigationStore } from './navigation'
 import { switchEmittenteAttivo } from '../core/api/emittenteAttivo'
 import { cambiaPassword as apiCambiaPassword } from '../core/api/password'
 import { secondoPassoLogin } from '../core/api/secondoFattore'
+import { cambiaVesteDiSessione, sceltaVesteLogin } from '../core/api/veste'
 import { impostaFusoAziendale } from '../core/utils/date'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -78,8 +79,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Scopo: riparte dal boot con un ricaricamento completo. ⭐ Unica sede
   //        dell'eccezione dichiarata in frontend-standards («Regole di
-  //        sicurezza»): la usano il cambio emittente e l'apertura di una
-  //        sessione diversa in un'altra scheda — due casi in cui ciò che la
+  //        sicurezza»): la usano il cambio emittente, il cambio di veste
+  //        («Entra per un altro soggetto», B5) e l'apertura di una
+  //        sessione diversa in un'altra scheda — casi in cui ciò che la
   //        pagina tiene in memoria (KeepAlive, cache di modulo) non appartiene
   //        più alla sessione, e solo il boot garantisce di non mostrarlo.
   function ripartiDalBoot(destinazione = '/') {
@@ -172,7 +174,12 @@ export const useAuthStore = defineStore('auth', () => {
   //        ⭐ Col secondo fattore attivo la password non basta: il backend
   //        risponde con una SFIDA e nessun token (brief sicurezza §3.4-bis).
   //        Ritorna `{ secondoPasso: true, sfida }`, e la view chiede il codice
-  //        (`completaSecondoPasso`); altrimenti `{ secondoPasso: false }`.
+  //        (`completaSecondoPasso`).
+  //        ⭐ Con più vesti sulla porta la password non apre la sessione: il
+  //        backend risponde con la SCELTA (B5, D-BE4-1), e qui si ritorna
+  //        `{ secondoPasso: false, sceltaVeste: true, sfida, vesti }`: la view
+  //        chiede per chi entrare (`scegliVeste`). Altrimenti la sessione è
+  //        aperta e si ritorna `{ secondoPasso: false, sceltaVeste: false }`.
   //        `identificativo` è la chiave d'ingresso del canale (`campoIngresso`:
   //        nome utente per ADMIN, email per PORTALE e SHOP — L-4).
   async function login(identificativo, password, canaleKey) {
@@ -187,19 +194,44 @@ export const useAuthStore = defineStore('auth', () => {
     if (response.data?.two_factor_required) {
       return { secondoPasso: true, sfida: response.data.sfida }
     }
+    if (response.data?.veste_da_scegliere) {
+      return { secondoPasso: false, ...esitoScelta(response.data) }
+    }
     await apriSessione(response.data.access, response.data.password_change_required)
-    return { secondoPasso: false }
+    return { secondoPasso: false, sceltaVeste: false }
+  }
+
+  // Scopo: la scelta della veste come la consegna il backend (login o secondo
+  //        passo), nella forma che la view legge. ⭐ Una sede per i due passi.
+  function esitoScelta(data) {
+    return { sceltaVeste: true, sfida: data.sfida, vesti: data.vesti || [] }
   }
 
   // Scopo: il secondo passo del login: la sfida del primo e la prova
   //        (`{ codice }` dell'app o `{ codiceRecupero }`). Apre la sessione e
   //        ritorna quanti codici di recupero restano, se se n'è usato uno.
+  //        Con più vesti sulla porta non apre la sessione: ritorna anche la
+  //        scelta (`sceltaVeste: true, sfida, vesti`), da chiudere con
+  //        `scegliVeste`.
   async function completaSecondoPasso(sfida, prova) {
     const canale = resolveCanaleLogin(loginChannel.value)
     const response = await secondoPassoLogin(canale.secondoFattorePath, sfida, prova)
     const data = response.data?.data || {}
+    const codiciRecuperoRimasti = data.codici_recupero_rimasti ?? null
+    if (data.veste_da_scegliere) {
+      return { codiciRecuperoRimasti, ...esitoScelta(data) }
+    }
     await apriSessione(data.access, data.password_change_required)
-    return { codiciRecuperoRimasti: data.codici_recupero_rimasti ?? null }
+    return { codiciRecuperoRimasti, sceltaVeste: false }
+  }
+
+  // Scopo: il passo della scelta del login: la sfida della scelta e la veste
+  //        scelta dall'elenco. Apre la sessione su quella veste.
+  async function scegliVeste(sfida, identitaId) {
+    const canale = resolveCanaleLogin(loginChannel.value)
+    const response = await sceltaVesteLogin(canale.sceltaVestePath, sfida, identitaId)
+    const data = response.data?.data || {}
+    await apriSessione(data.access, data.password_change_required)
   }
 
   // Scopo: apre la sessione appena data dal backend (il refresh è già nel
@@ -523,13 +555,32 @@ export const useAuthStore = defineStore('auth', () => {
   //        dell'emittente precedente, ed e' esattamente il rischio che
   //        l'impersonazione esiste per evitare. Costa un secondo.
   async function cambiaEmittenteAttivo(emittenteFiscaleId) {
-    const esito = await switchEmittenteAttivo(emittenteFiscaleId)
+    adottaSessioneRiscritta(await switchEmittenteAttivo(emittenteFiscaleId), 'Cambio emittente')
+  }
+
+  // Scopo: adotta la sessione che il backend ha appena riscritto da DENTRO una
+  //        sessione (cambio di emittente, cambio di veste): l'access nuovo in
+  //        memoria, le altre schede avvisate, e si riparte dal boot, perché ciò
+  //        che la pagina tiene in memoria appartiene alla sessione di prima. Il
+  //        refresh è già nel cookie. Una risposta senza access è un errore: la
+  //        sessione resterebbe quella vecchia senza dirlo.
+  //        ⭐ Regola del 2 (ok Tid, 2026-11-28): era scritta uguale nei due cambi.
+  function adottaSessioneRiscritta(esito, gesto) {
     if (!esito?.access) {
-      throw new Error('Cambio emittente senza token: sessione non aggiornata')
+      throw new Error(`${gesto} senza token: sessione non aggiornata`)
     }
     impostaAccess(esito.access, { annuncia: false })
     annunciaAlleAltreSchede({ tipo: EVENTO_SESSIONE.SESSIONE_NUOVA })
     ripartiDalBoot('/')
+  }
+
+  // Scopo: «Entra per un altro soggetto»: una sessione NUOVA nella veste
+  //        scelta, e la vecchia chiusa dal backend (D-B5-2). Si riparte dal
+  //        boot come col cambio di emittente, e per la stessa ragione: cambia
+  //        CIÒ CHE SI VEDE ovunque (la visibilità la decide il soggetto della
+  //        veste), e i dati del soggetto di prima non devono restare in cache.
+  async function cambiaVeste(identitaId) {
+    adottaSessioneRiscritta(await cambiaVesteDiSessione(identitaId), 'Cambio di veste')
   }
 
   // Scopo: Getter per determinare se l'operatore deve cambiare password.
@@ -567,7 +618,9 @@ export const useAuthStore = defineStore('auth', () => {
     deveScegliereEmittente,
     cambiaEmittenteAttivo,
     cambiaPassword,
+    cambiaVeste,
     completaSecondoPasso,
+    scegliVeste,
     mustChangePassword,
     mustConfigureSecondFactor,
     passwordChangeRequired,

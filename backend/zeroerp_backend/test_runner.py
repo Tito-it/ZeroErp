@@ -62,12 +62,22 @@ def _prepara_ambiente_test() -> None:
     # (`apps/core/tests/api/test_https_header.py`).
     settings.SECURE_SSL_REDIRECT = False
     # Stessa natura: l'idempotenza forte (`DJANGO_API_STRONG_IDEMPOTENCY_ENABLED`,
-    # accesa da `env.sh` e spenta da `.env.systemd` e in CI) fa scrivere a ogni
+    # accesa o spenta dal file d'ambiente della macchina, `.env.systemd`; in CI
+    # la variabile manca e vale il default `0`) fa scrivere a ogni
     # POST con `Idempotency-Key` in `dbops.idempotency_keys`, cioe' una query
     # dentro un `SimpleTestCase`: la suite cambiava esito secondo il file
     # d'ambiente caricato. Chi la prova la riaccende con `override_settings`
     # (`apps/vendite/tests/api/test_pipeline_api.py`).
     settings.API_STRONG_IDEMPOTENCY_ENABLED = False
+    # Stessa natura: il provider dell'assistente AI. Il file d'ambiente della
+    # macchina porta quello vero del servizio (`anthropic`, con la sua chiave),
+    # e un test non deve chiamare un servizio esterno ne' cambiare esito
+    # secondo la macchina. Fino al 2026-11-28 lo garantiva per caso il secondo
+    # file d'ambiente (`AI_PROVIDER=mock` in `.env.systemd`, `anthropic` in
+    # `env.sh` che vinceva sul servizio): col file unico lo dice il runner.
+    # Chi prova un provider lo sceglie con `override_settings` o un mock dei
+    # settings (`apps/ai_assistant/tests/services/test_provider_factory.py`).
+    settings.AI_PROVIDER = "mock"
     # Il fuso dell'azienda si legge QUI, una volta, dal database configurato
     # (BB `fuso_aziendale`, cache di processo). Dentro un `SimpleTestCase`
     # la prima lettura sarebbe un `DatabaseOperationForbidden`: il

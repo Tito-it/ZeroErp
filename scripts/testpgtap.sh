@@ -214,7 +214,9 @@ fi
 #   0) PGTAP_ENV_FILE        (override esplicito — vedi sotto)
 #   1) db/internal.env       (server DB, fonte primaria)
 #   2) backend/internal.env  (server backend con env pgTAP dedicato)
-#   3) backend/.env          (server backend, usa DB_* -> mappa su PG*)
+#   3) backend/.env.systemd  (server backend, usa DB_* -> mappa su PG*): il file
+#                            d'ambiente unico del backend; fino al 2026-11-28 era
+#                            `backend/.env`, ritirato perche' gia' divergente
 #
 # ── ⛔ PERCHE' SERVE UN OVERRIDE DI FILE, E NON BASTA `PGDATABASE=...` ──────
 #   Il file viene caricato con `set -a; source`, quindi le sue righe
@@ -259,11 +261,11 @@ elif [ -f "$ROOT_DIR/db/internal.env" ]; then
 elif [ -f "$ROOT_DIR/backend/internal.env" ]; then
   ENV_FILE="$ROOT_DIR/backend/internal.env"
   ENV_STYLE="pg"
-elif [ -f "$ROOT_DIR/backend/.env" ]; then
-  ENV_FILE="$ROOT_DIR/backend/.env"
+elif [ -f "$ROOT_DIR/backend/.env.systemd" ]; then
+  ENV_FILE="$ROOT_DIR/backend/.env.systemd"
   ENV_STYLE="django"
 else
-  echo "Errore: nessun env file trovato (cercati: db/internal.env, backend/internal.env, backend/.env)." >&2
+  echo "Errore: nessun env file trovato (cercati: db/internal.env, backend/internal.env, backend/.env.systemd)." >&2
   exit 3
 fi
 
@@ -272,7 +274,7 @@ set -a
 source "$ENV_FILE"
 set +a
 
-# Mapping DB_* -> PG* quando sorgente e' backend/.env (stile Django)
+# Mapping DB_* -> PG* quando sorgente e' backend/.env.systemd (stile Django)
 if [ "$ENV_STYLE" = "django" ]; then
   export PGHOST="${PGHOST:-${DB_HOST:-}}"
   export PGPORT="${PGPORT:-${DB_PORT:-}}"

@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -111,6 +112,7 @@ smoke_soggetto_privato() {
     # della lista, come il drawer. Il secondo serve a chi aggiunge un contatto:
     # (soggetto, tipo) e' unico.
     TIPO_CONTATTO_ID=$(echo "$contatti" | _smoke_sogg_json "data.results.0.id")
+    # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
     TIPO_CONTATTO_2_ID=$(echo "$contatti" | _smoke_sogg_json "data.results.1.id")
     COMUNE_NASCITA_ID=$(_smoke_sogg_get "/api/v1/core/lookup/comuni/?search=CORRIDONIA&limit=1" \
         | _smoke_sogg_json "data.results.0.id")
@@ -158,6 +160,7 @@ smoke_soggetto_privato() {
     SOGG_LAST_BODY=$(sed '$d' "$tmp")
     rm -f "$tmp"
     if [[ "$SOGG_LAST_STATUS" == "200" ]]; then
+        # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
         SOGG_ID=$(echo "$SOGG_LAST_BODY" | _smoke_sogg_json "data.id")
     else
         echo "  [_smoke_soggetto] POST soggetto: HTTP ${SOGG_LAST_STATUS} — $(echo "$SOGG_LAST_BODY" | head -c 300)" >&2

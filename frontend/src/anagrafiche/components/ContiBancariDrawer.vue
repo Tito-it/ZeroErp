@@ -3,8 +3,12 @@
 // Riutilizzabile da: SoggettoDrawer (edit), futuro RuoloDrawer.
 // Lista conti esistenti (click per modifica) + aggiungi nuovo.
 // Context 'soggetto' o 'ruolo' determina API chiamate.
+// ⭐ Il ritiro del conto (brief-db-ritiro-conto-bancario): la card dice se il
+//    conto e' ritirato o ha un ritiro programmato, e il pulsante «Ritiro del
+//    conto» apre `RitiroContoBancarioDialog`, che scrive il conto del registro
+//    e non il legame. «Ritirato oggi» lo dice il DB (`conto_ritirato`).
 
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useReadonlyMode, useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import { useContoBancarioForm } from '../composables/useContoBancarioForm'
@@ -16,8 +20,10 @@ import {
   listRuoloContiBancari, createRuoloContoBancario,
   updateRuoloContoBancario, deleteRuoloContoBancario
 } from '../api/anagrafiche'
+import { displayDate } from '../../core/utils/date'
 import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, RECAPITO_ICONS, STATUS_ICONS } from '../../core/constants'
 import ContoBancarioForm from './ContoBancarioForm.vue'
+import RitiroContoBancarioDialog from './RitiroContoBancarioDialog.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import PredefinitoSegno from '../../core/components/PredefinitoSegno.vue'
 import FormFooter from '../../core/components/FormFooter.vue'
@@ -128,6 +134,23 @@ function maskIban(iban) {
   return iban.substring(0, 4) + '****' + iban.substring(iban.length - 4)
 }
 
+// Il ritiro del conto: la riga su cui si apre il dialog.
+const ritiroVisibile = ref(false)
+const ritiroConto = ref(null)
+
+// Scopo: apre il dialog del ritiro sul conto della card.
+function onRitiro(c) {
+  ritiroConto.value = c
+  ritiroVisibile.value = true
+}
+
+// Scopo: il ritiro cambia il conto, e con lui la lista (anche le card di
+//        altri usi dello stesso IBAN): si rilegge, e il padre lo sa.
+function onRitiroSalvato() {
+  loadConti()
+  emit('saved')
+}
+
 // Scopo: Severity tag per tipo uso.
 function usoSeverity(uso) {
   const map = { INCASSO: 'success', PAGAMENTO: 'info', RIMBORSO: 'warn', GENERICO: 'secondary' }
@@ -184,6 +207,13 @@ function usoSeverity(uso) {
                 <Tag :value="c.uso" :severity="usoSeverity(c.uso)" />
                 <Tag v-if="c.bloccato" :value="t('anagrafiche.conti_bancari.bloccato')" severity="danger" />
                 <Tag v-if="c.verificato && !c.bloccato" :value="t('anagrafiche.conti_bancari.verificato')" severity="info" />
+                <!-- Ritirato oggi (lo dice il DB), o ritiro programmato. -->
+                <Tag v-if="c.conto_ritirato"
+                  :value="t('anagrafiche.conti_bancari.tag_ritirato_dal', { data: displayDate(c.conto_obsoleto_dal) })"
+                  severity="warn" />
+                <Tag v-else-if="c.conto_obsoleto_dal"
+                  :value="t('anagrafiche.conti_bancari.tag_ritiro_programmato', { data: displayDate(c.conto_obsoleto_dal) })"
+                  severity="secondary" />
               </div>
               <div class="app-mono conto-card-iban">
                 <PredefinitoSegno :value="c.predefinito" />
@@ -197,6 +227,9 @@ function usoSeverity(uso) {
             <div v-if="!formMode && !isReadonly && c.fonte !== 'soggetto'" class="conto-card-actions">
               <Button :icon="MANAGE_ICONS.EDIT" text rounded size="small"
                 class="app-action-btn" :title="t('common.edit')" @click="onStartEdit(c)" />
+              <Button :icon="MANAGE_ICONS.CLOSE_DATE" text rounded size="small"
+                class="app-action-btn" :title="t('anagrafiche.conti_bancari.ritiro_titolo')"
+                @click="onRitiro(c)" />
               <Button :icon="MANAGE_ICONS.DELETE" text rounded size="small"
                 class="app-delete-btn" :title="t('common.delete')" @click="onDelete(c)" />
             </div>
@@ -215,6 +248,8 @@ function usoSeverity(uso) {
           :usi-disponibili="conto.usiDisponibili"
           :errors="[...formErrors, ...campiErrati]"
           :disabled="false"
+          :fermo="conto.fermo"
+          :registro-fermo="formMode === 'edit'"
           @iban-select="conto.onIbanSelect"
           @iban-clear="conto.onIbanClear"
           @branch-select="conto.onBranchSelect"
@@ -228,6 +263,12 @@ function usoSeverity(uso) {
         />
       </template>
     </template>
+
+    <RitiroContoBancarioDialog
+      v-model:visible="ritiroVisibile"
+      :conto="ritiroConto"
+      @saved="onRitiroSalvato"
+    />
   </AppDrawer>
 </template>
 

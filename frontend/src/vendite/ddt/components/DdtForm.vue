@@ -167,6 +167,7 @@ function onDestinatarioClear() {
       <div class="form-field">
         <label>{{ conCliente ? t('vendite.ddt.field_utility') : t('vendite.ddt.field_utility_filtro') }}</label>
         <UtilityPerRuoloSelect v-model="form.utility_id"
+          :emittente-fiscale-id="form.emittente_fiscale_id ?? null"
           :placeholder="conCliente ? t('vendite.ddt.field_utility') : t('vendite.ddt.field_utility_filtro')"
           :disabled="isLocked('billing_account_id') || conCliente" />
         <small class="app-text-muted">{{ t('vendite.ddt.utility_dal_cliente_hint') }}</small>
@@ -311,6 +312,7 @@ function onDestinatarioClear() {
         <SoggettoRuoloLookup
           solo-con-ruolo
           :model-value="form.vettore_obj"
+          :invalid="campiErrati.includes('vettore_soggetto_ruolo_id')"
           :disabled="isLocked('vettore_soggetto_ruolo_id')"
           :placeholder="t('vendite.ddt.field_vettore_placeholder')"
           @select="onVettoreSelected"

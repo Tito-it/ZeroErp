@@ -9,11 +9,16 @@
 #     crescente e blocco dell'admin (fn_check_blocco_login,
 #     fn_registra_tentativo_login — config.credenziali); per un nome che non
 #     trova una credenziale, lo stesso freno sul nome tentato (R-7)
+#   - L'apertura della sessione, o la scelta della veste quando le vesti
+#     utilizzabili della porta sono piu' d'una (`apri_sessione_o_scelta`,
+#     B5 di brief-db-accessi-area-clienti §5.5.8)
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from django.contrib.auth.models import User, update_last_login
 from django.db import DatabaseError
@@ -31,6 +36,7 @@ from apps.core.api.refresh_cookie import (
     claims_refresh_firmati,
     leggi_refresh_cookie,
     richiedi_header_anti_csrf,
+    scrivi_refresh_cookie,
     sposta_refresh_nel_cookie,
 )
 from apps.core.api.multi_veste_token_serializer import (
@@ -39,6 +45,7 @@ from apps.core.api.multi_veste_token_serializer import (
     PortaleTokenSerializer,
     ShopTokenSerializer,
     VesteNonAttivaError,
+    emetti_refresh_veste,
 )
 from apps.core.api.throttling import LoginRateThrottle
 from apps.core.db.auth_repository import AuthRepository
@@ -49,56 +56,34 @@ from apps.core.services.nome_tentato import digest_nome_tentato, etichetta_log
 from apps.core.services.request_context import provenienza_obbligatoria, richiesta_django
 from apps.core.services.revoca_token import blocca_token_sessioni
 from apps.core.services.service_errors import ServiceError
-from apps.core.services.sfida_secondo_fattore import DURATA_SFIDA_SECONDI, Sfida, emetti_sfida
+from apps.core.services.sfida_secondo_fattore import (
+    DURATA_SFIDA_SECONDI,
+    SPECIE_CODICE,
+    SPECIE_SCELTA,
+    Sfida,
+    emetti_sfida,
+)
 from apps.core.services.auth_constants import (
     JWT_CLAIM_EMITTENTE_ATTIVO_ID,
     JWT_CLAIM_IDENTITA_ID,
     JWT_CLAIM_RUOLO_APPLICATIVO,
     JWT_CLAIM_SID,
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-    RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-    RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
+    ruoli_della_porta,
 )
 
 
-# Scopo: Decode non-verificato (payload-only) del refresh token.
-# ⚠️ Solo per il LOGIN: il refresh e' quello appena emesso da SimpleJWT in
-# questa stessa richiesta, quindi e' nostro per costruzione. Il REFRESH
-# presentato dal browser non passa di qui: ha i claim con la firma
-# verificata (`claims_refresh_firmati`), e una seconda lettura alla cieca
-# dello stesso token sarebbe una seconda regola (dal 2026-09-28).
-# Fail-open: dict vuoto se parse fallisce + log warning.
-def _decode_refresh_payload(refresh_str: str | None) -> dict:
-    if not refresh_str:
-        return {}
-    import jwt as pyjwt
-    try:
-        return pyjwt.decode(refresh_str, options={"verify_signature": False})
-    except Exception:
-        logger.warning(
-            "security.refresh_decode_failed",
-            exc_info=True,
-        )
-        return {}
-
-
 # Scopo: Un claim intero dei claim dati, None se assente o non intero.
-#        Una regola per `identita_id`, `emittente_attivo_id` e `user_id`, di
-#        login e refresh: fino al 2026-09-28 erano tre conversioni scritte a
-#        mano, e solo una sopravviveva a un valore non intero.
+#        Una regola per `identita_id`, `emittente_attivo_id` e `user_id` del
+#        refresh: fino al 2026-09-28 erano tre conversioni scritte a mano, e
+#        solo una sopravviveva a un valore non intero. Il login non legge piu'
+#        claim (dal 2026-11-28 la sessione la emette `apri_sessione`, che ha
+#        la veste in mano).
 def _int_claim(claims: dict, nome: str) -> int | None:
     val = claims.get(nome)
     try:
         return int(val) if val is not None else None
     except (TypeError, ValueError):
         return None
-
-
-# Scopo: Estrae il claim `identita_id` dal refresh appena emesso al login,
-# per passare l'identita a set_jwt_gucs.
-def _extract_identita_id_from_refresh(refresh_str: str | None) -> int | None:
-    return _int_claim(_decode_refresh_payload(refresh_str), JWT_CLAIM_IDENTITA_ID)
 
 
 logger = logging.getLogger("security")
@@ -196,6 +181,116 @@ def chiudi_accesso_riuscito(
     # Cambio password obbligatorio: e' della CREDENZIALE (D-7), vale per
     # qualunque porta si stia usando.
     return _auth_repo.get_deve_cambiare_password(user.id)
+
+
+# Scopo: Apre la SESSIONE di `user` nella veste `identita` (la riga di
+#        `identita_digitali`: servono `id` e `ruolo_applicativo`) e chiude
+#        l'accesso riuscito. Ritorna `(dati, refresh)`: i dati della risposta
+#        (`access`, e `password_change_required` se va cambiata la password)
+#        e il refresh da scrivere nel cookie.
+#        `secondo_fattore`: con quale prova si e' chiuso il codice, se c'e'
+#        stato; finisce nella riga LOGIN (`dettaglio`).
+#        ⛔ La veste la sceglie chi chiama: qui non si decide niente sulla
+#        veste, si emette (`emetti_refresh_veste`) e si chiude.
+def apri_sessione(
+    *,
+    user: User,
+    identita: Mapping[str, Any],
+    digest: bytes,
+    provenienza: str,
+    django_request,
+    secondo_fattore: str | None = None,
+) -> tuple[dict[str, Any], str]:
+    refresh = emetti_refresh_veste(user, identita)
+    cambio_password = chiudi_accesso_riuscito(
+        user=user,
+        digest=digest,
+        provenienza=provenienza,
+        identita_id=int(identita["id"]),
+        sid=str(refresh[JWT_CLAIM_SID]),
+        django_request=django_request,
+        dettaglio={"secondo_fattore": secondo_fattore} if secondo_fattore else None,
+    )
+    dati: dict[str, Any] = {"access": str(refresh.access_token)}
+    if cambio_password:
+        dati["password_change_required"] = True
+    return dati, str(refresh)
+
+
+# Scopo: Una voce dell'elenco «per chi entri?»: ciò che il client deve vedere
+#        e rimandare, niente di più (non il ruolo anagrafico, che non gli
+#        serve).
+def voce_scelta_veste(veste: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "identita_id": int(veste["id"]),
+        "ruolo_applicativo": veste["ruolo_applicativo"],
+        "denominazione": veste["denominazione"],
+    }
+
+
+# Scopo: Ad autenticazione FINITA (password, e codice se il secondo fattore
+#        e' attivo), la SESSIONE se la persona ha una sola veste
+#        utilizzabile sulla porta, la SCELTA se ne ha piu' d'una
+#        (D-BE4-1, B5 di brief-db-accessi-area-clienti §5.5.8). Ritorna
+#        `(dati, refresh)`; con la scelta il refresh e' None: nessuna sessione
+#        si apre, e i dati portano la sfida della scelta (specie SCELTA) e
+#        l'elenco dei soggetti. Il passo della scelta
+#        (`scelta_veste_views.AuditSceltaVesteTokenView`) apre poi la sessione
+#        con `apri_sessione`.
+#        ⭐ Regola del 2 alla nascita (ok Tid, 2026-11-28): la stessa decisione
+#        la prendono il login senza secondo fattore e il secondo passo, sulle
+#        stesse vesti (`list_vesti_utilizzabili_per_ruoli`).
+#        ⛔ L'accesso NON si chiude con la scelta: il successo sul freno, l'ultimo
+#        accesso e la riga LOGIN li scrive `apri_sessione`, cioe' il passo che
+#        apre la sessione. La sfida della scelta porta `secondo_fattore`, cosi'
+#        la riga LOGIN dice comunque con quale prova si e' entrati.
+#        `vesti` vuoto e' un errore del chiamante: la porta senza vesti e' il
+#        403 di prima (`VesteNonAttivaError`), non arriva qui.
+def apri_sessione_o_scelta(
+    *,
+    user: User,
+    vesti: Sequence[Mapping[str, Any]],
+    porta: str,
+    digest: bytes,
+    provenienza: str,
+    django_request,
+    secondo_fattore: str | None = None,
+) -> tuple[dict[str, Any], str | None]:
+    if not vesti:
+        raise ServiceError(
+            code="E_AUTH_CHIAMATA_NON_VALIDA",
+            message="Chiamata non valida al login.",
+            detail="apertura della sessione senza una veste",
+        )
+    if len(vesti) == 1:
+        return apri_sessione(
+            user=user,
+            identita=vesti[0],
+            digest=digest,
+            provenienza=provenienza,
+            django_request=django_request,
+            secondo_fattore=secondo_fattore,
+        )
+    logger.info(
+        "security.login_scelta_veste user_id=%s porta=%s vesti=%s",
+        user.id, porta, len(vesti),
+    )
+    sfida = emetti_sfida(
+        Sfida(
+            auth_user_id=user.id,
+            identita_id=None,
+            porta=porta,
+            provenienza=provenienza,
+            secondo_fattore=secondo_fattore,
+        ),
+        specie=SPECIE_SCELTA,
+    )
+    return {
+        "veste_da_scegliere": True,
+        "sfida": sfida,
+        "scade_in_secondi": DURATA_SFIDA_SECONDI,
+        "vesti": [voce_scelta_veste(v) for v in vesti],
+    }, None
 
 
 class AuditTokenObtainPairView(TokenObtainPairView):
@@ -333,65 +428,61 @@ class AuditTokenObtainPairView(TokenObtainPairView):
                     )
             raise
 
-        # 3. Password giusta, veste risolta.
+        # 3. Password giusta, vesti della porta risolte.
         if response.status_code == 200:
-            _, jti = self._extract_claims(response)
-            # §8.3.4: il MultiVesteTokenSerializer ha iniettato
-            # `identita_id` nel refresh token; serve alle GUC di audit e,
-            # col secondo fattore, alla sfida.
-            identita_id = _extract_identita_id_from_refresh(
-                response.data.get("refresh") if response.data else None
-            )
+            # Il serializer consegna le vesti utilizzabili della porta, mai
+            # vuote (se no 403 sopra), e nessun token.
+            vesti = (response.data or {}).get("vesti") or []
             # Un accesso riuscito ha sempre la credenziale: il nome e' passato
             # dalla stessa normalizzazione di `authenticate`. Un successo senza
             # credenziale il DB lo rifiuta come chiamata non valida.
-            if not (user and digest is not None):
+            if not (user and digest is not None and vesti):
                 logger.error("security.login_senza_credenziale %s", chi)
                 raise ServiceError(
                     code="E_AUTH_CHIAMATA_NON_VALIDA",
                     message="Chiamata non valida al login.",
-                    detail="password accettata senza una credenziale trovata dal nome",
+                    detail="password accettata senza una credenziale trovata dal nome o senza vesti",
                 )
 
-            # 3a. Secondo fattore attivo: la password non basta. Niente JWT
-            #     (quelli appena emessi da SimpleJWT non escono da qui), niente
-            #     successo sul freno, niente sessione: una sfida breve, e il
-            #     secondo passo chiude l'accesso col codice
-            #     (brief sicurezza §3.4-bis, T-2).
+            # 3a. Secondo fattore attivo: la password non basta. Niente JWT,
+            #     niente successo sul freno, niente sessione: una sfida breve,
+            #     e il secondo passo chiude l'accesso col codice
+            #     (brief sicurezza §3.4-bis, T-2). Con piu' vesti la sfida non
+            #     porta la veste, e l'elenco dei soggetti NON esce: lo vede
+            #     solo chi ha anche il codice (D-BE4-1).
             if _secondo_fattore_repo.get_device(user.id)["stato"] == STATO_DEVICE_ATTIVO:
-                if identita_id is None:
-                    raise ServiceError(
-                        code="E_AUTH_CHIAMATA_NON_VALIDA",
-                        message="Chiamata non valida al login.",
-                        detail="refresh del login senza identita_id",
-                    )
                 logger.info("security.login_secondo_passo %s provenienza=%s", chi, provenienza)
-                sfida = emetti_sfida(Sfida(
-                    auth_user_id=user.id,
-                    identita_id=identita_id,
-                    porta=self.porta,
-                    provenienza=provenienza,
-                ))
+                sfida = emetti_sfida(
+                    Sfida(
+                        auth_user_id=user.id,
+                        identita_id=int(vesti[0]["id"]) if len(vesti) == 1 else None,
+                        porta=self.porta,
+                        provenienza=provenienza,
+                    ),
+                    specie=SPECIE_CODICE,
+                )
                 return Response({
                     "two_factor_required": True,
                     "sfida": sfida,
                     "scade_in_secondi": DURATA_SFIDA_SECONDI,
                 })
 
-            # 3b. Accesso chiuso dalla password.
-            if chiudi_accesso_riuscito(
+            # 3b. Accesso chiuso dalla password: la sessione, o la scelta della
+            #     veste se sulla porta sono piu' d'una.
+            dati, refresh = apri_sessione_o_scelta(
                 user=user,
+                vesti=vesti,
+                porta=self.porta,
                 digest=digest,
                 provenienza=provenienza,
-                identita_id=identita_id,
-                sid=jti,
                 django_request=django_request,
-            ):
-                response.data["password_change_required"] = True
-            # ⭐ Ultimo passo: i claim del refresh sono gia' stati letti dal
-            #    corpo (sopra); ora il refresh esce dal corpo e va nel cookie
-            #    HttpOnly. Al client resta il solo access.
-            sposta_refresh_nel_cookie(response, response.data)
+            )
+            risposta = Response(dati)
+            # ⭐ Il refresh va nel cookie HttpOnly, mai nel corpo: al client
+            #    resta il solo access. Con la scelta non c'e' refresh.
+            if refresh is not None:
+                scrivi_refresh_cookie(risposta, refresh)
+            return risposta
 
         return response
 
@@ -440,18 +531,6 @@ class AuditTokenObtainPairView(TokenObtainPairView):
         assert issubclass(classe, MultiVesteTokenSerializer)
         return classe
 
-    @staticmethod
-    # Scopo: Estrae user_id e sid dal refresh token nella response (no query DB extra).
-    def _extract_claims(response: Response) -> tuple[int, str | None]:
-        from rest_framework_simplejwt.tokens import RefreshToken
-        refresh_str = response.data.get("refresh", "")
-        if not refresh_str:
-            return 0, None
-        try:
-            token = RefreshToken(refresh_str)
-            return int(token.get(simplejwt_settings.USER_ID_CLAIM, 0)), str(token.get(JWT_CLAIM_SID, ""))
-        except Exception:
-            return 0, None
 
 
 class AdminTokenView(AuditTokenObtainPairView):
@@ -669,19 +748,16 @@ class AuditTokenRefreshView(TokenRefreshView):
 class AdminTokenRefreshView(AuditTokenRefreshView):
     """Refresh /api/v1/admin/token/refresh/ — solo token di operatori."""
 
-    expected_ruoli_applicativi = (RUOLO_APPLICATIVO_OPERATORE,)
+    expected_ruoli_applicativi = ruoli_della_porta("admin")
 
 
 class PortaleTokenRefreshView(AuditTokenRefreshView):
     """Refresh /api/v1/portale/token/refresh/ — solo token portale."""
 
-    expected_ruoli_applicativi = (
-        RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-        RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-    )
+    expected_ruoli_applicativi = ruoli_della_porta("portale")
 
 
 class ShopTokenRefreshView(AuditTokenRefreshView):
     """Refresh /api/v1/shop/token/refresh/ — solo token shop."""
 
-    expected_ruoli_applicativi = (RUOLO_APPLICATIVO_SHOP_CUSTOMER,)
+    expected_ruoli_applicativi = ruoli_della_porta("shop")

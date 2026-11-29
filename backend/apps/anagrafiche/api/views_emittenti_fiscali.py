@@ -158,7 +158,7 @@ class EmittentiFiscaliDetailView(AdminAPIView):
 
 
 class EmittentiFiscaliBillingAccountView(AdminAPIView):
-    """GET lista mapping BA, POST crea mapping (admin only)."""
+    """GET lista dei BA dell'emittente (consultazione), POST la rende predefinita (admin only)."""
 
     lista_codice = "anagrafiche.emittente_billing_account"
 
@@ -187,37 +187,20 @@ class EmittentiFiscaliBillingAccountView(AdminAPIView):
         return success_response(pagina_con_totale(results, total))
 
     @extend_schema(
-        request=inline_serializer(name="EmittenteFiscaleBACreateReq", fields={
-            "billing_account_id": serializers.IntegerField(
-                required=False,
-                help_text="Se omesso/null crea il default globale (one-shot, unico).",
-            ),
-        }),
+        request=inline_serializer(name="EmittenteFiscaleBACreateReq", fields={}),
         responses={200: inline_serializer(
             name="EmittenteFiscaleBACreateResp",
             fields={"data": serializers.DictField()},
         )},
     )
-    # Scopo: Crea un nuovo mapping BA->emittente. Senza billing_account_id crea il default globale.
+    # Scopo: Rende l'emittente l'azienda predefinita (corpo vuoto). Un BA nasce
+    #        gia' collegato alla sua azienda: `billing_account_id` e' un 400.
+    #        ⛔ Il DELETE del collegamento e' ritirato il 2026-11-27: il DB
+    #        rifiuta la cancellazione di ogni collegamento
+    #        (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`, giro 6).
     def post(self, request: Request, emittente_id: int) -> JsonResponse:
         svc = EmittentiFiscaliBillingAccountService()
-        result = svc.crea_mapping(emittente_id, corpo_oggetto(request))
-        return success_response(result)
-
-
-class EmittentiFiscaliBillingAccountDetailView(AdminAPIView):
-    """DELETE mapping BA->emittente (admin only)."""
-
-    @extend_schema(
-        responses={200: inline_serializer(
-            name="EmittenteFiscaleBADeleteResp",
-            fields={"data": serializers.DictField()},
-        )},
-    )
-    # Scopo: Elimina un mapping per id, verificando appartenenza all'emittente padre.
-    def delete(self, request: Request, emittente_id: int, mapping_id: int) -> JsonResponse:
-        svc = EmittentiFiscaliBillingAccountService()
-        result = svc.elimina_mapping(emittente_id, mapping_id)
+        result = svc.imposta_predefinita(emittente_id, corpo_oggetto(request))
         return success_response(result)
 
 
@@ -255,7 +238,7 @@ class EmittentiFiscaliBillingAccountSummaryView(AdminAPIView):
 
 
 class EmittentiFiscaliUtilitiesView(AdminAPIView):
-    """GET lista record utility, POST crea record (admin only)."""
+    """GET le utility dell'azienda, POST attiva un'utility (solo SUPER_ADMIN)."""
 
     @extend_schema(
         responses={200: inline_serializer(
@@ -272,18 +255,17 @@ class EmittentiFiscaliUtilitiesView(AdminAPIView):
     @extend_schema(
         request=inline_serializer(name="EmittenteFiscaleUtilityCreateReq", fields={
             "utility_id": serializers.IntegerField(),
-            "arrotondamento_importi_dec": serializers.IntegerField(),
-            "metodo_arrotondamento_importi": serializers.CharField(),
-            "minimo_soglia_min": serializers.FloatField(required=False),
-            "minimo_soglia_max": serializers.FloatField(required=False),
-            "attivo": serializers.BooleanField(required=False),
+            "arrotondamento_importi_dec": serializers.IntegerField(required=False, allow_null=True),
+            "metodo_arrotondamento_importi": serializers.CharField(required=False, allow_null=True),
+            "minimo_soglia_min": serializers.FloatField(required=False, allow_null=True),
+            "minimo_soglia_max": serializers.FloatField(required=False, allow_null=True),
         }),
         responses={200: inline_serializer(
             name="EmittenteFiscaleUtilityCreateResp",
             fields={"data": serializers.DictField()},
         )},
     )
-    # Scopo: Crea un record utility per l'emittente.
+    # Scopo: Attiva un'utility per l'azienda (i parametri sono facoltativi).
     def post(self, request: Request, emittente_id: int) -> JsonResponse:
         svc = EmittentiFiscaliUtilitiesService()
         result = svc.crea_record(emittente_id, corpo_oggetto(request))
@@ -291,15 +273,14 @@ class EmittentiFiscaliUtilitiesView(AdminAPIView):
 
 
 class EmittentiFiscaliUtilitiesDetailView(AdminAPIView):
-    """PATCH aggiorna, DELETE elimina record utility (admin only)."""
+    """PATCH i parametri, DELETE toglie l'utility all'azienda (solo SUPER_ADMIN)."""
 
     @extend_schema(
         request=inline_serializer(name="EmittenteFiscaleUtilityUpdateReq", fields={
-            "minimo_soglia_min": serializers.FloatField(required=False),
-            "minimo_soglia_max": serializers.FloatField(required=False),
-            "arrotondamento_importi_dec": serializers.IntegerField(required=False),
-            "metodo_arrotondamento_importi": serializers.CharField(required=False),
-            "attivo": serializers.BooleanField(required=False),
+            "minimo_soglia_min": serializers.FloatField(required=False, allow_null=True),
+            "minimo_soglia_max": serializers.FloatField(required=False, allow_null=True),
+            "arrotondamento_importi_dec": serializers.IntegerField(required=False, allow_null=True),
+            "metodo_arrotondamento_importi": serializers.CharField(required=False, allow_null=True),
         }),
         responses={200: inline_serializer(
             name="EmittenteFiscaleUtilityUpdateResp",
@@ -318,7 +299,8 @@ class EmittentiFiscaliUtilitiesDetailView(AdminAPIView):
             fields={"data": serializers.DictField()},
         )},
     )
-    # Scopo: Elimina un record utility per id, verificando appartenenza all'emittente padre.
+    # Scopo: Toglie l'utility all'azienda, verificando l'appartenenza all'emittente
+    #        padre. Rifiutata se un billing account o un documento la usa.
     def delete(self, request: Request, emittente_id: int, record_id: int) -> JsonResponse:
         svc = EmittentiFiscaliUtilitiesService()
         result = svc.elimina_record(emittente_id, record_id)

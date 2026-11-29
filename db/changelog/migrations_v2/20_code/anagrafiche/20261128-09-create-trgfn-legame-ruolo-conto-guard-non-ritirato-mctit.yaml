@@ -1,0 +1,181 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN MANDATO O UN CANALE D'INCASSO NUOVI NON NASCONO SU UN CONTO RITIRATO
+#   anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato, montata su
+#   pagamenti.sepa_mandati e pagamenti.enti_incasso.
+#   Brief: brief-db-ritiro-conto-bancario §3 (D-RC-2 si'), §4 CS-3.
+#
+# ── ⭐ PERCHE' UNA FUNZIONE NUOVA ────────────────────────────────────
+#   Mandati e canali non nominano il conto: nominano il LEGAME del ruolo
+#   (soggetti_ruoli_conti_bancari), e il conto sta un passo sopra. Il guard
+#   generico dell'obsoleto legge solo il padre diretto. Due tabelle con la
+#   stessa regola: una funzione sola, la colonna del legame dal montaggio
+#   (TG_ARGV[0]). Il predicato resta script.fn_e_obsoleto, il codice resta
+#   E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, come sui legami (20261128-08): per chi
+#   legge il rifiuto «conto ritirato» e' una risposta sola.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · scatta all'INSERT e quando cambia il legame (UPDATE OF + confronto nel
+#     corpo, come il generico). Il mandato o il canale che esistono si
+#     modificano anche sul conto ritirato (stato, date, descrizione): D-RC-3;
+#   · legame assente o NULL: non e' affare di questo guard (FK e NOT NULL);
+#   · lettura da invocante, come i due guard fratelli (trgfn_sepa_mandati_guard,
+#     trgfn_enti_incasso_guard_conto_incasso): legami e conti non hanno la row
+#     security. Se la prendono, la lettura passa a una SECURITY DEFINER;
+#   · AFTER, fase a10: nessun BEFORE delle due tabelle scrive la colonna del
+#     legame (letti su pg_trigger il 2026-11-29), quindi UPDATE OF e' giusto.
+#   · funzione e montaggi nello stesso changeSet: nessun riferimento morto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-09-create-trgfn-legame-ruolo-conto-guard-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-09-create-trgfn-legame-ruolo-conto-guard-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato, montata su pagamenti.sepa_mandati
+        (soggetto_ruolo_conto_id) e pagamenti.enti_incasso (soggetto_ruolo_conto_bancario_id): un mandato o
+        un canale d'incasso nuovi non nascono su un legame il cui conto e' ritirato.
+        brief-db-ritiro-conto-bancario §4 CS-3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_attribute
+               WHERE attrelid = 'anagrafiche.conti_bancari'::regclass
+                 AND attname = 'obsoleto_dal' AND attnum > 0 AND NOT attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato()
+                RETURNS trigger
+                LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  -- la colonna della figlia che nomina il legame: la dice il montaggio
+                  v_fk_col       text;   -- un nome di colonna, non il riflesso di una colonna
+                  v_nuova        jsonb;  -- la riga NEW intera, letta per nome di colonna
+                  v_legame_id    anagrafiche.soggetti_ruoli_conti_bancari.id%TYPE;
+                  v_conto_id     anagrafiche.conti_bancari.id%TYPE;
+                  v_obsoleto_dal anagrafiche.conti_bancari.obsoleto_dal%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una riga nuova che poggia su un legame del ruolo
+                  --   (mandato SEPA, canale d'incasso), o una riga che cambia
+                  --   legame, non nasce se il conto del legame e' ritirato
+                  --   alla data operativa (script.fn_e_obsoleto).
+                  --   Argomento (TG_ARGV[0]): la colonna della figlia che
+                  --   nomina anagrafiche.soggetti_ruoli_conti_bancari(id).
+                  -- =========================================================
+                  v_nuova := to_jsonb(NEW);
+                  v_fk_col := CASE WHEN TG_NARGS = 1 THEN TG_ARGV[0] END;
+
+                  IF v_fk_col IS NULL OR NOT jsonb_exists(v_nuova, v_fk_col) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'trigger', TG_NAME,
+                              'table',   TG_TABLE_SCHEMA||'.'||TG_TABLE_NAME,
+                              'tg_argv', to_jsonb(TG_ARGV)
+                          ),
+                          NULL::uuid,
+                          format('%s su %s.%s: %s', TG_NAME, TG_TABLE_SCHEMA, TG_TABLE_NAME,
+                                 CASE WHEN v_fk_col IS NULL
+                                      THEN 'serve un argomento, la colonna del legame'
+                                      ELSE format('la tabella non ha la colonna %s', v_fk_col) END)
+                      );
+                  END IF;
+
+                  -- il testo si converte nel tipo della variabile, ancorata all'id del legame
+                  v_legame_id := v_nuova->>v_fk_col;
+                  IF v_legame_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Su UPDATE conta solo il cambio di legame: le righe esistenti
+                  -- avanzano (stato, date) anche sul conto ritirato.
+                  IF TG_OP = 'UPDATE'
+                     AND (to_jsonb(OLD)->>v_fk_col) IS NOT DISTINCT FROM (v_nuova->>v_fk_col) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT c.id, c.obsoleto_dal
+                    INTO v_conto_id, v_obsoleto_dal
+                    FROM anagrafiche.soggetti_ruoli_conti_bancari l
+                    JOIN anagrafiche.conti_bancari c ON c.id = l.conto_bancario_id
+                   WHERE l.id = v_legame_id;
+
+                  -- legame assente: lo rifiuta la FK, col suo messaggio
+                  IF v_conto_id IS NOT NULL AND script.fn_e_obsoleto(v_obsoleto_dal) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_CATALOGO_OBSOLETO_NUOVA_ISTANZA',
+                          jsonb_build_object(
+                              'parent_table', 'anagrafiche.conti_bancari',
+                              'ref_col',      'id',
+                              'ref_val',      v_conto_id,
+                              'obsoleto_dal', v_obsoleto_dal,
+                              'legame_id',    v_legame_id,
+                              'campo',        v_fk_col
+                          ) || jsonb_strip_nulls(jsonb_build_object(
+                              'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'conti_bancari',
+                                                                       'id', v_conto_id::text))),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato() IS
+                'Guard OBSOLETO a due passi, per le righe che poggiano su un legame del ruolo (anagrafiche.soggetti_ruoli_conti_bancari): la riga nuova, o quella che cambia legame, non nasce se il conto del legame e'' ritirato alla data operativa (anagrafiche.conti_bancari.obsoleto_dal, script.fn_e_obsoleto). Solleva E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, come il guard generico dbops.trgfn_child_requires_non_obsolete_parent sui legami, col campo sulla colonna del legame; un montaggio senza la colonna solleva E_TRIGGER_ARGOMENTI_INVALIDI. Argomento del trigger: la colonna della figlia che nomina il legame. Le righe esistenti si modificano anche sul conto ritirato. Montata su pagamenti.sepa_mandati e pagamenti.enti_incasso.';
+
+              -- pagamenti.sepa_mandati.soggetto_ruolo_conto_id -> soggetti_ruoli_conti_bancari(id) -> conti_bancari
+              DROP TRIGGER IF EXISTS trg_sepa_mandati_a10_conto_non_ritirato_ins_upd
+                ON pagamenti.sepa_mandati;
+              CREATE TRIGGER trg_sepa_mandati_a10_conto_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF soggetto_ruolo_conto_id
+                ON pagamenti.sepa_mandati
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_id');
+              COMMENT ON TRIGGER trg_sepa_mandati_a10_conto_non_ritirato_ins_upd
+                ON pagamenti.sepa_mandati
+                IS 'Guard OBSOLETO: il mandato SEPA nuovo non nasce su un legame il cui conto e'' ritirato alla data operativa, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il mandato che esiste avanza anche dopo il ritiro: conta la nascita e il cambio di legame.';
+
+              -- pagamenti.enti_incasso.soggetto_ruolo_conto_bancario_id -> soggetti_ruoli_conti_bancari(id) -> conti_bancari
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_conto_non_ritirato_ins_upd
+                ON pagamenti.enti_incasso;
+              CREATE TRIGGER trg_enti_incasso_a10_conto_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF soggetto_ruolo_conto_bancario_id
+                ON pagamenti.enti_incasso
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_bancario_id');
+              COMMENT ON TRIGGER trg_enti_incasso_a10_conto_non_ritirato_ins_upd
+                ON pagamenti.enti_incasso
+                IS 'Guard OBSOLETO: il canale d''incasso nuovo non nasce su un legame il cui conto e'' ritirato alla data operativa, ne'' vi si sposta, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il canale che esiste si modifica anche dopo il ritiro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_conto_non_ritirato_ins_upd ON pagamenti.enti_incasso;
+              DROP TRIGGER IF EXISTS trg_sepa_mandati_a10_conto_non_ritirato_ins_upd ON pagamenti.sepa_mandati;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato();

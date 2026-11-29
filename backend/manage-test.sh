@@ -22,17 +22,10 @@ set -euo pipefail
 # Always run from backend dir (script directory)
 cd "$(dirname "$0")"
 
-# Load env vars (same policy as manage-env.sh)
-ENV_FILE="./.env.systemd"
-if [[ ! -f "$ENV_FILE" ]]; then
-  echo "ERROR: $ENV_FILE not found. Create it from .env or point to the correct file." >&2
-  exit 1
-fi
-
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
+# L'ambiente del backend, come manage-env.sh (bin/carica-env.sh).
+# shellcheck source=/dev/null  # bin/carica-env.sh: lo segue chi lancia shellcheck -x
+source ./bin/carica-env.sh
+carica_env_zeroerp "$PWD" || exit 1
 
 # Neutralizza il rate-limit DRF SearchBurstRateThrottle (default 30/min)
 # nei test. La cache `LocMemCache` non viene resettata tra SimpleTestCase

@@ -14,9 +14,10 @@ arriva nel corpo ma dal cookie HttpOnly `zeroerp_refresh` (dal 2026-09-28, BB
 [api_multi_veste_token.md](api_multi_veste_token.md#cookie-di-refresh)).
 
 L'endpoint revoca la **sessione**, non il solo token presentato: blocca tutti
-i token dell'utente con lo stesso `sid` (BB `blocca_token_sessioni`), cosi' un
-successore gia' emesso da una rotazione in volo non resta valido. Poi registra
-l'evento LOGOUT tramite `session_audit_service.record_logout()`. La CTE in
+i token dell'utente con lo stesso `sid`, cosi' un successore gia' emesso da una
+rotazione in volo non resta valido, e registra l'evento LOGOUT: tutte e due le
+cose le fa il BB `chiudi_sessione` (`revoca_token`, 2026-11-28), lo stesso del
+freno della password in sessione e del cambio di veste. La CTE in
 `list_sessioni_attive()` esclude automaticamente le sessioni il cui ultimo
 evento e' LOGOUT.
 
@@ -76,7 +77,7 @@ Set-Cookie: zeroerp_refresh=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0
 |---|---|
 | `apps/core/api/logout_view.py` | `LogoutView(DomainAPIView)`, `skip_area_check = True` — POST con JWT + revoca della sessione + audit + cancellazione del cookie |
 | `apps/core/api/refresh_cookie.py` | BB del cookie di refresh: `leggi_refresh_cookie`, `cancella_refresh_cookie` |
-| `apps/core/services/revoca_token.py` | `blocca_token_sessioni()` — blacklist dei token della sessione |
+| `apps/core/services/revoca_token.py` | `chiudi_sessione()` — blacklist dei token della sessione (`blocca_token_sessioni`) e riga LOGOUT |
 | `apps/core/services/session_audit_service.py` | `record_logout()` — delega INSERT al repository |
 | `apps/core/db/session_audit_repository.py` | `log_session_event()` — INSERT in `dbops.sessioni_utente` |
 | `zeroerp_backend/urls.py` | Rotta `api/v1/auth/logout/` registrata |

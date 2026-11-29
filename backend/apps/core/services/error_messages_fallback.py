@@ -295,6 +295,11 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTATTO_PREDEFINITO_OBBLIGATORIO": "Il contatto e' il predefinito: per cambiarlo, segnare come predefinito un altro contatto.",
     "E_CONTATTO_TIPO_DUPLICATO": "C'e' gia' un contatto di questo tipo: modificare quello esistente oppure scegliere un altro tipo.",
     "E_CONTO_BANCARIO": "Il conto bancario indicato non e' utilizzabile.",
+    "E_CONTO_BANCARIO_IBAN_IMMUTABILE": "L'IBAN del conto non e' modificabile: un IBAN sbagliato e' un altro conto. Registrare il conto giusto, legarlo e chiudere i legami di quello sbagliato.",
+    "E_CONTO_IBAN_FILIALE_INCOERENTE": "L'IBAN non porta i codici di banca e filiale della filiale scelta: scegliere la filiale che corrisponde all'IBAN, oppure controllare l'IBAN.",
+    "E_CONTO_LEGAME_IMMUTABILE": "Conto, uso e possessore del legame non sono modificabili: chiudere il legame con la data di fine e aprirne uno nuovo.",
+    "E_CONTO_PREDEFINITO_BLOCCATO": "Un conto predefinito non si puo' bloccare: togliere prima il segno di predefinito.",
+    "E_CONTO_PREDEFINITO_SOVRAPPOSTO": "C'e' gia' un conto predefinito per lo stesso uso in un periodo che si sovrappone: chiudere il predefinito di prima il giorno prima che cominci il nuovo, oppure togliergli il segno.",
     "E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO": "L'articolo e' gia' presente nel listino del documento: usare OVERRIDE per modificarne il prezzo, non AGGIUNTA.",
     "E_CONTRATTO_ANNULLATO_CON_FATTURE": "Impossibile annullare il contratto: esistono attivita' gia' fatturate. Per chiudere il contratto usa la cessazione (stato CESSATO con data di fine validita').",
     "E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO": "Impossibile attivare il contratto: il listino di riferimento non ha una versione in vigore oggi.",
@@ -593,6 +598,8 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_FATTURE_RIGHE_RETTIFICATE": "Non si puo' disfare: su alcune righe di queste fatture e' gia' stato registrato un accredito.",
     "E_FATT_IMMEDIATA_NON_MODIFICABILE": "La fatturazione immediata non e` piu` modificabile: il documento e` gia` stato inviato in commessa. Per fatturare subito questo lavoro usa l'emissione mirata dal cruscotto Competenza.",
     "E_FILE_DOCUMENTO_DELETE_VIETATA": "Il file di una stampa non si puo' cancellare: se la stampa era sbagliata se ne genera una nuova.",
+    "E_FILIALE_CODICI_CONTI_INCOERENTI": "Con questi codici di banca e filiale gli IBAN dei conti della filiale non tornerebbero: lasciare i codici, oppure spostare prima i conti sulla filiale giusta.",
+    "E_FILIALE_DUPLICATA": "Esiste gia' una filiale con questi codici di banca e filiale nello stesso paese: usare quella che esiste, oppure correggere i codici.",
     "E_FLUSSI_COMPETENZA_MANCANTE": "Operatore non abilitato per questo tipo di flusso.",
     "E_FLUSSI_ESITO_NON_AMMESSO": "Esito non ammesso per questo step.",
     "E_FLUSSI_ESITO_OBBLIGATORIO": "Esito obbligatorio per completare il flusso.",
@@ -1256,6 +1263,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PROFILO_ACCESSO_BINDING_INCOERENTE": "Binding non coerente con il tipo del profilo di accesso.",
     "E_PROFILO_ACCESSO_NON_TROVATO": "Profilo di accesso non trovato.",
     "E_PROFILO_ACCESSO_TIPO_NON_GESTITO": "Tipo profilo non gestito dal guard di coerenza bindings: regola mancante.",
+    "E_PROFILO_PERSONALE_SOLO_OPERATORE": "Un profilo personale (AD_HOC o SUPER_ADMIN) si assegna solo a un operatore.",
     "E_PROFILO_ULTIMO_SUPER_ADMIN": "Operazione vietata: non resterebbe nessun amministratore (SUPER_ADMIN) attivo e senza data di fine.",
     "E_PROMO_ARTICOLO_SOLO_COMPONENTE": "L'articolo si vende solo dentro un kit: una promo su di lui non si applicherebbe mai. Mettere la promo sul kit.",
     "E_PROMO_INIZIATA_CAMPI_RISTRETTI": "Promo gia' iniziata: solo descrizione e data fine sono modificabili. Per cambiare prezzo o periodo, chiudere questa promo (data fine = oggi) e crearne una nuova.",
@@ -1607,6 +1615,15 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_UTENTE_TECNICO_PROFILO_VIETATO": (
         "Profilo di accesso non utilizzabile per un utente tecnico."
     ),
+    "E_UTILITY_EF_GESTITA": (
+        "Un'azienda gestisce questa utility: resta ammessa per l'emittente fiscale."
+    ),
+    "E_UTILITY_EF_SENZA_SCADENZA": (
+        "Per l'emittente fiscale un'utility non ha una data di fine."
+    ),
+    # Lo solleva il BACKEND (BB `utility_gestita`), traducendo il 23503 delle
+    # FK `*_utility_gestita` per nome: frase chiusa, nessun segnaposto.
+    "E_UTILITY_NON_GESTITA": "L'azienda non gestisce questa utility.",
     "E_UTILITY_RUOLO_NON_AMMESSO": "Tipo ruolo non ammesso per questa utility.",
     "E_VALIDATION_INPUT": "Parametro di input non valido.",
     "E_VALIDAZIONE": "Validazione fallita.",

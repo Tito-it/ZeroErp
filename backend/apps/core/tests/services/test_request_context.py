@@ -206,20 +206,22 @@ class ThrottleIdentTests(SimpleTestCase):
 
 
 class ThrottleRitmiTests(SimpleTestCase):
-    """I ritmi del login e del secondo passo vengono dalle impostazioni (env
-    DJANGO_API_LOGIN_THROTTLE_RATE / _SECONDO_FATTORE_), e il default e' il
+    """I ritmi del login, del secondo passo e della scelta della veste vengono
+    dalle impostazioni (env DJANGO_API_LOGIN_THROTTLE_RATE / _SECONDO_FATTORE_ /
+    _SCELTA_VESTE_), e il default e' il
     presidio di produzione: si alzano solo in sviluppo, per gli smoke."""
 
     # 17. Le classi non hanno un ritmo proprio scritto a mano.
     def test_login_e_secondo_passo_leggono_il_ritmo_dalle_impostazioni(self):
         from django.conf import settings
 
-        from apps.core.api.throttling import SecondoFattoreRateThrottle
+        from apps.core.api.throttling import SceltaVesteRateThrottle, SecondoFattoreRateThrottle
 
         self.assertEqual(LoginRateThrottle.rate, settings.API_LOGIN_THROTTLE_RATE)
         self.assertEqual(
             SecondoFattoreRateThrottle.rate, settings.API_SECONDO_FATTORE_THROTTLE_RATE,
         )
+        self.assertEqual(SceltaVesteRateThrottle.rate, settings.API_SCELTA_VESTE_THROTTLE_RATE)
 
     # 18. Senza variabile d'ambiente il ritmo e' quello di sempre: chi tocca il
     #     default allenta il freno anche in produzione, e questo test lo dice.
@@ -232,4 +234,5 @@ class ThrottleRitmiTests(SimpleTestCase):
             sorgente = f.read()
         self.assertIn('env("DJANGO_API_LOGIN_THROTTLE_RATE", "5/5m")', sorgente)
         self.assertIn('env("DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE", "5/5m")', sorgente)
+        self.assertIn('env("DJANGO_API_SCELTA_VESTE_THROTTLE_RATE", "5/5m")', sorgente)
 

@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 
 ## La cosa da sapere per prima
 
@@ -140,7 +140,7 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | **una commessa** del mondo, aperta dalla madre del dominio (codice ed emittente dal dominio, competenza nel mese corrente) — nello stato chiesto, sul cliente di un'altra fixture; fuori bozza con l'attività approvata che l'uscita pretende; a richiesta con la **sorgente ROOT** | `dbops.fn_pgtap_crea_commessa('<etichetta>'[, '<stato>'[, <ba_id>[, <con_attivita>[, <con_sorgente_root>]]]])` |
 | **un lotto di fatturazione** dell'azienda, nato dalla madre e portato allo stato chiesto (vuoto); a richiesta l'esito che trattiene un gruppo | `dbops.fn_pgtap_crea_lotto('<etichetta>'[, '<stato>'[, <ba_id>[, <tipo_doc_id>[, <mese>[, '<gruppo_key>'[, <del_cliente>]]]]]])` |
 | **un'attività** approvata su una commessa costruita, scritta dalla madre (articolo costruito, pronta per l'emissione; articolo e listino del chiamante se li dà); con la **sorgente** l'attività che la push di una riga avrebbe scritto — la chiave la compone `script.fn_segment_key`, mai a mano — con quantità, stati e periodo dichiarati | `dbops.fn_pgtap_crea_commessa_attivita(<commessa_id>[, …], p_sorgente_codice => …, p_sorgente_chiave => …, p_sorgente_riga_id => …, p_stato_emissione => …)` (per nome) |
-| una **filiale bancaria** su cui agganciare un conto | `dbops.fn_pgtap_crea_filiale_bancaria('<etichetta>')` |
+| una **filiale bancaria** su cui agganciare un conto | `dbops.fn_pgtap_crea_filiale_bancaria('<etichetta>')`, e l'IBAN con `dbops.fn_pgtap_iban(<filiale>, '<seme>')` |
 | il **gestore** dell'installazione (lo prende se c'è, lo costruisce se non c'è) | `dbops.fn_pgtap_crea_gestore('<etichetta>')` |
 | un'azienda con il suo operatore (e identità): un utente tecnico | `dbops.fn_pgtap_crea_emittente_operatore()` |
 | un'azienda con un operatore **persona** nel perimetro, da promuovere SUPER_ADMIN o a cui legare un profilo (un'identità tecnica non ha mai il SUPER_ADMIN) | `dbops.fn_pgtap_crea_emittente_operatore(p_persona := true)` |
@@ -148,7 +148,7 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | un **punto di prelievo** nuovo, su un indirizzo suo | `dbops.fn_pgtap_crea_pdp(['<utility>'])` |
 | un **listino** con una versione ATTIVA, dell'azienda di chi agisce (contesto aperto prima) | `dbops.fn_pgtap_crea_listino(<utility_id>[, '<etichetta>'[, valido_dal[, valido_al]]])` |
 | l'utente tecnico di un processo, a roster | `dbops.fn_pgtap_crea_roster_processo('<processo>')` |
-| un cliente fatturabile (soggetto → CL → istanza → BA) | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>'[, utility, emittente_sr])` |
+| un cliente fatturabile (soggetto → CL → istanza → BA); senza utility, la prima che l'azienda del BA gestisce | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>'[, utility, emittente_sr])` |
 | un soggetto con un ruolo e basta (CL, FO, BANK_B…) | `dbops.fn_pgtap_crea_soggetto_pg(...)` + `fn_pgtap_crea_soggetto_ruolo(..., 'CL')` |
 | una **persona fisica** già valida — privato o ditta individuale, con i suoi indirizzi obbligatori — **senza** risorsa umana né identità | `dbops.fn_pgtap_crea_soggetto_pf('<cognome>'[, '<nome>'[, <natura_id>]])` |
 | un **super admin** (senza azienda, come in produzione) | `dbops.fn_pgtap_crea_operatore_umano('<etichetta>', p_super_admin := true)` — sotto, §«Un super admin non ha un'azienda» |
@@ -230,7 +230,9 @@ p_super_admin := true)`, che passa dalle regole della madre di produzione e nasc
 ⚠️ **Operatori, profili, legami e scope non si scrivono a mano.** Le tabelle che danno
 l'accesso sono in sola lettura per l'applicazione, e i verbi che le scrivono chiedono il
 super admin. Un test che ne ha bisogno come fixture usa i builder della tabella sopra,
-che chiamano i verbi veri da un super admin costruito. Il primo super admin di un test
+che chiamano i verbi veri da un super admin costruito. Quel super admin è **uno per
+transazione** (`dbops.fn_pgtap_entra_come_super_admin`): i builder lo riusano, e un test
+che gli revoca il profilo ne riceve uno nuovo al builder seguente. Il primo super admin di un test
 non ha nessuno da cui farsi creare: lo fanno le fixture
 `dbops.fn_pgtap_fixture_crea_operatore` e `dbops.fn_pgtap_fixture_crea_utente_tecnico`,
 che usano le regole dei verbi senza il loro permesso e partono solo dove sono ammessi i
@@ -250,7 +252,9 @@ nasce vuota, o il super admin risulta non esserlo.
 
 ⚠️ E `anagrafiche.bank_branches` e' **dato di macchina**, non seed: da zero e'
 vuota, e un conto bancario ci sbatte sul NOT NULL. La filiale si costruisce con
-`dbops.fn_pgtap_crea_filiale_bancaria()`.
+`dbops.fn_pgtap_crea_filiale_bancaria()`, e l'IBAN del conto con
+`dbops.fn_pgtap_iban(<filiale>, '<seme>')`: un IBAN italiano porta ABI e CAB della sua
+filiale, e un letterale inventato è rifiutato (`E_CONTO_IBAN_FILIALE_INCOERENTE`).
 
 ⚠️ Gli helper escono con i vincoli **IMMEDIATE**: un file che li vuole
 differiti fino a un punto suo (`pgtap-differiti`, «fattura + atto») li riapre
@@ -758,16 +762,36 @@ c'è?** Le forme che restano verdi su una configurazione monca:
 
 ### Il testo di un oggetto di catalogo dipende da chi legge
 
-Il testo che PostgreSQL stampa per un oggetto dipende dal `search_path`:
-`x::regclass::text`, `regprocedure::text`, `pg_get_viewdef`,
-`pg_get_function_sqlbody` e `pg_policies.qual` tolgono lo schema quando è nel
-percorso, e l'applicazione nel percorso ha più schemi del proprietario.
+Il testo che PostgreSQL stampa per un oggetto dipende dal `search_path`: quando
+ricostruisce un testo, toglie lo schema che sta nel percorso di chi legge.
+L'applicazione, che è il runner di default, ha nel percorso `django, public,
+config, dbops, script, anagrafiche`; il proprietario no. Lo stesso test è verde
+nella prova da owner e rosso alla corsa del runner, oppure verde per sottrazione
+se è una negazione o un conteggio a zero.
 
-* **Si confrontano gli OID** (`'config.x'::regclass::oid`), o il nome si compone
-  con `format('%I.%I', nspname, relname)`. Una regex su un testo di catalogo
-  scrive lo schema facoltativo, o legge sotto
-  `SET LOCAL search_path = pg_catalog`. Un conteggio atteso a zero su quel
-  filtro è verde anche col difetto: gli serve il gemello «esiste».
+| Il testo | Che cosa succede allo schema |
+| --- | --- |
+| `pg_get_viewdef`, `pg_get_function_sqlbody`, il corpo di una `BEGIN ATOMIC` in `pg_get_functiondef`, `pg_policies.qual` e `with_check`, `pg_get_expr`, `pg_get_constraintdef`, i tipi di `format_type` | si toglie |
+| `x::regclass::text`, `::regproc::text`, `::regprocedure::text`, `::regtype::text` | si toglie |
+| `pg_get_triggerdef`, `pg_get_indexdef` | la tabella resta qualificata (`ON anagrafiche.soggetti`), la funzione chiamata e le espressioni lo perdono |
+| il corpo di una plpgsql, o di una sql fra apici, in `pg_get_functiondef` e in `prosrc` | resta com'è stato scritto |
+
+* **«A legge B», «la vista usa f»: `pg_depend`**, dall'oggetto alla funzione per
+  OID, mai il testo. Per una vista l'oggetto è la sua regola (`pg_rewrite`, con
+  `ev_class` = la vista).
+* **Un nome si confronta per OID** (`'config.x'::regclass`,
+  `to_regprocedure('script.fn_x(integer)')`), o si compone con
+  `format('%I.%I', nspname, relname)`. Una regex su un testo ricostruito scrive
+  lo schema facoltativo (`(script\.)?fn_x\(`), o legge sotto
+  `SET LOCAL search_path = pg_catalog`, anche da un helper `pg_temp` con quella
+  clausola. Un conteggio atteso a zero su quel filtro è verde anche col difetto:
+  gli serve il gemello «esiste».
+* **Lo presidia `scripts/guardrail_pgtap_testo_catalogo.py`**, in CI. Cerca i
+  letterali qualificati usati come modello di una ricerca (`~`, `LIKE`,
+  `position`, `strpos`, `replace`, `matches`…) o di un confronto (`=`, `IN`)
+  su un testo ricostruito. Un'eccezione voluta, per esempio un test che prova
+  proprio la differenza fra owner e app, si dichiara accanto all'istruzione:
+  `-- pgtap-testo-catalogo: voluto — <perché>`.
 * **Il tipo `name` ha collation `C`.** Un'espressione costruita da `relname`,
   `proname`, `nspname` o `conname`, confrontata in `results_eq` o ordinata
   insieme a testo normale, solleva un errore di ordinamento e il file si ferma
@@ -903,6 +927,7 @@ scripts/testpgtap.sh db/<schema>/test-<cosa>.sql   # il tuo test
 scripts/pgtap-baseline.sh <schema>                 # nessuna regressione nello schema
 scripts/pgtap-baseline.sh --modificati             # solo i pgTAP toccati nell'albero
 python3 scripts/guardrail_pgtap_preambolo.py       # le invarianti di preambolo
+python3 scripts/guardrail_pgtap_testo_catalogo.py  # nessun nome qualificato nel testo ricostruito
 ```
 
 `--modificati` esegue i `.sql` di `db/pgtap/` che git vede cambiati rispetto a `HEAD`, più quelli

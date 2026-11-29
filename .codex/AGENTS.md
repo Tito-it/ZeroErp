@@ -254,7 +254,7 @@ sede al primo aggiornamento, e allora questo file diventa fuorviante.
 | SQL: naming, chiavi, audit, indici, RLS, divieti dei changeSet (§11), prestazioni (§13) | [linee-guida-sql.md](../docs/it/linee-guida-sql.md); il metodo in [Un database che resta veloce](../docs/it/guide/database-che-resta-veloce.md) |
 | Trigger | [linee-guida-trigger.md](../docs/it/linee-guida-trigger.md) |
 | Liquibase: struttura, master, naming dei file | [liquibase-setup-workflow.md](../docs/it/liquibase-setup-workflow.md) |
-| Sicurezza e qualità statica: strumenti (ruff, mypy, gitleaks, audit, `check --deploy`), segreti e `.env`, mappa dei presidi a runtime | [sicurezza-e-qualita-statica.md](../docs/it/dev/sicurezza-e-qualita-statica.md) |
+| Sicurezza e qualità statica: strumenti (ruff, mypy, shellcheck, gitleaks, audit, `check --deploy`), segreti e `.env`, mappa dei presidi a runtime | [sicurezza-e-qualita-statica.md](../docs/it/dev/sicurezza-e-qualita-statica.md) |
 | Qualità BE/FE nel tempo: lezioni, indicatori (`scripts/indicatori-qualita-be-fe.sh`), scorecard pesata | [qualita-be-fe-indicatori.md](../docs/it/dev/qualita-be-fe-indicatori.md); il punto d'incontro con il DB è la mappa concentrica §4 |
 | Qualità del database nel tempo: lezioni, indicatori (`scripts/indicatori-qualita-db.sh`, `--catalogo` per dbdev), scorecard pesata | [qualita-db-indicatori.md](../docs/it/dev/qualita-db-indicatori.md); il gemello applicativo è qualita-be-fe-indicatori |
 | Codici e messaggi di errore | [Messaggi di Errore e Generazione Log](../docs/it/guide/Messaggi-di-Errore-e-Generazione-Log.md) |

@@ -142,9 +142,21 @@ class TemplateStandardDbTests(unittest.TestCase):
                 )
                 self.assertEqual(template["id"], standard["id"])
                 # Modello e versione li dice la porta; la versione e' di QUESTO
-                # modello e stampa oggi.
+                # modello e stampa oggi: e' quella che il DB dichiara stampabile
+                # alla data operativa. ⛔ Non si asserisce lo STATO: stampa la
+                # versione valida oggi, PUBBLICATA o OBSOLETA (test 9,
+                # 20261114-02). Fino al 2026-11-29 chiedeva PUBBLICATA, ed era
+                # rosso in CI tra le 00 e le 10 UTC: il fuso ostile (T-5) e'
+                # Pago_Pago, «oggi» e' ieri rispetto al giorno in cui il seed
+                # `20261029-06` ha pubblicato la v2, e stampa la v1 OBSOLETA.
                 self.assertEqual(versione["template_documento_id"], standard["id"])
-                self.assertEqual(versione["stato"], "PUBBLICATA")
+                cur.execute(
+                    "SELECT template_versione_id"
+                    "  FROM documenti.vw_template_versioni_stampabili"
+                    " WHERE template_documento_id = %s",
+                    [standard["id"]],
+                )
+                self.assertEqual(cur.fetchall(), [(versione["id"],)])
                 self.assertTrue(template["standard"])
                 self.assertIsNone(template["emittente_fiscale_id"])
                 raise Annulla

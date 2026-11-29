@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -21,7 +21,7 @@
 >
 > **Vedi anche** — API e service backend:
 >
-> * [API multi-veste: token](/backend/core/manual/api_multi_veste_token) — login per porta, refresh, cookie, logout
+> * [API multi-veste: token](/backend/core/manual/api_multi_veste_token) — login per porta, secondo fattore, scelta della veste (`…/token/veste/`), cambio di veste in sessione (`/api/v1/core/me/veste/`), refresh, cookie, logout
 >
 > **Vedi anche** — guide correlate:
 >
@@ -115,11 +115,15 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
 
 **Regole di dominio:**
 
-* Un `auth_user` può avere **più vesti attive insieme**, ma al massimo **una** per ogni
-  `ruolo_applicativo` (indice unico `uq_identita_digitali_auth_user_ruolo_attivo`).
-* Anche un `soggetti_ruoli` ha al massimo una veste attiva per `ruolo_applicativo`
-  (`uq_identita_digitali_sr_ruolo_attivo`). Un SR cliente può avere insieme `CLIENTE_PORTALE` e
-  `SHOP_CUSTOMER`, sullo stesso `auth_user` o su due diversi.
+* Un `auth_user` può avere **più vesti attive insieme**, al massimo **una** per soggetto e tipo di veste
+  (indice unico `uq_identita_digitali_credenziale_sr_ruolo_attivo`).
+* **Sui portali** una persona entra per più soggetti, una veste per ciascuno: il referente di due aziende,
+  o il cliente privato che è anche referente della sua società. E un cliente o un fornitore ha più
+  referenti, ognuno con la sua veste. Lo stesso cliente può avere insieme `CLIENTE_PORTALE` e
+  `SHOP_CUSTOMER`, sulla stessa persona o su due diverse.
+* **L'operatore** resta uno per credenziale e uno per persona: una sola veste `OPERATORE` (o `API_CLIENT`)
+  accesa per `auth_user` e per `soggetti_ruoli` (`uq_identita_digitali_auth_user_ruolo_attivo`,
+  `uq_identita_digitali_sr_ruolo_attivo`, ristretti a questi due tipi).
 * La veste la sceglie la **porta di login**, non un parametro della richiesta.
 * ⭐ **Una persona, una credenziale.** L'email della credenziale è unica, senza distinguere maiuscole e
   minuscole (`script.fn_get_auth_user_id_for_email` è l'unica lettura per email). Creare una veste su
@@ -232,6 +236,13 @@ bersagli (lo impone un CHECK):
 `script.fn_get_profili_accesso_applicabili` li risolve dal più specifico al più generale: **AD_HOC**
 sull'identità (priorità 1), **REPARTO** sull'unità organizzativa (2), **PORTALE** sulla veste (3). Senza
 nessun profilo, niente permessi. Contano solo le vesti utilizzabili oggi.
+
+⛔ **Un profilo personale (`AD_HOC`, `SUPER_ADMIN`) si lega solo a una veste `OPERATORE`.** I profili si
+raccolgono per credenziale e tipo di veste, e sui portali una persona ha una veste per soggetto: un profilo
+personale su una di loro varrebbe per tutte. Lo rifiutano il guard dei legami e quello della veste, che
+ferma anche l'operatore che cambia tipo con un profilo personale addosso
+(`E_PROFILO_PERSONALE_SOLO_OPERATORE`). Il profilo dei portali è il `PORTALE`, legato al tipo; che cosa vede
+la persona lo decide la RLS sulla veste della sessione.
 
 ### 4.3 Preset per i portali
 
@@ -393,7 +404,8 @@ RLS filtrano la query. Nessuna logica di business duplicata.
 
 ### 7.3 Login per porta
 
-Un `auth_user` può avere più vesti attive. Al login la veste la sceglie **l'endpoint**, non un parametro:
+Un `auth_user` può avere più vesti attive. Al login **l'endpoint** sceglie i tipi di veste che fa entrare
+(non un parametro), e fra le vesti utilizzabili di quei tipi sceglie **la persona**, se sono più d'una:
 
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
@@ -401,13 +413,23 @@ Un `auth_user` può avere più vesti attive. Al login la veste la sceglie **l'en
 | `/api/v1/portale/token/` | `CLIENTE_PORTALE` o `FORNITORE_PORTALE` | `403`, `E_VESTE_NON_ATTIVA` |
 | `/api/v1/shop/token/` | `SHOP_CUSTOMER` | `403`, `E_VESTE_NON_ATTIVA` |
 
-Ogni porta ha il suo `…/token/refresh/` e il suo `…/token/secondo-fattore/`; il logout è comune
-(`/api/v1/auth/logout/`).
+Ogni porta ha il suo `…/token/refresh/`, il suo `…/token/secondo-fattore/` e il suo `…/token/veste/`;
+il logout è comune (`/api/v1/auth/logout/`).
+
+* **Per chi si entra.** Sui portali una persona può essere referente di più soggetti, e insieme cliente e
+  fornitore. Con più vesti utilizzabili sulla porta la password non apre la sessione: la risposta porta
+  l'elenco dei soggetti e una sfida, e la persona sceglie (`…/token/veste/`). Col secondo fattore attivo
+  l'elenco arriva solo **dopo il codice**: a chi ha soltanto la password non si dice per quali soggetti
+  potrebbe entrare. L'operatore è uno per credenziale, quindi sulla porta admin la scelta non nasce.
+* **Una veste per sessione.** La sessione porta la veste scelta, e la visibilità la decide il suo soggetto.
+  «Entra per un altro soggetto» (`/api/v1/core/me/veste/`, nella scheda dell'utente) apre una sessione
+  **nuova** e chiude quella di prima: un cambio di soggetto non riusa mai la sessione.
 
 * **Il JWT** porta, oltre ai claim standard, `identita_id`: la riga di `identita_digitali` della sessione.
   È il dato autoritativo: non si ricava a runtime da `(auth_user, ruolo_applicativo)`, si legge dal token.
-* **Il refresh** conserva l'`identita_id` del token di origine: non cambia veste. Per entrare con un'altra
-  veste si fa login sull'altra porta.
+* **Il refresh** conserva l'`identita_id` del token di origine: non cambia veste. Per entrare con una veste
+  di un'altra porta si fa login sull'altra porta; per un altro soggetto della stessa porta, il cambio di
+  veste qui sopra.
 * **Il refresh token non viaggia mai nel corpo JSON**: sta nel cookie HttpOnly `zeroerp_refresh`
   (`SameSite=Strict`, `Path=/api/v1/`), scritto da login, refresh, cambio password e cambio emittente
   attivo; l'endpoint di refresh pretende anche l'header anti-CSRF `X-Requested-With: XMLHttpRequest`.
@@ -439,7 +461,13 @@ Ogni porta ha due tipi di token (`apps/core/services/invito_veste.py`): l'**invi
 l'**attivazione cross** (`ATTIVAZIONE_PORTALE_CROSS`, `…_SHOP_CROSS`, `…_OPERATORE_CROSS`), quando la
 credenziale ha già una password e attivare è un clic. Ogni tipo ha il suo template email.
 
-La disattivazione passa da `…/disattiva-portale/` e `…/disattiva-shop/`. Il cambio password obbligato lo
+Un cliente o un fornitore ha **più referenti**, ognuno con la sua veste: l'invito cerca la veste della
+credenziale dell'email su quel soggetto, quindi un'email nuova aggiunge un referente e quella di un referente
+già invitato è il suo reinvio. La scheda li mostra in elenco, ciascuno col suo stato e con l'utilizzabilità di
+oggi (`script.fn_veste_utilizzabile`).
+
+La disattivazione passa da `…/disattiva-portale/` e `…/disattiva-shop/`, e spegne la veste di **un**
+referente, indicata da `identita_id`. Il cambio password obbligato lo
 gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 ### 8.2 Self-service dello shop: non ancora costruito

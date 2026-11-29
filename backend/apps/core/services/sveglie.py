@@ -119,7 +119,7 @@ DEPLOY_DIR = BACKEND_DIR / "deploy"
 TEMPLATE_DIR = DEPLOY_DIR / "systemd"
 _PERCORSO_SVEGLIE = DEPLOY_DIR / "sveglie.json"
 # Il wrapper che systemd esegue (`ExecStart=… run-command.sh __COMANDO__`) ed
-# e' lo STESSO che «Esegui ora» lancia come sottoprocesso: carica `env.sh` e
+# e' lo STESSO che «Esegui ora» lancia come sottoprocesso: carica `.env.systemd` e
 # chiama `manage.py` col venv giusto. Sta qui perche' la sua posizione e' un
 # fatto del layout, e il layout si calcola una volta.
 RUN_COMMAND = BACKEND_DIR / "bin" / "run-command.sh"

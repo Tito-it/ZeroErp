@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+// ------------------------------------------------------------
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Tid (Michele Carlo Titini)
+// Doc: JavaScript
+// Scopo: Il passo della SCELTA del login (B5 di brief-db-accessi-area-clienti
+//        §5.5.8, D-BE4-1): con più vesti sulla porta la vista chiede per chi
+//        entrare, un pulsante per soggetto, dopo la password o dopo il
+//        codice; la scelta apre la sessione, una sfida scaduta riporta alla
+//        password.
+// Note: si monta la vista vera; sono finte le azioni dello store e il router.
+//
+// Indice test:
+//   1) la password con più vesti → l'elenco dei soggetti, niente campi
+//   2) il clic su un soggetto → scegliVeste con la sfida e la veste, poi dentro
+//   3) una sfida scaduta alla scelta → torna alla password, col messaggio
+//   4) il codice con più vesti → l'elenco dopo il codice
+// ------------------------------------------------------------
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ query: {} }),
+}))
+
+const { monta } = await import('../../../test/montaggio')
+const { useAuthStore } = await import('../../stores/auth')
+const { default: LoginView } = await import('./LoginView.vue')
+
+const VESTI = [
+  { identita_id: 7, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Alfa Srl' },
+  { identita_id: 8, ruolo_applicativo: 'FORNITORE_PORTALE', denominazione: 'Beta Spa' },
+]
+
+const montaVista = () =>
+  monta(LoginView, {}, { global: { stubs: { RouterLink: true, LinkInformazioni: true } } })
+
+async function entraConLaPassword(w) {
+  await w.find('input#identificativo').setValue('tid')
+  await w.find('input[type="password"]').setValue('pw')
+  await w.find('form').trigger('submit')
+  await flushPromises()
+}
+
+const soggetti = (w) => w.findAll('button').filter((b) => b.text().includes('Srl') || b.text().includes('Spa'))
+
+describe('login «per chi» (B5)', () => {
+  let auth
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    push.mockReset()
+    auth = useAuthStore()
+    auth.login = vi.fn()
+    auth.completaSecondoPasso = vi.fn()
+    auth.scegliVeste = vi.fn().mockResolvedValue(undefined)
+  })
+
+  it('1) la password con più vesti → l\'elenco dei soggetti, niente campi', async () => {
+    auth.login.mockResolvedValue({ secondoPasso: false, sceltaVeste: true, sfida: 'scelta-1', vesti: VESTI })
+    const w = montaVista()
+    await entraConLaPassword(w)
+    expect(w.find('input[type="password"]').exists()).toBe(false)
+    expect(w.text()).toContain('auth.scelta_veste.chiedi')
+    expect(soggetti(w).map((b) => b.text())).toEqual([
+      expect.stringContaining('Alfa Srl'),
+      expect.stringContaining('Beta Spa'),
+    ])
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('2) il clic su un soggetto → scegliVeste con la sfida e la veste, poi dentro', async () => {
+    auth.login.mockResolvedValue({ secondoPasso: false, sceltaVeste: true, sfida: 'scelta-1', vesti: VESTI })
+    const w = montaVista()
+    await entraConLaPassword(w)
+    await soggetti(w)[1].trigger('click')
+    await flushPromises()
+    expect(auth.scegliVeste).toHaveBeenCalledWith('scelta-1', 8)
+    expect(push).toHaveBeenCalledWith('/')
+  })
+
+  it('3) una sfida scaduta alla scelta → torna alla password, col messaggio', async () => {
+    auth.login.mockResolvedValue({ secondoPasso: false, sceltaVeste: true, sfida: 'scelta-1', vesti: VESTI })
+    auth.scegliVeste.mockRejectedValue({
+      response: { status: 401, data: { error: { code: 'E_TOTP_SFIDA_NON_VALIDA' } } },
+    })
+    const w = montaVista()
+    await entraConLaPassword(w)
+    await soggetti(w)[0].trigger('click')
+    await flushPromises()
+    expect(w.find('input[type="password"]').exists()).toBe(true)
+    expect(w.find('.login-error').text()).toBe('auth.secondo_fattore.sfida_scaduta')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('4) il codice con più vesti → l\'elenco dopo il codice', async () => {
+    auth.login.mockResolvedValue({ secondoPasso: true, sfida: 'codice-1' })
+    auth.completaSecondoPasso.mockResolvedValue({
+      codiciRecuperoRimasti: null, sceltaVeste: true, sfida: 'scelta-2', vesti: VESTI,
+    })
+    const w = montaVista()
+    await entraConLaPassword(w)
+    await w.find('input#codice').setValue('123456')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(auth.completaSecondoPasso).toHaveBeenCalledWith('codice-1', { codice: '123456' })
+    expect(soggetti(w)).toHaveLength(2)
+    await soggetti(w)[0].trigger('click')
+    await flushPromises()
+    expect(auth.scegliVeste).toHaveBeenCalledWith('scelta-2', 7)
+  })
+})

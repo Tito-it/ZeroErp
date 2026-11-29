@@ -25,27 +25,50 @@ AS $function$
 -- ⭐ Terzo parametro: l'emittente a cui LEGARE il BA. Serve alle
 --   testate con `billing_account_id` NOT NULL (contratti, offerte),
 --   il cui guard confronta l'emittente del documento con
---   `anagrafiche.fn_get_emittente_fiscale_pk(ba)`. Senza legame
---   quella funzione ricade sull'emittente di DEFAULT.
--- ⭐ Rev 20261018-37: istanza, BA e legame li scrive il BB
+--   `anagrafiche.fn_get_emittente_fiscale_pk(ba)`. Senza, il BA si
+--   lega all'azienda di chi agisce o alla predefinita.
+-- ⭐ Istanza, BA e legame li scrive il BB
 --   anagrafiche.fn_crea_billing_account (regola del 2). Qui restano
---   le scelte della fixture: il codice, la categoria, la valuta e la
---   finestra dei vincoli.
+--   le scelte della fixture: l'utility, il codice, la categoria, la
+--   valuta e la finestra dei vincoli.
 DECLARE
     v_soggetto_id anagrafiche.soggetti.id%TYPE;
     v_sr_id       anagrafiche.soggetti_ruoli.id%TYPE;
     v_ist_id      anagrafiche.billing_account.istanza_utility_id%TYPE;
     v_ba_id       anagrafiche.billing_account.id%TYPE;
-    v_utility_id  anagrafiche.billing_account.utility_id%TYPE;
+    v_utility_id  anagrafiche.billing_account.utility_id%TYPE := p_utility_id;
+    v_azienda_sr  anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
     v_codice      text;
 BEGIN
-    v_utility_id := COALESCE(
-        p_utility_id,
-        (SELECT u.id FROM config.utilities u ORDER BY u.id LIMIT 1));
-
+    -- ⭐ L'UTILITY GESTITA. Un'azienda tratta solo le utility che
+    --   gestisce, e l'utility del BA non cambia piu': si sceglie
+    --   PRIMA del BA, fra quelle dell'azienda a cui il BA si
+    --   leghera'. L'azienda si risolve con la regola del trigger
+    --   z90 (script.fn_get_ba_nuovo_emittente_sr_id), o e' il
+    --   terzo parametro. In ordine di catalogo: su un'azienda che
+    --   gestisce tutto e' la scelta di sempre.
     IF v_utility_id IS NULL THEN
-        RAISE EXCEPTION
-            'fn_pgtap_crea_cliente_ba: nessuna utility a catalogo';
+        v_azienda_sr := COALESCE(
+            p_emittente_soggetto_ruolo_id,
+            script.fn_get_ba_nuovo_emittente_sr_id('dbops.fn_pgtap_crea_cliente_ba'));
+
+        IF v_azienda_sr IS NULL THEN
+            RAISE EXCEPTION
+                'fn_pgtap_crea_cliente_ba: nessuna azienda a cui legare il billing account';
+        END IF;
+
+        SELECT ue.utility_id
+          INTO v_utility_id
+          FROM anagrafiche.fn_utilities_emittente(v_azienda_sr, 'CL') ue
+         WHERE ue.gestita
+         ORDER BY ue.utility_id
+         LIMIT 1;
+
+        IF v_utility_id IS NULL THEN
+            RAISE EXCEPTION
+                'fn_pgtap_crea_cliente_ba: l''azienda (soggetto_ruolo_id = %) non gestisce nessuna utility ammessa per il cliente: passare p_utility_id o attivarne una in anagrafiche.emittenti_fiscali_utilities',
+                v_azienda_sr;
+        END IF;
     END IF;
 
     -- Codice libero: `codice` e' UNIQUE, quindi una sigla fissa farebbe
@@ -101,7 +124,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_cliente_ba(p_etichetta text, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint)
-IS 'Fixture pgTAP: crea la catena minima di un cliente fatturabile (soggetto -> ruolo CL -> istanza utility -> billing account). Istanza, BA e legame li scrive il BB anagrafiche.fn_crea_billing_account; il builder sceglie il codice libero PGTAPBAnnnnn (dalle istanze, fuori dalla RLS) per istanza e BA, la prima categoria cliente e la valuta di dbops.fn_pgtap_valuta (il billing account e'' una radice della catena vendite.fn_get_valuta_id), e apre e richiude la finestra dei vincoli differiti. Il terzo parametro, opzionale, e'' il soggetto_ruolo dell''EMITTENTE a cui legare il billing account: serve alle testate con billing_account_id NOT NULL (contratti, offerte_commerciali), il cui guard confronta l''emittente del documento con anagrafiche.fn_get_emittente_fiscale_pk(ba); senza legame quella funzione ricade sull''emittente di DEFAULT. Usabile anche come zeroerp_app CON un operatore in sessione: il BB rilegge il BA a istruzione finita, e il legame lo scrive il trigger z90 verso l''emittente di chi agisce; un terzo parametro discorde e'' E_SCRIPT_CHIAMATA_NON_VALIDA (costruire il cliente PRIMA di aprire il contesto, o non passarlo). ⚠️ Esce con i vincoli IMMEDIATE, come ogni helper.';
+IS 'Fixture pgTAP: crea la catena minima di un cliente fatturabile (soggetto -> ruolo CL -> istanza utility -> billing account). Istanza, BA e legame li scrive il BB anagrafiche.fn_crea_billing_account; il builder sceglie l''utility, il codice libero PGTAPBAnnnnn (dalle istanze, fuori dalla RLS) per istanza e BA, la prima categoria cliente e la valuta di dbops.fn_pgtap_valuta (il billing account e'' una radice della catena vendite.fn_get_valuta_id), e apre e richiude la finestra dei vincoli differiti. Senza p_utility_id l''utility e'' la prima, in ordine di catalogo, fra quelle che l''azienda del billing account gestisce ed e'' ammessa per il cliente (anagrafiche.fn_utilities_emittente, gestita); l''azienda e'' il terzo parametro o, senza, quella a cui il billing account nasce legato (script.fn_get_ba_nuovo_emittente_sr_id: chi agisce, poi la predefinita). Un''azienda che non gestisce nessuna utility, o nessuna azienda, e'' un errore del builder, prima del billing account. Con p_utility_id l''utility la decide il chiamante, e la giudica fk_emittenti_fiscali_ba_utility_gestita. Il terzo parametro, opzionale, e'' il soggetto_ruolo dell''EMITTENTE a cui legare il billing account: serve alle testate con billing_account_id NOT NULL (contratti, offerte_commerciali), il cui guard confronta l''emittente del documento con anagrafiche.fn_get_emittente_fiscale_pk(ba). Usabile anche come zeroerp_app CON un operatore in sessione: il BB rilegge il BA a istruzione finita, e il legame lo scrive il trigger z90 verso l''emittente di chi agisce; un terzo parametro discorde e'' E_SCRIPT_CHIAMATA_NON_VALIDA (costruire il cliente PRIMA di aprire il contesto, o non passarlo). ⚠️ Esce con i vincoli IMMEDIATE, come ogni helper.';
 ```
 
 </div>

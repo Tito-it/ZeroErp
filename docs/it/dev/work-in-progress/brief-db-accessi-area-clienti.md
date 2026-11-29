@@ -1,10 +1,10 @@
 # Brief DB — Gli accessi e l'area clienti: la veste revocata, la veste cliente unica, l'iscrizione da sé
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-27
+## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
-**Riparte: la sessione DB coi giri 3-6, al via di Tid.** Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
+**Riparte: Tid, con D-IS-3 … D-IS-6 (§5.6.5, l'analisi del giro dell'iscrizione da sé, 2026-11-28; D-IS-3 revoca in parte R-1, D-IS-4 cambia il perimetro del cliente) e il via alla costruzione; poi il giro della veste cliente.** Il piano BE/FE dei giri 3 e 4 è chiuso: B1-B4 e B5, il login «per chi» (§5.5.8), con la sua `/verifica`, sono fatti, verdi e committati il 2026-11-28. Il collaudo a video di B5 aspetta la pagina di login del portale. B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
 applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10, committato il 2026-11-27).
-⛔ **Numeri riservati al 3c: `20261127-01` … `-10`**, tutti usati. Il passo 3b è committato e in
+⛔ **Numeri riservati al 3c: `20261127-01` … `-10`**, tutti usati; il giro 3 usa `-43` e `-44`. Il passo 3b è committato e in
 `Tito-dev` (`53420a057`, PR #266).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -15,13 +15,35 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
 | 4 | ~~Tid~~ | ~~apply di `-09`, `-10` e `ci_apply`, pgTAP col runner, doc auto-generata~~: fatto, verde, 2026-11-27 | §5.3.9 | — |
 | 5 | ~~Tid~~ | ~~Il commit del giro DB~~: `1405f8ce4` (PR #268) | — | — |
 | 6 | ~~team BE/FE~~ | ~~La richiesta unica: il verbo di `invito_inviato_at`, i test Django sulle fixture, `REVOCATA` nel filtro~~: fatta e committata il 2026-11-27 | §5.3.10 | — |
-| 7 | sessione DB | Giri 3-6, nell'ordine rivisto del §5.3.6, col via di Tid | §5 | — |
+| 7 | ~~Tid~~ | ~~D-G3-1 e il via al giro 3~~: (a), 2026-11-27 | §5.4 | — |
+| 8 | ~~sessione DB~~ | ~~Giro 3 (S64): i due changeSet, il pgTAP, la doc, provati sullo scratch~~: 2026-11-27 | §5.4.1 | — |
+| 9 | ~~Tid~~ | ~~Apply di `20261127-43`, `-44`; `anagrafiche/test-accessi-altri-veste-utilizzabile-v1` col runner; doc auto-generata~~: fatto, verde, 2026-11-28 | §5.4.1 | — |
+| 10 | ~~Tid~~ | ~~Il commit del giro 3, col cancello del testo di catalogo~~: `9be82d42c` | — | — |
+| 11 | ~~team BE/FE~~ | ~~La richiesta del giro 3: `utilizzabile` nella lista e nella scheda~~: B1, B3, 2026-11-28 | §5.4.2, §5.5.7 | — |
+| 12 | ~~Tid~~ | ~~Il via al giro 4, l'indice per credenziale e soggetto~~: 2026-11-28 | §5.5 | — |
+| 13 | ~~Tid~~ | ~~D-G4-1, D-G4-2~~: sì, 2026-11-28 | §5.5.4 | — |
+| 14 | ~~sessione DB~~ | ~~Giro 4: changeSet, pgTAP, doc, prova sullo scratch~~: 2026-11-28 | §5.5.6 | — |
+| 16 | ~~Tid~~ | ~~Apply di `20261127-48` … `-50` e dei CSV; i pgTAP del §5.5.6 col runner app; doc auto-generata~~: 2026-11-28 | §5.5.6 | — |
+| 17 | ~~Tid~~ | ~~Il commit dei giri 3 e 4~~: `9be82d42c` | — | — |
+| 18 | ~~Tid~~ | ~~D-BE4-1 (il login «per chi»), D-BE4-2 (l'ordine)~~: come proposto, 2026-11-28 | §5.5.7 | — |
+| 19 | ~~team BE/FE~~ | ~~B1-B4, B6, B7: lista, policy, scheda dei referenti, invito, doc, test~~: 2026-11-28 | §5.5.7 | — |
+| 20 | ~~Tid~~ | ~~Il commit di B1-B4~~: `529e4d05d`, 2026-11-28 | — | — |
+| 15 | ~~team BE/FE~~ | ~~B5: il login «per chi» (D-BE4-1), con la sua doc e i suoi test~~: fatto e verde, 2026-11-28 | §5.5.8 | — |
+| 21 | ~~Tid~~ | ~~Il commit di B5, con la sua `/verifica`~~: 2026-11-28 | §5.5.8 | — |
+| 22 | ~~sessione DB~~ | ~~La proposta sull'azienda e sull'utility del cliente iscritto da sé~~: 2026-11-28 | §5.6 | — |
+| 23 | ~~Tid~~ | ~~D-IS-1-bis, D-IS-2-bis~~: (a) e come proposto, 2026-11-28 | §5.6.4 | — |
+| 23-bis | ~~Tid~~ | ~~Il via all'analisi del giro dell'iscrizione~~: 2026-11-28 | §5.6.4 | — |
+| 23-ter | ~~sessione DB~~ | ~~L'analisi del giro~~: 2026-11-28 | §5.6.5 | — |
+| 23-quater | Tid | D-IS-3 … D-IS-6 e il via alla costruzione | §5.6.5 | — |
+| 24 | sessione DB | La costruzione del giro dell'iscrizione (e prima, se D-IS-4 è sì, il giro della porta che filtra) | §5.6.5 | 23-quater |
+| 25 | Tid | Il via al giro della veste cliente unica col ritiro dei rami shop (D-3c-6) | §5.3.6 | 24 |
 
-**Decisioni aperte di Tid:** nessuna per il 3c. Per i giri successivi restano D-M6 e D-M9
-([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7) e l'emittente del cliente iscritto da sé
-([sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6).
+**Decisioni aperte di Tid:** nessuna per i giri 3 e 4 (D-BE4-1, D-BE4-2 decise il 2026-11-28). Dalla `/verifica` di B5 (2026-11-28): le quattro estrazioni per la regola del 2 autorizzate e fatte lo stesso giorno (§5.5.8, in fondo). D-M9 è decisa come proposto (Tid, 2026-11-28). Per i giri successivi restano D-M6
+([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7) La domanda sull'azienda del cliente iscritto da sé
+([sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6) è chiusa: D-IS-1-bis e D-IS-2-bis,
+2026-11-28 (§5.6.4). Aperte per il giro dell'iscrizione: **D-IS-3 … D-IS-6** (§5.6.5).
 ⚠️ ~~Fino al passaggio del BE l'invito si fermava con `42501` dopo la mail~~: chiuso dal 3c-2 (§5.3.10).
-**Da committare:** niente: il 3c-2 lato BE/FE (§5.3.10) è committato il 2026-11-27, il lato DB del 3c è in `1405f8ce4`.
+**Da committare:** la proposta del §5.6 e la testata (2026-11-28, solo doc). B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
 
 ## 0. Il piano da percorrere
 
@@ -71,7 +93,30 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
   - [x] Apply e corsa dei pgTAP (Tid): verdi; doc auto-generata rigenerata — 2026-11-26
   - [x] Il ritiro di `fn_crea_operatore_v2` (`90_end/20261127-06`, §5.3.7) — 2026-11-27
 - **Giri 3-6** (§5)
-  - [ ] S64; la veste cliente unica e l'indice per soggetto; l'iscrizione da sé; il ritiro dei rami shop
+  - [x] Giro 3, S64: analisi e proposta (§5.4) — 2026-11-27
+  - [x] Giro 3, S64: D-G3-1 (a) e il via (Tid) — 2026-11-27
+  - [x] Giro 3: `-43` la vista, `-44` il COMMENT, il pgTAP, la doc, la prova sullo scratch (§5.4.1) — 2026-11-27
+  - [x] Giro 3: apply, pgTAP col runner (Tid), doc auto-generata — 2026-11-28
+  - [x] Giro 3: la richiesta al BE/FE (§5.4.2, B1 e B3 del §5.5.7) — 2026-11-28
+  - [x] Giro 4, l'indice per credenziale e soggetto: il via (Tid) — 2026-11-28
+  - [x] Giro 4: il censimento e la proposta (§5.5) — 2026-11-28
+  - [x] Giro 4: D-G4-1, D-G4-2 (Tid: sì) — 2026-11-28
+  - [x] Giro 4: `-48` gli indici, `-49` e `-50` i due guard, il codice, i pgTAP (due nuovi o riscritti, quattro riportati sull'operatore), la doc, la prova sullo scratch (§5.5.6) — 2026-11-28
+  - [x] Giro 4: apply, pgTAP verdi col runner app, doc auto-generata (Tid) — 2026-11-28
+  - [x] Giri 3 e 4: il commit del DB (`9be82d42c`) — 2026-11-28
+  - [x] Giri 3 e 4, lato BE/FE: il censimento e il piano unico (§5.5.7) — 2026-11-28
+  - [x] Giri 3 e 4, lato BE/FE: D-BE4-1, D-BE4-2 (Tid: come proposto) — 2026-11-28
+  - [x] Giro 4, BE/FE: B1-B4, B6, B7 (§5.5.7) — 2026-11-28
+  - [x] Giro 4, BE/FE: B5, il login «per chi» (§5.5.5 punto 2, §5.5.8) — 2026-11-28
+- **Giro dell'iscrizione da sé** (§5.6)
+  - [x] La proposta sull'azienda e sull'utility del cliente iscritto da sé (§5.6) — 2026-11-28
+  - [x] D-IS-1-bis (a), D-IS-2-bis come proposto (Tid, §5.6.4) — 2026-11-28
+  - [x] Il via all'analisi del giro (Tid) — 2026-11-28
+  - [x] Analisi del giro: il verbo sopra `fn_crea_cliente`, il token della conferma (D-3c-1), R-2, il freno, la pulizia (§5.6.5) — 2026-11-28
+  - [ ] D-IS-3 … D-IS-6 (Tid)
+  - [ ] Se D-IS-4 è sì: il giro della porta che filtra, prima dell'apertura
+- **Giro della veste cliente unica**, col ritiro dei rami shop (D-3c-6): dopo l'iscrizione
+  - [ ] il via di Tid
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25. **A chi:** Tid; il team BE/FE per il §4.
 > **Origine:** T9 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
@@ -804,6 +849,702 @@ di partenza (`git stash`, stessa corsa): non nasce da qui, e la causa non è ind
   il login del BE, che oggi sceglie la veste dal solo tipo («per chi», analisi §9).
 - **L'iscrizione da sé** aspetta l'emittente del cliente iscritto da sé e, per la conferma, D-M9. Porta il verbo
   che consuma il token (D-3c-1).
+
+### 5.4 Giro 3 — S64, che cosa vuol dire `ATTIVO` (analisi del 2026-11-27)
+
+Letto sulla doc auto-generata, rigenerata il 2026-11-27 dopo l'ultimo changeSet sui tre oggetti (`20261125-57`,
+`20261127-04`).
+
+**Il fatto.** `script.fn_stato_veste` dice `ATTIVO` quando `attivo = true`, e basta. Una veste accesa ma fuori
+dalle sue date, col soggetto spento o, per l'operatore umano, col rapporto chiuso è `ATTIVO` nella lista «Altri
+accessi» e nello stato accessi della scheda di cliente e fornitore, anche se non apre la porta. La porta la decide
+`script.fn_veste_utilizzabile`. Il COMMENT di `fn_stato_veste` («ATTIVO (accesa)») e la guida
+[risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) §«Lo stato della veste» (⚠️ «`ATTIVO` legge solo
+`attivo`») lo dichiarano già come scelta. Quello che manca è altrove: la lista **non ha modo di mostrare** che la veste
+non apre la porta. Il jsonb `vesti` di `vw_accessi_altri` porta `attivo` e le date, ma non l'utilizzabilità. Il
+soggetto spento e il rapporto chiuso non si vedono da nessuna parte. La colonna `is_active` dice solo se si apre la
+**credenziale**, cioè se almeno una veste è utilizzabile, e arriva con il ritardo del job orario per le date.
+
+**Le strade.**
+
+| | Che cosa | Che cosa cambia per chi legge |
+| --- | --- | --- |
+| (a) | `ATTIVO` resta «accesa». Il jsonb `vesti` di `vw_accessi_altri` prende `utilizzabile`, letto da `fn_veste_utilizzabile`. L'aggregato `stato_accesso` non cambia | si aggiunge una chiave, non cambia nessun valore. Il FE mostra «accesa, ma oggi non apre la porta» accanto allo stato |
+| (b) | uno stato nuovo in `fn_stato_veste` (per esempio `SOSPESA`): la veste accesa che non è utilizzabile. `ATTIVO` vuol dire «apre la porta» | cambia il significato di `ATTIVO` per ogni lettore (lo stato accessi di `PortaleRepository`, il filtro, `STATO_VESTE` del FE, il presidio che confronta i rami del `CASE` col filtro). Lo stato diventa una funzione del tempo, mentre oggi cambia solo con una scrittura |
+| (c) | niente: la scelta è già dichiarata, S64 si chiude così | la lista continua a non dire perché una veste accesa non entra |
+
+**Proposta: (a).** Lo stato e l'utilizzabilità rispondono a due domande diverse, e la guida le tiene già separate:
+*a che punto è questa veste* e *questa veste apre la porta oggi*. Fonderle, cioè la (b), fa dipendere lo stato
+anche dal soggetto, dal rapporto e dal giorno. Non sarebbe più la fotografia del ciclo di vita dell'invito e della
+revoca. Con la (a) ognuna resta nella sua sede: `fn_stato_veste` per il ciclo di vita, `fn_veste_utilizzabile` per
+la porta. La vista le mette una accanto all'altra.
+
+Il costo è un changeSet `20_code`: `CREATE OR REPLACE VIEW`, con le colonne invariate e una chiave in più nel
+jsonb. Poi il COMMENT della vista, la pagina `manual/vw_accessi_altri` e il ⚠️ della guida, che diventa «la lista
+lo mostra con `utilizzabile`». Il pgTAP costruisce i tre casi: la veste accesa e scaduta, il soggetto spento, il
+rapporto chiuso. Per la scheda di cliente e fornitore, `PortaleRepository` legge `fn_stato_veste` per veste: o il BE
+chiama anche `fn_veste_utilizzabile`, oppure il DB espone le due cose insieme. Lo decide la richiesta al BE, quando
+il giro parte.
+
+⚠️ Trovato leggendo, senza legame con S64: il COMMENT di `fn_veste_utilizzabile` dice «`CURRENT_DATE` sta nella sua
+finestra», ma il corpo confronta con `script.fn_data_operativa()`. Il COMMENT è indietro rispetto al corpo e si
+corregge nello stesso giro, col solo `COMMENT ON`.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti script.fn_stato_veste anagrafiche.vw_accessi_altri
+script.fn_veste_utilizzabile`):
+
+- `risorse-umane-e-accessi`: coerente con la (a). Il ⚠️ di §«Lo stato della veste» si aggiorna nel giro;
+- `architettura-multi-face-auth`: resta contraddetta dal modello dell'area clienti e si riscrive coi giri della veste
+  cliente; S64 non la tocca;
+- `_sincronizzazione-accesso`, `_ultimo-super-admin`: coerenti, perché leggono `fn_veste_utilizzabile` e la (a) non
+  la cambia.
+
+**D-G3-1 (Tid, 2026-11-27): (a)**, e il COMMENT di `fn_veste_utilizzabile` si corregge nel giro.
+
+#### 5.4.1 Il giro 3 costruito (2026-11-27)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261127-43` (20_code) | `anagrafiche.vw_accessi_altri`: ogni voce di `vesti` prende `utilizzabile`, da `script.fn_veste_utilizzabile(idg.id)`. Il corpo è quello del `-04` (uguale al vivo) con la sola chiave nuova. Colonne e aggregato invariati, `security_invoker` ripetuto, COMMENT al presente |
+| `-44` (20_code) | `COMMENT ON FUNCTION script.fn_veste_utilizzabile`: la data operativa (`script.fn_data_operativa`) al posto di `CURRENT_DATE`, come nel corpo dal `20261009-49`; via il nome del brief; i lettori riletti sul catalogo, con la vista e `ui.fn_lista_colonne_livello`, che il testo vecchio non nominava. Nessuna fase tardiva scrive questo COMMENT |
+
+**Garanzie ritirate:** nessuna. Si aggiunge una chiave al jsonb, e nessun valore cambia. Per i lettori che
+confrontano le chiavi della voce con un elenco chiuso, la richiesta è al §5.4.2.
+
+**La prova** (scratch `zeroerp_ruoli`, 2026-11-27):
+
+- estratto dei due changeSet eseguito per intero, catalogo identico dopo il `ROLLBACK`;
+- `anagrafiche/test-accessi-altri-veste-utilizzabile-v1` (nuovo, runner app): 6/6 con l'estratto. Senza, 1/6: passa
+  solo il caso 6, cioè il riassunto, che non cambia. I casi sono costruiti: veste accesa e nelle date, scaduta ieri,
+  valida da domani, spenta. Non si costruiscono, e il test lo dichiara, il soggetto spento (bloccato dal guard «figli
+  prima») e il rapporto chiuso, perché una credenziale con una veste `OPERATORE` non sta in questa vista. La regola
+  intera resta di `script/test-fn-veste-utilizzabile-v1`;
+- ⚠️ alla corsa di Tid col runner app (2026-11-27), dopo l'apply, il caso 1 è rosso e gli altri verdi. Il caso 1
+  cercava `script.fn_veste_utilizzabile(idg.id)` nel testo di `pg_get_viewdef`, che però toglie lo schema se sta
+  nel search_path di chi legge. L'app ha `script` nel search_path, l'owner no: la prova, che gira da owner, lo
+  vedeva verde. Ora il caso 1 legge `pg_depend`, dalla regola della vista all'OID della funzione. Provato sul dbdev
+  da owner e da app, `t` in tutti e due; la stessa query con una funzione che la vista non usa dà `f`;
+- ⭐ dallo stesso rosso nasce `scripts/guardrail_pgtap_testo_catalogo.py` (2026-11-28, in CI dopo il preambolo). Il
+  difetto era tornato almeno nove volte con la regola scritta nella guida. Il cancello prende tutte le ricadute
+  registrate (14 controesempi ricostruiti) e nessuno dei 10 casi giusti: plpgsql verbatim, la tabella di
+  `pg_get_triggerdef`, lo schema facoltativo, la descrizione, `pg_catalog`, il nome composto dal catalogo.
+  Alla prima corsa su 1172 file ha trovato un difetto vero: il test 21 di `config/test-credenziale-login-v1`
+  confrontava `oid::regprocedure::text` con le firme qualificate, e come app non poteva fallire. Ora risolve le firme con
+  `to_regprocedure`, col gemello «le nuove esistono», `0 vecchie, 2 nuove` da owner e da app su dbdev. Da
+  rilanciare col runner: `config/test-credenziale-login-v1`;
+- regressione senza e con l'estratto, senza rossi nuovi: `test-area-accessi-v1` 17/17,
+  `test-veste-accensione-invito-fixture-v1` 24/24, `test-fn-veste-utilizzabile-v1` 28/28,
+  `test-comment-al-presente-v1` 8/8, `rls/test-rls-viste-security-invoker` 7/7. Restano rossi, uguali prima e dopo,
+  i tre già noti della corsa da owner (§5.3.7): `test-elimina-credenziale-v1`, `test-riferimenti-morti-v1`,
+  `test-viste-app-solo-select-v1`;
+- guardrail statici sui due file: verdi.
+
+**Guide** (`scripts/guide_coinvolte.py` sui tre file):
+
+- `risorse-umane-e-accessi`: **guida indietro, aggiornata**. Il ⚠️ di §«Lo stato della veste» ora dice che la lista
+  mostra `utilizzabile` accanto allo stato;
+- `manual/vw_accessi_altri` e `manual/fn_veste_utilizzabile`: **aggiornate**. La chiave nuova, il test, «oggi» è la
+  data operativa. Nella pagina della vista è stata tolta anche la riga «I permessi», che dava all'app `INSERT`,
+  `UPDATE`, `DELETE` sulla vista: era indietro, perché il loop dei grant dà alle viste solo `SELECT`, per tipo
+  (linee-guida-sql §6);
+- `architettura-multi-face-auth`: resta contraddetta dal modello dell'area clienti e si riscrive coi giri della
+  veste cliente. Il giro 3 non la tocca;
+- `_sincronizzazione-accesso`, `_ultimo-super-admin`, `pgtap-come-si-scrive-un-test`,
+  `architettura-permessi-e-autorizzazioni`: **coerenti**. Leggono `fn_veste_utilizzabile` e le fixture, che non
+  cambiano;
+- le altre tredici guide e cinque note hanno in comune solo gli oggetti che la fixture e la vista attraversano
+  (clienti, soggetti, data operativa), con regole invariate: **coerenti**.
+- Orfani dello script: `fn_credenziali`, `fn_credenziale_ha_vesti`, `fn_check_credenziale_eliminabile`,
+  `fn_get_totp_device`, `fn_totp_obbligatorio`, nomi del corpo della vista che nessuna guida cita. Non nascono da
+  questo giro; segnalati a Tid.
+
+#### 5.4.2 La richiesta al team BE/FE (dopo l'apply di `-43`)
+
+1. **Ogni voce di `vesti` in `anagrafiche.vw_accessi_altri` porta `utilizzabile`** (boolean). La lista «Altri
+   accessi» lo mostra accanto allo stato: una veste `ATTIVO` con `utilizzabile = false` è accesa, ma oggi non lascia
+   entrare. Il motivo (le date) sta già nella voce, in `valido_dal` e `valido_al`. Lo stato e il filtro
+   `stato_accesso` non cambiano.
+2. **Lo stato accessi della scheda di cliente e fornitore** (`PortaleRepository`, che legge `script.fn_stato_veste`
+   per veste) prende la stessa informazione da `script.fn_veste_utilizzabile(identita_id)`, il BB che il BE chiama già
+   al login. Non serve un oggetto DB nuovo. Se al BE ne serve uno, la richiesta torna al DB.
+3. ⛔ **Censisci chi legge la voce di `vesti` contando su un elenco chiuso di chiavi**: serializer, OpenAPI, test che
+   confrontano la voce intera, il tipo FE della voce. L'elenco qui sopra è il punto di partenza, non il confine.
+4. Doc BE: `api_amm_software`, dove descrive la voce della lista; il catalogo BB FE, se la badge dello stato vive in
+   un BB.
+
+### 5.5 Giro 4 — L'indice per credenziale e soggetto (analisi del 2026-11-28)
+
+Via di Tid il 2026-11-28. Le decisioni del modello sono già prese il 2026-11-25
+([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7):
+
+- **D-M7**: un'azienda può avere più referenti con l'accesso;
+- **D-M8**: un referente può entrare per più soggetti, e la porta dei fornitori segue la stessa regola.
+
+Questo giro le rende possibili nel DB. Non fonde i tipi di veste e non tocca i rami shop: quelli sono il giro della
+veste cliente (§5.3.6).
+
+#### 5.5.1 Che cosa c'è oggi (catalogo di dbdev, 2026-11-28)
+
+Gli indici unici sulle vesti accese sono **due**, non uno come dice il §3.2 dell'analisi:
+
+| Indice | Colonne, `WHERE attivo` | Che cosa vieta | Decisione che lo supera |
+| --- | --- | --- | --- |
+| `uq_identita_digitali_auth_user_ruolo_attivo` | credenziale, tipo | una persona referente di due aziende | D-M8 |
+| `uq_identita_digitali_sr_ruolo_attivo` | ruolo anagrafico, tipo | due referenti della stessa azienda | D-M7 |
+
+Tutti e due nascono in `00_schema/anagrafiche/20260420-01`.
+
+#### 5.5.2 Il censimento
+
+**La sessione porta già la veste.** Il claim `identita_id` del token diventa `app.current_identita_id`
+([contratto GUC](../../guide/contratto-guc-app.md) §2). Policy, perimetri (`fn_get_identita_sr_perimetro`) e
+`fn_veste_utilizzabile` leggono la singola veste: con più vesti dello stesso tipo non cambiano.
+
+**Il segno della revoca segue già la chiave nuova.** `trgfn_identita_digitali_guard_revoca` e
+`fn_togli_revoca_veste` usano la terna (credenziale, ruolo anagrafico, tipo), quella che l'indice nuovo rende
+unica. Il punto 2 dell'elenco dei giri («il segno della revoca segue la coppia nuova») è quindi già vero.
+
+Le 69 funzioni che leggono `identita_digitali` si dividono così:
+
+| Gruppo | Funzioni | Esito |
+| --- | --- | --- |
+| Cercano per credenziale con `OPERATORE` scritto (risorse umane, super admin, permessi, scope dei processi, `fn_veste_di_riferimento` coi suoi due chiamanti DB e quello BE) | 24 | non cambiano: l'operatore resta uno per credenziale |
+| Cercano per id della veste (`fn_accendi_veste`, `fn_revoca_veste`, `fn_segna_invito_inviato`, `fn_stato_veste`, `fn_veste_utilizzabile`, i perimetri) | — | non cambiano |
+| Aggregano tutte le vesti della credenziale (`fn_categoria_accesso`, `fn_credenziale_ha_vesti`, `fn_get_credenziale_per_email`, i sync, `fn_has_identita_attiva`) | — | reggono più vesti: l'esistenza o l'elenco non dipendono dall'unicità |
+| Le fixture pgTAP (`dbops.fn_pgtap_*`) | 19 | cercano l'`OPERATORE`, o la veste per id |
+| **`script.fn_get_profili_accesso_applicabili`**, e chi la chiama (`ui.fn_lista_colonne_livello`, le mappe dei permessi) | 1 + lettori | ⚠️ **il punto del giro** |
+
+⚠️ **I profili personali e le vesti dei portali.** `fn_get_profili_accesso_applicabili` raccoglie i profili per
+(credenziale, tipo). I profili `AD_HOC` e `SUPER_ADMIN` sono però legati alla singola veste. Finché c'è una veste
+accesa per tipo, «per credenziale e tipo» e «per veste» coincidono. Con D-M8 smettono di coincidere: un profilo
+`AD_HOC` dato alla veste di Rossi Srl varrebbe anche quando la stessa persona entra come privato. Si rompe inoltre
+la premessa che `script/test-fn-get-permessi-ereditati-v1` presidia: sotto una veste c'è al più un profilo per
+priorità, altrimenti il `DISTINCT ON` sceglie a caso fra due profili alla pari. La guida dei legami
+(`config.trgfn_profili_accesso_bindings_guard_coerenza`) oggi non vieta un `AD_HOC` su una veste dei portali.
+Fatto datato: i 4 `AD_HOC` e gli 11 `SUPER_ADMIN` di dbdev stanno tutti su vesti `OPERATORE`.
+
+**Il BE** conta sull'unicità in due percorsi:
+
+- **la scheda del cliente o del fornitore e l'invito** (`PortaleRepository.find_identita_portale`,
+  `get_stato_identita`): cercano la veste di un ruolo anagrafico per tipo, con `LIMIT 1`. Con D-M7 diventa un
+  elenco di referenti;
+- **il login** (`AuthRepository.find_veste_utilizzabile_per_ruoli`, `find_identita_per_ruolo`): sceglie la veste
+  per credenziale e tipo con `ORDER BY id LIMIT 1`. Con D-M8 serve la scelta «per chi» (analisi §3.2 e §9).
+
+**Chi cambia per primo: il DB.** Togliere i due divieti non rompe il BE di oggi. Una seconda veste accesa dello
+stesso tipo la crea solo l'invito, e l'invito controlla prima con `find_identita_portale`. Finché il BE non passa
+all'elenco, il comportamento resta quello di oggi.
+
+#### 5.5.3 La proposta
+
+1. **Un indice nuovo, `uq_identita_digitali_credenziale_sr_ruolo_attivo`**, su (credenziale, ruolo anagrafico,
+   tipo) `WHERE attivo`: una veste accesa per persona, soggetto e tipo. Vale per ogni tipo. Le tre colonne sono
+   `NOT NULL`, quindi `NULLS NOT DISTINCT` non serve (§8.4-bis). Il tipo resta nella chiave finché i tipi cliente
+   non sono fusi: oggi la stessa persona ha `CLIENTE_PORTALE` e `SHOP_CUSTOMER` sullo stesso cliente (D-R6). La
+   fusione dovrà unire quelle righe prima di nascere.
+2. **I due indici di oggi restano, ristretti a `OPERATORE` e `API_CLIENT`** (`AND ruolo_applicativo IN
+   ('OPERATORE', 'API_CLIENT')`). Un operatore resta uno per credenziale e uno per persona, e restano veri i 24
+   lettori che lo danno per scontato. Il predicato elenca i tipi che **non** cambiano: la fusione dei tipi cliente
+   non lo tocca, e un tipo nuovo deve comunque scrivere il suo ramo in `trgfn_identita_digitali_guard_coerenza`
+   (`E_RUOLO_APPLICATIVO_NON_GESTITO`). I nomi restano, perché le colonne non cambiano. Il `COMMENT ON INDEX`
+   dice la regola nuova.
+3. **La guida dei legami rifiuta un profilo personale (`AD_HOC`, `SUPER_ADMIN`) su una veste che non è
+   `OPERATORE`**, con un codice nuovo. Così il risolutore dei permessi resta corretto per costruzione. Il profilo
+   dei portali è il `PORTALE`, legato al tipo, e la riga «non vede i dati di un altro soggetto» la decide la RLS
+   sulla veste della sessione, non il profilo.
+4. **I pgTAP:**
+   - `anagrafiche/test-identita-digitali-unique-multi-veste` riscritto sui casi del modello: due referenti dello
+     stesso cliente, una persona su due clienti, la stessa terna due volte (rifiutata), l'operatore ancora uno per
+     credenziale e uno per persona;
+   - `script/test-fn-get-permessi-ereditati-v1` con l'indice ristretto e la guida dei legami;
+   - un test della guida dei legami.
+5. **La doc:** la pagina `manual/` di `identita_digitali`, la guida `architettura-multi-face-auth` (§«Regole di
+   dominio», indietro), e il presidio nel `manual/` della guida dei legami.
+
+Nessun dato da bonificare: le vesti accese di oggi rispettano sia gli indici vecchi sia quello nuovo.
+
+**Garanzie ritirate:** «un cliente ha al più un referente per tipo» e «una persona è referente di un solo cliente
+per tipo», per i tipi dei portali. Le ritirano D-M7 e D-M8. Chi le dava per scontate è il BE, e la richiesta sta
+qui sotto.
+
+#### 5.5.4 Le decisioni del giro (Tid)
+
+| # | Decisione | Proposta |
+| --- | --- | --- |
+| D-G4-1 | Il perimetro: la regola nuova vale per i portali (`CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`), mentre `OPERATORE` e `API_CLIENT` restano uno per credenziale e uno per persona? | sì (punti 1-2). ✅ **Tid, 2026-11-28: sì** |
+| D-G4-2 | Un profilo personale (`AD_HOC`, `SUPER_ADMIN`) si lega solo a una veste `OPERATORE`? | sì (punto 3). L'alternativa è un risolutore dei permessi per veste invece che per (credenziale, tipo), ma tocca le mappe dei permessi del BE e non serve a nessun caso del modello. ✅ **Tid, 2026-11-28: sì** |
+
+#### 5.5.6 Il giro costruito (2026-11-28)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `00_schema/anagrafiche/20261127-48` | nasce `uq_identita_digitali_credenziale_sr_ruolo_attivo` (credenziale, ruolo anagrafico, tipo `WHERE attivo`); `uq_identita_digitali_auth_user_ruolo_attivo` e `uq_identita_digitali_sr_ruolo_attivo` restano coi loro nomi e colonne, ristretti a `OPERATORE` e `API_CLIENT`. `COMMENT ON INDEX` sui tre |
+| `20_code/config/20261127-49` | `config.trgfn_profili_accesso_bindings_guard_coerenza`: un profilo `AD_HOC` o `SUPER_ADMIN` su una veste che non è `OPERATORE` → `E_PROFILO_PERSONALE_SOLO_OPERATORE`, anche per un legame spento (il trigger non scatta su `attivo`) |
+| `20_code/anagrafiche/20261127-50` | `anagrafiche.trgfn_identita_digitali_guard_coerenza`, ramo 0-quater: la veste `OPERATORE` che cambia tipo con un profilo personale legato, anche spento → lo stesso codice |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | `E_PROFILO_PERSONALE_SOLO_OPERATORE`, `CONFLITTO_STATO`, messaggio `1571` («Un profilo %s si assegna solo a un operatore, non a una veste %s.») |
+
+⚠️ I numeri sono `20261127-48` … `-50` e non la serie del 28. Lo script dei numeri continua dall'ultima data
+usata, senza salti «di cortesia», e l'altra sessione DB aveva occupato fino a `-47`. I corpi di `-49` e `-50`
+partono dall'ultima versione del changelog (`20261125-65`, `-64`), confrontata col corpo vivo di dbdev il
+2026-11-28: identica. `%TYPE` su ogni variabile nuova (`v_ruolo_veste`, `v_tipo_personale`).
+
+**Garanzie ritirate:** «un cliente ha al più un referente per tipo» e «una persona è referente di un solo cliente
+per tipo», per i tipi dei portali (D-M7, D-M8). Nessuna per l'operatore. Una garanzia **nuova**: un profilo
+personale sta solo su una veste `OPERATORE` (D-G4-2).
+
+**I pgTAP:**
+
+- `anagrafiche/test-identita-digitali-unique-multi-veste` riscritto sui casi costruiti (plan 9). Prima pescava
+  clienti liberi dalla popolazione e saltava i casi se non ne trovava. Ogni caso asserisce l'indice che rifiuta,
+  con `dbops.fn_pgtap_codice_errore`;
+- `config/test-profilo-personale-solo-operatore-v1`, nuovo (plan 6): i due versi, la frase, il caso ammesso. Gira
+  come app coi verbi veri (`fn_scrivi_profilo_accesso`, `fn_lega_profilo_identita`) dal contesto di un super admin
+  costruito. Il legame spento non si costruisce (il verbo lo crea acceso), e il test lo dichiara;
+- ⚠️ **quattro test erano scritti sul contratto ritirato.** Legavano un profilo `AD_HOC` a una veste
+  `CLIENTE_PORTALE`, scelta per non dover costruire una persona fisica. La prova li ha trovati tutti fermati dal
+  guard nuovo, e sono riportati su una veste `OPERATORE` della fixture `dbops.fn_pgtap_crea_operatore_umano`, con
+  la ragione scritta in testa a ciascuno:
+  - `script/test-fn-get-profili-accesso-applicabili`: «il dipendente che è anche cliente», cioè la veste cliente
+    col `PORTALE` del seed e la veste operatore con l'`AD_HOC`;
+  - `ui/test-ui-catalogo-liste-v1` (casi 27-28): le due vesti si scambiano il posto, e la proprietà provata («la
+    veste NULL non allarga») è la stessa;
+  - `ui/test-fn-resolve-lista-config` e `ui/test-fn-resolve-dashboard-config`: l'utente è l'operatore, il
+    `PORTALE` della cascata è legato al tipo `OPERATORE`, il caso «nessun profilo» indossa una veste che la
+    credenziale non ha. Nella dashboard l'area del widget legato ai permessi è una su cui l'operatore risulta
+    `BLOCCATO` per il risolutore, non la prima che capita;
+- `script/test-fn-get-permessi-ereditati-v1`: il commento della premessa dello spareggio dice ora perché regge.
+
+**La prova** (`scripts/prova_changeset.py`, scratch `zeroerp_ruoli` da owner, `ROLLBACK`, con le due righe di
+catalogo inserite da un changeSet di sola prova perché lo script non carica i CSV):
+
+- estratto eseguito per intero; catalogo identico dopo il `ROLLBACK`;
+- `test-identita-digitali-unique-multi-veste` 4/9 → **9/9**; `test-profilo-personale-solo-operatore-v1` 1/6 →
+  **6/6**;
+- i quattro riscritti, con l'estratto: `test-fn-get-profili-accesso-applicabili` 5/5,
+  `test-fn-resolve-lista-config` 13/13, `test-fn-resolve-dashboard-config` 12/12, `test-ui-catalogo-liste-v1`
+  26/34 come senza. Gli 8 rossi (9, 10, 17, 18, 20, 23, 25, 26) sono i suoi casi «come app», rossi da owner per
+  costruzione; i 27-28 toccati sono verdi;
+- 24 vicini senza rossi nuovi, fra cui `test-fn-get-permessi-ereditati-v1` 27/27,
+  `test-profili-accesso-bindings-guard-coerenza` 9/9, `test-legami-profilo-lega-e-slega-v1` 11/11,
+  `test-fn-veste-utilizzabile-v1` 28/28, `test-veste-accensione-invito-fixture-v1` 24/24,
+  `test-accessi-altri-veste-utilizzabile-v1` 6/6, `test-area-accessi-v1` 17/17. `test-veste-revocata-v1` si
+  interrompe uguale prima e dopo: da owner non vede la veste che il verbo cerca;
+- i guardrail statici verdi, compreso quello del testo di catalogo sui due test nuovi.
+
+**Dopo l'apply** (Tid, 2026-11-28): i due test nuovi e i quattro riscritti verdi col runner app; la doc auto-generata rigenerata.
+
+**Le guide** (`scripts/guide_coinvolte.py` sui tre changeSet):
+
+| Guida o nota | Esito |
+| --- | --- |
+| `architettura-multi-face-auth` | **indietro, aggiornata**: le regole di dominio (una veste per soggetto e tipo; l'operatore uno per credenziale e per persona) e il §4.2 (il profilo personale solo sull'operatore) |
+| `architettura-permessi-e-autorizzazioni` | **indietro, aggiornata**: la risoluzione del profilo, il legame `AD_HOC` solo su `OPERATORE` |
+| `risorse-umane-e-accessi`, `contratto-guc-app`, `soggetti-e-ruoli-anagrafici`, `_ultimo-super-admin`, `_sincronizzazione-accesso`, `_guard-di-ruolo` | coerenti: parlano della veste per id, del `SUPER_ADMIN` sull'operatore, del ruolo anagrafico |
+| le altre dieci | coerenti: citano solo `fn_log_and_raise_error` o `soggetti_ruoli` |
+
+Le pagine `manual/`: `identita_digitali` (gli indici, i test, la nota di migrazione), `profili_accesso_bindings`
+e `trgfn_profili_accesso_bindings_guard_coerenza`. Quest'ultima era indietro anche dal giro 2: non nominava il
+`SUPER_ADMIN`, la veste tecnica e il codice del profilo assente.
+
+#### 5.5.5 La richiesta al team BE/FE (dopo l'apply)
+
+1. **La scheda del cliente e del fornitore mostra i referenti**, non un referente. `find_identita_portale` e
+   `get_stato_identita` passano da «la veste di questo ruolo e tipo» a un elenco, ciascuna voce col suo stato.
+   L'invito di un secondo referente non è più un duplicato: lo è solo se la stessa credenziale ha già una veste di
+   quel tipo su quel soggetto.
+2. **Il login fa scegliere «per chi»** quando le vesti utilizzabili dello stesso tipo sono più d'una
+   (`find_veste_utilizzabile_per_ruoli`, `find_identita_per_ruolo`). La veste scelta va nel token come oggi, una
+   per volta, e il cambio di soggetto è una sessione nuova o un cambio esplicito di veste (analisi §9).
+3. **Censimento chiuso** dei punti del BE e del FE che cercano una veste con (ruolo anagrafico, tipo) o con
+   (credenziale, tipo) e prendono la prima riga: i due sopra sono quelli trovati dal DB, ma l'elenco completo lo fa
+   il team.
+4. **Il codice nuovo `E_PROFILO_PERSONALE_SOLO_OPERATORE`** (`CONFLITTO_STATO`) entra nel generato delle policy
+   degli errori (`error_policies_generated.py`).
+5. **Il pannello dei profili** (amministrazione software): un profilo `AD_HOC` o `SUPER_ADMIN` si propone solo per
+   le vesti `OPERATORE`. Il DB rifiuta le altre con il codice del punto 4.
+6. La doc BE dei percorsi toccati.
+
+#### 5.5.7 Il piano del BE/FE per i giri 3 e 4 (sessione BE, 2026-11-28)
+
+Letti gli indici BB backend e frontend per intero; `scripts/guide_coinvolte.py` sui file del piano. Le richieste del
+§5.4.2 e del §5.5.5 si fanno in un piano solo, perché il punto 2 del §5.4.2 (l'utilizzabilità nella scheda) e il
+punto 1 del §5.5.5 (la scheda con i referenti) riscrivono la stessa lettura, `PortaleRepository.get_stato_identita`:
+scritta una volta sola, nasce già come elenco con `utilizzabile` per voce.
+
+**Il censimento (§5.5.5 punto 3, §5.4.2 punto 3), sul codice del 2026-11-28.** La ricerca copre SQL e ORM in
+`backend/apps` fuori dai test, e il FE.
+
+| Punto | Che cosa cerca | Esito |
+| --- | --- | --- |
+| `PortaleRepository.find_identita_portale` | (ruolo anagrafico, tipo), `LIMIT 1` | **cambia**: la usano `_ensure_identita`, `_disattiva_veste_common`, `ProfileActivateShopView` |
+| `PortaleRepository.get_stato_identita` | (ruolo anagrafico, tipo), `LIMIT 1` | **cambia**: diventa l'elenco dei referenti (B4) |
+| `InvitoPortaleService._ensure_identita` | la veste del ruolo; una veste di un'altra credenziale è un errore («collegata a un altro utente») | **cambia**: è il divieto che D-M7 ritira. Si cerca per (credenziale, ruolo anagrafico, tipo) |
+| `InvitoPortaleService._disattiva_veste_common` | la veste del ruolo e tipo | **cambia**: si spegne la veste di **un** referente, per `identita_id` |
+| `ProfileActivateShopView` | la veste shop del ruolo della sessione | **cambia**: con due referenti, il secondo troverebbe la veste del primo e si fermerebbe. Si cerca per (credenziale della sessione, ruolo, tipo). Si ritira col giro della veste cliente |
+| `AuthRepository.find_veste_utilizzabile_per_ruoli` | (credenziale, tipi della porta), `ORDER BY id LIMIT 1` | **cambia**: il login «per chi» (B5) |
+| `AuthRepository.find_identita_per_ruolo` | (credenziale, tipo) | non ne dipende: è già un elenco, e la chiama solo l'invito dell'operatore col tipo `OPERATORE` |
+| `PermissionResolver.get_ruolo_applicativo`, ripiego senza GUC | (credenziale), `ORDER BY id LIMIT 1` | non ne dipende: ritorna il **tipo**, che fra due vesti dello stesso tipo è lo stesso |
+| `AuthRepository.get_nomi_credenziale` (saluto delle email, firma «invitato da») | (credenziale), l'operatore prima, poi la veste accesa più vecchia | non ne dipende: è il nome della credenziale, non della veste. Il saluto di un referente col nome di un'azienda c'era già con una veste sola |
+| `endpoint_helpers`, `amm_software_repository` (`_VESTE_OPERATORE`), `permissions_cache` | la veste `OPERATORE` | non ne dipendono: l'operatore resta uno per credenziale (D-G4-1) |
+| FE `PortaleAccessoPanel`, `WebAccessiBadge`, `portaleAdminApi` | una veste per tipo (`portale`, `shop`) | **cambiano** con B4 |
+| La voce di `vesti` in `vw_accessi_altri` | BE: `v.*` passato com'è; OpenAPI: un `DictField`; test: nessuno confronta la voce intera; FE: nessun tipo della voce | nessun elenco chiuso di chiavi. `utilizzabile` arriva al FE senza toccare il BE |
+
+**Il punto 5 del §5.5.5 non chiede codice.** Nessun pannello dell'applicazione lega un `AD_HOC`; il `SUPER_ADMIN` lo
+lega solo `AmmSoftwareRepository._set_super_admin_binding`, sulla veste `OPERATORE` (`_VESTE_OPERATORE`).
+
+**Regola del 2.** La veste per (credenziale, ruolo anagrafico, tipo) serve a tre punti (`_ensure_identita`,
+`ProfileActivateShopView`, e il riuso al reinvio): nasce come metodo unico di `PortaleRepository`, al posto di
+`find_identita_portale`, che si ritira. Non c'è una prima copia da estrarre: è la stessa lettura detta una volta.
+
+| Blocco | Punti | Che cosa |
+| --- | --- | --- |
+| B1 | §5.4.2 1, 4 | «Altri accessi»: la veste accesa con `utilizzabile = false` porta nel badge l'icona e il tooltip «accesa, oggi non lascia entrare»; il drawer lo dice sotto la veste, con le date. OpenAPI e `api_amm_software` nominano `utilizzabile` |
+| B2 | §5.5.5 4 | Policy rigenerate dal catalogo, ripiego senza `%s` per `E_PROFILO_PERSONALE_SOLO_OPERATORE` |
+| B3 | §5.5.5 1, §5.4.2 2 | `PortaleRepository`: l'elenco dei referenti per (ruolo, tipo), ogni voce con stato (`fn_stato_veste`), `utilizzabile` (`fn_veste_utilizzabile`), credenziale ed email; la veste per (credenziale, ruolo, tipo); `find_identita_portale` ritirato |
+| B4 | §5.5.5 1 | `InvitoPortaleService`: `get_stato_accessi_*` rende per tipo l'elenco dei referenti; l'invito di un'email nuova sullo stesso cliente è un referente in più, la stessa credenziale è un reinvio, la veste accesa della stessa credenziale resta l'errore di oggi; la disattivazione prende `identita_id`. FE: `PortaleAccessoPanel` con l'elenco per tipo, le azioni per referente, «Invita un referente»; `WebAccessiBadge`. `ProfileActivateShopView` sulla veste della sessione |
+| B5 | §5.5.5 2 | Il login «per chi»: D-BE4-1 |
+| B6 | §5.5.5 6 | Guide: `architettura-multi-face-auth` §7.3 («la veste la sceglie l'endpoint» è **indietro**: con D-M8 la sceglie anche la persona) e §8.1 (i referenti, la disattivazione per veste); `risorse-umane-e-accessi` §«Lo stato della veste». Manuali BE: `api_invito_portale_shop`, `api_multi_veste_token`, `api_amm_software`. Catalogo BB BE L326, L814, L816, L817, L818; FE L338 se serve; indici rigenerati |
+| B7 | — | Test dei soli moduli toccati, col DB vero per i casi costruiti: due referenti sullo stesso cliente, una persona su due clienti, la veste accesa ma scaduta nella scheda |
+
+**Le decisioni di Tid per il piano:**
+
+| # | Decisione | Proposta |
+| --- | --- | --- |
+| D-BE4-1 | Come si sceglie «per chi» al login | **dopo la password e dopo il secondo fattore**: se le vesti utilizzabili della porta sono più d'una, la risposta non porta i token ma la scelta, con una sfida firmata (lo stesso BB del secondo fattore) e l'elenco dei soggetti; un secondo passo con la sfida e l'`identita_id` apre la sessione. L'elenco dei soggetti non si mostra a chi ha solo la password. In sessione, «Entra per un altro soggetto» apre una sessione nuova (`sid` nuovo), come il cambio di emittente dell'operatore |
+| D-BE4-2 | L'ordine | due commit: **prima B1-B4** (lista, policy, scheda, invito), **poi B5** (il login), che tocca l'ingresso di tutte e due le porte esterne |
+
+✅ **Tid, 2026-11-28: D-BE4-1 e D-BE4-2 come proposto.**
+
+**Esiti di B1-B4, B6, B7 (sessione BE, 2026-11-28, committati).** B5, il login «per chi», è il secondo commit.
+
+| Blocco | Esito |
+| --- | --- |
+| B1 | `vesteFermaOggi` (FE, `core/utils/veste.js`, nuovo, con lo spec): vero solo per una veste `ATTIVO` con `utilizzabile = false`, e una chiave assente non è un rifiuto. Nato con tre consumatori (il badge di «Altri accessi», `AccessoAltroDrawer`, il pannello della scheda): la veste ferma tiene il colore del suo stato e prende `STATUS_ICONS.BLOCCATO`, il tooltip e la frase `amministrazione.accessi.veste_ferma_oggi`, con le date. OpenAPI della lista e `api_amm_software` nominano `utilizzabile`. Il BE non cambia: passa `v.*` com'è |
+| B2 | `error_policies_generated.py` rigenerato: il diff è il solo `E_PROFILO_PERSONALE_SOLO_OPERATORE`, già nel CSV committato (DB allineato a git); ripiego senza `%s` |
+| B3 | `PortaleRepository.list_referenti` (l'elenco, con `identita_id` facoltativo per il perimetro) e `find_veste_credenziale` (la terna); `find_identita_portale` e `get_stato_identita` ritirati |
+| B4 | `get_stato_accessi_*` rende `{portale: [voce], shop: [voce], email_suggerita}`: elenco vuoto al posto di `NESSUNO`. `_ensure_identita` cerca per credenziale: il guard «collegata a un altro utente» si ritira, perché era il divieto di D-M7. Le tre disattivazioni vogliono `identita_id` nel corpo (`require_positive_int`, 400 `E_VALIDATION_INPUT`); una veste di un altro soggetto o tipo è 404 `E_VESTE_NON_TROVATA` (codice del giro 1). `ProfileActivateShopView` cerca la veste della credenziale della sessione: il suo guard anti-tampering si ritira per la stessa ragione. FE: `PortaleAccessoPanel` riscritto, una sezione ripetuta sui tipi al posto delle due copiate nel template; per referente lo stato, il fermo, «Invia invito» (spenta o revocata), «Reinvia» (invito in volo), «Disattiva»; sotto, «Invita un referente» con l'email del campo. `WebAccessiBadge` conta i referenti accesi. Chiavi i18n nuove (`portale.referenti_nessuno`, `*.btn_invita_referente`); la conferma della disattivazione nomina il referente |
+| B6 | Manuale `api_invito_portale_shop` (elenco, corpo della disattivazione, secondo referente, errori); guida `architettura-multi-face-auth` §8.1 (**indietro, aggiornata**: i referenti, la disattivazione per veste); `risorse-umane-e-accessi` §«Lo stato della veste» (**indietro, aggiornata**: la scheda mostra `utilizzabile` per referente); cataloghi BB BE (`PortaleRepository`, `InvitoPortaleService`, `ProfileActivateShopView`) e FE (`vesteFermaOggi`), indici rigenerati. Il §7.3 della multi-face («la veste la sceglie l'endpoint») resta **indietro** fino a B5. Le altre guide di `guide_coinvolte.py` sui file del piano: coerenti (citano gli stessi oggetti con regole che il giro non cambia) |
+| B7 | 67 test Django dei moduli toccati, col DB vero (`ZEROERP_TEST_DB_E2E=1`): `test_invito_portale_service` (nuovo: il secondo referente nasce con la sua veste; la disattivazione fuori perimetro è 404), `test_attivazione_portale_view` (la veste shop della persona della sessione; il falso utente diventa un `User` non salvato, perché il BB `utente_autenticato` vuole il tipo vero), `test_accessi_db` (costruiti due referenti accesi sullo stesso cliente, uno valido da domani: `ATTIVO` e `utilizzabile = false`), `test_revoca_veste_db`, `test_accessi_views`, `test_invito_portale_views` (nuovo, dalla `/verifica` del 2026-11-28: le tre view di disattivazione passano `identita_id` dal corpo al service col tipo dell'endpoint, e senza la chiave rispondono 400 senza toccarlo; rosso con la chiave sbagliata in una view); i presidi delle policy (`test_error_policies_classi`, `test_error_policies_divergenza_db`). Vitest: 117 su `amministrazione`, `veste.spec`, e `PortaleAccessoPanel.spec` 10/10 (nuovi: due referenti e «Disattiva» su quello della riga, la veste ferma, l'elenco vuoto). ruff, eslint, mypy (cricchetto: 0 rilievi nuovi) puliti |
+
+#### 5.5.8 B5 — il login «per chi»: il piano (sessione BE, 2026-11-28)
+
+Letti per intero gli indici BB backend e frontend; aperte le righe L326, L333-L335, L348, L349, L948 (BE) e L380,
+L386, L424, L726 (FE). `scripts/guide_coinvolte.py` sui file del login: le guide con l'esito sono in fondo.
+
+**Il percorso di oggi.** `MultiVesteTokenSerializer.validate` prende la prima veste utilizzabile della porta
+(`find_veste_utilizzabile_per_ruoli`, `ORDER BY id LIMIT 1`) e la mette nel token. Col secondo fattore attivo
+`AuditTokenObtainPairView` risponde con una sfida firmata che porta quella veste, e il secondo passo
+(`AuditSecondoFattoreTokenView`) apre la sessione su quella veste. Con due referenti, o un referente di due
+clienti, la persona entra sempre per il soggetto della veste più vecchia.
+
+**Il percorso nuovo (D-BE4-1).**
+
+| Passo | Una veste utilizzabile | Più vesti utilizzabili | Nessuna |
+| --- | --- | --- | --- |
+| Password, senza secondo fattore | la sessione, come oggi | la **scelta**: sfida di scelta + elenco | 403 `E_VESTE_NON_ATTIVA`, come oggi |
+| Password, col secondo fattore | sfida del codice con la veste, come oggi | sfida del codice **senza veste**: l'elenco non esce | 403, come oggi |
+| Codice del secondo fattore | la sessione (veste della sfida, se vale ancora) | la **scelta**: le vesti si rileggono adesso, e se ne resta una sola si entra | sfida superata, come oggi |
+| Scelta: `POST /api/v1/{porta}/token/veste/` con `sfida` e `identita_id` | — | la sessione sulla veste scelta, se è della credenziale, della porta e utilizzabile adesso | sfida superata |
+
+- **Due sfide di specie diversa.** La sfida della scelta ha un sale suo: una sfida del codice non apre la
+  scelta, e una sfida della scelta non vale come codice. È lo stesso BB (`emetti_sfida` / `leggi_sfida`),
+  con la specie nel sale, e la sfida del codice porta la veste **facoltativa** (`identita_id` assente =
+  scelta da fare dopo il codice).
+- **L'elenco** dice per ogni veste `identita_id`, il tipo (`CLIENTE_PORTALE`, `FORNITORE_PORTALE`,
+  `SHOP_CUSTOMER`) e la denominazione del soggetto, in ordine di denominazione. Lo legge un metodo solo di
+  `AuthRepository` (`list_vesti_utilizzabili_per_ruoli`), che prende il posto di
+  `find_veste_utilizzabile_per_ruoli` (regola del 2: la stessa lettura detta una volta, come elenco).
+  ⚠️ Le tabelle lette (`identita_digitali`, `soggetti_ruoli`, `soggetti`) non hanno RLS: si leggono anche
+  prima che la sessione esista, come già fa `get_nomi_credenziale`.
+- **L'accesso si chiude dove si apre la sessione.** `chiudi_accesso_riuscito` (successo sul freno, ultimo
+  accesso, riga `LOGIN`) la chiama il passo che emette i token: la scelta, quando c'è. La riga `LOGIN` della
+  scelta porta il secondo fattore usato (lo eredita dalla sfida della scelta), e la risposta della scelta porta
+  `password_change_required` e `codici_recupero_rimasti` come oggi il secondo passo.
+- **Una sede per «sessione o scelta».** Login e secondo passo decidono la stessa cosa con le stesse vesti:
+  la decisione sta in una funzione sola, accanto a `chiudi_accesso_riuscito` (regola del 2 alla nascita, due
+  consumatori; ✅ ok Tid, 2026-11-28).
+- **`handle_post_json_con_refresh`** (L20) ammette un handler che non emette il refresh: il secondo passo
+  che risponde con la scelta non scrive il cookie.
+- **In sessione, «Entra per un altro soggetto».** `/core/me/` porta le altre vesti utilizzabili della stessa
+  porta (vuoto per l'operatore: è uno per credenziale). `POST /api/v1/{portale|shop}/token/cambia-veste/` con
+  `identita_id`: il refresh nel cookie dev'essere dell'utente autenticato (lo stesso guard del cambio
+  emittente), la veste della credenziale, della porta e utilizzabile; emette una sessione **nuova** con
+  `emetti_refresh_veste` (`sid` nuovo). Il FE lo offre nella scheda dell'utente (`SchedaUtentePopover`) quando
+  le altre vesti ci sono, e riparte dal boot come dopo il login.
+- **FE.** `LoginView` ha un terzo passo, la scelta: un elenco di pulsanti, uno per soggetto, con il tipo
+  accanto. Lo store `auth` lo riceve da `login` e da `completaSecondoPasso` (`{ sceltaVeste: true, sfida,
+  vesti }`) e lo chiude con `scegliVeste(sfida, identitaId)`. Una sfida scaduta riporta alla password, come
+  quella del codice.
+
+**I file.** BE: `sfida_secondo_fattore.py`, `multi_veste_token_serializer.py`, `auth_views.py`,
+`secondo_fattore_token_views.py`, una view nuova della scelta e del cambio (con le rotte delle tre porte),
+`auth_repository.py`, `refresh_cookie.py`, `me_view.py`, `throttling.py` se la scelta vuole il suo contatore.
+FE: `stores/auth.js`, `core/views/LoginView.vue`, `core/api/` (scelta e cambio), `SchedaUtentePopover`,
+`constants.js` (i percorsi del canale), le chiavi i18n. Doc: `api_multi_veste_token`, guida
+`architettura-multi-face-auth` §7.3 (**indietro**: «la veste la sceglie l'endpoint»), cataloghi BB e indici.
+Test: i moduli toccati, e sul DB vero il login di una persona referente di due clienti, con e senza secondo
+fattore.
+
+**Le decisioni di Tid per B5:**
+
+| # | Decisione | Proposta |
+| --- | --- | --- |
+| D-B5-1 | La sfida della scelta è **monouso**? Ripresentata entro i 5 minuti aprirebbe un'altra sessione senza ridigitare niente | **no**, e si scrive: è legata a porta e provenienza, dura 5 minuti e la riceve solo chi ha finito l'autenticazione, quindi vale quanto l'access che sta per ricevere. Monouso vorrebbe un token a DB (`TokenService`) con un tipo nuovo, cioè un giro DB prima di B5. ✅ **Tid, 2026-11-28: no, e si scrive** |
+| D-B5-2 | Il cambio di soggetto in sessione **chiude** la sessione di prima? | **sì**: si mettono in blacklist i token del `sid` vecchio e si scrive la riga `LOGOUT`, poi la riga `LOGIN` della nuova. Una sessione per volta su un soggetto, come chiede il §9 dell'analisi. ✅ **Tid, 2026-11-28: sì** |
+
+**Esiti di B5 (sessione BE, 2026-11-28, committati).** Il piano è stato seguito, con tre aggiustamenti:
+
+- ⚠️ **Superato:** `/core/me/` non porta le altre vesti. C'è un endpoint suo, `GET|POST /api/v1/core/me/veste/`
+  (`VesteDiSessioneView`, gemello di `/core/me/emittente-attivo/`): la scheda dell'utente lo legge quando si
+  apre. Il cambio usa il `sid` dell'access della sessione (`sid_corrente`), non il refresh del cookie.
+- Il serializer non emette più token (`TokenObtainSerializer.validate`, la sola autenticazione): la sessione la
+  emette un punto solo, `apri_sessione`. Col secondo fattore la coppia di SimpleJWT che non usciva dalla view
+  non nasce più. Tre aiuti del login diventati codice morto sono ritirati (`_decode_refresh_payload`,
+  `_extract_identita_id_from_refresh`, `_extract_claims` della view di login), con i loro test.
+- Le vesti di ogni porta stanno in `RUOLI_DELLA_PORTA` (regola del 2). Prima i tre serializer e i tre refresh
+  ne avevano ciascuno una copia.
+
+| Pezzo | Che cosa |
+| --- | --- |
+| Sfide | `sfida_secondo_fattore`: specie `CODICE` (sale di sempre: le sfide aperte al rilascio valgono) e `SCELTA`, specie obbligatoria in `emetti_sfida` e `leggi_sfida`; `identita_id` facoltativo; `secondo_fattore` nella sfida della scelta |
+| Repository | `list_vesti_utilizzabili_per_ruoli` al posto di `find_veste_utilizzabile_per_ruoli`: l'elenco con la denominazione del soggetto, in ordine di denominazione |
+| Sessione o scelta | `auth_views.apri_sessione`, `apri_sessione_o_scelta`, `voce_scelta_veste`; il login senza secondo fattore e il secondo passo li usano |
+| Passo della scelta | `scelta_veste_views.AuditSceltaVesteTokenView` (+ Admin, Portale, Shop), `POST /api/v1/{porta}/token/veste/`, throttle `SceltaVesteRateThrottle` |
+| In sessione | `VesteDiSessioneView`, `/core/me/veste/`, in `_SU_SE_STESSI` di `test_skip_area_check_registro` |
+| Cookie | `handle_post_json_con_refresh` ammette un refresh `None` (nessuna sessione aperta) |
+| Codici | nessuno nuovo: `E_TOTP_SFIDA_NON_VALIDA`, `E_VESTE_NON_TROVATA`, `E_JWT_SENZA_SID`, `E_VALIDATION_INPUT` |
+| FE | `core/api/veste.js`; lo store (`login` e `completaSecondoPasso` riconoscono la scelta, `scegliVeste`, `cambiaVeste`); `LoginView` col passo della scelta; `SchedaUtentePopover` con «Entra per …» (non per l'operatore); `CANALE_LOGIN.*.sceltaVestePath`; `MANAGE_ICONS.ENTRA_PER_ALTRO_SOGGETTO`; chiavi `auth.scelta_veste.*`, `auth.account.entra_per*` |
+| Doc | manuali `api_multi_veste_token`, `auth_views_audit`, `api_throttling`; cataloghi BB BE (L20, L118, L327, L334-L338, L951, L955) e FE (`useAuthStore`, `secondoPassoLogin`, `veste.js`, `SchedaUtentePopover`), indici rigenerati |
+
+⚠️ **A video non si vede ancora.** `LoginView` entra solo dalla porta ADMIN (il canale è forzato, il selettore è
+nascosto), e lì la scelta non nasce: l'operatore è uno per credenziale. Lo store e la vista sanno già fare la
+scelta, e la useranno le pagine di login del portale e dello shop quando ci saranno. La scheda dell'utente offre
+«Entra per …» a chi ha una sessione del portale.
+
+**I test** (moduli toccati, col DB vero dove il caso si costruisce): `apps.core.tests.api` intero (597, 5 saltati),
+`test_auth_repository` (riscritto sull'elenco), `test_skip_area_check_registro`, `test_login_credenziale_db` con
+`ZEROERP_TEST_DB_E2E=1` (23, nuovo il n. 17: una persona con due vesti `CLIENTE_PORTALE` su due clienti costruiti;
+la password dà la scelta e non la sessione, la scelta apre la sessione sulla veste scelta, `/core/me/veste/` offre
+l'altra, il cambio apre un `sid` nuovo, e il refresh della sessione di prima risponde 401), `apps.portale`,
+`apps.shop`, `apps.amm_software.tests.api` (195). Nuovi: `test_scelta_veste_views` (13), i casi 17-20 di
+`test_secondo_fattore_token_views`, 9j e 9k di `test_auth_views`. Vitest: `stores/auth.spec` (12, nuovi 9-12),
+`LoginView.spec` (4, nuovo), `SchedaUtentePopover.spec` (3, nuovo), gli spec dei file di lingua. ruff, mypy (a
+cricchetto: 0 nuovi), eslint, oxlint, i guard FE, `check_i18n_keys` (parità it/en), `gen_indice_bb --check`: puliti.
+
+**Le guide** (`scripts/guide_coinvolte.py` sui file di codice del giro, 24 guide e 5 note):
+
+| Guida o nota | Esito |
+| --- | --- |
+| `architettura-multi-face-auth` | **indietro, aggiornata**: il §7.3 («la veste la sceglie l'endpoint»), la scelta, una veste per sessione, il cambio in sessione, l'header |
+| `risorse-umane-e-accessi` | **indietro, aggiornata**: diceva ancora gli indici di prima del giro 4 («una sola veste attiva per credenziale e tipo») |
+| `audit-e-tracciabilita` | **indietro, aggiornata**: gli eventi `LOGIN` e `LOGOUT` (anche il cambio di veste) e i percorsi del refresh |
+| `architettura-permessi-e-autorizzazioni`, `soggetti-e-ruoli-anagrafici`, `contratto-guc-app`, `emittenti-fiscali`, `_sincronizzazione-accesso`, `_ultimo-super-admin` | coerenti: la veste per soggetto, la GUC dalla veste della sessione e l'emittente al login restano come scritti |
+| le altre (`gestione-pratiche`, `generazione-cliente`, `fatturazione`, …) | coerenti per assenza: arrivano dal commento toccato in `permissions_resolver` o da nomi comuni |
+
+I 7 nomi senza guida dello script (`fn_get_totp_device`, `fn_totp_obbligatorio`, `fn_azzera_tentativi_credenziale`,
+…) c'erano già prima di B5: nessun oggetto nuovo.
+
+**La `/verifica` di B5 (2026-11-28, committata con B5).** Corretti:
+
+- **Il cambio di veste partiva anche da una sessione chiusa.** L'access di una sessione chiusa vale fino alla sua
+  scadenza, e `POST /core/me/veste/` non chiedeva se la sessione fosse ancora aperta: un secondo invio (doppio
+  click, ripresa) apriva una terza sessione e lasciava aperta la seconda (contro D-B5-2), e l'access rimasto dopo
+  un logout apriva una sessione nuova, cioè un refresh lungo da un access breve. Il commento diceva che lo
+  impediva la `Idempotency-Key`: la base ne controlla solo la presenza, e il client ne genera una per chiamata.
+  Ora `sessione_aperta(user_id, sid)` (`revoca_token`, accanto a `blocca_token_sessioni`: i refresh dell'utente
+  `FOR UPDATE`, i bloccati letti dopo il lock) dentro la transazione del cambio; una sessione chiusa è 404
+  `E_SESSIONE_NOT_FOUND` (codice esistente, nessuna policy nuova). Test: `test_cambio_da_una_sessione_chiusa_404`
+  e il passo 3-bis del n. 17 di `test_login_credenziale_db` (DB vero: il secondo cambio dall'access vecchio),
+  tutti e due rossi col codice di prima. Manuale `api_multi_veste_token`, catalogo BB (L338, L352) e indice.
+- **«Entra per» con un soggetto senza denominazione** (`ragione_sociale_completa` è nullable) mostrava un nome
+  vuoto; `LoginView` diceva già «Soggetto senza nome». `SchedaUtentePopover` ha lo stesso ripiego; test 4 dello
+  spec, rosso senza.
+
+⚠️ ~~Dichiarati a Tid, in attesa (regola del 2)~~: autorizzati da Tid e fatti lo stesso giorno (2026-11-28):
+
+- `sfida_superata(motivo)` in `sfida_secondo_fattore`: il rifiuto unico della sfida, che era scritto uguale tre
+  volte (`leggi_sfida`, il secondo passo, il passo della scelta);
+- `chiudi_sessione(user_id, sid, *, request, dettaglio)` in `revoca_token`: i refresh del `sid` in blacklist e la
+  riga `LOGOUT`, che erano scritti uguali nel logout, nel freno della password in sessione e nel cambio di veste. Un
+  `sid` vuoto non chiude niente. I test del logout e del freno ora guardano il BB; il BB ha i suoi (`test_revoca_token`
+  n. 5-9, con `sessione_aperta`);
+- `adottaSessioneRiscritta` nello store `auth`: il corpo comune di `cambiaEmittenteAttivo` e `cambiaVeste`
+  (`auth.spec` n. 13: senza access è un errore e non si riparte);
+- `nomeDellaVeste(t, veste)` in `core/utils/i18nLabel`: il ripiego «senza nome» di `LoginView` e `SchedaUtentePopover`
+  (`i18nLabel.spec`).
+
+E il ritmo di `SceltaVesteRateThrottle` dalle impostazioni, come login e secondo passo:
+`API_SCELTA_VESTE_THROTTLE_RATE` (env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, default `5/5m`), con il presidio di
+`test_request_context` n. 17-18; manuali `api_throttling` (la tabella diceva «fisso nella classe» anche per login e
+secondo passo, che dal 2026-10-13 leggono le impostazioni) e `configurazione-django`. Cataloghi BB e indici rigenerati.
+
+### 5.6 L'iscrizione da sé — l'azienda e l'utility del cliente nuovo (proposta del 2026-11-28)
+
+Il punto aperto in [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 («quale
+emittente riceve il cliente iscritto da sé, quando ce n'è più d'uno») e, scoperto leggendo il verbo, il secondo
+che gli sta attaccato: **con quale utility** nasce il suo billing account. Letto sulla doc auto-generata
+(`fn_crea_cliente`, `fn_crea_billing_account`) e sulla nota
+[_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md), 2026-11-28.
+
+#### 5.6.1 Che cosa dice il modello oggi
+
+- **Il cliente non ha un'azienda: ce l'ha il suo billing account**, sempre, dal collegamento che nasce con lui
+  (`trgfn_billing_account_link_ef`): l'azienda di **chi agisce**, oppure, quando non agisce nessun operatore, il
+  **gestore globale** (`is_default`), uno e uno solo nell'installazione.
+- **Il collegamento si corregge finché il billing account non ha documenti** (la «finestra di correzione»); dal
+  primo documento, anche in bozza, l'azienda è fissata.
+- **Il billing account vive su un'utility, e l'azienda deve gestirla** (`fk_emittenti_fiscali_ba_utility_gestita`,
+  verso `emittenti_fiscali_utilities`: riga accesa = utility gestita).
+- `fn_crea_cliente` vuole o un billing account esistente o una `p_utility_id`: senza utility il cliente non nasce.
+- Nell'iscrizione da sé **non agisce nessun operatore**: agisce la persona, che non ha un'azienda sua.
+
+#### 5.6.2 La proposta
+
+⚠️ **Superata dal §5.6.4** (Tid, 2026-11-28): la premessa «l'area clienti non è di un'azienda» è sbagliata. Chi si
+iscrive lo fa dalla porta di un'azienda, e da lì viene l'azienda; l'utility la sceglie il cliente fra quelle
+dell'azienda, o è l'unica.
+
+| # | Domanda | Proposta | Perché, sul modello |
+| --- | --- | --- | --- |
+| D-IS-1 | Sotto **quale azienda** nasce il cliente che si iscrive da sé? | **Il gestore globale.** Nessun meccanismo nuovo: è già l'azienda di un billing account che nasce «quando non c'è un operatore che lavora», e l'iscrizione è esattamente quel caso. Se l'azienda è sbagliata, l'operatore la corregge finché il cliente non ha documenti; per la partita IVA, che resta «da completare» (R-3), il momento naturale è la verifica | La persona non conosce le aziende del gruppo e non deve sceglierle: con «una porta sola» (M-3) l'area clienti non è di un'azienda. Scartate: far scegliere l'azienda a chi si iscrive (espone la struttura del gruppo, e la scelta non è sua); un'«azienda dell'area clienti» configurata a parte (un secondo «predefinito» accanto al gestore globale, che dice la stessa cosa) |
+| D-IS-2 | Con **quale utility** nasce il suo billing account? | **Un'utility dichiarata per l'iscrizione da sé**, una per installazione, che il gestore globale deve gestire. Se non è dichiarata, o il gestore globale non la gestisce, l'iscrizione **si ferma con un codice chiaro** e non nasce niente (nessun cliente a metà) | Il billing account non esiste senza utility, e scegliere «la prima utility» sarebbe un comportamento che dipende da un id. Dove si dichiara (un parametro di installazione o un segno sulla riga di `emittenti_fiscali_utilities` del gestore globale) si decide nel giro, non cambia la regola |
+
+**Il cliente già in anagrafica (R-2)** non pone la domanda: si aggancia al soggetto che esiste, e i suoi billing
+account hanno già la loro azienda. Nessun billing account nuovo.
+
+⚠️ **Che cosa cambia nel significato del gestore globale**: oggi la guida lo descrive come l'azienda «di un
+processo notturno, una migrazione». Con D-IS-1 diventa anche l'azienda di chi arriva da fuori. Spostarlo continua
+a decidere solo i clienti che **nasceranno**: è la regola già scritta, non una nuova.
+
+#### 5.6.3 Le guide (`scripts/guide_coinvolte.py`, 2026-11-28)
+
+Sugli oggetti `fn_crea_cliente`, `billing_account`, `emittenti_fiscali`, `emittenti_fiscali_billing_account`,
+`trgfn_emittenti_fiscali_default_guard`: 11 guide e 2 note.
+
+| Guida o nota | Esito |
+| --- | --- |
+| `_emittente-del-billing-account` | **coerente**: senza operatore il billing account nasce sul gestore globale, e la finestra di correzione resta |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Il gestore globale» | **indietro, al giro che costruisce**: va aggiunta l'iscrizione da sé fra i casi in cui nasce un cliente sul gestore globale |
+| `generazione-cliente`, `gestione-delle-istanze-utility` | coerenti: l'iscrizione passa da `fn_crea_cliente`, con l'istanza fittizia generata in trasparenza |
+| `architettura-multi-face-auth` §8.2 | **indietro, già dichiarata** (§3.6 di sviluppo-multi-face): si riscrive col giro dell'iscrizione |
+| `soggetti-e-ruoli-anagrafici`, `automazione-db`, `configurazione-e-gestione-parametri`, `contratto-guc-app`, `gestione-commesse`, `iva-risolutore-di-riga`, `pgtap-come-si-scrive-un-test`, `_chiave-unica-cliente` | coerenti: nominano gli stessi oggetti con regole che la proposta non tocca |
+
+Nessun cambio di modello: D-IS-1 usa una regola esistente, D-IS-2 aggiunge un dato che oggi manca.
+
+#### 5.6.4 La correzione di Tid (2026-11-28)
+
+- **L'azienda viene dalla porta.** Un cliente non si iscrive «nell'installazione»: si iscrive dal portale o dal
+  negozio di un'azienda, e il cliente nasce sotto quell'azienda. Il gestore globale non c'entra. «Una porta sola»
+  (M-3) vuol dire portale e negozio fusi, non una porta comune a tutte le aziende.
+- **L'utility la sceglie il cliente** fra quelle che l'azienda gestisce; se l'azienda ne gestisce una sola, è quella.
+- Fatto sul modello che resta da chiudere: lato DB la sessione del cliente **non porta un'azienda**
+  (`app.current_emittente_id` è solo dell'operatore, contratto GUC) e la veste ha il soggetto, non l'emittente. La
+  porta deve quindi dire al verbo di iscrizione di quale azienda è.
+
+| # | Decisione (Tid, 2026-11-28) |
+| --- | --- |
+| D-IS-1-bis | **(a) Ogni azienda ha il suo indirizzo** del portale e del negozio (un dominio o un percorso), scritto sull'azienda. L'iscrizione che arriva da quell'indirizzo nasce sotto quell'azienda. Scartata (b): una porta per l'installazione col codice dell'azienda nel link |
+| D-IS-2-bis | **Il cliente sceglie solo fra le utility che l'azienda dichiara aperte all'iscrizione.** Una sola: in automatico; nessuna: l'iscrizione su quella porta è chiusa. Il motivo: un'utility che chiede il PDP non accetta un cliente senza PDP, e chi si iscrive non ce l'ha ancora |
+
+Da progettare nel giro: dove si scrive l'indirizzo dell'azienda (e la sua unicità), dove si scrive «aperta
+all'iscrizione» (candidata: la riga di `emittenti_fiscali_utilities`, che è già «l'utility che l'azienda gestisce»), e
+come il BE passa l'azienda al verbo. La richiesta al BE/FE (riconoscere l'azienda dall'indirizzo) nasce dall'analisi
+del giro.
+
+#### 5.6.5 L'analisi del giro (2026-11-28)
+
+Letta sulla doc auto-generata e sui CSV di seed (`config.stati_cliente`), 2026-11-28. Il percorso è quello
+dell'analisi del modello (§3.3: email, chi sei, esisti già, cosa nasce, conferma, dopo).
+
+**Che cosa c'è oggi, sul modello**
+
+| Oggetto | Fatto | Che cosa vuol dire per l'iscrizione |
+| --- | --- | --- |
+| `anagrafiche.billing_account` | **non si cancella**, nemmeno dal proprietario (`E_BA_NON_SI_CANCELLA`, nessuna porta); il cliente si chiude annullandolo | un cliente nato da un'iscrizione mai confermata resta per sempre in anagrafica |
+| `anagrafiche.soggetti` | `uq_soggetto_idstato_id_fiscale_univoco` (stato, codice fiscale o partita IVA) | chi iscrive per primo un codice fiscale lo **occupa**: chi arriva dopo, anche il vero titolare, finisce in «esiste già» |
+| `config.token_monouso` | `auth_user_id NOT NULL`; il token lo scrive e lo consuma il BE, nessuna funzione DB lo consuma | un token esiste solo per una credenziale che esiste già |
+| `anagrafiche.contatti` | `email` facoltativa, per soggetto e (facoltativo) ruolo | R-2 («l'email è fra i contatti di quel cliente») si legge da qui |
+| `config.stati_cliente` | `PR` «Pre-contrattuale» → `AT` o `AN` | candidato per «da completare» (R-3) |
+| `script.fn_scope_ba_ownership`, `fn_get_identita_sr_perimetro` | il perimetro del cliente è il **soggetto** della veste, senza azienda | sul portale dell'azienda X un cliente di X e di Y vede anche i documenti di Y |
+| `fn_crea_veste_portale` | INVOKER; i tipi `CLIENTE_PORTALE` e `SHOP_CUSTOMER` | la fusione in `CLIENTE` è il giro dopo (D-3c-6) |
+| `emittenti_fiscali` | nessuna colonna per un indirizzo; `brand_meta` è l'impaginazione dei documenti | l'indirizzo della porta (D-IS-1-bis) è un dato nuovo |
+| `emittenti_fiscali_utilities` | riga accesa = utility gestita; nessun segno «aperta all'iscrizione» | D-IS-2-bis è una colonna nuova |
+| `config.utilities.richiede_pdp` | un cliente su un'utility col PDP senza PDP lo rifiuta `trgfn_clienti_sync_pdp` | un'utility col PDP non si apre all'iscrizione |
+
+**Analisi critica**
+
+1. **R-1 alla lettera non si può pulire.** R-1 fa nascere soggetto, cliente, billing account e veste spenta
+   **prima** della conferma. Il billing account non si cancella, quindi le iscrizioni mai confermate (un errore di
+   battitura, un robot) restano in anagrafica per sempre, e la «pulizia» del §3.5 dell'analisi non ha niente che possa
+   togliere. Peggio: il codice fiscale scritto da un estraneo **occupa** l'indice unico, e il vero titolare che si
+   iscrive dopo finisce in «esiste già», cioè in una richiesta all'operatore. → **D-IS-3**.
+2. **Il token dell'iscrizione non ha una credenziale.** `token_monouso` vuole una credenziale; per un'email nuova
+   non ce n'è ancora. Crearla al primo passo vuol dire avere credenziali per email mai provate. Con D-IS-3 il token
+   vive sulla riga dell'iscrizione, e la credenziale nasce alla conferma (era già la direzione di D-3c-1: «la
+   credenziale che nasce alla conferma»).
+3. **«Esiste già» si giudica alla conferma, non alla domanda.** Fra la domanda e il clic l'anagrafica può cambiare
+   (l'operatore crea il cliente, un'altra iscrizione si conferma). E la risposta alla domanda è sempre la stessa
+   («ti abbiamo scritto», §3.3), quindi non c'è niente da dire prima.
+4. **La richiesta all'operatore di R-2 non è un oggetto nuovo**: è la stessa iscrizione, ferma in uno stato
+   «richiesta». L'operatore la approva con l'invito di oggi, o la rifiuta.
+5. **⚠️ D-IS-1-bis tocca la visibilità.** Con una porta per azienda, il perimetro del cliente oggi è il soggetto:
+   sul portale di X un cliente che compra anche da Y vede i documenti di Y, e al login gli si offrono anche le vesti
+   di clienti che di X non sono clienti. → **D-IS-4**. È la domanda più grande del giro: se la risposta è «la porta
+   filtra», le policy della controparte prendono l'azienda della porta, e quello è un giro a sé, prima dell'apertura
+   dell'iscrizione.
+6. **Il tipo di veste, prima della fusione.** L'iscrizione viene prima della veste cliente unica (D-3c-6), quindi
+   nasce coi tipi di oggi. → **D-IS-5**.
+7. **Il provider (D-M9)**: con Google o Apple l'email è già provata e la conferma non c'è. Il verbo tiene separati
+   «registra la domanda» e «conferma», così il provider chiama direttamente la conferma. Il provider in sé (la
+   dipendenza `django-allauth`) non è di questo giro.
+8. **L'indirizzo è una dichiarazione del BE.** Il DB riceve l'indirizzo e risolve l'azienda; che l'indirizzo sia
+   davvero quello da cui arriva la richiesta lo garantisce il BE (gli host ammessi). È il limite già scritto del
+   modello dei permessi: il DB protegge da un backend che sbaglia, non da uno manomesso.
+
+**Decisioni per Tid**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-IS-3 | Che cosa nasce **prima** della conferma? (a) tutto, come dice R-1; (b) niente: la domanda si parcheggia | **(b)**. Una tabella nuova, `anagrafiche.iscrizioni`: i dati dichiarati, l'email, l'azienda della porta, l'utility, il token (solo l'hash) con la scadenza, lo stato (`IN_ATTESA`, `CONFERMATA`, `RICHIESTA`, `RIFIUTATA`). Soggetto, cliente, credenziale e veste nascono **alla conferma**, in una transazione. Le domande scadute e mai confermate le cancella un job: non sono anagrafica. **Revoca in parte R-1** (2026-11-25): cambia il momento in cui nascono le cose, non che cosa nasce |
+| D-IS-4 | Sulla porta dell'azienda X il cliente vede **solo** i dati di X? | **Sì**: al login gli si offrono solo le vesti dei clienti che hanno un conto con X, e il perimetro mostra solo i conti di X. Da costruire in un giro a sé, **prima** di aprire l'iscrizione |
+| D-IS-5 | Con quale veste nasce chi si iscrive, finché la fusione non c'è? | Il privato `SHOP_CUSTOMER`, la partita IVA `CLIENTE_PORTALE`. La scelta sta in un punto solo del verbo; la fusione cambia quel punto |
+| D-IS-6 | Lo stato del cliente con partita IVA, finché l'operatore non lo verifica (R-3) | `PR`, «Pre-contrattuale»; la verifica lo porta ad `AT`. Il privato nasce `AT`. Nel giro si verifica sul catalogo che `PR` non vada in fatturazione |
+
+**Che cosa si costruisce** (a decisioni prese, numeri da `scripts/prossimo_changeset.py`)
+
+- `anagrafiche.emittenti_fiscali_porte`: l'indirizzo della porta di un'azienda (una o più righe per azienda, un
+  indirizzo una sola azienda, unico senza distinzione di maiuscole), acceso o spento; la funzione che risolve
+  l'azienda da un indirizzo. Nel pannello di configurazione, se Tid vuole.
+- `emittenti_fiscali_utilities.aperta_iscrizione boolean NOT NULL DEFAULT false`: solo su una riga accesa (`CHECK`),
+  mai su un'utility che chiede il PDP (guard); la funzione «le utility aperte di un'azienda».
+- `anagrafiche.iscrizioni` (D-IS-3), con un'email in attesa al massimo per porta, e il job di pulizia (registro
+  del job, dei processi e dello storico: le tabelle nuove hanno due registri).
+- I verbi, `SECURITY DEFINER`: `fn_registra_iscrizione` (la domanda anonima: risolve l'azienda, controlla l'utility,
+  scrive la riga e rende il token in chiaro una volta sola) e `fn_conferma_iscrizione(token)` (consuma il token;
+  R-1 crea soggetto, cliente con `fn_crea_cliente` sotto l'azienda della porta, credenziale e veste; R-2 aggancia;
+  senza contatto diventa `RICHIESTA`; una veste revocata ferma tutto). Poi `fn_approva_iscrizione`,
+  `fn_rifiuta_iscrizione` per l'operatore, col guard di gestione del cliente.
+- I codici nuovi a catalogo; pgTAP che costruiscono ogni caso (porta spenta, utility chiusa o col PDP, token
+  scaduto o già usato, R-1 privato e partita IVA, R-2 con e senza contatto, veste revocata, due conferme insieme).
+- Le guide: `architettura-multi-face-auth` §8.2 e §12 (indietro, si riscrivono), `emittenti-fiscali` (la porta e le
+  utility aperte), `risorse-umane-e-accessi` (il token dell'iscrizione non sta in `token_monouso`).
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del giro, 2026-11-28: 14 guide, 4 note)
+
+| Guida o nota | Esito |
+| --- | --- |
+| `architettura-multi-face-auth` | **indietro, già dichiarata** (§8.2: la registrazione come stub e solo shop). E con D-IS-4 a sì, il §5.2 (il perimetro della controparte è il solo soggetto) **è contraddetto**: è il cambio di modello di D-IS-4 |
+| `risorse-umane-e-accessi` | **indietro, al giro**: i token stanno tutti in `token_monouso`, e `fn_accendi_veste` è «il gesto dell'attivazione dell'invito»; l'iscrizione ha il suo token e il suo verbo |
+| `emittenti-fiscali` | **indietro, al giro**: la porta dell'azienda e le utility aperte all'iscrizione |
+| `generazione-cliente` | **indietro, al giro**: un cliente può nascere dalla conferma di un'iscrizione, in `PR` se ha la partita IVA |
+| `contratto-guc-app` | **indietro se D-IS-4 a sì**: la sessione del cliente porterebbe l'azienda della porta |
+| `soggetti-e-ruoli-anagrafici`, `gestione-dei-contatti`, `_contatto-predefinito`, `_sincronizzazione-accesso`, `_ultimo-super-admin`, `_emittente-del-billing-account` | coerenti: il soggetto, i contatti, la sync della credenziale e l'azienda del conto restano come scritti |
+| `pgtap-come-si-scrive-un-test`, `architettura-permessi-e-autorizzazioni`, `gestione-delle-istanze-utility`, `gestione-pratiche`, `messaggi-audit`, `gestione-dei-pagamenti`, `processi-pgagent-funzionali` | coerenti: nominano gli stessi oggetti con regole che il giro non cambia (il job di pulizia seguirà i processi pgAgent come sono scritti) |
+
+**La richiesta al team BE/FE (dopo le decisioni, si dettaglia col giro):** riconoscere la porta dall'indirizzo
+della richiesta (host ammessi) e passarlo ai verbi; le pagine di iscrizione e di conferma, anonime, col freno
+(throttle per IP ed email) e con la risposta sempre uguale; la scelta dell'utility se ce n'è più d'una; il ritiro di
+`activate-shop` e dello stub `shop/register/check-email/`; la lista delle richieste per l'operatore.
 
 ### Giri 3-6 — Il modello dell'area clienti
 

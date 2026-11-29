@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_ba_cambio_emittente`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,9 +44,9 @@ stessa il cambio non sposta niente e passa, anche con la storia.
 ### ⭐ La regola non sta qui
 
 Il guard chiede a `script.fn_check_ba_cambio_emittente` l'elenco ordinato dei motivi e solleva il primo,
-coi suoi valori. La stessa check è quella da cui la lista dei collegamenti di un'azienda prende il motivo per
-spegnere il cestino di riga: il pulsante spento e il rifiuto non possono dire due cose diverse, perché sono la
-stessa riga di codice. Per questo l'ordine dei motivi è un contratto.
+coi suoi valori: la regola sta nella check, e il guard non ne ha una copia. Per questo l'ordine dei motivi è un
+contratto. La check non ha una lettura per riga: la scheda dei collegamenti di un'azienda è in sola
+consultazione.
 
 Il messaggio nomina il billing account, l'azienda di prima per codice e le famiglie di documento che bloccano,
 con i conteggi. Non c'è un campo da correggere: è la situazione che non lo consente.

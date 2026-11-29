@@ -10,40 +10,25 @@
 # Note: va lanciato con il Python della VENV DEL BACKEND (il plugin Django
 #       importa settings e codice del progetto) e con l'ambiente Django
 #       caricato (le variabili che le settings pretendono):
-#           cd backend && set -a && . ./env.sh && set +a
+#           cd backend && source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 #           .venv/bin/python ../scripts/check_mypy_baseline.py
 #
-# ROSSO in tre casi, e solo in quelli:
-#   1. un rilievo NUOVO — il codice nuovo nasce pulito;
-#   2. un rilievo del registro che NON C'E' PIU' — sanato e non tolto: il
-#      registro deve scendere, non restare largo a coprire ricadute future.
-#      `--aggiorna` lo riscrive togliendo le voci sanate, e SOLO togliendo;
-#   3. un'uscita di mypy che lo script NON SA LEGGERE (crash, configurazione
-#      rotta, riga non JSON): «verde perche' non ha capito niente» e' la forma
-#      piu' pericolosa di verde.
-#
-# ⭐ LA CHIAVE E' PER NOME, NON PER RIGA: file + codice (`arg-type`) +
-#    messaggio, con un conteggio. Un registro con i numeri di riga diventa rosso
-#    per una riga vuota aggiunta sopra il punto, e chi lo riscrive per farlo
-#    tacere riscrive anche i rilievi veri. Stesso principio di
-#    `apps/core/tests/test_schema_openapi_registro.py`.
-# ⚠️ LIMITE DICHIARATO: due rilievi identici nello stesso file sono la stessa
-#    chiave col conteggio 2. Se uno si sana e un altro identico nasce altrove
-#    nello stesso file, il conteggio non cambia e il cancello non lo vede.
-#
-# ⛔ `--rigenera` riscrive il registro DA ZERO, quindi anche aggiungendo. Si usa
-#    solo con una decisione (la nascita del registro, un cambio di versione di
-#    mypy o degli stub), e il diff del registro lo mostra a chi rivede.
+# ⭐ Il registro, il confronto, `--aggiorna` e `--rigenera` sono del BB
+#    `scripts/registro_a_cricchetto.py` (regola del 2, 2026-11-28: il secondo
+#    cancello e' `check_shellcheck_baseline.py`): li', i tre casi del rosso e
+#    perche' la chiave e' per nome e non per riga. Qui sta solo come si lancia
+#    mypy e come se ne legge l'uscita.
 # ------------------------------------------------------------
 from __future__ import annotations
 
-import argparse
 import json
 import re
 import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+
+from registro_a_cricchetto import Cancello, Rilievi, UscitaIlleggibile, esegui
 
 RADICE = Path(__file__).resolve().parent.parent
 BACKEND = RADICE / "backend"
@@ -65,14 +50,10 @@ _SCOPO = (
 )
 
 
-class UscitaIlleggibile(Exception):
-    """mypy ha risposto qualcosa che non e' un elenco di rilievi."""
-
-
 # Scopo: lancia mypy dalla cartella del backend (legge `mypy.ini` da li') e
 #        ritorna i rilievi come Counter di (file, chiave). Solleva
 #        UscitaIlleggibile su qualunque cosa non sia «zero o piu' rilievi».
-def rileva() -> Counter[tuple[str, str]]:
+def rileva() -> Rilievi:
     esito = subprocess.run(
         # `--show-traceback`: senza, un crash del plugin dice solo «INTERNAL
         # ERROR», e la causa vera resta fuori dal rosso. Il caso tipico e'
@@ -93,7 +74,7 @@ def rileva() -> Counter[tuple[str, str]]:
         raise UscitaIlleggibile(
             f"mypy e' uscito con {esito.returncode}:\n{esito.stderr}{esito.stdout}"
         )
-    rilievi: Counter[tuple[str, str]] = Counter()
+    rilievi: Rilievi = Counter()
     for numero, riga in enumerate(esito.stdout.splitlines(), start=1):
         if not riga.strip():
             continue
@@ -116,93 +97,14 @@ def rileva() -> Counter[tuple[str, str]]:
     return rilievi
 
 
-def leggi_registro() -> Counter[tuple[str, str]]:
-    if not REGISTRO.exists():
-        return Counter()
-    dati = json.loads(REGISTRO.read_text(encoding="utf-8"))
-    registro: Counter[tuple[str, str]] = Counter()
-    for file, voci in dati.get("rilievi", {}).items():
-        for chiave, conteggio in voci.items():
-            registro[(file, chiave)] = int(conteggio)
-    return registro
-
-
-def scrivi_registro(registro: Counter[tuple[str, str]]) -> None:
-    per_file: dict[str, dict[str, int]] = {}
-    for (file, chiave), conteggio in sorted(registro.items()):
-        if conteggio > 0:
-            per_file.setdefault(file, {})[chiave] = conteggio
-    REGISTRO.write_text(
-        json.dumps(
-            {"_scopo": _SCOPO, "totale": sum(registro.values()), "rilievi": per_file},
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-
-def _stampa(titolo: str, voci: Counter[tuple[str, str]]) -> None:
-    print(f"\n{titolo} ({sum(voci.values())}):")
-    for (file, chiave), conteggio in sorted(voci.items()):
-        print(f"  {file}: {chiave}" + (f"  (x{conteggio})" if conteggio > 1 else ""))
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    gruppo = parser.add_mutually_exclusive_group()
-    gruppo.add_argument(
-        "--aggiorna", action="store_true",
-        help="toglie dal registro le voci sanate (solo togliere: mai aggiungere)",
-    )
-    gruppo.add_argument(
-        "--rigenera", action="store_true",
-        help="riscrive il registro DA ZERO con i rilievi di oggi (decisione esplicita)",
-    )
-    args = parser.parse_args()
-
-    try:
-        attuali = rileva()
-    except UscitaIlleggibile as exc:
-        print(f"ROSSO — uscita di mypy illeggibile, nessun giudizio possibile.\n{exc}")
-        return 2
-
-    if args.rigenera:
-        scrivi_registro(attuali)
-        print(f"Registro riscritto da zero: {sum(attuali.values())} rilievi in {REGISTRO}")
-        return 0
-
-    registro = leggi_registro()
-    nuovi = attuali - registro
-    sanati = registro - attuali
-
-    if args.aggiorna:
-        if nuovi:
-            _stampa("ROSSO — rilievi NUOVI: --aggiorna non li accetta", nuovi)
-            return 1
-        scrivi_registro(registro - sanati)
-        print(f"Registro aggiornato: tolte {sum(sanati.values())} voci sanate.")
-        return 0
-
-    rosso = False
-    if nuovi:
-        _stampa("ROSSO — rilievi NUOVI (il codice nuovo nasce pulito)", nuovi)
-        rosso = True
-    if sanati:
-        _stampa(
-            "ROSSO — rilievi SANATI ma ancora nel registro "
-            "(togli le voci: scripts/check_mypy_baseline.py --aggiorna)",
-            sanati,
-        )
-        rosso = True
-    if rosso:
-        return 1
-    print(
-        f"mypy: {sum(attuali.values())} rilievi, tutti nel registro "
-        f"({REGISTRO.relative_to(RADICE)}). Nessuno nuovo, nessuno sanato da togliere."
-    )
-    return 0
+    return esegui(Cancello(
+        nome="mypy",
+        registro=REGISTRO,
+        scopo=_SCOPO,
+        rileva=rileva,
+        comando="scripts/check_mypy_baseline.py",
+    ))
 
 
 if __name__ == "__main__":

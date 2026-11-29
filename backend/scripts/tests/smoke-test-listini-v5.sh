@@ -60,10 +60,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/_smoke_cliente.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_documenti.sh"   # smoke_emetti
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_errori.sh"      # smoke_check_codice
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
+# La legge log_fail di _smoke_log.sh: stampa anche LAST_BODY.
+# shellcheck disable=SC2034
+SMOKE_FAIL_MOSTRA_CORPO=1
+source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 
 PASS=0
 FAIL=0
@@ -72,11 +72,8 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
-log_ok()   { ((PASS++)) || true; echo -e "  ${GREEN}OK${NC}  $1"; }
-log_fail() { ((FAIL++)) || true; echo -e "  ${RED}FAIL${NC} $1"; echo "       Body: $(echo "$LAST_BODY" | head -c 400)"; }
-log_info() { echo -e "  ${YELLOW}---${NC} $1"; }
 
 json_get() {
     local json="$1" expr="$2"
@@ -325,6 +322,7 @@ fi
 
 # Scopo: rimette la soglia dell'emittente com'era prima dello smoke.
 #        Idempotente: dal trap di uscita, una volta sola.
+# shellcheck disable=SC2317  # la chiama il trap di uscita, che shellcheck non segue
 smoke_ripristina_soglia() {
     [[ -n "$SOGLIA_TOCCATA" ]] || return 0
     SOGLIA_TOCCATA=""

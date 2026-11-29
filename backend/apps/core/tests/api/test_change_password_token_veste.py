@@ -204,39 +204,36 @@ class ChangePasswordTokenVesteTests(SimpleTestCase):
         self.addCleanup(p.stop)
         return DatabaseError(codice)
 
-    # Scopo: Le sessioni chiuse dal BB: i sid per cui il filtro passato a
-    #        `blocca_token_sessioni` vale.
+    # Scopo: Le sessioni chiuse dal BB `chiudi_sessione`: i sid passati.
     @staticmethod
-    def _sid_chiusi(blocca) -> list[str]:
-        return [s for c in blocca.call_args_list for s in (_SID, "altra-sessione") if c.args[1](s)]
+    def _sid_chiusi(chiudi) -> list[str]:
+        return [c.args[1] for c in chiudi.call_args_list]
 
-    @patch(f"{_FRENO}.session_audit_service")
-    @patch(f"{_FRENO}.blocca_token_sessioni")
+    @patch(f"{_FRENO}.chiudi_sessione")
     def test_il_tentativo_che_fa_scattare_il_freno_chiude_la_sessione(
-        self, blocca, audit, _ip, _perm, repo, _audit, apply, _val, _svc, _get
+        self, chiudi, _ip, _perm, repo, _audit, apply, _val, _svc, _get
     ):
         repo.registra_tentativo_login.return_value = {"bloccato": True}
         repo.check_blocco_login.side_effect = [None, self._rifiuto("E_UTENTE_BLOCCATO")]
         self._chiama(old_password="sbagliata-Pw-1")
         # Solo QUELLA sessione, con la riga LOGOUT e il motivo.
-        self.assertEqual(self._sid_chiusi(blocca), [_SID])
-        self.assertEqual(audit.record_logout.call_args.kwargs["dettaglio"], {"motivo": "FRENO_PASSWORD"})
+        self.assertEqual(self._sid_chiusi(chiudi), [_SID])
+        self.assertEqual(chiudi.call_args.kwargs["dettaglio"], {"motivo": "FRENO_PASSWORD"})
         apply.assert_not_called()
 
-    @patch(f"{_FRENO}.session_audit_service")
-    @patch(f"{_FRENO}.blocca_token_sessioni")
+    @patch(f"{_FRENO}.chiudi_sessione")
     def test_freno_gia_scattato_chiude_la_sessione(
-        self, blocca, _audit_freno, _ip, _perm, repo, _audit, apply, _val, _svc, _get
+        self, chiudi, _ip, _perm, repo, _audit, apply, _val, _svc, _get
     ):
         repo.check_blocco_login.side_effect = self._rifiuto("E_UTENTE_BLOCCATO")
         self._chiama()
-        self.assertEqual(self._sid_chiusi(blocca), [_SID])
+        self.assertEqual(self._sid_chiusi(chiudi), [_SID])
         self.user.check_password.assert_not_called()
 
-    @patch(f"{_FRENO}.blocca_token_sessioni")
+    @patch(f"{_FRENO}.chiudi_sessione")
     def test_l_attesa_non_chiude_la_sessione(
-        self, blocca, _ip, _perm, repo, _audit, apply, _val, _svc, _get
+        self, chiudi, _ip, _perm, repo, _audit, apply, _val, _svc, _get
     ):
         repo.check_blocco_login.side_effect = self._rifiuto("E_LOGIN_ATTESA")
         self._chiama()
-        blocca.assert_not_called()
+        chiudi.assert_not_called()

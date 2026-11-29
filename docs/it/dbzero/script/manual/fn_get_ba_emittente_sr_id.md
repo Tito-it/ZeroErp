@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_ba_emittente_sr_id`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,9 @@ Approfondimenti funzioni:
 >
 [script.fn_search_soggetti_universale](/dbzero/script/manual/fn_search_soggetti_universale)
 >
-[script.fn_resolve_emittente_for_user](/dbzero/script/manual/fn_resolve_emittente_for_user) — la delegata del livello 2, la stessa del trigger z90
+[script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — la delegata dei livelli 2 e 3, la stessa del trigger z90
+>
+[script.fn_resolve_emittente_for_user](/dbzero/script/manual/fn_resolve_emittente_for_user) — l'azienda di chi agisce, letta dalla delegata
 >
 [script.fn_get_ba_emittente_sr_id_installazione](/dbzero/script/manual/fn_get_ba_emittente_sr_id_installazione) — la stessa domanda senza il livello 2 («per l'installazione»), per le regole che non devono dipendere da chi agisce
 >
@@ -61,8 +63,11 @@ Quindi: estratta qui, e il check delega.
 
 Sono **tre livelli**. Ogni billing account ha sempre il suo collegamento, e la
 risposta è il primo; il secondo e il terzo riguardano solo l'istante della
-nascita, prima che il trigger di nascita scriva il collegamento, e ripetono la
-scelta che il trigger sta per fare:
+nascita, prima che il trigger di nascita scriva il collegamento, e danno la
+scelta che il trigger sta per fare. Non la ripetono: la leggono dalla stessa
+funzione,
+[`script.fn_get_ba_nuovo_emittente_sr_id`](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id),
+l'azienda a cui un billing account nasce legato:
 
 1. **Mapping specifico.** Se quel billing account ha la sua riga in
    `emittenti_fiscali_billing_account`, l'emittente è quello. Al massimo una:

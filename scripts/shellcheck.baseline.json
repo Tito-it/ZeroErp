@@ -1,0 +1,67 @@
+{
+  "_scopo": "Registro a cricchetto di shellcheck sugli script bash del repo: i rilievi ACCETTATI, per file, chiave «[SCnnnn] messaggio» e conteggio. Deve solo scendere. Lo legge e lo riscrive scripts/check_shellcheck_baseline.py; il perche' sta in docs/it/dev/sicurezza-e-qualita-statica.md §shellcheck.",
+  "totale": 31,
+  "rilievi": {
+    "backend/scripts/tests/smoke-test-amm-software.sh": {
+      "[SC2034] EXTRACTED appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-audit-logging.sh": {
+      "[SC2034] LAST_BODY appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-guida-inversione-preventivi.sh": {
+      "[SC2006] Use $(...) notation instead of legacy backticks `...`.": 4,
+      "[SC2086] Double quote to prevent globbing and word splitting.": 2
+    },
+    "backend/scripts/tests/smoke-test-jwt-audit-guc.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1,
+      "[SC2317] Command appears to be unreachable. Check usage (or ignore if invoked indirectly).": 2
+    },
+    "backend/scripts/tests/smoke-test-listini-v5.sh": {
+      "[SC2034] RIGA_ID appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-permessi-oggetto.sh": {
+      "[SC2034] EXTRACTED appears unused. Verify use (or export if used externally).": 1,
+      "[SC2317] Command appears to be unreachable. Check usage (or ignore if invoked indirectly).": 2
+    },
+    "backend/scripts/tests/smoke-test-pratica-preventivi-bivio.sh": {
+      "[SC2155] Declare and assign separately to avoid masking return values.": 1
+    },
+    "backend/scripts/tests/smoke-test-pratiche.sh": {
+      "[SC2034] CODICE appears unused. Verify use (or export if used externally).": 1,
+      "[SC2034] auth_header appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-preventivi-smistamento-ordine.sh": {
+      "[SC2034] RIGA_MERCE2_ID appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-preventivi.sh": {
+      "[SC2034] extra_headers appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-sospensioni.sh": {
+      "[SC2034] SOSP_COUNT appears unused. Verify use (or export if used externally).": 1
+    },
+    "backend/scripts/tests/smoke-test-tracciamento.sh": {
+      "[SC2034] method appears unused. Verify use (or export if used externally).": 1
+    },
+    "scripts/liquibase5.sh": {
+      "[SC2034] LB5_HOME appears unused. Verify use (or export if used externally).": 1
+    },
+    "scripts/pgtap-baseline-ci-rientrati.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/pgtap-baseline.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 3
+    },
+    "scripts/ritira_ruoli_dismessi.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/smoke-baseline.sh": {
+      "[SC2001] See if you can use ${variable//search/replace} instead.": 1
+    },
+    "scripts/testpgtap.sh": {
+      "[SC2034] BASE_DIR appears unused. Verify use (or export if used externally).": 1
+    },
+    "scripts/update-venv.sh": {
+      "[SC2155] Declare and assign separately to avoid masking return values.": 1
+    }
+  }
+}

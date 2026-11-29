@@ -3670,3 +3670,16 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "usciti": int(row[1] or 0),
             "fuori_perimetro": int(row[2] or 0),
         }
+
+    # Scopo: giudica ADESSO i vincoli differiti scritti nella transazione,
+    #        come farebbe il COMMIT. Lo chiede il dry-run del runner, che non
+    #        committa mai (verifica del 2026-11-29, §13.6 di
+    #        brief-db-utility-gestite-dall-emittente): un rifiuto esce come
+    #        `IntegrityError` e lo traduce il runner.
+    # ⚠️ In un savepoint: se il giudizio fallisce, la transazione esterna resta
+    #    usabile per tradurre e registrare l'errore.
+    # ⚠️ Da chiamare solo alla FINE della prova: dopo il comando le differite
+    #    restano immediate fino alla fine della transazione.
+    def giudica_differite(self) -> None:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")

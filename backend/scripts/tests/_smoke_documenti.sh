@@ -1,3 +1,4 @@
+# shellcheck shell=bash  # libreria inclusa con `source`, non si esegue da sola
 # ------------------------------------------------------------
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
@@ -56,6 +57,7 @@ smoke_emetti() {
     rm -f "$out"
     SMOKE_EMETTI_SENZA_MODELLO=0
     if [[ "$LAST_STATUS" == "404" && "$LAST_BODY" == *E_DOCUMENTI_NOT_FOUND* ]]; then
+        # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
         SMOKE_EMETTI_SENZA_MODELLO=1
         echo "  [_smoke_documenti] nessun modello di documento per ${documento} ${id} (E_DOCUMENTI_NOT_FOUND): configurazione dell'emittente" >&2
     fi
@@ -135,7 +137,9 @@ except Exception:
 " 2>/dev/null)
         [[ "$scelto" == "FINE" ]] && break
         if [[ -n "$scelto" ]]; then
-            ARTICOLO_ID="${scelto%% *}"; ARTICOLO_UOM_ID="${scelto##* }"
+            ARTICOLO_ID="${scelto%% *}"
+            # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
+            ARTICOLO_UOM_ID="${scelto##* }"
             break
         fi
     done

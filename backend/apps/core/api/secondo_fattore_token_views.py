@@ -7,6 +7,11 @@
 #        sfida del primo passo e un codice dell'app di autenticazione, oppure
 #        un codice di recupero. Riuscito, apre la sessione nella veste che il
 #        primo passo aveva gia' risolto: access nel corpo, refresh nel cookie.
+#        Se il primo passo non l'aveva risolta (piu' vesti utilizzabili sulla
+#        porta), le vesti si rileggono adesso: una sola → la sessione; piu'
+#        d'una → la SCELTA, con la sfida della scelta e l'elenco dei soggetti,
+#        che si mostra solo a chi ha anche il codice (D-BE4-1, B5 di
+#        brief-db-accessi-area-clienti §5.5.8).
 # Note: Freno della credenziale anche qui (D-T2 del brief DB): blocco
 #       ricontrollato (un blocco dell'admin arrivato fra i due passi vale), e
 #       un codice sbagliato, ripresentato o di recupero non valido conta come
@@ -27,21 +32,20 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from apps.core.api.auth_views import chiudi_accesso_riuscito
-from apps.core.api.multi_veste_token_serializer import emetti_refresh_veste
+from apps.core.api.auth_views import apri_sessione_o_scelta
 from apps.core.api.refresh_cookie import handle_post_json_con_refresh
 from apps.core.api.throttling import SecondoFattoreRateThrottle
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.secondo_fattore_repository import STATO_DEVICE_ATTIVO
-from apps.core.services.auth_constants import JWT_CLAIM_SID
+from apps.core.services.auth_constants import ruoli_della_porta
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.request_context import provenienza_obbligatoria, richiesta_django
 from apps.core.services.secondo_fattore_service import SecondoFattoreService
-from apps.core.services.service_errors import ServiceError
 from apps.core.services.sfida_secondo_fattore import (
-    E_TOTP_SFIDA_NON_VALIDA,
+    SPECIE_CODICE,
     Sfida,
     leggi_sfida,
+    sfida_superata,
 )
 
 
@@ -59,23 +63,25 @@ _RICHIESTA = inline_serializer(
 _RISPOSTA = inline_serializer(
     name="CoreSecondoFattoreTokenResp",
     fields={
-        "access": serializers.CharField(),
+        "access": serializers.CharField(
+            required=False, help_text="La sessione aperta. Assente con la scelta della veste.",
+        ),
         "password_change_required": serializers.BooleanField(required=False),
         "codici_recupero_rimasti": serializers.IntegerField(required=False),
+        "veste_da_scegliere": serializers.BooleanField(
+            required=False,
+            help_text="Vero quando la persona ha piu' vesti sulla porta: nessuna sessione, "
+            "si sceglie con POST …/token/veste/.",
+        ),
+        "sfida": serializers.CharField(required=False, help_text="La sfida della scelta."),
+        "scade_in_secondi": serializers.IntegerField(required=False),
+        "vesti": serializers.ListField(
+            child=serializers.DictField(),
+            required=False,
+            help_text="identita_id, ruolo_applicativo, denominazione del soggetto.",
+        ),
     },
 )
-
-
-# Scopo: La sfida rifiutata per uno stato cambiato fra i due passi (veste
-#        spenta, device disabilitato, credenziale disattivata): la stessa
-#        risposta di una sfida scaduta, perche' il rimedio e' lo stesso —
-#        ripartire dalla password, dove il primo passo decidera' di nuovo.
-def _sfida_superata(motivo: str) -> ServiceError:
-    return ServiceError(
-        code=E_TOTP_SFIDA_NON_VALIDA,
-        message="La verifica e' scaduta: accedere di nuovo con la password.",
-        detail=motivo,
-    )
 
 
 class AuditSecondoFattoreTokenView(APIView):
@@ -95,7 +101,8 @@ class AuditSecondoFattoreTokenView(APIView):
     )
     # Scopo: Chiude il login a due passi. Flusso: provenienza → sfida →
     #        credenziale, veste e device ancora validi → blocco → codice (o
-    #        codice di recupero) → sessione nella veste della sfida.
+    #        codice di recupero) → sessione nella veste della sfida, o la
+    #        scelta della veste.
     def post(self, request: Request) -> HttpResponseBase:
         if not self.porta:
             raise RuntimeError(
@@ -103,31 +110,43 @@ class AuditSecondoFattoreTokenView(APIView):
             )
         django_request = richiesta_django(request)
 
-        def _handler(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        def _handler(payload: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
             provenienza = provenienza_obbligatoria(django_request)
-            sfida = leggi_sfida(payload.get("sfida"), porta=self.porta, provenienza=provenienza)
+            sfida = leggi_sfida(
+                payload.get("sfida"), porta=self.porta, provenienza=provenienza,
+                specie=SPECIE_CODICE,
+            )
             return self._chiudi(sfida, payload, provenienza, django_request)
 
         return handle_post_json_con_refresh(request, _handler)
 
     # Scopo: La parte che segue una sfida valida: rilegge cio' che puo' essere
-    #        cambiato fra i due passi, verifica la prova e apre la sessione.
+    #        cambiato fra i due passi, verifica la prova e apre la sessione (o
+    #        consegna la scelta della veste: refresh None).
     def _chiudi(
         self, sfida: Sfida, payload: dict[str, Any], provenienza: str, django_request: Any,
-    ) -> tuple[dict[str, Any], str]:
+    ) -> tuple[dict[str, Any], str | None]:
         user = User.objects.filter(id=sfida.auth_user_id, is_active=True).first()
         if user is None:
-            raise _sfida_superata("credenziale assente o disattivata")
+            raise sfida_superata("credenziale assente o disattivata")
         digest = digest_nome_tentato(user.get_username())
 
         # La veste deve valere ANCHE al secondo passo: fra i due passi puo'
         # essere stata spenta o essere uscita dalle sue date. Decide il DB.
-        identita = _auth_repo.get_veste_utilizzabile(sfida.identita_id, user.id)
-        if identita is None:
-            raise _sfida_superata("veste della sfida non piu' utilizzabile")
+        # Senza veste nella sfida (piu' vesti al primo passo) si rileggono
+        # le vesti della porta: ne puo' essere rimasta una sola, o nessuna.
+        if sfida.identita_id is not None:
+            identita = _auth_repo.get_veste_utilizzabile(sfida.identita_id, user.id)
+            vesti = [identita] if identita is not None else []
+        else:
+            vesti = _auth_repo.list_vesti_utilizzabili_per_ruoli(
+                user.id, ruoli_della_porta(self.porta),
+            )
+        if not vesti:
+            raise sfida_superata("veste della sfida non piu' utilizzabile")
         device = _secondo_fattore.device(user.id)
         if device["stato"] != STATO_DEVICE_ATTIVO:
-            raise _sfida_superata("secondo fattore non piu' attivo")
+            raise sfida_superata("secondo fattore non piu' attivo")
 
         prova = _secondo_fattore.verifica_prova(
             user,
@@ -136,25 +155,22 @@ class AuditSecondoFattoreTokenView(APIView):
             codice_recupero=payload.get("codice_recupero"),
             provenienza=provenienza,
         )
-        dettaglio = {"secondo_fattore": prova.tipo}
         rimasti = prova.recupero_rimasti
 
-        refresh = emetti_refresh_veste(user, identita)
-        cambio_password = chiudi_accesso_riuscito(
+        dati, refresh = apri_sessione_o_scelta(
             user=user,
+            vesti=vesti,
+            porta=self.porta,
             digest=digest,
             provenienza=provenienza,
-            identita_id=int(identita["id"]),
-            sid=str(refresh[JWT_CLAIM_SID]),
             django_request=django_request,
-            dettaglio=dettaglio,
+            secondo_fattore=prova.tipo,
         )
-        dati: dict[str, Any] = {"access": str(refresh.access_token)}
-        if cambio_password:
-            dati["password_change_required"] = True
+        # Quanti codici di recupero restano lo si dice subito, anche con la
+        # scelta: il codice e' gia' stato consumato.
         if rimasti is not None:
             dati["codici_recupero_rimasti"] = rimasti
-        return dati, str(refresh)
+        return dati, refresh
 
 
 class AdminSecondoFattoreTokenView(AuditSecondoFattoreTokenView):

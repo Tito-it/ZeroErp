@@ -22,11 +22,11 @@ from apps.core.db._helpers import (
     sql_order_direction_lista,
     RicercaFull,
     add_ricerca_full_condition,
-    sql_lateral_primo_motivo,
     sql_order_clause,
     sql_tiebreak_direction,
     fetch_paged_with_total,
     row_to_dict,
+    rows_to_list,
 )
 
 
@@ -345,8 +345,12 @@ class EmittentiFiscaliBillingAccountRepository:
         "data_insert": "m.data_insert",
     }
 
-    # Scopo: Lista paginata mapping BA per un emittente, con search su
+    # Scopo: Lista paginata dei collegamenti BA di un emittente, con search su
     #        ragione_sociale_completa, codice BA e id_fiscale_univoco_cf_piva.
+    #        IN CONSULTAZIONE dal 2026-11-27 (D-T4-3, Tid §26.2): niente piu'
+    #        motivo di rimozione per riga (la LATERAL su
+    #        `script.fn_check_ba_cambio_emittente`), perche' nessuna riga si
+    #        toglie.
     def list_by_emittente(
         self,
         emittente_soggetto_ruolo_id: int,
@@ -374,21 +378,6 @@ class EmittentiFiscaliBillingAccountRepository:
         conditions: list[str] = ["m.emittente_soggetto_ruolo_id = %s"]
         params: list[Any] = [emittente_soggetto_ruolo_id]
         add_ricerca_full_condition(conditions, params, search, _RICERCA_EMITTENTE_BA)
-        # ⭐ Il frammento e' il BB `sql_lateral_primo_motivo` (core/db): il
-        #    «dopo» passato alla check e' l'emittente della riga `is_default`
-        #    ESCLUSA questa — lo specchio esatto di
-        #    `trgfn_efba_guard_storia_emittente`. Qui si legge il `dettaglio`
-        #    intero e la proiezione ne estrae `storia`.
-        lateral_blocco = sql_lateral_primo_motivo(
-            """script.fn_check_ba_cambio_emittente(
-                                 m.billing_account_id,
-                                 m.emittente_soggetto_ruolo_id,
-                                 (SELECT d.emittente_soggetto_ruolo_id
-                                    FROM anagrafiche.emittenti_fiscali_billing_account d
-                                   WHERE d.is_default IS TRUE
-                                     AND d.id <> m.id))""",
-            "blocco",
-        )
         sql = f"""
             SELECT m.id,
                    m.billing_account_id,
@@ -398,116 +387,44 @@ class EmittentiFiscaliBillingAccountRepository:
                    s.id_fiscale_univoco_cf_piva AS id_fiscale_univoco,
                    m.data_insert,
                    m.data_update,
-                   blocco.reason               AS rimozione_blocco_reason,
-                   blocco.reason_key           AS rimozione_blocco_reason_key,
-                   -- ⭐ L'ELENCO PER FAMIGLIA, cioe' lo stesso grado di
-                   --    dettaglio del RIFIUTO: il tooltip diceva «ha documenti
-                   --    numerati» e il 409 diceva «Fattura: 3, DDT: 1», e chi
-                   --    si fermava al tooltip non sapeva DOVE guardare.
-                   -- ⛔ Viaggia il DATO, non la frase: la compone il frontend
-                   --    dai `locales` (api.md §12.5.4). La `descrizione` di
-                   --    catalogo viaggia con l'elemento perche' e' il RIPIEGO
-                   --    del client su una famiglia che non ha ancora la sua
-                   --    chiave i18n: il vocabolario e' aperto.
-                   -- ⭐ Non costa niente: la LATERAL gia' gira e il `dettaglio`
-                   --    e' gia' composto (i conteggi si pagano solo nel ramo
-                   --    d'errore). Qui si smette di buttarlo via.
-                   -- ⚠️ NULL sulla riga del gestore globale, bloccata dal
-                   --    SINGLETON e non dalla storia: li' il `dettaglio` non ha
-                   --    questa chiave e il client ricade sulla frase secca.
-                   -- ⚠️ Niente graffe nei commenti di questo SQL: e' un
-                   --    f-string, e una parentesi graffa viene valutata come
-                   --    espressione Python.
-                   blocco.dettaglio -> 'storia' AS rimozione_blocco_storia,
                    COUNT(*) OVER ()            AS total_count
               FROM anagrafiche.emittenti_fiscali_billing_account m
               LEFT JOIN anagrafiche.billing_account ba ON ba.id = m.billing_account_id
               LEFT JOIN anagrafiche.soggetti_ruoli sr  ON sr.id = ba.soggetto_ruolo_id
               LEFT JOIN anagrafiche.soggetti s         ON s.id  = sr.soggetto_id
-              -- Il motivo per cui QUESTA riga non si puo' togliere, chiesto al
-              -- database e non ricalcolato qui (linee-guida-sql 12.5).
-              -- ⛔ Il «dopo» e' l'emittente della riga is_default ESCLUSA
-              --    QUESTA: e' lo specchio esatto di come lo calcola
-              --    trgfn_efba_guard_storia_emittente, e i due non possono
-              --    divergere senza che il tooltip dica una cosa e il rifiuto
-              --    un'altra. Con script.fn_get_ba_emittente_sr_id direbbe
-              --    sempre «togliabile»: il mapping che si sta guardando c'e'
-              --    ancora, quindi «prima» e «dopo» coinciderebbero.
-              -- ⛔ LEFT JOIN LATERAL ... ON TRUE e non un CROSS JOIN: se il
-              --    gestore globale non esistesse, un CROSS JOIN svuoterebbe
-              --    la LISTA — cioe' «non c'e' nessun mapping», la risposta
-              --    piu' rassicurante possibile e la piu' falsa.
-              -- ⚠️ COSTO, letto sul piano e non sul cronometro: il
-              --    `COUNT(*) OVER ()` obbliga a materializzare TUTTE le righe
-              --    dell'emittente prima del LIMIT, quindi questa LATERAL gira
-              --    una volta per riga dell'emittente, non per riga di pagina.
-              --    E la lista cresce col parco clienti: ogni billing account
-              --    nasce con un mapping suo (trgfn_billing_account_link_ef),
-              --    quindi non c'e' un tetto. ⭐ Non e' pero' QUI il collo di
-              --    bottiglia, ed e' il motivo per cui non si e' riscritta la
-              --    query: la funzione esce in corto circuito senza toccare
-              --    nessuna tabella nei due casi normali (riga del gestore
-              --    globale, emittente che non cambia davvero), mentre i JOIN
-              --    che c'erano gia' pagano lo stesso numero di giri con una
-              --    ricerca su indice sotto RLS ciascuno — ed e' un ordine di
-              --    grandezza piu' caro. Se un giorno questa pagina rallenta,
-              --    la risposta e' impaginare PRIMA di arricchire, e riguarda
-              --    tutta la query: non questo pezzo.
-              {lateral_blocco}
              WHERE {" AND ".join(conditions)}
              ORDER BY {order_prefix}{order_col} {direction}, m.id {tiebreak_dir}
              LIMIT %s OFFSET %s
         """  # noqa: S608
         params.extend([limit, offset])
         rows, total = fetch_paged_with_total(sql, params, offset=offset)
-        # ⭐ `rimozione_blocco_storia` arriva decodificata dal lettore comune
-        #    (`fetch_paged_with_total`), e il NULL resta NULL: sulla riga del
-        #    gestore globale non c'e' storia, e `[]` direbbe «nessun documento»
-        #    invece di «questa domanda non si applica».
         return rows, total
 
-    # Scopo: Inserisce un mapping BA per l'emittente.
-    #        Se billing_account_id e' None, crea il default globale (is_default=true).
-    #        Il CHECK constraint chk_emittenti_fiscali_ba_default garantisce coerenza.
-    def create_mapping(
-        self,
-        emittente_soggetto_ruolo_id: int,
-        billing_account_id: int | None,
-    ) -> int:
-        is_default = billing_account_id is None
-        sql = """
-            INSERT INTO anagrafiche.emittenti_fiscali_billing_account
-                   (emittente_soggetto_ruolo_id, billing_account_id, is_default)
-            VALUES (%s, %s, %s)
-            RETURNING id
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [emittente_soggetto_ruolo_id, billing_account_id, is_default])
-            row = cursor.fetchone()
-            assert row is not None
-            return row[0]
-
-    # Scopo: Elimina un mapping per id.
-    #        I trigger DB (default_guard) impediscono di rimuovere il default se necessario.
-    def delete_mapping(self, mapping_id: int) -> bool:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "DELETE FROM anagrafiche.emittenti_fiscali_billing_account WHERE id = %s",
-                [mapping_id],
-            )
-            return cursor.rowcount > 0
-
-    # Scopo: Verifica che un mapping appartenga all'emittente atteso (sicurezza sub-resource).
-    def belongs_to_emittente(self, mapping_id: int, emittente_soggetto_ruolo_id: int) -> bool:
+    # Scopo: Rende l'emittente l'azienda PREDEFINITA (la riga
+    #        `billing_account_id` NULL, `is_default`): l'azienda in cui nascono i
+    #        billing account creati senza sessione. La riga si SPOSTA, non si
+    #        cancella e ricrea: il DB rifiuta la cancellazione di ogni
+    #        collegamento, anche questo (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`: «la
+    #        predefinita si cambia modificandola», giro 6). Ritorna l'id della
+    #        riga, None se la predefinita non c'e'.
+    # ⛔ Niente INSERT di ripiego: appena esiste un emittente la predefinita e'
+    #    obbligatoria (la porta il bootstrap del primo emittente, e
+    #    `trgfn_emittenti_fiscali_default_guard` la esige al COMMIT), quindi
+    #    «non c'e'» e' uno stato che il modello esclude. Crearla qui rifarebbe
+    #    in silenzio il lavoro del bootstrap; il None lo fa dire al service.
+    def imposta_predefinita(self, emittente_soggetto_ruolo_id: int) -> int | None:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT 1 FROM anagrafiche.emittenti_fiscali_billing_account
-                 WHERE id = %s AND emittente_soggetto_ruolo_id = %s
+                UPDATE anagrafiche.emittenti_fiscali_billing_account
+                   SET emittente_soggetto_ruolo_id = %s
+                 WHERE is_default
+                RETURNING id
                 """,
-                [mapping_id, emittente_soggetto_ruolo_id],
+                [emittente_soggetto_ruolo_id],
             )
-            return cursor.fetchone() is not None
+            row = cursor.fetchone()
+        return None if row is None else int(row[0])
 
     # Scopo: Riepilogo dei mapping per un emittente, indipendente da paginazione/search.
     #        Usato dal FE per disabilitare il pulsante "default" senza dipendere dalla
@@ -534,81 +451,94 @@ class EmittentiFiscaliBillingAccountRepository:
 
 
 # =================================================================
-# Sotto-tabella: emittenti_fiscali_utilities (parametri per emittente+utility)
+# Sotto-tabella: emittenti_fiscali_utilities (le utility che l'azienda gestisce)
 # =================================================================
 
 
-UTILITIES_UPDATE_ALLOWED: frozenset[str] = frozenset({
+# I parametri d'importo della riga, tutti facoltativi: NULL = valgono la policy
+# dell'azienda e i valori di sistema (`anagrafiche.fn_parametri_importo_utility`).
+# ⛔ `attivo` non c'e' (2026-11-27, brief-db-utility-gestite-dall-emittente
+#    D-U-11): la riga non ha uno stato suo, il CHECK
+#    `chk_emittenti_fiscali_utilities_attivo` la vuole sempre accesa. L'utility
+#    si toglie all'azienda cancellando la riga (D-U-9).
+UTILITIES_PARAMETRI: frozenset[str] = frozenset({
     "minimo_soglia_min",
     "minimo_soglia_max",
     "arrotondamento_importi_dec",
     "metodo_arrotondamento_importi",
-    "attivo",
 })
-_UTILITIES_UPDATE_NULLABLE = {
-    "minimo_soglia_min",
-    "minimo_soglia_max",
-}
-
-# Identificatori della tabella override per il pattern slot/override.
-# Costanti modulo: usate sia da list_by_emittente (delega a LookupRepository) sia
-# implicitamente registrate nella whitelist di LookupRepository._ALLOWED_UTILITY_OVERRIDES.
-# Allinearle se la tabella o la colonna FK cambia nome.
-_UTILITIES_OVERRIDES_TABLE = "anagrafiche.emittenti_fiscali_utilities"
-_UTILITIES_OVERRIDES_FK_COLUMN = "emittente_soggetto_ruolo_id"
+UTILITIES_UPDATE_ALLOWED: frozenset[str] = UTILITIES_PARAMETRI
 
 
 class EmittentiFiscaliUtilitiesRepository:
-    """Accesso DB per la matrice emittente_fiscale x utility (parametri fatturazione).
+    """Accesso DB alle utility che un'azienda (emittente fiscale) gestisce.
 
-    Vincoli:
-      - UNIQUE (emittente_soggetto_ruolo_id, utility_id)
-      - Trigger child_requires_active_parent: emittente padre deve essere attivo
-      - Trigger guard_utility_tipo_ruolo: la utility deve essere ammessa per il ruolo EF
-        (vedi config.utilities_tipi_ruolo, fail-open se la utility non ha matrice)
+    Modello (brief-db-utility-gestite-dall-emittente, 2026-11-27): una riga =
+    l'azienda GESTISCE l'utility e tratta solo quelle; i parametri d'importo
+    sulla stessa riga sono facoltativi. Vincoli, tutti del DB:
+      - UNIQUE (emittente_soggetto_ruolo_id, utility_id); le due colonne sono
+        ferme (`E_CODICE_NON_MODIFICABILE`)
+      - la riga nasce solo sotto un emittente acceso e su un'utility che la
+        matrice `config.utilities_tipi_ruolo` ammette per `EF` (fail-closed)
+      - la cancellazione e' rifiutata (`23503`, FK `*_utility_gestita`) finche'
+        un billing account o un documento usa la coppia
     """
 
-    # Scopo: Matrice utility ammesse per ruolo EF + override specifici dell'emittente.
-    #        Delega al metodo generico LookupRepository.list_entity_utility_matrix
-    #        (pattern slot/override). Ritorna SEMPRE tutte le utility ammesse: per
-    #        quelle non personalizzate, i campi override sono NULL e record_id e' NULL.
+    # Scopo: Le utility dell'azienda come le vede il drawer «Gestisci utilities»:
+    #        TUTTE quelle che la matrice ammette oggi per l'emittente fiscale,
+    #        gestite o no. ⭐ La regola (ammesse, gestita, parametri effettivi)
+    #        e' del BB del DB `anagrafiche.fn_utilities_emittente`, sede unica
+    #        (R-2 del brief): fino al 2026-11-27 la riscriveva qui una copia
+    #        applicativa (`LookupRepository.list_entity_utility_matrix`, ritirata).
+    #        Della riga si leggono in piu' i valori SCRITTI, che il form modifica:
+    #        il BB da' gli effettivi, e un NULL scritto («vale il sistema») e un
+    #        valore uguale a quello di sistema non sono la stessa cosa.
     def list_by_emittente(self, emittente_soggetto_ruolo_id: int) -> list[dict[str, Any]]:
-        from apps.core.db.lookup_repository import LookupRepository
-        return LookupRepository().list_entity_utility_matrix(
-            entity_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
-            tipo_ruolo_codice="EF",
-            overrides_table=_UTILITIES_OVERRIDES_TABLE,
-            overrides_fk_column=_UTILITIES_OVERRIDES_FK_COLUMN,
-        )
+        sql = """
+            SELECT b.utility_id,
+                   b.codice                          AS utility_codice,
+                   b.descrizione                     AS utility_descrizione,
+                   b.gestita,
+                   b.riga_id                         AS record_id,
+                   b.personalizzata,
+                   e.minimo_soglia_min,
+                   e.minimo_soglia_max,
+                   e.arrotondamento_importi_dec,
+                   e.metodo_arrotondamento_importi,
+                   b.minimo_soglia_min               AS effettivo_minimo_soglia_min,
+                   b.minimo_soglia_max               AS effettivo_minimo_soglia_max,
+                   b.arrotondamento_importi_dec      AS effettivo_arrotondamento_importi_dec,
+                   b.metodo_arrotondamento_importi   AS effettivo_metodo_arrotondamento_importi
+              FROM anagrafiche.fn_utilities_emittente(%s) b
+              LEFT JOIN anagrafiche.emittenti_fiscali_utilities e ON e.id = b.riga_id
+             ORDER BY b.descrizione, b.utility_id
+        """
+        # ⚠️ L'ORDER BY sta QUI: quello interno al BB non vale per la query che
+        #    lo legge (il JOIN puo' riordinare). Per descrizione, come la combo
+        #    e come la matrice ritirata (2026-11-28, /verifica).
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [emittente_soggetto_ruolo_id])
+            return rows_to_list(cursor)
 
-    # Scopo: Inserisce un record utility per l'emittente.
-    #        Tutti i campi NOT NULL devono essere forniti (arrotondamento_dec, metodo).
+    # Scopo: Attiva l'utility per l'azienda (inserisce la riga). I parametri
+    #        sono facoltativi: quelli a None si omettono e restano NULL.
     def create_record(
         self,
         *,
         emittente_soggetto_ruolo_id: int,
         utility_id: int,
-        arrotondamento_importi_dec: int,
-        metodo_arrotondamento_importi: str,
-        minimo_soglia_min: Any = None,
-        minimo_soglia_max: Any = None,
-        attivo: bool | None = None,
+        parametri: dict[str, Any] | None = None,
     ) -> int:
-        # BB `execute_dynamic_insert` (2026-09-26). `allowed=None`: le chiavi
-        # sono i nomi letterali qui sotto. `skip_none=True`: gli opzionali a
-        # None si omettono e resta il DEFAULT del DB, come prima.
+        # BB `execute_dynamic_insert`: `skip_none=True` omette i parametri vuoti.
         riga = execute_dynamic_insert(
             "anagrafiche.emittenti_fiscali_utilities",
             {
                 "emittente_soggetto_ruolo_id": emittente_soggetto_ruolo_id,
                 "utility_id": utility_id,
-                "arrotondamento_importi_dec": arrotondamento_importi_dec,
-                "metodo_arrotondamento_importi": metodo_arrotondamento_importi,
-                "minimo_soglia_min": minimo_soglia_min,
-                "minimo_soglia_max": minimo_soglia_max,
-                "attivo": attivo,
+                **(parametri or {}),
             },
-            allowed=None, skip_none=True,
+            allowed=UTILITIES_PARAMETRI | {"emittente_soggetto_ruolo_id", "utility_id"},
+            skip_none=True,
         )
         return riga["id"]
 
@@ -616,16 +546,18 @@ class EmittentiFiscaliUtilitiesRepository:
     #        BB `execute_dynamic_update` (2026-09-26): whitelist RIGIDA
     #        `UTILITIES_UPDATE_ALLOWED`, le chiavi le valida prima il service.
     def update_record(self, record_id: int, data: dict[str, Any]) -> bool:
-        clean = dict(data)
-        for k in _UTILITIES_UPDATE_NULLABLE:
-            if k in clean and isinstance(clean[k], str) and not clean[k].strip():
-                clean[k] = None
+        # Ogni parametro e' facoltativo: la stringa vuota e' «nessun valore».
+        clean = {
+            k: (None if isinstance(v, str) and not v.strip() else v)
+            for k, v in data.items()
+        }
         return execute_dynamic_update(
             "anagrafiche.emittenti_fiscali_utilities", record_id, clean,
             allowed=UTILITIES_UPDATE_ALLOWED,
         )
 
-    # Scopo: Elimina un record utility per id.
+    # Scopo: Toglie l'utility all'azienda (cancella la riga). Il DB la rifiuta
+    #        (`23503`) finche' un billing account o un documento la usa (D-U-9).
     def delete_record(self, record_id: int) -> bool:
         with connection.cursor() as cursor:
             cursor.execute(

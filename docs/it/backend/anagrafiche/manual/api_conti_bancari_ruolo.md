@@ -76,6 +76,8 @@ Senza `istanza_utility_id`, la cascata parte dal livello 2.
         "intestatario_predefinito": "Mario Rossi",
         "paese": "IT",
         "conto_attivo": true,
+        "conto_obsoleto_dal": null,
+        "conto_ritirato": false,
         "bank_branch_id": 1,
         "filiale_nome": "Banca Popolare Milano",
         "bank_code": "05428",
@@ -224,7 +226,8 @@ fuori elenco → 400 `E_ANAG_VALIDAZIONE`, campo `uso`.
 |---|---|---|---|
 | `E_ANAG_VALIDAZIONE` | 400 | IBAN mancante o fuori formato; `bank_branch_id` mancante; `uso` fuori elenco (POST e PATCH, dal service, campo `uso`); `predefinito` e `bloccato` entrambi veri (anche sommando payload e stato corrente, in PATCH); chiave fuori elenco o corpo vuoto in PATCH; vincolo DB non mappato | service, mappa vincoli |
 | `E_DATA_AL_MINORE_DAL` | 400, campo `valido_al` | `valido_al < valido_dal`, in POST e PATCH. Il service non lo anticipa (dal 2026-09-23) | guard comune `script.trgfn_guard_date_validita` |
-| `E_CONTO_BANCARIO` | 400, campo `conto_bancario_id` | il conto del registro non è attivo | `anagrafiche.trgfn_soggetti_ruoli_conti_bancari_guard` |
+| `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | il conto del registro è spento. Il controllo è **differito** alla chiusura della transazione (dal giro T8a, 2026-11-27; prima `E_CONTO_BANCARIO`, ritirato) | REQUIRE dell'automazione ATTIVO |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `conto_bancario_id` | il conto è **ritirato** (`obsoleto_dal` raggiunta alla data operativa): un legame nuovo non nasce. Il legame che c'era si modifica ancora. Nel contesto `parent_table` = `anagrafiche.conti_bancari` e `obsoleto_dal` | guard generico `dbops.trgfn_child_requires_non_obsolete_parent` |
 | `E_ANAG_DUPLICATO` | 409 | legame già presente per lo stesso ruolo/istanza/conto/uso; secondo predefinito per lo stesso uso (campo `predefinito`); conto di incasso già di un altro soggetto | mappa vincoli |
 | `E_ANAG_FK` | 400 | conto, ruolo o istanza inesistenti (campo `istanza_utility_id` sull'istanza) | mappa vincoli |
 | `E_ANAG_CONTO_NOT_FOUND` | 404 | `conto_bancario_id` non esiste nel registro | service |
@@ -244,7 +247,8 @@ come `NON_TROVATO` dal 2026-10-07: fino ad allora il traduttore li trattava come
 codici sconosciuti e rispondeva **400** «Errore di validazione.» (E-1 di
 [analisi-be-difetti-emersi-verifica-doc-api-core.md](../../../dev/work-done/2026/analisi-be-difetti-emersi-verifica-doc-api-core.md)).
 
-Conti del soggetto e lookup IBAN/filiali:
+Conti del soggetto, lookup IBAN/filiali e ritiro del conto
+(`conto_obsoleto_dal`, `conto_ritirato`):
 [api_conti_bancari_soggetto.md](api_conti_bancari_soggetto.md).
 
 ---

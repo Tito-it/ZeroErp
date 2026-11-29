@@ -32,7 +32,6 @@ from apps.anagrafiche.api.views_invito_portale import (
     FornitoriStatoAccessiView,
 )
 from apps.anagrafiche.api.views_emittenti_fiscali import (
-    EmittentiFiscaliBillingAccountDetailView,
     EmittentiFiscaliBillingAccountSummaryView,
     EmittentiFiscaliBillingAccountView,
     EmittentiFiscaliDetailView,
@@ -96,6 +95,7 @@ from apps.anagrafiche.api.views_titoli_iva import (
 from apps.anagrafiche.api.views_conti_bancari import (
     BankBranchesLookupView,
     ContiBancariLookupView,
+    ContoBancarioDetailView,
     RuoloContiBancariDetailView,
     RuoloContiBancariView,
     SoggettoContiBancariDetailView,
@@ -163,7 +163,6 @@ urlpatterns = [
     # Sub-resource: mapping BA -> emittente
     path("emittenti-fiscali/<int:emittente_id>/billing-account/", EmittentiFiscaliBillingAccountView.as_view(), name="anagrafiche-emittenti-fiscali-ba-list"),
     path("emittenti-fiscali/<int:emittente_id>/billing-account/summary/", EmittentiFiscaliBillingAccountSummaryView.as_view(), name="anagrafiche-emittenti-fiscali-ba-summary"),
-    path("emittenti-fiscali/<int:emittente_id>/billing-account/<int:mapping_id>/", EmittentiFiscaliBillingAccountDetailView.as_view(), name="anagrafiche-emittenti-fiscali-ba-detail"),
     # Sub-resource: utilities per emittente
     path("emittenti-fiscali/<int:emittente_id>/utilities/", EmittentiFiscaliUtilitiesView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-list"),
     path("emittenti-fiscali/<int:emittente_id>/utilities/<int:record_id>/", EmittentiFiscaliUtilitiesDetailView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-detail"),
@@ -239,6 +238,8 @@ urlpatterns = [
     path("soggetti/<str:soggetto_id>/conti-bancari/<int:cb_id>/", SoggettoContiBancariDetailView.as_view(), name="anagrafiche-soggetti-conti-bancari-detail"),
     # Conti bancari — lookup
     path("conti-bancari/lookup/", ContiBancariLookupView.as_view(), name="anagrafiche-conti-bancari-lookup"),
+    # Conti bancari — il conto del registro (il ritiro)
+    path("conti-bancari/<int:conto_id>/", ContoBancarioDetailView.as_view(), name="anagrafiche-conti-bancari-detail"),
     path("bank-branches/lookup/", BankBranchesLookupView.as_view(), name="anagrafiche-bank-branches-lookup"),
     # Indirizzi dettaglio
     path("indirizzi/check-duplicato/", IndirizziCheckDuplicatoView.as_view(), name="anagrafiche-indirizzi-check-duplicato"),

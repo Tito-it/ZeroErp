@@ -5,7 +5,7 @@
 # Scopo: Test unitari del command `provision_utenti_sviluppo`
 #        (brief-be-utenti-di-sviluppo T-1): l'ambiente che lo ferma, quali
 #        password genera e quante volte chiama il verbo, il secondo fattore
-#        solo per chi lo deve avere, le righe per env.sh.
+#        solo per chi lo deve avere, le righe per .env.systemd (senza `export`).
 # Note: Repository, servizio e utenti mockati (SimpleTestCase: nessun accesso
 #       al DB). Il binding col DB vero lo prova
 #       `anagrafiche/tests/db/test_provisioning_sviluppo_db`.
@@ -97,7 +97,7 @@ class ProvisionUtentiSviluppoTests(SimpleTestCase):
         ]
         uscita = self._lancia()
         self.repo.provisiona.assert_called_once_with({})
-        self.assertIn("backend/env.sh resta com'e'", uscita)
+        self.assertIn("backend/.env.systemd resta com'e'", uscita)
 
     def test_password_solo_per_le_credenziali_create(self):
         self.repo.provisiona.return_value = [
@@ -108,7 +108,7 @@ class ProvisionUtentiSviluppoTests(SimpleTestCase):
         self.assertEqual(self.repo.provisiona.call_count, 2)
         hash_dati = self.repo.provisiona.call_args_list[1].args[0]
         self.assertEqual(set(hash_dati), {"dev.lettura"})
-        self.assertIn("export DEV_LETTURA_PASSWORD=", uscita)
+        self.assertIn("\nDEV_LETTURA_PASSWORD=", uscita)
         self.assertNotIn("DEV_EMITTENTE_PASSWORD", uscita)
 
     def test_nuove_password_per_tutte(self):
@@ -128,9 +128,11 @@ class ProvisionUtentiSviluppoTests(SimpleTestCase):
         ]
         uscita = self._lancia()
         self.assertEqual(self.servizio.configura_confermato.call_count, 1)
-        self.assertIn("export SMOKE_USER='dev.smoke'", uscita)
-        self.assertIn("export SMOKE_PASSWORD=", uscita)
-        self.assertIn("export SMOKE_TOTP_SECRET='SEGRETO'", uscita)
+        self.assertIn("\nSMOKE_USER='dev.smoke'", uscita)
+        self.assertIn("\nSMOKE_PASSWORD=", uscita)
+        self.assertIn("\nSMOKE_TOTP_SECRET='SEGRETO'", uscita)
+        # Il file d'ambiente e' uno solo, letto anche da systemd: niente `export`.
+        self.assertNotIn("export ", uscita)
         self.assertIn("AAAA-BBBB-CCCC-DDDD", uscita)
 
     def test_secondo_fattore_gia_attivo_non_stampa_la_chiave(self):

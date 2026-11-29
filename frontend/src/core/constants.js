@@ -137,7 +137,9 @@ export const BREAKPOINTS = {
 
 // Lunghezze campo standard
 export const FIELD_LENGTH = {
-  IBAN_MAX: 34,  // ISO 13616: max 34 caratteri alfanumerici
+  // ⛔ Niente IBAN: dal giro T8a (brief-db-revisione-anagrafiche, 2026-11-27)
+  //    la colonna e' `text` e il DB normalizza prima di giudicare, quindi un
+  //    IBAN scritto a gruppi supera i 34 caratteri ed e' giusto.
   // Sigla dell'emittente fiscale: specchio del CHECK DB
   // `chk_emittenti_fiscali_codice_forma` (`^[A-Z0-9]{2,10}$`, 2026-08-31).
   // ⚠️ I due numeri stanno QUI e non nel drawer perche' servono in tre punti —
@@ -212,6 +214,10 @@ export const CANALE_LOGIN = {
     // Il secondo passo del login (secondo fattore): sotto /token/, quindi
     // l'interceptor non prova a rinnovare la sessione su un suo 401.
     secondoFattorePath: '/admin/token/secondo-fattore/',
+    // Il passo della SCELTA della veste («per chi entri?», B5 di
+    // brief-db-accessi-area-clienti §5.5.8), quando sulla porta la persona ne
+    // ha più d'una. Sotto /token/ come il secondo passo, per la stessa ragione.
+    sceltaVestePath: '/admin/token/veste/',
     // La chiave d'ingresso della porta, cioè il campo del corpo del login
     // (L-4, D-9): il nome utente per l'operatore, l'email per portale e shop.
     campoIngresso: 'username',
@@ -222,6 +228,7 @@ export const CANALE_LOGIN = {
     tokenPath: '/portale/token/',
     refreshPath: '/portale/token/refresh/',
     secondoFattorePath: '/portale/token/secondo-fattore/',
+    sceltaVestePath: '/portale/token/veste/',
     campoIngresso: 'email',
     i18n: 'auth.canale.portale'
   },
@@ -230,6 +237,7 @@ export const CANALE_LOGIN = {
     tokenPath: '/shop/token/',
     refreshPath: '/shop/token/refresh/',
     secondoFattorePath: '/shop/token/secondo-fattore/',
+    sceltaVestePath: '/shop/token/veste/',
     campoIngresso: 'email',
     i18n: 'auth.canale.shop'
   }
@@ -252,8 +260,10 @@ export const STATO_SECONDO_FATTORE = {
 }
 
 // Lo stato di una VESTE d'accesso: i quattro di `script.fn_stato_veste` (A-7,
-// calcolati SOLO a DB) piu' NESSUNO, la veste che non esiste — lo dichiarano
-// la scheda accessi del soggetto e `vw_accessi_altri.stato_accesso`. ⭐ Il
+// calcolati SOLO a DB) piu' NESSUNO, la credenziale senza alcuna veste — lo
+// dichiara `vw_accessi_altri.stato_accesso`. La scheda accessi del soggetto non
+// lo usa piu' dal 2026-11-28 (D-M7): la veste che non c'e' e' l'elenco vuoto
+// dei referenti. ⭐ Il
 // vocabolario sta qui, non nelle chiavi della mappa dei colori (`STATO_VESTE_MAP`):
 // un filtro costruito dai colori perderebbe in silenzio uno stato senza colore.
 // Regola del 2 (ok Tid 2026-10-02): `PortaleAccessoPanel`, `WebAccessiBadge`,
@@ -526,6 +536,11 @@ export const MANAGE_ICONS = {
   SICUREZZA_ACCESSO: 'pi pi-key',
   // Il cambio della PROPRIA password (scheda utente della topbar).
   CAMBIO_PASSWORD: 'pi pi-user-edit',
+  // «Entra per un altro soggetto»: il cambio della veste della sessione
+  // (scheda utente della topbar, B5 di brief-db-accessi-area-clienti §5.5.8).
+  // ⛔ Non `pi-retweet`, che in PrimeIcons 7 non esiste (l'icona non si
+  // vedeva), ne' `pi-arrow-right-arrow-left`, che e' `SCAMBIA`.
+  ENTRA_PER_ALTRO_SOGGETTO: 'pi pi-arrow-up-right',
   // Il dialog «Informazioni» (licenza e sorgente, AGPL §13): link delle pagine
   // di accesso e voce del kebab utente. ⚠️ Ripete `STATUS_ICONS.INFO` di
   // proposito: e' lo stesso «c'e' qualcosa da sapere».

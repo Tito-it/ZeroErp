@@ -67,8 +67,8 @@ echo "source /home/tid/apps/ZeroErp/backend/bin/dev-guni-aliases.sh" >> ~/.bashr
 
 ⛔ **Non usare `systemctl edit` / `systemctl revert`** per questa cosa. Nella
 stessa cartella c'è `override.conf`, che porta
-`EnvironmentFile=…/backend/.env.systemd`: è da lì che il servizio prende parte
-delle variabili. `systemctl revert` cancella **tutti** i drop-in, quindi anche
+`EnvironmentFile=…/backend/.env.systemd`: è il file d'ambiente unico del
+backend, da cui il servizio prende le variabili. `systemctl revert` cancella **tutti** i drop-in, quindi anche
 quello.
 
 ⚠️ `--reload` è solo per lo sviluppo: in produzione non si usa.

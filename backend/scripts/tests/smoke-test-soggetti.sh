@@ -31,10 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/_smoke_auth.sh" "$@"
 # Indirizzo, tipo privato e soggetto nuovo: un BB, condiviso col contratto.
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_soggetto.sh"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 
 PASS=0
 FAIL=0
@@ -43,11 +40,8 @@ LAST_STATUS=""
 LAST_BODY=""
 
 TMPFILE=$(mktemp)
-trap "rm -f $TMPFILE" EXIT
+trap 'rm -f "$TMPFILE"' EXIT
 
-log_ok()   { ((PASS++)) || true; echo -e "  ${GREEN}OK${NC}  $1"; }
-log_fail() { ((FAIL++)) || true; echo -e "  ${RED}FAIL${NC} $1"; }
-log_info() { echo -e "  ${YELLOW}---${NC} $1"; }
 
 json_get() {
     local json="$1" expr="$2"
@@ -270,6 +264,7 @@ except: print('')
     # Solo tipi che la matrice del privato ammette
     # (config.tipi_soggetto_dettaglio_tipi_indirizzo): una sede non ce l'ha.
     for TIPO in FATT SPED; do
+        # shellcheck disable=SC2076  # voluto: cerca la parola esatta nell'elenco, non una regex
         if [[ ! " $TIPI_ESISTENTI " =~ " $TIPO " ]]; then
             do_curl POST "/api/v1/anagrafiche/soggetti/${SOGG_ID}/indirizzi/" \
                 "{\"tipo_indirizzo_codice_interno\": \"${TIPO}\", \"indirizzo_dettaglio_id\": ${IND_DET_ID}}"
@@ -368,6 +363,7 @@ echo ""
 echo "-- 15. Crea privato senza sesso --"
 if [[ -n "$IND_DET_ID" && "$IND_DET_ID" != "" ]]; then
     CF_SENZA=$(genera_cf_smoke "Senzasesso")
+    # shellcheck disable=SC2153  # SMOKE_TS la imposta _smoke_soggetto.sh (smoke_crea_soggetto)
     do_curl POST "/api/v1/anagrafiche/soggetti/" \
         "{
             \"tipo_soggetto_dettaglio_id\": ${TIPO_PRIVATO_ID},

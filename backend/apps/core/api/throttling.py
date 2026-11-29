@@ -123,6 +123,22 @@ class SecondoFattoreRateThrottle(_CustomRateAnonThrottle):
     rate = settings.API_SECONDO_FATTORE_THROTTLE_RATE   # default "5/5m"
 
 
+class SceltaVesteRateThrottle(_CustomRateAnonThrottle):
+    """Limita il passo della SCELTA DELLA VESTE del login per IP: 5 ogni 5
+    minuti (B5 di brief-db-accessi-area-clienti §5.5.8). Il ritmo viene dalle
+    impostazioni come per login e secondo passo (env
+    DJANGO_API_SCELTA_VESTE_THROTTLE_RATE): si alza solo in sviluppo.
+
+    Contatore proprio, per la stessa ragione del secondo passo: chi ha piu'
+    vesti fa un passo in piu', e un secchio condiviso col login (o col
+    codice) dimezzerebbe gli accessi possibili da un ufficio con un solo
+    indirizzo. Qui non c'e' niente da indovinare (la sfida e' firmata): il
+    limite tiene solo il ritmo.
+    """
+    scope = "login_scelta_veste"
+    rate = settings.API_SCELTA_VESTE_THROTTLE_RATE   # default "5/5m"
+
+
 class PasswordResetRateThrottle(_CustomRateAnonThrottle):
     """Limita le RICHIESTE del link di reset per IP: 3 ogni 15 minuti.
 

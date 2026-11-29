@@ -1,6 +1,6 @@
 # backend-dev — Django + Gunicorn + Nginx (LAN + Tailscale)
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi configura o mantiene la macchina `backend-dev`, e chi deve
 > replicarla su un'altra macchina.
@@ -85,9 +85,7 @@ di errore del BE: `useApiHandler` lo tratta come errore HTTP generico.
  ├─ manage.py
  ├─ manage-env.sh          # manage.py con l'env di .env.systemd
  ├─ manage-test.sh         # test Django con l'env di .env.systemd
- ├─ env.sh                 # env per-host (export), letto dai wrapper di bin/ — NON versionato
- ├─ .env.systemd           # env per-host (KEY=VALUE), letto da systemd — NON versionato
- ├─ .env                   # env per la shell interattiva — NON versionato
+ ├─ .env.systemd           # IL file d'ambiente per-host (KEY=VALUE) — NON versionato
  ├─ .env.example           # modello versionato: solo i nomi delle variabili
  ├─ .venv/
  ├─ apps/                  # un'app Django per dominio (api/, services/, repository, tests/)
@@ -96,6 +94,7 @@ di errore del BE: `useApiHandler` lo tratta come errore HTTP generico.
  │   ├─ systemd/           # template versionati degli unit (timer, worker)
  │   └─ sveglie.json       # cadenza e comando di ogni timer
  └─ bin/
+     ├─ carica-env.sh      # il caricamento di .env.systemd, coi suoi controlli
      ├─ start-gunicorn.sh  # ExecStart del servizio web
      ├─ run-command.sh     # ExecStart dei timer: un management command headless
      ├─ install-timers.sh  # installa gli unit da deploy/systemd
@@ -109,24 +108,45 @@ La struttura interna di un'app (`api/`, `services/`, `repository`, `tests/api/`,
 
 ## 🔐 Variabili d'ambiente
 
-### Chi legge quale file
+### Un file solo: `backend/.env.systemd`
 
-Gli stessi nomi vivono in **tre** file per-host, perché i tre consumatori leggono
-formati diversi:
+Le variabili d'ambiente del backend stanno in **un** file per-host,
+`backend/.env.systemd`, in formato `KEY=VALUE` senza `export`. Quel formato lo
+leggono tutti e due i lettori:
 
-| File | Formato | Chi lo legge |
-| --- | --- | --- |
-| `backend/.env.systemd` | `KEY=VALUE`, senza `export` | systemd, con `EnvironmentFile=`: il servizio `zeroerp-gunicorn` (drop-in `override.conf`) e tutti i timer/worker installati da `install-timers.sh`; inoltre `manage-env.sh` e `manage-test.sh` |
-| `backend/env.sh` | `export KEY=…` | `bin/start-gunicorn.sh` e `bin/run-command.sh`, con `source`, **dopo** che systemd ha già caricato `.env.systemd` |
-| `backend/.env` | `export KEY=…` | la shell interattiva e gli smoke: `set -a; source ./.env; set +a` |
+| Chi | Come |
+| --- | --- |
+| systemd: il servizio `zeroerp-gunicorn` (drop-in `override.conf`) e tutti i timer/worker installati da `install-timers.sh` | `EnvironmentFile=` |
+| `manage-env.sh`, `manage-test.sh`, `bin/start-gunicorn.sh`, `bin/run-command.sh`, `scripts/smoke-baseline.sh`, gli script delle chiavi di cifratura, mypy e la shell a mano | `source bin/carica-env.sh && carica_env_zeroerp "$PWD"` da `backend/` |
+| `scripts/testpgtap.sh` (ultimo ripiego dopo gli `internal.env`), `scripts/gen_seed_lista.py` | leggono `DB_*` dallo stesso file |
 
-⚠️ **Per il servizio web e per i timer, su una variabile presente in entrambi
-vince `env.sh`**: viene letto per ultimo e sovrascrive quello che systemd ha
-messo. Una modifica fatta solo in `.env.systemd` a una variabile che c'è anche
-in `env.sh` **non ha effetto**, senza nessun errore. Si cambia in tutti e due, o
-la si tiene in uno solo.
+Sotto systemd i wrapper rileggono il file che l'unità ha già caricato: stessi
+valori, nessuno «vince» sull'altro.
 
-Il modello versionato è **`backend/.env.example`**: si copia e si valorizza.
+⛔ **Il caricatore comune, `bin/carica-env.sh`, ferma tutto** (con il motivo e il
+numero di riga, mai il valore) se:
+
+* accanto c'è ancora `env.sh` o `.env`: sono i file **ritirati** il 2026-11-28
+  (vedi sotto). Si portano le loro variabili in `.env.systemd` e si rinominano
+  in `.env.ritirato-*`, nome che `.gitignore` e gitleaks coprono;
+* una riga comincia con `export`: systemd non la legge;
+* un valore contiene `$`, backtick o barra rovesciata: bash li interpreta,
+  systemd no, e servizio e shell vedrebbero due valori diversi. Le virgolette
+  (doppie o singole) attorno al valore vanno bene a tutti e due.
+
+Lo stesso controllo lo fa `install-timers.sh` prima di installare gli unit.
+
+> ⚠️ **Perché un file solo (2026-11-28).** Fino a quel giorno i file erano tre:
+> `env.sh` (le stesse variabili con `export`, letto dai wrapper **dopo** systemd,
+> quindi su una variabile presente in due vinceva lui, senza nessun avviso),
+> `.env.systemd` e `.env` (per gli strumenti del DB). Si erano già separati:
+> credenziali degli smoke solo nel primo, limiti di frequenza solo nel secondo,
+> `DJANGO_ALLOWED_HOSTS` vecchio nel terzo, e `AI_PROVIDER` diverso fra il
+> servizio (`anthropic`) e i test (`mock`). I test oggi hanno `AI_PROVIDER=mock`
+> dal runner, qualunque sia il file.
+
+Il modello versionato è **`backend/.env.example`**: si copia in `backend/.env.systemd`
+(`chmod 600`) e si valorizza.
 
 > ⛔ **I file veri non si committano**: contengono i segreti della macchina. Li
 > tiene fuori `.gitignore` e, se ci rientrassero, li ferma gitleaks al commit.
@@ -152,7 +172,7 @@ fanno, non i valori.
 | `DJANGO_ALLOWED_HOSTS` | | host ammessi, separati da virgola: IP **e** nome MagicDNS di Tailscale, perché Nginx passa a Django il nome che il browser ha usato |
 | `DJANGO_API_DOCS_ENABLED` | | Swagger/OpenAPI (`/api/docs/`, `/api/schema/`); segue `DEBUG` salvo scelta esplicita |
 | `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` | | dettaglio tecnico nell'envelope di errore: vedi [error-handling-api](../../backend/core/manual/error-handling-api.md). Solo sviluppo |
-| `DJANGO_API_STRONG_IDEMPOTENCY_ENABLED`, `DJANGO_API_RETRY_AFTER_SECONDS`, `DJANGO_API_SEARCH_THROTTLE_RATE`, `DJANGO_API_LOGIN_THROTTLE_RATE`, `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE`, `DJANGO_API_EXCEPTION_MIDDLEWARE_ENABLED`, `DJANGO_REQUEST_LOG_ENABLED` | | comportamento dell'API: idempotenza forte, `Retry-After`, freno sulle ricerche e sul login (default `5/5m`, il presidio di produzione: si alza solo in sviluppo, per gli smoke), middleware delle eccezioni, giornale delle richieste |
+| `DJANGO_API_STRONG_IDEMPOTENCY_ENABLED`, `DJANGO_API_RETRY_AFTER_SECONDS`, `DJANGO_API_SEARCH_THROTTLE_RATE`, `DJANGO_API_LOGIN_THROTTLE_RATE`, `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE`, `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, `DJANGO_API_EXCEPTION_MIDDLEWARE_ENABLED`, `DJANGO_REQUEST_LOG_ENABLED` | | comportamento dell'API: idempotenza forte, `Retry-After`, freno sulle ricerche, sul login, sul secondo passo e sulla scelta della veste (default `5/5m`, il presidio di produzione: si alza solo in sviluppo, per gli smoke), middleware delle eccezioni, giornale delle richieste |
 | `CACHE_BACKEND`, `REDIS_URL`, `PERMISSIONS_CACHE_TTL` | | cache: Redis di default, `CACHE_BACKEND=locmem` in CI/test |
 | `DOCUMENTI_STORAGE_ROOT` | | cartella dei documenti generati (default `backend/var/documenti`) |
 | `LOG_DIR` | | cartella dei log applicativi (default `backend/logs/`, file `app.log`) |
@@ -163,19 +183,19 @@ fanno, non i valori.
 Un esempio per `backend-dev` (i segreti restano segnaposto):
 
 ```bash
-# backend/env.sh — stesso elenco, senza `export`, in backend/.env.systemd
-export DJANGO_SECRET_KEY="<generata>"
-export DJANGO_FIELD_ENCRYPTION_KEYS="<generata>"
-export DJANGO_DEBUG=0
-export DJANGO_API_DOCS_ENABLED=1
-export DJANGO_ALLOWED_HOSTS="backend-dev,backend-dev.tailXXXX.ts.net,localhost,127.0.0.1,192.168.X.8,<ts-backend>"
-export DJANGO_TRUSTED_PROXY_COUNT=1
-export FRONTEND_URL="https://backend-dev.tailXXXX.ts.net"
-export DB_HOST=dbdev
-export DB_PORT=5432
-export DB_NAME="zeroerp"
-export DB_USER="zeroerp_app"
-export DB_PASSWORD="<password>"
+# backend/.env.systemd — KEY=VALUE, senza export
+DJANGO_SECRET_KEY="<generata>"
+DJANGO_FIELD_ENCRYPTION_KEYS="<generata>"
+DJANGO_DEBUG=0
+DJANGO_API_DOCS_ENABLED=1
+DJANGO_ALLOWED_HOSTS="backend-dev,backend-dev.tailXXXX.ts.net,localhost,127.0.0.1,192.168.X.8,<ts-backend>"
+DJANGO_TRUSTED_PROXY_COUNT=1
+FRONTEND_URL="https://backend-dev.tailXXXX.ts.net"
+DB_HOST=dbdev
+DB_PORT=5432
+DB_NAME="zeroerp"
+DB_USER="zeroerp_app"
+DB_PASSWORD="<password>"
 ```
 
 ---
@@ -184,8 +204,8 @@ export DB_PASSWORD="<password>"
 
 ### Wrapper di avvio
 
-`backend/bin/start-gunicorn.sh` (versionato): entra in `backend/`, fa `source`
-di `env.sh` e lancia Gunicorn. Bind, numero di worker, timeout e `--reload` si
+`backend/bin/start-gunicorn.sh` (versionato): entra in `backend/`, carica
+`.env.systemd` col caricatore comune (`bin/carica-env.sh`) e lancia Gunicorn. Bind, numero di worker, timeout e `--reload` si
 regolano con le variabili `ZEROERP_GUNICORN_*`, descritte in
 [Gunicorn in sviluppo](gunicorn-dev-autoreload.md). Il default è
 `127.0.0.1:8000`, 3 worker, timeout 60 s, niente reload.
@@ -463,8 +483,8 @@ for i in $(seq 1 15); do curl -sk -o /dev/null -w "%{http_code} " -X POST https:
 
 ### 2) `DisallowedHost` / 400
 
-* Aggiungere l'host a `DJANGO_ALLOWED_HOSTS` in **`env.sh` e `.env.systemd`**
-  (vince `env.sh`, vedi sopra), poi `sudo systemctl restart zeroerp-gunicorn`.
+* Aggiungere l'host a `DJANGO_ALLOWED_HOSTS` in `.env.systemd`, poi
+  `sudo systemctl restart zeroerp-gunicorn`.
 
 ### 3) Una modifica al codice Python non si vede
 
@@ -474,7 +494,14 @@ for i in $(seq 1 15); do curl -sk -o /dev/null -w "%{http_code} " -X POST https:
 ### 4) Una modifica a una variabile d'ambiente non si vede
 
 * Serve un `restart`, non un `HUP`.
-* La variabile è anche in `env.sh`, che vince su `.env.systemd`.
+
+### 4-bis) Il backend non parte: «… e' un file d'ambiente ritirato»
+
+* Accanto a `.env.systemd` c'è ancora `env.sh` o `.env` (ritirati il
+  2026-11-28). Portarne le variabili in `.env.systemd` e rinominarli in
+  `.env.ritirato-env.sh` / `.env.ritirato-env`: vedi «Un file solo» sopra. Lo
+  stesso messaggio, con il numero di riga, per una riga con `export` o con
+  `$`, backtick o barra rovesciata nel valore.
 
 ### 5) Il backend non parte: `ImproperlyConfigured: Missing env var: …`
 

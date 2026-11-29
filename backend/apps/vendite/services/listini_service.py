@@ -21,10 +21,10 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import validate_order_params
 from apps.core.services.payload_helpers import (
     MISSING as _MISSING,
-    MissingType as _MissingType,
     PayloadValidator,
     map_integrity_error,
 )
+from apps.core.services.utility_gestita import voci_utility_non_gestita
 from apps.vendite.db.listini_repository import (
     LISTINI_ORDER_COLUMNS,
     LISTINO_CREATE_COLUMNS,
@@ -147,7 +147,7 @@ def _extract_string(
     function_name: str,
     nullable: bool,
     message: str,
-) -> str | None | _MissingType:
+) -> str | None | _MISSING:
     return _V.extract_optional_string(
         payload,
         key,
@@ -165,7 +165,7 @@ def _extract_nullable_int(
     *,
     function_name: str,
     message: str,
-) -> int | None | _MissingType:
+) -> int | None | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -236,7 +236,7 @@ def _extract_required_int_if_present(
     *,
     function_name: str,
     message: str,
-) -> int | _MissingType:
+) -> int | _MISSING:
     if key not in payload:
         return _MISSING
     return _require_positive_int(
@@ -254,7 +254,7 @@ def _extract_present_bool(
     *,
     function_name: str,
     message: str,
-) -> bool | _MissingType:
+) -> bool | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -277,7 +277,7 @@ def _extract_meta(
     *,
     function_name: str,
     message: str,
-) -> dict[str, Any] | None | _MissingType:
+) -> dict[str, Any] | None | _MISSING:
     if "meta" not in payload:
         return _MISSING
     value = payload.get("meta")
@@ -303,7 +303,7 @@ def _extract_payload_date(
     function_name: str,
     nullable: bool,
     message: str,
-) -> date | None | _MissingType:
+) -> date | None | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -342,7 +342,7 @@ def _extract_payload_uuid(
     *,
     function_name: str,
     message: str,
-) -> str | _MissingType:
+) -> str | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -373,7 +373,7 @@ def _extract_enum_string(
     allowed_values: frozenset[str],
     nullable: bool,
     message: str,
-) -> str | None | _MissingType:
+) -> str | None | _MISSING:
     value = _extract_string(
         payload,
         key,
@@ -514,6 +514,10 @@ def _translate_integrity_error(exc: IntegrityError, *, function_name: str, entit
                 E_VENDITE_FK,
                 "Utility non valida: utility_id non corrisponde a nessuna utility in config.utilities.",
             ),
+            # L'utility che l'azienda del listino non gestisce (D-BE-1, BB
+            # `utility_gestita`). La word boundary di `vincolo_violato` tiene
+            # distinti i due nomi: `fk_listini_utility` non matcha questo.
+            **voci_utility_non_gestita("fk_listini_utility_gestita"),
             # Nome generato da PostgreSQL (pattern <table>_<col>_fkey) dalla
             # migration 20260413-05 che usa ADD COLUMN ... REFERENCES senza
             # CONSTRAINT esplicito. Se la migration viene rinominata, aggiornare.
@@ -848,7 +852,7 @@ def _extract_riga_payload(
         nullable=False,
         message=message,
     )
-    if not isinstance(prezzo, _MissingType):
+    if prezzo is not _MISSING:
         assert prezzo is not None
         ErrorManager.require(
             prezzo >= Decimal("0"),
@@ -1287,7 +1291,7 @@ def fn_programma_chiusura_versione(
     valido_al = _extract_payload_date(
         payload, "valido_al", function_name=function_name, nullable=True, message=message,
     )
-    assert not isinstance(valido_al, _MissingType)  # la chiave c'e', vedi sopra
+    assert valido_al is not _MISSING  # la chiave c'e', vedi sopra
     repository = ListiniRepository()
     try:
         with transaction.atomic():
@@ -1542,7 +1546,7 @@ def fn_rettifica_controllata_riga(
     try:
         with transaction.atomic():
             esito = repository.rettifica_riga(
-                riga_id, nuovo_prezzo, None if isinstance(motivo, _MissingType) else motivo,
+                riga_id, nuovo_prezzo, None if motivo is _MISSING else motivo,
             )
     except IntegrityError as exc:
         _translate_integrity_error(exc, function_name=function_name, entity="riga")

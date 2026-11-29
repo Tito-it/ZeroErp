@@ -171,6 +171,7 @@ con cache modulo-level via `useGlobalLookup('anag.categorie_listini_tipi_variazi
 |---|---|---|
 | `fk_categ_cli_listini_categoria` | FK | `E_ANAG_FK` — "Categoria cliente inesistente." |
 | `fk_categ_cli_listini_utility` | FK | `E_ANAG_FK` — "Utility inesistente." |
+| `fk_categorie_clienti_listini_utility_gestita` | FK (differita) | `E_UTILITY_NON_GESTITA` — "L'azienda non gestisce questa utility.", campo `utility_id` (dal 2026-11-29) |
 | `fk_categ_cli_listini_emittente` | FK | `E_ANAG_FK` — "Emittente inesistente." |
 | `fk_categ_cli_listini_classe_utenza` | FK | `E_ANAG_FK` — "Classe utenza inesistente." |
 | `fk_categ_cli_listini_listino` | FK | `E_ANAG_FK` — "Listino inesistente." |

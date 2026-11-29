@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Vedi anche**
 >
@@ -10,6 +10,7 @@
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il collegamento che nasce col billing account
 > * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — la creazione con un'azienda chiesta
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — l'utente di chi agisce, letto senza ingoiarne il rifiuto
+> * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — l'azienda a cui nasce legato un billing account: la sede unica della scelta
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda di chi agisce
 > * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'azienda di un billing account, per chi agisce
 > * [script.fn_get_ba_emittente_sr_id_installazione](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id_installazione) — l'azienda di un billing account, per l'installazione
@@ -52,13 +53,25 @@ sbagliata. ⚠️ I controlli di albero e istanza giudicano il billing account q
 alla predefinita, prima della modifica: senza sessione un billing account con un'azienda chiesta diversa
 dalla predefinita, e un padre o un'istanza su quell'azienda, non passa.
 
+#### L'utility del collegamento
+
+Il collegamento porta l'utility del suo billing account (`utility_id`): la scrive
+`anagrafiche.trgfn_emittenti_fiscali_ba_set_utility` alla nascita, leggendola da proprietario
+(`anagrafiche.fn_utility_del_billing_account`, perché il billing account appena nato può non essere ancora nel
+perimetro di chi scrive), e una FK composta la lega al billing account; non si cambia. Con l'azienda forma la
+coppia che punta alla riga dell'azienda in `anagrafiche.emittenti_fiscali_utilities`: un billing account sta solo
+su un'utility che la sua azienda gestisce. La FK si giudica alla conferma, sull'azienda finale: la nascita sulla
+predefinita seguita dalla modifica verso l'azienda chiesta non si ferma a metà. La riga predefinita non ha
+billing account né utility.
+
 #### Di quale azienda è un billing account
 
 Del suo collegamento. Le due letture, `script.fn_get_ba_emittente_sr_id` (per chi agisce) e
 `script.fn_get_ba_emittente_sr_id_installazione` (per l'installazione), rispondono col collegamento, e con
 ogni billing account collegato danno sempre la stessa risposta. I loro livelli successivi (l'azienda di chi
 agisce, poi la predefinita, oppure soltanto la predefinita) riguardano solo l'istante della nascita, prima che
-il collegamento sia scritto, e ripetono la scelta del trigger di nascita. Rispondono anche a un id che non è un
+il collegamento sia scritto, e danno la scelta del trigger di nascita: quella di chi agisce la leggono, come il
+trigger, da `script.fn_get_ba_nuovo_emittente_sr_id`. Rispondono anche a un id che non è un
 billing account, e non sollevano: le chiamano le policy del billing account.
 
 `anagrafiche.fn_get_emittente_fiscale_id` e `anagrafiche.fn_get_emittente_fiscale_pk`, i risolutori per chi
@@ -93,7 +106,7 @@ I due rifiuti del collegamento e quello del billing account non hanno porte, nem
 nessuna scrittura legittima li attraversa. Il collegamento appartiene al suo billing account per sempre, e
 spostare un cliente vuol dire **modificare** l'azienda sul suo collegamento.
 
-Il cambio d'azienda passa da quattro cancelli, che giudicano solo il collegamento di un billing account che
+Il cambio d'azienda passa da cinque cancelli, che giudicano solo il collegamento di un billing account che
 nasce o cambia azienda:
 
 | Domanda | Controllo | Trigger |
@@ -102,6 +115,7 @@ nasce o cambia azienda:
 | L'albero padre/figli diventa misto? | `anagrafiche.fn_guard_albero_ba_emittente` | `anagrafiche.trgfn_efba_guard_albero_emittente`, dopo |
 | L'istanza finisce su due aziende? | `anagrafiche.fn_guard_istanza_ba_emittente` | `anagrafiche.trgfn_efba_guard_istanza_emittente`, dopo |
 | Un cliente manuale trova un doppione nella nuova azienda? | `anagrafiche.fn_guard_clienti_chiave_unica_di` | `anagrafiche.trgfn_efba_guard_clienti_chiave`, alla conferma |
+| La nuova azienda gestisce l'utility del billing account? | la FK `fk_emittenti_fiscali_ba_utility_gestita` verso `anagrafiche.emittenti_fiscali_utilities` | nessun trigger: la FK, alla conferma |
 
 Albero e istanza si giudicano anche dal lato del billing account, quando prende un padre o nasce su
 un'istanza (`anagrafiche.trgfn_billing_account_guard_albero_emittente`,

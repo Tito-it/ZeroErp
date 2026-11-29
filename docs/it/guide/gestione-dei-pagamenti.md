@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali, operatori dell'area incassi
 >
@@ -290,6 +290,11 @@ Da un punto di vista tecnico:
 che il conto agganciato sia registrato **per gli incassi** e non per altro (i
 pagamenti, i rimborsi). Non e' una formalita': e' su quel legame che poggia il
 riconoscimento di chi sono i soldi in arrivo.
+
+**Il conto ritirato non prende canali nuovi:** `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato`
+rifiuta un canale nuovo, o lo spostamento di un canale, su un legame il cui conto è ritirato
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). La stessa regola vale per un mandato SEPA nuovo. I canali e i mandati che
+esistono si modificano. Vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari).
 
 > 📮 **Conseguenza pratica**: finche' le due aziende non hanno un conto «di
 > incasso» censito in anagrafica, **nessun canale e' configurabile**. E' voluto:
@@ -997,6 +1002,12 @@ Lo stesso conto «di incasso» non puo' piu' essere registrato su due soggetti
 diversi — il sistema lo rifiuta. Finche' quel legame serviva solo a stampare un
 IBAN in fattura l'ambiguita' era un fastidio; appoggiandoci il riconoscimento del
 denaro, sarebbe diventata un varco che **non produce nessun errore visibile**.
+
+⭐ **E il legame non si sposta sotto il canale.** Il conto, l'uso e il possessore del
+legame d'incasso non si modificano, e l'IBAN del conto nemmeno: un canale nato su
+un legame `INCASSO` resta su un legame `INCASSO`, dello stesso ruolo e sullo stesso
+IBAN. Un conto sbagliato si corregge chiudendo il legame e aprendone uno nuovo
+(vedi [Gestione Conti Bancari](/guide/gestione-conti-bancari)).
 
 ### Che cosa si vede, in concreto
 

@@ -49,7 +49,6 @@ from apps.core.services.parameter_service import ParameterService
 from apps.core.services.testata_guard import o_not_found, pagina_dopo_testata
 from apps.core.services.payload_helpers import (
     MISSING as _MISSING,
-    MissingType as _MissingType,
     PayloadValidator,
     map_integrity_error,
 )
@@ -123,7 +122,7 @@ _COMPONENTE_CREATE_ALLOWED_KEYS: frozenset[str] = COMPONENTE_WRITE_COLUMNS
 # o e' None. Centralizza la regola Fase 4 (BE-only) per i 3 service create
 # (componente, uom_operativa, conversione): il DDL DB non ha
 # un `DEFAULT` (DB declined), il fallback vive qui — nel giorno dell'azienda.
-# Restituisce sempre un `date | _MissingType` coerente per il chiamante.
+# Restituisce sempre un `date | _MISSING` coerente per il chiamante.
 def _apply_valido_dal_default(valido_dal, *, for_create: bool):
     if for_create and (valido_dal is _MISSING or valido_dal is None):
         return oggi_aziendale()
@@ -214,7 +213,7 @@ def _extract_string(
     function_name: str,
     nullable: bool,
     message: str = "Payload articolo non valido.",
-) -> str | None | _MissingType:
+) -> str | None | _MISSING:
     return _V.extract_optional_string(
         payload,
         key,
@@ -232,7 +231,7 @@ def _extract_nullable_int(
     *,
     function_name: str,
     message: str = "Payload articolo non valido.",
-) -> int | None | _MissingType:
+) -> int | None | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -277,7 +276,7 @@ def _extract_fk_not_null(
     *,
     detail: str,
     function_name: str,
-) -> int | _MissingType:
+) -> int | _MISSING:
     value = _extract_nullable_int(payload, key, function_name=function_name)
     if value is _MISSING:
         return _MISSING
@@ -301,7 +300,7 @@ def _extract_present_bool(
     *,
     function_name: str,
     message: str = "Payload articolo non valido.",
-) -> bool | _MissingType:
+) -> bool | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -324,7 +323,7 @@ def _extract_meta(
     *,
     function_name: str,
     message: str = "Payload articolo non valido.",
-) -> dict[str, Any] | None | _MissingType:
+) -> dict[str, Any] | None | _MISSING:
     if "meta" not in payload:
         return _MISSING
     value = payload.get("meta")
@@ -350,7 +349,7 @@ def _extract_payload_date(
     function_name: str,
     nullable: bool,
     message: str = "Payload catalogo non valido.",
-) -> date | None | _MissingType:
+) -> date | None | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -408,7 +407,7 @@ def _extract_payload_uuid(
     function_name: str,
     nullable: bool,
     message: str = "Payload catalogo non valido.",
-) -> UUID | None | _MissingType:
+) -> UUID | None | _MISSING:
     if key not in payload:
         return _MISSING
     value = payload.get(key)
@@ -721,7 +720,7 @@ def _extract_uom_operativa_payload(
         function_name=function_name,
         message=payload_message,
     )
-    if not isinstance(max_decimals, _MissingType):
+    if max_decimals is not _MISSING:
         ErrorManager.require(
             max_decimals is None or 0 <= max_decimals <= 6,
             code="E_CATALOGO_VALIDATION",

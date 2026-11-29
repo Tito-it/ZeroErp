@@ -250,9 +250,6 @@ async function handleSave() {
             <template #cell-emittente_attivo="{ data }">
               <AttivoTag :active="data.emittente_attivo" />
             </template>
-            <template #cell-override_attivo="{ data }">
-              <AttivoTag :active="data.override_attivo" />
-            </template>
           </DrawerTabLista>
         </TabPanel>
       </TabPanels>

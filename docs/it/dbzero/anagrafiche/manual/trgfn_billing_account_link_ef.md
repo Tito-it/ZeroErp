@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_billing_account_link_ef`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,6 +11,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — la regola dell'azienda, che il trigger legge
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — l'utente della richiesta, letto da una sede sola
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda di chi agisce
 > * [anagrafiche.trgfn_billing_account_guard_admin_globale](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) — il guard che, prima, esige un'azienda su cui scrivere
@@ -31,7 +32,9 @@ non nasce.
 
 ### ⭐ Un billing account nasce già della sua azienda
 
-Il trigger scatta dopo l'inserimento, in fascia `z90`, e sceglie l'azienda così:
+Il trigger scatta dopo l'inserimento, in fascia `z90`. L'azienda la sceglie
+[`script.fn_get_ba_nuovo_emittente_sr_id`](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id), la stessa regola
+che legge la risoluzione dell'azienda di un billing account non ancora collegato:
 
 1. **chi agisce**: l'azienda dell'utente di sessione (`script.fn_resolve_emittente_for_user`), cioè l'azienda
    di lavoro scelta in sessione, se è nel perimetro dell'utente, altrimenti quella a cui l'utente appartiene;
@@ -110,6 +113,8 @@ Dopo, il cliente resta all'azienda dei suoi documenti.
 * 2026-11-26 — senza sessione collega alla predefinita (prima non collegava, e il billing account seguiva la
   predefinita quando si spostava); senza nessuna azienda rifiuta la nascita; l'utente illeggibile non è più
   ingoiato.
+* 2026-11-28 — la scelta dell'azienda passa a `script.fn_get_ba_nuovo_emittente_sr_id`, sede unica della regola;
+  comportamento invariato.
 
 ---
 

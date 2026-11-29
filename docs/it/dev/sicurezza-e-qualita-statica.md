@@ -1,6 +1,6 @@
 # Sicurezza e qualità statica — strumenti, presidi, configurazione
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 28 novembre 2026
 >
 > **Destinatari**: chi sviluppa su backend, frontend o DB, e chi mette in piedi una macchina.
 > La versione descrittiva, per tutti, è la guida [Sicurezza di ZeroErp](../guide/sicurezza.md).
@@ -56,7 +56,8 @@ al primo aggiornamento.
 | **header licenza, chiavi i18n, classi morte** | file nuovi, locales, CSS | ✅ hook locali | ✅ via pre-commit | `pre-commit run <id>` |
 | **guardrail SQL/Liquibase** | changeSet e definizioni live | — | ✅ `ci-validate`, un passo per guardrail | `python scripts/guardrail_*.py` |
 | **plpgsql_check, postura dei ruoli, pgTAP** | funzioni, GRANT e proprietà, RLS | — | ✅ `ci-validate` | `scripts/testpgtap.sh` |
-| **shellcheck, `systemd-analyze`** | script bash, unit dei worker | — | ✅ `ci-validate` | — |
+| **shellcheck** | script bash: tutti gli `.sh` a cricchetto, `backend/bin/` a zero | — | ✅ `ci-validate` (`validate-deploy`) | vedi sotto |
+| **`systemd-analyze`** | unit dei worker | — | ✅ `ci-validate` | — |
 | **test Django di sicurezza** | permessi, superficie, perimetro | — | ✅ `ci-validate` | `python manage.py test` |
 
 Installazione degli hook sulla propria macchina (una volta):
@@ -184,6 +185,9 @@ rosso vuol dire «l'hai introdotto tu».
   ambiente Django non caricato o incompleto: le settings rifiutano l'avvio se manca una variabile
   obbligatoria, e mypy esce con un `INTERNAL ERROR`).
 * ⚠️ Limite: due rilievi identici nello stesso file sono una chiave col conteggio 2.
+* Il registro, il confronto e le opzioni sono del BB `scripts/registro_a_cricchetto.py`, lo
+  stesso del cancello di [shellcheck](#shellcheck-gli-script-bash): `check_mypy_baseline.py`
+  porta solo come si lancia mypy e come se ne legge l'uscita.
 
 Come si sana una voce, se un `--rigenera` ne riporta: si corregge il codice (se è un difetto) o la firma (se l'annotazione era
 sbagliata), poi `--aggiorna` toglie la voce. ⛔ `--rigenera` riscrive il registro da zero, quindi
@@ -192,11 +196,11 @@ lo mostra.
 
 ### Comandi
 
-Dalla cartella `backend/`, con la venv del backend e l'ambiente della shell caricato (`env.sh`,
+Dalla cartella `backend/`, con la venv del backend e l'ambiente caricato (`.env.systemd`,
 sezione [I file](#i-file)):
 
 ```bash
-set -a && . ./env.sh && set +a
+source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 .venv/bin/python ../scripts/check_mypy_baseline.py              # il cancello, come in CI
 .venv/bin/python ../scripts/check_mypy_baseline.py --aggiorna   # toglie le voci sanate
 .venv/bin/mypy apps/vendite/services/commesse_service.py        # i rilievi di un file, a mano
@@ -204,6 +208,67 @@ set -a && . ./env.sh && set +a
 
 Le dipendenze si aggiornano con `backend/scripts/update-venv.sh`, che compila e sincronizza
 **entrambi** i lock: un `piptools sync` del solo `requirements.txt` disinstallerebbe mypy.
+
+---
+
+## shellcheck — gli script bash
+
+**File**: `.shellcheckrc` (le regole spente, col perché), `scripts/shellcheck.baseline.json` (il
+registro), `scripts/check_shellcheck_baseline.py` (il cancello), `scripts/shellcheck-versione.env`
+(la versione, con lo SHA-256 dell'archivio ufficiale), `scripts/installa-shellcheck.sh` (la
+installa in `tools/shellcheck/`, fuori da git). Acceso il 2026-11-28.
+
+### Perché
+
+Bash non ha un compilatore: `bash -n` controlla solo la sintassi, e uno script sintatticamente
+giusto parte e gira anche quando fa una cosa diversa da quella che sembra (una variabile senza
+virgolette, un `cd` fallito che nessuno ferma, un `trap` valutato subito). Negli smoke e negli
+strumenti del DB sono i difetti che non danno errore: un controllo che passa perché non ha
+guardato. shellcheck li legge dal sorgente.
+
+### Le scelte
+
+| Voce | Scelta | Perché |
+| --- | --- | --- |
+| Perimetro | tutti gli `.sh` versionati (`git ls-files`) | gli script stanno in `scripts/`, `backend/bin/`, `backend/scripts/`, `frontend/scripts/`. Una libreria inclusa con `source` dichiara `# shellcheck shell=bash` in prima riga |
+| `backend/bin/` | a **zero**, in un passo suo | sono gli script che avviano servizio e timer |
+| Versione | **una**, in `scripts/shellcheck-versione.env` | versioni diverse danno rilievi diversi: il cancello è rosso (uscita 2) se lo shellcheck in uso è un altro |
+| SC2015 | spento, **con presidio** | `[[ cond ]] && log_ok … \|\| log_fail …` è la forma degli smoke, ed è corretta perché `log_ok` (e `ok`) finiscono con `echo`. Il cancello controlla quella garanzia: una `log_ok` che finisse con `((PASS++))` ritornerebbe 1 al primo successo, e ogni verifica riuscita conterebbe anche come fallita. Il presidio non va a cricchetto, e legge la definizione su una riga |
+| Funzioni di log degli smoke | **una** sede, `backend/scripts/tests/_smoke_log.sh` | erano copiate in 35 smoke (regola del 2, 2026-11-28). Il cancello è rosso su una `log_ok`/`log_fail`/`log_skip`/`log_warn`/`log_info` definita fuori dalla libreria: uno smoke nuovo la include |
+| SC1091 | spento | il cancello gira senza `-x`, e i `source` hanno percorsi calcolati a runtime: è un avviso sulla vista di shellcheck, non sullo script |
+
+### Il registro
+
+Nato il 2026-11-28 con **97 rilievi in 48 file**; lo stesso giorno sceso a **31**, che sono
+**solo debito vero**: variabili assegnate e mai lette, due `json_get` mai chiamate, righe di stile
+(backtick, `sed` al posto di `${var//…}`), due virgolette mancanti, due `local x=$(…)`. Si
+sanano quando si tocca il file per altro, e `--aggiorna` toglie la voce.
+
+⭐ **Un falso positivo non sta nel registro: si annota sulla riga**, con il motivo, così chi legge
+il registro trova solo cose da fare e non deve rifare l'analisi:
+`# shellcheck disable=SC2034  # la legge lo smoke che include questa libreria`. La dichiarazione
+vale per il **solo comando che segue**: due assegnazioni separate da `;` vanno su due righe, e
+dentro una stringa su più righe non vale (va prima del comando). Il caso tipico: le variabili che
+le librerie `_smoke_*.sh` impostano per lo smoke, e una funzione chiamata solo dal `trap`. Un
+`trap` si scrive con gli apici singoli (`trap 'rm -f "$TMPFILE"' EXIT`): il nome si legge
+all'uscita, ed è fra virgolette.
+
+Le regole del cricchetto sono quelle di mypy (sopra): rosso su un rilievo nuovo, su una voce sanata
+e non tolta, su un'uscita illeggibile; la chiave è per nome (`[SCnnnn] messaggio`), mai per riga.
+Lo stesso BB,
+`scripts/registro_a_cricchetto.py`, con i suoi test (`scripts/test_cancelli_a_cricchetto.py`).
+
+### Comandi
+
+Dalla radice del repo:
+
+```bash
+python3 scripts/check_shellcheck_baseline.py              # il cancello, come in CI
+python3 scripts/check_shellcheck_baseline.py --aggiorna   # toglie le voci sanate
+shellcheck backend/scripts/tests/smoke-test-core.sh       # i rilievi di un file, a mano
+SHELLCHECK="$(scripts/installa-shellcheck.sh)" python3 scripts/check_shellcheck_baseline.py
+                                                          # se quello di sistema e' di un'altra versione
+```
 
 ---
 
@@ -327,7 +392,7 @@ La **CSP** invece sta in Nginx, perché la pagina HTML non la serve Django:
 A mano, con l'ambiente della shell caricato:
 
 ```bash
-cd backend && set -a && . ./env.sh && set +a
+cd backend && source bin/carica-env.sh && carica_env_zeroerp "$PWD"
 python manage.py check --deploy
 ```
 
@@ -414,8 +479,8 @@ carattere speciale), in `AUTH_PASSWORD_VALIDATORS`.
 | File | Tracciato | Contiene |
 | --- | --- | --- |
 | `backend/.env.example` | ✅ | il **modello**: nomi delle variabili e segnaposto |
-| `backend/env.sh` | ⛔ mai | l'ambiente della shell (`set -a && . ./env.sh && set +a`): mypy e `manage.py` a mano |
-| `backend/.env.systemd` | ⛔ mai | lo stesso, per il servizio e i timer (senza `export`); lo leggono anche `manage-env.sh` e `manage-test.sh` |
+| `backend/.env.systemd` | ⛔ mai | **il** file d'ambiente (`KEY=VALUE`, senza `export`): il servizio e i timer (systemd), `manage-env.sh`, `manage-test.sh`, i wrapper di `bin/`, gli smoke, mypy e `manage.py` a mano (`source bin/carica-env.sh && carica_env_zeroerp "$PWD"`) |
+| `backend/env.sh`, `backend/.env` | ⛔ mai | **ritirati** il 2026-11-28: il caricatore comune si ferma se li trova. Restano in `.gitignore` e nel perimetro di gitleaks, perché una copia vecchia non rientri nel repo |
 | `db/internal.env`, `internal*.env` | ⛔ mai | credenziali DB per pgTAP e strumenti |
 | `git.env` | ✅ | solo segnaposto e la lista degli schemi per la doc |
 
@@ -449,9 +514,9 @@ si ruoterebbe mai.
   (`config.auth_totp_device`) è `script.fn_totp_ricifra_segreto`, che sostituisce il segreto
   solo se è ancora quello letto.
 
-Le chiavi si gestiscono con due script in `backend/scripts/`, che tengono allineati i due file
-d'ambiente (`env.sh` e `.env.systemd`), non stampano mai una chiave e salvano una copia dei due
-file in `backend/var/backup-env/` prima di scriverli.
+Le chiavi si gestiscono con due script in `backend/scripts/`, che scrivono nel file d'ambiente
+(`.env.systemd`), non stampano mai una chiave e ne salvano una copia in `backend/var/backup-env/`
+prima di scriverlo.
 
 ⚠️ **I comandi qui sotto si lanciano dalla radice del repo** (`~/apps/ZeroErp`). Da dentro
 `backend/` il percorso perde il `backend/` iniziale: `scripts/chiave-cifratura-aggiungi.sh`.
@@ -473,7 +538,7 @@ Rotazione delle chiavi di cifratura:
    chiave apra tutto, poi toglie le altre;
 4. `sudo systemctl restart zeroerp-gunicorn` (i timer rileggono `.env.systemd` a ogni giro).
 
-`backend/.env.systemd` e `backend/env.sh` contengono le chiavi: permessi **600**
+`backend/.env.systemd` contiene le chiavi: permessi **600**
 (`chmod 600`); lo script lo segnala se non lo sono.
 
 ⭐ **Migrazione una-tantum** dei dati cifrati prima del 2026-09-28, su ogni macchina con dati:

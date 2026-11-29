@@ -70,14 +70,15 @@ BIGINT_MAX = 9_223_372_036_854_775_807
 # Sentinel per distinguere "chiave assente" (non aggiornare) da "valore None
 # esplicito" (reset) nei PATCH parziali. Oggetto unico modulo-level: i chiamanti
 # fanno `is MISSING`, quindi va condiviso (no istanze per-modulo divergenti).
-class MissingType:
-    __slots__ = ()
-
-    def __repr__(self) -> str:  # pragma: no cover
-        return "<MISSING>"
-
-
-MISSING = MissingType()
+# ⭐ Dal 2026-11-29 e' il builtin `sentinel` della 3.15 (PEP 661), che e' anche
+#    il suo TIPO: si scrive `-> str | None | MISSING` e si restringe con
+#    `if x is MISSING`, senza una classe a parte.
+# ⛔ Fino ad allora era un'istanza di una classe scritta a mano (`MissingType`),
+#    e `copy`, `deepcopy` e `pickle` ne facevano un oggetto NUOVO: dopo una copia
+#    `is MISSING` era falso e la chiave assente diventava un valore, senza un
+#    errore. Il builtin conserva l'identita' (presidio in test_payload_helpers).
+#    La regola vale per ogni segnaposto: test_segnaposto_dal_builtin.
+MISSING = sentinel("MISSING")
 
 # Il tipo della voce letta da `PayloadValidator.voci`.
 _T = TypeVar("_T")
@@ -968,7 +969,7 @@ class PayloadValidator:
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
-    ) -> Decimal | None | MissingType:
+    ) -> Decimal | None | MISSING:
         if key not in payload:
             return MISSING
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
@@ -1134,7 +1135,7 @@ class PayloadValidator:
         nota: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
-    ) -> str | None | MissingType:
+    ) -> str | None | MISSING:
         if key not in payload:
             return MISSING
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
@@ -1246,7 +1247,7 @@ class PayloadValidator:
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
-    ) -> str | None | MissingType:
+    ) -> str | None | MISSING:
         if key not in payload:
             return MISSING
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
@@ -1412,7 +1413,7 @@ class PayloadValidator:
         campi: dict[str, Any] = {}
         for chiave, (nullable, max_len) in testi.items():
             valore = self.extract_optional_string(payload, chiave, nullable=nullable, max_len=max_len, **em)
-            if isinstance(valore, MissingType):
+            if valore is MISSING:
                 continue
             campi[chiave] = valore.upper() if valore and chiave in maiuscoli else valore
         for chiave, nullable in interi.items():

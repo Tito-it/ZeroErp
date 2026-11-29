@@ -19,7 +19,7 @@
 #   L'operatore e' `dev.emittente`, l'operatore ristretto del provisioning di
 #   sviluppo (solo l'emittente di prova A in whitelist, senza secondo fattore;
 #   brief-be-utenti-di-sviluppo §4.1, run-book §11). La password e'
-#   DEV_EMITTENTE_PASSWORD di `env.sh`, che il runner carica: lo smoke non
+#   DEV_EMITTENTE_PASSWORD di `backend/.env.systemd`, che il runner carica: lo smoke non
 #   gira piu' con SMOKE_USER, che e' `dev.smoke`, senza whitelist (fino al
 #   2026-10-22 il runner lo lanciava cosi', e finiva sempre «non conclusivo»).
 #
@@ -46,15 +46,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/_smoke_auth.sh" "$@"
 USERNAME="${SMOKE_RLS_USER:-dev.emittente}"
 PASSWORD="${SMOKE_RLS_PASSWORD:-${DEV_EMITTENTE_PASSWORD:-}}"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 PASS=0; FAIL=0; WARN=0
 
 TMPFILE=$(mktemp); trap 'rm -f "$TMPFILE"' EXIT
 
-log_ok()   { PASS=$((PASS+1)); echo -e "  ${GREEN}OK${NC}    $1"; }
-log_fail() { FAIL=$((FAIL+1)); echo -e "  ${RED}FAIL${NC}  $1"; }
-log_warn() { WARN=$((WARN+1)); echo -e "  ${YELLOW}WARN${NC}  $1"; }
-log_info() { echo -e "  ${BLUE}info${NC}  $1"; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
@@ -102,7 +98,7 @@ echo " Base URL: $BASE_URL   User: ${USERNAME:-<da impostare>}"
 echo "============================================================"
 
 if [[ -z "$PASSWORD" ]]; then
-    echo -e "${RED}ERRORE: password di '$USERNAME' mancante (DEV_EMITTENTE_PASSWORD in env.sh: run-book §11).${NC}"
+    echo -e "${RED}ERRORE: password di '$USERNAME' mancante (DEV_EMITTENTE_PASSWORD in backend/.env.systemd: run-book §11).${NC}"
     exit 2
 fi
 
@@ -218,7 +214,7 @@ PARSED=$(parse_lista < "$TMPFILE")
 FIRST_ID=$(echo "$PARSED" | sed -n 's/^FIRST_ID=//p')
 EMITTENTI=$(echo "$PARSED" | sed -n 's/^EF=//p')
 N_TOT=$(echo "$EMITTENTI" | grep -cE '[0-9]' || true)
-N_FUORI=$(echo "$EMITTENTI" | grep -vxE "[[:space:]]*$OP_EF[[:space:]]*" | grep -cE '[0-9]' || true)
+N_FUORI=$(echo "$EMITTENTI" | grep -vxE "[[:space:]]*${OP_EF}[[:space:]]*" | grep -cE '[0-9]' || true)
 
 if [[ "$N_TOT" -eq 0 ]]; then
     log_warn "lista vuota o senza campo emittente_fiscale_id. Diagnosi: (a) operatore senza contratti in scope; (b) GUC non propagati (R-GUC) → 0 righe; (c) la lista non espone emittente_fiscale_id."

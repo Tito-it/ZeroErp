@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.conti_bancari`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,14 +17,19 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.trgfn_conti_bancari_normalize](/dbzero/anagrafiche/funzioni/trgfn_conti_bancari_normalize) — IBAN e BIC normalizzati, il paese dall'IBAN
+> * [anagrafiche.trgfn_conti_bancari_normalize](/dbzero/anagrafiche/funzioni/trgfn_conti_bancari_normalize) — IBAN e BIC normalizzati, il paese sempre dall'IBAN
+> * [anagrafiche.trgfn_conti_bancari_guard_iban_filiale](/dbzero/anagrafiche/funzioni/trgfn_conti_bancari_guard_iban_filiale) — l'IBAN porta banca e filiale della sua filiale
 > * [script.fn_get_conto_bancario_predefinito](/dbzero/script/funzioni/fn_get_conto_bancario_predefinito) — il conto da usare per un ruolo, un uso e un'istanza
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto legato non si spegne
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — un conto attivo sta su una filiale attiva
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un legame nuovo non nasce su un conto ritirato
+> * [anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato) — né un mandato o un canale d'incasso nuovi
+> * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — «ritirato alla data operativa»
 >
 > Guide:
 >
 > * [Gestione dei conti bancari](/guide/gestione-conti-bancari) — il modello intero, dalla registrazione alla scelta del conto
+> * [Mandare in pensione una voce](/guide/uso-di-obsoleto) — la ricetta di `obsoleto_dal`
 
 ---
 
@@ -49,18 +54,27 @@ stesso IBAN, se lo usano due soggetti per pagare, è una riga sola con due legam
 
 ---
 
-### L'IBAN è unico e normalizzato
+### L'IBAN è unico, normalizzato, e non cambia
 
-Prima di ogni scrittura `anagrafiche.trgfn_conti_bancari_normalize` toglie gli spazi e porta in maiuscolo IBAN e
-BIC, e ricava il paese dalle prime due lettere dell'IBAN quando chi scrive non lo passa. Poi i vincoli giudicano il
-valore normalizzato:
+Prima di ogni altro controllo (fase `a01`) `anagrafiche.trgfn_conti_bancari_normalize` porta IBAN e BIC nella forma
+di confronto di `script.fn_normalizza_codice_bancario`: senza spazi, trattini o altri separatori, in maiuscolo, il
+vuoto `NULL`. Il paese è sempre le prime due lettere dell'IBAN: un paese diverso mandato da chi scrive si
+sovrascrive. Poi i vincoli giudicano il valore normalizzato:
 
 * l'IBAN è unico nel registro (`uq_conti_bancari_iban`), da 15 a 34 caratteri alfanumerici
   (`chk_conti_bancari_iban_fmt`);
 * il BIC, se c'è, ha 8 o 11 caratteri (`chk_conti_bancari_bic_fmt`);
-* il paese, se c'è, ha due lettere (`chk_conti_bancari_paese_fmt`).
+* il paese ha due lettere (`chk_conti_bancari_paese_fmt`).
 
-Il formato è tutto quello che si controlla: né la cifra di controllo dell'IBAN né l'esistenza del paese.
+L'IBAN non si modifica (`E_CONTO_BANCARIO_IBAN_IMMUTABILE`, lucchetto di colonna): un IBAN sbagliato è un altro
+conto. Il lucchetto confronta il valore già normalizzato, quindi riscrivere lo stesso IBAN con gli spazi passa.
+
+Dove l'IBAN porta il codice della banca e quello della filiale, sono quelli della filiale del conto
+(`E_CONTO_IBAN_FILIALE_INCOERENTE`, `anagrafiche.trgfn_conti_bancari_guard_iban_filiale`), alla nascita e quando
+cambia la filiale. Dove stanno lo dichiara lo stato dell'IBAN (`config.stati.iban_pos_*`, oggi Italia e San Marino);
+uno stato che non lo dichiara non si confronta.
+
+Non si controlla la cifra di controllo dell'IBAN, né che il paese esista.
 
 ---
 
@@ -68,15 +82,28 @@ Il formato è tutto quello che si controlla: né la cifra di controllo dell'IBAN
 
 `attivo` toglie il conto dall'uso senza cancellarlo. La regola corre in tre direzioni:
 
-* **Un conto legato non si spegne.** Basta che un legame col soggetto o col ruolo esista, di qualunque validità:
-  i legami non hanno un loro `attivo`, e lo spegnimento è rifiutato (`E_ATTIVO_BLOCK_CHILDREN_EXIST`) finché non
-  sono tolti.
-* **Un legame non si scrive su un conto spento** (`E_CONTO_BANCARIO`): lo dicono i guard dei due legami.
+* **Un conto legato non si spegne: si ritira.** Basta che un legame col soggetto o col ruolo esista, di qualunque
+  validità: i legami non hanno un loro `attivo`, e lo spegnimento è rifiutato con «si ritira con una data di
+  ritiro» (`E_ATTIVO_BLOCK_SI_RITIRA`), col campo su `obsoleto_dal`.
+* **Un legame vuole un conto attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`, l'automazione ATTIVO
+  sui due legami).
 * **Un conto attivo sta su una filiale attiva**: il controllo è al COMMIT, quando il conto nasce attivo, si
   riaccende o cambia filiale (`E_ATTIVO_PADRE_NON_ATTIVO`). Dal lato della filiale, una filiale con conti attivi
   non si spegne.
 
-La vista dei conti candidati e la funzione di scelta tengono solo i conti attivi.
+La vista dei conti candidati e la funzione di scelta tengono solo i conti attivi e non ritirati.
+
+### Il ritiro: `obsoleto_dal`
+
+Un conto che la banca ha chiuso si ritira con la data `obsoleto_dal`: vuota, il conto si usa; futura, è un ritiro
+programmato; raggiunta nel giorno operativo (`script.fn_e_obsoleto`), il conto è ritirato. `attivo` resta acceso.
+
+* **Niente di nuovo sul conto ritirato**: un legame nuovo col soggetto o col ruolo, e un mandato SEPA o un canale
+  d'incasso nuovi su un legame che c'era già, sono rifiutati (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Anche spostare
+  un canale su un legame del conto ritirato.
+* **La storia resta**: legami, mandati e canali che esistono non si chiudono e si modificano.
+* **Non si propone più**: la vista delle candidate non lo tiene, anche dal legame predefinito in corso.
+* **Si riapre** togliendo la data. Il ritiro lo scrive chi modifica il conto.
 
 La cancellazione di un conto legato è rifiutata dalle chiavi esterne dei legami. Ogni modifica e cancellazione
 lascia la versione precedente nello storico, quando `storicizza` è acceso.
@@ -85,22 +112,19 @@ lascia la versione precedente nello storico, quando `storicizza` è acceso.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il paese non segue l'IBAN.** Si ricava solo quando manca: cambiato l'IBAN, il paese resta quello di prima, e un
-  paese passato da chi scrive non è confrontato con le prime due lettere dell'IBAN.
-* **«Il conto è attivo» sta in due sedi.** Il legame su un conto spento lo rifiuta il suo guard, prima della
-  scrittura; il controllo differito montato sugli stessi legami dice la stessa cosa al COMMIT, e così non parla
-  mai per primo.
-* **L'IBAN si modifica sotto i legami.** Nessun blocco protegge l'IBAN di un conto già legato: cambiarlo cambia il
-  conto di tutti i soggetti e i ruoli che lo usano.
-* **La filiale e l'IBAN non si confrontano.** Il codice banca e il codice filiale della filiale non sono
-  confrontati con i caratteri dell'IBAN che li portano.
+* **Un conto con legami chiusi non si spegne**: lo spegnimento conta i legami di qualunque validità. È la regola
+  di `attivo`; per non usarlo più lo si ritira.
+* **L'IBAN di uno stato che non dichiara banca e filiale** non si confronta con la filiale.
 
 ---
 
 ### Codici errore
 
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — lo spegnimento di un conto che ha legami.
-* `E_ATTIVO_PADRE_NON_ATTIVO` — al COMMIT, un conto attivo su una filiale spenta.
+* `E_ATTIVO_BLOCK_SI_RITIRA` — lo spegnimento di un conto che ha legami: si ritira.
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — un legame, un mandato o un canale d'incasso nuovi su un conto ritirato.
+* `E_ATTIVO_PADRE_NON_ATTIVO` — al COMMIT, un conto attivo su una filiale spenta, o un legame su un conto spento.
+* `E_CONTO_BANCARIO_IBAN_IMMUTABILE` — l'IBAN di un conto non si cambia.
+* `E_CONTO_IBAN_FILIALE_INCOERENTE` — l'IBAN non porta banca e filiale della filiale del conto.
 
 ---
 
@@ -109,7 +133,12 @@ lascia la versione precedente nello storico, quando `storicizza` è acceso.
 * `db/pgtap/anagrafiche/create-gestore-conto-bancario.sql` — un conto sulla sua filiale, legato al ruolo di un
   gestore: attivo, non verificato, con l'IBAN atteso.
 * `db/pgtap/anagrafiche/create-gestore-conto-soggetto.sql` — lo stesso, legato al soggetto.
-* Nessun test prova la normalizzazione, il rifiuto dello spegnimento o il controllo della filiale.
+* `db/pgtap/anagrafiche/test-conti-bancari-forma-e-legami-v1.sql` — la normalizzazione e il paese, il lucchetto
+  dell'IBAN (e lo stesso IBAN riscritto con gli spazi), l'IBAN contro la filiale nei due versi, un IBAN estero non
+  confrontato, il legame su un conto spento.
+* `db/pgtap/anagrafiche/test-conto-bancario-ritirato-v1.sql` — il ritiro: oggi e programmato, il legame, il mandato
+  e il canale nuovi rifiutati, quelli esistenti che si modificano, la vista e il predefinito senza il conto
+  ritirato, lo spegnimento che risponde «si ritira», la riapertura.
 
 ---
 

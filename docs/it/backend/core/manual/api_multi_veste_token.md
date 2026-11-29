@@ -4,7 +4,9 @@
 
 Documenta il contratto HTTP degli endpoint di autenticazione post refactor
 multi-face (§8.3.1-§8.3.5): 3 login + 3 refresh, uno per namespace
-(admin / portale / shop). Ogni namespace espone solo il subset di vesti
+(admin / portale / shop), con i passi che seguono la password: il secondo
+fattore e la scelta della veste («per chi entri?», dal 2026-11-28). E il
+cambio di veste dentro una sessione aperta. Ogni namespace espone solo il subset di vesti
 che gli compete; un utente con le credenziali giuste ma senza la veste
 corretta riceve un 403 `E_VESTE_NON_ATTIVA` **senza che venga contato
 come tentativo di login fallito** (no autoblock).
@@ -16,6 +18,15 @@ puo' avere piu' identita digitali attive con ruoli applicativi diversi.
 Il login deve discriminare quale "veste" sta usando l'utente: il claim
 `identita_id` iniettato nel JWT tiene traccia della veste scelta, e
 `JwtAuditAuthentication` lo valida a ogni richiesta per popolare le GUC.
+
+⭐ **Più vesti sulla stessa porta** (dal 2026-11-28, B5 di
+brief-db-accessi-area-clienti §5.5.8, D-BE4-1): sui portali una persona può
+essere referente di più soggetti (D-M8), e di un cliente e di un fornitore
+insieme. Con più vesti utilizzabili sulla porta la password **non** apre la
+sessione: la persona sceglie per chi entrare, e la sessione porta una veste
+sola. L'elenco dei soggetti si mostra solo ad autenticazione finita, cioè dopo
+il codice se il secondo fattore è attivo. L'operatore resta uno per
+credenziale (D-G4-1): sulla porta admin la scelta non nasce.
 
 ⭐ **Quando una veste «vale» lo decide il DB** (dal 2026-10-07,
 brief-db-veste-utilizzabile): `script.fn_veste_utilizzabile(identita_id)` —
@@ -34,6 +45,10 @@ Spenta e fuori date hanno lo **stesso esito** (D-4): nessun codice per le date.
 | `POST /api/v1/admin/token/`   | `OPERATORE`                            | `AdminTokenView`   |
 | `POST /api/v1/portale/token/` | `CLIENTE_PORTALE`, `FORNITORE_PORTALE` | `PortaleTokenView` |
 | `POST /api/v1/shop/token/`    | `SHOP_CUSTOMER`                        | `ShopTokenView`    |
+
+Le vesti di ogni porta stanno in un punto solo, `RUOLI_DELLA_PORTA`
+(`apps/core/services/auth_constants.py`): le leggono login, refresh, secondo
+passo, scelta e cambio di veste.
 
 ### Refresh
 
@@ -107,8 +122,9 @@ Set-Cookie: zeroerp_refresh=eyJhbGciOi...; HttpOnly; Max-Age=86400; Path=/api/v1
 ```
 
 Il corpo porta solo l'`access`: il refresh esce nel `Set-Cookie`, mai nel
-corpo. La view lo sposta come ultimo passo (`sposta_refresh_nel_cookie`),
-dopo l'audit e le GUC che ne leggono ancora i claim.
+corpo. La sessione la apre `apri_sessione` (`auth_views`), la sede comune ai
+passi che la aprono: emette i token nella veste e chiude l'accesso (freno,
+ultimo accesso, GUC, riga `LOGIN`).
 
 `password_change_required` e' presente (valore `true`) solo se la
 **credenziale** ha l'obbligo di cambio password (`fn_get_deve_cambiare_password`:
@@ -129,9 +145,32 @@ cookie, niente successo sul freno della credenziale né riga `LOGIN`.
 }
 ```
 
-La sfida è firmata (`apps/core/services/sfida_secondo_fattore.py`), vale 5 minuti e
-porta credenziale, veste, porta e provenienza. ⚠️ SimpleJWT emette comunque access e
-refresh, che non escono dalla view (una riga in più fra gli `OutstandingToken`).
+La sfida è firmata (`apps/core/services/sfida_secondo_fattore.py`, specie `CODICE`),
+vale 5 minuti e porta credenziale, veste, porta e provenienza. Con più vesti sulla
+porta la sfida **non** porta la veste, e la risposta non porta l'elenco dei soggetti:
+la scelta arriva dopo il codice. Dal 2026-11-28 il serializer non emette token (prima
+SimpleJWT ne emetteva una coppia che non usciva dalla view).
+
+### Login con più vesti sulla porta (HTTP 200, nessun token)
+
+Senza secondo fattore, e con più vesti utilizzabili sulla porta, la password chiude
+l'autenticazione ma non l'accesso: niente `access`, niente cookie, niente successo sul
+freno né riga `LOGIN`.
+
+```json
+{
+  "veste_da_scegliere": true,
+  "sfida": "eJyrVkrLz1eyUlA...",
+  "scade_in_secondi": 300,
+  "vesti": [
+    { "identita_id": 41, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Rossi Srl" },
+    { "identita_id": 57, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Mario Rossi" }
+  ]
+}
+```
+
+Le vesti sono in ordine di denominazione. La sfida è di specie `SCELTA`: si presenta
+al passo della scelta (sotto), e non vale come codice del secondo fattore.
 
 ### Secondo passo del login (secondo fattore)
 
@@ -149,21 +188,83 @@ Corpo: `{"sfida", "codice"}` (l'app di autenticazione) oppure `{"sfida",
 ```
 
 col refresh nel `Set-Cookie` (solo su 200). `codici_recupero_rimasti` c'è solo se
-si è entrati con un codice di recupero. Rifiuti:
+si è entrati con un codice di recupero.
+
+Se la sfida non porta la veste (più vesti al primo passo), dopo il codice le vesti
+della porta si **rileggono**: una sola → la sessione come sopra; più d'una → la
+risposta della scelta, nell'envelope e senza cookie (`veste_da_scegliere`, `sfida`
+di specie `SCELTA`, `scade_in_secondi`, `vesti`), con `codici_recupero_rimasti` se si
+è usato un codice di recupero; nessuna → `E_TOTP_SFIDA_NON_VALIDA`. Rifiuti:
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, di un'altra porta o provenienza; veste, device o credenziale cambiati fra i due passi. Si riparte dalla password |
+| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, di un'altra specie, porta o provenienza; veste, device o credenziale cambiati fra i due passi. Si riparte dalla password |
 | `E_TOTP_CODICE_NON_VALIDO` | 400 | codice sbagliato — conta come una password sbagliata |
 | `E_TOTP_PASSO_GIA_USATO` | 400 | codice già usato — conta come una password sbagliata |
 | `E_TOTP_RECOVERY_NON_VALIDO` | 400 | codice di recupero sbagliato o già usato — conta |
 | `E_CREDENZIALE_BLOCCATA` / `E_UTENTE_BLOCCATO` / `E_LOGIN_ATTESA` | 403 | il freno, ricontrollato prima del codice |
 
-Il successo sul freno si registra **solo** qui (`chiudi_accesso_riuscito`, la sede
-comune ai due passi): la password giusta non azzera i tentativi del codice. La riga
-`LOGIN` porta `dettaglio.secondo_fattore` (`TOTP` / `CODICE_RECUPERO`). Throttle
-proprio, `SecondoFattoreRateThrottle` ([api_throttling.md](api_throttling.md)).
-Configurazione del secondo fattore: [api_secondo_fattore.md](api_secondo_fattore.md).
+Il successo sul freno si registra dove si apre la sessione (`apri_sessione` →
+`chiudi_accesso_riuscito`): qui, o al passo della scelta. La password giusta non
+azzera i tentativi del codice. La riga `LOGIN` porta `dettaglio.secondo_fattore`
+(`TOTP` / `CODICE_RECUPERO`), anche quando la sessione la apre la scelta (la sfida
+della scelta lo porta con sé). Throttle proprio, `SecondoFattoreRateThrottle`
+([api_throttling.md](api_throttling.md)). Configurazione del secondo fattore:
+[api_secondo_fattore.md](api_secondo_fattore.md).
+
+### Passo della scelta della veste
+
+| Path | View |
+| --- | --- |
+| `POST /api/v1/admin/token/veste/` | `AdminSceltaVesteTokenView` |
+| `POST /api/v1/portale/token/veste/` | `PortaleSceltaVesteTokenView` |
+| `POST /api/v1/shop/token/veste/` | `ShopSceltaVesteTokenView` |
+
+Corpo: `{"sfida", "identita_id"}`, la sfida della scelta e una veste dell'elenco.
+Ricontrolla la credenziale (attiva) e il blocco dell'amministratore, poi apre la
+sessione sulla veste se è ancora fra quelle utilizzabili della porta. Risposta
+nell'envelope, refresh nel `Set-Cookie` (solo su 200):
+
+```json
+{ "data": { "access": "eyJ...", "password_change_required": true } }
+```
+
+| Codice | HTTP | Quando |
+| --- | --- | --- |
+| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, del codice e non della scelta, di un'altra porta o provenienza; credenziale disattivata; veste non fra quelle utilizzabili della porta. Si riparte dalla password |
+| `E_VALIDATION_INPUT` | 400 | `identita_id` assente o non un intero positivo |
+| `E_CREDENZIALE_BLOCCATA` / `E_UTENTE_BLOCCATO` / `E_LOGIN_ATTESA` | 403 | il freno, ricontrollato |
+
+⚠️ La sfida della scelta **non è monouso** (D-B5-1, Tid 2026-11-28): è legata a porta e
+provenienza, dura 5 minuti e la riceve solo chi ha finito l'autenticazione, quindi vale
+quanto l'access che sta per ricevere. Ripresentata apre un'altra sessione. Throttle
+proprio, `SceltaVesteRateThrottle` (5 ogni 5 minuti per IP, scope `login_scelta_veste`).
+
+### La veste della sessione: «Entra per un altro soggetto»
+
+| Path | View |
+| --- | --- |
+| `GET /api/v1/core/me/veste/` | `VesteDiSessioneView` |
+| `POST /api/v1/core/me/veste/` | `VesteDiSessioneView` |
+
+Autenticati col Bearer, su qualunque porta. La porta è quella della veste del token.
+
+- `GET` → `{"data": {"identita_id": 41, "altre": [{"identita_id", "ruolo_applicativo",
+  "denominazione"}]}}`: le altre vesti utilizzabili della credenziale sulla porta,
+  tolta quella della sessione. Vuoto con una veste sola, cioè sempre per l'operatore.
+- `POST {"identita_id"}` (con `Idempotency-Key`) → `{"data": {"access": "eyJ..."}}` e il
+  refresh nel `Set-Cookie`: una sessione **nuova** (`sid` nuovo) nella veste scelta.
+  La sessione di prima si **chiude** (D-B5-2, BB `chiudi_sessione`): i suoi refresh in
+  blacklist per `sid`, riga `LOGOUT` con `dettaglio.cambio_veste_a`, riga `LOGIN`
+  della nuova con `dettaglio.cambio_veste_da`. Una veste che non è fra le «altre» è 404
+  `E_VESTE_NON_TROVATA`. Il client tiene l'access nuovo e riparte dal boot, come col
+  cambio di emittente.
+  ⛔ Il cambio parte solo da una sessione **aperta** (`sessione_aperta`, sotto lock
+  nella stessa transazione): l'access di una sessione chiusa (logout, un cambio già
+  fatto) vale fino alla scadenza, ma qui risponde 404 `E_SESSIONE_NOT_FOUND` e non
+  apre niente. Un secondo invio dello stesso cambio, quindi, non lascia aperta una
+  sessione in più; la `Idempotency-Key` da sola non lo garantisce (la base ne
+  controlla la presenza, il client ne genera una per chiamata).
 
 ### Refresh success (HTTP 200)
 
@@ -246,11 +347,12 @@ JWT_CLAIM_EMITTENTE_ATTIVO_ID = "emittente_attivo_id"
 
 ### 1. Guard "veste" al login (MultiVesteTokenSerializer, §8.3.2)
 
-Dopo la verifica credenziali (`super().validate()`), il serializer
-risolve la prima veste **utilizzabile** dell'utente con `ruolo_applicativo`
-nel subset del namespace (`AuthRepository.find_veste_utilizzabile_per_ruoli`):
-con una veste scaduta e un'altra valida della stessa porta entra la valida.
-Se nessuna:
+Dopo la verifica credenziali (il solo `TokenObtainSerializer.validate` di
+SimpleJWT, che non emette token), il serializer elenca le vesti
+**utilizzabili** dell'utente con `ruolo_applicativo` nel subset del namespace
+(`AuthRepository.list_vesti_utilizzabili_per_ruoli`) e le consegna alla view:
+una veste scaduta non compare. Con una sola si entra, con più d'una si
+sceglie (sopra). Se nessuna:
 
 - **Esito**: `VesteNonAttivaError` → HTTP 403 `E_VESTE_NON_ATTIVA`
 - **No autoblock**: `AuditTokenObtainPairView` intercetta l'eccezione
@@ -392,15 +494,18 @@ l'audit procede comunque con GUC vuote.
 
 | File                                            | Ruolo                                                                                                                                                                                                                               |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/core/api/auth_views.py`                   | `AuditTokenObtainPairView` (astratta) + 3 subclass login; `AuditTokenRefreshView` (astratta) + 3 subclass refresh; helper `_extract_identita_id_from_refresh`, `_decode_refresh_payload` (claim per audit e GUC, dopo la validazione); la veste del guard da `claims_refresh_firmati` di `refresh_cookie.py` |
-| `apps/core/api/multi_veste_token_serializer.py` | `MultiVesteTokenSerializer` + 3 subclass (Admin/Portale/Shop), `VesteNonAttivaError`                                                                                                                                                |
+| `apps/core/api/auth_views.py`                   | `AuditTokenObtainPairView` (astratta) + 3 subclass login; `AuditTokenRefreshView` (astratta) + 3 subclass refresh; `apri_sessione` e `apri_sessione_o_scelta` (la sessione o la scelta della veste, `chiudi_accesso_riuscito`); la veste del guard del refresh da `claims_refresh_firmati` di `refresh_cookie.py` |
+| `apps/core/api/multi_veste_token_serializer.py` | `MultiVesteTokenSerializer` + 3 subclass (Admin/Portale/Shop), `VesteNonAttivaError`, `emetti_refresh_veste`                                                                                                                         |
+| `apps/core/api/secondo_fattore_token_views.py`  | Il secondo passo (codice), per porta                                                                                                                                                                                                 |
+| `apps/core/api/scelta_veste_views.py`           | Il passo della scelta della veste, per porta (`AuditSceltaVesteTokenView`), e la veste della sessione (`VesteDiSessioneView`, `/core/me/veste/`)                                                                                    |
+| `apps/core/services/sfida_secondo_fattore.py`   | Le sfide firmate, specie `CODICE` e `SCELTA`                                                                                                                                                                                         |
 | `apps/core/api/jwt_audit_authentication.py`     | `JwtAuditAuthentication` (legge claim + popola GUC), `set_jwt_gucs`, `JwtSenzaIdentitaError`, `IdentitaNonAttivaError`                                                                                                              |
 | `apps/core/api/token_serializers.py`            | `SidTokenObtainPairSerializer` (parent di MultiVeste, aggiunge `sid`)                                                                                                                                                               |
-| `apps/core/db/auth_repository.py`               | `find_veste_utilizzabile_per_ruoli`, `get_veste_utilizzabile`, `get_identita_dettaglio`, `check_blocco_login`, `registra_tentativo_login`, `get_deve_cambiare_password`                                                                                          |
-| `apps/core/services/auth_constants.py`          | Costanti `JWT_CLAIM_*` + `RUOLO_APPLICATIVO_*`                                                                                                                                                                                      |
+| `apps/core/db/auth_repository.py`               | `list_vesti_utilizzabili_per_ruoli`, `get_veste_utilizzabile`, `get_identita_dettaglio`, `check_blocco_login`, `registra_tentativo_login`, `get_deve_cambiare_password`                                                                                          |
+| `apps/core/services/auth_constants.py`          | Costanti `JWT_CLAIM_*` + `RUOLO_APPLICATIVO_*`; `RUOLI_DELLA_PORTA`, `ruoli_della_porta`, `porta_di_login`                                                                                                                           |
 | `apps/core/services/error_policies_generated.py` | Classe di `E_VESTE_NON_ATTIVA`, `E_JWT_SENZA_IDENTITA`, `E_JWT_SENZA_SID`, `E_IDENTITA_NON_ATTIVA` (`CLASSE_PER_CODICE`)                                                                                                             |
 | `apps/core/api/error_responses.py`              | `drf_exception_handler` — priorita' a `default_code` E_* delle subclass AuthenticationFailed                                                                                                                                        |
-| `backend/zeroerp_backend/urls.py`               | 9 route registrate: 3 login, 3 refresh, 3 `token/secondo-fattore/`                                                                                                                                                                                                            |
+| `backend/zeroerp_backend/urls.py`               | 12 route registrate: 3 login, 3 refresh, 3 `token/secondo-fattore/`, 3 `token/veste/` (`/core/me/veste/` sta in `apps/core/api/urls_v1.py`)                                                                                                                                   |
 
 ## Note di migrazione
 
@@ -414,6 +519,12 @@ l'audit procede comunque con GUC vuote.
   ambiguo col modello 1:N.
 - Token pre-refactor (senza `identita_id`) vengono rifiutati con
   `E_JWT_SENZA_IDENTITA` (401) — richiesto nuovo login. Grace period 0.
+- 2026-11-28 (B5 di brief-db-accessi-area-clienti §5.5.8): con più vesti
+  utilizzabili sulla porta il login non prende più «la prima»
+  (`find_veste_utilizzabile_per_ruoli`, `ORDER BY id LIMIT 1`) e fa scegliere;
+  il serializer non emette token; nascono il passo della scelta e
+  `/core/me/veste/`. Le sfide del secondo fattore aperte al rilascio restano
+  valide (stesso sale).
 
 ## Documenti correlati
 
