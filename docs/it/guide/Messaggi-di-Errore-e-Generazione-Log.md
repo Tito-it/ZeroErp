@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -256,8 +256,16 @@ Da un punto di vista tecnico:
 | `p_function_name`   | TEXT   | —       | Funzione che origina l'errore          |
 | `p_error_code`      | TEXT   | —       | Codice del messaggio                   |
 | `p_context`         | JSONB  | —       | Contesto per il debug                  |
-| `p_tx_id`           | UUID   | —       | Transazione correlata                  |
+| `p_tx_id`           | UUID   | —       | Transazione correlata: si passa `NULL`, e il log prende quella in corso (sotto) |
 | `VARIADIC p_valori` | TEXT[] | —       | Valori per i placeholder del messaggio |
+
+⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede**, e lo prende il log quando riceve
+`NULL`. Un `NEW.tx_id`, o il `tx_id` letto da una riga, è la transazione della scrittura **precedente** di
+quella riga: su una modifica, un guard che scatta prima del trigger del `tx_id` vede ancora il valore
+vecchio, e il passaggio «Giornale di questa transazione» porterebbe all'operazione sbagliata. Vale per
+tutte le funzioni di log, che hanno il `tx_id` al quinto argomento. Presidio:
+`scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet nuovi; le funzioni
+che lo passano ancora si correggono quando un lavoro le riapre.
 
 ⛔ **Un messaggio senza segnaposto non autorizza a omettere l'ultimo argomento**: si passa `VARIADIC ARRAY[]::text[]`. Con cinque argomenti la firma variadica non si risolve, la chiamata risponde «la funzione non esiste» e il guard si annulla da solo, su un ramo che spesso nessun test percorre. Ogni chiamata ha quindi almeno sei argomenti, oppure la parola `VARIADIC`. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-cinque-argomenti`.
 
@@ -844,7 +852,8 @@ PERFORM script.fn_log_and_raise_error(
     'database', 'anagrafiche.trgfn_soggetti_guard_cf_piva_obbligatori',
     'E_CF_OBBLIGATORIO',
     jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
-    NEW.tx_id
+    NULL::uuid,                 -- il tx_id lo prende il log: la transazione in corso
+    VARIADIC ARRAY[]::text[]
 );
 ```
 

@@ -22,30 +22,33 @@ DECLARE
     v_new_tx_id      UUID;
 BEGIN
     -- =========================================================
-    -- USCITA ANTICIPATA (rev 2026-07-24,
-    -- brief-db-tx-id-uscita-anticipata.md).
-    -- Se il chiamante ha gia' valorizzato il tx_id non c'e' niente
-    -- da gestire: tutto il corpo sottostante serve solo a calcolare
-    -- v_new_tx_id, che e' consumato unicamente dalla COALESCE finale
-    -- -- raggiunta solo quando NEW.tx_id IS NULL. Prima questi due
-    -- blocchi stavano in fondo: la funzione faceva il giro completo
-    -- (lettura di config.parameters + rami su script.*) per poi
-    -- restituire NEW invariato.
-    -- Due effetti: il trigger, installato su 280 tabelle, smette di
-    -- pagare lavoro inutile; e la sessione remota del canale di log
-    -- -- che fornisce sempre il proprio tx_id e ha grant sul solo
-    -- schema dbops -- non chiede piu' permessi su config e script.
+    -- IL tx_id DI UNA RIGA E' LA TRANSAZIONE DELLA SUA ULTIMA SCRITTURA,
+    -- come data_update e user_update: tutte le righe scritte nella stessa
+    -- transazione, su qualunque tabella, portano lo stesso id.
     --
-    -- ORDINE VINCOLANTE: la normalizzazione DEVE precedere l'uscita,
-    -- altrimenti un tx_id "stringa vuota" sfuggirebbe. Per una
-    -- colonna UUID e' di fatto irraggiungibile, ma resta dov'era
-    -- nella logica: spostato, non rimosso.
+    -- Uscita in testa: un tx_id scritto dal chiamante si tiene, e allora
+    -- non serve leggere config.parameters ne' toccare script.*. E' scritto
+    -- dal chiamante quando e' valorizzato all'INSERT, o diverso dal vecchio
+    -- all'UPDATE. La sessione remota del canale di log, che ha grant sul
+    -- solo schema dbops, scrive soltanto INSERT col proprio tx_id: resta
+    -- su questa uscita.
+    --
+    -- Un UPDATE che non cambia tx_id porta in NEW il valore di ieri: non
+    -- esce, e riceve l'id della transazione in corso con la stessa regola
+    -- di un INSERT senza tx_id (registro, bypass, sentinella). Un UPDATE
+    -- che riscrive apposta lo stesso valore non si distingue da uno che
+    -- non lo scrive.
+    --
+    -- ORDINE VINCOLANTE: la normalizzazione precede l'uscita, altrimenti
+    -- un tx_id "stringa vuota" sfuggirebbe. Per una colonna UUID e' di
+    -- fatto irraggiungibile, ma resta nella logica.
     -- =========================================================
     IF NEW.tx_id IS NOT NULL AND NEW.tx_id::text = '' THEN
       NEW.tx_id := NULL;
     END IF;
 
-    IF NEW.tx_id IS NOT NULL THEN
+    IF NEW.tx_id IS NOT NULL
+       AND (TG_OP = 'INSERT' OR NEW.tx_id IS DISTINCT FROM OLD.tx_id) THEN
       RETURN NEW;
     END IF;
 
@@ -165,7 +168,9 @@ BEGIN
         END IF;
     END IF;
 
-    -- Qui si arriva solo con NEW.tx_id NULL (vedi uscita in testa).
+    -- Qui si arriva con NEW.tx_id NULL, o con il valore vecchio di un
+    -- UPDATE che non l'ha cambiato (vedi uscita in testa): in entrambi i
+    -- casi lo si sostituisce.
     -- Il valore e' quello calcolato dai rami sopra, che hanno gia' letto la
     -- GUC dbops.tx_id (e l'hanno scartata se malformata o non registrata):
     -- rileggerla qui faceva vincere un id non registrato sulla sentinella.
@@ -176,7 +181,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.trgfn_tx_id_managed()
-IS 'Trigger function di audit: valorizza NEW.tx_id. Se NEW.tx_id e'' gia'' valorizzato normalizza la stringa vuota e ritorna subito, senza leggere config.parameters ne'' script.*: il resto del corpo serve solo a calcolare il valore quando manca. Quando NEW.tx_id IS NULL: bypass a due livelli, il parametro config.parameters.tx_id_bypass_enabled e poi la GUC myapp.bypass_tx_id_check, che si legge sempre quando il parametro non accende il bypass; parametro assente o NULL vale spento e lascia W_TXID_BYPASS_PARAMETRO_ASSENTE nel log, senza fermare la scrittura. Col bypass: il tx_id di sessione (GUC dbops.tx_id) o script.uuid_nil(). Senza bypass: se la GUC dbops.tx_id e'' impostata, l''id deve esistere in dbops.transaction_ids, altrimenti avverte (W_TXID_NOT_REGISTERED) e assegna script.uuid_nil(); una GUC che non e'' un uuid vale assente; se la GUC e'' assente chiama dbops.fn_get_or_create_session_tx_id(), e se quella fallisce solleva E_TXID_GENERATION. Il valore assegnato e'' quello di questi rami, con uuidv7() come ripiego se resta NULL: la GUC non si rilegge alla fine. Una lettura del parametro che fallisce solleva E_SQL_READ_TABLE. Convenzione: E_ = errore bloccante, W_ = avviso scritto solo nel log.';
+IS 'Trigger function di audit: valorizza NEW.tx_id con la transazione dell''ultima scrittura della riga, come data_update e user_update, cosi'' che tutte le righe scritte nella stessa transazione portino lo stesso id. Un tx_id scritto dal chiamante si tiene: all''INSERT quando e'' valorizzato, all''UPDATE quando e'' diverso da quello che la riga aveva; in quei casi normalizza la stringa vuota e ritorna subito, senza leggere config.parameters ne'' script.*. Un UPDATE che non cambia tx_id riceve l''id della transazione in corso, con la stessa regola di un INSERT senza tx_id; un UPDATE che riscrive lo stesso valore non si distingue da uno che non lo scrive. Il valore si calcola cosi'': bypass a due livelli, il parametro config.parameters.tx_id_bypass_enabled e poi la GUC myapp.bypass_tx_id_check, che si legge sempre quando il parametro non accende il bypass; parametro assente o NULL vale spento e lascia W_TXID_BYPASS_PARAMETRO_ASSENTE nel log, senza fermare la scrittura. Col bypass: il tx_id di sessione (GUC dbops.tx_id) o script.uuid_nil(). Senza bypass: se la GUC dbops.tx_id e'' impostata, l''id deve esistere in dbops.transaction_ids, altrimenti avverte (W_TXID_NOT_REGISTERED) e assegna script.uuid_nil(); una GUC che non e'' un uuid vale assente; se la GUC e'' assente chiama dbops.fn_get_or_create_session_tx_id(), e se quella fallisce solleva E_TXID_GENERATION. Il valore assegnato e'' quello di questi rami, con uuidv7() come ripiego se resta NULL: la GUC non si rilegge alla fine. Una lettura del parametro che fallisce solleva E_SQL_READ_TABLE. Convenzione: E_ = errore bloccante, W_ = avviso scritto solo nel log.';
 ```
 
 </div>

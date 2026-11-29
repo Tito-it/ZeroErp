@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-11-29.
+> Ultima revisione: 2026-11-29 (chiuso il cantiere del `tx_id`).
 
 ## Identità del Progetto
 
@@ -254,7 +254,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   T12, l'azienda che smette si ritira con `obsoleto_dal` (applicato il 2026-11-29, §27); restano T3, T10, T11
   (ciascuno col via di Tid) e il brief nuovo di T6; al team BE/FE la richiesta di T12 (§27.7) e i seguiti di T8c
   (D-BE-1, D-BE-2) e di fase 7. Stato e piano nel §0 del brief, chi riparte nella sua testata.
-- 📝 **Il `tx_id` di una riga è la transazione della sua ultima scrittura** (`work-in-progress/brief-db-tx-id-segue-ultima-modifica.md`, aperto, non iniziato, 2026-11-29): oggi un `UPDATE` lascia alla riga il `tx_id` della nascita, mentre `data_update`/`user_update` dicono l'ultima modifica. Deciso da Tid (D-2 B, da `work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md`): il BB `dbops.trgfn_tx_id_managed` riassegna su ogni `UPDATE` che non cambia `tx_id`. Attese D-3 (costo su ogni `UPDATE`) e D-4 (la ricerca per transazione), poi il via.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha
@@ -310,6 +309,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **L'L3 dei componenti non esiste** [DB + BE]
 - **`user_update` nullable su `dbops.transaction_ids`** [DB]
 - **`data_update` nullable e senza default su tabelle che hanno l'audit** [DB]
+- **Il `tx_id` che un guard dà all'errore: 151 funzioni lo prendono dalla riga** [DB, per famiglia]
+- **I lettori applicativi del `tx_id` contano sulla nascita della riga?** [BE/FE]
 - 📝 **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge** [Tid, poi BE + doc]
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Diagrammi di stato; Preview di fatturazione del contratto
 
