@@ -2,7 +2,7 @@
 
 > **⏭️ Chi riparte — aggiornato al 2026-11-29**
 >
-> **Riparte: Tid, con il commit e la PR del lavoro BE/FE (§5.7.1, su `dev/backend-tid`); poi il via del giro 2. Il team DB legge le due richieste nuove del §5.7.1 (punti 3 e 4).** Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: Tid, con push e PR del lavoro BE/FE (§5.7.1, commit `62d1590ca` su `dev/backend-tid`); poi il via del giro 2. Il team DB legge le due richieste nuove del §5.7.1 (punti 3 e 4).** Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -20,12 +20,12 @@
 > | 6c | Tid | ✅ apply del giro 1, pgTAP col runner verdi, doc rigenerata (2026-11-29) | §5.1.1 | 6b |
 > | 6d | Tid | ✅ commit del giro 1 (2026-11-29); push e PR | §5.1.1 | 6c |
 > | 6e | team DB | ✅ le richieste al BE/FE scritte, pronte per `/arrivi-db` (2026-11-29) | §5.7 | 6c |
-> | 6f | team BE/FE | ✅ le richieste del §5.7: censimento fatto, `storicizza` tolta dal BE/FE, P10 revocata (Tid, 2026-11-29); due richieste nuove al team DB | §5.7.1 | 6d |
+> | 6f | team BE/FE | ✅ le richieste del §5.7: censimento fatto, `storicizza` tolta dal BE/FE, P10 revocata (Tid, 2026-11-29); due richieste nuove al team DB; commit `62d1590ca` (2026-11-29), push e PR | §5.7.1 | 6d |
 > | 7 | Tid | il via del giro 2 (il registro decide, via `storicizza`) | §5.2 | 6f |
 > | 8 | team DB | giri 2-5, ciascuno col suo via | §5 | 7 |
 >
 > Decisioni aperte di Tid: il via del giro 2, dopo l'esito del BE; R-7, il `tx_id` delle versioni, resta facoltativo. Da
-> committare: il lavoro BE/FE del §5.7.1 (17 file su `dev/backend-tid`, 2026-11-29). Il giro 1 è nel merge #307.
+> committare: niente. Il lavoro BE/FE del §5.7.1 è nel commit locale `62d1590ca` (2026-11-29, da pushare). Il giro 1 è nel merge #307.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -418,7 +418,7 @@ prima va chiusa **prima** del via del giro 2, perché il changeSet che toglie la
 Censimento su `dev/backend-tid` dopo il merge del giro 1 (#307), con ricerca su `backend/`, `frontend/src/` e gli
 smoke. Non è un elenco chiuso: l'SQL composto a runtime (`v.*` delle viste) non nomina la colonna.
 
-**1. `storicizza` — tolta dal BE/FE (non committato).** Il DB può togliere la colonna al giro 2.
+**1. `storicizza` — tolta dal BE/FE (commit `62d1590ca`, 2026-11-29).** Il DB può togliere la colonna al giro 2.
 
 | Dove | Che cosa c'era | Esito |
 | --- | --- | --- |
