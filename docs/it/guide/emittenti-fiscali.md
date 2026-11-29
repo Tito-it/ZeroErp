@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -480,9 +480,15 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 
 ## Che cosa oggi non copre
 
-* **Fatture e commesse non fermano lo spegnimento.** I documenti che nominano l'azienda col ruolo `EF` (fatture,
-  commesse, registri, listini, lotti di fatturazione) non sono fra le righe che il controllo dello spegnimento
-  guarda: un emittente con fatture aperte si spegne, uno con un ordine no.
+* **Fatture e commesse fermano lo spegnimento solo di riflesso.** I documenti che nominano l'azienda col ruolo `EF`
+  (fatture, commesse, registri, listini, lotti di fatturazione, contabili, sistemazioni) non sono fra le righe che il
+  controllo dello spegnimento guarda. Lo fermano lo stesso, attraverso un'altra riga: una fattura o una commessa
+  hanno sempre un billing account, e il suo collegamento all'azienda non si toglie; un listino, una commessa e una
+  fattura con l'utility nominano la riga dell'utility gestita, che non si cancella finché la nominano. Un emittente
+  con fatture, quindi, non si spegne. Restano fuori, senza nessuna riga di mezzo, le contabili, i lotti senza
+  billing account, il registro degli eventi e la coda dei lavori.
+* **Un'azienda che ha lavorato non si ritira.** Non ha una data di ritiro: l'unico gesto è lo spegnimento, che
+  riesce solo sull'azienda vuota.
 
 ---
 
