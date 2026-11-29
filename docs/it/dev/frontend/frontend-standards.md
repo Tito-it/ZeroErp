@@ -263,10 +263,10 @@ logica di navigazione.
 ### Content Tabs
 
 - Barra tab sotto la topbar per navigazione multi-entita'
-- Massimo 10 tab aperti (`TABS.MAX_OPEN` in `constants.js`). ⭐ **Oltre il limite la decima si sostituisce** (Tid, 2026-09-30): le prime nove sono il tavolo di lavoro, l'ultima in fila è la scheda di passaggio. Una conferma **nomina** la scheda che si chiude, ed è **rossa** se quella ha modifiche non salvate, come la X di chiusura. «Annulla» lascia l'operatore dov'era. Fino a quel giorno l'undicesima era bloccata con un toast
-- ⛔ **Le schede le apre solo il guard del router** (`router.beforeEach`): sidebar, preferiti e widget fanno solo `router.push`. Un secondo punto che chiama `openTab` prima del push farebbe due conferme per un clic. La conferma la mostra `ContentTabs`, perché il guard non ha un componente in cui aprire una dialog: lo store custodisce la richiesta in attesa (`chiediSostituzione`) e ContentTabs risponde. Presidio: `stores/tabs.spec.js`
+- Massimo 10 tab aperti (`TABS.MAX_OPEN` in `constants.js`). ⭐ **Oltre il limite l'operatore sceglie cosa chiudere** (Tid, 2026-11-29): `ChiudiSchedeDialog` elenca le schede aperte con le spunte, ed è spuntata la **più vecchia** (la prima in fila: le schede non si riordinano). Se ne spunta più d'una libera più posto. Il pulsante diventa **rosso** se fra le spuntate c'è una scheda con modifiche non salvate, come la X di chiusura. «Annulla» non chiude niente e lascia l'operatore dov'era. Dal 2026-09-30 a quel giorno si sostituiva l'ultima in fila con un sì/no; prima ancora l'undicesima era bloccata con un toast
+- ⛔ **Le schede le apre solo il guard del router** (`router.beforeEach`): sidebar, preferiti e widget fanno solo `router.push`. Un secondo punto che chiama `openTab` prima del push farebbe due conferme per un clic. La dialog la monta `ContentTabs`, perché il guard non ha un componente in cui aprirla: lo store custodisce la richiesta in attesa (`chiediSchedeDaChiudere`) e `ChiudiSchedeDialog` risponde. Presidio: `stores/tabs.spec.js`, `ChiudiSchedeDialog.spec.js`
 - KeepAlive per preservare lo stato dei tab
-- Shortcut: Ctrl+W chiude tab, Ctrl+Tab prossimo, Ctrl+Shift+Tab precedente
+- Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
 - Tab label derivata automaticamente da route meta via `resolveNavigationLabel()` (a video: `resolveTabDisplayLabel`)
 
 ### Area contenuto
@@ -1481,7 +1481,8 @@ il tasto con `conTastoDiAzione`.
 | `Ctrl+S` (⌘S) | Il form a video al livello davanti (dialog in cima, o drawer in cima) | Salva — rispetta disabled/loading/readonly | `FormFooter` → `useScorciatoie` |
 | `Esc` | Il drawer in cima | Chiude quel drawer, con la sua conferma (`useDrawerInCima`) | `AppDrawer` |
 | `Ctrl+K` | Globale (fuori dai campi di input) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
-| `Ctrl+W` / `Ctrl+Tab` / `Ctrl+Shift+Tab` | Globale (fuori dai campi di input) | Chiude / scheda successiva / precedente | `AppLayout` |
+| `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, solo a pagina libera (nessun drawer o dialog aperto) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
+| `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), solo a pagina libera | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
 | `Ctrl+B`, `Ctrl+Home`, `Ctrl+.` … | Globale (fuori dai campi di input) | Sidebar, home, assistente AI — elenco completo in `SHORTCUTS` | `AppLayout` |
 
 **Regole:**
@@ -1494,6 +1495,8 @@ il tasto con `conTastoDiAzione`.
 - ⭐ **Una scorciatoia si dice** nel tooltip, «azione (tasto)»
   (`core/utils/scorciatoie.js`, nomi dei tasti nei locales)
 - Sempre `e.preventDefault()` per evitare l'azione default del browser
+- ⛔ **Mai un tasto che il browser si riserva** (Ctrl+Tab, Ctrl+W, Ctrl+Shift+W, Ctrl+T, Ctrl+N, Ctrl+PagGiù/PagSu, Alt+←/→): non arriva alla pagina, o fa una cosa sua. Presidio: `useKeyboardShortcuts.spec.js`
+- ⭐ **Una scorciatoia globale si definisce una volta**, in `SHORTCUTS`: la aggancia `useKeyboardShortcuts` e la dice `nomeTasto`/`conScorciatoia` dalla **stessa** voce. Con Alt la lettera si dichiara col tasto fisico (`code: 'KeyW'`): su Mac Option+W scrive «∑»
 - Sempre cleanup in `onUnmounted`
 
 ---
@@ -4680,7 +4683,7 @@ caso peggiore. Il test è nato da lì.
 | `useNotify` | Toast PrimeVue centralizzato — MAI importare useToast direttamente | useApiHandler |
 | `useConfirmAction` | Dialogo conferma azione distruttiva | DefinizioneEditorView |
 | `useConfirmCloseTab` | Conferma chiusura tab con modifiche non salvate | ContentTabs |
-| `useKeyboardShortcuts` | Shortcut globali: Ctrl+K ricerca, Ctrl+W chiudi tab, Ctrl+Tab naviga | AppLayout |
+| `useKeyboardShortcuts` | Shortcut globali da `SHORTCUTS`: Ctrl+K ricerca, Alt+PagGiù/PagSu cambia scheda, Alt+W chiude scheda | AppLayout |
 | `useContrattoFiltriLista` | Il contratto che una lista offre ai suoi filtri: `chiaviFiltro`, `filtriDefault` (copia **profonda** e congelata), `filtriNeutri` e `azzeraFiltri`. Lo consuma `useListaStoreCore`, e lo adottano in tre righe gli store scritti a mano | useListaStoreCore |
 | `useContrattoFiltriLocali` | Lo stesso contratto per una superficie **senza store-lista**: si dichiara `{ chiave: { rif, default } }` e tornano `segno` + `azzeraFiltri()`. Il default si **dichiara** (non si fotografa dal `ref`) e può essere una **funzione** quando si ricalcola («oggi») | DashboardBacklogView |
 | `useStoreFilterBindings` | Il legame widget ↔ `store.filters`: `bindSelect`, `bindDate`, `bindPeriodo`, `bindToggle`, `bindLookup` | FornitoriSearchTable |
@@ -4788,7 +4791,7 @@ Soggetto, indirizzi, contatti, conti bancari e geografia: fino al 2026-09-26 sta
 | `TOAST_DURATION` | Durata toast: SUCCESS, INFO, WARN, ERROR, ERROR_CON_SOLUZIONE, SYSTEM_ERROR, AZIONI (§«Notifiche») |
 | `TABS` | Max tab aperti |
 | `BREAKPOINTS` | Breakpoint responsive (MOBILE, TABLET) |
-| `SHORTCUTS` | Shortcut tastiera (Ctrl+K, Ctrl+Tab, ecc.) |
+| `SHORTCUTS` | Shortcut tastiera globali (Ctrl+K, Alt+PagGiù/PagSu, Alt+W, ecc.): binding e nome a video dalla stessa voce |
 
 ### CSS globale (`assets/main.css`)
 

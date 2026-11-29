@@ -39,7 +39,17 @@
       "F5": "F5",
       "F6": "F6",
       "F8": "F8",
-      "F9": "F9"
+      "F9": "F9",
+      "CTRL": "Ctrl",
+      "CTRL_MAC": "⌘",
+      "ALT": "Alt",
+      "ALT_MAC": "⌥",
+      "SHIFT": "Shift",
+      "SHIFT_MAC": "⇧",
+      "PAGINA_GIU": "PgDn",
+      "PAGINA_GIU_MAC": "fn↓",
+      "PAGINA_SU": "PgUp",
+      "PAGINA_SU_MAC": "fn↑"
     },
     "new": "New",
     "create": "Create",
@@ -627,12 +637,14 @@
     "split_readonly": "Read only",
     "split_swap": "Swap panels",
     "remaining": "Tabs still openable: {count}",
-    "sostituisci": {
-      "titolo": "Replace tab",
-      "messaggio": "You have reached the maximum number of open tabs: the \"{nome}\" tab will be replaced. Continue?",
-      "messaggio_modifiche": "You have reached the maximum number of open tabs: the \"{nome}\" tab has unsaved changes, which will be lost. Replace it anyway?",
-      "conferma": "Replace"
-    }
+    "chiudi_schede": {
+      "titolo": "Too many open tabs",
+      "messaggio": "You have reached the maximum number of open tabs. Choose which ones to close to open the new one: the oldest is suggested.",
+      "modifiche": "unsaved changes",
+      "avviso_modifiche": "Some of the selected tabs have unsaved changes: closing them will discard those changes.",
+      "conferma": "Close and open"
+    },
+    "naviga": "{nome} — next tab {succ}, previous tab {prec}"
   },
   "errors": {
     "not_found_title": "Page not found",

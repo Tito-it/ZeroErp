@@ -19,6 +19,15 @@
 //    (`SHORTCUTS` per quelli globali, `FormFooter` per Ctrl+S, PrimeVue per
 //    Esc). Chi aggiunge una scorciatoia mostrata aggiunge qui il codice e le
 //    sue chiavi nei locales.
+// ⭐ UNA SCORCIATOIA GLOBALE SI DICE DALLA SUA DEFINIZIONE (Tid, 2026-11-29):
+//    `nomeTasto`/`conScorciatoia` accettano anche una voce di `SHORTCUTS`, e
+//    il nome lo compongono dai SUOI modificatori e dal SUO tasto — la stessa
+//    voce che `useKeyboardShortcuts` aggancia. Binding e nome a video non
+//    possono piu' divergere: fino a quel giorno la documentazione prometteva
+//    Ctrl+Tab e Ctrl+W, che il browser non consegna alla pagina, e nessun
+//    tooltip lo diceva. Si traducono i pezzi (`common.tasti.CTRL`, `ALT`,
+//    `SHIFT`, il nome del tasto in `tasto`), con la variante `_MAC`: su Mac
+//    i modificatori si scrivono attaccati (⌥⇧W), altrove col «+».
 
 function suMac() {
   if (typeof navigator === 'undefined') return false
@@ -41,14 +50,45 @@ export const TASTO = Object.freeze({
   F9: 'F9',
 })
 
-// Scopo: il nome del tasto, tradotto; su Mac la variante `_MAC` se esiste.
-//        `t`/`te` dal chiamante, per restare reattivi al cambio lingua.
-export function nomeTasto(t, te, codice, mac = suMac()) {
+// I pezzi di una combinazione, nell'ordine in cui si dicono.
+const MODIFICATORI = Object.freeze([
+  ['ctrl', 'CTRL'],
+  ['alt', 'ALT'],
+  ['shift', 'SHIFT'],
+])
+
+// Scopo: il pezzo tradotto; su Mac la variante `_MAC` se esiste.
+function pezzo(t, te, codice, mac) {
   const chiaveMac = `common.tasti.${codice}_MAC`
   return mac && te(chiaveMac) ? t(chiaveMac) : t(`common.tasti.${codice}`)
 }
 
+// Scopo: il tasto (senza modificatori) di una voce di `SHORTCUTS`: il nome
+//        tradotto se la voce lo dichiara (`tasto`), altrimenti quello fisico
+//        (`code` 'KeyW' → «W») o il carattere (`key`).
+function tastoDiVoce(t, te, voce, mac) {
+  if (voce.tasto) return pezzo(t, te, voce.tasto, mac)
+  if (voce.code) return voce.code.replace(/^(Key|Digit)/, '')
+  return voce.key?.length === 1 ? voce.key.toUpperCase() : voce.key
+}
+
+// Scopo: il nome del tasto, tradotto; su Mac la variante `_MAC` se esiste.
+//        `codice` e' un valore di `TASTO` oppure una voce di `SHORTCUTS`, di
+//        cui si compone la combinazione. `t`/`te` dal chiamante, per restare
+//        reattivi al cambio lingua.
+export function nomeTasto(t, te, codice, mac = suMac()) {
+  if (codice && typeof codice === 'object') {
+    const parti = MODIFICATORI
+      .filter(([campo]) => codice[campo])
+      .map(([, chiave]) => pezzo(t, te, chiave, mac))
+    parti.push(tastoDiVoce(t, te, codice, mac))
+    return parti.join(mac ? '' : '+')
+  }
+  return pezzo(t, te, codice, mac)
+}
+
 // Scopo: l'etichetta «azione (tasto)», tradotta (`common.con_scorciatoia`).
+//        `codice` come in `nomeTasto`: un `TASTO` o una voce di `SHORTCUTS`.
 export function conScorciatoia(t, te, azione, codice, mac = suMac()) {
   return t('common.con_scorciatoia', { azione, tasto: nomeTasto(t, te, codice, mac) })
 }

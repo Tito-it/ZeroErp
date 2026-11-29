@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
-// Scopo: la sostituzione della scheda oltre il limite (Tid, 2026-09-30) —
-//        quale scheda si propone, e che la richiesta risponda sempre.
+// Scopo: oltre il limite l'operatore sceglie quali schede chiudere (Tid,
+//        2026-11-29) — quando serve far posto, che si propone la piu'
+//        vecchia, che la richiesta risponda sempre e solo con schede aperte.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { TABS } from '../core/constants'
@@ -16,60 +17,84 @@ function riempi(tabs, n = TABS.MAX_OPEN) {
   for (let i = 1; i <= n; i++) tabs.openTab({ path: `/d/p${i}`, domain: 'd' })
 }
 
-describe('tabs: sostituzione oltre il limite', () => {
+describe('tabs: scelta delle schede da chiudere oltre il limite', () => {
   let tabs
   beforeEach(() => {
     setActivePinia(createPinia())
     tabs = useTabsStore()
   })
 
-  it('sotto il limite non propone niente', () => {
+  it('sotto il limite non serve far posto', () => {
     riempi(tabs, TABS.MAX_OPEN - 1)
-    expect(tabs.schedaDaSostituire('/d/nuova')).toBeNull()
+    expect(tabs.serveFarePosto('/d/nuova')).toBe(false)
   })
 
-  it('al limite propone l\'ultima in fila, non l\'attiva', () => {
+  it('al limite serve far posto', () => {
     riempi(tabs)
-    tabs.activateTab(tabs.tabs[2].id)
-    expect(tabs.schedaDaSostituire('/d/nuova')?.path).toBe(`/d/p${TABS.MAX_OPEN}`)
+    expect(tabs.serveFarePosto('/d/nuova')).toBe(true)
   })
 
-  it('al limite una scheda gia\' aperta si riattiva, non si sostituisce niente', () => {
+  it('al limite una scheda gia\' aperta si riattiva, non serve far posto', () => {
     riempi(tabs)
-    expect(tabs.schedaDaSostituire('/d/p3')).toBeNull()
+    expect(tabs.serveFarePosto('/d/p3')).toBe(false)
   })
 
-  it('openTab oltre il limite non apre: la conferma non si salta', () => {
+  it('openTab oltre il limite non apre: la scelta non si salta', () => {
     riempi(tabs)
     expect(tabs.openTab({ path: '/d/nuova', domain: 'd' })).toBeNull()
     expect(tabs.tabs).toHaveLength(TABS.MAX_OPEN)
   })
 
-  it('la richiesta risponde col valore della dialog e si svuota', async () => {
+  it('propone la piu\' vecchia, non l\'attiva ne\' l\'ultima', () => {
     riempi(tabs)
-    const promessa = tabs.chiediSostituzione(tabs.tabs.at(-1))
-    expect(tabs.richiestaSostituzione?.tab.path).toBe(`/d/p${TABS.MAX_OPEN}`)
-    tabs.richiestaSostituzione.rispondi(true)
-    await expect(promessa).resolves.toBe(true)
-    expect(tabs.richiestaSostituzione).toBeNull()
+    tabs.activateTab(tabs.tabs[2].id)
+    tabs.chiediSchedeDaChiudere()
+    expect(tabs.richiestaChiusura?.proposta).toBe(tabs.tabs[0].id)
   })
 
-  it('una seconda richiesta chiude la prima con «no», o resterebbe appesa', async () => {
+  it('risponde con le schede scelte e si svuota', async () => {
     riempi(tabs)
-    const prima = tabs.chiediSostituzione(tabs.tabs.at(-1))
-    const seconda = tabs.chiediSostituzione(tabs.tabs.at(-1))
-    await expect(prima).resolves.toBe(false)
-    expect(tabs.richiestaSostituzione).not.toBeNull()
-    tabs.richiestaSostituzione.rispondi(false)
-    await expect(seconda).resolves.toBe(false)
+    const scelte = [tabs.tabs[1].id, tabs.tabs[4].id]
+    const promessa = tabs.chiediSchedeDaChiudere()
+    tabs.richiestaChiusura.rispondi(scelte)
+    await expect(promessa).resolves.toEqual(scelte)
+    expect(tabs.richiestaChiusura).toBeNull()
   })
 
-  it('la sostituzione tiene la nuova al posto dell\'ultima', () => {
+  it('«Annulla» o nessuna scelta rispondono null', async () => {
     riempi(tabs)
-    const ultima = tabs.schedaDaSostituire('/d/nuova')
-    tabs.removeTab(ultima.id)
+    const annullata = tabs.chiediSchedeDaChiudere()
+    tabs.richiestaChiusura.rispondi(null)
+    await expect(annullata).resolves.toBeNull()
+    const vuota = tabs.chiediSchedeDaChiudere()
+    tabs.richiestaChiusura.rispondi([])
+    await expect(vuota).resolves.toBeNull()
+  })
+
+  it('un id di una scheda non piu\' aperta non conta: non libera posto', async () => {
+    riempi(tabs)
+    const promessa = tabs.chiediSchedeDaChiudere()
+    tabs.richiestaChiusura.rispondi(['tab-che-non-esiste'])
+    await expect(promessa).resolves.toBeNull()
+  })
+
+  it('una seconda richiesta chiude la prima con null, o resterebbe appesa', async () => {
+    riempi(tabs)
+    const prima = tabs.chiediSchedeDaChiudere()
+    const seconda = tabs.chiediSchedeDaChiudere()
+    await expect(prima).resolves.toBeNull()
+    expect(tabs.richiestaChiusura).not.toBeNull()
+    tabs.richiestaChiusura.rispondi(null)
+    await expect(seconda).resolves.toBeNull()
+  })
+
+  it('chiuse le scelte, la nuova si apre in coda ed e\' l\'attiva', () => {
+    riempi(tabs)
+    const chiuse = [tabs.tabs[0].id, tabs.tabs[1].id]
+    for (const id of chiuse) tabs.removeTab(id)
     const nuova = tabs.openTab({ path: '/d/nuova', domain: 'd' })
-    expect(tabs.tabs).toHaveLength(TABS.MAX_OPEN)
+    expect(tabs.tabs).toHaveLength(TABS.MAX_OPEN - 1)
+    expect(tabs.tabs.some(t => chiuse.includes(t.id))).toBe(false)
     expect(tabs.tabs.at(-1).path).toBe('/d/nuova')
     expect(tabs.activeTabId).toBe(nuova.id)
   })
