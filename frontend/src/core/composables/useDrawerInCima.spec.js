@@ -8,13 +8,13 @@
 // ------------------------------------------------------------
 import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
-import { drawerAperti, useDrawerInCima } from './useDrawerInCima'
+import { drawerAperti, elementoDrawerInCima, useDrawerInCima } from './useDrawerInCima'
 
 const scopi = []
-function drawer(aperto = false) {
+function drawer(aperto = false, elemento = null) {
   const visibile = ref(aperto)
   const scope = effectScope()
-  const api = scope.run(() => useDrawerInCima(() => visibile.value))
+  const api = scope.run(() => useDrawerInCima(() => visibile.value, elemento))
   scopi.push(scope)
   return { visibile, scope, ...api }
 }
@@ -70,5 +70,21 @@ describe('useDrawerInCima', () => {
     expect(a.inCima.value).toBe(true)
     a.entra()
     expect(drawerAperti()).toBe(2)
+  })
+
+  // ⭐ 2026-11-29: i tasti delle sezioni interne cercano il drawer davanti.
+  it('l\'elemento e\' quello del drawer in cima; senza elemento, null', async () => {
+    const elPadre = { nome: 'padre' }
+    const padre = drawer(true, () => elPadre)
+    expect(elementoDrawerInCima()).toBe(elPadre)
+    const filtri = drawer(false)
+    filtri.visibile.value = true
+    await nextTick()
+    expect(elementoDrawerInCima()).toBe(null)
+    filtri.visibile.value = false
+    await nextTick()
+    expect(elementoDrawerInCima()).toBe(elPadre)
+    padre.scope.stop()
+    expect(elementoDrawerInCima()).toBe(null)
   })
 })

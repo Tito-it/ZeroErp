@@ -193,7 +193,7 @@
       "titolo": "Guida rapida",
       "tab_scorciatoie": "Tasti",
       "tab_icone": "Icone",
-      "intro_scorciatoie": "I tasti fanno le stesse cose che puoi fare col mouse. Quelli delle schede non agiscono mentre è aperto un pannello laterale o una finestra.",
+      "intro_scorciatoie": "I tasti fanno le stesse cose che puoi fare col mouse, e agiscono su quello che hai davanti. Senza Maiusc ti sposti fra le schede, con Maiusc ti sposti fra le sezioni dentro la scheda.",
       "intro_icone": "Le icone di uso comune e che cosa vogliono dire. Se passi col mouse sopra un pulsante, compare anche il suo nome.",
       "gruppi": {
         "ovunque": "Ovunque",
@@ -202,7 +202,8 @@
         "pannelli": "Pannelli e finestre",
         "azioni": "Pulsanti",
         "navigazione": "Menu e barra in alto",
-        "stati": "Stati e segnali"
+        "stati": "Stati e segnali",
+        "sezioni": "Sezioni"
       },
       "scorciatoie": {
         "guida_rapida": "Apre questa guida.",
@@ -210,9 +211,9 @@
         "home": "Torna alla pagina iniziale.",
         "menu": "Apre o chiude il menu a sinistra.",
         "assistente": "Apre o chiude l'assistente, se è attivo.",
-        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo.",
+        "scheda_successiva": "Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. Con un pannello aperto non fa niente.",
         "scheda_precedente": "Passa alla scheda precedente.",
-        "chiudi_scheda": "Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede.",
+        "chiudi_scheda": "Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. Con un pannello aperto non fa niente.",
         "scambia_affiancate": "Con due schede affiancate, scambia quella di sinistra con quella di destra.",
         "chiudi_affiancata": "Chiude la scheda affiancata a destra.",
         "pulisci_filtri": "Toglie tutti i filtri della lista.",
@@ -222,7 +223,9 @@
         "espandi_tutte": "Apre, o richiude, il dettaglio di tutte le righe.",
         "personalizza_colonne": "Sceglie quali colonne vedere e in che ordine.",
         "salva": "Salva quello che hai scritto nel pannello o nella finestra aperta.",
-        "chiudi": "Chiude il pannello laterale o la finestra davanti. Se hai scritto qualcosa, prima te lo chiede."
+        "chiudi": "Chiude il pannello laterale o la finestra davanti. Se hai scritto qualcosa, prima te lo chiede.",
+        "sezione_successiva": "Passa alla sezione successiva di quello che hai davanti (per esempio da «Dati» a «Indirizzi»): la finestra, il pannello o la pagina. Funziona anche mentre scrivi in un campo.",
+        "sezione_precedente": "Torna alla sezione precedente."
       },
       "icone": {
         "aggiungi": "Aggiunge un elemento nuovo.",

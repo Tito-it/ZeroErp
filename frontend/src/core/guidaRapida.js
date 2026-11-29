@@ -59,6 +59,13 @@ export const GUIDA_SCORCIATOIE = Object.freeze([
     ],
   },
   {
+    gruppo: 'sezioni',
+    voci: [
+      { id: 'sezione_successiva', tasto: SHORTCUTS.NEXT_SECTION },
+      { id: 'sezione_precedente', tasto: SHORTCUTS.PREV_SECTION },
+    ],
+  },
+  {
     gruppo: 'liste',
     voci: [
       { id: 'pulisci_filtri', tasto: SCORCIATOIE['pulisci-filtri'] },

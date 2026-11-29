@@ -1220,6 +1220,14 @@ export const PROCESSI_TABS = Object.freeze({
 // ⚠️ La W si legge dal tasto FISICO (`code`): con Option il Mac scrive «∑».
 //    PagGiu'/PagSu valgono anche nei campi (non tolgono niente alla
 //    digitazione); Alt+W no.
+// ⭐ LE SEZIONI SI GUIDANO CON ALT+MAIUSC (Tid, 2026-11-29): Alt+Maiusc+
+//    PagGiu'/PagSu passano alla sezione (`Tabs`) successiva/precedente di cio'
+//    che l'operatore ha davanti — il dialog in cima, altrimenti il drawer in
+//    cima, altrimenti la pagina (`core/utils/sezioniInterne.js`). La regola
+//    per l'operatore e' una: senza Maiusc ci si sposta FRA le schede, con
+//    Maiusc DENTRO la scheda. ⛔ Non lo stesso Alt+PagGiu' delle schede: a
+//    pagina libera una pagina con sezioni avrebbe tolto la tastiera per
+//    passare alle altre schede.
 // ⭐ LA GUIDA RAPIDA (Tid, 2026-11-29) si apre col «?», come in molti
 //    programmi: il punto interrogativo si scrive con Maiusc su ogni tastiera
 //    diffusa, e fuori dai campi non toglie niente alla digitazione.
@@ -1232,6 +1240,8 @@ export const SHORTCUTS = {
   SEARCH: { key: 'k', ctrl: true, shift: false },
   NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloPaginaLibera: true },
   PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloPaginaLibera: true },
+  NEXT_SECTION: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, shift: true, neiCampi: true },
+  PREV_SECTION: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, shift: true, neiCampi: true },
   CLOSE_TAB: { code: 'KeyW', alt: true, soloPaginaLibera: true },
   TOGGLE_SIDEBAR: { key: 'b', ctrl: true, shift: false },
   GO_HOME: { key: 'Home', tasto: 'INIZIO', ctrl: true, shift: false },

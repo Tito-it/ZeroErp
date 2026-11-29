@@ -198,7 +198,13 @@ Quando apri una riga, o crei un elemento nuovo, i dati si aprono in un
 - Quando cambi pagina, tutti i pannelli aperti si chiudono.
 
 Alcuni pannelli sono divisi in **sezioni** (schede interne), per esempio dati
-generali, indirizzi, contatti, note.
+generali, indirizzi, contatti, note. Lo stesso vale per alcune pagine (per
+esempio «Processi automatici») e per alcune finestre. Per passare da una
+sezione all'altra senza mouse usa <kbd>Alt</kbd> + <kbd>Maiusc</kbd> +
+<kbd>PagGiù</kbd> (successiva) e <kbd>Alt</kbd> + <kbd>Maiusc</kbd> +
+<kbd>PagSu</kbd> (precedente). Agiscono su quello che hai davanti: la
+finestra, altrimenti il pannello, altrimenti la pagina. Funzionano anche
+mentre scrivi in un campo.
 
 ## Le finestre di conferma
 
@@ -286,6 +292,10 @@ I tasti fanno le stesse cose che puoi fare col mouse. Ci sono due regole:
 
 - I tasti di una lista o di un pannello agiscono su **quello che hai davanti**:
   la finestra aperta, altrimenti il pannello in cima, altrimenti la pagina.
+- **Senza Maiusc ti sposti fra le schede, con Maiusc ti sposti dentro la
+  scheda**: <kbd>Alt</kbd> + <kbd>PagGiù</kbd> passa alla scheda successiva,
+  <kbd>Alt</kbd> + <kbd>Maiusc</kbd> + <kbd>PagGiù</kbd> alla sezione
+  successiva di quello che hai davanti.
 - I tasti delle schede **non agiscono** mentre è aperto un pannello o una
   finestra, così non chiudi niente per errore.
 
@@ -312,11 +322,18 @@ i tasti <kbd>F2</kbd>, <kbd>F5</kbd>… si premono insieme a <kbd>fn</kbd>.
 
 | Windows e Linux | Mac | Che cosa fa |
 | --- | --- | --- |
-| <kbd>Alt+PagGiù</kbd> | <kbd>⌥fn↓</kbd> | Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. |
+| <kbd>Alt+PagGiù</kbd> | <kbd>⌥fn↓</kbd> | Passa alla scheda successiva. Funziona anche mentre scrivi in un campo. Con un pannello aperto non fa niente. |
 | <kbd>Alt+PagSu</kbd> | <kbd>⌥fn↑</kbd> | Passa alla scheda precedente. |
-| <kbd>Alt+W</kbd> | <kbd>⌥W</kbd> | Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. |
+| <kbd>Alt+W</kbd> | <kbd>⌥W</kbd> | Chiude la scheda che stai guardando. Se ci sono modifiche non salvate, prima te lo chiede. Con un pannello aperto non fa niente. |
 | <kbd>Ctrl+Maiusc+→</kbd> | <kbd>⌘⇧→</kbd> | Con due schede affiancate, scambia quella di sinistra con quella di destra. |
 | <kbd>Alt+Maiusc+W</kbd> | <kbd>⌥⇧W</kbd> | Chiude la scheda affiancata a destra. |
+
+### Sezioni
+
+| Windows e Linux | Mac | Che cosa fa |
+| --- | --- | --- |
+| <kbd>Alt+Maiusc+PagGiù</kbd> | <kbd>⌥⇧fn↓</kbd> | Passa alla sezione successiva di quello che hai davanti (per esempio da «Dati» a «Indirizzi»): la finestra, il pannello o la pagina. Funziona anche mentre scrivi in un campo. |
+| <kbd>Alt+Maiusc+PagSu</kbd> | <kbd>⌥⇧fn↑</kbd> | Torna alla sezione precedente. |
 
 ### Liste
 
