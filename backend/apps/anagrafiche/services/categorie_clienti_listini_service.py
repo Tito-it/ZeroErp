@@ -51,6 +51,7 @@ from apps.core.services.payload_helpers import (
     PayloadValidator,
     map_integrity_error,
 )
+from apps.core.services.utility_gestita import voci_utility_non_gestita
 
 
 # Whitelist order_by ammessi dal service (gate prima del repository), DERIVATA
@@ -170,6 +171,9 @@ _FK_CONSTRAINTS: dict[str, tuple] = {
         "Listino inesistente.",
         "listino_id",
     ),
+    # L'utility che l'azienda della riga non gestisce (D-BE-1, BB
+    # `utility_gestita`). Scatta solo in creazione: le dimensioni sono immutabili.
+    **voci_utility_non_gestita("fk_categorie_clienti_listini_utility_gestita"),
 }
 
 

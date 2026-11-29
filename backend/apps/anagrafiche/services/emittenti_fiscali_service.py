@@ -37,6 +37,7 @@ from apps.core.services.payload_helpers import (
     PayloadValidator,
     translate_db_errors,
 )
+from apps.core.services.utility_gestita import VINCOLI_UTILITY_GESTITA
 
 
 # Contratti delle PATCH, validati QUI con 400 `E_ANAG_VALIDAZIONE` (2026-09-26):
@@ -421,20 +422,15 @@ _UTILITY_CHECK_CONSTRAINTS: dict[str, tuple] = {
 # gira in autocommit (`ATOMIC_REQUESTS` spento, api.md §Atomicita'): dentro un
 # `transaction.atomic()` arriverebbe al COMMIT, fuori da questa traduzione.
 # Presidio sul DB vero: test_emittente_utility_gestita_db.
+# ⭐ I sette nomi li porta il BB `utility_gestita` (regola del 2, 2026-11-29):
+#    qui il lato del PADRE, `E_ANAG_FK`; il lato dei figli e' la voce
+#    `FK_UTILITY_NON_GESTITA` dello stesso BB.
 _MSG_UTILITY_IN_USO = (
     "L'utility e' usata da billing account o documenti di questa azienda: "
     "non si puo' togliere."
 )
 _UTILITY_FK_CONSTRAINTS: dict[str, tuple] = dict.fromkeys(
-    (
-        "fk_emittenti_fiscali_ba_utility_gestita",
-        "fk_categorie_clienti_listini_utility_gestita",
-        "fk_listini_utility_gestita",
-        "fk_commesse_utility_gestita",
-        "fk_fatture_utility_gestita",
-        "fk_registri_fatturazione_utility_gestita",
-        "fk_fatturazione_lotti_utility_gestita",
-    ),
+    VINCOLI_UTILITY_GESTITA,
     (E_ANAG_FK, _MSG_UTILITY_IN_USO),
 )
 

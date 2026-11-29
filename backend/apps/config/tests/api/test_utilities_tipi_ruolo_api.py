@@ -270,7 +270,7 @@ class TestUtilitiesTipiRuoloUsage(JwtMockedApiTest):
             [{
                 "emittente_id": 1, "emittente_codice": "EF-001",
                 "emittente_descrizione": "Sede principale", "emittente_attivo": True,
-                "override_id": 99, "override_attivo": True,
+                "override_id": 99,
             }],
             1,
         )
@@ -291,13 +291,13 @@ class TestUtilitiesTipiRuoloUsage(JwtMockedApiTest):
         """Ricerca, ordinamento e pagina arrivano al service come li manda il FE."""
         mock_svc_cls.return_value.list_usage.return_value = ([], 0)
         resp = self.client.get(
-            _BASE + "4/usage/?search=acme&order_by=override_attivo&order_dir=desc"
+            _BASE + "4/usage/?search=acme&order_by=emittente_attivo&order_dir=desc"
             "&limit=10&offset=10",
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(set(resp.json()["data"]), {"count", "results"})
         mock_svc_cls.return_value.list_usage.assert_called_once_with(
-            4, search="acme", order_by="override_attivo", order_dir="desc",
+            4, search="acme", order_by="emittente_attivo", order_dir="desc",
             limit=10, offset=10,
         )
 

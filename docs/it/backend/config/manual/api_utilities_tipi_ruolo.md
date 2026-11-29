@@ -110,7 +110,7 @@ query sola (pagina + totale). Parametri di query:
 |---|---|---|
 | `search` | string | Ricerca libera sulle colonne accese a catalogo (codice e ragione sociale dell'emittente) |
 | `limit` / `offset` | integer | Paginazione (default 25, massimo 200) |
-| `order_by` | string | Whitelist `USAGE_ORDER_COLS`: `emittente_codice`, `emittente_descrizione`, `emittente_attivo`, `override_attivo`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
+| `order_by` | string | Whitelist `USAGE_ORDER_COLS`: `emittente_codice`, `emittente_descrizione`, `emittente_attivo`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
 | `order_dir` | string | `asc` / `desc` (`400` su un valore diverso) |
 
 Senza ordinamento: ragione sociale, poi codice dell'emittente (ASC),
@@ -127,8 +127,7 @@ lista è `multi_emittente` (ogni riga è un emittente) e la vista è admin.
         "emittente_codice": "EF-001",
         "emittente_descrizione": "Sede principale",
         "emittente_attivo": true,
-        "override_id": 99,
-        "override_attivo": true
+        "override_id": 99
       }
     ]
   }

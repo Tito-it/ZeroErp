@@ -1179,8 +1179,7 @@
       "col_tipo_ruolo_descrizione": "Role type",
       "col_attivo": "Status",
       "saved": "Matrix row updated.",
-      "created": "Matrix row created.",
-      "usage_col_override_attivo": "Override active"
+      "created": "Matrix row created."
     },
     "categorie_clienti": {
       "search_placeholder": "Search by code or description...",

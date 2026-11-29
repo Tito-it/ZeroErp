@@ -113,6 +113,7 @@ una scelta che non aveva effetto.
 | `E_ANAG_DUPLICATO` | 409 | Esiste già un cliente per il billing account (`uq_clienti_billing_account`, dal 2026-10-08: un cliente per BA, un'istanza ha tanti clienti quanti BA) |
 | `E_ANAG_DUPLICATO` | 409 | Istanza pre-esistente la cui utility ha già il suo billing account, senza indicarlo (`uq_billing_instance_utility`): il cliente si aggancia a quel BA, passandone l'id |
 | `E_ANAG_VALIDAZIONE` | 400 | Billing account pre-esistente di un'altra istanza o di un'altra utility: la coppia istanza+utility è l'identità del BA |
+| `E_UTILITY_NON_GESTITA` | 400 | L'azienda a cui nasce legato il billing account non gestisce l'utility (`fk_emittenti_fiscali_ba_utility_gestita`, campo `utility_id`; dal 2026-11-29) |
 
 Risposta `200`: `{ id, istanza_utility_id, billing_account_id, soggetto_ruolo_id }`.
 

@@ -46,6 +46,14 @@ I vincoli di coerenza dati e le operazioni DB specialistiche restano delegate al
 - Per lotto `GIORNALIERO`, allo stato `INVIATA` viene eseguita chiusura operativa lotto.
 - Errori applicativi (`ServiceError`) preservano codice dominio e marcano lotto in errore.
 - Errori inattesi vengono wrappati in `E_PIPELINE` con causa agganciata.
+- Un lotto (o una sua fattura) su un'utility che l'azienda non gestisce esce come errore di dominio
+  `E_UTILITY_NON_GESTITA`, campo `utility_id` (dal 2026-11-29): il rifiuto delle FK
+  `fk_fatturazione_lotti_utility_gestita` e `fk_fatture_utility_gestita`, letto per nome del vincolo.
+- `dry_run` non persiste niente, ma prima di annullare **giudica i vincoli differiti** come farebbe il COMMIT
+  (`SET CONSTRAINTS ALL IMMEDIATE`, `VenditePipelineRepository.giudica_differite`, dal 2026-11-29): un rifiuto esce
+  dallo stesso ramo del giro vero (es. `E_UTILITY_NON_GESTITA`). Prima la prova passava e solo il giro vero si
+  fermava. Con `run_lotto_until_done` il giudizio e' uno solo, a fine catena e solo se la catena non si e' gia'
+  fermata: l'esito diventa `motivo_stop = ERRORE` con l'errore in `errore`.
 
 ### Risoluzione emittente fiscale
 

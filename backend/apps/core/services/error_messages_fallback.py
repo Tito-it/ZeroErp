@@ -1621,6 +1621,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_UTILITY_EF_SENZA_SCADENZA": (
         "Per l'emittente fiscale un'utility non ha una data di fine."
     ),
+    # Lo solleva il BACKEND (BB `utility_gestita`), traducendo il 23503 delle
+    # FK `*_utility_gestita` per nome: frase chiusa, nessun segnaposto.
+    "E_UTILITY_NON_GESTITA": "L'azienda non gestisce questa utility.",
     "E_UTILITY_RUOLO_NON_AMMESSO": "Tipo ruolo non ammesso per questa utility.",
     "E_VALIDATION_INPUT": "Parametro di input non valido.",
     "E_VALIDAZIONE": "Validazione fallita.",

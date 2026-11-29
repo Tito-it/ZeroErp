@@ -51,6 +51,10 @@ Indice test eseguiti:
 47) test_giro_senza_step_non_cancella_lo_stato_errore
 48) test_giro_senza_step_spegne_l_errore_se_le_segnalazioni_sono_rientrate (controprova del 47)
 49) test_runner_blocks_when_documenti_hanno_esito_errore_senza_critiche (D2, 2026-09-12)
+50) test_dry_run_di_uno_step_giudica_le_differite (2026-11-29): una volta, solo in prova
+51) test_dry_run_completo_giudica_le_differite_a_fine_catena: una volta sola, non a ogni step
+52) test_dry_run_completo_rifiuto_delle_differite: esito ERRORE col codice e il campo del giro vero
+53) test_dry_run_completo_non_giudica_dopo_un_errore: il motivo resta quello dello step
 
 Nota Fase 6 (2026-08-03): i test 33-37 presidiano il ritorno del lotto a
 DRAFT. Il 33 e il 34 vanno letti in COPPIA: da soli non distinguono un ramo
@@ -151,6 +155,17 @@ class LottoPipelineRunnerUnitTests(SimpleTestCase):
         #        inizializzato li` sparirebbe su quelle istanze, e il primo test
         #        della Fase 6 che le usasse fallirebbe con un AttributeError che
         #        non parla del difetto vero.
+        # Scopo: il giudizio delle differite a fine dry-run (2026-11-29).
+        #        Conta le chiamate e, se il test lo dichiara in
+        #        `rifiuto_differite`, solleva il rifiuto che darebbe il DB.
+        # ⚠️ Attributi pigri, come `riaperto_azzerato`: molte sottoclassi
+        #    hanno un `__init__` senza `super()`.
+        def giudica_differite(self):
+            self.differite_giudicate = getattr(self, "differite_giudicate", 0) + 1
+            rifiuto = getattr(self, "rifiuto_differite", None)
+            if rifiuto is not None:
+                raise rifiuto
+
         def azzera_riaperto_il(self, lotto_id):
             if not hasattr(self, "riaperto_azzerato"):
                 self.riaperto_azzerato: list[int] = []
@@ -1979,6 +1994,56 @@ class LottoPipelineRunnerUnitTests(SimpleTestCase):
             runner.run_pipeline(LottoPipelineParams(lotto_id=10, dry_run=False))
         self.assertEqual(repo.last_stato, "COMPLETATO")
 
+
+    # ⭐ IL DRY-RUN GIUDICA LE DIFFERITE (verifica del 2026-11-29, §13.6 di
+    #    brief-db-utility-gestite-dall-emittente). La prova non committa, e
+    #    senza il giudizio una FK differita violata la passava. Quando parte e
+    #    cosa diventa il rifiuto; il trasporto vero lo prova
+    #    `core/tests/db/test_utility_non_gestita_db`.
+    def test_dry_run_di_uno_step_giudica_le_differite(self):
+        for dry_run, attese in ((True, 1), (False, 0)):
+            with self.subTest(dry_run=dry_run):
+                repo = self._RepoMock()
+                runner = LottoPipelineRunner(repository=repo, step_executor=self._StepExecutorMock())
+                with _fake_tx():
+                    runner.run_pipeline(LottoPipelineParams(dry_run=dry_run))
+                self.assertEqual(attese, getattr(repo, "differite_giudicate", 0))
+
+    def test_dry_run_completo_giudica_le_differite_a_fine_catena(self):
+        repo = self._StatefulRepo(chiude_su=8)
+        runner = LottoPipelineRunner(repository=repo, step_executor=self._StepExecutorMock())
+        with _fake_tx():
+            esito = runner.run_lotto_until_done(LottoPipelineParams(dry_run=True))
+        self.assertEqual(3, esito["step_eseguiti"])
+        self.assertEqual("COMPLETATO", esito["motivo_stop"])
+        # Tre step, un giudizio solo: fra uno step e l'altro le differite
+        # resterebbero immediate per il resto della prova.
+        self.assertEqual(1, repo.differite_giudicate)
+
+    def test_dry_run_completo_rifiuto_delle_differite(self):
+        from apps.core.services.utility_gestita import E_UTILITY_NON_GESTITA
+        from apps.core.tests.db_error_fakes import make_integrity_error
+
+        repo = self._StatefulRepo(chiude_su=8)
+        repo.rifiuto_differite = make_integrity_error(
+            "23503", vincolo="fk_fatturazione_lotti_utility_gestita",
+        )
+        runner = LottoPipelineRunner(repository=repo, step_executor=self._StepExecutorMock())
+        with _fake_tx():
+            esito = runner.run_lotto_until_done(LottoPipelineParams(dry_run=True))
+        self.assertEqual("ERRORE", esito["motivo_stop"])
+        self.assertEqual(E_UTILITY_NON_GESTITA, esito["errore"]["code"])
+        # Il campo dal `context` del service, come nell'envelope.
+        self.assertEqual(["utility_id"], esito["errore"]["fields"])
+
+    def test_dry_run_completo_non_giudica_dopo_un_errore(self):
+        repo = self._StatefulRepo(chiude_su=8)
+        runner = LottoPipelineRunner(repository=repo, step_executor=self._ServiceFailingStepExecutorMock())
+        with _fake_tx():
+            esito = runner.run_lotto_until_done(LottoPipelineParams(dry_run=True, lotto_id=10))
+        self.assertEqual("ERRORE", esito["motivo_stop"])
+        self.assertEqual("E_TASK_NOT_IMPLEMENTED", esito["errore"]["code"])
+        self.assertEqual(0, getattr(repo, "differite_giudicate", 0))
 
 # Scopo: la riscrittura best-effort del diario di un task fallito
 #        (`_persist_task_run_error_safely`) conserva il VERSO del tentativo.

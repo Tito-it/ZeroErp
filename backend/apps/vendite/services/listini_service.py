@@ -25,6 +25,7 @@ from apps.core.services.payload_helpers import (
     PayloadValidator,
     map_integrity_error,
 )
+from apps.core.services.utility_gestita import voci_utility_non_gestita
 from apps.vendite.db.listini_repository import (
     LISTINI_ORDER_COLUMNS,
     LISTINO_CREATE_COLUMNS,
@@ -514,6 +515,10 @@ def _translate_integrity_error(exc: IntegrityError, *, function_name: str, entit
                 E_VENDITE_FK,
                 "Utility non valida: utility_id non corrisponde a nessuna utility in config.utilities.",
             ),
+            # L'utility che l'azienda del listino non gestisce (D-BE-1, BB
+            # `utility_gestita`). La word boundary di `vincolo_violato` tiene
+            # distinti i due nomi: `fk_listini_utility` non matcha questo.
+            **voci_utility_non_gestita("fk_listini_utility_gestita"),
             # Nome generato da PostgreSQL (pattern <table>_<col>_fkey) dalla
             # migration 20260413-05 che usa ADD COLUMN ... REFERENCES senza
             # CONSTRAINT esplicito. Se la migration viene rinominata, aggiornare.
