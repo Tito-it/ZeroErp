@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL REQUISITO DEGLI INDIRIZZI DELLA NATURA — anagrafiche.fn_indirizzi_obbligatori_natura
+#   Brief: brief-db-revisione-anagrafiche §29 (Q-BE-4, D-QBE4-1; Tid 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il livello del ruolo ha il suo requisito (tipo + ripiego) in una funzione,
+#   anagrafiche.fn_indirizzi_obbligatori_ruolo; quello del soggetto no: il
+#   ripiego stava dentro fn_indirizzi_obbligatori_mancanti_soggetto, e chi
+#   voleva il requisito della natura lo ricomponeva (seconda copia). Qui nasce
+#   la sede, gemella nella forma di quella del ruolo.
+#
+# ── ⚠️ CONTRATTO (identico a quello che i mancanti applicavano) ───────
+#   · una riga per ogni riga di config.tipi_soggetto_dettaglio_tipi_indirizzo
+#     della natura col flag obbligatorio, il cui tipo la natura ammette il
+#     giorno dato (fn_tipo_indirizzo_ammesso_per_natura: la riga attiva e
+#     valida). La coppia natura-tipo e' unica: una riga per tipo;
+#   · ripiego = fallback_tipo_indirizzo_id se diverso dal tipo e ammesso dalla
+#     natura quel giorno, altrimenti NULL (la riga chiede il solo tipo);
+#   · natura NULL: nessuna riga. Ordinata per tipo;
+#   · ⚠️ non e' il comportamento del ruolo: qui la matrice e' una sola, e una
+#     riga spenta non chiede niente, nemmeno il ripiego;
+#   · non legge fn_tipo_indirizzo_obbligatorio_per_natura: e' quella a leggere
+#     questa (20261128-38).
+#   · BEGIN ATOMIC, STABLE, SECURITY INVOKER.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-36-create-fn-indirizzi-obbligatori-natura-mctit.yaml
+
+  - changeSet:
+      id: 20261128-36-create-fn-indirizzi-obbligatori-natura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova anagrafiche.fn_indirizzi_obbligatori_natura(natura, giorno): il requisito degli indirizzi della
+        natura, tipo e ripiego. brief-db-revisione-anagrafiche §29 (Q-BE-4, D-QBE4-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_indirizzi_obbligatori_natura';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_indirizzi_obbligatori_natura(
+                  p_tipo_soggetto_dettaglio_id anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  p_oggi                       config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_indirizzo_id         config.tipi_soggetto_dettaglio_tipi_indirizzo.tipo_indirizzo_id%TYPE,
+                  ripiego_tipo_indirizzo_id config.tipi_soggetto_dettaglio_tipi_indirizzo.fallback_tipo_indirizzo_id%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT m.tipo_indirizzo_id,
+                         CASE
+                             WHEN m.fallback_tipo_indirizzo_id IS NOT NULL
+                              AND m.fallback_tipo_indirizzo_id <> m.tipo_indirizzo_id
+                              AND anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
+                                      p_tipo_soggetto_dettaglio_id, m.fallback_tipo_indirizzo_id, p_oggi)
+                             THEN m.fallback_tipo_indirizzo_id
+                             ELSE NULL::integer
+                         END
+                    FROM config.tipi_soggetto_dettaglio_tipi_indirizzo m
+                   WHERE m.tipo_soggetto_dettaglio_id = p_tipo_soggetto_dettaglio_id
+                     AND m.obbligatorio
+                     AND anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
+                             p_tipo_soggetto_dettaglio_id, m.tipo_indirizzo_id, p_oggi)
+                   ORDER BY m.tipo_indirizzo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_indirizzi_obbligatori_natura(
+                  anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE) IS
+                'Il requisito degli indirizzi obbligatori della natura, il giorno dato: una riga per ogni riga di config.tipi_soggetto_dettaglio_tipi_indirizzo della natura col flag obbligatorio il cui tipo la natura ammette quel giorno (anagrafiche.fn_tipo_indirizzo_ammesso_per_natura), col tipo richiesto (tipo_indirizzo_id) e il ripiego che lo sostituisce (ripiego_tipo_indirizzo_id). Il ripiego vale solo se e'' un tipo diverso che la natura ammette quel giorno; altrimenti e'' NULL e la riga chiede il solo tipo. Una riga spenta o scaduta non chiede niente, nemmeno il ripiego: la matrice e'' una sola (non e'' il comportamento del ruolo, che legge due matrici). Natura NULL: nessuna riga. Ordinata per tipo richiesto. Sede unica del requisito del layer SOGGETTO, gemella di anagrafiche.fn_indirizzi_obbligatori_ruolo: la leggono anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto e anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura. STABLE, SECURITY INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_indirizzi_obbligatori_natura(bigint, date);

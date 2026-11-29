@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I MANCANTI DEL SOGGETTO LEGGONO IL REQUISITO DELLA NATURA
+#   anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto
+#   Brief: brief-db-revisione-anagrafiche §29 (Q-BE-4, D-QBE4-2; Tid 2026-11-29).
+#
+# ── COSA CAMBIA ─────────────────────────────────────────────────────
+#   Base: pg_get_functiondef del vivo su dbdev (2026-11-29), non uno YAML;
+#   testata ri-ancorata come in 20261123-78. Il SELECT sulla matrice col CASE
+#   del ripiego passa ad anagrafiche.fn_indirizzi_obbligatori_natura
+#   (20261128-36), con un FROM sul requisito come i mancanti del ruolo.
+#   Firma, colonne, ordine e risultato identici.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · CREATE OR REPLACE, stessa firma: GRANT e dipendenti BEGIN ATOMIC
+#     (fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli) restano;
+#   · soggetto che non esiste, o natura NULL: nessuna riga (come prima).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-37-update-fn-indirizzi-obbligatori-mancanti-soggetto-dal-requisito-mctit.yaml
+
+  - changeSet:
+      id: 20261128-37-update-fn-indirizzi-obbligatori-mancanti-soggetto-dal-requisito
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto legge il requisito da
+        anagrafiche.fn_indirizzi_obbligatori_natura; risultato identico. brief-db-revisione-anagrafiche §29 (D-QBE4-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_indirizzi_obbligatori_natura';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto(
+                  p_soggetto_id                anagrafiche.soggetti.id%TYPE,
+                  p_tipo_soggetto_dettaglio_id anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  p_oggi                       config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_indirizzo_id         config.tipi_soggetto_dettaglio_tipi_indirizzo.tipo_indirizzo_id%TYPE,
+                  ripiego_tipo_indirizzo_id config.tipi_soggetto_dettaglio_tipi_indirizzo.fallback_tipo_indirizzo_id%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT o.tipo_indirizzo_id,
+                         o.ripiego_tipo_indirizzo_id
+                    FROM anagrafiche.fn_indirizzi_obbligatori_natura(p_tipo_soggetto_dettaglio_id, p_oggi)
+                         o(tipo_indirizzo_id, ripiego_tipo_indirizzo_id)
+                   WHERE EXISTS (SELECT 1
+                                   FROM anagrafiche.soggetti s
+                                  WHERE s.id = p_soggetto_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM anagrafiche.indirizzi_soggetti i
+                                      WHERE i.soggetto_id = p_soggetto_id
+                                        AND (i.tipo_indirizzo_id = o.tipo_indirizzo_id
+                                             OR i.tipo_indirizzo_id = o.ripiego_tipo_indirizzo_id))
+                   ORDER BY o.tipo_indirizzo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto(
+                  anagrafiche.soggetti.id%TYPE,
+                  anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE) IS
+                'Gli indirizzi obbligatori che mancano a un soggetto su una natura data, il giorno dato: i requisiti della natura passata, non di quella del soggetto (anagrafiche.fn_indirizzi_obbligatori_natura, tipo e ripiego), che nessun indirizzo del soggetto in anagrafiche.indirizzi_soggetti soddisfa, ne'' del tipo ne'' del ripiego; col tipo richiesto e il ripiego (NULL se la riga chiede il solo tipo). Ordinate per tipo. Soggetto che non esiste, o natura NULL: nessuna riga. La leggono il guard anagrafiche.fn_guard_indirizzi_obbligatori_soggetto (sulla natura del soggetto), la madre plurale anagrafiche.fn_crea_indirizzi_soggetto (gli obbligatori da copiare) e anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli (sulla natura proposta da un cambio). Gemella di anagrafiche.fn_indirizzi_obbligatori_mancanti_ruolo. STABLE, SECURITY INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo precedente e' in 20261123-78: un rollback non lo ricostruisce.
+              SELECT 1;

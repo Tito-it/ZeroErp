@@ -4,8 +4,8 @@
 
 **Riparte: il team BE/FE** con §28.6 (il giro di Q-BE-1 e della colonna «Ritirato dal» è committato, `1bcb50f31`,
 2026-11-29); la PR DB può essere rossa su `check_i18n_keys` finché il BE/FE non mette la chiave (D-QBE1-7 c,
-accettato). **In parallelo la sessione DB**: Q-BE-4 (§26.3, l'analisi col via di Tid del 2026-11-29); poi T3, T10,
-T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
+accettato), e §29.5 (Q-BE-4, applicato il 2026-11-29). **Tid**: la baseline B-7 di Q-BE-4, se vuole confermarla
+(applicato, verde, committato e pushato, §29.4); poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
 collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
@@ -24,18 +24,20 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 6-ter | team BE/FE | La colonna «Ritirato dal»: il seed è scritto (§28.5). La chiave i18n nei `locales` (fino ad allora `check_i18n_keys` rosso, accettato: D-QBE1-7 c), ordinamento e cella | §27.8.4, §28.5, §28.6 (3) | 6-quater |
 | 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi, committato (`1bcb50f31`, 2026-11-29) | §28.5 | — |
 | 6-quinquies | team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento | §28.6 | — |
+| 6-sexies | Tid, poi team BE/FE | Q-BE-4: ✅ applicato, pgTAP verdi, doc rigenerata (2026-11-29). Committato e pushato. Tid: baseline B-7. Il team BE/FE: §29.5, il test di §21.7 dal requisito della natura | §29.4, §29.5 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** solo questa testata, aggiornata dopo il commit del giro del §28 (`1bcb50f31`, 2026-11-29). ⚠️ Nel
-working tree ci sono modifiche di un'altra sessione (magazzino, `PROJECT_CONTEXT`, mappa concentrica, pgTAP di `script`
-e `vendite`, baseline CI): non sono di questo cantiere.
+**Da committare:** niente di questo cantiere: il giro di Q-BE-4 è nel commit «DB: anagrafiche, il requisito degli
+indirizzi della natura (Q-BE-4)» (2026-11-29), il §5.6.6 degli accessi (Q-BE-3) in `aa2064bb2`. ⚠️ Nel
+working tree c'è una modifica di un'altra sessione (`brief-db-storico-scrivibile-dall-app.md`): non è di questo
+cantiere.
 
 ## 0. Il piano da percorrere
 
@@ -194,7 +196,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [ ] Q-BE-1: la richiesta al BE (§28.4 punto 7)
   * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
-  * [ ] Q-BE-4 (§26.3): analisi sul catalogo, guide, proposta (via di Tid all'analisi, 2026-11-29)
+  * [x] Q-BE-4: analisi sul catalogo, guide, proposte D-QBE4-1 … -3 (2026-11-29, §29)
+  * [x] Q-BE-4: D-QBE4-1 … -3 come proposte, via e range `20261128-36 … -38` (Tid, 2026-11-29)
+  * [x] Q-BE-4: tre changeSet, pgTAP nuovo e uno adeguato, doc, prova sullo scratch (2026-11-29, §29.4)
+  * [x] Q-BE-4: apply su dbdev e scratch, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
+  * [x] Q-BE-4: commit e push (2026-11-29)
+  * [ ] Q-BE-4: baseline B-7 (atteso niente; Tid)
+  * [ ] Q-BE-4: la richiesta al BE (§29.5)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -4599,3 +4607,144 @@ accumuli nuovi 0, ristretti 0, rientrati 0: nessuna riga da allineare.
    col tag «Ritirata».
 4. **Censisci i lettori** che contano su «un legame del ruolo col conto nasce su qualunque ruolo» (attesi: nessuno,
    oltre a chi crea i legami).
+
+## 29. Q-BE-4 — il requisito degli indirizzi della natura, gemello di quello del ruolo (2026-11-29: decise come proposte, scritto e provato sullo scratch, §29.4)
+
+> Tid, 2026-11-29: «facciamo Q-BE-4». Analisi in sola lettura sul catalogo di dbdev; niente changeSet prima del via.
+> La domanda del team BE/FE è in §26.3.
+
+### 29.1 Che cosa c'è oggi (struttura, 2026-11-29)
+
+I due livelli degli indirizzi obbligatori (nota [_indirizzi-obbligatori](../../dbzero/anagrafiche/_indirizzi-obbligatori.md))
+non hanno la stessa forma.
+
+| | Livello ruolo | Livello soggetto |
+| --- | --- | --- |
+| Il requisito (tipo + ripiego) | `fn_indirizzi_obbligatori_ruolo(tipo_ruolo, natura, giorno)`, una funzione | **nessuna**: il ripiego si calcola dentro `fn_indirizzi_obbligatori_mancanti_soggetto` (il `CASE` su `fallback_tipo_indirizzo_id`) |
+| «Questo tipo è obbligatorio?» | `fn_tipo_indirizzo_obbligatorio_per_ruolo`, un `EXISTS` sul requisito | `fn_tipo_indirizzo_obbligatorio_per_natura`, che rilegge la matrice da sé (riga col flag e tipo ammesso) |
+| I mancanti | `fn_indirizzi_obbligatori_mancanti_ruolo`, sopra il requisito | `fn_indirizzi_obbligatori_mancanti_soggetto`, che rilegge la matrice e chiama `_per_natura` riga per riga |
+
+Le regole del soggetto oggi sono queste (corpi su dbdev):
+
+* una riga di `config.tipi_soggetto_dettaglio_tipi_indirizzo` col flag `obbligatorio`, attiva e valida il giorno
+  dato (`fn_tipo_indirizzo_ammesso_per_natura` sulla stessa riga), chiede il suo tipo;
+* il ripiego vale se è un tipo diverso che la natura ammette quel giorno; altrimenti è NULL e la riga chiede il solo
+  tipo;
+* natura NULL: nessuna richiesta.
+
+⭐ **La differenza col ruolo è del modello, ed è giusta: non si copia.** Il ruolo legge due matrici, quella del ruolo e
+quella della natura, e quando la natura non ammette il tipo chiede il ripiego da solo. Il soggetto ne legge una sola:
+la riga spenta non chiede niente, nemmeno il ripiego. Anche il NULL è diverso: per il ruolo «la natura non conta»,
+per il soggetto «nessuna richiesta». La gemella prende la forma del ruolo, non il suo comportamento.
+
+**Chi legge oggi** (`pg_depend` e `prosrc`):
+
+* `fn_tipo_indirizzo_obbligatorio_per_natura` la leggono i mancanti del soggetto, i picker
+  `fn_tipi_indirizzo_proponibili_natura` e `_soggetto`, la madre `fn_crea_indirizzi_soggetto`, i builder
+  `dbops.fn_pgtap_crea_soggetto_pf` e `_pg` e `fn_provisiona_dati_di_sviluppo`;
+* `fn_indirizzi_obbligatori_mancanti_soggetto` la leggono `fn_guard_indirizzi_obbligatori_soggetto`,
+  `fn_crea_indirizzi_soggetto` e `fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`.
+
+**La seconda copia** è il test BE di §21.7 (`test_gli_obbligatori_copiati_dal_primo`, §26.1): ricompone tipo e
+ripiego dalle due funzioni `_obbligatorio_per_natura` e `_ammesso_per_natura`. È la regola del 2: il requisito della
+natura si estrae.
+
+### 29.2 Le guide (`scripts/guide_coinvolte.py --oggetti`, 5 oggetti, 2026-11-29)
+
+| Guida o nota | Esito |
+| --- | --- |
+| nota [_indirizzi-obbligatori](../../dbzero/anagrafiche/_indirizzi-obbligatori.md) | **indietro al giro**: dice «quali tipi la natura chiede lo dice una funzione sola, `fn_tipo_indirizzo_obbligatorio_per_natura`», e il diagramma ha la natura senza requisito. Dopo il giro il requisito è la funzione nuova, e `_per_natura` le sta sopra come `_per_ruolo` sta sul suo |
+| [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) | **indietro al giro**, alla stessa frase (R9, righe 435-439) e nel «Vedi anche» |
+| nota [_tipo-indirizzo-ammesso](../../dbzero/anagrafiche/_tipo-indirizzo-ammesso.md) | **coerente**: il predicato dell'ammesso non cambia |
+
+Nessuna guida è contraddetta: il comportamento resta identico, cambia la sede.
+
+### 29.3 Le decisioni per Tid
+
+* **D-QBE4-1 — la funzione nuova.** Proposta: `anagrafiche.fn_indirizzi_obbligatori_natura(p_tipo_soggetto_dettaglio_id,
+  p_oggi) RETURNS TABLE(tipo_indirizzo_id, ripiego_tipo_indirizzo_id)`, `BEGIN ATOMIC`, `STABLE`, `SECURITY INVOKER`,
+  tipi ancorati alla matrice. Ha lo stesso contratto di oggi: una riga per ogni riga obbligatoria ammessa, il
+  ripiego se è diverso e ammesso, nessuna riga con la natura NULL, ordinata per tipo. È la gemella di
+  `fn_indirizzi_obbligatori_ruolo` nella firma e nelle colonne.
+* **D-QBE4-2 — chi la legge.** Proposta:
+  * `fn_indirizzi_obbligatori_mancanti_soggetto` la legge con un `CROSS JOIN LATERAL`, come i mancanti del ruolo, e
+    perde il `CASE` del ripiego;
+  * `fn_tipo_indirizzo_obbligatorio_per_natura` diventa un `EXISTS` sul requisito, come `_per_ruolo`. Senza questo
+    passo il predicato «riga obbligatoria e ammessa» resterebbe scritto due volte, nella funzione nuova e nel
+    booleano.
+
+  Firme e risultati invariati, quindi i lettori di §29.1 non si toccano. Si riscrivono col corpo preso dal catalogo,
+  `CREATE OR REPLACE` (le dipendenze `BEGIN ATOMIC` restano).
+* **D-QBE4-3 — la prova.** Proposta: un pgTAP nuovo che costruisce una natura con la sua matrice. I casi:
+  * una riga obbligatoria con un ripiego ammesso;
+  * una con un ripiego che la natura non ammette;
+  * una col ripiego uguale al tipo;
+  * una riga spenta e una scaduta;
+  * una riga non obbligatoria;
+  * la natura NULL;
+  * la natura senza righe.
+
+  Lo stesso pgTAP confronta, caso per caso, `_per_natura` col requisito. Come regressione girano i tre pgTAP che
+  leggono le due funzioni (`test-indirizzi-obbligatori-mancanti-v1`, `test-indirizzi-obbligatori-requisito-nuovo-v1`,
+  `test-check-tipo-indirizzo-v1`) e quello del ripiego (`test-indirizzi-obbligatori-ripiego-e-cancellazione-v1`).
+
+**Il giro, se passano:** tre changeSet in `20_code/anagrafiche`: la funzione nuova, poi i mancanti, poi il booleano.
+Poi il pgTAP, la nota e la guida, e la pagina `manual/` della funzione nuova. La richiesta al BE è una sola: il test
+`test_gli_obbligatori_copiati_dal_primo` legge l'atteso da `fn_indirizzi_obbligatori_natura`, e toglie la sua
+ricomposizione da `_per_natura` e `_ammesso_per_natura`.
+
+**Garanzie ritirate:** nessuna, perché il comportamento è identico.
+
+### 29.4 Che cosa è scritto (2026-11-29: provato sullo scratch, applicato da Tid, pgTAP verdi, doc rigenerata)
+
+Tid, 2026-11-29: «ok procedi» sulle proposte. Range `20261128-36 … -38`, da `scripts/prossimo_changeset.py`,
+occupato subito, tutto usato.
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/anagrafiche/20261128-36` | nuova `anagrafiche.fn_indirizzi_obbligatori_natura(natura, giorno)`, `BEGIN ATOMIC`, tipi ancorati alla matrice e al soggetto come la gemella del ruolo (D-QBE4-1) |
+| `20_code/anagrafiche/20261128-37` | `fn_indirizzi_obbligatori_mancanti_soggetto` sopra il requisito: il `CASE` del ripiego esce, firma e risultato uguali (D-QBE4-2) |
+| `20_code/anagrafiche/20261128-38` | `fn_tipo_indirizzo_obbligatorio_per_natura` è un `EXISTS` sul requisito, come `_per_ruolo` (D-QBE4-2) |
+| `db/pgtap/anagrafiche/test-indirizzi-obbligatori-natura-v1.sql` | nuovo, plan 8: due nature costruite nel test (una con matrice, una senza righe); le dipendenze dei due lettori lette da `pg_depend`, per OID (D-QBE4-3) |
+| `db/pgtap/anagrafiche/test-indirizzi-obbligatori-requisito-nuovo-v1.sql` | il presidio 2, «una sola funzione legge `obbligatorio` dalla matrice della natura», ora attende la funzione nuova |
+| pagine `manual/` | nuova `fn_indirizzi_obbligatori_natura`; riallineate `fn_indirizzi_obbligatori_mancanti_soggetto` e `fn_tipo_indirizzo_obbligatorio_per_natura` |
+| nota e guida | `_indirizzi-obbligatori` (il livello soggetto, il diagramma), `gestione-degli-indirizzi` (R9, «Vedi anche») |
+
+* **Un fatto trovato dalla prova.** Il caso «ripiego uguale al tipo» di D-QBE4-3 non si costruisce: lo vieta il
+  CHECK `chk_tsd_tipi_indirizzo_fallback_not_self` della matrice. La condizione `<> tipo` resta nella funzione,
+  com'era nei mancanti: è un controllo che il vincolo già garantisce. Il test lo dichiara, e al suo posto prova una
+  riga obbligatoria senza ripiego.
+* **Il primo giro della forma.** Il `CREATE … BEGIN ATOMIC` e il suo `COMMENT` stavano nello stesso `sql:`.
+  `guardrail_forme_changeset` (regola `begin-atomic-da-solo`) lo ha fermato, e ora sono due `sql:`, come in
+  `20261123-78`.
+* **La prova** (`scripts/prova_changeset.py`, sullo scratch, coi tre changeSet):
+  * `test-indirizzi-obbligatori-natura-v1`: senza, interrotto (la funzione non c'è); con, 8/8;
+  * `test-indirizzi-obbligatori-requisito-nuovo-v1`: senza, 10 ok e il 2 rosso (attende la sede nuova); con, 11/11;
+  * regressione, identici senza e con: `test-check-tipo-indirizzo-v1` (34), `test-fn-pgtap-crea-soggetto-pf-v1` (9),
+    `-pg-v1` (4), `test-indirizzi-obbligatori-mancanti-v1` (11), `test-indirizzi-obbligatori-ripiego-e-cancellazione-v1`
+    (27), `test-indirizzi-singolare-e-plurale-v1` (14), `test-tipi-indirizzo-proponibili-v1` (25),
+    `test-indirizzo-obbligatorio-mancante-frase-v1` (10), `test-fornitore-privato-indirizzi-v1` (24),
+    `test-copia-indirizzo-v1` (16), `test-fn-crea-fornitore-v1` (21). Gli altri 60 pgTAP che usano i builder dei
+    soggetti passano dalla stessa `_per_natura`, provata dai test dei due builder;
+  * i due avvisi della prova sulle preCondition di `-37` e `-38` («attesa 1, avuto 0») sono attesi: le legge prima
+    che `-36` crei la funzione che chiedono;
+  * guardrail dei changeSet (forme, COMMENT al presente, `runOnChange`, preCondition sul seed, DDL sui trigger,
+    letterali, timestamp), preambolo e testo di catalogo dei pgTAP: verdi.
+* **Guide verificate** (`scripts/guide_coinvolte.py` sui file del giro): `gestione-degli-indirizzi` e la nota
+  `_indirizzi-obbligatori`, **indietro**, aggiornate; `_tipo-indirizzo-ammesso` **coerente**; le altre restituite
+  nominano soggetti, builder e tabelle per altro: **coerenti**. Orfani: `fn_provisiona_dati_di_sviluppo` e
+  `dbops.fn_pgtap_crea_soggetto_ruolo`, dettagli interni.
+
+**Dopo l'apply** ✅ (Tid, 2026-11-29): `20261128-36 … -38` nel `databasechangelog` di dbdev e dello scratch, pgTAP
+verdi, doc auto-generata rigenerata (`funzioni/fn_indirizzi_obbligatori_natura.md` nuova, le schede di
+`fn_indirizzi_obbligatori_mancanti_soggetto` e `fn_tipo_indirizzo_obbligatorio_per_natura`, `anagrafiche/index*.md`).
+Resta la baseline B-7, dove non è atteso niente di nuovo: nessuna delle tre funzioni solleva codici.
+
+### 29.5 La richiesta al team BE/FE (aperta il 2026-11-29: il DB è applicato)
+
+1. `test_gli_obbligatori_copiati_dal_primo` (§21.7, §26.1) legge l'atteso del soggetto da
+   `anagrafiche.fn_indirizzi_obbligatori_natura(natura, giorno)`, che dà tipo e ripiego, e toglie la sua
+   ricomposizione da `fn_tipo_indirizzo_obbligatorio_per_natura` e `fn_tipo_indirizzo_ammesso_per_natura`. Per il
+   ruolo resta `fn_indirizzi_obbligatori_ruolo`.
+2. Censisci altri lettori BE della matrice `config.tipi_soggetto_dettaglio_tipi_indirizzo` che ricompongono «obbligatorio
+   e ripiego» (attesi: nessuno oltre al test).

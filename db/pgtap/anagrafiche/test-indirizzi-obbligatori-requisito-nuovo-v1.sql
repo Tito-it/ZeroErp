@@ -15,8 +15,10 @@
 -- Elenco test (plan 11):
 --   la sede
 --    1) anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura esiste
---    2) e' l'unica funzione che legge «obbligatorio» dalla matrice della
---       natura (presidio sul testo dei corpi)
+--    2) il requisito della natura, anagrafiche.fn_indirizzi_obbligatori_natura,
+--       e' l'unica funzione che legge «obbligatorio» dalla matrice della
+--       natura (presidio sul testo dei corpi). Dal 2026-11-29 (Q-BE-4,
+--       brief §29) la sede e' il requisito, e il booleano gli sta sopra
 --   D-T7a-1, il soggetto (una riga obbligatoria nuova, che non ha)
 --    3) una scrittura su un'altra colonna passa
 --    4) cancellare un indirizzo che nessuna riga chiede passa
@@ -66,8 +68,8 @@ SELECT is(
         AND p.prokind = 'f'
         AND pg_get_functiondef(p.oid) ~ 'tipi_soggetto_dettaglio_tipi_indirizzo'
         AND pg_get_functiondef(p.oid) ~ '\.obbligatorio\M'),
-    'anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura',
-    '2) solo la sede legge «obbligatorio» dalla matrice della natura');
+    'anagrafiche.fn_indirizzi_obbligatori_natura',
+    '2) solo la sede, il requisito della natura, legge «obbligatorio» dalla matrice della natura');
 
 -- ============================================================
 -- Fixture

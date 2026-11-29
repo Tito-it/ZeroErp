@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «QUESTO TIPO E' OBBLIGATORIO PER LA NATURA?» LETTO DAL REQUISITO
+#   anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura
+#   Brief: brief-db-revisione-anagrafiche §29 (Q-BE-4, D-QBE4-2; Tid 2026-11-29).
+#
+# ── COSA CAMBIA ─────────────────────────────────────────────────────
+#   Base: pg_get_functiondef del vivo su dbdev (2026-11-29); testata
+#   ri-ancorata come in 20261123-77. Il predicato «riga obbligatoria e tipo
+#   ammesso» si scriveva qui e nel requisito (20261128-36): ora e' un EXISTS
+#   sul requisito, come anagrafiche.fn_tipo_indirizzo_obbligatorio_per_ruolo
+#   sul suo. Firma e risultato identici (natura NULL: falso).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · CREATE OR REPLACE, stessa firma: i dipendenti BEGIN ATOMIC (i picker
+#     fn_tipi_indirizzo_proponibili_natura e _soggetto) restano;
+#   · nessun ciclo: il requisito non legge questa funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-38-update-fn-tipo-indirizzo-obbligatorio-per-natura-dal-requisito-mctit.yaml
+
+  - changeSet:
+      id: 20261128-38-update-fn-tipo-indirizzo-obbligatorio-per-natura-dal-requisito
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura e' un EXISTS sul requisito
+        anagrafiche.fn_indirizzi_obbligatori_natura; risultato identico. brief-db-revisione-anagrafiche §29 (D-QBE4-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_indirizzi_obbligatori_natura';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
+                  p_tipo_soggetto_dettaglio_id anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  p_tipo_indirizzo_id          config.tipi_soggetto_dettaglio_tipi_indirizzo.tipo_indirizzo_id%TYPE,
+                  p_oggi                       config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT EXISTS (SELECT 1
+                                   FROM anagrafiche.fn_indirizzi_obbligatori_natura(p_tipo_soggetto_dettaglio_id, p_oggi)
+                                        o(tipo_indirizzo_id, ripiego_tipo_indirizzo_id)
+                                  WHERE o.tipo_indirizzo_id = p_tipo_indirizzo_id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
+                  anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE,
+                  config.tipi_soggetto_dettaglio_tipi_indirizzo.tipo_indirizzo_id%TYPE,
+                  config.tipi_soggetto_dettaglio_tipi_indirizzo.valido_dal%TYPE) IS
+                'Vero se il tipo di indirizzo e'' obbligatorio per la natura, il giorno dato: e'' uno dei tipi che il requisito della natura chiede (anagrafiche.fn_indirizzi_obbligatori_natura: la riga della natura col flag obbligatorio, attiva e valida). Natura NULL: falso. Il ripiego della riga non conta qui: sta nel requisito. Lo leggono la madre plurale anagrafiche.fn_crea_indirizzi_soggetto, i picker anagrafiche.fn_tipi_indirizzo_proponibili_natura e _soggetto, i builder dbops.fn_pgtap_crea_soggetto_pf e _pg e anagrafiche.fn_provisiona_dati_di_sviluppo. Gemella di anagrafiche.fn_tipo_indirizzo_obbligatorio_per_ruolo. STABLE, SECURITY INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il corpo precedente e' in 20261123-77: un rollback non lo ricostruisce.
+              SELECT 1;

@@ -1,6 +1,6 @@
 ### 📍 Gli indirizzi obbligatori
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 
 Un soggetto e i suoi ruoli devono avere certi indirizzi: per esempio una società la sede legale, un cliente
 l'indirizzo di fatturazione. Il database lo pretende su due livelli, ognuno con la sua richiesta, le sue tabelle e il suo
@@ -35,9 +35,12 @@ chiederebbe il domicilio fiscale. Lo stesso ruolo su due nature può chiedere in
 lasciarlo incompleto senza che nessun indirizzo sia stato toccato. Su un soggetto **senza natura** la natura
 non conta: il ruolo chiede le sue righe come sono.
 
-Il livello del soggetto è più semplice: la natura chiede le sue righe obbligatorie, il ripiego vale se la natura
-lo ammette, e un soggetto senza natura non deve avere niente. Quali tipi la natura chiede lo dice una funzione
-sola, `anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura`, gemella di quella del ruolo: la leggono i
+Il livello del soggetto è più semplice: la natura chiede le sue righe obbligatorie, il ripiego vale se è un tipo
+diverso che la natura ammette, e un soggetto senza natura non deve avere niente. La matrice è una sola: una riga
+spenta o scaduta non chiede niente, nemmeno il ripiego. Il requisito della natura, tipo e ripiego, lo calcola una
+funzione sola, [fn_indirizzi_obbligatori_natura](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_natura),
+gemella nella forma di quella del ruolo; sopra di lei `anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura` dice
+se un tipo è obbligatorio, come `fn_tipo_indirizzo_obbligatorio_per_ruolo` sul requisito del ruolo. Le leggono i
 mancanti, la copia, i picker e gli strumenti di sviluppo e di prova.
 
 #### Una lettura sola, per chi controlla e per chi propone
@@ -46,8 +49,9 @@ mancanti, la copia, i picker e gli strumenti di sviluppo e di prova.
 flowchart LR
     R[fn_indirizzi_obbligatori_ruolo<br/>il requisito del ruolo] --> MR[fn_indirizzi_obbligatori_mancanti_ruolo]
     R --> OB[fn_tipo_indirizzo_obbligatorio_per_ruolo]
-    N[fn_tipo_indirizzo_obbligatorio_per_natura<br/>il requisito della natura] --> MS[fn_indirizzi_obbligatori_mancanti_soggetto]
-    N --> PS[i picker del soggetto]
+    N[fn_indirizzi_obbligatori_natura<br/>il requisito della natura] --> MS[fn_indirizzi_obbligatori_mancanti_soggetto]
+    N --> ON[fn_tipo_indirizzo_obbligatorio_per_natura]
+    ON --> PS[i picker del soggetto]
     MS --> GS[fn_guard_indirizzi_obbligatori_soggetto]
     MS --> CS[la copia degli obbligatori<br/>del soggetto]
     MR --> GR[fn_guard_indirizzi_obbligatori_ruolo]
