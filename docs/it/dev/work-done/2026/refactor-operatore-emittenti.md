@@ -256,7 +256,7 @@ Le righe non personalizzate **rimangono visibili** (politica ibrida): l'app appl
 i default di sistema. Le utility che mancano in (1) o in (2) sono **escluse**.
 
 > ⚠️ **Revocata il 2026-11-27** da Tid: `emittenti_fiscali_utilities` diventa anche l'elenco delle utility gestite
-> dall'azienda ([brief-db-utility-gestite-dall-emittente](../../work-in-progress/brief-db-utility-gestite-dall-emittente.md) §6). Resta qui come storia.
+> dall'azienda ([brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §6). Resta qui come storia.
 >
 > **Decisione (politica filtro)**: politica ibrida (C). Confermata anche dopo verifica
 > che la matrice `emittenti_fiscali_utilities` rimane come "override parametri", non

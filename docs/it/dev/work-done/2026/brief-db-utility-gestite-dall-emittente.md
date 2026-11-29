@@ -2,22 +2,29 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: la sessione DB**, con l'archiviazione. I seguiti BE/FE sono tutti fatti (2026-11-29, da committare):
-§12.5 era già coperto, §12.8 è fatto, e §12.9 è costruito col BB `utility_gestita` (ok di Tid), §13.6.
+**Riparte: nessuno, il brief è chiuso e archiviato** (2026-11-29). I giri DB U1 … U5 sono applicati, i seguiti BE/FE
+sono fatti e in `dev/db-tid` (`41aa67777`, PR #288 e #289). Alla chiusura Tid ha lanciato su dbdev la suite pgTAP
+intera e `ui/test-fn-preset-di-base-v1`: verdi (2026-11-29). Il debito che resta non è di questo brief: Q-DB-1 e
+D-U-14 (la colonna `attivo` della riga, il rimedio di `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`) sono in T12 di
+[brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md); la riga di `reseller` del
+registro del guard (C3) è in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md).
+⚠️ Il resto di questo paragrafo è del 2026-11-29, prima della chiusura. Ripartiva la sessione DB con
+l'archiviazione; i seguiti BE/FE erano fatti: §12.5 già coperto, §12.8 fatto, §12.9 costruito col BB
+`utility_gestita` (ok di Tid), §13.6.
 ⚠️ Il resto di questo paragrafo è del 2026-11-29 mattina. Ripartiva Tid, con l'ok alla forma del BB (§13.4).
 ⚠️ Il resto di questo paragrafo è del 2026-11-28. Ripartiva il team BE/FE, con §12.5, §12.8 e §12.9. Le due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA`)
 sono migrate su dbdev (verificato dalla sessione DB sul catalogo, 2026-11-28) e committate (`304d76a12`). Il giro U5
 è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Sul ramo del BE, al
 2026-11-28, i seguiti non sono ancora partiti: `override_attivo` è ancora proiettata nel repository della matrice e
 nel drawer. Alla fine l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è
-passata a T12 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato
+passata a T12 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato
 BE/FE di §10 è fatto e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Le
 decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
 ⚠️ Il resto di questo paragrafo è del 2026-11-27. L'analisi è fatta (§4), e Tid ha
 deciso il 2026-11-27: **sì, l'elenco per azienda serve, e sta nella stessa tabella** `emittenti_fiscali_utilities`
 (la riga accesa = l'utility è attiva per l'azienda; i parametri restano facoltativi). È un **cambio di modello**:
 revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla decisione D-T8c-8 di
-[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (§25.5).
+[brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (§25.5).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -46,32 +53,31 @@ revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla deci
 | 5-septies | ✅ team BE/FE | §12.5 già coperto; §12.8 fatto (la proiezione `override_attivo`, gli smoke di Q-DB-4 verdi); il censimento di §12.9 (2026-11-29) | §13.1 … §13.3 | — |
 | 5-octies | ✅ Tid | L'ok alla forma del BB `FK_UTILITY_NON_GESTITA` (sede in `core`, i sette nomi una volta, la pipeline) (2026-11-29) | §13.4 | — |
 | 5-nonies | ✅ team BE/FE | §12.9: il BB `utility_gestita`, cinque strade (la commessa no: §13.6), la policy rigenerata, un test sul DB vero per strada (2026-11-29) | §13.6 | — |
-| 6 | sessione DB | Archiviazione | — | 5-nonies |
+| 5-decies | ✅ Tid | La suite pgTAP intera di chiusura e `ui/test-fn-preset-di-base-v1` su dbdev: verdi (2026-11-29) | §8-bis | — |
+| 6 | ✅ sessione DB | Archiviazione in `work-done/` (2026-11-29) | — | — |
 
-**Decisioni aperte di Tid:** nessuna in questo brief. Q-DB-1 e D-U-14 sono ora in T12 di `brief-db-revisione-anagrafiche`.
-**Da committare** (2026-11-29, sessione BE/FE): §13.1 (il ritiro di `override_attivo`), §13.6 (il BB e le cinque
-strade, i presidi, le pagine `manual/`, il catalogo BB) e §13 del brief.
-**Da committare** (2026-11-28, sessione DB): questa testata. Il giro U5 (`20ab9a148`) e le righe di catalogo di
-D-BE-1, con la guida `emittenti-fiscali` e §12.9 (`304d76a12`), sono committati.
+**Decisioni aperte di Tid:** nessuna in questo brief. Q-DB-1 e D-U-14 sono in T12 di `brief-db-revisione-anagrafiche`.
+**Da committare** (2026-11-29, sessione DB): questo brief, archiviato; la voce tolta da `PROJECT_CONTEXT`; i
+rimandi al brief corretti nei documenti che lo citano. Il lavoro BE/FE di §13 è committato (`41aa67777`).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid, team DB e (§10) team BE/FE.
 > **Brief vicini verificati:**
 > ⚠️ **S18d e S54b sono già fatti** (verificato sul catalogo dello scratch, 2026-11-27): `utility_id` è `integer`
 > (`20261127-13`), `fn_parametri_importo_utility` rifiuta un ruolo che non è un emittente (`20261126-87`). Nessun
 > ordine da concordare: i giri di questo brief partono dai corpi attuali.
-> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md): T8a S18d (`emittenti_fiscali_utilities.utility_id`
+> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md): T8a S18d (`emittenti_fiscali_utilities.utility_id`
 > `bigint` contro `config.utilities.id` `integer`, §25.2) e T8b S54b (`fn_parametri_importo_utility` con un ruolo che
 > non è `EF`, §25.3) toccano la **stessa tabella**: si fanno lì, e se questo brief porta a cambiarla l'ordine si
-> concorda. Il [registro dei residui](registro-residui-aperti.md), voce B-8 di `brief-db-modelli-documento-standard`:
+> concorda. Il [registro dei residui](../../work-in-progress/registro-residui-aperti.md), voce B-8 di `brief-db-modelli-documento-standard`:
 > la matrice utility dell'emittente nell'interfaccia mostra solo l'override grezzo; se la tabella cambia significato
-> anche quella forma cambia. [brief-incassi-riconciliazione-rate-promemoria](brief-incassi-riconciliazione-rate-promemoria.md)
+> anche quella forma cambia. [brief-incassi-riconciliazione-rate-promemoria](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md)
 > legge le soglie della tabella (la fattura minima): non dipende da chi gestisce l'utility, ma ne è lettore.
 > Nessun brief aperto ha per tema le utility abilitate per azienda.
 > **Guide da verificare** (`scripts/guide_coinvolte.py --oggetti`, 6 oggetti, 2026-11-27), l'esito lo scrive l'analisi:
-> [emittenti-fiscali](../../guide/emittenti-fiscali.md) (2 oggetti), [automazione-db](../../guide/automazione-db.md),
-> [configurazione-liste](../../guide/configurazione-liste.md), [generazione-cliente](../../guide/generazione-cliente.md),
-> [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md),
-> [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md). Orfani: `fn_lookup_utilities_per_ba`
+> [emittenti-fiscali](../../../guide/emittenti-fiscali.md) (2 oggetti), [automazione-db](../../../guide/automazione-db.md),
+> [configurazione-liste](../../../guide/configurazione-liste.md), [generazione-cliente](../../../guide/generazione-cliente.md),
+> [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md),
+> [gestione-delle-istanze-utility](../../../guide/gestione-delle-istanze-utility.md). Orfani: `fn_lookup_utilities_per_ba`
 > e `script.fn_guard_utility_tipo_ruolo`, che nessuna guida cita.
 
 ## 1. La domanda
@@ -83,7 +89,7 @@ rifiuta, o non si mostra, quando un'azienda tratta un'utility che non gestisce.
 ## 2. Che cosa esiste, e che cosa è deciso
 
 * **La decisione presa: la politica ibrida C** (in
-  [refactor-operatore-emittenti](../work-done/2026/refactor-operatore-emittenti.md) §3.2, archiviato).
+  [refactor-operatore-emittenti](refactor-operatore-emittenti.md) §3.2, archiviato).
   `anagrafiche.emittenti_fiscali_utilities` resta un **override di parametri**, non una «whitelist di abilitazione».
   La tendina delle utility di un billing account mostra l'intersezione delle utility ammesse per il ruolo del
   soggetto e per il ruolo `EF` nella matrice di sistema, decorate con l'override dell'emittente quando c'è. Il limite
@@ -170,7 +176,7 @@ parametri d'importo.
 * **C3 — il registro del guard** (`80_data/sql/dbops/automazione_guard_utility_tipo_ruolo.csv`): acceso su
   `emittenti_fiscali_utilities` e `categorie_clienti_listini`; spento su `clienti`, `bank_branches`,
   `fornitori`, `vettori` e `reseller`, tabella che non esiste (è `resellers`, e non ha `utility_id`). Da
-  pulire, nel giro del guard o in [brief-db-reseller](brief-db-reseller.md) per la sua riga.
+  pulire, nel giro del guard o in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) per la sua riga.
 
 ### ⚠️ Una correzione: la strada (b) non era «già fallita»
 
@@ -199,11 +205,11 @@ chiave del cliente: `dbzero/anagrafiche/_emittente-del-billing-account.md`): l'u
 
 | Guida | Esito |
 | --- | --- |
-| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Le utilities: le eccezioni d'importo» | **contraddetta**: cambio di modello, deciso da Tid il 2026-11-27 (§6), revoca C del 2026-04-08. Marcata ⚠️, si riscrive nel giro (§7) |
-| [configurazione-liste](../../guide/configurazione-liste.md) §11.1 («le stesse per ogni operatore») | **contraddetta**, idem |
-| [automazione-db](../../guide/automazione-db.md) (registro del guard) | **guida indietro** nel giro del guard: il secondo livello e le righe di C3 |
-| [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) (le soglie della fattura minima) | coerente: le soglie restano parametri facoltativi della riga |
-| [generazione-cliente](../../guide/generazione-cliente.md), [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) | coerenti: citano `config.utilities` per `richiede_pdp`, non ne dipendono |
+| [emittenti-fiscali](../../../guide/emittenti-fiscali.md) §«Le utilities: le eccezioni d'importo» | **contraddetta**: cambio di modello, deciso da Tid il 2026-11-27 (§6), revoca C del 2026-04-08. Marcata ⚠️, si riscrive nel giro (§7) |
+| [configurazione-liste](../../../guide/configurazione-liste.md) §11.1 («le stesse per ogni operatore») | **contraddetta**, idem |
+| [automazione-db](../../../guide/automazione-db.md) (registro del guard) | **guida indietro** nel giro del guard: il secondo livello e le righe di C3 |
+| [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) (le soglie della fattura minima) | coerente: le soglie restano parametri facoltativi della riga |
+| [generazione-cliente](../../../guide/generazione-cliente.md), [gestione-delle-istanze-utility](../../../guide/gestione-delle-istanze-utility.md) | coerenti: citano `config.utilities` per `richiede_pdp`, non ne dipendono |
 
 Orfani: `anagrafiche.fn_lookup_utilities_per_ba` e `script.fn_guard_utility_tipo_ruolo`. Sono il concetto
 «utility ammesse», che è di dominio: vanno almeno nel «Vedi anche» di emittenti-fiscali; se serve una guida
@@ -212,7 +218,7 @@ propria lo decide Tid.
 ## 6. Le decisioni di Tid (2026-11-27)
 
 * **D-U-0 — sì**: l'elenco delle utility per azienda serve. Revoca la politica ibrida C
-  ([refactor-operatore-emittenti](../work-done/2026/refactor-operatore-emittenti.md) §3.2, 2026-04-08).
+  ([refactor-operatore-emittenti](refactor-operatore-emittenti.md) §3.2, 2026-04-08).
 * **D-U-1 — strada (b)**: l'elenco sta in `anagrafiche.emittenti_fiscali_utilities`. La riga accesa vuol dire
   «l'azienda gestisce l'utility»; i parametri d'importo restano facoltativi sulla stessa riga. Una sede sola.
 * **D-U-2 — chiusa**: un'azienda senza righe non gestisce nessuna utility.
@@ -294,7 +300,7 @@ tutti».
 5. **L'allineamento**: ogni azienda attiva ogni utility su cui ha già billing account o documenti. È la
    condizione di coerenza del modello (D-U-2 chiusa), non una scelta presa dai dati.
 6. **La ricaduta FE** (D-U-5, D-U-8): il drawer «Gestisci utilities» diventa «attiva sì o no, più i parametri»
-   (chiude B-8 del [registro dei residui](registro-residui-aperti.md)); la proposta delle utility alla nascita
+   (chiude B-8 del [registro dei residui](../../work-in-progress/registro-residui-aperti.md)); la proposta delle utility alla nascita
    dell'azienda.
 
 ## 8-bis. Il piano a spunta (2026-11-27, dopo D-U-10 … D-U-12)
@@ -438,7 +444,7 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         collegamento); la pagina `manual/` della tabella (chi usa la riga). Coerenti: `gestione-listini`,
         `fatturazione`, `gestione-commesse`, `gestione-delle-istanze-utility`, `soggetti-e-ruoli-anagrafici`,
         `_chiave-unica-cliente.md` (nominano gli oggetti per altro)
-  * [x] Registro del guard (C3): la riga di `reseller` resta a [brief-db-reseller](brief-db-reseller.md)
+  * [x] Registro del guard (C3): la riga di `reseller` resta a [brief-db-reseller](../../work-in-progress/brief-db-reseller.md)
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-27); B-7 sullo scratch: zero accumuli,
         zero restringimenti (U3 non porta codici nuovi: i rifiuti sono `23503` delle FK)
   * [x] Richiesta al BE (con U4): i sette nomi `fk_…_utility_gestita` nella traduzione dei vincoli (`23503` →
@@ -466,7 +472,7 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         non nei pgTAP. Corretto il test: prima cancella le righe dell'azienda (senza BA né documenti, la strada di
         D-U-13), poi la spegne. Censimento su tutto `db/pgtap/`: l'unico altro file che spegne un'azienda,
         `vendite/test-registri-per-emittente-v1`, si aspetta il rifiuto. Sullo scratch: 25/25 (2026-11-28)
-  * [ ] La corsa di Tid su dbdev
+  * [x] La corsa di Tid su dbdev: verde (2026-11-29)
 * **U5 — le risposte alle domande del BE** (§12.0, 2026-11-28)
   * [x] D-U-15 (2026-11-28): la riga 965 di `ui/lista_colonna.csv` spenta (`attivo` da `t` a `f`, una cella),
         come le altre colonne ritirate delle liste: la riga del preset (`86,965`) resta, come per loro. Nessun
@@ -513,9 +519,10 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         `test-catalogo-messaggi-errore-completo`, `test-codici-errore-obsoleto-dal`,
         `test-presidi-codici-corpo-leggibile-v1`, `test-punti-canale-campo-v1`); guardrail dei CSV verde. Guida
         `emittenti-fiscali`: il codice nella tabella dei rifiuti, e corretta la frase sul DDT senza cliente (§12.9)
-  * [ ] Il migrate delle due righe (Tid)
+  * [x] Il migrate delle due righe (Tid, 2026-11-28; verificato sul catalogo dalla sessione DB)
   * [x] La richiesta al BE/FE, dopo l'apply: §12.8, da girare (2026-11-28)
-* [ ] Archiviazione
+* [x] La suite pgTAP intera di chiusura (Tid): verde (2026-11-29)
+* [x] Archiviazione in `work-done/2026/` (2026-11-29)
 
 ## 9. Verifica critica della sessione DB (2026-11-27)
 
@@ -614,7 +621,7 @@ D-U-4 tocca il collegamento del BA, che l'elenco di testata non aveva fra gli og
 | Guida o nota | Esito |
 | --- | --- |
 | `dbzero/anagrafiche/_emittente-del-billing-account.md` | **guida indietro** nel giro del vincolo: il quinto cancello e la nascita differita (V4) |
-| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), `_chiave-unica-cliente.md` | da leggere nel giro: nominano il collegamento per la chiave del cliente, non per l'utility |
+| [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md), `_chiave-unica-cliente.md` | da leggere nel giro: nominano il collegamento per la chiave del cliente, non per l'utility |
 
 ## 10. La richiesta al team BE/FE (2026-11-27, dopo U1 … U4)
 
@@ -666,7 +673,7 @@ ruolo_codice_soggetto DEFAULT NULL)`. Colonne: `utility_id`, `codice`, `descrizi
 * un'azienda che gestisce utility non si spegne (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE`): prima si cancellano le sue
   righe (D-U-13). Il messaggio va reso comprensibile nel drawer dell'azienda.
 
-Chiude B-8 del [registro dei residui](registro-residui-aperti.md): ✅ tolta dal registro e da PROJECT_CONTEXT il 2026-11-28.
+Chiude B-8 del [registro dei residui](../../work-in-progress/registro-residui-aperti.md): ✅ tolta dal registro e da PROJECT_CONTEXT il 2026-11-28.
 
 ### R-4 — I rifiuti nuovi da tradurre
 
@@ -773,7 +780,7 @@ Preventivi, offerte e ordini **non** sono nel caso: lì `billing_account_id` e' 
 
 1. Se la regola vale anche per l'utility di un documento senza cliente (la proposta: sì, perche' D-U-1 non distingue
    l'uso dell'utility). Se no, il limite va scritto nella guida
-   [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce», che oggi dice
+   [emittenti-fiscali](../../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce», che oggi dice
    «gli altri documenti di vendita prendono l'utility dal loro billing account».
 2. Se sì: la stessa forma delle altre sette, una FK composta differita verso
    `anagrafiche.emittenti_fiscali_utilities (emittente_soggetto_ruolo_id, utility_id)` (nomi proposti
@@ -844,7 +851,7 @@ Se D-BE-1 è «no», R-4 lato figli resta sul ripiego generico e il limite si sc
 ### 12.0 Le decisioni di Tid (2026-11-28)
 
 * **Q-DB-1 e D-U-14 passano a T12**, lo spegnimento dell'emittente, in
-  [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, insieme alla proposta di Tid: un'azienda
+  [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §17.1, insieme alla proposta di Tid: un'azienda
   che ha lavorato non si spegne, si ritira con una data (`obsoleto_dal`). Qui restano come storia (§12.1).
 * **D-U-15 — (a)**: `override_attivo` si ritira dalla lista 86 (§12.2).
 * **Q-DB-3**: chiusa senza risposta da costruire (§12.3); resta la verifica al BE di §12.5.
@@ -906,8 +913,8 @@ NULL))`) legano l'utility al BA. Con il BA la catena è intera:
 2. `trgfn_doc_guard_emittente_ba` (`E_DOC_EMITTENTE_BA_INCOERENTE`) dà al documento l'azienda del suo BA;
 3. `fk_emittenti_fiscali_ba_utility_gestita` garantisce che l'azienda del BA gestisca quell'utility.
 
-La guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) («gli altri documenti di vendita prendono l'utility
-dal loro billing account») è **coerente**, e lo è anche [gestione-ddt](../../guide/gestione-ddt.md): utility
+La guida [emittenti-fiscali](../../../guide/emittenti-fiscali.md) («gli altri documenti di vendita prendono l'utility
+dal loro billing account») è **coerente**, e lo è anche [gestione-ddt](../../../guide/gestione-ddt.md): utility
 facoltativa, ma copia di ciò che dice il BA. Niente da costruire lato DB. La richiesta al BE è in §12.5.
 
 ### 12.4 Q-DB-4 — il difetto del builder è confermato, e porta una terza copia
@@ -932,13 +939,13 @@ Il builder sarebbe la terza copia, quindi per la regola del 2 la regola si estra
   stesso giro, e la guardia di sessione si scrive una volta sola. (b) Il builder ricopia la regola: è la terza
   copia. **Proposta (a)**. Da provare nel giro: `fn_get_ba_emittente_sr_id` è `STABLE COST 5000` e sta nel percorso
   di lettura. Passarla da sottoquery a chiamata non deve cambiarne il piano (guida
-  [database-che-resta-veloce](../../guide/database-che-resta-veloce.md)).
+  [database-che-resta-veloce](../../../guide/database-che-resta-veloce.md)).
 * Il builder, con il BB: azienda = `COALESCE(p_emittente_soggetto_ruolo_id, BB)`; utility = la prima **gestita**
   da quell'azienda secondo `anagrafiche.fn_utilities_emittente`, sempre in ordine di catalogo. Su un'azienda che
   gestisce tutto il risultato non cambia, e i pgTAP di oggi restano verdi. Un'azienda che non gestisce niente dà un
   errore esplicito, come oggi «nessuna utility a catalogo». Con `p_utility_id` passato non cambia niente (punti 1
   … 4 di §11.6).
-* Guida indietro nel giro: [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md), la riga
+* Guida indietro nel giro: [pgtap-come-si-scrive-un-test](../../../guide/pgtap-come-si-scrive-un-test.md), la riga
   della tabella dei builder (l'utility di default). La nota `_emittente-del-billing-account.md` nomina le due sedi
   della regola: si aggiorna se nasce il BB.
 
@@ -965,12 +972,12 @@ un codice che il DB non solleva.
 
 | Guida o nota | Esito |
 | --- | --- |
-| [emittenti-fiscali](../../guide/emittenti-fiscali.md) | coerente: «si spegne solo dopo aver cancellato le loro righe» è già il rimedio di `…_CHILDREN_EXIST` (D-U-14) |
-| [automazione-db](../../guide/automazione-db.md) | coerente: il block conta ogni riga di una figlia senza `attivo`; il bersaglio solo sul require |
-| [gestione-ddt](../../guide/gestione-ddt.md) | coerente con §12.3 |
-| [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | guida indietro nel giro di D-U-16 |
+| [emittenti-fiscali](../../../guide/emittenti-fiscali.md) | coerente: «si spegne solo dopo aver cancellato le loro righe» è già il rimedio di `…_CHILDREN_EXIST` (D-U-14) |
+| [automazione-db](../../../guide/automazione-db.md) | coerente: il block conta ogni riga di una figlia senza `attivo`; il bersaglio solo sul require |
+| [gestione-ddt](../../../guide/gestione-ddt.md) | coerente con §12.3 |
+| [pgtap-come-si-scrive-un-test](../../../guide/pgtap-come-si-scrive-un-test.md) | guida indietro nel giro di D-U-16 |
 | `dbzero/anagrafiche/_emittente-del-billing-account.md` | guida indietro nel giro di D-U-16, se nasce il BB |
-| [generazione-cliente](../../guide/generazione-cliente.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) | coerenti: nominano il legame e la tabella per altro |
+| [generazione-cliente](../../../guide/generazione-cliente.md), [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) | coerenti: nominano il legame e la tabella per altro |
 | `database-che-resta-veloce`, `fatturazione`, `gestione-conti-bancari`, `risorse-umane-e-accessi`, `statistiche-del-planner`, `storicizzazione-tabelle` | coerenti: nominano `vendite.ddt` o il block per altro |
 
 Nessun orfano.
@@ -1084,14 +1091,14 @@ Censite le funzioni DB che scrivono le sette tabelle (doc auto-generata) e i lor
 
 | Guida o nota | Esito |
 | --- | --- |
-| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce» e la tabella dei rifiuti | ⚠️ **avanti rispetto al codice**: dice che «l'applicazione lo traduce in `E_UTILITY_NON_GESTITA`», e al 2026-11-29 nessun service lo fa. Diventa vera col giro di §12.9; se D-BE-1 si fermasse, la frase va corretta |
-| [gestione-ddt](../../guide/gestione-ddt.md) | coerente con §13.2: l'utility è una copia del cliente |
-| [generazione-cliente](../../guide/generazione-cliente.md), `dbzero/anagrafiche/_emittente-del-billing-account.md` | coerenti: nessun testo sulla traduzione del rifiuto |
+| [emittenti-fiscali](../../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce» e la tabella dei rifiuti | ⚠️ **avanti rispetto al codice**: dice che «l'applicazione lo traduce in `E_UTILITY_NON_GESTITA`», e al 2026-11-29 nessun service lo fa. Diventa vera col giro di §12.9; se D-BE-1 si fermasse, la frase va corretta |
+| [gestione-ddt](../../../guide/gestione-ddt.md) | coerente con §13.2: l'utility è una copia del cliente |
+| [generazione-cliente](../../../guide/generazione-cliente.md), `dbzero/anagrafiche/_emittente-del-billing-account.md` | coerenti: nessun testo sulla traduzione del rifiuto |
 | le altre 15 guide e 3 note restituite | coerenti: nominano gli oggetti per altro |
 
 ### 13.6 §12.9 fatto: il BB `utility_gestita` (2026-11-29, ok Tid)
 
-* **Il BB** è [utility_gestita.py](../../../../backend/apps/core/services/utility_gestita.py), nel catalogo BB alla
+* **Il BB** è [utility_gestita.py](../../../../../backend/apps/core/services/utility_gestita.py), nel catalogo BB alla
   sezione «Traduzione degli errori di integrità», con l'indice rigenerato. Porta `E_UTILITY_NON_GESTITA`,
   `VINCOLI_UTILITY_GESTITA` (i sette nomi, una sede), la voce `FK_UTILITY_NON_GESTITA` e tre forme, una per
   trasporto: `voci_utility_non_gestita` per le mappe, `utility_gestita_tradotta` per chi non ha una mappa di FK, e
@@ -1134,6 +1141,6 @@ Censite le funzioni DB che scrivono le sette tabelle (doc auto-generata) e i lor
     (il lotto della fase 1 è committato): è il comportamento di prima per gli errori della prova, non nuovo.
 * Verdi il 2026-11-29: i 290 test dei moduli toccati e dei presidi su errori e policy, `genera_error_policies --check`,
   ruff, mypy (cancello del registro, nessun rilievo nuovo), `check_i18n_keys`.
-* **Guide** (`guide_coinvolte.py` sui file del giro): [emittenti-fiscali](../../guide/emittenti-fiscali.md) da
+* **Guide** (`guide_coinvolte.py` sui file del giro): [emittenti-fiscali](../../../guide/emittenti-fiscali.md) da
   «avanti rispetto al codice» (§13.5) torna **coerente**: l'applicazione ora traduce. Coerenti `fatturazione`,
   `generazione-cliente` e `Messaggi-di-Errore-e-Generazione-Log`.

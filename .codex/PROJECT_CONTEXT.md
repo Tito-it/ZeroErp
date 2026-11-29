@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-11-28.
+> Ultima revisione: 2026-11-29.
 
 ## Identità del Progetto
 
@@ -255,7 +255,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (D-BE-1, D-BE-2) e di fase 7. Stato e piano nel §0 del brief, chi riparte nella sua testata.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 - 📝 **Il conto bancario chiuso si ritira** (`work-in-progress/brief-db-ritiro-conto-bancario.md`, aperto, non iniziato, 2026-11-28): nato da D-BV-0 **A** di `work-done/2026/brief-db-block-attivo-e-validita.md` (Tid, 2026-11-28: il BLOCK dell'automazione ATTIVO conta anche le figlie scadute, è la regola di `attivo`). Il conto non ha un ritiro e resta proponibile; la ricetta è quella di `obsoleto_dal`. Decisioni D-RC-1 … D-RC-4 prese il 2026-11-29 (`obsoleto_dal`; ferma ogni uso nuovo, mandati e canali compresi; i legami in corso restano; stesso permesso della modifica del conto). Lato DB finito il 2026-11-29 (`20261128-07 … -10` applicati, pgTAP `test-conto-bancario-ritirato-v1` verde); riparte il team BE/FE con R-BE-1 … R-BE-6 (§5), poi l'archiviazione.
-- 📝 **Le utility gestite da ciascun emittente** (`work-in-progress/brief-db-utility-gestite-dall-emittente.md`, 2026-11-27): analisi fatta e **cambio di modello deciso** da Tid il 2026-11-27, revoca la politica ibrida C (`work-done/2026/refactor-operatore-emittenti.md` §3.2): `emittenti_fiscali_utilities` diventa anche l'elenco delle utility gestite dall'azienda (riga accesa = attiva, senza righe nessuna, non si spegne se non con l'emittente, i parametri facoltativi), e la matrice `config.utilities_tipi_ruolo` diventa «senza righe = nessun ruolo». Giri DB U1 … U4 applicati e committati (2026-11-27), lato BE/FE fatto e in `Tito-dev` (PR #276, 2026-11-28). La verifica critica di Q-DB-1 … Q-DB-4 è fatta (§12, 2026-11-28): Q-DB-3 chiusa dal modello, Q-DB-1 passata a T12 di `brief-db-revisione-anagrafiche` (con la proposta di Tid: l'azienda che ha lavorato si ritira con una data). Il giro U5 (`override_attivo` spenta, il BB «l'azienda di un BA nuovo», il builder dei pgTAP) è applicato su dbdev coi pgTAP verdi (2026-11-28); D-BE-1 decisa (sì): il codice `E_UTILITY_NON_GESTITA` a catalogo, migrato su dbdev (2026-11-28); restano i seguiti BE/FE (§12.5, §12.8, §12.9) e l'archiviazione.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha
 > lasciato aperto è una voce di § «Aperto — Media priorità». Alla chiusura di un brief la sua voce si **toglie**
