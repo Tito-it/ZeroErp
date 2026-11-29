@@ -39,7 +39,17 @@
       "F5": "F5",
       "F6": "F6",
       "F8": "F8",
-      "F9": "F9"
+      "F9": "F9",
+      "CTRL": "Ctrl",
+      "CTRL_MAC": "⌘",
+      "ALT": "Alt",
+      "ALT_MAC": "⌥",
+      "SHIFT": "Maiusc",
+      "SHIFT_MAC": "⇧",
+      "PAGINA_GIU": "PagGiù",
+      "PAGINA_GIU_MAC": "fn↓",
+      "PAGINA_SU": "PagSu",
+      "PAGINA_SU_MAC": "fn↑"
     },
     "new": "Nuovo",
     "create": "Crea",
@@ -627,12 +637,14 @@
     "split_readonly": "Sola lettura",
     "split_swap": "Scambia pannelli",
     "remaining": "Schede ancora apribili: {count}",
-    "sostituisci": {
-      "titolo": "Sostituisci la scheda",
-      "messaggio": "Hai raggiunto il massimo di schede aperte: la scheda «{nome}» verrà sostituita. Confermi?",
-      "messaggio_modifiche": "Hai raggiunto il massimo di schede aperte: la scheda «{nome}» ha modifiche non salvate, che andranno perse. Sostituirla comunque?",
-      "conferma": "Sostituisci"
-    }
+    "chiudi_schede": {
+      "titolo": "Troppe schede aperte",
+      "messaggio": "Hai raggiunto il massimo di schede aperte. Scegli quali chiudere per aprire la nuova: è proposta la più vecchia.",
+      "modifiche": "modifiche non salvate",
+      "avviso_modifiche": "Fra le schede scelte ce ne sono con modifiche non salvate: chiudendole andranno perse.",
+      "conferma": "Chiudi e apri"
+    },
+    "naviga": "{nome} — scheda successiva {succ}, precedente {prec}"
   },
   "errors": {
     "not_found_title": "Pagina non trovata",

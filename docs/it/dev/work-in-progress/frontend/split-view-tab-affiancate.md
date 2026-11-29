@@ -264,9 +264,11 @@ const isReadonly = computed(() => parentReadonly.value || auth.isAreaReadonly(ar
 | --- | --- |
 | `Ctrl+Shift+S` | Toggle split: pinna tab attiva, attiva la successiva nel primario |
 | `Ctrl+Shift+Arrow` | Swap pannelli |
-| `Ctrl+Shift+W` | Chiudi split |
+| ~~`Ctrl+Shift+W`~~ `Alt+Shift+W` | Chiudi split |
 
-Registrare in `AppLayout.vue` (dove ci sono gia' Ctrl+Tab, Ctrl+W, ecc.)
+Registrare in `AppLayout.vue`.
+
+> ⚠️ **Aggiornato il 2026-11-29 (Tid):** Ctrl+Shift+W chiude la finestra del browser e non arriva alla pagina; lo split si chiude con Alt+Shift+W. Le scorciatoie in vigore: frontend-standards §Content Tabs e `SHORTCUTS`.
 
 ### Fase 6 — Resize handle (v2, opzionale)
 

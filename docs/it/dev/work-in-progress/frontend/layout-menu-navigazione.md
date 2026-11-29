@@ -775,9 +775,12 @@ Gli operatori ERP sono power user. Le scorciatoie da tastiera accelerano il lavo
 | Shortcut | Azione |
 | --- | --- |
 | `Ctrl+K` | Apri ricerca universale (SearchDrawer) |
-| `Ctrl+Tab` | Tab successiva |
-| `Ctrl+Shift+Tab` | Tab precedente |
-| `Ctrl+W` | Chiudi tab corrente (con conferma se dirty) |
+| ~~`Ctrl+Tab`~~ `Alt+PagGiù` | Tab successiva |
+| ~~`Ctrl+Shift+Tab`~~ `Alt+PagSu` | Tab precedente |
+| ~~`Ctrl+W`~~ `Alt+W` | Chiudi tab corrente (con conferma se dirty) |
+
+> ⚠️ **Aggiornato il 2026-11-29 (Tid):** Ctrl+Tab, Ctrl+Shift+Tab e Ctrl+W li riserva il browser (Ctrl+W chiudeva la scheda del browser, cioè l'app). Le scorciatoie in vigore: frontend-standards §Content Tabs e `SHORTCUTS`.
+
 | `Ctrl+B` | Toggle sidebar espansa/collassata |
 | `Ctrl+Home` | Vai alla Home |
 | `Esc` | Chiudi drawer/dialog attivo |

@@ -1204,15 +1204,26 @@ export const PROCESSI_TABS = Object.freeze({
   PRESIDI: 'presidi',
 })
 
-// Keyboard shortcuts
+// Scopo: le scorciatoie GLOBALI. Le aggancia `useKeyboardShortcuts` (che ne
+//        documenta i campi) e le DICE a video `nomeTasto`/`conScorciatoia`
+//        (`core/utils/scorciatoie.js`), dalla stessa voce.
+// ⭐ LE SCHEDE SI GUIDANO CON ALT (Tid, 2026-11-29): Alt+PagGiu'/PagSu per la
+//    successiva/precedente, Alt+W per chiudere, Alt+Shift+W per lo split —
+//    liberi in Chrome, Edge e Firefox. Su Mac sono Option+fn+↓/↑ (fn+↓ E'
+//    PagGiu') e Option+W. Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab,
+//    Ctrl+W e Ctrl+Shift+W: il browser se li riserva, e i due Ctrl+W
+//    chiudevano la scheda e la finestra del BROWSER.
+// ⚠️ La W si legge dal tasto FISICO (`code`): con Option il Mac scrive «∑».
+//    PagGiu'/PagSu valgono anche nei campi (non tolgono niente alla
+//    digitazione); Alt+W no.
 export const SHORTCUTS = {
   SEARCH: { key: 'k', ctrl: true, shift: false },
-  NEXT_TAB: { key: 'Tab', ctrl: true, shift: false },
-  PREV_TAB: { key: 'Tab', ctrl: true, shift: true },
-  CLOSE_TAB: { key: 'w', ctrl: true, shift: false },
+  NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloPaginaLibera: true },
+  PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloPaginaLibera: true },
+  CLOSE_TAB: { code: 'KeyW', alt: true, soloPaginaLibera: true },
   TOGGLE_SIDEBAR: { key: 'b', ctrl: true, shift: false },
   GO_HOME: { key: 'Home', ctrl: true, shift: false },
   SPLIT_SWAP: { key: 'ArrowRight', ctrl: true, shift: true },
-  SPLIT_CLOSE: { key: 'w', ctrl: true, shift: true },
+  SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloPaginaLibera: true },
   AI_ASSISTANT: { key: '.', ctrl: true, shift: false }
 }
