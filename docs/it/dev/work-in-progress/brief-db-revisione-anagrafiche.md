@@ -4214,6 +4214,16 @@ proprietario (da owner) sono verdi dopo l'apply. Committato (H4).
   catalogo puliti.
 * Su dbdev, prima dell'apply, la query delle righe orfane (nel commento di `-12 … -14`): sullo scratch zero righe.
 
+* ⚠️ **Due rossi fuori dalla regressione, dalla baseline dello scratch** (Tid, 2026-11-29, dopo l'apply). Le
+  undici FK passate a `emittenti_fiscali` portano sull'emittente anche `vendite.registri_fatturazione`, e
+  l'azienda di `fn_crea_emittente_fiscale` nasce coi suoi registri: non si spegne più, si ritira.
+  `vendite/test-registri-per-emittente-v1` test 6 ora asserisce `E_ATTIVO_BLOCK_SI_RITIRA` (il ramo B resta
+  asserito da `script/test-fn-check-registro-disattivabile-v1` e `dbops/test-automazione-attivo-senza-filtro-nome-v1`).
+  `ui/test-fn-preset-di-base-v1` test 7 prova l'azienda **ritirata**, che applica ancora il suo preset (scelta di
+  Tid): «azienda spenta col suo preset» il modello non la raggiunge più per un'azienda vera, e il filtro su
+  `ef.attivo` di `ui.fn_preset_di_base` resta senza un test qui. Guida configurazione-liste aggiornata (il preset
+  dell'azienda ritirata vale). Verdi sullo scratch col runner.
+
 #### 27.6.3 Le guide (`scripts/guide_coinvolte.py` sui file del giro, 2026-11-29)
 
 Indietro e aggiornate nel giro: emittenti-fiscali, uso di obsoleto, automazione-db, gestione-conti-bancari,

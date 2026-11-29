@@ -49,7 +49,8 @@
 --   5) ⭐ EM-1 CHIUSA: la catena reale passa l'emittente — l'emittente di un
 --      billing account arriva fino alla scelta del registro
 --   6) ⭐ il guard di D-P6-1 morde: disattivare un emittente con billing
---      account mappati fallisce, con la frase del ramo B (figlia senza attivo)
+--      account mappati fallisce, con la frase del ritiro (l'emittente ha
+--      obsoleto_dal: si ritira, non si spegne)
 --   7) ⛔ il trigger generato che tiene quella regola esiste — e' il costo
 --      dichiarato di 20260820-02, reso misurabile
 --
@@ -221,6 +222,17 @@ SELECT is(
 --    quindi anche il ramo «solo figli attivi» del generico coincideva — e
 --    20260820-02 ha tolto quello a mano.
 --
+-- ⚠️ 2026-11-29 — IL RAMO B NON SI VEDE PIU' DA QUI: la sezione che segue e'
+--    superata. Da quando l'emittente ha il ritiro (obsoleto_dal, giro T12 di
+--    brief-db-revisione-anagrafiche §27) il guard, trovata una figlia, risponde
+--    E_ATTIVO_BLOCK_SI_RITIRA qualunque sia il ramo: il rimedio di un'azienda
+--    che ha lavorato e' la data di ritiro, non togliere o spegnere le figlie
+--    (guida emittenti-fiscali, «Spegnere o ritirare un emittente»). Il test 6
+--    asserisce quella frase. Il ramo B resta asserito sulle tabelle senza
+--    ritiro da db/pgtap/script/test-fn-check-registro-disattivabile-v1.sql
+--    (test 9) e db/pgtap/dbops/test-automazione-attivo-senza-filtro-nome-v1.sql
+--    (test 9); il ramo A dai due file nominati qui sotto.
+--
 -- ⭐ E QUESTO FILE E' IL TESTIMONE DEL RAMO B (rev 2026-08-20, 20260820-08).
 --    Il guard ha due rami e due codici: `emittenti_fiscali_billing_account`
 --    NON ha una colonna attivo, quindi blocca su QUALUNQUE riga collegata e
@@ -253,8 +265,8 @@ SELECT throws_ok(
          (SELECT emittente_fiscale_id FROM tmp_ef_t6)),
   'P0001',
   (SELECT m.messaggio FROM config.messaggi_errore m
-    WHERE m.codice = 'E_ATTIVO_BLOCK_CHILDREN_EXIST' AND m.lingua = 'it'),
-  '6) il guard morde, col ramo B: la frase di E_ATTIVO_BLOCK_CHILDREN_EXIST (figlia senza colonna attivo)'
+    WHERE m.codice = 'E_ATTIVO_BLOCK_SI_RITIRA' AND m.lingua = 'it'),
+  '6) il guard morde: un emittente con figlie si ritira, la frase di E_ATTIVO_BLOCK_SI_RITIRA'
 );
 
 -- ============================================================
