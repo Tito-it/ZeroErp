@@ -1,6 +1,6 @@
 # Mappa Concentrica — Changelog
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 
 > Cronologia datata degli aggiornamenti della [Mappa Concentrica](../mappa-concentrica.md).
 > La mappa mostra solo lo **stato corrente** per anello; questo documento conserva la storia,
@@ -41,6 +41,185 @@
 > ⛔ **Si compatta in questo file, non in un archivio a parte.** I riferimenti ai
 > documenti vivono anche nei `COMMENT` SQL e in changeSet già mergiati, che non
 > si toccano: l'URL di questo changelog deve restare uno.
+
+---
+
+## 29 novembre 2026
+
+> Copre il periodo **16 – 29 novembre**: dal merge `609ef768cb` (15 novembre, 21:55, dove si
+> fermava la voce del 15) al merge `76a33dccc` (29 novembre, 19:45). Quattordici giorni, **618
+> changeSet** aggiunti (180 in `anagrafiche`, 82 in `dbops`, 69 in `ui`, 59 in `script`, 47 in
+> `vendite`, 45 in `90_end`, 33 in `config`, 28 in `documenti`, 22 in `magazzino`, 18 in
+> `80_data`, 15 in `pagamenti`, 12 in `maintenance`, 3 in `pratiche`, 2 in `storico`, 1 in
+> `catalogo`, in `acquisti` e in `85_pgagent`), **PR dalla #142 alla #307**; **ventisette
+> documenti entrati in `work-done`** (nove aperti al 15-11, diciotto nati e chiusi nel periodo). Si
+> scrive per **temi**: sono tredici più un «In breve», e l'ultimo riguarda cantieri ancora aperti.
+>
+> ⚠️ Fuori da questa voce: T13 di `brief-db-revisione-anagrafiche`, la gestione di vettori e PSP
+> (`20261128-52 … -59`), scritto e provato la sera del 29 e non ancora committato.
+
+**Trasversale — Una scrittura, un verbo: le porte della sola GUC sono chiuse.** Le diciassette
+strade per cui l'app scriveva senza il verbo, accendendo una GUC, e le viste aggiornabili sono
+chiuse: ogni scrittura passa da un verbo DEFINER col suo permesso e il perimetro (la GUC accesa solo
+sulla riga, il trigger «GUC + proprietario») oppure è una porta di manutenzione del solo
+proprietario. Sulle viste l'app ha solo `SELECT`; lo scope degli emittenti, i legami di profilo e il
+catalogo dei permessi (override, `config.azioni_processo`, `config.area_model_overrides`) si
+scrivono solo dai verbi del SUPER_ADMIN. Ritirati il task `reset_lotto_draft` e due seed di `tid`;
+il rollback distruttivo non parte più da solo. Restano due GUC «sulla riga» dichiarate (la bozza dei
+legami della bolla, l'interruttore del `tx_id`). In `magazzino` lo stesso giro è completo: le
+anagrafiche e i sei documenti interni sono in sola lettura per l'app, scritti da verbi con le colonne
+ammesse dal DB e il BB comune `script.fn_guard_campi_ammessi`, che ritira quindici controlli
+copiati. Archiviati il 23 e il 27-11; lo storico, rimasto fuori, ha il suo brief (ultimo tema). Vedi
+[brief-db-porte-aperte-dalla-sola-guc.md](work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md),
+[brief-db-magazzino-tutte-le-scritture-dal-verbo.md](work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md).
+
+**Anello 0 — Su quale azienda agisce chi lavora, e il motivo dell'override.** Una regola sola:
+l'emittente di un valore operativo è quello del documento, altrimenti quello di chi agisce
+(`script.fn_resolve_emittente_for_user`); in «tutti» è NULL, la lettura salta il livello e la
+scrittura si rifiuta (`E_EMITTENTE_NON_RISOLTO`). Il gestore globale non è più un ripiego, e
+`config.parameter_overrides`, senza RLS, ha il suo guard di scope. Un override utente sui permessi
+chiede un motivo (`E_OVERRIDE_MOTIVO_OBBLIGATORIO`, nella primitiva `config.fn_applica_imposta_override`):
+il codice si allinea alla guida, che già lo diceva. L'audit dei building block BE/FE, che ha
+portato qui la sua richiesta, ritira le copie lato applicativo: le liste paginate in una forma
+sola (`{count, results}`), `lista_paginata` nel core, `get_emittente_fiscale_id_for_user` e, nel
+FE, `normalizeUpper*`, `usePagination`, `resolveTabLabel`. Archiviati il 25 e il 27-11. Vedi
+[brief-db-emittente-del-super-admin.md](work-done/2026/brief-db-emittente-del-super-admin.md),
+[brief-db-motivo-override-obbligatorio.md](work-done/2026/brief-db-motivo-override-obbligatorio.md),
+[brief-be-fe-BB-audit.md](work-done/2026/brief-be-fe-BB-audit.md).
+
+**Anello 0 — Il `tx_id` di una riga è la transazione della sua ultima scrittura.** Non più quella
+di nascita: `dbops.trgfn_tx_id_managed` riassegna l'id di sessione sugli `UPDATE`, e tutte le righe
+scritte nella stessa transazione, su qualunque tabella, portano lo stesso id. Non è una revoca: la
+«nascita» era un effetto collaterale della regola del 2025-09-22. Regola nuova: un guard non passa al
+log il `tx_id` della riga, e lo presidia il cancello `log-tx-id-della-riga` di
+`guardrail_forme_changeset.py`. Prima, sul giornale delle pratiche, il `tx_id` lo assegna una via
+sola, il trigger: dodici funzioni smettono di passarlo o di inventarlo. Due seguiti nel registro dei
+residui: le 151 funzioni che passano il `tx_id` di riga (per famiglia, DB) e i lettori applicativi
+che contano sulla nascita. Archiviati il 29-11. Vedi
+[brief-db-tx-id-segue-ultima-modifica.md](work-done/2026/brief-db-tx-id-segue-ultima-modifica.md),
+[brief-db-pratiche-giornale-tx-id-senza-ripiego.md](work-done/2026/brief-db-pratiche-giornale-tx-id-senza-ripiego.md).
+
+**Anello 0 — Il giornale delle corse si legge per chiave, e si pota.** `maintenance.job_run_log` ha
+gli indici di lettura (per jobname, processo, data, corsia), ogni corsa ha il suo processo
+(`processo_codice NOT NULL`), la corsia è la coppia `(processo_codice, jobname)` in ogni lettore
+(`vw_job_run_corsie`). La potatura notturna tiene 12 mesi più le ultime corse di ogni corsia, e la
+fatturazione non si pota. Garanzia ritirata: «il giornale ha tutta la storia». Revocato il «senza
+FK, apposta» della coda lavori (2026-07-20): `coda_lavori.job_run_id` ha la sua FK. Nella lista dei
+processi la colonna «Esito» è l'esito dell'ultima corsa **conclusa**, con la sua data. Archiviati il
+22-11. Vedi [brief-db-giornale-corse-indici.md](work-done/2026/brief-db-giornale-corse-indici.md),
+[brief-db-lista-processi-esito-con-la-sua-data.md](work-done/2026/brief-db-lista-processi-esito-con-la-sua-data.md).
+
+**Anello 0 — Il seed di primo impianto non si riscrive.** Una terza specie di seed: il CSV inserisce
+le righe mancanti e aggiorna una riga solo finché l'installazione non l'ha modificata; poi è
+dell'installazione. Le righe nate dal seed non si cancellano, si spengono. I pezzi: il trigger
+`script.trgfn_seed_primo_impianto`, il segno nel registro `dbops.seed_righe`, il registro delle
+tabelle `dbops.automazione_seed_primo_impianto` (per riga o per colonna). Vale per gli account e i
+template di posta e per le tabelle di catalogo di `ui`. Archiviato il 20-11; `famiglie_documento` e
+il ripristino della riga personalizzata nel registro dei residui. Vedi
+[brief-db-seed-primo-impianto-non-si-riscrive.md](work-done/2026/brief-db-seed-primo-impianto-non-si-riscrive.md).
+
+**Anello 0 — L'automazione ATTIVO lega ogni FK, e il BLOCK conta anche le figlie scadute.** Il
+motore non salta più le FK la cui colonna non finisce in `_id` (36 legate in più, 13 eccezioni col
+motivo); il registro `dbops.automazione_attivo_inclusioni` è ritirato, e una FK nuova si chiama
+`<cosa>_id` se e solo se porta un id (pgTAP strutturale). Confermato col modello (Q35 (c) del
+2026-11-12, nessun changeSet): `attivo` dice se una cosa esiste, la validità quando un rapporto
+valeva; un padre che non si usa più **si ritira**, non si spegne, e «contare solo le figlie valide» è
+un vicolo cieco scritto. Archiviati il 22 e il 28-11. Vedi
+[brief-db-attivo-fk-senza-suffisso-id.md](work-done/2026/brief-db-attivo-fk-senza-suffisso-id.md),
+[brief-db-block-attivo-e-validita.md](work-done/2026/brief-db-block-attivo-e-validita.md).
+
+**Anello 1 (`ui`) — La revisione di `ui`: liste e dashboard gemelle.** Lo snapshot del preset di
+base lo scrive il DB e il resolver espone `preset_base`; `is_default` è ritirato (un preset acceso
+per posto); il banner «preset aggiornato» lavora per chiave; la preferenza ha un guard di forma
+comune; la misura di pagina segue l'uso (`ui.uso_misura_pagina`); spegnere una lista sospende
+colonne e preset; i cataloghi delle dashboard sono in sola lettura per l'app. L'utente di sessione
+si legge da `script.fn_utente_di_sessione`, anche nelle policy di nove schemi. Dove va il vuoto
+quando una lista ordina lo dichiara il catalogo (`vuoto_ordinato_come_massimo`), e il BE ritira le
+sentinelle scritte a mano; ritirata anche la regola «le date partono decrescenti». Nasce la guida
+delle dashboard. Archiviati il 23 e il 25-11; il collaudo a video della partenza dal preset ha il
+suo brief. Vedi [brief-db-revisione-ui.md](work-done/2026/brief-db-revisione-ui.md),
+[brief-db-lista-colonna-vuoto-in-ordine.md](work-done/2026/brief-db-lista-colonna-vuoto-in-ordine.md).
+
+**Anello 2 (`documenti`) — La revisione di `documenti`: le stampe sono storia.** Le stampe non
+bloccano lo spegnimento, la coerenza si controlla alla nascita, il PDF principale è obbligatorio e
+non si cancella; ritirati gli stati `ARCHIVIATO`, `ANNULLATO`, `STORAGE_ORPHAN`. I sette vocabolari
+hanno una forma sola, in sola lettura per l'app; fuori bozza si va solo da «Pubblica». Il numero di
+versione lo assegna il DB, in fila per modello, e non cambia più; l'azienda della risorsa è ferma.
+Archiviato il 17-11. Vedi [brief-db-revisione-documenti.md](work-done/2026/brief-db-revisione-documenti.md).
+
+**Anello 1 (`anagrafiche`) — Il fornitore privato, la copia dell'indirizzo, le utility
+dell'azienda, il conto che si ritira.** Il fornitore non chiede più la sede legale: l'indirizzo
+fiscale sta sul soggetto secondo la natura, gli obbligatori hanno una sede unica
+(`fn_indirizzi_obbligatori_ruolo`) e si ricontrollano a fine transazione; il titolare di un
+indirizzo non cambia. La copia di un indirizzo va dove lavora l'operatore (revocata la D-1 del
+2026-11-15). Il fornitore perde i sei doppioni del soggetto e prende il regime dal catalogo; un
+regime spento non si assegna (revocata la decisione del 2026-10-01 dell'IVA per cassa). Ogni
+azienda dichiara le utility che gestisce (`anagrafiche.emittenti_fiscali_utilities`, scritte dal
+SUPER_ADMIN, giudicate alla nascita del billing account: revocata la politica ibrida del
+2026-04-08). Un conto bancario chiuso si ritira con `obsoleto_dal` e nessuno lo propone più.
+Archiviati fra il 19 e il 29-11. Vedi
+[brief-db-fornitore-privato-indirizzi.md](work-done/2026/brief-db-fornitore-privato-indirizzi.md),
+[brief-db-copia-indirizzo-destinazione.md](work-done/2026/brief-db-copia-indirizzo-destinazione.md),
+[brief-db-fornitore-doppioni-del-soggetto.md](work-done/2026/brief-db-fornitore-doppioni-del-soggetto.md),
+[brief-db-utility-gestite-dall-emittente.md](work-done/2026/brief-db-utility-gestite-dall-emittente.md),
+[brief-db-ritiro-conto-bancario.md](work-done/2026/brief-db-ritiro-conto-bancario.md).
+
+**Anello 2 (`magazzino`) — Il lotto è dell'azienda.** Il lotto appartiene all'emittente
+(`emittente_fiscale_id NOT NULL`, nel perimetro RLS) e il codice è unico per azienda e articolo; il BB
+`script.trgfn_guard_riferimento_stesso_emittente` impedisce ai figli di citare un lotto o un seriale
+di un'altra azienda. **Revoca** dichiarata della decisione del 2026-09-14 (Lotto 1: il lotto fuori dal
+perimetro). Archiviato il 22-11. Vedi
+[brief-db-magazzino-lotto-dell-azienda.md](work-done/2026/brief-db-magazzino-lotto-dell-azienda.md).
+
+**Anello 3 (`vendite`) e Anello 2 (`pratiche`) — La provenienza del prezzo e la proiezione dello
+stato.** La provenienza del prezzo sta in colonna sulle cinque righe di documento e sui componenti e
+viaggia col prezzo fino alla commessa: se il prezzo cambia decade a `MANUALE`, il push non la
+ricostruisce più, la riga di listino citata si blocca, una provenienza che non torna col resolver dà
+`E_PRICING_PROVENIENZA_SUPERATA`. Archiviato il 21-11. Il brief di design della proiezione dello
+stato nelle pratiche («proiezione, non mirror», `script.vw_stato_sorgente` per sei documenti) è
+archiviato il 20-11: il modello sta nella guida delle pratiche, i residui nel brief del roll-out
+multi-dominio. Vedi
+[brief-db-provenienza-prezzo-segue-il-prezzo.md](work-done/2026/brief-db-provenienza-prezzo-segue-il-prezzo.md),
+[brief-design-proiezione-stato-dominio.md](work-done/2026/brief-design-proiezione-stato-dominio.md).
+
+**Permessi e accessi — La veste revocata, gli endpoint senza porta.** Il piano BE/FE della
+credenziale e delle vesti è archiviato quasi tutto fatto (freno e blocco per credenziale, una
+credenziale per persona, spegnimento per veste che chiude le sole sue sessioni, `DISABILITATO` e
+`riattiva_operatore` ritirati). Il suo seguito: una veste spenta dall'amministratore porta il segno
+«revocata» e non si riaccende (`E_VESTE_REVOCATA`), solo un nuovo invito lo toglie, e l'app perde la
+scrittura diretta di `identita_digitali.attivo`; nei test Django il contesto operatore si apre solo
+per la transazione. Il pulsante «Attiva shop» si ritira col modello della porta clienti unica.
+Archiviati il 25 e il 27-11; il collaudo a video di D-5 ha il suo copione. Il piano degli endpoint
+senza porta è archiviato il 25-11: la risposta è scritta per tutti e dieci, i ritiri residui stanno
+in `brief-be-endpoint-senza-porta`. Vedi
+[piano-be-fe-accessi-credenziale-e-vesti.md](work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md),
+[brief-be-accessi-credenziale-e-vesti.md](work-done/2026/brief-be-accessi-credenziale-e-vesti.md),
+[piano-be-fe-endpoint-senza-porta.md](work-done/2026/piano-be-fe-endpoint-senza-porta.md).
+
+**In breve, senza un brief.** La CI è passata a **PostgreSQL 19** (21-11: le policy dei canali
+d'incasso con `num_nulls`, i pgTAP sul testo dei `CHECK`); il backend a **Python 3.15.2** (29-11,
+coi segnaposto sul builtin sentinel della PEP 661), e la versione resta in `.python-version`. Gli
+script bash sono sotto `shellcheck` a cricchetto (il registro sceso da 96 a 31 rilievi) e il
+backend ha un file d'ambiente solo, `backend/.env.systemd`. Il frontend guida schede e sezioni da
+tastiera e ha la pagina «Usare ZeroErp - UI». Un guardrail nuovo, `guardrail_pgtap_testo_catalogo`
+(28-11). Le SECURITY DEFINER non sono più eseguibili da `PUBLIC` (29-11).
+
+**Cantieri aperti — anagrafiche, storico, area clienti, reseller.** La **revisione di
+`anagrafiche`** (aperta il 22-11) ha chiuso a DB lo storico continuo degli indirizzi, il soggetto
+(T5), indirizzi e contatti (T7a, T7b), l'azienda del billing account (T4), ruoli d'impresa,
+emittente e conti bancari (T8a-c) e T12, **l'azienda che smette si ritira** con `obsoleto_dal`: ferma
+le radici del nuovo e lascia continuare le conseguenze; il ruolo acceso ha la sua vista
+(`vw_soggetti_ruoli_stato`). Lo **storico** (aperto il 27-11) ha il giro 1: lo scrive il trigger
+come proprietario, l'app lo legge soltanto, `fn_grant_storico_shadows` è ritirata; il modello
+revoca la storicizzazione «one-shot». L'**area clienti** (aperta il 25-11) revoca quattro decisioni
+del 2026-04-20 (lo shop come canale autonomo, fra le altre): portale e shop diventano una porta sola;
+a DB la veste revocata, le regole della veste, più referenti per azienda; nel BE il login «per chi»
+dopo il secondo fattore. Il **reseller** (aperto il 27-11) aspetta D-R-0, a che cosa serve. Vedi
+[brief-db-revisione-anagrafiche.md](work-in-progress/brief-db-revisione-anagrafiche.md),
+[brief-db-storico-scrivibile-dall-app.md](work-in-progress/brief-db-storico-scrivibile-dall-app.md),
+[analisi-modello-area-clienti.md](work-in-progress/analisi-modello-area-clienti.md),
+[brief-db-accessi-area-clienti.md](work-in-progress/brief-db-accessi-area-clienti.md),
+[brief-db-reseller.md](work-in-progress/brief-db-reseller.md).
 
 ---
 

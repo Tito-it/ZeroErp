@@ -1,8 +1,8 @@
 # Qualità del database — indicatori e lezioni
 
-> **Ultimo aggiornamento**: 14 novembre 2026 — rilettura completa: gli indicatori di §2 e la
-> scorecard di §3 coi numeri del 14-11 (Catena 7,5, Postura 8,5, Error handling 9); D6-bis come
-> divieto e non più come rubinetto.
+> **Ultimo aggiornamento**: 29 novembre 2026 — rilettura completa: gli indicatori di §2 e la
+> scorecard di §3 coi numeri del 29-11 (Catena 8, Perimetro 8,5, Postura 9, Debito 7,5); Q-2
+> chiusa il 27-11, lo storico in sola lettura per l'app dal giro 1 (29-11). La precedente: 14-11.
 >
 > **Destinatari**: chi sviluppa sullo strato database (schema, funzioni, trigger, policy,
 > changeSet, pgTAP), e chi ogni tanto si chiede *«il database sta diventando più vero o
@@ -116,64 +116,64 @@ database delle variabili `PG*`, in una transazione di sola lettura. ⚠️ Il ca
 hanno già un cancello in CI: qui si legge ciò che quei cancelli lasciano nei registri, non si
 rilanciano.
 
-La colonna «14-11» è la lettura di quel giorno. Si **sovrascrive** a ogni rilettura: la storia
+La colonna «29-11» è la lettura di quel giorno (la precedente, del 14-11, è fra parentesi dove il valore si è mosso). Si **sovrascrive** a ogni rilettura: la storia
 sta in git.
 
 ### Suite pgTAP
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
-| file pgTAP | colore | la suite in `ci-validate` | 1.062 (916 al 27-10) |
-| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 22 (5 `ERRORE_FIXTURE`, 17 `ASSERZIONE`); certificato a 23 il 01-11, era 359 |
-| ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 11-11. ⚠️ Dall'11-11 ogni corsa della suite su `Tito-dev` è rossa per una regressione fuori registro, e alla corsa del 14-11 c'è un rientrato da togliere (lettura zero, D7) |
-| rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 20 (4 `ERRORE_FIXTURE` / 16 `ASSERZIONE`); 24 al 27-10 |
-| rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 3 (2 / 1) |
-| soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 109 |
-| file con `pgtap-runner: owner` | si **legge**: ogni motivo dev'essere ancora vero | il motivo scritto nel file | 183 (145 al 27-10): crescono più in fretta della suite |
-| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 124 |
+| file pgTAP | colore | la suite in `ci-validate` | 1.182 (1.062) |
+| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 17 (3 `ERRORE_FIXTURE`, 14 `ASSERZIONE`) (22); alla corsa `46297003492` (29-11) ne rientrano altri 2, da togliere |
+| ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 29-11 (11-11). Verde il 20-11 (`44780756701`, tutti noti); ⚠️ la corsa `46297003492` del 29-11 sera, dopo il merge del giro 1 dello storico, ha **1 regressione** (`dbops/test-storico-scope-policy-v1`, `ERRORE_FIXTURE`) e 2 rientrati (lettura zero, D7) |
+| rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 14 (2 `ERRORE_FIXTURE` / 12 `ASSERZIONE`) (20) |
+| rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 2 (1 / 1) (3) |
+| soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 93 (109) |
+| file con `pgtap-runner: owner` | si **legge**: ogni motivo dev'essere ancora vero | il motivo scritto nel file | 244 (183): +61 su +120 file, la metà dei test nuovi; dal 20,6% della suite (17,2% il 14-11) |
+| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 126 (124) |
 | file con l'utente `'1'` fisso | = 0 | — ⚠️ nessun presidio | 0 |
-| schemi senza nessun file pgTAP | colore: dice dove il comportamento non è ancora scritto | — | `acquisti` |
+| schemi senza nessun file pgTAP | colore: dice dove il comportamento non è ancora scritto | — | nessuno (`acquisti`): `acquisti` ha un file dal 21-11, `test-ordini-termine-pagamento-v1`, che confronta il termine di pagamento dell'ordine col gemello di vendita |
 
 ### Registri e rubinetti
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
 | `rls_perimetro_debito` (righe del seed) | ↓ | `test-rls-perimetro-scoperto` + `vw_rls_perimetro_scoperto` | 6 |
 | `SECURITY DEFINER` senza `pg_temp` / con `public` prima di `pg_catalog` | = 0, divieto dal 2026-11-03 (D6-bis) | `test-security-definer-search-path-v1` (test 4 e 5) | 0 / 0 |
 
 ### Codici errore
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
-| codici a catalogo / con `obsoleto_dal` | colore | — | 1.219 / 129 |
+| codici a catalogo / con `obsoleto_dal` | colore | — | 1.311 / 136 (1.219 / 129) |
 | codici senza messaggio `it` | = 0 | ⚠️ nessun presidio lato DB (il BE ha il ripiego) | 6 (tutti `W_`) |
 
 I messaggi per lingua li legge il gemello BE/FE: un numero, una sede.
 
 ### Liquibase e guardrail
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
-| changeSet in `migrations_v2` | colore | — | 6.911 |
+| changeSet in `migrations_v2` | colore | — | 7.695 (6.911) |
 | file di changeSet senza `logicalFilePath` | = 0 | ⚠️ nessun presidio (la regola è in [AGENTS.md](../../../.codex/AGENTS.md)) | 36 |
-| guardrail scritti / chiamati in `ci-validate` | uguali, salvo l'hook locale `guardrail_no_db_migrate` | revisione | 11 / 10 |
+| guardrail scritti / chiamati in `ci-validate` | uguali, salvo l'hook locale `guardrail_no_db_migrate` | revisione | 12 / 11 (11 / 10): il nuovo è `guardrail_pgtap_testo_catalogo`, dal 28-11 |
 
 ### Documentazione
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
-| pagine `manual/` / pagine auto-generate | colore: si legge con lo spessore del dominio | — | 1.863 / 2.106 |
+| pagine `manual/` / pagine auto-generate | colore: si legge con lo spessore del dominio | — | 2.051 / 2.294 (1.863 / 2.106) |
 
 ### Catalogo (`--catalogo`, dbdev)
 
-| Indicatore | Verso | Chi lo presidia | 14-11 |
+| Indicatore | Verso | Chi lo presidia | 29-11 |
 | --- | --- | --- | --- |
-| codici nominabili dal DB (`vw_codici_errore_da_dichiarare`) — ⛔ **misura, non debito** | colore: cresce col dominio | — (il debito è `codici_errore_senza_policy`, a **0**, presidiato da `test_error_codes_db_policy_guardrail`) | 824 |
-| FK da decidere, o decise e non applicate | ↓ | `vw_fk_da_decidere` (dal 9-11: la vista di prima, `vw_fk_con_indice_missing_policy`, contava le FK già coperte ed è ritirata) | 498 (primo conteggio della vista nuova) |
-| indici ridondanti per prefisso | = 0 | `vw_indici_ridondanti_prefisso` (⚠️ coda di lavoro, nessun pgTAP la tiene a zero) | 0 su dbdev e sullo scratch (`20261114-21` e tre righe `SENZA_INDICE`, 14-11); la mattina 4 su dbdev e 21 sullo scratch, 1 al 23-10 |
+| codici nominabili dal DB (`vw_codici_errore_da_dichiarare`) — ⛔ **misura, non debito** | colore: cresce col dominio | — (il debito è `codici_errore_senza_policy`, a **0**, presidiato da `test_error_codes_db_policy_guardrail`) | 913 (824) |
+| FK da decidere, o decise e non applicate | ↓ | `vw_fk_da_decidere` (dal 9-11: la vista di prima, `vw_fk_con_indice_missing_policy`, contava le FK già coperte ed è ritirata) | 499 (498): ferma, e ancora senza un verso |
+| indici ridondanti per prefisso | = 0 | `vw_indici_ridondanti_prefisso` (⚠️ coda di lavoro, nessun pgTAP la tiene a zero) | 0 su dbdev (0 dal 14-11 sera; lo scratch non è stato riletto il 29-11) |
 | processi che bypassano la RLS | = 0 | `vw_processi_che_bypassano` | 0 |
-| tabelle con RLS / con `FORCE` | `FORCE` = 0 (invariante dell'owner, Q-3) | presidio di postura (D17) | 177 / 0 |
-| trigger / con la fase nel nome / dai due guard per-figlia | la fase ↑; il per-figlia è colore (D9) | — | 2.676 / 1.909 / 862 |
+| tabelle con RLS / con `FORCE` | `FORCE` = 0 (invariante dell'owner, Q-3) | presidio di postura (D17) | 179 / 0 (177 / 0); `acquisti` resta a 0 tabelle su 8 |
+| trigger / con la fase nel nome / dai due guard per-figlia | la fase ↑; il per-figlia è colore (D9) | — | 2.849 / 2.089 / 924 (2.676 / 1.909 / 862): la fase al 73% (71%) |
 | trigger su `catalogo.articoli` | colore: la tabella con più figlie (D9) | — | 54 |
 
 ### Che cosa non si misura, e perché
@@ -188,27 +188,26 @@ I messaggi per lingua li legge il gemello BE/FE: un numero, una sede.
 
 ---
 
-## 3. La scorecard pesata — rilettura del 2026-11-14
+## 3. La scorecard pesata — rilettura del 2026-11-29
 
 Il **peso** è la conseguenza di un difetto nell'area. Un voto che si muove dice il suo perché;
-uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (27-10). La
-lettura zero ha votato anche il 01-11 (Catena 8,5, Copertura 6,5, Debito 7): il dettaglio di ogni
-voto sta lì, §5.
+uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (14-11). Il
+dettaglio di ogni voto sta nella lettura zero, §5.
 
 | Area | Peso | Voto | Era | Che cosa lo tiene dov'è |
 | --- | --- | --- | --- | --- |
-| Catena di verifica (CI) | 🔴 alto | **7,5** | 7,5 | Il 01-11 il registro della CI è certificato (358 → 23) e il voto era salito a 8,5. Riscende: dall'11-11 ogni corsa della suite su `Tito-dev` è rossa per una regressione che nessuno ha chiuso, e un rientrato aspetta mentre il log scade. Il meccanismo tiene (`main` è protetto), il segnale non è stato ascoltato |
-| Perimetro dei dati (RLS) | 🔴 alto | **8** | 8 | Dominio documento e storico protetti, nessun processo che bypassa, perimetro una volta per istruzione. Aperti la catena delle istanze sotto RLS (D18) e le GUC di bypass (Q-2); `acquisti` senza RLS |
-| Copertura test | 🔴 alto | **6,5** | 5,5 | Sale: la proprietà che serve è misurata in CI (22 rossi su 1.060). La tengono: 5 `ERRORE_FIXTURE`, `acquisti` a zero, 124 `skip()` e 183 runner `owner` (+38 dal 27-10) non riletti |
-| Postura di sicurezza degli oggetti | 🟠 medio | **8,5** | 8 | Sale: D6-bis chiusa il 03-11, nessuna DEFINER senza `pg_temp` né con `public` in testa (divieti). Aperta Q-2 |
-| Simmetria del dominio | 🟠 medio | **non votata** | — | L'ordine di costruzione non si vota. Si presidia la regola: *ogni decisione su `vendite` vale per `acquisti`* — e dal 27-10 se ne sono aggiunte altre (stati dal vocabolario, provenienza del prezzo) |
-| Osservabilità dei presidi | 🟠 medio | **7,5** | 7,5 | Il presidio dei job dice la causa, la spia si spegne su un verdetto completo, le FK da decidere hanno dal 10-11 una vista che conta il vero. Resta il rumore dei processi ritirati nella vista dei job |
-| Gestione del debito | 🟠 medio | **7** | 6,5 | Sale: il registro della CI 358 → 22, tre voci chiuse il 03-11 (D6-bis, D16, D24), `throws_ok` 110 → 109. Lo tengono il registro fermo dall'11-11, D18 e Q-2 ferme e le 498 FK da decidere senza un verso (gli indici ridondanti, tornati a 4 e a 21 da zero, sono a 0 dal 14-11 sera) |
-| Pattern trigger e automazioni | 🟡 basso | **7,5** | 7,5 | Automazioni dichiarative eccellenti; il guard per-figlia cresce con le figlie (D9) |
-| Error handling / codici errore | 🟡 basso | **9** | 8,5 | Sale: la misura e il presidio C2 leggono i codici negli argomenti dei trigger (D24, chiusa DB e BE). Sei `W_` senza messaggio |
-| Disciplina Liquibase | 🟡 basso | **9** | 9 | Divieti nati da incidenti, ognuno col suo guardrail. `logicalFilePath` senza presidio (36 file) |
-| Documentazione | 🟡 basso | **8,5** | 8,5 | Copertura piena; sottile dove il dominio è sottile |
-| Naming | 🟡 basso | **8** | 8 | 94-99% sui vincoli; fase dei trigger al 71%; un vocabolario solo per i tipi di documento |
+| Catena di verifica (CI) | 🔴 alto | **8** | 7,5 | Sale: il segnale torna ascoltato. La regressione dell'11-11 è chiusa, la corsa del 20-11 è verde (tutti noti), il registro è riallineato il 29-11 (22 → 17). Non torna a 8,5: la corsa del 29-11 sera ha una regressione nuova (`test-storico-scope-policy-v1`, `permission denied` su `script.trgfn_storico_generic`, col giro 1 dello storico) e 2 rientrati da togliere, e due merge dello stesso giorno sono rossi al pre-commit (lato FE). Torna a 8,5 con la regressione chiusa e il registro allineato alla corsa |
+| Perimetro dei dati (RLS) | 🔴 alto | **8,5** | 8 | Sale: Q-2 è chiusa il 27-11 (le GUC di bypass legate al proprietario) e lo storico, dal giro 1 (29-11), per l'app è in sola lettura: lo scrive il trigger come proprietario. Lo tengono la catena delle istanze sotto RLS (D18, ferma dal 05-10) e `acquisti` senza RLS su nessuna delle 8 tabelle |
+| Copertura test | 🔴 alto | **6,5** | 6,5 | Ferma, con due spinte opposte. Su: i rossi noti della CI a 17 (3 `ERRORE_FIXTURE`), lo scratch a 14, `acquisti` col primo file. Giù: i runner `owner` sono 244, **la metà dei 120 file nuovi**, e i motivi non sono riletti; il file di `acquisti` prova la forma dell'ordine, non un comportamento (D7, D8) |
+| Postura di sicurezza degli oggetti | 🟠 medio | **9** | 8,5 | Sale: Q-2 era l'unica cosa che la teneva a 8,5, e il 27-11 è chiusa. Dal giro 1 dello storico si ritirano `fn_grant_storico_shadows` e le policy di scrittura dell'app sullo storico; DEFINER a zero difetti di `search_path` (divieti). Da leggere la causa della regressione sul `trgfn_storico_generic`: se è un privilegio che manca a chi deve averlo, è di quest'area |
+| Simmetria del dominio | 🟠 medio | **non votata** | — | L'ordine di costruzione non si vota. Si presidia la regola: *ogni decisione su `vendite` vale per `acquisti`* (D8) |
+| Osservabilità dei presidi | 🟠 medio | **7,5** | 7,5 | Nessun fatto nuovo letto in questa rilettura: resta il rumore dei processi ritirati nella vista dei job |
+| Gestione del debito | 🟠 medio | **7,5** | 7 | Sale: `throws_ok` 109 → 93, la discesa più grande da settembre; registro della CI 22 → 17, scratch 20 → 14, sviluppo 3 → 2; Q-2 e il cantiere del `tx_id` chiusi. La tengono D18 ferma da otto settimane, le 499 FK da decidere senza un verso e i runner `owner` senza rilettura |
+| Pattern trigger e automazioni | 🟡 basso | **7,5** | 7,5 | La fase al 73% perché i trigger nuovi nascono con lei; il guard per-figlia cresce con le figlie (924, D9) |
+| Error handling / codici errore | 🟡 basso | **9** | 9 | Codici senza policy a zero, 913 nominabili tutti dichiarati. Sei `W_` senza messaggio (D11-bis) |
+| Disciplina Liquibase | 🟡 basso | **9** | 9 | Un guardrail in più (`guardrail_pgtap_testo_catalogo`, 28-11), in CI. `logicalFilePath` senza presidio (36 file, fermi) |
+| Documentazione | 🟡 basso | **8,5** | 8,5 | Copertura piena (2.051 su 2.294) e, dal 23-11, il confronto con le guide del dominio prima di ogni sviluppo (`guide_coinvolte.py`). Sottile dove il dominio è sottile |
+| Naming | 🟡 basso | **8** | 8 | 94-99% sui vincoli; fase dei trigger al 73%; un vocabolario solo per i tipi di documento |
 
 ---
 
