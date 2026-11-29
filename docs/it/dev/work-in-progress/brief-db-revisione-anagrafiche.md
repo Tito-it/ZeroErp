@@ -1,12 +1,12 @@
 # Brief DB — Revisione dello schema `anagrafiche`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-29
+## ⏭️ Chi riparte — aggiornato al 2026-11-30
 
-**Riparte: Tid** col commit del giro BE/FE di §28.6 e §29.5 (fatto e provato il 2026-11-29 su `dev/backend-tid`, §30;
-con la chiave i18n il rosso temporaneo di `check_i18n_keys`, D-QBE1-7 c, si chiude) e il collaudo a video di §30.3; la
-baseline B-7 di Q-BE-4, se vuole confermarla (§29.4); poi T3, T10, T11, ciascuno col via. **La sessione DB**: T13, la
-gestione dei vettori e dei PSP (aperto il 2026-11-29, D-T13-0 … -2 decise; la richiesta in §31.3, poi il team BE/FE,
-§31.4). Q-BE-3 e R-BE6 sono passate a
+**Riparte: Tid** con push e PR del giro T13 (applicato, pgTAP verdi, doc rigenerata, baseline B-7, committato il
+2026-11-30, §31.6; il loop dei grant tornato `runAlways` e provato, §31.8). Poi **il team BE/FE** con §31.7: le chiavi i18n (il
+rosso accettato di `check_i18n_keys`), i modelli dei permessi, le due gestioni. Per Tid restano anche il
+collaudo a video di §30.3 (il giro BE/FE di §30 è committato, `f698949ec`), la baseline B-7 di Q-BE-4 se vuole
+confermarla (§29.4), e poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
 collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
@@ -26,18 +26,21 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi, committato (`1bcb50f31`, 2026-11-29) | §28.5 | — |
 | 6-quinquies | ✅ team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento: fatti e provati (2026-11-29). Tid: commit e collaudo a video | §30 | — |
 | 6-sexies | Tid | Q-BE-4: ✅ applicato, pgTAP verdi, doc rigenerata, committato e pushato (2026-11-29); ✅ §29.5 fatto dal team BE/FE (il test di §21.7 dal requisito della natura, §30). Tid: baseline B-7 | §29.4, §30 | — |
-| 6-septies | sessione DB | T13: le madri di vettore e PSP, le due liste, area e permessi, la simmetria delle tabelle, la doc | §31.3 | — |
-| 6-octies | team BE/FE | T13: le due gestioni (lista e drawer), sul modello dei fornitori | §31.4 | 6-septies |
+| 6-septies-bis | sessione DB | T13: ✅ il giro scritto e provato sullo scratch (2026-11-29): il BB e le madri, le viste e le liste, area e permessi, la simmetria delle tabelle, la doc | §31.6 | — |
+| 6-septies-ter | Tid | T13: ✅ apply, pgTAP verdi, doc auto-generata rigenerata (2026-11-29); ✅ il -41 `runAlways` provato, le due viste a `r`; ✅ baseline B-7; ✅ commit (2026-11-30). Push e PR | §31.6, §31.8 | — |
+| 6-septies | team BE/FE | T13: le chiavi i18n nei `locales` (chiudono il rosso accettato, D-T13-9 c), i modelli `anagrafiche/vettore` e `pagamenti/psp`, il censimento della ricerca | §31.7 | 6-septies-ter |
+| 6-octies | team BE/FE | T13: le due gestioni (lista e drawer), sul modello dei fornitori | §31.4, §31.7 | 6-septies-ter |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su T13 (D-T13-0 … -2 decise il 2026-11-29, §31.2). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** nessuna su T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** il giro BE/FE di §30 su `dev/backend-tid` (2026-11-29; file elencati in §30.1). Il giro di Q-BE-4 è
+**Da committare:** niente. Il giro T13, il loop dei grant `runAlways` e la correzione dei due pgTAP dello storico
+sono nel commit «DB: anagrafiche giro T13, la nascita di vettori e PSP» (2026-11-30), da pushare. Il giro BE/FE di §30 è in `f698949ec`. Il giro di Q-BE-4 è
 nel commit «DB: anagrafiche, il requisito degli indirizzi della natura (Q-BE-4)» (2026-11-29), il §5.6.6 degli accessi
 (Q-BE-3) in `aa2064bb2`.
 
@@ -195,7 +198,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-1: apply su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
   * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
   * [x] Q-BE-1: commit (`1bcb50f31`, 2026-11-29)
-  * [x] Q-BE-1: la richiesta al BE (§28.6): fatta e provata (team BE/FE, 2026-11-29, §30); da committare
+  * [x] Q-BE-1: la richiesta al BE (§28.6): fatta e provata (team BE/FE, 2026-11-29, §30); committata (`f698949ec`)
   * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
   * [x] Q-BE-4: analisi sul catalogo, guide, proposte D-QBE4-1 … -3 (2026-11-29, §29)
@@ -204,11 +207,24 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-4: apply su dbdev e scratch, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
   * [x] Q-BE-4: commit e push (2026-11-29)
   * [ ] Q-BE-4: baseline B-7 (atteso niente; Tid)
-  * [x] Q-BE-4: la richiesta al BE (§29.5): fatta e provata (team BE/FE, 2026-11-29, §30); da committare
+  * [x] Q-BE-4: la richiesta al BE (§29.5): fatta e provata (team BE/FE, 2026-11-29, §30); committata (`f698949ec`)
   * [ ] Il collaudo a video del giro BE/FE di §30 (Tid, §30.3)
   * [x] T13, la gestione dei vettori e dei PSP: analisi e decisioni D-T13-0 … -2 (Tid, 2026-11-29, §31)
-  * [ ] T13: le madri, le liste, area e permessi, la doc (sessione DB, §31.3)
-  * [ ] T13: le due gestioni BE/FE (team BE/FE, §31.4)
+  * [x] T13: l'analisi della sessione DB sul catalogo, guide verificate, proposte D-T13-3 … -11 (2026-11-29, §31.5)
+  * [x] T13: le decisioni D-T13-3 … -11, tutte come proposte (Tid, 2026-11-29, §31.5.2)
+  * [x] T13: via di Tid (2026-11-29). D-T13-10 coi nomi proposti, `anagrafiche/vettore` e `pagamenti/psp` (il BE li
+    adotta); D-T13-9 strada **c**, il seed parte prima e il rosso di `check_i18n_keys` è accettato finché le chiavi
+    arrivano, come D-QBE1-7
+  * [x] T13: range `20261128-52 … -60` (da `scripts/prossimo_changeset.py`), occupato coi segnaposto (2026-11-29)
+  * [x] T13: il giro di §31.5.3: pgTAP nuovo, otto changeSet `20261128-52 … -59`, sei CSV, pgTAP adeguato, pagine
+    `manual/` e guide, provati sullo scratch (2026-11-29, §31.6); `-60` tolto
+  * [x] T13: apply su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
+  * [x] T13: il loop dei grant `20260205-41` torna `runAlways` (Tid, strada 2; scritto il 2026-11-29, §31.8)
+  * [x] T13: la prova del -41 con `scripts/ci-local.sh --ci-apply` e l'update di dbdev: riparte, le due viste a `r`
+    (Tid, 2026-11-30, §31.8)
+  * [x] T13: baseline B-7 (Tid, 2026-11-30)
+  * [x] T13: commit (2026-11-30, «DB: anagrafiche giro T13, la nascita di vettori e PSP»)
+  * [ ] T13: la richiesta al BE (§31.7) e le due gestioni (§31.4), team BE/FE
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -796,6 +812,9 @@ questa revisione (schema `config`), si corregge col giro di codice.
   pagina. Una segnalazione che il vaglio (§17) manda in un brief vicino o in uno nuovo conta come vagliata quando
   quel brief la porta scritta, col rimando a questo.
 * Il brief va in `work-done/` quando i giri sono applicati e le domande R-BE hanno risposta.
+* **Debito da portare nel registro dei residui** (con la riga in PROJECT_CONTEXT): «`anagrafiche` sul verbo, per tutte
+  le specializzazioni insieme». Fornitori, vettori, PSP e le altre specializzazioni oggi sono scrivibili dall'app;
+  T13 non le porta al modello «una scrittura = un verbo» (D-T13-11 a, Tid, 2026-11-29, §31.5.2).
 
 ## 12. Giro 0a — l'area C, 2026-11-22 (scritto, committato)
 
@@ -4825,7 +4844,7 @@ stesso su `anagrafiche.psp`), e si riaccende allo stesso modo.
 3. Amm. Software → Emittenti fiscali: la colonna «Ritirato dal», col tag «Ritirata» sull'azienda ritirata oggi;
    ordinando per la colonna, le aziende in uso (data vuota) vanno in fondo in crescente.
 
-## 31. T13 — la gestione dei vettori e dei PSP (aperto il 2026-11-29: D-T13-0 … -2 decise da Tid; tocca alla sessione DB, §31.3)
+## 31. T13 — la gestione dei vettori e dei PSP (2026-11-29: D-T13-0 … -11 decise da Tid; il giro DB applicato, pgTAP verdi, doc rigenerata, §31.6; poi il team BE/FE, §31.7)
 
 > **Da:** team BE/FE (`dev/backend-tid`), durante la `/verifica` del giro di §30. Tid, 2026-11-29: «andrebbero fatte
 > le gestioni di vettori e psp»; poi «ok proposta a e aggiungilo al brief».
@@ -4903,3 +4922,263 @@ spegne. Un ruolo `VT` o `PSP` nato senza la sua riga non è acceso (D-QBE1-2) e 
 * FE: `ListaConfigurabile` e un drawer per ciascuno, con `readonly` e il kebab delle azioni di riga.
 * Le guide, lato applicativo: dove si gestiscono vettori e PSP (`gestione-ddt`, `gestione-dei-pagamenti`).
 * Il collaudo di §30.3 non avrà più bisogno dell'SQL per spegnere un vettore o un PSP.
+
+### 31.5 L'analisi della sessione DB (2026-11-29: letta sul catalogo di dbdev; decisioni prese da Tid come proposte, aspetta il via)
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.vettori anagrafiche.psp
+anagrafiche.fn_crea_fornitore script.fn_get_or_create_soggetto_ruolo anagrafiche.fn_indirizzi_obbligatori_ruolo`):
+oltre alle quattro della testata di §31, [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) e la nota
+[_indirizzi-obbligatori](../../dbzero/anagrafiche/_indirizzi-obbligatori.md) sono **coerenti**: il requisito del ruolo
+è generico, e una madre che passa gli indirizzi a `fn_crea_indirizzi_ruolo` lo rispetta senza ricopiarlo.
+**Orfano:** `anagrafiche.fn_crea_fornitore`, che nessuna guida cita. È un concetto del dominio (come nasce una
+specializzazione), quindi il giro lo mette nel «Vedi anche» di `soggetti-e-ruoli-anagrafici`, insieme alle due madri
+nuove.
+
+#### 31.5.1 Che cosa esiste già (struttura, 2026-11-29)
+
+| Oggetto | Che cosa garantisce | Per T13 |
+| --- | --- | --- |
+| `fn_crea_fornitore(p_soggetto_id, p_campi, p_contatto, p_indirizzi)` | INVOKER; `E_SCRIPT_CHIAMATA_NON_VALIDA`; `script.fn_guard_campi_ammessi` (`E_CAMPO_NON_AMMESSO`); il ruolo con `script.fn_get_or_create_soggetto_ruolo`; la riga con `script.fn_scrivi_riga_da_jsonb` (assenti e null al DEFAULT); `fn_crea_contatto` se c'è; `fn_crea_indirizzi_ruolo`; «duplicati e FK escono dai vincoli» | il modello delle due madri. Ammette anche `codice` (il generatore riempie solo il vuoto) |
+| `fn_crea_indirizzi_ruolo` | legge il requisito del ruolo **sulla natura**, oggi (`fn_indirizzi_obbligatori_ruolo`), e copia dal primo indirizzo i tipi obbligatori assenti; payload vuoto → niente | la madre gli passa gli indirizzi e non sa nulla del requisito |
+| `config.tipi_ruolo_tipi_indirizzo` per `VT` e `PSP` | **nessuna riga** nel seed, quindi nessun tipo obbligatorio. `FO` ne ha quattro (`FATT` obbligatorio) | il requisito è **dato** di configurazione: la madre non lo legge e non ci si appoggia (regola zero) |
+| `config.tipi_ruoli_nature_ammesse` | `VT` su PF e PG, `PSP` su PG; il rifiuto alla nascita del ruolo | la madre non lo ricopia (§31.3) |
+| Trigger di `vettori` e `psp` | generatore del codice, maiuscolo, blocco di codice e ruolo, guard del ruolo, storico, `DELETE` bloccato, `tx_id`; il PSP con canali accesi non si spegne | invariati: la madre scrive sotto di loro |
+| `trgfn_vettori_normalize` | **corpo vuoto** (`BEGIN RETURN NEW; END`), montato `BEFORE INSERT OR UPDATE` | è l'asimmetria di §31.3 punto 4: non fa niente |
+| Indici | `ix_vettori_codice_trgm` e `ix_fornitori_codice_trgm` sì, `psp` no | §31.3 punto 4 |
+| Colonne | `vettori.codice varchar(32)`, `descrizione varchar(120)`; `psp.codice varchar(50)`, `descrizione varchar(255)`; `descrizione` NOT NULL **senza default** in tutte e due | una madre senza `descrizione` muore sul NOT NULL |
+| `config.tipi_ruoli` | `VT` con `entita_tabella` ed `entita_esistenza` = `anagrafiche.vettori`; **`PSP` con tutte e due NULL** | il PSP non esiste nella ricerca universale, il vettore sì |
+| Lista dei fornitori (`ui.lista_definizione` 3) | `vista_sql = vw_fornitori_dettaglio` (la vista fa da sorgente e il guard del campo sorgente la verifica); sette colonne nel preset | il modello delle due liste. Primi id liberi: lista e preset **114**, colonna **1170** |
+| Lista dei canali d'incasso (60) | area `pagamenti`, `vista_sql` NULL | — |
+| `config.area_model_overrides` | `anagrafiche/fornitore` → area `anagrafiche` | le due righe nuove hanno bisogno di `app_label` e `model_name` del BE |
+| GRANT dell'app | `SELECT, INSERT, UPDATE, DELETE` su `fornitori`, `vettori`, `psp`; `EXECUTE` su `fn_crea_fornitore` | `anagrafiche` non è ancora sul modello «una scrittura = un verbo» |
+
+#### 31.5.2 Le decisioni — ✅ prese da Tid il 2026-11-29, tutte come proposte («ok come da proposta»)
+
+Vale la **proposta** di ciascuna: D-T13-3 la firma del fornitore; D-T13-4 **(a)**; D-T13-5 **(a)**, il BB e le tre
+madri involucro; D-T13-6 come il fornitore; D-T13-7 nei suoi tre punti; D-T13-8 sì; D-T13-9 le due viste e le due
+liste; D-T13-10 con i nomi del BE; D-T13-11 **(a)**, fuori da T13. Il testo qui sotto resta quello della proposta.
+
+* **D-T13-3 — la firma delle due madri.** Proposta: la stessa del fornitore,
+  `(p_soggetto_id uuid, p_campi jsonb, p_contatto jsonb, p_indirizzi jsonb)`. Oggi il requisito di `VT` e `PSP` è
+  vuoto, ma è configurazione. Una madre senza `p_indirizzi` farebbe nascere incompleto il ruolo nel giorno in cui
+  qualcuno lo riempie. Chiavi ammesse in `p_campi`: `codice` (facoltativo, come il fornitore: il generatore riempie il
+  vuoto) e `descrizione`.
+* **D-T13-4 — la `descrizione` assente.** (a) **Obbligatoria**: il rifiuto esce dal NOT NULL, come ogni campo
+  obbligatorio del fornitore. (b) Quando manca, la madre la prende dalla ragione sociale del soggetto, tagliata alla
+  lunghezza della colonna. **Proposta (a)**: la (b) inventa un dato, e il taglio a 120 caratteri lo falsa.
+* **D-T13-5 — la regola del 2: le madri della stessa forma sono tre.** (a) Un building block,
+  `anagrafiche.fn_crea_specializzazione_ruolo(p_soggetto_id, p_cd_int_ruolo, p_tabella regclass, p_campi, p_ammesse
+  text[], p_fissi jsonb, p_contatto, p_indirizzi)`, che fa i sei passi. Le tre madri diventano involucri, e quello del
+  fornitore passa nello stesso giro: `p_fissi` porta lo stato `VE`. (b) Tre corpi gemelli. **Proposta (a)**, perché la
+  copia è di **significato** («come nasce una specializzazione») e non solo di testo. Le firme pubbliche restano, così
+  il BE dei fornitori non cambia. ⚠️ `fn_crea_fornitore` cambia corpo: i pgTAP che la chiamano entrano nella prova di
+  regressione.
+* **D-T13-6 — il doppione.** Il soggetto che ha già la riga cade su `uq_vettori_ruolo` o `uq_psp_ruolo`, come il
+  fornitore su `uq_fornitori_soggetto_ruolo_id`. Proposta: **come il fornitore**, cioè il vincolo e la traduzione che
+  il BE fa già dell'unicità. Un codice dedicato servirebbe per tutte e tre le specializzazioni, ed è il BB di D-T13-5
+  che lo darebbe a tutte insieme: lo si decide lì, se Tid lo vuole.
+* **D-T13-7 — la simmetria delle tabelle** (§31.3 punto 4). Proposta:
+  * `trgfn_vettori_normalize` **si ritira**, trigger e funzione, perché un corpo vuoto non normalizza niente. Non si
+    aggiunge al PSP;
+  * `ix_psp_codice_trgm` **si aggiunge**, perché la lista cerca sul codice nello stesso modo di vettori e fornitori;
+  * le lunghezze diverse (32/120 contro 50/255) **restano**: allinearle è un `ALTER` di colonna storicizzata senza un
+    motivo di modello. Le si scrive come fatto.
+* **D-T13-8 — il PSP nella ricerca universale.** Proposta: `PSP` prende `entita_tabella` ed `entita_esistenza` =
+  `anagrafiche.psp`, come `VT`, con una riga del CSV `config/tipi_ruoli.csv`. Oggi la ricerca trova il vettore e non il
+  PSP, e nulla nel modello giustifica la differenza. ⚠️ Prima di scriverla si rilegge il COMMENT di `entita_esistenza`
+  e il lettore `script.fn_get_entita_ruolo_detail`.
+* **D-T13-9 — le liste.** Proposta: due viste di dettaglio, `anagrafiche.vw_vettori_dettaglio` e
+  `anagrafiche.vw_psp_dettaglio` (`security_invoker`, solo `SELECT` all'app, §19.3), come `vw_fornitori_dettaglio`:
+  sono sorgente della lista e colonne verificate dal guard. La vista del PSP porta il **numero dei canali d'incasso
+  accesi**, che è anche il motivo per cui un PSP non si spegne. Liste `anagrafiche.vettori` (area `anagrafiche`) e
+  `pagamenti.psp` (area `pagamenti`, D-T13-2), id 114 e 115. Colonne: codice, ragione sociale, id fiscale,
+  descrizione, stato (`attivo`), creazione, azioni; per il PSP anche i canali accesi.
+  **Le chiavi i18n da mettere nei `locales` prima del seed** (team BE/FE, lezione di D-QBE1-7). ⚠️ Elenco superato:
+  quello giusto (`col_attivo` e non `col_stato`, più `col_data_update`) è in §31.7:
+  `anagrafiche.vettori.col_codice`, `…col_ragione_sociale`, `…col_id_fiscale`, `…col_descrizione`, `…col_stato`,
+  `…col_data_insert`; `pagamenti.psp.col_codice`, `…col_ragione_sociale`, `…col_id_fiscale`, `…col_descrizione`,
+  `…col_stato`, `…col_canali_attivi`, `…col_data_insert`; `common.col_azioni` c'è già.
+* **D-T13-10 — area e permessi.** Due righe in `config.area_model_overrides`: il vettore in `anagrafiche` e il PSP in
+  `pagamenti`. ⚠️ `app_label` e `model_name` li decide il BE (il fornitore è `anagrafiche/fornitore`): si chiedono al
+  team BE/FE prima del giro. Proposta: `anagrafiche/vettore`, `pagamenti/psp`.
+* **D-T13-11 — il modello «una scrittura = un verbo».** Le due tabelle sono scrivibili dall'app, come i fornitori.
+  PROJECT_CONTEXT dice che un dominio passa al verbo «quando un cantiere tocca le sue scritture». (a) **Fuori da T13**:
+  la madre aggiunge una porta di nascita ma non cambia chi scrive, e portare al verbo vettori e PSP senza fornitori e
+  clienti lascerebbe `anagrafiche` a metà. (b) Dentro: un guard nelle madri e un verbo per descrizione e `attivo`, con
+  la revoca della scrittura diretta. **Proposta (a)**, con la riga nel registro dei residui: «`anagrafiche` sul verbo,
+  per tutte le specializzazioni insieme». ⚠️ Il registro tiene i residui dei brief **chiusi**: la voce ci entra
+  all'archiviazione di questo brief, ed è scritta come debito in §11.
+
+**Garanzie ritirate** (D-T13-7): `trgfn_vettori_normalize` non garantisce niente, perché il corpo è vuoto,
+quindi nessun lettore perde nulla. Il resto del giro aggiunge porte e letture.
+
+#### 31.5.3 Il piano del giro (via di Tid il 2026-11-29; D-T13-10 coi nomi proposti, D-T13-9 strada c; range `20261128-52 … -60`)
+
+1. pgTAP rosso nuovo (`anagrafiche/test-crea-vettore-psp-v1.sql`): la nascita di ciascuno su un soggetto esistente,
+   ruolo e riga in un colpo solo, il codice generato e quello dato, la chiave fuori elenco, la `descrizione` assente,
+   il doppione, la natura non ammessa (PSP su PF), gli indirizzi passati (e quello copiato, con un requisito
+   **costruito** nel test); per il fornitore, la regressione del BB.
+2. `20_code/anagrafiche`: il BB di D-T13-5, le due madri, `fn_crea_fornitore` come involucro.
+3. `20_code/anagrafiche`: il ritiro di `trgfn_vettori_normalize`; `00_schema`: `ix_psp_codice_trgm`.
+4. `20_code/anagrafiche`: le due viste di dettaglio.
+5. I CSV: `ui` (due liste, due preset, le colonne), `config/area_model_overrides`, `config/tipi_ruoli` (D-T13-8).
+6. La doc: le pagine `manual/` del BB, delle madri e delle viste; `soggetti-e-ruoli-anagrafici` (come nasce una
+   specializzazione, e il «Vedi anche» con le tre madri); `gestione-ddt` e `gestione-dei-pagamenti` lato DB.
+7. Prova sullo scratch (`scripts/prova_changeset.py … --pgtap`, più la regressione dei pgTAP che chiamano
+   `fn_crea_fornitore`); apply di Tid; baseline B-7.
+8. La richiesta al team BE/FE: §31.4, più le chiavi i18n di D-T13-9 **prima** del seed, e la risposta su
+   `app_label` e `model_name` (D-T13-10) prima del giro.
+
+### 31.6 Che cosa è scritto (2026-11-29: provato sullo scratch, applicato da Tid, pgTAP verdi, doc rigenerata)
+
+Range `20261128-52 … -60`, occupato coi segnaposto. Usati `-52 … -59`; **il `-60` è tolto** ed è libero.
+
+| File | Che cosa |
+| --- | --- |
+| `00_schema/anagrafiche/20261128-52` | `ix_psp_codice_trgm`, GIN trigram sul codice del PSP (D-T13-7) |
+| `20_code/anagrafiche/20261128-53` | il ritiro di `trg_vettori_norm_ins_upd` e `trgfn_vettori_normalize`, corpo vuoto (D-T13-7) |
+| `20_code/anagrafiche/20261128-54` | il building block `anagrafiche.fn_crea_specializzazione_ruolo` (D-T13-5): forma, chiavi ammesse, ruolo, riga, contatto, indirizzi; gli errori della chiamata e delle chiavi nominano la porta (`p_porta`) |
+| `20_code/anagrafiche/20261128-55` | `fn_crea_fornitore` diventa un involucro del BB: firma, errori e comportamento invariati, `ROWS 1` invece di 1000 (dichiarato) |
+| `20_code/anagrafiche/20261128-56`, `-57` | le madri `fn_crea_vettore` e `fn_crea_psp`, con la firma del fornitore (D-T13-3); chiavi `codice` e `descrizione`; `descrizione` obbligatoria dal NOT NULL (D-T13-4); doppione dai vincoli (D-T13-6) |
+| `20_code/anagrafiche/20261128-58`, `-59` | `vw_vettori_dettaglio` e `vw_psp_dettaglio` (`security_invoker`, `GRANT SELECT` all'app); la seconda con `canali_attivi` (D-T13-9) |
+| `ui/lista_definizione.csv`, `lista_preset.csv` | le liste 114 `anagrafiche.vettori` e 115 `pagamenti.psp` (`schema_dati` `anagrafiche`), coi preset 114 e 115 |
+| `ui/lista_colonna.csv`, `lista_preset_colonna.csv` | colonne 1170-1179 (vettori) e 1180-1190 (PSP); nel preset codice, ragione sociale, id fiscale, descrizione, attivo, (canali accesi), creazione, azioni |
+| `config/area_model_overrides.csv` | `anagrafiche/vettore` → area 1, `pagamenti/psp` → area 7 (D-T13-10, coi nomi proposti) |
+| `config/tipi_ruoli.csv` | `PSP`: `ricerca_visibile` `true`, `entita_tabella` ed `entita_esistenza` = `anagrafiche.psp`, come `VT` (D-T13-8) |
+| `db/pgtap/anagrafiche/test-crea-vettore-psp-v1.sql` | nuovo, plan 22 |
+| `db/pgtap/script/test-fn-guard-campi-ammessi-v1.sql` | il test 11 (le porte chiamano il guard): `fn_crea_fornitore` lascia il posto al BB, che chiama il guard a nome della madre |
+| pagine `manual/` | nuove: `fn_crea_specializzazione_ruolo`, `fn_crea_vettore`, `fn_crea_psp`, `vw_vettori_dettaglio`, `vw_psp_dettaglio`; aggiornate: `fn_crea_fornitore`, `vettori`, `psp`, `trgfn_resellers_normalize` (il link alla sorella ritirata); **cancellata** `trgfn_vettori_normalize` (standard-guide: la pagina di un oggetto ritirato si cancella) |
+| guide | `soggetti-e-ruoli-anagrafici` (§«Come nasce una specializzazione», «Vedi anche» con il BB e le tre madri, che chiude l'orfano `fn_crea_fornitore`), `gestione-ddt` e `gestione-dei-pagamenti` (come nasce il vettore e il PSP, la lista dei PSP) |
+
+* **Scelte prese scrivendo.**
+  * **D-T13-8 prende anche `ricerca_visibile`.** Senza, il PSP non sarebbe nel selettore della ricerca universale, e
+    la decisione («la ricerca trova il PSP come il vettore») resterebbe a metà. Con `entita_esistenza` il PSP si
+    comporta come il vettore: un ruolo `PSP` senza la sua riga non compare nella ricerca. I tre lettori
+    (`script.fn_search_soggetti_universale`, `fn_get_entita_ruolo_detail`, `fn_predicato_soggetto_ruolo_visibile`)
+    leggono le colonne in modo generico, senza un ramo per tipo: niente da adeguare lato DB.
+  * **Le chiavi i18n dell'«attivo» sono `col_attivo`, non `col_stato`** come scritto in D-T13-9: la colonna è un
+    booleano «Attivo», come nei canali d'incasso (`pagamenti.canali.col_attivo`). L'elenco giusto è in §31.7.
+  * **`canali_attivi` conta i canali che chi legge vede**, perché `pagamenti.enti_incasso` è sotto RLS e la vista è
+    `security_invoker`. Il guard di spegnimento li conta tutti, da DEFINER: un operatore con un perimetro stretto può
+    leggere 0 e ricevere il rifiuto. È scritto nel COMMENT e nella pagina della vista. Il conteggio è una sottoquery
+    raggruppata, letta una volta, non per riga sotto la policy.
+  * **`ROWS 1`** sul BB, sulle due madri nuove e sul fornitore (linee-guida-sql §13.6): una riga sempre.
+* **La prova** (`scripts/prova_changeset.py` sullo scratch, coi changeSet `-52 … -59`):
+  * `test-crea-vettore-psp-v1`: senza, interrotto (le madri non ci sono); con, **22 ok su 22**;
+  * regressione, identici senza e con: `test-fn-crea-fornitore-v1` (21), `test-indirizzi-obbligatori-mancanti-v1`
+    (11), `test-fornitore-privato-indirizzi-v1` (24), `test-indirizzi-obbligatori-ripiego-e-cancellazione-v1` (27),
+    `test-automazione-attivo-inclusioni-v1` (12), `test-indirizzo-obbligatorio-mancante-frase-v1` (10),
+    `test-search-regola-unica-visibile-v1` (17), `test-vettori-gen-codice` (6), `test-ruolo-acceso-v1` (22),
+    `rls/test-rls-viste-security-invoker` (7), `test-corpo-funzione-senza-commenti-v1` (15),
+    `test-comment-al-presente-v1` (8). `test-fn-guard-campi-ammessi-v1`: senza, interrotto al test 11 (il BB non
+    c'è); con, 13 su 13;
+  * ⚠️ `dbops/test-viste-app-solo-select-v1` ha un rosso **nuovo solo nella prova**: le viste nascono coi privilegi
+    di default dello schema (`zeroerp_app=arwd`), e le riporta a `SELECT` il loop dei grant (§11.8), che la prova non
+    esegue. Con `90_end/ci_apply/20260205-41` in coda: identico senza e con (3 ok, 2 rossi già presenti senza il
+    giro);
+  * le preCondition di `-55 … -57` risultano false lette **prima** dell'estratto (il BB nasce in `-54`): sul database
+    che le incontra, nell'ordine, sono vere;
+  * guardrail dei changeSet (forme, COMMENT al presente, `runOnChange`, preCondition sul seed, DDL sui trigger
+    dell'automazione, grant ai ruoli batch, v1), preambolo e testo di catalogo dei pgTAP: verdi. CSV: campi contati
+    dopo l'ultima modifica (13, 12, 26, 5, 4, 12), nessun ritorno carrello;
+  * ⚠️ **il caricamento dei CSV non si prova**: lo vede solo l'apply (le liste, le aree, la riga del PSP);
+  * ⚠️ `scripts/check_i18n_keys.py` è **rosso** sulle 15 intestazioni nuove: il rosso accettato di D-T13-9 **c**, si
+    chiude con le chiavi del team BE/FE (§31.7).
+* **Guide verificate** (`scripts/guide_coinvolte.py` sui file del giro): le tre aggiornate sopra; `gestione-degli-indirizzi`,
+  `configurazione-liste`, `architettura-permessi-e-autorizzazioni`, `automazione-db`, `pgtap-come-si-scrive-un-test`
+  e le altre restituite (dai CSV di `ui` e `config`, che nominano molte tabelle) **coerenti**: il giro non introduce
+  una forma nuova di lista, di area o di test.
+* **Garanzie ritirate:** `trgfn_vettori_normalize` non garantiva niente (corpo vuoto). Il PSP nella ricerca universale
+  cambia una lettura: un ruolo `PSP` senza la sua riga non si vede più nella ricerca. I lettori lato DB sono generici
+  (sopra); il censimento applicativo è in §31.7.
+* **Dopo l'apply** ✅ (Tid, 2026-11-29): `20261128-52 … -59` applicati su dbdev alle 23:29 (letti nel
+  `databasechangelog`), pgTAP verdi, doc auto-generata rigenerata (le schede `funzioni/fn_crea_specializzazione_ruolo`,
+  `fn_crea_vettore`, `fn_crea_psp`, `views/vw_vettori_dettaglio`, `vw_psp_dettaglio`). I CSV sono caricati: liste 114 e
+  115 con 21 colonne, le due righe di `config.area_model_overrides`, il PSP con `entita_esistenza` `anagrafiche.psp`
+  e `ricerca_visibile` vero.
+  * ⚠️ **Le due viste nuove hanno ancora `zeroerp_app=arwd` su dbdev** (letto su `pg_class.relacl`;
+    `vw_fornitori_dettaglio` e `vw_soggetti_ruoli_stato` hanno `r`). È lo stesso fatto della prova: le riporta a
+    `SELECT` il loop dei grant `90_end/ci_apply/20260205-41`, che su dbdev è girato l'ultima volta alle 19:33 e non
+    con questo migrate. ⚠️ Superato da §31.8: `ci_apply` è girato (23:40), ma il -41 era `runOnChange` e non è
+    ripartito.
+  * Il migrate è stato lungo, non bloccato: alle 23:2x la sessione JDBC era `idle in transaction` sul loader di
+    `ui/lista_colonna.csv` (un `UPDATE` per riga), senza nessun `pg_blocking_pids`.
+  * Baseline B-7 ✅ (Tid, 2026-11-30): fatta, nessuna riga da allineare (il giro non ha codici nuovi).
+
+### 31.7 La richiesta al team BE/FE (aperta il 2026-11-29: il DB è applicato)
+
+1. **Le chiavi i18n nei due `locales`**, che chiudono il rosso di `check_i18n_keys` (D-T13-9 c):
+   `anagrafiche.vettori.col_codice`, `col_ragione_sociale`, `col_id_fiscale`, `col_descrizione`, `col_attivo`,
+   `col_data_insert`, `col_data_update`; `pagamenti.psp.col_codice`, `col_ragione_sociale`, `col_id_fiscale`,
+   `col_descrizione`, `col_attivo`, `col_canali_attivi`, `col_data_insert`, `col_data_update`. `common.col_azioni`,
+   `common.codice_fiscale` e `common.partita_iva` ci sono già.
+2. **I modelli dei permessi**: `anagrafiche/vettore` (area Anagrafiche) e `pagamenti/psp` (area Pagamenti) sono in
+   `config.area_model_overrides` (D-T13-10): le due porte del BE usano questi nomi.
+3. **Le due gestioni** (§31.4), sulle liste `anagrafiche.vettori` e `pagamenti.psp` (viste `vw_vettori_dettaglio`,
+   `vw_psp_dettaglio`):
+   * creazione da `anagrafiche.fn_crea_vettore(p_soggetto_id, p_campi, p_contatto, p_indirizzi)` e
+     `anagrafiche.fn_crea_psp(…)`, `RETURNS TABLE (vettore_id | psp_id, soggetto_ruolo_id)`; in `p_campi` solo
+     `codice` (facoltativo) e `descrizione` (obbligatoria);
+   * PATCH di `descrizione` e `attivo` sulla tabella, come oggi per i fornitori;
+   * i rifiuti da tradurre, nessuno ricopiato nel BE: `E_CAMPO_NON_AMMESSO`, `E_SCRIPT_CHIAMATA_NON_VALIDA`,
+     `E_RUOLO_NATURA_NON_AMMESSA` (un PSP su una persona fisica), il NOT NULL della `descrizione` (23502), i vincoli
+     `uq_vettori_ruolo`, `uq_vettori_codice`, `uq_psp_ruolo`, `uq_psp_codice` (tradotti per nome, come quelli del
+     fornitore), `E_PSP_ENTI_INCASSO_ATTIVI`, `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`;
+   * la colonna «Canali accesi» conta i canali che l'operatore vede: il rifiuto dello spegnimento può arrivare anche
+     con 0 a video (§31.6).
+4. **La ricerca universale trova il PSP** (D-T13-8): censire i lettori applicativi che contano su «il tipo `PSP` non
+   è nel selettore della ricerca» o su «un ruolo `PSP` si vede anche senza la sua riga» (attesi: nessuno), e
+   verificare che il dettaglio del PSP dalla ricerca si mostri (`script.fn_get_entita_ruolo_detail` ora risponde con
+   la riga di `anagrafiche.psp`).
+5. **`fn_crea_fornitore`**: contratto invariato (firma, campi, errori); i test BE dei fornitori
+   (`test_fornitori_service`, `test_clienti_fornitori_scrittura_db`, `test_regime_fiscale_spento_db`) restano la
+   prova lato applicativo.
+6. Le guide lato applicativo: dove si gestiscono vettori e PSP (`gestione-ddt`, `gestione-dei-pagamenti`).
+
+### 31.8 Il loop dei grant torna `runAlways` (2026-11-29: scritto; provato da Tid con `ci-local` e sull'update di dbdev)
+
+**Il fatto.** Dopo l'apply di T13 su dbdev, `vw_vettori_dettaglio` e `vw_psp_dettaglio` hanno `zeroerp_app=arwd`: i
+privilegi di default dello schema `anagrafiche`. Su dbdev l'update del wrapper gira senza `--contexts`
+(liquibase-setup-workflow §6.1) ed esegue anche `ci_apply`: alle 23:40 sono ripartiti `20260926-10` e `20260912-31`,
+che sono `runAlways`, ma non `90_end/ci_apply/20260205-41`, che era `runOnChange` ed è ripartito l'ultima volta alle
+19:33, quando il giro dello storico ne ha cambiato il corpo. La sua testata diceva «gira a ogni passata»: non era vero.
+Su dbdev, quindi, ogni vista nuova restava aperta in scrittura all'app finché qualcuno non toccava il loop. In CI no:
+il database è nuovo a ogni build e il -41 gira la prima volta. Sullo scratch nemmeno: `ci-local.sh` rilancia il
+provisioning (`provision_db_roles.sql`, la terza sede della postura delle viste), e le due viste hanno `r`.
+
+**La storia.** `runAlways: false` dal 2026-02-05 (`3b73a83e2`), `runOnChange: true` con `# runAlways: true` commentato
+dal 2026-05-08 (`92aa1a26c6`, «Completato sviluppo db personalizzazioni liste»). Il motivo non è scritto in nessun
+commit, nella testata né nei documenti di `work-done/` e `work-in-progress/`. Il `runAlways` tolto nel giro 1 dello
+storico è un altro, `90_end/20260902-10` di `fn_grant_storico_shadows`: si è ritirato con la funzione, perché la sua
+preCondition `HALT` la pretendeva (brief-db-storico-scrivibile-dall-app §5.1.1).
+
+**La decisione** (Tid, 2026-11-29, strada 2): il -41 torna `runAlways`, come le altre reti di `ci_apply`. Scritto: nel
+file `runOnChange: true` e il commento diventano `runAlways: true`, `validCheckSums: ANY` resta, la testata dice come
+gira davvero. Il corpo non cambia. Il guardrail `runOnChange` è verde (nessun `dbms:`).
+
+**La prova** (Tid: `scripts/ci-local.sh` chiede `sudo` per il provisioning, e dalla sessione non si dà):
+
+1. `scripts/ci-local.sh --ci-apply` due volte di fila, incrementale. Atteso: le due corse finiscono pulite, e dopo
+   ciascuna `databasechangelog` ha il -41 con `dateexecuted` nuovo (`RERAN`);
+2. se c'è tempo, `scripts/ci-local.sh --fresh --ci-apply`, che è la forma della CI: serve a escludere l'errore che si
+   ricorda sullo scratch, quello che non è scritto da nessuna parte;
+3. `scripts/testpgtap.sh` su `db/pgtap/dbops/test-viste-app-solo-select-v1.sql` e
+   `db/pgtap/dbops/test-registri-append-only-postura-v1.sql` sullo scratch: come prima;
+4. su dbdev, l'update del wrapper da `db/`: il -41 riparte, e le due viste passano a `r`.
+
+**Costo:** il loop gira a ogni update di dev e a ogni passata `ci_apply` (sullo scratch, alle 19:33, è durato tre
+decimi di secondo, letto dal `databasechangelog`).
+
+**L'esito** ✅ (Tid, 2026-11-29/30):
+
+* `ci-local` sullo scratch: il -41 riparte (`RERAN` alle 23:58:55), corse pulite;
+* l'update di dbdev: il -41 riparte (`RERAN` alle 23:55:55) e le due viste nuove passano a `zeroerp_app=r`, come
+  `vw_fornitori_dettaglio` (letto su `pg_class.relacl` di tutti e due i database);
+* `test-viste-app-solo-select-v1` e `test-registri-append-only-postura-v1`: verdi;
+* ⚠️ un rosso emerso col runner, `dbops/test-storico-scope-policy-v1`, **non dipende da questo passaggio**: il trigger
+  dello storico è riservato al proprietario dal giro 1 dello storico (`REVOKE` su dbdev dalle 19:33:14), e il test lo
+  montava come app. Corretto e registrato in
+  [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md) §5.1.1 (2026-11-30).
+* Resta da sapere se `scripts/ci-local.sh --fresh --ci-apply` (la forma della CI) è stato lanciato: se no, lo dice la
+  CI della PR.
+

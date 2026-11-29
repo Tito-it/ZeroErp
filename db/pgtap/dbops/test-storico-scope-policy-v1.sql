@@ -25,7 +25,7 @@
 --   percorso da collaudare. Le righe di prova nella mappa le scrive l'app,
 --   che sulle tabelle di dbops ha i DML del loop dei grant.
 --
--- Elenco test (plan 36):
+-- Elenco test (plan 35):
 --   MAPPA — completezza
 --    1  : gemello «esiste»: ci sono madri col trigger di storico
 --    2  : ogni madre col trigger di storico ha la sua riga
@@ -64,8 +64,8 @@
 --   28-quater: COPPIA: coppia senza BA → NULL
 --   LA VISTA DI PRESIDIO — dbops.vw_storico_scope_da_dichiarare (digest)
 --   29  : oggi è VUOTA: dice la stessa cosa dei test 2, 4, 5
---   30  : ⭐ una madre costruita col trigger e senza riga → SENZA_RIGA
---   31  : ⭐ la stessa, con RLS accesa e riga NESSUNO → PROTETTA_NESSUNO (e non più SENZA_RIGA)
+--   30, 31: spostati in test-storico-scope-madre-costruita-v1 (runner owner, 2026-11-30): l'app non
+--           monta piu' il trigger dello storico, riservato al proprietario
 --   32  : ⭐ una riga di mappa senza madre → RIGA_SENZA_MADRE; e la vista è a catalogo (ZERO, settimanale)
 --   33  : ⭐ una riga di mappa su uno schema senza USAGE per chi legge → RIGA_SENZA_MADRE, non un errore (rev 2026-11-08)
 -- ------------------------------------------------------------
@@ -78,7 +78,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   puntano a un padre devono trovarlo GIÀ inserito, o la prova sbaglia bersaglio.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(37);
+SELECT plan(35);
 
 -- ============================================================
 -- MAPPA — completezza
@@ -435,27 +435,10 @@ SELECT is((SELECT count(*) FROM dbops.vw_storico_scope_da_dichiarare v
           0::bigint,
           '29. la vista di presidio è vuota sul mondo vero: dice la stessa cosa dei test 2, 4, 5');
 
--- Una madre COSTRUITA col trigger di storico e nessuna riga di mappa. Il
--- trigger non scatta mai (nessuna scrittura): basta che sia montato.
-CREATE TEMP TABLE zz_madre_prova (id bigint PRIMARY KEY, storicizza boolean NOT NULL DEFAULT true) ON COMMIT DROP;
-CREATE TRIGGER trg_zz_madre_prova_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON zz_madre_prova
-    FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_madre_prova_id');
-
-SELECT is((SELECT string_agg(v.motivo, ',') FROM dbops.vw_storico_scope_da_dichiarare v
-            WHERE v.madre LIKE '%.zz_madre_prova'),
-          'SENZA_RIGA',
-          '30. una madre col trigger e senza riga di mappa: la vista la elenca come SENZA_RIGA');
-
--- La stessa madre, protetta e dichiarata NESSUNO: la sua storia è aperta.
-ALTER TABLE zz_madre_prova ENABLE ROW LEVEL SECURITY;
-INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, ragione) VALUES
-    (900201, 'pg_temp', 'zz_madre_prova', 'NESSUNO',
-     'Madre di prova del pgTAP dichiarata NESSUNO con la RLS accesa: serve a provare che la vista veda il debito.');
-
-SELECT is((SELECT string_agg(v.motivo, ',') FROM dbops.vw_storico_scope_da_dichiarare v
-            WHERE v.madre LIKE '%.zz_madre_prova'),
-          'PROTETTA_NESSUNO',
-          '31. la stessa madre in RLS con riga NESSUNO: PROTETTA_NESSUNO, e non più SENZA_RIGA');
+-- I casi 30 e 31 (una madre COSTRUITA col trigger di storico) stanno in
+--   test-storico-scope-madre-costruita-v1.sql, che gira come owner: il trigger
+--   dello storico e' riservato al proprietario dal 2026-11-29, e l'app non lo
+--   monta piu' (brief-db-storico-scrivibile-dall-app, giro 1).
 
 -- Le righe di prova dei test 21-27 non hanno madre col trigger: sono il caso
 -- RIGA_SENZA_MADRE. E la vista deve stare a catalogo come ZERO settimanale.

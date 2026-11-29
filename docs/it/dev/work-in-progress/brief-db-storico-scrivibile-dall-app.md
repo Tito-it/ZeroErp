@@ -1,6 +1,6 @@
 # Brief DB — lo schema `storico` scrivibile dall'app
 
-> **⏭️ Chi riparte — aggiornato al 2026-11-29**
+> **⏭️ Chi riparte — aggiornato al 2026-11-30**
 >
 > **Riparte: Tid, con push e PR del giro 1 (committato il 2026-11-29); poi il BE/FE, con le richieste del §5.7, che il giro 2 aspetta.** Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
@@ -25,7 +25,8 @@
 > | 8 | team DB | giri 2-5, ciascuno col suo via | §5 | 7 |
 >
 > Decisioni aperte di Tid: il via del giro 2, dopo l'esito del BE; R-7, il `tx_id` delle versioni, resta facoltativo. Da
-> committare: niente, il giro 1 è nel commit locale del 2026-11-29 (da pushare).
+> committare: niente. La correzione del lettore mancato del giro 1 (§5.1.1) è nel commit del giro T13 di
+brief-db-revisione-anagrafiche (2026-11-30); il giro 1 è nel commit del 2026-11-29. Tutti e due da pushare.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -301,6 +302,18 @@ da owner sullo scratch: lo scope 23/23, l'audit 11/11, l'esigibilità 34/34, il 
 asserzioni **come app**: da owner rosse per costruzione, il verdetto è del runner dopo l'apply). Nessuna regressione su
 19 pgTAP vicini (i rossi preesistenti dei registri append-only e del seed di installazione sono uguali senza e con).
 Guardrail di CI verdi.
+
+**Il lettore mancato** (trovato il 2026-11-30, da Tid col runner su dbdev). `dbops/test-storico-scope-policy-v1`
+gira come app e montava il trigger dello storico su una madre costruita (i casi 30 e 31, la vista di presidio
+`dbops.vw_storico_scope_da_dichiarare`). Col `REVOKE EXECUTE` del giro (forward `90_end/20261128-51`, loop dei grant)
+il `CREATE TRIGGER` è rifiutato: «permesso negato per la funzione script.trgfn_storico_generic», il file si fermava al
+test 30 (plan sbagliato). Il censimento del giro aveva cercato i pgTAP che **scrivono** lo storico, non quelli che
+**montano** il trigger. Corretto lo stesso giorno, come deciso da Tid: i due casi passano in
+`dbops/test-storico-scope-madre-costruita-v1` (nuovo, `pgtap-runner: owner`, con il motivo: monta un trigger
+riservato al proprietario); il file d'origine resta come app (il resolver si prova sul percorso dell'app), plan da 37
+a 35. Col runner su dbdev: 35/35 e 2/2; preambolo e testo di catalogo verdi. Gli altri pgTAP che nominano la funzione
+o girano già come owner, o non montano il trigger. Il rosso non dipende dal passaggio del loop `20260205-41` a
+`runAlways` (brief-db-revisione-anagrafiche §31.8): il `REVOKE` è su dbdev dalle 19:33:14 del 2026-11-29.
 
 **Doc.** La nota `_tabelle-storico` (D-S-9, e `tx_id`: ⚠️ la diceva «chiave di correlazione», ma il trigger non la
 scrive, R-7), la guida `storicizzazione-tabelle` (§«Chi scrive lo storico», nuova), `audit-e-tracciabilita` e
@@ -645,3 +658,4 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-11-29 | DB | Giro 1 scritto (`20261128-39 … -51`, loop, provisioning, pgTAP, doc) e provato sullo scratch; le copie della regola dell'operatore erano sette (regola del 2); guard sul proprietario della madre perché l'app ha CREATE su `django` |
 | 2026-11-29 | DB + Tid | Giro 1 applicato da Tid: pgTAP verdi col runner, doc rigenerata; richieste al BE/FE pronte (§5.7). Resta il commit; il giro 2 aspetta l'esito del BE sul campo `storicizza` |
 | 2026-11-29 | DB | Giro 1 committato (164 file, commit locale); restano push e PR |
+| 2026-11-30 | DB + Tid | Il lettore mancato del giro 1: `test-storico-scope-policy-v1` montava come app il trigger riservato; i casi 30 e 31 passano in `test-storico-scope-madre-costruita-v1` (runner owner), verdi col runner (§5.1.1). Committato col giro T13 di brief-db-revisione-anagrafiche |

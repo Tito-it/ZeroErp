@@ -39,6 +39,8 @@
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
+> * [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo) — come nasce una specializzazione: il ruolo e la sua riga in un colpo solo
+> * [anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore), [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore), [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) — le madri del fornitore, del vettore e del PSP
 > * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) — l'emittente di un billing account, come soggetto-ruolo
 > * [anagrafiche.fn_get_emittente_fiscale_pk](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_pk) — lo stesso emittente, per chiave reale
 > * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — gli emittenti nel perimetro dell'utente, come soggetto-ruolo
@@ -351,6 +353,28 @@ d'incasso: propongono solo i ruoli che si scelgono per il nuovo) e i controlli c
 acceso (il legame di un ruolo con un conto, vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari)).
 Gli altri picker di un ruolo (il contesto della pratica, destinatario e mittente della bolla) non
 la leggono: lì il database non chiede un ruolo acceso.
+
+### Come nasce una specializzazione
+
+Fornitore, vettore e PSP nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
+un'operazione sola, il ruolo e la riga della specializzazione, col contatto e gli indirizzi del ruolo. Se il soggetto
+ha già il ruolo senza la riga, il ruolo si riusa. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
+specializzazione ha la sua madre
+([anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore),
+[anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore),
+[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp)), che dice quali campi ammette e che cosa decide
+lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
+[anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo).
+
+* La specializzazione nasce **accesa**: si spegne dopo.
+* Gli indirizzi obbligatori sono quelli del catalogo del ruolo, sulla natura del soggetto: si copiano dal primo
+  indirizzo passato, e la completezza si controlla alla conferma.
+* La natura che il ruolo non ammette, la seconda riga sullo stesso ruolo e il codice già usato si rifiutano con i
+  vincoli che ci sono già.
+
+Vettori e PSP hanno ciascuno la sua lista: i vettori fra le anagrafiche, accanto ai fornitori
+([anagrafiche.vw_vettori_dettaglio](/dbzero/anagrafiche/views/vw_vettori_dettaglio)), i PSP fra i pagamenti, accanto
+ai canali d'incasso che li usano ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)).
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il

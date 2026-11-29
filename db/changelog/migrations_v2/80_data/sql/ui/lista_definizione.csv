@@ -112,3 +112,5 @@ id,codice,descrizione,schema_dati,vista_sql,attivo,data_insert,user_insert,multi
 111,catalogo.articolo_uom,Unita di misura operative di un articolo,catalogo,vw_articoli_uom_operativa_dettaglio,t,2026-10-31 00:00:00,SEED,f,f,1,PAGINA,f
 112,vendite.listini_versioni,Versioni di un listino,vendite,NULL,t,2026-10-31 00:00:00,SEED,f,t,3,COMPATTA,f
 113,anagrafiche.ricerca_soggetti,Ricerca universale dei soggetti,anagrafiche,NULL,t,2026-10-31 00:00:00,SEED,f,t,3,PAGINA,f
+114,anagrafiche.vettori,Vettori,anagrafiche,vw_vettori_dettaglio,t,2026-11-29 00:00:00,SEED,f,t,3,PAGINA,f
+115,pagamenti.psp,PSP,anagrafiche,vw_psp_dettaglio,t,2026-11-29 00:00:00,SEED,f,t,3,PAGINA,f

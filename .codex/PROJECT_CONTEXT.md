@@ -252,8 +252,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Revisione dello schema `anagrafiche`** (`work-in-progress/brief-db-revisione-anagrafiche.md`): la documentazione
   (giro 0, 2026-11-22) e poi un giro di codice per tema. Chiusi lato DB i giri 1-6, T8a, T8b e T8c (2026-11-27) e
   T12, l'azienda che smette si ritira con `obsoleto_dal` (applicato il 2026-11-29, §27), Q-BE-1 e Q-BE-4 (§28, §29);
-  il lato BE/FE delle richieste è fatto (§27.8, §30, 2026-11-29), coi collaudi a video di Tid. Restano T3, T10, T11
-  (ciascuno col via di Tid) e il brief nuovo di T6. Stato e piano nel §0 del brief, chi riparte nella sua testata.
+  il lato BE/FE delle richieste è fatto (§27.8, §30, 2026-11-29), coi collaudi a video di Tid. T13, la gestione di vettori e PSP:
+  decisa il 2026-11-29 (§31), il giro DB applicato il 2026-11-29 (pgTAP verdi, doc rigenerata, §31.6); poi il team BE/FE (§31.7). Restano T3, T10, T11 (ciascuno col via di Tid) e il brief
+  nuovo di T6. Stato e piano nel §0 del brief, chi riparte nella sua testata.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha

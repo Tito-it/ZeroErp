@@ -16,6 +16,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — azioni disponibili sullo stato corrente
+> * [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore) — come nasce il vettore che la bolla sceglie
 > * [vendite.trgfn_ddt_guard_transizione](/dbzero/vendite/funzioni/trgfn_ddt_guard_transizione) — enforcement del grafo stati
 > * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — evasione delle righe ordine in un DDT
 > * [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) / [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — la bolla di riconsegna di un reso: chi la genera, su quale reso, e l'esenzione degli articoli resi
@@ -65,7 +66,10 @@ Caratteristiche di base:
   bolla lo sceglie o lo cambia; spento dopo, resta sulle bolle che lo hanno già: la bolla è
   storia, e un vettore che ne ha portate si può spegnere. Il campo del vettore propone solo i
   vettori che si scelgono per il nuovo (vedi
-  [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo));
+  [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo)).
+  Un vettore nasce su un soggetto esistente col ruolo e la sua riga in un colpo solo
+  ([anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore), vedi
+  [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione));
 * raccoglie **righe** (articolo, quantità, ed eventualmente prezzo/IVA) e
   **componenti BoM** per gli articoli compositi;
 * porta i **dati di trasporto** (causale, aspetto dei beni, modalità di addebito,

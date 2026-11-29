@@ -4,10 +4,16 @@
 # ------------------------------------------------------------
 # GRANT RUNTIME A `zeroerp_app` — una RETE che converge, non una migrazione.
 #
-# `runOnChange` + `validCheckSums: ANY` in `ci_apply`: gira a ogni passata di
-# quel contesto (in CI a ogni build, su dev quando qualcuno digita
-# `make db-ci-apply`) e riporta i privilegi dell'applicazione alla postura
-# dichiarata qui. Il corpo si modifica in questo file: è il suo ciclo di vita.
+# `runAlways` + `validCheckSums: ANY` in `ci_apply`: gira a ogni passata di
+# quel contesto (in CI a ogni build; su dev a ogni `scripts/liquibase5.sh
+# update`, che gira senza --contexts, o con `make db-ci-apply`) e riporta i
+# privilegi dell'applicazione alla postura dichiarata qui. Il corpo si modifica
+# in questo file: è il suo ciclo di vita.
+#   ⚠️ Fino al 2026-11-29 era `runOnChange`: ripartiva solo quando cambiava
+#   questo file, e su dev una vista nata dopo restava coi privilegi di default
+#   dello schema (`arwd` all'app) finché qualcuno non toccava il loop. Come le
+#   altre reti di `ci_apply` (20260926-10, 20260912-31) converge a ogni passata.
+#   brief-db-revisione-anagrafiche §31.8.
 #
 # ── ⛔ COROLLARIO CHE NON SI VEDE SU DEV ─────────────────────────────────
 #   Qualunque REVOKE a `zeroerp_app` scritto in un changeSet normale viene
@@ -261,8 +267,7 @@ databaseChangeLog:
       #    dal checksum quando decide se ri-eseguire — una ri-esecuzione spuria
       #    alla corsa dopo (in CI la seconda invocazione, fuori ordine) e poi un
       #    checksum «vuoto» cieco alle modifiche. linee-guida-sql §11.1.
-      runOnChange: true
-      # runAlways: true
+      runAlways: true
       validCheckSums:
         - ANY
       comment: "Applica grant runtime in CI senza gestione password ruoli"
