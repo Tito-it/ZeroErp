@@ -1,0 +1,152 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RUOLO ACCESO E IL RUOLO CHE SI SCEGLIE PER IL NUOVO — anagrafiche.vw_soggetti_ruoli_stato
+#   Brief: brief-db-revisione-anagrafiche §28 (Q-BE-1 con D-T12-6; D-QBE1-1 … -3, Tid 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   anagrafiche.soggetti_ruoli non ha attivo: l'«acceso» di un ruolo sta nella
+#   sua specializzazione, una tabella diversa per ogni tipo. Il soggetto non
+#   entra: un ruolo nasce su un soggetto acceso (REQUIRE generato) e un soggetto
+#   con ruoli non si spegne (BLOCK generato). Un picker che propone un ruolo, e
+#   un guard che ne vuole uno acceso, leggono qui la stessa risposta invece di
+#   scrivere ognuno la mappa «tipo di ruolo -> tabella».
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · una riga per ogni riga di anagrafiche.soggetti_ruoli;
+#   · la mappa sta nella CTE specializzazioni, per codice_interno (immutabile):
+#     le specializzazioni con una riga per ruolo (FO, GE, EF, RE, VT, PSP,
+#     RIS_UMANA). CL e BANK_B hanno piu' righe per ruolo (il cliente per
+#     billing account, la filiale): lo stato e' della riga, non del ruolo, e il
+#     ruolo non e' qui una specializzazione. VE, DI, PROC_AUTO non ne hanno;
+#   · componenti esposte accanto ai flag (linee-guida-sql §6): specializzazione,
+#     attivo (NULL = la riga della specializzazione manca), obsoleto_dal;
+#   · acceso   = il tipo non ha specializzazione, oppure la sua riga c'e' ed e'
+#                accesa. Il gestore non ha interruttore: acceso se la riga c'e';
+#     ritirato = script.fn_e_obsoleto(obsoleto_dal): oggi il solo emittente;
+#     utilizzabile = acceso AND NOT ritirato: il ruolo si sceglie per il nuovo;
+#   · security_invoker: nessuna delle tabelle lette ha la row security; se una
+#     la prende, chi legge vede il suo perimetro;
+#   · la presenza di ogni specializzazione nella vista la presidia
+#     db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql (dalle dipendenze della
+#     vista, non dal nome).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-34-create-vw-soggetti-ruoli-stato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-34-create-vw-soggetti-ruoli-stato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova anagrafiche.vw_soggetti_ruoli_stato: per ogni ruolo, la specializzazione attesa, il suo attivo e
+        il ritiro, e i due predicati acceso e utilizzabile. brief-db-revisione-anagrafiche §28 (Q-BE-1, D-T12-6).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'anagrafiche' AND c.relname = 'vw_soggetti_ruoli_stato';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE VIEW anagrafiche.vw_soggetti_ruoli_stato
+              WITH (security_invoker = true) AS
+              WITH specializzazioni (codice_interno, specializzazione) AS (
+                  VALUES ('FO'::text,        'anagrafiche.fornitori'::text),
+                         ('GE',              'anagrafiche.gestori'),
+                         ('EF',              'anagrafiche.emittenti_fiscali'),
+                         ('RE',              'anagrafiche.resellers'),
+                         ('VT',              'anagrafiche.vettori'),
+                         ('PSP',             'anagrafiche.psp'),
+                         ('RIS_UMANA',       'anagrafiche.risorse_umane')
+              ),
+              righe AS (
+                  SELECT f.soggetto_ruolo_id, f.attivo, NULL::date AS obsoleto_dal
+                    FROM anagrafiche.fornitori f
+                  UNION ALL
+                  -- il gestore non ha interruttore: la riga c'e', il ruolo e' acceso
+                  SELECT g.soggetto_ruolo_id, true, NULL::date
+                    FROM anagrafiche.gestori g
+                  UNION ALL
+                  SELECT e.soggetto_ruolo_id, e.attivo, e.obsoleto_dal
+                    FROM anagrafiche.emittenti_fiscali e
+                  UNION ALL
+                  SELECT r.soggetto_ruolo_id, r.attivo, NULL::date
+                    FROM anagrafiche.resellers r
+                  UNION ALL
+                  SELECT v.soggetto_ruolo_id, v.attivo, NULL::date
+                    FROM anagrafiche.vettori v
+                  UNION ALL
+                  SELECT p.soggetto_ruolo_id, p.attivo, NULL::date
+                    FROM anagrafiche.psp p
+                  UNION ALL
+                  SELECT u.soggetto_ruolo_id, u.attivo, NULL::date
+                    FROM anagrafiche.risorse_umane u
+              ),
+              stato AS (
+                  SELECT sr.id                 AS soggetto_ruolo_id,
+                         sr.soggetto_id,
+                         sr.tipo_ruolo_id,
+                         tr.codice_interno,
+                         sp.specializzazione,
+                         x.attivo,
+                         x.obsoleto_dal,
+                         (sp.specializzazione IS NULL OR COALESCE(x.attivo, false)) AS acceso,
+                         script.fn_e_obsoleto(x.obsoleto_dal)                       AS ritirato
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
+                    LEFT JOIN specializzazioni sp ON sp.codice_interno = tr.codice_interno::text
+                    LEFT JOIN righe x ON x.soggetto_ruolo_id = sr.id
+              )
+              SELECT s.soggetto_ruolo_id,
+                     s.soggetto_id,
+                     s.tipo_ruolo_id,
+                     s.codice_interno,
+                     s.specializzazione,
+                     s.attivo,
+                     s.obsoleto_dal,
+                     s.acceso,
+                     s.ritirato,
+                     (s.acceso AND NOT s.ritirato) AS utilizzabile
+                FROM stato s;
+
+              GRANT SELECT ON anagrafiche.vw_soggetti_ruoli_stato TO zeroerp_app;
+
+              COMMENT ON VIEW anagrafiche.vw_soggetti_ruoli_stato IS
+                'Building block: lo stato di ogni ruolo di anagrafiche.soggetti_ruoli, una riga per ruolo. Il ruolo non ha un suo attivo: l''acceso sta nella sua specializzazione, quella con una riga per ruolo (fornitori, gestori, emittenti_fiscali, resellers, vettori, psp, risorse_umane; la mappa per codice_interno sta nella vista). Il soggetto non entra: un ruolo nasce su un soggetto acceso e un soggetto con ruoli non si spegne. Colonne: specializzazione (schema.tabella attesa per il tipo, NULL se il tipo non ne ha: VE, DI, PROC_AUTO, e CL e BANK_B, che hanno piu'' righe per ruolo e lo stato sulla riga), attivo (NULL se la riga della specializzazione manca; il gestore, che non ha interruttore, e'' acceso se la riga c''e''), obsoleto_dal (il ritiro, dove la specializzazione lo ha: l''emittente). acceso = il tipo non ha specializzazione, oppure la sua riga c''e'' ed e'' accesa. ritirato = script.fn_e_obsoleto(obsoleto_dal). utilizzabile = acceso e non ritirato: il ruolo si sceglie per il nuovo. La leggono i picker dei ruoli e il guard anagrafiche.trgfn_conti_legami_guard_ruolo_acceso. security_invoker. Presidio: db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql.';
+
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.specializzazione IS
+                'La tabella della specializzazione attesa per il tipo del ruolo (schema.tabella); NULL se il tipo non ha una specializzazione con una riga per ruolo.';
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.attivo IS
+                'L''attivo della riga della specializzazione; NULL se la riga manca o se il tipo non ha specializzazione. Il gestore, senza interruttore, vale true.';
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.obsoleto_dal IS
+                'La data di ritiro della specializzazione, dove esiste (l''emittente); NULL altrove.';
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.acceso IS
+                'Il ruolo e'' acceso: il tipo non ha specializzazione, oppure la sua riga c''e'' ed e'' accesa. Mai NULL.';
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.ritirato IS
+                'La specializzazione e'' ritirata alla data operativa (script.fn_e_obsoleto). Mai NULL.';
+              COMMENT ON COLUMN anagrafiche.vw_soggetti_ruoli_stato.utilizzabile IS
+                'Il ruolo si sceglie per il nuovo: acceso e non ritirato. Mai NULL.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP VIEW IF EXISTS anagrafiche.vw_soggetti_ruoli_stato;

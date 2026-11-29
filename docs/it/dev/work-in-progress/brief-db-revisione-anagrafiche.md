@@ -2,11 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: la sessione DB** (`dev/db-tid`): il giro BE/FE di T12 e di Q-BE-5 è committato (§27.8, 2026-11-29), e
-lato BE/FE non resta niente di sbloccato: il picker di vettore e PSP aspetta Q-BE-1, R-BE6 aspetta Q-BE-3. Al DB:
-Q-BE-1 (con D-T12-6), Q-BE-3, Q-BE-4 (§26.3) e la colonna «Ritirato dal» nella lista degli emittenti (§27.8.4,
-accettata da Tid il 2026-11-29); poi T3, T10, T11, ciascuno col via. Tid, quando vuole: il collaudo a video del
-ritiro (§27.8.3).
+**Riparte: Tid** con il commit del giro di Q-BE-1 e della colonna «Ritirato dal», applicato, pgTAP verdi, doc
+rigenerata (2026-11-29, §28.5); la PR DB può essere rossa su `check_i18n_keys` finché il BE/FE non mette la chiave
+(D-QBE1-7 c, accettato). **Poi il team BE/FE**: §28.6, già sbloccata. Al DB restano Q-BE-3, Q-BE-4 (§26.3) e T3, T10, T11, ciascuno col via. R-BE6
+aspetta Q-BE-3. Tid, quando vuole: il collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -20,17 +19,24 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
 | 6 | team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 aspetta il DB | §26.1 | Q-BE-3 |
 | 6-bis | ✅ team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE evasa (2026-11-29: Q-BE-2 senza codice, le chiavi `ba_blocco` tolte, nessun lettore di `reason_key`). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2, §27.8 | — |
-| 6-ter | sessione DB, poi team BE/FE | La colonna «Ritirato dal» nella lista degli emittenti: il seed di `ui.lista_colonna`, poi ordinamento, chiave i18n e cella | §27.8.4 | — |
+| 6-ter | team BE/FE | La colonna «Ritirato dal»: il seed è scritto (§28.5). La chiave i18n nei `locales` (fino ad allora `check_i18n_keys` rosso, accettato: D-QBE1-7 c), ordinamento e cella | §27.8.4, §28.5, §28.6 (3) | 6-quater |
+| 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi (2026-11-29). Resta il commit | §28.5 | — |
+| 6-quinquies | team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento | §28.6 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va
-con Q-BE-1. D-T8a-12 è passata a
+**Decisioni aperte di Tid:** nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
+2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** niente (il giro BE/FE di T12 e di Q-BE-5 committato su `dev/backend-tid` il 2026-11-29). Il giro DB di T12 è
-committato («DB: anagrafiche giro T12, l'azienda che smette si ritira»).
+**Da committare:** il giro del §28 (2026-11-29): i due changeSet, i quattro CSV, il pgTAP, le due pagine `manual/`, la
+doc auto-generata rigenerata (`views/vw_soggetti_ruoli_stato.md`, `funzioni/trgfn_conti_legami_guard_ruolo_acceso.md`,
+`tabelle/soggetti_ruoli_conti_bancari.md`, `anagrafiche/index*.md`), tre guide, la nota `_guard-di-ruolo` e il brief.
+⚠️ Nel working tree ci sono anche modifiche di un'altra sessione (magazzino, `PROJECT_CONTEXT`, mappa concentrica,
+`db/pgtap/script/test-vw-giornale-entita.sql`): non sono di questo giro. Il giro BE/FE di T12 e di Q-BE-5 è committato su
+`dev/backend-tid`, il giro DB di T12 è committato («DB: anagrafiche giro T12, l'azienda che smette si ritira»).
 
 ## 0. Il piano da percorrere
 
@@ -178,6 +184,15 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-2 e Q-BE-5: baseline B-7, la riga di `E_EMITTENTE_DEFAULT_SINGLETON` tolta (rientrato, 2026-11-29, §26.4.1)
   * [x] Q-BE-2 e Q-BE-5: commit (2026-11-28, «DB: anagrafiche, le risposte a Q-BE-2 e Q-BE-5»)
   * [x] Q-BE-2 e Q-BE-5: la richiesta al BE (§26.4.2): evasa e committata (team BE/FE, 2026-11-29, §27.8)
+  * [x] Q-BE-1 con D-T12-6 e §27.8.4: analisi sul catalogo, guide verificate, proposte D-QBE1-1 … -6 (2026-11-29, §28)
+  * [x] Q-BE-1: D-QBE1-1 … -6 decise come proposte, via e range `20261128-34 … -36` (Tid, 2026-11-29)
+  * [x] Q-BE-1: pgTAP nuovo, vista, guard del legame, CSV, doc, prova sullo scratch (2026-11-29, §28.5); `-36` tolto
+  * [x] Q-BE-1: D-QBE1-7 c, il seed parte prima e il rosso i18n temporaneo è accettato (Tid, 2026-11-29)
+  * [x] Q-BE-1: apply su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
+  * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
+  * [ ] Q-BE-1: commit
+  * [ ] Q-BE-1: la richiesta al BE (§28.4 punto 7)
+  * [ ] Q-BE-3 e Q-BE-4 (§26.3)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -4353,9 +4368,10 @@ operativa): manca solo la colonna a catalogo.
    `vuoto_ordinato_come_massimo` `t` (la regola delle date di validità). Il formato della data, la priorità di ritiro
    dinamico e se la colonna entra nel preset `emittenti_fiscali_default` li decide il team DB sulla forma delle
    colonne-data delle altre liste.
-2. Il presidio delle intestazioni (`check_i18n_keys.py`, «tutte le intestazioni di colonna sono tradotte») chiederà
-   la chiave nei due `locales`: la mette il team BE/FE nello stesso giro di arrivo, ed è il motivo per cui il seed
-   va prima.
+2. ⚠️ Vedi §28.5 (D-QBE1-7 c): il presidio è rosso sul seed senza la chiave, e `ci-validate` lo rilancia sulla PR DB;
+   Tid accetta il rosso temporaneo, e la chiave arriva col giro BE/FE. Il presidio delle intestazioni (`check_i18n_keys.py`, «tutte le
+   intestazioni di colonna sono tradotte») chiederà la chiave nei due `locales`: la mette il team BE/FE nello stesso
+   giro di arrivo, ed è il motivo per cui il seed va prima.
 3. Le guide: [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Spegnere un emittente, non cancellarlo» può
    dire dove si vede il ritiro in lista; [configurazione-liste](../../guide/configurazione-liste.md) solo se la
    colonna introduce una forma nuova (attesi: no).
@@ -4366,3 +4382,217 @@ operativa): manca solo la colonna a catalogo.
 `EmittentiFiscaliListView.vue` col tag «Ritirata» quando `ritirato` (la chiave `tag_ritirata` c'è già).
 
 **Garanzie ritirate:** nessuna (una colonna in più nel catalogo della lista).
+
+## 28. Q-BE-1 con D-T12-6, «il ruolo acceso», e la colonna «Ritirato dal» (2026-11-29: decise da Tid come proposte; scritto e provato sullo scratch, §28.5)
+
+> Tid, 2026-11-29: «procedi come hai consigliato», cioè l'analisi di Q-BE-1 e D-T12-6 in sola lettura, con dentro
+> §27.8.4. Niente changeSet prima del via e del range. Catalogo letto su dbdev, il REQUIRE di `soggetti_ruoli`
+> riverificato sullo scratch.
+> Poi, lo stesso giorno, «ok procedi» sulle proposte D-QBE1-1 … -6 e sul range preso da
+> `scripts/prossimo_changeset.py` (`20261128-34 … -36`).
+
+### 28.1 Che cosa c'è già (struttura, 2026-11-29)
+
+* **`soggetti_ruoli` non ha `attivo`, e non ne ha bisogno per il soggetto.** Il soggetto di un ruolo è acceso per
+  costruzione. Lo garantiscono il REQUIRE generato `trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd` (il ruolo
+  nasce su un soggetto acceso, al COMMIT) e il BLOCK `trg_soggetti_a10_soggetti_ruoli_block_deact_upd`: un soggetto
+  con ruoli non si spegne (`…_CHILDREN_EXIST`). L'«acceso» di un ruolo, dunque, dipende soltanto dalla sua
+  specializzazione. La guida lo dice già a metà («un ruolo si appoggia a un soggetto attivo»).
+* **Le specializzazioni con una riga per ruolo** (vincolo unico su `soggetto_ruolo_id`, guard di ruolo):
+
+  | Tipo | Tabella | `attivo` | Ritiro | Altro stato |
+  | --- | --- | --- | --- | --- |
+  | `FO` | `fornitori` | sì | — | `stato_fornitore_id` (`blocca_ordini`: D-T8c-6, nell'analisi degli ordini d'acquisto) |
+  | `GE` | `gestori` | **no** | — | singleton (`uq_gestori_singleton`) |
+  | `EF` | `emittenti_fiscali` | sì | `obsoleto_dal` (T12) | — |
+  | `RE` | `resellers` | sì | — | il significato in [brief-db-reseller](brief-db-reseller.md), D-R-0 |
+  | `VT` | `vettori` | sì | — | — |
+  | `PSP` | `psp` | sì | — | — |
+  | `RIS_UMANA` | `risorse_umane` | sì | — | `valido_dal`/`valido_al`: nessun lettore la usa come «si sceglie» (`fn_get_uo_id_for_user` filtra il solo `attivo`) |
+
+* **Le specializzazioni con più righe per ruolo**: `clienti` (una per billing account, con `stato_cliente_id` e senza
+  `attivo`) e `bank_branches` (una per filiale, con `attivo`). In questi due casi lo stato è della fornitura o della
+  filiale, non del ruolo.
+* **Senza specializzazione**: `VE`, `DI`, `PROC_AUTO`. Nessun interruttore li spegne.
+* **La mappa «tipo di ruolo → tabella» non è leggibile**. Sta scritta come costante nei corpi dei nove guard di ruolo
+  (`p_cd_int_ruolo := 'VT'`…). `config.tipi_ruoli.entita_esistenza` **non è quella mappa**: dice quale tabella fa
+  esistere un ruolo nella ricerca universale, e il suo COMMENT esclude lo stato in modo esplicito («il rapporto finito
+  si deve ritrovare»). Non si riusa: risponde alla domanda opposta.
+* **Chi legge oggi l'«acceso» di una specializzazione.** `vendite.trgfn_ddt_guard_vettore_attivo` legge
+  `vettori.attivo`, `pagamenti.trgfn_enti_incasso_guard_psp` legge `psp.attivo`; ognuno parte da una FK o da un tipo
+  che fissa già la tabella, e mette il codice della specializzazione nel messaggio. Fuori dal giro:
+  `anagrafiche.fn_check_fornitore_attivo` e `fn_guard_fornitore_attivo` (D-T8c-6). Le letture di `risorse_umane.attivo`
+  in `script`/`pratiche` partono dall'identità dell'operatore, non da un ruolo da scegliere.
+* **Il legame fra ruolo e conto (S55c).** `soggetti_ruoli_conti_bancari` ha il REQUIRE e il ritiro sul **conto**,
+  nulla sul **ruolo**. `soggetto_ruolo_id` è bloccato (`E_CONTO_LEGAME_IMMUTABILE`), quindi un guard sul ruolo
+  serve solo alla nascita.
+* **§27.8.4, la lista 18.** `ui.lista_definizione` 18 ha `vista_sql` NULL: il guard del campo sorgente
+  (`trgfn_ui_lista_colonna_a10_valida_campo_sorgente`) non entra in gioco, e il campo lo dà la riga del repository
+  BE, che porta già `obsoleto_dal`. Il CSV `ui/lista_colonna.csv` lo ricarica il mirror `runOnChange`
+  `20260806-15`, e `ui/lista_preset_colonna.csv` il suo mirror: **nessun changeSet**, due righe di CSV. Nessuna lista
+  ha ancora una colonna su `obsoleto_dal`. La forma più vicina è quella delle colonne `valido_al` (`date`,
+  `date_short`, `center`, `vuoto_ordinato_come_massimo` `t`).
+
+### 28.2 Le guide (`scripts/guide_coinvolte.py --oggetti`, 11 oggetti, 2026-11-29)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **guida indietro, da aggiornare nel giro**: «la riga non ha date né un suo `attivo`: il ruolo c'è o non c'è» resta vero, ma manca che cosa vuol dire un ruolo acceso, e dove si legge |
+| nota [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md) | **indietro, già oggi**: la tabella non ha la riga `trgfn_risorse_umane_guard_ruolo` (`risorse_umane`, `RIS_UMANA`), che ha lo stesso corpo. Si corregge nel giro |
+| [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) | **indietro se passa D-QBE1-4**: le regole del legame (righe 176-183) hanno il conto e il soggetto, non il ruolo |
+| [uso-di-obsoleto](../../guide/uso-di-obsoleto.md), [emittenti-fiscali](../../guide/emittenti-fiscali.md) | **coerenti**: «utilizzabile per il nuovo» è il loro «non ritirato». Emittenti: può dire dove si vede il ritiro in lista (§27.8.4 (3)) |
+| [configurazione-liste](../../guide/configurazione-liste.md) | **coerente**: la colonna nuova non introduce una forma |
+| [gestione-ddt](../../guide/gestione-ddt.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) | **coerenti**: i guard del vettore e del PSP non cambiano (D-QBE1-5) |
+| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md), [automazione-db](../../guide/automazione-db.md) | **coerenti**: la validità della risorsa non entra (D-QBE1-3) e l'automazione non si tocca |
+| le altre restituite (`generazione-cliente`, `gestione-dei-contatti`, `gestione-commesse`, `iva-risolutore-di-riga`, `pgtap-come-si-scrive-un-test`, `processi-pgagent-funzionali`, `contratto-guc-app`, `configurazione-e-gestione-parametri`; note `_emittente-del-billing-account`, `_ultimo-super-admin`) | **coerenti**: nominano gli oggetti per altro |
+
+Orfani: nessuno.
+
+### 28.3 Le decisioni per Tid
+
+D-T12-6 (2026-11-29) ha già fissato i due predicati: **acceso** = la specializzazione è accesa; **utilizzabile per il
+nuovo** = accesa **e** non ritirata, dove la specializzazione ha il ritiro. Qui restano la forma e il perimetro.
+
+* **D-QBE1-1 — la forma del building block.**
+  (a) **Una vista** `anagrafiche.vw_soggetti_ruoli_stato`, una riga per ogni ruolo di `soggetti_ruoli`, con
+  `soggetto_ruolo_id`, `tipo_ruolo_id`, la specializzazione attesa per il tipo, `attivo`, `obsoleto_dal`, `acceso`,
+  `utilizzabile`. Dentro, un ramo statico per specializzazione (`UNION ALL`). La mappa «tipo → tabella» sta in un solo
+  punto della vista, e un pgTAP di postura verifica che ogni tabella con guard di ruolo e una riga per ruolo abbia il
+  suo ramo. Il BE la mette in join nel lookup con un parametro.
+  (b) Una colonna di registro su `config.tipi_ruoli` e una funzione con SQL dinamico.
+  **Proposta (a).** Il planner spinge il filtro dentro i rami, mentre l'SQL dinamico per riga di un lookup è lento e
+  non si vede in `pg_depend`. Una colonna di registro sarebbe poi una terza copia della mappa accanto ai nove guard,
+  senza poterli sostituire: ogni guard ha comunque bisogno della sua tabella.
+* **D-QBE1-2 — il perimetro.** Proposta:
+  * entrano le sei specializzazioni con `attivo` (`FO`, `EF`, `RE`, `VT`, `PSP`, `RIS_UMANA`) e il gestore, che è
+    acceso se la riga c'è (non ha interruttore);
+  * un ruolo del tipo con la specializzazione **senza la sua riga** non è acceso: non si sceglie, e i guard dei
+    consumatori lo rifiutano comunque;
+  * `CL` e `BANK_B` restano **fuori**: lo stato è della fornitura o della filiale, e il ruolo conta acceso come `VE`,
+    `DI` e `PROC_AUTO`, che nessun interruttore spegne;
+  * il reseller entra in sola lettura del suo `attivo` e non anticipa D-R-0.
+* **D-QBE1-3 — che cosa resta fuori dai predicati.** Proposta:
+  * `stato_fornitore.blocca_ordini` resta fuori, perché è «si ordina», non «acceso» (D-T8c-6);
+  * la validità della risorsa umana resta fuori, perché nessun lettore la usa per scegliere e il ritiro di D-T12-6 è
+    `obsoleto_dal`;
+  * il soggetto resta fuori, perché è acceso per costruzione (§28.1).
+
+  Se un giorno uno di questi diventa «si sceglie», entra nella vista e non in un consumatore.
+* **D-QBE1-4 — S55c, il legame fra ruolo e conto (D-T8a-6).**
+  * **Il verso del figlio.** Proposta: un guard `BEFORE INSERT` su `soggetti_ruoli_conti_bancari`, «il ruolo del
+    legame è **acceso**», letto dalla vista. Si sceglie **acceso** e non «utilizzabile»: l'azienda ritirata incassa
+    (D-T12-2), e il conto su cui incassa è una conseguenza, non una radice. Il guard serve solo all'`INSERT`, perché
+    `soggetto_ruolo_id` è bloccato. Il codice d'errore è nuovo, nel catalogo, e va al BE.
+  * **Il verso del padre** (spegnere un vettore che ha legami ai conti). Proposta: **no**, e l'asimmetria si scrive.
+    Il legame non ha `attivo`, quindi un BLOCK direbbe `…_CHILDREN_EXIST` per sempre, anche coi legami chiusi.
+    D-BV-0 A ([brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md)) ha deciso che il
+    BB non impara la validità. È lo stesso disegno della bolla col vettore: il legame nasce su un ruolo acceso, e un
+    ruolo spento dopo resta su di lui.
+* **D-QBE1-5 — i guard del vettore e del PSP.** Proposta: **invariati**. Leggono una colonna della tabella che la loro
+  FK o il loro tipo fissa già, e mettono il codice della specializzazione nel messaggio: non sono una copia della
+  mappa. I consumatori del BB sono due, il lookup del BE e il guard di D-QBE1-4, e la regola del 2 lo giustifica.
+* **D-QBE1-6 — §27.8.4, la colonna «Ritirato dal».** Proposta:
+  * una riga in `ui/lista_colonna.csv` (`id` 1169, il primo libero): `obsoleto_dal`, «Ritirato dal», `informazione`,
+    `date`, `date_short`, larghezza 120, `ordine_default` 55, `center`, gruppo «Stato» (3), `filtrabile` `f`,
+    `ordinabile` `t`, `esportabile` `t`, chiave `amministrazione.emittenti_fiscali.col_obsoleto_dal`, `priorita` 55
+    (fra «Stato», 60, e «Valuta», 30), `VISTA`, `vuoto_ordinato_come_massimo` `t`;
+  * una riga in `ui/lista_preset_colonna.csv`: `18,1169,55,t,f`, visibile nel preset di default accanto a «Stato»,
+    perché un'azienda ritirata è un fatto che si deve vedere.
+
+  ⚠️ Il caricamento del CSV non si prova con `scripts/prova_changeset.py`: lo vede solo l'apply.
+
+### 28.4 Il giro, se le proposte passano
+
+1. pgTAP rosso nuovo (`anagrafiche/test-ruolo-acceso-v1.sql`): un ruolo per ogni tipo costruito nel test, con la
+   specializzazione accesa, spenta, assente, e l'emittente ritirato e programmato. Poi il legame su un ruolo spento,
+   rifiutato, e quello sul ruolo spento dopo, che resta. Infine la postura: ogni tabella con guard di ruolo e una riga
+   per ruolo ha il suo ramo.
+2. `20_code/anagrafiche`: la vista (`security_invoker`, la postura delle viste del §19.3), con il COMMENT al presente.
+3. `20_code/anagrafiche`: il guard del legame e il suo trigger `a10`. Codice e messaggio in `config/codici_errore.csv` e
+   `messaggi_errore.csv`.
+4. I due CSV di `ui` (D-QBE1-6).
+5. La doc: le pagine `manual/` della vista e del guard, la guida `soggetti-e-ruoli-anagrafici` (che cosa vuol dire
+   «acceso» e dove si legge), la nota `_guard-di-ruolo` (la riga delle risorse umane), `gestione-conti-bancari` (la
+   regola del ruolo del legame) ed `emittenti-fiscali` (il ritiro in lista).
+6. Prova sullo scratch con `scripts/prova_changeset.py … --pgtap`; apply di Tid; baseline B-7 sulle righe del giro.
+7. La richiesta al team BE/FE:
+   * il lookup dei ruoli legge `utilizzabile` dalla vista, con un parametro (D-BE-1);
+   * il codice nuovo del legame;
+   * la chiave i18n `col_obsoleto_dal`, l'ordinamento e la cella della lista 18 (§27.8.4, «al team BE/FE»);
+   * censire i lettori che contano su «un legame del ruolo nasce su qualunque ruolo» (attesi: nessuno).
+
+**Garanzie ritirate:** nessuna. Il giro aggiunge un rifiuto (il legame su un ruolo spento) e una lettura.
+
+### 28.5 Che cosa è scritto (2026-11-29: provato sullo scratch, applicato da Tid, pgTAP verdi, doc rigenerata)
+
+Range `20261128-34 … -36`, occupato subito coi segnaposto. Usati `-34` e `-35`; **il `-36` è tolto** ed è libero.
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/anagrafiche/20261128-34` | `anagrafiche.vw_soggetti_ruoli_stato`, `security_invoker`, `GRANT SELECT` all'app, COMMENT della vista e delle sei colonne nuove (D-QBE1-1 … -3) |
+| `20_code/anagrafiche/20261128-35` | `anagrafiche.trgfn_conti_legami_guard_ruolo_acceso` e `trg_soggetti_ruoli_conti_bancari_a10_guard_ruolo_acceso_ins`, `BEFORE INSERT` (D-QBE1-4) |
+| `config/codici_errore.csv`, `config/messaggi_errore.csv` | `E_CONTO_LEGAME_RUOLO_SPENTO`, `CONFLITTO_STATO`, messaggio `id` 1575: «Il ruolo %s è spento: un conto si lega solo a un ruolo acceso.» (VARIADIC la descrizione del tipo di ruolo) |
+| `ui/lista_colonna.csv`, `ui/lista_preset_colonna.csv` | la colonna 1169 «Ritirato dal» della lista 18 e la sua riga nel preset 18, come in D-QBE1-6 |
+| `db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql` | nuovo, plan 22 |
+| pagine `manual/` | nuove: `vw_soggetti_ruoli_stato`, `trgfn_conti_legami_guard_ruolo_acceso` |
+| guide e note | `soggetti-e-ruoli-anagrafici` (§«Il ruolo acceso, e il ruolo che si sceglie per il nuovo», «Vedi anche»), `gestione-conti-bancari` (la regola del ruolo del legame, «Vedi anche»), `emittenti-fiscali` (il conto dell'azienda ritirata nasce; la colonna in lista), nota `_guard-di-ruolo` (la riga delle risorse umane; chi dice l'acceso) |
+
+* **Una scelta presa scrivendo.** La vista sta in `anagrafiche`, come le altre 19 viste di dominio dello schema
+  (`vw_conti_bancari_per_ruolo`…), e non in `script`, che linee-guida-sql §6 indica per le viste applicative: legge
+  solo tabelle di `anagrafiche`. Il guard non mette un bersaglio: `script.fn_bersaglio_di_riga` risponde solo sulla
+  chiave del tipo, e il legame nomina il ruolo, non la riga della specializzazione; basta il campo.
+* **La prova** (`scripts/prova_changeset.py` sullo scratch, con i due changeSet):
+  * `test-ruolo-acceso-v1`: senza, interrotto al primo test (la vista non c'è); con, 20 ok e 2 rossi, il 15 e il 16.
+    Sono attesi: cadono su `E_CONTO_LEGAME_RUOLO_SPENTO` (letto dalla diagnostica: «[MESSAGGIO NON DEFINITO: …]»),
+    perché la prova non carica il CSV dei messaggi. Verdi dopo l'apply;
+  * regressione, identici senza e con, sui pgTAP che scrivono un legame del ruolo (14 file, censiti con un `grep`
+    sugli `INSERT`, anche su più righe e dentro `format()`) e su `test_fn_get_conto_bancario_predefinito`,
+    `test_vw_conti_bancari_per_ruolo_gestore`, `test-emittente-ritirato-v1`, `test-vettori-gen-codice`,
+    `create-soggetto-gestori`, `test-risorse-umane`. Nessuna fixture lega un conto a un ruolo spento.
+    ⚠️ `test-distinta-numerazione-registro-v1` (18, 19) e `test-rls-pagamenti-perimetro` (3 … 11) hanno rossi
+    **già senza**, gli stessi test con l'estratto: sono di visibilità sotto RLS, e la prova gira come proprietario,
+    che le policy non le applica. Non sono in baseline perché il runner li gira come app;
+  * nessuna funzione del DB scrive `soggetti_ruoli_conti_bancari` (letto su `prosrc`): i legami li scrivono il BE e
+    i pgTAP;
+  * guardrail dei changeSet (forme, COMMENT al presente, `runOnChange`, preCondition sul seed, DDL sui trigger
+    dell'automazione, letterali, grant ai ruoli batch, timestamp, v1), preambolo e testo di catalogo del pgTAP:
+    verdi. CSV: tutti i campi contati dopo l'ultima modifica (5, 6, 26, 5).
+* **Guide verificate** (`scripts/guide_coinvolte.py` sui tre file del giro): le quattro aggiornate sopra; le altre
+  restituite nominano le tabelle o i builder pgTAP per altro, **coerenti**. Orfano: `dbops.fn_pgtap_crea_soggetto_ruolo`,
+  un builder di test, dettaglio interno. La vista e il guard sono «senza pagina nel DB» finché la doc auto-generata
+  non è rigenerata dopo l'apply.
+* ⚠️ **Il presidio delle intestazioni i18n rovescia l'ordine di §27.8.4 (2).** `scripts/check_i18n_keys.py` è rosso
+  sulla riga nuova («INTESTAZIONI DI COLONNA senza traduzione», `amministrazione.emittenti_fiscali.col_obsoleto_dal`),
+  e `ci-validate` rilancia gli hook del pre-commit sul range della PR: la PR DB con il solo seed sarebbe **rossa**.
+  Il presidio non segnala le chiavi senza colonna, quindi l'ordine che non si rompe è il contrario di quello scritto:
+  **prima la chiave nei due `locales`** (team BE/FE), poi il seed. Decide Tid: **D-QBE1-7**, (a) il team BE/FE mette
+  la chiave per prima e la PR DB parte dopo; (b) la PR DB parte senza le due righe di `ui`, che arrivano in un
+  commit successivo; (c) la PR DB parte rossa e la chiave arriva subito dopo. Proposta **(a)**: è una riga per
+  `locale`, e nessuno dei due PR resta rosso.
+  ✅ **Decisa (c)** (Tid, 2026-11-29: «non è importante se va in rosso temporaneamente, poi si sistema»): la PR DB
+  parte col seed, `check_i18n_keys` resta rosso finché il team BE/FE non mette la chiave (§28.6 (3)). È un rosso
+  dichiarato: non si spegne il presidio e non si toglie la riga per farlo passare.
+
+**Dopo l'apply** ✅ (Tid, 2026-11-29): `20261128-34` e `-35` applicati (letti nel `databasechangelog` di dbdev, col
+codice `E_CONTO_LEGAME_RUOLO_SPENTO` e la colonna 1169 caricati dai CSV), pgTAP verdi, doc auto-generata rigenerata
+(`views/vw_soggetti_ruoli_stato.md`, `funzioni/trgfn_conti_legami_guard_ruolo_acceso.md`, la scheda di
+`soggetti_ruoli_conti_bancari` col trigger nuovo). Baseline ✅ (Tid, dbdev): `scripts/pgtap-baseline.sh --modificati`,
+runner app, 0 rossi su 1 (`test-ruolo-acceso-v1`); B-7 `scripts/codici-errore-baseline.sh`, 212 codici presidiati,
+accumuli nuovi 0, ristretti 0, rientrati 0: nessuna riga da allineare.
+
+### 28.6 La richiesta al team BE/FE (aperta il 2026-11-29: il DB è applicato)
+
+1. **D-BE-1, il picker del vettore e del PSP**: il lookup dei ruoli (`SoggettiRepository.search_ruoli_lookup`) legge
+   `utilizzabile` da `anagrafiche.vw_soggetti_ruoli_stato` (join su `soggetto_ruolo_id`), con un parametro che lo
+   accende, senza una mappa «tipo di ruolo → tabella» nel BE. Per vettore e PSP si propongono solo i ruoli
+   `utilizzabile`. La vista dà anche `acceso` e `ritirato`, se un picker deve mostrare il motivo.
+2. **Il codice nuovo** `E_CONTO_LEGAME_RUOLO_SPENTO` (409, `CONFLITTO_STATO`, campo `soggetto_ruolo_id`): policy e
+   ripiego. Chi crea un legame del ruolo col conto dal BE lo riceve quando il fornitore, il vettore, il PSP o la
+   risorsa umana sono spenti, o quando il ruolo non ha ancora la riga della sua specializzazione.
+3. **La colonna «Ritirato dal»** della lista 18 (§27.8.4, «al team BE/FE»): la chiave
+   `amministrazione.emittenti_fiscali.col_obsoleto_dal` nei due `locales` (`check_i18n_keys` è rosso finché manca,
+   D-QBE1-7 c),
+   `obsoleto_dal` nella whitelist d'ordinamento con il vuoto come massimo (BB `applica_vuoti_come_massimo`), la cella
+   col tag «Ritirata».
+4. **Censisci i lettori** che contano su «un legame del ruolo col conto nasce su qualunque ruolo» (attesi: nessuno,
+   oltre a chi crea i legami).

@@ -25,6 +25,7 @@
 > * [anagrafiche.fn_filiale_stessi_codici](/dbzero/anagrafiche/funzioni/fn_filiale_stessi_codici) — lo sportello esiste una volta per paese
 > * [anagrafiche.trgfn_bank_branches_guard_unica_per_paese](/dbzero/anagrafiche/funzioni/trgfn_bank_branches_guard_unica_per_paese) e [anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_filiali_unica_per_paese) — la stessa regola, dalla filiale e dal soggetto della banca
 > * [anagrafiche.trgfn_conti_legami_guard_predefinito](/dbzero/anagrafiche/funzioni/trgfn_conti_legami_guard_predefinito) — il predefinito: uno per periodo, mai bloccato
+> * [anagrafiche.trgfn_conti_legami_guard_ruolo_acceso](/dbzero/anagrafiche/funzioni/trgfn_conti_legami_guard_ruolo_acceso) — il legame del ruolo nasce su un ruolo acceso
 > * [anagrafiche.trgfn_bank_guard_ruolo_bank_branches](/dbzero/anagrafiche/funzioni/trgfn_bank_guard_ruolo_bank_branches) — la filiale è di una banca
 > * [anagrafiche.trgfn_sepa_mandati_guard](/dbzero/anagrafiche/funzioni/trgfn_sepa_mandati_guard) — l'IBAN del mandato è quello del conto
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto o una filiale usati non si spengono
@@ -181,6 +182,11 @@ ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione divent
 * **Il conto di un legame è attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`).
 * **Un conto attivo sta su una filiale attiva**, controllato al COMMIT; una filiale con conti attivi non si spegne.
 * **Il soggetto di un legame del soggetto è attivo**, controllato al COMMIT; un soggetto con legami non si spegne.
+* **Il ruolo di un legame del ruolo è acceso quando il legame nasce** (`E_CONTO_LEGAME_RUOLO_SPENTO`): un fornitore,
+  un vettore o un PSP spento non riceve un conto nuovo. Conta l'acceso, non il ritiro: un'azienda ritirata incassa, e
+  il suo conto nasce. Il verso opposto non c'è: un ruolo spento dopo resta sui suoi legami, come i legami chiusi
+  restano sul conto. Che cosa vuol dire «ruolo acceso» lo dice
+  [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici).
 
 La cancellazione di un conto legato, e di un legame del ruolo che un canale di incasso o un mandato nomina, la
 rifiutano le chiavi esterne.
