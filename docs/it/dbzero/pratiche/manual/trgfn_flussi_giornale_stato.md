@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_flussi_giornale_stato`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,9 @@ La trigger function `pratiche.trgfn_flussi_giornale_stato` scrive nel giornale l
 * Scatta dopo l'aggiornamento dello stato del flusso, e solo se lo stato cambia davvero.
 * La riga del giornale è della pratica e del flusso, con origine `SISTEMA`; il dettaglio porta lo stato
   precedente, lo stato nuovo e l'esito del flusso in quel momento.
-* La transazione della riga è quella del flusso; se manca, quella della sessione.
+* La transazione della riga la assegna [il trigger di `tx_id` del
+  giornale](/dbzero/dbops/funzioni/trgfn_tx_id_managed): è quella in cui l'evento accade. La funzione non
+  la copia dal flusso, che su un aggiornamento tiene la transazione di chi l'ha scritta prima.
 
 ⭐ **L'evento è anche una memoria.** Lo stato precedente scritto qui è ciò che
 `pratiche.trgfn_sospensioni_riattiva` rilegge per riportare un flusso sospeso allo stato da cui era

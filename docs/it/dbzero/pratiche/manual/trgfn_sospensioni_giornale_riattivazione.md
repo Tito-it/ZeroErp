@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_sospensioni_giornale_riattivazione`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,7 +43,7 @@ valorizzata.
 | `azione` | `'SOSPENSIONE_CHIUSA'` |
 | `origine` | `'SISTEMA'` |
 | `dettaglio` | `sospensione_id`, `data_inizio`, `data_fine`, `motivo`, e `livello` (`PRATICA` se la sospensione non ha flusso, altrimenti `FLUSSO`) |
-| `tx_id` | quello della sospensione; se manca, un identificativo nuovo |
+| `tx_id` | non lo passa la funzione: lo assegna il trigger di `tx_id` del giornale, ed è la transazione in cui la sospensione si chiude (la sospensione tiene quella di chi l'ha scritta prima) |
 
 Il `dettaglio` riporta **entrambe** le date, non solo quella di chiusura: la riga di
 giornale è così autosufficiente e la durata del fermo si legge senza risalire all'evento

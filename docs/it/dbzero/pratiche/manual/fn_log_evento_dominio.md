@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_log_evento_dominio`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,8 +22,9 @@ evento di dominio (`DOMINIO_*`) sul giornale della pratica, per esempio `DOMINIO
 `DOMINIO_PREVENTIVO_EVASO` scritti dal push del preventivo. Restituisce l'id della riga inserita.
 
 Esiste perché gli handler non scrivano direttamente su `pratiche.giornale`: qui i parametri sono
-validati, l'origine è fissata a `HANDLER` e la riga porta il `tx_id` della sessione, così l'evento resta
-correlabile alla transazione che l'ha prodotto. Il tipo di evento diventa l'azione del giornale, i
+validati e l'origine è fissata a `HANDLER`. La transazione la assegna il trigger di `tx_id` del giornale,
+come a ogni riga: è quella in cui l'handler scrive, e l'evento resta correlabile alle altre modifiche
+della stessa transazione. Il tipo di evento diventa l'azione del giornale, i
 metadati il suo dettaglio (un oggetto vuoto se mancano).
 
 ---
