@@ -23,7 +23,7 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 **Decisioni aperte di Tid:** D-T12-0 … D-T12-6 (con D-T12-1b, -2a, -2b, -2c) e D-U-14, prima di costruire T12 (§27.4); D-T12-6
 prende D-T8a-6 e va con Q-BE-1. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
-[brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
+[brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
 **Da committare:** il §27 di questo brief e la guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) (§«Che cosa oggi non copre», 2026-11-29).
 
 ## 0. Il piano da percorrere
@@ -3866,7 +3866,7 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
   più»; per «non lo uso più per il nuovo» c'è il ritiro (guida [uso di obsoleto](../../guide/uso-di-obsoleto.md)). La
   proposta di Tid del 2026-11-28 ne è l'applicazione all'emittente: **la completa, non la revoca**.
 * **Il precedente più vicino è il ritiro del conto bancario** (D-RC-1 … -4, Tid, 2026-11-29,
-  [brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md) §3): `obsoleto_dal` sul padre; il ritiro ferma
+  [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md) §3): `obsoleto_dal` sul padre; il ritiro ferma
   ogni uso nuovo, anche quello che passa da un legame già esistente; i legami in corso restano; chi sceglie non
   propone il ritirato. La forma si ricalca. Il perimetro dell'emittente è molto più largo, perché i suoi «usi
   nuovi» sono documenti.
