@@ -15,6 +15,13 @@
 --   lo stampo di 20_code/maintenance/20261014-55); `maintenance` e' fuori dal
 --   loop dei grant e dal provisioning delle funzioni.
 --
+-- ⚠️ 2026-11-29 (Tid, b): le DEFINER non sono piu' di PUBLIC (90_end/20261128-32,
+--   presidio dbops/test-definer-senza-public-v1). Delle due voci qui sotto l'app
+--   esegue per nome fn_sveglia_accesa; fn_job_run_log_failure e' di postgres e
+--   resta aperta a PUBLIC, come ogni DEFINER di superuser, e l'app la esegue da
+--   li'. Questo test resta: dice QUALI DEFINER di maintenance l'app esegue,
+--   l'altro dice che PUBLIC esegue solo quelle di superuser.
+--
 -- ⭐ PERCHE' LE DEFINER E SOLO LORO. Le funzioni di maintenance che non hanno un
 --   REVOKE tengono l'=X di default di PUBLIC, e il privilegio di default per
 --   schema non lo toglie. Una INVOKER gira coi permessi dell'app: eseguirla non

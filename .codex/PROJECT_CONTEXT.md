@@ -293,7 +293,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - ⏳ **«Annulla» e «Porta a Bozza» sulle distinte non manuali: spenti col motivo** [DB poi BE/FE]
 - 🟡 **Colori PrimeVue ancora scritti nei componenti** [FE]
 - 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** [BE]
-- ❓ **Le FK verso `django.auth_user` non nascono su un'installazione nuova** [DB]
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**
 - **Il `codice` delle sei famiglie di documento di seed si perde al migrate** [DB]
 - **Il «ripristina il valore di fabbrica» di una riga di seed personalizzata** [DB + BE/FE]

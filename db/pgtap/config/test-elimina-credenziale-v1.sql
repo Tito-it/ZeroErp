@@ -20,11 +20,13 @@
 -- ⭐ DUE MONDI, E SI PROVANO TUTTI E DUE. Dove le FK del ponte django esistono
 --   (dbdev) il verbo elimina; dove non esistono (CI, installazione nuova:
 --   Liquibase gira prima di manage.py migrate) la check e' fail-closed e il
---   verbo rifiuta con E_CREDENZIALE_STORIA_NON_VERIFICABILE. I test 4, 6, 9-11
+--   verbo rifiuta con E_CREDENZIALE_STORIA_NON_VERIFICABILE. Il mondo lo dice
+--   script.fn_check_ponte_django_presente, la stessa spia della check: la
+--   famiglia a meta' (una sorella nata da sola) e' il mondo senza ponte. I test 4, 6, 9-11
 --   asseriscono il ramo del mondo in cui girano, mai uno skip muto: in CI
 --   provano il fail-closed, su dev l'eliminazione.
 --
--- Elenco test (plan 18):
+-- Elenco test (plan 19):
 --   La regola
 --    1) fn_credenziale_ha_vesti: senza vesti false, con una veste true
 --    2) ⭐ veste SPENTA: ha vesti lo stesso (D-1), e la check dice CON_VESTI
@@ -53,6 +55,8 @@
 --   17) all'app: SELECT soltanto su config.credenziali_eliminate, niente DELETE
 --       su django.auth_user, EXECUTE su check e verbo
 --   18) come app: DELETE di django.auth_user e UPDATE della traccia -> 42501
+--   19) ⭐ la check legge la spia comune (script.fn_check_ponte_django_presente)
+--       e non riscrive la sua domanda su pg_constraint
 --
 -- ⚠️ Gira come l'APPLICAZIONE: i verbi sono DEFINER e leggono chi agisce dalla
 --   GUC, come in esercizio. ⚠️ Il 18 prova il 42501 COME APP: da owner (la
@@ -67,7 +71,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 -- ============================================================
 -- Fixture
@@ -105,12 +109,13 @@ SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('attivo', false))
   FROM anagrafiche.identita_digitali idg
  WHERE id = (SELECT identita_id FROM _op);
 
--- Il mondo in cui gira il test: le FK del ponte django ci sono?
+-- Il mondo in cui gira il test: il ponte django e' nato? La spia e' quella della check
+--   (script.fn_check_ponte_django_presente: la FK di identita_digitali.auth_user_id), non una
+--   copia: sulla famiglia a meta' (una FK sorella nata da sola, linee-guida-sql §11.13) la copia
+--   «una FK qualunque di identita_digitali» rispondeva «ponte» e il test pretendeva l'eliminazione
+--   proprio dove la check deve rifiutare.
 CREATE TEMP TABLE _ponte AS
-SELECT EXISTS (SELECT 1 FROM pg_constraint c
-                WHERE c.contype   = 'f'
-                  AND c.conrelid  = 'anagrafiche.identita_digitali'::regclass
-                  AND c.confrelid = to_regclass('django.auth_user')) AS c;
+SELECT script.fn_check_ponte_django_presente() AS c;
 
 -- Esegue un'istruzione e ne restituisce lo SQLSTATE (NULL se passa).
 CREATE OR REPLACE FUNCTION pg_temp.prova_sql(p_sql text) RETURNS text
@@ -297,6 +302,20 @@ SELECT is(
               FROM (SELECT pg_temp.prova_sql('UPDATE config.credenziali_eliminate SET username = username WHERE false') AS x) b)),
     '42501|42501',
     '18) come app: DELETE di django.auth_user e UPDATE della traccia -> 42501');
+
+-- La domanda «il ponte c'e'?» ha una sede: una copia nel corpo divergerebbe alla
+-- prossima FK sorella, come e' gia' successo (la famiglia a meta'). La check e'
+-- plpgsql: pg_get_functiondef ne rende il corpo com'e' scritto, coi nomi qualificati.
+-- pgtap-testo-catalogo: voluto — il testo letto e' il corpo plpgsql della check (verbatim); la BEGIN ATOMIC e' solo il nome cercato
+SELECT is(
+    (SELECT format('%s|%s',
+                   (pg_get_functiondef(p.oid) LIKE '%script.fn_check_ponte_django_presente()%')::text,
+                   -- la lettura, non la parola: i commenti del corpo nominano pg_constraint
+                   (pg_get_functiondef(p.oid) LIKE '%FROM pg_catalog.pg_constraint%')::text)
+       FROM pg_proc p
+      WHERE p.oid = 'script.fn_check_credenziale_eliminabile(integer)'::regprocedure),
+    'true|false',
+    '19) la check legge la spia comune del ponte e non interroga pg_constraint da se''');
 
 SELECT * FROM finish();
 ROLLBACK;

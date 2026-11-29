@@ -229,6 +229,16 @@
 #   SVILUPPO» non reggerebbe. Forward su dev `90_end/20261016-32`; terza sede il
 #   blocco del provisioning; pgTAP `db/pgtap/dbops/test-installazione-ambiente-v1.sql`.
 #
+# ── ⭐ LE SECURITY DEFINER SENZA PUBLIC (dal 2026-11-29) ─────────────────────
+#   Decisione di Tid (b): nel giro delle funzioni, ogni DEFINER perde l'EXECUTE
+#   di PUBLIC dopo il GRANT all'app. Forward su dev `90_end/20261128-32`; fuori
+#   da questi schemi (maintenance) la DEFINER nuova ha il REVOKE nel suo
+#   changeSet; zeroerp_job riceve fn_sveglia_accesa dal provisioning, fase post.
+#   Il provisioning non riapre PUBLIC. pgTAP `db/pgtap/dbops/test-definer-senza-public-v1.sql`.
+#   ⛔ Escluse le funzioni di postgres, riconosciute dal registro
+#   dbops.sec_functions_owner (piu' fn_sync_functions_owner): da zero sono in
+#   prestito al migratore, e senza PUBLIC la sync runAlways 20251123-04 muore.
+#
 # ── ⭐ LE ETICHETTE DI PROVA (dal 2026-10-18) ──────────────────────────────
 #   Brief: brief-db-processi-accensione-per-ambiente, R-4 (2b-3)
 #   `dbops.credenziali_di_prova` e `dbops.soggetti_di_prova` entrano in
@@ -613,6 +623,15 @@ databaseChangeLog:
                     SELECT
                       p.oid::regprocedure AS fn_sig,
                       p.prokind AS fn_kind,
+                      -- ⛔ Le funzioni di postgres (il registro e lo strumento che lo
+                      --   applica) restano di PUBLIC anche quando sono in prestito al
+                      --   migratore: si riconoscono dal registro, non dal proprietario.
+                      p.prosecdef
+                      AND NOT EXISTS (SELECT 1
+                                        FROM dbops.sec_functions_owner s
+                                       WHERE s.schema_name = n.nspname
+                                         AND s.function_name = p.proname)
+                      AND p.oid IS DISTINCT FROM to_regprocedure('dbops.fn_sync_functions_owner()') AS fn_definer,
                       n.nspname || '.' || p.proname AS nome_qualificato
                     FROM pg_proc p
                     JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -628,6 +647,17 @@ databaseChangeLog:
                       EXECUTE format('GRANT EXECUTE ON PROCEDURE %s TO %I', v_fn.fn_sig, v_app_role);
                     ELSIF v_fn.fn_kind = 'f' THEN
                       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', v_fn.fn_sig, v_app_role);
+                    END IF;
+                    -- ⭐ Una SECURITY DEFINER non si esegue per default (Tid,
+                    --   2026-11-29): l'app la riceve qui sopra per nome, PUBLIC no.
+                    --   Gira come il proprietario, e aperta a PUBLIC la chiamerebbe
+                    --   ogni ruolo che si connette. Per specie, non per nome: vale
+                    --   anche per la DEFINER di domani. Forward su dev
+                    --   90_end/20261128-32; presidio dbops/test-definer-senza-public-v1.
+                    IF v_fn.fn_definer AND v_fn.fn_kind IN ('f', 'p') THEN
+                      EXECUTE format('REVOKE EXECUTE ON %s %s FROM PUBLIC',
+                                     CASE v_fn.fn_kind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END,
+                                     v_fn.fn_sig);
                     END IF;
                   END LOOP;
 

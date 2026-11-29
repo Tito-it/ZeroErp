@@ -209,21 +209,6 @@
   gli advisory. **Da decidere prima della produzione**, se il manutentore non si
   è chiarito: sostituirlo con un nostro strato sopra PyJWT, cioè una dipendenza
   in meno e del codice nostro in più. È una scelta di Tid.
-- ❓ **Le FK verso `django.auth_user` non nascono su un'installazione nuova**
-  (DB, domanda di forma per Tid, ereditata il 2026-09-27 dalla chiusura di
-  `work-done/2026/brief-db-blocco-login-per-credenziale.md`, §11.5): con
-  `onFail: MARK_RAN` il changeSet del «ponte django» si segna quando Liquibase
-  gira prima di `manage.py migrate` (la tabella non esiste ancora) e non si
-  riprova più. In CI nessuna FK del ponte esiste e
-  `config/test-fk-auth-user-ponte-django-v1` salta. L'indice sull'email (D-B5 di
-  quel brief) usa invece `onFail: CONTINUE`, che salta senza segnare e riprova al
-  migrate successivo. Da decidere se portare a `CONTINUE` tutte le FK del ponte
-  (le 18 storiche, `20260925-22`/`-23` e le successive `20260925-70`, `20261110-57`, `20261127-47`, tutte
-  `MARK_RAN`): è un cambio della forma di casa, del
-  team DB. ⚠️ Dal 2026-10-06 ha un effetto visibile: senza il ponte
-  `script.fn_elimina_credenziale` rifiuta sempre (fail-closed,
-  `E_CREDENZIALE_STORIA_NON_VERIFICABILE`, D-4 del brief elimina-credenziale),
-  quindi su un'installazione nuova nessuna credenziale si elimina (brief archiviato in `work-done/`).
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**, non
   bloccanti (brief §9.6). Il cantiere è ✅ **chiuso il 2026-10-06** (DB
   `20261004-50 → -59`, BE/FE in `b8ac544fe`, collaudo a video verde):

@@ -722,6 +722,9 @@ freno: meglio un test marcato che una porta aperta.
   OPERATORE` né la finestra `valido_dal`/`valido_al`, che `fn_is_super_admin` e
   `fn_check_ultimo_super_admin_attivo` guardano: divergenza preesistente, non
   toccata.
+- ⚠️ **Superato il 2026-11-29** (Tid): il ponte passa a `onFail: CONTINUE` e le FK nate sotto
+  `MARK_RAN` le crea `90_end/20261128-31`; regola in linee-guida-sql §11.13. Il fatto qui sotto resta
+  com'era alla data.
 - ⚠️ **Lo scratch ha il «ponte django» a metà, e
   `config/test-fk-auth-user-ponte-django-v1.sql` è rosso lì** (asserzioni 1 e
   2), non in CI. Il test si accende se esiste **almeno una** FK verso

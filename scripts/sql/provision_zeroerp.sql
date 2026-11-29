@@ -814,15 +814,18 @@ WHERE (n.nspname, p.proname) IN (
 --     `zeroerp_log` (INSERT, changeSet `20260905-38`) per il canale fuori
 --     transazione. Nessuna sequenza, e nessun GRANT su funzioni di `maintenance`.
 --
--- ⚠️ Le FUNZIONI di `maintenance` non sono chiuse all'app (rev 2026-11-24): chi non
---   ha un REVOKE nel suo changeSet tiene l'`=X` di default di PUBLIC, e il
---   privilegio di default per schema non lo toglie. Per le INVOKER non è una
---   strada: girano coi permessi dell'app. Lo sarebbe una SECURITY DEFINER, e le
---   DEFINER eseguibili dall'app sono un elenco dichiarato (oggi
---   `fn_sveglia_accesa`, che leggono il BE e pgAgent, e `fn_job_run_log_failure`,
---   che scrive cio' che l'app scrive gia' con `script.fn_job_run_*`). Lo pinna
+-- ⚠️ Le FUNZIONI INVOKER di `maintenance` non sono chiuse all'app (rev 2026-11-24):
+--   chi non ha un REVOKE nel suo changeSet tiene l'`=X` di default di PUBLIC, e il
+--   privilegio di default per schema non lo toglie. Non è una strada: girano coi
+--   permessi di chi chiama. Le SECURITY DEFINER invece non sono di PUBLIC (dal
+--   2026-11-29, 90_end/20261128-32, presidio dbops/test-definer-senza-public-v1),
+--   tranne quelle di postgres, che si difendono nel corpo. L'app esegue un elenco
+--   dichiarato: `fn_sveglia_accesa`, per nome, che leggono il BE e pgAgent, e
+--   `fn_job_run_log_failure`, di postgres e quindi da PUBLIC, che scrive cio' che
+--   l'app scrive gia' con `script.fn_job_run_*`; lo pinna
 --   db/pgtap/maintenance/test-app-definer-dichiarate-v1.sql, a criterio.
---   Brief: brief-db-porte-aperte-dalla-sola-guc §6.5 (D-H a).
+--   Brief: brief-db-porte-aperte-dalla-sola-guc §6.5 (D-H a, per le DEFINER
+--   sostituita dalla decisione (b) di Tid del 2026-11-29).
 --
 -- ⛔ PERCHÉ IL `SELECT` STA QUI, ed è la QUARTA volta che la stessa regola si
 --   scrive (linee-guida-sql §11.6 e §11.9, il `USAGE` qui sotto): fino al 2026-09-19 il
@@ -902,6 +905,16 @@ BEGIN
     LOOP
         EXECUTE format('GRANT EXECUTE ON PROCEDURE %s TO zeroerp_job', r.firma);
     END LOOP;
+    -- ⭐ Il cancello della sveglia: ogni passo pgAgent chiama
+    --   maintenance.fn_sveglia_accesa prima della sua procedura. E' DEFINER, e
+    --   dal 2026-11-29 le DEFINER non sono di PUBLIC (90_end/20261128-32): il
+    --   grant a zeroerp_job sta qui, accanto alle procedure. Condizionale: il
+    --   provisioning si lancia anche a migrate non concluso.
+    --   ⛔ Su un database gia' in uso questa fase si rilancia PRIMA del migrate
+    --   che porta il 20261128-32, o i job si fermano al cancello.
+    IF to_regprocedure('maintenance.fn_sveglia_accesa(text)') IS NOT NULL THEN
+        GRANT EXECUTE ON FUNCTION maintenance.fn_sveglia_accesa(text) TO zeroerp_job;
+    END IF;
 END
 $job$;
 
