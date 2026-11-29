@@ -1594,6 +1594,9 @@
       "field_codice": "Codice",
       "field_codice_hint": "Sigla dell'azienda che emette: da {min} a {max} caratteri, solo lettere maiuscole e cifre. Entra nel codice delle commesse (CMM-SIGLA-anno-numero) e non e' piu' modificabile dopo il salvataggio.",
       "field_attivo": "Attivo",
+      "field_obsoleto_dal": "Ritirato dal",
+      "hint_obsoleto_dal": "Dal giorno del ritiro l'azienda non prende niente di nuovo (clienti, utility, preventivi, offerte, contratti, ordini, listini, magazzini); cio' che e' nato prima arriva in fondo: bolle e resi degli ordini, fatture, incassi, note di credito. Vuoto = in uso. «Attivo» spento vale solo per un'azienda mai usata.",
+      "tag_ritirata": "Ritirata",
       "field_regime_fiscale_rf": "Regime fiscale (RF)",
       "regime_fiscale_rf_hint": "Regime fiscale del tracciato FatturaPA. Entra nell'esigibilità IVA delle fatture: un regime per cassa la rende differita.",
       "regime_confermato_il": "Regime confermato il {data} da {utente}.",
@@ -1617,10 +1620,6 @@
       "action_utilities": "Gestisci utilities",
       "action_registri": "Registri di numerazione",
       "ba_help": "I clienti che fatturano con questo emittente, in consultazione: un cliente nasce collegato alla sua azienda e non si aggiunge ne' si toglie da qui. Da qui si sceglie solo l'azienda predefinita, in cui nascono i clienti creati senza sessione.",
-      "ba_blocco": {
-        "con_storia": "Il cliente ha gia' documenti con questa azienda, anche in bozza: non cambia piu' azienda.",
-        "default_singleton": "E' la riga dell'azienda predefinita, non il collegamento di un cliente: si sposta con «Rendi predefinita»."
-      },
       "ba_default_label": "(default globale)",
       "ba_col_default": "Default",
       "ba_col_codice": "Codice BA",
@@ -1653,8 +1652,10 @@
       "ut_empty_matrix_hint": "Configura prima la matrice Utilities/Ruoli a livello di sistema, poi torna qui per attivare le utility per questo emittente.",
       "ut_empty_matrix_cta": "Apri matrice Utilities/Ruoli",
       "ut_parent_inactive_warn": "L'emittente fiscale e' disattivato: non si possono attivare utility. Riattiva l'emittente per attivarle.",
+      "ut_parent_ritirato_warn": "L'azienda e' ritirata: non prende utility nuove. Quelle che gestisce restano, coi loro parametri.",
       "avviso_registri": "Dopo aver creato l'emittente servono anche i suoi registri di numerazione e le mappature tipo documento/natura: senza, la sua prima fattura si ferma con «configurazione mancante». Non esiste un registro generico di ripiego — è voluto: meglio fermarsi che numerare sul progressivo di un'altra azienda.",
       "ba_rendi_predefinita": "Rendi predefinita",
+      "ba_predefinita_ritiro": "L'azienda ha una data di ritiro: il gestore globale non ci si sposta.",
       "ba_rendi_predefinita_confirm": "Rendere questa azienda la predefinita? Da ora i clienti creati senza un'azienda in sessione nasceranno qui; i clienti che esistono non cambiano azienda.",
       "ba_predefinita_impostata": "Azienda predefinita impostata."
     },

@@ -228,8 +228,14 @@ class EmittentiFiscaliService:
         _V.require_campi_da_aggiornare(payload)
         # Copia difensiva: il repo normalizza stringhe vuote -> None e non deve mutare
         # request.data della view (che potrebbe essere riusato dal middleware di logging).
+        valori = dict(payload)
+        # Il ritiro (giro T12): una data ISO o `null`, che lo toglie. Una data
+        # malformata e' un 400 sul campo, non il testo di PostgreSQL. Che la data
+        # sia ammessa (il gestore globale, D-T12-4 (2)) lo dice il DB.
+        if "obsoleto_dal" in valori:
+            valori["obsoleto_dal"] = _V.optional_date(valori, "obsoleto_dal")
         with regime_nel_catalogo(_FK_REGIME):
-            updated = self._repo.update_emittente(emittente_id, dict(payload))
+            updated = self._repo.update_emittente(emittente_id, valori)
         ErrorManager.require(
             updated,
             code=E_ANAG_NOT_FOUND,
@@ -347,7 +353,10 @@ class EmittentiFiscaliBillingAccountService:
     #        il record default non e' nella pagina visualizzata.
     def summary_mapping(self, emittente_id: int) -> dict[str, Any]:
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
-        return self._repo.summary_by_emittente(soggetto_ruolo_id)
+        return require_found(
+            self._repo.summary_by_emittente(soggetto_ruolo_id),
+            "Emittente fiscale non trovato.",
+        )
 
 
 # =================================================================
@@ -406,13 +415,9 @@ _UTILITY_CHECK_CONSTRAINTS: dict[str, tuple] = {
         "Metodo di arrotondamento degli importi non ammesso.",
         "metodo_arrotondamento_importi",
     ),
-    # D-U-11 (2026-11-27): la riga non ha uno stato suo, e' sempre accesa. Il
-    # BE non scrive piu' `attivo`: la voce copre un chiamante che lo scrivesse.
-    "chk_emittenti_fiscali_utilities_attivo": (
-        E_ANAG_VALIDAZIONE,
-        "Un'utility dell'azienda non si spegne: si toglie all'azienda, "
-        "se nessun billing account e nessun documento la usa.",
-    ),
+    # ⛔ `chk_emittenti_fiscali_utilities_attivo` non c'e' piu': il giro T12
+    #    (D-U-14 a, 2026-11-29) ha tolto colonna e CHECK. Una PATCH con `attivo`
+    #    resta un 400 del contratto (`_UPDATE_UTILITY_KEYS`).
 }
 
 # ⭐ La riga tolta mentre qualcuno la usa (D-U-9, D-U-12). Le FK composte
@@ -478,7 +483,9 @@ class EmittentiFiscaliUtilitiesService:
     # Scopo: Le utility dell'azienda (tutte quelle attivabili), con le
     #        capability della riga:
     #          - `can_attivare`: l'azienda non la gestisce e l'emittente e'
-    #            acceso (sotto un emittente spento non nasce niente)
+    #            acceso e non ritirato oggi (sotto un emittente spento, o dalla
+    #            data di ritiro, non nasce niente: D-T12-1; il `ritirato` lo
+    #            calcola il DB alla data operativa)
     #          - `can_update`: la riga c'e' (si scrivono i parametri)
     #          - `can_reset`: la riga ha parametri suoi (si riportano a NULL)
     #          - `can_remove`: la riga c'e'. Se un billing account o un
@@ -488,7 +495,8 @@ class EmittentiFiscaliUtilitiesService:
     def list_records(self, emittente_id: int) -> list[dict[str, Any]]:
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
         emittente = self._parent._repo.get_emittente(emittente_id)
-        emittente_attivo = bool(emittente and emittente.get("attivo"))
+        emittente_attivo = bool(
+            emittente and emittente.get("attivo") and not emittente.get("ritirato"))
 
         rows = self._repo.list_by_emittente(soggetto_ruolo_id)
         for row in rows:

@@ -243,7 +243,7 @@ l'azienda di nessun cliente.
   non può sparire: si sposta modificando la sua riga, che non si cancella (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`) e non
   diventa il collegamento di un billing account (`E_BA_COLLEGAMENTO_NON_SI_SPOSTA`). Nel drawer dei billing account
   di un emittente l'unico gesto è «Rendi predefinita», che **sposta** la riga su quell'emittente (`POST` a corpo
-  vuoto); è spento quando l'emittente lo è già.
+  vuoto); è spento quando l'emittente lo è già, e quando ha una data di ritiro (lo dice sotto il pulsante).
 * Il gestore globale e una data di ritiro **non stanno sulla stessa azienda**, nemmeno con una data futura
   (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`): prima di ritirare l'azienda che lo ha, si rende predefinita un'altra; e il
   gestore non si sposta su un'azienda che ha una data di ritiro.
