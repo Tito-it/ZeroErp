@@ -125,7 +125,7 @@ sta in git.
 | --- | --- | --- | --- |
 | file pgTAP | colore | la suite in `ci-validate` | 1.182 (1.062) |
 | rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 17 (3 `ERRORE_FIXTURE`, 14 `ASSERZIONE`) (22); alla corsa `46297003492` (29-11) ne rientrano altri 2, da togliere |
-| ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 29-11 (11-11). Verde il 20-11 (`44780756701`, tutti noti); ⚠️ la corsa `46297003492` del 29-11 sera, dopo il merge del giro 1 dello storico, ha **1 regressione** (`dbops/test-storico-scope-policy-v1`, `ERRORE_FIXTURE`) e 2 rientrati (lettura zero, D7) |
+| ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 29-11 (11-11). Verde il 20-11 (`44780756701`, tutti noti); ⚠️ la corsa `46297003492` del 29-11 sera, dopo il merge del giro 1 dello storico, ha **1 regressione** (`dbops/test-storico-scope-policy-v1`, `ERRORE_FIXTURE`; corretta il 30-11, da confermare alla prima corsa) e 2 rientrati (lettura zero, D7) |
 | rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 14 (2 `ERRORE_FIXTURE` / 12 `ASSERZIONE`) (20) |
 | rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 2 (1 / 1) (3) |
 | soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 93 (109) |

@@ -1,16 +1,16 @@
 # Migliorie generali da test valutazione
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-29
+## ⏭️ Chi riparte — aggiornato al 2026-11-30
 
-**Riparte: il team DB** sulla regressione nuova della CI (riga 1), poi **Tid** coi due rientrati
-(riga 2), poi il team DB sui 17 rossi noti. **Tid** ha le decisioni che tengono ferme D18, D7 e
+**Riparte: Tid** col commit della correzione della regressione (riga 1) e coi due rientrati (riga
+2), poi il team DB sui 17 rossi noti. **Tid** ha le decisioni che tengono ferme D18, D7 e
 D31. La corsa `46297003492` (29-11, `76a33dccc`, il merge del giro 1 dello storico) dà 16 rossi su
 1.182: **1 regressione** e 15 noti; 2 dei 17 noti sono rientrati (§3 D7). La scorecard di §5 è rivotata il
 29-11.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | team DB | La regressione `dbops/test-storico-scope-policy-v1` (`ERRORE_FIXTURE`): `permission denied for function script.trgfn_storico_generic`, nata col giro 1 dello storico. Si corregge nel suo brief, `brief-db-storico-scrivibile-dall-app.md` | quel brief | — |
+| 1 | Tid | La regressione `dbops/test-storico-scope-policy-v1` (`ERRORE_FIXTURE`, `permission denied for function script.trgfn_storico_generic`, nata col giro 1 dello storico): ✍️ corretta il 30-11 (i test 30 e 31, che montavano come app il trigger dello storico, vanno in `dbops/test-storico-scope-madre-costruita-v1`, col runner `owner`), da committare; si chiude alla prima corsa CI verde | `brief-db-storico-scrivibile-dall-app.md` | — |
 | 2 | Tid | `pgtap-baseline-ci-rientrati.sh 46297003492`: toglie i rientrati `anagrafiche/test-identita-digitali-unique-multi-veste` e `vendite/test-offerta-righe-espanse` (17 → 15). Letto in `--dry-run` il 29-11 | §3 D7 | — |
 | 3 | team DB | D7: i rossi noti della CI (14 `ASSERZIONE`, 3 `ERRORE_FIXTURE` al 29-11), uno per uno | §3 D7 | la riga 2 |
 | 4 | Tid | D18: le cinque decisioni della catena delle istanze (ferma dal 2026-10-05) | `brief-db-catena-istanze-pdp.md` §6 | — |
@@ -22,8 +22,8 @@ D31. La corsa `46297003492` (29-11, `76a33dccc`, il merge del giro 1 dello stori
 ✅ **Chiuse dalla testata il 21-11**: la regressione `catalogo/test-comment-al-presente-catalogo-v1`
 e la riga di contesto di `config/test-stati-raggiungibili-v1`.
 
-Decisioni aperte di Tid: righe 4, 5 e 6. Lavoro da committare: la rilettura del 29-11 (testata,
-numeri, §5).
+Decisioni aperte di Tid: righe 4, 5 e 6. Lavoro da committare: questo riallineamento della testata
+(30-11) e la correzione della riga 1; la rilettura del 29-11 è in `1e7a0a73a`.
 ⚠️ Fuori dal perimetro di questo documento, ma è la stessa catena: il 29-11 `CI-Validate` su
 `Tito-dev` è **verde** dopo il merge BE (`46296892553`, Django compreso) e **rosso al pre-commit**
 su due merge dello stesso giorno, per ganci del lato FE: `check-i18n-keys` (una intestazione di
@@ -41,7 +41,7 @@ della CI, `46284803593`). Sono del team BE/FE.
 > **Numeri del 2026-11-29** (repo e catalogo di dbdev con `scripts/indicatori-qualita-db.sh
 > --catalogo`; la CI dalla corsa `46297003492` su `Tito-dev`, `76a33dccc`, letta con
 > `pgtap-baseline-ci-rientrati.sh --dry-run`): suite pgTAP a **1.182** file; in CI **16 rossi su
-> 1.182**: **1 regressione** (`dbops/test-storico-scope-policy-v1`), 15 noti ancora rossi (i 2
+> 1.182**: **1 regressione** (`dbops/test-storico-scope-policy-v1`, ✍️ corretta il 30-11, da committare), 15 noti ancora rossi (i 2
 > rientrati del registro sono verdi); `baseline-rossi-ci.tsv` a **17** (3 `ERRORE_FIXTURE`, 14 `ASSERZIONE`);
 > `baseline-rossi-scratch.tsv` a **14** (2 / 12); `baseline-rossi.tsv` a **2**;
 > `SOGLIA_THROWS_SENZA_DISCRIMINANTE` a **93**; utente `'1'` a zero; 126 file con `skip()`, **244**
@@ -651,8 +651,8 @@ policy inerti di `acquisti` (D4 → D8, a registro con la ragione), D18, la regr
       (`44780756701`), rientrato tolto il 29-11 (`aa2064bb2`), riga di contesto committata il 14-11.
       ⏳ Aperta dal 29-11 sera (corsa `46297003492`): la regressione
       `dbops/test-storico-scope-policy-v1` (`permission denied for function
-      script.trgfn_storico_generic`, giro 1 dello storico) e i 2 rientrati da togliere (testata,
-      righe 1 e 2).
+      script.trgfn_storico_generic`, giro 1 dello storico; ✍️ corretta il 30-11 (i test 30 e 31, che montavano come app il trigger dello storico, vanno in `dbops/test-storico-scope-madre-costruita-v1`, col runner `owner`), da committare; si chiude alla prima corsa CI verde) e i 2 rientrati
+      da togliere (testata, righe 1 e 2).
 
 ### 🔴 Il perimetro
 
