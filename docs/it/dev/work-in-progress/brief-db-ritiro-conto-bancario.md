@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: il team BE/FE**, con R-BE-1 … R-BE-6 (§5). Il lato DB è **finito**: changeSet `20261128-07 … -10` applicati
-su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29). Alla sessione DB resta solo l'archiviazione,
-dopo il giro BE/FE. Nasce da D-BV-0 **A** di
+**Riparte: la sessione DB**, con l'archiviazione in `work-done/`. Il giro BE/FE (§6) è fatto, rivisto (`/verifica`) e
+committato su `dev/backend-tid` il 2026-11-29; il lato DB è nella PR #289. Il censimento BE non rimanda niente al DB
+(§6). Nasce da D-BV-0 **A** di
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (Tid, 2026-11-28): un conto
 che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che manca è il ritiro.
 
@@ -14,12 +14,12 @@ che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che 
 | 2 | sessione DB | ~~L'analisi sul catalogo~~ ✅ 2026-11-29 | §2, §4 | — |
 | 3 | sessione DB | ~~Il giro: pgTAP, changeSet, prova sullo scratch, guide~~ ✅ 2026-11-29 | §4 | — |
 | 4 | Tid | ~~Apply di `20261128-07 … -10`, pgTAP, doc auto-generata~~ ✅ 2026-11-29; resta il commit | — | — |
-| 5 | team BE/FE | R-BE-1 … R-BE-6: il campo «Ritirato dal», i due codici, i picker, i lettori della scelta | §5 | il commit |
-| 6 | sessione DB | Archiviazione in `work-done/`, con l'esito del censimento BE (una richiesta che torna al DB riapre il brief) | — | 5 |
+| 5 | team BE/FE | ~~R-BE-1 … R-BE-6, revisione e commit~~ ✅ 2026-11-29 | §6 | — |
+| 6 | sessione DB | Archiviazione in `work-done/`, con l'esito del censimento BE (§6: nessuna richiesta torna al DB) | — | — |
 
 **Decisioni aperte di Tid:** nessuna obbligatoria. Facoltativa: un codice proprio del conto ritirato che nomini
 l'IBAN, al posto di `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` (§4, «Le scelte del giro»).
-**Da committare:** il brief, i quattro changeSet, il pgTAP, le guide, le pagine `manual/` e la doc auto-generata.
+**Da committare:** niente: il lato DB è nella PR #289, il giro BE/FE nel commit del 2026-11-29 su `dev/backend-tid`.
 
 > **Brief vicini verificati:** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T8a, i conti
 > bancari, chiuso il 2026-11-27: non tratta il ritiro, e la revisione ha già in coda T12, T3, T10, T11; Tid ha scelto
@@ -184,3 +184,60 @@ richiesta di censimento, perché l'elenco dei file lo conosce solo il BE.
 
 Il lato DB è già allineato a ciò che il BE emette oggi: niente di quanto sopra rompe una chiamata esistente. Cambiano
 le risposte (R-BE-2, R-BE-5) e se ne aggiunge una (R-BE-3).
+
+## 6. Il giro BE/FE — fatto il 2026-11-29 (`dev/backend-tid`)
+
+**Guide verificate** sul diff (`scripts/guide_coinvolte.py --base HEAD`, 2026-11-29):
+[gestione-conti-bancari](../../guide/gestione-conti-bancari.md) **coerente** («il ritiro lo scrive chi modifica il conto,
+con lo stesso permesso»: è l'oggetto `conto_bancario` della rotta nuova); [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md)
+**coerente** (il canale sul conto ritirato); [uso di obsoleto](../../guide/uso-di-obsoleto.md) **coerente**. Le altre del
+diff hanno in comune solo oggetti trasversali (fixture pgTAP, soggetti, perimetro emittente): **coerenti**, non toccate.
+Indietro e corrette nello stesso giro: le pagine `docs/it/backend/` (R-BE-6, sotto).
+
+**R-BE-1 — ⚠️ la premessa «come le altre del conto» non reggeva lato BE.** Nessuna colonna del conto si scriveva dopo la
+nascita: il registro nasceva dal `get_or_create` del legame, e il form in modifica tiene fermi IBAN, BIC, filiale e
+intestatario. Il ritiro è quindi la **prima** scrittura del registro: `PATCH /api/v1/anagrafiche/conti-bancari/<id>/`,
+contratto `{obsoleto_dal}` e basta (`campi_per_presenza`, whitelist `CONTO_UPDATE_COLS`), stesso oggetto permessi dei
+legami (D-RC-4 rispettata: nessun verbo, nessun permesso nuovo). Risponde il conto riletto con `ritirato` calcolato dal
+DB. Le liste dei legami portano `conto_obsoleto_dal` e `conto_ritirato` (`script.fn_e_obsoleto`). Lato FE il ritiro è un
+**gesto suo** e non un campo del form del legame: pulsante «Ritiro del conto» sulla card e `RitiroContoBancarioDialog`
+(data, «Riporta in uso»), perché il conto è condiviso fra i soggetti e il Salva del form scrive il legame; due PATCH
+dallo stesso Salva non sarebbero atomiche. La card dice «Ritirato dal …» o «Si ritira dal …».
+
+**R-BE-2 — nessun lettore.** Né il BE né il FE spengono un conto (nessuna rotta scrive `conti_bancari.attivo`), e
+nessuna mappa d'errore, test o messaggio legge `E_ATTIVO_BLOCK_CHILDREN_EXIST` per il conto. Il cambio di codice non ha
+chi adeguare.
+
+**R-BE-3 — i punti che traducono, uno per uno, ciascuno col suo test sul DB vero:** legame del soggetto e legame del
+ruolo (`ContiBancariService`, due traduttori), canale d'incasso (`enti_incasso_service.crea_ente_incasso`): il codice
+arriva col suo campo. I mandati SEPA non hanno un percorso di scrittura nel BE: non c'è un punto da tradurre.
+
+**R-BE-4 — i picker censiti:** il lookup IBAN (`search_conti_bancari`) non propone più i ritirati; il picker dei conti
+d'incasso (`PagamentiRepository.list_conti_incasso`) passa dalla vista (R-BE-5). Nessun picker dei mandati SEPA. Il
+drawer del canale, su un canale già configurato col conto ritirato, lo dice col messaggio `conto_fuori_elenco` (ora
+nomina anche il ritiro) e non lo azzera.
+
+**R-BE-5 — una copia della regola trovata e ritirata.** `list_conti_incasso` riscriveva a mano «candidata» (validità e
+blocco) senza conto spento né ritiro. Ora legge `vw_conti_bancari_per_ruolo` (fonte `RUOLO`, uso `INCASSO`); EXPLAIN sul
+DB vero: ruolo, uso e fonte scendono dentro la vista, il ramo `SOGGETTO` sparisce. Della vista e di
+`script.fn_get_conto_bancario_predefinito` il BE non ha altri lettori. Le altre letture con `cb.attivo` (liste dei legami,
+dettaglio del canale) **mostrano** un conto e non lo scelgono: non dipendono da «candidata».
+
+**R-BE-6 — doc backend:** `api_conti_bancari_soggetto.md` (§7 nuova «Ritiro del conto», lookup, lista, errori),
+`api_conti_bancari_ruolo.md`, `api_pagamenti.md` (conti agganciabili, errore del canale). Corrette nello stesso giro
+due righe indietro: `E_CONTO_BANCARIO` (ritirato il 2026-11-27) al posto di `E_ATTIVO_PADRE_NON_ATTIVO`.
+
+**Test** (lanciati quelli toccati, 2026-11-29): service 45, API e rotte 20, DB vero conti 10 (ritiro, riapertura, ritiro
+programmato, legame di soggetto e di ruolo), DB vero canali 4 (agganciabile prima, fuori dopo il ritiro, rifiuto del
+canale, ritiro programmato), più i presidi trasversali (copertura doc API, PATCH vuota, OpenAPI, perimetro): 178 + 10
+verdi; vitest anagrafiche, locale e pagamenti 73 verdi; `npm run guards` e ruff puliti.
+
+**Revisione (`/verifica`, 2026-11-29)** — corretti nel giro, ciascuno col test che torna rosso col codice di prima:
+la rilettura del conto dopo la PATCH era un `assert` (un 500 se il conto sparisce nel mezzo; ora 404
+`E_ANAG_CONTO_NOT_FOUND`); `RitiroContoBancarioDialog` non passava `loading` ad `AppDialog` (ESC chiudeva il dialog a
+salvataggio in volo); `ContoBancarioForm` non accendeva niente sul rifiuto del conto ritirato, che arriva sul campo
+`conto_bancario_id` quando l'operatore digita a mano l'IBAN di un conto ritirato (il lookup non lo propone, il
+`get_or_create` lo trova): ora si accende l'IBAN. Aggiunto il test sul DB vero dell'altro punto che traduce il canale
+(`aggiorna_ente_incasso`): lo spostamento su un conto ritirato è rifiutato col suo campo, il canale che sta già su un
+conto ritirato si modifica. **Guide verificate** (`guide_coinvolte.py` sul perimetro): gestione-conti-bancari,
+gestione-dei-pagamenti, uso di obsoleto **coerenti**.

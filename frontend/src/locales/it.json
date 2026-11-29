@@ -5050,7 +5050,7 @@
       "campo_psp_placeholder": "Cerca il payment service provider",
       "psp_obbligatorio": "Obbligatorio sui canali di tipo PSP. Non è l'emittente: è il fornitore del servizio di pagamento.",
       "formato_flusso_aiuto": "Il formato del file che questo canale consegna, quando ne consegna uno.",
-      "conto_fuori_elenco": "Il conto configurato su questo canale non è più fra quelli agganciabili (scaduto, bloccato, o passato a un altro uso): resta salvato finché non ne scegli un altro.",
+      "conto_fuori_elenco": "Il conto configurato su questo canale non è più fra quelli agganciabili (scaduto, bloccato, ritirato, o passato a un altro uso): resta salvato finché non ne scegli un altro.",
       "emittenti_non_letti": "Non è stato possibile leggere gli emittenti: senza, i conti agganciabili non si possono chiedere."
     },
     "sistemazioni": {
@@ -6296,7 +6296,17 @@
       "bloccato": "Bloccato",
       "bloccato_predefinito_hint": "Rimuovi il flag predefinito prima di bloccare",
       "ereditato": "Ereditato",
-      "conferma_elimina": "Eliminare il conto {iban} dall'uso {uso}?"
+      "conferma_elimina": "Eliminare il conto {iban} dall'uso {uso}?",
+      "ritiro_titolo": "Ritiro del conto",
+      "ritirato_dal": "Ritirato dal",
+      "ritira": "Ritira",
+      "riporta_in_uso": "Riporta in uso",
+      "ritiro_avviso": "Il ritiro vale per il conto, cioè per tutti i soggetti che usano questo IBAN. Da quel giorno il conto non si propone più per niente di nuovo (legami, mandati SEPA, canali d'incasso) e la scelta passa al conto successivo; ciò che esiste già resta com'è.",
+      "ritiro_hint": "Una data futura programma il ritiro. «Riporta in uso» lo toglie.",
+      "ritiro_salvato": "Conto ritirato dal {data}",
+      "ritiro_tolto": "Il conto è di nuovo in uso",
+      "tag_ritirato_dal": "Ritirato dal {data}",
+      "tag_ritiro_programmato": "Si ritira dal {data}"
     },
     "indirizzo_soggetto": {
       "usa": "Usa",

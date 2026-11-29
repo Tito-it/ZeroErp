@@ -5050,7 +5050,7 @@
       "campo_psp_placeholder": "Search the payment service provider",
       "psp_obbligatorio": "Required on PSP channels. It is not the issuer: it is the payment service provider.",
       "formato_flusso_aiuto": "The format of the file this channel delivers, when it delivers one.",
-      "conto_fuori_elenco": "The account configured on this channel is no longer among the attachable ones (expired, blocked, or moved to another use): it stays saved until you pick another one.",
+      "conto_fuori_elenco": "The account configured on this channel is no longer among the attachable ones (expired, blocked, withdrawn, or moved to another use): it stays saved until you pick another one.",
       "emittenti_non_letti": "The issuers could not be read: without them, the attachable accounts cannot be requested."
     },
     "sistemazioni": {
@@ -6296,7 +6296,17 @@
       "bloccato": "Blocked",
       "bloccato_predefinito_hint": "Remove the default flag before blocking",
       "ereditato": "Inherited",
-      "conferma_elimina": "Remove account {iban} from usage {uso}?"
+      "conferma_elimina": "Remove account {iban} from usage {uso}?",
+      "ritiro_titolo": "Account withdrawal",
+      "ritirato_dal": "Withdrawn from",
+      "ritira": "Withdraw",
+      "riporta_in_uso": "Back in use",
+      "ritiro_avviso": "The withdrawal applies to the account, that is to every party using this IBAN. From that day the account is no longer offered for anything new (links, SEPA mandates, collection channels) and the choice moves to the next account; what already exists stays as it is.",
+      "ritiro_hint": "A future date schedules the withdrawal. «Back in use» removes it.",
+      "ritiro_salvato": "Account withdrawn from {data}",
+      "ritiro_tolto": "The account is in use again",
+      "tag_ritirato_dal": "Withdrawn from {data}",
+      "tag_ritiro_programmato": "Withdrawn from {data} (scheduled)"
     },
     "indirizzo_soggetto": {
       "usa": "Use",

@@ -1998,17 +1998,23 @@ class PagamentiRepository:
                    --    quindi e' il punto in cui non dirla fa sbagliare (BE-11).
                    src.istanza_utility_id AS conto_istanza_utility_id,
                    u.descrizione     AS conto_utility_descrizione
-              FROM anagrafiche.soggetti_ruoli_conti_bancari src
-              JOIN anagrafiche.conti_bancari cb ON cb.id = src.conto_bancario_id
+              -- ⭐ «Quali legami si possono usare oggi» lo dice la vista
+              --    delle candidate, sede unica (brief-db-ritiro-conto-
+              --    bancario, R-BE-5): legame valido nel giorno operativo, non
+              --    bloccato, conto attivo e non ritirato. Fino al 2026-11-29
+              --    qui c'era una copia a mano di validita' e blocco, che non
+              --    guardava ne' il conto spento ne' il ritiro: proponeva un
+              --    conto che il DB poi rifiutava (`E_CATALOGO_OBSOLETO_
+              --    NUOVA_ISTANZA`). Fonte `RUOLO`: il canale poggia sul
+              --    legame del ruolo (vedi sopra).
+              FROM anagrafiche.vw_conti_bancari_per_ruolo v
+              JOIN anagrafiche.soggetti_ruoli_conti_bancari src
+                ON src.id = v.soggetto_ruolo_conto_id
+              JOIN anagrafiche.conti_bancari cb ON cb.id = v.conto_bancario_id
               {_UTILITY_DEL_CONTO_JOIN}
-             WHERE src.soggetto_ruolo_id = %s
-               AND src.uso = 'INCASSO'
-               AND src.bloccato IS NOT TRUE
-               -- Le date di validita' ordinano e filtrano sempre: un conto
-               -- scaduto non si propone. `COALESCE(valido_al, 'infinity')`
-               -- perche' scadenza vuota = validita' infinita.
-               AND (src.valido_dal IS NULL OR src.valido_dal <= (SELECT script.fn_data_operativa()))
-               AND COALESCE(src.valido_al, 'infinity'::date) >= (SELECT script.fn_data_operativa())
+             WHERE v.soggetto_ruolo_id = %s
+               AND v.fonte = 'RUOLO'
+               AND v.uso = 'INCASSO'
              ORDER BY src.predefinito DESC, cb.iban
         """  # noqa: S608 — _UTILITY_DEL_CONTO_JOIN costante di modulo, valori come parametri
         with connection.cursor() as cursor:

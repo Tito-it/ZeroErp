@@ -19,6 +19,11 @@ Indice test eseguiti:
  9) test_create_conto_ruolo_ok — POST crea legame ruolo
 10) test_update_conto_ruolo_ok — PATCH aggiorna legame ruolo
 11) test_delete_conto_ruolo_ok — DELETE elimina legame ruolo
+12) test_ritiro_conto_ok — PATCH /conti-bancari/<id>/ (il ritiro, brief-db-
+    ritiro-conto-bancario): il corpo arriva al service con l'id del percorso,
+    e torna il conto riletto
+13) test_ritiro_conto_rotta_dell_oggetto_conto_bancario — la view chiede
+    l'oggetto permessi `("anagrafiche", "conto_bancario")`, come i legami
 """
 
 import json
@@ -211,3 +216,35 @@ class TestContiBancariRuoloApi(JwtMockedApiTest):
         mock_svc_cls.return_value.delete_conto_ruolo.return_value = {"deleted": True}
         resp = self.client.delete("/api/v1/anagrafiche/ruoli/10/conti-bancari/20/")
         self.assertEqual(resp.status_code, 200)
+
+
+class TestContoBancarioRitiroApi(JwtMockedApiTest):
+    """Il ritiro del conto del registro."""
+    come_super_admin = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.client = ClientApi()
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_ritiro_conto_ok(self, mock_svc_cls, _auth):
+        mock_svc_cls.return_value.update_conto_bancario.return_value = {
+            "id": 10, "obsoleto_dal": "2026-11-29", "ritirato": True,
+        }
+        resp = self.client.patch(
+            "/api/v1/anagrafiche/conti-bancari/10/",
+            data=json.dumps({"obsoleto_dal": "2026-11-29"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["data"]["ritirato"])
+        mock_svc_cls.return_value.update_conto_bancario.assert_called_once_with(
+            10, {"obsoleto_dal": "2026-11-29"},
+        )
+
+    def test_ritiro_conto_rotta_dell_oggetto_conto_bancario(self):
+        from django.urls import resolve
+        view = resolve("/api/v1/anagrafiche/conti-bancari/10/").func.view_class
+        self.assertEqual(view.model_permission, ("anagrafiche", "conto_bancario"))
+        self.assertEqual(view.area_funzionale, "anagrafiche")
