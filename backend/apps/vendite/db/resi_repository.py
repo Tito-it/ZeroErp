@@ -287,14 +287,13 @@ class ResiRepository(RigheDocumentoRepositoryMixin):
         return results, total_count
 
     # Scopo: Dettaglio singolo reso. Riusa la vista canonica (decodifiche +
-    #        provenienza DDT) e aggiunge i campi non esposti in lista (`meta`,
-    #        `storicizza`). None se id inesistente (o fuori scope RLS -> 404).
+    #        provenienza DDT) e aggiunge i campi non esposti in lista (`meta` e
+    #        il magazzino di rientro). None se id inesistente (o fuori scope RLS -> 404).
     def get_reso(self, reso_id: int) -> dict[str, Any] | None:
         sql = """
             SELECT
                 v.*,
                 r.meta,
-                r.storicizza,
                 -- Dove rientra la merce (3-bis D-3b-a), con le etichette per
                 -- la tendina (anche di un magazzino non piu' proposto).
                 r.magazzino_id,

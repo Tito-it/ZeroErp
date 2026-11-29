@@ -73,10 +73,10 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
     ) -> tuple[int, int, int]:
         cur.execute("""
             INSERT INTO vendite.ordini (billing_account_id, stato_doc_ordine_id,
-                valuta_id, data, emittente_fiscale_id, storicizza, meta)
+                valuta_id, data, emittente_fiscale_id, meta)
             VALUES (%s, (SELECT id FROM config.stati_doc_ordini WHERE codice_interno = 'DRAFT'),
                     (SELECT id FROM config.valute ORDER BY id LIMIT 1),
-                    DATE '2026-10-01', %s, false, %s::jsonb)
+                    DATE '2026-10-01', %s, %s::jsonb)
             RETURNING id
         """, [mondo["billing_account_id"], mondo["emittente_fiscale_id"], _META])
         ordine_id = cur.fetchone()[0]
@@ -84,9 +84,9 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
         for nr, qta in ((1, 10), (2, 5)):
             cur.execute("""
                 INSERT INTO vendite.ordini_righe (ordine_id, riga_nr, articolo_id, descrizione,
-                    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza,
+                    qta_operativa, quantita, prezzo_unitario, iva_id, attivo,
                     data_consegna_confermata, data_consegna_richiesta_cliente, meta)
-                VALUES (%s, %s, %s, %s, %s, %s, 20, %s, true, false, %s, %s, %s::jsonb)
+                VALUES (%s, %s, %s, %s, %s, %s, 20, %s, true, %s, %s, %s::jsonb)
                 RETURNING id
             """, [ordine_id, nr, mondo["articolo_id"], f"Riga {nr} BE date consegna",
                   qta, qta, mondo["iva_id"], confermate[nr - 1], richieste[nr - 1], _META])

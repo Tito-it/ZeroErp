@@ -156,8 +156,8 @@ with connection.cursor() as c:
     # validita' finita (E_PREV_EMISSIONE_VALIDITA_SCADUTA), ne' lo si accetta
     # (E-2). Con il 2026-07-31 cablato il seed e' caduto appena il guard e' entrato.
     c.execute("""INSERT INTO vendite.preventivi (numero, rev, billing_account_id, istanza_utility_id, utility_id, validita_dal, validita_al,
-                   valuta_id, data, fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
-                 VALUES (%s,0,%s,%s,%s,script.fn_data_operativa(),script.fn_data_operativa() + 30,%s,script.fn_data_operativa(),false,false,
+                   valuta_id, data, fatturazione_immediata, meta, emittente_fiscale_id)
+                 VALUES (%s,0,%s,%s,%s,script.fn_data_operativa(),script.fn_data_operativa() + 30,%s,script.fn_data_operativa(),false,
                    '{"test_scope":"smoke_guida"}'::jsonb,%s) RETURNING id,(uid)::text""",
               [f"SMOKE_GUIDA-{uuid.uuid4().hex[:10]}", ba, istanza, utility, valuta, pemitt])
     prev_id, prev_uid = c.fetchone()

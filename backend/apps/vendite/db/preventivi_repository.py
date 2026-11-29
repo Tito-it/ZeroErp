@@ -365,7 +365,7 @@ class PreventiviRepository(
         return cast("list[PreventivoListRow]", results), total_count
 
     # Scopo: Restituisce dettaglio singolo preventivo con tutte le decodifiche.
-    # Usa query diretta (non vista lista) per includere campi extra (meta, storicizza, audit).
+    # Usa query diretta (non vista lista) per includere campi extra (meta, audit).
     def get_preventivo(self, preventivo_id: int) -> PreventivoDetailRow | None:
         sql = """
             SELECT
@@ -439,7 +439,6 @@ class PreventiviRepository(
                        AND sdc.codice_interno = 'ATTIVO'
                        AND c.validita @> p.data
                 ) AS ba_ha_contratto_attivo,
-                p.storicizza,
                 p.meta,
                 p.data_insert::text AS data_insert,
                 p.user_insert,

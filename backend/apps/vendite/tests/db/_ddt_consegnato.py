@@ -46,9 +46,9 @@ _PASSI: tuple[str, ...] = (
     CREATE TEMP TABLE _ord AS
     WITH ins AS (
         INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, stato_doc_ordine_id,
-            valuta_id, fatturazione_trigger, emittente_fiscale_id, storicizza, meta)
+            valuta_id, fatturazione_trigger, emittente_fiscale_id, meta)
         SELECT m.cliente_soggetto_ruolo_id, m.billing_account_id, r.ord_draft, r.valuta_id,
-               'CONSEGNATO', m.emittente_fiscale_id, false, jsonb_build_object('test_scope', %(etichetta)s)
+               'CONSEGNATO', m.emittente_fiscale_id, jsonb_build_object('test_scope', %(etichetta)s)
           FROM _mondo m, _refs r
         RETURNING id
     )
@@ -56,8 +56,8 @@ _PASSI: tuple[str, ...] = (
     """,
     """
     INSERT INTO vendite.ordini_righe (ordine_id, riga_nr, articolo_id, descrizione,
-        qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
-    SELECT o.ordine_id, 1, a.articolo_id, 'Riga reso BE', 2, 2, 10.00, r.iva_id, true, false,
+        qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
+    SELECT o.ordine_id, 1, a.articolo_id, 'Riga reso BE', 2, 2, 10.00, r.iva_id, true,
            jsonb_build_object('test_scope', %(etichetta)s)
       FROM _ord o, _art a, _refs r
     """,

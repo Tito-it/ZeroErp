@@ -92,7 +92,7 @@ TEMPLATE_VERSIONI_ORDER_COLUMNS: dict[str, str] = {
 
 # Whitelist colonne ammesse in INSERT (testata template).
 # Audit (`data_insert/update`, `user_insert/update`) gestita dal DB.
-# `tx_id`/`storicizza` lasciate ai default.
+# `tx_id` lasciata al default.
 TEMPLATE_CREATE_COLUMNS: tuple[str, ...] = (
     "tipo_documento_output_id",
     "codice",
@@ -303,8 +303,8 @@ _VERSIONE_LETTERALI: tuple[str, ...] = (
 
 # Whitelist colonne ammesse in INSERT su template_asset.
 # Audit (`data_*`/`user_*`) gestiti dal DB; `validita` e' STORED generated
-# column (PG 18) da `valido_dal`/`valido_al`, non scrivibile. `tx_id`/`storicizza`
-# lasciate ai default.
+# column (PG 18) da `valido_dal`/`valido_al`, non scrivibile. `tx_id` lasciata al
+# default.
 ASSET_CREATE_COLUMNS: tuple[str, ...] = (
     "codice",
     "codice_interno",
@@ -365,7 +365,7 @@ _ASSET_PROJECTION = """
 """
 
 _ASSET_PROJECTION_DETAIL = (
-    _ASSET_PROJECTION + ",\n    a.meta,\n    a.storicizza,\n    a.user_insert,\n    a.user_update"
+    _ASSET_PROJECTION + ",\n    a.meta,\n    a.user_insert,\n    a.user_update"
 )
 
 # Cosa si PUO' cercare nelle liste dei template e degli asset; cosa si cerca lo
@@ -441,7 +441,7 @@ _TEMPLATES_PROJECTION = """
 
 _TEMPLATES_PROJECTION_DETAIL = (
     _TEMPLATES_PROJECTION
-    + ",\n    t.meta,\n    t.storicizza,\n    t.user_insert,\n    t.user_update"
+    + ",\n    t.meta,\n    t.user_insert,\n    t.user_update"
 )
 
 # ⚠️ L'emittente e' in LEFT JOIN: il modello standard non ne ha uno
@@ -499,7 +499,7 @@ _VERSIONI_PROJECTION_DETAIL = (
     _VERSIONI_PROJECTION
     + ",\n    v.html_template,\n    v.css_template,\n    v.markdown_template,"
     + "\n    v.margin_top_mm, v.margin_right_mm, v.margin_bottom_mm, v.margin_left_mm,"
-    + "\n    v.context_schema, v.meta, v.storicizza, v.user_insert, v.user_update"
+    + "\n    v.context_schema, v.meta, v.user_insert, v.user_update"
 )
 
 _VERSIONI_FROM = """

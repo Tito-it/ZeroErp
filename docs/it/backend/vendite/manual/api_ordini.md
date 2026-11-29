@@ -148,7 +148,7 @@ Ritorna `{id, uid, numero}`.
 
 ### Detail `GET /api/v1/vendite/ordini/<id>/`
 
-Testata (dalla vista + `meta`/`storicizza`) + capability **data-driven** da
+Testata (dalla vista + `meta`) + capability **data-driven** da
 `script.fn_available_actions_ordine` (matrice `config.transizioni_stati_ordini`),
 nella chiave `capabilities`, non fuse nella testata (dal 2026-09-23, [api.md §«Il blob sta SOTTO `capabilities`»](../../../dev/api.md)):
 `available_actions[]` (azioni di stato con `key`/`target_state`/`label_key`/
