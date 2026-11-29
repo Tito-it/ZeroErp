@@ -194,7 +194,16 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
+      # ⚠️ `check-doc-interfaccia` (le tabelle della pagina «Usare ZeroErp -
+      #    UI») si salta QUI: importa i moduli dell'app, che importano `vue`, e
+      #    legge gli SVG di `primeicons` — vuole `frontend/node_modules`, che
+      #    questo job non installa (fallito il 2026-11-29: «Cannot find package
+      #    'vue'»). Non e' un buco: lo stesso controllo e' `guard:doc-interfaccia`
+      #    di `npm run guards` in `ci-frontend.yaml`, dove le dipendenze ci sono,
+      #    e quel workflow si sveglia anche sulla sola pagina.
       - name: Run pre-commit (changed files only)
+        env:
+          SKIP: check-doc-interfaccia
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             pre-commit run --from-ref ${{ github.event.pull_request.base.sha }} \
