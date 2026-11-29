@@ -19,11 +19,13 @@ import EmittenteAttivoDialog from './EmittenteAttivoDialog.vue'
 import ContentTabs from './ContentTabs.vue'
 import AppBreadcrumb from './AppBreadcrumb.vue'
 import SplitReadonlyPanel from './SplitReadonlyPanel.vue'
+import GuidaRapidaDialog from './GuidaRapidaDialog.vue'
 import { useUiStore } from '../../stores/ui'
 import { useTabsStore } from '../../stores/tabs'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 import { useConfirmCloseTab } from '../composables/useConfirmCloseTab'
 import { SHORTCUTS, BREAKPOINTS } from '../constants'
+import { cambiaSezione, livelloInPrimoPiano } from '../utils/sezioniInterne'
 
 const ui = useUiStore()
 const tabs = useTabsStore()
@@ -42,6 +44,15 @@ onMounted(() => {
 function navigateToActiveTab() {
   const active = tabs.activeTab
   if (active) router.push(active.path)
+}
+
+// Alt+Maiusc+PagGiu'/PagSu: la sezione successiva/precedente di cio' che sta
+// davanti — dialog, drawer o la pagina del pannello in cui si lavora (con lo
+// split, quello di sinistra).
+const pannelloPrincipale = ref(null)
+function sezione(verso) {
+  const { contenitore } = livelloInPrimoPiano(document, { pagina: () => pannelloPrincipale.value })
+  cambiaSezione(contenitore, verso)
 }
 
 // Chiude lo split automaticamente se la finestra scende sotto la soglia desktop
@@ -69,6 +80,14 @@ useKeyboardShortcuts([
   {
     ...SHORTCUTS.PREV_TAB,
     action: () => { tabs.activatePrevTab(); navigateToActiveTab() }
+  },
+  {
+    ...SHORTCUTS.NEXT_SECTION,
+    action: () => sezione(1)
+  },
+  {
+    ...SHORTCUTS.PREV_SECTION,
+    action: () => sezione(-1)
   },
   {
     ...SHORTCUTS.CLOSE_TAB,
@@ -102,6 +121,10 @@ useKeyboardShortcuts([
   {
     ...SHORTCUTS.AI_ASSISTANT,
     action: () => { if (ui.aiAvailable) ui.toggleAiDrawer() }
+  },
+  {
+    ...SHORTCUTS.GUIDA_RAPIDA,
+    action: () => ui.toggleGuidaRapida()
   }
 ])
 
@@ -148,10 +171,13 @@ function onDrawerNavigate() {
            non ha mai scelto (impersonazione di scope). Vive nel layout perche'
            deve comparire su qualunque rotta l'utente atterri dopo il login. -->
       <EmittenteAttivoDialog />
+      <!-- La guida rapida (tasti e icone): una sola, la aprono il tasto «?»
+           qui sopra e la voce del menu utente in topbar. -->
+      <GuidaRapidaDialog />
       <ContentTabs />
       <main class="app-content" :class="{ 'split-active': tabs.isSplit }">
         <!-- Pannello primario (sempre presente) -->
-        <div class="app-content-panel primary">
+        <div ref="pannelloPrincipale" class="app-content-panel primary">
           <AppBreadcrumb />
           <router-view v-slot="{ Component }">
             <KeepAlive :max="10">

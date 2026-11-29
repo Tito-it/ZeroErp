@@ -149,7 +149,9 @@ function suAfterShow() {
 
 // La pila dei drawer visibili: esce solo quello in cima. Una tab in KeepAlive
 // disattivata toglie il suo drawer dalla pila e lo rimette alla riattivazione.
-const { inCima, entra, esce } = useDrawerInCima(() => props.visible)
+// `corpo`: dove sta il contenuto, per i tasti delle sezioni interne.
+const corpo = ref(null)
+const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo.value)
 onDeactivated(esce)
 onActivated(() => { if (props.visible) entra() })
 // Il livello del drawer per chi vive dentro (le scorciatoie della barra).
@@ -208,6 +210,7 @@ const suVisibile = gestoreVisibile(emit, chiudi)
 
     <div
       v-if="contentReady"
+      ref="corpo"
       class="app-drawer-content"
       :class="{ 'app-readonly': proteggiCorpo && isReadonly }"
     >

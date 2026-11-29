@@ -93,6 +93,8 @@ nav:
                   - Prerequisiti: it/installazione.md
                   - Preparare ZeroERP all'uso: it/configurazione-iniziale.md
                   - Licenza: it/LICENSE-AGPL3.md
+        - Usare ZeroErp:
+                  - UI: it/uso/interfaccia.md
         - Architettura:
                   - it/architettura.md
                   - Database:

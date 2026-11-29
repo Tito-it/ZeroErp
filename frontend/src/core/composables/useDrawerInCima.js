@@ -29,13 +29,24 @@
 //    riattivazione (`entra`), o il drawer di un'altra tab resterebbe «sotto»
 //    per sempre.
 //
+// ⭐ DOVE STA IL DRAWER IN CIMA (2026-11-29, Tid). Chi passa `elemento` (la
+//    radice del contenuto) lo rende trovabile con `elementoDrawerInCima()`:
+//    i tasti delle SEZIONI interne (Alt+PagGiù/PagSu, `sezioniInterne.js`)
+//    agiscono sul drawer davanti, e solo lui sa dove sono le sue schede.
+//    Un drawer senza `elemento` (i filtri compatti di `FiltriLista`) resta in
+//    pila, e in cima dà `null`: il tasto non fa niente, non agisce su quello
+//    sotto.
+//
 // Uso (in `AppDrawer`):
-//   const { inCima, entra, esce } = useDrawerInCima(() => props.visible)
+//   const { inCima, entra, esce } = useDrawerInCima(() => props.visible, () => corpo.value)
 //   function chiudi() { if (!inCima.value) return; ... }
 
 import { computed, getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue'
 
 const pila = shallowRef([])
+// La radice di ogni drawer che l'ha dichiarata, per id. Non reattiva: si
+// legge al momento del tasto.
+const elementi = new Map()
 
 // `AppDrawer` fornisce ai suoi figli il proprio `inCima`: chi vive DENTRO un
 // drawer (la barra di una lista, `useScorciatoie`) sa cosi' se il suo
@@ -48,8 +59,16 @@ export function drawerAperti() {
   return pila.value.length
 }
 
-export function useDrawerInCima(visibile) {
+// Scopo: la radice del contenuto del drawer in cima, o null (nessun drawer,
+//        o quello in cima non l'ha dichiarata).
+export function elementoDrawerInCima() {
+  const id = pila.value.at(-1)
+  return (id && elementi.get(id)?.()) || null
+}
+
+export function useDrawerInCima(visibile, elemento = null) {
   const id = Symbol('drawer')
+  if (elemento) elementi.set(id, elemento)
 
   function esce() {
     if (pila.value.includes(id)) pila.value = pila.value.filter((x) => x !== id)
@@ -60,7 +79,12 @@ export function useDrawerInCima(visibile) {
   }
 
   watch(visibile, (v) => (v ? entra() : esce()), { immediate: true })
-  if (getCurrentScope()) onScopeDispose(esce)
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      esce()
+      elementi.delete(id)
+    })
+  }
 
   const inCima = computed(() => pila.value.at(-1) === id)
   return { inCima, entra, esce }

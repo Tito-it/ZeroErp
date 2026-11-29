@@ -25,6 +25,8 @@ Dipende da cosa sei venuto a fare:
   [Manifesto dello sviluppo concentrico](sviluppo-concentrico.md)
 - **Voglio installarlo e farlo girare** → [Prerequisiti e installazione](installazione.md) ·
   [Liquibase: setup e workflow](liquibase-setup-workflow.md)
+- **Uso il programma tutti i giorni** → [Usare ZeroErp - UI](uso/interfaccia.md):
+  com'è fatto lo schermo, i tasti e il significato delle icone
 - **Voglio capire come funziona un'area** (fatturazione, pratiche, listini…) →
   le [Guide](#guide-come-funziona-larea-e-perche)
 - **Devo metterci le mani** → [Linee guida API](dev/api.md) ·
