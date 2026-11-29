@@ -34,7 +34,9 @@ STATO_FERMATA_EMESSA = "EMESSA"
 
 # Sentinel: "fermata non passata dal chiamante" != "nessuna fermata (None)".
 # Il default per corsia sta in _MODALITA; None esplicito = fino in fondo.
-_FERMATA_DA_CORSIA: Any = object()
+# ⭐ Il builtin `sentinel` (3.15, PEP 661) e' anche il suo tipo: la fermata si
+#    dichiara `str | None | _FERMATA_DA_CORSIA` e non `Any`.
+_FERMATA_DA_CORSIA = sentinel("_FERMATA_DA_CORSIA")
 
 # Mappatura corsia → (tipo_lotto pipeline, filtro fatturazione_immediata,
 # fermata di default). Convenzione del modello a due corsie + D-1:
@@ -106,7 +108,7 @@ def esegui_giro_fatturazione(
     utility_id: int | None = None,
     limit: int = 10000,
     dry_run: bool = False,
-    fino_a_stato: Any = _FERMATA_DA_CORSIA,
+    fino_a_stato: str | None | _FERMATA_DA_CORSIA = _FERMATA_DA_CORSIA,
     on_lane_esito: OnLaneEsito | None = None,
     on_discovery: OnDiscovery | None = None,
     gruppi: tuple[str, ...] | list[str] | None = None,

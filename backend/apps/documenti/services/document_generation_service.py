@@ -147,7 +147,9 @@ _DOCUMENTO_UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
 # ⛔ Fino al 2026-09-05 passava `None` («vede tutto») su un canale `BYPASSRLS`:
 # era la porta da cui un worker generava il documento di qualunque azienda. Il
 # canale non esiste piu' e quella combinazione e' rifiutata (R-2/R-4).
-_SCOPE_DA_UTENTE: Any = object()
+# ⭐ Il builtin `sentinel` (3.15, PEP 661) e' anche il suo tipo: lo scope si
+#    dichiara `list[int] | None | _SCOPE_DA_UTENTE` e non `Any`.
+_SCOPE_DA_UTENTE = sentinel("_SCOPE_DA_UTENTE")
 
 
 class DocumentGenerationService:
@@ -203,7 +205,7 @@ class DocumentGenerationService:
         template_documento_id: int | None = None,
         allegati: list[dict[str, Any]] | None = None,
         locale: str = "it-IT",
-        emittente_scope: Any = _SCOPE_DA_UTENTE,
+        emittente_scope: list[int] | None | _SCOPE_DA_UTENTE = _SCOPE_DA_UTENTE,
     ) -> dict[str, Any]:
         # 0) guard input scalari (errore parlante PRIMA dei round-trip DB).
         self._v.guard_positive_int(emittente_fiscale_id, field="emittente_fiscale_id")
@@ -1028,7 +1030,7 @@ class DocumentGenerationService:
     def _resolve_scope_chiamante(
         self,
         user: AbstractBaseUser | AnonymousUser | None,
-        emittente_scope: Any,
+        emittente_scope: list[int] | None | _SCOPE_DA_UTENTE,
     ) -> list[int] | None:
         guard_user_authenticated(user)
         assert user is not None

@@ -10,8 +10,6 @@
 #        Ref: docs/it/dev/api.md
 # ------------------------------------------------------------
 
-from typing import Any
-
 from rest_framework.views import APIView
 
 from apps.core.api.jwt_audit_authentication import JwtAuditAuthentication
@@ -41,7 +39,9 @@ from apps.core.services.service_errors import ServiceError
 # fissato si legge dalla query della richiesta (`lista_emittente_param`). Un
 # oggetto e non `None`, perche' `None` e' un valore legittimo: «nessun emittente
 # fissato», che non deve ricadere sulla query.
-EMITTENTE_DALLA_RICHIESTA: Any = object()
+# ⭐ Il builtin `sentinel` (3.15, PEP 661) e' anche il suo tipo: il parametro si
+#    dichiara `int | None | EMITTENTE_DALLA_RICHIESTA` e non `Any`.
+EMITTENTE_DALLA_RICHIESTA = sentinel("EMITTENTE_DALLA_RICHIESTA")
 
 
 class _ApiViewBase(APIView):
@@ -131,7 +131,7 @@ class _ApiViewBase(APIView):
     #        sulla base: lo ha `DomainAPIView` (perimetro emittente).
     #        `emittente_esplicito`: vedi `DomainAPIView._cancello_di_lista`.
     def _cancello_di_lista(
-        self, request, *, lista_codice: str, emittente_esplicito: Any = EMITTENTE_DALLA_RICHIESTA,
+        self, request, *, lista_codice: str, emittente_esplicito: int | None | EMITTENTE_DALLA_RICHIESTA = EMITTENTE_DALLA_RICHIESTA,
     ) -> None:
         return None
 
@@ -257,7 +257,7 @@ class DomainAPIView(_ApiViewBase):
     #    se la view dichiara `lista_emittente_param`: dove la schermata non puo'
     #    fissare un emittente, non lo fissa nemmeno il tool.
     def _cancello_di_lista(
-        self, request, *, lista_codice: str, emittente_esplicito: Any = EMITTENTE_DALLA_RICHIESTA,
+        self, request, *, lista_codice: str, emittente_esplicito: int | None | EMITTENTE_DALLA_RICHIESTA = EMITTENTE_DALLA_RICHIESTA,
     ) -> None:
         if emittente_esplicito is EMITTENTE_DALLA_RICHIESTA:
             emittente_esplicito = self._emittente_esplicito(request)

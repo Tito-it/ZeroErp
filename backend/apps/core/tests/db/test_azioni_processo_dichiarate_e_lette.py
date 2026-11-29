@@ -243,7 +243,7 @@ def _argomento(nodo: ast.Call, indice: int, nome: str) -> ast.expr | None:
     return nodo.args[indice] if len(nodo.args) > indice else None
 
 
-_NON_RISOLTO = object()
+_NON_RISOLTO = sentinel("_NON_RISOLTO")
 
 
 # Scopo: il valore di un'espressione come lo vedrebbe Python a runtime, se e'

@@ -98,8 +98,11 @@ Indice test eseguiti:
 80) test_require_campi_da_aggiornare_*          — 2026-10-14 (regola del 2, ~45 copie): vuoto -> VALIDATION col codice del dominio; un None e' un reset e conta; un sotto-oggetto conta solo se ha chiavi
 81) test_solo_chiavi_ammesse_*                 — 2026-10-20 (regola del 2, 11 copie): chiave ignota -> VALIDATION; ritorna il dict con vuoti a None; `colonne` tiene le sole colonne
 82) test_map_integrity_error_function_name_e_log_to_db — 2026-11-09: il chiamante li passa, il diario li riceve su match e fallback; senza, nessun log
+83) test_missing_conserva_identita_*             — 2026-11-29: `copy`, `deepcopy` e `pickle` restituiscono lo STESSO `MISSING` (la classe a mano ne faceva uno nuovo, e `is MISSING` mentiva)
 """
 
+import copy
+import pickle
 from decimal import Decimal
 from unittest import TestCase
 
@@ -214,6 +217,27 @@ class TestRequireString(_Base):
     def test_require_string_non_str(self):
         with self.assertRaisesValidation():
             self.v.require_string({"codice": 123}, "codice", max_len=10)
+
+
+class TestMissingConservaIdentita(TestCase):
+    # 83. ⛔ La chiave assente si riconosce per IDENTITA' (`is MISSING`). Fino al
+    #     2026-11-29 `MISSING` era l'istanza di una classe scritta a mano, e una
+    #     copia ne faceva un oggetto nuovo: un payload copiato con `deepcopy`
+    #     avrebbe trasformato «non aggiornare» in un valore da scrivere, senza
+    #     un errore. Il builtin `sentinel` conserva l'identita'.
+    def test_missing_conserva_identita_alla_copia(self):
+        self.assertIs(copy.copy(MISSING), MISSING)
+        self.assertIs(copy.deepcopy(MISSING), MISSING)
+        payload = {"descrizione": MISSING, "righe": [MISSING]}
+        copia = copy.deepcopy(payload)
+        self.assertIs(copia["descrizione"], MISSING)
+        self.assertIs(copia["righe"][0], MISSING)
+
+    def test_missing_conserva_identita_a_pickle(self):
+        self.assertIs(pickle.loads(pickle.dumps(MISSING)), MISSING)
+
+    def test_missing_si_legge_nei_log(self):
+        self.assertEqual(repr(MISSING), "MISSING")
 
 
 class TestExtractOptionalString(_Base):
