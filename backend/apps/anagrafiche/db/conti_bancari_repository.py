@@ -14,16 +14,42 @@ from typing import Any
 from django.db import connection
 
 from apps.core.db._helpers import row_to_dict, rows_to_list, pattern_contiene
-from apps.core.db.sql_write_helpers import sql_set_clause
+from apps.core.db.sql_write_helpers import execute_dynamic_update, sql_set_clause
 
 # Colonne comuni per le query sui legami (soggetto e ruolo).
 # Il blocco JOIN conto_bancari + bank_branches e' identico per tutte le liste.
+# ⭐ Il ritiro del conto (brief-db-ritiro-conto-bancario, R-BE-1): la data
+#    (`conto_obsoleto_dal`) e se OGGI il conto e' ritirato (`conto_ritirato`).
+#    Il secondo lo calcola il DB alla data operativa (`script.fn_e_obsoleto`):
+#    l'applicazione non confronta date.
 _LEGAME_CONTO_COLS = """
                    cb.iban, cb.bic_swift, cb.intestatario_predefinito,
                    cb.paese, cb.attivo AS conto_attivo,
+                   cb.obsoleto_dal::text AS conto_obsoleto_dal,
+                   script.fn_e_obsoleto(cb.obsoleto_dal) AS conto_ritirato,
                    cb.bank_branch_id,
                    bb.name AS filiale_nome,
                    bb.bank_code, bb.branch_code"""
+
+# La riga del registro come la leggono il lookup IBAN e il dettaglio del conto:
+# UNA proiezione (erano due copie, e il ritiro l'avrebbe fatta divergere).
+_CONTO_SELECT = """
+            SELECT cb.id, cb.iban, cb.bic_swift,
+                   cb.intestatario_predefinito, cb.paese,
+                   cb.bank_branch_id, cb.attivo, cb.verificato,
+                   cb.obsoleto_dal::text AS obsoleto_dal,
+                   script.fn_e_obsoleto(cb.obsoleto_dal) AS ritirato,
+                   bb.name AS filiale_nome,
+                   bb.bank_code, bb.branch_code
+              FROM anagrafiche.conti_bancari cb
+              LEFT JOIN anagrafiche.bank_branches bb
+                ON bb.id = cb.bank_branch_id"""
+
+# Colonne del REGISTRO che l'applicazione scrive dopo la nascita (whitelist
+# RIGIDA del BB `execute_dynamic_update`). Oggi il solo ritiro (D-RC-4: la
+# scrittura diretta, nessun verbo); IBAN, BIC, filiale e intestatario restano
+# fermi dopo la nascita, come nel form.
+CONTO_UPDATE_COLS: frozenset[str] = frozenset({"obsoleto_dal"})
 
 _LEGAME_CONTO_JOIN = """
               JOIN anagrafiche.conti_bancari cb
@@ -96,25 +122,23 @@ class ContiBancariRepository:
     # =================================================================
 
     # Scopo: Ricerca IBAN nel registro per autocomplete frontend.
-    #        Restituisce conti attivi con dati filiale e banca.
+    #        Restituisce i conti proponibili per un legame NUOVO: attivi e non
+    #        ritirati, con dati filiale e banca.
     # ⭐ Il termine si porta nella forma del registro col BB del DB
     #    `script.fn_normalizza_codice_bancario` (giro T8a, D-T8a-8): «IT60 X054»
     #    e «it60-x054» trovano lo stesso conto. Il risultato ha solo lettere e
     #    cifre, quindi non porta metacaratteri di `LIKE`; un termine fatto di
     #    soli separatori e' NULL e non trova niente.
+    # ⛔ Un conto ritirato non si propone (R-BE-4 di brief-db-ritiro-conto-
+    #    bancario): il DB rifiuterebbe il legame (`E_CATALOGO_OBSOLETO_NUOVA_
+    #    ISTANZA`) dopo che l'operatore ha compilato il resto. «Ritirato» lo
+    #    dice `script.fn_e_obsoleto`, alla data operativa.
     def search_conti_bancari(
         self, search: str, limit: int = 10,
     ) -> list[dict[str, Any]]:
-        sql = """
-            SELECT cb.id, cb.iban, cb.bic_swift,
-                   cb.intestatario_predefinito, cb.paese,
-                   cb.bank_branch_id, cb.attivo, cb.verificato,
-                   bb.name AS filiale_nome,
-                   bb.bank_code, bb.branch_code
-              FROM anagrafiche.conti_bancari cb
-              LEFT JOIN anagrafiche.bank_branches bb
-                ON bb.id = cb.bank_branch_id
+        sql = f"""{_CONTO_SELECT}
              WHERE cb.attivo = true
+               AND NOT script.fn_e_obsoleto(cb.obsoleto_dal)
                AND cb.iban LIKE '%%' || script.fn_normalizza_codice_bancario(%s) || '%%'
              ORDER BY cb.iban
              LIMIT %s
@@ -123,22 +147,20 @@ class ContiBancariRepository:
             cursor.execute(sql, [search, limit])
             return rows_to_list(cursor)
 
-    # Scopo: Dettaglio singolo conto bancario con dati filiale.
+    # Scopo: Dettaglio singolo conto bancario con dati filiale, ritirato o no.
     def get_conto_bancario(self, conto_id: int) -> dict[str, Any] | None:
-        sql = """
-            SELECT cb.id, cb.iban, cb.bic_swift,
-                   cb.intestatario_predefinito, cb.paese,
-                   cb.bank_branch_id, cb.attivo, cb.verificato,
-                   bb.name AS filiale_nome,
-                   bb.bank_code, bb.branch_code
-              FROM anagrafiche.conti_bancari cb
-              LEFT JOIN anagrafiche.bank_branches bb
-                ON bb.id = cb.bank_branch_id
-             WHERE cb.id = %s
-        """
+        sql = f"{_CONTO_SELECT}\n             WHERE cb.id = %s"
         with connection.cursor() as cursor:
             cursor.execute(sql, [conto_id])
             return row_to_dict(cursor)
+
+    # Scopo: Scrive le colonne del registro ammesse dopo la nascita (oggi il
+    #        ritiro, `obsoleto_dal`; `None` lo toglie). False se il conto non
+    #        esiste. I campi li ha gia' letti il service (`campi_per_presenza`).
+    def update_conto_bancario(self, conto_id: int, campi: dict[str, Any]) -> bool:
+        return execute_dynamic_update(
+            "anagrafiche.conti_bancari", conto_id, campi, allowed=CONTO_UPDATE_COLS,
+        )
 
     # Scopo: Cerca un conto per IBAN. Se non esiste lo crea.
     #        Restituisce (id, created).

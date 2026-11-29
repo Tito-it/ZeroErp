@@ -341,6 +341,13 @@ export function deleteSoggettoContoBancario(soggettoId, cbId) {
 
 // --- Conti bancari lookup ---
 
+// Scopo: il ritiro del conto del REGISTRO (non del legame): `obsoleto_dal`
+//        data = ritirato da quel giorno, `null` = di nuovo in uso. Il conto e'
+//        uno per IBAN, condiviso fra i soggetti (brief-db-ritiro-conto-bancario).
+export function updateContoBancario(contoId, payload) {
+  return api.patch(`${BASE}/conti-bancari/${contoId}/`, payload)
+}
+
 export function lookupContiBancari(search) {
   return api.get(`${BASE}/conti-bancari/lookup/`, { params: { search } })
 }

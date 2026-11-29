@@ -1314,6 +1314,15 @@ resto del sistema nomina il canale. `404 E_ENTE_INCASSO_NON_TROVATO`.
 I **soli** conti con `uso = 'INCASSO'` del soggetto — quelli agganciabili a un
 canale. `soggetto_ruolo_id` obbligatorio.
 
+⭐ **Agganciabile = candidata della vista `anagrafiche.vw_conti_bancari_per_ruolo`**
+(fonte `RUOLO`): legame valido nel giorno operativo, non bloccato, conto attivo e
+**non ritirato**. Dal 2026-11-29 il repository legge la vista e non ne ricopia la
+regola: la copia a mano guardava solo validità e blocco, e proponeva un conto
+spento o ritirato che il DB poi rifiutava (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`,
+[brief-db-ritiro-conto-bancario](../../../dev/work-in-progress/brief-db-ritiro-conto-bancario.md)).
+Un canale **già** configurato su un conto che esce dall'elenco resta com'è: il
+drawer lo dice (`conto_fuori_elenco`) e non lo azzera.
+
 ```json
 { "data": { "count": 1, "nessun_conto_di_incasso": false, "results": [
     { "soggetto_ruolo_conto_bancario_id": 55, "soggetto_ruolo_id": 32, "predefinito": true,
@@ -1358,6 +1367,7 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | backend | il codice di stato chiesto non risolve a catalogo: `UPDATE` a zero righe su un oggetto che esiste |
 | `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | 500 | backend | la madre della conferma non ha risposto nessuna riga |
 | `E_SCOPE_EMITTENTE` | 403 | repository | `conti-incasso/` su un soggetto fuori perimetro |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora |
 | `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | cancello di perimetro | lista con `lista_codice` chiesta da un multi-emittente senza emittente scelto |
 | `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | 409 | matrici DB | il passaggio di stato non è ammesso da dove si è |
 | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` · `E_CONTABILE_DATI_OBBLIGATORI` · `E_CONTABILE_CENTRO_ENTE_INCOERENTE` | 400 | guard DB | la distinta non quadra, o i suoi dati non stanno insieme |
@@ -1397,7 +1407,7 @@ li solleva più nessuno.
 | `pagamenti.vw_rate_fuori_capienza` · `vw_eccedenze_da_sistemare` | le due liste che «rendono onesta» la forzatura e presentano il denaro di troppo — `security_invoker` |
 | `pagamenti.vendite_contabili_stati` · `vendite_contabili_righe_stati` | i due cataloghi di stato coi flag `is_final`, `is_postabile`, `richiede_abbinamento` |
 | `script.fn_check_azione_processo('registra_distinta')` | il cancello dei due gesti irreversibili |
-| `anagrafiche.soggetti_ruoli_conti_bancari` (`uso = 'INCASSO'`) | i conti agganciabili a un canale — **senza RLS**, perimetro nel repository |
+| `anagrafiche.vw_conti_bancari_per_ruolo` (fonte `RUOLO`, `uso = 'INCASSO'`) · `anagrafiche.soggetti_ruoli_conti_bancari` | i conti agganciabili a un canale: la vista dice quali legami sono candidati, la tabella porta i campi — **senza RLS**, perimetro nel repository |
 
 Firme lette dalla doc auto-generata in
 [dbzero/pagamenti](../../../dbzero/pagamenti/index.md); il modello e le

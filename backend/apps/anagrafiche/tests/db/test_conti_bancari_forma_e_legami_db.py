@@ -36,6 +36,18 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 6) test_la_lista_porta_i_campi_fermi — ogni legame porta `non_editable_fields`
    dal lucchetto vivo (conto, uso, possessore), la forma che il form legge
    con `campoFermo`
+7) test_conto_ritirato_non_prende_usi_nuovi (brief-db-ritiro-conto-bancario,
+   R-BE-1/3/4) — ritirato oggi dalla PATCH del conto: la lista lo dice
+   (`conto_ritirato`), il lookup IBAN non lo propone, un legame nuovo e'
+   `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` sul campo `conto_bancario_id`, il
+   legame che c'era si modifica ancora (D-RC-3)
+8) test_conto_riportato_in_uso — `obsoleto_dal = null` lo riporta: il lookup
+   lo ritrova e il legame nuovo nasce
+9) test_ritiro_programmato — una data futura non ritira oggi: lista, lookup e
+   legame nuovo come un conto in uso
+10) test_legame_di_ruolo_su_conto_ritirato — l'altro punto che traduce (il
+    traduttore del legame di RUOLO): `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` sul
+    campo `conto_bancario_id`
 """
 from __future__ import annotations
 
@@ -185,3 +197,75 @@ class ContiBancariFormaELegamiDbTests(unittest.TestCase):
             {"conto_bancario_id", "uso", "soggetto_id"} <= set(riga["non_editable_fields"]),
             riga["non_editable_fields"],
         )
+
+    # Scopo: un conto nuovo del registro con un legame GENERICO del soggetto.
+    def _conto_con_legame(self) -> tuple[int, int, str]:
+        iban = self._iban()
+        legame = self.svc.create_conto_soggetto(self.soggetto, {
+            "iban": iban, "bank_branch_id": self.filiale, "uso": "GENERICO",
+        })
+        return int(legame["conto_bancario_id"]), int(legame["id"]), iban
+
+    # Scopo: la riga della lista del soggetto per quel legame.
+    def _riga(self, legame_id: int) -> dict:
+        (riga,) = [r for r in self.svc.list_conti_soggetto(self.soggetto) if r["id"] == legame_id]
+        return riga
+
+    def _nel_lookup(self, conto: int, iban: str) -> bool:
+        return conto in [r["id"] for r in self.svc.search_conti_bancari(iban[:14])]
+
+    def test_conto_ritirato_non_prende_usi_nuovi(self) -> None:
+        conto, legame, iban = self._conto_con_legame()
+        oggi = oggi_aziendale()
+        riletto = self.svc.update_conto_bancario(conto, {"obsoleto_dal": oggi.isoformat()})
+        self.assertTrue(riletto["ritirato"])
+        self.assertEqual(riletto["obsoleto_dal"], oggi.isoformat())
+        riga = self._riga(legame)
+        self.assertTrue(riga["conto_ritirato"])
+        self.assertEqual(riga["conto_obsoleto_dal"], oggi.isoformat())
+        self.assertFalse(self._nel_lookup(conto, iban))
+        api = self._rifiuto(lambda: self.svc.create_conto_soggetto(self.soggetto, {
+            "conto_bancario_id": conto, "uso": "PAGAMENTO",
+        }))
+        self.assertEqual(api.code, "E_CATALOGO_OBSOLETO_NUOVA_ISTANZA")
+        self.assertIn("conto_bancario_id", api.fields or ())
+        # La storia passa: il legame che c'era si modifica (D-RC-3).
+        self.svc.update_conto_soggetto(self.soggetto, legame, {"verificato": True})
+        self.assertTrue(self._riga(legame)["verificato"])
+
+    def test_conto_riportato_in_uso(self) -> None:
+        conto, legame, iban = self._conto_con_legame()
+        self.svc.update_conto_bancario(conto, {"obsoleto_dal": oggi_aziendale().isoformat()})
+        riletto = self.svc.update_conto_bancario(conto, {"obsoleto_dal": None})
+        self.assertFalse(riletto["ritirato"])
+        self.assertIsNone(riletto["obsoleto_dal"])
+        self.assertTrue(self._nel_lookup(conto, iban))
+        nuovo = self.svc.create_conto_soggetto(self.soggetto, {
+            "conto_bancario_id": conto, "uso": "PAGAMENTO",
+        })
+        self.assertEqual(int(nuovo["conto_bancario_id"]), conto)
+
+    def test_ritiro_programmato(self) -> None:
+        conto, legame, iban = self._conto_con_legame()
+        domani = oggi_aziendale() + timedelta(days=1)
+        riletto = self.svc.update_conto_bancario(conto, {"obsoleto_dal": domani.isoformat()})
+        self.assertFalse(riletto["ritirato"])
+        riga = self._riga(legame)
+        self.assertFalse(riga["conto_ritirato"])
+        self.assertEqual(riga["conto_obsoleto_dal"], domani.isoformat())
+        self.assertTrue(self._nel_lookup(conto, iban))
+        self.svc.create_conto_soggetto(self.soggetto, {
+            "conto_bancario_id": conto, "uso": "PAGAMENTO",
+        })
+
+    def test_legame_di_ruolo_su_conto_ritirato(self) -> None:
+        conto, _legame, _iban = self._conto_con_legame()
+        self.svc.update_conto_bancario(conto, {"obsoleto_dal": oggi_aziendale().isoformat()})
+        with connection.cursor() as cur:
+            cur.execute("SELECT soggetto_ruolo_id FROM _cliente")
+            ruolo = int(cur.fetchone()[0])
+        api = self._rifiuto(lambda: self.svc.create_conto_ruolo(ruolo, {
+            "conto_bancario_id": conto, "uso": "PAGAMENTO",
+        }))
+        self.assertEqual(api.code, "E_CATALOGO_OBSOLETO_NUOVA_ISTANZA")
+        self.assertIn("conto_bancario_id", api.fields or ())

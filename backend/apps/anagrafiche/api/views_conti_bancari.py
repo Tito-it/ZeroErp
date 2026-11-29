@@ -18,7 +18,11 @@ from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.success_responses import success_response
 from apps.core.api.payload_validators import corpo_oggetto, parse_list_params, qp_int_optional
-from apps.anagrafiche.services.conti_bancari_service import ContiBancariService
+from apps.core.api.schema_da_contratto import data as campo_data, schema_da_contratto
+from apps.anagrafiche.services.conti_bancari_service import (
+    UPDATE_CONTO_KEYS,
+    ContiBancariService,
+)
 
 
 # =================================================================
@@ -50,6 +54,33 @@ class ContiBancariLookupView(DomainAPIView):
         svc = ContiBancariService()
         results = svc.search_conti_bancari(search, limit)
         return success_response({"results": results})
+
+
+# =================================================================
+# Il conto del registro: il ritiro (PATCH)
+# =================================================================
+
+class ContoBancarioDetailView(DomainAPIView):
+    """PATCH del conto del registro: il ritiro (`obsoleto_dal`)."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "conto_bancario")
+
+    @extend_schema(
+        request=schema_da_contratto(
+            "ContoBancarioUpdateReq", UPDATE_CONTO_KEYS,
+            tipi={"obsoleto_dal": (campo_data, True)},
+        ),
+        responses={200: inline_serializer(
+            name="ContoBancarioUpdateResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    # Scopo: Ritira il conto (data) o lo riporta in uso (`null`); il conto
+    #        riletto, con `ritirato` calcolato dal DB alla data operativa.
+    def patch(self, request: Request, conto_id: int) -> JsonResponse:
+        return success_response(
+            ContiBancariService().update_conto_bancario(conto_id, corpo_oggetto(request))
+        )
 
 
 # =================================================================

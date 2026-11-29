@@ -50,6 +50,15 @@ Indice test eseguiti:
 29) TestRegistroIban (giro T8a, D-T8a-8) — l'IBAN arriva al repository come
     e' stato scritto (la forma la da' il DB); il CHECK del formato si traduce
     sul campo `iban`, quello del BIC su `bic_swift`
+30) TestRitiroConto (brief-db-ritiro-conto-bancario, R-BE-1) — la PATCH del
+    conto del registro:
+    a) una data arriva al repository come `date`, e torna il conto riletto
+    b) `null` arriva come None: riporta il conto in uso
+    c) una chiave fuori contratto (IBAN, `attivo`) → 400, repository intatto
+    d) corpo vuoto → 400, repository intatto
+    e) una data illeggibile → 400 col campo `obsoleto_dal`
+    f) conto inesistente → 404 E_ANAG_CONTO_NOT_FOUND
+    g) conto cancellato fra la scrittura e la rilettura → 404, non un 500
 """
 
 from unittest import TestCase
@@ -660,3 +669,66 @@ class TestRegistroIban(TestCase):
             self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
             self.assertEqual(ctx.exception.context.get("field"), campo)
         mock_cb.return_value.create_conto_soggetto.assert_not_called()
+
+
+class TestRitiroConto(TestCase):
+    """Il ritiro del conto del registro: la PATCH di `obsoleto_dal`."""
+
+    def setUp(self):
+        p_cb = patch(_CB_REPO, autospec=True)
+        p_sog = patch(_SOG_REPO, autospec=True)
+        self.repo = p_cb.start().return_value
+        p_sog.start()
+        self.addCleanup(patch.stopall)
+        from apps.anagrafiche.services.conti_bancari_service import ContiBancariService
+        self.svc = ContiBancariService()
+
+    def test_data_arriva_come_date_e_torna_il_conto(self):
+        from datetime import date
+        self.repo.update_conto_bancario.return_value = True
+        self.repo.get_conto_bancario.return_value = {"id": 10, "ritirato": True}
+        conto = self.svc.update_conto_bancario(10, {"obsoleto_dal": "2026-11-29"})
+        self.repo.update_conto_bancario.assert_called_once_with(
+            10, {"obsoleto_dal": date(2026, 11, 29)},
+        )
+        self.assertEqual(conto, {"id": 10, "ritirato": True})
+
+    def test_null_riporta_in_uso(self):
+        self.repo.update_conto_bancario.return_value = True
+        self.repo.get_conto_bancario.return_value = {"id": 10, "ritirato": False}
+        self.svc.update_conto_bancario(10, {"obsoleto_dal": None})
+        self.repo.update_conto_bancario.assert_called_once_with(10, {"obsoleto_dal": None})
+
+    def test_chiave_fuori_contratto(self):
+        for corpo in ({"iban": _FAKE_IBAN}, {"attivo": False, "obsoleto_dal": None}):
+            with self.subTest(corpo=corpo), self.assertRaises(ServiceError) as ctx:
+                self.svc.update_conto_bancario(10, corpo)
+            self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        self.repo.update_conto_bancario.assert_not_called()
+
+    def test_corpo_vuoto(self):
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.update_conto_bancario(10, {})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        self.repo.update_conto_bancario.assert_not_called()
+
+    def test_data_illeggibile(self):
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.update_conto_bancario(10, {"obsoleto_dal": "29/11/2026"})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        self.assertEqual((ctx.exception.context or {}).get("field"), "obsoleto_dal")
+        self.repo.update_conto_bancario.assert_not_called()
+
+    def test_conto_inesistente(self):
+        self.repo.update_conto_bancario.return_value = False
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.update_conto_bancario(999, {"obsoleto_dal": None})
+        self.assertEqual(ctx.exception.code, "E_ANAG_CONTO_NOT_FOUND")
+        self.repo.get_conto_bancario.assert_not_called()
+
+    def test_conto_sparito_alla_rilettura(self):
+        self.repo.update_conto_bancario.return_value = True
+        self.repo.get_conto_bancario.return_value = None
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.update_conto_bancario(10, {"obsoleto_dal": None})
+        self.assertEqual(ctx.exception.code, "E_ANAG_CONTO_NOT_FOUND")

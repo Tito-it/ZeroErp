@@ -9,6 +9,7 @@
 //    (`uso`), e `registroFermo` spegne quelli del registro degli IBAN (IBAN,
 //    BIC, filiale, intestatario), che il PATCH del legame non porta.
 
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useServerAutocomplete } from '../../core/composables/useServerAutocomplete'
 import { lookupContiBancari, lookupBankBranches } from '../api/anagrafiche'
@@ -36,6 +37,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['iban-select', 'iban-clear', 'branch-select'])
+
+// L'IBAN e' il campo che nel form rappresenta il conto: il DB rifiuta un
+// legame nuovo su un conto ritirato sul campo `conto_bancario_id`
+// (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, brief-db-ritiro-conto-bancario), che
+// qui non ha un input suo. Senza, il rifiuto non accendeva niente.
+const ibanErrato = computed(() =>
+  props.errors.includes('iban') || props.errors.includes('conto_bancario_id'))
 
 // Autocomplete IBAN — cerca nel registro conti_bancari
 const ibanAc = useServerAutocomplete(
@@ -157,7 +165,7 @@ function ibanOptionLabel(item) {
           :option-label="ibanOptionLabel"
           :placeholder="t('anagrafiche.conti_bancari.iban')"
           :disabled="disabled || registroFermo"
-          :invalid="errors.includes('iban')"
+          :invalid="ibanErrato"
           :min-length="4"
           fluid
           @complete="ibanAc.onSearch"

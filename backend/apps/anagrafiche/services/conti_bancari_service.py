@@ -15,6 +15,7 @@ from typing import Any
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.anagrafiche.db.conti_bancari_repository import (
+    CONTO_UPDATE_COLS,
     LEGAME_RUOLO_UPDATE_COLS,
     LEGAME_SOGGETTO_UPDATE_COLS,
     ContiBancariRepository,
@@ -48,6 +49,11 @@ from apps.core.services.payload_helpers import (
 _UPDATE_LEGAME_SOGGETTO_KEYS: frozenset[str] = LEGAME_SOGGETTO_UPDATE_COLS
 _UPDATE_LEGAME_RUOLO_KEYS: frozenset[str] = LEGAME_RUOLO_UPDATE_COLS
 _MESSAGE_LEGAME = "Payload conto bancario non valido."
+
+# Il contratto della PATCH del CONTO (il registro, non il legame): il solo
+# ritiro (brief-db-ritiro-conto-bancario, R-BE-1, D-RC-4). Pubblicato: lo
+# legge anche lo schema OpenAPI della view.
+UPDATE_CONTO_KEYS: frozenset[str] = CONTO_UPDATE_COLS
 
 # Validator stateless del dominio (solo il codice errore): condivisibile.
 _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
@@ -279,6 +285,43 @@ class ContiBancariService:
         if len(search) < 2:
             return []
         return self._repo.search_bank_branches(search, limit)
+
+    # =================================================================
+    # Il conto del registro: il ritiro
+    # =================================================================
+
+    # Scopo: Ritira il conto (o lo riporta in uso) scrivendo `obsoleto_dal`;
+    #        restituisce il conto riletto, col `ritirato` di oggi calcolato
+    #        dal DB.
+    # ⭐ Il conto e' UNO per IBAN, condiviso fra tutti i soggetti che lo
+    #    usano: il ritiro vale per tutti (guida gestione-conti-bancari §«Il
+    #    conto chiuso si ritira»). Una data futura e' un ritiro programmato;
+    #    `null` lo toglie (D-RC-4: la riapertura e' lo stesso gesto).
+    # ⚠️ Il DB non ha un rifiuto proprio del ritiro: legami, mandati e canali
+    #    che esistono restano (D-RC-3). Il traduttore c'e' per cio' che un
+    #    UPDATE del registro puo' ancora incontrare (FK, CHECK, trigger).
+    def update_conto_bancario(
+        self, conto_id: int, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        campi = _V.campi_per_presenza(
+            payload,
+            altri={"obsoleto_dal": _V.optional_date},
+            ammesse=UPDATE_CONTO_KEYS,
+            message="Del conto si modifica solo la data di ritiro (obsoleto_dal).",
+        )
+        with _db_errors_conto("ritira"):
+            aggiornato = self._repo.update_conto_bancario(conto_id, campi)
+        ErrorManager.require(
+            aggiornato, code=E_ANAG_CONTO_NOT_FOUND, message=_MSG_CONTO_FK,
+        )
+        # Il conto si rilegge in un'altra istruzione: se nel frattempo e' stato
+        # cancellato e' un 404, non un `assert` (spento con `-O`, e un 500).
+        conto = self._repo.get_conto_bancario(conto_id)
+        ErrorManager.require(
+            conto is not None, code=E_ANAG_CONTO_NOT_FOUND, message=_MSG_CONTO_FK,
+        )
+        assert conto is not None  # solo per il type checker: require ha gia' sollevato
+        return conto
 
     # =================================================================
     # Conti bancari soggetto
