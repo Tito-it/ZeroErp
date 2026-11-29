@@ -296,6 +296,14 @@ diversi, e confonderli è il difetto più facile da non vedere:
 | `p_context ->> 'campo'` | il **frontend** (quale campo accendere) | il nome della colonna, mai il valore |
 | `p_context -> 'bersaglio'` | il **frontend** (dove portare l'operatore) | ⭐ **dal 2026-08-23** — array di `{tipo, id}`, **sempre**, anche con un elemento solo |
 | `VARIADIC p_valori` | **l'operatore** (la frase che legge) | ⛔ mai un nome di parametro o di colonna: la cosa che una persona riconosce |
+| `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro inoltra il suo `p_tx_id` |
+
+⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
+`fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
+argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet
+dal `20261128-34`. Le funzioni vive che passano ancora un `tx_id` di riga si correggono **per famiglia**,
+quando un cantiere le riapre: un changeSet che ricrea una di loro la corregge, altrimenti il cancello lo
+ferma.
 
 `fn_log_and_raise_error` registra **e solleva**: dopo il `PERFORM` non segue nessun `RAISE`, che
 sarebbe codice irraggiungibile e una seconda frase per lo stesso errore.

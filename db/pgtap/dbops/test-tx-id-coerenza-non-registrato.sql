@@ -243,9 +243,16 @@ SELECT is(
 -- presidiarlo e' guardare il corpo vivo della funzione: l'uscita anticipata
 -- deve precedere la lettura di config.parameters. E' questo il test che
 -- diventerebbe rosso se qualcuno rimettesse i blocchi in fondo.
+-- ⚠️ Il testo cercato e' quello dell'uscita viva: dal 20261128-33 l'uscita
+-- distingue l'UPDATE (un valore uguale al vecchio non e' «fornito»). Si chiede
+-- anche che il testo ci sia: uno strpos che non trova niente vale 0, e 0 < n e'
+-- vero, cioe' il test passerebbe a vuoto.
 SELECT ok(
   strpos(pg_get_functiondef('dbops.trgfn_tx_id_managed()'::regprocedure),
-         'IF NEW.tx_id IS NOT NULL THEN')
+         'NEW.tx_id IS DISTINCT FROM OLD.tx_id') > 0
+  AND
+  strpos(pg_get_functiondef('dbops.trgfn_tx_id_managed()'::regprocedure),
+         'NEW.tx_id IS DISTINCT FROM OLD.tx_id')
   <
   strpos(pg_get_functiondef('dbops.trgfn_tx_id_managed()'::regprocedure),
          'FROM config.parameters'),

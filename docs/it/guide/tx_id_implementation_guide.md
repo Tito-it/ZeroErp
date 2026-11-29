@@ -1,6 +1,6 @@
 # Guida — Gestione del Transaction ID (`tx_id`)
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -35,6 +35,8 @@ Questa guida descrive il sistema di identificazione transazionale (`tx_id`) di Z
 come viene generato, propagato, validato e automatizzato su tutte le tabelle del sistema.
 
 In un sistema ERP che opera su decine di tabelle, schemi e processi concorrenti, poter correlare tutte le operazioni di una singola transazione e fondamentale per tracciabilita, debugging e audit.
+
+⭐ **Il `tx_id` di una riga e la transazione della sua ultima scrittura**, come `data_update` e `user_update`. Tutte le righe scritte nella stessa transazione, inserite o modificate, su qualunque tabella, portano lo stesso `tx_id`. Una riga nata in una transazione e modificata in un'altra porta l'id della seconda; le versioni precedenti, con i loro `tx_id`, stanno nello [storico](/guide/storicizzazione-tabelle).
 
 Il `tx_id` e un UUID (formato UUIDv7, ordinabile cronologicamente) che identifica una transazione applicativa. Ogni riga inserita o aggiornata in una tabella che contiene la colonna `tx_id` riceve automaticamente questo identificativo tramite un trigger. Il valore e condiviso tra tutte le operazioni della stessa sessione, permettendo di ricostruire l'intera catena di modifiche con una singola query.
 
@@ -196,27 +198,40 @@ Da un punto di vista tecnico:
 
 **Flusso di esecuzione completo:**
 
-### Fase 0 — Uscita anticipata quando il tx_id e gia fornito
+### Fase 0 — Uscita anticipata quando il tx_id e scritto dal chiamante
 
 Prima di ogni altra cosa, il trigger normalizza un eventuale `tx_id` "stringa
-vuota" a `NULL` e poi, **se `NEW.tx_id` risulta gia valorizzato, ritorna
-subito** (`RETURN NEW`) senza eseguire nulla di quanto segue.
+vuota" a `NULL` e poi, **se il `tx_id` l'ha scritto il chiamante, ritorna
+subito** (`RETURN NEW`) senza eseguire nulla di quanto segue. Il `tx_id` e
+scritto dal chiamante quando:
 
-E l'unica fase che quasi sempre decide l'esito quando il client pre-imposta il
-tx_id. Il perche e semplice: tutte le fasi 1-4 servono solo a **calcolare un
-valore da assegnare quando manca** — quel valore finisce nella `COALESCE`
-finale, raggiunta unicamente se `NEW.tx_id IS NULL`. Se il valore c'e gia, quel
-lavoro non cambierebbe il risultato.
+* all'`INSERT`, `NEW.tx_id` e valorizzato;
+* all'`UPDATE`, `NEW.tx_id` e **diverso** da quello che la riga aveva.
 
-Due conseguenze pratiche:
+Un `UPDATE` che non tocca `tx_id` porta in `NEW` il valore vecchio, cioe la
+transazione della scrittura precedente: non esce, attraversa le fasi 1-5 come
+un `INSERT` senza `tx_id`, e riceve l'id della transazione in corso. Un `UPDATE`
+che riscrive apposta lo **stesso** valore non si distingue da uno che non lo
+scrive, e riceve anch'esso l'id della transazione in corso. Un `UPDATE` che
+scrive `tx_id = NULL` fa lo stesso.
 
-* Il trigger e installato su tutte le tabelle con la colonna `tx_id`: ogni
-  scrittura che porta gia il proprio tx_id smette di leggere `config.parameters` e
-  di attraversare i rami che chiamano `script.*`.
-* Il canale di log (`fn_log_error_only` via `dblink`, che fornisce **sempre** il
-  proprio tx_id) non richiede permessi su `config`/`script`: senza l'uscita
-  anticipata quelle chiamate fallirebbero con «permesso negato per lo schema
-  script», e l'errore non verrebbe persistito in `dbops.error_log`.
+Tutte le fasi 1-4 servono solo a **calcolare un valore da assegnare**: se il
+chiamante l'ha gia scritto, quel lavoro non cambierebbe il risultato. Due
+conseguenze pratiche:
+
+* ogni scrittura che porta il proprio tx_id non legge `config.parameters` e non
+  attraversa i rami che chiamano `script.*`;
+* il canale di log (`fn_log_error_only` via `dblink`) scrive soltanto `INSERT` col
+  proprio tx_id, quindi resta su questa uscita e non chiede permessi su
+  `config`/`script`. Senza l'uscita quelle chiamate fallirebbero con «permesso
+  negato per lo schema script», e l'errore non verrebbe persistito in
+  `dbops.error_log`. Il ruolo del canale non ha `UPDATE` sulle tabelle tracciate.
+
+**Il costo.** Un `UPDATE` che non cambia `tx_id` paga le fasi 1-4: la lettura
+di `config.parameters` e, senza bypass, quella del registro. Il trigger gira coi
+privilegi di chi scrive (non e `SECURITY DEFINER`), quindi ogni ruolo che
+aggiorna una tabella tracciata deve poter leggere `config.parameters` e
+`dbops.transaction_ids`, ed eseguire `dbops.fn_get_or_create_session_tx_id`.
 
 > **Nota sull'ordine.** La normalizzazione deve precedere l'uscita: invertirle
 > lascerebbe passare un tx_id "stringa vuota". Per una colonna `UUID` quel caso
@@ -224,7 +239,7 @@ Due conseguenze pratiche:
 
 ### Fase 1 — Verifica bypass globale
 
-Le fasi 1-5 si eseguono **solo se `NEW.tx_id` era NULL** (altrimenti la Fase 0 e
+Le fasi 1-5 si eseguono **solo se il chiamante non ha scritto il `tx_id`** (altrimenti la Fase 0 e
 gia uscita).
 
 Legge il parametro `tx_id_bypass_enabled` da `config.parameters`.
@@ -266,8 +281,9 @@ Legge `current_setting('dbops.tx_id', true)` per ottenere un eventuale tx_id gia
 
 ### Fase 5 — Assegnazione a `NEW.tx_id`
 
-Si arriva qui solo con `NEW.tx_id` NULL (il caso "gia valorizzato" e uscito alla
-Fase 0). L'assegnazione e:
+Si arriva qui con `NEW.tx_id` NULL, oppure con il valore vecchio di un `UPDATE`
+che non l'ha cambiato: il `tx_id` scritto dal chiamante e uscito alla Fase 0.
+L'assegnazione e:
 
 `NEW.tx_id = COALESCE(v_new_tx_id, uuidv7())`
 
@@ -415,9 +431,11 @@ Se il backend non imposta il tx_id, il trigger lo genera automaticamente alla pr
 
 6. **Bypass configurabile**: il bypass disabilita generazione e validazione. Attivabile globalmente (`config.parameters.tx_id_bypass_enabled`) o per sessione (`myapp.bypass_tx_id_check`). In bypass, il tx_id e `uuid_nil()` se non gia impostato.
 
-7. **Rispetto del valore esplicito**: se il client imposta `NEW.tx_id` prima del trigger, il valore viene mantenuto. Questo permette import e migrazioni con tx_id predefiniti.
+7. **Rispetto del valore esplicito**: un `tx_id` scritto dal client si tiene: all'`INSERT` quando e valorizzato, all'`UPDATE` quando e diverso da quello che la riga aveva. Questo permette import e migrazioni con tx_id predefiniti.
 
-8. **Provisioning automatico**: il trigger viene creato automaticamente da `fn_run_automations_tx_id` su tutte le tabelle con colonna `tx_id uuid`, secondo le regole in `automation_rules_tbl`.
+8. **Ultima scrittura**: un `UPDATE` che non cambia `tx_id` riceve l'id della transazione in corso. Una migrazione gira senza canale di log, quindi le righe che modifica ricevono la sentinella `uuid_nil()`: e la verita, perche l'ultima scrittura e di una transazione non tracciata.
+
+9. **Provisioning automatico**: il trigger viene creato automaticamente da `fn_run_automations_tx_id` su tutte le tabelle con colonna `tx_id uuid`, secondo le regole in `automation_rules_tbl`.
 
 ---
 
@@ -429,7 +447,7 @@ Se il backend non imposta il tx_id, il trigger lo genera automaticamente alla pr
 * **Usare `session_info` JSONB** nella generazione per tracciare il contesto (utente, IP, processo)
 * **Monitorare i WARNING** da `fn_get_or_create_session_tx_id` — indicano problemi di configurazione dblink
 * **Eseguire `proc_automations_tx_id_job` regolarmente** per garantire che nuove tabelle abbiano il trigger
-* **Usare il tx_id per il debugging** — query come `SELECT * FROM ... WHERE tx_id = '<uuid>'` across multiple tabelle ricostruiscono l'intera transazione
+* **Usare il tx_id per il debugging** — query come `SELECT * FROM ... WHERE tx_id = '<uuid>'` su piu tabelle trovano le righe la cui **ultima** scrittura e di quella transazione. Le righe che la transazione ha scritto e che sono cambiate dopo si trovano nello storico, che tiene il `tx_id` di ogni versione
 
 ---
 
@@ -440,7 +458,7 @@ Se il backend non imposta il tx_id, il trigger lo genera automaticamente alla pr
 ```mermaid
 flowchart TD
     A[INSERT/UPDATE su tabella con tx_id] --> B[trgfn_tx_id_managed]
-    B --> C{NEW.tx_id gia impostato?}
+    B --> C{tx_id scritto dal chiamante? INSERT valorizzato, UPDATE diverso dal vecchio}
     C -->|Si| Z[Mantieni valore esplicito]
     C -->|No| D{Bypass attivo?}
     D -->|Si| E{GUC dbops.tx_id presente?}
