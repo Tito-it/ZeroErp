@@ -1,8 +1,8 @@
 # Brief DB — lo schema `storico` scrivibile dall'app
 
-> **⏭️ Chi riparte — aggiornato al 2026-11-27**
+> **⏭️ Chi riparte — aggiornato al 2026-11-29**
 >
-> **Riparte: Tid, con R-1 … R-4 della revisione critica (§5.8), poi il via del giro 1 (§5.1).** Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: Tid, con push e PR del giro 1 (committato il 2026-11-29); poi il BE/FE, con le richieste del §5.7, che il giro 2 aspetta.** Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -14,13 +14,18 @@
 > | 3 | team DB | ✅ il censimento delle tabelle storicizzate, letto sulla struttura (2026-11-27) | §6 | 1 |
 > | 4 | Tid | ✅ D-S-10, D-S-11 **b**, D-S-12, D-S-13 e la rilettura delle classi (2026-11-27) | §6 | 3 |
 > | 5 | team DB | ✅ il piano dei giri, con «Garanzie ritirate» e le richieste al BE/FE (2026-11-27) | §5 | 4 |
-> | 5b | Tid | R-1 … R-4 della revisione critica (R-5 … R-9 si chiudono nei loro giri) | §5.8 | 5 |
-> | 6 | Tid | il via del giro 1 | §5.1 | 5b |
-> | 7 | team DB | giri 1-5, ciascuno col suo via | §5 | 6 |
+> | 5b | Tid | ✅ R-1, R-2 **b**, R-3, R-4 (2026-11-29) | §5.8 | 5 |
+> | 6 | Tid | ✅ il via del giro 1 (2026-11-29) | §5.1 | 5b |
+> | 6b | team DB | ✅ giro 1 scritto e provato sullo scratch (2026-11-29) | §5.1.1 | 6 |
+> | 6c | Tid | ✅ apply del giro 1, pgTAP col runner verdi, doc rigenerata (2026-11-29) | §5.1.1 | 6b |
+> | 6d | Tid | ✅ commit del giro 1 (2026-11-29); push e PR | §5.1.1 | 6c |
+> | 6e | team DB | ✅ le richieste al BE/FE scritte, pronte per `/arrivi-db` (2026-11-29) | §5.7 | 6c |
+> | 6f | team BE/FE | le richieste del §5.7; la prima (via il campo `storicizza` dai modelli) **prima** del giro 2 | §5.7 | 6d |
+> | 7 | Tid | il via del giro 2 (il registro decide, via `storicizza`) | §5.2 | 6f |
+> | 8 | team DB | giri 2-5, ciascuno col suo via | §5 | 7 |
 >
-> Decisioni aperte di Tid: R-1 … R-4 (§5.8), poi il via del giro 1, e al via le due conseguenze del §5.1: il valore di `storicizza` sulla
-> riga non si legge più; il ripiego del trigger di audit passa da `CURRENT_USER` a `session_user` (D-S-7). Da
-> committare: questo file e la riga del cantiere in `.codex/PROJECT_CONTEXT.md`.
+> Decisioni aperte di Tid: il via del giro 2, dopo l'esito del BE; R-7, il `tx_id` delle versioni, resta facoltativo. Da
+> committare: niente, il giro 1 è nel commit locale del 2026-11-29 (da pushare).
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -223,7 +228,11 @@ Scritto il 2026-11-27, dopo D-S-1 … D-S-13 e la rilettura delle classi (§6). 
 changeSet si prendono con `scripts/prossimo_changeset.py` al momento di scriverli. L'ordine va dal motore alle
 tabelle: prima il trigger e i privilegi, poi le classi.
 
-### 5.1 Giro 1 — il trigger scrive come proprietario, l'app legge soltanto (D-S-3, D-S-4, D-S-6 … D-S-9)
+### 5.1 Giro 1 — il trigger scrive come proprietario, l'app legge soltanto (D-S-6 … D-S-9, R-4)
+
+> ⚠️ Rivisto il 2026-11-29 con R-3 (§5.8): il giro 1 **non cambia la classe di nessuna tabella**. Il reset del flag e
+> la lettura di `storicizza` passano al giro 2, insieme al ritiro della colonna; D-S-3 e D-S-4 si costruiscono lì.
+> Entra R-4.
 
 * Una revisione di `script.trgfn_storico_generic` (il corpo dalla doc auto-generata, o da `pg_get_functiondef` se un
   changeSet è più recente):
@@ -233,24 +242,107 @@ tabelle: prima il trigger e i privilegi, poi le classi.
     `ruolo_sessione` scrive `session_user` (D-S-7); il building block dell'operatore lo usano anche il trigger di
     audit delle madri e i default delle colonne; colonne e default cambiano su tutte le shadow:
     `dbops.fn_ensure_storico_table` per quelle che nasceranno, un changeSet per quelle che esistono;
-  * il reset del flag dopo l'UPDATE si toglie (D-S-3);
-  * il valore di `storicizza` sulla riga non si legge più: la colonna resta il **marcatore della classe** (D-S-2),
-    e un'eccezione passa solo dal trigger sospeso dal proprietario (D-S-4). Conseguenza da confermare al via del
-    giro.
+  * ⚠️ spostati al giro 2 (R-3, 2026-11-29): il reset del flag (D-S-3) e la lettura di `storicizza` (D-S-4). Nel
+    giro 1 il trigger li conserva come sono.
 * I privilegi (D-S-6, D-S-8): `storico` diventa uno schema in sola lettura per l'app nel loop dei grant
   (`20260205-41`, il `REVOKE` sta lì, §11.8) e in `scripts/sql/provision_zeroerp.sql`, cambiati insieme; si
   ritirano `dbops.fn_grant_storico_shadows` e il suo `runAlways` del 90_end (`20260902-10`).
+* R-4 (Tid, 2026-11-29): `dbops.fn_storico_arma_scope` non crea più `rls_sto_<tab>_trg_ins` e `_trg_upd`, e le due
+  policy si tolgono dalle shadow esistenti. Resta la `FOR SELECT` dello scope. La funzione oggi «non disarma mai»:
+  il giro dice se il ritiro sta in lei (convergenza) o in un changeSet una tantum.
 * `dbops.fn_admin_merge_comune` e `fn_admin_merge_stradario` scrivono i due registri delle fusioni
   (`storico.comune_trasformazioni`, `storico.stradario_trasformazioni`, che non sono shadow): sono strumenti DBA e
   girano come proprietario; il giro verifica che nessun percorso dell'app li chiami.
 * pgTAP: l'app non scrive nessuna shadow (postura), l'UPDATE della madre fatto dall'app lascia la versione con
-  `user_insert` = l'operatore della GUC e `ruolo_sessione = zeroerp_app`, un UPDATE che porta `storicizza = false` lascia comunque la versione, il trigger
-  sospeso dal proprietario non la lascia.
+  `user_insert` = l'operatore della GUC e `ruolo_sessione = zeroerp_app`, senza GUC l'utente di connessione, le
+  shadow protette senza policy di scrittura. ⚠️ «un UPDATE con `storicizza = false` lascia comunque la versione»
+  passa al giro 2 (R-3).
 * Doc: la nota `_tabelle-storico` (D-S-9), la guida `storicizzazione-tabelle` (§«La colonna `storicizza`»,
   §«Di chi è»), `gestione-degli-indirizzi` (righe 495 e 776), `provisioning-db-roles` (§«Scope congelato delle
   shadow»).
 
-### 5.2 Giro 2 — la classe N: la colonna si toglie (D-S-1, D-S-2, T-1)
+#### 5.1.1 Giro 1 — scritto e applicato il 2026-11-29
+
+Via di Tid il 2026-11-29 («puoi iniziare, prendi il primo numero disponibile»): range `20261128-39 … -51`, occupato
+subito per intero. Scritto, provato sullo scratch (`prova_changeset.py`, estratto intero e catalogo identico dopo il
+ROLLBACK), **non applicato, non committato**.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/script/-39` | nasce `script.fn_nome_utente_di_sessione()`: il nome di chi lavora, GUC `app.jwt_user` (con `btrim`), altrimenti `session_user` |
+| `20_code/script/-40` | `trgfn_audit_data_user_generic` dal BB: ⚠️ il ripiego delle madri passa da `CURRENT_USER` a `session_user` (confermato al via) |
+| `20_code/dbops/-41` | `fn_storico_arma_scope`: sola lettura per l'app (revoca INSERT, UPDATE, DELETE), `ruolo_sessione` (nasce senza default, poi `SET DEFAULT session_user`: le versioni vecchie restano NULL), `user_insert` col default del BB, i COMMENT; via le policy `_trg_ins`/`_trg_upd` (R-4: il ritiro sta **nella primitiva**, così converge anche sulle shadow di domani) |
+| `20_code/script/-42` | prima `fn_storico_arma_scope_tutte()` (le shadow esistenti hanno `ruolo_sessione` prima che il trigger la scriva, nella stessa transazione), poi il trigger `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, guard sul proprietario della madre, `user_insert` dal BB, `ruolo_sessione = session_user`; `REVOKE EXECUTE … FROM PUBLIC` |
+| `20_code/dbops/-43` | `fn_ensure_storico_table`: `user_insert` nasce senza default, la forma la dà la primitiva (una sede sola) |
+| `20_code/dbops/-44` | `DROP` di `dbops.fn_grant_storico_shadows`; tolto il suo runAlways `90_end/20260902-10` (la preCondition HALT pretendeva la funzione) |
+| `-45 … -50` | le altre sei copie della regola dell'operatore, ritirate nel BB (regola del 2): `anagrafiche.trgfn_emittenti_fiscali_regime_conferma` (COMMENT riscritto al presente), `dbops.trgfn_coda_archiviazione`, `pagamenti.fn_conferma_sistemazione`, `pagamenti.fn_get_or_create_vendite_contabile` (testate ri-ancorate `%TYPE`), `vendite.trgfn_fatturazione_lotti_esiti_uscita`, `script.trgfn_seed_primo_impianto` |
+| `90_end/-51` | il forward: `REVOKE INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA storico` e `REVOKE EXECUTE` del trigger da PUBLIC e app |
+| loop `ci_apply/20260205-41` | `v_schemi_senza_delete` → `v_schemi_sola_lettura_app` (anche i privilegi di default dello schema), il trigger in `v_fn_riservate` |
+| `provision_zeroerp.sql` | la terza sede: `storico` in sola lettura con i privilegi di default, il trigger fra le funzioni riservate; `provision_storico_scope.sql` non nomina più la funzione ritirata |
+
+**Tre cose emerse scrivendo, fuori dal piano:**
+
+* **Le copie della regola dell'operatore erano sette, non due** (D-S-7 conosceva audit e storico). Regola del 2: si
+  ritirano tutte nello stesso giro (`-45 … -50`). In `fn_get_or_create_vendite_contabile` la copia era dichiarata
+  («la STESSA espressione» del trigger di audit, per la chiave di riuso della contabile manuale): ora non possono più
+  divergere.
+* **L'app ha `CREATE` sullo schema `django`** (catalogo di dbdev, 2026-11-29), e una tabella temporanea la crea
+  ovunque. Con un trigger DEFINER, una tabella sua col trigger montato avrebbe scritto nello storico come proprietario.
+  Due difese: l'`EXECUTE` revocato (senza, `CREATE TRIGGER` è rifiutato: pgTAP 20 del test nuovo) e il guard in testa
+  (`script.fn_is_proprietario_tabella(TG_RELID)`, letto dentro la DEFINER), con `E_SCRIPT_CHIAMATA_NON_VALIDA`.
+* **`FORCE ROW LEVEL SECURITY` su una shadow fermerebbe il trigger**, che non ha più policy di scrittura. Nessuna
+  shadow ce l'ha (dbdev, 2026-11-29); il test nuovo lo pretende (9), la guida lo scrive. Lo usava solo il pgTAP dello
+  scope congelato, che ora fa scrivere il trigger fuori dal FORCE.
+
+**pgTAP.** Nuovo `storico/test-storico-scritto-dal-proprietario-v1` (21: postura, colonne, comportamento come app).
+Riscritti `storico/test-storico-scope-congelato-v1` (3, 7, 8, 20-22), `script/test-trgfn-audit-data-user-generic-jwt-v1`
+(ripiego `session_user`, più il caso di soli spazi), `vendite/test-esigibilita-iva-per-cassa-v1` (28). Con l'estratto,
+da owner sullo scratch: lo scope 23/23, l'audit 11/11, l'esigibilità 34/34, il nuovo 18/21 (12, 13 e 20 sono le
+asserzioni **come app**: da owner rosse per costruzione, il verdetto è del runner dopo l'apply). Nessuna regressione su
+19 pgTAP vicini (i rossi preesistenti dei registri append-only e del seed di installazione sono uguali senza e con).
+Guardrail di CI verdi.
+
+**Doc.** La nota `_tabelle-storico` (D-S-9, e `tx_id`: ⚠️ la diceva «chiave di correlazione», ma il trigger non la
+scrive, R-7), la guida `storicizzazione-tabelle` (§«Chi scrive lo storico», nuova), `audit-e-tracciabilita` e
+`contratto-guc-app` (il ripiego), `provisioning-db-roles`, `linee-guida-sql` §11.8, le pagine `manual/` di
+`trgfn_storico_generic` (riscritta: era nel formato vecchio e diceva `AFTER`), `fn_storico_arma_scope`,
+`fn_storico_arma_scope_tutte`, la nuova `fn_nome_utente_di_sessione`; tolta quella di `fn_grant_storico_shadows`. La
+guida degli indirizzi (righe 495 e 776, `storicizza = false`) resta al giro 2, dove il comportamento cambia.
+
+**Guide verificate del giro** (`guide_coinvolte.py --oggetti` sui dodici oggetti cambiati, 2026-11-29):
+`storicizzazione-tabelle`, `audit-e-tracciabilita`, `contratto-guc-app` e la nota `_tabelle-storico` **guida
+indietro**, aggiornate in questo giro; `automazione-db`, `generazione-cliente`, `gestione-dei-pagamenti`,
+`emittenti-fiscali`, `Messaggi-di-Errore-e-Generazione-Log` **coerenti** (nominano i trigger, non il ripiego né i
+privilegi); `gestione-degli-indirizzi` resta al giro 2. Nomi senza guida: `dbops.trgfn_coda_archiviazione` e
+`vendite.trgfn_fatturazione_lotti_esiti_uscita`, dettagli interni dei loro domini; `fn_grant_storico_shadows` è
+ritirata.
+
+~~**Resta a Tid:** l'apply (dbdev, poi `db-ci-apply` per il loop), i pgTAP col runner, la rigenerazione della doc
+auto-generata, il commit. Dopo l'apply, le richieste del §5.7.~~
+
+✅ **Applicato il 2026-11-29 (Tid):** migrazione applicata, pgTAP col runner verdi (compresi i test 12, 13 e 20 del
+test nuovo, che da owner erano rossi per costruzione), doc auto-generata rigenerata (c'è
+`script/funzioni/fn_nome_utente_di_sessione.md`, non c'è più `dbops/funzioni/fn_grant_storico_shadows.md`, il
+trigger risulta `SECURITY DEFINER`). Committato il 2026-11-29 (164 file); il pre-commit, lanciato a mano, è verde
+tranne `check-i18n-keys`, rosso per una chiave d'intestazione d'altri (`amministrazione.emittenti_fiscali.col_obsoleto_dal`,
+in `ui/lista_colonna.csv`), già rossa sull'albero prima del giro.
+
+### 5.2 Giro 2 — il registro decide, la colonna si toglie (D-S-1 … D-S-4, R-1 … R-3, T-1)
+
+> ⚠️ Rivisto il 2026-11-29 (R-1 … R-3, §5.8). Il giro fa insieme, perché separate aprono una finestra:
+>
+> * `config.storico_set_storicizza` diventa il seed dichiarato delle tabelle storicizzate, con la classe C/E per
+>   riga: entrano le C che oggi hanno DEFAULT `false`, le N non ci sono; si ritira la sync che lo riempie dal default;
+> * `fn_run_automations_storico_provision` e `fn_run_automations_storico` leggono il registro, non la colonna né la
+>   shadow; il montaggio converge nei due sensi (smonta il trigger dalle non registrate);
+> * il trigger non legge più `storicizza` e non fa più il reset (D-S-3, D-S-4); un'eccezione passa solo dal trigger
+>   sospeso dal proprietario;
+> * `storicizza` si toglie da **tutte** le madri (R-2 **b**), con i 29 CSV di `80_data` che la portano (2026-11-29),
+>   le funzioni vive che la nominano (`prosrc`) e le viste; **dopo** che il BE ha tolto il campo dai modelli (§5.7);
+> * le E restano trattate come C fino al giro 3.
+>
+> Il punto qui sotto sulle N è superato nella forma (non è la colonna a uscire per prima, è la tabella a uscire dal
+> registro); resta vero che le shadow restano.
 
 * Le tabelle N del §6 perdono `storicizza`, il trigger e la riga del registro. Le shadow **restano** con le versioni
   già scritte («lo storico sopravvive alla fonte»). ⚠️ Il trigger è generato dall'automazione: il giro verifica come
@@ -291,22 +383,33 @@ dinamico non si vede, e il giro lo rilegge).
 
 | Garanzia che si ritira | Lettori lato DB | Esito |
 | --- | --- | --- |
-| «chi scrive la madre scrive anche lo storico» (INVOKER, D-S-6) | l'unica funzione che scrive una shadow è il trigger; i due `fn_admin_merge_*` scrivono i registri delle fusioni come proprietario; `dbops.fn_storico_backfill_scope` aggiorna le shadow con SQL dinamico ed è INVOKER | il backfill gira nel migrate, come proprietario: non ne dipende. Da riverificare al giro 1 |
-| «`user_insert` della shadow è l'utente corrente del DB» (D-S-7) | `dbops.vw_storico_scope_da_dichiarare` legge lo storico; `fn_storico_risolvi_scope` e `script.fn_get_vie_discendenti` leggono le shadow | nessuno dei tre legge `user_insert`: da confermare al giro 1 |
+| «chi scrive la madre scrive anche lo storico» (INVOKER, D-S-6) | l'unica funzione che scrive una shadow è il trigger; i due `fn_admin_merge_*` scrivono i registri delle fusioni come proprietario; `dbops.fn_storico_backfill_scope` aggiorna le shadow con SQL dinamico ed è INVOKER | ✅ riverificato il 2026-11-29 sul corpo vivo di tutte le funzioni che nominano `storico`: nessun altro scrittore. Il backfill gira nel migrate, come proprietario; i `fn_admin_merge_*` sono riservati. Non ne dipendono |
+| «`user_insert` della shadow è l'utente corrente del DB» (D-S-7) | `dbops.vw_storico_scope_da_dichiarare` legge lo storico; `fn_storico_risolvi_scope`, `script.fn_get_vie_discendenti`, `fn_get_snapshot_as_of`, `fn_get_record_id_as_of` leggono le shadow | ✅ confermato il 2026-11-29: nessuna funzione né vista legge `user_insert` di una shadow |
+| «senza GUC `user_insert`/`user_update` delle madri sono l'utente corrente» (D-S-7, `-40` e le copie `-45 … -50`) | i pgTAP che lo asserivano (`test-trgfn-audit-data-user-generic-jwt-v1`, `test-esigibilita-iva-per-cassa-v1`, riscritti); `fn_get_or_create_vendite_contabile` (chiave di riuso: ora dallo stesso BB della colonna) | lato DB adeguati in questo giro; il lato BE è nella richiesta del §5.7 |
+| «la shadow ha le policy di scrittura» (R-4) | nessuno, oltre al pgTAP dello scope congelato (riscritto) | — |
 | «l'app può spegnere lo storico di una riga» (D-S-4) | nessuna funzione DB scrive `storicizza = false` (oltre al trigger) | lato DB nessun lettore; la guida degli indirizzi lo descrive, e si riscrive |
 | «una tabella con DEFAULT `false` ha uno storico a richiesta» (D-S-2) | nessuno | — |
 | «una fattura in bozza lascia versioni» (D-S-5) | chi legge `storico.fatture` (audit, ristampa) | da censire al giro 3, con il BE |
 
 ### 5.7 Le richieste al team BE/FE
 
-Da mandare al via del giro 1, tutte insieme:
+✅ Pronte il 2026-11-29, a giro 1 applicato: il team BE/FE le legge con `/arrivi-db` dopo il push. Tutte insieme; la
+prima va chiusa **prima** del via del giro 2, perché il changeSet che toglie la colonna rompe un modello che la dichiara.
 
-* **«Censisci le scritture che passano `storicizza`»**: dopo il giro 1 il valore non conta più; chi lo scrive per
-  saltare lo storico (import, normalizzazioni, script) perde l'effetto, e il DB non lo dice. Il caso noto è la guida
-  degli indirizzi; non è un elenco chiuso.
+* ⚠️ Riscritta il 2026-11-29 (R-2 **b**). **«Censisci i modelli, le scritture e le letture che portano
+  `storicizza`, e toglili prima del giro 2»**: la colonna sparisce da tutte le madri. Un modello che dichiara il campo
+  si rompe su ogni lettura; chi lo scrive per saltare lo storico (import, normalizzazioni, script) prende un errore e
+  deve passare per il proprietario (D-S-4). Il caso noto è la guida degli indirizzi; non è un elenco chiuso. Il DB
+  aspetta l'esito prima del changeSet che toglie la colonna.
 * **«Censisci chi scrive in `storico.*`, e chi legge `user_insert`»**: dopo il giro 1 l'app non scrive più nessuna
   shadow, `user_insert` dice l'operatore (come nella madre) e la porta del DB passa in `ruolo_sessione`. L'app `storico` è uno scheletro, ma l'ORM o l'SQL grezzo
   altrove non si escludono da qui.
+* (aggiunta il 2026-11-29, dal giro 1) **«Censisci chi conta su `user_insert`/`user_update` = il ruolo del database
+  quando la GUC `app.jwt_user` manca»**: management command, shell Django, test che asseriscono il ruolo. Da `-40`
+  il ripiego è l'utente di connessione (`session_user`), non `CURRENT_USER`: dentro un verbo DEFINER chiamato senza
+  GUC non compare più `zeroerp_owner`. Lo stesso vale per le colonne «_da» dei sei trigger e funzioni di `-45 … -50`
+  (`regime_fiscale_confermato_da`, `archiviato_da`, `uscita_da`, `personalizzata_da`, `user_esecuzione` delle
+  sistemazioni, la chiave di riuso della contabile manuale). Non è un elenco chiuso.
 * **«Censisci chi legge lo storico di un documento in bozza»** (giro 3), e l'eventuale ricaduta di T-1 sui movimenti
   del titolo IVA (giro 2).
 
@@ -364,8 +467,37 @@ buchi del **piano dei giri**, e R-1 … R-4 vanno decisi prima del via del giro 
   trigger. Il modo di `20261123-38` è un `ALTER TABLE … DISABLE TRIGGER`, cioè DDL con lucchetto esclusivo sulla madre
   per tutta la transazione: va bene in un migrate, su una tabella viva blocca l'app. Il giro 1 lo scrive nella guida
   come vincolo di D-S-4, o dice un'altra forma.
-* Guida indietro, fuori dal brief: `.codex/PROJECT_CONTEXT.md` dice ancora di `storico` «nessuna decisione presa»
-  (albero dei moduli) e «resta senza decisione» (perimetro). Si corregge col commit di questo file.
+* ⚠️ Superato il 2026-11-29: ~~guida indietro, `.codex/PROJECT_CONTEXT.md` dice ancora di `storico` «nessuna
+  decisione presa» e «resta senza decisione»~~. Riletto: le due righe parlano dell'**app Django** `backend/apps/storico/`
+  (lo scheletro di 13 file), non dello schema DB, e per quella resta vero. Non si tocca.
+
+**Decise da Tid il 2026-11-29:**
+
+* **R-1 ✅** Un solo marcatore della classe: il registro `config.storico_set_storicizza`, letto dal provisioning della
+  shadow, dal montaggio del trigger e dal trigger. Il registro diventa un **seed dichiarato** (il CSV, con la
+  classe C/E per riga) e la sync che oggi lo riempie dal DEFAULT della colonna si ritira: una tabella è storicizzata
+  perché qualcuno l'ha scritto, non perché la colonna ha un certo default. L'automazione converge nei due sensi:
+  monta il trigger sulle registrate e lo **smonta** dalle altre (§11.5: lo fa l'automazione, non un changeSet).
+* **R-2 ✅ strada b.** La colonna `storicizza` si toglie da **tutte** le madri; D-S-2 vale senza eccezioni.
+* **R-3 ✅ come proposta (Tid, 2026-11-29)**; riportata in §5.1 e §5.2. Con R-2 la «lettura del flag» non si spegne più da sola: sparisce con la
+  colonna. La finestra si chiude facendo nello **stesso giro** le tre cose che oggi stanno in giri diversi: il
+  registro diventa la fonte, le N ne escono (e perdono il trigger), la colonna si toglie. I giri diventano:
+  * **giro 1 — i privilegi, senza cambiare comportamento:** trigger DEFINER, `user_insert`/`ruolo_sessione`
+    (D-S-7), `storico` in sola lettura per l'app, ritiro di `fn_grant_storico_shadows`. Il trigger legge ancora il
+    flag e fa ancora il reset: nessuna tabella cambia classe;
+  * **giro 2 — il registro decide:** il CSV del registro con le classi del §6 (le C che oggi hanno DEFAULT `false`
+    entrano, le N non ci sono), le automazioni lo leggono, il trigger non guarda più colonna né reset, la colonna si
+    toglie dalle madri. Le E, fino al giro 3, restano trattate come C: è il comportamento di oggi, nessuna regressione;
+  * giro 3 (E), giro 4 (colonne di processo), giro 5 (le tabelle del pannello) come prima; T-1 resta un pezzo a sé.
+  Cosa porta in più togliere la colonna, da censire nel giro 2: i seed di `80_data` che la portano (29 CSV,
+  2026-11-29), le funzioni vive che la nominano (corpo: `prosrc`, non solo `pg_depend`), le viste che la
+  espongono. Lato BE: un modello Django che dichiara il campo **si rompe su ogni lettura** quando la colonna sparisce,
+  quindi il BE toglie il campo **prima** del changeSet (richiesta del §5.7, «censisci i modelli e le scritture che
+  portano `storicizza`»).
+* **R-4 ✅ si fa, nel giro 1 (Tid, 2026-11-29)**, dopo il chiarimento: non riguarda righe ma le due policy di
+  scrittura delle shadow, oggetti di schema.
+* La colonna dell'emittente nello storico (domanda di Tid, 2026-11-29): c'è già, `scope_emittente_fiscale_id`,
+  congelata alla scrittura (con `origine_schema`), con RLS e indice; NULL sulle madri `NESSUNO`. Nessun lavoro.
 
 ## 6. Il censimento delle tabelle storicizzate — 2026-11-27
 
@@ -477,10 +609,17 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 - [x] La rilettura delle classi: T-1 N, le altre come proposte (Tid, 2026-11-27)
 - [x] Il piano dei giri, con «Garanzie ritirate» e le richieste al BE/FE (§5, 2026-11-27)
 - [x] La revisione critica del piano (§5.8, 2026-11-27)
-- [ ] R-1 … R-4 (Tid)
-- [ ] Il via del giro 1 (Tid)
-- [ ] Giro 1 — il trigger come proprietario, `storico` in sola lettura per l'app (§5.1)
-- [ ] Giro 2 — la classe N (§5.2)
+- [x] R-1, R-2 strada b (Tid, 2026-11-29)
+- [x] R-3, R-4 (Tid, 2026-11-29)
+- [x] Il via del giro 1 (Tid, 2026-11-29)
+- [x] Giro 1 scritto e provato sullo scratch (§5.1.1, 2026-11-29)
+- [x] Giro 1 — apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-29)
+- [x] Giro 1 — commit (2026-11-29)
+- [ ] Giro 1 — push e PR (Tid)
+- [x] Giro 1 — le richieste al BE/FE scritte (§5.7, 2026-11-29)
+- [ ] Le richieste del §5.7: l'esito del BE/FE (la prima prima del giro 2)
+- [ ] Il via del giro 2 (Tid)
+- [ ] Giro 2 — il registro decide, la colonna si toglie (§5.2)
 - [ ] Giro 3 — la classe E (§5.3)
 - [ ] Giro 4 — le colonne di processo (§5.4)
 - [ ] Giro 5 — le tabelle C senza storico (§5.5)
@@ -501,3 +640,8 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-11-27 | DB + Tid | Classi rilette (T-1 N); corretto il §6 sui due registri delle fusioni; scritto il piano dei giri (§5) con «Garanzie ritirate» e le richieste al BE/FE |
 | 2026-11-27 | DB + Tid | D-S-7 rivista (strada b): `user_insert` della shadow = l'operatore come nella madre, `ruolo_sessione` nuova = `session_user`; la regola dell'operatore diventa un BB usato anche dall'audit |
 | 2026-11-27 | DB | Revisione critica del piano sul corpo di trigger e automazioni (§5.8): R-1 … R-9; R-1 … R-4 da decidere prima del via del giro 1 |
+| 2026-11-29 | DB + Tid | R-1 deciso (il registro unico marcatore, seed dichiarato); R-2 strada b (via `storicizza` da tutte le madri); proposto il nuovo ordine dei giri (R-3); R-4 da chiarire |
+| 2026-11-29 | DB + Tid | R-3 come proposta (giro 1 solo privilegi, giro 2 registro + ritiro colonna) e R-4 nel giro 1; §5.1, §5.2, §5.7 riscritti |
+| 2026-11-29 | DB | Giro 1 scritto (`20261128-39 … -51`, loop, provisioning, pgTAP, doc) e provato sullo scratch; le copie della regola dell'operatore erano sette (regola del 2); guard sul proprietario della madre perché l'app ha CREATE su `django` |
+| 2026-11-29 | DB + Tid | Giro 1 applicato da Tid: pgTAP verdi col runner, doc rigenerata; richieste al BE/FE pronte (§5.7). Resta il commit; il giro 2 aspetta l'esito del BE sul campo `storicizza` |
+| 2026-11-29 | DB | Giro 1 committato (164 file, commit locale); restano push e PR |

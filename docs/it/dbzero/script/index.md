@@ -249,6 +249,7 @@ search:
 - [fn_mesi_del_tratto](funzioni/fn_mesi_del_tratto.md) — I mesi di calendario che un tratto di giorni tocca, dal mese del primo giorno a quello dell'ultimo, compresi: una riga per mese, in ordine, con il primo giorno (`mese`) e l'ultimo (`fine_mese`).
 - [fn_mesi_dopo](funzioni/fn_mesi_dopo.md) — Un giorno spostato di un certo numero di mesi di calendario, in avanti o indietro (un numero negativo va indietro).
 - [fn_natura_e_merce](funzioni/fn_natura_e_merce.md)
+- [fn_nome_utente_di_sessione](funzioni/fn_nome_utente_di_sessione.md) — Dà il **nome** di chi sta lavorando, quello che il database scrive accanto a una scrittura: `user_insert` e `user_update` delle tabelle, le colonne «chi l'ha fatto» che un trigger timbra (la conferma del regime fiscale, l'archiviazione, l'uscita di un documento dal giro di fatturazione), la versione nello storico. Tutti lo leggono da qui, invece di scrivere la regola da sé.
 - [fn_norm_testo](funzioni/fn_norm_testo.md) — (rev 2026-08-21)
 - [fn_norm_via](funzioni/fn_norm_via.md) — (rev 2026-08-21)
 - [fn_normalizza_codice_bancario](funzioni/fn_normalizza_codice_bancario.md)
@@ -417,7 +418,7 @@ search:
 - [trgfn_righe_natura_vendita](funzioni/trgfn_righe_natura_vendita.md) — (latest review 2026-10-13, brief-db-articoli-ammessi-per-documento A-4; `20261013-14`)
 - [trgfn_seed_primo_impianto](funzioni/trgfn_seed_primo_impianto.md) — Sulle tabelle del seed di primo impianto il CSV crea la riga, e dopo che l'installazione l'ha modificata **non la riscrive più**. Senza questo trigger un mirror `loadUpdateData` ricaricato per qualunque ritocco del CSV riporterebbe i valori di esempio sulla configurazione del cliente, password compresa.
 - [trgfn_sorgente_in_uscita](funzioni/trgfn_sorgente_in_uscita.md)
-- [trgfn_storico_generic](funzioni/trgfn_storico_generic.md) — (latest review 02-02-26) * **Unificazion- logica**: evitare duplicazioni del codice di storicizzazione in diverse funzioni trigger. * **Flessibilità**: applicabile a qualsiasi tabella storica semplicemente specificando il parametro `TG_ARGV[0]` con il nome della colonna di riferimento. * **Robustezza**: gestione completa degli errori con logging, senza interrompere il flusso DML principale.
+- [trgfn_storico_generic](funzioni/trgfn_storico_generic.md) — È il trigger unico dello storico: alla modifica o alla cancellazione di una riga di una tabella storicizzata scrive la versione nella sua shadow `storico.<tabella>`. Una funzione sola per tutte le tabelle, che ricevono la differenza (il nome della colonna che nella shadow punta alla riga) come argomento del trigger.
 - [trgfn_sync_stato_iso2](funzioni/trgfn_sync_stato_iso2.md) — * **Sincronizzazione automatica** del campo `stato_iso2` all’interno delle tabelle che lo richiedono. * **Garantire coerenza** tra il campo `stato_id` e il relativo `codice_iso2`, estraendolo dinamicamente da `config.stati`.
 - [uuid_nil](funzioni/uuid_nil.md) — * Fornire un valore UUID costante, composto interamente da zeri. * Usato come **fallback** o **default** quando non è possibile generare o recuperare un UUID valido.
 

@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_nome_utente_di_sessione(): il NOME di chi sta lavorando, da una sede sola.
+#   Brief: brief-db-storico-scrivibile-dall-app (D-S-7, giro 1).
+#
+# Il perche': la regola «l'operatore e' la GUC app.jwt_user, altrimenti ...» e'
+#   scritta a mano in sette funzioni (il trigger di audit delle madri, quattro
+#   trigger che timbrano una colonna «_da», due funzioni di pagamenti) e il trigger
+#   dello storico deve diventare l'ottava. Regola del 2: si estrae qui, e le copie
+#   si ritirano nello stesso giro (20261128-40, -42, -45 ... -50).
+# Il ripiego: le copie usano CURRENT_USER, che dentro una SECURITY DEFINER e' il
+#   proprietario; il BB usa session_user, l'utente di connessione (D-S-7, deciso
+#   da Tid il 2026-11-27, confermato al via del giro 1). Una sola copia lo faceva
+#   gia' (trgfn_seed_primo_impianto). Il btrim lo faceva una sola copia
+#   (trgfn_emittenti_fiscali_regime_conferma): una GUC di soli spazi non e' un nome.
+# Gemello dell'id: script.fn_utente_di_sessione (app.current_user_id).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261128-39-create-fn-nome-utente-di-sessione-mctit.yaml
+
+  - changeSet:
+      id: 20261128-39-create-fn-nome-utente-di-sessione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nasce script.fn_nome_utente_di_sessione(): il nome di chi sta lavorando (GUC app.jwt_user,
+        altrimenti session_user). Brief: brief-db-storico-scrivibile-dall-app (giro 1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_nome_utente_di_sessione'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_nome_utente_di_sessione()
+              -- text: il nome finisce in colonne diverse (user_insert, user_update, le «_da»), nessuna è la sua sede
+              RETURNS text
+              LANGUAGE sql
+              STABLE PARALLEL SAFE
+              AS $function$
+                  -- Scopo: il nome di chi sta lavorando. La GUC del backend; senza,
+                  --   l'utente di connessione. session_user, non current_user: dentro una
+                  --   SECURITY DEFINER current_user è il proprietario, e la colonna
+                  --   direbbe sempre lo stesso nome.
+                  SELECT COALESCE(NULLIF(pg_catalog.btrim(pg_catalog.current_setting('app.jwt_user', true)), ''),
+                                  session_user::text);
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_nome_utente_di_sessione()
+              IS 'BB: chi sta lavorando, per nome. È la GUC app.jwt_user che il backend scrive a ogni richiesta; se manca, è vuota o di soli spazi, l''utente di connessione (session_user), che non cambia dentro una SECURITY DEFINER né con SET ROLE: un verbo DEFINER senza GUC scrive chi si è collegato, non il proprietario delle funzioni. Il valore lo dichiara il backend: dice chi ha agito secondo l''applicazione, non lo prova. Ogni colonna e ogni variabile che registra l''autore di una scrittura (user_insert, user_update, le colonne «_da» timbrate da un trigger, la versione dello storico) passa da qui, invece di leggere la GUC da sé. L''id dell''utente, invece del nome, è script.fn_utente_di_sessione. STABLE, INVOKER, non legge tabelle, non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_nome_utente_di_sessione();

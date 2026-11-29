@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -321,8 +321,9 @@ login nuovo.
 
 `app.jwt_user` non è settato: la richiesta non è passata dall'authentication class (path
 anonimo), oppure l'INSERT arriva da un management command o da una shell Django, dove una
-request non esiste. In quel caso il trigger usa il default — `CURRENT_USER` di PostgreSQL, cioè
-il ruolo DB connesso.
+request non esiste. In quel caso il trigger scrive l'**utente di connessione** di PostgreSQL
+(`session_user`), che non cambia dentro una `SECURITY DEFINER` né con `SET ROLE`. La regola è
+[script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione).
 
 ---
 

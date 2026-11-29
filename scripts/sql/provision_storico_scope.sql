@@ -14,7 +14,7 @@
 --
 --   1. riassegna al migratore la proprietà delle shadow che non sono sue, così
 --      che da qui in avanti grant, colonne e policy convergano da Liquibase
---      (fn_grant_storico_shadows, fn_storico_arma_scope_tutte) senza un
+--      (fn_storico_arma_scope_tutte) senza un
 --      passaggio da superuser a ogni volta;
 --   2. arma tutte le shadow (colonne, indice, RLS e policy dove la mappa dice),
 --      agendo COME il migratore (SET ROLE): la primitiva lavora solo dove è

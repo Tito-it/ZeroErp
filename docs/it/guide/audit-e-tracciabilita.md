@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -84,7 +84,13 @@ I trigger [`trgfn_audit_data_user_generic`](/dbzero/script/funzioni/trgfn_audit_
 su ogni INSERT e UPDATE. Il valore di `user_insert` / `user_update` non è
 l'utente di sistema PostgreSQL ma **l'utente applicativo JWT reale**, reso
 disponibile tramite il GUC `app.jwt_user` impostato dal middleware Django
-ad ogni request autenticata.
+ad ogni request autenticata. Senza il GUC (uno script, un comando, un lavoro
+automatico) il nome è l'**utente di connessione** (`session_user`), che non cambia
+dentro una funzione `SECURITY DEFINER`: un verbo del database chiamato senza GUC
+scrive chi si è collegato, non il proprietario delle funzioni. La regola ha una
+sede sola, [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione),
+e la usano tutti i trigger e le funzioni che registrano l'autore di una scrittura,
+compresa la versione nello storico.
 
 **`app.jwt_user` non è più solo.** Dopo il refactor multi-face auth i GUC propagati
 a ogni request autenticata sono **sei** — `app.jwt_user`, `app.current_user_id`,

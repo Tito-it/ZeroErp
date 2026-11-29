@@ -33,15 +33,13 @@ BEGIN
     -- stesso valore, ed e' voluto: e' cosi' che si conferma un
     -- regime senza cambiarlo.
     NEW.regime_fiscale_confermato_il := now();
-    NEW.regime_fiscale_confermato_da := COALESCE(
-        NULLIF(btrim(current_setting('app.jwt_user', true)), ''),
-        CURRENT_USER);
+    NEW.regime_fiscale_confermato_da := script.fn_nome_utente_di_sessione();
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()
-IS 'Deriva la conferma del regime fiscale (trigger a20, BEFORE UPDATE OF regime_fiscale_rf): un UPDATE che nomina il regime, anche con lo stesso valore, e'' una dichiarazione, e scrive regime_fiscale_confermato_il = now() e regime_fiscale_confermato_da = app.jwt_user (CURRENT_USER se la GUC manca). Un UPDATE che non nomina il regime non tocca la conferma; la INSERT non conferma mai; riempire un regime vuoto (il backfill del default RF01, D-1) non e'' una dichiarazione. Le due colonne non si scrivono da fuori: lo rifiuta il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma. Non solleva. Brief: brief-db-esigibilita-iva-per-cassa-emittente (sezione 10, revisione di D-11).';
+IS 'Deriva la conferma del regime fiscale (trigger a20, BEFORE UPDATE OF regime_fiscale_rf): un UPDATE che nomina il regime, anche con lo stesso valore, è una dichiarazione, e scrive regime_fiscale_confermato_il = now() e regime_fiscale_confermato_da = chi sta lavorando (script.fn_nome_utente_di_sessione: la GUC app.jwt_user, altrimenti l''utente di connessione). Un UPDATE che non nomina il regime non tocca la conferma; la INSERT non conferma mai; riempire un regime vuoto (il backfill del default RF01) non è una dichiarazione. Le due colonne non si scrivono da fuori: lo rifiuta il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma. Non solleva.';
 ```
 
 </div>

@@ -135,7 +135,7 @@ BEGIN
       change_type     char(1) DEFAULT 'A',
       tipo_operazione smallint,
       snapshot        jsonb,
-      user_insert     text DEFAULT CURRENT_USER,
+      user_insert     text,
       data_insert     timestamptz DEFAULT now(),
       tx_id           uuid,
       valid_from      timestamptz DEFAULT now(),
@@ -198,11 +198,14 @@ BEGIN
     -- runAlways applica alle shadow esistenti: una sede sola per DDL e commenti.
     -- Se fallisce, fallisce qui dentro e il blocco EXCEPTION lo riporta come
     -- E_STORICO_PROVISION: una shadow senza scope non deve nascere zitta.
+    -- La primitiva da' anche il default di user_insert (l'operatore, dal BB
+    -- script.fn_nome_utente_di_sessione), la colonna ruolo_sessione e la sola
+    -- lettura per l'applicazione: la forma della shadow ha una sede sola.
     PERFORM dbops.fn_storico_arma_scope(p_schema_base, p_table_base, false);
     -- rev 2026-09-11 (decisione a, brief §4d): L'ARCHIVIO DI UNA TABELLA E' DI
     -- CHI POSSIEDE LA TABELLA. Il job pgAgent crea le shadow come `postgres`, e
-    -- da quel momento la convergenza da Liquibase (fn_storico_arma_scope_tutte,
-    -- fn_grant_storico_shadows) le salterebbe per sempre. Si cede la proprieta'
+    -- da quel momento la convergenza da Liquibase (fn_storico_arma_scope_tutte)
+    -- le salterebbe per sempre. Si cede la proprieta'
     -- al proprietario della madre — DOPO l'armatura, perche' arma solo chi e'
     -- proprietario, cioe' chi ha appena creato. Solo se chi crea puo' farlo
     -- (superuser, o membro del ruolo): altrimenti WARN e la shadow resta di chi

@@ -2,19 +2,28 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- pgTAP test per Zero ERP
 -- Test: trgfn_audit_data_user_generic con JWT (app.jwt_user)
--- (changeset 20260227-07, 20260227-08)
+-- (changeset 20260227-07, 20260227-08; 20261128-40: il nome dal BB
+--  script.fn_nome_utente_di_sessione, ripiego session_user)
+--
+-- ⭐ Il ripiego senza GUC e' l'UTENTE DI CONNESSIONE (session_user), non
+--   CURRENT_USER: dentro un verbo SECURITY DEFINER current_user e' il
+--   proprietario, e la colonna direbbe sempre lo stesso nome. Il test gira come
+--   l'applicazione, dove i due coincidono: il caso che li separa e' il 11 (un
+--   valore di soli spazi non e' un nome) e, per la DEFINER, il test dello storico
+--   storico/test-storico-scritto-dal-proprietario-v1 (ruolo_sessione).
 -- ------------------------------------------------------------
--- Indice test (1..10):
+-- Indice test (1..11):
 --  1) Funzione trigger presente
 --  2) Trigger migrato a BEFORE INSERT OR UPDATE
---  3) INSERT senza JWT: user_insert = CURRENT_USER
---  4) INSERT senza JWT: user_update = CURRENT_USER
+--  3) INSERT senza JWT: user_insert = session_user
+--  4) INSERT senza JWT: user_update = session_user
 --  5) INSERT con JWT: user_insert = JWT user
 --  6) INSERT con JWT: user_update = JWT user
 --  7) UPDATE con JWT: user_update = JWT user
 --  8) UPDATE con JWT: user_insert invariato (non sovrascritto)
---  9) JWT stringa vuota: fallback a CURRENT_USER
--- 10) Reset JWT: fallback a CURRENT_USER
+--  9) JWT stringa vuota: fallback a session_user
+-- 10) Reset JWT: fallback a session_user
+-- 11) JWT di soli spazi: fallback a session_user (il btrim del BB)
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -34,7 +43,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ============================================================
 -- TEST 1: Funzione trigger presente
@@ -81,7 +90,7 @@ SELECT
   'PGTAP-AUDIT-' || upper(substr(md5(clock_timestamp()::text), 1, 8)) AS codice_test;
 
 -- ============================================================
--- TEST 3-4: INSERT senza JWT → fallback CURRENT_USER
+-- TEST 3-4: INSERT senza JWT → fallback session_user
 -- ============================================================
 
 -- Assicura che la GUC non sia impostata
@@ -99,8 +108,8 @@ SELECT is(
     SELECT user_insert FROM config.unita_organizzative
     WHERE codice = (SELECT codice_test FROM tmp_audit_test)
   ),
-  CURRENT_USER::text,
-  'INSERT senza JWT: user_insert = CURRENT_USER'
+  session_user::text,
+  'INSERT senza JWT: user_insert = session_user'
 );
 
 SELECT is(
@@ -108,8 +117,8 @@ SELECT is(
     SELECT user_update FROM config.unita_organizzative
     WHERE codice = (SELECT codice_test FROM tmp_audit_test)
   ),
-  CURRENT_USER::text,
-  'INSERT senza JWT: user_update = CURRENT_USER'
+  session_user::text,
+  'INSERT senza JWT: user_update = session_user'
 );
 
 -- ============================================================
@@ -175,7 +184,7 @@ SELECT is(
 );
 
 -- ============================================================
--- TEST 9: JWT stringa vuota → fallback CURRENT_USER
+-- TEST 9: JWT stringa vuota → fallback session_user
 -- ============================================================
 
 SELECT set_config('app.jwt_user', '', true);
@@ -189,12 +198,12 @@ SELECT is(
     SELECT user_update FROM config.unita_organizzative
     WHERE codice = (SELECT codice_test FROM tmp_audit_test)
   ),
-  CURRENT_USER::text,
-  'JWT stringa vuota: fallback a CURRENT_USER'
+  session_user::text,
+  'JWT stringa vuota: fallback a session_user'
 );
 
 -- ============================================================
--- TEST 10: Reset JWT (NULL) → fallback CURRENT_USER
+-- TEST 10: Reset JWT (NULL) → fallback session_user
 -- ============================================================
 
 RESET app.jwt_user;
@@ -208,8 +217,28 @@ SELECT is(
     SELECT user_update FROM config.unita_organizzative
     WHERE codice = (SELECT codice_test FROM tmp_audit_test)
   ),
-  CURRENT_USER::text,
-  'Reset JWT: fallback a CURRENT_USER'
+  session_user::text,
+  'Reset JWT: fallback a session_user'
+);
+
+-- ============================================================
+-- TEST 11: JWT di soli spazi → fallback session_user
+-- ============================================================
+-- Un valore di soli spazi non e' un nome: il BB lo tratta come assente.
+
+SELECT set_config('app.jwt_user', '   ', true);
+
+UPDATE config.unita_organizzative
+SET descrizione = 'Test audit JWT pgTAP - jwt di spazi'
+WHERE codice = (SELECT codice_test FROM tmp_audit_test);
+
+SELECT is(
+  (
+    SELECT user_update FROM config.unita_organizzative
+    WHERE codice = (SELECT codice_test FROM tmp_audit_test)
+  ),
+  session_user::text,
+  'JWT di soli spazi: fallback a session_user'
 );
 
 SELECT * FROM finish();

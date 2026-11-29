@@ -12,7 +12,7 @@
 | valid_from | timestamp with time zone | NO | now() |
 | valid_to | timestamp with time zone | YES |  |
 | data_insert | timestamp with time zone | YES | now() |
-| user_insert | text | YES | CURRENT_USER |
+| user_insert | text | YES | script.fn_nome_utente_di_sessione() |
 | indirizzi_id | bigint | YES |  |
 | snapshot | jsonb | NO |  |
 | tipo_operazione | smallint | NO |  |
@@ -20,6 +20,7 @@
 | change_type | character(1) | NO | 'A'::bpchar |
 | origine_schema | text | NO |  |
 | scope_emittente_fiscale_id | bigint | YES |  |
+| ruolo_sessione | text | YES | SESSION_USER |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

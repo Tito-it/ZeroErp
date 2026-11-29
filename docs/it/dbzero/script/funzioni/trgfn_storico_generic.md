@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_storico_generic()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_storico_generic()
 CREATE OR REPLACE FUNCTION script.trgfn_storico_generic()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
       DECLARE
         id_col_hist     TEXT          := TG_ARGV[0];  -- Nome colonna FK nella tabella storica (es: 'indirizzo_dettaglio_id')
@@ -40,8 +42,28 @@ AS $function$
         -- perche' la versione INIZIALE fotografa OLD e quella finale NEW.
         v_scope         anagrafiche.emittenti_fiscali.id%TYPE;
         v_scope_old     anagrafiche.emittenti_fiscali.id%TYPE;
+        -- text: va nello user_insert di shadow diverse (SQL dinamico), nessuna è la sua sede
+        v_operatore     text := script.fn_nome_utente_di_sessione();
 
       BEGIN
+        -- 00) Il trigger gira come il PROPRIETARIO (SECURITY DEFINER): la
+        --     shadow la scrive solo lui, l'applicazione la legge. Risponde
+        --     quindi solo per una madre del proprietario: una tabella di un
+        --     altro ruolo (l'applicazione puo' creare tabelle nello schema
+        --     django) col trigger montato scriverebbe nello storico coi
+        --     privilegi del proprietario. Dentro la DEFINER current_user e' il
+        --     proprietario: la check dice «la madre e' sua».
+        IF NOT script.fn_is_proprietario_tabella(TG_RELID) THEN
+          PERFORM script.fn_log_and_raise_error(
+            'database', TG_NAME, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+            jsonb_build_object('tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                               'proprietario_tabella', (SELECT pg_get_userbyid(c.relowner)
+                                                          FROM pg_class c WHERE c.oid = TG_RELID)),
+            NULL::uuid,
+            'script.trgfn_storico_generic',
+            format('la tabella %s.%s non è del proprietario dello storico', TG_TABLE_SCHEMA, TG_TABLE_NAME));
+        END IF;
+
         -- 0) Controllo da tabella di configurazione
         --
         -- rev 2026-08-04: il confronto usa il nome QUALIFICATO
@@ -161,12 +183,12 @@ AS $function$
               -- (l'emittente non cambia), ma si risolve sulla riga giusta.
               v_scope_old := dbops.fn_storico_risolvi_scope(orig_schema, orig_table, to_jsonb(OLD));
               EXECUTE format(
-                'INSERT INTO %I.%I (%I, valid_from, valid_to, data_insert, user_insert, snapshot, tipo_operazione,
+                'INSERT INTO %I.%I (%I, valid_from, valid_to, data_insert, user_insert, ruolo_sessione, snapshot, tipo_operazione,
                                     origine_schema, scope_emittente_fiscale_id)
-                VALUES ($1::%s, $2, $3, now(), current_user, $4, 1, $5, $6)',
+                VALUES ($1::%s, $2, $3, now(), $7, session_user, $4, 1, $5, $6)',
                 hist_schema, hist_table, id_col_hist, v_id_col_type
               )
-              USING v_id_value, v_fixed_date, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old;
+              USING v_id_value, v_fixed_date, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old, v_operatore;
 
             EXCEPTION WHEN OTHERS THEN
               -- Gestione errore inserimento storico iniziale
@@ -184,12 +206,12 @@ AS $function$
           BEGIN
 
           EXECUTE format(
-            'INSERT INTO %I.%I (%I, valid_from, data_insert, user_insert, snapshot, tipo_operazione,
+            'INSERT INTO %I.%I (%I, valid_from, data_insert, user_insert, ruolo_sessione, snapshot, tipo_operazione,
                                 origine_schema, scope_emittente_fiscale_id)
-              VALUES ($1::%s, $2, now(), current_user, $3, $4, $5, $6)',
+              VALUES ($1::%s, $2, now(), $7, session_user, $3, $4, $5, $6)',
             hist_schema, hist_table, id_col_hist, v_id_col_type
           )
-          USING v_id_value, v_current_date, snapshot_data, op_type, orig_schema, v_scope;
+          USING v_id_value, v_current_date, snapshot_data, op_type, orig_schema, v_scope, v_operatore;
 
           EXCEPTION WHEN OTHERS THEN
             -- Gestione errore inserimento storico finale
@@ -216,20 +238,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Funzione generica per la gestione dello storico delle modifiche.
-      Gestisce automaticamente:
-      1. Chiusura degli snapshot aperti (imposta valid_to = CURRENT_DATE)
-      2. Creazione snapshot iniziale (se necessario) con valid_from fisso a 1950-01-01
-      3. Creazione snapshot finale con valid_from = CURRENT_DATE e valid_to NULL
-      4. Logging degli errori tramite script.fn_log_and_raise_error
-      5. Importante deve essere sempre definita la colonna "storicizza"
-      6. Rev 2026-09-11 (brief-db-rls-storico-scope-congelato §4b): ogni versione porta
-         origine_schema (lo schema della madre: sei shadow sono condivise fra due madri
-         omonime, e la chiusura dello snapshot filtra anche su questo) e
-         scope_emittente_fiscale_id, risolto UNA volta alla scrittura da
-         dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy e mai piu''
-         ricalcolato. Le versioni scritte prima ricevono i valori dal backfill.
-      6. rev 2026-08-05: il registro config.storico_set_storicizza si consulta col nome QUALIFICATO (schema.tabella). Prima si usava TG_TABLE_NAME, cioe'' il nome nudo, contro un registro che contiene solo nomi qualificati: nessuna riga matchava e l''esenzione dal reset del flag non ha mai funzionato per nessuna tabella — ognuna registrava una sola modifica nella vita (misurato: esattamente 2,00 righe di storico per documento su ordini e ddt). Il nome nudo non sarebbe comunque una chiave valida, perche'' acquisti.ddt e vendite.ddt sono entrambi registrati.';
+IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri che hanno la shadow). Alla modifica o alla cancellazione di una riga chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Esce senza scrivere se la riga ha storicizza falso; sulle madri non registrate in config.storico_set_storicizza rimette storicizza a falso dopo ogni UPDATE. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

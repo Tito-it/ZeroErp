@@ -17,8 +17,9 @@ CREATE OR REPLACE FUNCTION dbops.fn_storico_arma_scope(p_schema_base text, p_tab
  LANGUAGE plpgsql
 AS $function$
 -- Scopo: portare la shadow di UNA madre alla forma decisa (colonne di
---   scope e origine, RLS e policy se la madre è protetta). Idempotente,
---   forward-only, solo se il migratore possiede la shadow.
+--   scope, origine e autore, sola lettura per l'applicazione, RLS e policy
+--   di lettura se la madre è protetta). Idempotente, solo se il migratore
+--   possiede la shadow.
 DECLARE
     v_sto_oid   oid  := pg_catalog.to_regclass(format('storico.%I', p_table_base));
     v_full_sto  text := format('storico.%I', p_table_base);
@@ -31,8 +32,11 @@ DECLARE
     -- Nomi entro i 63 caratteri: il nome di tabella più lungo dello
     -- schema storico è 38, il suffisso più lungo 13 -> 59.
     v_pol_sel   text := left(format('rls_sto_%s_ef_whitelist', p_table_base), 63);
+    -- Le due policy di scrittura che la shadow aveva quando la scriveva
+    -- l'applicazione: si tolgono dove ci sono (passo 3b).
     v_pol_ins   text := left(format('rls_sto_%s_trg_ins',      p_table_base), 63);
     v_pol_upd   text := left(format('rls_sto_%s_trg_upd',      p_table_base), 63);
+    v_attnum_ui pg_catalog.pg_attribute.attnum%TYPE;
     v_ix        text := left(format('ix_%s_scope_ef',           p_table_base), 63);
     v_sql       text;
     v_vuota     boolean;
@@ -40,6 +44,8 @@ DECLARE
     -- riporta a questo testo su ogni shadow, nuova o gia' armata.
     v_cmt_origine text := 'Lo schema della madre da cui viene questa versione (TG_TABLE_SCHEMA nel trigger). Serve perche'' il nome della shadow e'' il nome NUDO della madre e una shadow puo'' essere condivisa fra due schemi: senza, due documenti con lo stesso id si chiuderebbero a vicenda. Le versioni scritte prima che la colonna esistesse la ricevono dal backfill (dbops.fn_storico_backfill_scope); dove il backfill non sa attribuirle resta NULL.';
     v_cmt_scope   text := 'L''emittente fiscale (anagrafiche.emittenti_fiscali.id) a cui apparteneva la riga QUANDO e'' stata fotografata: il trigger lo risolve con dbops.fn_storico_risolvi_scope seguendo la mappa dbops.storico_scope_policy e lo congela. Non si ricalcola mai: un archivio che cambia col presente non e'' un archivio. NULL = madre non protetta, o versione precedente al backfill non attribuibile: con la RLS della shadow accesa quella versione non si vede (fail-closed). La policy rls_sto_<tab>_ef_whitelist legge questa colonna.';
+    v_cmt_user_insert text := 'Chi ha prodotto questa versione, per nome: lo stesso operatore che la madre scrive in user_update (script.fn_nome_utente_di_sessione: la GUC app.jwt_user del backend, altrimenti l''utente di connessione). Lo dichiara il backend: dice chi ha agito secondo l''applicazione, non lo prova. La porta del database da cui è passata la scrittura è in ruolo_sessione.';
+    v_cmt_ruolo       text := 'L''utente di connessione (session_user) della sessione che ha prodotto questa versione: la porta del database, cioè zeroerp_app per l''applicazione, il migratore, un utente PostgreSQL. Non cambia dentro una SECURITY DEFINER né con SET ROLE. NULL sulle versioni scritte prima che la colonna esistesse: lì non si sa, e non si ricostruisce.';
 BEGIN
     -- 0) Senza shadow non c'è niente da armare: la madre non è ancora
     --    storicizzata (o non lo sarà). Non è un errore.
@@ -130,20 +136,89 @@ BEGIN
         END IF;
     END IF;
 
-    -- 2b) Uno snapshot non si cancella: all'applicazione SELECT, INSERT e
-    --     UPDATE (il trigger scrive e chiude), MAI DELETE. I DEFAULT
-    --     PRIVILEGES del loop dei grant e del provisioning lo darebbero a
-    --     ogni shadow nuova: qui, dove la shadow converge, si toglie.
+    -- 2b) La shadow la scrive solo il trigger, che gira come il proprietario:
+    --     all'applicazione il SELECT e basta. I DEFAULT PRIVILEGES del loop
+    --     dei grant e del provisioning darebbero il DML a ogni shadow nuova:
+    --     qui, dove la shadow converge, si toglie.
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app')
-       AND pg_catalog.has_table_privilege('zeroerp_app', v_sto_oid, 'DELETE') THEN
-        v_azioni := array_append(v_azioni, 'REVOKE_DELETE zeroerp_app');
+       AND pg_catalog.has_table_privilege('zeroerp_app', v_sto_oid, 'INSERT, UPDATE, DELETE') THEN
+        v_azioni := array_append(v_azioni, 'REVOKE_DML zeroerp_app');
         IF NOT p_dry_run THEN
-            EXECUTE format('REVOKE DELETE ON TABLE %s FROM zeroerp_app', v_full_sto);
+            EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM zeroerp_app', v_full_sto);
+        END IF;
+    END IF;
+
+    -- 2d) L'autore della versione: user_insert (l'operatore, col default
+    --     del BB) e ruolo_sessione (la porta del database). ruolo_sessione
+    --     nasce SENZA default e lo riceve dopo: un ADD COLUMN ... DEFAULT
+    --     scriverebbe il nome del migratore sulle versioni che ci sono già.
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                    WHERE a.attrelid = v_sto_oid AND a.attname = 'ruolo_sessione'
+                      AND NOT a.attisdropped) THEN
+        v_azioni := array_append(v_azioni, 'ADD_COLUMN ruolo_sessione');
+        IF NOT p_dry_run THEN
+            EXECUTE format('ALTER TABLE %s ADD COLUMN ruolo_sessione text', v_full_sto);
+            EXECUTE format('ALTER TABLE %s ALTER COLUMN ruolo_sessione SET DEFAULT session_user', v_full_sto);
+        END IF;
+    END IF;
+
+    SELECT a.attnum INTO v_attnum_ui
+      FROM pg_catalog.pg_attribute a
+     WHERE a.attrelid = v_sto_oid AND a.attname = 'user_insert' AND NOT a.attisdropped;
+    -- Il default si riconosce dalla dipendenza dal BB, non dal testo: il
+    -- testo di pg_get_expr dipende dal search_path di chi lo legge.
+    IF v_attnum_ui IS NOT NULL AND NOT EXISTS (
+           SELECT 1 FROM pg_catalog.pg_attrdef d
+             JOIN pg_catalog.pg_depend dep ON dep.classid = 'pg_catalog.pg_attrdef'::regclass
+                                          AND dep.objid = d.oid
+                                          AND dep.refclassid = 'pg_catalog.pg_proc'::regclass
+                                          AND dep.refobjid = 'script.fn_nome_utente_di_sessione()'::regprocedure
+            WHERE d.adrelid = v_sto_oid AND d.adnum = v_attnum_ui) THEN
+        v_azioni := array_append(v_azioni, 'SET_DEFAULT user_insert');
+        IF NOT p_dry_run THEN
+            EXECUTE format('ALTER TABLE %s ALTER COLUMN user_insert SET DEFAULT script.fn_nome_utente_di_sessione()', v_full_sto);
+        END IF;
+    END IF;
+
+    IF v_attnum_ui IS NOT NULL
+       AND pg_catalog.col_description(v_sto_oid, v_attnum_ui) IS DISTINCT FROM v_cmt_user_insert THEN
+        v_azioni := array_append(v_azioni, 'COMMENT user_insert');
+        IF NOT p_dry_run THEN
+            EXECUTE format('COMMENT ON COLUMN %s.user_insert IS %L', v_full_sto, v_cmt_user_insert);
+        END IF;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                WHERE a.attrelid = v_sto_oid AND a.attname = 'ruolo_sessione'
+                  AND NOT a.attisdropped
+                  AND pg_catalog.col_description(v_sto_oid, a.attnum) IS DISTINCT FROM v_cmt_ruolo) THEN
+        v_azioni := array_append(v_azioni, 'COMMENT ruolo_sessione');
+        IF NOT p_dry_run THEN
+            EXECUTE format('COMMENT ON COLUMN %s.ruolo_sessione IS %L', v_full_sto, v_cmt_ruolo);
+        END IF;
+    END IF;
+
+    -- 3b) Le policy di scrittura non servono più: il proprietario non passa
+    --     dalla RLS (la shadow non ha FORCE), e l'applicazione non scrive.
+    --     Si tolgono dove ci sono, armata o no la shadow.
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
+                WHERE p.polrelid = v_sto_oid AND p.polname = v_pol_ins) THEN
+        v_azioni := array_append(v_azioni, 'DROP_POLICY ' || v_pol_ins);
+        IF NOT p_dry_run THEN
+            EXECUTE format('DROP POLICY %I ON %s', v_pol_ins, v_full_sto);
+        END IF;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
+                WHERE p.polrelid = v_sto_oid AND p.polname = v_pol_upd) THEN
+        v_azioni := array_append(v_azioni, 'DROP_POLICY ' || v_pol_upd);
+        IF NOT p_dry_run THEN
+            EXECUTE format('DROP POLICY %I ON %s', v_pol_upd, v_full_sto);
         END IF;
     END IF;
 
     -- 3) La mappa decide se la shadow si ARMA. Nessuna riga o NESSUNO:
-    --    solo le colonne. Non si disarma mai.
+    --    solo le colonne. La RLS e la policy di lettura non si tolgono mai.
     SELECT m.modo INTO v_modo
       FROM dbops.storico_scope_policy m
      WHERE m.schema_tabella = p_schema_base AND m.nome_tabella = p_table_base;
@@ -176,26 +251,6 @@ BEGIN
                 EXECUTE v_sql;
             END IF;
         END IF;
-
-        -- Scrittura del trigger: non si filtra. La madre ha già la sua RLS,
-        -- e un filtro qui romperebbe o zittirebbe la storicizzazione.
-        IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
-                        WHERE p.polrelid = v_sto_oid AND p.polname = v_pol_ins) THEN
-            v_azioni := array_append(v_azioni, 'CREATE_POLICY ' || v_pol_ins);
-            IF NOT p_dry_run THEN
-                EXECUTE format('CREATE POLICY %I ON %s FOR INSERT WITH CHECK (true)',
-                               v_pol_ins, v_full_sto);
-            END IF;
-        END IF;
-
-        IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
-                        WHERE p.polrelid = v_sto_oid AND p.polname = v_pol_upd) THEN
-            v_azioni := array_append(v_azioni, 'CREATE_POLICY ' || v_pol_upd);
-            IF NOT p_dry_run THEN
-                EXECUTE format('CREATE POLICY %I ON %s FOR UPDATE USING (true) WITH CHECK (true)',
-                               v_pol_upd, v_full_sto);
-            END IF;
-        END IF;
     END IF;
 
     -- 4) Audit solo se ha fatto (o farebbe) qualcosa: la passata normale su
@@ -221,7 +276,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_storico_arma_scope(p_schema_base text, p_table_base text, p_dry_run boolean)
-IS 'Porta la shadow storico.<tabella> di una madre alla forma dello scope congelato: colonne origine_schema e scope_emittente_fiscale_id (con indice) e i loro COMMENT, che la funzione riporta al testo che porta ogni volta che sono diversi, anche su una shadow gia'' armata; se dbops.storico_scope_policy dice che la madre e'' protetta (modo diverso da NESSUNO), RLS accesa con tre policy: rls_sto_<tab>_ef_whitelist FOR SELECT sull''emittente congelato (veste OPERATORE; il perimetro da script.fn_scope_ef_perimetro, calcolato una volta per istruzione), rls_sto_<tab>_trg_ins e rls_sto_<tab>_trg_upd con «true», perche'' la shadow la scrive il trigger e filtrare la scrittura romperebbe o zittirebbe la storicizzazione. Idempotente e forward-only: aggiunge solo cio'' che manca e non disarma mai. Lavora solo chi ha i privilegi del proprietario della shadow (pg_has_role USAGE: il proprietario, un suo membro con INHERIT, un superuser), non chi ne porta il nome; altrimenti WARN nell''audit ed esito SKIP_OWNER (le allinea il provisioning da superuser). Torna un jsonb con esito e azioni. La chiamano il generatore fn_ensure_storico_table sulla shadow appena creata e fn_storico_arma_scope_tutte, che la convergenza del migrate rilancia a ogni passata.';
+IS 'Porta la shadow storico.<tabella> di una madre alla forma decisa. Colonne origine_schema e scope_emittente_fiscale_id (con indice); user_insert col default script.fn_nome_utente_di_sessione e ruolo_sessione col default session_user (aggiunta senza default, perché le versioni che ci sono già restino NULL); i COMMENT delle quattro colonne, riportati al testo che la funzione porta ogni volta che sono diversi. All''applicazione (zeroerp_app) il solo SELECT: la shadow la scrive il trigger script.trgfn_storico_generic, che gira come il proprietario, e la funzione revoca INSERT, UPDATE e DELETE che i privilegi di default le darebbero. Toglie le policy rls_sto_<tab>_trg_ins e rls_sto_<tab>_trg_upd dove ci sono. Se dbops.storico_scope_policy dice che la madre è protetta (modo diverso da NESSUNO), RLS accesa con la policy rls_sto_<tab>_ef_whitelist FOR SELECT sull''emittente congelato (veste OPERATORE; il perimetro da script.fn_scope_ef_perimetro, calcolato una volta per istruzione); RLS e policy di lettura non si tolgono mai. Idempotente: su una shadow allineata non fa niente e non registra niente. Lavora solo chi ha i privilegi del proprietario della shadow (pg_has_role USAGE: il proprietario, un suo membro con INHERIT, un superuser), non chi ne porta il nome; altrimenti WARN nell''audit ed esito SKIP_OWNER (le allinea il provisioning da superuser). Torna un jsonb con esito e azioni. La chiamano il generatore fn_ensure_storico_table sulla shadow appena creata e fn_storico_arma_scope_tutte, che la convergenza del migrate rilancia a ogni passata.';
 ```
 
 </div>

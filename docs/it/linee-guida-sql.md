@@ -2928,8 +2928,10 @@ stesso build**, dalla passata `ci_apply` che segue quella che l'ha applicato.
 blocco ci sono gli elenchi: `v_registri_append_only` (tabelle a cui l'app riceve
 solo `SELECT, INSERT`, e a cui `UPDATE, DELETE` vengono **revocati** a ogni
 passata), `v_tabelle_sola_lettura_app` (solo `SELECT`: scrive una porta del
-proprietario — una DEFINER, un seed, il migratore), `v_tabelle_senza_delete` e
-`v_schemi_senza_delete` (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
+proprietario — una DEFINER, un seed, il migratore), `v_schemi_sola_lettura_app`
+(lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
+che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
+(tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
 cui l'`EXECUTE` è revocato **a PUBLIC e all'app**). Il presidio sta nell'unico
 posto che avrebbe potuto annullarlo, e si dichiara come dato — non come un
 secondo file che rincorre il primo. Prima degli elenchi c'è un ramo **per tipo**:

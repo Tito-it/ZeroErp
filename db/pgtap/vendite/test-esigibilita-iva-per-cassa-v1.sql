@@ -57,7 +57,8 @@
 -- 25) il presidio tace dopo la dichiarazione
 -- 26) cambiare il regime e' una dichiarazione, con l'autore nuovo
 -- 27) un UPDATE che non nomina il regime non tocca la conferma data
--- 28) senza GUC l'autore e' CURRENT_USER
+-- 28) senza GUC l'autore e' l'utente di connessione (session_user, dal BB
+--     script.fn_nome_utente_di_sessione dal 2026-11-29)
 -- 29) ⛔ la data della conferma non si scrive da fuori
 -- 30) ⛔ la forma di D-11 (regime + conferma insieme) e' rifiutata
 -- 31) ⛔ una INSERT con la conferma e' rifiutata
@@ -377,8 +378,8 @@ UPDATE anagrafiche.emittenti_fiscali
 
 SELECT is(
   pg_temp.fx_conferma(),
-  'RF01|' || current_user || '|ADESSO',
-  '28) senza la GUC app.jwt_user l''autore e'' il ruolo del database'
+  'RF01|' || session_user || '|ADESSO',
+  '28) senza la GUC app.jwt_user l''autore e'' l''utente di connessione'
 );
 
 SELECT throws_like(

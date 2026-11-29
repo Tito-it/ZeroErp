@@ -38,15 +38,16 @@
 #   Il changeSet che agisce subito su dev è `90_end/20260911-09`; il pgTAP che
 #   pinna l'esito è `db/pgtap/dbops/test-registri-append-only-postura-v1.sql`.
 #
-# ── ⭐ SCHEMI SENZA DELETE (dal 2026-09-11) ────────────────────────────────
-#   Brief: brief-db-rls-storico-scope-congelato.md §4b.2, passo 7
-#   `storico`: le shadow le scrive il trigger — INSERT della versione, UPDATE
-#   che chiude la precedente — e uno snapshot non si cancella mai. All'app
-#   SELECT, INSERT, UPDATE e REVOKE di DELETE; la retention è del proprietario.
-#   È la stessa regola che `fn_grant_storico_shadows` applica ai ruoli batch.
-#   Su dev agisce subito `dbops.fn_storico_arma_scope` (changeSet -27, poi il
-#   90_end runAlways -29), che revoca il DELETE shadow per shadow; il pgTAP è
-#   `db/pgtap/storico/test-storico-scope-congelato-v1.sql` (test 22).
+# ── ⭐ SCHEMI IN SOLA LETTURA (dal 2026-11-29) ─────────────────────────────
+#   Brief: brief-db-storico-scrivibile-dall-app (D-S-6, D-S-8, giro 1)
+#   `storico`: le shadow le scrive solo il trigger `script.trgfn_storico_generic`,
+#   SECURITY DEFINER del proprietario. All'app SELECT e REVOKE di INSERT, UPDATE,
+#   DELETE (fino al 2026-11-28 era senza DELETE soltanto, perche' il trigger era
+#   INVOKER e scriveva coi privilegi dell'app). Anche i privilegi di default dello
+#   schema danno il solo SELECT. Il trigger e' in `v_fn_riservate`.
+#   Su dev agisce subito il forward 90_end/20261128-51; shadow per shadow
+#   converge `dbops.fn_storico_arma_scope` (20261128-41). Presidio:
+#   `db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`.
 #
 # ── ⭐ LA PORTA DEL LEDGER DI MAGAZZINO (dal 2026-09-18) ────────────────────
 #   Brief: brief-db-magazzino-lotto-2-motore, sezione 4.1 (D-L2-b) e 6-ter C2
@@ -358,14 +359,18 @@ databaseChangeLog:
                   --   senza permesso; l'app ci arriva solo dai tre verbi DEFINER col
                   --   guard del SUPER_ADMIN.
                   --   Brief: brief-db-porte-aperte-dalla-sola-guc, giro 10-quater (20261126-63).
-                  'config.fn_applica_imposta_override'
+                  'config.fn_applica_imposta_override',
+                  -- ⭐ Dal 2026-11-29 il trigger dello storico: SECURITY DEFINER del
+                  --   proprietario, scrive le shadow. Senza EXECUTE nessun altro ruolo
+                  --   lo puo' montare su una tabella sua; scattare scatta lo stesso.
+                  --   Brief: brief-db-storico-scrivibile-dall-app (giro 1), forward 90_end/20261128-51.
+                  'script.trgfn_storico_generic'
                 ];
-                -- ⭐ Schemi SENZA DELETE per l'applicazione: le shadow di storico le
-                --   scrive il trigger (INSERT della versione, UPDATE che chiude la
-                --   precedente) e uno snapshot non si cancella mai — la retention è
-                --   del proprietario. Stessa regola di fn_grant_storico_shadows.
-                --   Brief: brief-db-rls-storico-scope-congelato §4b.2, passo 7.
-                v_schemi_senza_delete text[] := ARRAY[
+                -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
+                --   scrive solo il trigger, SECURITY DEFINER del proprietario; la
+                --   retention è del proprietario. Anche i privilegi di default.
+                --   Brief: brief-db-storico-scrivibile-dall-app (giro 1).
+                v_schemi_sola_lettura_app text[] := ARRAY[
                   'storico'
                 ];
                 -- ⭐ Tabelle in SOLA LETTURA per l'applicazione: l'app legge, scrive
@@ -511,8 +516,7 @@ databaseChangeLog:
                   'config.azioni_processo',
                   'config.area_model_overrides'
                 ];
-                -- ⭐ Tabelle SENZA DELETE per l'applicazione (la forma per tabella
-                --   di v_schemi_senza_delete): un blocco di magazzino si chiude
+                -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
                 --   ⚠️ Dal 2026-09-28 l'elenco e' VUOTO: movimenti_attesi e' passata in
                 --   sola lettura (Lotto 3, D-L3-j). La lista resta, per la prossima.
@@ -580,10 +584,10 @@ databaseChangeLog:
                         -- il GRANT sotto la annullerebbe.
                         EXECUTE format('GRANT SELECT, INSERT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
-                      ELSIF v_schema = ANY (v_schemi_senza_delete) THEN
-                        -- Shadow di storico: si scrive e si chiude, non si cancella.
-                        EXECUTE format('GRANT SELECT, INSERT, UPDATE ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
-                        EXECUTE format('REVOKE DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
+                      ELSIF v_schema = ANY (v_schemi_sola_lettura_app) THEN
+                        -- Shadow di storico: le scrive il trigger come proprietario.
+                        EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
+                        EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
                       ELSIF v_rel.nome_qualificato = ANY (v_tabelle_sola_lettura_app) THEN
                         -- Il ledger di magazzino e la sua copia: l'app legge, scrive
                         -- la primitiva DEFINER. La REVOKE è la postura (D-L2-b).
@@ -663,10 +667,22 @@ databaseChangeLog:
 
                   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_migrator_role) THEN
                     BEGIN
-                      EXECUTE format(
-                        'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
-                        v_migrator_role, v_schema, v_app_role
-                      );
+                      IF v_schema = ANY (v_schemi_sola_lettura_app) THEN
+                        -- La shadow di domani nasce gia' in sola lettura per l'app.
+                        EXECUTE format(
+                          'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT ON TABLES TO %I',
+                          v_migrator_role, v_schema, v_app_role
+                        );
+                        EXECUTE format(
+                          'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE INSERT, UPDATE, DELETE ON TABLES FROM %I',
+                          v_migrator_role, v_schema, v_app_role
+                        );
+                      ELSE
+                        EXECUTE format(
+                          'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
+                          v_migrator_role, v_schema, v_app_role
+                        );
+                      END IF;
                     EXCEPTION WHEN OTHERS THEN
                       RAISE NOTICE 'Skip ADP TABLES schema %: %', v_schema, SQLERRM;
                     END;
