@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_conti_bancari_per_ruolo`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,8 +46,9 @@ Un ruolo ha quindi tante righe quante sono le sue candidate, per ogni uso: la vi
 ### Che cosa è una candidata
 
 Un legame entra se, nel giorno operativo (la data di oggi nel fuso dell'azienda, da `script.fn_data_operativa`), la
-sua validità lo copre (un estremo assente non limita), se non è bloccato, e se il suo conto è attivo. Il resto non
-filtra: un legame scaduto, futuro o bloccato resta nelle tabelle, fuori dalla vista.
+sua validità lo copre (un estremo assente non limita), se non è bloccato, e se il suo conto è attivo e non ritirato (`obsoleto_dal` raggiunta, `script.fn_e_obsoleto`).
+Il resto non filtra: un legame scaduto, futuro o bloccato resta nelle tabelle, fuori dalla vista, e così il legame
+in corso di un conto ritirato, anche se è il predefinito.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_conti_bancari`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -77,6 +77,8 @@ leggono solo il legame del ruolo, e una riga a livello soggetto non può confond
 ### Il soggetto e il conto sono attivi
 
 * Il conto del legame è attivo, al COMMIT, quando il legame nasce (`E_ATTIVO_PADRE_NON_ATTIVO`).
+* Il conto non è ritirato, quando il legame nasce (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`); il legame che esiste si
+  modifica anche dopo il ritiro.
 * Il soggetto è attivo, al COMMIT, quando il legame nasce o cambia soggetto (`E_ATTIVO_PADRE_NON_ATTIVO`).
 * Dall'altro verso: finché un legame esiste, né il conto né il soggetto si spengono. Il legame non ha un suo
   `attivo`, quindi conta che esista, non che sia valido oggi.
@@ -87,7 +89,7 @@ leggono solo il legame del ruolo, e una riga a livello soggetto non può confond
 
 La vista `vw_conti_bancari_per_ruolo` proietta ogni legame del soggetto su **tutti** i suoi ruoli, come candidata di
 fonte `SOGGETTO`, se valido nel giorno operativo (la data di oggi nel fuso dell'azienda), non bloccato e su un conto
-attivo. La funzione di scelta la prende quando il ruolo non ha un legame suo per l'uso chiesto, prima di ricadere
+attivo e non ritirato. La funzione di scelta la prende quando il ruolo non ha un legame suo per l'uso chiesto, prima di ricadere
 sull'uso `GENERICO`.
 
 ---

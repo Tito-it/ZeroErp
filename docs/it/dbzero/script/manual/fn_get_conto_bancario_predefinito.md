@@ -1,5 +1,7 @@
 ## 📘 Documentazione Funzione – `script.fn_get_conto_bancario_predefinito(soggetto_ruolo_id, uso, istanza_utility_id)`
 
+> **Ultimo aggiornamento**: 29 novembre 2026
+>
 > 👀 **Vedi anche**  
 >
 Approfondimento Tabelle / Vista:  
@@ -142,7 +144,7 @@ JOIN anagrafiche.conti_bancari c
 
 ## Note di modellazione e best practice
 
-* La funzione presuppone che la **configurazione dei conti** (legami soggetto/ruolo, flag `predefinito`, `bloccato`, `valido_dal/al`, `attivo`) sia già correttamente gestita dalla logica applicativa e dai trigger delle tabelle sorgenti.
+* La funzione presuppone che la **configurazione dei conti** (legami soggetto/ruolo, flag `predefinito`, `bloccato`, `valido_dal/al`, `attivo`, il ritiro `obsoleto_dal` del conto) sia già correttamente gestita dalla logica applicativa e dai trigger delle tabelle sorgenti.
 * In caso di assenza di risultati (`NULL`), è responsabilità del chiamante decidere se:
 
   * sollevare un errore applicativo,

@@ -23,6 +23,7 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | bank_branch_id | bigint | NO |  |
+| obsoleto_dal | date | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

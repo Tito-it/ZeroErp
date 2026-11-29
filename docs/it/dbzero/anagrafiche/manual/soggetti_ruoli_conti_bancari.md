@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_ruoli_conti_bancari`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -87,6 +87,9 @@ solo questa tabella.
 Il conto del legame è attivo, al COMMIT, quando il legame nasce (`E_ATTIVO_PADRE_NON_ATTIVO`). Finché un legame
 esiste, il conto non si spegne: il legame non ha un suo `attivo`, e conta che esista.
 
+Un legame nuovo non nasce su un conto ritirato (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), e su un legame che c'era già
+non nascono un mandato o un canale d'incasso nuovi, se il suo conto è ritirato. Il legame che esiste si modifica.
+
 Un legame che un canale di incasso o un mandato SEPA nomina non si cancella: lo impediscono le loro chiavi esterne.
 
 ---
@@ -94,7 +97,7 @@ Un legame che un canale di incasso o un mandato SEPA nomina non si cancella: lo 
 ### Come lo legge la scelta del conto
 
 La vista `vw_conti_bancari_per_ruolo` lo espone come candidata di fonte `RUOLO`, se valido nel giorno operativo (la
-data di oggi nel fuso dell'azienda), non bloccato e su un conto attivo. La funzione di scelta guarda prima il legame
+data di oggi nel fuso dell'azienda), non bloccato e su un conto attivo e non ritirato. La funzione di scelta guarda prima il legame
 con l'istanza chiesta, poi quello senza istanza, poi il legame del soggetto, e ripete la cascata sull'uso `GENERICO`.
 
 ---

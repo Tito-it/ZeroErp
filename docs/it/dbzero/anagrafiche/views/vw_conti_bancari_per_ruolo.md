@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Vista flat conti bancari con istanza_utility_id. Tutte le candidate RUOLO + SOGGETTO. Selezione singola in fn_get_conto_bancario_predefinito.
+> Le candidate di ogni ruolo e uso: i legami del ruolo (fonte RUOLO, con istanza_utility_id) e quelli del suo soggetto (fonte SOGGETTO, ripetuti per ogni ruolo del soggetto). Una candidata e' un legame valido nel giorno operativo, non bloccato, su un conto attivo e non ritirato (anagrafiche.conti_bancari.obsoleto_dal, script.fn_e_obsoleto). Ordinate per gradino (ruolo con istanza, ruolo, soggetto), poi predefinito, poi recenza; la scelta di una sola la fa script.fn_get_conto_bancario_predefinito.
 
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
@@ -26,7 +26,7 @@ WITH role_cand AS (
            FROM ((anagrafiche.soggetti_ruoli sr
              JOIN anagrafiche.soggetti_ruoli_conti_bancari r ON ((r.soggetto_ruolo_id = sr.id)))
              JOIN anagrafiche.conti_bancari cb ON ((cb.id = r.conto_bancario_id)))
-          WHERE (((r.valido_dal IS NULL) OR (r.valido_dal <= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND ((r.valido_al IS NULL) OR (r.valido_al >= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND (COALESCE(r.bloccato, false) = false) AND (cb.attivo = true))
+          WHERE (((r.valido_dal IS NULL) OR (r.valido_dal <= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND ((r.valido_al IS NULL) OR (r.valido_al >= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND (COALESCE(r.bloccato, false) = false) AND (cb.attivo = true) AND (NOT script.fn_e_obsoleto(cb.obsoleto_dal)))
         ), subj_cand AS (
          SELECT sr.id AS soggetto_ruolo_id,
             s.uso,
@@ -42,7 +42,7 @@ WITH role_cand AS (
            FROM ((anagrafiche.soggetti_ruoli sr
              JOIN anagrafiche.soggetti_conti_bancari s ON ((s.soggetto_id = sr.soggetto_id)))
              JOIN anagrafiche.conti_bancari cb ON ((cb.id = s.conto_bancario_id)))
-          WHERE (((s.valido_dal IS NULL) OR (s.valido_dal <= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND ((s.valido_al IS NULL) OR (s.valido_al >= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND (COALESCE(s.bloccato, false) = false) AND (cb.attivo = true))
+          WHERE (((s.valido_dal IS NULL) OR (s.valido_dal <= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND ((s.valido_al IS NULL) OR (s.valido_al >= ( SELECT script.fn_data_operativa() AS fn_data_operativa))) AND (COALESCE(s.bloccato, false) = false) AND (cb.attivo = true) AND (NOT script.fn_e_obsoleto(cb.obsoleto_dal)))
         )
  SELECT soggetto_ruolo_id,
     uso,
