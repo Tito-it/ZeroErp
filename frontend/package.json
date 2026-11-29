@@ -27,6 +27,7 @@
     "guard:media-soglie": "node scripts/check-media-soglie.mjs",
     "guard:confini-domini": "node scripts/check-confini-domini.mjs",
     "guard:campo-codice": "node scripts/check-campo-codice.mjs",
+    "guard:doc-interfaccia": "node scripts/gen-doc-interfaccia.mjs --check",
     "test": "vitest",
     "test:run": "vitest run",
     "verify": "run-s lint guards test:run build",

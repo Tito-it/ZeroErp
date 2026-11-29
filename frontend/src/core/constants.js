@@ -545,6 +545,10 @@ export const MANAGE_ICONS = {
   // di accesso e voce del kebab utente. ⚠️ Ripete `STATUS_ICONS.INFO` di
   // proposito: e' lo stesso «c'e' qualcosa da sapere».
   INFORMAZIONI: 'pi pi-info-circle',
+  // La guida rapida dell'interfaccia (scorciatoie e significato delle icone):
+  // voce del kebab utente. ⛔ Non `pi-question-circle`, che e'
+  // `RICHIEDI_APPROVAZIONE`; ne' `INFORMAZIONI`, che e' licenza e sorgente.
+  GUIDA_RAPIDA: 'pi pi-question',
   // Dentro il dialog «Informazioni»: il codice sorgente e il testo della
   // licenza. ⛔ Non `pi-code` (`MODALITA_TECNICA`) ne' `pi-github`: dove sta
   // il sorgente lo decide chi distribuisce.
@@ -1216,14 +1220,23 @@ export const PROCESSI_TABS = Object.freeze({
 // ⚠️ La W si legge dal tasto FISICO (`code`): con Option il Mac scrive «∑».
 //    PagGiu'/PagSu valgono anche nei campi (non tolgono niente alla
 //    digitazione); Alt+W no.
+// ⭐ LA GUIDA RAPIDA (Tid, 2026-11-29) si apre col «?», come in molti
+//    programmi: il punto interrogativo si scrive con Maiusc su ogni tastiera
+//    diffusa, e fuori dai campi non toglie niente alla digitazione.
+// ⚠️ Una voce nuova entra anche nella guida rapida (`core/guidaRapida.js`):
+//    lo pretende `guidaRapida.spec.js`, perché un tasto che nessuno dice non
+//    esiste per chi non lo sa.
+// ⚠️ `tasto` serve quando il nome a video non è il `key`: «ArrowRight» si
+//    dice «→», e «Home» su Mac si preme fn+← (chiavi `common.tasti.*`).
 export const SHORTCUTS = {
   SEARCH: { key: 'k', ctrl: true, shift: false },
   NEXT_TAB: { key: 'PageDown', tasto: 'PAGINA_GIU', alt: true, neiCampi: true, soloPaginaLibera: true },
   PREV_TAB: { key: 'PageUp', tasto: 'PAGINA_SU', alt: true, neiCampi: true, soloPaginaLibera: true },
   CLOSE_TAB: { code: 'KeyW', alt: true, soloPaginaLibera: true },
   TOGGLE_SIDEBAR: { key: 'b', ctrl: true, shift: false },
-  GO_HOME: { key: 'Home', ctrl: true, shift: false },
-  SPLIT_SWAP: { key: 'ArrowRight', ctrl: true, shift: true },
+  GO_HOME: { key: 'Home', tasto: 'INIZIO', ctrl: true, shift: false },
+  SPLIT_SWAP: { key: 'ArrowRight', tasto: 'FRECCIA_DESTRA', ctrl: true, shift: true },
   SPLIT_CLOSE: { code: 'KeyW', alt: true, shift: true, soloPaginaLibera: true },
-  AI_ASSISTANT: { key: '.', ctrl: true, shift: false }
+  AI_ASSISTANT: { key: '.', ctrl: true, shift: false },
+  GUIDA_RAPIDA: { key: '?', shift: true },
 }

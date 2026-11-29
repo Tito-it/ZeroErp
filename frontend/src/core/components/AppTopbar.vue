@@ -1,7 +1,7 @@
 <script setup>
 // Scopo: topbar principale — emittente, area title, context chip, badge
 // utente, data, ricerca, AI assistant, kebab preferenze utente (preferiti +
-// lingua + dark mode + informazioni), logout. Su mobile mostra hamburger per aprire il
+// lingua + dark mode + guida rapida + informazioni), logout. Su mobile mostra hamburger per aprire il
 // drawer sidebar; ricerca+AI inline scompaiono e si promuovono come prime
 // voci nello stesso kebab utente — un solo kebab per tutto.
 import { computed, onMounted, ref, watch } from 'vue'
@@ -16,7 +16,8 @@ import { useContextStore } from '../../stores/context'
 import { DOMAINS, NAV_ICONS } from '../navigation'
 import { getAIStatus } from '../api/ai-api'
 import { setAppLanguage, SUPPORTED_LOCALES, intlLocale } from '../i18n'
-import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, STATUS_ICONS } from '../constants'
+import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, SHORTCUTS, STATUS_ICONS } from '../constants'
+import { conScorciatoia } from '../utils/scorciatoie'
 import SearchDrawer from './SearchDrawer.vue'
 import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import CodeLavoroDrawer from './CodeLavoroDrawer.vue'
@@ -29,7 +30,7 @@ import { useQueueCountsPolling } from '../composables/useQueueCountsPolling'
 import { usePresidiPolling } from '../composables/usePresidiPolling'
 import { displayTime, displayOggiEsteso } from '../utils/date'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -252,6 +253,16 @@ const userKebabItems = computed(() => {
     icon: ui.isDark ? MANAGE_ICONS.TEMA_CHIARO : MANAGE_ICONS.TEMA_SCURO,
     class: TOPBAR_MENU_CLASS,
     command: () => ui.toggleDarkMode(),
+  })
+  // La guida rapida: i tasti e il significato delle icone (anche col «?»).
+  items.push({
+    // Il tasto si dice solo dove c'e' una tastiera.
+    label: ui.isCompatto
+      ? t('common.guida_rapida.titolo')
+      : conScorciatoia(t, te, t('common.guida_rapida.titolo'), SHORTCUTS.GUIDA_RAPIDA),
+    icon: MANAGE_ICONS.GUIDA_RAPIDA,
+    class: TOPBAR_MENU_CLASS,
+    command: () => ui.toggleGuidaRapida(),
   })
   // Licenza e codice sorgente (AGPL §13): dentro l'app, dal dialog
   // «Informazioni». Fuori dall'app lo apre `LinkInformazioni` sulle pagine di

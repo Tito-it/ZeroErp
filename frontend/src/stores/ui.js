@@ -82,6 +82,12 @@ export const useUiStore = defineStore('ui', () => {
 
   function openCodeDrawer() { codeDrawerVisible.value = true }
 
+  // La guida rapida (tasti e icone, `GuidaRapidaDialog`): la apre il tasto
+  // «?» di `AppLayout` e la voce del menu utente di `AppTopbar`.
+  const guidaRapidaVisible = ref(false)
+
+  function toggleGuidaRapida() { guidaRapidaVisible.value = !guidaRapidaVisible.value }
+
   // Dark/Light mode — persistito in localStorage, applicato su <html> class.
   // Chiave "device default" al boot (pre-login); sovrascritta dalla chiave
   // user-specific quando `syncUserPreferences(userId)` viene chiamata dopo
@@ -195,6 +201,7 @@ export const useUiStore = defineStore('ui', () => {
     aiDrawerVisible.value = false
     aiAvailable.value = false
     codeDrawerVisible.value = false
+    guidaRapidaVisible.value = false
     currentUserId.value = null
     // isDark, sidebarCollapsed, layoutMode: intatti.
     // Al prossimo login, `syncUserPreferences` applichera' la preferenza
@@ -219,6 +226,8 @@ export const useUiStore = defineStore('ui', () => {
     toggleAiDrawer,
     codeDrawerVisible,
     openCodeDrawer,
+    guidaRapidaVisible,
+    toggleGuidaRapida,
     toggleSidebar,
     isDark,
     toggleDarkMode,

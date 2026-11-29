@@ -85,6 +85,19 @@ repos:
         pass_filenames: false
         files: '^(docs/it/dev/(backend|frontend)/(catalogo|indice)-building-block-(backend|frontend)\.md|scripts/gen_indice_bb\.py)$'
 
+      # Le tabelle dei TASTI e delle ICONE della pagina per gli operatori
+      #    «Usare ZeroErp - UI» (2026-11-29) sono generate dalla guida rapida
+      #    dell'app (`frontend/src/core/guidaRapida.js`), la stessa del
+      #    pannello «?». Una scorciatoia cambiata nel codice e non nella
+      #    pagina e' una pagina che mente. Si rigenera con
+      #    `node frontend/scripts/gen-doc-interfaccia.mjs`.
+      - id: check-doc-interfaccia
+        name: Controlla pagina Usare ZeroErp - UI
+        entry: node frontend/scripts/gen-doc-interfaccia.mjs --check
+        language: system
+        pass_filenames: false
+        files: '^(docs/it/uso/interfaccia\.md|frontend/src/core/(guidaRapida|constants|navigation)\.js|frontend/src/core/utils/scorciatoie\.js|frontend/src/core/composables/useScorciatoie\.js|frontend/src/locales/it\.json|frontend/src/assets/main\.css|frontend/scripts/gen-doc-interfaccia\.mjs)$'
+
   # ⭐ La PRIMA analisi statica del backend (2026-09-09). Fino a quel giorno su
   #    258.000 righe di Python non girava nessun linter, nessun type checker e
   #    nessun formattatore — mentre il frontend ne aveva gia' due.

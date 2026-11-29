@@ -257,8 +257,8 @@ logica di navigazione.
   sistema, non «notifiche per te» (decisione #8 di Tid). Catalogo BB:
   `useQueueCountsPolling`, `usePresidiPolling`
 - Pulsante ricerca universale (Ctrl+K) e assistente AI (se abilitato)
-- Kebab utente (preferiti, lingua, tema; su mobile promuove anche le voci inline)
-  e logout
+- Kebab utente (preferiti, lingua, tema, **guida rapida**, informazioni; su
+  mobile promuove anche le voci inline) e logout
 
 ### Content Tabs
 
@@ -1484,6 +1484,7 @@ il tasto con `conTastoDiAzione`.
 | `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, solo a pagina libera (nessun drawer o dialog aperto) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
 | `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), solo a pagina libera | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
 | `Ctrl+B`, `Ctrl+Home`, `Ctrl+.` … | Globale (fuori dai campi di input) | Sidebar, home, assistente AI — elenco completo in `SHORTCUTS` | `AppLayout` |
+| `?` (Maiusc+?) | Globale (fuori dai campi di input) | Apre/chiude la guida rapida (`GuidaRapidaDialog`) | `AppLayout` (`SHORTCUTS.GUIDA_RAPIDA`) |
 
 **Regole:**
 - `useKeyboardShortcuts` per shortcut che NON devono interferire con la digitazione
@@ -1496,6 +1497,14 @@ il tasto con `conTastoDiAzione`.
   (`core/utils/scorciatoie.js`, nomi dei tasti nei locales)
 - Sempre `e.preventDefault()` per evitare l'azione default del browser
 - ⛔ **Mai un tasto che il browser si riserva** (Ctrl+Tab, Ctrl+W, Ctrl+Shift+W, Ctrl+T, Ctrl+N, Ctrl+PagGiù/PagSu, Alt+←/→): non arriva alla pagina, o fa una cosa sua. Presidio: `useKeyboardShortcuts.spec.js`
+- ⭐ **Una scorciatoia si dice anche all'operatore** (Tid, 2026-11-29): ogni
+  voce di `SHORTCUTS` e ogni tasto di `SCORCIATOIE` entra nella guida rapida
+  (`core/guidaRapida.js`), con la sua frase in `common.guida_rapida.*`. Da lì
+  la leggono il pannello «?» e le tabelle della pagina operatori
+  [Usare ZeroErp - UI](../../uso/interfaccia.md), generate da
+  `node frontend/scripts/gen-doc-interfaccia.mjs`. Presidi:
+  `guidaRapida.spec.js` (voce mancante) e `--check` del generatore nel
+  pre-commit e in `npm run guards` (pagina non allineata)
 - ⭐ **Una scorciatoia globale si definisce una volta**, in `SHORTCUTS`: la aggancia `useKeyboardShortcuts` e la dice `nomeTasto`/`conScorciatoia` dalla **stessa** voce. Con Alt la lettera si dichiara col tasto fisico (`code: 'KeyW'`): su Mac Option+W scrive «∑»
 - Sempre cleanup in `onUnmounted`
 
@@ -3276,6 +3285,13 @@ ripiego.
 <!-- Classe statica + icona: la classe resta statica, l'icona va in :class -->
 <i class="percorso-handler" :class="STATUS_ICONS.AUTOMATICO" />
 ```
+
+⭐ **Le icone di uso comune si spiegano all'operatore** (Tid, 2026-11-29): la
+guida rapida (`core/guidaRapida.js`) ne elenca il significato in parole semplici
+(`common.guida_rapida.icone.*`), letta dal pannello «?» e dalla pagina
+[Usare ZeroErp - UI](../../uso/interfaccia.md). Ci stanno solo i segni
+**trasversali** (pulsanti, liste, barra in alto, stati), un disegno per riga.
+Un'icona nuova di quel genere entra anche lì.
 
 **Icona nuova**:
 
