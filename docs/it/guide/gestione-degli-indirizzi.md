@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -27,7 +27,8 @@
 > * [anagrafiche.trgfn_indirizzi_soggetti_guard_tipo_indirizzo](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_soggetti_guard_tipo_indirizzo) — la matrice tipo/soggetto (R6)
 > * [anagrafiche.trgfn_indirizzi_guard_forma_libera](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_forma_libera) — le due forme dell'indirizzo libero (R3)
 > * [anagrafiche.fn_crea_indirizzo_soggetto](/dbzero/anagrafiche/funzioni/fn_crea_indirizzo_soggetto) e [anagrafiche.fn_crea_indirizzi_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_ruolo) — le madri che scrivono gli indirizzi, sui due layer
-> * [anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura) — quali tipi la natura chiede (R9)
+> * [anagrafiche.fn_indirizzi_obbligatori_natura](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_natura) — il requisito della natura: tipo e ripiego (R9)
+> * [anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura) — se un tipo è obbligatorio per la natura (R9)
 > * [anagrafiche.fn_create_indirizzo](/dbzero/anagrafiche/funzioni/fn_create_indirizzo) — la via e il civico, trovati o creati, con la via nuova validata (R3)
 > * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — lo stato proposto quando chi scrive non lo dice (R8)
 > * [maintenance.proc_bump_indirizzi_dettaglio](/dbzero/maintenance/funzioni/proc_bump_indirizzi_dettaglio) — rinormalizza i civici di una via, senza spostarli
@@ -432,10 +433,12 @@ resta modificabile, e può perdere gli indirizzi che nessuno chiede; il form ved
 funzione del cambio di natura,
 [`fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli).
 
-Sul **soggetto** il ripiego vale solo se la natura lo ammette, come sul ruolo. Quali tipi la natura chiede lo dice
-una funzione sola,
-[`fn_tipo_indirizzo_obbligatorio_per_natura`](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura),
-gemella di quella del ruolo. La copia degli obbligatori, sui due layer, copia solo i tipi che mancano davvero: non
+Sul **soggetto** il ripiego vale solo se la natura lo ammette, come sul ruolo; ma la matrice è una sola, e una riga
+spenta o scaduta non chiede niente, nemmeno il ripiego. Il requisito della natura, tipo e ripiego, lo dà una
+funzione sola,
+[`fn_indirizzi_obbligatori_natura`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_natura), gemella di quella
+del ruolo; [`fn_tipo_indirizzo_obbligatorio_per_natura`](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura)
+ci sta sopra e dice se un tipo è obbligatorio. La copia degli obbligatori, sui due layer, copia solo i tipi che mancano davvero: non
 un tipo di cui il titolare, o l'elenco che si sta salvando, ha già il ripiego.
 
 ### R10 — Un indirizzo resta del suo titolare

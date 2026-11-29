@@ -209,14 +209,14 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
 - **Magazzino, Lotti 1 e 2: chiusi** (`work-done/2026/brief-db-magazzino-lotto-1-terreno-vuoto.md`,
   `work-done/2026/brief-db-magazzino-lotto-2-motore.md`, `work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md`;
   API in `docs/it/backend/magazzino/manual/api_magazzino.md`). ⏳ Collaudo a video di Tid:
-  `work-in-progress/collaudo-in-app-magazzino-inventario-e-rettifica.md`.
+  `work-in-progress/collaudo-in-app-magazzino.md`, Parte I (copione unico coi Lotti 3 e 3-bis dal 2026-11-29).
 - ⏳ **Magazzino, Lotti 3 e 3-bis — la merce esce con la bolla e rientra col reso**: DB applicato
   (28/29-09), BE/FE fatto il 2026-10-13; i due brief DB **chiusi il 2026-10-14**
   (`work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md`, `work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md`).
-  Aperto in un solo documento, `work-in-progress/piano-be-fe-magazzino-lotto-3.md` (§5 i residui: CI da zero,
-  vista della merce in viaggio, pgTAP kit/seriali col runner); ⏳ collaudo a video di Tid:
-  `work-in-progress/collaudo-in-app-magazzino-bolla-e-reso.md`. Il difetto DB dei motivi della «Conferma» del reso
-  è chiuso il 2026-10-14 (`work-done/2026/brief-db-reso-motivi-conferma-con-valori.md`), a video al §5.3/§5.7 del collaudo.
+  Aperto in un solo documento, `work-in-progress/piano-be-fe-magazzino-lotto-3.md` (§5 i residui: la vista
+  della merce in viaggio, in pausa; CI da zero e pgTAP kit/seriali col runner fatti il 2026-11-29); ⏳ collaudo a video di Tid:
+  `work-in-progress/collaudo-in-app-magazzino.md`, Parte II. Il difetto DB dei motivi della «Conferma» del reso
+  è chiuso il 2026-10-14 (`work-done/2026/brief-db-reso-motivi-conferma-con-valori.md`), a video al §11.3/§11.7 del collaudo.
 - **`acquisti`**: le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo

@@ -29,7 +29,7 @@
 > 24-09), [2-bis BE/FE](../work-done/2026/brief-db-magazzino-lotto-2-bis-be-fe.md) (23-09)
 > e i [verbi con permesso](../work-done/2026/brief-db-magazzino-verbi-con-permesso.md)
 > (24/25-09). ⏳ Il **collaudo a video** di inventario e rettifica è di Tid
-> ([collaudo](collaudo-in-app-magazzino-inventario-e-rettifica.md)).
+> ([collaudo](collaudo-in-app-magazzino.md), Parte I).
 > ⚠️ **Le §0 → §7 raccontano la struttura del 02-09 al presente**: il
 > ragionamento è la sede delle decisioni e resta valido, ma dove dicono «oggi» si
 > legge «il 02-09». Lo stato vero, voce per voce, è la colonna «Realizzato» di
@@ -2247,7 +2247,7 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
   [anagrafiche, guard ubicazioni e codici](../work-done/2026/brief-db-magazzino-anagrafiche-guard-ubicazioni-e-codici.md),
   [verbi con permesso](../work-done/2026/brief-db-magazzino-verbi-con-permesso.md),
   [piano BE/FE del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md),
-  e il [collaudo a video](collaudo-in-app-magazzino-inventario-e-rettifica.md)
+  e il [collaudo a video](collaudo-in-app-magazzino.md) (Parte I)
 * Il precedente dell'idempotenza per chiave ricalcolabile:
   `vendite.commesse_attivita.segment_key` e `uq_commesse_attivita_commessa_segment`
 

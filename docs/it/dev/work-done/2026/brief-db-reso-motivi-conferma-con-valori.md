@@ -3,7 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-10-14
 
 **Riparte: nessuno, brief chiuso e archiviato.** Il collaudo a video è passato nel copione del
-magazzino: [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino-bolla-e-reso.md)
+magazzino: [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md)
 §5.3 e §5.7.
 
 | # | Chi | Che cosa | Dove | Aspetta |

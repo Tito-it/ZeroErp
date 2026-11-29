@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -10,6 +10,7 @@
 > * [anagrafiche.dati_societari](/dbzero/anagrafiche/tabelle/dati_societari) — i dati camerali e il canale di fatturazione elettronica
 > * [anagrafiche.soggetti_titoli_iva](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva) — i titoli IVA del soggetto, uno per emittente
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il collegamento soggetto ↔ ruolo
+> * [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato) — per ogni ruolo, se è acceso e se si sceglie per il nuovo
 > * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — il ponte verso un account utente
 > * [anagrafiche.clienti](/dbzero/anagrafiche/tabelle/clienti) — la specializzazione del ruolo CLIENTE, una per billing account
 > * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — la specializzazione del ruolo EMITTENTE FISCALE
@@ -324,7 +325,29 @@ l'identità e il ruolo: una riga dice «questo soggetto ricopre il ruolo X».
   si toglie e si mette quello giusto.
 * La riga non ha date né un suo `attivo`: il ruolo c'è o non c'è. Le date, dove servono, stanno
   nella specializzazione o nei legami.
-* Un ruolo si appoggia a un soggetto attivo: il controllo è al COMMIT.
+* Un ruolo si appoggia a un soggetto attivo: il controllo è al COMMIT. E un soggetto con ruoli non
+  si spegne.
+
+### Il ruolo acceso, e il ruolo che si sceglie per il nuovo
+
+Il ruolo non si accende e non si spegne da solo: lo fa la sua specializzazione. Un ruolo è
+**acceso** quando il suo tipo non ha una specializzazione con una riga per ruolo, oppure quando la
+sua riga c'è ed è accesa. Un ruolo vettore senza la riga del vettore non è acceso. Il gestore non ha
+interruttore: è acceso se la riga c'è. Il soggetto non conta, perché è acceso per costruzione.
+
+Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Oggi
+il ritiro ce l'ha solo l'emittente: un'azienda ritirata resta accesa (incassa, rettifica), ma non si
+propone per un rapporto nuovo.
+
+Il cliente e l'istituto di credito hanno più righe per ruolo: lo stato è del singolo cliente o della
+singola filiale, e il ruolo conta acceso come venditore, distributore e processo automatico, che
+nessun interruttore spegne. Lo stato del fornitore che blocca gli ordini non rende il ruolo spento:
+dice se si ordina.
+
+Le due risposte, ruolo per ruolo, le dà una vista sola,
+[anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato): la
+leggono i picker che propongono un ruolo e i controlli che ne vogliono uno acceso (il legame di un
+ruolo con un conto, vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari)).
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il
