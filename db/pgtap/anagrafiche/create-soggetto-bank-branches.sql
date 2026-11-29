@@ -49,7 +49,12 @@ SELECT
     'EUR'::varchar           AS codice_valuta,          -- se servirà in futuro
     'ZEROERP'::varchar       AS codice_prod_software,   -- se servirà in futuro
     '03069'::varchar         AS bank_code_test,         -- es. ABI fittizio
-    '01234'::varchar         AS branch_code_test,       -- es. CAB fittizio
+    -- rev 2026-11-29: il CAB non e' piu' una costante. Lo sportello e' unico
+    --   nel paese (E_FILIALE_DUPLICATA, 20261127-22), e un codice fisso
+    --   collide con la prima filiale vera che lo porta: si sceglie il primo
+    --   libero nel paese del soggetto, al passo 3, con la stessa ricerca del
+    --   guard (come dbops.fn_pgtap_crea_filiale_bancaria).
+    NULL::varchar            AS branch_code_test,
     'BZEROIT2XXX'::varchar   AS bic_swift_test;         -- BIC/SWIFT fittizio 8+3
 
 
@@ -209,6 +214,19 @@ SELECT is(
 -- ---------------------------------------------------------
 -- 3) Inserimento filiale in anagrafiche.bank_branches
 -- ---------------------------------------------------------
+-- Il codice della filiale: il primo libero per questa banca nel paese del
+-- soggetto, dalla stessa funzione che usa il guard.
+UPDATE tmp_costanti_banca_zero k
+   SET branch_code_test = (
+       SELECT lpad(n::text, 5, '0')
+         FROM generate_series(0, 99999) AS g(n)
+        WHERE anagrafiche.fn_filiale_stessi_codici(
+                  NULL, k.bank_code_test, lpad(n::text, 5, '0'),
+                  (SELECT s.stato_id FROM anagrafiche.soggetti s
+                     JOIN tmp_soggetto_banca t ON t.id = s.id)) IS NULL
+        ORDER BY n
+        LIMIT 1);
+
 WITH ins_filiale AS (
     INSERT INTO anagrafiche.bank_branches (
         soggetto_ruolo_id,

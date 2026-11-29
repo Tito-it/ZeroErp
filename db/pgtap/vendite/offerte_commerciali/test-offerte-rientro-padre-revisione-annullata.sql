@@ -125,18 +125,17 @@ SELECT
     (SELECT id FROM config.stati_doc_offerte WHERE codice_interno = 'ANNULLATA') AS stato_annullata_id,
     (SELECT id FROM config.stati_doc_offerte WHERE codice_interno = 'SUPERATA')  AS stato_superata_id;
 
+-- ⚠️ Rev 2026-11-29: l'operatore non-super si COSTRUISCE. Fino a oggi era il
+--   primo operatore attivo non super admin dei dati, e i suoi override di
+--   permesso venivano con lui: dbops.fn_pgtap_porta_a_stato concede l'azione
+--   con dbops.fn_pgtap_scrivi_override, che riscrive l'elenco INTERO
+--   dell'utente, e una sua voce di prima senza motivo ferma la riscrittura
+--   (E_OVERRIDE_MOTIVO_OBBLIGATORIO; le righe senza motivo restano, D-2 b del
+--   2026-11-27, brief-db-motivo-override-obbligatorio §3.5). Un operatore
+--   costruito non ha override, ed esiste anche su un database ricostruito.
 CREATE TEMP TABLE tmp_rp_op AS
-SELECT id.auth_user_id AS user_id
-  FROM anagrafiche.identita_digitali id
- WHERE id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
-   AND id.attivo = true
-   AND NOT EXISTS (
-       SELECT 1 FROM config.profili_accesso_bindings pab
-       JOIN config.profili_accesso pa ON pa.id = pab.profilo_accesso_id
-       WHERE pab.identita_digitale_id = id.id
-         AND pab.attivo = true
-         AND pa.tipo = 'SUPER_ADMIN'::config.tipo_profilo_accesso)
- ORDER BY id.id LIMIT 1;
+SELECT o.auth_user_id AS user_id
+  FROM dbops.fn_pgtap_crea_operatore_umano('rientro padre', false) o;
 
 SELECT ok(
     (SELECT ctx.billing_account_id IS NOT NULL

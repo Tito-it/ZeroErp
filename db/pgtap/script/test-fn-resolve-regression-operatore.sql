@@ -124,42 +124,21 @@ UPDATE anagrafiche.identita_digitali id
 
 -- Per togliere il binding SUPER_ADMIN di tid senza far scattare
 -- trgfn_profili_accesso_bindings_guard_ultimo_super_admin (anti-lockout)
--- creo un binding SUPER_ADMIN "di ammortizzo" su un'altra identita
--- attiva. Se nessuna spare identita esiste (CI minimale con solo tid),
--- svuoto _t_op cosi' i test successivi passano graceful via la guard
--- "WHEN count(*) = 0 THEN true".
+-- serve un altro SUPER_ADMIN attivo: lo si costruisce.
+-- ⚠️ Rev 2026-11-29: fino a oggi lo si otteneva legando il SUPER_ADMIN a
+--   un'identita' attiva qualunque presa dai dati. Dal 20261125-65 e dal
+--   20261127-49 il SUPER_ADMIN non si lega a una veste tecnica
+--   (E_SUPER_ADMIN_SU_VESTE_TECNICA) ne' a una veste non OPERATORE
+--   (E_PROFILO_PERSONALE_SOLO_OPERATORE), e la prima identita' pescata poteva
+--   essere l'una o l'altra. Un operatore umano costruito super admin e' sempre
+--   ammesso, ed esiste anche su un database ricostruito da zero.
 CREATE TEMP TABLE _t_spare_id AS
-SELECT id.id AS identita_id
-  FROM anagrafiche.identita_digitali id
-  JOIN _t_op op ON true
- WHERE id.id <> op.identita_id
-   AND id.attivo = true
-   AND id.ruolo_applicativo <> 'DISABILITATO'
-   AND (id.valido_dal IS NULL OR id.valido_dal <= script.fn_data_operativa())
-   AND (id.valido_al  IS NULL OR id.valido_al  >= script.fn_data_operativa())
-   -- Esclude identita gia' SUPER_ADMIN: il binding sarebbe duplicato.
-   AND NOT EXISTS (
-        SELECT 1 FROM config.profili_accesso_bindings pab
-         WHERE pab.identita_digitale_id = id.id
-           AND pab.profilo_accesso_id = 9100
-   )
- LIMIT 1;
+SELECT sa.identita_id
+  FROM dbops.fn_pgtap_crea_operatore_umano('ammortizzo resolve', true) sa;
 
-DO $lega$
-BEGIN
-    PERFORM config.fn_applica_lega_profilo_identita(9100, sp.identita_id) FROM _t_spare_id sp;
-END
-$lega$;
-
--- Se nessuna spare identita: svuoto _t_op cosi' i test 5..11 passano
--- banalmente (graceful skip). Non possiamo rimuovere il binding di tid
--- senza violare l'invariante "almeno un SUPER_ADMIN attivo".
-DELETE FROM _t_op
- WHERE NOT EXISTS (SELECT 1 FROM _t_spare_id);
-
--- A questo punto rimuovere il binding di tid e' sicuro:
--- - se _t_op e' popolata, l'ammortizzo soddisfa il guard.
--- - se _t_op e' vuota, le UPDATE/DELETE che seguono sono no-op.
+-- A questo punto rimuovere il binding di tid e' sicuro: l'ammortizzo
+-- soddisfa il guard. Se tid non c'e' (_t_op vuota), le UPDATE/DELETE che
+-- seguono sono no-op.
 UPDATE config.profili_accesso_bindings pab
    SET attivo = false
   FROM _t_op op

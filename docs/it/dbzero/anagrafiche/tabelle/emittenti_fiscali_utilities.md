@@ -15,7 +15,6 @@
 | minimo_soglia_max | numeric(20,8) | YES |  |
 | arrotondamento_importi_dec | smallint | YES |  |
 | metodo_arrotondamento_importi | character varying | YES |  |
-| attivo | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -26,7 +25,6 @@
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_emittenti_fiscali_utilities_arrotondamento_dec |  |
-| CHECK | chk_emittenti_fiscali_utilities_attivo |  |
 | CHECK | chk_emittenti_fiscali_utilities_metodo_arrotondamento |  |
 | CHECK | chk_emittenti_fiscali_utilities_minimo_soglia_max_finito |  |
 | CHECK | chk_emittenti_fiscali_utilities_minimo_soglia_min_finito |  |
@@ -46,13 +44,15 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
+| trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_utilities_a10_emittenti_fiscali_re_62dfda | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_utilities_a10_emittenti_fiscali_re_62dfda | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
-| trg_emittenti_fiscali_utilities_a10_guard_utility_tipo_r_cd07ac | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_utility_tipo_ruolo_by_cols('utility_id', 'emittente_soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_utilities_a10_guard_utility_tipo_r_cd07ac | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_utility_tipo_ruolo_by_cols('utility_id', 'emittente_soggetto_ruolo_id')` |
+| trg_emittenti_fiscali_utilities_a10_guard_utility_tipo_r_cd07ac | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_utility_tipo_ruolo_by_cols('utility_id', 'emittente_soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_utilities_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('emittente_soggetto_ruolo_id', 'E_CODICE_NON_MODIFICABILE', 'utility_id', 'E_CODICE_NON_MODIFICABILE')` |
-| trg_emittenti_fiscali_utilities_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_emittenti_fiscali_utilities_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_emittenti_fiscali_utilities_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 
 ---
 {% include-markdown "signature-core.md" %}

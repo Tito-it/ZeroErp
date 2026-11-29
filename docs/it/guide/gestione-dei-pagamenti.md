@@ -291,8 +291,8 @@ che il conto agganciato sia registrato **per gli incassi** e non per altro (i
 pagamenti, i rimborsi). Non e' una formalita': e' su quel legame che poggia il
 riconoscimento di chi sono i soldi in arrivo.
 
-**Il conto ritirato non prende canali nuovi:** `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato`
-rifiuta un canale nuovo, o lo spostamento di un canale, su un legame il cui conto è ritirato
+**Il conto ritirato non prende canali nuovi:** il guard a due passi
+(`dbops.trgfn_child_requires_non_obsolete_via_ponte`, dal legame del ruolo al conto) rifiuta un canale nuovo, o lo spostamento di un canale, su un legame il cui conto è ritirato
 (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). La stessa regola vale per un mandato SEPA nuovo. I canali e i mandati che
 esistono si modificano. Vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari).
 

@@ -13,7 +13,7 @@
 -- ⭐ Rev 2026-11-27 (brief-db-utility-gestite-dall-emittente §6 D-U-1, D-U-11, §7-bis;
 --   20261127-34, -35): la riga dell'emittente dice che l'azienda gestisce
 --   l'utility, e i parametri sono facoltativi. personalizzata = almeno un
---   parametro (16, 17); attivo sempre true (18); azienda e utility ferme (19, 20).
+--   parametro (16, 17); nessuna colonna attivo (18); azienda e utility ferme (19, 20).
 --   U3 (20261127-36, -39): l'azienda di prova nasce con la riga di ogni utility
 --   ammessa, senza parametri; i test la completano con UPDATE invece di crearla, e
 --   non la cancellano (la ferma la FK del collegamento del BA).
@@ -49,7 +49,7 @@
 --  15) decimali e metodo della riga sono facoltativi
 --  16) la riga senza parametri: i valori di sistema, non personalizzata
 --  17) la riga con le sole soglie: personalizzata, decimali di sistema
---  18) la riga non si spegne: chk_emittenti_fiscali_utilities_attivo
+--  18) la riga non si spegne: non ha una colonna attivo (D-U-14, dal 2026-11-29)
 --  19) la riga non cambia utility (lucchetto di colonna)
 --  20) il lucchetto e' dichiarato su azienda e utility
 --  La riga chiede l'emittente solo quando le serve (D-QBE2)
@@ -318,13 +318,15 @@ SELECT is(
   (SELECT row(dec_sistema, true)::text FROM _rif),
   '17) la riga con le sole soglie: personalizzata, coi decimali di sistema');
 
-SELECT throws_ok(
-  format($$UPDATE anagrafiche.emittenti_fiscali_utilities SET attivo = false
-            WHERE emittente_soggetto_ruolo_id = %s AND utility_id = %s$$,
-         (SELECT emittente_sr_id FROM _rif), (SELECT utility_id FROM _rif)),
-  '23514',
-  NULL,
-  '18) la riga non si spegne: chk_emittenti_fiscali_utilities_attivo');
+-- Fino al 2026-11-29 la colonna c'era, fissa a true (un CHECK): il BLOCK
+-- dell'azienda rispondeva «spegni le righe» su righe che non si spengono.
+-- D-U-14 (a) l'ha tolta (brief-db-revisione-anagrafiche §27.4).
+SELECT is(
+  (SELECT count(*)::int FROM pg_attribute a
+    WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+      AND a.attname = 'attivo' AND a.attnum > 0 AND NOT a.attisdropped),
+  0,
+  '18) la riga non si spegne: non ha una colonna attivo (D-U-14, dal 2026-11-29)');
 
 -- Un'utility diversa, ammessa per EF dal seed: senza il lucchetto passerebbe.
 SELECT throws_ok(

@@ -23,7 +23,7 @@
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto legato non si spegne
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — un conto attivo sta su una filiale attiva
 > * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un legame nuovo non nasce su un conto ritirato
-> * [anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato) — né un mandato o un canale d'incasso nuovi
+> * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — né un mandato o un canale d'incasso nuovi (il guard a due passi)
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — «ritirato alla data operativa»
 >
 > Guide:

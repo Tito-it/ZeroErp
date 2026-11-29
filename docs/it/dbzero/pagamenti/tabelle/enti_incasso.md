@@ -52,8 +52,8 @@
 | trg_enti_incasso_a10_bank_branches_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'bank_branches', 'attivo', 'bank_branch_id', 'id')` |
 | trg_enti_incasso_a10_centri_riscossione_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('pagamenti', 'centri_riscossione', 'attivo', 'centro_riscossione_id', 'id')` |
 | trg_enti_incasso_a10_centri_riscossione_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('pagamenti', 'centri_riscossione', 'attivo', 'centro_riscossione_id', 'id')` |
-| trg_enti_incasso_a10_conto_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_bancario_id')` |
-| trg_enti_incasso_a10_conto_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_bancario_id')` |
+| trg_enti_incasso_a10_conto_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_bancario_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
+| trg_enti_incasso_a10_conto_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_bancario_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
 | trg_enti_incasso_a10_guard_conto_incasso_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION pagamenti.trgfn_enti_incasso_guard_conto_incasso()` |
 | trg_enti_incasso_a10_guard_conto_incasso_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION pagamenti.trgfn_enti_incasso_guard_conto_incasso()` |
 | trg_enti_incasso_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice_interno', 'E_CODICE_NON_MODIFICABILE')` |

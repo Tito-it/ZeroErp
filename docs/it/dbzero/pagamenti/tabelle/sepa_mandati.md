@@ -55,8 +55,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_id')` |
-| trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato('soggetto_ruolo_conto_id')` |
+| trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
+| trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
 | trg_sepa_mandati_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_sepa_mandati_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_sepa_mandati_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |

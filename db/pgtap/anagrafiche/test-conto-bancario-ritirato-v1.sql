@@ -153,11 +153,15 @@ SELECT is(
                          'anagrafiche.soggetti_ruoli_conti_bancari'::regclass::oid]) AS u(o)),
     '2) il guard generico e'' montato sui due legami, verso conti_bancari.obsoleto_dal');
 
+-- Dal 2026-11-29 il guard a due passi e' il BB dbops.trgfn_child_requires_non_obsolete_via_ponte
+-- (brief-db-revisione-anagrafiche §27.6 D2): il ponte e' il legame del ruolo, il padre il conto.
 SELECT is(
-    (SELECT array_agg(t.tgrelid::text || ':' || regexp_replace(encode(t.tgargs, 'escape'), '\\000$', '')
-                      ORDER BY t.tgrelid)
+    (SELECT array_agg(t.tgrelid::text || ':' || a.fk_col ORDER BY t.tgrelid)
        FROM pg_trigger t
-      WHERE t.tgfoid = 'anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato'::regproc),
+       CROSS JOIN LATERAL dbops.fn_trigger_ponte_argomenti(dbops.fn_trigger_argomenti(t.tgargs)) a
+      WHERE t.tgfoid = 'dbops.trgfn_child_requires_non_obsolete_via_ponte'::regproc
+        AND a.ponte_schema = 'anagrafiche' AND a.ponte_tabella = 'soggetti_ruoli_conti_bancari'
+        AND a.padre_tabella = 'conti_bancari' AND a.stato_col = 'obsoleto_dal'),
     (SELECT array_agg(m.o::text || ':' || m.col ORDER BY m.o)
        FROM (VALUES ('pagamenti.enti_incasso'::regclass::oid, 'soggetto_ruolo_conto_bancario_id'),
                     ('pagamenti.sepa_mandati'::regclass::oid, 'soggetto_ruolo_conto_id')) AS m(o, col)),

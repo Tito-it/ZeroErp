@@ -71,9 +71,9 @@ SELECT
     c.billing_account_id                             AS billing_account_id,
     c.utility_id                                     AS utility_id,
     script.fn_pgtap_emittente_sr_operatore()         AS emittente_sr_ok,
-    -- Un soggetto_ruolo diverso dall'emittente dell'operatore: il guard
-    -- confronta due soggetti_ruoli, e la sola FK in gioco e'
-    -- fk_commesse_emittente verso anagrafiche.soggetti_ruoli.
+    -- Un'altra azienda, diversa da quella dell'operatore: il guard confronta
+    -- due aziende, e dal 2026-11-29 fk_commesse_emittente punta a
+    -- anagrafiche.emittenti_fiscali(soggetto_ruolo_id) (prima a soggetti_ruoli).
     a.soggetto_ruolo_id                              AS emittente_sr_estraneo
   FROM tmp_cli_emitt_inv c
  CROSS JOIN tmp_altra_emitt_inv a;

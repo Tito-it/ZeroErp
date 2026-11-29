@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RIGA DELL'UTILITY GESTITA PERDE attivo (2/2): la colonna e il suo CHECK
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-U-14 (a) (Tid, 2026-11-29), §27.6 E2;
+#   brief-db-utility-gestite-dall-emittente §12.1 (Q-DB-1).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Un'utility attivata non si spegne (D-U-11): la riga c'e' finche' l'azienda
+#   la gestisce, e attivo era fisso a true (chk_emittenti_fiscali_utilities_attivo).
+#   Una colonna di stato che non porta uno stato faceva scegliere al BLOCK il
+#   codice sbagliato: E_ATTIVO_BLOCK_CHILDREN_ACTIVE, «spegni le righe», su
+#   righe che non si spengono. Senza la colonna il BLOCK conta ogni riga e
+#   risponde E_ATTIVO_BLOCK_CHILDREN_EXIST, «togli le righe», il rimedio vero
+#   (e, su un'azienda col ritiro, E_ATTIVO_BLOCK_SI_RITIRA).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · i dipendenti della colonna (pg_depend, scratch, 2026-11-29): il default,
+#     il NOT NULL, il CHECK, il REQUIRE generato (smontato da 20261128-15).
+#     Nessuna funzione e nessuna vista. Il DROP e' senza CASCADE: un dipendente
+#     nuovo deve fermare il migrate, non sparire in silenzio;
+#   · il verso opposto resta: il REQUIRE rigenerato vale per ogni riga, niente
+#     nasce sotto un'azienda spenta;
+#   · lato BE la colonna e' fuori dal contratto (utility-gestite §11.1 R-3): la
+#     richiesta di censire le proiezioni e' in §27.7.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261128-16-alter-emittenti-fiscali-utilities-drop-attivo-mctit.yaml
+
+  - changeSet:
+      id: 20261128-16-alter-emittenti-fiscali-utilities-drop-attivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie anagrafiche.emittenti_fiscali_utilities.attivo e chk_emittenti_fiscali_utilities_attivo:
+        l'utility attivata non si spegne, e la colonna fissa a true faceva rispondere al BLOCK il codice
+        sbagliato. brief-db-revisione-anagrafiche §27.6 E2 (D-U-14 a).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali_utilities
+            columnName: attivo
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities
+                DROP CONSTRAINT chk_emittenti_fiscali_utilities_attivo,
+                DROP COLUMN attivo;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities
+                ADD COLUMN attivo boolean NOT NULL DEFAULT true,
+                ADD CONSTRAINT chk_emittenti_fiscali_utilities_attivo CHECK (attivo IS TRUE);

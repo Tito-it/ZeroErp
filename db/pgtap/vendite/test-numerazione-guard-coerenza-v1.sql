@@ -116,8 +116,7 @@ SELECT ok(
   (SELECT count(*) = 1 FROM tmp_refs_dk WHERE billing_account_id IS NOT NULL)
   AND EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_utilities efu
                JOIN tmp_refs_dk r ON r.emittente_soggetto_ruolo_id = efu.emittente_soggetto_ruolo_id
-                                 AND r.utility_id = efu.utility_id
-              WHERE efu.attivo IS TRUE),
+                                 AND r.utility_id = efu.utility_id),
   '1) fixture costruita: terna emittente/utility/BA coerente, con la configurazione scritta');
 
 -- Registro dedicato e VERGINE: e' cio' che rende leggibile il test 9.

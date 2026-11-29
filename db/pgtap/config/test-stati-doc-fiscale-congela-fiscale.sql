@@ -88,8 +88,9 @@ SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('congela fiscale');
 --   qui la riga si completa, non si crea.
 INSERT INTO anagrafiche.emittenti_fiscali_utilities
     (emittente_soggetto_ruolo_id, utility_id,
-     arrotondamento_importi_dec, metodo_arrotondamento_importi, attivo)
-SELECT emittente_soggetto_ruolo_id, utility_id, 2, 'HALF_UP', TRUE FROM tmp_cf_mondo
+     arrotondamento_importi_dec, metodo_arrotondamento_importi)
+-- la riga non ha attivo dal 2026-11-29 (brief-db-revisione-anagrafiche D-U-14)
+SELECT emittente_soggetto_ruolo_id, utility_id, 2, 'HALF_UP' FROM tmp_cf_mondo
 ON CONFLICT (emittente_soggetto_ruolo_id, utility_id) DO UPDATE
    SET arrotondamento_importi_dec    = EXCLUDED.arrotondamento_importi_dec,
        metodo_arrotondamento_importi = EXCLUDED.metodo_arrotondamento_importi;

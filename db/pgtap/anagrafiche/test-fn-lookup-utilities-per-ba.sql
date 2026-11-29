@@ -123,7 +123,7 @@ SELECT is(
             SELECT 1
               FROM anagrafiche.emittenti_fiscali_utilities efu
              WHERE efu.utility_id = r.utility_id
-               AND efu.attivo = true
+               -- la riga non ha attivo dal 2026-11-29 (D-U-14): c'e' finche' l'azienda la gestisce
                AND efu.emittente_soggetto_ruolo_id =
                    (SELECT emittente_sr_id FROM tmp_lookup_ba)
         )

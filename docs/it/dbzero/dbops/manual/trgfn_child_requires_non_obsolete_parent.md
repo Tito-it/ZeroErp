@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `dbops.trgfn_child_requires_non_obsolete_parent`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -73,8 +73,12 @@ referenziata — tutti obbligatori — e, facoltativa, la colonna di esenzione d
 esempio: `pratiche.pratiche` verso `pratiche.tipi_prestazione`, `pratiche.flussi` verso
 `pratiche.template_flussi`, `vendite.listini_kit` verso `catalogo.articoli`,
 `vendite.commesse_attivita` verso `catalogo.articoli` (con l'esenzione della riga derivata),
-`anagrafiche.indirizzi_dettaglio` verso `config.stradario` (la via soppressa). Un catalogo nuovo è
-un altro trigger, nessuna logica nuova.
+`anagrafiche.indirizzi_dettaglio` verso `config.stradario` (la via soppressa), i due legami del conto
+verso `anagrafiche.conti_bancari`, e le radici del nuovo verso `anagrafiche.emittenti_fiscali` (collegamento del
+billing account, utility, categorie–listino, preventivi, offerte, contratti, ordini, listini, magazzini, e le
+bolle con l'esenzione `sorgente_tipo_id`; quelle che nominano l'azienda col ruolo usano `soggetto_ruolo_id` come
+colonna referenziata). Un catalogo nuovo è un altro trigger, nessuna logica nuova. Una figlia che nomina il padre
+attraverso un'altra riga usa il guard a due passi, `dbops.trgfn_child_requires_non_obsolete_via_ponte`.
 
 ---
 

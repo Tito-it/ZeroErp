@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CLIENTE NUOVO NON NASCE SU UN'AZIENDA RITIRATA, nemmeno su un BA che c'e' gia'
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-1b (Tid, 2026-11-29), §27.6 D3.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Un cliente nuovo (un'istanza, un PDP) e' un rapporto nuovo, e fattura senza
+#   passare da un contratto. Su un BA nuovo lo ferma gia' il collegamento
+#   all'azienda (20261128-23); su un BA che c'e' gia' no, perche' il collegamento
+#   esiste. Il cliente nomina il BA, e l'azienda sta nel collegamento: due passi.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · BB dbops.trgfn_child_requires_non_obsolete_via_ponte: clienti.billing_account_id
+#     -> emittenti_fiscali_billing_account(billing_account_id, unico) ->
+#     emittenti_fiscali(soggetto_ruolo_id).obsoleto_dal;
+#   · AFTER INSERT OR UPDATE OF billing_account_id: il cliente che c'e' avanza
+#     (stato, date, subentro sullo stesso BA) anche dopo il ritiro. Nessun
+#     trigger BEFORE di clienti scrive billing_account_id;
+#   · anagrafiche.clienti e' sotto RLS: il collegamento e l'azienda li legge la
+#     DEFINER del BB, fuori dalla row security di chi scrive.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-22-create-trigger-clienti-emittente-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-22-create-trigger-clienti-emittente-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il cliente nuovo non nasce su un billing account la cui azienda e' ritirata (BB a due passi, BA ->
+        collegamento -> azienda). brief-db-revisione-anagrafiche §27.6 D3 (D-T12-1b).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops' AND p.proname = 'trgfn_child_requires_non_obsolete_via_ponte';
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_emittente_non_ritirato_ins_upd
+                ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF billing_account_id
+                ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte(
+                  'billing_account_id',
+                  'anagrafiche', 'emittenti_fiscali_billing_account', 'billing_account_id', 'emittente_soggetto_ruolo_id',
+                  'anagrafiche', 'emittenti_fiscali', 'soggetto_ruolo_id', 'obsoleto_dal'
+                );
+              COMMENT ON TRIGGER trg_clienti_a10_emittente_non_ritirato_ins_upd
+                ON anagrafiche.clienti
+                IS 'Guard OBSOLETO a due passi: il cliente nuovo non nasce su un billing account la cui azienda e'' ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal, attraverso il collegamento del billing account), ne'' vi si sposta, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il cliente che esiste avanza anche dopo il ritiro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_emittente_non_ritirato_ins_upd ON anagrafiche.clienti;
