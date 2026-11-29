@@ -63,7 +63,9 @@ Caratteristiche di base:
   un **destinatario** (chi riceve fisicamente la merce), oltre a **mittente** e
   **vettore** opzionali. Il vettore è un vettore vero (`anagrafiche.vettori`), acceso quando la
   bolla lo sceglie o lo cambia; spento dopo, resta sulle bolle che lo hanno già: la bolla è
-  storia, e un vettore che ne ha portate si può spegnere;
+  storia, e un vettore che ne ha portate si può spegnere. Il campo del vettore propone solo i
+  vettori che si scelgono per il nuovo (vedi
+  [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo));
 * raccoglie **righe** (articolo, quantità, ed eventualmente prezzo/IVA) e
   **componenti BoM** per gli articoli compositi;
 * porta i **dati di trasporto** (causale, aspetto dei beni, modalità di addebito,

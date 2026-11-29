@@ -965,6 +965,7 @@ class SoggettiRepository:
         emittente_ids: list[int] | None,
         limit: int,
         con_ruolo: bool = False,
+        solo_utilizzabili: bool = False,
     ) -> tuple[list[dict[str, Any]], int]:
         search_pattern = pattern_contiene(q)
         # Filtro tipo_ruolo: esclude per definizione le righe "senza ruolo"
@@ -972,6 +973,14 @@ class SoggettiRepository:
         # `con_ruolo`: le esclude senza restringere il tipo, per i campi che
         # salvano un soggetto_ruolo_id (es. destinatario del DDT): li' una riga
         # "senza ruolo" non ha niente da salvare.
+        # `solo_utilizzabili`: i soli ruoli che si scelgono per il nuovo
+        # (`utilizzabile` di `anagrafiche.vw_soggetti_ruoli_stato`: la
+        # specializzazione accesa e non ritirata), per i picker di un ruolo di
+        # cui il DB rifiuta lo spento (vettore della bolla, PSP del canale).
+        # ⛔ La mappa «tipo di ruolo → tabella» sta solo nella vista (D-BE-1,
+        #    Q-BE-1 di brief-db-revisione-anagrafiche §28): qui non si nomina
+        #    nessuna specializzazione. Toglie anche le righe «senza ruolo».
+        senza_ruolo_esclusa = con_ruolo or solo_utilizzabili
         cte = f"""
             WITH matches AS (
                 SELECT s.id AS soggetto_id,
@@ -989,6 +998,12 @@ class SoggettiRepository:
                         OR s.partita_iva ILIKE %s)
                    AND (%s::text IS NULL
                         OR tr.codice_interno = %s::text)
+                   AND (NOT %s::boolean
+                        OR EXISTS (
+                            SELECT 1
+                              FROM anagrafiche.vw_soggetti_ruoli_stato st
+                             WHERE st.soggetto_ruolo_id = sr.id
+                               AND st.utilizzabile))
                    AND {_RUOLO_CL_SCOPE_SQL}
                 UNION ALL
                 SELECT s.id, NULL::bigint, NULL::varchar, NULL::varchar,
@@ -1011,10 +1026,11 @@ class SoggettiRepository:
         where_params = [
             search_pattern, search_pattern, search_pattern,
             tipo_ruolo, tipo_ruolo,
+            solo_utilizzabili,
             emittente_ids, emittente_ids,
             search_pattern, search_pattern, search_pattern,
             tipo_ruolo,
-            con_ruolo,
+            senza_ruolo_esclusa,
         ]
 
         count_sql = cte + "SELECT COUNT(*) FROM matches"  # noqa: S608

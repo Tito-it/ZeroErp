@@ -23,6 +23,7 @@ import EmittenteFiscaleRegistriDrawer from '../components/EmittenteFiscaleRegist
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Badge from 'primevue/badge'
+import Tag from 'primevue/tag'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ListaConfigStatusTag from '../../core/components/ListaConfigStatusTag.vue'
@@ -32,6 +33,7 @@ import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue
 import FiltriLista from '../../core/components/FiltriLista.vue'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { buildAttivoOptions } from '../../core/utils/options'
+import { displayDate } from '../../core/utils/date'
 
 const { t } = useI18n()
 const store = useEmittentiFiscaliStore()
@@ -165,6 +167,16 @@ function buildRowActions(data) {
       @row-click="openEdit"
       @config-loaded="onConfigLoaded"
     >
+      <!-- Il ritiro (T12): la data, e il tag «Ritirata» quando il DB dice che
+           e' ritirata oggi (`ritirato`, alla data operativa). Una data futura
+           e' un ritiro programmato: la data senza tag. Vuota = in uso, il
+           trattino lo dice. Lo slot riceve il valore GREZZO: la data si
+           formatta qui. -->
+      <template #cell-obsoleto_dal="{ data }">
+        <span>{{ displayDate(data.obsoleto_dal) || '—' }}</span>
+        <Tag v-if="data.ritirato" class="ml-05"
+          :value="t('amministrazione.emittenti_fiscali.tag_ritirata')" severity="warn" />
+      </template>
       <template #cell-attivo="{ data }">
         <Badge
           :value="data.attivo ? t('amministrazione.stato_attivo') : t('amministrazione.stato_inattivo')"

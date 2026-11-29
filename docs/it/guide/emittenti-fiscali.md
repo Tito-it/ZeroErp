@@ -345,8 +345,9 @@ contratto in corso arriva alla sua scadenza e non si rinnova: allungarne la scad
 (`E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`); accorciarla resta possibile.
 
 L'azienda ritirata si può ancora scegliere come azienda di lavoro: serve per incassare e rettificare. Nella lista
-degli emittenti la colonna «Ritirato dal» mostra la data, vuota per l'azienda in uso. Ordinando per quella colonna,
-la data vuota conta come la più lontana: «senza fine».
+degli emittenti la colonna «Ritirato dal» mostra la data, vuota per l'azienda in uso, e il segno «Ritirata» quando
+l'azienda è ritirata oggi, alla data operativa. Una data futura è un ritiro programmato: la colonna mostra la data,
+senza il segno. Ordinando per quella colonna, la data vuota conta come la più lontana: «senza fine».
 
 Il verso opposto dello spegnimento: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`).
 

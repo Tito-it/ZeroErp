@@ -346,8 +346,11 @@ dice se si ordina.
 
 Le due risposte, ruolo per ruolo, le dà una vista sola,
 [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato): la
-leggono i picker che propongono un ruolo e i controlli che ne vogliono uno acceso (il legame di un
-ruolo con un conto, vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari)).
+leggono i picker dei ruoli che il database vuole accesi (il vettore della bolla, il PSP del canale
+d'incasso: propongono solo i ruoli che si scelgono per il nuovo) e i controlli che ne vogliono uno
+acceso (il legame di un ruolo con un conto, vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari)).
+Gli altri picker di un ruolo (il contesto della pratica, destinatario e mittente della bolla) non
+la leggono: lì il database non chiede un ruolo acceso.
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il

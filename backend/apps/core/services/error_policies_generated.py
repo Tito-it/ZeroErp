@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1310, di cui 136 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1311, di cui 136 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -463,6 +463,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTO_IBAN_FILIALE_INCOERENTE": "DATO_ERRATO",
     # Lock di colonna (dbops.automation_lock_columns) sui due legami dei conti: conto_bancario_id, uso e il possessore (soggetto_id; soggetto_ruolo_id e istanza_utility_id) - D-T8a-4, D-T8a-4 bis, D-T8a-5 di Tid (2026-11-27). Un legame sbagliato si chiude e se ne apre uno nuovo: spostarlo porterebbe sotto un altro conto, uso o possessore i canali d'incasso e i mandati che lo nominano. Un codice per le colonne dei due legami. VARIADIC il nome della colonna. Brief: brief-db-revisione-anagrafiche §25.10 (giro T8a).
     "E_CONTO_LEGAME_IMMUTABILE": "CONFLITTO_STATO",
+    # anagrafiche.trgfn_conti_legami_guard_ruolo_acceso (BEFORE INSERT su anagrafiche.soggetti_ruoli_conti_bancari): il legame di un ruolo con un conto nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso (il ruolo non ha attivo: l'acceso sta nella sua specializzazione). Acceso e non utilizzabile: un'azienda ritirata incassa. Un ruolo spento dopo resta sui suoi legami. Campo soggetto_ruolo_id. CONFLITTO_STATO: il ruolo esiste, e' il suo stato a non ammettere il legame. VARIADIC: la descrizione del tipo di ruolo. Brief: brief-db-revisione-anagrafiche §28 D-QBE1-4 (S55c, D-T8a-6; Tid, 2026-11-29).
+    "E_CONTO_LEGAME_RUOLO_SPENTO": "CONFLITTO_STATO",
     # anagrafiche.trgfn_conti_legami_guard_predefinito (BEFORE INSERT OR UPDATE, WHEN predefinito, sui due legami dei conti): un legame predefinito non e' bloccato. Davanti ai CHECK chk_*_predefinito_non_bloccato, che restano come rete. Prende il posto del guard del backend (E_ANAG_VALIDAZIONE). VARIADIC: l'uso. Brief: brief-db-revisione-anagrafiche §25.10 (giro T8a) (D-T8a-2).
     "E_CONTO_PREDEFINITO_BLOCCATO": "DATO_ERRATO",
     # anagrafiche.trgfn_conti_legami_guard_predefinito: un legame predefinito non si sovrappone nel tempo a un altro predefinito dello stesso possessore e uso (date comprese, NULL = senza limite). Davanti agli EXCLUDE ex_*_predefinito_*periodo, che restano per le scritture concorrenti (23P01). VARIADIC: l'uso. Brief: brief-db-revisione-anagrafiche §25.10 (giro T8a) (D-T8a-7 a).

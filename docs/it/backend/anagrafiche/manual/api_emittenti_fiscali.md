@@ -118,7 +118,14 @@ filtro opzionale per stato attivo.
 | `order_dir` | string | No | `asc` (`desc` per `data_insert`) | Direzione: `asc` / `desc` |
 
 **Colonne ordinabili:** `codice`, `ragione_sociale_completa`, `partita_iva`,
-`attivo`, `data_insert`.
+`attivo`, `obsoleto_dal`, `data_insert`.
+
+`obsoleto_dal` (dal 2026-11-29, colonna «Ritirato dal», §28.6 (3) di
+brief-db-revisione-anagrafiche): la data vuota, l'azienda in uso, conta come la
+più lontana, in fondo in crescente e in testa in decrescente. Lo dichiara il
+catalogo (`ui.lista_colonna.vuoto_ordinato_come_massimo` della colonna), e la
+base view lo applica (BB `applica_vuoti_come_massimo`): la whitelist del
+repository non scrive un `COALESCE`.
 
 ### 1.2 Esempio cURL
 

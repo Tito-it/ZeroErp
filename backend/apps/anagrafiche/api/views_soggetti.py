@@ -445,6 +445,16 @@ class SoggettiRuoliLookupView(DomainAPIView):
                 ),
             ),
             OpenApiParameter(
+                name="solo_utilizzabili",
+                type=bool,
+                required=False,
+                description=(
+                    "true = solo i ruoli che si scelgono per il nuovo (`utilizzabile` di "
+                    "anagrafiche.vw_soggetti_ruoli_stato: la specializzazione accesa e non "
+                    "ritirata); esclude le righe 'senza ruolo'. Assente o false: nessun filtro."
+                ),
+            ),
+            OpenApiParameter(
                 name="limit",
                 type=int,
                 required=False,
@@ -465,6 +475,9 @@ class SoggettiRuoliLookupView(DomainAPIView):
         tipo_ruolo = request.query_params.get("tipo_ruolo") or None
         # Filtro del chiamante, non perimetro: assente = nessun filtro.
         con_ruolo = qp_bool_optional(request.query_params.get("con_ruolo"), "con_ruolo")
+        solo_utilizzabili = qp_bool_optional(
+            request.query_params.get("solo_utilizzabili"), "solo_utilizzabili",
+        )
 
         raw_limit = request.query_params.get("limit")
         limit_kwargs: dict = {}
@@ -481,6 +494,7 @@ class SoggettiRuoliLookupView(DomainAPIView):
             tipo_ruolo=tipo_ruolo,
             emittente_ids=emittente_ids,
             con_ruolo=bool(con_ruolo),
+            solo_utilizzabili=bool(solo_utilizzabili),
             **limit_kwargs,
         )
         return success_response(result)
