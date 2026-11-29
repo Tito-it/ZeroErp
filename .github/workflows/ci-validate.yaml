@@ -229,7 +229,9 @@ jobs:
           # automaticamente i .jar in LIQUIBASE_HOME/lib. 42.7.x è compatibile con PG 19.
           LB_HOME="${LIQUIBASE_HOME:-$(dirname "$(readlink -f "$(command -v liquibase)")")}"
           mkdir -p "$LB_HOME/lib"
-          curl -fsSL -o "$LB_HOME/lib/postgresql.jar" \
+          # --retry: Maven Central risponde 429 (rate limit) ai runner condivisi;
+          # curl ritenta su 429/5xx e rispetta Retry-After. Il checksum resta il cancello.
+          curl -fsSL --retry 6 --retry-delay 10 --retry-max-time 180 -o "$LB_HOME/lib/postgresql.jar" \
             "https://repo1.maven.org/maven2/org/postgresql/postgresql/${{ steps.lbver.outputs.PGJDBC_VERSION }}/postgresql-${{ steps.lbver.outputs.PGJDBC_VERSION }}.jar"
           echo "${{ steps.lbver.outputs.PGJDBC_SHA256 }}  $LB_HOME/lib/postgresql.jar" | sha256sum -c -
           liquibase --version
