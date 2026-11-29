@@ -1,6 +1,6 @@
 # Brief DB — Gli accessi e l'area clienti: la veste revocata, la veste cliente unica, l'iscrizione da sé
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28
+## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
 **Riparte: Tid, con D-IS-3 … D-IS-6 (§5.6.5, l'analisi del giro dell'iscrizione da sé, 2026-11-28; D-IS-3 revoca in parte R-1, D-IS-4 cambia il perimetro del cliente) e il via alla costruzione; poi il giro della veste cliente.** Il piano BE/FE dei giri 3 e 4 è chiuso: B1-B4 e B5, il login «per chi» (§5.5.8), con la sua `/verifica`, sono fatti, verdi e committati il 2026-11-28. Il collaudo a video di B5 aspetta la pagina di login del portale. B1-B4 sono fatti, verdi e committati (2026-11-28). D-BE4-1 e D-BE4-2 decise come proposto (Tid, 2026-11-28). I giri 3 e 4 sono applicati, verdi e committati (`9be82d42c`, 2026-11-28). Il piano BE/FE (§5.5.7, 2026-11-28) mette insieme le richieste del §5.4.2 e del §5.5.5, perché riscrivono la stessa lettura della scheda. Poi, col via di Tid, l'iscrizione da sé, che aspetta la proposta sull'emittente. Il passo 3c è chiuso: lato DB il 2026-11-27 (3c-1 e 3c-3
 applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10, committato il 2026-11-27).
@@ -36,6 +36,7 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
 | 23-ter | ~~sessione DB~~ | ~~L'analisi del giro~~: 2026-11-28 | §5.6.5 | — |
 | 23-quater | Tid | D-IS-3 … D-IS-6 e il via alla costruzione | §5.6.5 | — |
 | 24 | sessione DB | La costruzione del giro dell'iscrizione (e prima, se D-IS-4 è sì, il giro della porta che filtra) | §5.6.5 | 23-quater |
+| 24-bis | sessione DB, poi Tid | Q-BE-3, la credenziale dell'invito del portale (arrivata dal brief anagrafiche il 2026-11-29): l'analisi sul catalogo e D-QBE3, insieme al giro dell'iscrizione; poi la risposta al BE (R-BE6) | §5.6.6 | 23-quater |
 | 25 | Tid | Il via al giro della veste cliente unica col ritiro dei rami shop (D-3c-6) | §5.3.6 | 24 |
 
 **Decisioni aperte di Tid:** nessuna per i giri 3 e 4 (D-BE4-1, D-BE4-2 decise il 2026-11-28). Dalla `/verifica` di B5 (2026-11-28): le quattro estrazioni per la regola del 2 autorizzate e fatte lo stesso giorno (§5.5.8, in fondo). D-M9 è decisa come proposto (Tid, 2026-11-28). Per i giri successivi restano D-M6
@@ -1545,6 +1546,33 @@ dell'analisi del modello (§3.3: email, chi sei, esisti già, cosa nasce, confer
 della richiesta (host ammessi) e passarlo ai verbi; le pagine di iscrizione e di conferma, anonime, col freno
 (throttle per IP ed email) e con la risposta sempre uguale; la scelta dell'utility se ce n'è più d'una; il ritiro di
 `activate-shop` e dello stub `shop/register/check-email/`; la lista delle richieste per l'operatore.
+
+#### 5.6.6 Q-BE-3 — la credenziale dell'invito del portale (arrivata dal brief anagrafiche, 2026-11-29)
+
+> Spostata qui da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §26.3 (Tid, 2026-11-29), con la
+> fase 7 R-BE6 di quel brief. Il motivo: la nascita della credenziale del cliente si progetta in questo brief, col
+> giro dell'iscrizione (D-IS-3: «soggetto, cliente, credenziale e veste nascono alla conferma»). Una credenziale che
+> nasce dall'invito dell'amministratore e una che nasce dalla conferma di un'iscrizione sono la stessa nascita, e
+> vanno progettate una volta. Non è ancora analizzata sul catalogo.
+
+**La domanda del team BE/FE** (2026-11-27, testo intero in quel brief §26.3):
+`PortaleRepository.create_auth_user_portale` fa un `INSERT INTO django.auth_user` scritto a mano. È una copia di
+`anagrafiche.fn_crea_auth_user` senza il `TRIM` e senza i suoi guard: `E_ADMIN_USERNAME_DUPLICATO`, ed
+`E_ADMIN_EMAIL_DUPLICATA` senza distinguere maiuscole. Oggi una corsa fra due inviti arriva come `23505` anonimo. Il
+BE ha provato a chiamare la madre, ma il ruolo dell'app **non ha `EXECUTE`** («permesso negato per la funzione
+fn_crea_auth_user»), dopo il ritiro del wrapper BE del 2026-11-26. Serve il permesso, oppure una madre del portale.
+Il BE resta com'è finché il DB non risponde.
+
+**Che cosa si sa già, in questo brief:**
+- la credenziale del portale nasce nella stessa transazione della veste (§4, B7: `_invia_invito_common`), quindi
+  non resta mai senza veste, e la sincronizzazione di S59 (§5.1) non la spegne nel mezzo;
+- `AuthRepository.crea_auth_user` è ritirato (Tid, 2026-11-26);
+- con D-IS-3 **b** la credenziale dell'iscrizione nasce alla conferma, da un verbo del DB.
+
+**Da decidere col giro dell'iscrizione (Tid):** **D-QBE3** — (a) l'`EXECUTE` di `fn_crea_auth_user` all'app,
+dichiarato nel loop dei grant (linee-guida-sql §11.8); (b) una madre della credenziale del cliente, che l'invito
+dell'amministratore e la conferma dell'iscrizione chiamano tutti e due, con dentro i guard di `fn_crea_auth_user`.
+La proposta si scrive con l'analisi del giro, sul catalogo.
 
 ### Giri 3-6 — Il modello dell'area clienti
 

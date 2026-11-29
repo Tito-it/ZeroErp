@@ -6,7 +6,7 @@
 > ✅ **Chiuso il 2026-10-14** (sessione BE, su richiesta di Tid): lato DB applicato e verde, richieste a
 > BE/FE fatte (giri del [piano BE/FE](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) §3). Quel che
 > restava — collaudo a video, CI da zero, la corsa del pgTAP kit/seriali, i motivi della «Conferma» (R-1c, brief suo) — e' raccolto nel piano, §5, e il copione e'
-> [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino-bolla-e-reso.md).
+> [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md).
 >
 > **Origine.** [Brief del Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md),
 > D-L3-i (Tid, 28-09: *«B, fuori, in un 3-bis subito dopo»*), e la riga «3-bis» di
@@ -523,4 +523,4 @@ prova il loader (celle vuote → token `NULL` e `nullValue: "NULL"`).
 | 2026-09-29 | ✅ **D-3b-h, Tid: A.** Le righe del reso si toccano solo in bozza: `20260929-01` monta il BB delle righe dei documenti su `resi_righe` (tipo `RESO`, già noto al lettore dal `20260928-86`). Test 25 nel pgTAP del carico; test 9 della vista delle righe effettive riscritto sul modello (la riga si spegne in bozza). Richiesta R-5 al backend |
 | 2026-09-28 (notte) | ✅ **Scritto, non applicato** (§4-bis): quindici changeSet `20260928-84 → -98`, seed, postura nelle tre sedi, un pgTAP nuovo e 22 aggiornati. Due scostamenti di metodo dichiarati: il BB estratto è la sola regola «magazzino dell'emittente» (l'immutabilità resta nei due guard), e il presidio è una **seconda vista** gemella, non una vista unica (P-3, P-13). 🔴 Rilievo di Tid: firme e `RETURNS TABLE` erano a tipi nudi, corretti con `%TYPE`. ✅ Prova pre-apply su `zeroerp_ci` (§4-ter). ⏸️ Emersa scrivendo **D-3b-h**: le righe di un reso confermato si possono ancora cambiare |
 | 2026-09-28 | ✅ **Tid accoglie le sette raccomandazioni** (D-3b-a → D-3b-g), compreso il permesso `conferma_reso` richiesto **sempre** (D-3b-f). Si scrivono i changeSet |
-| 2026-10-14 | ✅ **Chiuso e archiviato** (sessione BE, su richiesta di Tid). I residui (CI da zero, corsa col runner del pgTAP kit/seriali, R-1c nel suo brief) passano al §5 del [piano BE/FE](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md); il collaudo a video e' [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino-bolla-e-reso.md) |
+| 2026-10-14 | ✅ **Chiuso e archiviato** (sessione BE, su richiesta di Tid). I residui (CI da zero, corsa col runner del pgTAP kit/seriali, R-1c nel suo brief) passano al §5 del [piano BE/FE](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md); il collaudo a video e' [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md) |

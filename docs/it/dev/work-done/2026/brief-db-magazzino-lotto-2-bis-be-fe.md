@@ -47,7 +47,7 @@
 > presidi in coda, §«A BE/FE, quando il DB è applicato».
 > ⏳ **Resta il collaudo a video** (passo 7 del piano), che è di Tid: il
 > frontend non è stato provato in-app. Il copione è
-> [collaudo-in-app-magazzino-inventario-e-rettifica.md](../../work-in-progress/collaudo-in-app-magazzino-inventario-e-rettifica.md).
+> [collaudo-in-app-magazzino-inventario-e-rettifica.md](../../work-in-progress/collaudo-in-app-magazzino.md).
 > 📦 **Archiviato in `work-done/` il 2026-09-25**: il brief non ha più niente
 > da consegnare; il collaudo vive nel suo documento.
 > ✅ Le cinque domande del piano (Q-1 … Q-5) erano decise da Tid il 2026-09-18:

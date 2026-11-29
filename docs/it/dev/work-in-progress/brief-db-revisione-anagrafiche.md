@@ -2,10 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: Tid** con il commit del giro di Q-BE-1 e della colonna «Ritirato dal», applicato, pgTAP verdi, doc
-rigenerata (2026-11-29, §28.5); la PR DB può essere rossa su `check_i18n_keys` finché il BE/FE non mette la chiave
-(D-QBE1-7 c, accettato). **Poi il team BE/FE**: §28.6, già sbloccata. Al DB restano Q-BE-3, Q-BE-4 (§26.3) e T3, T10, T11, ciascuno col via. R-BE6
-aspetta Q-BE-3. Tid, quando vuole: il collaudo a video del ritiro (§27.8.3).
+**Riparte: il team BE/FE** con §28.6 (il giro di Q-BE-1 e della colonna «Ritirato dal» è committato, `1bcb50f31`,
+2026-11-29); la PR DB può essere rossa su `check_i18n_keys` finché il BE/FE non mette la chiave (D-QBE1-7 c,
+accettato). **In parallelo la sessione DB**: Q-BE-4 (§26.3, l'analisi col via di Tid del 2026-11-29); poi T3, T10,
+T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
+collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -17,10 +19,10 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 3 | team BE/FE | La richiesta del giro T8c: censita; resta il picker di vettore e PSP (D-BE-1) e la riconsegna senza vettore (D-BE-2) | §26.1, §26.2 | il picker: Q-BE-1 |
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
-| 6 | team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 aspetta il DB | §26.1 | Q-BE-3 |
+| 6 | ✅ team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 passata con Q-BE-3 a brief-db-accessi-area-clienti §5.6.6 (2026-11-29) | §26.1 | — |
 | 6-bis | ✅ team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE evasa (2026-11-29: Q-BE-2 senza codice, le chiavi `ba_blocco` tolte, nessun lettore di `reason_key`). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2, §27.8 | — |
 | 6-ter | team BE/FE | La colonna «Ritirato dal»: il seed è scritto (§28.5). La chiave i18n nei `locales` (fino ad allora `check_i18n_keys` rosso, accettato: D-QBE1-7 c), ordinamento e cella | §27.8.4, §28.5, §28.6 (3) | 6-quater |
-| 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi (2026-11-29). Resta il commit | §28.5 | — |
+| 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi, committato (`1bcb50f31`, 2026-11-29) | §28.5 | — |
 | 6-quinquies | team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento | §28.6 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
@@ -31,12 +33,9 @@ temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decis
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** il giro del §28 (2026-11-29): i due changeSet, i quattro CSV, il pgTAP, le due pagine `manual/`, la
-doc auto-generata rigenerata (`views/vw_soggetti_ruoli_stato.md`, `funzioni/trgfn_conti_legami_guard_ruolo_acceso.md`,
-`tabelle/soggetti_ruoli_conti_bancari.md`, `anagrafiche/index*.md`), tre guide, la nota `_guard-di-ruolo` e il brief.
-⚠️ Nel working tree ci sono anche modifiche di un'altra sessione (magazzino, `PROJECT_CONTEXT`, mappa concentrica,
-`db/pgtap/script/test-vw-giornale-entita.sql`): non sono di questo giro. Il giro BE/FE di T12 e di Q-BE-5 è committato su
-`dev/backend-tid`, il giro DB di T12 è committato («DB: anagrafiche giro T12, l'azienda che smette si ritira»).
+**Da committare:** solo questa testata, aggiornata dopo il commit del giro del §28 (`1bcb50f31`, 2026-11-29). ⚠️ Nel
+working tree ci sono modifiche di un'altra sessione (magazzino, `PROJECT_CONTEXT`, mappa concentrica, pgTAP di `script`
+e `vendite`, baseline CI): non sono di questo cantiere.
 
 ## 0. Il piano da percorrere
 
@@ -75,8 +74,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
   * [ ] Il brief nuovo di T6; S1 scritta in `sviluppo-gestione-clienti-v2`
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
-  * [ ] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
-    credenziale aspetta Q-BE-3 (§26.3, 2026-11-27)
+  * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
+    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
+    (Tid, 2026-11-29)
   * [x] `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`, riga 90: nomina
     `trgfn_emittenti_fiscali_guard_attivo`, che non esiste (§15.2)
   * [x] `docs/it/backend/core/manual/api_tracciamento.md`: la data va dopo lo Scopo, o l'indice la prende come
@@ -190,9 +190,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-1: D-QBE1-7 c, il seed parte prima e il rosso i18n temporaneo è accettato (Tid, 2026-11-29)
   * [x] Q-BE-1: apply su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
   * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
-  * [ ] Q-BE-1: commit
+  * [x] Q-BE-1: commit (`1bcb50f31`, 2026-11-29)
   * [ ] Q-BE-1: la richiesta al BE (§28.4 punto 7)
-  * [ ] Q-BE-3 e Q-BE-4 (§26.3)
+  * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
+    (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
+  * [ ] Q-BE-4 (§26.3): analisi sul catalogo, guide, proposta (via di Tid all'analisi, 2026-11-29)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -3765,7 +3767,8 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
   quando l'articolo ha regole sue**, che prima bastavano (`COALESCE` sulle regole). Prima il BE riceveva NULL e
   rispondeva `E_CONFIG_MANCANTE` per la sola attività. È voluto? Se no: la riga non chiama i parametri
   dell'emittente quando l'emittente è NULL. §25.9.1 censiva il lettore senza questo caso.
-* **Q-BE-3 — La credenziale dell'invito del portale (R-BE6).** `PortaleRepository.create_auth_user_portale` fa
+* ⚠️ **Spostata** a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29), con
+  R-BE6: la si risponde lì, col giro dell'iscrizione. **Q-BE-3 — La credenziale dell'invito del portale (R-BE6).** `PortaleRepository.create_auth_user_portale` fa
   un `INSERT INTO django.auth_user` scritto a mano: copia di `anagrafiche.fn_crea_auth_user` senza il TRIM e senza i
   suoi guard (`E_ADMIN_USERNAME_DUPLICATO`, `E_ADMIN_EMAIL_DUPLICATA` senza distinguere maiuscole; oggi una corsa
   fra due inviti arriva come `23505` anonimo). Il BE ha provato a chiamare la madre: il ruolo dell'app **non ha

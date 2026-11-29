@@ -485,7 +485,7 @@ solo nel BE del preventivo. Vedi
 [brief-db-magazzino-lotto-3-scarico-da-ddt.md](work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md),
 [brief-db-magazzino-lotto-3-bis-carico-da-reso.md](work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md),
 [brief-db-reso-motivi-conferma-con-valori.md](work-done/2026/brief-db-reso-motivi-conferma-con-valori.md),
-[collaudo-in-app-magazzino-bolla-e-reso.md](work-in-progress/collaudo-in-app-magazzino-bolla-e-reso.md),
+collaudo-in-app-magazzino-bolla-e-reso.md (dal 2026-11-29 [collaudo-in-app-magazzino.md](work-in-progress/collaudo-in-app-magazzino.md)),
 [collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md](work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md),
 [piano-be-fe-magazzino-lotto-3.md](work-in-progress/piano-be-fe-magazzino-lotto-3.md).
 
