@@ -31,6 +31,12 @@ const props = defineProps({
   // `soggetto_ruolo_id` (destinatario, vettore, mittente del DDT), dove una
   // riga "senza ruolo" non ha niente da salvare e lascerebbe il campo vuoto.
   soloConRuolo: { type: Boolean, default: false },
+  // Solo i ruoli che si scelgono per il nuovo: la specializzazione accesa e
+  // non ritirata, letta dal DB (`anagrafiche.vw_soggetti_ruoli_stato`). Per i
+  // picker di un ruolo che il DB rifiuta spento (vettore della bolla, PSP del
+  // canale). Toglie anche le righe "senza ruolo". Nessuna mappa tipo→tabella
+  // qui: la sede e' la vista (D-BE-1).
+  soloUtilizzabili: { type: Boolean, default: false },
   placeholder: { type: String, default: null },
   disabled: { type: Boolean, default: false }
 })
@@ -44,6 +50,7 @@ const ac = useServerAutocomplete(async (query) => {
   const params = { q: query }
   if (props.tipoRuolo) params.tipo_ruolo = props.tipoRuolo
   if (props.soloConRuolo) params.con_ruolo = true
+  if (props.soloUtilizzabili) params.solo_utilizzabili = true
   return await lookupSoggettiRuoli(params)
 }, {
   minLength: 2,

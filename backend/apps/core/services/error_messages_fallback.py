@@ -298,6 +298,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTO_BANCARIO_IBAN_IMMUTABILE": "L'IBAN del conto non e' modificabile: un IBAN sbagliato e' un altro conto. Registrare il conto giusto, legarlo e chiudere i legami di quello sbagliato.",
     "E_CONTO_IBAN_FILIALE_INCOERENTE": "L'IBAN non porta i codici di banca e filiale della filiale scelta: scegliere la filiale che corrisponde all'IBAN, oppure controllare l'IBAN.",
     "E_CONTO_LEGAME_IMMUTABILE": "Conto, uso e possessore del legame non sono modificabili: chiudere il legame con la data di fine e aprirne uno nuovo.",
+    "E_CONTO_LEGAME_RUOLO_SPENTO": "Il ruolo e' spento: un conto si lega solo a un ruolo acceso. Riaccendere il ruolo, oppure legare il conto a un ruolo acceso.",
     "E_CONTO_PREDEFINITO_BLOCCATO": "Un conto predefinito non si puo' bloccare: togliere prima il segno di predefinito.",
     "E_CONTO_PREDEFINITO_SOVRAPPOSTO": "C'e' gia' un conto predefinito per lo stesso uso in un periodo che si sovrappone: chiudere il predefinito di prima il giorno prima che cominci il nuovo, oppure togliergli il segno.",
     "E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO": "L'articolo e' gia' presente nel listino del documento: usare OVERRIDE per modificarne il prezzo, non AGGIUNTA.",

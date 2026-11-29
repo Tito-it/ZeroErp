@@ -28,7 +28,7 @@
 // (motivi `magazzino_mancante` / `magazzino_arrivo_mancante`), non questo form.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DATE_FORMAT } from '../../../core/constants'
+import { DATE_FORMAT, TIPO_RUOLO } from '../../../core/constants'
 import { useLookupCodici } from '../../../core/composables/useLookupCodici'
 import MagazzinoDocumentoSelect from '../../../magazzino/components/MagazzinoDocumentoSelect.vue'
 import { CAUSALE_MAGAZZINO_TRASFERIMENTO } from '../../../magazzino/vocabolari'
@@ -309,8 +309,12 @@ function onDestinatarioClear() {
       </div>
       <div class="form-field">
         <label>{{ t('vendite.ddt.field_vettore') }}</label>
+        <!-- Solo i vettori che si scelgono per il nuovo: la FK della bolla
+             vuole un vettore, il guard lo vuole acceso (D-BE-1). Il vettore
+             gia' scritto si ricostruisce dal restore, anche se spento dopo. -->
         <SoggettoRuoloLookup
-          solo-con-ruolo
+          :tipo-ruolo="TIPO_RUOLO.VETTORE"
+          solo-utilizzabili
           :model-value="form.vettore_obj"
           :invalid="campiErrati.includes('vettore_soggetto_ruolo_id')"
           :disabled="isLocked('vettore_soggetto_ruolo_id')"

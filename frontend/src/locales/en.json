@@ -1733,6 +1733,7 @@
       "col_cf": "Tax code",
       "col_piva": "VAT number",
       "col_attivo": "Status",
+      "col_obsoleto_dal": "Retired from",
       "col_valuta": "Currency",
       "col_regime_fiscale": "Tax regime",
       "action_ba": "View billing accounts",

@@ -50,6 +50,10 @@ _EMITTENTI_ORDER_COLS: dict[str, str] = {
     "ragione_sociale_completa": "s.ragione_sociale_completa",
     "partita_iva": "s.partita_iva",
     "attivo": "ef.attivo",
+    # Il ritiro (T12): il vuoto «mai ritirata» va come il massimo, e lo dice il
+    # catalogo (`vuoto_ordinato_come_massimo` della colonna 1169), non un
+    # `COALESCE` qui (BB `applica_vuoti_come_massimo`).
+    "obsoleto_dal": "ef.obsoleto_dal",
     "data_insert": "ef.data_insert",
 }
 

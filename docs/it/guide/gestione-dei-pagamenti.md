@@ -282,7 +282,7 @@ Da un punto di vista tecnico:
 * `chk_enti_incasso_tipo` — valida i valori ammessi per `tipo`
 * `chk_enti_incasso_bank_branch_tipo` — `bank_branch_id` obbligatorio se e solo se `tipo = BANCA`
 
-**Trigger di guardia PSP:** il trigger `trgfn_enti_incasso_guard_psp` (BEFORE INSERT/UPDATE) verifica che per `tipo = PSP` il `soggetto_ruolo_id` appartenga a un ruolo con `codice_interno = 'PSP'` e che il PSP sia censito in `anagrafiche.psp`. Un canale **acceso** vuole il PSP acceso; un canale spento si modifica anche col PSP spento.
+**Trigger di guardia PSP:** il trigger `trgfn_enti_incasso_guard_psp` (BEFORE INSERT/UPDATE) verifica che per `tipo = PSP` il `soggetto_ruolo_id` appartenga a un ruolo con `codice_interno = 'PSP'` e che il PSP sia censito in `anagrafiche.psp`. Un canale **acceso** vuole il PSP acceso; un canale spento si modifica anche col PSP spento. Il campo del PSP propone solo i PSP accesi (vedi [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo)).
 
 **Il PSP non si spegne finché ha canali accesi.** Il verso opposto lo tiene `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`, che conta i canali di ogni azienda, anche quelli fuori dal perimetro di chi agisce: prima si spengono i canali, poi il PSP. Il PSP non si cancella, e il suo codice (`PSP-` e sette cifre) lo genera il database.
 

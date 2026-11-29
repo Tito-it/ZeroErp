@@ -41,6 +41,7 @@ Indice test eseguiti:
 25) test_search_ruoli_lookup_q_troppo_corta — q < 2 char → E_ANAG_VALIDAZIONE
 26) test_search_ruoli_lookup_limit_cap — limit oltre il max → cap a 50
 26-bis) test_search_ruoli_lookup_con_ruolo — con_ruolo arriva al repo, tipo_ruolo resta None
+26-ter) test_search_ruoli_lookup_solo_utilizzabili — solo_utilizzabili arriva al repo col tipo
 27) test_by_id_ruolo_ok — restore riga ruolo via soggetto_ruolo_id
 28) test_by_id_senza_ruolo_ok — restore riga "senza ruolo" via soggetto_id
 29) test_by_id_chiavi_entrambe_o_nessuna — 0 o 2 chiavi → E_ANAG_VALIDAZIONE
@@ -992,7 +993,7 @@ class TestSearchRuoliLookup(TestCase):
         self.assertEqual(result["limit"], 20)
         repo.search_ruoli_lookup.assert_called_once_with(
             q="rossi", tipo_ruolo="CL", emittente_ids=[5], limit=20,
-            con_ruolo=False,
+            con_ruolo=False, solo_utilizzabili=False,
         )
 
     @patch(SOGG_REPO, autospec=True)
@@ -1025,6 +1026,18 @@ class TestSearchRuoliLookup(TestCase):
         _, kwargs = repo.search_ruoli_lookup.call_args
         self.assertTrue(kwargs["con_ruolo"])
         self.assertIsNone(kwargs["tipo_ruolo"])
+
+    @patch(SOGG_REPO, autospec=True)
+    def test_search_ruoli_lookup_solo_utilizzabili(self, mock_repo):
+        """solo_utilizzabili arriva al repo col tipo di ruolo (il picker del vettore)."""
+        repo = mock_repo.return_value
+        repo.search_ruoli_lookup.return_value = ([], 0)
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+        SoggettiService().search_ruoli_lookup(q="rossi", tipo_ruolo="VT", solo_utilizzabili=True)
+        _, kwargs = repo.search_ruoli_lookup.call_args
+        self.assertTrue(kwargs["solo_utilizzabili"])
+        self.assertFalse(kwargs["con_ruolo"])
+        self.assertEqual(kwargs["tipo_ruolo"], "VT")
 
 
 class TestGetRuoliLookupById(TestCase):

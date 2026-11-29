@@ -996,8 +996,10 @@ ruolo CLIENTE con la prima istanza (vedi
 [guide/generazione-cliente.md](../../../guide/generazione-cliente.md)).
 Consumato dal drawer pratiche per valorizzare `(soggetto_id,
 soggetto_ruolo_id)` in una selezione sola, e dai campi del DDT che salvano un
-`soggetto_ruolo_id` (destinatario, vettore, mittente) con `con_ruolo=true`: li'
-una riga "senza ruolo" non ha niente da salvare.
+`soggetto_ruolo_id` (destinatario, mittente) con `con_ruolo=true`: li'
+una riga "senza ruolo" non ha niente da salvare. Il vettore del DDT
+(`tipo_ruolo=VT`) e il PSP del canale d'incasso (`tipo_ruolo=PSP`) chiedono
+`solo_utilizzabili=true`: il DB li rifiuta spenti, e il picker non li propone.
 
 | | |
 |---|---|
@@ -1011,6 +1013,7 @@ una riga "senza ruolo" non ha niente da salvare.
 | `q` | string | Si | Termine di ricerca (min 2 char). Matcha ragione sociale, CF, P.IVA |
 | `tipo_ruolo` | string | No | Filtra per codice tipo ruolo (`CL`, `FO`, ...). Esclude le righe "senza ruolo" |
 | `con_ruolo` | bool | No | `true`: solo righe con un ruolo, di qualunque tipo (esclude le righe "senza ruolo"). Assente o `false`: nessun filtro. Valore non riconosciuto: 400 `E_VALIDATION_INPUT` |
+| `solo_utilizzabili` | bool | No | `true`: solo i ruoli che si scelgono per il nuovo, cioe' `utilizzabile` di `anagrafiche.vw_soggetti_ruoli_stato` (la specializzazione accesa e non ritirata; un tipo senza specializzazione e' acceso per costruzione). Esclude anche le righe "senza ruolo". Il backend non conosce la mappa «tipo di ruolo → tabella»: la legge dalla vista (D-BE-1, 2026-11-29). Assente o `false`: nessun filtro. Valore non riconosciuto: 400 `E_VALIDATION_INPUT` |
 | `limit` | int | No | Max risultati (default 20, max 50) |
 
 ### Risposta (200)

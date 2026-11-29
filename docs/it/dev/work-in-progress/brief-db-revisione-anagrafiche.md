@@ -2,10 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: il team BE/FE** con §28.6 (il giro di Q-BE-1 e della colonna «Ritirato dal» è committato, `1bcb50f31`,
-2026-11-29); la PR DB può essere rossa su `check_i18n_keys` finché il BE/FE non mette la chiave (D-QBE1-7 c,
-accettato), e §29.5 (Q-BE-4, applicato il 2026-11-29). **Tid**: la baseline B-7 di Q-BE-4, se vuole confermarla
-(applicato, verde, committato e pushato, §29.4); poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
+**Riparte: Tid** col commit del giro BE/FE di §28.6 e §29.5 (fatto e provato il 2026-11-29 su `dev/backend-tid`, §30;
+con la chiave i18n il rosso temporaneo di `check_i18n_keys`, D-QBE1-7 c, si chiude) e il collaudo a video di §30.3; la
+baseline B-7 di Q-BE-4, se vuole confermarla (§29.4); poi T3, T10, T11, ciascuno col via. **La sessione DB**: T13, la
+gestione dei vettori e dei PSP (aperto il 2026-11-29, D-T13-0 … -2 decise; la richiesta in §31.3, poi il team BE/FE,
+§31.4). Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
 collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
@@ -16,28 +17,29 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 2 | team BE/FE | ✅ La richiesta del giro T8a, committata (`e3b39de2b`). Tid: i residui di dbdev | §26.1; §25.11.2 | — |
 | 2-bis | Tid | T12: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline B-7 allineata, committato (2026-11-29). Dopo: T3, T10, T11, ciascuno col via | §27.6, H4; §0 fase 8 | — |
 | 2-ter | ✅ team BE/FE | T12: il campo «Ritirato dal», i picker, i codici, il censimento dei lettori: fatto e provato (2026-11-29). Tid: commit e collaudo a video | §27.8 | — |
-| 3 | team BE/FE | La richiesta del giro T8c: censita; resta il picker di vettore e PSP (D-BE-1) e la riconsegna senza vettore (D-BE-2) | §26.1, §26.2 | il picker: Q-BE-1 |
+| 3 | ✅ team BE/FE | La richiesta del giro T8c: censita; la riconsegna senza vettore (D-BE-2) fatta il 2026-11-27, il picker di vettore e PSP (D-BE-1) il 2026-11-29 | §26.1, §26.2, §30 | — |
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
 | 6 | ✅ team BE/FE | Fase 7: le due correzioni erano già fatte; R-BE6 passata con Q-BE-3 a brief-db-accessi-area-clienti §5.6.6 (2026-11-29) | §26.1 | — |
 | 6-bis | ✅ team BE/FE | Q-BE-2 e Q-BE-5: applicati e committati (2026-11-28); la richiesta al BE evasa (2026-11-29: Q-BE-2 senza codice, le chiavi `ba_blocco` tolte, nessun lettore di `reason_key`). Restano Q-BE-1, -3, -4 (sessione DB) | §26.4.2, §27.8 | — |
-| 6-ter | team BE/FE | La colonna «Ritirato dal»: il seed è scritto (§28.5). La chiave i18n nei `locales` (fino ad allora `check_i18n_keys` rosso, accettato: D-QBE1-7 c), ordinamento e cella | §27.8.4, §28.5, §28.6 (3) | 6-quater |
+| 6-ter | ✅ team BE/FE | La colonna «Ritirato dal»: seed (§28.5), chiave i18n, ordinamento e cella fatti (2026-11-29); `check_i18n_keys` pulito | §28.6 (3), §30 | — |
 | 6-quater | Tid | Q-BE-1 con D-T12-6: ✅ applicato, pgTAP verdi, doc auto-generata rigenerata, baseline e B-7 verdi, committato (`1bcb50f31`, 2026-11-29) | §28.5 | — |
-| 6-quinquies | team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento | §28.6 | — |
-| 6-sexies | Tid, poi team BE/FE | Q-BE-4: ✅ applicato, pgTAP verdi, doc rigenerata (2026-11-29). Committato e pushato. Tid: baseline B-7. Il team BE/FE: §29.5, il test di §21.7 dal requisito della natura | §29.4, §29.5 | — |
+| 6-quinquies | ✅ team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento: fatti e provati (2026-11-29). Tid: commit e collaudo a video | §30 | — |
+| 6-sexies | Tid | Q-BE-4: ✅ applicato, pgTAP verdi, doc rigenerata, committato e pushato (2026-11-29); ✅ §29.5 fatto dal team BE/FE (il test di §21.7 dal requisito della natura, §30). Tid: baseline B-7 | §29.4, §30 | — |
+| 6-septies | sessione DB | T13: le madri di vettore e PSP, le due liste, area e permessi, la simmetria delle tabelle, la doc | §31.3 | — |
+| 6-octies | team BE/FE | T13: le due gestioni (lista e drawer), sul modello dei fornitori | §31.4 | 6-septies |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** nessuna su T13 (D-T13-0 … -2 decise il 2026-11-29, §31.2). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** niente di questo cantiere: il giro di Q-BE-4 è nel commit «DB: anagrafiche, il requisito degli
-indirizzi della natura (Q-BE-4)» (2026-11-29), il §5.6.6 degli accessi (Q-BE-3) in `aa2064bb2`. ⚠️ Nel
-working tree c'è una modifica di un'altra sessione (`brief-db-storico-scrivibile-dall-app.md`): non è di questo
-cantiere.
+**Da committare:** il giro BE/FE di §30 su `dev/backend-tid` (2026-11-29; file elencati in §30.1). Il giro di Q-BE-4 è
+nel commit «DB: anagrafiche, il requisito degli indirizzi della natura (Q-BE-4)» (2026-11-29), il §5.6.6 degli accessi
+(Q-BE-3) in `aa2064bb2`.
 
 ## 0. Il piano da percorrere
 
@@ -193,7 +195,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-1: apply su dbdev, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
   * [x] Q-BE-1: baseline pgTAP dei modificati e B-7 verdi, nessuna riga da allineare (Tid, 2026-11-29)
   * [x] Q-BE-1: commit (`1bcb50f31`, 2026-11-29)
-  * [ ] Q-BE-1: la richiesta al BE (§28.4 punto 7)
+  * [x] Q-BE-1: la richiesta al BE (§28.6): fatta e provata (team BE/FE, 2026-11-29, §30); da committare
   * [x] Q-BE-3: spostata, con R-BE6, a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29): la credenziale del cliente si progetta una volta, col giro dell'iscrizione
   * [x] Q-BE-4: analisi sul catalogo, guide, proposte D-QBE4-1 … -3 (2026-11-29, §29)
@@ -202,7 +204,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Q-BE-4: apply su dbdev e scratch, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-29)
   * [x] Q-BE-4: commit e push (2026-11-29)
   * [ ] Q-BE-4: baseline B-7 (atteso niente; Tid)
-  * [ ] Q-BE-4: la richiesta al BE (§29.5)
+  * [x] Q-BE-4: la richiesta al BE (§29.5): fatta e provata (team BE/FE, 2026-11-29, §30); da committare
+  * [ ] Il collaudo a video del giro BE/FE di §30 (Tid, §30.3)
+  * [x] T13, la gestione dei vettori e dei PSP: analisi e decisioni D-T13-0 … -2 (Tid, 2026-11-29, §31)
+  * [ ] T13: le madri, le liste, area e permessi, la doc (sessione DB, §31.3)
+  * [ ] T13: le due gestioni BE/FE (team BE/FE, §31.4)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -4748,3 +4754,152 @@ Resta la baseline B-7, dove non è atteso niente di nuovo: nessuna delle tre fun
    ruolo resta `fn_indirizzi_obbligatori_ruolo`.
 2. Censisci altri lettori BE della matrice `config.tipi_soggetto_dettaglio_tipi_indirizzo` che ricompongono «obbligatorio
    e ripiego» (attesi: nessuno oltre al test).
+
+## 30. Il giro BE/FE di §28.6 e §29.5 (2026-11-29: fatto e provato su `dev/backend-tid`, da committare)
+
+> **Da:** team BE/FE (`dev/backend-tid`). Indici dei building block BE e FE letti per intero;
+> `scripts/guide_coinvolte.py` sugli oggetti e poi sul diff.
+
+### 30.1 Che cosa è scritto, richiesta per richiesta
+
+| Richiesta | Esito |
+| --- | --- |
+| §28.6 (1), D-BE-1, il picker del vettore e del PSP | **Fatto.** Il lookup dei ruoli (`GET /anagrafiche/soggetti-ruoli/lookup/`) ha il parametro `solo_utilizzabili`: `SoggettiRepository.search_ruoli_lookup` tiene i soli ruoli con `utilizzabile` di `anagrafiche.vw_soggetti_ruoli_stato` (un `EXISTS` sul `soggetto_ruolo_id`, nessuna mappa «tipo di ruolo → tabella» nel BE) e toglie le righe «senza ruolo». `SoggettoRuoloLookup` ha la prop `soloUtilizzabili`. Il vettore del DDT (`DdtForm.vue`) passa da `solo-con-ruolo` (qualunque tipo di ruolo, che la FK verso `anagrafiche.vettori` rifiutava comunque) a `tipo-ruolo` `VT` con `solo-utilizzabili`; il PSP del canale (`CanaleIncassoDrawer.vue`) aggiunge `solo-utilizzabili`. Il restore by-id non filtra: un vettore spento dopo resta leggibile sulla bolla che lo ha. Gli altri consumatori (pratica, destinatario e mittente del DDT, blocco di magazzino) restano com'erano: non scelgono un ruolo che il DB rifiuta spento |
+| §28.6 (2), `E_CONTO_LEGAME_RUOLO_SPENTO` | **Fatto.** Policy rigenerata (`genera_error_policies`: la diff ha il solo codice nuovo, `CONFLITTO_STATO`) e ripiego senza segnaposto in `error_messages_fallback.py`. Il traduttore del legame di ruolo (`_db_errors_legame_ruolo`) porta già codice e campo (`soggetto_ruolo_id`) dei rifiuti strutturati: nessun codice nuovo nel service |
+| §28.6 (3), la colonna «Ritirato dal» | **Fatto.** La chiave `amministrazione.emittenti_fiscali.col_obsoleto_dal` nei due `locales` (`check_i18n_keys`: pulito, il rosso temporaneo di D-QBE1-7 c è chiuso). `obsoleto_dal` in `_EMITTENTI_ORDER_COLS`; il vuoto come massimo lo applica la base view dal catalogo (BB `applica_vuoti_come_massimo`, la colonna 1169 lo dichiara), nessun `COALESCE`. In `EmittentiFiscaliListView.vue` lo slot `#cell-obsoleto_dal`: la data (il trattino se vuota) e il tag «Ritirata» quando `ritirato`; una data futura resta senza tag |
+| §28.6 (4), i lettori di «un legame del ruolo nasce su qualunque ruolo» | **Censiti: nessuno.** L'unico che scrive il legame dal BE è `ContiBancariService.create_conto_ruolo`. I test che lo scrivono (`test_enti_incasso_create_db`, `test_perimetro_conti_incasso`, `test_conti_bancari_vincoli_mappati_db`, `test_date_validita_guard_comune_db`) usano l'emittente o il cliente, accesi per costruzione: verdi. Lo smoke `smoke-test-conti-bancari.sh` prende il ruolo di un cliente; il ripiego «primo ruolo del soggetto» potrebbe cadere su un ruolo spento, e allora lo smoke riceverebbe il rifiuto: è il comportamento voluto, non un lettore che conta sulla proprietà. I lettori del legame (`pagamenti_repository`, `enti_incasso_service`) leggono legami esistenti, che restano |
+| §29.5 (1), `test_gli_obbligatori_copiati_dal_primo` | **Fatto.** `_requisiti_pf` legge tipo e ripiego da `anagrafiche.fn_indirizzi_obbligatori_natura(natura, giorno)` (`CROSS JOIN LATERAL`, come `_tipi` legge `fn_indirizzi_obbligatori_ruolo`); la ricomposizione da `_obbligatorio_per_natura` e `_ammesso_per_natura` è tolta. La regola del 2 è chiusa |
+| §29.5 (2), altri lettori della matrice della natura | **Censiti: nessuno.** Le altre letture di `fallback_tipo_indirizzo_id` nel BE sono il CRUD della matrice **del ruolo** (`tipi_ruolo_tipi_indirizzo_repository`), che la scrive e non ricompone il requisito |
+
+File: `anagrafiche/db/soggetti_repository.py`, `anagrafiche/services/soggetti_service.py`,
+`anagrafiche/api/views_soggetti.py` (schema OpenAPI del parametro), `anagrafiche/db/emittenti_fiscali_repository.py`,
+`core/services/error_policies_generated.py`, `core/services/error_messages_fallback.py`; test nuovi
+`anagrafiche/tests/db/test_lookup_soggetti_ruoli_utilizzabili_db.py` e (dalla `/verifica`)
+`anagrafiche/tests/api/test_lookup_ruoli_filtri_api.py`, adeguati `test_conti_bancari_forma_e_legami_db.py`
+(test 11), `test_creazioni_dalle_madri_db.py`, `test_soggetti_service.py`; FE `SoggettoRuoloLookup.vue` (e lo spec nuovo),
+`DdtForm.vue`, `CanaleIncassoDrawer.vue`, `EmittentiFiscaliListView.vue`, i due `locales`; doc
+`backend/anagrafiche/manual/api_soggetti.md` e (dalla `/verifica`) `api_emittenti_fiscali.md` (`obsoleto_dal` fra le
+colonne ordinabili), la voce `SoggettoRuoloLookup` del catalogo BB FE (indice rigenerato, senza righe cambiate), le guide
+`gestione-ddt` e `gestione-dei-pagamenti` e (dalla `/verifica`) `soggetti-e-ruoli-anagrafici` ed `emittenti-fiscali`.
+
+### 30.2 Le prove
+
+* `test_lookup_soggetti_ruoli_utilizzabili_db` (DB vero, soggetti costruiti: vettore acceso, spento, senza la riga di
+  `vettori`, un venditore, un soggetto senza ruoli): 3/3. Rosso con la rottura provata (il parametro tolto dalla
+  query: 2 rossi su 3), verde col filtro.
+* `test_lookup_ruoli_filtri_api` (dalla `/verifica` del 2026-11-29): il TRASPORTO dei due filtri dalla query al
+  service, e `solo_utilizzabili=forse` → 400 `E_VALIDATION_INPUT`. Prima nessun test lo vedeva: una view che non
+  passasse il parametro faceva tornare i ruoli spenti nei picker, coi test del repository e dello spec FE verdi.
+  4/4; rosso con la rottura provata (la view che passa `False`).
+* `test_conti_bancari_forma_e_legami_db` 11: un vettore spento rifiuta il legame con `E_CONTO_LEGAME_RUOLO_SPENTO` sul
+  campo `soggetto_ruolo_id`; riacceso, il legame nasce. Modulo 11/11.
+* `test_creazioni_dalle_madri_db`: 17/17, i tre del soggetto plurale eseguiti (non saltati).
+* I moduli dei file toccati e di chi li chiama (emittenti API, restore dei lookup, ritiro dell'emittente, service dei
+  soggetti, proiezione e ricerca delle liste, catalogo errori e suo guardrail, seed delle liste, `ui_action`, API e
+  service dei conti, i quattro test che scrivono legami): verdi. mypy a cricchetto: nessun rilievo nuovo. `ruff`
+  (quello del pre-commit): pulito.
+* Vitest di `amministrazione`, `vendite/ddt`, `pagamenti`, `core/i18n.spec.js` e lo spec nuovo
+  `SoggettoRuoloLookup.spec.js` (i parametri chiesti al backend; rosso con la prop che non manda il parametro): 186/186.
+  eslint sui file FE: pulito.
+* Guide (`guide_coinvolte.py` sul diff; elenco largo per policy, ripieghi e `locales`):
+  [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) **indietro di una riga** («la leggono i
+  picker che propongono un ruolo» diceva tutti i picker: la leggono quelli di vettore e PSP), aggiornata dalla
+  `/verifica`; [emittenti-fiscali](../../guide/emittenti-fiscali.md) **indietro di mezza riga** (il tag «Ritirata» e
+  il ritiro programmato senza tag), aggiornata dalla `/verifica`; [gestione-ddt](../../guide/gestione-ddt.md) e [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md)
+  **indietro di mezza riga** (il campo propone solo vettori e PSP accesi), aggiornate;
+  [gestione-conti-bancari](../../guide/gestione-conti-bancari.md),
+  [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) **coerenti**; le altre restituite nominano gli
+  oggetti per altro: **coerenti**.
+
+### 30.3 Il collaudo a video (Tid)
+
+Sul backend di sviluppo serve prima il `kill -HUP` del master di gunicorn.
+
+⚠️ Vettori e PSP non hanno una schermata loro (né una lista, né il pannello di configurazione): lo spegnimento, per
+il collaudo, si scrive da SQL (`UPDATE anagrafiche.vettori SET attivo = false WHERE soggetto_ruolo_id = …`, e lo
+stesso su `anagrafiche.psp`), e si riaccende allo stesso modo.
+
+1. DDT in bozza, campo «Vettore»: propone solo vettori; un vettore spento non c'è più. Una bolla che lo aveva già lo
+   mostra ancora.
+2. Canale d'incasso di tipo PSP: il campo del PSP non propone i PSP spenti.
+3. Amm. Software → Emittenti fiscali: la colonna «Ritirato dal», col tag «Ritirata» sull'azienda ritirata oggi;
+   ordinando per la colonna, le aziende in uso (data vuota) vanno in fondo in crescente.
+
+## 31. T13 — la gestione dei vettori e dei PSP (aperto il 2026-11-29: D-T13-0 … -2 decise da Tid; tocca alla sessione DB, §31.3)
+
+> **Da:** team BE/FE (`dev/backend-tid`), durante la `/verifica` del giro di §30. Tid, 2026-11-29: «andrebbero fatte
+> le gestioni di vettori e psp»; poi «ok proposta a e aggiungilo al brief».
+> **Brief vicini verificati:** questo (il vettore e il PSP acceso, §25, §28, §30), che è la sede (D-T13-0);
+> [brief-db-reseller](brief-db-reseller.md), che tiene il reseller (D-R-0) e non tocca vettori e PSP.
+> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.vettori anagrafiche.psp
+> anagrafiche.fn_crea_fornitore script.fn_get_or_create_soggetto_ruolo anagrafiche.vw_soggetti_ruoli_stato`):
+> [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), [gestione-ddt](../../guide/gestione-ddt.md),
+> [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) e la nota
+> [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md): **coerenti** (descrivono le due tabelle, i guard e
+> il vettore e il PSP acceso), e **indietro** su ciò che il giro aggiunge: nessuna dice come nasce un vettore o un PSP,
+> né dove si spegne. Si aggiornano nel giro (§31.3 punto 6, §31.4).
+
+### 31.1 Che cosa c'è (struttura, 2026-11-29)
+
+* **DB.** `anagrafiche.vettori` e `anagrafiche.psp` hanno la stessa forma: una riga per ruolo (`uq_*_ruolo`), `codice`
+  generato (`trgfn_vettori_gen_codice`, `trgfn_psp_gen_codice`) e bloccato col ruolo (`trgfn_lock_columns`),
+  `descrizione` NOT NULL, `attivo`, `meta`, storicizzate, `DELETE` bloccato. Il guard del ruolo giusto
+  (`trgfn_vettori_guard_ruolo_vettore`, `trgfn_psp_guard_ruolo_psp`); il PSP con canali accesi non si spegne
+  (`trgfn_psp_guard_enti_incasso_attivi`). **Nessuna madre**: il fornitore nasce da `anagrafiche.fn_crea_fornitore`
+  (il ruolo `FO` con `get_or_create`, la riga, il contatto e gli indirizzi del ruolo); vettore e PSP no.
+  ⚠️ Fra le due tabelle c'è un'asimmetria: `vettori` ha `trgfn_vettori_normalize` e l'indice trigram sul codice,
+  `psp` no.
+* **Backend.** Nessun repository, service o endpoint legge o scrive le due tabelle (letto sul codice applicativo,
+  esclusi test e policy generate). Il vettore e il PSP entrano solo come `soggetto_ruolo_id` dal lookup dei ruoli.
+* **Frontend.** Solo i due picker (il vettore della bolla, il PSP del canale d'incasso, §30).
+
+**Il difetto, sul modello:** l'applicazione non sa far nascere né spegnere un vettore o un PSP. Su un'installazione
+nuova il campo «Vettore» della bolla e il campo PSP del canale non hanno niente da proporre, e il PSP che smette non si
+spegne. Un ruolo `VT` o `PSP` nato senza la sua riga non è acceso (D-QBE1-2) e non si sceglie.
+
+### 31.2 Le decisioni (Tid, 2026-11-29)
+
+* **D-T13-0 — la sede:** questo brief, come giro T13, e non un brief nuovo: è il tema del ruolo acceso, sugli stessi
+  oggetti.
+* **D-T13-1 — come nasce:** **(a)** si sceglie un soggetto **esistente** e gli si danno il ruolo e la riga della
+  specializzazione in un colpo solo, come per il fornitore. Il soggetto nuovo nasce dalla sua schermata, come oggi.
+* **D-T13-2 — dove stanno le schermate:** i vettori in Anagrafiche, accanto ai fornitori; i PSP in Pagamenti, accanto ai
+  canali d'incasso che li usano (proposta del team BE/FE, nell'«ok» di Tid).
+
+### 31.3 La richiesta alla sessione DB (prima: il BE/FE aspetta)
+
+1. **Le due madri**, `anagrafiche.fn_crea_vettore` e `anagrafiche.fn_crea_psp`, sul modello di
+   `fn_crea_fornitore`: il ruolo con `script.fn_get_or_create_soggetto_ruolo`, la riga accesa, le chiavi ammesse in
+   `p_campi` (almeno `descrizione`; il codice lo genera il DB), `E_CAMPO_NON_AMMESSO` fuori elenco. Ritornano
+   `(<specializzazione>_id, soggetto_ruolo_id)`.
+   * Contatto e indirizzi del ruolo: li decide la sessione DB sul requisito del ruolo
+     (`fn_indirizzi_obbligatori_ruolo` per `VT` e `PSP`), come per il fornitore. Se il requisito chiede indirizzi,
+     la madre li prende, perché il ruolo non nasce incompleto.
+   * La natura ammessa (`E_RUOLO_NATURA_NON_AMMESSA`) la dice già il DB alla nascita del ruolo: la madre non la
+     ricopia.
+   * Il soggetto che ha già la riga: rifiuto col codice del DB (`uq_*_ruolo` tradotto, o un codice dedicato). Lo
+     decide la sessione DB, e il BE lo riceve.
+   * Regola del 2: con queste le madri della stessa forma diventano tre. Se c'è un building block comune da estrarre,
+     lo valuta la sessione DB.
+2. **Le due liste configurabili**: il seed di `ui` (lista, colonne, preset) per `anagrafiche.vettori` e
+   `anagrafiche.psp`. Colonne attese: codice, ragione sociale e id fiscale del soggetto, descrizione, stato; per il PSP
+   anche i canali d'incasso accesi, se il catalogo li sa esporre. ⚠️ Le chiavi i18n delle intestazioni: l'ordine che
+   non fa diventare rossa la PR è prima le chiavi nei `locales` (team BE/FE), poi il seed (la lezione di D-QBE1-7). La
+   sessione DB elenca le chiavi nella richiesta.
+3. **L'area funzionale e i permessi** delle due schermate (Anagrafiche e Pagamenti, D-T13-2): la voce d'area o di
+   oggetto che serve al BE per la porta, se non c'è già.
+4. **La simmetria delle due tabelle** (§31.1, il normalize e l'indice trigram di `vettori`): la sessione DB dice se
+   l'asimmetria è voluta o si allinea nello stesso giro.
+5. **Garanzie ritirate:** nessuna attesa. Il giro aggiunge una porta di scrittura sotto i guard che ci sono già.
+6. **La doc:** le pagine `manual/` delle due madri; la guida `soggetti-e-ruoli-anagrafici` (come nasce un vettore o un
+   PSP, e la sua madre nel «Vedi anche»); `gestione-ddt` e `gestione-dei-pagamenti` per il lato DB.
+
+### 31.4 Poi il team BE/FE (quando §31.3 è applicato)
+
+* Per ciascuno, sul modello dei fornitori (`fornitori_repository`, `views_fornitori`, `FornitoriView`): lista con
+  `lista_codice` ed export, dettaglio, creazione dalla madre (il soggetto esistente scelto con un picker), PATCH di
+  `descrizione` e `attivo`. Nessuna regola nel BE: i rifiuti arrivano dal DB (il PSP con canali accesi, il ruolo che
+  non si sposta, il codice bloccato) e si traducono coi codici del catalogo.
+* FE: `ListaConfigurabile` e un drawer per ciascuno, con `readonly` e il kebab delle azioni di riga.
+* Le guide, lato applicativo: dove si gestiscono vettori e PSP (`gestione-ddt`, `gestione-dei-pagamenti`).
+* Il collaudo di §30.3 non avrà più bisogno dell'SQL per spegnere un vettore o un PSP.
