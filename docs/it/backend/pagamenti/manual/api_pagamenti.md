@@ -1319,7 +1319,7 @@ canale. `soggetto_ruolo_id` obbligatorio.
 **non ritirato**. Dal 2026-11-29 il repository legge la vista e non ne ricopia la
 regola: la copia a mano guardava solo validità e blocco, e proponeva un conto
 spento o ritirato che il DB poi rifiutava (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`,
-[brief-db-ritiro-conto-bancario](../../../dev/work-in-progress/brief-db-ritiro-conto-bancario.md)).
+[brief-db-ritiro-conto-bancario](../../../dev/work-done/2026/brief-db-ritiro-conto-bancario.md)).
 Un canale **già** configurato su un conto che esce dall'elenco resta com'è: il
 drawer lo dice (`conto_fuori_elenco`) e non lo azzera.
 

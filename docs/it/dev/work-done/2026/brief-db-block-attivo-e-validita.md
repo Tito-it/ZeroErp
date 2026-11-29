@@ -160,7 +160,7 @@ un padre che per il modello «non esiste più». La strada «per tutte le coppie
   cieco da non riaprire senza rivedere prima la guida «uso di obsoleto»: «contare solo le figlie valide» revoca Q35
   (c), e per i documenti con una vita (§4.3, seconda riga) è sbagliato sul modello.
 * **Il conto bancario:** il ritiro va in un brief nuovo, aperto non iniziato:
-  [brief-db-ritiro-conto-bancario](../../work-in-progress/brief-db-ritiro-conto-bancario.md) (Tid, 2026-11-28).
+  [brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md) (Tid, 2026-11-28).
 * **La guida dei conti bancari** riscritta: il conto legato non si spegne «anche se i legami sono chiusi», con la
   ragione (la regola di `attivo`) e il rimedio (un legame vero si chiude e resta; si toglie solo se è un errore);
   fra «Che cosa il database non tiene» resta il limite vero, «un conto chiuso non si ritira».

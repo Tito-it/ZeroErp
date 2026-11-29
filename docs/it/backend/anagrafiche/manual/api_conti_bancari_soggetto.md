@@ -217,7 +217,7 @@ chiuso si ritira»). `conto_id` è il `conto_bancario_id` delle liste.
 filiale e intestatario restano fermi. Una chiave diversa, o un corpo vuoto, è
 400 `E_ANAG_VALIDAZIONE`; una data illeggibile è 400 col campo `obsoleto_dal`.
 Stesso oggetto permessi dei legami, senza un verbo (D-RC-4 di
-[brief-db-ritiro-conto-bancario](../../../dev/work-in-progress/brief-db-ritiro-conto-bancario.md)).
+[brief-db-ritiro-conto-bancario](../../../dev/work-done/2026/brief-db-ritiro-conto-bancario.md)).
 
 ⚠️ Il conto è **uno per IBAN**, condiviso: il ritiro vale per tutti i soggetti e
 i ruoli che lo usano. Da quel giorno non nasce niente di nuovo sul conto

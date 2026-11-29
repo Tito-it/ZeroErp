@@ -1,12 +1,12 @@
 # Brief DB — Il conto bancario chiuso si ritira
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-29
+## ✅ Chiuso il 2026-11-29
 
-**Riparte: la sessione DB**, con l'archiviazione in `work-done/`. Il giro BE/FE (§6) è fatto, rivisto (`/verifica`) e
-committato su `dev/backend-tid` il 2026-11-29; il lato DB è nella PR #289. Il censimento BE non rimanda niente al DB
-(§6). Nasce da D-BV-0 **A** di
-[brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (Tid, 2026-11-28): un conto
-che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che manca è il ritiro.
+**Nessuno riparte.** Lato DB nella PR #289 (`20261128-07 … -10`, pgTAP `test-conto-bancario-ritirato-v1`), giro BE/FE
+(R-BE-1 … R-BE-6) rivisto (`/verifica`) e committato su `dev/backend-tid` il 2026-11-29. Il censimento BE non rimanda
+niente al DB (§6). Nasce da D-BV-0 **A** di
+[brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (Tid, 2026-11-28): un conto
+che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che mancava era il ritiro.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -15,23 +15,23 @@ che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che 
 | 3 | sessione DB | ~~Il giro: pgTAP, changeSet, prova sullo scratch, guide~~ ✅ 2026-11-29 | §4 | — |
 | 4 | Tid | ~~Apply di `20261128-07 … -10`, pgTAP, doc auto-generata~~ ✅ 2026-11-29; resta il commit | — | — |
 | 5 | team BE/FE | ~~R-BE-1 … R-BE-6, revisione e commit~~ ✅ 2026-11-29 | §6 | — |
-| 6 | sessione DB | Archiviazione in `work-done/`, con l'esito del censimento BE (§6: nessuna richiesta torna al DB) | — | — |
+| 6 | sessione DB | ~~Archiviazione in `work-done/`, con l'esito del censimento BE (§6: nessuna richiesta torna al DB)~~ ✅ 2026-11-29 | — | — |
 
 **Decisioni aperte di Tid:** nessuna obbligatoria. Facoltativa: un codice proprio del conto ritirato che nomini
 l'IBAN, al posto di `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` (§4, «Le scelte del giro»).
-**Da committare:** niente: il lato DB è nella PR #289, il giro BE/FE nel commit del 2026-11-29 su `dev/backend-tid`.
+**Da committare:** l'archiviazione di questo brief.
 
-> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T8a, i conti
+> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (T8a, i conti
 > bancari, chiuso il 2026-11-27: non tratta il ritiro, e la revisione ha già in coda T12, T3, T10, T11; Tid ha scelto
-> un brief a parte, 2026-11-28); [brief-incassi-riconciliazione-rate-promemoria](brief-incassi-riconciliazione-rate-promemoria.md)
+> un brief a parte, 2026-11-28); [brief-incassi-riconciliazione-rate-promemoria](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md)
 > (legge i conti per gli incassi, non ne tocca il ciclo di vita; il ritiro che nomina è di `STORNATA`, un altro
 > catalogo).
 > **Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti, 2026-11-28, e sul diff del giro, 2026-11-29):
-> [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) **indietro**, riscritta nel giro;
-> [uso di obsoleto](../../guide/uso-di-obsoleto.md) **coerente** (è la ricetta), §«Dove è applicato» aggiornato;
-> [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) **indietro** (non diceva del canale sul conto
-> ritirato), aggiornata; [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) **coerente** (per i
-> conti rimanda alla guida dedicata); [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) **coerente**
+> [gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) **indietro**, riscritta nel giro;
+> [uso di obsoleto](../../../guide/uso-di-obsoleto.md) **coerente** (è la ricetta), §«Dove è applicato» aggiornato;
+> [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) **indietro** (non diceva del canale sul conto
+> ritirato), aggiornata; [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md) **coerente** (per i
+> conti rimanda alla guida dedicata); [gestione-degli-indirizzi](../../../guide/gestione-degli-indirizzi.md) **coerente**
 > (nomina il guard generico per le vie soppresse, non cambia). Le altre del diff (commesse, processi pgAgent, messaggi
 > d'errore, tracciamento, automazione, parametri, fatturazione, generazione cliente, contatti) hanno in comune solo
 > funzioni trasversali (`fn_log_and_raise_error`, `fn_data_operativa`, `fn_bersaglio_di_riga`, `soggetti_ruoli`):
@@ -143,10 +143,10 @@ BLOCK dell'automazione ATTIVO risponde già `E_ATTIVO_BLOCK_SI_RITIRA`, col camp
   (esce `soggetti_conti_bancari`, non `anagrafiche.soggetti_conti_bancari`). Il 3 era verde solo perché `pagamenti`
   non è nel path. Corretti tutti e due: si confrontano gli OID. Riprova sullo scratch col `search_path` dell'app:
   17/17; `guardrail_pgtap_testo_catalogo.py` pulito;
-* [x] guide e pagine `manual/` (2026-11-29): [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) (§«Il conto
+* [x] guide e pagine `manual/` (2026-11-29): [gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) (§«Il conto
   chiuso si ritira» nuova; la candidata; il codice dello spegnimento, ora `E_ATTIVO_BLOCK_SI_RITIRA`; tolto «un conto
-  chiuso non si ritira»; buone pratiche e area tecnica), [uso di obsoleto](../../guide/uso-di-obsoleto.md) (§«Dove è
-  applicato»: tredici tabelle, sei relazioni, il guard a due passi), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md)
+  chiuso non si ritira»; buone pratiche e area tecnica), [uso di obsoleto](../../../guide/uso-di-obsoleto.md) (§«Dove è
+  applicato»: tredici tabelle, sei relazioni, il guard a due passi), [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md)
   (il canale e il mandato sul conto ritirato); `manual/` di `conti_bancari`, `soggetti_conti_bancari`,
   `soggetti_ruoli_conti_bancari`, `vw_conti_bancari_per_ruolo`, `fn_get_conto_bancario_predefinito`;
 * [x] la richiesta al BE/FE (§5) (2026-11-29);
@@ -180,7 +180,7 @@ richiesta di censimento, perché l'elenco dei file lo conosce solo il BE.
   trova niente. **Censisci i lettori della vista e della funzione che contano su «conto attivo = candidata»**, e le
   copie BE di quella regola (un filtro su `attivo` scritto a mano su legami o conti).
 * **R-BE-6 — la doc del backend** che descrive il conto, lo spegnimento o la scelta del conto si allinea a
-  [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) §«Il conto chiuso si ritira».
+  [gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) §«Il conto chiuso si ritira».
 
 Il lato DB è già allineato a ciò che il BE emette oggi: niente di quanto sopra rompe una chiamata esistente. Cambiano
 le risposte (R-BE-2, R-BE-5) e se ne aggiunge una (R-BE-3).
@@ -188,9 +188,9 @@ le risposte (R-BE-2, R-BE-5) e se ne aggiunge una (R-BE-3).
 ## 6. Il giro BE/FE — fatto il 2026-11-29 (`dev/backend-tid`)
 
 **Guide verificate** sul diff (`scripts/guide_coinvolte.py --base HEAD`, 2026-11-29):
-[gestione-conti-bancari](../../guide/gestione-conti-bancari.md) **coerente** («il ritiro lo scrive chi modifica il conto,
-con lo stesso permesso»: è l'oggetto `conto_bancario` della rotta nuova); [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md)
-**coerente** (il canale sul conto ritirato); [uso di obsoleto](../../guide/uso-di-obsoleto.md) **coerente**. Le altre del
+[gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) **coerente** («il ritiro lo scrive chi modifica il conto,
+con lo stesso permesso»: è l'oggetto `conto_bancario` della rotta nuova); [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md)
+**coerente** (il canale sul conto ritirato); [uso di obsoleto](../../../guide/uso-di-obsoleto.md) **coerente**. Le altre del
 diff hanno in comune solo oggetti trasversali (fixture pgTAP, soggetti, perimetro emittente): **coerenti**, non toccate.
 Indietro e corrette nello stesso giro: le pagine `docs/it/backend/` (R-BE-6, sotto).
 
