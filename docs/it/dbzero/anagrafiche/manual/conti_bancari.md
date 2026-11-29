@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.conti_bancari`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,10 +22,14 @@
 > * [script.fn_get_conto_bancario_predefinito](/dbzero/script/funzioni/fn_get_conto_bancario_predefinito) — il conto da usare per un ruolo, un uso e un'istanza
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto legato non si spegne
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — un conto attivo sta su una filiale attiva
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un legame nuovo non nasce su un conto ritirato
+> * [anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato) — né un mandato o un canale d'incasso nuovi
+> * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — «ritirato alla data operativa»
 >
 > Guide:
 >
 > * [Gestione dei conti bancari](/guide/gestione-conti-bancari) — il modello intero, dalla registrazione alla scelta del conto
+> * [Mandare in pensione una voce](/guide/uso-di-obsoleto) — la ricetta di `obsoleto_dal`
 
 ---
 
@@ -78,16 +82,28 @@ Non si controlla la cifra di controllo dell'IBAN, né che il paese esista.
 
 `attivo` toglie il conto dall'uso senza cancellarlo. La regola corre in tre direzioni:
 
-* **Un conto legato non si spegne.** Basta che un legame col soggetto o col ruolo esista, di qualunque validità:
-  i legami non hanno un loro `attivo`, e lo spegnimento è rifiutato (`E_ATTIVO_BLOCK_CHILDREN_EXIST`) finché non
-  sono tolti.
+* **Un conto legato non si spegne: si ritira.** Basta che un legame col soggetto o col ruolo esista, di qualunque
+  validità: i legami non hanno un loro `attivo`, e lo spegnimento è rifiutato con «si ritira con una data di
+  ritiro» (`E_ATTIVO_BLOCK_SI_RITIRA`), col campo su `obsoleto_dal`.
 * **Un legame vuole un conto attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`, l'automazione ATTIVO
   sui due legami).
 * **Un conto attivo sta su una filiale attiva**: il controllo è al COMMIT, quando il conto nasce attivo, si
   riaccende o cambia filiale (`E_ATTIVO_PADRE_NON_ATTIVO`). Dal lato della filiale, una filiale con conti attivi
   non si spegne.
 
-La vista dei conti candidati e la funzione di scelta tengono solo i conti attivi.
+La vista dei conti candidati e la funzione di scelta tengono solo i conti attivi e non ritirati.
+
+### Il ritiro: `obsoleto_dal`
+
+Un conto che la banca ha chiuso si ritira con la data `obsoleto_dal`: vuota, il conto si usa; futura, è un ritiro
+programmato; raggiunta nel giorno operativo (`script.fn_e_obsoleto`), il conto è ritirato. `attivo` resta acceso.
+
+* **Niente di nuovo sul conto ritirato**: un legame nuovo col soggetto o col ruolo, e un mandato SEPA o un canale
+  d'incasso nuovi su un legame che c'era già, sono rifiutati (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Anche spostare
+  un canale su un legame del conto ritirato.
+* **La storia resta**: legami, mandati e canali che esistono non si chiudono e si modificano.
+* **Non si propone più**: la vista delle candidate non lo tiene, anche dal legame predefinito in corso.
+* **Si riapre** togliendo la data. Il ritiro lo scrive chi modifica il conto.
 
 La cancellazione di un conto legato è rifiutata dalle chiavi esterne dei legami. Ogni modifica e cancellazione
 lascia la versione precedente nello storico, quando `storicizza` è acceso.
@@ -96,14 +112,16 @@ lascia la versione precedente nello storico, quando `storicizza` è acceso.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Un conto con legami chiusi non si spegne**: lo spegnimento conta i legami di qualunque validità.
+* **Un conto con legami chiusi non si spegne**: lo spegnimento conta i legami di qualunque validità. È la regola
+  di `attivo`; per non usarlo più lo si ritira.
 * **L'IBAN di uno stato che non dichiara banca e filiale** non si confronta con la filiale.
 
 ---
 
 ### Codici errore
 
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — lo spegnimento di un conto che ha legami.
+* `E_ATTIVO_BLOCK_SI_RITIRA` — lo spegnimento di un conto che ha legami: si ritira.
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — un legame, un mandato o un canale d'incasso nuovi su un conto ritirato.
 * `E_ATTIVO_PADRE_NON_ATTIVO` — al COMMIT, un conto attivo su una filiale spenta, o un legame su un conto spento.
 * `E_CONTO_BANCARIO_IBAN_IMMUTABILE` — l'IBAN di un conto non si cambia.
 * `E_CONTO_IBAN_FILIALE_INCOERENTE` — l'IBAN non porta banca e filiale della filiale del conto.
@@ -118,7 +136,9 @@ lascia la versione precedente nello storico, quando `storicizza` è acceso.
 * `db/pgtap/anagrafiche/test-conti-bancari-forma-e-legami-v1.sql` — la normalizzazione e il paese, il lucchetto
   dell'IBAN (e lo stesso IBAN riscritto con gli spazi), l'IBAN contro la filiale nei due versi, un IBAN estero non
   confrontato, il legame su un conto spento.
-* Nessun test prova il rifiuto dello spegnimento.
+* `db/pgtap/anagrafiche/test-conto-bancario-ritirato-v1.sql` — il ritiro: oggi e programmato, il legame, il mandato
+  e il canale nuovi rifiutati, quelli esistenti che si modificano, la vista e il predefinito senza il conto
+  ritirato, lo spegnimento che risponde «si ritira», la riapertura.
 
 ---
 

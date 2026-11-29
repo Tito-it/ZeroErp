@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -29,6 +29,9 @@
 > * [anagrafiche.trgfn_sepa_mandati_guard](/dbzero/anagrafiche/funzioni/trgfn_sepa_mandati_guard) — l'IBAN del mandato è quello del conto
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — un conto o una filiale usati non si spengono
 > * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — il conto di un legame è attivo, al COMMIT
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un legame nuovo non nasce su un conto ritirato
+> * [anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato](/dbzero/anagrafiche/funzioni/trgfn_legame_ruolo_conto_guard_non_ritirato) — un mandato o un canale d'incasso nuovi non nascono su un conto ritirato
+> * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — «ritirato alla data operativa», il predicato unico
 > * [config.stati](/dbzero/config/tabelle/stati) — dove l'IBAN di uno stato porta banca e filiale
 > * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — il giorno operativo su cui si misura la validità
 >
@@ -38,6 +41,7 @@
 > * [Gestione dei Contatti](/guide/gestione-dei-contatti) — un altro modello a due livelli, soggetto e ruolo
 > * [Gestione degli Indirizzi](/guide/gestione-degli-indirizzi) — idem, per gli indirizzi
 > * [Gestione dei Pagamenti](/guide/gestione-dei-pagamenti) — dove i conti si usano: incassi, SEPA, distinte
+> * [Mandare in pensione una voce](/guide/uso-di-obsoleto) — la ricetta di `obsoleto_dal`, che il conto applica
 
 ---
 
@@ -56,7 +60,7 @@ col ruolo, che ha la precedenza. Una vista elenca le candidate, una funzione sce
 * il registro degli IBAN e le filiali che tengono i conti;
 * i due legami: uso, predefinito, validità, blocco, istanza;
 * la regola «un conto d'incasso, un solo padrone», su cui poggiano gli incassi;
-* che cosa si spegne e che cosa no;
+* che cosa si spegne e che cosa no, e come si ritira un conto chiuso;
 * come si sceglie il conto da usare;
 * il legame coi mandati SEPA;
 * gli esempi, in coda, nell'[Area tecnica](#area-tecnica-esempi).
@@ -86,7 +90,7 @@ fn_get_conto_bancario_predefinito    zero o un conto: ruolo con istanza → ruol
 * **Registro** = l'IBAN esiste una volta sola, normalizzato, e non cambia.
 * **Legame** = chi usa il conto e per che cosa: `INCASSO`, `PAGAMENTO`, `RIMBORSO`, `GENERICO`.
 * **Predefinito** = al più uno per soggetto e uso, e per ruolo, istanza e uso, in ogni giorno; mai bloccato.
-* **Candidata** = un legame valido nel giorno operativo, non bloccato, su un conto attivo.
+* **Candidata** = un legame valido nel giorno operativo, non bloccato, su un conto attivo e non ritirato.
 
 ---
 
@@ -170,9 +174,9 @@ ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione divent
 ## Che cosa si spegne, e che cosa no
 
 * **Un conto legato non si spegne, anche se i legami sono chiusi.** I legami non hanno un loro `attivo`: basta che
-  **esistano**, di qualunque validità, e lo spegnimento è rifiutato (`E_ATTIVO_BLOCK_CHILDREN_EXIST`). È la regola di
-  [`attivo`](/guide/uso-di-obsoleto): spento vuol dire «non esiste più», e un conto che un legame, anche chiuso,
-  nomina fa parte della storia. Si toglie un legame solo se è un errore; un legame che è stato vero si chiude con la
+  **esistano**, di qualunque validità, e lo spegnimento è rifiutato con «si ritira con una data di ritiro»
+  (`E_ATTIVO_BLOCK_SI_RITIRA`). È la regola di [`attivo`](/guide/uso-di-obsoleto): spento vuol dire «non esiste
+  più», e un conto che un legame, anche chiuso, nomina fa parte della storia: per non usarlo più si ritira (sotto). Si toglie un legame solo se è un errore; un legame che è stato vero si chiude con la
   sua data di fine, e resta.
 * **Il conto di un legame è attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`).
 * **Un conto attivo sta su una filiale attiva**, controllato al COMMIT; una filiale con conti attivi non si spegne.
@@ -180,6 +184,30 @@ ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione divent
 
 La cancellazione di un conto legato, e di un legame del ruolo che un canale di incasso o un mandato nomina, la
 rifiutano le chiavi esterne.
+
+### Il conto chiuso si ritira
+
+Un conto che la banca ha chiuso non si spegne: si **ritira**, con la data `obsoleto_dal`, come una voce di catalogo
+([uso di obsoleto](/guide/uso-di-obsoleto)). Chi prova a spegnerlo riceve «si ritira con una data di ritiro»
+(`E_ATTIVO_BLOCK_SI_RITIRA`), col campo sulla data.
+
+| `obsoleto_dal` | Che cosa vuol dire |
+| --- | --- |
+| vuota | il conto si usa |
+| futura | ritiro programmato: si usa fino a quel giorno |
+| oggi o passata | ritirato: non si usa per niente di nuovo |
+
+«Oggi» è il giorno operativo dell'azienda. Su un conto ritirato:
+
+* **non nasce niente di nuovo**: né un legame col soggetto o col ruolo, né un mandato SEPA o un canale d'incasso su un
+  legame che c'era già (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Mandati e canali poggiano sul legame del ruolo, e il
+  database guarda il conto che sta dietro;
+* **la storia resta**: i legami, i mandati e i canali che esistono non si chiudono e si modificano (le date, lo stato,
+  la descrizione). Solo spostare un canale su un legame del conto ritirato è rifiutato, perché è una scelta nuova;
+* **il conto non si propone più**: la vista delle candidate lo toglie, anche quando il legame in corso è il
+  predefinito, e la funzione di scelta passa al conto successivo della cascata.
+
+Il ritiro lo scrive chi modifica il conto, con lo stesso permesso. Togliere la data riporta il conto in uso.
 
 ---
 
@@ -190,7 +218,7 @@ rifiutano le chiavi esterne.
 [anagrafiche.vw_conti_bancari_per_ruolo](/dbzero/anagrafiche/views/vw_conti_bancari_per_ruolo) elenca, per ogni ruolo e
 uso, i legami del ruolo e quelli del suo soggetto (ripetuti per ogni ruolo del soggetto), con la fonte, `RUOLO` o
 `SOGGETTO`. Tiene solo i legami validi nel **giorno operativo** (la data di oggi nel fuso dell'azienda, non quella
-della sessione), non bloccati, su un conto attivo. Ordina le righe per gradino (ruolo con istanza, ruolo, soggetto),
+della sessione), non bloccati, su un conto attivo e non ritirato. Ordina le righe per gradino (ruolo con istanza, ruolo, soggetto),
 poi predefinito, poi recenza; non ne sceglie una.
 
 ### La funzione: zero o un conto
@@ -223,8 +251,6 @@ attivo ha la sua data di attivazione, e c'è al più un mandato attivo per perim
 
 * **L'IBAN di un paese che non dichiara dove stanno banca e filiale** non si confronta con la filiale. Oggi lo
   dichiarano l'Italia e San Marino; un paese si aggiunge con una riga di [config.stati](/dbzero/config/tabelle/stati).
-* **Un conto chiuso non si ritira.** Un conto che la banca ha chiuso resta acceso, perché i legami storici lo
-  nominano (sopra), e il conto non ha un ritiro come le voci di catalogo: resta proponibile per un legame nuovo.
 
 ---
 
@@ -237,6 +263,8 @@ attivo ha la sua data di attivazione, e c'è al più un mandato attivo per perim
 * Leggere il conto con `fn_get_conto_bancario_predefinito`, non con query sui legami.
 * Per gli incassi, legare il conto al **ruolo**: è il legame che i canali di incasso leggono.
 * Non cancellare un legame scaduto: resta con la sua data di fine, e lo storico lo conserva.
+* Un conto che la banca ha chiuso si ritira con `obsoleto_dal`, non si spegne. Se un suo legame è il predefinito, si
+  segna come predefinito il conto che lo sostituisce.
 
 ---
 
@@ -366,6 +394,16 @@ INSERT INTO anagrafiche.soggetti_conti_bancari (soggetto_id, conto_bancario_id, 
 VALUES ('UUID-SOGGETTO',
         (SELECT id FROM anagrafiche.conti_bancari WHERE iban = 'IT60X0542811101000000999888'),
         'INCASSO', TRUE, DATE '2026-04-01');
+```
+
+**Ritirare un conto chiuso, e riportarlo in uso** — una sola colonna; la storia resta com'è:
+
+```sql
+UPDATE anagrafiche.conti_bancari SET obsoleto_dal = DATE '2026-12-31'
+ WHERE iban = 'IT60X0542811101000000123456';
+
+UPDATE anagrafiche.conti_bancari SET obsoleto_dal = NULL
+ WHERE iban = 'IT60X0542811101000000123456';
 ```
 
 **Le due letture** — la vista per vedere le candidate e da dove vengono, la funzione per avere il conto:
