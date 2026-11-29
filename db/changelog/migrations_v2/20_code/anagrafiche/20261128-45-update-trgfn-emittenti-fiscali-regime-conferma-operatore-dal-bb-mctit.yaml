@@ -1,0 +1,117 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.trgfn_emittenti_fiscali_regime_conferma: chi conferma il regime, dal BB.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 1, regola del 2).
+#
+# Il perche': regola del 2. La regola «l'operatore e' la GUC app.jwt_user,
+#   altrimenti ...» era scritta a mano qui e in altre sei funzioni; da 20261128-39
+#   ha la sua sede in script.fn_nome_utente_di_sessione, e le copie si ritirano
+#   nello stesso giro.
+# ⚠️ Senza GUC il ripiego passa da CURRENT_USER a session_user, l'utente di
+#   connessione (D-S-7, confermato da Tid al via del giro 1).
+#   Il COMMENT si riscrive: diceva «CURRENT_USER se la GUC manca», e nominava un brief.
+# Corpo dal vivo (dbdev, 2026-11-29). Trigger senza argomenti: CREATE OR REPLACE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-45-update-trgfn-emittenti-fiscali-regime-conferma-operatore-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261128-45-update-trgfn-emittenti-fiscali-regime-conferma-operatore-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_emittenti_fiscali_regime_conferma: regime_fiscale_confermato_da da
+        script.fn_nome_utente_di_sessione. Brief: brief-db-storico-scrivibile-dall-app (giro 1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('script', 'fn_nome_utente_di_sessione'), ('anagrafiche', 'trgfn_emittenti_fiscali_regime_conferma'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: chi scrive il regime fiscale lo DICHIARA; data e autore
+              --   della conferma li deriva questa funzione, mai il chiamante.
+              -- Uso:   BEFORE UPDATE OF regime_fiscale_rf FOR EACH ROW (a20).
+              --   Il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma
+              --   ha gia' rifiutato chi scriveva le due colonne da fuori.
+              BEGIN
+                  -- Riempire un regime vuoto e' il default D-1 applicato dopo
+                  -- (backfill 20261001-16), non una scelta di qualcuno: la
+                  -- conferma resta com'era, cioe' vuota.
+                  IF NULLIF(btrim(OLD.regime_fiscale_rf), '') IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- UPDATE OF scatta anche quando la colonna e' riscritta con lo
+                  -- stesso valore, ed e' voluto: e' cosi' che si conferma un
+                  -- regime senza cambiarlo.
+                  NEW.regime_fiscale_confermato_il := now();
+                  NEW.regime_fiscale_confermato_da := script.fn_nome_utente_di_sessione();
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()
+              IS 'Deriva la conferma del regime fiscale (trigger a20, BEFORE UPDATE OF regime_fiscale_rf): un UPDATE che nomina il regime, anche con lo stesso valore, è una dichiarazione, e scrive regime_fiscale_confermato_il = now() e regime_fiscale_confermato_da = chi sta lavorando (script.fn_nome_utente_di_sessione: la GUC app.jwt_user, altrimenti l''utente di connessione). Un UPDATE che non nomina il regime non tocca la conferma; la INSERT non conferma mai; riempire un regime vuoto (il backfill del default RF01) non è una dichiarazione. Le due colonne non si scrivono da fuori: lo rifiuta il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma. Non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: chi scrive il regime fiscale lo DICHIARA; data e autore
+              --   della conferma li deriva questa funzione, mai il chiamante.
+              -- Uso:   BEFORE UPDATE OF regime_fiscale_rf FOR EACH ROW (a20).
+              --   Il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma
+              --   ha gia' rifiutato chi scriveva le due colonne da fuori.
+              BEGIN
+                  -- Riempire un regime vuoto e' il default D-1 applicato dopo
+                  -- (backfill 20261001-16), non una scelta di qualcuno: la
+                  -- conferma resta com'era, cioe' vuota.
+                  IF NULLIF(btrim(OLD.regime_fiscale_rf), '') IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- UPDATE OF scatta anche quando la colonna e' riscritta con lo
+                  -- stesso valore, ed e' voluto: e' cosi' che si conferma un
+                  -- regime senza cambiarlo.
+                  NEW.regime_fiscale_confermato_il := now();
+                  NEW.regime_fiscale_confermato_da := COALESCE(
+                      NULLIF(btrim(current_setting('app.jwt_user', true)), ''),
+                      CURRENT_USER);
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()
+              IS 'Deriva la conferma del regime fiscale (trigger a20, BEFORE UPDATE OF regime_fiscale_rf): un UPDATE che nomina il regime, anche con lo stesso valore, e'' una dichiarazione, e scrive regime_fiscale_confermato_il = now() e regime_fiscale_confermato_da = app.jwt_user (CURRENT_USER se la GUC manca). Un UPDATE che non nomina il regime non tocca la conferma; la INSERT non conferma mai; riempire un regime vuoto (il backfill del default RF01, D-1) non e'' una dichiarazione. Le due colonne non si scrivono da fuori: lo rifiuta il guard a10 trgfn_emittenti_fiscali_guard_regime_conferma. Non solleva. Brief: brief-db-esigibilita-iva-per-cassa-emittente (sezione 10, revisione di D-11).';

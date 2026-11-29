@@ -208,8 +208,7 @@ BEGIN
         IF cardinality(v_cambiate_inst) > 0 AND v_pers IS NULL THEN
             UPDATE dbops.seed_righe
                SET personalizzata_il = now(),
-                   personalizzata_da = COALESCE(NULLIF(current_setting('app.jwt_user', true), ''),
-                                                session_user::text)
+                   personalizzata_da = script.fn_nome_utente_di_sessione()
              WHERE id = v_seed_id;
         END IF;
         RETURN NEW;

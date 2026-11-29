@@ -161,13 +161,10 @@ BEGIN
     );
   END IF;
 
-  -- Chi sta lavorando: la STESSA espressione con cui
+  -- Chi sta lavorando: lo STESSO BB con cui
   -- script.trgfn_audit_data_user_generic valorizza user_insert, cosi' la
   -- chiave di riuso e la colonna scritta non possono divergere.
-  v_operatore := COALESCE(
-      NULLIF(current_setting('app.jwt_user', true), ''),
-      CURRENT_USER
-  );
+  v_operatore := script.fn_nome_utente_di_sessione();
 
   SELECT s.id
     INTO v_stato_id

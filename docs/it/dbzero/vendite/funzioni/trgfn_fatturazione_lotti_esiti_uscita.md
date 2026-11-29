@@ -57,9 +57,7 @@ BEGIN
        AND (TG_OP = 'INSERT'
             OR OLD.stato_esecuzione IS DISTINCT FROM 'ESCLUSO') THEN
         -- Il documento esce ADESSO: data e nome li mette il database.
-        v_utente := COALESCE(
-            NULLIF(current_setting('app.jwt_user', true), ''),
-            CURRENT_USER);
+        v_utente := script.fn_nome_utente_di_sessione();
         NEW.uscita_quando := CURRENT_TIMESTAMP;
         NEW.uscita_da     := v_utente;
 

@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -14,6 +14,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico BEFORE UPDATE/DELETE
+> * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
 > * [script.fn_get_record_id_as_of](/dbzero/script/funzioni/fn_get_record_id_as_of) — l'ID del record storico a una data
 > * [dbops.fn_ensure_storico_table](/dbzero/dbops/funzioni/fn_ensure_storico_table) — il provisioning idempotente di una tabella
@@ -102,7 +103,8 @@ Da un punto di vista tecnico:
 | `snapshot`        | JSONB                          |    si    | —              | Stato completo del record al momento dell'evento              |
 | `tipo_operazione` | SMALLINT                       |    si    | —              | 1=snapshot iniziale, 2=UPDATE, 3=DELETE                       |
 | `change_type`     | CHAR(1)                        |    si    | `'A'`          | Classificazione rapida: A (add), U (update), D (delete)       |
-| `user_insert`     | TEXT                           |    no    | `CURRENT_USER` | Utente che ha generato lo snapshot                            |
+| `user_insert`     | TEXT                           |    no    | `script.fn_nome_utente_di_sessione()` | L'operatore che ha prodotto la versione, come `user_update` della madre |
+| `ruolo_sessione`  | TEXT                           |    si    | `session_user` | La porta del database: l'utente di connessione della sessione  |
 | `data_insert`     | TIMESTAMPTZ                    |    no    | `now()`        | Timestamp di creazione dello snapshot                         |
 | `tx_id`           | UUID                           |    si    | —              | Transaction ID (gestito da `trgfn_tx_id_managed`)             |
 
@@ -146,7 +148,40 @@ Le tabelle nuove nascono **già armate** dal generatore: lo scope si dichiara ne
 ([dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope)) e il
 provisioning fa il resto. Il pregresso si converte con il backfill
 ([dbops.fn_storico_backfill_scope](/dbzero/dbops/funzioni/fn_storico_backfill_scope)), e
-l'applicazione non cancella mai una versione: è un privilegio, non una convenzione.
+lo storico l'applicazione lo **legge e non lo scrive** (sezione qui sotto).
+
+### Chi scrive lo storico
+
+> ⭐ **Un archivio che chi lo produce può riscrivere non prova niente.** Le versioni
+> le scrive soltanto il trigger dello storico, e il trigger gira come il
+> **proprietario** del database. L'applicazione legge le tabelle di storico e non ha
+> nessun privilegio di scrittura: non può aggiungere una versione che non c'è stata,
+> cambiarne una vera o cancellarla. È un privilegio, non una convenzione.
+
+* Il trigger è `SECURITY DEFINER` del proprietario. Per questo all'applicazione
+  basta poter modificare la tabella madre: la versione la scrive il trigger per lei.
+* Il trigger risponde solo per una madre del proprietario, e l'applicazione non lo
+  può montare su una tabella sua (l'esecuzione della funzione le è negata): un
+  trigger che scrive come proprietario non si presta a chi non lo è.
+* Le tabelle di storico non hanno policy di scrittura e non hanno `FORCE ROW LEVEL
+  SECURITY`: il proprietario non passa dalla RLS. La RLS che c'è è quella di
+  **lettura**, sull'emittente congelato.
+* **Chi ha prodotto la versione** lo dicono due colonne. `user_insert` è
+  l'**operatore**, con la stessa regola della madre
+  ([script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione)):
+  il nome che il backend dichiara a ogni richiesta, altrimenti l'utente di
+  connessione. `ruolo_sessione` è la **porta del database** da cui è passata la
+  scrittura: l'applicazione, il migratore, un utente PostgreSQL. Nelle versioni
+  scritte prima che la colonna esistesse è vuota, e non si ricostruisce.
+* ⚠️ **Il limite, come nel resto del modello.** Lo storico si protegge da un backend
+  che **sbaglia** (un ORM che scrive nello storico, un `UPDATE` su una versione
+  vecchia), non da uno **manomesso**: il nome dell'operatore lo dichiara il backend,
+  e il database lo registra senza poterlo provare.
+* La conservazione è del proprietario: una versione non si cancella dall'applicazione.
+
+Dove è scritta la regola dei privilegi, e perché in tre posti, è in
+[Linee guida SQL §11.8](/linee-guida-sql); il controllo è
+`db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`.
 
 **Le tabelle di storico sono del proprietario.** I lavori notturni girano come il
 proprietario del database, quindi le tabelle di storico che creano nascono sue, come
@@ -245,6 +280,8 @@ La procedura `proc_sync_storico_set_storicizza` popola automaticamente questa ta
 
 Questa e la trigger function centrale del sistema di storicizzazione. Viene eseguita `BEFORE UPDATE OR DELETE` su ogni tabella storicizzata. Gestisce la chiusura degli snapshot precedenti, la creazione di nuovi snapshot e il reset opzionale del flag `storicizza`.
 
+Gira `SECURITY DEFINER` del proprietario, con `search_path` fissato: è lei, e non chi modifica la madre, a scrivere la tabella di storico (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)). In testa controlla che la madre sia del proprietario, altrimenti solleva `E_SCRIPT_CHIAMATA_NON_VALIDA`.
+
 Da un punto di vista tecnico:
 
 **Parametri (via `TG_ARGV`):**
@@ -289,6 +326,8 @@ Se nessuno snapshot era aperto (prima storicizzazione del record), inserisce un 
 **4.2 — Snapshot finale (sempre):**
 
 Inserisce il nuovo stato con `valid_from = CURRENT_TIMESTAMP` e `valid_to = NULL`. Per UPDATE contiene `to_jsonb(NEW)`, per DELETE contiene `to_jsonb(OLD)`.
+
+Tutte e due le versioni portano `user_insert` (l'operatore) e `ruolo_sessione` (l'utente di connessione).
 
 ### Fase 5 — Reset flag storicizza
 
@@ -401,8 +440,11 @@ Funzione idempotente che crea la tabella di storico con la struttura standard se
 * Crea indice su FK e opzionalmente indice GIN su snapshot
 * Se la tabella esiste gia: return immediato (idempotente)
 * Non crea FOREIGN KEY (scelta deliberata)
-* **Arma lo scope** (`origine_schema`, `scope_emittente_fiscale_id`, RLS se la mappa
-  dice che la madre è protetta) chiamando `fn_storico_arma_scope`
+* **Dà alla shadow la sua forma** chiamando `fn_storico_arma_scope`: lo scope
+  (`origine_schema`, `scope_emittente_fiscale_id`, RLS di lettura se la mappa dice
+  che la madre è protetta), il default di `user_insert`, la colonna `ruolo_sessione`
+  e la sola lettura per l'applicazione. È anche la convergenza delle shadow che
+  esistono già, a ogni migrazione
 * **Cede la shadow al proprietario della madre**, se chi la crea può farlo;
   altrimenti `WARN` nell'audit e nessun errore
 
@@ -513,7 +555,9 @@ flowchart TD
 
 2. **Nessuna FK esplicita**: la colonna `<entita>_id` nello storico non ha vincolo FOREIGN KEY verso la tabella operativa. Questo evita blocchi su DELETE e CASCADE indesiderati.
 
-3. **Snapshot immutabili**: i record nello storico non vengono mai aggiornati nel contenuto. L'unica modifica e la chiusura dell'intervallo di validita (`valid_to`).
+3. **Snapshot immutabili**: i record nello storico non vengono mai aggiornati nel contenuto. L'unica modifica e la chiusura dell'intervallo di validita (`valid_to`), che fa il trigger.
+
+3-bis. **Lo storico lo scrive solo il trigger**, come proprietario: l'applicazione lo legge e basta (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)).
 
 4. **Trigger BEFORE, non AFTER**: il trigger deve essere `BEFORE UPDATE OR DELETE` perche modifica `NEW.storicizza`. L'uso di AFTER impedirebbe il reset del flag.
 

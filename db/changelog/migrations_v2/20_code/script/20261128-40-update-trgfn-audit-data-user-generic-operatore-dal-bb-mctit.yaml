@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.trgfn_audit_data_user_generic: il nome dell'operatore dal BB.
+#   Brief: brief-db-storico-scrivibile-dall-app (D-S-7, giro 1).
+#
+# Il perche': la stessa regola deve valere per la madre (questo trigger) e per la
+#   sua versione nello storico (20261128-42): un nome solo per la stessa persona.
+# ⚠️ Cambio di comportamento, confermato da Tid al via del giro 1: senza GUC il
+#   ripiego passa da CURRENT_USER a session_user. Dentro un verbo DEFINER chiamato
+#   senza GUC oggi scrive zeroerp_owner, da qui l'utente di connessione. Con la
+#   GUC non cambia niente (piu' il btrim del BB).
+# Corpo dal vivo (dbdev, 2026-11-29, uguale alla doc auto-generata). Trigger senza
+#   argomenti: firma, volatilita', sicurezza invariate, CREATE OR REPLACE.
+# pgTAP: script/test-trgfn-audit-data-user-generic-jwt-v1 (riscritto: il ripiego
+#   e' session_user, e un caso con SET ROLE li separa).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261128-40-update-trgfn-audit-data-user-generic-operatore-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261128-40-update-trgfn-audit-data-user-generic-operatore-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.trgfn_audit_data_user_generic: user_insert e user_update da script.fn_nome_utente_di_sessione.
+        Brief: brief-db-storico-scrivibile-dall-app (giro 1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('script', 'fn_nome_utente_di_sessione'), ('script', 'trgfn_audit_data_user_generic'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.trgfn_audit_data_user_generic()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Audit automatico su INSERT e UPDATE.
+                --   Chi scrive lo dice script.fn_nome_utente_di_sessione: la GUC
+                --   app.jwt_user del backend, altrimenti l'utente di connessione
+                --   (script, cron, psql, un verbo DEFINER chiamato senza GUC).
+                --
+                -- Regole:
+                --   - INSERT: imposta user_insert + data_update/user_update
+                --   - UPDATE: imposta solo data_update/user_update
+                --   - current_setting(..., true): no errore se GUC assente
+                -- =========================================================
+
+                IF TG_OP = 'INSERT' THEN
+                  NEW.user_insert := script.fn_nome_utente_di_sessione();
+                END IF;
+
+                NEW.data_update := CURRENT_TIMESTAMP;
+                NEW.user_update := script.fn_nome_utente_di_sessione();
+                RETURN NEW;
+              END
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.trgfn_audit_data_user_generic()
+              IS 'Audit di chi e quando, su INSERT e UPDATE: all''INSERT scrive user_insert, a ogni scrittura data_update e user_update. Il nome viene da script.fn_nome_utente_di_sessione (la GUC app.jwt_user del backend, altrimenti l''utente di connessione). Lo monta l''automazione AUDIT_UPDATE (dbops.fn_run_automations_audit_update) sulle tabelle che hanno le colonne.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.trgfn_audit_data_user_generic()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Audit automatico su INSERT e UPDATE.
+                --   Usa la GUC app.jwt_user impostata dal middleware Django
+                --   per registrare l'utente reale (JWT).
+                --   Fallback a CURRENT_USER se la GUC non e` impostata
+                --   (script, cron, psql).
+                --
+                -- Regole:
+                --   - INSERT: imposta user_insert + data_update/user_update
+                --   - UPDATE: imposta solo data_update/user_update
+                --   - current_setting(..., true): no errore se GUC assente
+                -- =========================================================
+
+                IF TG_OP = 'INSERT' THEN
+                  NEW.user_insert := COALESCE(
+                    NULLIF(current_setting('app.jwt_user', true), ''),
+                    CURRENT_USER
+                  );
+                END IF;
+
+                NEW.data_update := CURRENT_TIMESTAMP;
+                NEW.user_update := COALESCE(
+                  NULLIF(current_setting('app.jwt_user', true), ''),
+                  CURRENT_USER
+                );
+                RETURN NEW;
+              END
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.trgfn_audit_data_user_generic()
+              IS 'Audit data/user su INSERT e UPDATE. Usa GUC app.jwt_user (JWT reale) con fallback CURRENT_USER.';

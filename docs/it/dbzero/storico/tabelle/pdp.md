@@ -16,9 +16,10 @@
 | valid_from | timestamp with time zone | NO | now() |
 | valid_to | timestamp with time zone | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
-| user_insert | text | NO | CURRENT_USER |
+| user_insert | text | NO | script.fn_nome_utente_di_sessione() |
 | origine_schema | text | NO |  |
 | scope_emittente_fiscale_id | bigint | YES |  |
+| ruolo_sessione | text | YES | SESSION_USER |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

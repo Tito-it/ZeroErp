@@ -117,8 +117,7 @@ BEGIN
         );
     END IF;
 
-    v_operatore := COALESCE(
-        NULLIF(current_setting('app.jwt_user', true), ''), CURRENT_USER);
+    v_operatore := script.fn_nome_utente_di_sessione();
 
     -- ⭐ Il segno lo da' il SALDO, non il tipo di documento: su una
     --   fattura sovra-incassata (saldo negativo) la riga esce
