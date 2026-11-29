@@ -101,7 +101,7 @@ _APPS_DIR = sveglie.DEPLOY_DIR.parent / "apps"
 #        pezzo. Ogni test negativo qui sotto rompe UNA cosa: una fixture rotta
 #        in due modi proverebbe solo che il primo controllo in ordine di codice
 #        scatta, non quello sotto prova.
-_ASSENTE = object()
+_ASSENTE = sentinel("_ASSENTE")
 
 
 def _voce(**override: object) -> dict:

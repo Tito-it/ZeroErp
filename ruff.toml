@@ -30,9 +30,16 @@
 #    prima si misura quante righe apre la regola nuova, poi si sana, poi si
 #    accende. Mai il contrario.
 
-# Fonte unica della versione: `.python-version` (3.14). Va tenuta allineata a
+# Fonte unica della versione: `.python-version` (3.15). Va tenuta allineata a
 # mano: ruff non legge quel file.
-target-version = "py314"
+# ⚠️ ruff 0.16.6 dichiara il target `py315` «under development and may be
+#    unstable» e lo ripete a ogni lancio (2026-11-29). L'avviso e' rumore e si
+#    accetta: NON si toglie accendendo `preview`, che cambia le regole.
+# ⛔ E il target NON si abbassa a `py314` per zittirlo: ruff ragionerebbe su un
+#    Python che non gira piu' e rifiuterebbe cio' che la 3.15 da' — il builtin
+#    `sentinel` diventa F821 «nome non definito», `lazy import` un errore di
+#    sintassi. E' successo, ed e' stato ritirato lo stesso giorno.
+target-version = "py315"
 
 # ⚠️ Il default di ruff (88) qui non presidia niente, perche' `E501` non e'
 #    selezionata. Resta dichiarata come intenzione per il giorno in cui il

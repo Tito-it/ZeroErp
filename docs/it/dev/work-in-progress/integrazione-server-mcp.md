@@ -125,7 +125,7 @@ Per completezza, ecco le alternative considerate e **perché non sono adatte**:
 
 ### 4.1 Stack tecnologico
 
-- **Linguaggio:** Python allineato a `.python-version` (oggi 3.14) — fonte unica di verità del progetto (`.codex/AGENTS.md`). Il server è un processo separato, ma non c'è ragione di divergere dalla versione del backend
+- **Linguaggio:** Python allineato a `.python-version` (oggi 3.15) — fonte unica di verità del progetto (`.codex/AGENTS.md`). Il server è un processo separato, ma non c'è ragione di divergere dalla versione del backend
 - **SDK MCP ufficiale:** `mcp` (mantenuto da Anthropic, su PyPI)
 - **Client HTTP:** `httpx` (async-friendly, timeout configurabili)
 - **Configurazione:** variabili d'ambiente via `pydantic-settings` o equivalente
