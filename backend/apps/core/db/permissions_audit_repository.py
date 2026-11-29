@@ -84,7 +84,7 @@ class PermissionsAuditRepository:
     #  - tabelle reparto filtrate per unita_organizzativa_id (escluse se
     #    uo_id e' None). Per i profili_accesso_aree/_azioni il filtro e'
     #    indiretto: si risolve il profilo_accesso_id corrente del reparto.
-    # Risultato: dict con count, page, page_size, total_pages, events.
+    # Risultato: envelope di lista `{count, results}` (`pagina_con_totale`); `results` sono gli eventi.
     def list_audit_events(
         self,
         *,

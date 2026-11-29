@@ -38,7 +38,7 @@ _KNOWN_DB_ERROR_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
 # Scopo: Valida i parametri della richiesta e restituisce il risultato paginato della lookup.
 # Obiettivo: esporre lista generica codici/descrizioni con filtro ILIKE opzionale.
 # Perimetro: sola lettura; valida whitelist relazione, ordinamento e paginazione.
-# Risultato: dict con count, page, page_size, total_pages, results (id, codice, descrizione).
+# Risultato: envelope di lista `{count, results}` (`pagina_con_totale`); ogni riga ha id, codice, descrizione.
 def fn_list_lookup_codici(
     *,
     rel: str,

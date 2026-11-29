@@ -869,10 +869,13 @@ regola generale. Presidio: `core/tests/test_vuoto_come_massimo_seed.py`.
   filtra; la stessa colonna arriva al frontend nella configurazione della lista
   (chiave `ricerca_min_caratteri`). ⛔ Nessun repository e nessuna view la
   scrivono a mano, e **nessuna lista a catalogo risponde 400** sotto soglia: il
-  termine corto semplicemente non filtra (decisione di Tid del 2026-09-26). Le
-  ricerche che non sono una lista a catalogo (ricerca universale, lookup)
-  restano alla soglia di progetto `RICERCA_MIN_CARATTERI` (3), col 400
-  `E_SEARCH_VALIDATION` di `require_min_search_length`
+  termine corto semplicemente non filtra (decisione di Tid del 2026-09-26). La
+  **ricerca universale** (`GET /api/v1/search/`) legge la soglia della sua lista
+  a catalogo (`soglia_ricerca`, D-6 del 2026-11-01), ma sotto soglia risponde
+  col 400 `E_SEARCH_VALIDATION` di `require_min_search_length`. I **lookup con
+  ricerca obbligata** (risorse umane, articoli) restano alla soglia di progetto
+  `RICERCA_MIN_CARATTERI` (3), con lo stesso 400; il lookup generico dei codici
+  non ha soglia
 * Vedi: `docs/it/dev/Policy-ricerca-e-paginazione(API-DB).md`
 
 ### ⭐ Capability di riga — come viaggia il motivo di un'azione spenta
