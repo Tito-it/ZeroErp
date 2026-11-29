@@ -108,7 +108,7 @@ li fissano i `CHECK` della tabella), `attivo`. Ordine per descrizione.
 | `ruolo` | string | No | `codice_interno` del tipo ruolo del soggetto (es. `CL`, `FO`), confrontato esatto |
 
 Alimenta la combo «Utility»: le utility che le aziende **gestiscono**
-([brief-db-utility-gestite-dall-emittente](/dev/work-in-progress/brief-db-utility-gestite-dall-emittente)
+([brief-db-utility-gestite-dall-emittente](/dev/work-done/2026/brief-db-utility-gestite-dall-emittente)
 §10 R-2, 2026-11-27). La regola è del BB del DB `anagrafiche.fn_utilities_emittente`:
 ammesse oggi per il ruolo `EF` nella matrice `config.utilities_tipi_ruolo`, con la
 riga dell'azienda in `anagrafiche.emittenti_fiscali_utilities` ed emittente acceso.

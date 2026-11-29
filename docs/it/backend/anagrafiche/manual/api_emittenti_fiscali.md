@@ -520,7 +520,7 @@ curl -X GET "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/1/bill
 ## 6. Sub-resource: le utility che l'azienda gestisce
 
 `anagrafiche.emittenti_fiscali_utilities` e' l'**elenco delle utility che l'azienda
-gestisce** ([brief-db-utility-gestite-dall-emittente](/dev/work-in-progress/brief-db-utility-gestite-dall-emittente),
+gestisce** ([brief-db-utility-gestite-dall-emittente](/dev/work-done/2026/brief-db-utility-gestite-dall-emittente),
 2026-11-27): una riga = l'azienda gestisce l'utility, e tratta solo quelle; un'azienda
 senza righe non ne gestisce nessuna. Sulla stessa riga stanno i **parametri d'importo**,
 tutti facoltativi (soglie del minimo, decimali e metodo di arrotondamento): un campo

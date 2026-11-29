@@ -1,15 +1,16 @@
 # Brief DB — Revisione dello schema `anagrafiche`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28
+## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: sessione DB**, con le cinque domande del team BE/FE (§26.3) e T12 (decisioni D-T12-1 … -3 di Tid, §17.1).
+**Riparte: Tid**, con le decisioni di T12 (§27.4: D-T12-0 … -6 e D-U-14), poi il via del giro. In parallelo la sessione DB
+ha Q-BE-1, -3, -4 (§26.3); Q-BE-1 si decide insieme a D-T12-6.
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ team BE/FE | La richiesta del giro T8b: censita (2026-11-27) | §26.1 | — |
 | 2 | team BE/FE | ✅ La richiesta del giro T8a, committata (`e3b39de2b`). Tid: i residui di dbdev | §26.1; §25.11.2 | — |
-| 2-bis | sessione DB | Un giro per tema: T12, T3, T10, T11 | §0 fase 8; §17.1 | il via di Tid per ogni giro; T12: D-T12-1 … -3 |
+| 2-bis | Tid, poi sessione DB | T12: analisi fatta (2026-11-29); le decisioni, poi il giro. Dopo: T3, T10, T11 | §27; §0 fase 8; §17.1 | T12: D-T12-0 … -6, D-U-14, il via; gli altri: il via per ogni giro |
 | 3 | team BE/FE | La richiesta del giro T8c: censita; resta il picker di vettore e PSP (D-BE-1) e la riconsegna senza vettore (D-BE-2) | §26.1, §26.2 | il picker: Q-BE-1 |
 | 4 | ✅ team BE/FE | Il giro 6: censito, e la scheda «Billing account» in consultazione, del solo SUPER_ADMIN (2026-11-27) | §26.2 D-BE-3 | — |
 | 5 | ✅ team BE/FE | `test_gli_obbligatori_copiati_dal_primo`, adeguato a D-T7a-4 (2026-11-27) | §26.1 | — |
@@ -19,10 +20,11 @@ Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui so
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** D-T12-1, D-T12-2, D-T12-3 e D-U-14, prima di costruire T12 (§17.1). D-T8a-12 è passata a
+**Decisioni aperte di Tid:** D-T12-0 … D-T12-6 (con D-T12-1b, -2a, -2b, -2c) e D-U-14, prima di costruire T12 (§27.4); D-T12-6
+prende D-T8a-6 e va con Q-BE-1. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** niente (committato il 2026-11-28).
+**Da committare:** il §27 di questo brief e la guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) (§«Che cosa oggi non copre», 2026-11-29).
 
 ## 0. Il piano da percorrere
 
@@ -154,6 +156,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] T8a: la richiesta al BE (§25.11.3): fatta e committata (team BE/FE, `e3b39de2b`, 2026-11-27, §26.1)
   * [x] T8a: D-T8a-14 a, colonne `text`, in questo giro (Tid, 2026-11-27): `-12`, e i file `-12 … -29` rinumerati `-13 … -30`
   * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11
+  * [x] T12: analisi sul catalogo, decisioni esistenti, guide verificate; la guida degli emittenti riallineata su S53 (2026-11-29, §27)
+  * [ ] T12: le decisioni D-T12-0 … -6 e D-U-14 (Tid, §27.4)
+  * [ ] T12: il via di Tid, il range da `scripts/prossimo_changeset.py`, il giro (§27.5)
   * [x] Q-BE-2 e Q-BE-5: analisi e proposte D-QBE2, D-QBE5 a, accettate da Tid (2026-11-28, §26.4)
   * [x] Q-BE-2 e Q-BE-5: pgTAP rosso, changeSet `20261128-05` e `-06`, pagine `manual/`, provati sullo scratch (2026-11-28, §26.4.1)
   * [x] Q-BE-2 e Q-BE-5: apply di `20261128-05` e `-06`, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-11-28)
@@ -1260,7 +1265,7 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
   ⚠️ **T12 prende anche D-T8a-6** (Tid, 2026-11-27, §25.10): `soggetti_ruoli` non ha `attivo`, e «il legame del
   ruolo vuole un ruolo acceso» si decide insieme a che cosa vuol dire un ruolo acceso.
   ⚠️ **T12 prende anche Q-DB-1 e D-U-14** di
-  [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
+  [brief-db-utility-gestite-dall-emittente](../work-done/2026/brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
   Un'azienda che gestisce utility non si spegne, e il rifiuto `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dà un rimedio
   sbagliato («spegnere le righe»): la riga non si spegne, ha un `attivo` fisso a `true`. D-U-14 propone di togliere
   quella colonna, così il rifiuto diventa `…_CHILDREN_EXIST`, il cui rimedio è «togliere le righe».
@@ -3077,7 +3082,7 @@ codici `E_FORNITORE_*` escono da T8c con D-18; si aggiungono le colonne modifica
     limite: l'admin di un emittente non può togliere un'utility se non dalla matrice globale). Il ritiro di
     `gestori_utilities` non tocca questa decisione. Un elenco delle utility gestite da ciascun emittente sarebbe un
     cambio di modello che la revoca: tema a parte, non di T8c. ✅ Tid, 2026-11-27: `gestori_utilities` si ritira, e
-    l'analisi va in [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md), aperto, non iniziato.
+    l'analisi va in [brief-db-utility-gestite-dall-emittente](../work-done/2026/brief-db-utility-gestite-dall-emittente.md), aperto, non iniziato.
 * ✅ **T8b, tutte come proposte** (Tid, 2026-11-27), con le precisazioni della riverifica di §25.3; S15 resta a T11.
   ⚠️ **Il codice di D-T8b-1 non è `E_PARAMETRO_INVALIDO`**: la proposta (2026-11-26) è più vecchia della decisione
   di §24.9 (Tid, 2026-11-27), per cui «un id ben formato che non è un billing account» è `E_BILLING_ACCOUNT_NOT_FOUND`
@@ -3846,3 +3851,143 @@ di ognuna, le decisioni prese da Tid sul ritorno e le domande al team DB. T8a è
 2. **Q-BE-5:** togliere dai `locales` `amministrazione.emittenti_fiscali.ba_blocco.con_storia` e
    `.default_singleton`, e censire i lettori del contesto di `E_BA_EMITTENTE_CON_STORIA` che contano su
    `reason_key` (attesi: nessuno).
+
+## 27. T12 — lo spegnimento e il ritiro dell'emittente (2026-11-29: analisi letta sul catalogo, decisioni per Tid)
+
+> **Da:** sessione DB (`dev/db-tid`). **A:** Tid. Letto sul catalogo dello scratch (`zeroerp_ruoli`: `pg_constraint`,
+> `pg_trigger`, `pg_proc`, `dbops.automazione_attivo_eccezioni`) il 2026-11-29. Nessun changeSet: le proposte aspettano
+> le decisioni e il via. Il perimetro è quello di §17.1: S53, la proposta di Tid del 2026-11-28 (il ritiro con una
+> data), D-T12-1 … -3, D-U-14 e D-T8a-6.
+
+### 27.1 Le decisioni esistenti che T12 completa
+
+* **Il BLOCK conta ogni figlia, anche scaduta** (D-BV-0 **A**, Tid, 2026-11-28,
+  [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) §4.6). Spegnere vuol dire «non esiste
+  più»; per «non lo uso più per il nuovo» c'è il ritiro (guida [uso di obsoleto](../../guide/uso-di-obsoleto.md)). La
+  proposta di Tid del 2026-11-28 ne è l'applicazione all'emittente: **la completa, non la revoca**.
+* **Il precedente più vicino è il ritiro del conto bancario** (D-RC-1 … -4, Tid, 2026-11-29,
+  [brief-db-ritiro-conto-bancario](brief-db-ritiro-conto-bancario.md) §3): `obsoleto_dal` sul padre; il ritiro ferma
+  ogni uso nuovo, anche quello che passa da un legame già esistente; i legami in corso restano; chi sceglie non
+  propone il ritirato. La forma si ricalca. Il perimetro dell'emittente è molto più largo, perché i suoi «usi
+  nuovi» sono documenti.
+* **Le eccezioni «è storia»** (forma di Q31, 2026-11-10): `documenti.documenti_generati` (la stampa è una fotografia),
+  `ui.lista_preset` e `ui.dashboard_preset` (configurazione dell'interfaccia) sono già in
+  `dbops.automazione_attivo_eccezioni` verso l'emittente.
+
+### 27.2 Chi nomina l'emittente (struttura, 2026-11-29)
+
+| Come lo nomina | Tabelle | Che cosa fa oggi lo spegnimento |
+| --- | --- | --- |
+| **FK diretta** su `emittenti_fiscali(id)` o `(soggetto_ruolo_id)`, con un BLOCK generato | `emittenti_fiscali_billing_account`, `emittenti_fiscali_utilities`, `soggetti_titoli_iva`, `config.parameter_overrides`, `user_emittenti_fiscali`, `user_emittente_attivo`, `email_log`, `email_outbox`, `template_documenti`, `template_asset`, `pratiche`, `workflow_definizioni`, `preventivi`, `offerte_commerciali`, `contratti`, `ordini`, `ddt`, `resi`, `magazzini`, `lotti` (di magazzino), `assets` | lo ferma il BLOCK (21 trigger). Il REQUIRE sulle stesse figlie impedisce che nasca qualcosa sotto un'azienda spenta |
+| **FK diretta, eccezione «è storia»** | `documenti_generati`, `ui.lista_preset`, `ui.dashboard_preset` | non lo ferma (voluto) |
+| **FK diretta senza BLOCK** | `dbops.coda_lavori` (nullable) | non lo ferma |
+| **FK verso `soggetti_ruoli`**, non verso l'emittente | `vendite.fatture`, `commesse`, `registri_fatturazione`, `fatturazione_lotti`, `listini`, `fatture_arrotondamenti_scope`, `fatture_fondi_fattura_source`, `event_log`; `pagamenti.vendite_contabili`, `sistemazioni`; `anagrafiche.categorie_clienti_listini` | il BLOCK non le vede. Per sette di loro lo spegnimento è fermato **di riflesso**: fatture, commesse, arrotondamenti e fondi hanno il BA `NOT NULL`, e il collegamento del BA all'azienda non si toglie (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`); listini, commesse e categorie-listini hanno l'utility `NOT NULL` e una FK composta verso `emittenti_fiscali_utilities` (dal giro delle utility gestite, 2026-11-28), che quindi non si cancella (le fatture e i registri ce l'hanno solo quando l'utility c'è); le sistemazioni nominano una fattura. **Non lo fermano**: `vendite_contabili`, i lotti di fatturazione senza BA (BA e utility nullable), i registri senza utility, `event_log` |
+| **Nessuna FK** | `dbops.request_log.emittente_attivo_id`, `vendite.fatture.emittente_snapshot` (JSONB) | log e fotografia: non c'entrano |
+
+⚠️ **S53 è superata in parte.** «Un emittente con fatture si spegne» era vero il 2026-11-22. Con la FK composta verso
+l'utility gestita e il collegamento del BA che non si toglie non lo è più: lo spegnimento si ferma, ma per un'altra
+riga, e il rifiuto nomina quella (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE` sull'utility, `…_EXIST` sul collegamento). La
+guida [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Che cosa oggi non copre» lo diceva ancora: **guida
+indietro**, riscritta in questo passo (2026-11-29).
+
+**Il ritiro, sul catalogo:** `emittenti_fiscali` non ha `obsoleto_dal`. Con la colonna, il BLOCK risponde già
+`E_ATTIVO_BLOCK_SI_RITIRA` (riconosce la colonna sul padre, come per il conto), senza codice nuovo. Il guard generico
+`dbops.trgfn_child_requires_non_obsolete_parent` prende la **colonna referenziata** fra i suoi argomenti: si monta
+anche sulle figlie che nominano l'emittente col `soggetto_ruolo_id`. Il guard **non** si monta sulle tabelle che oggi
+puntano a `soggetti_ruoli`: per quelle il padre della FK non è l'emittente.
+
+### 27.3 Le guide
+
+| Guida o nota | Esito |
+| --- | --- |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) | **indietro** su S53 (sopra), riscritta. Sul resto **coerente** con lo spegnimento di oggi. Il ritiro la **completa** (§«Spegnere un emittente, non cancellarlo» prenderà «… o ritirarlo») |
+| [uso di obsoleto](../../guide/uso-di-obsoleto.md) | **coerente**: è la ricetta. §«Dove è applicato» prenderà l'emittente. ⚠️ La guida parla di «cataloghi»; il conto ha già aperto il caso dell'entità |
+| [automazione-db](../../guide/automazione-db.md) | **coerente** (il BLOCK, le eccezioni di storia) |
+| [gestione-conti-bancari](../../guide/gestione-conti-bancari.md) | **coerente**: è il precedente, non cambia |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **coerenti**: «un ruolo acceso» oggi vuol dire «la sua specializzazione è accesa»; D-T12-6 lo scrive |
+| [generazione-cliente](../../guide/generazione-cliente.md), [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md), [gestione-ddt](../../guide/gestione-ddt.md), [gestione-ordini](../../guide/gestione-ordini.md) | **coerenti** oggi; ognuna prenderà una riga sul rifiuto del nuovo quando il giro monta il guard sulle sue tabelle |
+| [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md), [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md), [contratto-guc-app](../../guide/contratto-guc-app.md), [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md), [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md), [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **coerenti**: nominano gli oggetti per altro (il perimetro, i parametri, la GUC) |
+| note [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md), [_chiave-unica-cliente](../../dbzero/anagrafiche/_chiave-unica-cliente.md), [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md) | **coerenti**; la prima prenderà il gestore globale che non sta su un'azienda ritirata (D-T12-4) |
+
+### 27.4 Le decisioni per Tid
+
+La regola che le tiene insieme, dalla proposta di Tid: **dalla data di ritiro non nasce niente di nuovo; ciò che è
+nato prima arriva in fondo**. Il ritiro si ferma alle **radici** (un rapporto nuovo, un documento d'origine), e lascia
+passare le **conseguenze** di ciò che esiste (la bolla dell'ordine, la fattura del periodo, l'incasso, la nota di
+credito). Così il guard sta su poche tabelle, e nessun documento deve sapere se è «l'ultimo».
+
+* **D-T12-0 — le FK verso `soggetti_ruoli` passano all'emittente** (prerequisito della regola di §17.1, «qualunque
+  cosa associata»). (a) Le undici colonne `emittente_soggetto_ruolo_id` di §27.2 puntano a
+  `emittenti_fiscali(soggetto_ruolo_id)`, come già fanno collegamento e utility: l'automazione monta da sola BLOCK e
+  REQUIRE, e il guard del ritiro si può montare dove serve. `event_log` (append-only) entra come eccezione «è
+  storia»; `coda_lavori` resta fuori (`dbops`, lavori di passaggio). (b) Resta il riflesso di oggi, e la regola si
+  scrive come limite per contabili, lotti senza BA e registri senza utility. **Proposta (a)**: oggi la garanzia dipende
+  da due vincoli scritti per altro, e una FK che nomina un ruolo qualunque dice meno di quello che il dato è.
+  Costo: undici FK (su `fatture` e `vendite_contabili` la `VALIDATE` legge tutta la tabella), i trigger rigenerati da
+  `ci_apply`, la richiesta al BE di censire i lettori dei nomi dei vincoli.
+* **D-T12-1 — che cosa si ferma dalla data.** Proposta, le radici:
+  * un **collegamento nuovo** di un billing account all'azienda, o il cambio d'azienda di un BA verso di lei: niente
+    clienti nuovi con un BA nuovo;
+  * un'**utility attivata** nuova;
+  * i **documenti d'origine**: preventivo, offerta, contratto, ordine, **anche per i clienti che ci sono già** (il
+    ritiro è dell'azienda, non del cliente);
+  * un **listino** nuovo e una **categoria–listino** nuova (sono le condizioni del vendere nuovo, D-T12-0 (a) serve
+    per montarlo);
+  * un **magazzino** nuovo.
+  * ❓ **D-T12-1b**: un **cliente nuovo (un'istanza, un PDP) sotto un BA che c'è già**. È un rapporto nuovo, e fattura
+    senza passare da un contratto: proposta **sì, si ferma**, con un guard a due passi (cliente → BA → collegamento →
+    emittente), lo stesso disegno di `trgfn_legame_ruolo_conto_guard_non_ritirato`. Regola del 2: il secondo guard a
+    due passi è l'occasione per un BB, da valutare nel giro.
+* **D-T12-2 — che cosa continua.** Proposta: tutto ciò che discende da una cosa nata prima. DDT e resi (D-T12-2a qui
+  sotto), fatture (anche del periodo dei contratti in corso), note di credito, incassi, contabili, sistemazioni,
+  pratiche, job, distinte, i registri (le note di credito di un anno nuovo vogliono il registro dell'anno), i
+  parametri, i modelli di stampa, gli operatori assegnati (servono a incassare e rettificare).
+  * ❓ **D-T12-2a — la bolla e il reso senza ordine.** La bolla dell'ordine in corso e il reso di una bolla sono
+    conseguenze. Una bolla **libera**, senza ordine, è una vendita nuova. Proposta: si ferma, con l'esenzione della
+    riga derivata (la colonna di esenzione del guard generico, come per gli articoli). Da verificare nel giro quale
+    colonna dice «derivata» su DDT e resi.
+  * ❓ **D-T12-2b — il contratto in corso dopo la data.** Fattura fino alla sua scadenza. Il **rinnovo** (tacito o
+    esplicito) è un uso nuovo? Proposta: sì, il contratto di un'azienda ritirata non si rinnova.
+  * ❓ **D-T12-2c — la fattura manuale** (canale `ADMIN`, senza un documento d'origine). Il catalogo non distingue una
+    fattura «conseguenza» da una «radice». Proposta: passa (la nota di credito e la rettifica a mano sono obblighi
+    fiscali), e la responsabilità è di chi la scrive a mano.
+* **D-T12-3 — `attivo` dell'azienda.** Proposta: **resta**, per la sola azienda vuota (creata per errore), come dice
+  la guida «uso di obsoleto» per ogni padre. Il **primo emittente nato spento** (S53) è respinto al COMMIT con
+  `E_ATTIVO_PADRE_NON_ATTIVO` sul collegamento predefinito: per il modello è giusto (un'azienda che nasce «non
+  esistente» non ha senso, e la predefinita la vuole accesa); il rimedio va scritto nella guida, niente codice.
+* **D-T12-4 — il gestore globale.** È il collegamento senza BA, e decide l'azienda dei BA che **nasceranno**: su
+  un'azienda ritirata sarebbe una radice. Proposta: (1) il gestore globale non si sposta su un'azienda ritirata (lo dà
+  il guard del collegamento di D-T12-1); (2) **un'azienda che ha il gestore globale non si ritira**, neanche con una
+  data futura: prima si sposta il gestore. È un controllo sul ritiro, con un codice nuovo da catalogare.
+* **D-T12-5 — l'azienda di lavoro.** Un operatore può ancora scegliere un'azienda ritirata come azienda di lavoro
+  (`config.fn_imposta_emittente_attivo`): gli serve per incassare e rettificare. Il default che mette l'azienda sulle
+  righe nuove (`script.trgfn_default_emittente_fiscale`) non cambia: il rifiuto lo dà il guard della tabella radice.
+  Proposta: **invariato**. Chi sceglie un'azienda «per il nuovo» (i picker dei documenti d'origine, D-BE) non propone
+  le ritirate.
+* **D-U-14 — la colonna `attivo` di `emittenti_fiscali_utilities`**: proposta **(a)**, si toglie col suo `CHECK`
+  (brief-db-utility-gestite-dall-emittente §12.1). Con l'utility che non si spegne, il rifiuto diventa
+  `E_ATTIVO_BLOCK_CHILDREN_EXIST`; con il ritiro dell'azienda il BLOCK risponde comunque `E_ATTIVO_BLOCK_SI_RITIRA`.
+  Le due cose non si sostituiscono: il codice del BLOCK lo sceglie il padre (ha il ritiro) prima della figlia; il
+  verso opposto (il REQUIRE generato su `attivo, emittente_soggetto_ruolo_id`) va smontato prima del `DROP COLUMN`
+  (§11.5) e lo rimonta `ci_apply`.
+* **D-T12-6 — D-T8a-6, «un ruolo acceso».** `soggetti_ruoli` non ha `attivo`: l'«acceso» di un ruolo sta nella sua
+  specializzazione. È la stessa domanda di **Q-BE-1** (la sede che dice «la specializzazione del ruolo è accesa»).
+  Proposta: si decide **con Q-BE-1**, in un BB solo: acceso = la specializzazione è accesa; utilizzabile per il nuovo
+  = accesa **e** non ritirata, dove la specializzazione ha il ritiro (oggi l'emittente, dopo T12). Il legame del ruolo
+  col conto (S55c) legge quel BB. Per T12 basta il secondo predicato sull'emittente.
+
+### 27.5 Il giro, se le proposte passano (per stimare, non per costruire)
+
+1. `obsoleto_dal` su `emittenti_fiscali`, col `COMMENT`; il controllo del gestore globale (D-T12-4 (2)).
+2. D-T12-0 (a): le undici FK, l'eccezione di `event_log`.
+3. Il guard generico sulle radici di D-T12-1 (collegamento, utility, preventivi, offerte, contratti, ordini, listini,
+   categorie-listini, magazzini; DDT e resi con l'esenzione); il guard a due passi del cliente (D-T12-1b).
+4. D-U-14 (a).
+5. pgTAP costruito: un'azienda ritirata con un ordine in corso (la bolla passa, l'ordine nuovo no), con un contratto in
+   corso (la fattura del periodo passa), il gestore globale, la data futura, la riapertura (si toglie la data).
+6. Guide (emittenti-fiscali, uso di obsoleto, e le righe di §27.3), pagine `manual/`, richiesta al BE/FE (il campo
+   «Ritirato dal», i picker «per il nuovo», i codici, il censimento dei lettori dei vincoli rinominati).
+
+**Garanzie ritirate:** nessuna. Il ritiro aggiunge rifiuti e non ne toglie. D-T12-0 (a) **aggiunge** una garanzia («un
+emittente spento non è nominato da nessun documento»), D-U-14 toglie una colonna senza lettori (`pg_depend`,
+2026-11-28).
