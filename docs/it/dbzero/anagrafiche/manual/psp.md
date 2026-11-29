@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.psp`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,9 +12,14 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) — come nasce un PSP: il ruolo e la riga in un colpo solo
 > * [anagrafiche.trgfn_psp_guard_ruolo_psp](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_ruolo_psp) — il ruolo dev'essere `PSP`
 > * [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi) — il PSP con canali accesi non si spegne
 > * [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) — il canale acceso vuole il PSP acceso
+>
+> Approfondimento viste:
+>
+> * [anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio) — la lista dei PSP, col soggetto e i canali accesi
 >
 > Guide:
 >
@@ -28,6 +33,15 @@
 
 `anagrafiche.psp` è la specializzazione del ruolo **PSP** (`PSP`): il prestatore di servizi di pagamento, il
 gateway o processore esterno da cui arriva un flusso d'incasso.
+
+---
+
+### Come nasce, e dove si trova
+
+Un PSP nasce da `anagrafiche.fn_crea_psp`: si sceglie un soggetto **esistente**, una società, e gli si danno il ruolo
+`PSP` e la riga, in un'operazione sola, col contatto e gli indirizzi del ruolo. Un ruolo `PSP` senza la sua riga non è
+acceso e non si sceglie. Il codice del PSP ha l'indice trigram, come quello del vettore, e la ricerca universale trova
+il PSP per codice.
 
 ---
 
@@ -77,6 +91,8 @@ spegnimento.
   bloccato, la cancellazione rifiutata, i due versi coi canali d'incasso.
 * `db/pgtap/pagamenti/test-enti-incasso-psp.sql` — la nascita di un PSP, e il canale rifiutato quando il ruolo non
   ha una riga qui.
+* `db/pgtap/anagrafiche/test-crea-vettore-psp-v1.sql` — la nascita dalla madre, il rifiuto sulla persona fisica, la
+  vista della lista coi canali accesi, l'indice del codice.
 
 ---
 

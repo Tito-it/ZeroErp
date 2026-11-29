@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Last updated**: 15 November 2026
+> **Last updated**: 29 November 2026
 
 **Open-source ERP for Italian companies, designed with a DB-first and concentric development approach.**
 
@@ -141,10 +141,13 @@ The model is designed to support non-linear flows and multi-department operation
 A snapshot to get oriented; the [Concentric Map](../it/mappa-concentrica.md) is authoritative.
 
 - **Foundations**: DB-native job queue, errors as a catalogued contract, pgTAP tests in CI that run
-  **as the application** (RLS enforced on every run)
-- **Access and master data**: authentication (JWT, multiple roles per credential, second factor),
-  three-level permissions with operator RLS per fiscal issuer, master data, catalog with versioned
-  bills of materials and unit conversions
+  **as the application** (RLS enforced on every run); every write goes through a database verb with
+  its permission, and the application only reads the history (`storico`) schema
+- **Access and master data**: authentication (JWT, multiple roles per credential, second factor,
+  choosing who you sign in as after the second factor), three-level permissions with operator RLS per
+  fiscal issuer, master data (a private person can be a supplier; each company declares the utilities
+  it manages; a company that stops trading and a closed bank account are retired with a date), catalog
+  with versioned bills of materials and unit conversions
 - **Sales cycle**: quotes, offers, contracts (including recurring fees), orders, delivery notes,
   returns, invoices and credit notes — DB + backend + frontend, one model for every sales document
   (every state change through a DB verb, issued from a single point, state meanings from the
@@ -154,8 +157,10 @@ A snapshot to get oriented; the [Concentric Map](../it/mappa-concentrica.md) is 
 - **Document engine**: versioned templates, per-issuer assets, PDF, faithful reprint
 - **Warehouse**: delivery notes unload and returns reload stock, through a stock ledger that does not
   know its consumers
-- **Open areas**: payments collection, SDI e-invoicing, purchasing; accounting is out of scope (if
-  ever needed, it will be a link to an external accounting system)
+- **Open areas**: payments collection, SDI e-invoicing, purchasing, the customer area (portal and shop
+  become a single entry point; private customers and VAT-registered businesses sign up by themselves,
+  with email confirmation); accounting is out
+  of scope (if ever needed, it will be a link to an external accounting system)
 
 ---
 

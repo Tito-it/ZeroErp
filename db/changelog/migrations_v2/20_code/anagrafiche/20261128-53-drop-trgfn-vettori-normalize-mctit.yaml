@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRA LA NORMALIZZAZIONE VUOTA DEI VETTORI — anagrafiche.trgfn_vettori_normalize
+#   Brief: brief-db-revisione-anagrafiche §31.5.2 D-T13-7 (Tid, 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il corpo e' «BEGIN RETURN NEW; END»: scatta a ogni scrittura di
+#   anagrafiche.vettori senza effetti. Il codice lo genera
+#   trgfn_vettori_gen_codice e lo porta in maiuscolo script.trgfn_codice_maiuscolo;
+#   gli altri campi non hanno una normalizzazione. Era l'asimmetria con
+#   anagrafiche.psp, che non ce l'ha: si toglie, non si aggiunge.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · trigger e funzione insieme: la funzione e' montata solo qui;
+#   · nessuna garanzia ritirata: il corpo non cambiava la riga;
+#   · nessun changeSet di 80_data o 90_end la pretende (censimento del
+#     2026-11-29: la nominano solo commenti di testata e del pgTAP
+#     test-vettori-gen-codice), quindi il ritiro sta in 20_code
+#     (linee-guida-sql §11.14).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-53-drop-trgfn-vettori-normalize-mctit.yaml
+
+  - changeSet:
+      id: 20261128-53-drop-trgfn-vettori-normalize
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira trg_vettori_norm_ins_upd e anagrafiche.trgfn_vettori_normalize: il corpo restituiva la riga
+        com'era. brief-db-revisione-anagrafiche §31.5.2 (D-T13-7).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: vettori
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vettori_norm_ins_upd ON anagrafiche.vettori;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_vettori_normalize();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_vettori_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                RETURN NEW;
+              END;
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_vettori_normalize() IS
+                'Normalizzazione di anagrafiche.vettori: oggi non cambia niente. Il codice lo genera anagrafiche.trgfn_vettori_gen_codice.';
+              CREATE TRIGGER trg_vettori_norm_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.vettori
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_vettori_normalize();

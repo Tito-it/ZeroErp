@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_fornitore`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo) — il building block che fa i passi, comune a fornitore, vettore e PSP
 > * [script.fn_guard_campi_ammessi](/dbzero/script/funzioni/fn_guard_campi_ammessi) — il guard che rifiuta la chiave fuori elenco (`E_CAMPO_NON_AMMESSO`)
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo del soggetto, nuovo o esistente
 > * [anagrafiche.fn_crea_contatto](/dbzero/anagrafiche/funzioni/fn_crea_contatto) — il contatto del ruolo
@@ -28,7 +29,9 @@
 `anagrafiche.fn_crea_fornitore` fa di un soggetto un fornitore in un'operazione sola: il ruolo fornitore (creato se
 manca), la scheda del fornitore, il suo contatto e i suoi indirizzi. Restituisce il fornitore e il suo ruolo.
 
-È la sede unica della creazione: la usano l'applicazione, i pgTAP e il provisioning dei dati di sviluppo.
+È la sede unica della creazione: la usano l'applicazione, i pgTAP e il provisioning dei dati di sviluppo. I passi li
+fa `anagrafiche.fn_crea_specializzazione_ruolo`, lo stesso building block delle madri del vettore e del PSP: qui
+restano i campi del fornitore, il ruolo `FO` e lo stato iniziale.
 
 ---
 
@@ -94,6 +97,7 @@ Contatto e indirizzi rifiutano coi codici delle loro funzioni.
 * 2026-10-18 — nasce come sede unica della creazione del fornitore.
 * 2026-11-21 — escono dai campi ammessi lo split payment e l'instradamento della fatturazione elettronica, passati
   al soggetto, e il regime fiscale prende il nome `regime_fiscale_rf`.
+* 2026-11-29 — i passi passano al building block comune con vettore e PSP; firma, campi ed errori invariati.
 
 ---
 

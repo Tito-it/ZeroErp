@@ -36,6 +36,7 @@
 | Nome | Definizione |
 |------|-------------|
 | ix_psp_attivo | `CREATE INDEX ix_psp_attivo ON anagrafiche.psp USING btree (attivo)` |
+| ix_psp_codice_trgm | `CREATE INDEX ix_psp_codice_trgm ON anagrafiche.psp USING gin (codice gin_trgm_ops)` |
 | pk_psp | `CREATE UNIQUE INDEX pk_psp ON anagrafiche.psp USING btree (id)` |
 | uq_psp_codice | `CREATE UNIQUE INDEX uq_psp_codice ON anagrafiche.psp USING btree (codice)` |
 | uq_psp_ruolo | `CREATE UNIQUE INDEX uq_psp_ruolo ON anagrafiche.psp USING btree (soggetto_ruolo_id)` |

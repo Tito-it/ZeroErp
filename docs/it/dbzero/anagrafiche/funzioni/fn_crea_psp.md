@@ -1,0 +1,60 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_crea_psp.md" %}
+# ⚙️ Funzione `fn_crea_psp`
+
+```sql
+CREATE FUNCTION fn_crea_psp(p_soggetto_id uuid, p_campi jsonb, p_contatto jsonb, p_indirizzi jsonb)
+```
+
+> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+
+**Definizione completa:**
+
+<div data-search-exclude markdown>
+
+```sql
+CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_psp(p_soggetto_id uuid, p_campi jsonb DEFAULT '{}'::jsonb, p_contatto jsonb DEFAULT NULL::jsonb, p_indirizzi jsonb DEFAULT '[]'::jsonb)
+ RETURNS TABLE(psp_id bigint, soggetto_ruolo_id bigint)
+ LANGUAGE plpgsql
+ ROWS 1
+AS $function$
+DECLARE
+    -- Le chiavi di p_campi: il ruolo lo decide la madre, lo
+    -- stato acceso e' il DEFAULT della colonna.
+    c_ammesse CONSTANT text[] := ARRAY['codice', 'descrizione'];
+BEGIN
+    -- =========================================================
+    -- Scopo:
+    --   Fare di un soggetto un PSP: il ruolo PSP e la riga
+    --   di anagrafiche.psp, accesa, col contatto e gli
+    --   indirizzi del ruolo, attraverso
+    --   anagrafiche.fn_crea_specializzazione_ruolo. Ritorna
+    --   (psp_id, soggetto_ruolo_id).
+    --
+    -- Regole:
+    --   - chiavi ammesse: codice e descrizione; un'altra:
+    --     E_CAMPO_NON_AMMESSO;
+    --   - il resto e' del building block.
+    -- =========================================================
+    RETURN QUERY
+    SELECT s.specializzazione_id, s.soggetto_ruolo_id
+      FROM anagrafiche.fn_crea_specializzazione_ruolo(
+               p_soggetto_id  := p_soggetto_id,
+               p_cd_int_ruolo := 'PSP',
+               p_tabella      := 'anagrafiche.psp'::regclass,
+               p_campi        := p_campi,
+               p_ammesse      := c_ammesse,
+               p_fissi        := NULL::jsonb,
+               p_contatto     := p_contatto,
+               p_indirizzi    := p_indirizzi,
+               p_porta        := 'anagrafiche.fn_crea_psp') AS s;
+END;
+$function$
+
+COMMENT ON FUNCTION anagrafiche.fn_crea_psp(p_soggetto_id uuid, p_campi jsonb, p_contatto jsonb, p_indirizzi jsonb)
+IS 'Madre: fa di un soggetto esistente un PSP in una sola istruzione, attraverso anagrafiche.fn_crea_specializzazione_ruolo: il ruolo PSP (script.fn_get_or_create_soggetto_ruolo), la riga di anagrafiche.psp, accesa, il contatto del ruolo (anagrafiche.fn_crea_contatto, se p_contatto non è NULL) e gli indirizzi del ruolo (anagrafiche.fn_crea_indirizzi_ruolo, con l''auto-clone dei tipi obbligatori del requisito del ruolo). p_campi: codice (facoltativo: assente, lo genera il trigger) e descrizione (obbligatoria: assente, la rifiuta il NOT NULL); una chiave estranea: E_CAMPO_NON_AMMESSO, col campo. Soggetto mancante o campi non oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA. Una natura che il ruolo non ammette: E_RUOLO_NATURA_NON_AMMESSA. Il soggetto che ha già la riga (uq_psp_ruolo) e il codice doppio (uq_psp_codice) escono dai vincoli, che il backend traduce per nome. Non controlla il permesso (dominio anagrafiche). INVOKER. Ritorna (psp_id, soggetto_ruolo_id).';
+```
+
+</div>
+
+---
+{% include-markdown "signature-core.md" %}
