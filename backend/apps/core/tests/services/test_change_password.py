@@ -23,6 +23,20 @@ from unittest.mock import MagicMock, patch
 
 
 _AUTH_REPO = "apps.core.db.auth_repository.AuthRepository"
+# Dal 2026-11-28 (B5) il serializer consegna le vesti e la sessione la emette
+# `apri_sessione` col BB `emetti_refresh_veste`: e' lui che si finge. Fino a
+# quel giorno qui si fingeva `_extract_claims`, che il login non usa piu'.
+_EMETTI = "apps.core.api.auth_views.emetti_refresh_veste"
+_VESTE = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"}
+
+
+# Scopo: Il refresh di una sessione nuova, finto: `sid`, stringa e access.
+def _refresh_finto() -> MagicMock:
+    token = MagicMock()
+    token.__getitem__.side_effect = lambda k: "sid-123" if k == "sid" else None
+    token.__str__.return_value = "tok.refresh"
+    token.access_token.__str__.return_value = "tok.access"
+    return token
 
 
 class AuthViewTests(TestCase):
@@ -40,31 +54,35 @@ class AuthViewTests(TestCase):
         device.start().get_device.return_value = {"stato": "ASSENTE"}
         self.addCleanup(device.stop)
 
+    # Scopo: Il login con una sola veste, password giusta, senza secondo
+    #        fattore: la risposta della sessione aperta.
+    def _login(self):
+        from apps.core.api.auth_views import AdminTokenView
+
+        # Password giusta: il serializer consegna una sola veste, cosi' la
+        # sessione si apre subito (con piu' vesti c'e' la scelta, senza flag).
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.data = {"vesti": [_VESTE]}
+
+        with patch.object(AdminTokenView, '_find_user', return_value=MagicMock(id=42, username="test")), \
+                patch('apps.core.api.auth_views.TokenObtainPairView.post', return_value=mock_response), \
+                patch(_EMETTI, return_value=_refresh_finto()), \
+                patch('apps.core.api.auth_views.set_jwt_gucs', return_value=True), \
+                patch('apps.core.api.auth_views.session_audit_service'):
+            request = MagicMock()
+            request.data = {"username": "test"}
+            return AdminTokenView().post(request)
+
     # Scopo: Verifica che la response del login includa il flag se attivo.
     @patch(f"{_AUTH_REPO}.get_deve_cambiare_password", return_value=True)
     @patch(f"{_AUTH_REPO}.registra_tentativo_login", return_value={"bloccato": False})
     @patch(f"{_AUTH_REPO}.check_blocco_login")
     def test_login_adds_password_change_flag(self, mock_blocco, mock_tentativo, mock_flag):
-        from apps.core.api.auth_views import AdminTokenView
+        result = self._login()
 
-        view = AdminTokenView()
-        # Simula response di successo dal parent
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.data = {"access": "xxx", "refresh": "yyy"}
-
-        with patch.object(AdminTokenView, '_find_user') as mock_find:
-            mock_user = MagicMock()
-            mock_user.id = 42
-            mock_find.return_value = mock_user
-
-            with patch('apps.core.api.auth_views.TokenObtainPairView.post', return_value=mock_response):
-                with patch('apps.core.api.auth_views.session_audit_service'):
-                    with patch.object(AdminTokenView, '_extract_claims', return_value=(42, "sid-123")):
-                        request = MagicMock()
-                        request.data = {"username": "test"}
-                        result = view.post(request)
-
+        mock_flag.assert_called_once_with(42)
+        self.assertEqual(result.data["access"], "tok.access")
         self.assertTrue(result.data.get("password_change_required"))
 
     # Scopo: Verifica che il flag NON sia presente se non richiesto.
@@ -72,23 +90,8 @@ class AuthViewTests(TestCase):
     @patch(f"{_AUTH_REPO}.registra_tentativo_login", return_value={"bloccato": False})
     @patch(f"{_AUTH_REPO}.check_blocco_login")
     def test_login_no_flag_when_not_required(self, mock_blocco, mock_tentativo, mock_flag):
-        from apps.core.api.auth_views import AdminTokenView
+        result = self._login()
 
-        view = AdminTokenView()
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.data = {"access": "xxx", "refresh": "yyy"}
-
-        with patch.object(AdminTokenView, '_find_user') as mock_find:
-            mock_user = MagicMock()
-            mock_user.id = 42
-            mock_find.return_value = mock_user
-
-            with patch('apps.core.api.auth_views.TokenObtainPairView.post', return_value=mock_response):
-                with patch('apps.core.api.auth_views.session_audit_service'):
-                    with patch.object(AdminTokenView, '_extract_claims', return_value=(42, "sid-123")):
-                        request = MagicMock()
-                        request.data = {"username": "test"}
-                        result = view.post(request)
-
+        mock_flag.assert_called_once_with(42)
+        self.assertEqual(result.data["access"], "tok.access")
         self.assertNotIn("password_change_required", result.data)

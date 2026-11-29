@@ -10,9 +10,10 @@
 """
 Indice test:
 1) default: ragione sociale poi codice (clausola a due criteri) + tiebreak ef.id.
-2) order_by in whitelist: `override_attivo` -> efu.attivo col verso chiesto.
+2) order_by in whitelist: `emittente_attivo` -> ef.attivo col verso chiesto.
 3) il ripiego del conteggio usa lo STESSO frammento della pagina e gli stessi parametri.
 4) order_by fuori whitelist -> default, nessun SQL dall'input.
+5) `override_attivo` ritirato (2026-11-29): ne' proiettato ne' ordinabile.
 """
 from __future__ import annotations
 
@@ -41,9 +42,19 @@ class ListaUsageRepositoryTests(TestCase):
         self.assertIn("COUNT(*) OVER ()", sql)
         self.assertEqual(params, [7, "EF", 25, 0])
 
-    def test_ordina_per_override_attivo(self) -> None:
-        sql, _, _ = self._esegui(order_by="override_attivo", order_dir="desc")
-        self.assertIn("ORDER BY efu.attivo DESC NULLS LAST, ef.id DESC", sql)
+    def test_ordina_per_emittente_attivo(self) -> None:
+        sql, _, _ = self._esegui(order_by="emittente_attivo", order_dir="desc")
+        self.assertIn("ORDER BY ef.attivo DESC NULLS LAST, ef.id DESC", sql)
+
+    # ⚠️ `override_attivo` era `efu.attivo`, sempre vero dal 2026-11-27 (la
+    #    riga dell'azienda non ha uno stato suo, D-U-11): la colonna della
+    #    lista 86 e' spenta a DB e la proiezione e' ritirata.
+    def test_override_attivo_ritirato(self) -> None:
+        sql, _, _ = self._esegui()
+        self.assertNotIn("override_attivo", sql)
+        self.assertNotIn("efu.attivo", sql)
+        with self.assertRaisesRegex(ValueError, "order_by_invalid"):
+            self._esegui(order_by="override_attivo")
 
     def test_il_conteggio_di_ripiego_usa_lo_stesso_frammento(self) -> None:
         sql, _, opzioni = self._esegui(offset=50, limit=25)

@@ -1,8 +1,11 @@
 # Brief DB — Le utility gestite da ciascun emittente: serve un elenco per azienda?
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28 (notte)
+## ⏭️ Chi riparte — aggiornato al 2026-11-29
 
-**Riparte: il team BE/FE**, con §12.5, §12.8 e §12.9. Le due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA`)
+**Riparte: la sessione DB**, con l'archiviazione. I seguiti BE/FE sono tutti fatti (2026-11-29, da committare):
+§12.5 era già coperto, §12.8 è fatto, e §12.9 è costruito col BB `utility_gestita` (ok di Tid), §13.6.
+⚠️ Il resto di questo paragrafo è del 2026-11-29 mattina. Ripartiva Tid, con l'ok alla forma del BB (§13.4).
+⚠️ Il resto di questo paragrafo è del 2026-11-28. Ripartiva il team BE/FE, con §12.5, §12.8 e §12.9. Le due righe di catalogo di D-BE-1 (`E_UTILITY_NON_GESTITA`)
 sono migrate su dbdev (verificato dalla sessione DB sul catalogo, 2026-11-28) e committate (`304d76a12`). Il giro U5
 è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Sul ramo del BE, al
 2026-11-28, i seguiti non sono ancora partiti: `override_attivo` è ancora proiettata nel repository della matrice e
@@ -40,10 +43,14 @@ revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla deci
 | 5-quinquies-bis | ✅ Tid | L'apply di U5, i pgTAP verdi, la doc auto-generata rigenerata (2026-11-28) | §8-bis U5 | — |
 | 5-sexies | ✅ Tid | D-BE-1: sì (2026-11-28); il codice a catalogo scritto dalla sessione DB | §11.3, §12.6 | — |
 | 5-sexies-bis | ✅ Tid | Il migrate delle due righe di catalogo di `E_UTILITY_NON_GESTITA` (2026-11-28) | §8-bis U5 | — |
-| 5-septies | team BE/FE | §12.5 (l'utility del DDT senza cliente), §12.8 (la proiezione `override_attivo`, gli smoke di Q-DB-4), §12.9 (R-4 lato figli col codice nuovo) | §12.5, §12.8, §12.9 | — |
-| 6 | sessione DB | Archiviazione | — | 5-septies |
+| 5-septies | ✅ team BE/FE | §12.5 già coperto; §12.8 fatto (la proiezione `override_attivo`, gli smoke di Q-DB-4 verdi); il censimento di §12.9 (2026-11-29) | §13.1 … §13.3 | — |
+| 5-octies | ✅ Tid | L'ok alla forma del BB `FK_UTILITY_NON_GESTITA` (sede in `core`, i sette nomi una volta, la pipeline) (2026-11-29) | §13.4 | — |
+| 5-nonies | ✅ team BE/FE | §12.9: il BB `utility_gestita`, cinque strade (la commessa no: §13.6), la policy rigenerata, un test sul DB vero per strada (2026-11-29) | §13.6 | — |
+| 6 | sessione DB | Archiviazione | — | 5-nonies |
 
 **Decisioni aperte di Tid:** nessuna in questo brief. Q-DB-1 e D-U-14 sono ora in T12 di `brief-db-revisione-anagrafiche`.
+**Da committare** (2026-11-29, sessione BE/FE): §13.1 (il ritiro di `override_attivo`), §13.6 (il BB e le cinque
+strade, i presidi, le pagine `manual/`, il catalogo BB) e §13 del brief.
 **Da committare** (2026-11-28, sessione DB): questa testata. Il giro U5 (`20ab9a148`) e le righe di catalogo di
 D-BE-1, con la guida `emittenti-fiscali` e §12.9 (`304d76a12`), sono committati.
 
@@ -1006,3 +1013,127 @@ Nessun orfano.
 * **La guida `emittenti-fiscali`**: la frase del commit `4a868905e` «la loro utility oggi non si giudica», sul DDT
   senza cliente, era falsa (§12.3: `chk_ddt_ba_utility_insieme` e `chk_resi_ba_utility_insieme`) ed è corretta dalla
   sessione DB. Tolta anche la voce corrispondente da «Che cosa oggi non copre». Resta al BE la verifica di §12.5.
+
+## 13. L'esito del team BE/FE sui seguiti di U5 (2026-11-29)
+
+> **Da:** sessione BE/FE (`dev/backend-tid`). **A:** Tid e team DB. Lavoro non committato al 2026-11-29.
+
+### 13.1 §12.8 — `override_attivo`: fatto
+
+* La proiezione esce da `UtilitiesTipiRuoloRepository.list_emittenti_usage` e dalla whitelist `USAGE_ORDER_COLS`:
+  `order_by=override_attivo` è ora un 400 come ogni chiave fuori whitelist. Escono anche la cella del drawer
+  `UtilityTipoRuoloDrawer`, le chiavi i18n `usage_col_override_attivo` (it, en) e la colonna dalla pagina
+  `api_utilities_tipi_ruolo.md`. Resta `override_id`: dice quale riga dell'azienda gestisce l'utility.
+* La chiave i18n può uscire anche se la riga 965 del seed resta (spenta): il guard `scripts/check_i18n_keys.py` legge
+  le intestazioni solo delle colonne accese. Il presidio seed e whitelist (`test_liste_configurabili_seed`) e quello
+  sul DB vero (`test_lista_proiezione_campo_sorgente`, con `ZEROERP_TEST_DB_E2E=1`) sono verdi.
+* Presidio nuovo: `test_utilities_tipi_ruolo_repository_usage.test_override_attivo_ritirato` (né proiettata né
+  ordinabile).
+* **Q-DB-4**: `smoke-indirizzi-documento-catena.py` e `smoke-pratica-doc-sorgente-cross-emittente.py` rilanciati su
+  dbdev il 2026-11-29: tutti e due verdi, senza modifiche.
+
+### 13.2 §12.5 — il DDT senza cliente: già coperto
+
+L'utility non arriva alla scrittura. `utility_id` non è in `CREATE_KEYS_DDT` né in `UPDATE_KEYS_DDT`, e una chiave
+fuori whitelist è un 400 (dal 2026-10-19). Il form la tiene solo come filtro degli articoli e non la manda
+(`DdtDrawer.buildTestataPayload`). Il reso non ha `utility_id` fra le sue chiavi (`CREATE_KEYS_RESO`,
+`UPDATE_KEYS_RESO`). Presidi esistenti: `test_ddt_service.test_crea_ddt_utility_rifiutata` e
+`test_aggiorna_ddt_utility_rifiutata`. Nessun lavoro.
+
+### 13.3 §12.9 — il censimento delle strade verso le sette FK
+
+Censite le funzioni DB che scrivono le sette tabelle (doc auto-generata) e i loro chiamanti nel BE:
+
+| Vincolo | Strada nel BE | Chi sceglie la coppia | Traduzione oggi |
+| --- | --- | --- | --- |
+| `fk_emittenti_fiscali_ba_utility_gestita` | `ClientiService.crea_cliente` → `fn_crea_cliente` (il legame lo scrive z90) | l'operatore (utility; azienda di sessione o predefinita) | `create_with_constraint_mapping`: senza voce, cade su `rifiuto_integrita` → `E_ANAG_FK` generico |
+| `fk_categorie_clienti_listini_utility_gestita` | `CategorieClientiListiniService` (crea, aggiorna) | l'operatore | `_FK_CONSTRAINTS`, senza voce: ripiego |
+| `fk_listini_utility_gestita` | `listini_service._translate_integrity_error` | l'operatore | mappa senza voce: ripiego |
+| `fk_commesse_utility_gestita` | `commesse_service` (`_TESTATA_FK_CONSTRAINTS`); il push dai documenti (`fn_get_or_create_commessa`) | l'operatore sulla testata; nel push la coppia viene dal BA del documento | senza voce: ripiego |
+| `fk_registri_fatturazione_utility_gestita` | `registri_service` (`_FK_CONSTRAINTS`) | l'operatore | senza voce: ripiego |
+| `fk_fatturazione_lotti_utility_gestita` | `PipelineRunner._resolve_lotto` → `fn_get_or_create_lotto` | chi lancia il giro (utility ed emittente del lotto) | nessuna: `_errore_di_dominio_dal_database` legge solo i codici strutturati, un `IntegrityError` esce generico |
+| `fk_fatture_utility_gestita` | la pipeline (`fn_get_or_create_fattura_header`) | nessuno: la coppia viene dal lotto e dalla commessa | come il lotto |
+
+* **Il cambio d'azienda del BA non ha una strada nel BE.** L'unico `UPDATE` del legame è
+  `EmittentiFiscaliRepository.imposta_predefinita`, sulla riga con `billing_account_id` e `utility_id` NULL: la FK
+  composta non scatta (`MATCH SIMPLE`). La voce di §11.3 «cambio d'azienda del BA» non ha un call-site oggi.
+* **Nessuna importazione né comando** scrive queste tabelle fuori dalle strade sopra (ricerca su `apps/` e
+  `scripts/`, 2026-11-29).
+* ⚠️ **Il trasporto, non la mappa, è il punto delicato.** Le FK sono differite: il rifiuto arriva al COMMIT. Dove il
+  service scrive dentro un `transaction.atomic()` (registri, molte scritture dei listini, `_resolve_lotto`) la
+  traduzione deve avvolgere il blocco, non la sola istruzione. Altrimenti il `23503` esce dal `with` fuori dalla
+  mappa. Ogni strada vuole il suo test sul DB vero.
+
+### 13.4 La forma proposta del BB (aspetta l'ok di Tid: tocca anagrafiche e vendite)
+
+* **Sede** `apps/core/services/utility_gestita.py`, perché i consumatori stanno in due domini. Porta:
+  `E_UTILITY_NON_GESTITA`; `VINCOLI_UTILITY_GESTITA`, i sette nomi; `FK_UTILITY_NON_GESTITA`, la voce
+  `(codice, messaggio a catalogo, "utility_id")`, sul modello di `FK_CLIENTE_DIVERSO_DA_BA`.
+* **I sette nomi si scrivono una volta.** Oggi li elenca la mappa del lato padre (`_UTILITY_FK_CONSTRAINTS` di
+  `emittenti_fiscali_service`). La pipeline ne sarebbe la seconda copia, quindi per la regola del 2 il lato padre
+  costruisce la sua mappa da `VINCOLI_UTILITY_GESTITA`.
+* **Consumatori lato figli**: le cinque mappe dei service della tabella sopra, più `create_with_constraint_mapping`
+  di `crea_cliente`. Nella pipeline (lotto e fattura) la traduzione per nome di vincolo entra accanto a
+  `_errore_di_dominio_dal_database`.
+* Nello stesso giro: la policy rigenerata (`genera_error_policies --check` oggi diverge dal catalogo), il ripiego in
+  `USER_MESSAGE_FALLBACK`, la voce nel catalogo BB e l'indice rigenerato, un test e2e per strada.
+
+### 13.5 Le guide
+
+`scripts/guide_coinvolte.py` sui file toccati e sugli oggetti di §12.5 … §12.9 (2026-11-29):
+
+| Guida o nota | Esito |
+| --- | --- |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce» e la tabella dei rifiuti | ⚠️ **avanti rispetto al codice**: dice che «l'applicazione lo traduce in `E_UTILITY_NON_GESTITA`», e al 2026-11-29 nessun service lo fa. Diventa vera col giro di §12.9; se D-BE-1 si fermasse, la frase va corretta |
+| [gestione-ddt](../../guide/gestione-ddt.md) | coerente con §13.2: l'utility è una copia del cliente |
+| [generazione-cliente](../../guide/generazione-cliente.md), `dbzero/anagrafiche/_emittente-del-billing-account.md` | coerenti: nessun testo sulla traduzione del rifiuto |
+| le altre 15 guide e 3 note restituite | coerenti: nominano gli oggetti per altro |
+
+### 13.6 §12.9 fatto: il BB `utility_gestita` (2026-11-29, ok Tid)
+
+* **Il BB** è [utility_gestita.py](../../../../backend/apps/core/services/utility_gestita.py), nel catalogo BB alla
+  sezione «Traduzione degli errori di integrità», con l'indice rigenerato. Porta `E_UTILITY_NON_GESTITA`,
+  `VINCOLI_UTILITY_GESTITA` (i sette nomi, una sede), la voce `FK_UTILITY_NON_GESTITA` e tre forme, una per
+  trasporto: `voci_utility_non_gestita` per le mappe, `utility_gestita_tradotta` per chi non ha una mappa di FK, e
+  `errore_utility_non_gestita` per la pipeline. Il lato padre (`_UTILITY_FK_CONSTRAINTS`) legge i nomi da lì.
+* **Le strade**: `crea_cliente`, la matrice categoria/listino, i listini (creazione e modifica), i registri e la
+  pipeline, cioè lotto e fattura in `_errore_di_dominio_dal_database`, che prima davano `E_PIPELINE`.
+* ⚠️ **Una correzione a §13.3/§13.4: la commessa non entra.** La testata scrive solo descrizione e responsabile, e la
+  commessa nasce solo dal push, con utility e azienda del billing account del documento. Quella coppia la chiudono
+  già `fk_emittenti_fiscali_ba_utility_gestita` e `E_DOC_EMITTENTE_BA_INCOERENTE`, come per DDT e resi in §12.3. Una
+  voce nella mappa della testata non scatterebbe mai. La FK della commessa resta la rete, sul ripiego del push.
+* **Policy rigenerata** (sul DB allineato a git: il solo codice nuovo) e **ripiego** in `USER_MESSAGE_FALLBACK`,
+  senza segnaposto.
+* **Pagine `manual/`**: `api_clienti`, `api_categorie_clienti_listini`, `api_listini`, `pr_run_lotto_pipeline`. La
+  pagina dei registri non elenca le traduzioni delle FK: non si è aggiunta una riga sola.
+* **Presidi**: `core/tests/services/test_utility_gestita` (7, unit) e `core/tests/db/test_utility_non_gestita_db`
+  (5, sul DB vero, una strada per test). L'azienda si costruisce, le si toglie un'utility (senza PDP, con una
+  tipologia di listino) e su quella scrive il suo operatore. Si rende immediata **solo** la FK della strada, dopo
+  aver riportato tutto a differito: i builder chiudono i vincoli con `SET CONSTRAINTS ALL IMMEDIATE`, e quella
+  chiusura vale fino alla fine della transazione.
+* **Il rifiuto al COMMIT di un `atomic`** (registri, `_resolve_lotto`) ha il suo presidio dalla verifica del
+  2026-11-29: `test_registro_al_commit` e `test_lotto_al_commit`. La transazione del test non committa, quindi si
+  finge il solo `atomic` del modulo sotto esame, che all'uscita del blocco giudica la FK come farebbe il COMMIT; per
+  tutto il blocco la FK resta differita. Provato il rosso: con la traduzione spostata attorno alla sola istruzione,
+  dentro l'`atomic`, `test_registro` resta verde e `test_registro_al_commit` diventa rosso.
+* **Il dry-run giudica le FK differite** (verifica del 2026-11-29, soluzione A, ok Tid). La prova non committa, e prima
+  una FK differita violata la passava: un lotto su un'utility che l'azienda non gestisce usciva «COMPLETATO» in prova e
+  `E_UTILITY_NON_GESTITA` nel giro vero. Ora, prima di annullare, la prova chiede al DB il giudizio che farebbe il
+  COMMIT (`VenditePipelineRepository.giudica_differite`, `SET CONSTRAINTS ALL IMMEDIATE` in un savepoint). Vale per
+  ogni vincolo differito, non solo per questi sette.
+  * Dry-run di uno step: il giudizio sta prima del `set_rollback`, e il rifiuto esce dai rami di `run_pipeline`.
+  * `run_lotto_until_done`: un giudizio solo, a fine catena e solo se la catena non si è già fermata; l'esito diventa
+    `ERRORE`. Non fra uno step e l'altro: dopo il comando le differite restano immediate fino alla fine della
+    transazione, e gli step dopo sarebbero giudicati diversamente dal giro vero.
+  * Nello stesso giro: il campo nell'esito (`errore.fields`) lo decide `to_api_error`, come l'envelope. Prima si
+    leggeva solo `exc.fields`, e un errore col campo nel `context` lo perdeva a video.
+  * Presidi: `test_dry_run_di_uno_step` e `test_dry_run_completo` (sul DB vero), più quattro unit in
+    `test_pipeline_runner` (quando parte il giudizio, cosa diventa il rifiuto, niente giudizio dopo un errore).
+    Rosso provato togliendo il giudizio e rimettendo il campo di prima.
+  * ⚠️ Nel dry-run di uno step un rifiuto marca il lotto in `ERRORE` come ogni altro errore della fase 2 in prova
+    (il lotto della fase 1 è committato): è il comportamento di prima per gli errori della prova, non nuovo.
+* Verdi il 2026-11-29: i 290 test dei moduli toccati e dei presidi su errori e policy, `genera_error_policies --check`,
+  ruff, mypy (cancello del registro, nessun rilievo nuovo), `check_i18n_keys`.
+* **Guide** (`guide_coinvolte.py` sui file del giro): [emittenti-fiscali](../../guide/emittenti-fiscali.md) da
+  «avanti rispetto al codice» (§13.5) torna **coerente**: l'applicazione ora traduce. Coerenti `fatturazione`,
+  `generazione-cliente` e `Messaggi-di-Errore-e-Generazione-Log`.

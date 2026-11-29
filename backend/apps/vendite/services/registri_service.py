@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator, map_integrity_error
+from apps.core.services.utility_gestita import voci_utility_non_gestita
 from apps.core.services.value_normalizer import empty_to_none
 from apps.vendite.db.famiglie_repository import FamiglieDocumentoRepository
 from apps.vendite.db.registri_repository import (
@@ -127,6 +128,10 @@ _FK_CONSTRAINTS: dict[str, tuple] = {
         "Utility non valida.",
         "utility_id",
     ),
+    # L'utility che l'azienda del registro non gestisce (D-BE-1, BB
+    # `utility_gestita`). La FK e' differita: risponde all'uscita
+    # dell'`atomic`, che il `try` dei due verbi avvolge.
+    **voci_utility_non_gestita("fk_registri_fatturazione_utility_gestita"),
 }
 
 # ⭐ I `CHECK` si traducono perche' altrimenti arriva al client il fallback

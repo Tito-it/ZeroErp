@@ -29,6 +29,7 @@ from apps.anagrafiche.services.soggetti_service import indirizzi_per_madre
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.services.utility_gestita import utility_gestita_tradotta
 
 
 # Contratto della PATCH del cliente, validato QUI con 400 `E_ANAG_VALIDAZIONE`
@@ -324,37 +325,44 @@ class ClientiService:
         #    fittizia, billing account, cliente, contatto e indirizzi del ruolo
         #    in un'istruzione (`fn_crea_cliente`). Restano qui i pre-check e la
         #    traduzione dei vincoli per nome.
-        cliente_id, billing_account_id, istanza_utility_id, soggetto_ruolo_id = (
-            create_with_constraint_mapping(
-                lambda: self._repo.crea_cliente(
-                    soggetto_id=soggetto_id,
-                    utility_id=utility_id,
-                    campi=cliente_data,
-                    billing_account=ba_nuovo,
-                    contatto=contatto,
-                    indirizzi=indirizzi,
-                    billing_account_id=billing_account_id,
-                    istanza_utility_id=istanza_utility_id,
-                    istanza=istanza_nuova,
-                ),
-                {
-                    # Su un'istanza esistente la utility puo' avere gia' il suo
-                    # BA (la coppia ne ha uno): allora il cliente si aggancia a
-                    # quello, che il chiamante deve indicare.
-                    "uq_billing_instance_utility": (
-                        "L'istanza ha gia' il billing account di questa utility: "
-                        "indicarlo invece di crearne uno nuovo."
+        # ⭐ L'utility su un'azienda che non la gestisce (D-BE-1): il legame del
+        #    BA lo scrive il trigger z90 nella stessa istruzione, e la FK
+        #    differita `fk_emittenti_fiscali_ba_utility_gestita` risponde alla
+        #    sua fine (autocommit). La traduce il BB `utility_gestita`: la mappa
+        #    qui sotto e' di soli UNIQUE e rilancerebbe il 23503.
+        with utility_gestita_tradotta(function_name="anagrafiche.clienti_service.crea_cliente"):
+            cliente_id, billing_account_id, istanza_utility_id, soggetto_ruolo_id = (
+                create_with_constraint_mapping(
+                    lambda: self._repo.crea_cliente(
+                        soggetto_id=soggetto_id,
+                        utility_id=utility_id,
+                        campi=cliente_data,
+                        billing_account=ba_nuovo,
+                        contatto=contatto,
+                        indirizzi=indirizzi,
+                        billing_account_id=billing_account_id,
+                        istanza_utility_id=istanza_utility_id,
+                        istanza=istanza_nuova,
                     ),
-                    # Un cliente per billing account (R-8 di
-                    # brief-db-istanza-nasce-col-ba): il campo e' il BA scelto
-                    # dall'operatore; quando il BA nasce qui non puo' scattare.
-                    "uq_clienti_billing_account": (
-                        "Esiste gia' un cliente per questo billing account.",
-                        "billing_account_id",
-                    ),
-                },
+                    {
+                        # Su un'istanza esistente la utility puo' avere gia' il
+                        # suo BA (la coppia ne ha uno): allora il cliente si
+                        # aggancia a quello, che il chiamante deve indicare.
+                        "uq_billing_instance_utility": (
+                            "L'istanza ha gia' il billing account di questa utility: "
+                            "indicarlo invece di crearne uno nuovo."
+                        ),
+                        # Un cliente per billing account (R-8 di
+                        # brief-db-istanza-nasce-col-ba): il campo e' il BA
+                        # scelto dall'operatore; quando il BA nasce qui non
+                        # puo' scattare.
+                        "uq_clienti_billing_account": (
+                            "Esiste gia' un cliente per questo billing account.",
+                            "billing_account_id",
+                        ),
+                    },
+                )
             )
-        )
         return {
             "id": cliente_id,
             "istanza_utility_id": istanza_utility_id,

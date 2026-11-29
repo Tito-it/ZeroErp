@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1307, di cui 136 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1308, di cui 136 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -2175,6 +2175,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_UTILITY_EF_GESTITA": "CONFLITTO_STATO",
     # config.trgfn_utilities_tipi_ruolo_guard_uscita_ef: la riga dell'emittente fiscale (EF) della matrice config.utilities_tipi_ruolo non ha valido_al. Con una data di fine l'utility uscirebbe da EF senza nessuna scrittura da rifiutare. Campo valido_al. VARIADIC: il codice dell'utility. Brief: brief-db-utility-gestite-dall-emittente (V2).
     "E_UTILITY_EF_SENZA_SCADENZA": "DATO_ERRATO",
+    # Violazione di una delle FK composte *_utility_gestita verso anagrafiche.emittenti_fiscali_utilities (emittente_soggetto_ruolo_id, utility_id): un billing account (dal suo collegamento), un listino, un listino per categoria, una commessa, una fattura, un registro o un lotto su un'utility che la loro azienda non gestisce, oppure il cambio d'azienda di un billing account verso un'azienda che non la gestisce. Le FK sono differite: il rifiuto arriva al COMMIT. Nasce da un vincolo, quindi lo solleva il BACKEND traducendo il 23503 per nome del vincolo, non una funzione PL/pgSQL: la frase e' chiusa, senza segnaposto, perche' nessuno li riempirebbe. Campo utility_id. Il lato del padre (la riga dell'azienda cancellata mentre e' usata) e' un altro caso e resta al rifiuto delle FK. Piano: brief-db-utility-gestite-dall-emittente D-BE-1, §12.6.
+    "E_UTILITY_NON_GESTITA": "DATO_ERRATO",
     "E_UTILITY_RUOLO_NON_AMMESSO": "DATO_ERRATO",
     "E_VALIDATION_INPUT": "DATO_ERRATO",
     # 13 punti di sollevamento, tutti la stessa condizione: parametro obbligatorio mancante o non valido (la guard prescritta da AGENTS.md). Non e un accumulatore, misurato il 2026-08-07.

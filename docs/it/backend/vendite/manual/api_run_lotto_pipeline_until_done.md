@@ -46,7 +46,9 @@ View: `ApiRunLottoPipelineUntilDone` (`apps.vendite.api.views`).
   - `lock_batch_id` (uuid) — correlatore lotto
   - `meta` (object) — metadati liberi; la chiave `fatturazione_immediata` (bool)
     porta la **corsia** (filtro propagato al pull); vedi `run_fatturazione_batch`
-  - `dry_run` (bool JSON stretto: una stringa o un numero → `400 E_VALIDATION_INPUT`)
+  - `dry_run` (bool JSON stretto: una stringa o un numero → `400 E_VALIDATION_INPUT`). La prova non persiste, ma a
+    fine catena giudica i vincoli differiti come il COMMIT del giro vero (dal 2026-11-29): un rifiuto dà
+    `motivo_stop = ERRORE` col suo codice in `errore` (es. `E_UTILITY_NON_GESTITA`, `fields: ["utility_id"]`)
   - `tipo_lotto` (string) — `MASSIVO` (default) o `GIORNALIERO`
 
 ⚠️ **`data_documento` NON è esposta qui, ed è deliberato** (2026-08-25). Il

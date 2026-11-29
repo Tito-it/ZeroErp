@@ -1179,8 +1179,7 @@
       "col_tipo_ruolo_descrizione": "Tipo Ruolo",
       "col_attivo": "Stato",
       "saved": "Riga matrice aggiornata.",
-      "created": "Riga matrice creata.",
-      "usage_col_override_attivo": "Override attivo"
+      "created": "Riga matrice creata."
     },
     "categorie_clienti": {
       "search_placeholder": "Cerca per codice o descrizione...",
