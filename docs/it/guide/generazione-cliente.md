@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -336,7 +336,10 @@ all'**emittente dell'operatore corrente** o, senza un operatore in sessione
 all'**emittente predefinito**. Non c'è un passaggio in cui il cliente esiste
 «senza emittente»: nasce già agganciato, e il collegamento non si toglie più.
 Senza nessun emittente nell'installazione il billing account non nasce
-(`E_EMITTENTE_DEFAULT_MISSING`). Chi crea il cliente con
+(`E_EMITTENTE_DEFAULT_MISSING`). Su un'azienda **ritirata** (una data di ritiro raggiunta,
+guida [Gli Emittenti Fiscali](/guide/emittenti-fiscali)) non nasce né un billing account nuovo
+né un cliente nuovo su un billing account che c'è già (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`); i
+clienti che ci sono vanno avanti. Chi crea il cliente con
 `fn_crea_cliente` puo indicare l'emittente esplicitamente; se un operatore e in
 sessione, l'emittente indicato deve essere il suo.
 

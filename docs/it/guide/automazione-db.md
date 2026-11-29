@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -342,6 +342,7 @@ Il suffisso finale è un hash corto della FK, aggiunto di norma solo quando il n
 | `catalogo.articoli_uom_operativa.articolo_id` e `.uom_id` | la mappatura di un'unità operativa è **storia**: si chiude con `valido_al` e dal primo giorno in vigore non si spegne più. Col block un articolo o un'unità che hanno avuto una mappatura non si spegnerebbero mai; l'articolo si spegne e si riaccende con le sue mappature intatte |
 | `catalogo.unita_misura_conversioni.uom_from_id` e `.uom_to_id` | la conversione generale è storia allo stesso modo: un'unità che ha avuto una conversione non si spegnerebbe mai |
 | `vendite.ddt.vettore_soggetto_ruolo_id` | la bolla è **storia**: nomina il vettore che ha portato la merce. Senza `attivo` sulla bolla il block conterebbe ogni bolla, e un vettore che ne ha portata una non si spegnerebbe mai. Che il vettore sia acceso quando la bolla lo sceglie lo dice un guard del documento |
+| `vendite.event_log.emittente_soggetto_ruolo_id` | il registro degli eventi è **storia**, append-only: nomina l'azienda in cui l'evento è successo. Col block un'azienda che ha registrato un evento non si spegnerebbe più; col require l'evento di una correzione su un'azienda spenta non si scriverebbe |
 
 **Chi si lega lo dice una funzione sola.** [`dbops.fn_attivo_fk_esclusa`](/dbzero/dbops/funzioni/fn_attivo_fk_esclusa) risponde per il motore, che non genera le FK escluse, e per il ritiro, che ne toglie i trigger già generati: esclusa è una FK fra le eccezioni, o una FK che una partizione eredita dalla sua radice. Il ritiro non tocca le copie che PostgreSQL fa sulle partizioni del trigger della radice: le governa la radice. Ogni altra FK del perimetro si lega, qualunque sia il nome della colonna: un legame dimenticato non esiste, al più un'eccezione da scrivere. Lo presidia `db/pgtap/dbops/test-automazione-attivo-senza-filtro-nome-v1.sql`, che guarda tutte le FK del perimetro e prova la regola su tabelle costruite dal test.
 

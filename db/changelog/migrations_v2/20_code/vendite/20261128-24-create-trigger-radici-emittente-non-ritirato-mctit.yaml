@@ -1,0 +1,154 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RADICI DELLA VENDITA NON NASCONO SU UN'AZIENDA RITIRATA
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-1, -2 (Tid, 2026-11-29), §27.6 D4.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Dalla data di ritiro non nasce niente di nuovo (D-T12-1): preventivo, offerta,
+#   contratto, ordine (anche per i clienti che ci sono gia': il ritiro e'
+#   dell'azienda, non del cliente), listino, e la bolla libera (D-T12-2a). Il
+#   rinnovo di un contratto e' un contratto nuovo, e lo ferma la sua nascita
+#   (D-T12-2b: non c'e' un verbo di rinnovo). Le conseguenze di cio' che esiste
+#   passano (D-T12-2): la bolla dell'ordine, il reso (nasce sempre da un
+#   documento: sorgente_tipo_id NOT NULL, quindi non prende il guard), la
+#   fattura, la nota di credito, l'incasso.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · il guard generico del ritiro (dbops.trgfn_child_requires_non_obsolete_parent,
+#     guida «uso di obsoleto», passo 3), una riga CREATE TRIGGER per relazione:
+#     padre anagrafiche.emittenti_fiscali, colonna obsoleto_dal;
+#   · AFTER INSERT OR UPDATE OF <colonna dell'azienda>: la riga che esiste
+#     avanza (stato, date, righe) anche dopo il ritiro; conta la nascita e il
+#     cambio d'azienda. Il guard confronta OLD e NEW, e nessun trigger BEFORE di
+#     queste tabelle scrive la colonna dell'azienda dopo il default di nascita
+#     (che gira BEFORE: il guard AFTER vede il valore risolto);
+#   · il padre lo legge dbops.fn_trigger_padre_stato, fuori dalla row security;
+#   · rifiuto: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, col bersaglio sull'azienda.
+#   · DDT con l'esenzione sorgente_tipo_id: la bolla derivata passa alla nascita,
+#     sull'UPDATE conta il cambio d'azienda (che e' sempre una scelta nuova);
+#   · ordini e contratti SENZA esenzione (D-T12-1, come deciso): un preventivo o
+#     un'offerta accettati prima del ritiro non diventano un ordine dopo la data.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261128-24-create-trigger-radici-emittente-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-24-create-trigger-radici-emittente-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del ritiro dell'azienda montato su vendite: preventivi, offerte_commerciali, contratti, ordini, listini, ddt. brief-db-revisione-anagrafiche §27.6 D4.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- vendite.preventivi.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_preventivi_a10_emittente_non_ritirato_ins_upd
+                ON vendite.preventivi;
+              CREATE TRIGGER trg_preventivi_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON vendite.preventivi
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_preventivi_a10_emittente_non_ritirato_ins_upd
+                ON vendite.preventivi
+                IS 'Guard OBSOLETO: un preventivo nuovo non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il preventivo che esiste avanza.';
+
+              -- vendite.offerte_commerciali.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_a10_emittente_non_ritirato_ins_upd
+                ON vendite.offerte_commerciali;
+              CREATE TRIGGER trg_offerte_commerciali_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON vendite.offerte_commerciali
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_offerte_commerciali_a10_emittente_non_ritirato_ins_upd
+                ON vendite.offerte_commerciali
+                IS 'Guard OBSOLETO: un''offerta nuova non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. L''offerta che esiste avanza.';
+
+              -- vendite.contratti.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_contratti_a10_emittente_non_ritirato_ins_upd
+                ON vendite.contratti;
+              CREATE TRIGGER trg_contratti_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON vendite.contratti
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_contratti_a10_emittente_non_ritirato_ins_upd
+                ON vendite.contratti
+                IS 'Guard OBSOLETO: un contratto nuovo non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA: anche il rinnovo e'' un contratto nuovo. Il contratto in corso arriva alla sua scadenza e fattura.';
+
+              -- vendite.ordini.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_ordini_a10_emittente_non_ritirato_ins_upd
+                ON vendite.ordini;
+              CREATE TRIGGER trg_ordini_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON vendite.ordini
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id'
+                );
+              COMMENT ON TRIGGER trg_ordini_a10_emittente_non_ritirato_ins_upd
+                ON vendite.ordini
+                IS 'Guard OBSOLETO: un ordine nuovo non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), nemmeno da un preventivo o da un''offerta, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. L''ordine che esiste avanza, e le sue bolle nascono.';
+
+              -- vendite.listini.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali(soggetto_ruolo_id)
+              DROP TRIGGER IF EXISTS trg_listini_a10_emittente_non_ritirato_ins_upd
+                ON vendite.listini;
+              CREATE TRIGGER trg_listini_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id
+                ON vendite.listini
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id'
+                );
+              COMMENT ON TRIGGER trg_listini_a10_emittente_non_ritirato_ins_upd
+                ON vendite.listini
+                IS 'Guard OBSOLETO: un listino nuovo non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il listino che esiste resta, con le sue versioni.';
+
+              -- vendite.ddt.emittente_fiscale_id -> anagrafiche.emittenti_fiscali(id)
+              DROP TRIGGER IF EXISTS trg_ddt_a10_emittente_non_ritirato_ins_upd
+                ON vendite.ddt;
+              CREATE TRIGGER trg_ddt_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_fiscale_id
+                ON vendite.ddt
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_fiscale_id', 'id', 'sorgente_tipo_id'
+                );
+              COMMENT ON TRIGGER trg_ddt_a10_emittente_non_ritirato_ins_upd
+                ON vendite.ddt
+                IS 'Guard OBSOLETO: una bolla senza sorgente (una vendita nuova) non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. La bolla derivata da un altro documento (sorgente_tipo_id valorizzata, per esempio da un ordine in corso) nasce, e quella che esiste avanza.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_preventivi_a10_emittente_non_ritirato_ins_upd ON vendite.preventivi;
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_a10_emittente_non_ritirato_ins_upd ON vendite.offerte_commerciali;
+              DROP TRIGGER IF EXISTS trg_contratti_a10_emittente_non_ritirato_ins_upd ON vendite.contratti;
+              DROP TRIGGER IF EXISTS trg_ordini_a10_emittente_non_ritirato_ins_upd ON vendite.ordini;
+              DROP TRIGGER IF EXISTS trg_listini_a10_emittente_non_ritirato_ins_upd ON vendite.listini;
+              DROP TRIGGER IF EXISTS trg_ddt_a10_emittente_non_ritirato_ins_upd ON vendite.ddt;

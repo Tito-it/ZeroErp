@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DELLE CONTABILI E DELLE SISTEMAZIONI PUNTA ALL'EMITTENTE — pagamenti
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-0 (a) (Tid, 2026-11-29), §27.6 C1-C3.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La colonna emittente_soggetto_ruolo_id nomina l'AZIENDA che emette, ma la
+#   FK la legava a un ruolo qualunque (anagrafiche.soggetti_ruoli). Il BLOCK
+#   dello spegnimento e il REQUIRE «niente nasce sotto un'azienda spenta» li
+#   genera l'automazione ATTIVO dalle FK verso un padre con attivo: verso
+#   soggetti_ruoli (che attivo non ha) non nasceva niente, e lo spegnimento
+#   era fermato solo di riflesso, dal collegamento del BA o dalla riga
+#   dell'utility gestita (§27.2). La regola di Tid (§17.1): un'azienda con
+#   qualunque cosa associata non si spegne.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · tabelle: vendite_contabili, sistemazioni;
+#   · la FK nuova ha lo STESSO NOME e la stessa azione su UPDATE della vecchia:
+#     dbops/fk_index_policy.csv e i lettori dei nomi dei vincoli restano validi.
+#     Il padre e' anagrafiche.emittenti_fiscali(soggetto_ruolo_id), vincolo unico
+#     uq_emittenti_fiscali_ruolo, come per il collegamento del BA e l'utility;
+#   · NOT VALID e poi VALIDATE nello stesso changeSet: le righe ci sono gia', e
+#     nessun seed le scrive dopo. Sullo scratch nessuna riga e' orfana
+#     (2026-11-29, fatto datato). Su dbdev, PRIMA dell'apply, il controllo
+#     (zero righe per tabella):
+#       SELECT 'pagamenti.vendite_contabili', count(*) FROM pagamenti.vendite_contabili x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#       SELECT 'pagamenti.sistemazioni', count(*) FROM pagamenti.sistemazioni x WHERE NOT EXISTS
+#         (SELECT 1 FROM anagrafiche.emittenti_fiscali e WHERE e.soggetto_ruolo_id = x.emittente_soggetto_ruolo_id);
+#   · BLOCK e REQUIRE li genera l'automazione (ci_apply, o la corsa notturna):
+#     nessun CREATE TRIGGER qui (linee-guida-sql §11.5);
+#   · i controlli scritti a mano che guardano gia' l'azienda accesa (madri del
+#     lotto, della contabile, del push) restano: parlano prima, il REQUIRE e' la
+#     rete per le altre strade.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261128-13-alter-fk-emittente-verso-emittenti-fiscali-mctit.yaml
+
+  - changeSet:
+      id: 20261128-13-alter-fk-emittente-verso-emittenti-fiscali
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La FK di emittente_soggetto_ruolo_id (vendite_contabili, sistemazioni) passa da anagrafiche.soggetti_ruoli(id) a
+        anagrafiche.emittenti_fiscali(soggetto_ruolo_id), con lo stesso nome. brief-db-revisione-anagrafiche
+        §27.6 C1 (D-T12-0 a).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: pagamenti
+            tableName: vendite_contabili
+        - tableExists:
+            schemaName: pagamenti
+            tableName: sistemazioni
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili
+                DROP CONSTRAINT fk_vendite_contabili_emittente_sr,
+                ADD CONSTRAINT fk_vendite_contabili_emittente_sr FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE pagamenti.vendite_contabili VALIDATE CONSTRAINT fk_vendite_contabili_emittente_sr;
+              ALTER TABLE pagamenti.sistemazioni
+                DROP CONSTRAINT fk_sistemazioni_emittente,
+                ADD CONSTRAINT fk_sistemazioni_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id) NOT VALID;
+              ALTER TABLE pagamenti.sistemazioni VALIDATE CONSTRAINT fk_sistemazioni_emittente;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili
+                DROP CONSTRAINT fk_vendite_contabili_emittente_sr,
+                ADD CONSTRAINT fk_vendite_contabili_emittente_sr FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);
+              ALTER TABLE pagamenti.sistemazioni
+                DROP CONSTRAINT fk_sistemazioni_emittente,
+                ADD CONSTRAINT fk_sistemazioni_emittente FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id);

@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Vedi anche**
 >
@@ -91,6 +91,13 @@ lotto di fatturazione, che non ha un billing account. `anagrafiche.fn_get_emitte
 La predefinita serve al trigger di nascita, quando chi agisce non porta un'azienda. Non è l'azienda di nessun
 billing account già nato: spostarla (si modifica la sua riga, che non si cancella e non si sostituisce) non
 cambia l'azienda di nessun cliente, e per questo nessun controllo del collegamento la giudica.
+
+Due regole la legano al ritiro dell'azienda (`anagrafiche.emittenti_fiscali.obsoleto_dal`): la predefinita e una
+data di ritiro non stanno sulla stessa azienda, nemmeno con una data futura
+(`anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore`, `E_EMITTENTE_RITIRO_GESTORE_GLOBALE`); e un
+collegamento nuovo, o il cambio d'azienda di un billing account, verso un'azienda ritirata è respinto
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Il cliente nuovo su un billing account che c'è già lo ferma il guard a due
+passi sul cliente.
 
 #### Come cambia l'azienda di un billing account
 

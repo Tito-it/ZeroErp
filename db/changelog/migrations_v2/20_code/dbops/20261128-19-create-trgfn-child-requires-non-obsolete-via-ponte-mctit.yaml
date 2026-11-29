@@ -1,0 +1,182 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.trgfn_child_requires_non_obsolete_via_ponte: il guard del ritiro A DUE PASSI
+#   Brief: brief-db-revisione-anagrafiche §27.6 D1 (D-T12-1b, Tid 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il guard generico del ritiro (dbops.trgfn_child_requires_non_obsolete_parent)
+#   legge il padre DIRETTO della figlia. Due righe nominano il padre attraverso
+#   un ponte: il mandato e il canale d'incasso nominano il legame del ruolo, e il
+#   conto sta un passo sopra (2026-11-29, guard scritto per il conto); il cliente
+#   nomina il billing account, e l'azienda sta un passo sopra, nel collegamento
+#   (D-T12-1b). Stesso significato, seconda occorrenza: un BB solo, e il guard
+#   del conto si ritira nello stesso giro (20261128-20, -21).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · argomenti nella grammatica di dbops.fn_trigger_ponte_argomenti (nove,
+#     tutti obbligatori); montaggio sbagliato -> E_TRIGGER_ARGOMENTI_INVALIDI;
+#   · scatta alla nascita della riga e al cambio della colonna del ponte: le
+#     righe che esistono avanzano (stato, date) anche sul padre ritirato. Si
+#     monta AFTER INSERT OR UPDATE OF <fk_col>, e il corpo confronta comunque
+#     OLD e NEW (UPDATE OF scatta anche a valore uguale);
+#   · la lettura e' dbops.fn_trigger_padre_stato_via_ponte, fuori dalla row
+#     security: lo stato di un padre non dipende da chi guarda;
+#   · ponte assente o senza padre: passa (la FK e il suo messaggio fanno il
+#     resto). Padre ritirato alla data operativa (script.fn_e_obsoleto) ->
+#     E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, lo stesso codice del guard a un passo,
+#     col bersaglio sul padre. Il contesto: parent_table, ref_col, ref_val,
+#     obsoleto_dal, ponte_tabella, ponte_id, campo (la chiave che il guard del
+#     conto chiamava legame_id ora e' ponte_id: richiesta al BE, §27.7).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261128-19-create-trgfn-child-requires-non-obsolete-via-ponte-mctit.yaml
+
+  - changeSet:
+      id: 20261128-19-create-trgfn-child-requires-non-obsolete-via-ponte
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuovo BB dbops.trgfn_child_requires_non_obsolete_via_ponte: una riga nuova, o che cambia ponte, non
+        nasce se il padre del suo ponte e' ritirato alla data operativa (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA).
+        brief-db-revisione-anagrafiche §27.6 D1.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops' AND p.proname = 'trgfn_child_requires_non_obsolete_via_ponte';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops' AND p.proname = 'fn_trigger_padre_stato_via_ponte';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_g            record;  -- riga di dbops.fn_trigger_ponte_argomenti
+                  v_p            record;  -- riga di dbops.fn_trigger_padre_stato_via_ponte
+                  -- jsonb: la riga NEW intera, letta per nome di colonna (la colonna la nomina il montaggio)
+                  v_nuova        jsonb;
+                  -- la chiave del ponte come la scrive la figlia: la nomina il montaggio, testo
+                  v_ponte_id     text;
+                  -- la colonna di stato la nomina il montaggio: il tipo e' quello di script.fn_e_obsoleto
+                  v_obsoleto_dal date;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una riga nuova, o una riga che cambia ponte, non nasce
+                  --   se il padre che il ponte nomina e' ritirato alla data
+                  --   operativa (script.fn_e_obsoleto). Il padre lo legge
+                  --   dbops.fn_trigger_padre_stato_via_ponte, fuori dalla row
+                  --   security. Argomenti: dbops.fn_trigger_ponte_argomenti.
+                  -- =========================================================
+                  SELECT * INTO v_g FROM dbops.fn_trigger_ponte_argomenti(TG_ARGV);
+
+                  v_nuova := to_jsonb(NEW);
+
+                  IF NOT v_g.valido OR NOT jsonb_exists(v_nuova, v_g.fk_col) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'trigger', TG_NAME,
+                              'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'tg_argv', to_jsonb(TG_ARGV)
+                          ),
+                          NULL::uuid,
+                          format('%s su %s.%s: %s', TG_NAME, TG_TABLE_SCHEMA, TG_TABLE_NAME,
+                                 COALESCE(v_g.dettaglio, format('la tabella non ha la colonna %s', v_g.fk_col)))
+                      );
+                  END IF;
+
+                  v_ponte_id := v_nuova ->> v_g.fk_col;
+                  IF v_ponte_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Su UPDATE conta solo il cambio di ponte: le righe esistenti
+                  -- avanzano (stato, date) anche sul padre ritirato.
+                  IF TG_OP = 'UPDATE'
+                     AND (to_jsonb(OLD) ->> v_g.fk_col) IS NOT DISTINCT FROM v_ponte_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT * INTO v_p
+                    FROM dbops.fn_trigger_padre_stato_via_ponte(TG_RELID, TG_NAME, v_ponte_id);
+
+                  IF NOT v_p.configurato THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'trigger',      TG_NAME,
+                              'table',        TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'parent_table', v_g.padre_schema || '.' || v_g.padre_tabella,
+                              'tg_argv',      to_jsonb(TG_ARGV)
+                          ),
+                          NULL::uuid,
+                          format('%s su %s.%s: %s', TG_NAME, TG_TABLE_SCHEMA, TG_TABLE_NAME, v_p.dettaglio)
+                      );
+                  END IF;
+
+                  -- ponte assente, o senza padre: lo dicono la FK e il suo messaggio
+                  IF NOT v_p.trovato OR v_p.padre_ref IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_obsoleto_dal := (v_p.valore #>> '{}')::date;
+
+                  IF script.fn_e_obsoleto(v_obsoleto_dal) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_CATALOGO_OBSOLETO_NUOVA_ISTANZA',
+                          jsonb_build_object(
+                              'parent_table',  v_g.padre_schema || '.' || v_g.padre_tabella,
+                              'ref_col',       v_g.ref_col,
+                              'ref_val',       v_p.padre_ref,
+                              'obsoleto_dal',  v_obsoleto_dal,
+                              'ponte_tabella', v_g.ponte_schema || '.' || v_g.ponte_tabella,
+                              'ponte_id',      v_ponte_id,
+                              'campo',         v_g.fk_col
+                          ) || jsonb_strip_nulls(jsonb_build_object(
+                              'bersaglio', script.fn_bersaglio_di_riga(v_g.padre_schema, v_g.padre_tabella,
+                                                                       v_g.ref_col, v_p.padre_ref))),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte() IS
+                'Guard del ritiro a due passi (OBSOLETO, sulla figlia): una riga nuova, o una riga che cambia la colonna del ponte, non nasce se il padre che il ponte nomina e'' ritirato alla data operativa (script.fn_e_obsoleto) -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, col bersaglio sul padre; contesto parent_table, ref_col, ref_val, obsoleto_dal, ponte_tabella, ponte_id, campo. Le righe che esistono avanzano: conta solo la nascita e il cambio del ponte. Ponte assente o senza padre: passa. Argomenti dal CREATE TRIGGER, nella grammatica di dbops.fn_trigger_ponte_argomenti (fk_col, ponte_schema, ponte_tabella, ponte_chiave, ponte_fk_col, padre_schema, padre_tabella, ref_col, stato_col); montaggio sbagliato -> E_TRIGGER_ARGOMENTI_INVALIDI. Il padre lo legge dbops.fn_trigger_padre_stato_via_ponte, fuori dalla row security. Montato su pagamenti.sepa_mandati e pagamenti.enti_incasso (il conto dietro il legame del ruolo) e su anagrafiche.clienti (l''azienda dietro il billing account). Si monta AFTER INSERT OR UPDATE OF <fk_col>.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.trgfn_child_requires_non_obsolete_via_ponte();

@@ -1,0 +1,105 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RADICI DI anagrafiche NON NASCONO SU UN'AZIENDA RITIRATA
+#   Brief: brief-db-revisione-anagrafiche §27.4 D-T12-1, -2 (Tid, 2026-11-29), §27.6 D4.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Dalla data di ritiro non nasce niente di nuovo (D-T12-1): un billing account
+#   che si collega all'azienda (un cliente nuovo, o il cambio d'azienda di un BA
+#   verso di lei), un'utility attivata, una categoria-listino. Il collegamento
+#   prende anche il gestore globale: spostarlo su un'azienda ritirata e' un
+#   UPDATE della sua colonna (D-T12-4 (1)).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · il guard generico del ritiro (dbops.trgfn_child_requires_non_obsolete_parent,
+#     guida «uso di obsoleto», passo 3), una riga CREATE TRIGGER per relazione:
+#     padre anagrafiche.emittenti_fiscali, colonna obsoleto_dal;
+#   · AFTER INSERT OR UPDATE OF <colonna dell'azienda>: la riga che esiste
+#     avanza (stato, date, righe) anche dopo il ritiro; conta la nascita e il
+#     cambio d'azienda. Il guard confronta OLD e NEW, e nessun trigger BEFORE di
+#     queste tabelle scrive la colonna dell'azienda dopo il default di nascita
+#     (che gira BEFORE: il guard AFTER vede il valore risolto);
+#   · il padre lo legge dbops.fn_trigger_padre_stato, fuori dalla row security;
+#   · rifiuto: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA, col bersaglio sull'azienda.
+#   · i tre montaggi nominano l'azienda col suo ruolo (emittente_soggetto_ruolo_id ->
+#     emittenti_fiscali.soggetto_ruolo_id): il guard legge la colonna referenziata
+#     dal montaggio, quinto argomento.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-23-create-trigger-radici-emittente-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261128-23-create-trigger-radici-emittente-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del ritiro dell'azienda montato su anagrafiche: emittenti_fiscali_billing_account, emittenti_fiscali_utilities, categorie_clienti_listini. brief-db-revisione-anagrafiche §27.6 D4.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+            columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali(soggetto_ruolo_id)
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd
+                ON anagrafiche.emittenti_fiscali_billing_account;
+              CREATE TRIGGER trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id
+                ON anagrafiche.emittenti_fiscali_billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id'
+                );
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd
+                ON anagrafiche.emittenti_fiscali_billing_account
+                IS 'Guard OBSOLETO: un billing account non si collega a un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), ne'' vi si sposta, e il gestore globale non si sposta su di lei: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Il collegamento che esiste resta.';
+
+              -- anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali(soggetto_ruolo_id)
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd
+                ON anagrafiche.emittenti_fiscali_utilities;
+              CREATE TRIGGER trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id
+                ON anagrafiche.emittenti_fiscali_utilities
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id'
+                );
+              COMMENT ON TRIGGER trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd
+                ON anagrafiche.emittenti_fiscali_utilities
+                IS 'Guard OBSOLETO: un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal) non attiva un''utility nuova, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Le utility che gestisce restano, coi loro parametri.';
+
+              -- anagrafiche.categorie_clienti_listini.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali(soggetto_ruolo_id)
+              DROP TRIGGER IF EXISTS trg_categorie_clienti_listini_a10_ef_non_ritirato_ins_upd
+                ON anagrafiche.categorie_clienti_listini;
+              CREATE TRIGGER trg_categorie_clienti_listini_a10_ef_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id
+                ON anagrafiche.categorie_clienti_listini
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id'
+                );
+              COMMENT ON TRIGGER trg_categorie_clienti_listini_a10_ef_non_ritirato_ins_upd
+                ON anagrafiche.categorie_clienti_listini
+                IS 'Guard OBSOLETO: una categoria-listino nuova non nasce per un''azienda ritirata alla data operativa (anagrafiche.emittenti_fiscali.obsoleto_dal), E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Quelle che esistono restano e si chiudono.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd ON anagrafiche.emittenti_fiscali_billing_account;
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_utilities_a10_ef_non_ritirato_ins_upd ON anagrafiche.emittenti_fiscali_utilities;
+              DROP TRIGGER IF EXISTS trg_categorie_clienti_listini_a10_ef_non_ritirato_ins_upd ON anagrafiche.categorie_clienti_listini;

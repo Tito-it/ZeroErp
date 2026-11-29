@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA CHE HA LAVORATO SI RITIRA — anagrafiche.emittenti_fiscali.obsoleto_dal
+#   Brief: brief-db-revisione-anagrafiche §27 (T12), D-T12-1 … -5 (Tid, 2026-11-29), §27.6 B1.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Un'azienda nominata da un billing account, un documento, un'utility non
+#   si spegne: attivo = «esiste», e il BLOCK dell'automazione ATTIVO lo
+#   rifiuta (D-BV-0 A, 2026-11-28). Mancava l'altro asse, «si usa per il
+#   nuovo»: la ricetta di obsoleto_dal (guida «uso di obsoleto»), la stessa
+#   del conto bancario (brief-db-ritiro-conto-bancario, 2026-11-29).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · NULL = si usa; data raggiunta (alla data operativa) = ritirata; data
+#     futura = ritiro programmato. Il confronto lo fa SOLO script.fn_e_obsoleto;
+#   · ritirata = non nasce niente di nuovo alle radici (D-T12-1): collegamento
+#     di un BA, utility, cliente su un BA esistente, preventivo, offerta,
+#     contratto, ordine, listino, categoria-listino, magazzino, bolla senza
+#     sorgente (20261128-22 … -25). Le conseguenze di cio' che esiste passano
+#     (D-T12-2): bolle e resi derivati, fatture, note di credito, incassi;
+#   · l'azienda col gestore globale non riceve una data (D-T12-4, 20261128-26);
+#   · con la colonna sul padre il BLOCK risponde da solo E_ATTIVO_BLOCK_SI_RITIRA,
+#     col campo sulla data: niente da scrivere. attivo resta per l'azienda vuota
+#     creata per errore (D-T12-3);
+#   · lo storico e' uno snapshot JSONB: la colonna ci entra da sola;
+#   · niente backfill: nessuna azienda nasce ritirata. %TYPE non vale nel DDL.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261128-11-alter-emittenti-fiscali-add-obsoleto-dal-mctit.yaml
+
+  - changeSet:
+      id: 20261128-11-alter-emittenti-fiscali-add-obsoleto-dal
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali.obsoleto_dal (date NULL): data dalla quale l'azienda non si usa piu' per
+        il nuovo (NULL = si usa; data futura = ritiro programmato). Asse separato da attivo.
+        brief-db-revisione-anagrafiche §27.6 B1.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+        - not:
+            - columnExists:
+                schemaName: anagrafiche
+                tableName: emittenti_fiscali
+                columnName: obsoleto_dal
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali
+                ADD COLUMN obsoleto_dal date NULL;
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.obsoleto_dal IS
+                'Data dalla quale l''azienda non si usa piu'' per il nuovo: NULL = si usa; data raggiunta (alla data operativa) = ritirata; data futura = ritiro programmato. Il predicato e'' script.fn_e_obsoleto. Ritirata: non nasce niente di nuovo alle radici (il collegamento di un billing account, un''utility, un cliente su un billing account esistente, preventivo, offerta, contratto, ordine, listino, categoria-listino, magazzino, bolla senza sorgente: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA); le conseguenze di cio'' che esiste passano (bolle e resi derivati, fatture, note di credito, incassi). L''azienda col gestore globale non si ritira (E_EMITTENTE_RITIRO_GESTORE_GLOBALE). Un''azienda nominata non si spegne: si ritira (E_ATTIVO_BLOCK_SI_RITIRA). Togliere la data la riporta in uso. NON tocca attivo, che resta per l''azienda vuota creata per errore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali DROP COLUMN obsoleto_dal;

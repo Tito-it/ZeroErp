@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,6 +19,10 @@
 > * [anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_guard_codice_forma) — la forma della sigla
 > * [anagrafiche.trgfn_emittenti_fiscali_regime_conferma](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_regime_conferma) — chi dichiara il regime, e quando
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — i trigger che vietano lo spegnimento
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — niente di nuovo nasce su un'azienda ritirata
+> * [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) — nemmeno un cliente su un billing account che c'è già
+> * [anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_guard_ritiro_gestore) — il gestore globale non sta su un'azienda col ritiro
+> * [vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato](/dbzero/vendite/funzioni/trgfn_contratti_guard_rinnovo_emittente_ritirato) — il contratto di un'azienda ritirata non si rinnova
 >
 > Guide:
 >
@@ -50,11 +54,11 @@ stesso valore è ammesso. Il ruolo, a sua volta, non cambia soggetto (`E_SOGGETT
 soggetto sbagliato si ritira e se ne crea un altro.
 
 Molte tabelle di vendita e di pagamento nominano l'azienda col ruolo (`emittente_soggetto_ruolo_id`, con la FK
-su `soggetti_ruoli`), le altre con `id` di questa tabella (`emittente_fiscale_id`). Le due chiavi dicono la
-stessa azienda.
+su `emittenti_fiscali(soggetto_ruolo_id)`), le altre con `id` di questa tabella (`emittente_fiscale_id`). Le due
+chiavi dicono la stessa azienda.
 
 Un emittente non si cancella: lo ferma `script.trgfn_delete_block_by_guc` con `E_DELETE_NOT_ALLOWED`, salvo in
-manutenzione con la GUC `zeroerp.maintenance_ruoli_delete`. Si spegne.
+manutenzione con la GUC `zeroerp.maintenance_ruoli_delete`. Si spegne se è vuota, si ritira se ha lavorato.
 
 ---
 
@@ -108,41 +112,67 @@ I dati societari e fiscali del soggetto (partita IVA, sede, forma giuridica) res
 
 ---
 
-### ⛔ Un emittente in uso non si spegne
+### ⛔ Un emittente in uso non si spegne: si ritira
 
 Spegnere un emittente è respinto finché una tabella figlia ha righe collegate. Ogni tabella con una FK verso
 questa ha il suo trigger `BEFORE UPDATE OF attivo`, generato dall'automazione ATTIVO e scritto da
-`dbops.trgfn_prevent_deactivate_if_children`; il codice dice il rimedio:
+`dbops.trgfn_prevent_deactivate_if_children`. Poiché la tabella ha `obsoleto_dal`, il codice è sempre
+`E_ATTIVO_BLOCK_SI_RITIRA`: «si ritira con una data di ritiro», col campo sulla data. `attivo = false` resta per
+l'azienda vuota, creata per errore.
 
-* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` quando la figlia ha la colonna `attivo`: le righe collegate vanno spente;
-* `E_ATTIVO_BLOCK_CHILDREN_EXIST` quando non ce l'ha: le righe vanno tolte.
-
-Le figlie sono i collegamenti dei billing account e i parametri per utility; i documenti che nominano l'azienda
-per `id` (contratti, offerte, preventivi, ordini, DDT, resi); il magazzino (magazzini, lotti, asset); i titoli
-IVA; i modelli di stampa e i loro asset; le pratiche e le definizioni dei workflow; i parametri di
-configurazione per azienda, le aziende assegnate agli utenti e l'azienda attiva di ciascuno; il registro e la
-coda delle email. Il messaggio non nomina tabelle: la figlia che blocca sta nel contesto del registro errori.
+Le figlie sono i collegamenti dei billing account e le righe delle utility gestite; i documenti che nominano
+l'azienda per `id` (contratti, offerte, preventivi, ordini, DDT, resi) e quelli che la nominano col ruolo
+(fatture, commesse, registri di numerazione, listini, lotti di fatturazione, arrotondamenti, fondi fattura,
+contabili, sistemazioni, categorie–listino: dal 2026-11-29 la loro FK punta a `emittenti_fiscali(soggetto_ruolo_id)`);
+il magazzino (magazzini, lotti, asset); i titoli IVA; i modelli di stampa e i loro asset; le pratiche e le
+definizioni dei workflow; i parametri di configurazione per azienda, le aziende assegnate agli utenti e l'azienda
+attiva di ciascuno; il registro e la coda delle email. Il messaggio non nomina tabelle: la figlia che blocca sta
+nel contesto del registro errori.
 
 ⚠️ La regola vive in trigger generati dalle FK: se una FK sparisse o cambiasse bersaglio, l'automazione
 toglierebbe il suo trigger e il divieto se ne andrebbe senza rumore. Per i collegamenti dei billing account lo
-presidia il test 7 di `db/pgtap/vendite/test-registri-per-emittente-v1.sql`, che verifica che il trigger ci sia.
+presidia il test 7 di `db/pgtap/vendite/test-registri-per-emittente-v1.sql`; per le undici FK che nominano il
+ruolo, i test 3 e 4 di `db/pgtap/anagrafiche/test-emittente-ritirato-v1.sql`.
 
 Alcune figlie sono escluse di proposito, e il motivo sta in `dbops.automazione_attivo_eccezioni`: i preset di
-lista e di dashboard (il preset di un'azienda spenta non si applica) e le stampe generate (sono storia, non figli
-vivi).
+lista e di dashboard (il preset di un'azienda spenta non si applica), le stampe generate e il registro degli
+eventi (sono storia, non figli vivi).
 
 Il verso opposto: una riga che nasce o passa a un emittente spento è respinta al COMMIT dai trigger
 `dbops.trgfn_child_requires_active_parent` delle figlie (`E_ATTIVO_PADRE_NON_ATTIVO`).
 
 ---
 
+### `obsoleto_dal`: l'azienda che smette
+
+`obsoleto_dal` è la data dalla quale l'azienda **non si usa per il nuovo**. NULL: si usa; una data raggiunta
+(alla data operativa, `script.fn_e_obsoleto`): ritirata; una data futura: ritiro programmato. Togliere la data la
+rimette in uso. Non tocca `attivo`.
+
+* **Le radici si fermano** con `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, col bersaglio sull'azienda: il guard generico
+  `dbops.trgfn_child_requires_non_obsolete_parent` sul collegamento del billing account (anche il cambio d'azienda
+  verso di lei), sulle utility, sulle categorie–listino, su preventivi, offerte, contratti, ordini, listini,
+  magazzini, e sulle bolle senza sorgente (`sorgente_tipo_id` è l'esenzione: la bolla derivata nasce). Il cliente
+  nuovo su un billing account che c'è già lo ferma il guard a due passi
+  `dbops.trgfn_child_requires_non_obsolete_via_ponte` (cliente → collegamento → azienda).
+* **Le conseguenze passano**: resi, fatture, note di credito, contabili, distinte, registri, commesse dei contratti
+  in corso, movimenti di magazzino. Le righe che esistono avanzano: i guard scattano alla nascita e al cambio
+  d'azienda, non sugli avanzamenti.
+* **Il contratto non si rinnova**: `vendite.trgfn_contratti_guard_rinnovo_emittente_ritirato` rifiuta di allungare
+  o togliere la scadenza di un contratto dell'azienda ritirata (`E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`).
+* **Il gestore globale e la data non stanno sulla stessa azienda**, nemmeno con una data futura:
+  `anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore`, montata qui (`BEFORE INSERT OR UPDATE OF
+  obsoleto_dal`) e sul collegamento (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`).
+
+---
+
 ### ⚠️ Che cosa oggi non copre
 
-* **I documenti che nominano l'azienda col ruolo non fermano lo spegnimento.** Fatture, commesse, registri di
-  numerazione, listini, lotti di fatturazione, distinte d'incasso e sistemazioni hanno la FK su
-  `soggetti_ruoli`, non su questa tabella, e l'automazione ATTIVO non li vede: un emittente con fatture o
-  commesse aperte si spegne, uno con un ordine no. Lo stesso per `dbops.coda_lavori`, che punta all'`id` ma sta
-  fuori dal perimetro dell'automazione.
+* **Le undici FK che nominano il ruolo** hanno il BLOCK e il REQUIRE solo dopo la passata dell'automazione ATTIVO
+  (la convergenza del rilascio, o la corsa notturna). Fino ad allora lo spegnimento lo fermano le righe di mezzo:
+  il collegamento del billing account, che non si toglie, e la riga dell'utility gestita.
+* **`dbops.coda_lavori`** punta all'`id` ma sta fuori dal perimetro dell'automazione: un lavoro non ferma lo
+  spegnimento.
 * **I commenti del catalogo sono stantii**: quello della tabella parla di «preferenze di numerazione, IBAN
   predefinito», colonne che la tabella non ha.
 
@@ -155,6 +185,8 @@ Il verso opposto: una riga che nasce o passa a un emittente spento è respinta a
   respinto con un collegamento.
 * `db/pgtap/anagrafiche/test-valuta-fk-billing-account-emittente-v1.sql` — la valuta che non esiste è rifiutata.
 * `db/pgtap/anagrafiche/test-emittenti-fiscali-codice-forma.sql` — la forma della sigla.
+* `db/pgtap/anagrafiche/test-emittente-ritirato-v1.sql` — il ritiro: le FK verso questa tabella, le radici che si
+  fermano, le conseguenze che passano, il contratto, la data futura, la riapertura, il gestore globale.
 * `db/pgtap/anagrafiche/test-emittente-soggetto-immutabile-v1.sql` — il ruolo dell'emittente non cambia.
 * `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — i registri per emittente e il trigger generato sui
   collegamenti dei billing account (test 6 e 7).
@@ -173,6 +205,9 @@ Il verso opposto: una riga che nasce o passa a un emittente spento è respinta a
   giorno dopo la conferma la scrive il database. Dal 2026-11-21 un regime spento non si assegna a un emittente
   acceso.
 * 2026-11-26 — `valuta_id` prende la FK verso `config.valute`.
+* 2026-11-29 — `obsoleto_dal`, il ritiro dell'azienda; le undici FK che nominano l'azienda col ruolo passano da
+  `soggetti_ruoli` a questa tabella (stessi nomi). Lo spegnimento di un'azienda in uso risponde
+  `E_ATTIVO_BLOCK_SI_RITIRA`.
 
 ---
 

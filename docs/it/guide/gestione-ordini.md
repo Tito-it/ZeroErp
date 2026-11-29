@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -573,6 +573,11 @@ essere **coerente** con quel cliente: a questo pensa il trigger
 `script.trgfn_doc_guard_emittente_ba`, che rifiuta combinazioni incoerenti. In pratica
 l'operatore raramente deve preoccuparsene, ma se l'utente non ha un emittente
 assegnato la creazione viene bloccata con un errore parlante.
+
+Su un'azienda **ritirata** (una data di ritiro raggiunta, guida
+[Gli Emittenti Fiscali](/guide/emittenti-fiscali)) un ordine nuovo non nasce
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), nemmeno da un preventivo o da un'offerta accettati prima
+della data. L'ordine che c'è va avanti: si conferma, si evade, le sue bolle nascono.
 
 ---
 

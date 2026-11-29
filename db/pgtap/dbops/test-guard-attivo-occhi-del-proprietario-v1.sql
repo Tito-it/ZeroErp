@@ -27,6 +27,11 @@
 --   8) un block montato dall'applicazione su una TEMP sua: la lettura rifiuta
 --   9) PRESIDIO: ogni trigger ATTIVO sta su tabelle del proprietario delle
 --      due letture, senza FORCE, da tutti e due i lati
+--  10) il guard del ritiro a due passi montato dall'applicazione su una TEMP
+--      sua: la lettura via ponte rifiuta (2026-11-29)
+--  11) ... e il trigger, scattando, non legge niente
+--  12) PRESIDIO: ogni guard a due passi ha figlia, ponte e padre del
+--      proprietario della lettura via ponte, senza FORCE
 --
 -- ⚠️ Runner: APPLICATIVO, ed e' il punto. Da owner la row security non c'e':
 --   il test 2 e' rosso per costruzione (l'owner vede il listino), i test 3-5
@@ -64,7 +69,7 @@ BEGIN
         (SELECT auth_user_id FROM _mondi WHERE lato = 'MIA'));
 END $ctx$;
 
-SELECT plan(9);
+SELECT plan(12);
 
 -- Il codice di dominio di un rifiuto: fn_log_and_raise_error lo scrive in CONSTRAINT.
 CREATE FUNCTION pg_temp.codice_di(p_sql text) RETURNS text
@@ -268,6 +273,64 @@ SELECT is_empty(
          AND (c.relforcerowsecurity
               OR EXISTS (SELECT 1 FROM lettori r WHERE r.proowner <> c.relowner))$$,
     '9) presidio: ogni trigger ATTIVO sta su tabelle del proprietario delle due letture, senza FORCE, da tutti e due i lati'
+);
+
+-- ============================================================
+-- 10-12) Il guard del ritiro a due passi (2026-11-29,
+--   brief-db-revisione-anagrafiche §27.6 D1): la stessa regola, con il ponte
+-- ============================================================
+CREATE TEMP TABLE t_finta_ponte (id bigint PRIMARY KEY, x_id bigint);
+
+DO $finto_ponte$
+DECLARE
+    v_s pg_catalog.pg_namespace.nspname%TYPE :=
+        (SELECT n.nspname FROM pg_catalog.pg_namespace n WHERE n.oid = pg_my_temp_schema());
+BEGIN
+    EXECUTE format($t$CREATE TRIGGER trg_finto_via_ponte AFTER INSERT ON %1$I.t_finta_ponte FOR EACH ROW
+        EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte(
+          'x_id', 'anagrafiche', 'emittenti_fiscali_billing_account', 'billing_account_id',
+          'emittente_soggetto_ruolo_id', 'anagrafiche', 'emittenti_fiscali', 'soggetto_ruolo_id', 'obsoleto_dal')$t$, v_s);
+END
+$finto_ponte$;
+
+SELECT is(
+    pg_temp.codice_di($$SELECT * FROM dbops.fn_trigger_padre_stato_via_ponte('t_finta_ponte'::regclass, 'trg_finto_via_ponte', '1')$$),
+    'E_DBOPS_CHIAMATA_NON_VALIDA',
+    '10) il guard a due passi montato dall''applicazione su una TEMP sua: la lettura via ponte rifiuta'
+);
+
+SELECT is(
+    pg_temp.codice_di($$INSERT INTO t_finta_ponte (id, x_id) VALUES (1, 1)$$),
+    'E_DBOPS_CHIAMATA_NON_VALIDA',
+    '11) ... e il trigger, scattando, non legge niente'
+);
+
+SELECT is_empty(
+    $$WITH lettore AS (
+          SELECT p.proowner
+            FROM pg_catalog.pg_proc p
+            JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'dbops' AND p.proname = 'fn_trigger_padre_stato_via_ponte'
+      ),
+      lati AS (
+          SELECT t.tgname, x.rel
+            FROM pg_catalog.pg_trigger t
+            CROSS JOIN LATERAL dbops.fn_trigger_ponte_argomenti(dbops.fn_trigger_argomenti(t.tgargs)) g
+            CROSS JOIN LATERAL (VALUES (t.tgrelid::regclass),
+                                       (to_regclass(format('%I.%I', g.ponte_schema, g.ponte_tabella))),
+                                       (to_regclass(format('%I.%I', g.padre_schema, g.padre_tabella)))) AS x(rel)
+           WHERE t.tgfoid = 'dbops.trgfn_child_requires_non_obsolete_via_ponte'::regproc
+             AND NOT t.tgisinternal
+             AND g.valido
+      )
+      SELECT format('%s su %s: proprietario %s, FORCE %s', l.tgname, c.oid::regclass,
+                    pg_catalog.pg_get_userbyid(c.relowner), c.relforcerowsecurity)
+        FROM lati l
+        JOIN pg_catalog.pg_class c ON c.oid = l.rel
+       WHERE c.relpersistence <> 't'
+         AND (c.relforcerowsecurity
+              OR EXISTS (SELECT 1 FROM lettore r WHERE r.proowner <> c.relowner))$$,
+    '12) presidio: ogni guard a due passi ha figlia, ponte e padre del proprietario della lettura via ponte, senza FORCE'
 );
 
 SELECT * FROM finish();
