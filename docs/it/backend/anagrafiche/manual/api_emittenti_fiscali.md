@@ -140,6 +140,8 @@ curl -X GET "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/?searc
         "soggetto_ruolo_id": 50,
         "codice": "EF-001",
         "attivo": true,
+        "obsoleto_dal": null,
+        "ritirato": false,
         "regime_fiscale_rf": "RF01",
         "bollo_auto": true,
         "bollo_soglia": 77.47,
@@ -159,6 +161,13 @@ curl -X GET "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/?searc
   "meta": {"request_id": "..."}
 }
 ```
+
+`obsoleto_dal` (dal 2026-11-29, giro T12 di brief-db-revisione-anagrafiche) e' la
+data di ritiro scritta, `YYYY-MM-DD` o `null`; `ritirato` dice se OGGI l'azienda e'
+ritirata, calcolato dal DB alla data operativa (`script.fn_e_obsoleto`). Li porta
+anche il dettaglio, e li porta il lookup `GET /api/v1/amm-software/lookup/emittenti-fiscali/`,
+che elenca **anche** le ritirate (serve a dare il nome all'azienda di lavoro e ai
+campi fermi): chi sceglie un'azienda per qualcosa di nuovo toglie quelle `ritirato`.
 
 ---
 
@@ -287,7 +296,7 @@ curl -X POST "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/" \
 
 ### 4.1 Campi editabili
 
-`attivo`, `regime_fiscale_rf`, `bollo_auto`, `bollo_soglia`,
+`attivo`, `obsoleto_dal`, `regime_fiscale_rf`, `bollo_auto`, `bollo_soglia`,
 `rounding_policy`, `valuta_id`. Qualsiasi altra chiave (anche `codice`,
 `descrizione`, `soggetto_id`) → `400 E_ANAG_VALIDAZIONE`; un corpo senza campi →
 `400 E_ANAG_VALIDAZIONE`.
@@ -312,9 +321,21 @@ curl -X POST "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/" \
   catalogo → `E_ANAG_VALIDAZIONE` 400 sul campo.
 - `rounding_policy` accetta solo i valori enum `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`
   (allineato ai metodi della matrice utility).
-- **Disattivazione (`attivo = false`)**: rifiutata dal trigger DB se l'emittente ha
-  record collegati in `emittenti_fiscali_billing_account`,
-  `emittenti_fiscali_utilities`, `parameter_overrides` o `user_emittenti_fiscali`.
+- **Disattivazione (`attivo = false`)**: vale solo per l'azienda vuota (creata per
+  errore). Un'azienda nominata da qualcosa (collegamenti, utility, documenti,
+  parametri, operatori…) non si spegne: il BLOCK del DB risponde
+  `E_ATTIVO_BLOCK_SI_RITIRA` (409, `error.fields` = `obsoleto_dal`) perche' la
+  tabella ha il ritiro.
+- **Ritiro (`obsoleto_dal`, dal 2026-11-29)**: una data ISO, oggi o futura (ritiro
+  programmato); `null` lo toglie (la riapertura). Dalla data non nasce niente di
+  nuovo (collegamento di un BA, cliente, utility, categoria–listino, preventivo,
+  offerta, contratto, ordine, listino, magazzino, bolla senza origine:
+  `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), e il contratto in corso non allunga la
+  scadenza (`E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`); cio' che e' nato prima
+  arriva in fondo (bolle e resi degli ordini, fatture, note di credito, incassi).
+  L'azienda del **gestore globale** non riceve una data di ritiro, nemmeno futura:
+  prima si sposta il gestore (`E_EMITTENTE_RITIRO_GESTORE_GLOBALE`). Guida:
+  [emittenti-fiscali](../../../guide/emittenti-fiscali.md).
 
 ### 4.3 Esempio cURL
 
@@ -337,6 +358,8 @@ curl -X PATCH "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/1/" 
 | --- | --- | --- |
 | `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori elenco (compreso `codice`), corpo vuoto, regime vuoto/`null`/fuori catalogo |
 | `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | `regime_fiscale_rf` di un regime del catalogo **spento** (`attivo = false`): un regime spento non si assegna (D-6 di brief-db-fornitore-doppioni-del-soggetto, require del DB). `error.fields` = `regime_fiscale_rf` |
+| `E_ATTIVO_BLOCK_SI_RITIRA` | 409 | `attivo = false` su un'azienda in uso: si ritira. `error.fields` = `obsoleto_dal` |
+| `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` | 409 | Data di ritiro sull'azienda del gestore globale. `error.fields` = `obsoleto_dal` |
 | `E_ANAG_NOT_FOUND` | 404 | Emittente non trovato |
 
 ---
@@ -478,6 +501,7 @@ curl -X POST "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/1/bil
 | `E_ANAG_NOT_FOUND` | 404 | Emittente padre non trovato |
 | `E_ANAG_VALIDAZIONE` | 400 | Il corpo porta una chiave (per esempio `billing_account_id`): un cliente nasce gia' collegato alla sua azienda. `context.unknown_keys` la nomina |
 | `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | L'emittente è spento: la predefinita va su un'azienda attiva (trigger del genitore attivo, dal DB) |
+| `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` | 409 | L'emittente ha una data di ritiro (anche futura): il gestore globale non ci si sposta. `error.fields` = `emittente_soggetto_ruolo_id`. Il summary (§5.4) lo dice prima, `emittente_con_data_ritiro` |
 | `E_EMITTENTE_DEFAULT_MISSING` | 500 | Non c'è la riga della predefinita: stato che il modello esclude (vedi sopra), detto e non riparato |
 
 ### 5.4 Summary mapping BA
@@ -505,7 +529,8 @@ curl -X GET "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/1/bill
 {
   "data": {
     "has_default": true,
-    "count_specifici": 7
+    "count_specifici": 7,
+    "emittente_con_data_ritiro": false
   }
 }
 ```
@@ -514,6 +539,7 @@ curl -X GET "https://api.example.com/api/v1/anagrafiche/emittenti-fiscali/1/bill
 | --- | --- | --- |
 | `has_default` | bool | True se esiste il mapping default globale per l'emittente |
 | `count_specifici` | int | Numero mapping specifici (con `billing_account_id` valorizzato) |
+| `emittente_con_data_ritiro` | bool | L'emittente ha una data di ritiro, anche futura: «Rendi predefinita» si spegne (giro T12, D-T12-4) |
 
 ---
 
@@ -531,13 +557,14 @@ SUPER_ADMIN (`AdminAPIView`).
 
 - UNIQUE `(emittente_soggetto_ruolo_id, utility_id)`: una sola riga per coppia; le
   due colonne sono ferme (`E_CODICE_NON_MODIFICABILE`).
-- La riga nasce solo sotto un emittente acceso (`child_requires_active_parent`) e su
+- La riga nasce solo sotto un emittente acceso (`child_requires_active_parent`) e non
+  ritirato (`child_requires_non_obsolete_parent`, `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`,
+  dal 2026-11-29: la capability `can_attivare` e' falsa sull'azienda ritirata) e su
   un'utility che la matrice `config.utilities_tipi_ruolo` ammette per il ruolo `EF`
   (`script.fn_guard_utility_tipo_ruolo`, **fail-closed**: un'utility senza righe
   nella matrice non e' ammessa per nessuno, `E_UTILITY_RUOLO_NON_AMMESSO`).
-- La riga **non ha uno stato suo**: `attivo` e' sempre `true`
-  (`chk_emittenti_fiscali_utilities_attivo`). «Gestita» = riga presente ed emittente
-  acceso.
+- La riga **non ha uno stato suo**: dal 2026-11-29 (D-U-14 a) la colonna `attivo` non
+  esiste piu'. «Gestita» = riga presente ed emittente acceso.
 - La cancellazione toglie l'utility all'azienda, ed e' rifiutata (`23503`) finche' un
   billing account o un documento usa la coppia: le FK composte e differite
   `fk_<tabella>_utility_gestita` di `emittenti_fiscali_billing_account`,

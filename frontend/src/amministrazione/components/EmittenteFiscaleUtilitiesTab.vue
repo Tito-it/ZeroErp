@@ -53,7 +53,10 @@ const props = defineProps({
   emittenteId: { type: Number, required: true },
   // Sotto un emittente spento non nasce niente: niente attivazioni (lo dice
   // anche la capability `can_attivare` del BE, che resta l'autorita').
-  emittenteAttivo: { type: Boolean, default: true }
+  emittenteAttivo: { type: Boolean, default: true },
+  // Dalla data di ritiro l'azienda non prende utility nuove (giro T12,
+  // D-T12-1): lo dice anche `can_attivare`, che resta l'autorita'.
+  emittenteRitirato: { type: Boolean, default: false }
 })
 
 // I quattro parametri d'importo della riga, tutti facoltativi.
@@ -241,6 +244,9 @@ watch(() => props.emittenteId, async (id) => {
 
     <Message v-if="!emittenteAttivo" severity="warn" :closable="false">
       {{ t('amministrazione.emittenti_fiscali.ut_parent_inactive_warn') }}
+    </Message>
+    <Message v-else-if="emittenteRitirato" severity="warn" :closable="false">
+      {{ t('amministrazione.emittenti_fiscali.ut_parent_ritirato_warn') }}
     </Message>
 
     <!-- Matrice limitata dal catalogo (`MatriceCatalogo`): tutte le utility

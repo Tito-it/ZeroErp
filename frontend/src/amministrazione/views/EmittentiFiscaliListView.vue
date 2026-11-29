@@ -206,6 +206,7 @@ function buildRowActions(data) {
       :emittente-codice="utDrawer.state.itemData?.codice || ''"
       :emittente-ragione-sociale="utDrawer.state.itemData?.ragione_sociale_completa || ''"
       :emittente-attivo="utDrawer.state.itemData?.attivo ?? true"
+      :emittente-ritirato="!!utDrawer.state.itemData?.ritirato"
       @close="utDrawer.close"
     />
 

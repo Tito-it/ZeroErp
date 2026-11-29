@@ -302,6 +302,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTO_PREDEFINITO_SOVRAPPOSTO": "C'e' gia' un conto predefinito per lo stesso uso in un periodo che si sovrappone: chiudere il predefinito di prima il giorno prima che cominci il nuovo, oppure togliergli il segno.",
     "E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO": "L'articolo e' gia' presente nel listino del documento: usare OVERRIDE per modificarne il prezzo, non AGGIUNTA.",
     "E_CONTRATTO_ANNULLATO_CON_FATTURE": "Impossibile annullare il contratto: esistono attivita' gia' fatturate. Per chiudere il contratto usa la cessazione (stato CESSATO con data di fine validita').",
+    "E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA": "Il contratto e' di un'azienda ritirata: la scadenza non si allunga.",
     "E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO": "Impossibile attivare il contratto: il listino di riferimento non ha una versione in vigore oggi.",
     "E_CONTRATTO_CAMPI_BLOCCATI_CON_RIGHE": "Modifica del listino bloccata: ci sono righe gia' caricate contro questo contesto pricing. Elimina prima le righe oppure annulla il contratto e creane uno nuovo.",
     "E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE": "Il contratto e' ATTIVO: listino, versione listino, variazione globale ed eccezioni sono congelati. Per modifiche sostanziali creare un nuovo contratto.",
@@ -550,6 +551,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # E_CONTRATTO_EMITTENTE_NON_RISOLTO, che restano qui perche' ritirati, non
     # cancellati. Stessa frase dei ripieghi delle sorelle.
     "E_EMITTENTE_NON_RISOLTO": "Nessun emittente fiscale attivo: selezionalo in alto o indicalo nella richiesta.",
+    "E_EMITTENTE_RITIRO_GESTORE_GLOBALE": "L'azienda e' il gestore globale: il gestore e la data di ritiro non stanno sulla stessa azienda.",
     "E_EMITTENTE_SOGGETTO_IMMUTABILE": "Un emittente fiscale appartiene per sempre al suo soggetto: se e' sul soggetto sbagliato si ritira e si ricrea.",
     "E_EMITTENTE_REGIME_CONFERMA_DERIVATA": "La conferma del regime fiscale la scrive il database. Per confermare il regime si scrive il regime, anche con lo stesso valore.",
     "E_ENTE_INCASSO_CONTO_NON_DI_INCASSO": "Il conto indicato per questo canale di incasso non e' un conto di incasso.",
