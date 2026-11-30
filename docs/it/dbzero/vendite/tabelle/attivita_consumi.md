@@ -19,7 +19,6 @@
 | uom_id | bigint | YES |  |
 | stato_calcolo | text | NO | 'OK'::text |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

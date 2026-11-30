@@ -12,10 +12,15 @@ CREATE FUNCTION fn_crea_revisione_offerta(p_offerta_id bigint, p_user text)
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint, p_user text)
+CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint, p_user text DEFAULT NULL::text)
  RETURNS bigint
  LANGUAGE plpgsql
 AS $function$
+-- rev 2026-11-30 (brief-db-storico-scrivibile-dall-app §5.7.3, passo 9c-1;
+--   20261129-15): p_user prende DEFAULT NULL, e il BE puo' smettere di
+--   passarlo. Il parametro non decide niente: user_insert e user_update
+--   li riscrive il trigger di audit con l'operatore della GUC. Esce dalla
+--   firma quando il BE ha smesso di passarlo (passo 9d).
 -- rev 2026-10-31 (20261031-21, brief-modello-documento-vendita §17), R-1):
 --   l'offerta che non c'e' e' E_OFFERTA_NON_TROVATA (404), non
 --   E_PARAMETRO_INVALIDO; lo stato da cui si revisiona e' l'emissione

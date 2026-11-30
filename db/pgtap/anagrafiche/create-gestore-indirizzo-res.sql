@@ -167,8 +167,7 @@ WITH nuovo_indirizzo_dettaglio AS (
         civico_norm,
         street_geoloc,
         scala,
-        attivo,
-        storicizza
+        attivo
     )
     SELECT
         s.id,                            -- stradario_id
@@ -185,8 +184,7 @@ WITH nuovo_indirizzo_dettaglio AS (
         k.civico_norm_test,
         NULL,                            -- street_geoloc
         NULL,                            -- scala
-        TRUE,                            -- attivo
-        FALSE                            -- storicizza
+        TRUE                             -- attivo
     FROM tmp_stradario s,
          tmp_costanti_indirizzo_gestore k
     RETURNING id
@@ -218,8 +216,7 @@ WITH nuovo_indirizzo AS (
         postal_code,
         geoloc,
         comune_id,
-        codice_postale_id,
-        storicizza
+        codice_postale_id
     )
     SELECT
         g.soggetto_ruolo_id,
@@ -233,8 +230,7 @@ WITH nuovo_indirizzo AS (
         NULL,                    -- postal_code
         NULL,                    -- geoloc (verrà eventualmente sincronizzata dal trigger)
         g.soggetto_comune_id,    -- comune_id (se valorizzato sul soggetto)
-        NULL,                    -- codice_postale_id (non imposto nel test)
-        FALSE                    -- storicizza: non vogliamo snapshot al primo update
+        NULL                     -- codice_postale_id (non imposto nel test)
     FROM tmp_gestore g,
          tmp_tipo_indirizzo_res t,
          tmp_indirizzo_dettaglio_gestore idd

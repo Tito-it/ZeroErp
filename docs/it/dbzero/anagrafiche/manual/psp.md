@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.psp`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,8 +55,8 @@ Il **codice** lo genera il database quando manca, dal catalogo dei formati: `PSP
 in forma normalizzata (`script.trgfn_codice_maiuscolo`) e **non si cambia** (`E_CODICE_NON_MODIFICABILE`). `uid`
 è l'identificativo esterno; `meta` raccoglie dati liberi che il database non legge.
 
-Il PSP **non si cancella** (`E_DELETE_NOT_ALLOWED`): si spegne. Lo storico è continuo: `storicizza` nasce vero e la
-tabella è fra quelle di `config.storico_set_storicizza`, che lo tengono acceso.
+Il PSP **non si cancella** (`E_DELETE_NOT_ALLOWED`): si spegne. Lo storico è continuo: la
+tabella è nel registro `config.storico_set_storicizza`, classe `C`.
 
 ---
 

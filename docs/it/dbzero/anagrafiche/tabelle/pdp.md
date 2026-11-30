@@ -18,7 +18,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
 | user_update | text | NO | CURRENT_USER |
-| storicizza | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | stato_pdp_id | bigint | NO |  |
 | attivo | boolean | NO | true |

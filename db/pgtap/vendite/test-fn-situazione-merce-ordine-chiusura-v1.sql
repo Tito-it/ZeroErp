@@ -259,8 +259,8 @@ SELECT ordine_id, ordine_uid, ordine_riga_id
          (SELECT billing_account_id FROM tmp_refs_sm), p_quantita => 10, p_prezzo => 20,
          p_articolo_id => (SELECT articolo_id FROM tmp_refs_sm), p_fatturazione_trigger => 'CONSEGNATO',
          p_data_ordine => DATE '2026-08-05');
-INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa, storicizza)
-SELECT (SELECT ordine_riga_id FROM tmp_om), d.ddt_riga_id, d.quantita, false
+INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa)
+SELECT (SELECT ordine_riga_id FROM tmp_om), d.ddt_riga_id, d.quantita
   FROM tmp_dm d;
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.ddt', (SELECT ddt_id FROM tmp_dm), 'CONSEGNATO');
 

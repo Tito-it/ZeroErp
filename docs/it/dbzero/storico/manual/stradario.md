@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.stradario`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimeto Tabelle:   
@@ -25,7 +27,7 @@ La tabella **`storico.stradario`** archivia la cronologia delle modifiche alle v
 ### Meccanismo di Popolamento
 
 1. **Trigger di storicizzazione**
-   La storicizzazione passa dal trigger `trg_stradario_z90_storico_upd_dlt`, **BEFORE UPDATE OR DELETE** su `config.stradario`, che esegue la funzione generica `script.trgfn_storico_generic('stradario_id')` quando il flag `storicizza = TRUE`.
+   La storicizzazione passa dal trigger `trg_stradario_z90_storico_upd_dlt`, **BEFORE UPDATE OR DELETE** su `config.stradario`, che esegue la funzione generica `script.trgfn_storico_generic('stradario_id')` a ogni modifica e cancellazione: `config.stradario` è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
    ⚠️ Fino a una revisione precedente esisteva una trigger function dedicata (`config.trgfn_stradario_upd_dlt_storico_stradario`), oggi sostituita dalla generica: il riferimento è rimasto in questa pagina come link morto ed è stato corretto il 2026-08-21.
 2. **Replica dello stato iniziale**
    Al primo update o delete, viene creato automaticamente uno **snapshot iniziale** (tipo_operazione_id = 1) se non esisteva un record storico precedente.
@@ -45,14 +47,11 @@ La tabella **`storico.stradario`** archivia la cronologia delle modifiche alle v
 ### 🔖 Esempio di Trigger DDL
 
 ```sql
-DROP TRIGGER IF EXISTS trg_stradario_upd_dlt_storico_stradario
-  ON config.stradario;
-
-CREATE TRIGGER trg_stradario_upd_dlt_storico_stradario
+-- montato dall'automazione STORICO, non a mano
+CREATE TRIGGER trg_stradario_z90_storico_upd_dlt
   BEFORE UPDATE OR DELETE
   ON config.stradario
   FOR EACH ROW
-  WHEN (NEW.storicizza = TRUE OR OLD.storicizza = TRUE)
   EXECUTE FUNCTION script.trgfn_storico_generic('stradario_id');
 ```
 
@@ -67,6 +66,6 @@ CREATE TRIGGER trg_stradario_upd_dlt_storico_stradario
 
 ---
 
-> **“Con `storico.stradario`, Zero ERP offre un audit trail completo per le vie comunali, con flessibilità JSONB e controllo granulare tramite flag di storicizzazione.”**
+> **“Con `storico.stradario`, Zero ERP offre un audit trail completo per le vie comunali, con flessibilità JSONB.”**
 
 

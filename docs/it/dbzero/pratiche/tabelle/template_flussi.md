@@ -18,7 +18,6 @@
 | direzione | character varying(10) | NO | 'INTERNA'::character varying |
 | attivo | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

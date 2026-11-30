@@ -17,6 +17,9 @@
 #   `80_data/sql/config/iva_assoggettamenti.csv`: nessun UPDATE su questa tabella.
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20250814-04-upsert-iva-assoggettamenti-table.yaml
 
@@ -56,4 +59,3 @@ databaseChangeLog:
                   type: STRING
                   defaultValue: "NOW()"
               - column: { name: user_update, type: STRING }
-              - column: { name: storicizza, type: BOOLEAN }

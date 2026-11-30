@@ -4,7 +4,8 @@
 --
 -- Il ponte legacy utente↔risorsa umana e' stato RITIRATO (12-09-2026): questo
 -- file asserisce che il ritiro tenga — anche dopo `ci_apply`, dove le
--- automazioni lavorano per pattern e una madre con la colonna `storicizza`
+-- automazioni lavorano per pattern e una madre nel registro dello storico
+-- (config.storico_set_storicizza; fino al 2026-11-30 la colonna `storicizza`)
 -- si vedrebbe ricreare la shadow.
 --
 --   Brief: brief-db-rls-storico-scope-congelato §10 (coda del 12-09, decisione
@@ -80,7 +81,7 @@ SELECT hasnt_table(
 );
 
 -- 2) La sua shadow non esiste — e NON e' rinata a ci_apply: le automazioni
---    scoprono le madri per la colonna `storicizza`, e la madre non c'e' piu'.
+--    scoprono le madri dal registro dello storico, e la madre non c'e' piu'.
 SELECT hasnt_table(
     'storico', '_legacy_risorse_umane_auth_user',
     '2) storico._legacy_risorse_umane_auth_user non esiste e non e'' rinata (00_schema/storico/20260912-08)'

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatturazione_lotti`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -38,7 +40,8 @@ coerente di **ricalcoli**, **job** e **processi successivi** (emissione, invio, 
   cruscotti mostrerebbero in rosso. ⚠️ **Non è uno stato** e non sostituisce
   nessuno dei tre sopra; va riportata a vuoto quando il lotto avanza oltre la
   bozza, o il lotto rifarebbe lo stesso passo all'infinito.
-* **Governance**: `meta`, `storicizza`, `tx_id`, audit `data_*`/`user_*`.
+* **Governance**: `meta`, `tx_id`, audit `data_*`/`user_*`.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

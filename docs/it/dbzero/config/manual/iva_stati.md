@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.iva_stati`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:    
@@ -32,7 +34,7 @@ La tabella **`config.iva_stati`** permette di definire **override locali** di al
   riferimento, quindi finché la chiave era doppia questa tabella non poteva avere
   una gemella in `storico` — e gli override di aliquota sono esattamente il
   genere di dato di cui serve sapere *com'era allora*.
-* **`storicizza`**: da `20260829-42` la tabella partecipa allo storico.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 * **Aliquota e assoggettamento**: entrambe sempre valorizzate; `aliquota_override` rappresenta la percentuale locale, mentre `assoggettamento_override` segue gli stessi codici di default (`NS`, `NI`, `ND`, `ES`, `RC`, `ED`, \`\`).
 * **Assoggettamento**: se `assoggettamento_override` è diverso da vuoto, **`aliquota_override` deve essere 0** o lasciata al default, a indicare che prevale la modalità non imponibile o esente.
 

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.stati_pdp`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento Tabelle:
@@ -126,7 +128,7 @@ Uso tipico:
   Contiene gli **stati commerciali** dei clienti (attivo, sospeso, chiuso, ecc.). La separazione tra questo dominio e `config.stati_pdp` evita ambiguità tra **stato del contratto** e **stato fisico del punto**.
 
 * **`dbops.trgfn_tx_id_managed` / `script.trgfn_storico_generic`**
-  Tramite i campi `tx_id` e `storicizza` la tabella può essere integrata nei meccanismi generici di audit e storicizzazione, in modo coerente con il resto del modello Zero ERP.
+  Il campo `tx_id` integra la tabella nei meccanismi generici di audit; lo storico lo dà il registro `config.storico_set_storicizza`, dove la tabella è in classe `C` (continuo).
 
 ---
 
@@ -146,7 +148,7 @@ Uso tipico:
   Nuovi stati tecnici (se necessari in futuro) possono essere aggiunti in `config.stati_pdp` senza impatti strutturali sulle tabelle operative.
 
 * **Coerenza con gli standard Zero ERP**
-  Audit (`data_insert`, `user_insert`, `data_update`, `user_update`), `tx_id` e `storicizza` allineano la tabella alle best practice già adottate per gli altri cataloghi di dominio.
+  Audit (`data_insert`, `user_insert`, `data_update`, `user_update`) e `tx_id` allineano la tabella alle best practice già adottate per gli altri cataloghi di dominio.
 
 ---
 
@@ -187,7 +189,6 @@ erDiagram
         timestamptz data_update
         text     user_update
         uuid     tx_id
-        boolean  storicizza
     }
 ```
 

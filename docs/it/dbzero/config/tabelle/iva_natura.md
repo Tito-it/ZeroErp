@@ -15,7 +15,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
 | user_update | text | NO | CURRENT_USER |
-| storicizza | boolean | NO | true |
 | is_reverse_charge | boolean | NO |  |
 
 ## 🔒 Vincoli

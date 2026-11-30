@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi_dettaglio`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -100,13 +100,11 @@ non si collega a niente di nuovo, e torna in uso quando il «trova o crea» lo t
 
 ### Lo storico è continuo
 
-`storicizza` nasce `true`, e la tabella è fra quelle che tengono il flag acceso
-(`config.storico_set_storicizza`): ogni modifica lascia in `storico.indirizzi_dettaglio` la versione nuova (la
+La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica lascia in `storico.indirizzi_dettaglio` la versione nuova (la
 prima anche quella di partenza), e ogni cancellazione la sua. Vale per ogni strada: la modifica dal pannello, la
 riattivazione del «trova o crea», la fusione di due vie, la rinormalizzazione di una via. La rinormalizzazione
-riscrive ogni civico della via, e ognuno lascia una versione anche quando il testo normalizzato non cambia. Una
-scrittura che porta il flag a `false` non lascia traccia, e la riga resta senza storico finché qualcuno non lo
-riaccende.
+riscrive ogni civico della via, e ognuno lascia una versione anche quando il testo normalizzato non cambia. Nessuna
+scrittura dell'applicazione lo spegne: una riga non può chiedere di restare senza storico.
 
 ---
 

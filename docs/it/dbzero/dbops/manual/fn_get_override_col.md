@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_get_override_col`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,7 +39,7 @@ ragione ne usa un altro non si rinomina e non si esclude: si registra l'eccezion
 tabella e ruolo. La chiave del registro è (schema, tabella, ruolo), quindi l'eccezione è al più una.
 
 I ruoli sono quelli che i chiamanti chiedono, scritti in maiuscolo: `ATTIVO_COL` (i runner e i due
-trigger di attivazione padre/figlio), `STORICO_FK` e `STORICIZZA_COL`. Il registro porta anche
+trigger di attivazione padre/figlio) e `STORICO_FK`. Il registro porta anche
 ruoli che non passano da qui: `CODICE_COL` e `CODICE_INTERNO_COL` li legge direttamente
 `dbops.fn_get_lookup_codici`. Le colonne di audit (`data_update`, `user_update`) non hanno
 eccezioni: hanno nome fisso per contratto.

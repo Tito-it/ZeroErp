@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# STORICIZZA_COL ESCE DAL VOCABOLARIO DEGLI OVERRIDE DI COLONNA
+#   dbops.automation_overrides_cols (CHECK chk_automation_overrides_cols_col_role
+#   e il suo COMMENT) e il COMMENT di dbops.fn_get_override_col.
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il ruolo STORICIZZA_COL diceva quale colonna fa da flag di storicizzazione
+#   su una tabella che non la chiama «storicizza». Dal blocco 2a (R-1) la classe
+#   dello storico sta nel registro config.storico_set_storicizza, e la colonna
+#   esce dalle madri (20261129-14). L'ultimo lettore del ruolo era il presidio
+#   dbops.vw_marcatori_automazione_senza_esecutore, che dal 20_code/20261129-12
+#   legge il registro. Un ruolo che nessuno legge, nel vocabolario, lascerebbe
+#   scrivere un override che non fa niente: il CHECK lo rifiuta.
+#
+# -- CHI LEGGE IL RUOLO (dbdev, 2026-11-30) ---------------------------------
+#   Corpo delle funzioni e delle viste: fn_get_override_col chiamata con
+#   ATTIVO_COL (automazioni ATTIVO, guard delle figlie) e STORICO_FK (le due
+#   automazioni dello storico, il risolutore dello scope); nessuno con
+#   STORICIZZA_COL dopo il 20261129-12. Righe con quel ruolo: nessuna su dbdev,
+#   nessuna nei seed (80_data, 70_dati_sistema). I pgTAP 15-16 di
+#   dbops/test-marcatori-automazione-senza-esecutore-v1 la scrivevano: ritirati.
+#
+# -- FORMA ------------------------------------------------------------------
+#   In 90_end, dove il vincolo e' nato (20261109-75, §11.14): DROP e ADD del
+#   CHECK con la stessa forma, COMMENT del vincolo e della funzione riscritti
+#   dal vivo senza il ruolo. Nessuna preCondition: se una riga col ruolo ci
+#   fosse, l'ADD si fermerebbe col nome del vincolo, ed e' il comportamento
+#   voluto. Il ritorno rimette vincolo e testi di prima.
+#   Numero: tenuto dal blocco 2a come 20261128-70 (segnaposto vuoto, tolto);
+#   il blocco 2b ha il suo range (Tid, 2026-11-30).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261129-13-alter-automation-overrides-cols-senza-storicizza-col-mctit.yaml
+
+  - changeSet:
+      id: 20261129-13-alter-automation-overrides-cols-senza-storicizza-col
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        STORICIZZA_COL esce dal vocabolario dei ruoli di dbops.automation_overrides_cols (e dal COMMENT di
+        dbops.fn_get_override_col): la colonna storicizza esce dalle madri e nessuno legge piu' il ruolo.
+        Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.automation_overrides_cols
+                  DROP CONSTRAINT chk_automation_overrides_cols_col_role;
+              ALTER TABLE dbops.automation_overrides_cols
+                  ADD CONSTRAINT chk_automation_overrides_cols_col_role
+                      CHECK (col_role IN ('ATTIVO_COL', 'STORICO_FK', 'CODICE_COL', 'CODICE_INTERNO_COL'));
+
+              COMMENT ON CONSTRAINT chk_automation_overrides_cols_col_role ON dbops.automation_overrides_cols
+              IS 'I ruoli di colonna che il framework legge: ATTIVO_COL, STORICO_FK, CODICE_COL, CODICE_INTERNO_COL. Le colonne di audit hanno nome fisso e non si sostituiscono.';
+
+              COMMENT ON FUNCTION dbops.fn_get_override_col(p_schema text, p_table text, p_role text, p_default text)
+              IS 'Il nome della colonna che una tabella usa per un ruolo logico delle automazioni: l''override di dbops.automation_overrides_cols per (p_schema, p_table, p_role), una riga sola per chiave primaria, altrimenti p_default. I ruoli sono quelli del CHECK della tabella: ATTIVO_COL, STORICO_FK, CODICE_COL, CODICE_INTERNO_COL. Non verifica che la colonna esista: per quello dbops.fn_col_exists. La usano i generatori e i trigger delle automazioni (ATTIVO, storico, provisioning dello storico) e il risolutore dello scope dello storico.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.automation_overrides_cols
+                  DROP CONSTRAINT chk_automation_overrides_cols_col_role;
+              ALTER TABLE dbops.automation_overrides_cols
+                  ADD CONSTRAINT chk_automation_overrides_cols_col_role
+                      CHECK (col_role IN ('ATTIVO_COL', 'STORICIZZA_COL', 'STORICO_FK', 'CODICE_COL', 'CODICE_INTERNO_COL'));
+
+              COMMENT ON CONSTRAINT chk_automation_overrides_cols_col_role ON dbops.automation_overrides_cols
+              IS 'I ruoli di colonna che il framework legge: ATTIVO_COL, STORICIZZA_COL, STORICO_FK, CODICE_COL, CODICE_INTERNO_COL. Le colonne di audit hanno nome fisso e non si sostituiscono.';
+
+              COMMENT ON FUNCTION dbops.fn_get_override_col(p_schema text, p_table text, p_role text, p_default text)
+              IS 'Il nome della colonna che una tabella usa per un ruolo logico delle automazioni: l''override di dbops.automation_overrides_cols per (p_schema, p_table, p_role), una riga sola per chiave primaria, altrimenti p_default. I ruoli sono quelli del CHECK della tabella: ATTIVO_COL, STORICIZZA_COL, STORICO_FK, CODICE_COL, CODICE_INTERNO_COL. Non verifica che la colonna esista: per quello dbops.fn_col_exists. La usano i generatori e i trigger delle automazioni (ATTIVO, storico, provisioning dello storico), il risolutore dello scope dello storico e il presidio dbops.vw_marcatori_automazione_senza_esecutore.';

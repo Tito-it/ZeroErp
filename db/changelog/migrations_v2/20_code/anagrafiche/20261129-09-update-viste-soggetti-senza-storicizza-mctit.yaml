@@ -1,0 +1,322 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VISTE DI DETTAGLIO DI SOGGETTI, RISORSE UMANE E DATI SOCIETARI SENZA storicizza
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+#   vw_risorse_umane_dettaglio (risorsa_umana_storicizza, soggetto_storicizza),
+#   vw_soggetti_ruoli_dettaglio (soggetto_storicizza), vw_dati_societari. Nessuna
+#   vista ne dipende, nessuna funzione ne usa il tipo riga.
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29); la classe dello storico sta solo nel registro
+#   config.storico_set_storicizza (blocco 2a). Una vista che la proietta
+#   impedisce il DROP COLUMN; e CREATE OR REPLACE VIEW non toglie una colonna:
+#   si fa DROP e CREATE, con le viste che dipendono da queste, anche quelle che
+#   la colonna non la leggono (una vista con dipendenti non cade).
+#
+# Da dove viene il corpo: pg_get_viewdef su dbdev, 2026-11-30 (dopo il blocco
+#   2a; nessun changeSet sulle viste dopo la rigenerazione della doc), con la
+#   sola riga della colonna tolta. Le opzioni (security_invoker), il COMMENT della
+#   vista e delle colonne e i GRANT dell'applicazione si ripetono come sono sul
+#   vivo (reloptions, pg_description, relacl): il DROP li perde. Nessun trigger
+#   sulle viste. Il BE legge queste viste per colonna o con v.*: il campo
+#   storicizza l'ha gia' tolto dai tipi e dalle SELECT (PR #310).
+# La rollback rifa' DROP e CREATE coi corpi di prima.
+# comment-al-presente: ammesso — i COMMENT delle viste (e delle funzioni) ricreate si
+#   ripetono identici dal vivo: il giro toglie una colonna, non riscrive i testi dei
+#   loro domini. Riscriverli al presente e' un residuo dichiarato nel brief (§5.2.2).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-09-update-viste-soggetti-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-09-update-viste-soggetti-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vw_risorse_umane_dettaglio, vw_soggetti_ruoli_dettaglio e vw_dati_societari si ricreano senza
+        storicizza, che esce dalle madri. Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW anagrafiche.vw_dati_societari;
+
+              DROP VIEW anagrafiche.vw_soggetti_ruoli_dettaglio;
+
+              DROP VIEW anagrafiche.vw_risorse_umane_dettaglio;
+
+              CREATE VIEW anagrafiche.vw_risorse_umane_dettaglio AS
+               SELECT ru.id AS risorsa_umana_id,
+                  ru.soggetto_id AS risorsa_umana_soggetto_id,
+                  ru.soggetto_ruolo_id,
+                  ru.qualifica_id,
+                  ru.unita_organizzativa_id,
+                  ru.valido_dal,
+                  ru.valido_al,
+                  ru.attivo AS risorsa_umana_attivo,
+                  ru.meta AS risorsa_umana_meta,
+                  ru.tx_id AS risorsa_umana_tx_id,
+                  ru.data_insert AS risorsa_umana_data_insert,
+                  ru.user_insert AS risorsa_umana_user_insert,
+                  ru.data_update AS risorsa_umana_data_update,
+                  ru.user_update AS risorsa_umana_user_update,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  s.default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.tx_id AS soggetto_tx_id,
+                  s.attivo AS soggetto_attivo,
+                  q.id AS qualifica_id_anagrafica,
+                  q.codice AS qualifica_codice,
+                  q.codice_interno AS qualifica_codice_interno,
+                  q.descrizione AS qualifica_descrizione,
+                  q.attivo AS qualifica_attivo,
+                  uo.id AS unita_organizzativa_id_anagrafica,
+                  uo.codice AS unita_organizzativa_codice,
+                  uo.codice_interno AS unita_organizzativa_codice_interno,
+                  uo.descrizione AS unita_organizzativa_descrizione,
+                  uo.parent_id AS unita_organizzativa_parent_id,
+                  uo.attivo AS unita_organizzativa_attivo
+                 FROM (((anagrafiche.risorse_umane ru
+                   JOIN anagrafiche.soggetti s ON ((s.id = ru.soggetto_id)))
+                   LEFT JOIN config.qualifiche q ON ((q.id = ru.qualifica_id)))
+                   LEFT JOIN config.unita_organizzative uo ON ((uo.id = ru.unita_organizzativa_id)));
+              GRANT SELECT ON anagrafiche.vw_risorse_umane_dettaglio TO zeroerp_app;
+
+              CREATE VIEW anagrafiche.vw_soggetti_ruoli_dettaglio AS
+               SELECT sr.id AS soggetto_ruolo_id,
+                  sr.soggetto_id AS soggetto_ruolo_soggetto_id,
+                  sr.tipo_ruolo_id AS soggetto_ruolo_tipo_ruolo_id,
+                  tr.codice AS tipo_ruolo_codice,
+                  tr.codice_interno AS tipo_ruolo_codice_interno,
+                  tr.descrizione AS tipo_ruolo_descrizione,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.data_nascita,
+                  s.sesso,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  s.default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.attivo AS soggetto_attivo,
+                  s.tx_id AS soggetto_tx_id,
+                  s.data_insert AS soggetto_data_insert,
+                  s.user_insert AS soggetto_user_insert,
+                  s.data_update AS soggetto_data_update,
+                  s.user_update AS soggetto_user_update,
+                  tc.descrizione AS titolo_cortesia_descrizione,
+                  tc.descrizione_breve AS titolo_cortesia_descrizione_breve,
+                  sr.meta AS soggetto_ruolo_meta,
+                  sr.tx_id AS soggetto_ruolo_tx_id,
+                  sr.data_insert AS soggetto_ruolo_data_insert,
+                  sr.user_insert AS soggetto_ruolo_user_insert,
+                  sr.data_update AS soggetto_ruolo_data_update,
+                  sr.user_update AS soggetto_ruolo_user_update
+                 FROM (((anagrafiche.soggetti_ruoli sr
+                   JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
+                   JOIN config.tipi_ruoli tr ON ((tr.id = sr.tipo_ruolo_id)))
+                   LEFT JOIN config.titoli_cortesia tc ON ((tc.id = s.titolo_cortesia_id)));
+              COMMENT ON VIEW anagrafiche.vw_soggetti_ruoli_dettaglio
+              IS 'Vista generale ruolo+soggetto: espone riferimenti fiscali/anagrafici del soggetto a partire da soggetto_ruolo_id, con decodifica tipo ruolo e titolo cortesia.';
+              GRANT SELECT ON anagrafiche.vw_soggetti_ruoli_dettaglio TO zeroerp_app;
+
+              CREATE VIEW anagrafiche.vw_dati_societari AS
+               SELECT ds.id AS dati_societari_id,
+                  ds.soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.id_fiscale_univoco_cf_piva,
+                  ds.forma_giuridica_id,
+                  fg.codice AS forma_giuridica_codice,
+                  fg.descrizione AS forma_giuridica_descrizione,
+                  ds.id_prov_iscri_rea AS provincia_iscrizione_rea_id,
+                  pr.sigla AS provincia_iscrizione_rea_sigla,
+                  pr.descrizione AS provincia_iscrizione_rea_descrizione,
+                  ds.iscrizione_rea,
+                  ds.capitale_sociale,
+                  ds.socio_unico,
+                  ds.liquidazione,
+                  ds.destinatario_fe,
+                  ds.pec_fatturazione,
+                  ds.codice_sdi,
+                  ds.data_costituzione,
+                  ds.tx_id,
+                  ds.data_insert,
+                  ds.user_insert,
+                  ds.data_update,
+                  ds.user_update
+                 FROM (((anagrafiche.dati_societari ds
+                   JOIN anagrafiche.soggetti s ON ((s.id = ds.soggetto_id)))
+                   LEFT JOIN config.forme_giuridiche fg ON ((fg.id = ds.forma_giuridica_id)))
+                   LEFT JOIN config.province pr ON ((pr.id = ds.id_prov_iscri_rea)));
+              COMMENT ON VIEW anagrafiche.vw_dati_societari
+              IS 'Vista dati societari con decodifiche forma giuridica e provincia, include identificativi tecnici. destinatario_fe e'' il canale FE (P = PEC, C = codice SDI), codice_sdi il codice (rev 20261010-38).';
+              GRANT SELECT ON anagrafiche.vw_dati_societari TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW anagrafiche.vw_dati_societari;
+
+              DROP VIEW anagrafiche.vw_soggetti_ruoli_dettaglio;
+
+              DROP VIEW anagrafiche.vw_risorse_umane_dettaglio;
+
+              CREATE VIEW anagrafiche.vw_risorse_umane_dettaglio AS
+               SELECT ru.id AS risorsa_umana_id,
+                  ru.soggetto_id AS risorsa_umana_soggetto_id,
+                  ru.soggetto_ruolo_id,
+                  ru.qualifica_id,
+                  ru.unita_organizzativa_id,
+                  ru.valido_dal,
+                  ru.valido_al,
+                  ru.attivo AS risorsa_umana_attivo,
+                  ru.meta AS risorsa_umana_meta,
+                  ru.storicizza AS risorsa_umana_storicizza,
+                  ru.tx_id AS risorsa_umana_tx_id,
+                  ru.data_insert AS risorsa_umana_data_insert,
+                  ru.user_insert AS risorsa_umana_user_insert,
+                  ru.data_update AS risorsa_umana_data_update,
+                  ru.user_update AS risorsa_umana_user_update,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  s.default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.tx_id AS soggetto_tx_id,
+                  s.storicizza AS soggetto_storicizza,
+                  s.attivo AS soggetto_attivo,
+                  q.id AS qualifica_id_anagrafica,
+                  q.codice AS qualifica_codice,
+                  q.codice_interno AS qualifica_codice_interno,
+                  q.descrizione AS qualifica_descrizione,
+                  q.attivo AS qualifica_attivo,
+                  uo.id AS unita_organizzativa_id_anagrafica,
+                  uo.codice AS unita_organizzativa_codice,
+                  uo.codice_interno AS unita_organizzativa_codice_interno,
+                  uo.descrizione AS unita_organizzativa_descrizione,
+                  uo.parent_id AS unita_organizzativa_parent_id,
+                  uo.attivo AS unita_organizzativa_attivo
+                 FROM (((anagrafiche.risorse_umane ru
+                   JOIN anagrafiche.soggetti s ON ((s.id = ru.soggetto_id)))
+                   LEFT JOIN config.qualifiche q ON ((q.id = ru.qualifica_id)))
+                   LEFT JOIN config.unita_organizzative uo ON ((uo.id = ru.unita_organizzativa_id)));
+              GRANT SELECT ON anagrafiche.vw_risorse_umane_dettaglio TO zeroerp_app;
+
+              CREATE VIEW anagrafiche.vw_soggetti_ruoli_dettaglio AS
+               SELECT sr.id AS soggetto_ruolo_id,
+                  sr.soggetto_id AS soggetto_ruolo_soggetto_id,
+                  sr.tipo_ruolo_id AS soggetto_ruolo_tipo_ruolo_id,
+                  tr.codice AS tipo_ruolo_codice,
+                  tr.codice_interno AS tipo_ruolo_codice_interno,
+                  tr.descrizione AS tipo_ruolo_descrizione,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.data_nascita,
+                  s.sesso,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  s.default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.attivo AS soggetto_attivo,
+                  s.storicizza AS soggetto_storicizza,
+                  s.tx_id AS soggetto_tx_id,
+                  s.data_insert AS soggetto_data_insert,
+                  s.user_insert AS soggetto_user_insert,
+                  s.data_update AS soggetto_data_update,
+                  s.user_update AS soggetto_user_update,
+                  tc.descrizione AS titolo_cortesia_descrizione,
+                  tc.descrizione_breve AS titolo_cortesia_descrizione_breve,
+                  sr.meta AS soggetto_ruolo_meta,
+                  sr.tx_id AS soggetto_ruolo_tx_id,
+                  sr.data_insert AS soggetto_ruolo_data_insert,
+                  sr.user_insert AS soggetto_ruolo_user_insert,
+                  sr.data_update AS soggetto_ruolo_data_update,
+                  sr.user_update AS soggetto_ruolo_user_update
+                 FROM (((anagrafiche.soggetti_ruoli sr
+                   JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
+                   JOIN config.tipi_ruoli tr ON ((tr.id = sr.tipo_ruolo_id)))
+                   LEFT JOIN config.titoli_cortesia tc ON ((tc.id = s.titolo_cortesia_id)));
+              COMMENT ON VIEW anagrafiche.vw_soggetti_ruoli_dettaglio
+              IS 'Vista generale ruolo+soggetto: espone riferimenti fiscali/anagrafici del soggetto a partire da soggetto_ruolo_id, con decodifica tipo ruolo e titolo cortesia.';
+              GRANT SELECT ON anagrafiche.vw_soggetti_ruoli_dettaglio TO zeroerp_app;
+
+              CREATE VIEW anagrafiche.vw_dati_societari AS
+               SELECT ds.id AS dati_societari_id,
+                  ds.soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.id_fiscale_univoco_cf_piva,
+                  ds.forma_giuridica_id,
+                  fg.codice AS forma_giuridica_codice,
+                  fg.descrizione AS forma_giuridica_descrizione,
+                  ds.id_prov_iscri_rea AS provincia_iscrizione_rea_id,
+                  pr.sigla AS provincia_iscrizione_rea_sigla,
+                  pr.descrizione AS provincia_iscrizione_rea_descrizione,
+                  ds.iscrizione_rea,
+                  ds.capitale_sociale,
+                  ds.socio_unico,
+                  ds.liquidazione,
+                  ds.destinatario_fe,
+                  ds.pec_fatturazione,
+                  ds.codice_sdi,
+                  ds.data_costituzione,
+                  ds.storicizza,
+                  ds.tx_id,
+                  ds.data_insert,
+                  ds.user_insert,
+                  ds.data_update,
+                  ds.user_update
+                 FROM (((anagrafiche.dati_societari ds
+                   JOIN anagrafiche.soggetti s ON ((s.id = ds.soggetto_id)))
+                   LEFT JOIN config.forme_giuridiche fg ON ((fg.id = ds.forma_giuridica_id)))
+                   LEFT JOIN config.province pr ON ((pr.id = ds.id_prov_iscri_rea)));
+              COMMENT ON VIEW anagrafiche.vw_dati_societari
+              IS 'Vista dati societari con decodifiche forma giuridica e provincia, include identificativi tecnici. destinatario_fe e'' il canale FE (P = PEC, C = codice SDI), codice_sdi il codice (rev 20261010-38).';
+              GRANT SELECT ON anagrafiche.vw_dati_societari TO zeroerp_app;

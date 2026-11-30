@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatturazione_lotti_fatture`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -27,7 +29,8 @@ consentendo di:
 * **Esito esecuzione per-fattura**: `stato_esecuzione` (`OK` | `ERRORE`).
 * **Esclusione**: `esclusa` (boolean).
 * **Stato SDI**: `stato_sdi_id` (FK -> `config.stati_sdi`).
-* **Governance**: `meta`, `storicizza`, `tx_id`, audit `data_*`/`user_*`.
+* **Governance**: `meta`, `tx_id`, audit `data_*`/`user_*`.
+* **Storico**: nessuno. La tabella non è nel registro `config.storico_set_storicizza`.
 
 ---
 

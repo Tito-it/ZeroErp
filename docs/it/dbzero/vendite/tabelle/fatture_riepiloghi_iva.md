@@ -23,7 +23,6 @@
 | user_update | text | NO | CURRENT_USER |
 | aliquota_iva | numeric(5,2) | YES |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -53,8 +52,6 @@
 | trg_fatture_riepiloghi_iva_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_fatture_riepiloghi_iva_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_fatture_riepiloghi_iva_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_fatture_riepiloghi_iva_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('fatture_riepiloghi_iva_id')` |
-| trg_fatture_riepiloghi_iva_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('fatture_riepiloghi_iva_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

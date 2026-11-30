@@ -273,14 +273,13 @@ CREATE TEMP TABLE tmp_ordine_libero AS
 WITH ins AS (
   INSERT INTO vendite.ordini (
       soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-      stato_doc_ordine_id, valuta_id, data, storicizza
-  )
+      stato_doc_ordine_id, valuta_id, data)
   SELECT m.cliente_soggetto_ruolo_id, m.billing_account_id,
          script.fn_pgtap_emittente_operatore(),
          (SELECT so.id FROM config.stati_doc_ordini so
            WHERE so.codice_interno = 'DRAFT' AND so.attivo),
          (SELECT v.id FROM config.valute v ORDER BY v.id LIMIT 1),
-         DATE '2026-07-15', false
+         DATE '2026-07-15'
     FROM tmp_guard_mondo m
   RETURNING id, uid
 )

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.iva_assoggettamenti`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -42,7 +42,8 @@ Obiettivi:
   il caricatore la scriverebbe come stringa vuota (linee-guida-sql §11.2). Dal pannello,
   svuotare la nota la salva `NULL` (`config.fn_pannello_scrivi`, dal 13 novembre 2026): prima
   il salvataggio veniva rifiutato dal `CHECK`.
-* **Audit/Governance**: `data_*`, `user_*`, `storicizza`.
+* **Audit/Governance**: `data_*`, `user_*`.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

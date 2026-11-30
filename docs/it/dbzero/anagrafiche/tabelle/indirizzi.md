@@ -25,7 +25,6 @@
 | user_update | text | NO | CURRENT_USER |
 | comune_id | integer | YES |  |
 | codice_postale_id | integer | YES |  |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | istanza_utility_id | bigint | YES |  |
 

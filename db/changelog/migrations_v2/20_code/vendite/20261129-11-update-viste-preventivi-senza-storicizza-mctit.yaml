@@ -1,0 +1,969 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.vw_preventivi SENZA storicizza, CON LE VISTE CHE NE DIPENDONO
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+#   La legge vw_preventivi. Si ricreano perche' dipendono, tali e quali:
+#   vw_preventivi_lista, vw_dash_fatturazione_preventivi,
+#   vw_dash_fatturazione_documenti, vw_dash_aperto_documenti,
+#   vw_dash_backlog_documenti, vw_dash_aperto_riepilogo, vw_dash_backlog_riepilogo.
+#   Nessuna funzione ne usa il tipo riga.
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29); la classe dello storico sta solo nel registro
+#   config.storico_set_storicizza (blocco 2a). Una vista che la proietta
+#   impedisce il DROP COLUMN; e CREATE OR REPLACE VIEW non toglie una colonna:
+#   si fa DROP e CREATE, con le viste che dipendono da queste, anche quelle che
+#   la colonna non la leggono (una vista con dipendenti non cade).
+#
+# Da dove viene il corpo: pg_get_viewdef su dbdev, 2026-11-30 (dopo il blocco
+#   2a; nessun changeSet sulle viste dopo la rigenerazione della doc), con la
+#   sola riga della colonna tolta. Le opzioni (security_invoker), il COMMENT della
+#   vista e delle colonne e i GRANT dell'applicazione si ripetono come sono sul
+#   vivo (reloptions, pg_description, relacl): il DROP li perde. Nessun trigger
+#   sulle viste. Il BE legge queste viste per colonna o con v.*: il campo
+#   storicizza l'ha gia' tolto dai tipi e dalle SELECT (PR #310).
+# La rollback rifa' DROP e CREATE coi corpi di prima.
+# comment-al-presente: ammesso — i COMMENT delle viste (e delle funzioni) ricreate si
+#   ripetono identici dal vivo: il giro toglie una colonna, non riscrive i testi dei
+#   loro domini. Riscriverli al presente e' un residuo dichiarato nel brief (§5.2.2).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261129-11-update-viste-preventivi-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-11-update-viste-preventivi-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_preventivi si ricrea senza storicizza, che esce dalle madri, con le sette viste
+        che ne dipendono. Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW vendite.vw_dash_aperto_riepilogo;
+
+              DROP VIEW vendite.vw_dash_backlog_riepilogo;
+
+              DROP VIEW vendite.vw_dash_backlog_documenti;
+
+              DROP VIEW vendite.vw_dash_aperto_documenti;
+
+              DROP VIEW vendite.vw_dash_fatturazione_documenti;
+
+              DROP VIEW vendite.vw_dash_fatturazione_preventivi;
+
+              DROP VIEW vendite.vw_preventivi_lista;
+
+              DROP VIEW vendite.vw_preventivi;
+
+              CREATE VIEW vendite.vw_preventivi WITH (security_invoker=on) AS
+               SELECT p.id,
+                  p.numero,
+                  p.rev,
+                  p.billing_account_id,
+                  p.istanza_utility_id,
+                  p.utility_id,
+                  p.validita_dal,
+                  p.validita_al,
+                  p.totale_imponibile,
+                  p.totale_iva,
+                  p.totale_documento,
+                  p.valuta_id,
+                  p.meta,
+                  p.data_insert,
+                  p.user_insert,
+                  p.data_update,
+                  p.user_update,
+                  p.competenza_mese,
+                  p.fatturazione_immediata,
+                  p.stato_doc_preventivo_id,
+                  p.data,
+                  p.termine_pagamento_id,
+                  p.uid,
+                  p.tx_id,
+                  p.emittente_fiscale_id,
+                  ((NOT d.is_abortito) AND (NOT d.is_superata)) AS is_attiva,
+                  d.is_superata,
+                  d.is_abortito,
+                  d.has_next_revisione
+                 FROM (vendite.preventivi p
+                   CROSS JOIN LATERAL ( SELECT (EXISTS ( SELECT 1
+                                 FROM config.stati_doc_preventivi s0
+                                WHERE ((s0.id = p.stato_doc_preventivo_id) AND (s0.is_abortito IS TRUE)))) AS is_abortito,
+                          (EXISTS ( SELECT 1
+                                 FROM (vendite.preventivi p2
+                                   JOIN config.stati_doc_preventivi s2 ON ((s2.id = p2.stato_doc_preventivo_id)))
+                                WHERE (((p2.numero)::text = (p.numero)::text) AND (p2.rev > p.rev) AND (s2.is_abortito IS FALSE)))) AS is_superata,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.preventivi p3
+                                WHERE (((p3.numero)::text = (p.numero)::text) AND (p3.rev > p.rev)))) AS has_next_revisione) d);
+              COMMENT ON VIEW vendite.vw_preventivi
+              IS 'Wrapper di vendite.preventivi con i flag di revisione derivati. Le due domande sono colonne distinte: is_superata (esiste una rev superiore non-abortita che la rimpiazza; il complemento e'' «e'' l''ultima revisione») e is_abortito (lo stato proprio e'' di annullamento). is_attiva = NOT is_abortito AND NOT is_superata: invariata dal 2026-07-08, esattamente una per numero. has_next_revisione = esiste una rev superiore di qualunque stato (abortite comprese). Chi vuole «solo l''ultima revisione» filtra is_superata IS FALSE, non is_attiva. rev 2026-08-28.';
+              GRANT SELECT ON vendite.vw_preventivi TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_preventivi_lista WITH (security_invoker=on) AS
+               SELECT p.id,
+                  p.uid,
+                  p.numero,
+                  p.rev,
+                  p.is_attiva,
+                  p.data,
+                  p.stato_doc_preventivo_id,
+                  sdp.codice_interno AS stato_codice_interno,
+                  sdp.descrizione AS stato_descrizione,
+                  p.billing_account_id,
+                  ba.codice AS ba_codice,
+                  s.id AS soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.id_fiscale_univoco_cf_piva,
+                  p.emittente_fiscale_id,
+                  ef.codice AS emittente_fiscale_codice,
+                  p.utility_id,
+                  u.codice AS utility_codice,
+                  u.descrizione AS utility_descrizione,
+                  p.istanza_utility_id,
+                  iu.codice AS istanza_utility_codice,
+                  p.totale_imponibile,
+                  p.totale_iva,
+                  p.totale_documento,
+                  p.valuta_id,
+                  v_val.codice AS valuta_codice,
+                  p.validita_dal,
+                  p.validita_al,
+                  p.competenza_mese,
+                  p.data_insert,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  sdp.fase,
+                  pr.pratica_id,
+                  pr.pratica_numero,
+                  pr.n_pratiche,
+                  p.is_superata,
+                  p.is_abortito,
+                  p.has_next_revisione,
+                  sdp.pdf_mode
+                 FROM ((((((((((vendite.vw_preventivi p
+                   JOIN config.stati_doc_preventivi sdp ON ((sdp.id = p.stato_doc_preventivo_id)))
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON ((iu.id = p.istanza_utility_id)))
+                   LEFT JOIN anagrafiche.soggetti s ON ((s.id = iu.soggetto_id)))
+                   LEFT JOIN anagrafiche.billing_account ba ON ((ba.id = p.billing_account_id)))
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = p.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = ef.soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                   LEFT JOIN config.utilities u ON ((u.id = p.utility_id)))
+                   LEFT JOIN config.valute v_val ON ((v_val.id = p.valuta_id)))
+                   LEFT JOIN LATERAL pratiche.fn_pratica_del_documento(( SELECT so_pr.id
+                         FROM config.sorgenti so_pr
+                        WHERE (((so_pr.codice_interno)::text = 'PREVENTIVO'::text) AND (so_pr.attivo IS TRUE))), p.id, p.uid) pr(n_pratiche, pratica_id, pratica_numero) ON (true));
+              COMMENT ON VIEW vendite.vw_preventivi_lista
+              IS 'Vista flat canonica dei preventivi per la lista configurabile (vendite.preventivi). Nomi canonici (ragione_sociale_completa, id_fiscale_univoco_cf_piva, ba_codice, emittente_fiscale_codice, utility_codice, istanza_utility_codice, valuta_codice). Gli stati: is_attiva (da vendite.vw_preventivi) e le sue due componenti come colonne proprie, is_superata (rimpiazzata da una revisione superiore viva; il complemento e'' «e'' l''ultima revisione») e is_abortito (annullato), piu'' has_next_revisione. Il toggle «Mostra storico revisioni» si scrive is_superata IS FALSE: is_attiva nasconde anche gli annullati, e renderebbe vuoto il filtro di stato «Annullato». fase dal vocabolario. pdf_mode: la modalita'' del PDF nello stato (config.stati_doc_preventivi.pdf_mode); la lista accende il PDF dove e'' ARCHIVE, la stessa colonna da cui la capability del dettaglio dice pdf.mode. La pratica viene da pratiche.fn_pratica_del_documento; le colonne del grafo del lineage le legge il backend da vendite.fn_documento_lineage_sintesi per le chiavi della pagina. Soggetto via istanze_utilities (valorizzato anche per i prospect). Pura denormalizzazione: nessuno scope, filtro o paginazione (restano nel repository). security_invoker=on: la RLS resta di chi legge.';
+              GRANT SELECT ON vendite.vw_preventivi_lista TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_fatturazione_preventivi WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT sr.preventivo_id,
+                          sr.riga_id,
+                          script.fn_imponibile_riga(COALESCE(sr.quantita, (0)::numeric), sr.prezzo_unitario, pr.sconto_percentuale) AS valore_riga,
+                          (sr.stato_smistamento <> 'RESIDUA'::text) AS transitata
+                         FROM (vendite.vw_preventivi_smistamento_righe sr
+                           JOIN vendite.preventivi_righe pr ON ((pr.id = sr.riga_id)))
+                      )
+               SELECT 'PREVENTIVO'::character varying AS area,
+                  COALESCE(p.competenza_mese, script.fn_mese_di(p.validita_dal), script.fn_mese_di(p.data)) AS competenza_mese,
+                  p.id AS documento_id,
+                  (p.uid)::text AS documento_uid,
+                  (p.numero)::text AS codice,
+                  p.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  COALESCE(sum(r.valore_riga), (0)::numeric) AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), (0)::numeric) AS valore_transitato,
+                  (count(r.riga_id))::integer AS unita_totali,
+                  (count(r.riga_id) FILTER (WHERE r.transitata))::integer AS unita_transitate,
+                  ((count(r.riga_id) > 0) AND (count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata))) AS is_transitato,
+                  COALESCE(((sdp.esito)::text = 'NEGATIVO'::text), false) AS is_abortito,
+                  (
+                      CASE
+                          WHEN COALESCE(((sdp.esito)::text = 'NEGATIVO'::text), false) THEN NULL::text
+                          WHEN ((count(r.riga_id) > 0) AND (count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata))) THEN NULL::text
+                          WHEN sdp.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdp.emissione THEN 'IN_ATTESA_ACCETTAZIONE'::text
+                          ELSE 'RIGA_RESIDUA'::text
+                      END)::character varying AS motivo_fermo,
+                  sdp.codice_interno AS stato_codice_interno,
+                  sdp.codice AS stato_codice,
+                  sdp.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  p.data AS data_riferimento
+                 FROM ((((vendite.vw_preventivi p
+                   JOIN config.stati_doc_preventivi sdp ON ((sdp.id = p.stato_doc_preventivo_id)))
+                   LEFT JOIN righe r ON ((r.preventivo_id = p.id)))
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON ((iu.id = p.istanza_utility_id)))
+                   LEFT JOIN anagrafiche.soggetti s ON ((s.id = iu.soggetto_id)))
+                WHERE p.is_attiva
+                GROUP BY p.id, p.uid, p.numero, p.competenza_mese, p.validita_dal, p.data, p.emittente_fiscale_id, sdp.codice_interno, sdp.codice, sdp.fase, sdp.esito, sdp.iniziale, sdp.emissione, s.ragione_sociale_completa;
+              COMMENT ON VIEW vendite.vw_dash_fatturazione_preventivi
+              IS 'Dashboard della fatturazione, area PREVENTIVO: una riga per preventivo, la sola revisione attiva (vendite.vw_preventivi.is_attiva). Valore imponibile totale e transitato dalle righe di vendite.vw_preventivi_smistamento_righe: una riga e'' transitata quando non e'' piu'' RESIDUA. competenza_mese: COALESCE(competenza_mese, mese di validita_dal, mese della data). is_abortito: esito NEGATIVO dello stato (null-safe). motivo_fermo: NULL se abortito o transitato per intero; DOC_BOZZA nello stato iniziale del vocabolario, IN_ATTESA_ACCETTAZIONE nello stato di emissione, altrimenti RIGA_RESIDUA. cliente_display: la ragione sociale dell''intestatario dell''istanza. La consuma vendite.vw_dash_fatturazione_documenti. security_invoker=on.';
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_preventivi.data_riferimento IS 'Anzianita'' backlog (due lenti): data documento del preventivo ("fermo da...", proxy v1).';
+              GRANT SELECT ON vendite.vw_dash_fatturazione_preventivi TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_fatturazione_documenti WITH (security_invoker=on) AS
+               SELECT d.area,
+                  d.competenza_mese,
+                  d.documento_id,
+                  d.documento_uid,
+                  d.codice,
+                  d.emittente_fiscale_id,
+                  d.emittente_soggetto_ruolo_id,
+                  d.valore_totale,
+                  d.valore_transitato,
+                  d.unita_totali,
+                  d.unita_transitate,
+                  d.is_transitato,
+                  d.is_abortito,
+                  d.motivo_fermo,
+                  d.stato_codice_interno,
+                  d.stato_codice,
+                  d.fase,
+                  d.cliente_display,
+                  d.data_riferimento,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+                 FROM (((( SELECT p.area,
+                          p.competenza_mese,
+                          p.documento_id,
+                          p.documento_uid,
+                          p.codice,
+                          p.emittente_fiscale_id,
+                          p.emittente_soggetto_ruolo_id,
+                          p.valore_totale,
+                          p.valore_transitato,
+                          p.unita_totali,
+                          p.unita_transitate,
+                          p.is_transitato,
+                          p.is_abortito,
+                          p.motivo_fermo,
+                          p.stato_codice_interno,
+                          p.stato_codice,
+                          p.fase,
+                          p.cliente_display,
+                          p.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_preventivi p
+                      UNION ALL
+                       SELECT o.area,
+                          o.competenza_mese,
+                          o.documento_id,
+                          o.documento_uid,
+                          o.codice,
+                          o.emittente_fiscale_id,
+                          o.emittente_soggetto_ruolo_id,
+                          o.valore_totale,
+                          o.valore_transitato,
+                          o.unita_totali,
+                          o.unita_transitate,
+                          o.is_transitato,
+                          o.is_abortito,
+                          o.motivo_fermo,
+                          o.stato_codice_interno,
+                          o.stato_codice,
+                          o.fase,
+                          o.cliente_display,
+                          o.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_ordini o
+                      UNION ALL
+                       SELECT f.area,
+                          f.competenza_mese,
+                          f.documento_id,
+                          f.documento_uid,
+                          f.codice,
+                          f.emittente_fiscale_id,
+                          f.emittente_soggetto_ruolo_id,
+                          f.valore_totale,
+                          f.valore_transitato,
+                          f.unita_totali,
+                          f.unita_transitate,
+                          f.is_transitato,
+                          f.is_abortito,
+                          f.motivo_fermo,
+                          f.stato_codice_interno,
+                          f.stato_codice,
+                          f.fase,
+                          f.cliente_display,
+                          f.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_offerte f
+                      UNION ALL
+                       SELECT c.area,
+                          c.competenza_mese,
+                          c.documento_id,
+                          c.documento_uid,
+                          c.codice,
+                          c.emittente_fiscale_id,
+                          c.emittente_soggetto_ruolo_id,
+                          c.valore_totale,
+                          c.valore_transitato,
+                          c.unita_totali,
+                          c.unita_transitate,
+                          c.is_transitato,
+                          c.is_abortito,
+                          c.motivo_fermo,
+                          c.stato_codice_interno,
+                          c.stato_codice,
+                          c.fase,
+                          c.cliente_display,
+                          c.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_contratti c
+                      UNION ALL
+                       SELECT m.area,
+                          m.competenza_mese,
+                          m.documento_id,
+                          m.documento_uid,
+                          m.codice,
+                          m.emittente_fiscale_id,
+                          m.emittente_soggetto_ruolo_id,
+                          m.valore_totale,
+                          m.valore_transitato,
+                          m.unita_totali,
+                          m.unita_transitate,
+                          m.is_transitato,
+                          m.is_abortito,
+                          m.motivo_fermo,
+                          m.stato_codice_interno,
+                          m.stato_codice,
+                          m.fase,
+                          m.cliente_display,
+                          m.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_commesse m
+                      UNION ALL
+                       SELECT t.area,
+                          t.competenza_mese,
+                          t.documento_id,
+                          t.documento_uid,
+                          t.codice,
+                          t.emittente_fiscale_id,
+                          t.emittente_soggetto_ruolo_id,
+                          t.valore_totale,
+                          t.valore_transitato,
+                          t.unita_totali,
+                          t.unita_transitate,
+                          t.is_transitato,
+                          t.is_abortito,
+                          t.motivo_fermo,
+                          t.stato_codice_interno,
+                          t.stato_codice,
+                          t.fase,
+                          t.cliente_display,
+                          t.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_ddt t) d
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = d.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = COALESCE(d.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id))))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)));
+              COMMENT ON VIEW vendite.vw_dash_fatturazione_documenti
+              IS 'Union dei resolver per la dashboard fatturazione: preventivi, ordini, offerte, contratti, commesse e — dal 2026-07-18 (step 6, brief-db-fatturazione-ddt-resi §4a) — DDT. Le due lenti derivano da qui: il serbatoio filtra fase <> CHIUSO, il backlog filtra classe <> FISIOLOGICO. security_invoker=on (ri-specificato a ogni REPLACE: la reloption non e'' visibile in pg_get_viewdef e verrebbe azzerata in silenzio -> bypass RLS). ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`. ⚠️ Rev 2026-08-18 (-74, CORREZIONE): la prima stesura risolveva il nome da `emittente_soggetto_ruolo_id` dando per buono che «i sei resolver la portano tutti». NON e'' vero: cinque su sei la scrivono NULL::bigint a mano (solo commesse ha il valore), quindi la colonna usciva vuota su 274 righe su 274 — e su vw_dash_aperto_documenti, che esclude l''area COMMESSE, sarebbe stata vuota per sempre. Ora la chiave si risolve con COALESCE(emittente_soggetto_ruolo_id, emittenti_fiscali.soggetto_ruolo_id): stessa cura gia'' adottata in -63 per il ramo resi, e una sola catena di JOIN. ⚠️ La colonna `emittente_soggetto_ruolo_id` esposta resta NULL sui cinque rami: cambiarne la semantica e'' una decisione a parte, non una correzione. Chi filtra su quella colonna ottiene zero righe su cinque aree su sei — per il perimetro emittente si usa `emittente_fiscale_id`.';
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_documenti.data_riferimento IS 'Anzianita'' backlog (due lenti): data "fermo da..." per area (preventivi/ordini: data documento; offerte: emissione con fallback; contratti/commesse: mese della riga).';
+              GRANT SELECT ON vendite.vw_dash_fatturazione_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_aperto_documenti WITH (security_invoker=on) AS
+               SELECT area,
+                  documento_id,
+                  documento_uid,
+                  codice,
+                  emittente_fiscale_id,
+                  emittente_soggetto_ruolo_id,
+                  cliente_display,
+                  fase,
+                  stato_codice_interno,
+                  stato_codice,
+                  valore_totale,
+                  unita_totali,
+                  motivo_fermo,
+                  data_riferimento,
+                  emittente_ragione_sociale
+                 FROM vendite.vw_dash_fatturazione_documenti d
+                WHERE (((area)::text <> 'COMMESSA'::text) AND (NOT is_abortito) AND (is_transitato IS DISTINCT FROM true) AND ((fase)::text <> 'CHIUSO'::text));
+              COMMENT ON VIEW vendite.vw_dash_aperto_documenti
+              IS 'Situazione aperta v2 (serbatoio pre-commessa): stock dei documenti APERTI E NON CONCLUSI delle 4 aree (PREVENTIVI/ORDINI/OFFERTE/CONTRATTI — no COMMESSE, coperte dalla Lente 1), SENZA asse temporale. Perimetro (DL-15): area<>COMMESSE AND NOT is_abortito AND is_transitato IS DISTINCT FROM true AND fase<>CHIUSO. Eliminato il concetto "transitato" (DL-14): via is_transitato/is_aperto(col)/valore_transitato/unita_transitate dalla proiezione. Perimetro unico per vw_dash_aperto_riepilogo e per il drill-down BE (il filtro "aperti da oltre N giorni" e'' BE-side su data_riferimento). security_invoker=on (scope emittente RLS). ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`, che arriva gia'' risolta da vw_dash_fatturazione_documenti. ⚠️ Andava ELENCATA: la proiezione e'' a colonne esplicite e non eredita nulla dalla vista a monte — il brief dava questa lista per «eredita» e sarebbe uscita una colonna vuota senza nessun errore a segnalarlo. Rev 2026-10-20 (20261020-72, brief-db-grammatica-unica-documenti 2d, G-6): l''area COMMESSE diventa COMMESSA, il codice della sorgente (il plurale e'' ritirato).';
+              GRANT SELECT ON vendite.vw_dash_aperto_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_backlog_documenti WITH (security_invoker=on) AS
+               WITH base AS (
+                       SELECT d.area,
+                          d.competenza_mese,
+                          d.documento_id,
+                          d.documento_uid,
+                          d.codice,
+                          d.cliente_display,
+                          d.emittente_fiscale_id,
+                          d.emittente_soggetto_ruolo_id,
+                          (d.valore_totale - d.valore_transitato) AS valore_fermo,
+                          (d.unita_totali - d.unita_transitate) AS unita_ferme,
+                          d.motivo_fermo,
+                          d.data_riferimento,
+                          d.stato_codice_interno,
+                          d.stato_codice,
+                          d.fase
+                         FROM vendite.vw_dash_fatturazione_documenti d
+                        WHERE (d.motivo_fermo IS NOT NULL)
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(q.data) AS competenza_mese,
+                          q.reso_id AS documento_id,
+                          (q.reso_uid)::text AS documento_uid,
+                          (q.reso_numero)::text AS codice,
+                          q.destinatario_denominazione AS cliente_display,
+                          q.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          (count(*))::integer AS unita_ferme,
+                          'RICONSEGNA_NON_ESEGUITA'::character varying AS motivo_fermo,
+                          q.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase
+                         FROM ((vendite.vw_resi_da_riconsegnare q
+                           JOIN vendite.resi r2 ON ((r2.id = q.reso_id)))
+                           JOIN config.stati_doc_reso sdr ON ((sdr.id = r2.stato_doc_reso_id)))
+                        GROUP BY q.reso_id, q.reso_uid, q.reso_numero, q.data, q.destinatario_denominazione, q.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(a.data) AS competenza_mese,
+                          a.reso_id AS documento_id,
+                          (a.reso_uid)::text AS documento_uid,
+                          (a.reso_numero)::text AS codice,
+                          a.destinatario_denominazione AS cliente_display,
+                          a.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          (count(*))::integer AS unita_ferme,
+                          'MERCE_RESA_GIA_FATTURATA'::character varying AS motivo_fermo,
+                          a.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase
+                         FROM ((vendite.vw_resi_da_accreditare a
+                           JOIN vendite.resi r3 ON ((r3.id = a.reso_id)))
+                           JOIN config.stati_doc_reso sdr ON ((sdr.id = r3.stato_doc_reso_id)))
+                        WHERE ((a.etichetta)::text = 'DOVUTA'::text)
+                        GROUP BY a.reso_id, a.reso_uid, a.reso_numero, a.data, a.destinatario_denominazione, a.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      )
+               SELECT b.area,
+                  b.competenza_mese,
+                  b.documento_id,
+                  b.documento_uid,
+                  b.codice,
+                  b.cliente_display,
+                  b.emittente_fiscale_id,
+                  b.emittente_soggetto_ruolo_id,
+                  b.valore_fermo,
+                  b.unita_ferme,
+                  b.motivo_fermo,
+                  COALESCE(mf.classe, 'ANOMALIA'::character varying) AS classe,
+                  mf.azione,
+                  b.data_riferimento,
+                  (( SELECT script.fn_data_operativa() AS fn_data_operativa) - b.data_riferimento) AS anzianita_giorni,
+                  b.stato_codice_interno,
+                  b.stato_codice,
+                  b.fase,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+                 FROM ((((base b
+                   LEFT JOIN config.motivi_fermo mf ON ((((mf.codice_interno)::text = (b.motivo_fermo)::text) AND (mf.attivo IS TRUE))))
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = b.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = COALESCE(b.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id))))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                WHERE ((COALESCE(mf.classe, 'ANOMALIA'::character varying))::text <> 'FISIOLOGICO'::text);
+              COMMENT ON VIEW vendite.vw_dash_backlog_documenti
+              IS 'Backlog fatturazione (lente 2). rev 2026-07-18 (step 9, DL-24): la vista E'' una UNION — ramo documenti (da vw_dash_fatturazione_documenti, invariato) + DUE rami resi a grana (reso x motivo): RICONSEGNA_NON_ESEGUITA (RECUPERABILE) da vw_resi_da_riconsegnare e MERCE_RESA_GIA_FATTURATA da vw_resi_da_accreditare con etichetta DOVUTA (le facoltative sono opzione, non arretrato). I resi NON stanno nella union pre-commessa: REVERSE_FLOW. Misura a conteggi (DL-11): valore_fermo NULL, mai 0. Classe/azione risolte UNA volta a valle su config.motivi_fermo, filtro classe <> FISIOLOGICO per tutti i rami. Deroga dichiarata: unica area dove un documento (reso misto) puo'' comparire due volte. security_invoker=on + RLS. ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`. ⚠️ Due trappole, entrambe silenziose: (1) la proiezione e'' a colonne esplicite, quindi la colonna NON si eredita dalla vista a monte — va elencata, e il backend legge questa; (2) i due rami RESI non hanno emittente_soggetto_ruolo_id (NULL) ma hanno emittente_fiscale_id: risolvere solo dal soggetto-ruolo avrebbe lasciato muto l''INTERO blocco resi, che essendo minoritario sarebbe passato per «qualche riga senza emittente». Si risolve con un COALESCE sulla CHIAVE (emittente_soggetto_ruolo_id, altrimenti emittenti_fiscali.soggetto_ruolo_id, che e'' NOT NULL + UNIQUE): una sola catena di JOIN, un solo posto da tenere allineato. ⚠️ emittente_soggetto_ruolo_id sui rami resi resta NULL come prima: valorizzarla e'' un cambio di semantica di una colonna esistente e va deciso a parte. Rev 2026-10-20 (20261020-71, brief-db-grammatica-unica-documenti 2d, G-6): l''area RESI diventa RESO_VENDITA, il codice della sorgente (il plurale e'' ritirato).';
+              GRANT SELECT ON vendite.vw_dash_backlog_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_backlog_riepilogo WITH (security_invoker=on) AS
+               SELECT classe,
+                  area,
+                  (count(*))::integer AS n_documenti,
+                  COALESCE(sum(valore_fermo), (0)::numeric) AS valore_fermo_tot,
+                  (COALESCE(sum(unita_ferme), (0)::bigint))::integer AS unita_ferme_tot,
+                  max(anzianita_giorni) AS anzianita_max_giorni
+                 FROM vendite.vw_dash_backlog_documenti
+                GROUP BY classe, area;
+              COMMENT ON VIEW vendite.vw_dash_backlog_riepilogo
+              IS 'Lente 2 Backlog: contatori di testata per classe x area (RECUPERABILE/ANOMALIA/SOLLECITO_CLIENTE; il FISIOLOGICO e'' escluso a monte). n documenti, valore fermo totale (NULL-safe: 0 per aree a conteggi), unita'' ferme, anzianita'' massima in giorni. Scope ereditato. security_invoker=on.';
+              GRANT SELECT ON vendite.vw_dash_backlog_riepilogo TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_aperto_riepilogo WITH (security_invoker=on) AS
+               SELECT area,
+                  fase,
+                  (count(*))::integer AS n_documenti,
+                  sum(valore_totale) AS valore_totale
+                 FROM vendite.vw_dash_aperto_documenti
+                GROUP BY area, fase;
+              COMMENT ON VIEW vendite.vw_dash_aperto_riepilogo
+              IS 'Situazione aperta v2: card area x fase sullo stock aperti-non-conclusi (vw_dash_aperto_documenti v2). n_documenti = tutti aperti della cella; valore_totale NULL per OFFERTE/CONTRATTI (aree a conteggi, DL-11). Via n_aperti (=n_documenti nel perimetro v2) e valore_transitato (concetto transito eliminato, DL-14). Fasi presenti: APERTO/IN_ATTESA/IN_CORSO (CHIUSO escluso a monte). Nessun asse temporale. security_invoker=on.';
+              GRANT SELECT ON vendite.vw_dash_aperto_riepilogo TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW vendite.vw_dash_aperto_riepilogo;
+
+              DROP VIEW vendite.vw_dash_backlog_riepilogo;
+
+              DROP VIEW vendite.vw_dash_backlog_documenti;
+
+              DROP VIEW vendite.vw_dash_aperto_documenti;
+
+              DROP VIEW vendite.vw_dash_fatturazione_documenti;
+
+              DROP VIEW vendite.vw_dash_fatturazione_preventivi;
+
+              DROP VIEW vendite.vw_preventivi_lista;
+
+              DROP VIEW vendite.vw_preventivi;
+
+              CREATE VIEW vendite.vw_preventivi WITH (security_invoker=on) AS
+               SELECT p.id,
+                  p.numero,
+                  p.rev,
+                  p.billing_account_id,
+                  p.istanza_utility_id,
+                  p.utility_id,
+                  p.validita_dal,
+                  p.validita_al,
+                  p.totale_imponibile,
+                  p.totale_iva,
+                  p.totale_documento,
+                  p.valuta_id,
+                  p.meta,
+                  p.data_insert,
+                  p.user_insert,
+                  p.data_update,
+                  p.user_update,
+                  p.competenza_mese,
+                  p.fatturazione_immediata,
+                  p.stato_doc_preventivo_id,
+                  p.data,
+                  p.termine_pagamento_id,
+                  p.uid,
+                  p.storicizza,
+                  p.tx_id,
+                  p.emittente_fiscale_id,
+                  ((NOT d.is_abortito) AND (NOT d.is_superata)) AS is_attiva,
+                  d.is_superata,
+                  d.is_abortito,
+                  d.has_next_revisione
+                 FROM (vendite.preventivi p
+                   CROSS JOIN LATERAL ( SELECT (EXISTS ( SELECT 1
+                                 FROM config.stati_doc_preventivi s0
+                                WHERE ((s0.id = p.stato_doc_preventivo_id) AND (s0.is_abortito IS TRUE)))) AS is_abortito,
+                          (EXISTS ( SELECT 1
+                                 FROM (vendite.preventivi p2
+                                   JOIN config.stati_doc_preventivi s2 ON ((s2.id = p2.stato_doc_preventivo_id)))
+                                WHERE (((p2.numero)::text = (p.numero)::text) AND (p2.rev > p.rev) AND (s2.is_abortito IS FALSE)))) AS is_superata,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.preventivi p3
+                                WHERE (((p3.numero)::text = (p.numero)::text) AND (p3.rev > p.rev)))) AS has_next_revisione) d);
+              COMMENT ON VIEW vendite.vw_preventivi
+              IS 'Wrapper di vendite.preventivi con i flag di revisione derivati. Le due domande sono colonne distinte: is_superata (esiste una rev superiore non-abortita che la rimpiazza; il complemento e'' «e'' l''ultima revisione») e is_abortito (lo stato proprio e'' di annullamento). is_attiva = NOT is_abortito AND NOT is_superata: invariata dal 2026-07-08, esattamente una per numero. has_next_revisione = esiste una rev superiore di qualunque stato (abortite comprese). Chi vuole «solo l''ultima revisione» filtra is_superata IS FALSE, non is_attiva. rev 2026-08-28.';
+              GRANT SELECT ON vendite.vw_preventivi TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_preventivi_lista WITH (security_invoker=on) AS
+               SELECT p.id,
+                  p.uid,
+                  p.numero,
+                  p.rev,
+                  p.is_attiva,
+                  p.data,
+                  p.stato_doc_preventivo_id,
+                  sdp.codice_interno AS stato_codice_interno,
+                  sdp.descrizione AS stato_descrizione,
+                  p.billing_account_id,
+                  ba.codice AS ba_codice,
+                  s.id AS soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.id_fiscale_univoco_cf_piva,
+                  p.emittente_fiscale_id,
+                  ef.codice AS emittente_fiscale_codice,
+                  p.utility_id,
+                  u.codice AS utility_codice,
+                  u.descrizione AS utility_descrizione,
+                  p.istanza_utility_id,
+                  iu.codice AS istanza_utility_codice,
+                  p.totale_imponibile,
+                  p.totale_iva,
+                  p.totale_documento,
+                  p.valuta_id,
+                  v_val.codice AS valuta_codice,
+                  p.validita_dal,
+                  p.validita_al,
+                  p.competenza_mese,
+                  p.data_insert,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  sdp.fase,
+                  pr.pratica_id,
+                  pr.pratica_numero,
+                  pr.n_pratiche,
+                  p.is_superata,
+                  p.is_abortito,
+                  p.has_next_revisione,
+                  sdp.pdf_mode
+                 FROM ((((((((((vendite.vw_preventivi p
+                   JOIN config.stati_doc_preventivi sdp ON ((sdp.id = p.stato_doc_preventivo_id)))
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON ((iu.id = p.istanza_utility_id)))
+                   LEFT JOIN anagrafiche.soggetti s ON ((s.id = iu.soggetto_id)))
+                   LEFT JOIN anagrafiche.billing_account ba ON ((ba.id = p.billing_account_id)))
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = p.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = ef.soggetto_ruolo_id)))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                   LEFT JOIN config.utilities u ON ((u.id = p.utility_id)))
+                   LEFT JOIN config.valute v_val ON ((v_val.id = p.valuta_id)))
+                   LEFT JOIN LATERAL pratiche.fn_pratica_del_documento(( SELECT so_pr.id
+                         FROM config.sorgenti so_pr
+                        WHERE (((so_pr.codice_interno)::text = 'PREVENTIVO'::text) AND (so_pr.attivo IS TRUE))), p.id, p.uid) pr(n_pratiche, pratica_id, pratica_numero) ON (true));
+              COMMENT ON VIEW vendite.vw_preventivi_lista
+              IS 'Vista flat canonica dei preventivi per la lista configurabile (vendite.preventivi). Nomi canonici (ragione_sociale_completa, id_fiscale_univoco_cf_piva, ba_codice, emittente_fiscale_codice, utility_codice, istanza_utility_codice, valuta_codice). Gli stati: is_attiva (da vendite.vw_preventivi) e le sue due componenti come colonne proprie, is_superata (rimpiazzata da una revisione superiore viva; il complemento e'' «e'' l''ultima revisione») e is_abortito (annullato), piu'' has_next_revisione. Il toggle «Mostra storico revisioni» si scrive is_superata IS FALSE: is_attiva nasconde anche gli annullati, e renderebbe vuoto il filtro di stato «Annullato». fase dal vocabolario. pdf_mode: la modalita'' del PDF nello stato (config.stati_doc_preventivi.pdf_mode); la lista accende il PDF dove e'' ARCHIVE, la stessa colonna da cui la capability del dettaglio dice pdf.mode. La pratica viene da pratiche.fn_pratica_del_documento; le colonne del grafo del lineage le legge il backend da vendite.fn_documento_lineage_sintesi per le chiavi della pagina. Soggetto via istanze_utilities (valorizzato anche per i prospect). Pura denormalizzazione: nessuno scope, filtro o paginazione (restano nel repository). security_invoker=on: la RLS resta di chi legge.';
+              GRANT SELECT ON vendite.vw_preventivi_lista TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_fatturazione_preventivi WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT sr.preventivo_id,
+                          sr.riga_id,
+                          script.fn_imponibile_riga(COALESCE(sr.quantita, (0)::numeric), sr.prezzo_unitario, pr.sconto_percentuale) AS valore_riga,
+                          (sr.stato_smistamento <> 'RESIDUA'::text) AS transitata
+                         FROM (vendite.vw_preventivi_smistamento_righe sr
+                           JOIN vendite.preventivi_righe pr ON ((pr.id = sr.riga_id)))
+                      )
+               SELECT 'PREVENTIVO'::character varying AS area,
+                  COALESCE(p.competenza_mese, script.fn_mese_di(p.validita_dal), script.fn_mese_di(p.data)) AS competenza_mese,
+                  p.id AS documento_id,
+                  (p.uid)::text AS documento_uid,
+                  (p.numero)::text AS codice,
+                  p.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  COALESCE(sum(r.valore_riga), (0)::numeric) AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), (0)::numeric) AS valore_transitato,
+                  (count(r.riga_id))::integer AS unita_totali,
+                  (count(r.riga_id) FILTER (WHERE r.transitata))::integer AS unita_transitate,
+                  ((count(r.riga_id) > 0) AND (count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata))) AS is_transitato,
+                  COALESCE(((sdp.esito)::text = 'NEGATIVO'::text), false) AS is_abortito,
+                  (
+                      CASE
+                          WHEN COALESCE(((sdp.esito)::text = 'NEGATIVO'::text), false) THEN NULL::text
+                          WHEN ((count(r.riga_id) > 0) AND (count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata))) THEN NULL::text
+                          WHEN sdp.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdp.emissione THEN 'IN_ATTESA_ACCETTAZIONE'::text
+                          ELSE 'RIGA_RESIDUA'::text
+                      END)::character varying AS motivo_fermo,
+                  sdp.codice_interno AS stato_codice_interno,
+                  sdp.codice AS stato_codice,
+                  sdp.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  p.data AS data_riferimento
+                 FROM ((((vendite.vw_preventivi p
+                   JOIN config.stati_doc_preventivi sdp ON ((sdp.id = p.stato_doc_preventivo_id)))
+                   LEFT JOIN righe r ON ((r.preventivo_id = p.id)))
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON ((iu.id = p.istanza_utility_id)))
+                   LEFT JOIN anagrafiche.soggetti s ON ((s.id = iu.soggetto_id)))
+                WHERE p.is_attiva
+                GROUP BY p.id, p.uid, p.numero, p.competenza_mese, p.validita_dal, p.data, p.emittente_fiscale_id, sdp.codice_interno, sdp.codice, sdp.fase, sdp.esito, sdp.iniziale, sdp.emissione, s.ragione_sociale_completa;
+              COMMENT ON VIEW vendite.vw_dash_fatturazione_preventivi
+              IS 'Dashboard della fatturazione, area PREVENTIVO: una riga per preventivo, la sola revisione attiva (vendite.vw_preventivi.is_attiva). Valore imponibile totale e transitato dalle righe di vendite.vw_preventivi_smistamento_righe: una riga e'' transitata quando non e'' piu'' RESIDUA. competenza_mese: COALESCE(competenza_mese, mese di validita_dal, mese della data). is_abortito: esito NEGATIVO dello stato (null-safe). motivo_fermo: NULL se abortito o transitato per intero; DOC_BOZZA nello stato iniziale del vocabolario, IN_ATTESA_ACCETTAZIONE nello stato di emissione, altrimenti RIGA_RESIDUA. cliente_display: la ragione sociale dell''intestatario dell''istanza. La consuma vendite.vw_dash_fatturazione_documenti. security_invoker=on.';
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_preventivi.data_riferimento IS 'Anzianita'' backlog (due lenti): data documento del preventivo ("fermo da...", proxy v1).';
+              GRANT SELECT ON vendite.vw_dash_fatturazione_preventivi TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_fatturazione_documenti WITH (security_invoker=on) AS
+               SELECT d.area,
+                  d.competenza_mese,
+                  d.documento_id,
+                  d.documento_uid,
+                  d.codice,
+                  d.emittente_fiscale_id,
+                  d.emittente_soggetto_ruolo_id,
+                  d.valore_totale,
+                  d.valore_transitato,
+                  d.unita_totali,
+                  d.unita_transitate,
+                  d.is_transitato,
+                  d.is_abortito,
+                  d.motivo_fermo,
+                  d.stato_codice_interno,
+                  d.stato_codice,
+                  d.fase,
+                  d.cliente_display,
+                  d.data_riferimento,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+                 FROM (((( SELECT p.area,
+                          p.competenza_mese,
+                          p.documento_id,
+                          p.documento_uid,
+                          p.codice,
+                          p.emittente_fiscale_id,
+                          p.emittente_soggetto_ruolo_id,
+                          p.valore_totale,
+                          p.valore_transitato,
+                          p.unita_totali,
+                          p.unita_transitate,
+                          p.is_transitato,
+                          p.is_abortito,
+                          p.motivo_fermo,
+                          p.stato_codice_interno,
+                          p.stato_codice,
+                          p.fase,
+                          p.cliente_display,
+                          p.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_preventivi p
+                      UNION ALL
+                       SELECT o.area,
+                          o.competenza_mese,
+                          o.documento_id,
+                          o.documento_uid,
+                          o.codice,
+                          o.emittente_fiscale_id,
+                          o.emittente_soggetto_ruolo_id,
+                          o.valore_totale,
+                          o.valore_transitato,
+                          o.unita_totali,
+                          o.unita_transitate,
+                          o.is_transitato,
+                          o.is_abortito,
+                          o.motivo_fermo,
+                          o.stato_codice_interno,
+                          o.stato_codice,
+                          o.fase,
+                          o.cliente_display,
+                          o.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_ordini o
+                      UNION ALL
+                       SELECT f.area,
+                          f.competenza_mese,
+                          f.documento_id,
+                          f.documento_uid,
+                          f.codice,
+                          f.emittente_fiscale_id,
+                          f.emittente_soggetto_ruolo_id,
+                          f.valore_totale,
+                          f.valore_transitato,
+                          f.unita_totali,
+                          f.unita_transitate,
+                          f.is_transitato,
+                          f.is_abortito,
+                          f.motivo_fermo,
+                          f.stato_codice_interno,
+                          f.stato_codice,
+                          f.fase,
+                          f.cliente_display,
+                          f.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_offerte f
+                      UNION ALL
+                       SELECT c.area,
+                          c.competenza_mese,
+                          c.documento_id,
+                          c.documento_uid,
+                          c.codice,
+                          c.emittente_fiscale_id,
+                          c.emittente_soggetto_ruolo_id,
+                          c.valore_totale,
+                          c.valore_transitato,
+                          c.unita_totali,
+                          c.unita_transitate,
+                          c.is_transitato,
+                          c.is_abortito,
+                          c.motivo_fermo,
+                          c.stato_codice_interno,
+                          c.stato_codice,
+                          c.fase,
+                          c.cliente_display,
+                          c.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_contratti c
+                      UNION ALL
+                       SELECT m.area,
+                          m.competenza_mese,
+                          m.documento_id,
+                          m.documento_uid,
+                          m.codice,
+                          m.emittente_fiscale_id,
+                          m.emittente_soggetto_ruolo_id,
+                          m.valore_totale,
+                          m.valore_transitato,
+                          m.unita_totali,
+                          m.unita_transitate,
+                          m.is_transitato,
+                          m.is_abortito,
+                          m.motivo_fermo,
+                          m.stato_codice_interno,
+                          m.stato_codice,
+                          m.fase,
+                          m.cliente_display,
+                          m.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_commesse m
+                      UNION ALL
+                       SELECT t.area,
+                          t.competenza_mese,
+                          t.documento_id,
+                          t.documento_uid,
+                          t.codice,
+                          t.emittente_fiscale_id,
+                          t.emittente_soggetto_ruolo_id,
+                          t.valore_totale,
+                          t.valore_transitato,
+                          t.unita_totali,
+                          t.unita_transitate,
+                          t.is_transitato,
+                          t.is_abortito,
+                          t.motivo_fermo,
+                          t.stato_codice_interno,
+                          t.stato_codice,
+                          t.fase,
+                          t.cliente_display,
+                          t.data_riferimento
+                         FROM vendite.vw_dash_fatturazione_ddt t) d
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = d.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = COALESCE(d.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id))))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)));
+              COMMENT ON VIEW vendite.vw_dash_fatturazione_documenti
+              IS 'Union dei resolver per la dashboard fatturazione: preventivi, ordini, offerte, contratti, commesse e — dal 2026-07-18 (step 6, brief-db-fatturazione-ddt-resi §4a) — DDT. Le due lenti derivano da qui: il serbatoio filtra fase <> CHIUSO, il backlog filtra classe <> FISIOLOGICO. security_invoker=on (ri-specificato a ogni REPLACE: la reloption non e'' visibile in pg_get_viewdef e verrebbe azzerata in silenzio -> bypass RLS). ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`. ⚠️ Rev 2026-08-18 (-74, CORREZIONE): la prima stesura risolveva il nome da `emittente_soggetto_ruolo_id` dando per buono che «i sei resolver la portano tutti». NON e'' vero: cinque su sei la scrivono NULL::bigint a mano (solo commesse ha il valore), quindi la colonna usciva vuota su 274 righe su 274 — e su vw_dash_aperto_documenti, che esclude l''area COMMESSE, sarebbe stata vuota per sempre. Ora la chiave si risolve con COALESCE(emittente_soggetto_ruolo_id, emittenti_fiscali.soggetto_ruolo_id): stessa cura gia'' adottata in -63 per il ramo resi, e una sola catena di JOIN. ⚠️ La colonna `emittente_soggetto_ruolo_id` esposta resta NULL sui cinque rami: cambiarne la semantica e'' una decisione a parte, non una correzione. Chi filtra su quella colonna ottiene zero righe su cinque aree su sei — per il perimetro emittente si usa `emittente_fiscale_id`.';
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_documenti.data_riferimento IS 'Anzianita'' backlog (due lenti): data "fermo da..." per area (preventivi/ordini: data documento; offerte: emissione con fallback; contratti/commesse: mese della riga).';
+              GRANT SELECT ON vendite.vw_dash_fatturazione_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_aperto_documenti WITH (security_invoker=on) AS
+               SELECT area,
+                  documento_id,
+                  documento_uid,
+                  codice,
+                  emittente_fiscale_id,
+                  emittente_soggetto_ruolo_id,
+                  cliente_display,
+                  fase,
+                  stato_codice_interno,
+                  stato_codice,
+                  valore_totale,
+                  unita_totali,
+                  motivo_fermo,
+                  data_riferimento,
+                  emittente_ragione_sociale
+                 FROM vendite.vw_dash_fatturazione_documenti d
+                WHERE (((area)::text <> 'COMMESSA'::text) AND (NOT is_abortito) AND (is_transitato IS DISTINCT FROM true) AND ((fase)::text <> 'CHIUSO'::text));
+              COMMENT ON VIEW vendite.vw_dash_aperto_documenti
+              IS 'Situazione aperta v2 (serbatoio pre-commessa): stock dei documenti APERTI E NON CONCLUSI delle 4 aree (PREVENTIVI/ORDINI/OFFERTE/CONTRATTI — no COMMESSE, coperte dalla Lente 1), SENZA asse temporale. Perimetro (DL-15): area<>COMMESSE AND NOT is_abortito AND is_transitato IS DISTINCT FROM true AND fase<>CHIUSO. Eliminato il concetto "transitato" (DL-14): via is_transitato/is_aperto(col)/valore_transitato/unita_transitate dalla proiezione. Perimetro unico per vw_dash_aperto_riepilogo e per il drill-down BE (il filtro "aperti da oltre N giorni" e'' BE-side su data_riferimento). security_invoker=on (scope emittente RLS). ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`, che arriva gia'' risolta da vw_dash_fatturazione_documenti. ⚠️ Andava ELENCATA: la proiezione e'' a colonne esplicite e non eredita nulla dalla vista a monte — il brief dava questa lista per «eredita» e sarebbe uscita una colonna vuota senza nessun errore a segnalarlo. Rev 2026-10-20 (20261020-72, brief-db-grammatica-unica-documenti 2d, G-6): l''area COMMESSE diventa COMMESSA, il codice della sorgente (il plurale e'' ritirato).';
+              GRANT SELECT ON vendite.vw_dash_aperto_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_backlog_documenti WITH (security_invoker=on) AS
+               WITH base AS (
+                       SELECT d.area,
+                          d.competenza_mese,
+                          d.documento_id,
+                          d.documento_uid,
+                          d.codice,
+                          d.cliente_display,
+                          d.emittente_fiscale_id,
+                          d.emittente_soggetto_ruolo_id,
+                          (d.valore_totale - d.valore_transitato) AS valore_fermo,
+                          (d.unita_totali - d.unita_transitate) AS unita_ferme,
+                          d.motivo_fermo,
+                          d.data_riferimento,
+                          d.stato_codice_interno,
+                          d.stato_codice,
+                          d.fase
+                         FROM vendite.vw_dash_fatturazione_documenti d
+                        WHERE (d.motivo_fermo IS NOT NULL)
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(q.data) AS competenza_mese,
+                          q.reso_id AS documento_id,
+                          (q.reso_uid)::text AS documento_uid,
+                          (q.reso_numero)::text AS codice,
+                          q.destinatario_denominazione AS cliente_display,
+                          q.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          (count(*))::integer AS unita_ferme,
+                          'RICONSEGNA_NON_ESEGUITA'::character varying AS motivo_fermo,
+                          q.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase
+                         FROM ((vendite.vw_resi_da_riconsegnare q
+                           JOIN vendite.resi r2 ON ((r2.id = q.reso_id)))
+                           JOIN config.stati_doc_reso sdr ON ((sdr.id = r2.stato_doc_reso_id)))
+                        GROUP BY q.reso_id, q.reso_uid, q.reso_numero, q.data, q.destinatario_denominazione, q.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(a.data) AS competenza_mese,
+                          a.reso_id AS documento_id,
+                          (a.reso_uid)::text AS documento_uid,
+                          (a.reso_numero)::text AS codice,
+                          a.destinatario_denominazione AS cliente_display,
+                          a.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          (count(*))::integer AS unita_ferme,
+                          'MERCE_RESA_GIA_FATTURATA'::character varying AS motivo_fermo,
+                          a.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase
+                         FROM ((vendite.vw_resi_da_accreditare a
+                           JOIN vendite.resi r3 ON ((r3.id = a.reso_id)))
+                           JOIN config.stati_doc_reso sdr ON ((sdr.id = r3.stato_doc_reso_id)))
+                        WHERE ((a.etichetta)::text = 'DOVUTA'::text)
+                        GROUP BY a.reso_id, a.reso_uid, a.reso_numero, a.data, a.destinatario_denominazione, a.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      )
+               SELECT b.area,
+                  b.competenza_mese,
+                  b.documento_id,
+                  b.documento_uid,
+                  b.codice,
+                  b.cliente_display,
+                  b.emittente_fiscale_id,
+                  b.emittente_soggetto_ruolo_id,
+                  b.valore_fermo,
+                  b.unita_ferme,
+                  b.motivo_fermo,
+                  COALESCE(mf.classe, 'ANOMALIA'::character varying) AS classe,
+                  mf.azione,
+                  b.data_riferimento,
+                  (( SELECT script.fn_data_operativa() AS fn_data_operativa) - b.data_riferimento) AS anzianita_giorni,
+                  b.stato_codice_interno,
+                  b.stato_codice,
+                  b.fase,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+                 FROM ((((base b
+                   LEFT JOIN config.motivi_fermo mf ON ((((mf.codice_interno)::text = (b.motivo_fermo)::text) AND (mf.attivo IS TRUE))))
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = b.emittente_fiscale_id)))
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = COALESCE(b.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id))))
+                   LEFT JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)))
+                WHERE ((COALESCE(mf.classe, 'ANOMALIA'::character varying))::text <> 'FISIOLOGICO'::text);
+              COMMENT ON VIEW vendite.vw_dash_backlog_documenti
+              IS 'Backlog fatturazione (lente 2). rev 2026-07-18 (step 9, DL-24): la vista E'' una UNION — ramo documenti (da vw_dash_fatturazione_documenti, invariato) + DUE rami resi a grana (reso x motivo): RICONSEGNA_NON_ESEGUITA (RECUPERABILE) da vw_resi_da_riconsegnare e MERCE_RESA_GIA_FATTURATA da vw_resi_da_accreditare con etichetta DOVUTA (le facoltative sono opzione, non arretrato). I resi NON stanno nella union pre-commessa: REVERSE_FLOW. Misura a conteggi (DL-11): valore_fermo NULL, mai 0. Classe/azione risolte UNA volta a valle su config.motivi_fermo, filtro classe <> FISIOLOGICO per tutti i rami. Deroga dichiarata: unica area dove un documento (reso misto) puo'' comparire due volte. security_invoker=on + RLS. ⭐ Rev 2026-08-18 (R-4, brief perimetro-emittente Fase E): aggiunta in coda `emittente_ragione_sociale`. ⚠️ Due trappole, entrambe silenziose: (1) la proiezione e'' a colonne esplicite, quindi la colonna NON si eredita dalla vista a monte — va elencata, e il backend legge questa; (2) i due rami RESI non hanno emittente_soggetto_ruolo_id (NULL) ma hanno emittente_fiscale_id: risolvere solo dal soggetto-ruolo avrebbe lasciato muto l''INTERO blocco resi, che essendo minoritario sarebbe passato per «qualche riga senza emittente». Si risolve con un COALESCE sulla CHIAVE (emittente_soggetto_ruolo_id, altrimenti emittenti_fiscali.soggetto_ruolo_id, che e'' NOT NULL + UNIQUE): una sola catena di JOIN, un solo posto da tenere allineato. ⚠️ emittente_soggetto_ruolo_id sui rami resi resta NULL come prima: valorizzarla e'' un cambio di semantica di una colonna esistente e va deciso a parte. Rev 2026-10-20 (20261020-71, brief-db-grammatica-unica-documenti 2d, G-6): l''area RESI diventa RESO_VENDITA, il codice della sorgente (il plurale e'' ritirato).';
+              GRANT SELECT ON vendite.vw_dash_backlog_documenti TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_backlog_riepilogo WITH (security_invoker=on) AS
+               SELECT classe,
+                  area,
+                  (count(*))::integer AS n_documenti,
+                  COALESCE(sum(valore_fermo), (0)::numeric) AS valore_fermo_tot,
+                  (COALESCE(sum(unita_ferme), (0)::bigint))::integer AS unita_ferme_tot,
+                  max(anzianita_giorni) AS anzianita_max_giorni
+                 FROM vendite.vw_dash_backlog_documenti
+                GROUP BY classe, area;
+              COMMENT ON VIEW vendite.vw_dash_backlog_riepilogo
+              IS 'Lente 2 Backlog: contatori di testata per classe x area (RECUPERABILE/ANOMALIA/SOLLECITO_CLIENTE; il FISIOLOGICO e'' escluso a monte). n documenti, valore fermo totale (NULL-safe: 0 per aree a conteggi), unita'' ferme, anzianita'' massima in giorni. Scope ereditato. security_invoker=on.';
+              GRANT SELECT ON vendite.vw_dash_backlog_riepilogo TO zeroerp_app;
+
+              CREATE VIEW vendite.vw_dash_aperto_riepilogo WITH (security_invoker=on) AS
+               SELECT area,
+                  fase,
+                  (count(*))::integer AS n_documenti,
+                  sum(valore_totale) AS valore_totale
+                 FROM vendite.vw_dash_aperto_documenti
+                GROUP BY area, fase;
+              COMMENT ON VIEW vendite.vw_dash_aperto_riepilogo
+              IS 'Situazione aperta v2: card area x fase sullo stock aperti-non-conclusi (vw_dash_aperto_documenti v2). n_documenti = tutti aperti della cella; valore_totale NULL per OFFERTE/CONTRATTI (aree a conteggi, DL-11). Via n_aperti (=n_documenti nel perimetro v2) e valore_transitato (concetto transito eliminato, DL-14). Fasi presenti: APERTO/IN_ATTESA/IN_CORSO (CHIUSO escluso a monte). Nessun asse temporale. security_invoker=on.';
+              GRANT SELECT ON vendite.vw_dash_aperto_riepilogo TO zeroerp_app;

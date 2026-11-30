@@ -31,7 +31,6 @@
 | data | date | NO | script.fn_data_operativa() |
 | termine_pagamento_id | bigint | YES |  |
 | uid | uuid | NO | uuidv7() |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | emittente_fiscale_id | bigint | NO |  |
 

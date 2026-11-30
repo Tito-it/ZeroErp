@@ -437,19 +437,17 @@ SELECT ok(
 CREATE TEMP TABLE tmp_noba AS
 WITH ins AS (
   INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, stato_doc_ddt_id, data,
-      billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id,
-      storicizza, meta)
+      billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id, meta)
   SELECT r.soggetto_ruolo_id,
          (SELECT s.id FROM config.stati_doc_ddt s WHERE s.codice_interno='DRAFT' LIMIT 1),
-         DATE '2026-09-01', NULL, r.valuta_id, r.causale_vendita_id, r.emittente_fiscale_id,
-         false, jsonb_build_object('test_scope','pgtap_reason_catchall')
+         DATE '2026-09-01', NULL, r.valuta_id, r.causale_vendita_id, r.emittente_fiscale_id, jsonb_build_object('test_scope','pgtap_reason_catchall')
     FROM tmp_refs r
   RETURNING id)
 SELECT id AS ddt_id FROM ins;
 
 INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
-SELECT n.ddt_id, 1, r.articolo_id, 'Riga senza BA', 5, 5, 20, r.iva_id, true, false,
+    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
+SELECT n.ddt_id, 1, r.articolo_id, 'Riga senza BA', 5, 5, 20, r.iva_id, true,
        jsonb_build_object('test_scope','pgtap_reason_catchall')
   FROM tmp_noba n, tmp_refs r;
 

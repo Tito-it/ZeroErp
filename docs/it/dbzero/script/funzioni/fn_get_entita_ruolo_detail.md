@@ -29,7 +29,7 @@ DECLARE
         'id', 'soggetto_ruolo_id',
         'data_insert', 'user_insert',
         'data_update', 'user_update',
-        'tx_id', 'storicizza'
+        'tx_id'
     ];
     -- Frammento SQL per filtro utility_id (vuoto se non applicabile)
     v_utility_filter     TEXT := '';

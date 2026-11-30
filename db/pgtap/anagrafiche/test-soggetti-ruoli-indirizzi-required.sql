@@ -165,13 +165,10 @@ FROM ins_role;
 INSERT INTO anagrafiche.indirizzi (
     soggetto_ruolo_id,
     tipo_indirizzo_id,
-    indirizzo_libero, stato_id, comune_id, codice_postale_id, locality, postal_code,
-    storicizza
-  )
+    indirizzo_libero, stato_id, comune_id, codice_postale_id, locality, postal_code)
 SELECT r.id,
   rr.tipo_indirizzo_id,
-  'Via pgTAP ruolo required 1', sg.stato_id, f.comune_id, f.codice_postale_id, f.locality, f.postal_code,
-  FALSE
+  'Via pgTAP ruolo required 1', sg.stato_id, f.comune_id, f.codice_postale_id, f.locality, f.postal_code
 FROM tmp_ruolo_ok r
   JOIN tmp_regola_ruolo_required rr ON TRUE
   JOIN tmp_soggetto_ruolo_ok so ON TRUE

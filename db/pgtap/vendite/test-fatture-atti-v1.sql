@@ -328,7 +328,9 @@ SELECT lives_ok(
 -- ============================================================
 -- ⭐ Righe, indirizzi, riepiloghi IVA e atti sono la stessa specie: si
 --   rigenerano col lotto e si congelano con la fattura. Devono avere lo stesso
---   assetto — tx_id presente, storicizza presente e SPENTO — o la prossima
+--   assetto — tx_id presente, fuori dal registro dello storico (classe N:
+--   dal 2026-11-30 la classe la dice solo il registro, e la colonna storicizza
+--   non c'e' piu'; prima: storicizza presente e SPENTO) — o la prossima
 --   tabella nascera' di nuovo a caso, che e' esattamente com'e' andata finora
 --   (cinque parenti, quattro comportamenti diversi).
 -- ⚠️ Si legge dal CATALOGO e non dai dati: e' struttura, non popolazione.
@@ -340,13 +342,10 @@ SELECT is(
       EXISTS (SELECT 1 FROM information_schema.columns c
                WHERE c.table_schema = 'vendite' AND c.table_name = t.tab
                  AND c.column_name = 'tx_id')
-      AND EXISTS (SELECT 1 FROM information_schema.columns c
-                   WHERE c.table_schema = 'vendite' AND c.table_name = t.tab
-                     AND c.column_name = 'storicizza'
-                     AND c.is_nullable = 'NO'
-                     AND c.column_default = 'false'))),
+      AND NOT EXISTS (SELECT 1 FROM config.storico_set_storicizza s
+                       WHERE s.table_name = 'vendite.' || t.tab))),
   0,
-  '11) le quattro tabelle «che si rifanno» hanno tx_id e storicizza NOT NULL DEFAULT false');
+  '11) le quattro tabelle «che si rifanno» hanno tx_id e sono fuori dal registro dello storico (classe N)');
 
 SELECT * FROM finish();
 

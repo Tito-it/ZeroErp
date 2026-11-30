@@ -155,8 +155,8 @@ SELECT * FROM dbops.fn_pgtap_crea_filiale_bancaria('ruolo acceso Q-BE-1');
 
 CREATE TEMP TABLE _conti AS
 WITH c AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza)
-  SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'QBE1CONTO' || n), b.bank_branch_id, true, false
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo)
+  SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'QBE1CONTO' || n), b.bank_branch_id, true
     FROM _banca b CROSS JOIN generate_series(1, 6) n
   RETURNING id
 )
@@ -232,34 +232,34 @@ SELECT is(
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-      SELECT s.vt_off_sr, c.id, 'PAGAMENTO', false, false FROM _s s, _conti c WHERE c.n = 1$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+      SELECT s.vt_off_sr, c.id, 'PAGAMENTO', false FROM _s s, _conti c WHERE c.n = 1$$,
     '%spento: un conto si lega solo a un ruolo acceso%',
     '15) il legame su un vettore spento -> E_CONTO_LEGAME_RUOLO_SPENTO');
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-      SELECT s.vt_nudo_sr, c.id, 'PAGAMENTO', false, false FROM _s s, _conti c WHERE c.n = 2$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+      SELECT s.vt_nudo_sr, c.id, 'PAGAMENTO', false FROM _s s, _conti c WHERE c.n = 2$$,
     '%spento: un conto si lega solo a un ruolo acceso%',
     '16) il legame su un ruolo VT senza vettore -> E_CONTO_LEGAME_RUOLO_SPENTO');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-      SELECT s.vt_on_sr, c.id, 'PAGAMENTO', false, false FROM _s s, _conti c WHERE c.n = 3$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+      SELECT s.vt_on_sr, c.id, 'PAGAMENTO', false FROM _s s, _conti c WHERE c.n = 3$$,
     '17) il legame su un vettore acceso nasce');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-      SELECT s.ve_sr, c.id, 'PAGAMENTO', false, false FROM _s s, _conti c WHERE c.n = 4$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+      SELECT s.ve_sr, c.id, 'PAGAMENTO', false FROM _s s, _conti c WHERE c.n = 4$$,
     '18) il legame su un ruolo senza specializzazione nasce');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-      SELECT r.soggetto_ruolo_id, c.id, 'PAGAMENTO', false, false FROM _ritirata r, _conti c WHERE c.n = 5$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+      SELECT r.soggetto_ruolo_id, c.id, 'PAGAMENTO', false FROM _ritirata r, _conti c WHERE c.n = 5$$,
     '19) il legame su un''azienda ritirata nasce: conta l''acceso, non il ritiro');
 
 SELECT lives_ok(

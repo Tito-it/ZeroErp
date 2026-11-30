@@ -1,6 +1,6 @@
 # Guida — Presidi e registri del debito
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, e chi costruisce o mantiene un
 > controllo automatico (un guardrail, un pgTAP di presidio, una vista di controllo)
@@ -501,21 +501,23 @@ coincidenza.
 
 ### 3.7 Una colonna che promette un'automazione
 
-**Cosa sorveglia.** Alcune colonne sono una promessa: `tx_id` dice «qui si scrive
-la transazione», `storicizza` dice «di questa riga resta la storia», `cleanup_at`
-dice «questa riga scade». A mantenerle sono le automazioni del database, che però
-lavorano solo sulle tabelle del loro ambito. Una tabella fuori dall'ambito che ha
-una di quelle colonne promette qualcosa che nessuno fa: la storia non c'è, il
-transaction id resta vuoto, le righe non scadono mai. E non lo dice nessuno.
+**Cosa sorveglia.** Alcune dichiarazioni sono una promessa: la colonna `tx_id`
+dice «qui si scrive la transazione», la riga nel registro dello storico
+([`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza))
+dice «di questa tabella resta la storia», la colonna `cleanup_at` dice «questa riga
+scade». A mantenerle sono le automazioni del database, che però lavorano solo sulle
+tabelle del loro ambito. Una tabella fuori dall'ambito con una di quelle promesse
+promette qualcosa che nessuno fa: la storia non c'è, il transaction id resta vuoto,
+le righe non scadono mai. E non lo dice nessuno.
 
-**Come misura.** Il perimetro lo dà il catalogo: ogni tabella con una delle tre
-colonne. La misura
+**Come misura.** Il perimetro lo danno il catalogo e il registro: ogni tabella con
+`tx_id` o `cleanup_at`, e ogni tabella del registro dello storico. La misura
 ([`dbops.vw_marcatori_automazione_senza_esecutore`](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore))
 chiede se c'è un esecutore: la tabella è nell'ambito, con lo stesso filtro dei
-runner, oppure, per `tx_id` e `storicizza`, il trigger è montato a mano. Per
-`cleanup_at` il trigger a mano non basta: il purge è solo del runner. La colonna di
-storicizzazione si cerca come la cerca la provision dello storico, con l'override
-di colonna (`STORICIZZA_COL`) quando c'è.
+runner, oppure, per `tx_id` e per lo storico, il trigger è montato a mano. Per
+`cleanup_at` il trigger a mano non basta: il purge è solo del runner. Lo storico si
+riconosce come lo riconoscono la provision della tabella di storico e il montaggio
+del trigger: dal registro.
 
 **Il registro**
 ([`dbops.marcatori_automazione_debito`](/dbzero/dbops/tabelle/marcatori_automazione_debito))

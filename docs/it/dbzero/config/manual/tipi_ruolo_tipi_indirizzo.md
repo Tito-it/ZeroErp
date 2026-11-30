@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruolo_tipi_indirizzo`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,7 +76,6 @@ Con `config.tipi_ruolo_tipi_indirizzo`:
 | `meta`                       | jsonb       | Sì      | Metadati estendibili (note, flag, configurazioni future).                            |
 | `user_insert`, `user_update` | text        | Sì      | Audit utente.                                                                        |
 | `data_insert`, `data_update` | timestamptz | Sì      | Audit temporale.                                                                     |
-| `storicizza`                 | boolean     | Sì      | Flag per eventuali trigger di storicizzazione.                                       |
 
 **Vincoli principali:**
 

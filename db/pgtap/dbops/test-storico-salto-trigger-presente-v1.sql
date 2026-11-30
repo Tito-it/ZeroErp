@@ -42,12 +42,16 @@ SELECT plan(3);
 -- ============================================================
 CREATE TABLE config.pgtap_sto_skip (
     id         bigint PRIMARY KEY,
-    nota       text,
-    storicizza boolean DEFAULT true
+    nota       text
 );
 CREATE TABLE storico.pgtap_sto_skip
     (LIKE storico.parameters INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING CONSTRAINTS);
 ALTER TABLE storico.pgtap_sto_skip RENAME COLUMN parameters_id TO pgtap_sto_skip_id;
+
+-- La madre di prova e' REGISTRATA: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) l'automazione monta il trigger solo
+--   sulle madri del registro config.storico_set_storicizza, e lo smonta dalle altre.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('config.pgtap_sto_skip', 'C');
 
 CREATE FUNCTION dbops.pgtap_trgfn_altra()
 RETURNS trigger

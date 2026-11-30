@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.resellers`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,8 +51,8 @@ reseller.
 * **Cancellare** passa solo dalla porta di manutenzione del migratore (`script.trgfn_delete_block_by_guc`): un
   reseller si spegne, non si toglie.
 
-Lo storico è continuo: `storicizza` nasce vero e la tabella è fra quelle di `config.storico_set_storicizza`, che
-lo tengono acceso, così ogni modifica e ogni cancellazione lasciano la versione precedente.
+Lo storico è continuo: la tabella è nel registro `config.storico_set_storicizza`, classe `C`, così ogni modifica e
+ogni cancellazione lasciano la versione precedente.
 
 ---
 

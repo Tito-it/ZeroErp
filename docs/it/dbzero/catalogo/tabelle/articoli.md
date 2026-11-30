@@ -27,7 +27,6 @@
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | NO | now() |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | YES | true |
 | attivo | boolean | NO | true |
 | note_target_tipo | character varying(50) | YES |  |
 | note_id | bigint | YES |  |

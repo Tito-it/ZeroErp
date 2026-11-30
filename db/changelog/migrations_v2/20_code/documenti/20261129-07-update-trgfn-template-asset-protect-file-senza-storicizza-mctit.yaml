@@ -1,0 +1,131 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# documenti.trgfn_template_asset_protect_file: i testi non nominano piu' storicizza.
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29); la classe dello storico sta solo nel registro
+#   config.storico_set_storicizza (blocco 2a).
+#   Il commento del corpo e il COMMENT elencano i campi liberi della risorsa e la
+#   nominavano: cambiano solo quei due testi, il comportamento no.
+# Corpo e firma dal 20261116-25, verificato uguale al vivo il 2026-11-30.
+#   Stessa firma: CREATE OR REPLACE, il trigger e i privilegi restano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261129-07-update-trgfn-template-asset-protect-file-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-07-update-trgfn-template-asset-protect-file-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        documenti.trgfn_template_asset_protect_file: i campi liberi della risorsa non nominano piu'
+        storicizza, che esce dalle madri (testo del corpo e COMMENT). Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_template_asset_protect_file()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo:
+              --   Il file di una risorsa dei modelli non cambia: e' cosi' che lo stesso
+              --   codice interno indica sempre gli stessi byte, e la ristampa fedele
+              --   ritrova il file di allora.
+              --
+              -- Regole:
+              --   Fermi: storage_key, sha256, file_size_bytes, mime_type, file_name.
+              --   Liberi: codice, descrizione, il tipo (se ammette il formato:
+              --   documenti.trgfn_guard_formato_ammesso), attivo, valido_dal,
+              --   valido_al, meta. codice_interno e l'azienda
+              --   (emittente_fiscale_id) li blocca script.trgfn_lock_columns.
+              --   Le cinque colonne ferme sono NOT NULL: il confronto con != basta.
+              --   Un file diverso e' una risorsa nuova, con un codice interno nuovo.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_ASSET_FILE_IMMUTABILE
+              BEGIN
+                IF  (NEW.storage_key    != OLD.storage_key    OR
+                     NEW.sha256         != OLD.sha256         OR
+                     NEW.file_size_bytes != OLD.file_size_bytes OR
+                     NEW.mime_type      != OLD.mime_type      OR
+                     NEW.file_name      != OLD.file_name) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_template_asset_protect_file',
+                    'E_DOCUMENTI_ASSET_FILE_IMMUTABILE',
+                    jsonb_build_object(
+                      'template_asset_id', OLD.id,
+                      'emittente_fiscale_id', OLD.emittente_fiscale_id,
+                      'codice_interno', OLD.codice_interno
+                    ),
+                    NULL::uuid,
+                    VARIADIC ARRAY[]::text[]
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION documenti.trgfn_template_asset_protect_file()
+              IS 'Il file di una risorsa dei modelli non cambia: chiave nello storage, impronta, peso, tipo MIME e nome sono quelli del caricamento (E_DOCUMENTI_ASSET_FILE_IMMUTABILE). Restano liberi codice, descrizione, il tipo (se ammette il formato), attivo, le date e meta; codice_interno e l''azienda (emittente_fiscale_id) li blocca script.trgfn_lock_columns. Un file diverso e'' una risorsa nuova, con un codice interno nuovo: lo stesso codice indica sempre gli stessi byte, ed e'' cosi'' che la ristampa fedele ritrova il file di allora.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_template_asset_protect_file()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo:
+              --   Il file di una risorsa dei modelli non cambia: e' cosi' che lo stesso
+              --   codice interno indica sempre gli stessi byte, e la ristampa fedele
+              --   ritrova il file di allora.
+              --
+              -- Regole:
+              --   Fermi: storage_key, sha256, file_size_bytes, mime_type, file_name.
+              --   Liberi: codice, descrizione, il tipo (se ammette il formato:
+              --   documenti.trgfn_guard_formato_ammesso), attivo, valido_dal,
+              --   valido_al, meta, storicizza. codice_interno e l'azienda
+              --   (emittente_fiscale_id) li blocca script.trgfn_lock_columns.
+              --   Le cinque colonne ferme sono NOT NULL: il confronto con != basta.
+              --   Un file diverso e' una risorsa nuova, con un codice interno nuovo.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_ASSET_FILE_IMMUTABILE
+              BEGIN
+                IF  (NEW.storage_key    != OLD.storage_key    OR
+                     NEW.sha256         != OLD.sha256         OR
+                     NEW.file_size_bytes != OLD.file_size_bytes OR
+                     NEW.mime_type      != OLD.mime_type      OR
+                     NEW.file_name      != OLD.file_name) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_template_asset_protect_file',
+                    'E_DOCUMENTI_ASSET_FILE_IMMUTABILE',
+                    jsonb_build_object(
+                      'template_asset_id', OLD.id,
+                      'emittente_fiscale_id', OLD.emittente_fiscale_id,
+                      'codice_interno', OLD.codice_interno
+                    ),
+                    NULL::uuid,
+                    VARIADIC ARRAY[]::text[]
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION documenti.trgfn_template_asset_protect_file()
+              IS 'Il file di una risorsa dei modelli non cambia: chiave nello storage, impronta, peso, tipo MIME e nome sono quelli del caricamento (E_DOCUMENTI_ASSET_FILE_IMMUTABILE). Restano liberi codice, descrizione, il tipo (se ammette il formato), attivo, le date, meta e storicizza; codice_interno e l''azienda (emittente_fiscale_id) li blocca script.trgfn_lock_columns. Un file diverso e'' una risorsa nuova, con un codice interno nuovo: lo stesso codice indica sempre gli stessi byte, ed e'' cosi'' che la ristampa fedele ritrova il file di allora.';

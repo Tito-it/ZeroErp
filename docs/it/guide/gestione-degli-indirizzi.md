@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -495,7 +495,7 @@ Per carichi massivi:
 
 1. Caricare i dati in modalità libera: l'inserimento non scrive storico
 2. Normalizzare in batch: creare i civici in `indirizzi_dettaglio`, poi aggiornare `indirizzo_dettaglio_id` sugli indirizzi
-3. Decidere se la normalizzazione va ricordata ([Storicizzazione](#storicizzazione)): di default ogni UPDATE lascia una versione; per non lasciarla le UPDATE passano `storicizza = false`, e il flag va poi riacceso, altrimenti la riga resta senza storico
+3. Ogni UPDATE della normalizzazione lascia una versione ([Storicizzazione](#storicizzazione)). Una normalizzazione di massa che non deve lasciarne la fa il proprietario del database, col trigger dello storico sospeso, in una migrazione: l'applicazione non ha un modo di saltare lo storico
 
 ### Riclassificazione vie
 
@@ -519,9 +519,9 @@ La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/
 * `anagrafiche.indirizzi_soggetti` → `storico.indirizzi_soggetti`
 * `config.stradario` → `storico.stradario`
 
-Le quattro tabelle seguono la stessa regola, la **memoria continua**: `storicizza` nasce `true`, e le tabelle sono in `config.storico_set_storicizza`, quindi il trigger non spegne il flag dopo la modifica. La garanzia sta nel database, non in chi scrive: vale per il pannello, per le madri, per i verbi di copia, per la riattivazione di un civico dentro il «trova o crea», per la fusione di due vie e per la rinormalizzazione di una via. Anche la cancellazione lascia la sua versione, perché il trigger guarda il flag **salvato** sulla riga, che resta acceso.
+Le quattro tabelle seguono la stessa regola, la **memoria continua**: sono nel registro [`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza) con la classe `C`, e il trigger scrive una versione a ogni modifica e a ogni cancellazione. La garanzia sta nel database, non in chi scrive: vale per il pannello, per le madri, per i verbi di copia, per la riattivazione di un civico dentro il «trova o crea», per la fusione di due vie e per la rinormalizzazione di una via.
 
-Una scrittura che porta il flag a `false` non lascia traccia, e la riga resta senza storico finché qualcuno non lo riaccende: è il modo di chi scrive di dire «questa no», per esempio in un carico massivo.
+Nessuna scrittura dell'applicazione spegne lo storico, nemmeno in un carico massivo: le tabelle non hanno una colonna che lo faccia, e la classe la dice solo il registro. Un'operazione che deve riscrivere senza lasciare versioni la fa il proprietario del database col trigger sospeso ([Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#nessuna-eccezione-per-riga-o-per-scrittura)).
 
 ⚠️ La rinormalizzazione di una via riscrive tutti i suoi civici con un aggiornamento neutro: ognuno lascia una versione, anche quando il testo normalizzato non cambia.
 
@@ -776,7 +776,7 @@ erDiagram
 * Per letture dirette (es. visualizzazione profilo), usa le viste resolved (`vw_indirizzi_resolved_ruolo`, `vw_indirizzi_resolved_soggetto`).
 * Non creare civici duplicati: `indirizzi_dettaglio` ha il vincolo di unicità R7. Usa un pattern upsert o verifica l'esistenza prima dell'INSERT.
 * Non modificare `stradario_id` manualmente: una via rinominata si rinormalizza con `proc_bump_indirizzi_dettaglio`, due vie si fondono con `fn_admin_merge_stradario`.
-* In import massivi, carica in modalità libera e normalizza in batch dopo il caricamento, decidendo con `storicizza` se la normalizzazione va ricordata.
+* In import massivi, carica in modalità libera e normalizza in batch dopo il caricamento. Ogni riga normalizzata lascia una versione; se non deve lasciarla, la normalizzazione è una migrazione del proprietario col trigger dello storico sospeso.
 * I layer ruolo e soggetto sono **indipendenti**: un cambio di residenza (soggetto) non propaga automaticamente al layer ruolo. Se serve aggiornare entrambi, farlo esplicitamente.
 
 ---

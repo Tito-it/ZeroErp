@@ -1,0 +1,236 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_clone_catasto_from_parent_by_istanza: il clone non copia piu' storicizza.
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29); la classe dello storico sta solo nel registro
+#   config.storico_set_storicizza (blocco 2a).
+# Il corpo dal 20260805-29, verificato uguale al vivo il 2026-11-30. La firma di
+#   quel file aveva i tipi sciolti (bigint, RETURNS bigint, una riga sola: la
+#   forma di pg_get_functiondef); si ri-ancora come nel 20260215-03 e piu':
+#   il parametro e' l'id di anagrafiche.istanze_utilities, il ritorno l'id del
+#   catasto. SECURITY INVOKER esplicito, come prima di fatto. Stessi tipi
+#   risolti: CREATE OR REPLACE, COMMENT e privilegi restano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261129-02-update-fn-clone-catasto-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-02-update-fn-clone-catasto-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_clone_catasto_from_parent_by_istanza: il catasto clonato non copia piu' storicizza;
+        firma ri-ancorata %TYPE, SECURITY INVOKER esplicito. Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_clone_catasto_from_parent_by_istanza(
+                  p_istanza_utilities_id anagrafiche.istanze_utilities.id%TYPE
+              )
+               RETURNS anagrafiche.catasto_unita_immobiliari.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_parent_istanza_id     anagrafiche.istanze_utilities.parent_istanza_id%TYPE;
+                  v_curr_catasto_id       anagrafiche.istanze_utilities.catasto_unita_immobiliare_id%TYPE;
+                  v_src                   anagrafiche.catasto_unita_immobiliari;
+                  v_new_catasto_id        anagrafiche.catasto_unita_immobiliari.id%TYPE;
+              BEGIN
+                  -- Parametro obbligatorio
+                  IF p_istanza_utilities_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_clone_catasto_from_parent_by_istanza',
+                          'E_ERRORE_PARAMETRI',
+                          jsonb_build_object('p_istanza_utilities_id', 'NULL'),
+                          NULL,
+                          'Parametro p_istanza_utilities_id non puo'' essere NULL'
+                      );
+                  END IF;
+
+                  -- Lock riga istanza (anti race)
+                  SELECT iu.parent_istanza_id,
+                         iu.catasto_unita_immobiliare_id
+                    INTO v_parent_istanza_id,
+                         v_curr_catasto_id
+                  FROM anagrafiche.istanze_utilities iu
+                  WHERE iu.id = p_istanza_utilities_id
+                  FOR UPDATE;
+
+                  -- Idempotenza: istanza gia' agganciata a catasto
+                  IF v_curr_catasto_id IS NOT NULL THEN
+                      RETURN v_curr_catasto_id;
+                  END IF;
+
+                  -- Senza parent non c'e' sorgente da clonare
+                  IF v_parent_istanza_id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Lookup sorgente basato su parent_istanza_id
+                  SELECT *
+                    INTO v_src
+                  FROM script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id);
+
+                  -- Parent senza catasto: no-op (non blocca il flusso cliente/istanza)
+                  IF v_src.id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Clone catasto
+                  INSERT INTO anagrafiche.catasto_unita_immobiliari (
+                      sezione_catastale,
+                      foglio_catastale,
+                      particella,
+                      subalterno,
+                      categoria_catastale,
+                      classe_catastale,
+                      rendita_catastale,
+                      consistenza,
+                      tipo_accatastamento,
+                      immobile_rurale,
+                      destinazione_immobile,
+                      anno_protocollo,
+                      superficie
+                  )
+                  VALUES (
+                      v_src.sezione_catastale,
+                      v_src.foglio_catastale,
+                      v_src.particella,
+                      v_src.subalterno,
+                      v_src.categoria_catastale,
+                      v_src.classe_catastale,
+                      v_src.rendita_catastale,
+                      v_src.consistenza,
+                      v_src.tipo_accatastamento,
+                      v_src.immobile_rurale,
+                      v_src.destinazione_immobile,
+                      v_src.anno_protocollo,
+                      v_src.superficie
+                  )
+                  RETURNING id INTO v_new_catasto_id;
+
+                  -- Aggancio su istanza corrente
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET catasto_unita_immobiliare_id = v_new_catasto_id
+                   WHERE iu.id = p_istanza_utilities_id
+                     AND iu.catasto_unita_immobiliare_id IS NULL;
+
+                  RETURN v_new_catasto_id;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id bigint)
+               RETURNS bigint
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_parent_istanza_id     anagrafiche.istanze_utilities.parent_istanza_id%TYPE;
+                  v_curr_catasto_id       anagrafiche.istanze_utilities.catasto_unita_immobiliare_id%TYPE;
+                  v_src                   anagrafiche.catasto_unita_immobiliari;
+                  v_new_catasto_id        anagrafiche.catasto_unita_immobiliari.id%TYPE;
+              BEGIN
+                  -- Parametro obbligatorio
+                  IF p_istanza_utilities_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_clone_catasto_from_parent_by_istanza',
+                          'E_ERRORE_PARAMETRI',
+                          jsonb_build_object('p_istanza_utilities_id', 'NULL'),
+                          NULL,
+                          'Parametro p_istanza_utilities_id non puo'' essere NULL'
+                      );
+                  END IF;
+
+                  -- Lock riga istanza (anti race)
+                  SELECT iu.parent_istanza_id,
+                         iu.catasto_unita_immobiliare_id
+                    INTO v_parent_istanza_id,
+                         v_curr_catasto_id
+                  FROM anagrafiche.istanze_utilities iu
+                  WHERE iu.id = p_istanza_utilities_id
+                  FOR UPDATE;
+
+                  -- Idempotenza: istanza gia' agganciata a catasto
+                  IF v_curr_catasto_id IS NOT NULL THEN
+                      RETURN v_curr_catasto_id;
+                  END IF;
+
+                  -- Senza parent non c'e' sorgente da clonare
+                  IF v_parent_istanza_id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Lookup sorgente basato su parent_istanza_id
+                  SELECT *
+                    INTO v_src
+                  FROM script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id);
+
+                  -- Parent senza catasto: no-op (non blocca il flusso cliente/istanza)
+                  IF v_src.id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Clone catasto
+                  INSERT INTO anagrafiche.catasto_unita_immobiliari (
+                      sezione_catastale,
+                      foglio_catastale,
+                      particella,
+                      subalterno,
+                      categoria_catastale,
+                      classe_catastale,
+                      rendita_catastale,
+                      consistenza,
+                      tipo_accatastamento,
+                      immobile_rurale,
+                      destinazione_immobile,
+                      anno_protocollo,
+                      superficie,
+                      storicizza
+                  )
+                  VALUES (
+                      v_src.sezione_catastale,
+                      v_src.foglio_catastale,
+                      v_src.particella,
+                      v_src.subalterno,
+                      v_src.categoria_catastale,
+                      v_src.classe_catastale,
+                      v_src.rendita_catastale,
+                      v_src.consistenza,
+                      v_src.tipo_accatastamento,
+                      v_src.immobile_rurale,
+                      v_src.destinazione_immobile,
+                      v_src.anno_protocollo,
+                      v_src.superficie,
+                      COALESCE(v_src.storicizza, true)
+                  )
+                  RETURNING id INTO v_new_catasto_id;
+
+                  -- Aggancio su istanza corrente
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET catasto_unita_immobiliare_id = v_new_catasto_id
+                   WHERE iu.id = p_istanza_utilities_id
+                     AND iu.catasto_unita_immobiliare_id IS NULL;
+
+                  RETURN v_new_catasto_id;
+              END;
+              $function$;

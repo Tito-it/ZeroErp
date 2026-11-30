@@ -24,7 +24,7 @@
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-25; ultima revisione 2026-10-26)
+(rev 2026-05-25; ultima revisione 2026-11-30)
 
 `vendite.fn_crea_revisione_offerta(p_offerta_id, p_user)` crea una **nuova
 revisione** (rev.N+1) di un'offerta commerciale, copiando testata, eccezioni
@@ -81,7 +81,7 @@ attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
 | Parametro     | Tipo                                      | Note                                        |
 | ------------- | ----------------------------------------- | ------------------------------------------- |
 | `p_offerta_id` | `vendite.offerte_commerciali.id%TYPE`    | ID offerta da revisionare. Obbligatorio, > 0. |
-| `p_user`      | `vendite.offerte_commerciali.user_update%TYPE` | Utente che esegue l'operazione (audit).     |
+| `p_user`      | `vendite.offerte_commerciali.user_update%TYPE` | Facoltativo (`DEFAULT NULL`, dal 2026-11-30, `20261129-15`) e non decide niente: `user_insert` e `user_update` della revisione li scrive il trigger di audit con l'operatore della GUC `app.jwt_user`. Esce dalla firma quando il BE ha smesso di passarlo. |
 
 ---
 

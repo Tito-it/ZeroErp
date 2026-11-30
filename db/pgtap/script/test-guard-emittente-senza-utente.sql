@@ -124,10 +124,10 @@ SELECT
 SELECT lives_ok(
     $$INSERT INTO vendite.ordini (
           soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-          stato_doc_ordine_id, valuta_id, data, storicizza, meta
+          stato_doc_ordine_id, valuta_id, data, meta
       )
       SELECT r.soggetto_ruolo_id, r.billing_account_id, r.emittente_fiscale_id,
-             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(), false,
+             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(),
              jsonb_build_object('test_scope', 'pgtap_guard_senza_utente')
         FROM tmp_gsu_refs r$$,
     '3. operatore nel proprio perimetro: la scrittura passa'
@@ -144,10 +144,10 @@ SELECT set_config('app.current_user_id', '', true);
 SELECT throws_ok(
     $$INSERT INTO vendite.ordini (
           soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-          stato_doc_ordine_id, valuta_id, data, storicizza, meta
+          stato_doc_ordine_id, valuta_id, data, meta
       )
       SELECT r.soggetto_ruolo_id, r.billing_account_id, r.emittente_fiscale_id,
-             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(), false,
+             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(),
              jsonb_build_object('test_scope', 'pgtap_guard_senza_utente')
         FROM tmp_gsu_refs r$$,
     'P0001',
@@ -162,10 +162,10 @@ SELECT throws_ok(
 SELECT throws_ok(
     $$INSERT INTO vendite.ordini (
           soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-          stato_doc_ordine_id, valuta_id, data, storicizza, meta
+          stato_doc_ordine_id, valuta_id, data, meta
       )
       SELECT r.soggetto_ruolo_id, r.billing_account_id, r.emittente_fiscale_id,
-             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(), false,
+             r.stato_draft_id, r.valuta_id, script.fn_data_operativa(),
              jsonb_build_object('test_scope', 'pgtap_guard_senza_utente')
         FROM tmp_gsu_refs r$$,
     'P0001',
@@ -192,12 +192,11 @@ SELECT CASE
         --   l'ha sempre, parlerebbe prima lui (b < s) e il test diventerebbe
         --   verde per la ragione sbagliata.
         $$INSERT INTO vendite.ddt (
-              destinatario_soggetto_ruolo_id, stato_doc_ddt_id, emittente_fiscale_id,
-              storicizza, meta
+              destinatario_soggetto_ruolo_id, stato_doc_ddt_id, emittente_fiscale_id, meta
           )
           SELECT r.soggetto_ruolo_id,
                  (SELECT s.id FROM config.stati_doc_ddt s WHERE s.codice_interno = 'DRAFT'),
-                 r.emittente_altrui_id, false,
+                 r.emittente_altrui_id,
                  jsonb_build_object('test_scope', 'pgtap_guard_senza_utente')
             FROM tmp_gsu_refs r$$,
         'P0001',

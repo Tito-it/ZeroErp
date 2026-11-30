@@ -253,6 +253,14 @@
 #   (anagrafiche.fn_provisiona_dati_di_sviluppo, DEFINER). Forward su dev
 #   `90_end/20261018-61`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/dbops/test-etichette-di-prova-v1.sql`.
+#
+# ── ⭐ IL REGISTRO DELLO STORICO (dal 2026-11-30) ─────────────────────────────
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2 (R-1, D-S-4)
+#   `config.storico_set_storicizza` entra in `v_tabelle_sola_lettura_app`: e'
+#   l'unico marcatore della classe di storicizzazione, lo scrive solo il seed, e
+#   l'app che toglie una riga spegnerebbe lo storico di una tabella. Forward su
+#   dev `90_end/20261128-72`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/storico/test-storico-dal-registro-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -519,7 +527,13 @@ databaseChangeLog:
                   'config.user_override_azioni',
                   'config.user_override_oggetti',
                   'config.azioni_processo',
-                  'config.area_model_overrides'
+                  'config.area_model_overrides',
+                  -- ⭐ Dal 2026-11-30 IL REGISTRO DELLO STORICO: e' l'unico marcatore della
+                  --   classe di storicizzazione, e senza riga una madre non lascia versioni.
+                  --   Lo scrive solo il seed; l'app che toglie una riga spegnerebbe lo
+                  --   storico di una tabella (brief-db-storico-scrivibile-dall-app, giro 2).
+                  --   Forward 90_end/20261128-72.
+                  'config.storico_set_storicizza'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

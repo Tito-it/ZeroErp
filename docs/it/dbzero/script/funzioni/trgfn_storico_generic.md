@@ -34,8 +34,8 @@ AS $function$
         op_type         SMALLINT;     -- 1=creazione, 2=modifica, 3=eliminazione
         v_id_value      TEXT;       -- Valore ID del record originale
         v_id_col_type  TEXT; -- Tipo della colonna ID nella tabella originale
-        v_should_reset  BOOLEAN;  -- = NOT v_skip_reset, valorizzata in BEGIN
-        v_skip_reset    BOOLEAN;
+        -- esito calcolato qui: «la madre e' nel registro», nessuna colonna ne e' il riflesso
+        v_registrata    BOOLEAN;
         -- rev 2026-09-11 (brief-db-rls-storico-scope-congelato §4b): lo scope
         -- della versione, risolto UNA volta per scrittura dalla mappa
         -- dbops.storico_scope_policy e congelato nella shadow. Due variabili
@@ -64,25 +64,27 @@ AS $function$
             format('la tabella %s.%s non è del proprietario dello storico', TG_TABLE_SCHEMA, TG_TABLE_NAME));
         END IF;
 
-        -- 0) Controllo da tabella di configurazione
-        --
-        -- rev 2026-08-04: il confronto usa il nome QUALIFICATO
-        -- (schema.tabella). Prima si confrontava TG_TABLE_NAME, che
-        -- e' il nome NUDO, contro un registro che contiene solo nomi
-        -- qualificati: non ha mai matchato nulla, quindi l'esenzione
-        -- dal reset non ha mai funzionato per nessuna tabella e ogni
-        -- riga registrava una sola modifica nella vita. Il nome nudo
-        -- non e' comunque una chiave valida: `acquisti.ddt` e
-        -- `vendite.ddt` sono entrambi registrati e si
-        -- esenterebbero a vicenda.
-          SELECT EXISTS (
-            SELECT 1
-              FROM config.storico_set_storicizza s
-            WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
-          ) INTO v_skip_reset;
+        -- 0) La madre e' storicizzata se e solo se e' nel registro
+        --    config.storico_set_storicizza (rev 2026-11-30, giro 2 di
+        --    brief-db-storico-scrivibile-dall-app, R-1): e' l'unico marcatore,
+        --    letto anche dal provisioning della shadow e dal montaggio del
+        --    trigger. Il trigger lo rilegge perche' fra l'uscita di una
+        --    tabella dal registro e il giro delle automazioni che la smonta
+        --    resta montato: qui tace, e non scrive versioni che la classe
+        --    non vuole. Nessuna colonna della riga decide: non c'e' piu' un
+        --    flag che l'applicazione possa spegnere (D-S-4), ne' un reset
+        --    «una tantum» (D-S-3).
+        --    Il nome e' QUALIFICATO (schema.tabella): `acquisti.ddt` e
+        --    `vendite.ddt` sono due righe diverse.
+        SELECT EXISTS (
+          SELECT 1
+            FROM config.storico_set_storicizza s
+           WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
+        ) INTO v_registrata;
 
-        -- Inizializziamo il flag una sola volta
-        v_should_reset := NOT v_skip_reset;
+        IF NOT v_registrata THEN
+          RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+        END IF;
 
       -- 0.1) Trova il tipo della colonna PK (id) nella tabella origine
         SELECT format_type(a.atttypid, a.atttypmod)
@@ -94,13 +96,6 @@ AS $function$
           AND c.relname = orig_table
           AND a.attname = id_col_orig
           AND NOT a.attisdropped;
-
-        --0) Se la colonna storicizza esiste e vale FALSE, non storicizzo
-        IF TG_OP = 'UPDATE' AND NOT NEW.storicizza THEN
-          RETURN NEW;
-        ELSIF TG_OP = 'DELETE' AND NOT OLD.storicizza THEN
-          RETURN OLD;
-        END IF;
 
         -- [Sezione 1] Recupero ID record originale ---------------------------------
         -- Ottiene l'ID del record dalla tabella sorgente (OLD per DELETE, NEW per UPDATE)
@@ -223,22 +218,13 @@ AS $function$
           END;
         END;
 
-        -- [Sezione 5] Reset del flag per le tabelle NON registrate.
-        -- Le registrate in config.storico_set_storicizza tengono il
-        -- flag acceso e hanno memoria continua; le altre restano
-        -- "a richiesta": una modifica registrata, poi silenzio finche'
-        -- qualcuno non riaccende il flag.
-        IF TG_OP = 'UPDATE' AND v_should_reset THEN
-          NEW.storicizza := FALSE;
-        END IF;
-
         -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE)
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
       END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri che hanno la shadow). Alla modifica o alla cancellazione di una riga chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Esce senza scrivere se la riga ha storicizza falso; sulle madri non registrate in config.storico_set_storicizza rimette storicizza a falso dopo ogni UPDATE. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
+IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro: lì il trigger scrive una versione a ogni modifica e cancellazione, sempre; fuori dal registro esce senza scrivere. Nessuna colonna della riga lo spegne. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

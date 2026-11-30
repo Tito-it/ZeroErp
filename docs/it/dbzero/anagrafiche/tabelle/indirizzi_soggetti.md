@@ -21,7 +21,6 @@
 | comune_id | integer | YES |  |
 | codice_postale_id | integer | YES |  |
 | geoloc | geometry(Point,4326) | YES |  |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

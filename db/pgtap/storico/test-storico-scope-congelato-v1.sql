@@ -165,21 +165,18 @@ UNION ALL
 SELECT 'B' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore();
 
 -- Tre madri di prova. ⚠️ Nomi con prefisso zz_pgtap: vivono solo in questa
--- transazione. La colonna `storicizza` e' il contratto del trigger.
+-- transazione. Le storicizza il registro (sotto), non una loro colonna.
 CREATE TABLE vendite.zz_pgtap_scope (
     id                   bigint PRIMARY KEY,
     emittente_fiscale_id bigint NOT NULL,
-    nota                 text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    nota                 text);
 CREATE TABLE acquisti.zz_pgtap_scope (           -- OMONIMA: stessa shadow (D2)
     id                   bigint PRIMARY KEY,
-    fornitore_nota       text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    fornitore_nota       text);
 CREATE TABLE vendite.zz_pgtap_scope_riga (        -- figlia, FK a cascata (PADRE)
     id                   bigint PRIMARY KEY,
     zz_pgtap_scope_id    bigint NOT NULL REFERENCES vendite.zz_pgtap_scope (id) ON DELETE CASCADE,
-    qta                  integer,
-    storicizza           boolean NOT NULL DEFAULT true);
+    qta                  integer);
 
 INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna, padre_schema, padre_tabella, ragione) VALUES
     (900101, 'vendite',  'zz_pgtap_scope',      'EF',      'emittente_fiscale_id', NULL, NULL, NULL),
@@ -187,13 +184,12 @@ INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, 
              'Madre di prova del pgTAP, omonima di vendite.zz_pgtap_scope: e'' la shadow condivisa del §4b.2, senza asse emittente.'),
     (900103, 'vendite',  'zz_pgtap_scope_riga', 'PADRE',   'zz_pgtap_scope_id', 'vendite', 'zz_pgtap_scope', NULL);
 
--- ⚠️ Memoria CONTINUA: senza questa registrazione il trigger spegne `storicizza`
---   dopo la prima modifica («a richiesta», Fase 5 di trgfn_storico_generic) e le
---   scritture successive — il cambio di emittente, il DELETE a cascata, la
---   scrittura di A sotto RLS — non produrrebbero nessuna versione. Trovato alla
---   prima corsa: tre test rossi con «have: NULL / 0», e il meccanismo era sano.
-INSERT INTO config.storico_set_storicizza (table_name) VALUES
-    ('vendite.zz_pgtap_scope'), ('acquisti.zz_pgtap_scope'), ('vendite.zz_pgtap_scope_riga');
+-- ⚠️ La registrazione E' la storicizzazione: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) il trigger scrive una versione solo per
+--   le madri del registro, e fuori registro tace. Senza queste righe nessuna
+--   scrittura di prova lascerebbe versioni. Classe C: continuo.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES
+    ('vendite.zz_pgtap_scope', 'C'), ('acquisti.zz_pgtap_scope', 'C'), ('vendite.zz_pgtap_scope_riga', 'C');
 
 -- Le shadow le crea il generatore (la seconda chiamata trova la condivisa e
 -- torna); i trigger si montano a mano come farebbe l'automazione.

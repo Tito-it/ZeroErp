@@ -91,10 +91,9 @@ SELECT ok(
 WITH upsert AS (
     INSERT INTO anagrafiche.indirizzi_dettaglio (
         stradario_id, civico, estensione_civico, palazzina, interno, piano,
-        altro, via_norm, civico_norm, attivo, storicizza
-    )
+        altro, via_norm, civico_norm, attivo)
     SELECT s.id, 998, NULL, NULL, NULL, NULL,
-        'Test istanza cascata (pgTAP)', 'VIA TEST ISTANZA', '998', TRUE, FALSE
+        'Test istanza cascata (pgTAP)', 'VIA TEST ISTANZA', '998', TRUE
     FROM tmp_stradario_ut s
     ON CONFLICT (stradario_id, civico, estensione_civico, palazzina, scala, piano, interno)
     DO UPDATE SET data_update = now(), user_update = CURRENT_USER
@@ -142,14 +141,12 @@ SELECT is(
 -- =========================================================
 INSERT INTO anagrafiche.indirizzi (
     soggetto_ruolo_id, tipo_indirizzo_id, indirizzo_dettaglio_id,
-    istanza_utility_id, storicizza
-)
+    istanza_utility_id)
 SELECT
     g.soggetto_ruolo_id,
     (SELECT id FROM config.tipi_indirizzi WHERE codice_interno = 'DOMFISC'),
     idd.id,
-    NULL,
-    FALSE
+    NULL
 FROM tmp_ctx g, tmp_idd_ut idd;
 
 SELECT is(
@@ -172,14 +169,12 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- =========================================================
 INSERT INTO anagrafiche.indirizzi (
     soggetto_ruolo_id, tipo_indirizzo_id, indirizzo_dettaglio_id,
-    istanza_utility_id, storicizza
-)
+    istanza_utility_id)
 SELECT
     g.soggetto_ruolo_id,
     (SELECT id FROM config.tipi_indirizzi WHERE codice_interno = 'FATT'),
     idd.id,
-    g.istanza_utility_id,
-    FALSE
+    g.istanza_utility_id
 FROM tmp_ctx g, tmp_idd_ut idd;
 
 SELECT is(
@@ -200,14 +195,12 @@ SELECT throws_ok(
     $$
     INSERT INTO anagrafiche.indirizzi (
         soggetto_ruolo_id, tipo_indirizzo_id, indirizzo_dettaglio_id,
-        istanza_utility_id, storicizza
-    )
+        istanza_utility_id)
     SELECT
         g.soggetto_ruolo_id,
         (SELECT id FROM config.tipi_indirizzi WHERE codice_interno = 'DOMFISC'),
         idd.id,
-        NULL,
-        FALSE
+        NULL
     FROM tmp_ctx g, tmp_idd_ut idd;
     $$,
     '23505',

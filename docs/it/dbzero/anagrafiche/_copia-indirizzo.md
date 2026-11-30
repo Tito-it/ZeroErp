@@ -1,6 +1,6 @@
 ### 📋 La copia di un indirizzo
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 Copiare un indirizzo vuol dire scrivere **lo stesso indirizzo sotto altri tipi**: «la sede legale è anche
 spedizione, fatturazione e posta». È un gesto del drawer degli indirizzi, «Copia come…», sulla card di una riga:
@@ -33,8 +33,7 @@ La riga nuova porta l'indirizzo della sorgente, e nient'altro:
   tutte e due;
 * un indirizzo **libero** si copia campo per campo (testo, stato, comune e CAP, oppure località, codice postale,
   regione e sotto-località): dopo la copia le due righe sono indipendenti, e la modifica di una non tocca l'altra;
-* non si copiano la geolocalizzazione, l'audit, l'identificativo di transazione né il flag dello storico: sono
-  quelli della riga nuova.
+* non si copiano la geolocalizzazione, l'audit e l'identificativo di transazione: sono quelli della riga nuova.
 
 L'elemento si ricostruisce dalla riga con `anagrafiche.fn_indirizzo_elemento_da_riga`, e la riga nuova la scrive la
 **madre singolare** del suo livello (`anagrafiche.fn_crea_indirizzo_soggetto` o `anagrafiche.fn_crea_indirizzo_ruolo`).

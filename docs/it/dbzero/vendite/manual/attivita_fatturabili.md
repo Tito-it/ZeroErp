@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.attivita_fatturabili`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,7 +92,8 @@ Tipico filtro di eleggibilità per il motore:
 * **Identità**:
   `uid` (identità applicativa), unica.
 * **Governance**:
-  `tx_id`, `storicizza`, `user_*`, `data_*`.
+  `tx_id`, `user_*`, `data_*`.
+* **Storico**: nessuno. La tabella non è nel registro `config.storico_set_storicizza`.
 * **Economiche & tipo documento**:
   `tipo_doc_fiscale_id`, `valuta_id`, `prezzo_unitario` (snapshot economico),
   `prezzo_bloccato` (freeze prezzo da override/policy).

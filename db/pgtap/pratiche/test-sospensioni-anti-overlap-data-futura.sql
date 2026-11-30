@@ -26,7 +26,8 @@
 -- 7)  data_inizio futura -> E_SOSPENSIONE_DATA_FUTURA
 -- 8)  UPDATE data_fine futura -> E_SOSPENSIONE_DATA_FUTURA
 -- 9)  data_riattivazione_prevista futura -> ammessa (non bloccata)
--- 10) storicizza=true sovrapposta -> 23P01 (vincolo totale, non esenta)
+-- 10) un'altra sovrapposta -> 23P01 (vincolo totale: nessuna colonna esenta;
+--     fino al 2026-11-30 la prova era con storicizza = true, uscita dalle madri)
 -- 11) anti-regressione: fn_apply ricrea l'EXCLUDE (skip se non registrato)
 -- ------------------------------------------------------------
 
@@ -261,15 +262,15 @@ SELECT lives_ok(
 );
 
 -- =========================================================
--- 10) storicizza=true sovrapposta -> 23P01 (vincolo totale)
+-- 10) un'altra sovrapposta -> 23P01 (vincolo totale)
 -- =========================================================
 SELECT throws_ok(
   format(
-    $$INSERT INTO pratiche.sospensioni (pratica_id, flusso_id, data_inizio, data_fine, storicizza, motivo)
-      VALUES (%s, NULL, now() - interval '9 days', now() - interval '6 days', true, 'test storicizza overlap')$$,
+    $$INSERT INTO pratiche.sospensioni (pratica_id, flusso_id, data_inizio, data_fine, motivo)
+      VALUES (%s, NULL, now() - interval '9 days', now() - interval '6 days', 'test seconda overlap')$$,
     (SELECT pratica_id FROM tmp_so_pratica)),
   '23P01', NULL,
-  '10. storicizza=true non esenta dall''overlap -> exclusion_violation'
+  '10. un''altra sovrapposta: il vincolo e'' totale -> exclusion_violation'
 );
 
 -- =========================================================

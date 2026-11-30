@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.catasto_unita_immobiliari`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -77,8 +77,8 @@ possono mancare, ma se ci sono non sono fatte di soli spazi: lo dicono quattro v
 ### ⭐ Lo storico è continuo
 
 La tabella è registrata in `config.storico_set_storicizza`: `script.trgfn_storico_generic` lascia in
-`storico.catasto_unita_immobiliari` la versione precedente a ogni modifica e a ogni cancellazione, e non spegne il
-flag `storicizza` dopo averla scritta. Il clone porta con sé il flag della riga di partenza.
+`storico.catasto_unita_immobiliari` la versione precedente a ogni modifica e a ogni cancellazione, con classe `C`
+(continuo). Nessuna colonna della riga lo spegne.
 
 ---
 

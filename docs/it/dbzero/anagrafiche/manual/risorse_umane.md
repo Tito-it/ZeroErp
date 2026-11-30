@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.risorse_umane`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -88,8 +88,8 @@ I trigger della tabella, elencati nella scheda, reggono questi temi:
   transazione;
 * **la cancellazione**: un rapporto non si cancella, si spegne; la cancellazione passa solo dalla porta di
   manutenzione;
-* **la storia**: quando `storicizza` è acceso, ogni modifica e cancellazione lascia la riga di prima nello
-  storico.
+* **la storia**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica e
+  cancellazione lascia la riga di prima nello storico.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.istanze_dati_precontrattuali`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,7 +59,8 @@ non esistono.
 Quando un contratto utility ha letto la riga (`vendite.contratti_utilities` la nomina), la riga non si
 modifica e non si cancella (`E_COLONNA_NON_MODIFICABILE`): il contratto resta coerente con i dati su cui è
 nato, e una correzione passa da un contratto nuovo. Finché nessun contratto la nomina, si modifica e si
-cancella; ogni versione di prima va nello storico, quando `storicizza` è acceso.
+cancella; ogni versione di prima va nello storico (la tabella è nel registro `config.storico_set_storicizza`,
+classe `C`, continuo).
 
 ---
 

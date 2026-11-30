@@ -12,7 +12,6 @@
 | utility_id | integer | NO |  |
 | tipologia_id | smallint | NO |  |
 | attivo | boolean | NO | true |
-| storicizza | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

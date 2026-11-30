@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.vettori`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,7 +68,7 @@ la nascita non cambia più: il lock della colonna risponde `E_CODICE_NON_MODIFIC
 
 La cancellazione è bloccata (`trg_vettori_a10_delete_block_dlt`): si apre solo dalla porta di manutenzione dei
 ruoli. Un vettore che non si usa più si spegne con `attivo`. Ogni modifica e ogni cancellazione lasciano la versione
-precedente nello storico, quando `storicizza` è acceso.
+precedente nello storico: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

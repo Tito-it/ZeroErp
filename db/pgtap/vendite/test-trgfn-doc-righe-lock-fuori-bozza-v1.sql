@@ -367,8 +367,8 @@ SELECT ca.segment_key
 -- Le prove, con l'esito catturato
 -- ============================================================
 SELECT pg_temp.lr_prova('6a_ins',
-  format('INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, quantita, storicizza, meta) '
-         'VALUES (%s, 2, %L, ''seconda riga in bozza'', 1, 1, false, ''{"test_scope":"pgtap_lock_righe"}'')',
+  format('INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, quantita, meta) '
+         'VALUES (%s, 2, %L, ''seconda riga in bozza'', 1, 1, ''{"test_scope":"pgtap_lock_righe"}'')',
          (SELECT id FROM tmp_fix WHERE chiave='ddt_bozza'), (SELECT articolo_id FROM tmp_refs_lr)))
  WHERE EXISTS (SELECT 1 FROM tmp_fix WHERE chiave='ddt_bozza');
 SELECT pg_temp.lr_prova('6b_upd',
@@ -379,8 +379,8 @@ SELECT pg_temp.lr_prova('6c_dlt',
  WHERE EXISTS (SELECT 1 FROM tmp_fix WHERE chiave='ddt_bozza_riga');
 
 SELECT pg_temp.lr_prova('7_emesso_ins',
-  format('INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, quantita, storicizza, meta) '
-         'VALUES (%s, 9, %L, ''riga aggiunta a emesso'', 1, 1, false, ''{"test_scope":"pgtap_lock_righe"}'')',
+  format('INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, quantita, meta) '
+         'VALUES (%s, 9, %L, ''riga aggiunta a emesso'', 1, 1, ''{"test_scope":"pgtap_lock_righe"}'')',
          (SELECT id FROM tmp_fix WHERE chiave='ddt_emesso'), (SELECT articolo_id FROM tmp_refs_lr)))
  WHERE EXISTS (SELECT 1 FROM tmp_fix WHERE chiave='ddt_emesso');
 

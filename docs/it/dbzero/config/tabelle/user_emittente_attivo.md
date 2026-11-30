@@ -15,7 +15,6 @@
 | user_insert | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 
 ## 🔒 Vincoli

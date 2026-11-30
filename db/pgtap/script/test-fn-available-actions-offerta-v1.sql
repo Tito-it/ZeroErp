@@ -280,12 +280,12 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', i.offerta_id,
 --   dell'offerta da cui nasce. Prima nasceva col BA NULL.
 INSERT INTO vendite.ordini (
     soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-    stato_doc_ordine_id, valuta_id, data, storicizza,
+    stato_doc_ordine_id, valuta_id, data,
     -- la provenienza, come la scrive il verbo (giro T.5 di brief-db-sorgente-documento-e-riga)
     sorgente_tipo_id, sorgente_uid
 )
 SELECT od.soggetto_ruolo_id, (SELECT c.billing_account_id FROM tmp_aa_cli c), od.emittente_fiscale_id,
-       od.stato_draft_ordine_id, od.valuta_id, DATE '2087-01-02', false,
+       od.stato_draft_ordine_id, od.valuta_id, DATE '2087-01-02',
        (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'OFFERTA_COMMERCIALE'),
        (SELECT o.uid FROM vendite.offerte_commerciali o
          WHERE o.id = (SELECT offerta_id FROM tmp_aa_ids WHERE slot = 'ACCT-ORD'))
@@ -533,11 +533,11 @@ SELECT throws_ok(
     $sql$
         INSERT INTO vendite.ordini (
             soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-            stato_doc_ordine_id, valuta_id, data, storicizza,
+            stato_doc_ordine_id, valuta_id, data,
             sorgente_tipo_id, sorgente_uid
         )
         SELECT od.soggetto_ruolo_id, (SELECT c.billing_account_id FROM tmp_aa_cli c), od.emittente_fiscale_id,
-               od.stato_draft_ordine_id, od.valuta_id, DATE '2087-01-03', false,
+               od.stato_draft_ordine_id, od.valuta_id, DATE '2087-01-03',
                (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'OFFERTA_COMMERCIALE'),
                (SELECT o.uid FROM vendite.offerte_commerciali o
                  WHERE o.id = (SELECT offerta_id FROM tmp_aa_ids WHERE slot = 'ACCT-ORD'))
@@ -558,11 +558,11 @@ SELECT preventivo_uid FROM dbops.fn_pgtap_crea_preventivo_con_righe('PGT-AA-PREV
 
 INSERT INTO vendite.ordini (
     soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-    stato_doc_ordine_id, valuta_id, data, storicizza,
+    stato_doc_ordine_id, valuta_id, data,
     sorgente_tipo_id, sorgente_uid
 )
 SELECT od.soggetto_ruolo_id, (SELECT c.billing_account_id FROM tmp_aa_cli c), od.emittente_fiscale_id,
-       od.stato_draft_ordine_id, od.valuta_id, DATE '2087-02-01', false,
+       od.stato_draft_ordine_id, od.valuta_id, DATE '2087-02-01',
        (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'PREVENTIVO'),
        (SELECT preventivo_uid FROM tmp_aa_prev)
   FROM tmp_aa_ord od;
@@ -571,11 +571,11 @@ SELECT lives_ok(
     $sql$
         INSERT INTO vendite.ordini (
             soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-            stato_doc_ordine_id, valuta_id, data, storicizza,
+            stato_doc_ordine_id, valuta_id, data,
             sorgente_tipo_id, sorgente_uid
         )
         SELECT od.soggetto_ruolo_id, (SELECT c.billing_account_id FROM tmp_aa_cli c), od.emittente_fiscale_id,
-               od.stato_draft_ordine_id, od.valuta_id, DATE '2087-02-02', false,
+               od.stato_draft_ordine_id, od.valuta_id, DATE '2087-02-02',
                (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'PREVENTIVO'),
                (SELECT preventivo_uid FROM tmp_aa_prev)
           FROM tmp_aa_ord od

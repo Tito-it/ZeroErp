@@ -169,8 +169,8 @@ SELECT ok(
 -- la fixture si costruisce in qualunque contesto.
 CREATE TEMP TABLE tmp_legami AS
 WITH conti AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
-  SELECT dbops.fn_pgtap_iban(ab.bank_branch, v.iban), ab.bank_branch, true, false,
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
+  SELECT dbops.fn_pgtap_iban(ab.bank_branch, v.iban), ab.bank_branch, true,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_ab ab
     CROSS JOIN (VALUES ('PILATOA1', 'A'),
@@ -178,9 +178,9 @@ WITH conti AS (
   RETURNING id, iban
 ), legami AS (
   INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
+      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
   SELECT CASE WHEN c.iban LIKE '%LATOA%' THEN ab.a_sr ELSE ab.b_sr END,
-         c.id, 'INCASSO', false, false,
+         c.id, 'INCASSO', false,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM conti c CROSS JOIN tmp_ab ab
   RETURNING id, conto_bancario_id

@@ -99,8 +99,8 @@ UPDATE tmp_fx f SET via_seed_id = d.stradario_id
 -- La via di destinazione: nuova, sullo stesso comune e codice postale, quindi
 -- diversa per costruzione da quella dell'indirizzo.
 WITH ins AS (
-    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id, storicizza)
-    SELECT s.comune_id, f.sg_id, s.codice_postale_id, false
+    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id)
+    SELECT s.comune_id, f.sg_id, s.codice_postale_id
       FROM tmp_fx f
       JOIN config.stradario s ON s.id = f.via_seed_id
     RETURNING id

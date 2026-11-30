@@ -165,14 +165,14 @@ BEGIN
     --   kit non si carica»: cioe' il difetto che la slice ha appena tolto.
     INSERT INTO vendite.ddt (data, stato_doc_ddt_id, destinatario_soggetto_ruolo_id,
                              billing_account_id, utility_id, valuta_id,
-                             emittente_fiscale_id, storicizza, meta)
-    VALUES (script.fn_data_operativa(), v_draft, v_sr, v_ba, v_utility, v_val, v_ef, false,
+                             emittente_fiscale_id, meta)
+    VALUES (script.fn_data_operativa(), v_draft, v_sr, v_ba, v_utility, v_val, v_ef,
             jsonb_build_object('test_scope','pgtap_kit_senza_prezzo'))
     RETURNING id INTO v_ddt;
 
     INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-                                   qta_operativa, quantita, storicizza, meta)
-    VALUES (v_ddt, 1, v_art, 'Kit in conto visione', 1.000000, 1.000000, false,
+                                   qta_operativa, quantita, meta)
+    VALUES (v_ddt, 1, v_art, 'Kit in conto visione', 1.000000, 1.000000,
             jsonb_build_object('test_scope','pgtap_kit_senza_prezzo'))
     RETURNING id INTO v_riga;
 

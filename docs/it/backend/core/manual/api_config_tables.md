@@ -1,5 +1,7 @@
 # API — CRUD generico sulle tabelle di configurazione
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 ## Scopo
 
 Un solo gruppo di endpoint per **leggere e manutenere le tabelle di
@@ -71,7 +73,7 @@ default.
 [`config.fn_pannello_colonne_scrivibili`](/dbzero/config/manual/fn_pannello_colonne_scrivibili),
 la stessa funzione con cui il verbo decide quali campi accettare (sede unica
 dal 2026-09-27). Restano fuori le colonne che il DB scrive per ogni riga
-(audit, `tx_id`, `storicizza`, `uid`), le generate e le identity `ALWAYS`.
+(audit, `tx_id`, `uid`), le generate e le identity `ALWAYS`.
 Fino ad allora il metadata aveva una sua copia di quell'elenco: se le due
 divergevano, il form offriva un campo che il salvataggio rifiuta.
 

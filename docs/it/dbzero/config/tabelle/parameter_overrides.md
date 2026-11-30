@@ -17,7 +17,6 @@
 | user_update | text | NO | CURRENT_USER |
 | function_name | text | YES |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | YES | true |
 | django_user_id | integer | YES |  |
 | django_group_id | integer | YES |  |
 | attivo | boolean | YES | true |

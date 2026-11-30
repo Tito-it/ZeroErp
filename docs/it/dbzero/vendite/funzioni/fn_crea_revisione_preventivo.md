@@ -12,10 +12,15 @@ CREATE FUNCTION fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text)
+CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text DEFAULT NULL::text)
  RETURNS TABLE(nuovo_preventivo_id bigint, numero character varying, nuova_rev integer)
  LANGUAGE plpgsql
 AS $function$
+-- rev 2026-11-30 (brief-db-storico-scrivibile-dall-app §5.7.3, passo 9c-1;
+--   20261129-15): p_user prende DEFAULT NULL, e il BE puo' smettere di
+--   passarlo. Il parametro non decide niente: user_insert e user_update
+--   li riscrive il trigger di audit con l'operatore della GUC. Esce dalla
+--   firma quando il BE ha smesso di passarlo (passo 9d).
 -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6a):
 --   la revisione gia' in bozza e' quella nello stato iniziale del
 --   vocabolario (colonna iniziale), non nel codice DRAFT.
@@ -243,7 +248,7 @@ BEGIN
     totale_imponibile, totale_iva, totale_documento,
     valuta_id, competenza_mese, fatturazione_immediata,
     data, termine_pagamento_id,
-    storicizza, meta,
+    meta,
     user_insert, user_update
   )
   SELECT
@@ -253,7 +258,7 @@ BEGIN
     0, 0, 0,
     p.valuta_id, p.competenza_mese, p.fatturazione_immediata,
     (SELECT script.fn_data_operativa()), p.termine_pagamento_id,
-    p.storicizza, p.meta,
+    p.meta,
     COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
   FROM vendite.preventivi p
   WHERE p.id = p_preventivo_id

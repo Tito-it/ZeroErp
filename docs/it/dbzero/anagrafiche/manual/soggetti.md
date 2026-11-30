@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -142,7 +142,7 @@ Per questo le porte di creazione restituiscono un soggetto che la stessa operazi
 * **La cancellazione** porta con sé contatti, dati societari e ruoli; la fermano le istanze, gli indirizzi, i
   conti bancari, le pratiche, le risorse umane e i titoli IVA.
 * **Lo storico**: ogni modifica e ogni cancellazione lasciano la versione precedente in `storico.soggetti`. La
-  tabella tiene il flag `storicizza` acceso; lo salta solo una scrittura che lo porta a falso.
+  tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo), e nessuna scrittura lo spegne.
 * La tabella non ha row security: ogni operatore vede ogni soggetto.
 
 ---

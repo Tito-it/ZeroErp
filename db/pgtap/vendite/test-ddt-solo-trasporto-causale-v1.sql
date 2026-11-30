@@ -97,15 +97,15 @@ DECLARE r RECORD; v_ddt bigint;
 BEGIN
   SELECT * INTO r FROM tmp_refs;
   INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, stato_doc_ddt_id, data,
-    billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id, storicizza, meta)
+    billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id, meta)
   VALUES (r.soggetto_ruolo_id,
           (SELECT s.id FROM config.stati_doc_ddt s WHERE s.codice_interno='DRAFT' LIMIT 1),
           DATE '2026-07-15', r.billing_account_id, r.valuta_id, p_causale,
-          r.emittente_fiscale_id, false, jsonb_build_object('test_scope','pgtap_causale'))
+          r.emittente_fiscale_id, jsonb_build_object('test_scope','pgtap_causale'))
   RETURNING id INTO v_ddt;
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
-  VALUES (v_ddt, 1, r.articolo_id, 'Riga senza prezzo', 10, 10, NULL, r.iva_id, true, false,
+    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
+  VALUES (v_ddt, 1, r.articolo_id, 'Riga senza prezzo', 10, 10, NULL, r.iva_id, true,
           jsonb_build_object('test_scope','pgtap_causale'));
   INSERT INTO vendite.ddt_indirizzi (ddt_id, tipo_indirizzo_id, snapshot)
   VALUES (v_ddt, r.tipo_ind_con_id, '{"display":"CON"}'::jsonb) ON CONFLICT DO NOTHING;

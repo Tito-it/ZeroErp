@@ -132,10 +132,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_residuo_commessa'), r.emittente_fiscale_id
     FROM tmp_rc_refs r
   RETURNING id, uid)
@@ -163,10 +163,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_residuo_commessa_merce'), r.emittente_fiscale_id
     FROM tmp_rc_refs r
   RETURNING id)
@@ -186,10 +186,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_residuo_commessa_draft'), r.emittente_fiscale_id
     FROM tmp_rc_refs r
   RETURNING id)
@@ -232,10 +232,10 @@ SELECT throws_ok(
   $$INSERT INTO vendite.preventivi (
       numero, rev, istanza_utility_id, utility_id,
       validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-      fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+      fatturazione_immediata, meta, emittente_fiscale_id)
     SELECT 'PGTAP-RC-NOBA', 0, r.istanza_utility_id, r.utility_id,
            DATE '2080-01-01', DATE '2080-12-31', r.valuta_id, r.stato_draft_id,
-           DATE '2080-01-01', false, false,
+           DATE '2080-01-01', false,
            jsonb_build_object('test_scope','pgtap_residuo_commessa_noba'), r.emittente_fiscale_id
       FROM tmp_rc_refs r$$,
   '23502',
@@ -366,11 +366,11 @@ BEGIN
         INSERT INTO vendite.preventivi (
             billing_account_id, istanza_utility_id, utility_id,
             validita_dal, validita_al, valuta_id, data,
-            fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+            fatturazione_immediata, meta, emittente_fiscale_id)
         VALUES (
             r.billing_account_id, r.istanza_utility_id, r.utility_id,
             DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-            DATE '2080-01-01', false, false,
+            DATE '2080-01-01', false,
             jsonb_build_object('test_scope', caso.scope), r.emittente_fiscale_id)
         RETURNING id, uid INTO v_prev_id, v_prev_uid;
 

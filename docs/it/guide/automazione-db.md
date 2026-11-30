@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -76,8 +76,8 @@ Il **framework di automazione DB** risolve questo problema: invece di scrivere t
 
 Se hai appena creato una tabella e vuoi che il framework la gestisca:
 
-1. **Dagli le colonne giuste**: il framework legge la **struttura**. `tx_id`, `data_update`/`user_update`, `storicizza`, `attivo`, `codice_interno`, `valido_dal`/`valido_al` decidono da sole che cosa la tabella riceve. Gli schemi di dominio sono già tutti nell'ambito.
-2. **Scrivi nei registri ciò che la struttura non dice**: da dove si congela l'azienda nello storico (`storico_scope_policy`, obbligatorio se la tabella si storicizza), colonne extra da bloccare, eccezioni ATTIVO, indici FK. Sempre dal **CSV** in `80_data`, mai con un `INSERT` a parte.
+1. **Dagli le colonne giuste**: il framework legge la **struttura**. `tx_id`, `data_update`/`user_update`, `attivo`, `codice_interno`, `valido_dal`/`valido_al` decidono da sole che cosa la tabella riceve. Gli schemi di dominio sono già tutti nell'ambito.
+2. **Scrivi nei registri ciò che la struttura non dice**: se la tabella si storicizza e con quale classe (`config.storico_set_storicizza`), da dove si congela l'azienda nello storico (`storico_scope_policy`, obbligatorio se la tabella si storicizza), colonne extra da bloccare, eccezioni ATTIVO, indici FK. Sempre dal **CSV** in `80_data`, mai con un `INSERT` a parte.
 3. **Lascia convergere**: i trigger li monta il giro delle automazioni — da zero nella passata `ci_apply` della migrazione, su sviluppo dentro ogni update, altrimenti di notte (§9). Non si scrivono a mano.
 
 Per la procedura dettagliata passo passo, vedi il [Tutorial — Portare una tabella nuova nel framework](/tutorial/framework-automazione-db).
@@ -100,7 +100,7 @@ Ogni riga indica uno schema e un pattern di tabelle. Il sentinel `'*all'` signif
 * Se la riga la scrive solo la migrazione, dai CSV di `80_data` (i cataloghi dei processi, dei presidi, dei tipi di lavoro, delle regole del framework, i registri del debito), la tabella **non** porta `tx_id`, `data_update` e `user_update`: direbbero sempre «il migratore, durante la migrazione», e chi ha cambiato la riga e quando lo dicono già lo storico delle migrazioni e git. `data_insert` e `user_insert` restano: li riempie il default alla nascita.
 * Conta chi **aggiorna** la riga, non chi la inserisce: un popolamento a runtime che aggiunge e toglie righe ma non ne aggiorna mai una (come la scoperta della politica degli indici delle FK) non dà niente da dire a `data_update` e `user_update`.
 
-Il presidio [`dbops.vw_marcatori_automazione_senza_esecutore`](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore) controlla la metà che si vede dal catalogo: una tabella con `tx_id`, `storicizza` o `cleanup_at` fuori dall'ambito e senza il trigger a mano è un allarme. `data_update` e `user_update` non sono fra i marcatori che guarda: che le tabelle di `dbops` scritte dalla sola migrazione non li portino lo controlla il suo test.
+Il presidio [`dbops.vw_marcatori_automazione_senza_esecutore`](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore) controlla la metà che si vede dal catalogo: una tabella con `tx_id` o `cleanup_at`, o una tabella del registro dello storico ([`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza)), fuori dall'ambito e senza il trigger a mano è un allarme. `data_update` e `user_update` non sono fra i marcatori che guarda: che le tabelle di `dbops` scritte dalla sola migrazione non li portino lo controlla il suo test.
 
 Il runner usa due funzioni per risolvere l'ambito:
 
@@ -192,8 +192,8 @@ Sono le regole fondamentali, applicate a **tutte** (o quasi) le tabelle del sist
 | --------------------- | ---------------------------------------------------------------- | -------------------------------- | ------------------------------- |
 | **TX_ID**             | Assegna un UUID di transazione a ogni riga inserita/modificata   | `tx_id uuid`                     | `BEFORE INSERT OR UPDATE`       |
 | **AUDIT_UPDATE**      | Aggiorna i campi `data_update` e `user_update` a ogni modifica   | le due colonne di audit          | `BEFORE INSERT OR UPDATE`       |
-| **STORICO**           | Salva uno snapshot del record prima di modificarlo o cancellarlo | la tabella `storico.<tabella>`   | `BEFORE UPDATE OR DELETE`       |
-| **STORICO_PROVISION** | Crea la tabella `storico.<tabella>` se non esiste                | la colonna `storicizza`          | Nessun trigger (crea struttura) |
+| **STORICO**           | Salva uno snapshot del record prima di modificarlo o cancellarlo | la riga nel registro `config.storico_set_storicizza` e la tabella `storico.<tabella>` | `BEFORE UPDATE OR DELETE`       |
+| **STORICO_PROVISION** | Crea la tabella `storico.<tabella>` se non esiste                | la riga nel registro `config.storico_set_storicizza` | Nessun trigger (crea struttura) |
 
 Le regole scattano sulla **presenza** delle colonne: una tabella che non le ha viene saltata, senza errore.
 
@@ -249,8 +249,9 @@ Prima di ogni modifica o cancellazione, il framework salva una **copia del recor
 * Trigger **unico** `BEFORE UPDATE OR DELETE` che chiama `script.trgfn_storico_generic(fk_col)`
 * Scrive su `storico.<stesso_nome_tabella>` (senza suffisso `_storico` e senza lo schema: tabelle omonime di schemi diversi condividono la tabella di storico e si distinguono per `origine_schema`)
 * Lo snapshot del record viene salvato in un campo JSONB
-* Si monta solo dove la tabella di storico **esiste già**, e la colonna verso la madre è `<tabella>_id` (override `STORICO_FK`); se manca, il runner si ferma con `E_STORICO_FK_COL_ASSENTE`
-* Il comportamento della colonna `storicizza` (storicizzazione permanente o una tantum) è nella guida [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#la-colonna-storicizza)
+* Si monta solo sulle tabelle **registrate** in `config.storico_set_storicizza` dove la tabella di storico **esiste già**, e la colonna verso la madre è `<tabella>_id` (override `STORICO_FK`); se manca, il runner si ferma con `E_STORICO_FK_COL_ASSENTE`
+* **Converge nei due sensi**: da una tabella fuori dal registro il runner **smonta** il trigger, riconoscendolo dalla funzione e non dal nome, e lo scrive nell'audit (`DROP_TRIGGER_UD`). La tabella di storico resta
+* Quali tabelle sono nel registro, con quale classe e perché, è nella guida [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#il-registro-quali-tabelle-si-storicizzano)
 
 **Template naming:** `trg_{table}_z90_storico_upd_dlt`
 
@@ -270,7 +271,7 @@ Complementare a STORICO: crea automaticamente la tabella `storico.<tabella>` se 
 
 **Parametro opzionale:** `create_gin_index` — se `true`, crea un indice GIN sul campo `snapshot` per ricerche rapide nel JSON.
 
-**Si applica** solo alle tabelle che hanno la colonna `storicizza` (override `STORICIZZA_COL`): senza, la tabella non riceve né la tabella di storico né, di conseguenza, il trigger.
+**Si applica** solo alle tabelle registrate in `config.storico_set_storicizza`: senza la riga, la tabella non riceve né la tabella di storico né, di conseguenza, il trigger. Il registro è un seed dichiarato (il suo CSV in `80_data`), non una colonna della tabella: è uno dei registri del §2, «ciò che la struttura non dice».
 
 ⛔ **Ogni tabella storicizzata dichiara il suo scope** in `dbops.storico_scope_policy` (CSV `80_data/sql/dbops/storico_scope_policy.csv`): da dove si prende l'azienda emittente da congelare (`EF`, `SR`, `PADRE`, `BA`, `COPPIA`) oppure `NESSUNO` con la ragione. La tabella di storico nasce già armata secondo quella riga; se la riga manca, il presidio `db/pgtap/dbops/test-storico-scope-policy-v1.sql` è rosso. I modi sono spiegati nella scheda [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy).
 
@@ -697,7 +698,7 @@ Aggiungi righe al CSV `80_data/sql/dbops/automation_scope.csv`: una riga per sch
 
 La tabella `automation_overrides_cols` (CSV `80_data/sql/dbops/automation_overrides_cols.csv`) permette di definire nomi colonna diversi dallo standard per singola tabella: si dichiara `(schema, tabella, chiave di override, nome reale della colonna)`.
 
-Override disponibili: `ATTIVO_COL`, `STORICO_FK`, `STORICIZZA_COL`, `CODICE_COL`, `CODICE_INTERNO_COL` (un vocabolario chiuso: un ruolo diverso non entra). Le colonne di audit (`data_update`, `user_update`) non si sostituiscono: hanno nome fisso per contratto, e il trigger di audit le scrive per nome. Due esempi — una colonna di stato con un altro nome, e una FK storico diversa dal default — sono in coda, in [Area tecnica — esempi](#area-tecnica-esempi).
+Override disponibili: `ATTIVO_COL`, `STORICO_FK`, `CODICE_COL`, `CODICE_INTERNO_COL` (un vocabolario chiuso: un ruolo diverso non entra). Lo storico non ha un ruolo di colonna: che una tabella si storicizzi lo dice il registro, non una sua colonna. Le colonne di audit (`data_update`, `user_update`) non si sostituiscono: hanno nome fisso per contratto, e il trigger di audit le scrive per nome. Due esempi — una colonna di stato con un altro nome, e una FK storico diversa dal default — sono in coda, in [Area tecnica — esempi](#area-tecnica-esempi).
 
 ### 5.4 Naming e limiti
 
@@ -922,7 +923,7 @@ Verifica in ordine:
 1. La tabella è nell'ambito? → controlla `automation_scope` o passa lo schema nel parametro `p_schemas`
 2. La regola è abilitata? → controlla `enabled = true` in `automation_rules_tbl`
 3. Il trigger esiste già? → il runner lo salta; se il nome era preso da un altro trigger, lo dice in `audit_log` con status `WARN` e azione `SKIP_EXISTS`
-4. La tabella ha le colonne necessarie? → es. `tx_id` per TX_ID, `attivo` per ATTIVO, `storicizza` per lo storico
+4. La tabella ha le colonne necessarie? → es. `tx_id` per TX_ID, `attivo` per ATTIVO; per lo storico non una colonna ma la riga in `config.storico_set_storicizza`
 5. Per STORICO: la tabella di storico esiste? → finché STORICO_PROVISION non l'ha creata, il trigger non compare nemmeno in dry-run
 
 ### C'è la tabella di storico ma non il trigger
@@ -948,8 +949,8 @@ I runner STORICO e STORICO_PROVISION escludono automaticamente lo schema `storic
 ## 9. Quando girano le automazioni
 
 I runner non si lanciano a mano: li chiamano le **procedure dei processi**
-`maintenance.proc_automations_*_job()` (una per regola, più `proc_apply_fk_index_policy_job`,
-`proc_apply_storicizza_defaults_job`, `proc_sync_storico_set_storicizza_job`). Ogni processo è una
+`maintenance.proc_automations_*_job()` (una per regola, più `proc_apply_fk_index_policy_job`).
+Ogni processo è una
 riga del catalogo [dbops.processi](/dbzero/dbops/tabelle/processi), e ogni procedura registra la sua
 corsa in [maintenance.job_run_log](/dbzero/maintenance/tabelle/job_run_log) attraverso
 `maintenance.fn_run_and_log` (con un advisory lock che impedisce due corse insieme).
@@ -964,8 +965,7 @@ tutti i processi strutturali **nell'ordine** dichiarato da `dbops.processi.ci_or
 
 ```text
 audit_update → storico_provision → storico → tx_id → attivo → lock_columns
-→ delete_block → guard_utility → overlap → cleanup → sync_storico_set_storicizza
-→ apply_storicizza → analyze_statistiche (ultimo)
+→ delete_block → guard_utility → overlap → cleanup → analyze_statistiche (ultimo)
 ```
 
 Dopo ogni chiamata pretende una riga riuscita, e non di salto, nel giornale; altrimenti la
@@ -997,8 +997,6 @@ Dove pgAgent c'è, i job di `85_pgagent` rieseguono le stesse procedure:
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | ogni giorno, 21:00  | `automations_audit_update`, `automations_storico_provision`, `automations_storico`, `automations_tx_id`, `automations_attivo`, `automations_overlap` |
 | ogni giorno, 21:10  | `automations_lock_columns` (con DATE_VALIDITA, CODICE_MAIUSCOLO e SEED_PRIMO_IMPIANTO), `automations_delete_block`, `automations_guard_utility` |
-| sabato, 07:00       | `sync_storico_set_storicizza`                                                                                          |
-| sabato, 07:05       | `apply_storicizza_weekly`: dopo il sync, nello stesso ordine della convergenza                                         |
 | domenica, 23:00     | `automations_cleanup_weekly`, `automations_apply_fk_indexes_policy`                                                   |
 
 * Ogni passo è avvolto nel cancello [maintenance.fn_sveglia_accesa](/dbzero/maintenance/funzioni/fn_sveglia_accesa): un processo **spento** non si sveglia, e non lascia righe nel giornale. La convergenza del rilascio invece gira sempre: spegnere ferma la sveglia, non l'aggiornamento.
@@ -1014,8 +1012,7 @@ dal panorama dei processi (§10).
 
 Chi amministra un'installazione non ha bisogno del database per sapere se le automazioni girano: in
 Zero ERP la schermata **Strumenti → Diagnostica → Processi automatici** mostra ogni processo del
-catalogo, comprese le automazioni (`automations_*`, `apply_fk_index_policy`,
-`apply_storicizza_weekly`, `sync_storico_set_storicizza`). La schermata è riservata a `SUPER_ADMIN`.
+catalogo, comprese le automazioni (`automations_*`, `apply_fk_index_policy`). La schermata è riservata a `SUPER_ADMIN`.
 
 | Che cosa si vede o si fa                                   | Da dove viene                                                                                                         |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -1104,7 +1101,7 @@ Questa checklist accompagna un lotto che crea o cambia tabelle governate dal fra
 
 * [ ] Le tabelle nuove hanno le colonne standard che servono (§2, [linee-guida-sql §7](/linee-guida-sql))
 * [ ] Schema nuovo o tabella nuova di `dbops` → riga in `automation_scope.csv`
-* [ ] Tabella storicizzata → riga in `storico_scope_policy.csv`
+* [ ] Tabella storicizzata → riga in `storico_set_storicizza.csv` (con la classe) e in `storico_scope_policy.csv`
 * [ ] Colonne extra da bloccare, eccezioni ATTIVO, override, indici FK, vincoli di non sovrapposizione → righe nei rispettivi CSV
 * [ ] Nessun changeSet scrive, rinomina o conta i trigger generati (§9.1)
 
@@ -1121,7 +1118,7 @@ Questa checklist accompagna un lotto che crea o cambia tabelle governate dal fra
 ### Verifica
 
 * [ ] Trigger presenti con i nomi dei template, esclusi gli interni (`NOT tgisinternal`) — query in coda
-* [ ] `storico.<tabella>` esiste per ogni tabella con `storicizza`
+* [ ] `storico.<tabella>` e il trigger esistono per ogni tabella del registro `config.storico_set_storicizza`, e nessuna tabella fuori registro ha il trigger
 * [ ] Nessuna riga `status = 'ERROR'` in `dbops.audit_log` del giro — query in coda
 * [ ] Il comportamento (`tx_id`, audit, storico, ATTIVO, lucchetto) è presidiato da un pgTAP che si costruisce le righe ([pgTAP — come si scrive un test](/guide/pgtap-come-si-scrive-un-test))
 * [ ] Su un'installazione: in **Processi automatici** le automazioni sono `OK` o `IN_ATTESA` dopo la notte (§10)

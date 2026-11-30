@@ -402,13 +402,6 @@ SELECT throws_ok(
 -- ============================================================
 -- Cleanup
 -- ============================================================
-UPDATE vendite.registri_fatturazione
-   SET storicizza = false
- WHERE id IN (SELECT reg_oggi FROM tmp_le_reg
-              UNION ALL SELECT reg_over FROM tmp_le_reg
-              UNION ALL SELECT reg_diff FROM tmp_le_reg
-              UNION ALL SELECT reg_gate FROM tmp_le_reg
-              UNION ALL SELECT reg_bordo FROM tmp_le_reg);
 
 DELETE FROM vendite.registri_fatturazione_progressivi
  WHERE registro_id IN (SELECT reg_oggi FROM tmp_le_reg

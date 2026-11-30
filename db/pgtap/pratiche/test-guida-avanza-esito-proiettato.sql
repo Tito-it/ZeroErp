@@ -258,11 +258,11 @@ CREATE TEMP TABLE tmp_g_prev AS
 WITH ins AS (
   INSERT INTO vendite.preventivi
     (numero, rev, billing_account_id, istanza_utility_id, utility_id, validita_dal, validita_al, valuta_id,
-     data, fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+     data, fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT
     'PGTAP-GUIDA-' || x.suffisso || '-' || substr(md5(clock_timestamp()::text || x.suffisso), 1, 8),
     0, r.billing_account_id, r.istanza_utility_id, r.utility_id, DATE '2026-07-01', script.fn_data_operativa() + 30, r.valuta_id,
-    DATE '2026-07-01', false, false,
+    DATE '2026-07-01', false,
     '{"test_scope":"pgtap_guida"}'::jsonb, r.emittente_id
   FROM tmp_g_refs r
   CROSS JOIN (
@@ -524,10 +524,10 @@ CREATE TEMP TABLE tmp_g_prev_rif AS
 WITH ins AS (
   INSERT INTO vendite.preventivi
     (numero, rev, billing_account_id, istanza_utility_id, utility_id, validita_dal, validita_al, valuta_id,
-     data, fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+     data, fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-GUIDA-RIF-' || substr(md5(clock_timestamp()::text), 1, 8), 0,
          r.billing_account_id, r.istanza_utility_id, r.utility_id, DATE '2026-07-01', script.fn_data_operativa() + 30, r.valuta_id,
-         DATE '2026-07-01', false, false, '{"test_scope":"pgtap_guida"}'::jsonb, r.emittente_id
+         DATE '2026-07-01', false, '{"test_scope":"pgtap_guida"}'::jsonb, r.emittente_id
   FROM tmp_g_refs r
   RETURNING id, uid
 ) SELECT id, uid FROM ins;

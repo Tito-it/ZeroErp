@@ -20,7 +20,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | YES |  |
-| storicizza | boolean | NO | false |
 | is_installazione_asset | boolean | NO | false |
 | is_rettifica | boolean | NO | false |
 | consente_stock_negativo | boolean | NO | false |

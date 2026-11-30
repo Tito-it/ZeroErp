@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.contratti`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -367,7 +367,8 @@ Riferimenti:
 
 * **`meta jsonb`**: contenitore estendibile per condizioni specifiche (SLA, clausole, parametri di calcolo).
 * **Rinnovi/collegamenti**: `parent_contratto_id` collega contratti successivi (rinnovi, subentri, varianti).
-* **Audit**: `data_insert`, `user_insert`, `data_update`, `user_update` e `storicizza` per tracciabilita e storico.
+* **Audit**: `data_insert`, `user_insert`, `data_update`, `user_update` per tracciabilita.
+* **Storico**: nessuno. La tabella non è nel registro `config.storico_set_storicizza`.
 
 
 

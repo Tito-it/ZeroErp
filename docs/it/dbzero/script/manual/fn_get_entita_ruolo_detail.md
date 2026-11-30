@@ -1,5 +1,7 @@
 ## Documentazione Concettuale -- Funzione `script.fn_get_entita_ruolo_detail`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > Vedi anche
 >
 Approfondimento tabelle:
@@ -23,7 +25,7 @@ La funzione **`script.fn_get_entita_ruolo_detail`** restituisce in JSONB i dati 
 ### 🎯 Scopo Principale
 * **Dati entita' per ruolo**: dato un `soggetto_ruolo_id`, recupera automaticamente il tipo ruolo e interroga la tabella/vista configurata in `tipi_ruoli.entita_tabella`.
 
-* **Query dinamica**: usa `EXECUTE format()` con `to_jsonb(e.*)` per convertire tutta la riga in JSONB, strippando le colonne di sistema (`data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id`, `storicizza`, `id`, `soggetto_ruolo_id`) e rinominando `id` in `entita_id`.
+* **Query dinamica**: usa `EXECUTE format()` con `to_jsonb(e.*)` per convertire tutta la riga in JSONB, strippando le colonne di sistema (`data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id`, `id`, `soggetto_ruolo_id`) e rinominando `id` in `entita_id`.
 
 * **Filtro opzionale per utility**: il parametro `p_utility_id` filtra le righe solo se la tabella ha la colonna `utility_id` (verifica dinamica via `pg_attribute`). Per tabelle senza `utility_id` viene ignorato.
 
@@ -62,7 +64,7 @@ JSONB con struttura fissa:
 Ogni oggetto in `righe` contiene:
 
 * `entita_id` — l'ID della riga nella tabella entita'
-* Tutti i campi della tabella/vista **escluse** le colonne di sistema: `id`, `soggetto_ruolo_id`, `data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id`, `storicizza`
+* Tutti i campi della tabella/vista **escluse** le colonne di sistema: `id`, `soggetto_ruolo_id`, `data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id`
 
 I campi variano in base alla tabella configurata in `tipi_ruoli.entita_tabella`.
 

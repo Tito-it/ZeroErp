@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.forme_giuridiche_tipi_soggetto_dettaglio`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento Tabelle:
@@ -54,7 +56,6 @@ Questa tabella è utile per:
 | `tx_id`                      | uuid        | No      | Transaction ID (audit/log).                               |
 | `user_insert/update`         | text        | Sì/No   | Audit utente.                                             |
 | `data_insert/update`         | timestamptz | Sì/No   | Audit temporale.                                          |
-| `storicizza`                 | boolean     | Sì      | Flag framework storico (se attivato).                     |
 
 ---
 

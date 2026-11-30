@@ -144,16 +144,14 @@ BEGIN
     JOIN vendite.ddt_righe dr ON dr.id = x.ddt_riga_id
     JOIN vendite.ddt d ON d.id = dr.ddt_id;
   INSERT INTO vendite.ddt (data, stato_doc_ddt_id, destinatario_soggetto_ruolo_id, billing_account_id,
-                           valuta_id, emittente_fiscale_id, storicizza, meta)
+                           valuta_id, emittente_fiscale_id, meta)
   VALUES (script.fn_data_operativa(),
           (SELECT s.id FROM config.stati_doc_ddt s WHERE s.codice_interno = 'DRAFT' AND s.attivo LIMIT 1),
-          r.destinatario_soggetto_ruolo_id, r.billing_account_id, r.valuta_id, r.emittente_fiscale_id,
-          false, jsonb_build_object('test_scope', 'pgtap_resi_rinunce'))
+          r.destinatario_soggetto_ruolo_id, r.billing_account_id, r.valuta_id, r.emittente_fiscale_id, jsonb_build_object('test_scope', 'pgtap_resi_rinunce'))
   RETURNING id INTO v_ddt;
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa,
-                                 uom_operativa_id, factor_to_base, storicizza, meta)
-  VALUES (v_ddt, 1, r.articolo_id, 'ri-consegna pgTAP', 1, r.uom_operativa_id, r.factor_to_base,
-          false, jsonb_build_object('test_scope', 'pgtap_resi_rinunce'))
+                                 uom_operativa_id, factor_to_base, meta)
+  VALUES (v_ddt, 1, r.articolo_id, 'ri-consegna pgTAP', 1, r.uom_operativa_id, r.factor_to_base, jsonb_build_object('test_scope', 'pgtap_resi_rinunce'))
   RETURNING id INTO v_dr;
   UPDATE tmp_ddt_ric SET ddt_id = v_ddt, ddt_riga_id = v_dr;
 END $ric$;

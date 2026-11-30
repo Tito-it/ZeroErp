@@ -181,10 +181,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     numero, rev, billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-AP-PREV', 0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id, r.prev_bozza_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_dash_aperto'), r.emittente_fiscale_id
     FROM tmp_ap_refs r
   RETURNING id)
@@ -206,10 +206,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     numero, rev, billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-AP-PRNEG', 0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id, r.prev_bozza_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_dash_aperto'), r.emittente_fiscale_id
     FROM tmp_ap_refs r
   RETURNING id)
@@ -249,10 +249,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     numero, rev, billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-AP-PREVB', 0, b.ba_b_id, b.ba_b_istanza_id, b.ba_b_utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id, r.prev_bozza_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_dash_aperto'), b.ef_b_id
     FROM tmp_ap_refs r, tmp_ap_refs_b b
   RETURNING id)

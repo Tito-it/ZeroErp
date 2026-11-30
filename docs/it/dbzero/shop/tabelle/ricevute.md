@@ -20,7 +20,6 @@
 | pagamento_esito | character varying(20) | NO | 'PENDING'::character varying |
 | canale_origine | config.canale_origine | NO | 'SHOP'::config.canale_origine |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

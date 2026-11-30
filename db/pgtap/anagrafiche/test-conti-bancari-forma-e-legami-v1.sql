@@ -144,11 +144,11 @@ SELECT is(
 -- ============================================================
 CREATE TEMP TABLE _conto AS
 WITH ins AS (
-    INSERT INTO anagrafiche.conti_bancari (iban, bic_swift, paese, bank_branch_id, attivo, storicizza)
+    INSERT INTO anagrafiche.conti_bancari (iban, bic_swift, paese, bank_branch_id, attivo)
     -- ⭐ Un BIC di 11 caratteri scritto a gruppi e' lungo 14: arriva alla
     --   normalizzazione perche' la colonna e' text, e la lunghezza la giudica
     --   il CHECK sul valore normalizzato (D-T8a-14).
-    SELECT s.forma, 'bppi it-rr xxx', 'FR', r.fil_a, true, false
+    SELECT s.forma, 'bppi it-rr xxx', 'FR', r.fil_a, true
       FROM _stampato s, _r r
     RETURNING id, iban, bic_swift, paese
 )
@@ -174,8 +174,8 @@ SELECT lives_ok(
 -- 9-12. L'IBAN della filiale, nei due versi
 -- ============================================================
 SELECT throws_like(
-    $$INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, storicizza)
-      SELECT dbops.fn_pgtap_iban(r.fil_b, 'T8A INCOERENTE'), r.fil_a, false FROM _r r$$,
+    $$INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id)
+      SELECT dbops.fn_pgtap_iban(r.fil_b, 'T8A INCOERENTE'), r.fil_a FROM _r r$$,
     '%della filiale scelta%',
     '9) un IBAN italiano che non porta ABI e CAB della filiale -> E_CONTO_IBAN_FILIALE_INCOERENTE');
 
@@ -186,8 +186,8 @@ SELECT throws_like(
     '10) il conto non passa su una filiale con altri codici -> E_CONTO_IBAN_FILIALE_INCOERENTE');
 
 SELECT lives_ok(
-    $$INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, storicizza)
-      SELECT 'DE89370400440532013000', r.fil_a, false FROM _r r$$,
+    $$INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id)
+      SELECT 'DE89370400440532013000', r.fil_a FROM _r r$$,
     '11) un IBAN di un paese senza posizioni dichiarate non si confronta (limite dichiarato)');
 
 SELECT throws_like(
@@ -241,8 +241,8 @@ SELECT is(
 CREATE TEMP TABLE _scb AS
 WITH ins AS (
     INSERT INTO anagrafiche.soggetti_conti_bancari
-        (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-    SELECT r.sogg_a, c.id, 'PAGAMENTO', false, false, false
+        (soggetto_id, conto_bancario_id, uso, predefinito, bloccato)
+    SELECT r.sogg_a, c.id, 'PAGAMENTO', false, false
       FROM _r r, _conto c
     RETURNING id
 )
@@ -257,8 +257,8 @@ SELECT throws_like(
 CREATE TEMP TABLE _src AS
 WITH ins AS (
     INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-        (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-    SELECT r.sr_a, c.id, 'PAGAMENTO', false, false, false
+        (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+    SELECT r.sr_a, c.id, 'PAGAMENTO', false, false
       FROM _r r, _conto c
     RETURNING id
 )
@@ -275,8 +275,8 @@ SELECT throws_like(
 -- ============================================================
 CREATE TEMP TABLE _cp AS
 WITH ins AS (
-    INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, storicizza)
-    SELECT v.iban, r.fil_a, false
+    INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id)
+    SELECT v.iban, r.fil_a
       FROM _r r,
            LATERAL (VALUES ('p1', (SELECT p1 FROM _iban)),
                            ('p2', (SELECT p2 FROM _iban)),
@@ -289,16 +289,16 @@ SELECT i.id, CASE i.iban WHEN (SELECT p1 FROM _iban) THEN 'p1'
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sr_a, c.id, 'INCASSO', true, true, false
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sr_a, c.id, 'INCASSO', true, true
         FROM _r r, _cp c WHERE c.k = 'p1'$$,
     '%predefinito non si puo'' bloccare%',
     '19) un legame predefinito e bloccato non nasce -> E_CONTO_PREDEFINITO_BLOCCATO');
 
 -- Il predefinito di tutto il ruolo fino al 31 marzo 2030.
 INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_al, storicizza)
-SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-03-31', false
+    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_al)
+SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-03-31'
   FROM _r r, _cp c WHERE c.k = 'p1';
 
 SELECT throws_like(
@@ -309,35 +309,35 @@ SELECT throws_like(
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal, storicizza)
-      SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-03-31', false
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal)
+      SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-03-31'
         FROM _r r, _cp c WHERE c.k = 'p2'$$,
     '%periodo che si sovrappone%',
     '21) due predefiniti dello stesso ruolo e uso che si sovrappongono -> E_CONTO_PREDEFINITO_SOVRAPPOSTO');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal, storicizza)
-      SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-04-01', false
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal)
+      SELECT r.sr_a, c.id, 'INCASSO', true, false, DATE '2030-04-01'
         FROM _r r, _cp c WHERE c.k = 'p2'$$,
     '22) un cambio programmato: due predefiniti in periodi contigui passano');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, istanza_utility_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sr_a, c.id, r.ist_a, 'INCASSO', true, false, false
+          (soggetto_ruolo_id, conto_bancario_id, istanza_utility_id, uso, predefinito, bloccato)
+      SELECT r.sr_a, c.id, r.ist_a, 'INCASSO', true, false
         FROM _r r, _cp c WHERE c.k = 'p3'$$,
     '23) il predefinito di un''istanza e quello di tutto il ruolo non si incontrano');
 
 INSERT INTO anagrafiche.soggetti_conti_bancari
-    (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-SELECT r.sogg_a, c.id, 'GENERICO', true, false, false
+    (soggetto_id, conto_bancario_id, uso, predefinito, bloccato)
+SELECT r.sogg_a, c.id, 'GENERICO', true, false
   FROM _r r, _cp c WHERE c.k = 'p1';
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_conti_bancari
-          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal, storicizza)
-      SELECT r.sogg_a, c.id, 'GENERICO', true, false, DATE '2031-01-01', false
+          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, valido_dal)
+      SELECT r.sogg_a, c.id, 'GENERICO', true, false, DATE '2031-01-01'
         FROM _r r, _cp c WHERE c.k = 'p2'$$,
     '%periodo che si sovrappone%',
     '24) la seconda porta: due predefiniti del soggetto sovrapposti -> E_CONTO_PREDEFINITO_SOVRAPPOSTO');
@@ -347,16 +347,16 @@ SELECT throws_like(
 -- ============================================================
 CREATE TEMP TABLE _spento AS
 WITH ins AS (
-    INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza)
-    SELECT i.spento, r.fil_a, false, false FROM _r r, _iban i
+    INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo)
+    SELECT i.spento, r.fil_a, false FROM _r r, _iban i
     RETURNING id
 )
 SELECT id FROM ins;
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sr_a, s.id, 'RIMBORSO', false, false, false FROM _r r, _spento s$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sr_a, s.id, 'RIMBORSO', false, false FROM _r r, _spento s$$,
     '%non è attiva%',
     '25) un legame su un conto spento -> E_ATTIVO_PADRE_NON_ATTIVO (il REQUIRE, sede unica)');
 
@@ -364,8 +364,8 @@ SELECT throws_like(
 -- 26. Lo snapshot del mandato
 -- ============================================================
 INSERT INTO pagamenti.sepa_mandati
-    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato, iban_snapshot, storicizza)
-SELECT s.id, r.ba_a, 'PGTAP-T8A-UMR-1', 'CORE', 'IN_VALIDAZIONE', 'DE89370400440532013000', false
+    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato, iban_snapshot)
+SELECT s.id, r.ba_a, 'PGTAP-T8A-UMR-1', 'CORE', 'IN_VALIDAZIONE', 'DE89370400440532013000'
   FROM _src s, _r r;
 
 SELECT is(

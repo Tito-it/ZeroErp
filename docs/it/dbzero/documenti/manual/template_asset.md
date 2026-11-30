@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `documenti.template_asset`
 
-> **Ultimo aggiornamento**: 17 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,8 +63,7 @@ versione.
 Insieme fanno dell'asset un'istantanea stabile: la ristampa fedele di un documento ritrova il file di
 allora, anche se oggi l'asset è scaduto o spento.
 
-Restano modificabili descrizione, codice, il tipo (se ammette il formato), meta, attivo, le date e
-`storicizza`.
+Restano modificabili descrizione, codice, il tipo (se ammette il formato), meta, attivo e le date.
 
 ---
 

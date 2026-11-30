@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_preventivo(...)`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -144,7 +144,7 @@ rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendit
 | Parametro | Tipo | Note |
 |-----------|------|------|
 | `p_preventivo_id` | `vendite.preventivi.id%TYPE` | ID del preventivo da revisionare. Obbligatorio, > 0. |
-| `p_user` | `vendite.preventivi.user_update%TYPE` | Utente che esegue l'operazione. |
+| `p_user` | `vendite.preventivi.user_update%TYPE` | Facoltativo (`DEFAULT NULL`, dal 2026-11-30, `20261129-15`) e non decide niente: `user_insert` e `user_update` della revisione li scrive il trigger di audit con l'operatore della GUC `app.jwt_user`. Esce dalla firma quando il BE ha smesso di passarlo. |
 
 ⚠️ La firma e la `RETURNS TABLE` sono ancorate con `%TYPE` **negli ultimi
 changeSet** (`20260914-13` e `-14`, com'erano in `20260515-04` e `20260628-21`):
