@@ -918,16 +918,14 @@ class OfferteService:
     #        l'offerta che non c'e' e' E_OFFERTA_NON_TROVATA (404) dal verbo
     #        (`20261031-21`, R-1). ⛔ Nessun controllo qui (regola del 1; fino
     #        al 2026-10-31 la lettura della testata, §17.6 BE-T3).
-    def crea_revisione(
-        self, offerta_id: int, *, user: str | None = None
-    ) -> dict[str, Any]:
+    def crea_revisione(self, offerta_id: int) -> dict[str, Any]:
         self._v.guard_positive_int(offerta_id, field="offerta_id")
         with self._db_errors(
             {"offerta_id": offerta_id},
             fallback_message="Errore creazione revisione offerta.",
         ):
             with transaction.atomic():
-                new_id = self._repo.crea_revisione(offerta_id, user)
+                new_id = self._repo.crea_revisione(offerta_id)
         return self.get_offerta(new_id)
 
     # Scopo: Push offerta ACCETTATA → contratto DRAFT (Step 8 brief DB,

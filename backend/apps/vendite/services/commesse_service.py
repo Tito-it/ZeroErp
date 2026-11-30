@@ -140,7 +140,6 @@ def _rendi_commessa_emittibile(
     *,
     commessa_id: int,
     righe_ids: list[int] | None = None,
-    user: str | None = None,
 ) -> None:
     """Regola di modello (V9, generalizzata dal handler pratica al push):
     le viste `fn_list_*_da_pushare` ammettono SOLO documenti sorgente gia`
@@ -168,9 +167,7 @@ def _rendi_commessa_emittibile(
     niente approvazione, ma la testata va comunque portata PRONTA_FATTURAZIONE.
     `None` = nessun filtro.
     """
-    repo.rendi_commessa_emittibile(
-        commessa_id=commessa_id, righe_ids=righe_ids, user=user,
-    )
+    repo.rendi_commessa_emittibile(commessa_id=commessa_id, righe_ids=righe_ids)
 
 
 def _build_handlers(repo: CommesseRepository) -> list[BaseSourceHandler]:
@@ -336,7 +333,6 @@ def pr_run_commesse_push_one(
     sorgente_id: int,
     righe_ids: list[int] | None = None,
     dry_run: bool = False,
-    user: str | None = None,
 ) -> dict:
     """Entrypoint servizio Python: push commesse di un singolo documento sorgente.
 
@@ -416,7 +412,6 @@ def pr_run_commesse_push_one(
                     repo,
                     commessa_id=commessa_id,
                     righe_ids=attivita_per_commessa.get(commessa_id, []),
-                    user=user,
                 )
     return {
         "stato": report.stato,
@@ -704,7 +699,7 @@ def _parse_ids_list(raw: object, *, field: str, function_name: str) -> list[int]
 #        le righe indicate. Il gate di permesso (`approva_attivita_commessa`) e'
 #        applicato dalla view; qui il guard dell'input, l'esistenza la dice la fn.
 def approva_commessa_attivita(
-    *, commessa_id: int, righe_ids: list[int] | None = None, user: str | None = None,
+    *, commessa_id: int, righe_ids: list[int] | None = None,
 ) -> dict:
     _fn = "vendite.commesse_service.approva_commessa_attivita"
     _guard_commessa_id(commessa_id, function_name=_fn)
@@ -721,7 +716,7 @@ def approva_commessa_attivita(
         fallback_message="Attivita' della commessa non approvate.",
     ):
         approvate = repo.approva_commessa_attivita(
-            commessa_id=commessa_id, righe_ids=righe_ids, user=user,
+            commessa_id=commessa_id, righe_ids=righe_ids,
         )
     return {"commessa_id": commessa_id, "approvate": approvate}
 
@@ -737,7 +732,6 @@ def approva_attivita_competenza(
     *,
     competenza_mese: date,
     commessa_ids: list[int] | None = None,
-    user: str | None = None,
 ) -> dict:
     _fn = "vendite.commesse_service.approva_attivita_competenza"
     ErrorManager.require(
@@ -763,7 +757,7 @@ def approva_attivita_competenza(
         )
         for cid, attivita_ids in gruppi:
             totale += repo.approva_commessa_attivita(
-                commessa_id=cid, righe_ids=attivita_ids, user=user,
+                commessa_id=cid, righe_ids=attivita_ids,
             )
     # Nessuna attivita' da approvare nel perimetro: esito onesto a zero, non errore.
     if not gruppi:

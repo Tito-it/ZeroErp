@@ -657,10 +657,10 @@ class DdtPushCommessaTests(SimpleTestCase):
             "handlers": [], "commesse_ids": [10],
         }
 
-        out = ddt_service.push_a_commessa(55, user="op")
+        out = ddt_service.push_a_commessa(55)
 
         mock_push_one.assert_called_once_with(
-            sorgente_codice="DDT_VENDITA", sorgente_id=55, user="op",
+            sorgente_codice="DDT_VENDITA", sorgente_id=55,
         )
         self.assertEqual(out["ddt_id"], 55)
         self.assertEqual(out["stato"], "COMPLETATO")

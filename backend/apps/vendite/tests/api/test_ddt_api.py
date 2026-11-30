@@ -31,7 +31,7 @@ Indice test eseguiti:
 18) test_emetti_rifiutato_non_genera_il_documento — 409 dal verbo, nessun PDF
 """
 
-from unittest.mock import ANY, Mock, patch
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
@@ -228,8 +228,9 @@ class TestDdtApi(JwtMockedApiTest):
         resp = self.client.post(f"{_BASE}7/push/", content_type="application/json")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["data"]["stato"], "COMPLETATO")
-        # user propagato dal JWT (username dell'utente autenticato).
-        mock_push.assert_called_once_with(7, user=ANY)
+        # Nessun utente propagato: chi scrive lo dice l'audit dalla sessione
+        # (brief-db-storico-scrivibile-dall-app §5.7.3, D-S-15 a).
+        mock_push.assert_called_once_with(7)
 
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(f"{_SVC}.list_riepilogo_iva")

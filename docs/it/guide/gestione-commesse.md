@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -644,8 +644,7 @@ db.call_fn("vendite.fn_close_commessa_push_run",
 db.call_fn("vendite.fn_rendi_commessa_emittibile",
     p_commessa_id=commessa_id,
     p_righe_ids=righe_di_questo_invio,   # mai le righe di terzi in attesa
-    p_user=utente,
-)
+)   # chi approva lo scrive il trigger di audit dall'operatore della sessione
 ```
 
 > ⭐ **Il verso in avanti verso la commessa sta nel DB, come il ritorno.** Il passo 4 è

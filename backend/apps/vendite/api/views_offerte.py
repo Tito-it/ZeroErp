@@ -458,19 +458,11 @@ class ApiOffertaCreaRevisione(DomainAPIView):
     # Scopo: EMESSA -> crea rev.N+1 (BOZZA). La fn DB
     #        `fn_crea_revisione_offerta` copia testata + eccezioni attive +
     #        utility 1:1 e marca la rev.N corrente come SUPERATA via
-    #        trigger AFTER INSERT. Ritorna la nuova rev.N+1.
+    #        trigger AFTER INSERT. Ritorna la nuova rev.N+1. Chi l'ha creata
+    #        lo scrive il trigger di audit dall'operatore della sessione (GUC
+    #        `app.jwt_user`), non un parametro della vista.
     def post(self, request: Request, offerta_id: int) -> JsonResponse:
-        # Audit: username Django se autenticato (pattern progetto via
-        # `is_authenticated`: `AnonymousUser` ha `username=""`, non None, e
-        # `bool(request.user)` e' True per anonimi — affidarci a `request.user`
-        # truthy farebbe scrivere stringa vuota in audit. La fn DB ha
-        # COALESCE(p_user, CURRENT_USER) come fallback per p_user NULL.
-        user = (
-            request.user.username if request.user.is_authenticated else None
-        )
-        return success_response(
-            OfferteService().crea_revisione(offerta_id, user=user)
-        )
+        return success_response(OfferteService().crea_revisione(offerta_id))
 
 
 class ApiOffertaGeneraOrdine(DomainAPIView):

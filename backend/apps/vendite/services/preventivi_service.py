@@ -849,7 +849,7 @@ def _completa_flusso_preventivazione(preventivo_id: int, *, user: str | None = N
 # Scopo: Crea nuova revisione del preventivo delegando alla funzione DB.
 def crea_revisione(preventivo_id: int) -> dict[str, Any]:
     repo = PreventiviRepository()
-    result = repo.crea_revisione(preventivo_id, "django_api")
+    result = repo.crea_revisione(preventivo_id)
     return result
 
 
