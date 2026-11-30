@@ -10,7 +10,7 @@ import { useListaConfigurabilePage } from '../../core/composables/useListaConfig
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
 import { exportFornitori } from '../api/anagrafiche'
 import { statoFornitoreSeverity } from '../../core/utils/severity'
-import { MANAGE_ICONS, TAB_ENTITIES } from '../../core/constants'
+import { TAB_ENTITIES } from '../../core/constants'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import SearchHint from '../../core/components/SearchHint.vue'
@@ -23,14 +23,14 @@ import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue
 import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
-import { useAuthStore } from '../../stores/auth'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
+import { useAzioniSottoDrawerRuolo } from '../composables/useAzioniSottoDrawerRuolo'
 
 const emit = defineEmits(['new', 'row-click', 'soggetto', 'contatti', 'indirizzi', 'conti-bancari'])
+const { azioniSottoDrawer } = useAzioniSottoDrawerRuolo(emit)
 const { t } = useI18n()
 const store = useFornitoriStore()
-const auth = useAuthStore()
 const isBlocked = useInjectBlocked()
 
 const {
@@ -72,33 +72,8 @@ function onRowClick(data) { emit('row-click', data) }
 // Azioni di riga del fornitore (sub-drawer anagrafici). Conto bancario
 // disabilitato se l'oggetto e' BLOCCATO per l'operatore (evita 403).
 function buildRowActions(data) {
-  const contiBlocked = auth.isObjectBlocked('anagrafiche', 'conto_bancario')
   return [
-    {
-      key: 'soggetto',
-      label: t('anagrafiche.fornitori.gestisci_soggetto'),
-      icon: MANAGE_ICONS.SOGGETTO,
-      command: () => emit('soggetto', data),
-    },
-    {
-      key: 'contatti',
-      label: t('anagrafiche.contatto.gestisci_contatti'),
-      icon: MANAGE_ICONS.CONTATTI,
-      command: () => emit('contatti', data),
-    },
-    {
-      key: 'indirizzi',
-      label: t('anagrafiche.indirizzo_soggetto.gestisci_indirizzi'),
-      icon: MANAGE_ICONS.INDIRIZZI,
-      command: () => emit('indirizzi', data),
-    },
-    {
-      key: 'conti-bancari',
-      label: t('anagrafiche.conti_bancari.gestisci_conti'),
-      icon: MANAGE_ICONS.CONTI_BANCARI,
-      disabled: contiBlocked,
-      command: () => emit('conti-bancari', data),
-    },
+    ...azioniSottoDrawer(data),
   ]
 }
 

@@ -39,6 +39,11 @@ from apps.anagrafiche.api.views_emittenti_fiscali import (
     EmittentiFiscaliUtilitiesView,
     EmittentiFiscaliView,
 )
+from apps.anagrafiche.api.views_vettori import (
+    VettoriDetailView,
+    VettoriExportView,
+    VettoriView,
+)
 from apps.anagrafiche.api.views_fornitori import (
     FornitoriDetailView,
     FornitoriExportView,
@@ -137,6 +142,14 @@ urlpatterns = [
         "clienti/<int:cliente_id>/disattiva-shop/",
         ClientiDisattivaShopView.as_view(),
         name="anagrafiche-clienti-disattiva-shop",
+    ),
+    # Vettori (T13, D-T13-2): la gestione accanto ai fornitori
+    path("vettori/", VettoriView.as_view(), name="anagrafiche-vettori-list"),
+    path("vettori/export/", VettoriExportView.as_view(), name="anagrafiche-vettori-export"),
+    path(
+        "vettori/<int:specializzazione_id>/",
+        VettoriDetailView.as_view(),
+        name="anagrafiche-vettori-detail",
     ),
     # Fornitori
     path("fornitori/", FornitoriView.as_view(), name="anagrafiche-fornitori-list"),

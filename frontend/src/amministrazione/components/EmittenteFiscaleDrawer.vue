@@ -17,7 +17,8 @@ import { blockNonAlphanumeric } from '../../core/utils/string'
 import { displayTimestamp, parseIsoDate, toDateString } from '../../core/utils/date'
 import { voceRegimeFiscale } from '../../core/utils/voceRegimeFiscale'
 import { codiceEmittenteInForma } from '../codiceEmittente'
-import SoggettoResolver from '../../anagrafiche/components/SoggettoResolver.vue'
+import SceltaSoggettoResolver from '../../anagrafiche/components/SceltaSoggettoResolver.vue'
+import { useSceltaSoggetto } from '../../anagrafiche/composables/useSceltaSoggetto'
 import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
@@ -66,9 +67,13 @@ const drawerTitle = computed(() => {
   return rs ? `${base} — ${rs}` : base
 })
 
-// Resolver soggetto (solo creazione)
-const resolverVisible = ref(false)
-const soggettoSelezionato = ref(null)
+// La scelta del soggetto (solo creazione, BB `useSceltaSoggetto`): si vede
+// la sola ricerca, il drawer si apre dopo la scelta; annullata senza scelta,
+// la creazione si chiude (D-BE-T13-5, Tid 2026-11-30).
+const sceltaSoggetto = useSceltaSoggetto(TIPO_RUOLO.EMITTENTE_FISCALE, {
+  onAbbandono: () => emit('update:visible', false),
+})
+const soggettoSelezionato = sceltaSoggetto.soggetto
 
 // Stato form neutro. I valori dei campi fiscali (`bollo_auto`, `bollo_soglia`,
 // `rounding_policy`) vengono popolati via `applyFormDefaults()` da
@@ -166,7 +171,7 @@ async function applyFormDefaults() {
 }
 
 function resetForm() {
-  soggettoSelezionato.value = null
+  sceltaSoggetto.reset()
   detail.value = null
   confermaRegime.value = false
   form.value = defaultForm()
@@ -213,6 +218,9 @@ watch(() => props.visible, async (val) => {
     }
   } else {
     resetForm()
+    // ⚠️ Prima dei default (che aspettano il backend): il drawer resta chiuso
+    //    da subito e si vede la sola ricerca.
+    sceltaSoggetto.avvia()
     // Fase 3: applica defaults form da config.parameters (best-effort).
     // Pattern allineato a catalogo Fase 8 (ArticoloDrawer).
     await applyFormDefaults()
@@ -221,9 +229,6 @@ watch(() => props.visible, async (val) => {
   }
 })
 
-function onSoggettoSelezionato(data) { soggettoSelezionato.value = data }
-function onSoggettoCreato(data) { soggettoSelezionato.value = data }
-function clearSoggetto() { soggettoSelezionato.value = null }
 
 // Vincolo bollo: se bollo automatico e' OFF, la soglia non e' applicabile
 // e viene azzerata a null. L'input UI viene anche disabilitato.
@@ -283,8 +288,10 @@ async function save() {
 <template>
   <!-- Il chrome e' di AppDrawer dal 2026-10-03
        (work-done/analisi-fe-chrome-drawer.md). -->
+  <!-- In creazione il drawer si apre dopo la scelta del soggetto: prima si
+       vede la sola ricerca (`sceltaSoggetto.inAttesa`, D-BE-T13-5). -->
   <AppDrawer
-    :visible="visible"
+    :visible="props.visible && !sceltaSoggetto.inAttesa.value"
     :title="drawerTitle"
     :icon="isEdit ? MANAGE_ICONS.EDIT : MANAGE_ICONS.ADD"
     :width="DRAWER_WIDTH.STANDARD"
@@ -334,11 +341,11 @@ async function save() {
               {{ t('amministrazione.emittenti_fiscali.soggetto_no_piva') }}
             </Message>
             <Button :label="t('resolver.change')" :icon="MANAGE_ICONS.EDIT"
-              text size="small" class="mt-1" @click="clearSoggetto" />
+              text size="small" class="mt-1" @click="sceltaSoggetto.cambia()" />
           </div>
           <div v-else>
             <Button :label="t('resolver.open')" :icon="MANAGE_ICONS.RICERCA"
-              outlined @click="resolverVisible = true" />
+              outlined @click="sceltaSoggetto.mostraResolver()" />
           </div>
         </template>
         <div v-if="isEdit && detail">
@@ -503,15 +510,9 @@ async function save() {
         </template>
       </div>
 
-    <!-- Sotto-drawer SoggettoResolver (solo creazione) -->
-    <SoggettoResolver
-      v-if="!isEdit"
-      :visible="resolverVisible"
-      :tipo-ruolo-codice="TIPO_RUOLO.EMITTENTE_FISCALE"
-      @update:visible="v => resolverVisible = v"
-      @soggetto-selezionato="onSoggettoSelezionato"
-      @soggetto-creato="onSoggettoCreato"
-      @annullato="resolverVisible = false"
-    />
   </AppDrawer>
+
+  <!-- La ricerca del soggetto (solo creazione), accanto al drawer: dentro non
+       si aprirebbe a drawer chiuso. -->
+  <SceltaSoggettoResolver v-if="!isEdit" :scelta="sceltaSoggetto" />
 </template>

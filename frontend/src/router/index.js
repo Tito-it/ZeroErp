@@ -284,6 +284,12 @@ const router = createRouter({
           meta: { domain: 'anagrafiche', menuKey: 'fornitori' }
         },
         {
+          path: 'anagrafiche/vettori',
+          name: 'anagrafiche-vettori',
+          component: () => import('../anagrafiche/views/VettoriView.vue'),
+          meta: { domain: 'anagrafiche', menuKey: 'vettori' }
+        },
+        {
           path: 'anagrafiche/indirizzi',
           name: 'anagrafiche-indirizzi',
           component: () => import('../anagrafiche/views/IndirizziView.vue'),
@@ -505,6 +511,12 @@ const router = createRouter({
           name: 'pagamenti-canali-incasso',
           component: () => import('../pagamenti/views/CanaliIncassoView.vue'),
           meta: { domain: 'pagamenti', menuKey: 'canali-incasso' }
+        },
+        {
+          path: 'pagamenti/psp',
+          name: 'pagamenti-psp',
+          component: () => import('../pagamenti/views/PspView.vue'),
+          meta: { domain: 'pagamenti', menuKey: 'psp' }
         },
         // ── Magazzino ─────────────────────────────────────────────
         // ⭐ Due rotte, UNA vista per il documento interno: la famiglia che si

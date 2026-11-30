@@ -1,57 +1,41 @@
 <script setup>
 // Scopo: Vista principale Gestione Fornitori.
-// SearchTable + Drawer creazione/modifica + sotto-drawer contatti/indirizzi/conti da lista.
-import { ref, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+// SearchTable + Drawer creazione/modifica + sotto-drawer del ruolo dalla lista
+// (BB `SottoDrawerRuolo`, comune alle specializzazioni, 2026-11-30).
+import { ref } from 'vue'
 import { useDrawerState } from '../../core/composables/useDrawerState'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { useDrawerSavedListRefresh } from '../../core/composables/useDrawerSavedListRefresh'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
-import { useContextStore } from '../../stores/context'
 import { useFornitoriStore } from '../stores/fornitori'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../core/constants'
 import FornitoriSearchTable from '../components/FornitoriSearchTable.vue'
 import FornitoreDrawer from '../components/FornitoreDrawer.vue'
-import SoggettoDrawer from '../components/SoggettoDrawer.vue'
-import ContattiSoggettoDrawer from '../components/ContattiSoggettoDrawer.vue'
-import IndirizziSoggettoDrawer from '../components/IndirizziSoggettoDrawer.vue'
-import ContiBancariDrawer from '../components/ContiBancariDrawer.vue'
+import SottoDrawerRuolo from '../components/SottoDrawerRuolo.vue'
 
 const drawer = useDrawerState()
 const store = useFornitoriStore()
-const ctx = useContextStore()
-const route = useRoute()
 const { onDrawerSaved } = useDrawerSavedListRefresh(store, drawer)
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.FORNITORE)
 
-watch(() => route.fullPath, () => {
-  if (route.name === 'anagrafiche-fornitori' && ctx.entitaId) {
-    nextTick(() => drawer.editRow({ id: ctx.entitaId }, 'id'))
-  }
-}, { immediate: true })
+// La scheda del fornitore (`fornitore_id`) dal deep-link.
+// ⭐ Deep-link `?open=<id>` (D-BE-T13-3, 2026-11-30): la ricerca universale e
+//    il salto da una veste arrivano qui con la scheda da aprire
+//    (`ingressoListaTipoRuolo`). Fino a quel giorno la si leggeva dal contesto
+//    con un watcher su `route.fullPath`: restando sulla lista non si apriva.
+useIngressoDaQuery({
+  nomeRotta: 'anagrafiche-fornitori',
+  gestori: {
+    open: (grezzo) => {
+      const id = idNellaForma(grezzo, FORME_ID.INTERO)
+      if (id !== null) drawer.editRow({ id }, 'id')
+    },
+  },
+})
 
-// Sotto-drawer dalla lista
-const soggettoDrawer = ref({ visible: false, soggettoId: null })
-const contattiDrawer = ref({ visible: false, ruoloId: null })
-const indirizziDrawer = ref({ visible: false, ruoloId: null })
-const contiBancariDrawer = ref({ visible: false, ruoloId: null, ownerName: '' })
-
-function onSoggetto(data) {
-  soggettoDrawer.value = { visible: true, soggettoId: data.soggetto_id }
-}
-function onContatti(data) {
-  contattiDrawer.value = { visible: true, ruoloId: data.soggetto_ruolo_id }
-}
-function onIndirizzi(data) {
-  indirizziDrawer.value = { visible: true, ruoloId: data.soggetto_ruolo_id }
-}
-function onContiBancari(data) {
-  contiBancariDrawer.value = {
-    visible: true,
-    ruoloId: data.soggetto_ruolo_id,
-    ownerName: data.ragione_sociale_completa || ''
-  }
-}
-
+// Sotto-drawer del ruolo dalla lista (soggetto, contatti, indirizzi, conti).
+const sottoDrawer = ref(null)
 </script>
 
 <template>
@@ -59,10 +43,10 @@ function onContiBancari(data) {
     <FornitoriSearchTable
       @new="drawer.openCreate"
       @row-click="(data) => drawer.editRow(data, 'id')"
-      @soggetto="onSoggetto"
-      @contatti="onContatti"
-      @indirizzi="onIndirizzi"
-      @conti-bancari="onContiBancari"
+      @soggetto="(data) => sottoDrawer.apri('soggetto', data)"
+      @contatti="(data) => sottoDrawer.apri('contatti', data)"
+      @indirizzi="(data) => sottoDrawer.apri('indirizzi', data)"
+      @conti-bancari="(data) => sottoDrawer.apri('conti-bancari', data)"
     />
 
     <FornitoreDrawer
@@ -74,33 +58,6 @@ function onContiBancari(data) {
       @cancelled="drawer.close"
     />
 
-    <SoggettoDrawer
-      :visible="soggettoDrawer.visible"
-      @update:visible="v => soggettoDrawer.visible = v"
-      mode="edit"
-      :item-id="soggettoDrawer.soggettoId"
-    />
-
-    <ContattiSoggettoDrawer
-      :visible="contattiDrawer.visible"
-      @update:visible="v => contattiDrawer.visible = v"
-      :soggetto-id="contattiDrawer.ruoloId"
-      context="ruolo"
-    />
-
-    <IndirizziSoggettoDrawer
-      :visible="indirizziDrawer.visible"
-      @update:visible="v => indirizziDrawer.visible = v"
-      :soggetto-id="indirizziDrawer.ruoloId"
-      context="ruolo"
-    />
-
-    <ContiBancariDrawer
-      :visible="contiBancariDrawer.visible"
-      @update:visible="v => contiBancariDrawer.visible = v"
-      :owner-id="contiBancariDrawer.ruoloId"
-      :owner-name="contiBancariDrawer.ownerName"
-      context="ruolo"
-    />
+    <SottoDrawerRuolo ref="sottoDrawer" />
   </div>
 </template>

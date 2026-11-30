@@ -26,14 +26,15 @@ import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
-import { useAuthStore } from '../../stores/auth'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 import EstensioneDrawerHost from '../../core/components/EstensioneDrawerHost.vue'
 import { useAzioniEstese } from '../../core/composables/useAzioniEstese'
 import { PUNTI_ESTENSIONE } from '../../core/estensioni'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
+import { useAzioniSottoDrawerRuolo } from '../composables/useAzioniSottoDrawerRuolo'
 
 const emit = defineEmits(['new', 'row-click', 'soggetto', 'contatti', 'indirizzi', 'conti-bancari'])
+const { azioniSottoDrawer } = useAzioniSottoDrawerRuolo(emit)
 
 // Le azioni di riga che altri domini contribuiscono al cliente (oggi: i
 // contratti di vendite), col drawer che aprono (core/estensioni.js).
@@ -45,7 +46,6 @@ const { t } = useI18n()
 // pagina, non un sotto-drawer, quindi non passa dal padre come le altre voci.
 const router = useRouter()
 const store = useClientiStore()
-const auth = useAuthStore()
 const isBlocked = useInjectBlocked()
 
 const {
@@ -89,33 +89,8 @@ function onRowClick(data) { emit('row-click', data) }
 // Ogni sub-drawer con model_permission proprio disabilita la sua voce se
 // l'oggetto e' BLOCCATO per l'operatore (evita click che genererebbero 403).
 function buildRowActions(data) {
-  const contiBlocked = auth.isObjectBlocked('anagrafiche', 'conto_bancario')
   return [
-    {
-      key: 'soggetto',
-      label: t('anagrafiche.clienti.gestisci_soggetto'),
-      icon: MANAGE_ICONS.SOGGETTO,
-      command: () => emit('soggetto', data),
-    },
-    {
-      key: 'contatti',
-      label: t('anagrafiche.contatto.gestisci_contatti'),
-      icon: MANAGE_ICONS.CONTATTI,
-      command: () => emit('contatti', data),
-    },
-    {
-      key: 'indirizzi',
-      label: t('anagrafiche.indirizzo_soggetto.gestisci_indirizzi'),
-      icon: MANAGE_ICONS.INDIRIZZI,
-      command: () => emit('indirizzi', data),
-    },
-    {
-      key: 'conti-bancari',
-      label: t('anagrafiche.conti_bancari.gestisci_conti'),
-      icon: MANAGE_ICONS.CONTI_BANCARI,
-      disabled: contiBlocked,
-      command: () => emit('conti-bancari', data),
-    },
+    ...azioniSottoDrawer(data),
     ...azioniEstese(data),
     // ⭐ Porta alla LISTA FATTURE già filtrata su questo conto. Non apre un
     // sotto-drawer: è una navigazione, e la lista dichiara a video da dove

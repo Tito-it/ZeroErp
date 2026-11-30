@@ -12,13 +12,15 @@
 //       qui: con UNA si apre quella scheda; con piu' d'una (o nessuna) si apre
 //       la scheda del SOGGETTO, che le elenca tutte — scegliere un id sarebbe
 //       scegliere a caso.
-//       Si arriva come dalla ricerca universale: contesto globale + rotta
-//       della lista, e la vista apre il drawer dal contesto
-//       (frontend-standards §«Ricerca universale → lista filtrata»).
+//       Si arriva come dalla ricerca universale: contesto globale (il chip) e
+//       la lista con la scheda da aprire (`ingressoListaTipoRuolo`, `?open=`;
+//       frontend-standards §«Ricerca universale → lista filtrata»).
+//       ⚠️ Fino al 2026-11-30 la vista apriva il drawer dal CONTESTO, e
+//       restando sulla lista d'arrivo non lo apriva (D-BE-T13-3).
 // ------------------------------------------------------------
 import { useRouter } from 'vue-router'
 import { TIPO_RUOLO } from '../../core/constants'
-import { rottaListaTipoRuolo } from '../../core/navigation'
+import { ingressoListaTipoRuolo, rottaListaTipoRuolo } from '../../core/navigation'
 import { useContextStore } from '../../stores/context'
 
 // Scopo: la destinazione di una veste — `{ rotta, tipoRuolo, entitaId }` —
@@ -51,7 +53,10 @@ export function useSchedaVeste() {
       entita_id: dest.entitaId,
       label: veste.soggetto || '',
     })
-    router.push({ name: dest.rotta })
+    router.push(ingressoListaTipoRuolo(dest.tipoRuolo, {
+      entitaId: dest.entitaId,
+      soggettoId: veste.soggetto_id,
+    }))
   }
 
   return { apriSchedaVeste }

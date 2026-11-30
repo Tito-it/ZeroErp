@@ -4,7 +4,8 @@
 # Doc: Python
 # Scopo: Service layer per gestione fornitori.
 #        Creazione (ruolo FO + fornitore + contatto + indirizzi) dalla madre del
-#        DB `anagrafiche.fn_crea_fornitore`. CRUD, lista paginata, update.
+#        DB `anagrafiche.fn_crea_fornitore`, per il BB delle specializzazioni
+#        (`nasci_specializzazione`). Lista paginata, dettaglio, update.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -20,13 +21,15 @@ from apps.anagrafiche.error_codes import (
     E_ANAG_VALIDAZIONE,
 )
 from apps.anagrafiche.services._validators import (
-    create_with_constraint_mapping,
     extract_optional_fields,
     regime_nel_catalogo,
     require_found,
 )
-from apps.anagrafiche.services.contatti_service import contatto_inline_per_madre
-from apps.anagrafiche.services.soggetti_service import indirizzi_per_madre
+from apps.anagrafiche.services.specializzazioni_service import (
+    CHIAVI_NASCITA,
+    SPEC_FORNITORE,
+    nasci_specializzazione,
+)
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator
 
@@ -43,14 +46,15 @@ _UPDATE_FORNITORE_KEYS: frozenset[str] = FORNITORE_UPDATE_ALLOWED
 # creazione non controllava le chiavi e scartava in silenzio quelle ignote: col
 # regime rinominato `regime_fiscale_rf`, un payload con `regime_fiscale` creava
 # un fornitore SENZA regime e rispondeva 200. Ora e' un 400 che la nomina.
-_CREA_FORNITORE_KEYS: frozenset[str] = frozenset({
-    "soggetto_id", "codice",
+# Le chiavi della nascita (soggetto, contatto, indirizzi) sono quelle di ogni
+# specializzazione (`CHIAVI_NASCITA`, 2026-11-30).
+_CREA_FORNITORE_KEYS: frozenset[str] = CHIAVI_NASCITA | frozenset({
+    "codice",
     "valuta_id", "modalita_pagamento_id", "termine_pagamento_id",
     "ritenuta_acconto", "ritenuta_aliquota",
     "regime_fiscale_rf",
     "rating", "qualifica_scadenza",
     "note",
-    "contatto", "indirizzi",
 })
 
 # Validator stateless del dominio (solo il codice errore): condivisibile.
@@ -131,10 +135,8 @@ class FornitoriService:
     #        contatto del ruolo (opzionale) e indirizzi del ruolo, con la madre
     #        del DB `anagrafiche.fn_crea_fornitore` (un'istruzione: atomica, e i
     #        trigger DEFERRED degli indirizzi obbligatori trovano tutto).
-    #        Qui restano i pre-check per l'operatore: il soggetto, i campi del
-    #        payload, la classificazione del contatto inline (EMPTY/PARTIAL/
-    #        VALID: decide SE c'e' un contatto) e gli indirizzi; poi la
-    #        traduzione dei vincoli per nome.
+    #        Qui restano le chiavi e i campi del fornitore; soggetto, contatto
+    #        inline, indirizzi e vincoli sono del BB `nasci_specializzazione`.
     #        Risultato: dict con id del fornitore e soggetto_ruolo_id.
     # ⭐ Dal 2026-10-18 (2b-2, lotto 4): fino ad allora i quattro passi stavano
     #    qui dentro un `transaction.atomic`.
@@ -142,32 +144,14 @@ class FornitoriService:
         _V.validate_allowed_keys(
             payload, allowed=_CREA_FORNITORE_KEYS, message="Payload fornitore non valido.",
         )
-        soggetto_id = _V.optional_uuid(payload, "soggetto_id")
-        ErrorManager.require(soggetto_id is not None, code=E_ANAG_VALIDAZIONE,
-                             message="soggetto_id obbligatorio.")
-        assert soggetto_id is not None
-
         fornitore_data = self._extract_fornitore_data(payload)
-        contatto = contatto_inline_per_madre(payload.get("contatto"))
-        indirizzi = indirizzi_per_madre(payload.get("indirizzi"))
-
-        # ⚠️ Senza `default_message`: la FK del regime non mappata deve
-        #    arrivare com'e' a `regime_nel_catalogo`.
+        # ⭐ La nascita e' quella di ogni specializzazione (BB
+        #    `nasci_specializzazione`, D-BE-T13-1, 2026-11-30): soggetto,
+        #    contatto e indirizzi del ruolo, madre del DB, vincoli tradotti.
+        # ⚠️ `SPEC_FORNITORE` non ha ripiego d'integrita': la FK del regime non
+        #    mappata deve arrivare com'e' a `regime_nel_catalogo`.
         with regime_nel_catalogo(_FK_REGIME):
-            fornitore_id, soggetto_ruolo_id = create_with_constraint_mapping(
-                lambda: self._repo.crea_fornitore(str(soggetto_id), fornitore_data, contatto, indirizzi),
-                {
-                    "uq_fornitori_soggetto_ruolo_id": "Esiste gia' un fornitore per questo soggetto.",
-                    "uq_fornitori_codice": (
-                        "Esiste gia' un fornitore con questo codice.",
-                        "codice",
-                    ),
-                },
-            )
-        return {
-            "id": fornitore_id,
-            "soggetto_ruolo_id": soggetto_ruolo_id,
-        }
+            return nasci_specializzazione(SPEC_FORNITORE, payload, fornitore_data)
 
     # Scopo: Estrae i campi opzionali del fornitore dal payload via extract_optional_fields.
     def _extract_fornitore_data(self, payload: dict[str, Any]) -> dict[str, Any]:

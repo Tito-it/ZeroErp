@@ -25,17 +25,17 @@ import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue
 import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
-import { useAuthStore } from '../../stores/auth'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
+import { useAzioniSottoDrawerRuolo } from '../composables/useAzioniSottoDrawerRuolo'
 
 const emit = defineEmits(['new', 'row-click', 'contatti', 'indirizzi', 'conti-bancari'])
+const { azioniSottoDrawer } = useAzioniSottoDrawerRuolo(emit, { conSoggetto: false })
 const { t } = useI18n()
 // Navigazione verso la lista fatture (azione di riga): e' un cambio di
 // pagina, non un sotto-drawer, quindi non passa dal padre come le altre voci.
 const router = useRouter()
 const store = useSoggettiStore()
-const auth = useAuthStore()
 const isBlocked = useInjectBlocked()
 
 const {
@@ -78,27 +78,8 @@ function onRowClick(data) { emit('row-click', data) }
 // Azioni di riga del soggetto (sub-drawer anagrafici). Conto bancario
 // disabilitato se l'oggetto e' BLOCCATO per l'operatore (evita 403).
 function buildRowActions(data) {
-  const contiBlocked = auth.isObjectBlocked('anagrafiche', 'conto_bancario')
   return [
-    {
-      key: 'contatti',
-      label: t('anagrafiche.contatto.gestisci_contatti'),
-      icon: MANAGE_ICONS.CONTATTI,
-      command: () => emit('contatti', data),
-    },
-    {
-      key: 'indirizzi',
-      label: t('anagrafiche.indirizzo_soggetto.gestisci_indirizzi'),
-      icon: MANAGE_ICONS.INDIRIZZI,
-      command: () => emit('indirizzi', data),
-    },
-    {
-      key: 'conti-bancari',
-      label: t('anagrafiche.conti_bancari.gestisci_conti'),
-      icon: MANAGE_ICONS.CONTI_BANCARI,
-      disabled: contiBlocked,
-      command: () => emit('conti-bancari', data),
-    },
+    ...azioniSottoDrawer(data),
     // ⭐ Porta alla LISTA FATTURE filtrata sull'IDENTIFICATIVO FISCALE, non su
     // un billing account: un soggetto è una persona giuridica e può avere PIÙ
     // conti, quindi «le sue fatture» è un insieme più largo di «le fatture di

@@ -41,6 +41,9 @@ from apps.core.tests.db_error_fakes import make_integrity_error
 
 
 FORN_REPO = "apps.anagrafiche.services.fornitori_service.FornitoriRepository"
+# ⭐ La nascita passa dal BB delle specializzazioni (D-BE-T13-1, 2026-11-30): i
+#    test della creazione fingono il SUO repository, non quello dei fornitori.
+NASCITA_REPO = "apps.anagrafiche.services.specializzazioni_service.SpecializzazioniRepository"
 
 FAKE_UUID = "019bac81-3f96-7ce8-a086-7e0bd0a2fec1"
 
@@ -114,19 +117,19 @@ class TestFornitoriListDetail(TestCase):
 
 class TestFornitoriCreazione(TestCase):
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_ok(self, mock_repo):
         """Happy path: creazione fornitore minimale."""
-        mock_repo.return_value.crea_fornitore.return_value = (1, 50)
+        mock_repo.return_value.crea.return_value = (1, 50)
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         result = FornitoriService().crea_fornitore(_base_payload())
         self.assertEqual(result["id"], 1)
         self.assertEqual(result["soggetto_ruolo_id"], 50)
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_con_dati_opzionali(self, mock_repo):
         """Creazione con campi opzionali pagamento/fiscale."""
-        mock_repo.return_value.crea_fornitore.return_value = (2, 50)
+        mock_repo.return_value.crea.return_value = (2, 50)
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         payload = _base_payload(
             valuta_id=1, modalita_pagamento_id=3,
@@ -135,33 +138,33 @@ class TestFornitoriCreazione(TestCase):
         result = FornitoriService().crea_fornitore(payload)
         self.assertEqual(result["id"], 2)
         # La madre riceve i campi opzionali; nessun contatto, nessun indirizzo.
-        soggetto, campi, contatto, indirizzi = mock_repo.return_value.crea_fornitore.call_args.args
+        soggetto, campi, contatto, indirizzi = mock_repo.return_value.crea.call_args.args
         self.assertEqual(soggetto, FAKE_UUID)
         self.assertEqual(campi["valuta_id"], 1)
         self.assertTrue(campi["ritenuta_acconto"])
         self.assertIsNone(contatto)
         self.assertEqual(indirizzi, [])
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_contatto_inline(self, mock_repo):
         """Contatto VALIDO → alla madre ripulito; PARTIAL → E_CONTATTO_INCOMPLETO
         prima di scrivere; vuoto → nessun contatto."""
-        mock_repo.return_value.crea_fornitore.return_value = (1, 50)
+        mock_repo.return_value.crea.return_value = (1, 50)
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         FornitoriService().crea_fornitore(_base_payload(
             contatto={"nominativo": " Ufficio ", "tipo_contatto_id": 2, "email": ""},
         ))
         self.assertEqual(
-            mock_repo.return_value.crea_fornitore.call_args.args[2],
+            mock_repo.return_value.crea.call_args.args[2],
             {"nominativo": "Ufficio", "tipo_contatto_id": 2},
         )
-        mock_repo.return_value.crea_fornitore.reset_mock()
+        mock_repo.return_value.crea.reset_mock()
         with self.assertRaises(ServiceError) as ctx:
             FornitoriService().crea_fornitore(_base_payload(contatto={"email": "a@b.it"}))
         self.assertEqual(ctx.exception.code, "E_CONTATTO_INCOMPLETO")
-        mock_repo.return_value.crea_fornitore.assert_not_called()
+        mock_repo.return_value.crea.assert_not_called()
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_missing_soggetto(self, mock_repo):
         """soggetto_id mancante → E_ANAG_VALIDAZIONE."""
         from apps.anagrafiche.services.fornitori_service import FornitoriService
@@ -169,10 +172,10 @@ class TestFornitoriCreazione(TestCase):
             FornitoriService().crea_fornitore({})
         self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_duplicato(self, mock_repo):
         """IntegrityError UNIQUE ruolo → E_ANAG_DUPLICATO."""
-        mock_repo.return_value.crea_fornitore.side_effect = IntegrityError(
+        mock_repo.return_value.crea.side_effect = IntegrityError(
             "uq_fornitori_soggetto_ruolo_id"
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
@@ -180,10 +183,10 @@ class TestFornitoriCreazione(TestCase):
             FornitoriService().crea_fornitore(_base_payload())
         self.assertEqual(ctx.exception.code, "E_ANAG_DUPLICATO")
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_duplicato_codice(self, mock_repo):
         """UNIQUE codice → messaggio specifico 'codice', NON 'soggetto' (no mascheramento)."""
-        mock_repo.return_value.crea_fornitore.side_effect = IntegrityError(
+        mock_repo.return_value.crea.side_effect = IntegrityError(
             'duplicate key value violates unique constraint "uq_fornitori_codice"'
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
@@ -193,32 +196,32 @@ class TestFornitoriCreazione(TestCase):
         self.assertIn("codice", ctx.exception.message)
         self.assertNotIn("soggetto", ctx.exception.message)
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_integrity_non_mappato_rilancia(self, mock_repo):
         """IntegrityError su vincolo non mappato (es. uid) → RILANCIATO, non mascherato."""
-        mock_repo.return_value.crea_fornitore.side_effect = IntegrityError(
+        mock_repo.return_value.crea.side_effect = IntegrityError(
             'duplicate key value violates unique constraint "uq_fornitori_uid"'
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         with self.assertRaises(IntegrityError):
             FornitoriService().crea_fornitore(_base_payload())
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_regime_alla_madre(self, mock_repo):
         """Il regime viaggia come `regime_fiscale_rf` (la chiave di `fn_crea_fornitore`
         dal 2026-11-21): con il nome vecchio la madre risponderebbe E_CAMPO_NON_AMMESSO."""
-        mock_repo.return_value.crea_fornitore.return_value = (2, 50)
+        mock_repo.return_value.crea.return_value = (2, 50)
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         FornitoriService().crea_fornitore(_base_payload(regime_fiscale_rf="RF19"))
-        campi = mock_repo.return_value.crea_fornitore.call_args.args[1]
+        campi = mock_repo.return_value.crea.call_args.args[1]
         self.assertEqual(campi["regime_fiscale_rf"], "RF19")
         self.assertNotIn("regime_fiscale", campi)
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_regime_fuori_catalogo_e_400(self, mock_repo):
         """⛔ Un codice fuori da config.regimi_fiscali: 400 sul campo, non 500 ne' «riferimento
         non valido» senza campo."""
-        mock_repo.return_value.crea_fornitore.side_effect = make_integrity_error(
+        mock_repo.return_value.crea.side_effect = make_integrity_error(
             "23503", vincolo="fk_fornitori_regimi_fiscali",
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
@@ -227,7 +230,7 @@ class TestFornitoriCreazione(TestCase):
         self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
         self.assertEqual(ctx.exception.context.get("field"), "regime_fiscale_rf")
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_chiavi_ignote_sono_400(self, mock_repo):
         """⛔ Fino al 2026-11-21 la creazione scartava in silenzio le chiavi ignote:
         `regime_fiscale` (il nome vecchio) creava un fornitore senza regime, con 200."""
@@ -241,12 +244,12 @@ class TestFornitoriCreazione(TestCase):
                 with self.assertRaises(ServiceError) as ctx:
                     FornitoriService().crea_fornitore(_base_payload(**{campo: valore}))
                 self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        mock_repo.return_value.crea_fornitore.assert_not_called()
+        mock_repo.return_value.crea.assert_not_called()
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_payload_del_drawer_ammesso(self, mock_repo):
         """Le chiavi che FornitoreDrawer.vue manda in creazione passano tutte."""
-        mock_repo.return_value.crea_fornitore.return_value = (2, 50)
+        mock_repo.return_value.crea.return_value = (2, 50)
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         FornitoriService().crea_fornitore(_base_payload(
             codice="FO-9", valuta_id=1, modalita_pagamento_id=3, termine_pagamento_id=1,
@@ -254,12 +257,12 @@ class TestFornitoriCreazione(TestCase):
             rating=50, qualifica_scadenza="2026-12-31", note="n",
             contatto=None, indirizzi=[],
         ))
-        mock_repo.return_value.crea_fornitore.assert_called_once()
+        mock_repo.return_value.crea.assert_called_once()
 
-    @patch(FORN_REPO, autospec=True)
+    @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_altra_fk_rilancia(self, mock_repo):
         """La traduzione del regime riconosce la SUA FK: un'altra si rilancia com'e'."""
-        mock_repo.return_value.crea_fornitore.side_effect = make_integrity_error(
+        mock_repo.return_value.crea.side_effect = make_integrity_error(
             "23503", vincolo="fk_fornitori_valute",
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService

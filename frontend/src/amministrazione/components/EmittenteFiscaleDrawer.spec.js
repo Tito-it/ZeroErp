@@ -17,6 +17,9 @@
 //   2) modifica, ritirata e data tolta: la PATCH porta `obsoleto_dal: null`
 //   3) modifica senza toccarla: la data scritta riparte uguale
 //   4) creazione: niente campo, niente chiave
+//   5) creazione: si vede la sola ricerca, il drawer si apre dopo la scelta
+//   6) creazione: ricerca annullata senza scelta, il drawer si chiude
+//      (5-6: D-BE-T13-5, Tid 2026-11-30)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +49,7 @@ const { default: InputText } = await import('primevue/inputtext')
 // Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
+  props: { visible: { type: Boolean, default: false } },
   emits: ['save'],
   setup(_, { slots, emit }) {
     return () => h('div', [
@@ -64,7 +68,8 @@ const LookupSelectFinta = defineComponent({
 })
 const ResolverFinto = defineComponent({
   name: 'ResolverFinto',
-  emits: ['soggetto-selezionato'],
+  props: { visible: { type: Boolean, default: false } },
+  emits: ['soggetto-selezionato', 'update:visible', 'annullato'],
   render: () => null,
 })
 
@@ -147,5 +152,27 @@ describe('EmittenteFiscaleDrawer — «Ritirato dal» (giro T12)', () => {
     await salva(w)
     expect(create).toHaveBeenCalledTimes(1)
     expect(create.mock.calls[0][0]).not.toHaveProperty('obsoleto_dal')
+  })
+
+  it('creazione: si vede la sola ricerca, il drawer si apre dopo la scelta', async () => {
+    const w = await apri({ mode: 'create' })
+    const guscio = w.findComponent(AppDrawerFinto)
+    const ricerca = w.findComponent(ResolverFinto)
+    expect(guscio.props('visible')).toBe(false)
+    expect(ricerca.props('visible')).toBe(true)
+    ricerca.vm.$emit('soggetto-selezionato', { id: 3, partita_iva: '01234567890' })
+    await flushPromises()
+    expect(guscio.props('visible')).toBe(true)
+    expect(ricerca.props('visible')).toBe(false)
+    expect(w.emitted('update:visible')).toBeUndefined()
+  })
+
+  it('creazione: ricerca annullata senza scelta, il drawer si chiude', async () => {
+    const w = await apri({ mode: 'create' })
+    const ricerca = w.findComponent(ResolverFinto)
+    ricerca.vm.$emit('annullato')
+    ricerca.vm.$emit('update:visible', false)
+    await flushPromises()
+    expect(w.emitted('update:visible')).toEqual([[false]])
   })
 })

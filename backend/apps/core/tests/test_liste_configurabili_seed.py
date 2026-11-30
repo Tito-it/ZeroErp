@@ -277,6 +277,17 @@ def _whitelist_di_classe(attributo: str):
 #        modulo con nome proprio (la maggioranza). Evita nove funzioni identiche
 #        a meno del nome — le uniche scritte a mano sopra sono quelle con una
 #        forma diversa (attributo di classe, `_ORDER_COLS` senza suffisso).
+# Scopo: la whitelist di una specializzazione semplice (vettore, PSP), dalla sua
+#        sorgente nel BB `specializzazioni_repository` (D-BE-T13-1, 2026-11-30).
+def _da_specializzazione(sorgente: str):
+    def risolvi() -> set[str]:
+        from apps.anagrafiche.db import specializzazioni_repository as m
+
+        return set(getattr(m, sorgente).colonne_ordine())
+
+    return risolvi
+
+
 def _da_costante(modulo: str, costante: str):
     def risolvi() -> set[str]:
         import importlib
@@ -451,6 +462,9 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # Preesistenti: erano fuori da qualunque presidio prima del 2026-07-31.
     ("anagrafiche.clienti", _da_costante("apps.anagrafiche.db.clienti_repository", "_CLIENTI_ORDER_COLS")),
     ("anagrafiche.fornitori", _da_costante("apps.anagrafiche.db.fornitori_repository", "_FORNITORI_ORDER_COLS")),
+    # T13 (2026-11-30): le due specializzazioni semplici, dal BB.
+    ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
+    ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
     ("anagrafiche.soggetti", _da_costante("apps.anagrafiche.db.soggetti_repository", "_SOGGETTI_ORDER_COLS")),
     ("vendite.contratti", _da_costante("apps.vendite.db.contratti_repository", "_ORDER_COLS_CONTRATTI")),
     ("vendite.ddt", _da_costante("apps.vendite.db.ddt_repository", "_ORDER_COLS_DDT")),

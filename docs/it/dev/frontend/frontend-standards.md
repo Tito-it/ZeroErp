@@ -1621,9 +1621,17 @@ difetto di questa regola.
 
 Quando l'utente seleziona un risultato dalla ricerca universale (SearchDrawer), il sistema:
 
-1. **Imposta il contesto** globale (`contextStore.setContext` con `searchTerm`)
-2. **Naviga** alla rotta lista corrispondente
+1. **Imposta il contesto** globale (`contextStore.setContext` con `searchTerm`): è il chip della topbar
+2. **Naviga sempre** alla lista del tipo con `ingressoListaTipoRuolo(codice, { entitaId, soggettoId, search })`
+   (`core/navigation.js`): `?search=` e `?open=<id>` della scheda da aprire
 3. **`useSearchTable`** legge automaticamente il termine da `route.query.search` o `contextStore.searchTerm`
+4. **La vista** apre il drawer da `?open=` con `useIngressoDaQuery`
+
+⚠️ Fino al 2026-11-30 (D-BE-T13-3) la vista apriva il drawer dal **contesto** con un watcher su
+`route.fullPath`, e `SearchDrawer` non navigava quando la pagina corrente era una lista di ruolo. Restando
+sulla lista l'indirizzo non cambiava e il drawer non si apriva; da una lista di ruolo, un tipo diverso non
+portava alla sua lista. La query `?open=` cambia anche sulla stessa pagina, e `useIngressoDaQuery` regge
+KeepAlive e il deep-link ripetuto. Lo stesso ingresso lo usa `useSchedaVeste` (da una veste alla sua scheda).
 
 **Nessuna configurazione necessaria nelle singole SearchTable** — `useSearchTable` centralizza
 la risoluzione del termine di ricerca iniziale. Le SearchTable si usano esattamente come prima:
@@ -1638,17 +1646,21 @@ dice in `meta.ordinamento`, da cui `paginatorProps` accende l'intestazione
 (BE25 (2) di brief-db-revisione-ui, 2026-11-22). L'opzione resta per le
 superfici fuori catalogo.
 
-**Nella View** serve solo il watcher per auto-apertura drawer da contesto:
+**Nella View** serve solo l'ingresso da `?open=` (la forma dell'id la dichiara la vista, `idNellaForma`):
 
 ```js
-import { useContextStore } from '../../stores/context'
-const ctx = useContextStore()
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 
-watch(() => route.fullPath, () => {
-  if (route.name === 'anagrafiche-clienti' && ctx.entitaId) {
-    nextTick(() => drawer.editRow({ id: ctx.entitaId }, 'id'))
-  }
-}, { immediate: true })
+useIngressoDaQuery({
+  nomeRotta: 'anagrafiche-clienti',
+  gestori: {
+    open: (grezzo) => {
+      const id = idNellaForma(grezzo, FORME_ID.INTERO)
+      if (id !== null) drawer.editRow({ id }, 'id')
+    },
+  },
+})
 ```
 
 **Compatibilita' con empty state:** le liste che partono vuote (vedi sezione "Empty state")
@@ -1658,8 +1670,9 @@ Senza questo `onMounted` condizionale, la lista resta vuota anche con search pre
 
 **Per aggiungere una nuova lista:**
 
-- Aggiungere la rotta nella mappa `TIPO_RUOLO_ROUTES` in `SearchDrawer.vue`
-- Implementare il watcher `ctx → drawer.editRow` nella View se supporta auto-apertura
+- Aggiungere la rotta in `ROTTA_LISTA_PER_TIPO_RUOLO` (`core/navigation.js`) e la chiave dell'id
+  dell'entità in `ENTITA_ID_KEY` di `SearchDrawer.vue`
+- Leggere `?open=` nella View con `useIngressoDaQuery`, come sopra
 - Se la lista usa empty state: aggiungere `onMounted` condizionale (vedi sezione "Empty state")
 - Nient'altro: `useSearchTable` fa il resto
 
