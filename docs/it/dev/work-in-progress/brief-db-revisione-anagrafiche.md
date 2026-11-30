@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-30
 
-**Riparte: Tid** con push e PR del giro T13 (applicato, pgTAP verdi, doc rigenerata, baseline B-7, committato il
-2026-11-30, §31.6; il loop dei grant tornato `runAlways` e provato, §31.8). Poi **il team BE/FE** con §31.7: le chiavi i18n (il
-rosso accettato di `check_i18n_keys`), i modelli dei permessi, le due gestioni. Per Tid restano anche il
+**Riparte: Tid** col commit del giro BE/FE di T13 (§31.9: le gestioni di vettori e PSP sul building block delle
+specializzazioni, D-BE-T13-1 (a); fatto e provato il 2026-11-30, verificato con tre correzioni, §31.9.3; D-BE-T13-2 e -3 e il chip di contesto fatti, §31.9.4) e il suo collaudo a video (§31.9.2). Per Tid restano anche il
 collaudo a video di §30.3 (il giro BE/FE di §30 è committato, `f698949ec`), la baseline B-7 di Q-BE-4 se vuole
 confermarla (§29.4), e poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
@@ -30,22 +29,23 @@ numerazione (Tid, 2026-11-30); i loro residui aperti sono in §32.
 | 6-quinquies | ✅ team BE/FE | La richiesta di §28.6: picker di vettore e PSP dalla vista, il codice nuovo, la colonna, il censimento: fatti e provati (2026-11-29). Tid: commit e collaudo a video | §30 | — |
 | 6-sexies | Tid | Q-BE-4: ✅ applicato, pgTAP verdi, doc rigenerata, committato e pushato (2026-11-29); ✅ §29.5 fatto dal team BE/FE (il test di §21.7 dal requisito della natura, §30). Tid: baseline B-7 | §29.4, §30 | — |
 | 6-septies-bis | sessione DB | T13: ✅ il giro scritto e provato sullo scratch (2026-11-29): il BB e le madri, le viste e le liste, area e permessi, la simmetria delle tabelle, la doc | §31.6 | — |
-| 6-septies-ter | Tid | T13: ✅ apply, pgTAP verdi, doc auto-generata rigenerata (2026-11-29); ✅ il -41 `runAlways` provato, le due viste a `r`; ✅ baseline B-7; ✅ commit (2026-11-30). Push e PR | §31.6, §31.8 | — |
-| 6-septies | team BE/FE | T13: le chiavi i18n nei `locales` (chiudono il rosso accettato, D-T13-9 c), i modelli `anagrafiche/vettore` e `pagamenti/psp`, il censimento della ricerca | §31.7 | 6-septies-ter |
-| 6-octies | team BE/FE | T13: le due gestioni (lista e drawer), sul modello dei fornitori | §31.4, §31.7 | 6-septies-ter |
+| 6-septies-ter | ✅ Tid | T13: ✅ apply, pgTAP verdi, doc auto-generata rigenerata (2026-11-29); ✅ il -41 `runAlways` provato, le due viste a `r`; ✅ baseline B-7; ✅ commit (2026-11-30); ✅ push e PR #309, mergiata | §31.6, §31.8 | — |
+| 6-septies | ✅ team BE/FE | T13: le chiavi i18n, i modelli `anagrafiche/vettore` e `pagamenti/psp`, il censimento della ricerca (2026-11-30) | §31.7, §31.9 | — |
+| 6-octies | ✅ team BE/FE | T13: le due gestioni sul BB delle specializzazioni (D-BE-T13-1 (a)), fatte e provate (2026-11-30) | §31.9.1 | — |
+| 6-nonies | Tid | T13: commit del giro BE/FE (con la verifica, §31.9.3, e D-BE-T13-2/-3 e il chip, §31.9.4) e collaudo a video | §31.9.2 … §31.9.4 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** nessuna su T13 (D-BE-T13-2 e -3 decise «ok» il 2026-11-30 e fatte, §31.9.4); D-BE-T13-1 decisa **(a)** il 2026-11-30, §31.9. Nessuna sul giro DB di T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** lo spostamento dei giri chiusi in
-[brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) e il §32
-(2026-11-30). Il giro T13, il loop dei grant `runAlways` e la correzione dei due pgTAP dello storico sono nel commit
-«DB: anagrafiche giro T13, la nascita di vettori e PSP» (2026-11-30), da pushare. Il giro BE/FE di §30 è in `f698949ec`. Il giro di Q-BE-4 è
+**Da committare:** il giro BE/FE di §31.9 (BE, FE, presidi, doc), le correzioni della verifica (§31.9.3) e questa testata (2026-11-30). Lo spostamento dei
+giri chiusi in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) e il
+§32 sono in `858599a32`. Il giro T13, il loop dei grant `runAlways` e la correzione dei due pgTAP dello storico sono nel
+commit «DB: anagrafiche giro T13, la nascita di vettori e PSP» (`8fc6ec610`), mergiato con la PR #309. Il giro BE/FE di §30 è in `f698949ec`. Il giro di Q-BE-4 è
 nel commit «DB: anagrafiche, il requisito degli indirizzi della natura (Q-BE-4)» (2026-11-29), il §5.6.6 degli accessi
 (Q-BE-3) in `aa2064bb2`.
 
@@ -143,7 +143,9 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
     (Tid, 2026-11-30, §31.8)
   * [x] T13: baseline B-7 (Tid, 2026-11-30)
   * [x] T13: commit (2026-11-30, «DB: anagrafiche giro T13, la nascita di vettori e PSP»)
-  * [ ] T13: la richiesta al BE (§31.7) e le due gestioni (§31.4), team BE/FE
+  * [x] T13: la richiesta al BE (§31.7) e le due gestioni (§31.4) sul BB delle specializzazioni, D-BE-T13-1 (a) (team
+    BE/FE, 2026-11-30, §31.9)
+  * [ ] T13: commit e collaudo a video del giro BE/FE (Tid, §31.9.2)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -2151,6 +2153,233 @@ decimi di secondo, letto dal `databasechangelog`).
 * Resta da sapere se `scripts/ci-local.sh --fresh --ci-apply` (la forma della CI) è stato lanciato: se no, lo dice la
   CI della PR.
 
+### 31.9 Il giro BE/FE di §31.7 (2026-11-30: fatto e provato su `dev/backend-tid`, da committare)
+
+**Fatto.** §31.7 punto 1: le quindici chiavi `anagrafiche.vettori.col_*` e `pagamenti.psp.col_*` nei due `locales`;
+`scripts/check_i18n_keys.py` è pulito (938 intestazioni tradotte, parità it/en). Il rosso accettato di D-T13-9 **c** è
+chiuso.
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sui sette oggetti del giro):
+[soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), [gestione-ddt](../../guide/gestione-ddt.md),
+[gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md): **coerenti** sul DB (come nasce, il PSP che non si
+spegne coi canali accesi), **indietro** sul lato applicativo (nessuna dice dove si gestiscono vettori e PSP): si
+aggiornano in questo giro (§31.7 punto 6).
+
+**La regola del 2: la proposta per Tid (D-BE-T13-1).** Con vettori e PSP le gestioni della stessa forma diventano tre,
+come le madri lo sono diventate a DB (D-T13-5). La copia è di **significato** («come nasce una specializzazione», «una
+specializzazione con `descrizione` e `attivo` si elenca, si apre, si spegne»), non solo di testo. Proposta (a):
+
+* **BE.** Una configurazione per specializzazione (tabella, vista, madre, vincoli da tradurre, chiavi ammesse,
+  colonne di ordinamento e di ricerca) e tre pezzi sopra di lei, in `apps/anagrafiche/`: il repository (la madre,
+  la lista e il dettaglio sulla vista, la PATCH di `descrizione` e `attivo`), il service (le chiavi della creazione,
+  contatto e indirizzi inline, la traduzione dei vincoli) e la factory delle view (lista e creazione, dettaglio e
+  PATCH, export). Il vettore in `anagrafiche` (`/anagrafiche/vettori/`), il PSP in `pagamenti` (`/pagamenti/psp/`),
+  con `model_permission` `anagrafiche/vettore` e `pagamenti/psp`. **Il fornitore passa dal service nello stesso
+  giro per la sola nascita** (soggetto, contatto, indirizzi, madre, vincoli). Lista, dettaglio e PATCH del fornitore
+  restano suoi: portano stato, pagamento, regime, e non sono la stessa cosa.
+* **FE.** Un composable della nascita (il soggetto scelto, contatto e indirizzo inline col requisito del ruolo, la
+  validazione, il pezzo di payload), montato anche da `FornitoreDrawer` nello stesso giro. Poi un drawer e una lista
+  della specializzazione, configurati: soggetto, codice (se manuale), `descrizione`, `attivo` in modifica; lista
+  configurabile con ricerca, export, kebab con «Disattiva»/«Riattiva» (`useAzioniAttivo`) e i sotto-drawer del ruolo.
+  Due store da `createCrudStore`. `rottaListaTipoRuolo` porta `VT` e `PSP` alle loro liste (il dettaglio dalla
+  ricerca universale, §31.7 punto 4).
+* (b) In alternativa: BB fra vettore e PSP soltanto, col fornitore com'è. È più piccolo, ma lascia la nascita del
+  fornitore come copia di quella che il BB porta.
+
+**Decisione:** D-BE-T13-1 **(a)** (Tid, 2026-11-30, «ok (a), procedi»).
+
+#### 31.9.1 Che cosa è scritto (2026-11-30: provato, da committare)
+
+| Lato | File | Che cosa |
+| --- | --- | --- |
+| BE, BB | `apps/anagrafiche/db/specializzazioni_repository.py` | `SorgenteSpecializzazione` (tabella, madre, colonna dell'id, vista, lista, colonne extra) per fornitore, vettore, PSP; `SpecializzazioniRepository`: la madre, lista e dettaglio sulla vista, PATCH di `descrizione` e `attivo` |
+| BE, BB | `apps/anagrafiche/services/specializzazioni_service.py` | `nasci_specializzazione` (soggetto, contatto, indirizzi, madre, vincoli per nome) e `SpecializzazioniService` (lista, dettaglio, nascita, PATCH) |
+| BE, BB | `apps/anagrafiche/api/views_specializzazioni.py` | le **basi** delle view (lista e nascita, dettaglio e PATCH, export). Basi e non factory: i presidi leggono `lista_codice` letterale dal sorgente; `__init_subclass__` rifiuta all'import un letterale diverso dalla lista della sorgente |
+| BE | `apps/anagrafiche/api/views_vettori.py`, `apps/pagamenti/api/views_psp.py`, le due `urls` | `/api/v1/anagrafiche/vettori/` (`anagrafiche/vettore`) e `/api/v1/pagamenti/psp/` (`pagamenti/psp`), con `…/export/` e `…/<id>/` |
+| BE | `fornitori_service.py`, `fornitori_repository.py` | la nascita del fornitore passa da `nasci_specializzazione` (`SPEC_FORNITORE`, senza ripiego per il regime); `FornitoriRepository.crea_fornitore` ritirato. Contratto invariato |
+| FE, BB | `anagrafiche/composables/useNascitaRuolo.js`, `NascitaSoggettoSezione.vue`, `NascitaRecapitiSezione.vue` | la nascita lato drawer: soggetto, contatto e indirizzo inline, validazione, payload. Montati da `FornitoreDrawer` e dal drawer delle specializzazioni |
+| FE, BB | `SpecializzazioneDrawer.vue`, `SpecializzazioniSearchTable.vue`, `SpecializzazionePagina.vue`, `SottoDrawerRuolo.vue` | drawer, lista (ricerca, filtro «attivo», export, kebab con `useAzioniAttivo` e sotto-drawer del ruolo) e pagina, configurati dalle prop. `SottoDrawerRuolo` è estratto da `FornitoriView`, che lo monta |
+| FE | `VettoriView.vue`, `PspView.vue`, store `vettori`/`psp`, client API, rotte, menu, icone (`NAV_ICONS.VETTORI` `pi-truck`, `NAV_ICONS.PSP` `pi-qrcode`), `READONLY_MODELS` e `TAB_ENTITIES`, i18n | le due schermate: Anagrafiche → Vettori, Pagamenti → PSP |
+| FE | `core/navigation.js`, `SearchDrawer.vue`, `useSearchDetail.js` | la ricerca universale apre il drawer del vettore o del PSP: `rottaListaTipoRuolo` porta `VT` e `PSP` alle loro liste, e l'id arriva dal ramo generico di `script.fn_get_search_detail` (`entita_detail.entita_id`, copiato sulle righe) |
+| Presidi | `test_liste_configurabili_seed`, `test_ricerca_full_seed`, `test_catalogo_oggetti_rotte` | le due liste (whitelist e ricerca dalla sorgente) e i due oggetti (perimetri `anagrafiche/vettori/` e `pagamenti/psp/`) |
+| Doc | cataloghi BB BE e FE e indici rigenerati; `api_vettori.md`, `api_psp.md`, `api.md`; guide `gestione-ddt` e `gestione-dei-pagamenti` | |
+
+**Le prove** (2026-11-30): test nuovi `test_specializzazioni_db` (4, sul DB vero: nascita, lista, PATCH, doppione,
+descrizione assente, PSP su persona fisica rifiutato dal DB), `test_specializzazioni_service` (7),
+`test_specializzazioni_api` (4 × 2 rotte); regressione verde su `test_fornitori_service` (23, adeguato: la nascita
+si finge sul repository del BB), `test_clienti_fornitori_scrittura_db`, `test_regime_fiscale_spento_db`,
+`test_creazioni_dalle_madri_db`, `test_contatto_predefinito_db`, `test_email_suggerita_db`, API dei fornitori, i
+presidi di seed, export, perimetro e rotte, ricerca universale e API di Pagamenti. mypy a cricchetto: nessun rilievo
+nuovo. FE: eslint pulito, vitest dei due domini (133) e degli spec nuovi o toccati (`useNascitaRuolo`,
+`useSearchDetail`, `navigation`, `icone`, `i18n`), `vite build` verde, `check_i18n_keys` pulito.
+
+**§31.7 punto per punto:** 1 chiavi i18n ✅; 2 modelli dei permessi ✅ (BE e `READONLY_MODELS`); 3 le due gestioni ✅;
+4 la ricerca universale ✅: nessun lettore applicativo contava sul PSP assente (il selettore legge i tipi visibili dal
+DB, il picker del canale legge i ruoli accesi), e il dettaglio dalla ricerca apre il drawer; 5 `fn_crea_fornitore`
+✅, contratto invariato e test dei fornitori verdi; 6 guide ✅.
+
+**Guide verificate** sui file del giro: `gestione-ddt` e `gestione-dei-pagamenti` **indietro**, aggiornate (dove si
+gestiscono); `soggetti-e-ruoli-anagrafici` **coerente** (dice già dove stanno le due liste). **Orfani** (da
+`guide_coinvolte.py`): i due endpoint `/api/v1/anagrafiche/vettori/` e `/api/v1/pagamenti/psp/` non li cita nessuna
+guida, come oggi `/api/v1/pagamenti/canali-incasso/`; le pagine API li descrivono. Decide Tid se serve altro.
+
+#### 31.9.2 Il collaudo a video (Tid)
+
+1. Anagrafiche → **Vettori**: «Nuovo», scegliere una società col resolver, descrizione, salvare: il codice `VET-…`
+   arriva generato, il drawer passa in modifica. Senza descrizione: l'errore sul campo.
+2. Lo stesso soggetto una seconda volta: «Esiste già un vettore per questo soggetto».
+3. Dal kebab «Disattiva» e «Riattiva»; la bolla nuova non propone il vettore spento.
+4. Pagamenti → **PSP**: «Nuovo» su una società; su una persona fisica il rifiuto della natura.
+5. Un PSP usato da un canale acceso: «Disattiva» rifiutato col messaggio del DB; spento il canale, il PSP si spegne.
+6. Ricerca universale col tipo «Vettore» e poi «Payment service provider»: «imposta contesto» apre il drawer.
+   Anche **dalla lista dei vettori stessa** (il drawer si apre) e dalla lista dei clienti cercando un vettore (si
+   passa ai vettori): D-BE-T13-3, §31.9.4.
+9. Il **chip di contesto** in topbar dopo «imposta contesto»: l'icona e il colore del ruolo (cliente azzurro col
+   suo segno, fornitore arancio, vettore il camion), non più il segno generico grigio (§31.9.4).
+12. «Nuovo» su clienti, fornitori, vettori, PSP, emittenti fiscali e operatori: si apre la sola ricerca del soggetto, senza il drawer di creazione che si
+    intravede dietro; il drawer compare dopo la scelta. «Chiudi» senza scegliere chiude
+    anche la creazione; scelto un soggetto, «Cambia» e poi «Chiudi» sulla ricerca lasciano il drawer aperto (§31.9.5).
+10. Area Accessi → «Altri accessi»: da una veste cliente o fornitore «Apri scheda» apre il drawer, anche se la
+    lista d'arrivo era già aperta in un'altra scheda (§31.9.4).
+11. Il kebab di riga di clienti, fornitori, soggetti, vettori, PSP: le voci «Soggetto» (non in soggetti),
+    «Contatti», «Indirizzi», «Conti bancari» come prima (§31.9.4).
+7. **Fornitori**: «Nuovo» con contatto e indirizzo inline, come prima (la nascita è passata dal BB).
+8. **Clienti**: dal kebab di riga «Contatti», «Indirizzi», «Conti bancari» di un cliente con istanza di servizio:
+   si aprono sull'istanza come prima (la vista monta `SottoDrawerRuolo`, §31.9.3).
+
+#### 31.9.3 La verifica (2026-11-30, `/verifica`, sessione nuova)
+
+**Corretto:**
+
+* **La ricerca universale non apriva mai il drawer di vettore e PSP.** `useSearchDetail` leggeva
+  `entita_detail.entita_id`, che il DB non scrive: `script.fn_get_entita_ruolo_detail` dà
+  `{tipo_ruolo, righe: [{…, entita_id}]}`, letto sul DB vero (vettore e PSP costruiti in transazione annullata).
+  Lo spec era verde perché fingeva la forma supposta. Ora si legge `entita_detail.righe[].entita_id`, con una
+  sola entità per il ruolo (vettore e PSP sono unici sul ruolo; con più righe l'id non si indovina). Lo spec finge
+  la forma presa dal DB, e col codice di prima è rosso.
+* **L'export scriveva «Sì»** nel filtro `attivo`, mentre le celle dicono «Si» (`format_bool` di
+  `locale_formatters`, la sede delle etichette booleane). Ora passa dal BB; test nuovo
+  `test_export_filtro_attivo` sulle due rotte (l'export non aveva test), rosso col letterale.
+* **`ClientiView` teneva una copia dei quattro sotto-drawer** che `SottoDrawerRuolo` sostituisce: la differenza
+  era l'istanza di servizio della riga. Il BB la porta (`istanza_utility_id`, assente → `null`, il default dei
+  tre drawer) e la copia è ritirata. Spec nuovo `SottoDrawerRuolo.spec.js`, rosso senza l'istanza. Catalogo FE e
+  indice aggiornati.
+* `api_vettori.md`, `api_psp.md`: l'ordinamento senza `order_by` è `ragione_sociale_completa` (a parità `id`),
+  non «quello di partenza del preset».
+
+**Prove:** ruff pulito; BE 78 test verdi col DB vero (`ZEROERP_TEST_DB_E2E=1`: specializzazioni service, API, DB,
+`test_fornitori_service`, i tre presidi); FE vitest di `anagrafiche`, `pagamenti`, `useSearchDetail`, `navigation`
+(155), eslint, `check_i18n_keys`, `check_classi_morte`, `vite build` verdi.
+
+**Guide verificate:** le stesse tre di §31.9.1, stesso esito (`guide_coinvolte.py --oggetti` sui sette oggetti
+più `script.fn_get_search_detail` e `script.fn_get_entita_ruolo_detail`, che nessuna guida cita: dettaglio interno
+della ricerca).
+
+**Da decidere (Tid):**
+
+* **D-BE-T13-2 — regola del 2, le quattro voci di kebab del ruolo.** «Soggetto», «Contatti», «Indirizzi»,
+  «Conti bancari» (etichetta, icona, conto spento se `conto_bancario` è BLOCCATO) sono scritte uguali in
+  `ClientiSearchTable`, `FornitoriSearchTable`, `SpecializzazioniSearchTable` (e tre su quattro in
+  `SoggettiSearchTable`). Proposta: un BB accanto a `SottoDrawerRuolo` che dà le voci, coi quattro adottanti nello
+  stesso giro. Oggi la lista di vettori e PSP usa l'etichetta `anagrafiche.fornitori.gestisci_soggetto`.
+* **D-BE-T13-3 — «imposta contesto» da una lista di ruolo.** `SearchDrawer` non naviga quando la pagina corrente è
+  in `CONTEXT_AWARE_ROUTES` (tutte le liste d'arrivo), ma le cinque viste aprono il drawer solo su
+  `route.fullPath`, che non cambia. Effetto: dalla lista dei vettori un vettore cercato filtra la lista senza aprire
+  il drawer, e un cliente cercato lascia l'operatore sui vettori. Difetto anteriore a T13, che lo estende a due
+  pagine. Proposta: navigare quando la pagina corrente non è la lista d'arrivo del tipo, e un BB per il watcher del
+  deep-link (oggi in `ClientiView`, `FornitoriView`, `SoggettiView`, `SpecializzazionePagina`) che reagisca anche a
+  `ctx.entitaId`.
+
+**Fuori perimetro, segnalato:** `TIPO_RUOLO_ICONS` e `TIPO_RUOLO_SEVERITY` (store `context`) hanno chiavi
+`CLIENTE`, `VETTORE`…, ma il contesto porta il codice del DB (`CL`, `VT`, `PSP`): l'icona e il colore del chip di
+contesto cadono sempre sul ripiego.
+
+⚠️ D-BE-T13-2, D-BE-T13-3 e il chip: decisi e fatti in §31.9.4.
+
+#### 31.9.4 D-BE-T13-2, D-BE-T13-3 e il chip (2026-11-30: «ok D-BE-T13-2 e D-BE-T13-3, correggi anche il chip»)
+
+* **D-BE-T13-2.** BB nuovo `anagrafiche/composables/useAzioniSottoDrawerRuolo.js`
+  (`useAzioniSottoDrawerRuolo(emit, { conSoggetto })` → `azioniSottoDrawer(riga)`): le quattro voci, l'evento
+  col nome del tipo di `SottoDrawerRuolo`, il conto spento se `conto_bancario` è BLOCCATO. Le quattro copie
+  ritirate (`ClientiSearchTable`, `FornitoriSearchTable`, `SoggettiSearchTable` con `conSoggetto: false`,
+  `SpecializzazioniSearchTable`); l'etichetta «Soggetto» è `anagrafiche.soggetti.soggetto`, e le due chiavi
+  `anagrafiche.clienti.gestisci_soggetto` e `anagrafiche.fornitori.gestisci_soggetto`, senza più lettori, tolte
+  dai `locales`.
+* **D-BE-T13-3.** Nessun BB nuovo per il watcher: c'era già `useIngressoDaQuery` (`?open=`), che regge la stessa
+  rotta, KeepAlive e il deep-link ripetuto. `ingressoListaTipoRuolo` (`core/navigation.js`, accanto a
+  `rottaListaTipoRuolo`) dà `{ name, query }` con `?search=` e `?open=` (l'entità del ruolo, o il soggetto sulla
+  lista dei soggetti); la usano `SearchDrawer` (naviga **sempre**: `CONTEXT_AWARE_ROUTES` ritirato) e
+  `useSchedaVeste`, che si appoggiava allo stesso watcher. Le cinque viste (`ClientiView`, `FornitoriView`,
+  `SoggettiView`, `SpecializzazionePagina` per vettori e PSP) leggono `?open=` con `useIngressoDaQuery` e non il
+  contesto. Il contesto resta per il chip; `ctx.entitaId` oggi non ha lettori.
+* **Il chip.** `TIPO_RUOLO_ICONS` (`core/navigation.js`) e `TIPO_RUOLO_SEVERITY` (`stores/context.js`) indicizzati
+  per `codice_interno` (`TIPO_RUOLO.*`), quello che il contesto porta; c'è anche il PSP (`NAV_ICONS.PSP`).
+  Erano indicizzati per `codice` (`CLIENTE`, `DISTRIB`, `BANK`: letti da `config.tipi_ruoli` il 2026-11-30), e
+  il chip cadeva sempre sul ripiego.
+* **Doc:** catalogo FE (`rottaListaTipoRuolo` · `ingressoListaTipoRuolo`, `useIngressoDaQuery`,
+  `TIPO_RUOLO_ICONS`, `useAzioniSottoDrawerRuolo`) e indice rigenerato; frontend-standards §«Ricerca universale →
+  lista filtrata».
+* **Prove:** spec nuovi o estesi `navigation.spec` (ingresso, icona dal codice interno), `stores/context.spec`
+  (il chip), `useAzioniSottoDrawerRuolo.spec`, `useSchedaVeste.spec` (`apriSchedaVeste` con `?open=`): rossi col
+  codice di prima (le chiavi `CLIENTE`, il push senza `open`), verdi col nuovo.
+
+#### 31.9.5 Dal collaudo a video (2026-11-30)
+
+* **Lo switch «Attivo» prendeva mezza riga** nel drawer di vettore e PSP: stava dentro `app-input-with-action`,
+  che allarga il primo figlio (`flex: 1`). Ora è lo switch standard, da solo nel `form-field`, come nei drawer di
+  magazzino; tolto l'`AttivoTag` accanto, che ripeteva lo switch.
+* **«Dopo la creazione non mi faceva salvare»** (il PSP 401, `PSP-0000011`). Lo storico (`storico.psp`) dice che il
+  PSP è nato al primo «Salva» (11:38:19), poi è stato spento (11:39:05) e riacceso (11:39:19). Dopo la nascita il
+  drawer si riapre in modifica, e lì «Salva» si accendeva solo con una modifica (la PATCH vuota è un 400): sembrava
+  che la creazione non fosse andata. Il drawer dei fornitori invece lo tiene sempre acceso.
+  **D-BE-T13-4 (a)** (Tid, 2026-11-30): in modifica «Salva» sempre acceso, e senza modifiche chiude senza
+  chiamare il backend. Spec nuovo `SpecializzazioneDrawer.spec.js`, rosso col codice di prima. Vale per vettore e
+  PSP (stesso drawer).
+* **Il doppio drawer della creazione.** «Nuovo» apriva un drawer col solo «Cerca soggetto», e il resolver era un
+  secondo drawer. Nessuna decisione scritta: è la forma del resolver (`SoggettoResolver`, un drawer autonomo con
+  sette consumatori) e del drawer di creazione, che senza soggetto non ha altro da mostrare.
+  **D-BE-T13-5 (a)** (Tid, 2026-11-30): in creazione il resolver si apre da solo (`useNascitaRuolo.avvia()`), e
+  annullato senza scelta chiude anche la creazione (`onAbbandono`); dopo «Cambia» si riapre dal pulsante e chiuderlo
+  non abbandona. Vale per fornitori, vettori e PSP (il BB della nascita); cliente, emittente fiscale e operatore
+  hanno drawer propri e restano col doppio passaggio, da allineare uno alla volta se Tid lo chiede. Spec esteso
+  `useNascitaRuolo.spec.js` (3 casi, rosso senza l'abbandono).
+  Seguito dal collaudo (Tid, 2026-11-30): col resolver aperto all'avvio il drawer di creazione si vedeva per un
+  attimo col solo pulsante e poi spariva sotto la ricerca. Ora resta chiuso finché manca il soggetto
+  (`useNascitaRuolo.inAttesa`) e si apre dopo la scelta; la ricerca è `SceltaSoggettoResolver`, montata accanto
+  all'`AppDrawer` (dentro, a drawer chiuso, non si aprirebbe). Non si perde niente: «Cambia» riapre la ricerca dal
+  pulsante col drawer aperto. Cliente: per ora non si tocca (Tid); emittente fiscale e operatore: non sono un
+  problema per Tid. Spec: `useNascitaRuolo.spec.js` (8° caso) e `SpecializzazioneDrawer.spec.js` (creazione),
+  rossi per mutazione.
+  **Esteso a emittente fiscale e operatore** (ok Tid 2026-11-30, regola del 2 compresa): il meccanismo è
+  estratto da `useNascitaRuolo` nel BB `useSceltaSoggetto` (soggetto, ricerca, `inAttesa`, `avvia`, `cambia`,
+  `onAbbandono`, `onScelta`), che `useNascitaRuolo` compone con la stessa interfaccia; la ricerca montata accanto
+  al drawer è `SceltaSoggettoResolver`. `EmittenteFiscaleDrawer` e `OperatoreDrawer` lo adottano: si vede la
+  sola ricerca, il drawer si apre dopo la scelta; nell'operatore `onScelta` precompila l'email dell'accesso.
+  Nessuna funzione persa: il soggetto era già obbligatorio in tutti e due. Spec: `useSceltaSoggetto.spec.js`
+  (nuovo, i casi dell'avvio spostati da `useNascitaRuolo.spec.js`), `EmittenteFiscaleDrawer.spec.js` e
+  `OperatoreDrawer.spec.js` (creazione: attesa, scelta, abbandono, email), rossi per mutazione. Resta col doppio
+  passaggio il solo `ClienteDrawer`, per decisione di Tid (poi allineato anche lui, sotto).
+  Guide verificate (`guide_coinvolte.py` sui due drawer e sul BB): `risorse-umane-e-accessi` **indietro** (il passo
+  «Nuovo» dell'invito operatore non diceva la scelta della persona), aggiornata; `emittenti-fiscali` e le altre
+  coerenti (citano le tabelle di configurazione dei drawer, non il flusso di creazione).
+  **Esteso al cliente** (ok Tid 2026-11-30, dopo la verifica): `ClienteDrawer` aveva una **copia sua del BB della
+  nascita**, rimasta fuori quando il BB è stato estratto da `FornitoreDrawer` (form inline di contatto e indirizzo,
+  aggancio degli indirizzi al soggetto, validazione del contatto, pezzo di payload, fotografia, e le due sezioni
+  «Soggetto» e «Contatto/Indirizzo» con lo stesso template): ritirata, il drawer usa `useNascitaRuolo`,
+  `NascitaSoggettoSezione`, `NascitaRecapitiSezione` e `SceltaSoggettoResolver`. Restano suoi i campi del billing
+  account (utility, punto, categoria, pagamento, garanzia), l'anteprima del ruolo e l'avviso sul contatto a metà.
+  Flusso come gli altri: la sola ricerca, il drawer dopo la scelta. Spec nuovo `ClienteDrawer.spec.js` (4 casi:
+  attesa e scelta, abbandono, payload con contatto e indirizzi solo se compilati, contatto a metà con l'avviso),
+  rosso per mutazione. Guide (`guide_coinvolte.py` sul drawer): coerenti, nessuna descrive il flusso a video
+  (`generazione-cliente` è il lato DB). Il resolver che segna «già registrato» resta com'è: per il cliente il segno
+  è ancora meno decisivo, un soggetto ha un cliente per billing account.
+* **Lasciato com'è (Tid, 2026-11-30):** il resolver propone anche un soggetto che ha già la specializzazione (lo
+  segna in rosso, «già registrato», ma lo fa scegliere); il rifiuto arriva al salvataggio dal vincolo del DB. Il
+  segno rosso dice «ha il ruolo», non «ha la riga»: un blocco giusto vorrebbe dal DB «la nascita di questo ruolo è
+  ammessa», perché il ruolo senza riga si riusa e i clienti sono uno per billing account.
+
+**Decisioni aperte di Tid:** nessuna su §31.9.
+
 ## 32. Residui dei giri chiusi (raccolti il 2026-11-30, allo spostamento in archivio)
 
 Le sezioni §12-§16 e §18-§26 sono in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md). Qui restano le voci che, in quelle
@@ -2165,4 +2394,3 @@ sezioni, erano ancora aperte il 2026-11-30, col rimando al paragrafo d'origine.
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | da decidere: un pgTAP che i casi li costruisce |
 | §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole |
-

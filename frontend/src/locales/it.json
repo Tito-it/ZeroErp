@@ -443,6 +443,7 @@
       "soggetti": "Soggetti",
       "clienti": "Clienti",
       "fornitori": "Fornitori",
+      "vettori": "Vettori",
       "indirizzi": "Indirizzi",
       "titoli-iva-sfondati": "Titoli IVA eccedenti"
     },
@@ -483,7 +484,8 @@
       "coda-sospese": "Sospese",
       "rate-fuori-capienza": "Rate fuori capienza",
       "eccedenze": "Eccedenze",
-      "canali-incasso": "Canali di incasso"
+      "canali-incasso": "Canali di incasso",
+      "psp": "PSP"
     },
     "magazzino": {
       "magazzini": "Magazzini",
@@ -5174,6 +5176,30 @@
       "conto_fuori_elenco": "Il conto configurato su questo canale non è più fra quelli agganciabili (scaduto, bloccato, ritirato, o passato a un altro uso): resta salvato finché non ne scegli un altro.",
       "emittenti_non_letti": "Non è stato possibile leggere gli emittenti: senza, i conti agganciabili non si possono chiedere."
     },
+    "psp": {
+      "col_codice": "Codice",
+      "col_ragione_sociale": "Ragione Sociale",
+      "col_id_fiscale": "Id. Fiscale",
+      "col_descrizione": "Descrizione",
+      "col_attivo": "Attivo",
+      "col_canali_attivi": "Canali accesi",
+      "col_data_insert": "Creazione",
+      "col_data_update": "Aggiornamento",
+      "titolo": "PSP",
+      "nuovo": "Nuovo PSP",
+      "section_soggetto": "Soggetto del PSP",
+      "placeholder_codice": "Vuoto: lo genera il sistema",
+      "search_placeholder": "Cerca per codice, ragione sociale, id fiscale, descrizione",
+      "creato": "PSP creato",
+      "salvato": "PSP salvato",
+      "canali_attivi_nota": "I canali d'incasso accesi che vedi. Con almeno un canale acceso, anche fuori dal tuo perimetro, il PSP non si spegne.",
+      "conferma_disattiva_title": "Disattiva PSP",
+      "conferma_disattiva": "Disattivare il PSP {codice}? Non si potrà scegliere sui canali d'incasso nuovi.",
+      "conferma_riattiva_title": "Riattiva PSP",
+      "conferma_riattiva": "Riattivare il PSP {codice}?",
+      "esito_disattiva": "PSP disattivato",
+      "esito_riattiva": "PSP riattivato"
+    },
     "sistemazioni": {
       "titolo": "Sistemazione dell'eccedenza",
       "sezione_atti": "Che cosa è stato deciso",
@@ -6341,7 +6367,6 @@
       "field_garanzia_tipo": "Tipo Garanzia",
       "field_garanzia_importo": "Importo Garanzia",
       "field_pdp": "PDP",
-      "gestisci_soggetto": "Soggetto",
       "gestisci_contatti": "Contatti",
       "gestisci_indirizzi": "Indirizzi",
       "gestisci_conti": "Conti Bancari"
@@ -6385,10 +6410,31 @@
       "select_valuta": "Seleziona valuta...",
       "section_indirizzi_soggetto": "Indirizzi Soggetto",
       "hint_indirizzi_obbligatori": "Il soggetto deve avere gli indirizzi obbligatori per il ruolo Fornitore. Verificare e completare prima di salvare.",
-      "gestisci_soggetto": "Soggetto",
       "gestisci_contatti": "Contatti",
       "gestisci_indirizzi": "Indirizzi",
       "gestisci_conti": "Conti Bancari"
+    },
+    "vettori": {
+      "col_codice": "Codice",
+      "col_ragione_sociale": "Ragione Sociale",
+      "col_id_fiscale": "Id. Fiscale",
+      "col_descrizione": "Descrizione",
+      "col_attivo": "Attivo",
+      "col_data_insert": "Creazione",
+      "col_data_update": "Aggiornamento",
+      "titolo": "Vettore",
+      "nuovo": "Nuovo vettore",
+      "section_soggetto": "Soggetto del vettore",
+      "placeholder_codice": "Vuoto: lo genera il sistema",
+      "search_placeholder": "Cerca per codice, ragione sociale, id fiscale, descrizione",
+      "creato": "Vettore creato",
+      "salvato": "Vettore salvato",
+      "conferma_disattiva_title": "Disattiva vettore",
+      "conferma_disattiva": "Disattivare il vettore {codice}? Non si potrà scegliere sulle bolle nuove.",
+      "conferma_riattiva_title": "Riattiva vettore",
+      "conferma_riattiva": "Riattivare il vettore {codice}?",
+      "esito_disattiva": "Vettore disattivato",
+      "esito_riattiva": "Vettore riattivato"
     },
     "conti_bancari": {
       "titolo": "Conti bancari",

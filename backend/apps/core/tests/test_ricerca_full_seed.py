@@ -102,6 +102,17 @@ def _da_coda_resi(vista: str):
     return risolvi
 
 
+# Scopo: la dichiarazione di una specializzazione semplice (vettore, PSP), dalla
+#        sua sorgente nel BB `specializzazioni_repository` (2026-11-30).
+def _da_specializzazione(sorgente: str):
+    def risolvi() -> RicercaFull:
+        from apps.anagrafiche.db import specializzazioni_repository as m
+
+        return getattr(m, sorgente).ricerca()
+
+    return risolvi
+
+
 _V = "apps.vendite.db."
 _M = "apps.magazzino.db."
 _P = "apps.pagamenti.db.pagamenti_repository"
@@ -130,6 +141,8 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("catalogo.uom_tipi", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_UOM_TIPI")),
     ("catalogo.unita_misura", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_UNITA_MISURA")),
     ("anagrafiche.fornitori", _da_costante("apps.anagrafiche.db.fornitori_repository", "_RICERCA_FORNITORI")),
+    ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
+    ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
     ("magazzino.inventari", _da_voce(_M + "magazzino_repository", "_RICERCA_DOCUMENTI", "magazzino.inventari")),
     ("magazzino.rettifiche", _da_voce(_M + "magazzino_repository", "_RICERCA_DOCUMENTI", "magazzino.rettifiche")),
     ("magazzino.disponibilita", _da_costante(_M + "magazzino_repository", "_RICERCA_DISPONIBILITA")),

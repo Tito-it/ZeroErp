@@ -1113,9 +1113,13 @@ export const READONLY_MODELS = {
   PRATICA: 'pratica',
   PREVENTIVO: 'preventivo',
   PROMO_ARTICOLO: 'promo_articolo',
+  // T13 (D-T13-10): il PSP e' un oggetto dell'area Pagamenti.
+  PSP: 'psp',
   SOGGETTO: 'soggetto',
   UOM_TIPI: 'uom_tipi',
   UNITA_MISURA: 'unita_misura',
+  // T13 (D-T13-10): il vettore e' un oggetto dell'area Anagrafiche.
+  VETTORE: 'vettore',
 }
 
 // Entita' usate come chiave cross-tab per emitDataChanged / useTabFreshness.
@@ -1165,6 +1169,8 @@ export const TAB_ENTITIES = {
   PROFILO_REPARTO: 'profilo-reparto',
   PROMO_ARTICOLI: 'promo_articoli',
   PROVINCIA: 'provincia',
+  // T13 (2026-11-30): producer = i verbi dello store `psp`; consumer = la lista.
+  PSP: 'psp',
   REGIONE: 'regione',
   RETTIFICA: 'rettifica',
   SOGGETTO: 'soggetto',
@@ -1181,6 +1187,8 @@ export const TAB_ENTITIES = {
   UOM_TIPI: 'uom_tipi',
   UNITA_MISURA: 'unita_misura',
   UTILITIES_TIPI_RUOLO: 'utilities_tipi_ruolo',
+  // T13 (2026-11-30): producer = i verbi dello store `vettori`; consumer = la lista.
+  VETTORE: 'vettore',
 }
 
 // Schede della vista «Code di lavoro» (Strumenti → Code di lavoro).

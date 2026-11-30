@@ -427,6 +427,29 @@ export function updateFornitore(fornitoreId, payload) {
   return api.patch(`${BASE}/fornitori/${fornitoreId}/`, payload)
 }
 
+// --- Vettori (T13: la nascita dalla madre del DB, `anagrafiche.fn_crea_vettore`) ---
+
+export function listVettori(params = {}) {
+  return api.get(`${BASE}/vettori/`, { params })
+}
+
+// Scopo: Export CSV/Excel della lista vettori (blob: niente useApiHandler).
+export function exportVettori(params = {}) {
+  return api.get(`${BASE}/vettori/export/`, { params, responseType: 'blob' })
+}
+
+export function getVettore(id) {
+  return api.get(`${BASE}/vettori/${id}/`)
+}
+
+export function createVettore(payload) {
+  return api.post(`${BASE}/vettori/`, payload)
+}
+
+export function updateVettore(id, payload) {
+  return api.patch(`${BASE}/vettori/${id}/`, payload)
+}
+
 // --- Contatti ruolo ---
 
 export function listRuoloContatti(ruoloId, params = {}) {

@@ -113,6 +113,9 @@ _PERIMETRI: tuple[Perimetro, ...] = (
         r"^api/v1/anagrafiche/billing-account/<int:billing_account_id>/utilities/",
     )),
     Perimetro(("anagrafiche", "fornitore"), (r"^api/v1/anagrafiche/fornitori/",)),
+    # T13 (D-T13-10, 2026-11-30): vettore in Anagrafiche, PSP in Pagamenti.
+    Perimetro(("anagrafiche", "vettore"), (r"^api/v1/anagrafiche/vettori/",)),
+    Perimetro(("pagamenti", "psp"), (r"^api/v1/pagamenti/psp/",)),
     Perimetro(("anagrafiche", "conto_bancario"), (
         r"^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)/conti-bancari/",
         r"^api/v1/anagrafiche/conti-bancari/",

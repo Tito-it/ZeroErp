@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali, operatori dell'area incassi
 >
@@ -285,7 +285,7 @@ Da un punto di vista tecnico:
 
 **Trigger di guardia PSP:** il trigger `trgfn_enti_incasso_guard_psp` (BEFORE INSERT/UPDATE) verifica che per `tipo = PSP` il `soggetto_ruolo_id` appartenga a un ruolo con `codice_interno = 'PSP'` e che il PSP sia censito in `anagrafiche.psp`. Un canale **acceso** vuole il PSP acceso; un canale spento si modifica anche col PSP spento. Il campo del PSP propone solo i PSP accesi (vedi [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo)).
 
-**Il PSP non si spegne finché ha canali accesi.** Il verso opposto lo tiene `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`, che conta i canali di ogni azienda, anche quelli fuori dal perimetro di chi agisce: prima si spengono i canali, poi il PSP. Il PSP non si cancella, e il suo codice (`PSP-` e sette cifre) lo genera il database. Un PSP nasce su una società esistente col ruolo e la sua riga in un colpo solo ([anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp), vedi [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione)); la lista dei PSP ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)) dice quanti canali accesi usano ciascuno, fra quelli che chi guarda vede.
+**Il PSP non si spegne finché ha canali accesi.** Il verso opposto lo tiene `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`, che conta i canali di ogni azienda, anche quelli fuori dal perimetro di chi agisce: prima si spengono i canali, poi il PSP. Il PSP non si cancella, e il suo codice (`PSP-` e sette cifre) lo genera il database. Un PSP nasce su una società esistente col ruolo e la sua riga in un colpo solo ([anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp), vedi [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione)); la lista dei PSP ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)) dice quanti canali accesi usano ciascuno, fra quelli che chi guarda vede. I PSP si gestiscono da **Pagamenti → PSP**, accanto ai canali d'incasso: la lista, il «Nuovo» che sceglie la società e chiede la descrizione, e nel menu di riga «Disattiva» e «Riattiva»; lo spegnimento di un PSP con canali accesi lo rifiuta il database, anche quando la lista ne conta zero.
 
 **Trigger di guardia sul conto:** `trgfn_enti_incasso_guard_conto_incasso` verifica
 che il conto agganciato sia registrato **per gli incassi** e non per altro (i

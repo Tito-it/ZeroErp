@@ -1,14 +1,14 @@
 <script setup>
 // Scopo: vista principale Gestione Soggetti.
-// Se la ricerca universale ha selezionato un soggetto (contextStore),
-// apre automaticamente il drawer in edit mode.
+// Il deep-link `?open=<uuid>` (ricerca universale, veste) apre il drawer del
+// soggetto in edit mode (`useIngressoDaQuery`).
 // Supporta apertura diretta drawer contatti/indirizzi dalla lista.
-import { ref, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref } from 'vue'
 import { useDrawerState } from '../../core/composables/useDrawerState'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../core/constants'
-import { useContextStore } from '../../stores/context'
 import SoggettiSearchTable from '../components/SoggettiSearchTable.vue'
 import SoggettoDrawer from '../components/SoggettoDrawer.vue'
 import ContattiSoggettoDrawer from '../components/ContattiSoggettoDrawer.vue'
@@ -17,8 +17,6 @@ import ContiBancariDrawer from '../components/ContiBancariDrawer.vue'
 
 const drawer = useDrawerState()
 useReadonlyMode(READONLY_DOMAINS.ANAGRAFICHE, READONLY_MODELS.SOGGETTO)
-const ctx = useContextStore()
-const route = useRoute()
 
 // Drawer contatti/indirizzi/conti bancari dalla lista
 const contattiDrawer = ref({ visible: false, soggettoId: null })
@@ -41,13 +39,21 @@ function onContiBancari(data) {
   }
 }
 
-// Se la ricerca universale ha selezionato un soggetto, apri il drawer in edit.
-// Il filtro lista viene applicato automaticamente da useSearchTable (legge ctx.searchTerm).
-watch(() => route.fullPath, () => {
-  if (route.name === 'anagrafiche-soggetti' && ctx.soggettoId) {
-    nextTick(() => drawer.editRow({ id: ctx.soggettoId }))
-  }
-}, { immediate: true })
+// La scheda del soggetto (uuid) dal deep-link: i tipi ruolo senza una lista
+// propria arrivano qui.
+// ⭐ Deep-link `?open=<id>` (D-BE-T13-3, 2026-11-30): la ricerca universale e
+//    il salto da una veste arrivano qui con la scheda da aprire
+//    (`ingressoListaTipoRuolo`). Fino a quel giorno la si leggeva dal contesto
+//    con un watcher su `route.fullPath`: restando sulla lista non si apriva.
+useIngressoDaQuery({
+  nomeRotta: 'anagrafiche-soggetti',
+  gestori: {
+    open: (grezzo) => {
+      const id = idNellaForma(grezzo, FORME_ID.UUID)
+      if (id !== null) drawer.editRow({ id }, 'id')
+    },
+  },
+})
 </script>
 
 <template>

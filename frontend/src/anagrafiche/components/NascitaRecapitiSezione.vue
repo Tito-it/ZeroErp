@@ -1,0 +1,47 @@
+<!--
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Copyright (C) 2026 Tid (Michele Carlo Titini)
+-->
+<script setup>
+// Scopo: le sezioni «Contatto» e «Indirizzo» della NASCITA di una
+//        specializzazione di ruolo: il contatto e gli indirizzi del ruolo
+//        inline, che la madre del DB scrive insieme alla specializzazione.
+//        Il picker degli indirizzi segue il requisito del ruolo sulla natura
+//        del soggetto scelto (`useNascitaRuolo`).
+// Note: ⭐ Regola del 2 (D-BE-T13-1 (a), ok Tid 2026-11-30): estratta da
+//       `FornitoreDrawer`, montata anche da `SpecializzazioneDrawer`. Solo in
+//       creazione: dopo, contatti e indirizzi si gestiscono dai loro drawer.
+import { useI18n } from 'vue-i18n'
+import ContattoForm from './ContattoForm.vue'
+import IndirizzoSoggettoForm from './IndirizzoSoggettoForm.vue'
+
+const props = defineProps({
+  // Lo stato della nascita (`useNascitaRuolo`).
+  nascita: { type: Object, required: true },
+  campiErrati: { type: Array, default: () => [] },
+})
+
+const { t } = useI18n()
+</script>
+
+<template>
+  <div class="app-drawer-section">
+    <h4>{{ t('anagrafiche.soggetti.section_contatto') }}</h4>
+  </div>
+  <ContattoForm
+    :campi-errati="props.campiErrati"
+    :form="props.nascita.contatto.form"
+    :tipi-contatto="props.nascita.contatto.tipiContatto"
+    :unita-organizzative="props.nascita.contatto.unitaOrganizzative"
+    :errors="props.nascita.contattoErrors.value"
+    :show-u-o="false"
+    :disabled="false"
+  />
+  <div class="app-drawer-section">
+    <h4>{{ t('anagrafiche.soggetti.section_indirizzo') }}</h4>
+  </div>
+  <IndirizzoSoggettoForm
+    v-bind="props.nascita.legameIndirizzo"
+    :campi-errati="props.campiErrati"
+  />
+</template>

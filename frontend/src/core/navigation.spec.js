@@ -20,13 +20,18 @@
 //  8. findMenuItem: il figlio di Diagnostica porta il cancello del gruppo
 //  9. resolveTabDisplayLabel: ricalcola, non si fida della label salvata
 // 10. resolveTabDisplayLabel: il nome dato a mano vince, il ripiego e' la label
-// 11. rottaListaTipoRuolo: cliente e fornitore la loro lista, il resto i soggetti
+// 11. rottaListaTipoRuolo: cliente, fornitore, vettore e PSP la loro lista, il resto i soggetti
+// 12. ingressoListaTipoRuolo: la scheda da aprire (`?open=`) e la ricerca
+// 13. resolveTipoRuoloIcon: le chiavi sono i codici interni che porta il contesto
 // ------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest'
 
-import { TIPO_RUOLO } from './constants'
-import { findMenuItem, flattenMenu, isMenuItemAllowed, resolveTabDisplayLabel, rottaListaTipoRuolo } from './navigation'
+import { MANAGE_ICONS, TIPO_RUOLO } from './constants'
+import {
+  findMenuItem, flattenMenu, ingressoListaTipoRuolo, isMenuItemAllowed, NAV_ICONS,
+  resolveTabDisplayLabel, resolveTipoRuoloIcon, rottaListaTipoRuolo,
+} from './navigation'
 
 function authCon({ aree = [], azioni = [], superAdmin = false } = {}) {
   return {
@@ -113,10 +118,43 @@ describe('resolveTabDisplayLabel', () => {
 })
 
 describe('rottaListaTipoRuolo', () => {
-  it('cliente e fornitore la loro lista, ogni altro tipo (o nessuno) i soggetti', () => {
+  it('cliente, fornitore, vettore e PSP la loro lista, ogni altro tipo (o nessuno) i soggetti', () => {
     expect(rottaListaTipoRuolo(TIPO_RUOLO.CLIENTE)).toBe('anagrafiche-clienti')
     expect(rottaListaTipoRuolo(TIPO_RUOLO.FORNITORE)).toBe('anagrafiche-fornitori')
+    // T13 (2026-11-30): la loro gestione apre il drawer dalla ricerca universale.
+    expect(rottaListaTipoRuolo(TIPO_RUOLO.VETTORE)).toBe('anagrafiche-vettori')
+    expect(rottaListaTipoRuolo(TIPO_RUOLO.PSP)).toBe('pagamenti-psp')
     expect(rottaListaTipoRuolo('XX')).toBe('anagrafiche-soggetti')
     expect(rottaListaTipoRuolo(null)).toBe('anagrafiche-soggetti')
+  })
+})
+
+describe('ingressoListaTipoRuolo', () => {
+  it('la lista del tipo con la scheda dell\'entita\' e la ricerca', () => {
+    expect(ingressoListaTipoRuolo(TIPO_RUOLO.VETTORE, { entitaId: 42, soggettoId: 'u', search: 'acme' }))
+      .toEqual({ name: 'anagrafiche-vettori', query: { search: 'acme', open: '42' } })
+  })
+
+  it('sulla lista dei soggetti la scheda e\' il soggetto, mai l\'id di un\'altra tabella', () => {
+    expect(ingressoListaTipoRuolo(TIPO_RUOLO.VENDITORE, { entitaId: 42, soggettoId: 'u-1' }))
+      .toEqual({ name: 'anagrafiche-soggetti', query: { open: 'u-1' } })
+  })
+
+  it('senza id: la lista, senza scheda (e senza ricerca vuota)', () => {
+    expect(ingressoListaTipoRuolo(TIPO_RUOLO.CLIENTE, { entitaId: null, search: '' }))
+      .toEqual({ name: 'anagrafiche-clienti', query: {} })
+    expect(ingressoListaTipoRuolo(TIPO_RUOLO.PSP))
+      .toEqual({ name: 'pagamenti-psp', query: {} })
+  })
+})
+
+describe('resolveTipoRuoloIcon', () => {
+  it('le chiavi sono i codici interni (CL, VT, PSP, BANK_B), non i codici (CLIENTE, BANK)', () => {
+    expect(resolveTipoRuoloIcon(TIPO_RUOLO.CLIENTE)).toBe(NAV_ICONS.CLIENTI)
+    expect(resolveTipoRuoloIcon(TIPO_RUOLO.VETTORE)).toBe(NAV_ICONS.VETTORI)
+    expect(resolveTipoRuoloIcon(TIPO_RUOLO.PSP)).toBe(NAV_ICONS.PSP)
+    expect(resolveTipoRuoloIcon(TIPO_RUOLO.BANCA)).toBe('pi pi-building-columns')
+    expect(resolveTipoRuoloIcon('CLIENTE')).toBe(MANAGE_ICONS.SOGGETTO)
+    expect(resolveTipoRuoloIcon(null)).toBe(MANAGE_ICONS.SOGGETTO)
   })
 })

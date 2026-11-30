@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -512,7 +512,9 @@ L'invito è lo stesso per ogni veste (operatore, portale, shop): cambia solo la 
 il link, il template dell'email, i tipi di token. Per l'operatore:
 
 ```text
-1. Admin → Amm. Software → Operatori → «Nuovo»: nome utente, email, qualifica
+1. Admin → Amm. Software → Operatori → «Nuovo»: si sceglie la persona (il
+   soggetto) nella ricerca che si apre subito, poi nome utente, email
+   (proposta da quella del soggetto), qualifica
    - la veste OPERATORE nasce SPENTA: nessuno entra prima di aver accettato
    - se l'email è già di un account (la persona è, per esempio, cliente del
      portale) si usa QUELL'account: una persona, un accesso. Il pannello lo

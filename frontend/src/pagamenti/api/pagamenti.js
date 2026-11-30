@@ -368,3 +368,32 @@ export function listContiIncasso(soggettoRuoloId) {
     params: { soggetto_ruolo_id: soggettoRuoloId },
   })
 }
+
+
+// ══════════════════════════════════════════════════════════════
+// I PSP — i prestatori dei canali d'incasso (T13, D-T13-2)
+// ══════════════════════════════════════════════════════════════
+// ⭐ La nascita e' della madre del DB `anagrafiche.fn_crea_psp`: soggetto
+//    esistente, ruolo e riga in un colpo solo. Il PSP con canali accesi non si
+//    spegne: lo rifiuta il DB (`E_PSP_ENTI_INCASSO_ATTIVI`).
+
+export function listPsp(params = {}) {
+  return api.get(`${BASE}/psp/`, { params })
+}
+
+// Scopo: Export CSV/Excel della lista dei PSP (blob: niente useApiHandler).
+export function exportPsp(params = {}) {
+  return api.get(`${BASE}/psp/export/`, { params, responseType: 'blob' })
+}
+
+export function getPsp(id) {
+  return api.get(`${BASE}/psp/${id}/`)
+}
+
+export function createPsp(payload) {
+  return api.post(`${BASE}/psp/`, payload)
+}
+
+export function updatePsp(id, payload) {
+  return api.patch(`${BASE}/psp/${id}/`, payload)
+}

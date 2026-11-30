@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -69,7 +69,9 @@ Caratteristiche di base:
   [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo)).
   Un vettore nasce su un soggetto esistente col ruolo e la sua riga in un colpo solo
   ([anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore), vedi
-  [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione));
+  [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione)).
+  I vettori si gestiscono da **Anagrafiche → Vettori**: la lista, il «Nuovo» che sceglie il soggetto
+  e chiede la descrizione, e nel menu di riga «Disattiva» e «Riattiva»;
 * raccoglie **righe** (articolo, quantità, ed eventualmente prezzo/IVA) e
   **componenti BoM** per gli articoli compositi;
 * porta i **dati di trasporto** (causale, aspetto dei beni, modalità di addebito,

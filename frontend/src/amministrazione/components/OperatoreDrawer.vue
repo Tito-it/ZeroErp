@@ -24,7 +24,8 @@ import { bloccoAttivo, motivoBloccoRiga } from '../../core/utils/bloccoMotivo'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useForzaturaConfermata } from '../../core/composables/useForzaturaConfermata'
 import { etichettaRuoloApplicativo } from '../../core/utils/i18nLabel'
-import SoggettoResolver from '../../anagrafiche/components/SoggettoResolver.vue'
+import SceltaSoggettoResolver from '../../anagrafiche/components/SceltaSoggettoResolver.vue'
+import { useSceltaSoggetto } from '../../anagrafiche/composables/useSceltaSoggetto'
 import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
 import AuthUserForm from '../../core/components/AuthUserForm.vue'
 import OperatorePermessiTab from './OperatorePermessiTab.vue'
@@ -74,9 +75,15 @@ const dialogRiusoVisibile = computed(() =>
 // l'operatore attivando l'invito (regola unica, L-3).
 const auth = useAuthUser({ conPassword: false })
 
-// SoggettoResolver: sotto-drawer per cerca/crea soggetto (solo creazione)
-const resolverVisible = ref(false)
-const soggettoSelezionato = ref(null)
+// La scelta del soggetto (solo creazione, BB `useSceltaSoggetto`): si vede
+// la sola ricerca, il drawer si apre dopo la scelta; annullata senza scelta,
+// la creazione si chiude (D-BE-T13-5, Tid 2026-11-30). Alla scelta l'email
+// dell'accesso si precompila dal soggetto.
+const sceltaSoggetto = useSceltaSoggetto(TIPO_RUOLO.RISORSA_UMANA, {
+  onAbbandono: () => emit('update:visible', false),
+  onScelta: prefillEmail,
+})
+const soggettoSelezionato = sceltaSoggetto.soggetto
 
 // Lookup
 const unitaOrg = useLookup(listUnitaOrganizzative, { immediate: true })
@@ -245,7 +252,7 @@ const modificatoTutto = tutto.modificato
 
 // Scopo: Reset form a valori iniziali.
 function resetForm() {
-  soggettoSelezionato.value = null
+  sceltaSoggetto.reset()
   emailEditInvalid.value = false
   auth.reset()
   form.value = { ...INITIAL_FORM }
@@ -298,6 +305,7 @@ watch(() => props.visible, async (val) => {
     scopeMode.value = 'SINGLE'
     scopeEmittenteId.value = null
     scopeFoto.fissa()
+    sceltaSoggetto.avvia()
   }
 })
 
@@ -308,19 +316,6 @@ function prefillEmail(data) {
   }
 }
 
-function onSoggettoSelezionato(data) {
-  soggettoSelezionato.value = data
-  prefillEmail(data)
-}
-
-function onSoggettoCreato(data) {
-  soggettoSelezionato.value = data
-  prefillEmail(data)
-}
-
-function clearSoggetto() {
-  soggettoSelezionato.value = null
-}
 
 // Scopo: Valida il formato email in modifica usando il building block condiviso.
 function validateEditEmail() {
@@ -549,8 +544,10 @@ function onInvita() {
        le schede, e sui Permessi il Salva e' quello della scheda (§7.4 del
        brief-db-permessi-tetto-area). La larghezza pure
        (`larghezzaDrawer`: XLARGE sui permessi, COMPLEX altrove). -->
+  <!-- In creazione il drawer si apre dopo la scelta del soggetto: prima si
+       vede la sola ricerca (`sceltaSoggetto.inAttesa`, D-BE-T13-5). -->
   <AppDrawer
-    :visible="props.visible"
+    :visible="props.visible && !sceltaSoggetto.inAttesa.value"
     :title="t('amministrazione.operatore')"
     :icon="NAV_ICONS.OPERATORE"
     :action="isEdit ? t('common.edit') : t('common.new')"
@@ -591,11 +588,11 @@ function onInvita() {
               :id-fiscale="soggettoSelezionato.cf || soggettoSelezionato.piva"
             />
             <Button :label="t('resolver.change')" :icon="MANAGE_ICONS.EDIT"
-              text size="small" class="mt-1" @click="clearSoggetto" />
+              text size="small" class="mt-1" @click="sceltaSoggetto.cambia()" />
           </div>
           <div v-else>
             <Button :label="`${t('resolver.open')} *`" :icon="MANAGE_ICONS.RICERCA"
-              outlined @click="resolverVisible = true" />
+              outlined @click="sceltaSoggetto.mostraResolver()" />
           </div>
         </template>
 
@@ -820,17 +817,11 @@ function onInvita() {
       </template>
     </AppDialog>
 
-    <!-- Sotto-drawer: SoggettoResolver (solo creazione) -->
-    <SoggettoResolver
-      v-if="!isEdit"
-      :visible="resolverVisible"
-      :tipo-ruolo-codice="TIPO_RUOLO.RISORSA_UMANA"
-      @update:visible="v => resolverVisible = v"
-      @soggetto-selezionato="onSoggettoSelezionato"
-      @soggetto-creato="onSoggettoCreato"
-      @annullato="resolverVisible = false"
-    />
   </AppDrawer>
+
+  <!-- La ricerca del soggetto (solo creazione), accanto al drawer: dentro non
+       si aprirebbe a drawer chiuso. -->
+  <SceltaSoggettoResolver v-if="!isEdit" :scelta="sceltaSoggetto" />
 </template>
 
 <style scoped>

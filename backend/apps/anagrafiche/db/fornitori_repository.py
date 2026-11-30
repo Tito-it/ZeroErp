@@ -3,13 +3,13 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Repository per gestione fornitori.
-#        CRUD fornitori, lista paginata su vw_fornitori_dettaglio.
+#        Lista paginata su vw_fornitori_dettaglio, dettaglio, update. La
+#        nascita e' del BB `SpecializzazioniRepository` (2026-11-30).
 #        Accesso DB-first via cursor e funzioni PostgreSQL.
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from django.db import connection
@@ -68,42 +68,6 @@ FORNITORE_UPDATE_ALLOWED: frozenset[str] = frozenset({
 
 class FornitoriRepository:
     """Accesso DB per fornitori."""
-
-    # =================================================================
-    # Creazione
-    # =================================================================
-
-    # Scopo: Crea il fornitore con la madre del DB `anagrafiche.fn_crea_fornitore`:
-    #        ruolo FO (get_or_create), riga nello stato iniziale VE con i
-    #        `campi` (assenti e null al DEFAULT: il codice lo genera
-    #        `sistema_codici`), il contatto del ruolo se c'e' e gli indirizzi
-    #        del ruolo (auto-clone degli obbligatori). Una chiave estranea la
-    #        rifiuta il DB. Ritorna `(fornitore_id, soggetto_ruolo_id)`.
-    # ⭐ Dal 2026-10-18 (2b-2, lotto 4): fino ad allora la saga stava nel
-    #    service in quattro passi.
-    def crea_fornitore(
-        self,
-        soggetto_id: str,
-        campi: dict[str, Any],
-        contatto: dict[str, Any] | None,
-        indirizzi: list[dict[str, Any]],
-    ) -> tuple[int, int]:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT fornitore_id, soggetto_ruolo_id
-                  FROM anagrafiche.fn_crea_fornitore(%s::uuid, %s::jsonb, %s::jsonb, %s::jsonb)
-                """,
-                [
-                    soggetto_id,
-                    json.dumps(campi, default=str),
-                    json.dumps(contatto) if contatto is not None else None,
-                    json.dumps(indirizzi, default=str),
-                ],
-            )
-            row = cursor.fetchone()
-        assert row is not None
-        return int(row[0]), int(row[1])
 
     # =================================================================
     # Lista e dettaglio
