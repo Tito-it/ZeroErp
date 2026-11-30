@@ -2,8 +2,8 @@
 
 > **⏭️ Chi riparte — aggiornato al 2026-11-30**
 >
-> **Riparte: Tid, con push e PR dei blocchi 2a e 2b (2b applicato e committato il 2026-11-30, `20261129-01 … -14`,
-> §5.2.2); poi il team BE/FE con la richiesta di `p_user` (§5.2.1), e il team DB coi giri 3-5, col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: Tid, con push e PR dei blocchi 2a e 2b e del passo 9c-1 (`20261129-15`, `p_user DEFAULT NULL`, applicato
+> e committato il 2026-11-30, §5.7.3); poi il team BE/FE con la richiesta di `p_user` (§5.7.3, da leggere con `/arrivi-db`), e il team DB coi giri 3-5, col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -26,15 +26,17 @@
 > | 7 | Tid | ✅ il via del giro 2, D-S-14 e D-S-15 come proposte (2026-11-30) | §5.2, §5.7.2 | 6g |
 > | 8 | team DB | ✅ giro 2, blocco 2a scritto e provato sullo scratch (2026-11-30) | §5.2.1 | 7 |
 > | 8b | Tid | ✅ apply del 2a, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push; PR | §5.2.1 | 8 |
-> | 8c | team BE/FE | la richiesta di D-S-15 **a**: smettere di passare `p_user` alle tre funzioni | §5.2.1 | 8b |
+> | 8c | team BE/FE | la richiesta di D-S-15 **a**: smettere di passare `p_user` alle tre funzioni (✅ scritta il 2026-11-30, elenco chiuso) | §5.7.3 | 9c-2 |
 > | 9 | Tid | ✅ il via del blocco 2b, col range `20261129-01 …` (2026-11-30) | §5.2.2 | 8b |
 > | 9b | team DB | ✅ blocco 2b scritto e provato sullo scratch (2026-11-30) | §5.2.2 | 9 |
 > | 9c | Tid | ✅ apply del 2b su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push e PR | §5.2.2 | 9b |
-> | 9d | team DB | `p_user` dalle tre firme, quando il BE ha smesso di passarlo | §5.2.1 | 8c, 9c |
+> | 9c-1 | team DB | ✅ `DEFAULT NULL` su `p_user` nelle due funzioni di revisione: via di Tid, scritto e provato sullo scratch (`20261129-15`, 2026-11-30) | §5.7.3 | 9c |
+> | 9c-2 | Tid | ✅ apply del `-15` su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push | §5.7.3 | 9c-1 |
+> | 9d | team DB | `p_user` dalle tre firme, quando il BE ha smesso di passarlo | §5.7.3 | 8c, 9c |
 > | 10 | team DB | giri 3-5, ciascuno col suo via | §5 | 9c |
 >
 > Decisioni aperte di Tid: il via del giro 3; R-7, il `tx_id` delle versioni, resta facoltativo. Da committare: niente
-> (il blocco 2b è nel commit del 2026-11-30); da pushare.
+> (il passo 9c-1 è nel commit del 2026-11-30); da pushare.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -464,11 +466,9 @@ le quattro routine ritirate.
 | «l'app scrive il registro» | nessuno (nessuna funzione INVOKER, nessun pgTAP come app) | — |
 | «`user_conferma` è l'utente del DB» | nessuno lato DB; lato BE censito (§5.7.1, punto 3) | — |
 
-**Richiesta al team BE/FE (D-S-15 a), da leggere con `/arrivi-db`:** «smettete di passare `p_user` a
-`vendite.fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`, `fn_approva_commessa_attivita`»: il parametro non
-decide niente (lo riscrive il trigger di audit, §5.7.2). Chi cambia per primo: **il BE**; il DB toglie il parametro
-dalle tre firme quando il BE ha smesso di passarlo, nel 2b o dopo. Il caso noto è `pratiche/api/views.py`; non è un
-elenco chiuso. In più, per informazione: da `-65` `user_conferma` delle distinte dice l'operatore.
+**Richiesta al team BE/FE (D-S-15 a):** «smettete di passare `p_user` alle tre funzioni». Scritta per intero, con
+l'elenco chiuso dei punti del BE, nel §5.7.3 (2026-11-30). In più, per informazione: da `-65` `user_conferma` delle
+distinte dice l'operatore.
 
 #### 5.2.2 Giro 2, blocco 2b — la colonna esce: scritto il 2026-11-30
 
@@ -770,6 +770,57 @@ domini.
 ✅ **Decise da Tid il 2026-11-30, come proposte**, insieme al via del giro 2: D-S-14 entra nel giro 2; D-S-15 **a**
 per `p_user`, le assegnazioni esplicite restano debito (registro dei residui, alla chiusura del giro).
 
+#### 5.7.3 La richiesta di D-S-15 a — `p_user` — 2026-11-30
+
+✅ Pronta il 2026-11-30, a blocchi 2a e 2b committati: il team BE/FE la legge con `/arrivi-db` dopo il push.
+
+**«Smettete di passare `p_user` a `vendite.fn_crea_revisione_preventivo`, `vendite.fn_crea_revisione_offerta` e
+`vendite.fn_approva_commessa_attivita`.»** Il parametro non decide niente: `user_insert` e `user_update` della riga
+nuova o approvata li riscrive il trigger di audit con l'operatore della GUC `app.jwt_user` (§5.7.2). Il valore che il
+BE passa oggi (lo username Django, `None`, o la costante `"django_api"` delle revisioni dei preventivi) non arriva mai
+sulla riga. Tenerlo è un contratto falso: chi legge il wrapper crede che l'utente lo scelga il BE.
+
+**L'ordine è in tre passi, e il primo è del DB.** Solo `fn_approva_commessa_attivita` ha `p_user … DEFAULT NULL`
+(`20260607-04`). Le due funzioni di revisione lo hanno **senza default** (`20261129-01`, `20261113-31`), quindi oggi il
+BE non può smettere di passarlo. E non può nemmeno cambiare dopo il DB, perché i due wrapper lo passano **per
+posizione** (`%s, %s`): con la firma a un argomento la chiamata di oggi fallisce.
+1. **DB** (9c-1): `p_user` prende `DEFAULT NULL` nelle due funzioni di revisione. `CREATE OR REPLACE` aggiunge il
+   default senza cambiare la firma, e la chiamata di oggi resta valida.
+2. **BE**: smette di passarlo, come sotto.
+3. **DB** (9d): toglie `p_user` dalle tre firme.
+
+**Il passo 9c-1, scritto il 2026-11-30** (via di Tid): `20_code/vendite/20261129-15`. Le due funzioni di revisione
+con `p_user … DEFAULT NULL`; corpi e firme (ancorate `%TYPE`) da `20261129-01` e `20261113-31`, verificati uguali al vivo
+di dbdev, più una riga di rev nel corpo. `CREATE OR REPLACE` aggiunge il default e lascia COMMENT e privilegi. La
+rollback non lo può togliere con `CREATE OR REPLACE` (42P13): fa DROP e CREATE coi corpi di prima, e ripete COMMENT e
+GRANT all'app. Provato sullo scratch con `prova_changeset.py`: la verifica del default (due funzioni senza default,
+chiamata a un argomento che risolve) passa da 0 a 4 su 4; `test-fn-crea-revisione-preventivo` (10),
+`test-fn-crea-revisione-preventivo-riga-completa-v1` (8), `test-offerta-revisione-nel-lineage-v1` (9) verdi prima e
+dopo; avanti più indietro, simulato, rimette default, privilegi e COMMENT di prima. Guide (`gestione-preventivi`,
+`gestione-offerte-commerciali`): coerenti, non parlano di `p_user`. Pagine `manual/` delle due funzioni: la riga di
+`p_user` dice che è facoltativo e non decide niente. Nessun pgTAP nuovo: il contratto dura fino al passo 9d, che toglie
+il parametro.
+
+**Il percorso, censito su `origin/dev/backend-tid` il 2026-11-30.** Elenco chiuso: sono tutte le chiamate alle tre
+funzioni nel BE; il FE non le chiama.
+
+| Funzione DB | Wrapper (repository) | Service | Chi lo chiama |
+| --- | --- | --- | --- |
+| `fn_crea_revisione_preventivo` | `vendite/db/preventivi_repository.py`, `crea_revisione(preventivo_id, user)`: passa `%s, %s` | `vendite/services/preventivi_service.py`, `crea_revisione`: passa la costante `"django_api"` | `vendite/api/preventivi_views.py:486` |
+| `fn_crea_revisione_offerta` | `vendite/db/offerte_repository.py`, `crea_revisione(offerta_id, user=None)`: passa `%s, %s` | `vendite/services/offerte_service.py`, `OfferteService.crea_revisione(…, user=)` | `vendite/api/views_offerte.py:472`: lo username, o `None` per l'anonimo |
+| `fn_approva_commessa_attivita` | `vendite/db/commesse_repository.py`, `approva_commessa_attivita(…, user=None)`: passa `p_user => %s` per nome | `vendite/services/commesse_service.py`, `approva_commessa_attivita(…, user=)` e `approva_attivita_competenza(…, user=)` | `vendite/api/views.py:2192` e `:2328`; `scripts/tests/smoke-c9-fatturazione-parte-alta.py:296` |
+
+Cosa cambia nel BE:
+* i tre wrapper non hanno più il parametro `user` e chiamano la funzione senza `p_user`;
+* i due service non hanno più `user` (`approva_attivita_competenza` incluso), e le viste non lo calcolano più;
+* il commento di `views_offerte.py` che cita `COALESCE(p_user, CURRENT_USER) come fallback` va riscritto: chi scrive
+  la riga è il trigger di audit;
+* i test che passano `user=` (`tests/services/test_commesse_service.py:1341`, `tests/services/test_offerte_service.py:1026`)
+  e lo smoke `smoke-c9`.
+
+Dopo l'esito del BE, il team DB toglie `p_user` dalle tre firme (passo 9d) e riscrive i COMMENT e le pagine `manual/`
+che lo descrivono. Nessun codice d'errore cambia.
+
 ### 5.8 Revisione critica del piano — 2026-11-27
 
 Riletto il piano sul corpo di `script.trgfn_storico_generic`, `dbops.fn_run_automations_storico`,
@@ -984,13 +1035,16 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 - [x] Giro 2, blocco 2a — commit (2026-11-30)
 - [x] Giro 2, blocco 2a — push (Tid, 2026-11-30)
 - [ ] Giro 2, blocco 2a — PR (Tid)
-- [ ] La richiesta di D-S-15 a al team BE/FE: smettere di passare `p_user` (§5.2.1)
+- [x] La richiesta di D-S-15 a al team BE/FE scritta, con l'elenco chiuso (§5.7.3, 2026-11-30)
+- [x] 9c-1: `DEFAULT NULL` su `p_user` nelle due funzioni di revisione, scritto e provato (`20261129-15`, 2026-11-30)
+- [x] 9c-1: apply, pgTAP col runner verdi, doc rigenerata (Tid), commit (2026-11-30)
+- [ ] Il BE/FE smette di passare `p_user` (§5.7.3)
 - [x] Il via del blocco 2b, range `20261129-01 …` (Tid, 2026-11-30)
 - [x] Giro 2, blocco 2b — scritto e provato sullo scratch (§5.2.2, 2026-11-30)
 - [x] Giro 2, blocco 2b — apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-30)
 - [x] Giro 2, blocco 2b — commit (2026-11-30)
 - [ ] Blocchi 2a e 2b — push e PR (Tid)
-- [ ] `p_user` dalle tre firme, dopo il BE (§5.2.1)
+- [ ] `p_user` dalle tre firme, dopo il BE (§5.7.3)
 - [ ] Giro 3 — la classe E (§5.3)
 - [ ] Giro 4 — le colonne di processo (§5.4)
 - [ ] Giro 5 — le tabelle C senza storico (§5.5)
@@ -1022,3 +1076,6 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-11-30 | Tid | Blocco 2a applicato: migrate, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata. Committato (83 file); restano push e PR, la richiesta di `p_user` al BE/FE e il via del 2b |
 | 2026-11-30 | DB + Tid | Via del blocco 2b, range `20261129-01 …` (Tid). Scritto e provato (§5.2.2): censimento nelle tre sedi (119 madri, 22 viste, 2 funzioni sul tipo riga, 6 funzioni dal corpo, 106 pgTAP, 26 CSV), `-01 … -14`, pgTAP riscritti, regressione su 254 pgTAP senza rossi nuovi, guide e doc. Tolto il segnaposto `20261128-70`. `p_user` resta, il BE lo passa ancora |
 | 2026-11-30 | Tid | Blocco 2b applicato: migrate su dbdev, pgTAP col runner verdi, doc rigenerata. Committato; restano push e PR, la richiesta di `p_user` al BE/FE e il via del giro 3 |
+| 2026-11-30 | DB | La richiesta di `p_user` al BE/FE scritta nel §5.7.3, con l'elenco chiuso dei punti del BE (censiti su `origin/dev/backend-tid`): tre wrapper, due service, tre viste, due test, uno smoke. Corretto il «caso noto» del §5.2.1: non era `pratiche/api/views.py`, i chiamanti sono tutti in `vendite`. Le due funzioni di revisione hanno `p_user` senza default: prima del BE serve un passo DB (9c-1, `DEFAULT NULL`) |
+| 2026-11-30 | DB + Tid | Via del passo 9c-1 (Tid). Scritto e provato `20261129-15`: `p_user DEFAULT NULL` nelle due funzioni di revisione, rollback con DROP e CREATE; pagine `manual/` allineate. Aspetta l'apply |
+| 2026-11-30 | Tid | Passo 9c-1 applicato: migrate su dbdev, pgTAP col runner verdi, doc rigenerata. Committato con la richiesta del §5.7.3; restano push e PR, poi il BE/FE |
