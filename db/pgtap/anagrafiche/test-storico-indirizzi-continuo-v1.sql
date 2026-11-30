@@ -10,8 +10,8 @@
 --
 -- Elenco test (plan 16):
 --  1-3)  ⭐ storicizza ha DEFAULT true sulle tre tabelle
---  4)    ⭐ le tre tabelle sono nel registro dello storico, come decisione
---        (insert_manuale = true: la sync settimanale non le pota)
+--  4)    ⭐ le tre tabelle sono nel registro dello storico, classe C (dal
+--        2026-11-30 il registro e' il seed dichiarato: brief-db-storico-scrivibile-dall-app)
 --  -- la via (config.stradario) --
 --  5)    una via nuova, scritta senza il flag, nasce accesa
 --  6)    ⭐ due modifiche lasciano la versione di partenza e due versioni
@@ -28,8 +28,10 @@
 --  13)   l'indirizzo scritto dalla madre del dominio nasce acceso
 --  14)   ⭐ due modifiche: partenza e due versioni
 --  15)   ⭐ dopo le modifiche il flag e' ancora acceso
---  16)   una scrittura che passa false non lascia traccia: il flag resta il
---        modo di chi scrive di dire «questa no»
+--  16)   ⭐ una scrittura che passa storicizza = false lascia la sua versione:
+--        dal 2026-11-30 il flag non spegne lo storico (D-S-4 di
+--        brief-db-storico-scrivibile-dall-app: l'eccezione la concede solo il
+--        proprietario, col trigger sospeso)
 --
 -- ⚠️ Le modifiche sono UPDATE che riscrivono una colonna col suo valore: lo
 --   storico registra ogni UPDATE, non solo quelli che cambiano un valore, e
@@ -66,9 +68,9 @@ SELECT is(
     (SELECT count(*)::integer
        FROM config.storico_set_storicizza
       WHERE table_name IN ('anagrafiche.indirizzi', 'anagrafiche.indirizzi_dettaglio', 'config.stradario')
-        AND insert_manuale),
+        AND classe = 'C'),
     3,
-    '4) le tre tabelle sono nel registro dello storico, come decisione');
+    '4) le tre tabelle sono nel registro dello storico, classe C (continuo)');
 
 -- ============================================================
 -- Fixture
@@ -248,8 +250,8 @@ SELECT is(
     (SELECT count(*)::integer
        FROM storico.indirizzi h JOIN _f ON _f.indirizzo_id = h.indirizzi_id
       WHERE h.origine_schema = 'anagrafiche'),
-    3,
-    '16) una scrittura che passa storicizza = false non lascia traccia');
+    4,
+    '16) una scrittura che passa storicizza = false lascia la sua versione: il flag non spegne lo storico');
 
 SELECT * FROM finish();
 

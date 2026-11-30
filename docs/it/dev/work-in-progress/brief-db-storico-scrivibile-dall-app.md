@@ -2,7 +2,9 @@
 
 > **⏭️ Chi riparte — aggiornato al 2026-11-30**
 >
-> **Riparte: Tid, con push e PR del lavoro BE/FE (§5.7.1, commit `62d1590ca` su `dev/backend-tid`); poi il via del giro 2. Il team DB legge le due richieste nuove del §5.7.1 (punti 3 e 4).** Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: Tid, con push e PR del blocco 2a (applicato e committato il 2026-11-30); poi il team BE/FE con la richiesta
+> di `p_user` (§5.2.1) e il team DB col blocco 2b (§5.2.2), col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310)
+> sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -18,15 +20,19 @@
 > | 6 | Tid | ✅ il via del giro 1 (2026-11-29) | §5.1 | 5b |
 > | 6b | team DB | ✅ giro 1 scritto e provato sullo scratch (2026-11-29) | §5.1.1 | 6 |
 > | 6c | Tid | ✅ apply del giro 1, pgTAP col runner verdi, doc rigenerata (2026-11-29) | §5.1.1 | 6b |
-> | 6d | Tid | ✅ commit del giro 1 (2026-11-29); push e PR | §5.1.1 | 6c |
+> | 6d | Tid | ✅ commit del giro 1 (2026-11-29); ✅ push e PR #309 | §5.1.1 | 6c |
 > | 6e | team DB | ✅ le richieste al BE/FE scritte, pronte per `/arrivi-db` (2026-11-29) | §5.7 | 6c |
-> | 6f | team BE/FE | ✅ le richieste del §5.7: censimento fatto, `storicizza` tolta dal BE/FE, P10 revocata (Tid, 2026-11-29); due richieste nuove al team DB; commit `62d1590ca` (2026-11-29), push e PR | §5.7.1 | 6d |
-> | 7 | Tid | il via del giro 2 (il registro decide, via `storicizza`) | §5.2 | 6f |
-> | 8 | team DB | giri 2-5, ciascuno col suo via | §5 | 7 |
+> | 6f | team BE/FE | ✅ le richieste del §5.7: censimento fatto, `storicizza` tolta dal BE/FE, P10 revocata (Tid, 2026-11-29); due richieste nuove al team DB; commit `62d1590ca` (2026-11-29), ✅ PR #310 | §5.7.1 | 6d |
+> | 6g | team DB | ✅ la risposta alle due richieste nuove (2026-11-30): l'ottava copia è `user_conferma`, il resto è testo morto; T-1 è già costruito dal 2026-08-30 | §5.7.2 | 6f |
+> | 7 | Tid | ✅ il via del giro 2, D-S-14 e D-S-15 come proposte (2026-11-30) | §5.2, §5.7.2 | 6g |
+> | 8 | team DB | ✅ giro 2, blocco 2a scritto e provato sullo scratch (2026-11-30) | §5.2.1 | 7 |
+> | 8b | Tid | ✅ apply del 2a, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push e PR | §5.2.1 | 8 |
+> | 8c | team BE/FE | la richiesta di D-S-15 **a**: smettere di passare `p_user` alle tre funzioni | §5.2.1 | 8b |
+> | 9 | team DB | giro 2, blocco 2b: la colonna `storicizza` esce dalle madri, col via di Tid | §5.2.2 | 8b |
+> | 10 | team DB | giri 3-5, ciascuno col suo via | §5 | 9 |
 >
-> Decisioni aperte di Tid: il via del giro 2, dopo l'esito del BE; R-7, il `tx_id` delle versioni, resta facoltativo. Da
-> committare: niente. La correzione del lettore mancato del giro 1 (§5.1.1) è nel commit del giro T13 di
-brief-db-revisione-anagrafiche (2026-11-30); il giro 1 è nel commit del 2026-11-29. Tutti e due da pushare.
+> Decisioni aperte di Tid: il via del blocco 2b; R-7, il `tx_id` delle versioni, resta facoltativo. Da committare: niente
+> (il blocco 2a e' nel commit del 2026-11-30); da pushare.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -360,10 +366,123 @@ in `ui/lista_colonna.csv`), già rossa sull'albero prima del giro.
 * Le tabelle N del §6 perdono `storicizza`, il trigger e la riga del registro. Le shadow **restano** con le versioni
   già scritte («lo storico sopravvive alla fonte»). ⚠️ Il trigger è generato dall'automazione: il giro verifica come
   esce (§11.5 di linee-guida-sql vieta il DDL sui trigger generati da `ci_apply`).
-* T-1: `anagrafiche.soggetti_titoli_iva_movimenti` è un registro, quindi l'annullo non può restare un `UPDATE`
+* ⚠️ Superato il 2026-11-30 (§5.7.2): la premessa era sbagliata, lo storno esiste dal 2026-08-30. ~~T-1:
+  `anagrafiche.soggetti_titoli_iva_movimenti` è un registro, quindi l'annullo non può restare un `UPDATE`
   della riga: `anagrafiche.fn_annulla_movimento_titolo_iva` scrive un movimento di storno. Il giro legge prima
   l'accumulatore (`trgfn_soggetti_titoli_iva_movimenti_accumulatore`) e i lettori del campo d'annullo; se è un cambio
-  di comportamento per il BE, entra nelle richieste (§5.7).
+  di comportamento per il BE, entra nelle richieste (§5.7).~~ T-1 al giro 2 è solo l'uscita della tabella dal
+  registro, come le altre N: nessun cambio di comportamento, per il DB né per il BE.
+
+#### 5.2.1 Giro 2, blocco 2a — il registro decide: scritto il 2026-11-30
+
+Via di Tid il 2026-11-30, con D-S-14 e D-S-15 come proposte. Il giro 2 si fa in **due blocchi in sequenza
+obbligata**: il 2a porta il registro a unico marcatore (R-1) e chiude la finestra di R-3; il 2b toglie la colonna
+(R-2 **b**). Il 2b presuppone il 2a (il trigger e le automazioni non devono più leggere la colonna prima che sparisca),
+e i due insieme sarebbero un apply da centinaia di file, coi 113 pgTAP che nominano la colonna. Fra i due la colonna
+c'è e tace: il BE ha già tolto ogni sua scrittura (§5.7.1).
+
+Range `20261128-60 … -72`, occupato subito; scritto e provato sullo scratch.
+
+✅ **Applicato il 2026-11-30 (Tid):** migrate, `db-ci-apply` (il giro delle automazioni ha smontato il trigger dalle 20 N),
+pgTAP col runner verdi, compresi i quattro presidi della finestra e le asserzioni «come app» di
+`test-storico-scritto-dal-proprietario-v1`; doc auto-generata rigenerata (scheda del registro con `classe`, via le
+quattro routine ritirate, `maintenance/job_pgagent.md` senza i due job). Committato il 2026-11-30 (83 file); il
+pre-commit, lanciato a mano, e' verde tranne `check-i18n-keys`, rosso per intestazioni di colonna delle liste che
+questo giro non tocca (gia' rosso al giro 1).
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `00_schema/config/-60` | `config.storico_set_storicizza.classe` (C/E, CHECK), nullable; COMMENT della tabella: il registro è l'unico marcatore |
+| `20_code/script/-61` | `trgfn_storico_generic`: madre registrata → una versione sempre; non registrata → esce senza scrivere. Via la lettura di `NEW/OLD.storicizza` (D-S-4) e il reset «una tantum» (D-S-3) |
+| `20_code/dbops/-62` | `fn_run_automations_storico_provision`: la shadow alle sole madri del registro; non legge più colonna né override `STORICIZZA_COL` |
+| `20_code/dbops/-63` | `fn_run_automations_storico`: monta sulle registrate, **smonta** dalle altre per funzione (audit `DROP_TRIGGER_UD`); la shadow resta |
+| `20_code/maintenance/-64` | ritirate `proc_sync_storico_set_storicizza(_job)`, `fn_apply_storicizza_defaults`, `proc_apply_storicizza_defaults_job` (la sync, senza colonna, avrebbe svuotato il registro) |
+| `20_code/pagamenti/-65` | D-S-14: `fn_posta_contabile` scrive `user_conferma` dal BB; firma ri-ancorata, `SECURITY INVOKER` esplicito |
+| `80_data/-66` | il mirror del CSV `storico_set_storicizza.csv`, riscritto: 99 righe (74 C, 25 E), le classi del §6 |
+| `80_data/-67` | `DELETE` delle righe senza classe: le 20 N e i residui dei vecchi `INSERT` |
+| `80_data/-71` | `DELETE` delle 20 righe N da `dbops.storico_scope_policy` (tolte anche dal CSV) |
+| `85_pgagent/-68` | tolti i job `sync_storico_set_storicizza` e `apply_storicizza_weekly` |
+| `90_end/-69` | `classe` NOT NULL, via `insert_manuale` (la nominano i vecchi `INSERT` di `80_data`: §11.14) |
+| `90_end/-70` | ⚠️ segnaposto del 2b (sotto) |
+| `90_end/-72` | il forward: il registro in **sola lettura per l'app**; le altre due sedi nel loop `20260205-41` e in `provision_zeroerp.sql` |
+| `processi.csv` | i due processi ritirati: `attivo = f`, `obsoleto_dal` 2026-11-30, senza job né convergenza CI, sveglia spenta |
+
+**Quattro cose emerse scrivendo, fuori dal piano:**
+
+* **L'app scriveva il registro** (`arwd`, catalogo di dbdev 2026-11-30). Con il registro unico marcatore, togliere una
+  riga spegnerebbe lo storico di una tabella: lo stesso potere del flag che D-S-4 ha tolto. Entra in
+  `v_tabelle_sola_lettura_app` (tre sedi, §11.8). Nessun pgTAP lo scrive come app.
+* **Le righe di mappa delle N.** Senza trigger, la loro riga in `storico_scope_policy` diventa `RIGA_SENZA_MADRE` nella
+  vista di presidio: si tolgono (`-71`). Nessuna madre registrata risale allo scope attraverso una N; la shadow resta
+  armata, e la sua policy legge la colonna congelata, non la mappa.
+* **`STORICIZZA_COL` lo legge ancora un presidio**, `dbops.vw_marcatori_automazione_senza_esecutore` (e il suo test
+  15-16): il ruolo esce dal vocabolario nel 2b, insieme a quel marcatore. Il `-70` è tornato segnaposto, col numero
+  tenuto per il 2b.
+* **`test-storico-indirizzi-continuo-v1` asseriva il comportamento vecchio** (16: «storicizza = false non lascia
+  traccia»). Rovesciato: la versione c'è.
+
+⚠️ **Sul database di sviluppo l'ordine conta: migrate, poi `db-ci-apply`, poi i pgTAP.** Fra il migrate e il giro delle
+automazioni le 20 N tengono il trigger, che tace (`-61`), ma tre presidi li contano: `test-storico-dal-registro-v1`
+7, `test-storico-scope-policy-v1` 2 e 29, `test-storico-scope-congelato-v1` 5. §11.5 vieta di smontarli da un
+changeSet. In CI `ci_apply` gira prima dei pgTAP.
+
+**pgTAP.** Nuovo `storico/test-storico-dal-registro-v1` (22, runner owner: la postura del registro, i presidi
+«registrata = shadow + trigger» e «nessun trigger fuori registro», i ritiri, la convergenza nei due sensi su madri
+costruite, il trigger che tace fuori registro, `storicizza = false` che non spegne niente). Riscritti:
+`test-storico-scope-congelato-v1` (registro con la classe), `test-storico-automazione-colonna-fk-v1`,
+`-salto-trigger-presente-v1`, `-nome-funzione-ritirato-v1` (la madre costruita si registra), `test-storico-indirizzi-continuo-v1`
+(4 e 16), `test-processi-convergenza-ci` (8). Ritirati coi loro oggetti: `test-apply-storicizza-esito-v1`,
+`test-storicizza-set-potatura`, `test-pgagent-storicizza-ordine-v1`.
+Regressione con l'estratto su 77 pgTAP vicini (storico, automazioni, processi, giornale, `fn_posta_contabile`, i test che
+spengono il flag): nessun rosso nuovo oltre ai tre della finestra; con il giro delle automazioni simulato in coda i
+quattro test dello storico sono verdi (22/22, 35/35, 23/23; `test-storico-scritto-dal-proprietario-v1` 18/21 come
+prima, i tre «come app»). Guardrail dei pgTAP verdi.
+
+**Doc.** Guide `storicizzazione-tabelle` (§«Il registro: quali tabelle si storicizzano», trigger, provisioning, via
+le procedure di manutenzione), `automazione-db` (§2, §3.3, §3.4, §9, §10, checklist), `gestione-degli-indirizzi`
+(righe 498, 522, 779: l'app non spegne lo storico), `audit-e-tracciabilita` (§2.4); la nota `_tabelle-storico`; le
+pagine `manual/` del registro (riscritta), del trigger, dei due runner e dei loro wrapper, di `fn_ensure_storico_table`
+e dei processi; tolte le quattro delle routine ritirate. `maintenance/job_pgagent.md` è generata: la riallinea la
+rigenerazione.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` sugli undici oggetti del blocco, 2026-11-30):
+`storicizzazione-tabelle`, `automazione-db`, `gestione-degli-indirizzi`, `audit-e-tracciabilita` e la nota
+`_tabelle-storico` **guida indietro**, aggiornate in questo giro; `catasto-delle-istanze`, `generazione-cliente`,
+`gestione-dei-pagamenti`, `gestione-pratiche`, `processi-automatici-classe-e-identita`, `processi-pgagent-funzionali`,
+`statistiche-del-planner`, `uso-di-obsoleto`, `analisi-tracciamento-processi-e-job` **coerenti** (nominano il registro,
+il trigger o i processi senza il flag; l'ultima cita `apply_storicizza_weekly` come esempio di giornale). Senza guida:
+le quattro routine ritirate.
+
+**Garanzie ritirate** (in aggiunta al §5.6):
+
+| Garanzia | Lettori lato DB | Esito |
+| --- | --- | --- |
+| «il registro si deriva dal DEFAULT della colonna» | la sync e l'apply | ritirati in questo blocco |
+| «una madre con la shadow ha il trigger» | `vw_storico_scope_da_dichiarare` (madri = col trigger), `fn_storico_arma_scope_tutte` (enumera per trigger) | la vista: righe N tolte dalla mappa; la convergenza dello scope non riarma più le shadow delle N, che restano armate (non disarma mai) |
+| «l'app scrive il registro» | nessuno (nessuna funzione INVOKER, nessun pgTAP come app) | — |
+| «`user_conferma` è l'utente del DB» | nessuno lato DB; lato BE censito (§5.7.1, punto 3) | — |
+
+**Richiesta al team BE/FE (D-S-15 a), da leggere con `/arrivi-db`:** «smettete di passare `p_user` a
+`vendite.fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`, `fn_approva_commessa_attivita`»: il parametro non
+decide niente (lo riscrive il trigger di audit, §5.7.2). Chi cambia per primo: **il BE**; il DB toglie il parametro
+dalle tre firme quando il BE ha smesso di passarlo, nel 2b o dopo. Il caso noto è `pratiche/api/views.py`; non è un
+elenco chiuso. In più, per informazione: da `-65` `user_conferma` delle distinte dice l'operatore.
+
+#### 5.2.2 Giro 2, blocco 2b — la colonna esce (da scrivere)
+
+* `storicizza` si toglie da **tutte** le madri, in `90_end` (i vecchi changeSet di `80_data` la pretendono con
+  `preCondition` `HALT`, §11.14), con un ciclo sulle tabelle che la hanno; prima le viste che la espongono (16 su dbdev,
+  2026-11-30) e le funzioni che la nominano (`fn_crea_revisione_preventivo` la copia, `fn_pannello_colonne_scrivibili`,
+  `fn_clone_catasto_from_parent_by_istanza`, `fn_get_entita_ruolo_detail`, le fixture `fn_pgtap_crea_ddt` e
+  `fn_pgtap_scrivi_override`, i commenti delle altre);
+* i 29 CSV di `80_data` che la portano, e i loro mirror;
+* il marcatore `STORICIZZA` di `vw_marcatori_automazione_senza_esecutore` passa al registro, e `STORICIZZA_COL` esce
+  dal vocabolario (`90_end/-70`);
+* i pgTAP che la scrivono nelle fixture (113 file la nominano, 2026-11-30), col censimento in tre sedi (pg_depend,
+  prosrc, pgTAP);
+* le pagine `manual/` che la elencano fra le colonne (circa 130), e `fn_ensure_storico_table` per le tabelle nuove;
+* `p_user` dalle tre firme, se il BE ha già smesso di passarlo;
+* lato BE: `backend/core/manual/api_config_tables.md` e la voce `ConfigMetadataRepository` del catalogo BB (§5.7.1).
 
 ### 5.3 Giro 3 — la classe E: lo storico parte dall'emissione (D-S-5, D-S-10)
 
@@ -385,9 +504,10 @@ in `ui/lista_colonna.csv`), già rossa sull'albero prima del giro.
 
 * Le 55 tabelle del pannello prendono `storicizza` DEFAULT `true` e la riga di `dbops.storico_scope_policy`
   (`NESSUNO` per i cataloghi globali); le 8 senza `user_update` prendono prima le colonne di audit.
-* Le madri C che oggi hanno DEFAULT `false` (`config.forme_giuridiche`, `stati_pdp`, `magazzino.assets`,
-  `causali`, `pratiche.sospensioni`) passano a DEFAULT `true`, con le righe esistenti accese a trigger sospeso, come
-  `20261123-38`.
+* ⚠️ Superato il 2026-11-30: ~~Le madri C che oggi hanno DEFAULT `false` (`config.forme_giuridiche`, `stati_pdp`,
+  `magazzino.assets`, `causali`, `pratiche.sospensioni`) passano a DEFAULT `true`, con le righe esistenti accese a
+  trigger sospeso, come `20261123-38`.~~ Sono entrate nel registro con la classe C nel blocco 2a (§5.2.1): il flag non
+  conta più, e non c'è niente da accendere.
 
 ### 5.6 Garanzie ritirate
 
@@ -474,7 +594,63 @@ copia (regola del 2).
 * T-1: il BE annulla già col contro-movimento (`titoli_iva_repository.annulla_movimento`, decisione Q7), ma legge
   dalla tabella `annullato_da_movimento_id` e `is_annullato` del movimento annullato. ⚠️ **Richiesta al team DB:** se
   il giro 2 smette di aggiornare la riga annullata, il dato va dato al BE in un'altra forma (colonna derivata o
-  vista), detta nel giro.
+  vista), detta nel giro. → Risposta nel §5.7.2: la riga annullata non si aggiorna già oggi, i due campi sono della
+  vista.
+
+#### 5.7.2 La risposta del team DB alle due richieste — 2026-11-30
+
+Letta sul catalogo di dbdev (corpo vivo delle funzioni, trigger, vista), in sola lettura.
+
+**Punto 3 — le copie della regola dell'operatore.** Il trigger di audit (`script.trgfn_audit_data_user_generic`) è
+`BEFORE INSERT OR UPDATE` e **riscrive sempre** `user_update`, e `user_insert` all'INSERT, dal BB
+`script.fn_nome_utente_di_sessione`. Una funzione che scrive esplicitamente queste due colonne su una tabella col
+trigger scrive un valore che il trigger butta via. Struttura (2026-11-30): le sole tabelle con `user_update` senza il
+trigger sono `dbops.transaction_ids` e le quattro `*.note` (`vendite`, `acquisti`, `magazzino`, `catalogo`), e
+nessuna delle funzioni segnalate le scrive. Quindi:
+
+| Che cosa | Dove | Esito |
+| --- | --- | --- |
+| `user_update = current_user` scritto esplicito | circa venti funzioni di `vendite` (`fn_sync_contabili_fondo_fattura`, `fn_ricalcola_totali_fattura`, `fn_sync_fattura_critical`, `fn_reset_fondi_fattura`, `fn_libera_attivita_fatturabili`, …), `dbops.fn_idempotency_prenota` | **testo morto**: non è una copia che decide, il valore lo scrive il trigger. Mente a chi legge |
+| `COALESCE(p_user, CURRENT_USER)` in `user_insert`/`user_update` | `vendite.fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`, `fn_approva_commessa_attivita` | **testo morto**, e di più: il parametro `p_user` **non decide niente**, la revisione porta l'operatore della GUC. Il BE che passa `p_user = None` non perde nulla |
+| `user_conferma = COALESCE(c.user_conferma, current_user)` | `pagamenti.fn_posta_contabile` (INVOKER) | **l'ottava copia, vera**: nessun trigger la riscrive. Chiamata dall'app scrive `zeroerp_app`, non l'operatore; dentro una DEFINER scriverebbe il proprietario. Va sul BB (regola del 2) |
+
+Al margine, per il giro 2: `fn_crea_revisione_preventivo` copia `p.storicizza` nella revisione; il censimento del
+giro (`prosrc`) la trova, ed è qui annotata.
+
+**Punto 4 — T-1.** Il registro è **già** append-only, dal 2026-08-30 (`brief-db-titoli-iva-movimenti-annullo`,
+`20260830-22 … -26`; il BB d'immutabilità da `20261115-84`):
+
+* `trg_stiva_movimenti_a10_append_only_upd_dlt` rifiuta ogni `UPDATE` e `DELETE`, a chiunque;
+* `fn_annulla_movimento_titolo_iva` scrive già il contro-movimento (`annulla_movimento_id`, segno opposto), e
+  `trgfn_stiva_movimenti_guard_annullo` ne presidia la coerenza;
+* `annullato_da_movimento_id` e `is_annullato` **non sono colonne**: li deriva `anagrafiche.vw_stiva_movimenti_dettaglio`
+  da una `LEFT JOIN` sul contro-movimento. Il BE li legge da lì.
+
+La premessa del §5.2 («l'annullo non può restare un `UPDATE`») e quella del §6 erano sbagliate già quando sono state
+scritte (2026-11-27): la nota di `brief-db-revisione-anagrafiche` sul guard d'annullo lo diceva. Ne segue che il
+trigger dello storico su quella tabella non ha mai potuto scrivere una versione: la classe N (Tid, 2026-11-27) è
+confermata dalla struttura, e al giro 2 la tabella esce dal registro come le altre N. Nessuna richiesta al BE.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` sugli otto oggetti letti, 2026-11-30): `audit-e-tracciabilita`,
+`contratto-guc-app`, `storicizzazione-tabelle`, `gestione-dei-pagamenti`, `gestione-preventivi`,
+`gestione-offerte-commerciali`, `iva-risolutore-di-riga` **coerenti** per ciò che questa risposta afferma (non
+descrivono `p_user` né `user_conferma` come regola dell'operatore); si rileggono nel giro che cambia le funzioni.
+Senza guida: `fn_annulla_movimento_titolo_iva`, l'accumulatore e `fn_approva_commessa_attivita`, dettagli dei loro
+domini.
+
+**Decisioni per Tid:**
+
+* **D-S-14 — Dove si ritira l'ottava copia.** Proposta: nel giro 2, un changeSet di `fn_posta_contabile` che scrive
+  `user_conferma` dal BB, come le sette di `-45 … -50`. È lo stesso tipo di cambio del giro 1 (il valore passa da
+  `zeroerp_app` all'operatore), e il BE ha già detto che nessuno conta sul ruolo (§5.7.1, punto 3).
+* **D-S-15 — Il testo morto.** (a) si toglie: i `user_update = current_user` espliciti escono dalle funzioni, e
+  `p_user` dalle tre firme (con richiesta al BE, che smette di passarlo); (b) si lascia, e lo si scrive come debito
+  nel registro dei residui. Proposta: **a** per `p_user` (un parametro che finge di decidere è un contratto falso
+  verso il BE), e le assegnazioni esplicite si tolgono quando un cantiere riscrive quelle funzioni, non in un giro di
+  sole pulizie.
+
+✅ **Decise da Tid il 2026-11-30, come proposte**, insieme al via del giro 2: D-S-14 entra nel giro 2; D-S-15 **a**
+per `p_user`, le assegnazioni esplicite restano debito (registro dei residui, alla chiusura del giro).
 
 ### 5.8 Revisione critica del piano — 2026-11-27
 
@@ -611,7 +787,8 @@ N = nessuno, la colonna si toglie (D-S-2); ⚠️ = dipende da una decisione ape
 struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è meno sicura.
 
 * **T-1** `anagrafiche.soggetti_titoli_iva_movimenti`: N se è un registro (l'annullo diventa una riga nuova), C se
-  l'annullo resta un `UPDATE` della riga. ✅ **N** (Tid, 2026-11-27): l'annullo diventa uno storno (§5.2).
+  l'annullo resta un `UPDATE` della riga. ✅ **N** (Tid, 2026-11-27): l'annullo diventa uno storno (§5.2). ⚠️ Corretto
+  il 2026-11-30 (§5.7.2): lo storno c'era già dal 2026-08-30, e il registro rifiuta ogni `UPDATE`. N resta.
 * **T-2** `vendite.attivita_consumi` in C: i consumi li correggono le persone, o arrivano solo da un import?
 * **T-3** `vendite.attivita_fatturabili` in N: nasce dalla commessa, la consuma il lotto.
 * **T-4** `vendite.fatturazione_lotti` in C (la traccia del processo), con `_fatture`, `_gruppi`, `_esiti` in N.
@@ -678,11 +855,19 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 - [x] Giro 1 scritto e provato sullo scratch (§5.1.1, 2026-11-29)
 - [x] Giro 1 — apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-29)
 - [x] Giro 1 — commit (2026-11-29)
-- [ ] Giro 1 — push e PR (Tid)
+- [x] Giro 1 — push e PR #309 (Tid, 2026-11-30)
 - [x] Giro 1 — le richieste al BE/FE scritte (§5.7, 2026-11-29)
-- [ ] Le richieste del §5.7: l'esito del BE/FE (la prima prima del giro 2)
-- [ ] Il via del giro 2 (Tid)
-- [ ] Giro 2 — il registro decide, la colonna si toglie (§5.2)
+- [x] Le richieste del §5.7: l'esito del BE/FE (§5.7.1, PR #310, 2026-11-30)
+- [x] La risposta del team DB alle due richieste nuove (§5.7.2, 2026-11-30)
+- [x] D-S-14 e D-S-15 come proposte (Tid, 2026-11-30)
+- [x] Il via del giro 2 (Tid, 2026-11-30)
+- [x] Giro 2, blocco 2a — scritto e provato sullo scratch (§5.2.1, 2026-11-30)
+- [x] Giro 2, blocco 2a — apply, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-30)
+- [x] Giro 2, blocco 2a — commit (2026-11-30)
+- [ ] Giro 2, blocco 2a — push e PR (Tid)
+- [ ] La richiesta di D-S-15 a al team BE/FE: smettere di passare `p_user` (§5.2.1)
+- [ ] Il via del blocco 2b (Tid)
+- [ ] Giro 2, blocco 2b — la colonna esce (§5.2.2)
 - [ ] Giro 3 — la classe E (§5.3)
 - [ ] Giro 4 — le colonne di processo (§5.4)
 - [ ] Giro 5 — le tabelle C senza storico (§5.5)
@@ -709,3 +894,6 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-11-29 | DB + Tid | Giro 1 applicato da Tid: pgTAP verdi col runner, doc rigenerata; richieste al BE/FE pronte (§5.7). Resta il commit; il giro 2 aspetta l'esito del BE sul campo `storicizza` |
 | 2026-11-29 | DB | Giro 1 committato (164 file, commit locale); restano push e PR |
 | 2026-11-30 | DB + Tid | Il lettore mancato del giro 1: `test-storico-scope-policy-v1` montava come app il trigger riservato; i casi 30 e 31 passano in `test-storico-scope-madre-costruita-v1` (runner owner), verdi col runner (§5.1.1). Committato col giro T13 di brief-db-revisione-anagrafiche |
+| 2026-11-30 | DB | Ripreso il brief: giro 1 e lavoro BE/FE in `Tito-dev` (PR #309, #310). Risposta alle due richieste del BE (§5.7.2): l'ottava copia è `user_conferma` di `fn_posta_contabile`, il resto è testo morto riscritto dal trigger di audit; T-1 era già costruito dal 2026-08-30, il §5.2 partiva da una premessa sbagliata. Aperte D-S-14, D-S-15 |
+| 2026-11-30 | DB + Tid | D-S-14 e D-S-15 decise come proposte, via del giro 2. Blocco 2a scritto e provato (`20261128-60 … -72`, §5.2.1): registro unico marcatore con la classe, trigger e automazioni dal registro, ritiro di sync e apply, registro in sola lettura per l'app, righe di mappa delle N tolte, D-S-14. Il blocco 2b (la colonna) è §5.2.2 |
+| 2026-11-30 | Tid | Blocco 2a applicato: migrate, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata. Committato (83 file); restano push e PR, la richiesta di `p_user` al BE/FE e il via del 2b |

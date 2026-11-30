@@ -1,52 +1,100 @@
-table_name,insert_manuale,data_insert,user_insert
-anagrafiche.catasto_unita_immobiliari,f,2026-01-07 15:55:21.005334+01,titodb
-acquisti.ddt,f,2026-01-07 15:55:21.005334+01,titodb
-acquisti.ddt_righe,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.vettori,f,2026-01-07 15:55:21.005334+01,titodb
-acquisti.ordini,f,2026-01-07 15:55:21.005334+01,titodb
-acquisti.ordini_righe,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.bank_branches,f,2026-01-07 15:55:21.005334+01,titodb
-acquisti.ordini_righe_fulfillment,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.billing_account,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.clienti,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.conti_bancari,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.emittenti_fiscali,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.fornitori,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.risorse_umane,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.istanze_dati_precontrattuali,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.pdp,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.resellers,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.soggetti,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.soggetti_conti_bancari,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.soggetti_ruoli_conti_bancari,f,2026-01-07 15:55:21.005334+01,titodb
-anagrafiche.indirizzi_soggetti,f,2026-01-07 15:55:21.005334+01,titodb
-catalogo.articoli,f,2026-01-07 15:55:21.005334+01,titodb
-catalogo.articoli_componenti,f,2026-01-07 15:55:21.005334+01,titodb
-catalogo.articoli_uom_operativa,f,2026-01-07 15:55:21.005334+01,titodb
-config.iva,f,2026-01-07 15:55:21.005334+01,titodb
-config.iva_assoggettamenti,f,2026-01-07 15:55:21.005334+01,titodb
-config.note_stili,f,2026-01-07 15:55:21.005334+01,titodb
-config.parameter_overrides,f,2026-01-07 15:55:21.005334+01,titodb
-config.parameters,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.inventari,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.inventari_righe,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.magazzini,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.trasferimenti,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.rettifiche,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.rettifiche_righe,f,2026-01-07 15:55:21.005334+01,titodb
-magazzino.trasferimenti_righe,f,2026-01-07 15:55:21.005334+01,titodb
-pagamenti.sepa_mandati,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.articolo_regole_fatturazione,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.attivita_fatturabili,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.ddt,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.ddt_righe,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.fatture_scadenze,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.ordini_righe,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.ordini_righe_fulfillment,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.ordini,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.registri_fatturazione,f,2026-01-07 15:55:21.005334+01,titodb
-vendite.fatturazione_lotti,f,2026-01-24 07:05:00.396427+01,postgres
-vendite.fatturazione_lotti_fatture,f,2026-01-24 07:05:00.396427+01,postgres
-vendite.attivita_fatturabili_lotti,f,2026-01-31 07:05:04.909166+01,postgres
-vendite.attivita_consumi,f,2026-01-31 07:05:04.909166+01,postgres
-anagrafiche.psp,f,2026-02-14 07:05:05.004218+01,postgres
+table_name,classe
+acquisti.ddt,E
+acquisti.ddt_righe,E
+acquisti.ordini,E
+acquisti.ordini_righe,E
+anagrafiche.bank_branches,C
+anagrafiche.billing_account,C
+anagrafiche.catasto_unita_immobiliari,C
+anagrafiche.clienti,C
+anagrafiche.conti_bancari,C
+anagrafiche.dati_societari,C
+anagrafiche.emittenti_fiscali,C
+anagrafiche.fornitori,C
+anagrafiche.identita_digitali,C
+anagrafiche.indirizzi,C
+anagrafiche.indirizzi_dettaglio,C
+anagrafiche.indirizzi_soggetti,C
+anagrafiche.istanze_dati_precontrattuali,C
+anagrafiche.pdp,C
+anagrafiche.psp,C
+anagrafiche.resellers,C
+anagrafiche.risorse_umane,C
+anagrafiche.soggetti,C
+anagrafiche.soggetti_conti_bancari,C
+anagrafiche.soggetti_ruoli_conti_bancari,C
+anagrafiche.soggetti_titoli_iva,C
+anagrafiche.soggetti_titoli_iva_ambiti,C
+anagrafiche.vettori,C
+catalogo.articoli,C
+catalogo.articoli_componenti,C
+catalogo.articoli_uom_operativa,C
+config.forme_giuridiche,C
+config.identita_scope_bindings,C
+config.iva,C
+config.iva_assoggettamenti,C
+config.iva_natura,C
+config.iva_stati,C
+config.listini_tipologie,C
+config.listini_tipologie_utilities,C
+config.note_stili,C
+config.parameter_overrides,C
+config.parameters,C
+config.profili_accesso,C
+config.profili_accesso_aree,C
+config.profili_accesso_azioni,C
+config.profili_accesso_bindings,C
+config.scope_policy,C
+config.stati_pdp,C
+config.stradario,C
+config.user_emittente_attivo,C
+config.user_emittenti_fiscali,C
+config.user_override_aree,C
+config.user_override_azioni,C
+config.user_override_oggetti,C
+dbops.processi_accensione,C
+documenti.template_asset,C
+documenti.template_documenti,C
+documenti.template_documenti_versioni,E
+magazzino.assets,C
+magazzino.causali,C
+magazzino.inventari,E
+magazzino.inventari_righe,E
+magazzino.lotti,C
+magazzino.magazzini,C
+magazzino.rettifiche,E
+magazzino.rettifiche_righe,E
+magazzino.trasferimenti,E
+magazzino.trasferimenti_righe,E
+pagamenti.sepa_mandati,C
+pratiche.competenze_flussi,C
+pratiche.flussi,C
+pratiche.note_flussi,C
+pratiche.note_pratiche,C
+pratiche.pratiche,C
+pratiche.pratiche_sorgenti,C
+pratiche.regole_generazione,C
+pratiche.sospensioni,C
+pratiche.template_flussi,C
+pratiche.tipi_prestazione,C
+shop.ricevute,E
+vendite.articolo_regole_fatturazione,C
+vendite.attivita_consumi,C
+vendite.commesse,C
+vendite.commesse_attivita,C
+vendite.commesse_sorgenti,C
+vendite.ddt,E
+vendite.ddt_righe,E
+vendite.ddt_righe_prelievi,E
+vendite.fatturazione_lotti,C
+vendite.fatture,E
+vendite.fatture_scadenze,E
+vendite.ordini,E
+vendite.ordini_righe,E
+vendite.preventivi,E
+vendite.registri_fatturazione,C
+vendite.resi,E
+vendite.resi_righe,E
+vendite.resi_righe_accrediti,E
+vendite.resi_righe_rientri,E
+vendite.resi_righe_rinunce,E

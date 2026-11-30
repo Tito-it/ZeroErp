@@ -30,8 +30,9 @@
 -- ⚠️ La gemella e' una copia della FORMA di storico.parameters (LIKE, la sua
 --   FK si chiama parameters_id), come in test-storico-automazione-colonna-fk-v1:
 --   INCLUDING IDENTITY perche' la forma di `id` diverge fra le macchine.
--- ⚠️ Il runner scorre tutto lo schema config: le altre madri hanno gia' il
---   trigger e vengono saltate.
+-- ⚠️ Il runner scorre tutto lo schema config: le altre madri registrate hanno gia'
+--   il trigger e vengono saltate, quelle fuori registro lo perdono (dal
+--   2026-11-30; il ROLLBACK lo rimette).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -73,6 +74,11 @@ CREATE TABLE config.pgtap_sto_byfn (
 CREATE TABLE storico.pgtap_sto_byfn
     (LIKE storico.parameters INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING CONSTRAINTS);
 ALTER TABLE storico.pgtap_sto_byfn RENAME COLUMN parameters_id TO pgtap_sto_byfn_id;
+
+-- La madre di prova e' REGISTRATA: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) l'automazione monta il trigger solo
+--   sulle madri del registro config.storico_set_storicizza, e lo smonta dalle altre.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('config.pgtap_sto_byfn', 'C');
 
 CREATE TRIGGER trg_pgtap_sto_byfn_a_mano
 BEFORE UPDATE OR DELETE ON config.pgtap_sto_byfn

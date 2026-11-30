@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_storico_generic()`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -71,11 +71,16 @@ Ogni versione porta:
 
 ---
 
-### Il flag `storicizza`
+### Il registro decide
 
-* Se la riga ha `storicizza` falso, il trigger esce senza scrivere.
-* Sulle madri non registrate in `config.storico_set_storicizza`, dopo una modifica rimette
-  `storicizza` a falso: una versione, poi silenzio finché qualcuno non riaccende il flag.
+* Scrive solo per le madri registrate in
+  [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza): lì una versione a
+  ogni modifica e cancellazione, sempre. Fuori dal registro esce senza scrivere: è il caso di una
+  madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
+* Nessuna colonna della riga lo spegne. Le madri portano ancora una colonna `storicizza`, ma il
+  trigger non la legge e non la riscrive.
+* Un'operazione che deve riscrivere dati senza lasciare versioni la fa il proprietario, col trigger
+  sospeso sulla tabella.
 
 ---
 

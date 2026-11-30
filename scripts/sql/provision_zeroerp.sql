@@ -698,6 +698,18 @@ FROM (VALUES ('config.user_override_aree'), ('config.user_override_azioni'),
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ IL REGISTRO DELLO STORICO (dal 2026-11-30): brief
+--   brief-db-storico-scrivibile-dall-app, giro 2 (R-1, D-S-4). È l'unico
+--   marcatore della classe di storicizzazione: una madre senza riga non lascia
+--   versioni, quindi l'app che toglie una riga spegnerebbe lo storico di una
+--   tabella. Lo scrive solo il seed. Stesso elenco di `v_tabelle_sola_lettura_app`
+--   nel loop 20260205-41 e del forward 90_end/20261128-72;
+--   `db/pgtap/storico/test-storico-dal-registro-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.storico_set_storicizza')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
 --   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
 --   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,

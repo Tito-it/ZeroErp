@@ -7,7 +7,6 @@
 | Job | Acceso | Quando | Processo |
 | --- | --- | --- | --- |
 | `analyze_statistiche` | si | alle 02:30, ogni giorno | `analyze_statistiche` |
-| `apply_storicizza_weekly` | si | alle 07:05, di sabato | `apply_storicizza_weekly` |
 | `automations_apply_fk_indexes_policy` | si | alle 23:00, di domenica | `apply_fk_index_policy` |
 | `automations_attivo` | si | alle 21:00, ogni giorno | `automations_attivo` |
 | `automations_audit_update` | si | alle 21:00, ogni giorno | `automations_audit_update` |
@@ -23,7 +22,6 @@
 | `guardiano_digest` | si | ogni ora, al minuto 20 | `guardiano_digest` |
 | `pota_giornale_corse` | si | alle 03:30, ogni giorno | `pota_giornale_corse` |
 | `sync_auth_user_expired_daily` | si | ogni ora, al minuto 10 | `sync_auth_user_expired_daily` |
-| `sync_storico_set_storicizza` | si | alle 07:00, di sabato | `sync_storico_set_storicizza` |
 
 ## `analyze_statistiche`
 
@@ -42,28 +40,6 @@ BEGIN
     -- il lavoro non parte e il giornale non scrive niente.
     IF maintenance.fn_sveglia_accesa('analyze_statistiche') THEN
         CALL maintenance.proc_analyze_statistiche_job();
-    END IF;
-END
-$sveglia$;
-```
-
-## `apply_storicizza_weekly`
-
-Mette DEFAULT true sulle colonne storicizza delle tabelle di config.storico_set_storicizza: ogni sabato alle 07:05, dopo sync_storico_set_storicizza.
-
-| Step | Acceso | Tipo | Database | Chiama |
-| --- | --- | --- | --- | --- |
-| `run_proc_apply_storicizza` | si | SQL | zeroerp | vedi sotto |
-
-Step `run_proc_apply_storicizza`:
-
-```sql
-DO $sveglia$
-BEGIN
-    -- Cancello della sveglia (85_pgagent/20261016-30): da spento
-    -- il lavoro non parte e il giornale non scrive niente.
-    IF maintenance.fn_sveglia_accesa('apply_storicizza_weekly') THEN
-        call maintenance.proc_apply_storicizza_defaults_job();
     END IF;
 END
 $sveglia$;
@@ -394,28 +370,6 @@ BEGIN
     -- il lavoro non parte e il giornale non scrive niente.
     IF maintenance.fn_sveglia_accesa('sync_auth_user_expired_daily') THEN
         CALL maintenance.proc_sync_auth_user_expired_job();
-    END IF;
-END
-$sveglia$;
-```
-
-## `sync_storico_set_storicizza`
-
-Allinea config.storico_set_storicizza alla sua derivazione (aggiunge le tabelle con la colonna storicizza, pota le righe senza bersaglio): ogni sabato alle 07:00, prima di apply_storicizza_weekly.
-
-| Step | Acceso | Tipo | Database | Chiama |
-| --- | --- | --- | --- | --- |
-| `run_sync_storico_set_storicizza` | si | SQL | zeroerp | vedi sotto |
-
-Step `run_sync_storico_set_storicizza`:
-
-```sql
-DO $sveglia$
-BEGIN
-    -- Cancello della sveglia (85_pgagent/20261016-30): da spento
-    -- il lavoro non parte e il giornale non scrive niente.
-    IF maintenance.fn_sveglia_accesa('sync_storico_set_storicizza') THEN
-        call maintenance.proc_sync_storico_set_storicizza_job();
     END IF;
 END
 $sveglia$;

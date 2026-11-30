@@ -1,13 +1,14 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_run_automations_storico_provision`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [dbops.automation_rules_tbl](/dbzero/dbops/tabelle/automation_rules_tbl) — la regola `STORICO_PROVISION` e il suo parametro dell'indice GIN
-> * [dbops.automation_overrides_cols](/dbzero/dbops/tabelle/automation_overrides_cols) — gli override `STORICIZZA_COL` e `STORICO_FK`
+> * [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza) — il registro: le sole tabelle che ricevono la shadow
+> * [dbops.automation_overrides_cols](/dbzero/dbops/tabelle/automation_overrides_cols) — l'override `STORICO_FK`
 >
 > Approfondimento funzioni:
 >
@@ -15,8 +16,7 @@
 > * [dbops.fn_run_automations_storico](/dbzero/dbops/funzioni/fn_run_automations_storico) — monta poi il trigger sulle tabelle che hanno la shadow
 > * [dbops.fn_resolve_scope](/dbzero/dbops/funzioni/fn_resolve_scope) — l'ambito degli schemi
 > * [dbops.fn_table_in_scope](/dbzero/dbops/funzioni/fn_table_in_scope) — il filtro per tabella
-> * [dbops.fn_get_override_col](/dbzero/dbops/funzioni/fn_get_override_col) — i nomi delle due colonne
-> * [dbops.fn_col_exists](/dbzero/dbops/funzioni/fn_col_exists) — la presenza della colonna `storicizza`
+> * [dbops.fn_get_override_col](/dbzero/dbops/funzioni/fn_get_override_col) — il nome della colonna di legame
 > * [maintenance.proc_automations_storico_provision_job](/dbzero/maintenance/funzioni/proc_automations_storico_provision_job) — il wrapper del job
 >
 > Guide:
@@ -27,7 +27,8 @@
 
 ### 🎯 Scopo Principale
 
-Crea la shadow `storico.<tabella>` di ogni tabella dell'ambito che ha la colonna `storicizza`,
+Crea la shadow `storico.<tabella>` di ogni tabella dell'ambito registrata in
+`config.storico_set_storicizza`,
 delegando la creazione a `dbops.fn_ensure_storico_table`. È il primo dei due runner della
 storicizzazione: prima la shadow, poi il trigger.
 
@@ -45,15 +46,16 @@ di esecuzione è letterale, maiuscole comprese.
 
 Per ogni tabella e regola:
 
-1. **la colonna `storicizza` deve esserci**: il nome si legge dall'override `STORICIZZA_COL`,
-   altrimenti è `storicizza`. Una tabella senza la colonna si salta in silenzio;
+1. **la tabella dev'essere nel registro** `config.storico_set_storicizza`, col nome qualificato
+   dallo schema. Una tabella fuori registro si salta in silenzio, qualunque colonna abbia;
 2. **il nome della colonna di legame** è l'override `STORICO_FK`, altrimenti `<tabella>_id`: è lo
    stesso calcolo dell'altro runner, che lo passerà al trigger;
 3. **l'indice GIN sullo snapshot** si crea se il parametro `create_gin_index` della regola è vero
    (nel seed è falso).
 
-⚠️ Conta la **presenza** della colonna, non il suo default né i valori: una tabella con
-`storicizza` riceve la shadow anche se le sue righe nascono non storicizzate.
+⚠️ Conta la **riga del registro**, non una colonna della tabella: il registro è l'unico segno
+della classe, e lo leggono anche il montaggio del trigger e il trigger. Una shadow che esiste
+resta anche quando la madre esce dal registro: questo runner non la toglie.
 
 ---
 

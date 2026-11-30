@@ -1,0 +1,68 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.storico_set_storicizza: il registro diventa un seed dichiarato.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1; le classi del §6).
+#
+# Il perche': il registro lo riempiva la sync settimanale dal DEFAULT della
+#   colonna storicizza (ritirata in 20_code/20261128-64), piu' qualche INSERT a
+#   mano con insert_manuale = true (20260804-16, 20260805-14, 20261017-04,
+#   20261114-71, 20261123-41). Da qui lo dice il CSV: una tabella e' storicizzata
+#   perche' qualcuno l'ha scritta, con la sua classe (C continuo, E
+#   dall'emissione). Le madri senza storico (N) non hanno la riga.
+# Il CSV 80_data/sql/config/storico_set_storicizza.csv esisteva ma non lo
+#   caricava nessuno (era un'istantanea del 2026-01-07): e' riscritto con le due
+#   colonne della chiave e della classe, 99 righe (74 C, 25 E), e questo e' il
+#   suo unico caricatore.
+# Le righe che il CSV non nomina (le N che la sync aveva registrato dal
+#   DEFAULT true, e quelle scritte dai vecchi INSERT) le toglie il DELETE
+#   forward-only 80_data/20261128-67 (loadUpdateData non cancella,
+#   linee-guida-sql §11.2).
+# Chiave: table_name, il nome QUALIFICATO (acquisti.ddt e vendite.ddt sono due
+#   righe). data_insert e user_insert li mette il default alla nascita; su una
+#   riga che esiste gia' il mirror aggiorna solo la classe.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261128-66-mirror-storico-set-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261128-66-mirror-storico-set-storicizza
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed config.storico_set_storicizza: le madri storicizzate con la loro classe (C continuo,
+        E dall'emissione). Mirror loadUpdateData. Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM information_schema.columns
+               WHERE table_schema = 'config' AND table_name = 'storico_set_storicizza' AND column_name = 'classe'
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/storico_set_storicizza.csv
+            tableName: storico_set_storicizza
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "table_name"
+            columns:
+              - column: { name: table_name, type: STRING }
+              - column: { name: classe, type: STRING }
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              UPDATE config.storico_set_storicizza SET classe = NULL;

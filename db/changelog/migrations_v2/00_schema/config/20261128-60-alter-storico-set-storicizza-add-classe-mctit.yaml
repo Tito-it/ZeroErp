@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.storico_set_storicizza: nasce la classe, il registro diventa il marcatore.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1; D-S-1, D-S-5, D-S-10).
+#
+# Il perche': il registro serviva solo a esentare una tabella dal reset «una
+#   tantum» del flag, e lo riempiva una sync dal DEFAULT della colonna
+#   storicizza. Da questo giro e' l'unico marcatore della classe: una madre e'
+#   storicizzata se e solo se ha una riga qui, e la riga dice come:
+#   * C — continuo: una versione a ogni modifica e cancellazione (dato deciso);
+#   * E — dall'emissione: la bozza e' lavoro, lo storico parte quando il
+#     documento esce dalla bozza (D-S-5, D-S-10). Fino al giro 3 il trigger non
+#     legge la classe, e le E si comportano come le C.
+#   Una madre senza storico (N) non ha la riga.
+# La colonna nasce NULLABLE: le righe esistenti la ricevono dal mirror del CSV
+#   (80_data/20261128-66), quelle che il CSV non nomina escono col DELETE
+#   (80_data/20261128-67), e il NOT NULL arriva in 90_end/20261128-69, dopo
+#   tutto 80_data (linee-guida-sql §11.14: da zero i vecchi INSERT di 80_data
+#   nel registro non nominano la classe).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261128-60-alter-storico-set-storicizza-add-classe-mctit.yaml
+
+  - changeSet:
+      id: 20261128-60-alter-storico-set-storicizza-add-classe
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.storico_set_storicizza.classe (C continuo, E dall'emissione): il registro diventa l'unico
+        marcatore della classe di storicizzazione. Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: storico_set_storicizza
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.storico_set_storicizza
+                ADD COLUMN classe text NULL;
+
+              ALTER TABLE config.storico_set_storicizza
+                ADD CONSTRAINT chk_storico_set_storicizza_classe
+                CHECK (classe IN ('C', 'E'));
+
+              COMMENT ON COLUMN config.storico_set_storicizza.classe IS
+                'Come si storicizza la madre: C continuo (una versione a ogni modifica e cancellazione: un dato deciso), E dall''emissione (la bozza è lavoro, lo storico parte quando il documento esce dalla bozza). Una madre senza storico non ha la riga. Finché il trigger non legge la classe, le E si storicizzano come le C.';
+
+              COMMENT ON TABLE config.storico_set_storicizza IS
+                'Il registro delle madri storicizzate: una madre ha lo storico se e solo se ha una riga qui. È l''unico marcatore della classe: lo leggono il provisioning della shadow (dbops.fn_run_automations_storico_provision), il montaggio del trigger (dbops.fn_run_automations_storico, che smonta il trigger dalle madri fuori registro) e il trigger script.trgfn_storico_generic, che fuori registro non scrive. È un seed dichiarato, dal CSV di 80_data: una tabella è storicizzata perché qualcuno l''ha scritto, non per un default di colonna. L''applicazione la legge soltanto.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.storico_set_storicizza DROP COLUMN IF EXISTS classe;
+              COMMENT ON TABLE config.storico_set_storicizza IS
+                'Configurazione default di storicizzazione per tabella. Le tabelle inserite hanno il flag storicizza a TRUE, le righe vengono storicizzate per UPDATE/DELETE, ed il trigger non resetta il flag a FALSE.';

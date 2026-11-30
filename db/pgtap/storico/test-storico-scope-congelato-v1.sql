@@ -187,13 +187,12 @@ INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, 
              'Madre di prova del pgTAP, omonima di vendite.zz_pgtap_scope: e'' la shadow condivisa del §4b.2, senza asse emittente.'),
     (900103, 'vendite',  'zz_pgtap_scope_riga', 'PADRE',   'zz_pgtap_scope_id', 'vendite', 'zz_pgtap_scope', NULL);
 
--- ⚠️ Memoria CONTINUA: senza questa registrazione il trigger spegne `storicizza`
---   dopo la prima modifica («a richiesta», Fase 5 di trgfn_storico_generic) e le
---   scritture successive — il cambio di emittente, il DELETE a cascata, la
---   scrittura di A sotto RLS — non produrrebbero nessuna versione. Trovato alla
---   prima corsa: tre test rossi con «have: NULL / 0», e il meccanismo era sano.
-INSERT INTO config.storico_set_storicizza (table_name) VALUES
-    ('vendite.zz_pgtap_scope'), ('acquisti.zz_pgtap_scope'), ('vendite.zz_pgtap_scope_riga');
+-- ⚠️ La registrazione E' la storicizzazione: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) il trigger scrive una versione solo per
+--   le madri del registro, e fuori registro tace. Senza queste righe nessuna
+--   scrittura di prova lascerebbe versioni. Classe C: continuo.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES
+    ('vendite.zz_pgtap_scope', 'C'), ('acquisti.zz_pgtap_scope', 'C'), ('vendite.zz_pgtap_scope_riga', 'C');
 
 -- Le shadow le crea il generatore (la seconda chiamata trova la condivisa e
 -- torna); i trigger si montano a mano come farebbe l'automazione.

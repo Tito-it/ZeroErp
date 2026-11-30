@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 ### 🎯 A che cosa serve una tabella di `storico`
 
@@ -36,9 +36,12 @@ registra lo stato **precedente** a ogni modifica, quindi **la nascita di una rig
 tracciata**. La prima riga di storico compare al primo aggiornamento, e contiene i valori
 originali. Una riga creata e mai più toccata non ha storia.
 
-⚠️ **Il flag `storicizza` sulla riga viva decide.** Se è `false`, la modifica non viene
-archiviata: lo storico non è totale per costruzione, è totale *per configurazione*. Un buco
-nella storia può quindi essere un flag, non una perdita di dati.
+⚠️ **Quali tabelle hanno lo storico lo dice il registro**
+[config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza), non la riga. Una
+tabella registrata lascia una versione a ogni modifica e cancellazione; una fuori registro non ne
+lascia. Una tabella di storico può quindi smettere di crescere perché la sua madre è uscita dal
+registro: le versioni scritte restano, e non ne arrivano altre. Nessuna scrittura
+dell'applicazione apre un buco nella storia di una tabella registrata.
 
 ---
 

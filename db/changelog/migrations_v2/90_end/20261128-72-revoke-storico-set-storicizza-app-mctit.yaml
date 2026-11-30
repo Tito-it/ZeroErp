@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.storico_set_storicizza: l'applicazione lo legge soltanto.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1, D-S-4).
+#
+# Il perche': da questo giro il registro e' l'unico marcatore della classe di
+#   storicizzazione: una madre senza riga non lascia versioni
+#   (20_code/20261128-61). Con INSERT, UPDATE e DELETE l'applicazione potrebbe
+#   spegnere lo storico di una tabella togliendo la riga: lo stesso potere del
+#   flag storicizza = false che D-S-4 le ha tolto («l'app non spegne mai lo
+#   storico»). Il registro lo scrive solo il seed (80_data/20261128-66); nessun
+#   pgTAP lo scrive come app (2026-11-30: lo scrive come proprietario solo
+#   test-storico-scope-congelato-v1).
+# Tre sedi, cambiate insieme (linee-guida-sql §11.8): la voce in
+#   v_tabelle_sola_lettura_app del loop ci_apply/20260205-41, il blocco di
+#   scripts/sql/provision_zeroerp.sql, e questo forward, perche' sul database di
+#   sviluppo il loop gira alla passata ci_apply successiva.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261128-72-revoke-storico-set-storicizza-app-mctit.yaml
+
+  - changeSet:
+      id: 20261128-72-revoke-storico-set-storicizza-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.storico_set_storicizza: a zeroerp_app SELECT soltanto, il registro dello storico lo scrive il seed.
+        Postura resa stabile dal loop 20260205-41 e dal provisioning. Brief: brief-db-storico-scrivibile-dall-app
+        (giro 2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip del registro dello storico in sola lettura.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE config.storico_set_storicizza TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE config.storico_set_storicizza FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ⚠️ Senza togliere la voce dal loop 20260205-41 e dal provisioning la
+              -- passata ci_apply successiva richiude la porta.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE config.storico_set_storicizza TO zeroerp_app;
+              END
+              $riapri$;

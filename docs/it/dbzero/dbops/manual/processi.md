@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.processi`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -182,8 +182,8 @@ ha un job non ne dichiara nessuna (`chk_processi_convergenza_ci`):
 
 * `ci_procedura` è scritta per esteso con la firma, non dedotta dal codice: un job può chiamare
   una procedura con un altro nome.
-* L'ordine conta: la tabella di storico prima del suo trigger, l'insieme della storicizzazione
-  prima del default che lo consuma, l'attivo prima del lock. `ci_ordine` è unico.
+* L'ordine conta: la tabella di storico prima del suo trigger, l'attivo prima del lock.
+  `ci_ordine` è unico.
 * ⚠️ La procedura deve registrare nel giornale **sotto il codice del processo**: è da lì che la
   convergenza riconosce che è andata.
 

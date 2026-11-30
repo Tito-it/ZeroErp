@@ -21,8 +21,9 @@
 --   La forma di `id` diverge fra le macchine (vedi la fixture): la copia la
 --   porta con se' in entrambe le forme.
 --
--- ⚠️ L'automazione scorre tutto lo schema config: le altre madri hanno gia' il
---   trigger e vengono saltate. Se una di loro fosse rotta, i test 1-3
+-- ⚠️ L'automazione scorre tutto lo schema config: le altre madri registrate hanno
+--   gia' il trigger e vengono saltate, quelle fuori registro lo perdono (dal
+--   2026-11-30; il ROLLBACK lo rimette). Se una di loro fosse rotta, i test 1-3
 --   nominerebbero lei e non pgtap_sto_fk — il messaggio lo dice.
 --
 -- Elenco test (plan 7):
@@ -60,6 +61,11 @@ CREATE TABLE config.pgtap_sto_fk (
 --   moriva su NOT NULL (test 6-7 rossi su zeroerp_ci, verdi su dbdev, 2026-09-25).
 CREATE TABLE storico.pgtap_sto_fk (LIKE storico.parameters INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING CONSTRAINTS);
 ALTER TABLE storico.pgtap_sto_fk RENAME COLUMN parameters_id TO pgtap_sto_fk_rif;
+
+-- La madre di prova e' REGISTRATA: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) l'automazione monta il trigger solo
+--   sulle madri del registro config.storico_set_storicizza, e lo smonta dalle altre.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('config.pgtap_sto_fk', 'C');
 
 INSERT INTO config.pgtap_sto_fk (id, nota, storicizza) VALUES (1, 'prima', true);
 

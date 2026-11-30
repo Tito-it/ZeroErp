@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -132,7 +132,7 @@ tengono il `tx_id` col trigger, montato a mano o dal framework: la regola sta in
 
 ### 2.4 Storicizzazione
 
-Le tabelle operative con `storicizza = true` vengono fotografate dal trigger
+Le tabelle operative registrate in [`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza) vengono fotografate dal trigger
 [`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) ad ogni UPDATE e DELETE. Ogni snapshot finisce in
 `storico.<nome_tabella>` con il valore completo del record prima della modifica.
 
@@ -317,7 +317,7 @@ senza scrivere codice di logging:
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Campi `user_insert/update` con utente reale | [`trgfn_audit_data_user_generic`](/dbzero/script/funzioni/trgfn_audit_data_user_generic) + `JwtAuditMiddleware` | Nessuna                           |
 | `tx_id` su ogni scrittura                   | [`trgfn_tx_id_managed`](/dbzero/dbops/funzioni/trgfn_tx_id_managed)                                             | Nessuna                           |
-| Snapshot storico ad ogni modifica           | [`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) + `storicizza=true`                    | `storicizza = true` sulla tabella |
+| Snapshot storico ad ogni modifica           | [`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) + il registro `config.storico_set_storicizza`                    | la tabella nel registro |
 | Log di ogni request API                     | `RequestLogMiddleware`                                                                                          | Nessuna (middleware globale)      |
 | Log login/refresh JWT                       | `AuditTokenObtainPairView/RefreshView`                                                                          | Nessuna (view globale)            |
 

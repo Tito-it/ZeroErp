@@ -111,8 +111,6 @@
 | trg_fatture_righe_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_fatture_righe_guard_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_fatture_righe_guard_normalize()` |
 | trg_fatture_righe_guard_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_fatture_righe_guard_normalize()` |
-| trg_fatture_righe_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('fatture_righe_id')` |
-| trg_fatture_righe_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('fatture_righe_id')` |
 | trg_vendite_fatture_righe_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |
 
 ---

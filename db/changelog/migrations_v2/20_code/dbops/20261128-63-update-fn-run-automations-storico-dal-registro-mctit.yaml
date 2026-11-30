@@ -1,0 +1,560 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_run_automations_storico: monta sulle madri del registro, smonta dalle altre.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1, R-3).
+#
+# Il perche': il trigger si montava dove la gemella storico.<tabella> esisteva.
+#   Una madre che esce dallo storico tiene la sua gemella («lo storico
+#   sopravvive alla fonte», D-S-2), quindi ogni giro ci avrebbe rimontato il
+#   trigger. Da qui:
+#   * monta sulle madri registrate in config.storico_set_storicizza che hanno
+#     la gemella (il resto del ramo, compreso il rubinetto
+#     E_STORICO_FK_COL_ASSENTE, non cambia);
+#   * smonta dalle madri fuori dal registro, per FUNZIONE e non per nome
+#     (linee-guida-trigger: i montaggi storici possono avere nomi diversi), con
+#     una riga d'audit DROP_TRIGGER_UD; in dry run DRYRUN_DROP_TRIGGER_UD;
+#   * la convergenza nei due sensi e' quella dei lucchetti
+#     (fn_run_automations_lock_columns, 20260926-04).
+# ⚠️ §11.5 di linee-guida-sql: lo smontaggio lo fa l'automazione, non un
+#   changeSet. Sul database di sviluppo, fra il migrate e il giro delle
+#   automazioni le madri uscite tengono il trigger, che tace (20261128-61).
+# ⚠️ Smonta solo dentro l'ambito delle automazioni e dove una regola STORICO
+#   vale: un trigger montato a mano fuori ambito non e' suo.
+# Corpo dal vivo (dbdev, 2026-11-30, uguale a 20261016-48). Firma invariata:
+#   CREATE OR REPLACE, i privilegi restano. La rollback riporta corpo e COMMENT
+#   vivi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261128-63-update-fn-run-automations-storico-dal-registro-mctit.yaml
+
+  - changeSet:
+      id: 20261128-63-update-fn-run-automations-storico-dal-registro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_run_automations_storico monta il trigger dello storico sulle madri registrate in
+        config.storico_set_storicizza e lo smonta, per funzione, da quelle fuori dal registro.
+        Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM information_schema.columns
+               WHERE table_schema = 'config' AND table_name = 'storico_set_storicizza' AND column_name = 'classe'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_run_automations_storico(
+                  p_exec_mode dbops.automation_rules_tbl.exec_mode%TYPE,
+                  -- array: %TYPE non compone con [] (elementi: dbops.automation_scope.schema_name)
+                  p_schemas   text[],
+                  -- interruttore del chiamante: nessuna colonna ne e' il riflesso
+                  p_dry_run   boolean
+              )
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                -- ⭐ Rev 2026-10-16: il contesto dell'errore, costruito una volta e usato
+                --   dalle due chiamate del gestore (registro e involucro).
+                v_ctx_errore dbops.error_log.context%TYPE;
+                -- array: %TYPE non compone con [] (elementi: dbops.automation_scope.schema_name)
+                v_schemas text[];
+                rtab record;
+                rrule record;
+                -- la tabella del giro come OID: nessuna colonna la porta
+                rel  regclass;
+                -- esiti calcolati qui: nessuna colonna ne e' il riflesso
+                has_sto boolean;
+                v_registrata boolean;
+                -- i montaggi del trigger sulla tabella, per nome: si smontano per funzione
+                v_trg pg_catalog.pg_trigger.tgname%TYPE;
+                fk_col   dbops.automation_overrides_cols.col_name%TYPE;
+                tmpl     dbops.automation_rules_tbl.name_template%TYPE;
+                trg_name pg_catalog.pg_trigger.tgname%TYPE;
+              BEGIN
+
+                    /*
+                      Scopo
+                      -----
+                      Esegue l'automazione di provisioning dei trigger di storico sulle tabelle "in scope",
+                      applicando le regole abilitate in dbops.automation_rules_tbl di tipo 'STORICO'.
+
+                      La funzione:
+                      1) risolve lo scope degli schemi (dbops.fn_resolve_scope),
+                      2) scorre tutte le tabelle (relkind='r') degli schemi target (escluso 'storico'),
+                        filtrate da dbops.fn_table_in_scope(schema, table),
+                      3) per ogni tabella applica le regole STORICO compatibili con:
+                        - enabled = true
+                        - exec_mode = 'AUTO' oppure exec_mode = p_exec_mode
+                        - match su schema (dbops.fn_schema_match)
+                        - match su tabella: '*all' oppure il nome esatto (r.target_table = tabella)
+                      4) se la tabella e' registrata in config.storico_set_storicizza ed esiste la
+                        tabella storico corrispondente (storico.<table_name>), assicura la presenza
+                        del trigger UPDATE+DELETE sulla tabella base usando:
+                        - nome trigger derivato da template (rrule.name_template, obbligatorio per STORICO)
+                        - funzione trigger generica script.trgfn_storico_generic(fk_col)
+                      5) se la tabella NON e' registrata, smonta ogni trigger che chiama
+                        script.trgfn_storico_generic, qualunque nome abbia (rev 2026-11-30).
+
+                      Il registro decide (rev 2026-11-30)
+                      -----------------------------------
+                      La classe di una madre la dice config.storico_set_storicizza, l'unico
+                      marcatore: lo leggono anche il provisioning della shadow e il trigger
+                      (brief-db-storico-scrivibile-dall-app, R-1). Prima il trigger si montava
+                      dove la gemella esisteva: una madre uscita dallo storico, che tiene la
+                      sua gemella («lo storico sopravvive alla fonte»), se lo vedeva rimontare
+                      a ogni giro. La convergenza va nei due sensi, come quella dei lucchetti:
+                      monta sulle registrate, smonta dalle altre. La gemella resta.
+                      ⚠️ Smonta solo dentro l'ambito delle automazioni (fn_table_in_scope) e
+                      dove una regola STORICO vale: un trigger montato a mano fuori ambito
+                      non e' suo.
+
+                      Esistenza del trigger
+                      ---------------------
+                      Il trigger si riconosce dalla FUNZIONE (script.trgfn_storico_generic),
+                      qualunque nome abbia: il nome serve solo a crearlo.
+
+                      Colonna FK logica (fk_col)
+                      --------------------------
+                      Determina la colonna FK logica passata alla funzione trigger tramite:
+                      - override (dbops.fn_get_override_col) con chiave 'STORICO_FK'
+                      - fallback: <table_name>_id
+                      ⛔ rev 2026-09-25: prima di montare il trigger si verifica che fk_col sia
+                      una colonna della gemella; se non lo e' si solleva E_STORICO_FK_COL_ASSENTE.
+                      Un trigger montato con una colonna che non c'e' muore alla prima chiusura
+                      di uno snapshot, cioe' su ogni UPDATE/DELETE di una riga storicizzata
+                      (brief-db-storico-colonna-fk-dei-trigger).
+
+                      Modalità DRY RUN
+                      ---------------
+                      Se p_dry_run=true non esegue DDL (CREATE TRIGGER/DROP TRIGGER) e registra invece
+                      un audit con dbops.fn_audit_log_once indicando cosa verrebbe creato.
+
+                      Error handling
+                      --------------
+                      - duplicate_object: logga SKIP_EXISTS su audit (trigger già presente)
+                      - altri errori: log strutturato e rilancio tramite script.fn_log_and_raise_error
+                        includendo tabella e messaggio SQLERRM.
+                    */
+
+
+
+
+              v_schemas := dbops.fn_resolve_scope(p_schemas);
+
+              FOR rtab IN
+                SELECT n.nspname AS schema_name,
+                      c.relname  AS table_name,
+                      (quote_ident(n.nspname)||'.'||quote_ident(c.relname))::regclass AS rel
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE c.relkind='r'
+                  AND n.nspname = ANY(v_schemas)
+                  AND n.nspname <> 'storico'
+                  AND dbops.fn_table_in_scope(n.nspname, c.relname)
+              LOOP
+                FOR rrule IN
+                  SELECT *
+                  FROM dbops.automation_rules_tbl r
+                  WHERE r.enabled
+                    AND upper(btrim(r.rule_type))='STORICO'
+                    AND (upper(btrim(r.exec_mode)) = 'AUTO' OR r.exec_mode = p_exec_mode)
+                    AND dbops.fn_schema_match(r.target_schema, rtab.schema_name)
+                    AND (r.target_table = '*all' OR rtab.table_name = r.target_table)
+
+                    ORDER BY r.priority, r.id
+                  LOOP
+
+                    SELECT EXISTS (
+                      SELECT 1
+                        FROM config.storico_set_storicizza s
+                       WHERE s.table_name = rtab.schema_name || '.' || rtab.table_name
+                    ) INTO v_registrata;
+
+                    -- rev 2026-11-30 — la madre fuori dal registro perde il trigger, per
+                    --   funzione (qualunque nome abbia: linee-guida-trigger, «Un trigger si
+                    --   rimonta per funzione, non per nome»). La gemella resta.
+                    IF NOT v_registrata THEN
+                      FOR v_trg IN
+                        SELECT t.tgname
+                          FROM pg_catalog.pg_trigger t
+                         WHERE t.tgrelid = rtab.rel
+                           AND t.tgfoid = 'script.trgfn_storico_generic()'::regprocedure
+                           AND NOT t.tgisinternal
+                         ORDER BY t.tgname
+                      LOOP
+                        IF p_dry_run THEN
+                          PERFORM dbops.fn_audit_log_once(
+                            p_function_name => 'dbops.fn_run_automations_storico',
+                            p_status => 'DRYRUN', p_rule_type => 'STORICO', p_dry_run => true,
+                            p_params => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', v_trg::text,'action','DRYRUN_DROP_TRIGGER_UD'),
+                            p_message => 'Storico UPDATE+DELETE trigger would be dropped: table not in config.storico_set_storicizza');
+                        ELSE
+                          BEGIN
+                            EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I.%I',
+                                           v_trg, rtab.schema_name, rtab.table_name);
+                            PERFORM dbops.fn_audit_log_once(
+                              p_function_name => 'dbops.fn_run_automations_storico',
+                              p_status        => 'OK',
+                              p_rule_type     => 'STORICO',
+                              p_params        => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', v_trg::text,'action','DROP_TRIGGER_UD'),
+                              p_message       => 'Storico trigger dropped: table not in config.storico_set_storicizza');
+                          EXCEPTION WHEN OTHERS THEN
+                            -- Lo stesso gestore del montaggio: l'ambiente si rilancia col suo
+                            -- SQLSTATE, un difetto di struttura esce col codice dell'automazione.
+                            v_ctx_errore := jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', v_trg::text,'error',SQLERRM);
+                            IF script.fn_sqlstate_di_ambiente(SQLSTATE) THEN
+                              PERFORM script.fn_log_error_only(
+                                  'dbops', 'run_automations', 'E_STORICO_UD',
+                                  v_ctx_errore, NULL::uuid, SQLERRM);
+                              RAISE;
+                            END IF;
+                            PERFORM script.fn_log_and_raise_error(
+                                'dbops', 'run_automations', 'E_STORICO_UD',
+                                v_ctx_errore, NULL::uuid, SQLERRM);
+                          END;
+                        END IF;
+                      END LOOP;
+                      CONTINUE;
+                    END IF;
+
+                    SELECT EXISTS(
+                      SELECT 1 FROM pg_class c2
+                      JOIN pg_namespace n2 ON n2.oid=c2.relnamespace
+                    WHERE n2.nspname='storico'
+                      AND c2.relkind='r'
+                      AND c2.relname=rtab.table_name
+                    ) INTO has_sto;
+
+                    IF has_sto THEN
+                      fk_col := dbops.fn_get_override_col(rtab.schema_name, rtab.table_name, 'STORICO_FK', rtab.table_name||'_id');
+
+                      tmpl     := rrule.name_template;
+                      trg_name := dbops.fn_name_from_template(tmpl, rtab.schema_name, rtab.table_name, NULL,NULL,NULL, 'upd_dlt');
+
+                      IF NOT dbops.fn_trigger_exists_by_function(rtab.rel, 'script', 'trgfn_storico_generic')
+                      THEN
+                        -- rev 2026-09-25 ⛔ Il rubinetto: l'argomento del trigger deve essere
+                        --   una colonna della gemella. Il trigger lo scoprirebbe solo alla
+                        --   prima chiusura di uno snapshot, respingendo la scrittura della
+                        --   madre (E_SNAPSHOT_CLOSE_ERROR). Cinque gemelle del 2025 erano
+                        --   nate col nome al singolare e senza eccezione STORICO_FK: qui si
+                        --   sarebbero fermate alla nascita. Vale anche in dry run: un «verrebbe
+                        --   creato» su un trigger rotto e' una risposta sbagliata.
+                        --   Fuori dal blocco BEGIN/EXCEPTION sotto, che lo ribattezzerebbe
+                        --   E_STORICO_UD.
+                        IF NOT EXISTS (
+                          SELECT 1
+                            FROM pg_attribute a
+                           WHERE a.attrelid = format('storico.%I', rtab.table_name)::regclass
+                             AND a.attname  = fk_col
+                             AND a.attnum   > 0
+                             AND NOT a.attisdropped
+                        ) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                            'database', 'dbops.fn_run_automations_storico', 'E_STORICO_FK_COL_ASSENTE',
+                            jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,
+                                               'storico', 'storico.'||rtab.table_name,
+                                               'fk_col', fk_col),
+                            NULL::uuid,
+                            fk_col, 'storico.'||rtab.table_name, rtab.schema_name||'.'||rtab.table_name);
+                        END IF;
+
+                        IF p_dry_run THEN
+                          PERFORM dbops.fn_audit_log_once(
+                            p_function_name => 'dbops.fn_run_automations_storico',
+                            p_status => 'DRYRUN', p_rule_type => 'STORICO', p_dry_run => true,
+                            p_params => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', trg_name,'action','DRYRUN_CREATE_TRIGGER_UD'),
+                            p_message => 'Storico UPDATE+DELETE trigger would be created'
+                          );
+                        ELSE
+                          BEGIN
+                            EXECUTE format($f$
+                              CREATE TRIGGER %I
+                              BEFORE UPDATE OR DELETE ON %I.%I
+                              FOR EACH ROW
+                              EXECUTE FUNCTION script.trgfn_storico_generic(%L)
+                            $f$, trg_name, rtab.schema_name, rtab.table_name, fk_col);
+                          EXCEPTION WHEN duplicate_object THEN
+                            -- rev 2026-08-04 (bonifica F3): la chiamata era posizionale con
+                            --   il 3o e 4o argomento invertiti (rule_type al posto di
+                            --   p_params jsonb, e il jsonb al posto di p_message). Resa a
+                            --   nomi, come la sorella in DRYRUN qui sopra.
+                            PERFORM dbops.fn_audit_log_once(
+                              p_function_name => 'dbops.fn_run_automations_storico',
+                              -- ⛔ Rev 2026-11-03 (brief-db-revisione-maintenance R4): lo status
+                              --   e' un ESITO del vocabolario di chk_audit_status. SKIP_EXISTS
+                              --   veniva rifiutato (23514) e il ramo che doveva saltare un
+                              --   trigger gia' presente fermava il runner. Il salto e' un
+                              --   fatto da vedere: WARN, con l'azione nei params.
+                              p_status        => 'WARN',
+                              p_rule_type     => 'STORICO',
+                              p_params        => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', trg_name::text,'action','SKIP_EXISTS'),
+                              p_message       => 'Trigger already present');
+                          WHEN OTHERS THEN
+                            -- ⭐ Rev 2026-10-16 (brief-db-presidio-job-run-a-chi-tocca D8, D10, D11):
+                            --   un guasto dell'AMBIENTE (script.fn_sqlstate_di_ambiente: connessione,
+                            --   risorse, arresto, sistema, privilegio, lock) si rilancia COM'E', col suo
+                            --   SQLSTATE: l'involucro lo faceva diventare P0001, e il presidio dei job lo
+                            --   mandava allo sviluppo. Prima si scrive nel registro errori, col contesto.
+                            v_ctx_errore := jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'error',SQLERRM);
+                            IF script.fn_sqlstate_di_ambiente(SQLSTATE) THEN
+                              PERFORM script.fn_log_error_only(
+                                  'dbops', 'run_automations', 'E_STORICO_UD',
+                                  v_ctx_errore, NULL::uuid, SQLERRM);
+                              RAISE;
+                            END IF;
+                            PERFORM script.fn_log_and_raise_error(
+                                'dbops', 'run_automations', 'E_STORICO_UD',
+                                v_ctx_errore, NULL::uuid, SQLERRM);
+                          END;
+                        END IF;
+                      END IF;
+
+                    END IF;
+                  END LOOP;
+                END LOOP;
+              END;
+
+
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION dbops.fn_run_automations_storico(text, text[], boolean)
+              IS 'Automazione STORICO: monta il trigger generico di storicizzazione (script.trgfn_storico_generic) sulle tabelle registrate in config.storico_set_storicizza che hanno la gemella nello schema storico, e lo smonta (per funzione, qualunque nome abbia) da quelle fuori dal registro, che tengono la gemella: il registro è l''unico marcatore della classe, letto anche dal provisioning e dal trigger; passandogli la colonna FK della gemella (override STORICO_FK, altrimenti <tabella>_id). Prima di montarlo verifica che quella colonna esista nella gemella, e se no solleva E_STORICO_FK_COL_ASSENTE: un trigger con una colonna che non c''e'' morirebbe alla prima chiusura di uno snapshot. Il trigger si riconosce dalla funzione, qualunque nome abbia; il nome di uno nuovo viene dal name_template della regola. Nel gestore WHEN others un guasto dell''AMBIENTE (script.fn_sqlstate_di_ambiente) si rilancia col suo SQLSTATE dopo averlo scritto nel registro errori; i difetti di struttura escono col codice dell''automazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_run_automations_storico(
+                  p_exec_mode dbops.automation_rules_tbl.exec_mode%TYPE,
+                  -- array: %TYPE non compone con [] (elementi: dbops.automation_scope.schema_name)
+                  p_schemas   text[],
+                  -- interruttore del chiamante: nessuna colonna ne e' il riflesso
+                  p_dry_run   boolean
+              )
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                -- ⭐ Rev 2026-10-16: il contesto dell'errore, costruito una volta e usato
+                --   dalle due chiamate del gestore (registro e involucro).
+                v_ctx_errore dbops.error_log.context%TYPE;
+                -- array: %TYPE non compone con [] (elementi: dbops.automation_scope.schema_name)
+                v_schemas text[];
+                rtab record;
+                rrule record;
+                -- la tabella del giro come OID: nessuna colonna la porta
+                rel  regclass;
+                -- esito calcolato qui: nessuna colonna ne e' il riflesso
+                has_sto boolean;
+                fk_col   dbops.automation_overrides_cols.col_name%TYPE;
+                tmpl     dbops.automation_rules_tbl.name_template%TYPE;
+                trg_name pg_catalog.pg_trigger.tgname%TYPE;
+              BEGIN
+
+                    /*
+                      Scopo
+                      -----
+                      Esegue l'automazione di provisioning dei trigger di storico sulle tabelle "in scope",
+                      applicando le regole abilitate in dbops.automation_rules_tbl di tipo 'STORICO'.
+
+                      La funzione:
+                      1) risolve lo scope degli schemi (dbops.fn_resolve_scope),
+                      2) scorre tutte le tabelle (relkind='r') degli schemi target (escluso 'storico'),
+                        filtrate da dbops.fn_table_in_scope(schema, table),
+                      3) per ogni tabella applica le regole STORICO compatibili con:
+                        - enabled = true
+                        - exec_mode = 'AUTO' oppure exec_mode = p_exec_mode
+                        - match su schema (dbops.fn_schema_match)
+                        - match su tabella: '*all' oppure il nome esatto (r.target_table = tabella)
+                      4) se esiste la tabella storico corrispondente (storico.<table_name>),
+                        assicura la presenza del trigger UPDATE+DELETE sulla tabella base usando:
+                        - nome trigger derivato da template (rrule.name_template, obbligatorio per STORICO)
+                        - funzione trigger generica script.trgfn_storico_generic(fk_col)
+
+                      Esistenza del trigger
+                      ---------------------
+                      Il trigger si riconosce dalla FUNZIONE (script.trgfn_storico_generic),
+                      qualunque nome abbia: il nome serve solo a crearlo.
+
+                      Colonna FK logica (fk_col)
+                      --------------------------
+                      Determina la colonna FK logica passata alla funzione trigger tramite:
+                      - override (dbops.fn_get_override_col) con chiave 'STORICO_FK'
+                      - fallback: <table_name>_id
+                      ⛔ rev 2026-09-25: prima di montare il trigger si verifica che fk_col sia
+                      una colonna della gemella; se non lo e' si solleva E_STORICO_FK_COL_ASSENTE.
+                      Un trigger montato con una colonna che non c'e' muore alla prima chiusura
+                      di uno snapshot, cioe' su ogni UPDATE/DELETE di una riga storicizzata
+                      (brief-db-storico-colonna-fk-dei-trigger).
+
+                      Modalità DRY RUN
+                      ---------------
+                      Se p_dry_run=true non esegue DDL (CREATE TRIGGER/DROP TRIGGER) e registra invece
+                      un audit con dbops.fn_audit_log_once indicando cosa verrebbe creato.
+
+                      Error handling
+                      --------------
+                      - duplicate_object: logga SKIP_EXISTS su audit (trigger già presente)
+                      - altri errori: log strutturato e rilancio tramite script.fn_log_and_raise_error
+                        includendo tabella e messaggio SQLERRM.
+                    */
+
+
+
+
+              v_schemas := dbops.fn_resolve_scope(p_schemas);
+
+              FOR rtab IN
+                SELECT n.nspname AS schema_name,
+                      c.relname  AS table_name,
+                      (quote_ident(n.nspname)||'.'||quote_ident(c.relname))::regclass AS rel
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE c.relkind='r'
+                  AND n.nspname = ANY(v_schemas)
+                  AND n.nspname <> 'storico'
+                  AND dbops.fn_table_in_scope(n.nspname, c.relname)
+              LOOP
+                FOR rrule IN
+                  SELECT *
+                  FROM dbops.automation_rules_tbl r
+                  WHERE r.enabled
+                    AND upper(btrim(r.rule_type))='STORICO'
+                    AND (upper(btrim(r.exec_mode)) = 'AUTO' OR r.exec_mode = p_exec_mode)
+                    AND dbops.fn_schema_match(r.target_schema, rtab.schema_name)
+                    AND (r.target_table = '*all' OR rtab.table_name = r.target_table)
+
+                    ORDER BY r.priority, r.id
+                  LOOP
+
+                    SELECT EXISTS(
+                      SELECT 1 FROM pg_class c2
+                      JOIN pg_namespace n2 ON n2.oid=c2.relnamespace
+                    WHERE n2.nspname='storico'
+                      AND c2.relkind='r'
+                      AND c2.relname=rtab.table_name
+                    ) INTO has_sto;
+
+                    IF has_sto THEN
+                      fk_col := dbops.fn_get_override_col(rtab.schema_name, rtab.table_name, 'STORICO_FK', rtab.table_name||'_id');
+
+                      tmpl     := rrule.name_template;
+                      trg_name := dbops.fn_name_from_template(tmpl, rtab.schema_name, rtab.table_name, NULL,NULL,NULL, 'upd_dlt');
+
+                      IF NOT dbops.fn_trigger_exists_by_function(rtab.rel, 'script', 'trgfn_storico_generic')
+                      THEN
+                        -- rev 2026-09-25 ⛔ Il rubinetto: l'argomento del trigger deve essere
+                        --   una colonna della gemella. Il trigger lo scoprirebbe solo alla
+                        --   prima chiusura di uno snapshot, respingendo la scrittura della
+                        --   madre (E_SNAPSHOT_CLOSE_ERROR). Cinque gemelle del 2025 erano
+                        --   nate col nome al singolare e senza eccezione STORICO_FK: qui si
+                        --   sarebbero fermate alla nascita. Vale anche in dry run: un «verrebbe
+                        --   creato» su un trigger rotto e' una risposta sbagliata.
+                        --   Fuori dal blocco BEGIN/EXCEPTION sotto, che lo ribattezzerebbe
+                        --   E_STORICO_UD.
+                        IF NOT EXISTS (
+                          SELECT 1
+                            FROM pg_attribute a
+                           WHERE a.attrelid = format('storico.%I', rtab.table_name)::regclass
+                             AND a.attname  = fk_col
+                             AND a.attnum   > 0
+                             AND NOT a.attisdropped
+                        ) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                            'database', 'dbops.fn_run_automations_storico', 'E_STORICO_FK_COL_ASSENTE',
+                            jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,
+                                               'storico', 'storico.'||rtab.table_name,
+                                               'fk_col', fk_col),
+                            NULL::uuid,
+                            fk_col, 'storico.'||rtab.table_name, rtab.schema_name||'.'||rtab.table_name);
+                        END IF;
+
+                        IF p_dry_run THEN
+                          PERFORM dbops.fn_audit_log_once(
+                            p_function_name => 'dbops.fn_run_automations_storico',
+                            p_status => 'DRYRUN', p_rule_type => 'STORICO', p_dry_run => true,
+                            p_params => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', trg_name,'action','DRYRUN_CREATE_TRIGGER_UD'),
+                            p_message => 'Storico UPDATE+DELETE trigger would be created'
+                          );
+                        ELSE
+                          BEGIN
+                            EXECUTE format($f$
+                              CREATE TRIGGER %I
+                              BEFORE UPDATE OR DELETE ON %I.%I
+                              FOR EACH ROW
+                              EXECUTE FUNCTION script.trgfn_storico_generic(%L)
+                            $f$, trg_name, rtab.schema_name, rtab.table_name, fk_col);
+                          EXCEPTION WHEN duplicate_object THEN
+                            -- rev 2026-08-04 (bonifica F3): la chiamata era posizionale con
+                            --   il 3o e 4o argomento invertiti (rule_type al posto di
+                            --   p_params jsonb, e il jsonb al posto di p_message). Resa a
+                            --   nomi, come la sorella in DRYRUN qui sopra.
+                            PERFORM dbops.fn_audit_log_once(
+                              p_function_name => 'dbops.fn_run_automations_storico',
+                              -- ⛔ Rev 2026-11-03 (brief-db-revisione-maintenance R4): lo status
+                              --   e' un ESITO del vocabolario di chk_audit_status. SKIP_EXISTS
+                              --   veniva rifiutato (23514) e il ramo che doveva saltare un
+                              --   trigger gia' presente fermava il runner. Il salto e' un
+                              --   fatto da vedere: WARN, con l'azione nei params.
+                              p_status        => 'WARN',
+                              p_rule_type     => 'STORICO',
+                              p_params        => jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'trigger', trg_name::text,'action','SKIP_EXISTS'),
+                              p_message       => 'Trigger already present');
+                          WHEN OTHERS THEN
+                            -- ⭐ Rev 2026-10-16 (brief-db-presidio-job-run-a-chi-tocca D8, D10, D11):
+                            --   un guasto dell'AMBIENTE (script.fn_sqlstate_di_ambiente: connessione,
+                            --   risorse, arresto, sistema, privilegio, lock) si rilancia COM'E', col suo
+                            --   SQLSTATE: l'involucro lo faceva diventare P0001, e il presidio dei job lo
+                            --   mandava allo sviluppo. Prima si scrive nel registro errori, col contesto.
+                            v_ctx_errore := jsonb_build_object('table', rtab.schema_name||'.'||rtab.table_name,'error',SQLERRM);
+                            IF script.fn_sqlstate_di_ambiente(SQLSTATE) THEN
+                              PERFORM script.fn_log_error_only(
+                                  'dbops', 'run_automations', 'E_STORICO_UD',
+                                  v_ctx_errore, NULL::uuid, SQLERRM);
+                              RAISE;
+                            END IF;
+                            PERFORM script.fn_log_and_raise_error(
+                                'dbops', 'run_automations', 'E_STORICO_UD',
+                                v_ctx_errore, NULL::uuid, SQLERRM);
+                          END;
+                        END IF;
+                      END IF;
+
+                    END IF;
+                  END LOOP;
+                END LOOP;
+              END;
+
+
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION dbops.fn_run_automations_storico(text, text[], boolean)
+              IS 'Automazione STORICO: monta il trigger generico di storicizzazione (script.trgfn_storico_generic) sulle tabelle che hanno la gemella nello schema storico, passandogli la colonna FK della gemella (override STORICO_FK, altrimenti <tabella>_id). Prima di montarlo verifica che quella colonna esista nella gemella, e se no solleva E_STORICO_FK_COL_ASSENTE: un trigger con una colonna che non c''e'' morirebbe alla prima chiusura di uno snapshot. Il trigger si riconosce dalla funzione, qualunque nome abbia; il nome di uno nuovo viene dal name_template della regola. Nel gestore WHEN others un guasto dell''AMBIENTE (script.fn_sqlstate_di_ambiente) si rilancia col suo SQLSTATE dopo averlo scritto nel registro errori; i difetti di struttura escono col codice dell''automazione.';
