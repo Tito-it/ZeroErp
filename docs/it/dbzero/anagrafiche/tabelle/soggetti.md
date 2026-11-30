@@ -31,7 +31,6 @@
 | tipo_soggetto_dettaglio_id | bigint | YES |  |
 | id_fiscale_univoco_cf_piva | text | YES |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | true |
 | attivo | boolean | NO | true |
 | split_payment | character(1) | NO | 'N'::bpchar |
 | cliente_pa | character(1) | NO | 'N'::bpchar |

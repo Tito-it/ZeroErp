@@ -15,7 +15,8 @@
 -- ChangeSet: 00_schema 20261128-60 · 20_code -61 · -62 · -63 · -64 ·
 --            80_data -66 · -67 · -71 · 85_pgagent -68 · 90_end -69 · -72 ·
 --            90_end/ci_apply/20260205-41 (v_tabelle_sola_lettura_app) ·
---            scripts/sql/provision_zeroerp.sql
+--            scripts/sql/provision_zeroerp.sql ·
+--            blocco 2b (test 23): 20_code 20261129-08 … -11 · 90_end 20261129-14
 --
 -- ⭐ UN MARCATORE SOLO. Una madre e' storicizzata se e solo se ha una riga nel
 --   registro: lo leggono il provisioning della shadow, il montaggio del trigger
@@ -67,9 +68,14 @@
 --   20  : il secondo UPDATE scrive ancora: memoria continua, nessun reset
 --   21  : ⭐ storicizza = false non spegne niente: la versione c'e' (D-S-4)
 --   22  : ⭐ e la modifica dopo scrive ancora (D-S-3: niente «una tantum»)
+--   23  : ⭐ PRESIDIO del blocco 2b (20261129-08 … -14): nessuna tabella ne' vista
+--         ha la colonna storicizza, tranne la madre costruita qui apposta (R-2 b)
 --
--- ⚠️ NEL BLOCCO 2B: STORICIZZA_COL esce dal vocabolario degli override insieme al
---   marcatore di dbops.vw_marcatori_automazione_senza_esecutore, che oggi lo legge.
+-- ⚠️ Dal blocco 2b (2026-11-30: 20261129-12, -13, -14) le madri vere non hanno
+--   piu' la colonna, STORICIZZA_COL e' uscito dal vocabolario degli override e il
+--   marcatore di dbops.vw_marcatori_automazione_senza_esecutore legge il registro.
+--   zz_pgtap_reg_flag tiene apposta una colonna con quel nome: prova che il
+--   trigger non la guarda.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -78,7 +84,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(22);
+SELECT plan(23);
 
 -- Canale dblink spento: audit e versioni di prova muoiono col ROLLBACK.
 SET LOCAL myapp.log_with_dblink = 'off';
@@ -243,6 +249,20 @@ UPDATE config.zz_pgtap_reg_flag SET nota = 'terza' WHERE id = 1;
 
 SELECT is((SELECT count(*) FROM storico.zz_pgtap_reg_flag WHERE zz_pgtap_reg_flag_id = 1), 3::bigint,
           '22. e la modifica dopo scrive ancora: niente storicizzazione «una tantum» (D-S-3)');
+
+-- ============================================================
+-- 23. La colonna e' uscita (blocco 2b)
+-- ============================================================
+SELECT is_empty(
+    $q$SELECT c.oid::regclass::text
+         FROM pg_catalog.pg_attribute a
+         JOIN pg_catalog.pg_class c     ON c.oid = a.attrelid
+         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE a.attname = 'storicizza' AND a.attnum > 0 AND NOT a.attisdropped
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND c.oid <> 'config.zz_pgtap_reg_flag'::regclass$q$,
+    '23. nessuna tabella ne'' vista ha la colonna storicizza: la classe la dice solo il registro (R-2 b)');
 
 SELECT * FROM finish();
 ROLLBACK;

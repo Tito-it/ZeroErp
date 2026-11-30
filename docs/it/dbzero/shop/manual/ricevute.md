@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `shop.ricevute`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -114,8 +114,9 @@ riferimento pagamento, dati di spedizione, ecc.
 I trigger del framework (audit di `data_update`/`user_update`, `tx_id`,
 storicizzazione) li monta la convergenza delle automazioni: lo schema `shop`
 è nello scope di `dbops.automation_scope` dal 7 novembre 2026. Prima non lo
-era, e `storicizza` e `tx_id` erano colonne che nessuno eseguiva: nessuna
-versione in `storico.ricevute`, `tx_id` sempre vuoto.
+era: nessuna versione in `storico.ricevute`, `tx_id` sempre vuoto. La tabella
+è nel registro dello storico `config.storico_set_storicizza`, classe `E`
+(dall'emissione).
 
 * La storia si congela con l'emittente del **billing account** della
   ricevuta (modo `BA` in `dbops.storico_scope_policy`): il soggetto-ruolo

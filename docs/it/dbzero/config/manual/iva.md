@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.iva` 
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:    
@@ -50,8 +52,8 @@ La tabella **`config.iva`** fornisce il catalogo dei codici IVA, includendo desc
   `dbops.automation_lock_columns`. Su `assoggettamento_id` la regola esisteva dal
   2025 in un trigger scritto a mano, con un codice poi ritirato; dal 2026-09-23
   passa anche lei dal registro.
-* **`storicizza`**: la tabella partecipa allo storico (acceso il 2026-08-29 su
-  tutte le righe: la macchina c'era già, il rubinetto era chiuso).
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C`
+  (continuo): ogni modifica e cancellazione lascia una versione.
   * …
 * **Aliquota vs. assoggettamento**: se `assoggettamento_iva_id` è diverso da vuoto, **l’`aliquota_iva` non può essere valorizzata** (dev’essere zero o lasciata al default).
 * **Split payment**: `id_iva_split` può essere valorizzato per indicare che il codice IVA segue la normativa di split payment. In questo caso punta ricorsivamente a un codice “reale” in `config.iva`, definendo a quale aliquota reale si collega il meccanismo di split.

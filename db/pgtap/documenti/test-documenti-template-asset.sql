@@ -6,7 +6,7 @@
 --   - una risorsa non si cancella
 --   - il file non cambia (protect_file), il codice interno e l'azienda nemmeno
 --     (lock di colonna)
---   - i campi liberi: codice, descrizione, date, attivo, meta, storicizza
+--   - i campi liberi: codice, descrizione, date, attivo, meta
 -- ------------------------------------------------------------
 -- Indice test (1..19):
 --  1) Setup: una risorsa nasce con l'azienda della sessione
@@ -24,7 +24,7 @@
 -- 16) attivo e' libero: la risorsa si spegne
 -- 17) ... e una risorsa spenta il file non lo cambia lo stesso
 -- 18) l'azienda non cambia: E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE
--- 19) storicizza e' libero
+-- 19) meta e' libero (fino al 2026-11-30 la prova era su storicizza, uscita dalle madri)
 -- ⚠️ 18-19 nascono col giro 6 di brief-db-revisione-documenti (2026-11-17): il
 --    lucchetto dell'azienda lo genera ci_apply dalla riga di
 --    dbops.automation_lock_columns. Prima del giro il 18 era rosso: l'UPDATE
@@ -234,7 +234,7 @@ SELECT is(
 );
 
 -- ============================================================
--- 18-19) L'azienda e' ferma, storicizza e' libera
+-- 18-19) L'azienda e' ferma, meta e' libero
 -- ============================================================
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
@@ -245,14 +245,14 @@ SELECT is(
 );
 
 UPDATE documenti.template_asset
-   SET storicizza = false
+   SET meta = '{"pgtap": "campo libero"}'::jsonb
  WHERE id = (SELECT id FROM tmp_ta_asset);
 
 SELECT is(
-  (SELECT storicizza FROM documenti.template_asset
+  (SELECT meta ->> 'pgtap' FROM documenti.template_asset
     WHERE id = (SELECT id FROM tmp_ta_asset)),
-  false,
-  '19) storicizza e'' libero'
+  'campo libero',
+  '19) meta e'' libero'
 );
 
 SELECT * FROM finish();

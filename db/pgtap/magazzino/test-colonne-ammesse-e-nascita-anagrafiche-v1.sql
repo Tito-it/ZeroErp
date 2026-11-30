@@ -115,7 +115,7 @@ SELECT is(
     (SELECT COALESCE(array_agg(DISTINCT c ORDER BY c), ARRAY[]::text[])
        FROM t_liste l, unnest(l.crea || l.modifica) AS c
       WHERE c = ANY (ARRAY['id', 'uid', 'data_insert', 'user_insert', 'data_update',
-                           'user_update', 'tx_id', 'storicizza', 'emittente_fiscale_id'])),
+                           'user_update', 'tx_id', 'emittente_fiscale_id'])),
     ARRAY[]::text[],
     '5. nessuna lista nomina una colonna di sistema o l''emittente');
 

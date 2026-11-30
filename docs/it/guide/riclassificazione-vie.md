@@ -1,6 +1,6 @@
 # Guida Operativa – Riclassificazione Vie e Toponomastica
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: amministratori database, operatori manutenzione dati
 >
@@ -44,7 +44,7 @@ Per tutte le casistiche si adotta la stessa logica in quattro passi:
    * I trigger di normalizzazione aggiornano `via_norm` e `indirizzo_normalizzato`
 
 4. **Storico garantito**
-   * Le modifiche sono tracciate in `storico.stradario` e in `storico.indirizzi_dettaglio`: le due tabelle hanno lo storico continuo (`storicizza` nasce acceso e resta acceso), e ogni riga riscritta lascia la sua versione senza che la procedura lo chieda
+   * Le modifiche sono tracciate in `storico.stradario` e in `storico.indirizzi_dettaglio`: le due tabelle hanno lo storico continuo (sono nel registro dello storico con la classe `C`), e ogni riga riscritta lascia la sua versione senza che la procedura lo chieda
 
 ---
 
@@ -68,7 +68,7 @@ La procedura [`maintenance.proc_bump_indirizzi_dettaglio`](/dbzero/maintenance/f
 
 * riscrive senza cambiarle le righe di `indirizzi_dettaglio` di un dato `stradario_id`, così i trigger di normalizzazione ricalcolano `via_norm` e `indirizzo_normalizzato`;
 * non accende il flag `zeroerp.maintenance_indirizzi_dettaglio`: lo `stradario_id` non cambia, e il guard non scatta. Il flag è la porta della fusione delle vie, `fn_admin_merge_stradario`, l'unica che sposta gli indirizzi su un'altra via;
-* lascia la storicizzazione ai trigger standard: il flag `storicizza` è acceso di default, quindi ogni civico riscritto lascia una versione, anche quando il testo normalizzato non cambia.
+* lascia la storicizzazione ai trigger standard: la tabella è nel registro dello storico, quindi ogni civico riscritto lascia una versione, anche quando il testo normalizzato non cambia.
 
 ### Correzione della descrizione di un toponimo
 

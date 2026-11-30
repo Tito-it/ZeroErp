@@ -174,8 +174,8 @@ SELECT is((SELECT quantita FROM tmp_reso_a_riga), 3.000000::numeric,
 -- 7) over-return: aggiungere 8 (3+8>10) -> throws
 SELECT throws_ok(
   format($q$INSERT INTO vendite.resi_righe (reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
-             articolo_id, descrizione, qta_operativa, factor_to_base, tipo_reso_id, storicizza)
-             SELECT %s, 2, %s, %s, %L, 'over', 8, 1, %s, false$q$,
+             articolo_id, descrizione, qta_operativa, factor_to_base, tipo_reso_id)
+             SELECT %s, 2, %s, %s, %L, 'over', 8, 1, %s$q$,
          (SELECT id FROM tmp_reso_a), (SELECT id FROM tmp_ddt_a_riga),
          (SELECT id FROM tmp_ord_a_riga), (SELECT articolo_id FROM tmp_ddt_a_riga),
          (SELECT tipo_riconsegna_id FROM tmp_refs)),
@@ -325,8 +325,8 @@ SELECT b.ddt_id FROM dbops.fn_pgtap_crea_ddt_da_ordine('resi motore C', 'DRAFT',
 --   va in sorgente_id. Con sorgente_uid il guard non trovava la bolla e dava lo stesso
 --   P0001: il test era verde per la ragione sbagliata (bolla assente, non in DRAFT).
 SELECT throws_ok(
-  format($q$INSERT INTO vendite.resi (stato_doc_reso_id, sorgente_tipo_id, sorgente_id, storicizza, meta)
-             SELECT %s, %s, %s, false, '{}'::jsonb$q$,
+  format($q$INSERT INTO vendite.resi (stato_doc_reso_id, sorgente_tipo_id, sorgente_id, meta)
+             SELECT %s, %s, %s, '{}'::jsonb$q$,
          (SELECT stato_reso_draft_id FROM tmp_refs), (SELECT sorgente_ddt_id FROM tmp_refs),
          (SELECT ddt_id FROM tmp_ddt_c)),
   'P0001', NULL, '24) reso da DDT non CONSEGNATO -> E_RESO_DDT_NON_CONSEGNATO');

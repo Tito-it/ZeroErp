@@ -19,7 +19,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 | ubicazione_id | bigint | YES |  |
 | sorgente_tipo_id | bigint | YES |  |
 | sorgente_riga | bigint | YES |  |

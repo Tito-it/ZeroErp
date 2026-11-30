@@ -14,7 +14,6 @@
 | qta_delta | numeric(18,6) | NO |  |
 | motivo | character varying(64) | YES |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

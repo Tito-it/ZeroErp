@@ -21,7 +21,6 @@
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | NO | now() |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | YES | true |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

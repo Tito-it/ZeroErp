@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.iva_natura`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -48,7 +48,8 @@ La tabella **`config.iva_natura`** contiene i codici natura IVA utilizzati per l
   l'inversione contabile: su `config.iva` andrebbe ripetuto su ogni codice che
   porta quella natura, col rischio che due codici della stessa natura dicano cose
   diverse.
-* **`storicizza`**: dal 2026-08-29 la tabella ha una gemella in `storico`.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C`
+  (continuo), con la sua gemella in `storico`.
 
 ---
 

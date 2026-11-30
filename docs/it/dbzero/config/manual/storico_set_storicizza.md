@@ -46,8 +46,8 @@ Il registro lo leggono tutti e tre i pezzi dello storico, e nessun altro segno c
 * il **trigger** stesso, fuori registro, esce senza scrivere: tace anche nel tempo
   fra l'uscita di una tabella dal registro e il giro che le smonta il trigger.
 
-Le madri portano ancora una colonna `storicizza`: non decide niente, e il trigger
-non la legge.
+Le madri non hanno una colonna che accenda o spenga lo storico: lo dice solo il
+registro.
 
 ---
 

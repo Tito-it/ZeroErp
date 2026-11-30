@@ -42,8 +42,7 @@ SELECT plan(3);
 -- ============================================================
 CREATE TABLE config.pgtap_sto_skip (
     id         bigint PRIMARY KEY,
-    nota       text,
-    storicizza boolean DEFAULT true
+    nota       text
 );
 CREATE TABLE storico.pgtap_sto_skip
     (LIKE storico.parameters INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING CONSTRAINTS);

@@ -17,7 +17,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | YES | true |
 | ammette_override | boolean | NO |  |
 | tipo_valore | text | NO |  |
 

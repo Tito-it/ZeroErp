@@ -22,7 +22,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | YES |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

@@ -180,17 +180,13 @@ WITH ins_cat AS (
     categoria_catastale, classe_catastale,
     rendita_catastale, consistenza,
     tipo_accatastamento, immobile_rurale,
-    destinazione_immobile, anno_protocollo, superficie,
-    storicizza
-  )
+    destinazione_immobile, anno_protocollo, superficie)
   VALUES (
     'TST', 'TST01', 'TST01', '0001',
     'A/2', '1',
     123.45, 1,
     'U', false,
-    'AB', 2025, 80,
-    true
-  )
+    'AB', 2025, 80)
   RETURNING id
 )
 SELECT * INTO TEMP TABLE tmp_catasto_1 FROM ins_cat;

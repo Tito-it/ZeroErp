@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Registro del debito di dbops.vw_marcatori_automazione_senza_esecutore: le tabelle con un marcatore di automazione (tx_id, storicizza, cleanup_at) che nessuno esegue, lasciate tali per una decisione. Una riga zittisce il presidio su quella tabella e quel marcatore soltanto. Dichiarare un debito non lo assolve: il registro deve calare, e una riga che non trova piu' il suo caso esce dal presidio come DEBITO_ESTINTO. Seminato dal CSV di 80_data (mirror: una riga tolta si cancella anche con un changeSet).
+> Registro del debito di dbops.vw_marcatori_automazione_senza_esecutore: le tabelle con un marcatore di automazione (tx_id, la riga del registro dello storico, cleanup_at) che nessuno esegue, lasciate tali per una decisione. Una riga zittisce il presidio su quella tabella e quel marcatore soltanto. Dichiarare un debito non lo assolve: il registro deve calare, e una riga che non trova piu' il suo caso esce dal presidio come DEBITO_ESTINTO. Seminato dal CSV di 80_data (mirror: una riga tolta si cancella anche con un changeSet).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

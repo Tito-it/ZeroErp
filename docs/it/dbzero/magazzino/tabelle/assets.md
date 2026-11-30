@@ -20,7 +20,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | YES | now() |
-| storicizza | boolean | NO | false |
 | stato_id | bigint | NO |  |
 | ownership_id | bigint | NO |  |
 | emittente_fiscale_id | bigint | NO |  |

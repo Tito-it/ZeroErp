@@ -80,8 +80,8 @@ WITH ancora AS (
      ORDER BY s.id
      LIMIT 1
 ), ins AS (
-    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id, storicizza)
-    SELECT a.comune_id, f.sg_id, a.codice_postale_id, false
+    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id)
+    SELECT a.comune_id, f.sg_id, a.codice_postale_id
       FROM ancora a CROSS JOIN tmp_fx f
     RETURNING id
 )

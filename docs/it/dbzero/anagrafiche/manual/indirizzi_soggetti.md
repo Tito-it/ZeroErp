@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi_soggetti`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,10 +72,9 @@ Le righe le scrive `anagrafiche.fn_crea_indirizzo_soggetto` (e, per più tipi in
 
 ### Lo storico è continuo
 
-A differenza degli indirizzi del ruolo, qui `storicizza` nasce `true` e la tabella è in
-`config.storico_set_storicizza`: il trigger dello storico non rimette il flag a `false`. Ogni modifica e ogni
-cancellazione lasciano la loro versione in `storico.indirizzi_soggetti`, salvo una scrittura che passi
-esplicitamente `storicizza = false`.
+La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo). Ogni modifica e
+ogni cancellazione lasciano la loro versione in `storico.indirizzi_soggetti`, e nessuna scrittura
+dell'applicazione lo spegne.
 
 ---
 

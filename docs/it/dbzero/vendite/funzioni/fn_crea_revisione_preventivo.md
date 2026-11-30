@@ -243,7 +243,7 @@ BEGIN
     totale_imponibile, totale_iva, totale_documento,
     valuta_id, competenza_mese, fatturazione_immediata,
     data, termine_pagamento_id,
-    storicizza, meta,
+    meta,
     user_insert, user_update
   )
   SELECT
@@ -253,7 +253,7 @@ BEGIN
     0, 0, 0,
     p.valuta_id, p.competenza_mese, p.fatturazione_immediata,
     (SELECT script.fn_data_operativa()), p.termine_pagamento_id,
-    p.storicizza, p.meta,
+    p.meta,
     COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
   FROM vendite.preventivi p
   WHERE p.id = p_preventivo_id

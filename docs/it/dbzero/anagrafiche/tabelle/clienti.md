@@ -21,7 +21,6 @@
 | user_update | text | NO | CURRENT_USER |
 | utility_id | integer | NO |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | YES | true |
 | pdp_id | bigint | YES |  |
 | data_attivazione | date | YES |  |
 | data_sospensione | date | YES |  |

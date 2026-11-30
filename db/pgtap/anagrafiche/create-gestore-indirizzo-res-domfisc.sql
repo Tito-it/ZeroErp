@@ -160,9 +160,7 @@ WITH nuovo AS (
         altro,
         via_norm,
         civico_norm,
-        attivo,
-        storicizza
-    )
+        attivo)
     SELECT
         s.id,
         c.civico,
@@ -171,8 +169,7 @@ WITH nuovo AS (
         --   valore qui e' solo un segnaposto per il NOT NULL.
         'VIA TEST RES/DOMFISC',
         c.civico::text,
-        TRUE,
-        FALSE
+        TRUE
     FROM tmp_stradario s,
          tmp_civico c
     RETURNING id
@@ -221,17 +218,14 @@ WITH nuovo_res AS (
         indirizzo_dettaglio_id,
         indirizzo_libero,
         stato_id,
-        comune_id,
-        storicizza
-    )
+        comune_id)
     SELECT
         r.soggetto_ruolo_id,
         t.id,
         idd.id,
         NULL,
         r.soggetto_stato_id,
-        r.soggetto_comune_id,
-        FALSE
+        r.soggetto_comune_id
     FROM tmp_ruolo r
     JOIN tmp_tipi_indirizzo t
       ON t.codice_interno = 'RES'
@@ -258,17 +252,14 @@ WITH nuovo_domfisc AS (
         indirizzo_dettaglio_id,
         indirizzo_libero,
         stato_id,
-        comune_id,
-        storicizza
-    )
+        comune_id)
     SELECT
         r.soggetto_ruolo_id,
         t.id,
         idd.id,
         NULL,
         r.soggetto_stato_id,
-        r.soggetto_comune_id,
-        FALSE
+        r.soggetto_comune_id
     FROM tmp_ruolo r
     JOIN tmp_tipi_indirizzo t
       ON t.codice_interno = 'DOMFISC'

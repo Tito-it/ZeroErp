@@ -18,7 +18,6 @@
 | approvato | boolean | YES | false |
 | meta | jsonb | YES | '{}'::jsonb |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | true |
 | user_insert | text | NO | CURRENT_USER |
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |

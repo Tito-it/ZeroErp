@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt_righe`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -32,7 +34,7 @@ La tabella è concepita per:
 1. **Evasione Ordine** → Le righe DDT derivano da ordini cliente o attività di fulfillment.
 2. **Spedizione** → Le quantità sono validate contro la disponibilità di magazzino e le policy articolo.
 3. **Fatturazione** → Le righe DDT diventano base per la generazione di righe fattura (`vendite.fatture_righe`).
-4. **Storicizzazione** → Ogni modifica genera snapshot storico se `storicizza = true`.
+4. **Storicizzazione** → Ogni modifica e cancellazione genera uno snapshot storico: la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione).
 
 ---
 

@@ -1,0 +1,313 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA COLONNA storicizza ESCE DA TUTTE LE MADRI
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2);
+#   decisioni D-S-2, D-S-4 (Tid 2026-11-27), R-1 e R-2 b (Tid 2026-11-29).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   La colonna era il flag con cui l'app poteva spegnere lo storico di una riga
+#   (UPDATE … SET storicizza = false) e, col suo DEFAULT, il marcatore della
+#   classe di una tabella. Dal blocco 2a (2026-11-30) la classe la dice solo il
+#   registro config.storico_set_storicizza, e il trigger non legge piu' la
+#   colonna: c'e' e tace. Qui esce, e D-S-2 vale senza eccezioni: una tabella
+#   e' storicizzata perche' e' nel registro, non per una sua colonna.
+#
+# -- CHI LA LEGGEVA (censimento sul catalogo di dbdev, 2026-11-30) ----------
+#   * pg_depend: 14 viste la proiettano, altre 8 dipendono da quelle; nessun
+#     CHECK, indice, default, trigger UPDATE OF, policy. Le 22 viste si
+#     ricreano senza in 20_code/20261129-08 … -11, con le due funzioni sul tipo
+#     riga di vw_indirizzi_resolved_soggetto;
+#   * prosrc: la copiano o la nominano fn_crea_revisione_preventivo (-01),
+#     fn_clone_catasto_from_parent_by_istanza (-02), fn_pannello_colonne_scrivibili
+#     (-03), fn_get_entita_ruolo_detail (-04), le fixture fn_pgtap_crea_ddt (-05)
+#     e fn_pgtap_scrivi_override (-06), il commento di
+#     trgfn_template_asset_protect_file (-07); il presidio dei marcatori la
+#     cercava come colonna (-12). Le altre funzioni che hanno la parola nel corpo
+#     nominano il registro o la storicizzazione, non la colonna;
+#   * pgTAP: le fixture che la scrivono, riscritte nello stesso giro;
+#   * seed: i CSV di 80_data e 70_dati_sistema che la portano, coi loro mirror,
+#     la perdono nello stesso giro. I changeSet di 80_data mai rieseguiti che
+#     la scrivono (INSERT di config.parameters, template standard, backfill)
+#     girano prima di questo, anche da zero;
+#   * BE/FE: tolta dai modelli, dai tipi e dalle SELECT (PR #310, §5.7.1).
+#
+# -- FORMA ------------------------------------------------------------------
+#   In 90_end (§11.14): changeSet di 80_data piu' vecchi la scrivono senza
+#   rieseguirsi mai, e da zero girano prima di qualunque 00_schema scritto oggi
+#   solo se il DROP sta dopo di loro. Un ciclo sulle tabelle che la hanno (119
+#   madri su dbdev il 2026-11-30, tutte ordinarie, nessuna partizionata ne'
+#   ereditata), con la verifica in fondo che non ne resti nessuna. Il DROP
+#   COLUMN porta via il COMMENT della colonna. Nessuna preCondition: il ciclo
+#   e' idempotente (rieseguito non trova niente).
+#   ⚠️ Il ritorno rimette la colonna con tipo, NOT NULL, default e COMMENT di
+#   ciascuna madre (letti dal vivo il 2026-11-30), in coda e coi valori del
+#   default: il valore per riga non si ricostruisce, e non decideva niente dal
+#   blocco 2a.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261129-14-drop-colonna-storicizza-dalle-madri-mctit.yaml
+
+  - changeSet:
+      id: 20261129-14-drop-colonna-storicizza-dalle-madri
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La colonna storicizza esce da tutte le madri (R-2 b): la classe dello storico la dice solo il
+        registro config.storico_set_storicizza. Brief: brief-db-storico-scrivibile-dall-app, giro 2,
+        blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $$
+              DECLARE
+                  v_tab   regclass;
+                  v_tolte integer := 0;
+              BEGIN
+                  -- Le madri: tabelle ordinarie fuori dagli schemi di sistema che hanno la
+                  -- colonna propria (attinhcount = 0: una figlia di ereditarieta' la perde
+                  -- con la madre). Lo schema storico non c'e': le shadow non la hanno.
+                  FOR v_tab IN
+                      SELECT c.oid::regclass
+                        FROM pg_catalog.pg_attribute a
+                        JOIN pg_catalog.pg_class c     ON c.oid = a.attrelid
+                        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE a.attname = 'storicizza'
+                         AND a.attnum > 0
+                         AND NOT a.attisdropped
+                         AND a.attinhcount = 0
+                         AND c.relkind IN ('r', 'p')
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'storico')
+                       ORDER BY c.oid::regclass::text
+                  LOOP
+                      EXECUTE format('ALTER TABLE %s DROP COLUMN storicizza', v_tab);
+                      v_tolte := v_tolte + 1;
+                  END LOOP;
+
+                  -- Tutto o niente: una colonna rimasta (una vista o una regola che la tiene
+                  -- avrebbe gia' fermato il DROP) e' un errore, non un avviso.
+                  IF EXISTS (SELECT 1
+                               FROM pg_catalog.pg_attribute a
+                               JOIN pg_catalog.pg_class c     ON c.oid = a.attrelid
+                               JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                              WHERE a.attname = 'storicizza' AND a.attnum > 0 AND NOT a.attisdropped
+                                AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+                                AND n.nspname NOT IN ('pg_catalog', 'information_schema')) THEN
+                      RAISE EXCEPTION 'storicizza resta su una tabella o una vista dopo il ritiro';
+                  END IF;
+                  RAISE NOTICE 'storicizza tolta da % madri', v_tolte;
+              END;
+              $$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Rimette la colonna su ciascuna delle 119 madri com'era il 2026-11-30 (tipo, NOT NULL,
+              -- default, COMMENT): in coda alle colonne, coi valori del default. Le viste che la
+              -- proiettavano le rimettono i ritorni del 20_code/20261129-08 … -11, che vengono dopo.
+              ALTER TABLE config.tipi_soggetto_dettaglio_tipi_indirizzo ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.tipi_soggetto_dettaglio_tipi_indirizzo.storicizza IS 'Flag per trig di storicizzazione (framework storico).';
+              ALTER TABLE config.note_stili ADD COLUMN storicizza boolean DEFAULT true;
+              ALTER TABLE anagrafiche.fornitori ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.fornitori.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE anagrafiche.istanze_dati_precontrattuali ADD COLUMN storicizza boolean DEFAULT true;
+              ALTER TABLE anagrafiche.indirizzi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.indirizzi.storicizza IS 'Se true, ogni modifica e cancellazione della riga lascia una versione in storico.indirizzi (script.trgfn_storico_generic). Nasce true e resta acceso: la tabella è in config.storico_set_storicizza, e il trigger non lo spegne dopo la modifica. Una scrittura che lo porta a false non lascia traccia, e la riga resta senza storico finché qualcuno non lo riaccende.';
+              ALTER TABLE pratiche.regole_generazione ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.indirizzi_soggetti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.indirizzi_soggetti.storicizza IS 'Se TRUE abilita snapshot storico su UPDATE/DELETE.';
+              ALTER TABLE anagrafiche.soggetti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.soggetti.storicizza IS 'Se true, il soggetto viene storicizzato in storico.soggetti';
+              ALTER TABLE anagrafiche.emittenti_fiscali ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE anagrafiche.indirizzi_dettaglio ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.indirizzi_dettaglio.storicizza IS 'Se true, ogni modifica e cancellazione del civico lascia una versione in storico.indirizzi_dettaglio (script.trgfn_storico_generic). Nasce true e resta acceso: la tabella è in config.storico_set_storicizza, e il trigger non lo spegne dopo la modifica. Una scrittura che lo porta a false non lascia traccia, e la riga resta senza storico finché qualcuno non lo riaccende.';
+              ALTER TABLE config.comuni ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.comuni.storicizza IS 'Se true esegue trigger per storicizzare su storico.comuni';
+              ALTER TABLE config.stradario ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.stradario.storicizza IS 'Se true, ogni modifica e cancellazione della via lascia una versione in storico.stradario (script.trgfn_storico_generic). Nasce true e resta acceso: la tabella è in config.storico_set_storicizza, e il trigger non lo spegne dopo la modifica. Una scrittura che lo porta a false non lascia traccia, e la riga resta senza storico finché qualcuno non lo riaccende.';
+              ALTER TABLE anagrafiche.soggetti_titoli_iva ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE catalogo.articoli_componenti ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN catalogo.articoli_componenti.storicizza IS 'Se true, abilita storicizzazione';
+              ALTER TABLE catalogo.articoli ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN catalogo.articoli.storicizza IS 'Se true, abilita storicizzazione.';
+              ALTER TABLE catalogo.articoli_uom_operativa ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN catalogo.articoli_uom_operativa.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE documenti.template_documenti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN documenti.template_documenti.storicizza IS 'Se true (DEFAULT), l''UPDATE e il DELETE della riga ne lasciano la versione di prima in storico.template_documenti (script.trgfn_storico_generic).';
+              ALTER TABLE documenti.template_documenti_versioni ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN documenti.template_documenti_versioni.storicizza IS 'Se true (DEFAULT), l''UPDATE e il DELETE della riga ne lasciano la versione di prima in storico.template_documenti_versioni (script.trgfn_storico_generic).';
+              ALTER TABLE pratiche.pratiche ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.pratiche_sorgenti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN pratiche.pratiche_sorgenti.storicizza IS 'Flag storicizzazione.';
+              ALTER TABLE anagrafiche.identita_digitali ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.identita_digitali.storicizza IS 'Flag per il trigger script.trgfn_storico_generic (storicizzazione snapshot).';
+              ALTER TABLE vendite.ddt ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.ddt.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.resi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.resi.storicizza IS 'Flag storicizzazione (auto-provisioning storico).';
+              ALTER TABLE anagrafiche.catasto_unita_immobiliari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.catasto_unita_immobiliari.storicizza IS 'Storicizza Default=True';
+              ALTER TABLE anagrafiche.soggetti_conti_bancari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.soggetti_conti_bancari.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE anagrafiche.soggetti_ruoli_conti_bancari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.soggetti_ruoli_conti_bancari.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE config.profili_accesso ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.profili_accesso.storicizza IS 'Flag per trigger storico (automation).';
+              ALTER TABLE config.profili_accesso_aree ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE config.profili_accesso_azioni ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.commesse_attivita ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.risorse_umane ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.storicizza IS 'Se TRUE, abilita snapshot su UPDATE/DELETE (gestito da trigger generico).';
+              ALTER TABLE config.profili_accesso_bindings ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.attivita_fatturabili ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE config.listini_tipologie ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.ordini ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.ordini.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.ordini_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.ordini_righe.storicizza IS 'Se TRUE abilita snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.resi_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.ddt_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.ddt_righe.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.ordini_righe_fulfillment ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.ordini_righe_fulfillment.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.resi_righe_riconsegne ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.billing_account ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.billing_account.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE vendite.commesse ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.commesse_sorgenti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.fatture ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.fatture.storicizza IS 'Abilita storicizzazione su update/delete (framework).';
+              ALTER TABLE vendite.fatture_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN vendite.fatture_righe.storicizza IS 'Se TRUE, snapshot su UPDATE/DELETE (per questa tabella è FALSE di default)';
+              ALTER TABLE vendite.resi_righe_accrediti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.bank_branches ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.bank_branches.storicizza IS 'Se TRUE, abilita snapshot su UPDATE/DELETE (gestito da trigger generico).';
+              ALTER TABLE vendite.fatturazione_lotti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.fatturazione_lotti.storicizza IS 'Abilita storicizzazione.';
+              ALTER TABLE vendite.articolo_regole_fatturazione ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN vendite.articolo_regole_fatturazione.storicizza IS 'Se true, abilita storicizzazione';
+              ALTER TABLE acquisti.ddt ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN acquisti.ddt.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE acquisti.ordini_righe_fulfillment ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN acquisti.ordini_righe_fulfillment.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE anagrafiche.clienti ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.clienti.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE anagrafiche.dati_societari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.dati_societari.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE anagrafiche.pdp ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.pdp.storicizza IS 'Se TRUE, registra storico su I/U/D (obbligatorio per PDP).';
+              ALTER TABLE anagrafiche.psp ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.psp.storicizza IS 'Abilita storico';
+              ALTER TABLE anagrafiche.resellers ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.resellers.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE anagrafiche.soggetti_titoli_iva_ambiti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.soggetti_titoli_iva_movimenti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE anagrafiche.vettori ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.vettori.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE config.user_emittenti_fiscali ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.user_emittenti_fiscali.storicizza IS 'Flag storicizzazione continua per audit trail permessi.';
+              ALTER TABLE anagrafiche.conti_bancari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN anagrafiche.conti_bancari.storicizza IS 'Se TRUE, snapshot su UPDATE/DELETE.';
+              ALTER TABLE vendite.preventivi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.preventivi.storicizza IS 'Indica se il preventivo è da  storicizzare.';
+              ALTER TABLE config.forme_giuridiche ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.forme_giuridiche.storicizza IS 'Flag per trigger di storicizzazione (framework storico).';
+              ALTER TABLE config.stati_pdp ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.stati_pdp.storicizza IS 'Se true abilita la storicizzazione tramite trigger generici.';
+              ALTER TABLE acquisti.ddt_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN acquisti.ddt_righe.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE config.iva ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN config.iva.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE config.identita_scope_bindings ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE config.iva_assoggettamenti ADD COLUMN storicizza boolean DEFAULT true;
+              ALTER TABLE config.iva_natura ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.iva_natura.storicizza IS 'Se true, ogni UPDATE o DELETE della riga lascia uno snapshot in storico.iva_natura. ⭐ Nasce il 2026-08-29 dal cantiere IVA: delle quattro tabelle della famiglia, due non avevano ne'' trigger ne'' tabella gemella e due avevano il flag spento su tutte le righe — la macchina c''era e il rubinetto era chiuso. ℹ️ Basta questa colonna: dbops.fn_run_automations_storico_provision crea storico.iva_natura e fn_run_automations_storico aggancia il trigger, entrambe girando nel contesto ci_apply — quindi dopo un migrate manuale arrivano col db-ci-apply o col job serale, non subito. ⚠️ Il DEFAULT true non e'' solo un valore: maintenance.proc_sync_storico_set_storicizza guarda proprio il default per registrare la tabella fra quelle a storicizzazione PERMANENTE, in cui il flag non viene azzerato dopo ogni UPDATE. ⛔ Lo storico NON sostituisce lo snapshot sul documento: serve a ricostruire com''era un catalogo, non a garantire che una fattura emessa si ristampi identica. Piano: brief-db-be-iva-risolutore-e-regime-cliente, Fase 3.';
+              ALTER TABLE config.iva_stati ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.iva_stati.storicizza IS 'Se true, ogni UPDATE o DELETE della riga lascia uno snapshot in storico.iva_stati. Possibile solo da quando la tabella ha una chiave a colonna sola. ⚠️ Tabella di storico e trigger li creano le automazioni, che girano solo nel contesto ci_apply: dopo un migrate manuale arrivano col db-ci-apply o col job serale. ⚠️ La storia non retroagisce: da qui in avanti ogni modifica lascia traccia, il passato no. ⛔ E non sostituisce lo snapshot sul documento: serve a ricostruire com''era un catalogo, non a garantire che una fattura si ristampi identica — quella e'' vendite.fatture_righe.aliquota_iva.';
+              ALTER TABLE config.listini_tipologie_utilities ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE config.parameter_overrides ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN config.parameter_overrides.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE config.parameters ADD COLUMN storicizza boolean DEFAULT true;
+              COMMENT ON COLUMN config.parameters.storicizza IS 'Storicizza se true, non storicizza se false';
+              ALTER TABLE config.scope_policy ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE config.tipi_ruoli_nature_ammesse ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.tipi_ruoli_nature_ammesse.storicizza IS 'Flag per trigger storicizzazione.';
+              ALTER TABLE config.user_emittente_attivo ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.user_emittente_attivo.storicizza IS 'Storicizzazione permanente: ogni switch finisce in storico.user_emittente_attivo.';
+              ALTER TABLE config.user_override_aree ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.user_override_aree.storicizza IS 'Flag storicizzazione continua per audit trail permessi.';
+              ALTER TABLE config.user_override_azioni ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.user_override_azioni.storicizza IS 'Flag storicizzazione continua per audit trail permessi.';
+              ALTER TABLE config.user_override_oggetti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.user_override_oggetti.storicizza IS 'Flag storicizzazione continua per audit trail permessi.';
+              ALTER TABLE config.utilities_tipi_ruolo ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.utilities_tipi_ruolo.storicizza IS 'Flag framework storico.';
+              ALTER TABLE acquisti.ordini ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN acquisti.ordini.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE acquisti.ordini_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN acquisti.ordini_righe.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE dbops.processi_accensione ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN dbops.processi_accensione.storicizza IS 'Flag del framework di storicizzazione: true, ogni gesto lascia una versione in storico.processi_accensione (tabella registrata in config.storico_set_storicizza, il flag non si azzera).';
+              ALTER TABLE magazzino.movimenti ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              ALTER TABLE vendite.ddt_righe_prelievi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.fatturazione_lotti_fatture ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.fatturazione_lotti_fatture.storicizza IS 'Abilita storicizzazione.';
+              ALTER TABLE magazzino.assets ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              ALTER TABLE magazzino.causali ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN magazzino.causali.storicizza IS 'Se true, abilita snapshotting storico';
+              ALTER TABLE magazzino.eventi_assets ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              ALTER TABLE magazzino.inventari ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE documenti.template_asset ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN documenti.template_asset.storicizza IS 'Se true (DEFAULT), l''UPDATE e il DELETE della riga ne lasciano la versione di prima in storico.template_asset (script.trgfn_storico_generic).';
+              ALTER TABLE magazzino.inventari_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.fatturazione_lotti_esiti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE magazzino.lotti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE magazzino.magazzini ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN magazzino.magazzini.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE magazzino.movimenti_attesi ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              ALTER TABLE magazzino.rettifiche ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE magazzino.rettifiche_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE magazzino.trasferimenti ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE magazzino.trasferimenti_righe ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pagamenti.sepa_mandati ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN pagamenti.sepa_mandati.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.fatture_scadenze ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.fatture_scadenze.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE pratiche.competenze_flussi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.flussi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.sospensioni ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN pratiche.sospensioni.storicizza IS 'Pattern standard tabelle operative.';
+              ALTER TABLE pratiche.note_flussi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.note_pratiche ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.template_flussi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE pratiche.tipi_prestazione ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE shop.ricevute ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN shop.ricevute.storicizza IS 'Flag per trigger storicizzazione (script.trgfn_storico_generic).';
+              ALTER TABLE config.tipi_ruolo_tipi_indirizzo ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN config.tipi_ruolo_tipi_indirizzo.storicizza IS 'Flag per trig di storicizzazione (framework storico)';
+              ALTER TABLE vendite.attivita_consumi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.attivita_consumi.storicizza IS 'Abilita storicizzazione.';
+              ALTER TABLE vendite.fatturazione_lotti_gruppi ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.fatture_atti ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN vendite.fatture_atti.storicizza IS 'SPENTO di default, come fatture_righe: questa tabella si RIFA'' a ogni rigenerazione del lotto e si congela con la fattura — storicizzarla riempirebbe la gemella di versioni identiche di un calcolo intermedio.';
+              ALTER TABLE vendite.fatture_indirizzi ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN vendite.fatture_indirizzi.storicizza IS 'SPENTO di default, come su vendite.fatture_righe e vendite.fatture_atti: questo snapshot si RIFA'' a ogni rigenerazione del lotto e si congela con la fattura, quindi la sua storia sarebbe una gemella piena di versioni identiche. ⭐ La colonna c''e'' lo stesso per tenere la porta aperta senza pagare il rumore: il giorno che servisse basta accendere il flag invece di rifare la struttura. ⚠️ Col flag spento non serve la riga in config.storico_set_storicizza. Decisione C, brief-db-richieste-aperte-dal-backend (Tid, 2026-08-31).';
+              ALTER TABLE vendite.fatture_riepiloghi_iva ADD COLUMN storicizza boolean NOT NULL DEFAULT false;
+              COMMENT ON COLUMN vendite.fatture_riepiloghi_iva.storicizza IS 'SPENTO di default: vedi il gemello su vendite.fatture_indirizzi. Questo specchietto e'' RICALCOLATO da vendite.fn_ricalcola_riepilogo_iva_fattura a ogni cambio delle righe, quindi la sua storia sarebbe il diario di un calcolo intermedio. Decisione C, brief-db-richieste-aperte-dal-backend.';
+              ALTER TABLE vendite.registri_fatturazione ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN vendite.registri_fatturazione.storicizza IS 'Snapshot su UPDATE/DELETE';
+              ALTER TABLE vendite.resi_righe_rinunce ADD COLUMN storicizza boolean NOT NULL DEFAULT true;
+              ALTER TABLE vendite.resi_righe_rientri ADD COLUMN storicizza boolean NOT NULL DEFAULT true;

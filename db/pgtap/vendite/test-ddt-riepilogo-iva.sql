@@ -169,14 +169,14 @@ INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT
   o.id, gs.riga_nr, r.articolo_id,
   'PGTAP DDT IVA stessa aliquota ' || gs.riga_nr::text,
   1, 1,
   0.333, 0, r.iva1_id,
-  true, false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
+  true, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
 FROM tmp_ddtiva_ddt o
 CROSS JOIN tmp_ddtiva_refs r
 CROSS JOIN generate_series(1, 3) AS gs(riga_nr);
@@ -219,12 +219,12 @@ INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT
   o.id, 90, r.articolo_id, 'PGTAP DDT IVA riga inattiva',
   1, 1, 9999, 0, r.iva1_id,
-  false, false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
+  false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
 FROM tmp_ddtiva_ddt o
 CROSS JOIN tmp_ddtiva_refs r;
 
@@ -249,12 +249,12 @@ INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT
   o.id, 91, r.articolo_id, 'PGTAP DDT IVA riga non valorizzata',
   1, 1, NULL, NULL, NULL,
-  true, false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
+  true, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
 FROM tmp_ddtiva_ddt o
 CROSS JOIN tmp_ddtiva_refs r;
 
@@ -278,12 +278,12 @@ INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT
   o.id, 92, r.articolo_id, 'PGTAP DDT IVA diversa con sconto',
   1, 1, 100, 10, r.iva2_id,
-  true, false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
+  true, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva')
 FROM tmp_ddtiva_ddt o
 CROSS JOIN tmp_ddtiva_refs r
 WHERE r.iva2_id IS NOT NULL;
@@ -353,13 +353,13 @@ INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita,
   prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT
   o.id, gs.riga_nr, r.articolo_id,
   'PGTAP DDT solo trasporto ' || gs.riga_nr::text,
   1, 1, NULL, NULL, NULL,
-  true, false, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva', 'case', 'novalore')
+  true, jsonb_build_object('test_scope', 'pgtap_ddt_riepilogo_iva', 'case', 'novalore')
 FROM tmp_ddtiva_novalore o
 CROSS JOIN tmp_ddtiva_refs r
 CROSS JOIN generate_series(1, 2) AS gs(riga_nr);

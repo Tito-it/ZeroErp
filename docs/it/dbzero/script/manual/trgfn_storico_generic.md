@@ -77,8 +77,8 @@ Ogni versione porta:
   [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza): lì una versione a
   ogni modifica e cancellazione, sempre. Fuori dal registro esce senza scrivere: è il caso di una
   madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
-* Nessuna colonna della riga lo spegne. Le madri portano ancora una colonna `storicizza`, ma il
-  trigger non la legge e non la riscrive.
+* Nessuna colonna della riga lo spegne: le madri non hanno una colonna che accenda o spenga lo
+  storico, e il trigger non riscrive la riga.
 * Un'operazione che deve riscrivere dati senza lasciare versioni la fa il proprietario, col trigger
   sospeso sulla tabella.
 

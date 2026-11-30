@@ -17,7 +17,6 @@
 | user_update | text | NO | CURRENT_USER |
 | assoggettamento_id_override | bigint | YES |  |
 | id | bigint | NO |  |
-| storicizza | boolean | NO | true |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

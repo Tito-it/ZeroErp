@@ -79,10 +79,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, competenza_mese, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          NULL, NULL, NULL, r.valuta_id, DATE '2080-06-10',
-         false, false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
+         false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
     FROM tmp_refs r
   RETURNING id)
 SELECT * FROM ins;
@@ -99,10 +99,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, competenza_mese, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-06-15', DATE '2080-06-20', DATE '2080-09-01', r.valuta_id, DATE '2080-06-10',
-         false, false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
+         false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
     FROM tmp_refs r
   RETURNING id)
 SELECT * FROM ins;
@@ -119,10 +119,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, competenza_mese, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-06-15', DATE '2080-06-20', NULL, r.valuta_id, DATE '2080-06-10',
-         false, false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
+         false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
     FROM tmp_refs r
   RETURNING id)
 SELECT * FROM ins;
@@ -141,10 +141,10 @@ BEGIN
   INSERT INTO vendite.preventivi (
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, competenza_mese, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT r.billing_account_id, r.istanza_utility_id, r.utility_id,
          NULL, DATE '2080-07-15', DATE '2080-09-01', r.valuta_id, DATE '2080-06-10',
-         false, false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
+         false, jsonb_build_object('test_scope','pgtap_competenza'), r.emittente_fiscale_id
     FROM tmp_refs r
   RETURNING id INTO v_prev;
 

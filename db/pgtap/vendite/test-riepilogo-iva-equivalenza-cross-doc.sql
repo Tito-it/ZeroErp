@@ -188,15 +188,13 @@ CREATE TEMP TABLE tmp_eqiva_ordine(id bigint);
 WITH ins AS (
   INSERT INTO vendite.ordini (
     serie, numero, anno, data,
-    soggetto_ruolo_id, billing_account_id, stato_doc_ordine_id, valuta_id, emittente_fiscale_id,
-    storicizza, meta
+    soggetto_ruolo_id, billing_account_id, stato_doc_ordine_id, valuta_id, emittente_fiscale_id, meta
   )
   SELECT
     'PGTAP', 'EQIVA-O-' || substr(md5(clock_timestamp()::text), 1, 8), 2080, DATE '2080-06-01',
     c.soggetto_ruolo_id,
     c.billing_account_id, r.stato_doc_ordine_id, r.valuta_id,
-    anagrafiche.fn_get_emittente_fiscale_pk(c.billing_account_id),
-    false, jsonb_build_object('test_scope', 'pgtap_eqiva')
+    anagrafiche.fn_get_emittente_fiscale_pk(c.billing_account_id), jsonb_build_object('test_scope', 'pgtap_eqiva')
   FROM tmp_eqiva_refs r, tmp_eqiva_cli c
   WHERE r.soggetto_ruolo_id IS NOT NULL
     AND r.emittente_fiscale_id IS NOT NULL
@@ -244,19 +242,19 @@ SELECT dbops.fn_pgtap_crea_ddt(c.billing_account_id, c.soggetto_ruolo_id, 'VENDI
 INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita, prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT o.id, gs.n, r.articolo_id, 'EQIVA A ' || gs.n::text,
-       1, 1, 33.335, 0, r.iva_a_id, true, false, jsonb_build_object('test_scope', 'pgtap_eqiva')
+       1, 1, 33.335, 0, r.iva_a_id, true, jsonb_build_object('test_scope', 'pgtap_eqiva')
 FROM tmp_eqiva_ddt o CROSS JOIN tmp_eqiva_refs r CROSS JOIN generate_series(1, 3) AS gs(n);
 
 INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
   qta_operativa, quantita, prezzo_unitario, sconto_percentuale, iva_id,
-  attivo, storicizza, meta
+  attivo, meta
 )
 SELECT o.id, 20, r.articolo_id, 'EQIVA B sconto',
-       1, 1, 200, 10, r.iva_b_id, true, false, jsonb_build_object('test_scope', 'pgtap_eqiva')
+       1, 1, 200, 10, r.iva_b_id, true, jsonb_build_object('test_scope', 'pgtap_eqiva')
 FROM tmp_eqiva_ddt o CROSS JOIN tmp_eqiva_refs r;
 
 -- ===== PREVENTIVO (snapshot popolato dal trigger su insert righe) =====

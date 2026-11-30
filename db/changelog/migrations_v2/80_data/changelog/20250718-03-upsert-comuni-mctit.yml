@@ -6,6 +6,9 @@
 # Rilasciato sotto GNU AGPLv3 o versione successiva.
 # Vedi LICENSE.md per il testo completo della licenza.
 # ------------------------------------------------------------
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - changeSet:
       id: 20250718-02-upsert-comuni
@@ -47,7 +50,6 @@ databaseChangeLog:
                   type: JSON
                   # se il CSV ha valore vuoto, usa {} come JSON valido
                   defaultValue: "{}" 
-              - column: { name: storicizza,      type: STRING }
               - column: { name: tx_id,    type: uuid  }
              
     

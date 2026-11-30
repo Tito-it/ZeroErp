@@ -310,9 +310,6 @@ SELECT is(
 -- ============================================================
 -- Cleanup
 -- ============================================================
-UPDATE vendite.registri_fatturazione
-SET storicizza = false
-WHERE id IN ((SELECT id FROM tmp_registro), (SELECT id FROM tmp_registro_b));
 
 DELETE FROM vendite.registri_fatturazione_progressivi
 WHERE registro_id IN ((SELECT id FROM tmp_registro), (SELECT id FROM tmp_registro_b));

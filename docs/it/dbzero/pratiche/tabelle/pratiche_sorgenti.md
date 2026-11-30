@@ -15,7 +15,6 @@
 | sorgente_riga | bigint | YES |  |
 | ruolo_link | character varying(30) | NO | 'ROOT'::character varying |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

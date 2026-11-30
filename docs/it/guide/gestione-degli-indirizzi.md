@@ -521,7 +521,7 @@ La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/
 
 Le quattro tabelle seguono la stessa regola, la **memoria continua**: sono nel registro [`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza) con la classe `C`, e il trigger scrive una versione a ogni modifica e a ogni cancellazione. La garanzia sta nel database, non in chi scrive: vale per il pannello, per le madri, per i verbi di copia, per la riattivazione di un civico dentro il «trova o crea», per la fusione di due vie e per la rinormalizzazione di una via.
 
-Nessuna scrittura dell'applicazione spegne lo storico, nemmeno in un carico massivo: le tabelle portano ancora una colonna `storicizza`, ma il trigger non la legge. Un'operazione che deve riscrivere senza lasciare versioni la fa il proprietario del database col trigger sospeso ([Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#nessuna-eccezione-per-riga-o-per-scrittura)).
+Nessuna scrittura dell'applicazione spegne lo storico, nemmeno in un carico massivo: le tabelle non hanno una colonna che lo faccia, e la classe la dice solo il registro. Un'operazione che deve riscrivere senza lasciare versioni la fa il proprietario del database col trigger sospeso ([Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#nessuna-eccezione-per-riga-o-per-scrittura)).
 
 ⚠️ La rinormalizzazione di una via riscrive tutti i suoi civici con un aggiornamento neutro: ognuno lascia una versione, anche quando il testo normalizzato non cambia.
 

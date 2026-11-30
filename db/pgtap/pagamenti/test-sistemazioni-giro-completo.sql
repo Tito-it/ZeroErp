@@ -175,14 +175,14 @@ SELECT throws_ok(
 --    in un colpo solo trovera' lo stesso rifiuto.
 CREATE TEMP TABLE tmp_legame_sis AS
 WITH conto AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
-  SELECT dbops.fn_pgtap_iban(r.bank_branch, 'SISTEMAZIONI'), r.bank_branch, true, false,
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
+  SELECT dbops.fn_pgtap_iban(r.bank_branch, 'SISTEMAZIONI'), r.bank_branch, true,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_ref r RETURNING id
 ), legame AS (
   INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-  SELECT r.emittente_sr, conto.id, 'INCASSO', false, false,
+      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+  SELECT r.emittente_sr, conto.id, 'INCASSO', false,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM conto CROSS JOIN tmp_ref r RETURNING id
 )

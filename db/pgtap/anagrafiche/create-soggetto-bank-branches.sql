@@ -89,7 +89,6 @@ WITH nuovo_soggetto AS (
         -- per una PG coincide con la partita IVA.
         codice_fiscale,
         tipo_soggetto_dettaglio_id,
-        storicizza,
         attivo
     )
     SELECT
@@ -103,7 +102,6 @@ WITH nuovo_soggetto AS (
         k.piva_test,
         k.piva_test,
         3,                 -- tipo_soggetto_dettaglio_id (PG IT, adatta se diverso)
-        TRUE,
         TRUE
     FROM tmp_costanti_banca_zero k
     RETURNING id, codice

@@ -39,6 +39,9 @@
 #   ha data di fine, e nessuna si spegne.
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20261127-33-upsert-config-utilities-tipi-ruolo-mctit.yaml
 
@@ -78,7 +81,6 @@ databaseChangeLog:
                   name: meta
                   type: JSON
                   defaultValue: "{}"
-              - column: { name: storicizza, type: BOOLEAN }
               - column: { name: data_insert, type: STRING }
               - column: { name: user_insert, type: STRING }
               - column: { name: data_update, type: STRING }

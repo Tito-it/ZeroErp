@@ -100,7 +100,7 @@ Ogni riga indica uno schema e un pattern di tabelle. Il sentinel `'*all'` signif
 * Se la riga la scrive solo la migrazione, dai CSV di `80_data` (i cataloghi dei processi, dei presidi, dei tipi di lavoro, delle regole del framework, i registri del debito), la tabella **non** porta `tx_id`, `data_update` e `user_update`: direbbero sempre «il migratore, durante la migrazione», e chi ha cambiato la riga e quando lo dicono già lo storico delle migrazioni e git. `data_insert` e `user_insert` restano: li riempie il default alla nascita.
 * Conta chi **aggiorna** la riga, non chi la inserisce: un popolamento a runtime che aggiunge e toglie righe ma non ne aggiorna mai una (come la scoperta della politica degli indici delle FK) non dà niente da dire a `data_update` e `user_update`.
 
-Il presidio [`dbops.vw_marcatori_automazione_senza_esecutore`](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore) controlla la metà che si vede dal catalogo: una tabella con `tx_id`, `storicizza` o `cleanup_at` fuori dall'ambito e senza il trigger a mano è un allarme. `data_update` e `user_update` non sono fra i marcatori che guarda: che le tabelle di `dbops` scritte dalla sola migrazione non li portino lo controlla il suo test.
+Il presidio [`dbops.vw_marcatori_automazione_senza_esecutore`](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore) controlla la metà che si vede dal catalogo: una tabella con `tx_id` o `cleanup_at`, o una tabella del registro dello storico ([`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza)), fuori dall'ambito e senza il trigger a mano è un allarme. `data_update` e `user_update` non sono fra i marcatori che guarda: che le tabelle di `dbops` scritte dalla sola migrazione non li portino lo controlla il suo test.
 
 Il runner usa due funzioni per risolvere l'ambito:
 
@@ -698,7 +698,7 @@ Aggiungi righe al CSV `80_data/sql/dbops/automation_scope.csv`: una riga per sch
 
 La tabella `automation_overrides_cols` (CSV `80_data/sql/dbops/automation_overrides_cols.csv`) permette di definire nomi colonna diversi dallo standard per singola tabella: si dichiara `(schema, tabella, chiave di override, nome reale della colonna)`.
 
-Override disponibili: `ATTIVO_COL`, `STORICO_FK`, `STORICIZZA_COL`, `CODICE_COL`, `CODICE_INTERNO_COL` (un vocabolario chiuso: un ruolo diverso non entra). Le colonne di audit (`data_update`, `user_update`) non si sostituiscono: hanno nome fisso per contratto, e il trigger di audit le scrive per nome. Due esempi — una colonna di stato con un altro nome, e una FK storico diversa dal default — sono in coda, in [Area tecnica — esempi](#area-tecnica-esempi).
+Override disponibili: `ATTIVO_COL`, `STORICO_FK`, `CODICE_COL`, `CODICE_INTERNO_COL` (un vocabolario chiuso: un ruolo diverso non entra). Lo storico non ha un ruolo di colonna: che una tabella si storicizzi lo dice il registro, non una sua colonna. Le colonne di audit (`data_update`, `user_update`) non si sostituiscono: hanno nome fisso per contratto, e il trigger di audit le scrive per nome. Due esempi — una colonna di stato con un altro nome, e una FK storico diversa dal default — sono in coda, in [Area tecnica — esempi](#area-tecnica-esempi).
 
 ### 5.4 Naming e limiti
 

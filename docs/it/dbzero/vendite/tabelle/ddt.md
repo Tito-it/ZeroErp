@@ -31,7 +31,6 @@
 | data_ora_consegna_prev | timestamp with time zone | YES |  |
 | tracking_code | character varying(64) | YES |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

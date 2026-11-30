@@ -225,7 +225,7 @@ SELECT is((SELECT s.user_insert FROM storico.catasto_unita_immobiliari s
 --   creare ovunque abbia TEMP: e' la strada piu' corta per far scrivere al
 --   trigger, come proprietario, in una shadow omonima.
 -- ============================================================
-CREATE TEMP TABLE catasto_unita_immobiliari (id bigint, storicizza boolean DEFAULT true) ON COMMIT DROP;
+CREATE TEMP TABLE catasto_unita_immobiliari (id bigint) ON COMMIT DROP;
 SELECT throws_ok(
     $$ CREATE TRIGGER zz_pgtap_monta BEFORE UPDATE ON pg_temp.catasto_unita_immobiliari
          FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('catasto_unita_immobiliari_id') $$,

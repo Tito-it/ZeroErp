@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.attivita_consumi`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > ⚠️ **Work in progress**
 >
 Questa tabella e` in evoluzione: i dettagli varieranno per utility (gas, energia, acqua).
@@ -29,7 +31,8 @@ collegata alla fattura in emissione.
 * **Periodo**: `competenza_mese`, `periodo_dal`, `periodo_al`.
 * **Consumi**: `consumo_totale`, `uom_id`.
 * **Esito calcolo**: `stato_calcolo` (OK | WARNING | ERRORE).
-* **Governance**: `meta`, `storicizza`, `tx_id`, audit.
+* **Governance**: `meta`, `tx_id`, audit.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

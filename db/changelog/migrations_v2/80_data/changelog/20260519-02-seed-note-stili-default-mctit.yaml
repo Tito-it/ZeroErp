@@ -22,6 +22,9 @@
 #   Liquibase ignora, brief §1).
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20260519-02-seed-note-stili-default-mctit.yaml
 
@@ -70,4 +73,3 @@ databaseChangeLog:
                   type: STRING
                   defaultValue: "NOW()"
               - column: { name: user_update,   type: STRING }
-              - column: { name: storicizza,    type: BOOLEAN }

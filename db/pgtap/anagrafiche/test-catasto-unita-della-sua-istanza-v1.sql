@@ -65,8 +65,8 @@ LANGUAGE sql AS $f$
         sezione_catastale, foglio_catastale, particella, subalterno,
         categoria_catastale, classe_catastale, rendita_catastale, consistenza,
         tipo_accatastamento, immobile_rurale, destinazione_immobile,
-        anno_protocollo, superficie, storicizza)
-    VALUES ('T7B', p_foglio, 'T7B01', '0001', 'A/2', '1', 100, 1, 'U', false, 'AB', 2025, 80, true)
+        anno_protocollo, superficie)
+    VALUES ('T7B', p_foglio, 'T7B01', '0001', 'A/2', '1', 100, 1, 'U', false, 'AB', 2025, 80)
     RETURNING id
 $f$;
 

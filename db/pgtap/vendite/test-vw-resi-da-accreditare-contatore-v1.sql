@@ -88,9 +88,9 @@ DECLARE r RECORD; v_id bigint;
 BEGIN
   SELECT * INTO r FROM tmp_refs;
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
+    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
   VALUES (p_ddt, 900, r.articolo_id, 'Riga aggiunta a mano', p_qta, p_qta, 25, r.iva_id,
-          true, false, jsonb_build_object('test_scope','pgtap_accrediti'))
+          true, jsonb_build_object('test_scope','pgtap_accrediti'))
   RETURNING id INTO v_id;
   RETURN v_id;
 END $$ LANGUAGE plpgsql;

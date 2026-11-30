@@ -36,7 +36,7 @@ SELECT plan(13);
 -- 1) Stradario di riferimento
 -- =========================================================
 CREATE TEMP TABLE tmp_stradario_a AS
-SELECT id, stradario_generale_id, comune_id, codice_postale_id, storicizza
+SELECT id, stradario_generale_id, comune_id, codice_postale_id
 FROM config.stradario
 ORDER BY id
 LIMIT 1;
@@ -86,12 +86,10 @@ SELECT ok(
 );
 
 -- =========================================================
--- 4) Abilito storicizza (se necessario)
+-- 4) Lo storico della via: config.stradario e' nel registro dello storico
+--    (classe C), non c'e' un flag da accendere (rev 2026-11-30, blocco 2b di
+--    brief-db-storico-scrivibile-dall-app: la colonna storicizza e' uscita)
 -- =========================================================
-UPDATE config.stradario
-SET storicizza = TRUE
-WHERE id = (SELECT id FROM tmp_stradario_a);
-
 SELECT ok(
     to_regclass('storico.stradario') IS NOT NULL,
     'Tabella storico.stradario presente'
@@ -135,12 +133,11 @@ WITH cp AS (
     LIMIT 1
 ),
 ins AS (
-    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id, storicizza)
+    INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id)
     SELECT
         (SELECT comune_id FROM tmp_stradario_a),
         (SELECT stradario_generale_id FROM tmp_stradario_a),
-        cp.id,
-        false
+        cp.id
     FROM cp
     RETURNING id
 )
@@ -299,8 +296,7 @@ SELECT is(
 -- Cleanup: ripristino e rimuovo la via di test
 -- =========================================================
 UPDATE config.stradario
-SET stradario_generale_id = (SELECT stradario_generale_id FROM tmp_stradario_a),
-    storicizza = (SELECT storicizza FROM tmp_stradario_a)
+SET stradario_generale_id = (SELECT stradario_generale_id FROM tmp_stradario_a)
 WHERE id = (SELECT id FROM tmp_stradario_a);
 
 DELETE FROM config.stradario_generale

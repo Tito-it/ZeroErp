@@ -53,11 +53,11 @@ BEGIN
     INSERT INTO vendite.ddt (data, stato_doc_ddt_id, destinatario_soggetto_ruolo_id,
                              billing_account_id, utility_id, valuta_id, emittente_fiscale_id,
                              causale_trasporto_id, magazzino_id, magazzino_arrivo_id,
-                             storicizza, meta)
+                             meta)
     VALUES (COALESCE(p_data, (SELECT script.fn_data_operativa())), v_draft, p_destinatario_sr_id,
             p_billing_account_id, v_utility, v_valuta, v_ef,
             v_causale, p_magazzino_id, p_magazzino_arrivo_id,
-            false, jsonb_build_object('test_scope', 'pgtap_crea_ddt'))
+            jsonb_build_object('test_scope', 'pgtap_crea_ddt'))
     RETURNING id INTO v_id;
 
     -- Gli indirizzi che l'emissione pretende per l'ambito DDT.

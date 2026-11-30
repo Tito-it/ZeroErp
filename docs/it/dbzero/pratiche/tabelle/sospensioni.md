@@ -15,7 +15,6 @@
 | data_fine | timestamp with time zone | YES |  |
 | data_riattivazione_prevista | date | YES |  |
 | motivo | text | NO |  |
-| storicizza | boolean | NO | false |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

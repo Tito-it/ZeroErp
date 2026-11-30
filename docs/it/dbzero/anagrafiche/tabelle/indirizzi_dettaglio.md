@@ -28,7 +28,6 @@
 | indirizzo_normalizzato | text | YES |  |
 | tx_id | uuid | YES |  |
 | attivo | boolean | NO | true |
-| storicizza | boolean | NO | true |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

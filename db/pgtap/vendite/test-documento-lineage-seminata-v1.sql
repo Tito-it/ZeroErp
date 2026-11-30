@@ -146,11 +146,11 @@ BEGIN
   RETURNING id INTO v_or;
 
   -- H: la riga della bolla evade la riga d'ordine.
-  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, storicizza)
-  VALUES ((SELECT ddt_id FROM g_ddt), 1, v_art, 'Riga pgTAP lineage seminata', 1, false)
+  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa)
+  VALUES ((SELECT ddt_id FROM g_ddt), 1, v_art, 'Riga pgTAP lineage seminata', 1)
   RETURNING id INTO v_dr;
-  INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa, storicizza)
-  VALUES (v_or, v_dr, 1, false);
+  INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa)
+  VALUES (v_or, v_dr, 1);
 
   -- B, E, U: una riga di commessa NON_EMESSA per ciascuna sorgente.
   FOR k IN

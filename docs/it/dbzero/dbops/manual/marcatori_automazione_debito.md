@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.marcatori_automazione_debito`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,8 +20,8 @@
 
 ### 🎯 Scopo Principale
 
-L'elenco delle tabelle che hanno una colonna che **promette un'automazione** (`tx_id`, `storicizza`,
-`cleanup_at`) senza che nessuno la esegua, ognuna con scritto accanto **perché**. È il registro del
+L'elenco delle tabelle che **promettono un'automazione** (la colonna `tx_id`, la riga del registro
+dello storico, la colonna `cleanup_at`) senza che nessuno la esegua, ognuna con scritto accanto **perché**. È il registro del
 presidio `dbops.vw_marcatori_automazione_senza_esecutore`: una riga lo fa tacere su quella tabella e
 per quel marcatore soltanto.
 
@@ -43,7 +43,8 @@ Un debito si chiude in tre modi, e la scelta è per tabella:
 * la tabella **entra nell'ambito** delle automazioni, con una riga in `dbops.automation_scope`;
 * il trigger si **monta a mano**, come su `dbops.processi` e `dbops.coda_lavori` (non vale per
   `cleanup_at`: il purge è solo del runner);
-* la colonna **si toglie**, come su `dbops.audit_sources`.
+* la promessa **si toglie**: la colonna, come su `dbops.audit_sources`, o la riga del registro dello
+  storico.
 
 ---
 
@@ -52,7 +53,7 @@ Un debito si chiude in tre modi, e la scelta è per tabella:
 | `marcatore` | Che cosa resta senza esecutore |
 | --- | --- |
 | `TX_ID` | la colonna `tx_id`, senza il trigger di `dbops.trgfn_tx_id_managed` |
-| `STORICIZZA` | la colonna `storicizza`, senza il trigger dello storico |
+| `STORICIZZA` | la riga della tabella in `config.storico_set_storicizza`, senza il trigger dello storico |
 | `CLEANUP_AT` | la colonna `cleanup_at`, su una tabella che il purge non vede |
 
 Il vocabolario è chiuso da un vincolo, ed è da quel vincolo che il test legge i marcatori ammessi: un

@@ -19,7 +19,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | NO | now() |
-| storicizza | boolean | NO | false |
 | validita | daterange | NO |  |
 
 ## 🔒 Vincoli

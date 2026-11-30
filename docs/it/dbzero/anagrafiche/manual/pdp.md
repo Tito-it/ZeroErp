@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.pdp`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -79,7 +79,8 @@ la copia di quello della sua istanza.
 
 ### Storico
 
-Ogni modifica e cancellazione lascia la versione di prima in `storico.pdp`, quando `storicizza` è acceso.
+Ogni modifica e cancellazione lascia la versione di prima in `storico.pdp`: la tabella è nel registro
+`config.storico_set_storicizza`, classe `C` (continuo).
 `meta` è un oggetto JSONB libero, sempre presente.
 
 ---

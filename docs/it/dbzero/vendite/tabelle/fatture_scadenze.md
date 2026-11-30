@@ -14,7 +14,6 @@
 | data_scadenza | date | NO |  |
 | importo | numeric(18,6) | NO |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | NO | now() |

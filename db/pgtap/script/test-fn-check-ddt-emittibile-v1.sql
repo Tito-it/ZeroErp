@@ -101,15 +101,15 @@ DECLARE r RECORD; v_ddt bigint;
 BEGIN
   SELECT * INTO r FROM tmp_chk_refs;
   INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, stato_doc_ddt_id, data,
-    billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id, storicizza, meta)
+    billing_account_id, valuta_id, causale_trasporto_id, emittente_fiscale_id, meta)
   VALUES (r.soggetto_ruolo_id, r.stato_draft_id, DATE '2026-07-19',
           r.billing_account_id, r.valuta_id, p_causale,
-          r.emittente_fiscale_id, false, jsonb_build_object('test_scope','pgtap_chk_emittibile'))
+          r.emittente_fiscale_id, jsonb_build_object('test_scope','pgtap_chk_emittibile'))
   RETURNING id INTO v_ddt;
   IF p_con_riga THEN
     INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-      qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
-    VALUES (v_ddt, 1, r.articolo_id, 'Riga senza prezzo', 5, 5, NULL, r.iva_id, true, false,
+      qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
+    VALUES (v_ddt, 1, r.articolo_id, 'Riga senza prezzo', 5, 5, NULL, r.iva_id, true,
             jsonb_build_object('test_scope','pgtap_chk_emittibile'));
   END IF;
   IF p_con_indirizzo THEN

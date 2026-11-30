@@ -16,7 +16,6 @@
 | codice_cig | character varying(15) | YES |  |
 | codice_cup | character varying(15) | YES |  |
 | codice_commessa | character varying(100) | YES |  |
-| storicizza | boolean | NO | false |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

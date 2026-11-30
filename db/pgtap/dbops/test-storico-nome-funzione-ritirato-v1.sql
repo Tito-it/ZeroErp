@@ -68,8 +68,7 @@ SELECT is(
 -- ============================================================
 CREATE TABLE config.pgtap_sto_byfn (
     id         bigint PRIMARY KEY,
-    nota       text,
-    storicizza boolean DEFAULT true
+    nota       text
 );
 CREATE TABLE storico.pgtap_sto_byfn
     (LIKE storico.parameters INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING CONSTRAINTS);

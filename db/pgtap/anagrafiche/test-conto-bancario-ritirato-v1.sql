@@ -79,8 +79,8 @@ SELECT v.ruolo, dbops.fn_pgtap_iban(r.fil, v.etichetta) AS iban
   CROSS JOIN (VALUES ('chiuso', 'RITIRO CHIUSO'), ('altro', 'RITIRO ALTRO'), ('prog', 'RITIRO PROG'),
                      ('inc', 'RITIRO INC'), ('inc_ok', 'RITIRO INC OK')) AS v(ruolo, etichetta);
 
-INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, storicizza)
-SELECT i.iban, r.fil, false FROM _iban i, _r r;
+INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id)
+SELECT i.iban, r.fil FROM _iban i, _r r;
 
 -- Il conto si ritrova per l'IBAN salvato (normalizzato dal trigger a01).
 CREATE TEMP TABLE _c AS
@@ -97,8 +97,8 @@ SELECT max(c.id) FILTER (WHERE i.ruolo = 'chiuso') AS chiuso,
 CREATE TEMP TABLE _l AS
 WITH ins AS (
     INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-        (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-    SELECT v.sr, v.conto, v.uso, v.pred, false, false
+        (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+    SELECT v.sr, v.conto, v.uso, v.pred, false
       FROM (SELECT r.sr_a AS sr, c.chiuso AS conto, 'PAGAMENTO'::varchar AS uso, true  AS pred FROM _r r, _c c
             UNION ALL
             SELECT r.sr_a,        c.altro,           'PAGAMENTO',                  false        FROM _r r, _c c
@@ -115,8 +115,8 @@ SELECT (SELECT i.id FROM ins i, _c c WHERE i.conto_bancario_id = c.chiuso) AS pa
 
 -- Il mandato e i due canali che esistono prima del ritiro.
 INSERT INTO pagamenti.sepa_mandati
-    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato, storicizza)
-SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-1', 'CORE', 'IN_VALIDAZIONE', false
+    (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato)
+SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-1', 'CORE', 'IN_VALIDAZIONE'
   FROM _l l, _r r;
 
 INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
@@ -194,22 +194,22 @@ UPDATE anagrafiche.conti_bancari c
 -- ============================================================
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_conti_bancari
-          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sogg_a, c.chiuso, 'RIMBORSO', false, false, false FROM _r r, _c c$$,
+          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sogg_a, c.chiuso, 'RIMBORSO', false, false FROM _r r, _c c$$,
     '%ritirata%',
     '5) un legame del soggetto nuovo su un conto ritirato oggi -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA');
 
 SELECT throws_like(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sr_a, c.chiuso, 'RIMBORSO', false, false, false FROM _r r, _c c$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sr_a, c.chiuso, 'RIMBORSO', false, false FROM _r r, _c c$$,
     '%ritirata%',
     '6) un legame del ruolo nuovo su un conto ritirato oggi -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA');
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sr_a, c.prog, 'RIMBORSO', false, false, false FROM _r r, _c c$$,
+          (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sr_a, c.prog, 'RIMBORSO', false, false FROM _r r, _c c$$,
     '7) un ritiro programmato (data futura) lascia nascere il legame');
 
 SELECT lives_ok(
@@ -224,8 +224,8 @@ SELECT lives_ok(
 -- ============================================================
 SELECT throws_like(
     $$INSERT INTO pagamenti.sepa_mandati
-          (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato, storicizza)
-      SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-2', 'CORE', 'IN_VALIDAZIONE', false
+          (soggetto_ruolo_conto_id, billing_account_id, umr, schema, stato)
+      SELECT l.pag_chiuso, r.ba_a, 'PGTAP-RITIRO-UMR-2', 'CORE', 'IN_VALIDAZIONE'
         FROM _l l, _r r$$,
     '%ritirata%',
     '9) un mandato nuovo su un legame esistente del conto ritirato -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA');
@@ -284,8 +284,8 @@ UPDATE anagrafiche.conti_bancari c SET obsoleto_dal = NULL FROM _c x WHERE c.id 
 
 SELECT lives_ok(
     $$INSERT INTO anagrafiche.soggetti_conti_bancari
-          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato, storicizza)
-      SELECT r.sogg_a, c.chiuso, 'RIMBORSO', false, false, false FROM _r r, _c c$$,
+          (soggetto_id, conto_bancario_id, uso, predefinito, bloccato)
+      SELECT r.sogg_a, c.chiuso, 'RIMBORSO', false, false FROM _r r, _c c$$,
     '17) tolta la data, il conto torna in uso: il legame nuovo nasce');
 
 SELECT * FROM finish();

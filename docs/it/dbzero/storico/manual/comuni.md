@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.comuni`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:      
@@ -10,7 +12,9 @@ Approfondimento funzioni:
 >
 [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)    
 > [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic)    
-La tabella **`storico.comuni`** mantiene la cronologia completa dei record di **`config.comuni`**, archiviando snapshot JSON dei dati ad ogni operazione di modifica o cancellazione (quando il flag `storicizza` è impostato a `TRUE`).
+La tabella **`storico.comuni`** mantiene la cronologia completa dei record di **`config.comuni`**, archiviando snapshot JSON dei dati.
+
+⚠️ `config.comuni` non è nel registro dello storico `config.storico_set_storicizza` (classe «nessuno»): non ha il trigger, e una modifica o una cancellazione non lascia versioni. `storico.comuni` resta con le versioni già scritte.
 
 ---
 ### 🎯 Scopo Principale
@@ -23,7 +27,7 @@ La tabella **`storico.comuni`** mantiene la cronologia completa dei record di **
 ### Descrizione del Meccanismo di Storico
 
 1. **Trigger di storicizzazione**
-   La trigger function `config.trgfn_comuni_upd_dlt_storico_comuni()` si attiva **BEFORE UPDATE OR DELETE** su `config.comuni` quando `storicizza = TRUE`.
+   Oggi su `config.comuni` non è montato: lo storico lo scrive `script.trgfn_storico_generic`, che l'automazione monta solo sulle tabelle del registro. Il meccanismo qui sotto descrive come sono state scritte le versioni presenti.
 
 2. **Ricostruzione INSERT iniziale**
    Anche se non esiste un record di `storico.comuni` per un dato `comuni_id`, al primo **UPDATE** o **DELETE** viene creato automaticamente uno **snapshot iniziale** (tipo_operazione_id = 1) con i dati originali.

@@ -1,0 +1,538 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VISTE DI DETTAGLIO DEGLI ARTICOLI SENZA storicizza
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+#   vw_articoli_dettaglio, vw_articoli_componenti_dettaglio,
+#   vw_articoli_uom_operativa_dettaglio. Nessuna vista ne dipende, nessuna
+#   funzione ne usa il tipo riga. Il COMMENT delle colonne si ripete (la colonna
+#   storicizza non ne aveva).
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29); la classe dello storico sta solo nel registro
+#   config.storico_set_storicizza (blocco 2a). Una vista che la proietta
+#   impedisce il DROP COLUMN; e CREATE OR REPLACE VIEW non toglie una colonna:
+#   si fa DROP e CREATE, con le viste che dipendono da queste, anche quelle che
+#   la colonna non la leggono (una vista con dipendenti non cade).
+#
+# Da dove viene il corpo: pg_get_viewdef su dbdev, 2026-11-30 (dopo il blocco
+#   2a; nessun changeSet sulle viste dopo la rigenerazione della doc), con la
+#   sola riga della colonna tolta. Le opzioni (security_invoker), il COMMENT della
+#   vista e delle colonne e i GRANT dell'applicazione si ripetono come sono sul
+#   vivo (reloptions, pg_description, relacl): il DROP li perde. Nessun trigger
+#   sulle viste. Il BE legge queste viste per colonna o con v.*: il campo
+#   storicizza l'ha gia' tolto dai tipi e dalle SELECT (PR #310).
+# La rollback rifa' DROP e CREATE coi corpi di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261129-10-update-viste-articoli-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-10-update-viste-articoli-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le tre viste di dettaglio degli articoli si ricreano senza storicizza, che esce dalle madri. Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW catalogo.vw_articoli_uom_operativa_dettaglio;
+
+              DROP VIEW catalogo.vw_articoli_componenti_dettaglio;
+
+              DROP VIEW catalogo.vw_articoli_dettaglio;
+
+              CREATE VIEW catalogo.vw_articoli_dettaglio AS
+               SELECT a.id,
+                  a.codice,
+                  a.descrizione,
+                  a.descrizione_breve,
+                  a.uom_id,
+                  a.tipo_voce_id,
+                  a.gruppo_voce_id,
+                  a.spesa_id,
+                  a.iva_id,
+                  a.conto_contabile_vendita_id,
+                  a.conto_contabile_acquisto_id,
+                  a.is_composito,
+                  a.is_solo_componente,
+                  a.requires_serial,
+                  a.listino_tipologia_id,
+                  a.meta,
+                  a.user_insert,
+                  a.user_update,
+                  a.data_insert,
+                  a.data_update,
+                  a.tx_id,
+                  a.attivo,
+                  a.note_target_tipo,
+                  a.note_id,
+                  u.id AS uom_ref_id,
+                  u.codice AS uom_codice,
+                  u.descrizione AS uom_descrizione,
+                  t.id AS tipologia_ref_id,
+                  t.codice AS tipologia_codice,
+                  t.descrizione AS tipologia_descrizione,
+                  g.id AS gruppo_ref_id,
+                  g.codice AS gruppo_codice,
+                  g.descrizione AS gruppo_descrizione,
+                  s.id AS spesa_ref_id,
+                  s.codice AS spesa_codice,
+                  s.descrizione AS spesa_descrizione,
+                  i.id AS iva_ref_id,
+                  i.codice AS iva_codice,
+                  i.descrizione AS iva_descrizione,
+                  i.aliquota_iva AS iva_aliquota_iva,
+                  lt.codice AS tipologia_listino_codice,
+                  lt.descrizione AS tipologia_listino_descrizione,
+                  (a.is_composito AND (NOT a.is_solo_componente)) AS puo_gestire_bom,
+                      CASE
+                          WHEN (a.is_composito AND (NOT a.is_solo_componente)) THEN NULL::text
+                          WHEN a.is_solo_componente THEN 'ARTICOLO_SOLO_COMPONENTE'::text
+                          ELSE 'ARTICOLO_NON_COMPOSITO'::text
+                      END AS motivo_non_gestibile_bom,
+                  (a.is_composito AND (EXISTS ( SELECT 1
+                         FROM catalogo.fn_distinta_alla_data(a.id, oggi.data_operativa) d(id, componente_id, coeff_qta, obbligatorio, esposizione_in_fattura)))) AS has_componenti_alla_data,
+                  a.natura_vendita_id,
+                  nv.codice_interno AS natura_vendita_codice_interno,
+                  nv.descrizione AS natura_vendita_descrizione,
+                  nv.destinazione_tipo AS natura_vendita_destinazione_tipo,
+                  a.modo_approvvigionamento_id,
+                  ma.codice_interno AS modo_approvvigionamento_codice_interno,
+                  ma.descrizione AS modo_approvvigionamento_descrizione,
+                  a.gestito_a_magazzino,
+                  a.lead_time_giorni,
+                  a.requires_lotto,
+                  (a.causale_onere_id IS NOT NULL) AS e_onere,
+                  a.causale_onere_id,
+                  a.obsoleto_dal,
+                  script.fn_e_obsoleto(a.obsoleto_dal) AS e_obsoleto,
+                  co.codice_interno AS causale_onere_codice_interno,
+                  co.descrizione AS causale_onere_descrizione
+                 FROM ((((((((((catalogo.articoli a
+                   CROSS JOIN ( SELECT script.fn_data_operativa() AS data_operativa
+                       OFFSET 0) oggi)
+                   LEFT JOIN catalogo.unita_misura u ON ((u.id = a.uom_id)))
+                   LEFT JOIN vendite.articoli_tipologie t ON ((t.id = a.tipo_voce_id)))
+                   LEFT JOIN vendite.articoli_gruppi g ON ((g.id = a.gruppo_voce_id)))
+                   LEFT JOIN vendite.articoli_spesa s ON ((s.id = a.spesa_id)))
+                   LEFT JOIN config.iva i ON ((i.id = a.iva_id)))
+                   LEFT JOIN config.listini_tipologie lt ON ((lt.id = a.listino_tipologia_id)))
+                   LEFT JOIN config.nature_vendita nv ON ((nv.id = a.natura_vendita_id)))
+                   LEFT JOIN config.modi_approvvigionamento ma ON ((ma.id = a.modo_approvvigionamento_id)))
+                   LEFT JOIN config.causali_onere co ON ((co.id = a.causale_onere_id)));
+              COMMENT ON VIEW catalogo.vw_articoli_dettaglio
+              IS 'Vista della lista degli articoli (ui.lista_definizione catalogo.articoli) e del drawer articolo: catalogo.articoli con le decodifiche (unita'' di misura, tipologia, gruppo, spesa, IVA, tipologia di listino, natura di vendita, modo di approvvigionamento, causale dell''onere), le capability della distinta (puo_gestire_bom, motivo_non_gestibile_bom, has_componenti_alla_data), l''onere (e_onere) e il ritiro (e_obsoleto). Natura di vendita, modo di approvvigionamento e causale dell''onere escono con codice_interno, per la logica, e descrizione, a video. Quali colonne non si cambiano lo dice dbops.vw_non_editable_fields: i lock di colonna e quelli condizionali (requires_lotto e causale_onere_id, per esempio, non cambiano su un articolo usato). Nessuna security_invoker, e non deve prenderla per imitazione: catalogo.articoli e config.causali_onere non hanno RLS e la vista non attraversa tabelle protette (presidio: db/pgtap/rls/test-rls-viste-security-invoker.sql).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_ref_id IS 'L''unita'' di misura base (catalogo.unita_misura.id): lo stesso valore di uom_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_codice IS 'Il codice dell''unita'' di misura base (catalogo.unita_misura.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_descrizione IS 'La descrizione dell''unita'' di misura base (catalogo.unita_misura.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_ref_id IS 'La tipologia dell''articolo (vendite.articoli_tipologie.id): lo stesso valore di tipo_voce_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_codice IS 'Il codice della tipologia dell''articolo (vendite.articoli_tipologie.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_descrizione IS 'La descrizione della tipologia dell''articolo (vendite.articoli_tipologie.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_ref_id IS 'Il gruppo dell''articolo (vendite.articoli_gruppi.id): lo stesso valore di gruppo_voce_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_codice IS 'Il codice del gruppo dell''articolo (vendite.articoli_gruppi.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_descrizione IS 'La descrizione del gruppo dell''articolo (vendite.articoli_gruppi.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_ref_id IS 'La voce di spesa dell''articolo (vendite.articoli_spesa.id): lo stesso valore di spesa_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_codice IS 'Il codice della voce di spesa (vendite.articoli_spesa.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_descrizione IS 'La descrizione della voce di spesa (vendite.articoli_spesa.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_ref_id IS 'L''IVA dell''articolo (config.iva.id): lo stesso valore di iva_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_codice IS 'Il codice dell''IVA (config.iva.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_descrizione IS 'La descrizione dell''IVA (config.iva.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_aliquota_iva IS 'L''aliquota dell''IVA (config.iva.aliquota_iva).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_listino_codice IS 'Il codice della tipologia di listino dell''articolo (config.listini_tipologie.codice, da listino_tipologia_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_listino_descrizione IS 'La descrizione della tipologia di listino dell''articolo (config.listini_tipologie.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.puo_gestire_bom IS 'L''articolo ha una distinta da gestire: e'' composito e non e'' solo componente.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.motivo_non_gestibile_bom IS 'Perche'' la distinta non si gestisce: ARTICOLO_SOLO_COMPONENTE o ARTICOLO_NON_COMPOSITO; NULL quando puo_gestire_bom.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.has_componenti_alla_data IS 'Il composito ha almeno un legame alla data operativa (catalogo.fn_distinta_alla_data a script.fn_data_operativa).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_codice_interno IS 'Il codice_interno della natura di vendita (config.nature_vendita), per la logica.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_descrizione IS 'La descrizione della natura di vendita (config.nature_vendita), a video.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_destinazione_tipo IS 'Dove va la riga dopo l''accettazione del preventivo, per questa natura (config.nature_vendita.destinazione_tipo).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.modo_approvvigionamento_codice_interno IS 'Il codice_interno del modo di approvvigionamento (config.modi_approvvigionamento), per la logica.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.modo_approvvigionamento_descrizione IS 'La descrizione del modo di approvvigionamento (config.modi_approvvigionamento), a video.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.e_onere IS 'La definizione di articolo-onere: causale_onere_id IS NOT NULL (un articolo-onere non e'' merce, non e'' a magazzino, composito, a lotti o a matricola: catalogo.trgfn_articoli_guard_onere_natura). La leggono il picker delle righe (date di consegna nascoste sulla riga nuova: E_RIGA_ONERE_DATA_CONSEGNA) e il form articolo. Sulla RIGA di documento il discrimine e'' e_onere della vista di riga, sulla natura congelata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_id IS 'La causale dell''onere (config.causali_onere); NULL sulla merce. Il discrimine resta e_onere: questa colonna porta il valore per chi etichetta o raggruppa.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.obsoleto_dal IS 'La data del ritiro dell''articolo (catalogo.articoli.obsoleto_dal): NULL = si sceglie; passata = ritirato; futura = ritiro programmato. Il drawer la mostra e la modifica; cancellarla riattiva.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.e_obsoleto IS 'Ritirato alla data operativa: script.fn_e_obsoleto(obsoleto_dal), lo stesso BB del guard di riga (E_ARTICOLO_OBSOLETO) e del picker (catalogo.fn_articoli_ammessi). La leggono la lista e il drawer: il FE non confronta date. Ritirato non vuol dire non attivo: l''articolo resta valido sulle righe che lo usano gia''.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_codice_interno IS 'Il codice_interno della causale dell''onere (config.causali_onere.codice_interno), per la logica; NULL sulla merce. Il discrimine resta e_onere.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_descrizione IS 'La descrizione della causale dell''onere (config.causali_onere.descrizione), a video nella lista, nel drawer articolo e nel picker della porta oneri; NULL sulla merce.';
+              GRANT SELECT ON catalogo.vw_articoli_dettaglio TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_componenti_dettaglio AS
+               SELECT ac.id,
+                  ac.prodotto_id,
+                  ac.componente_id,
+                  ac.coeff_qta,
+                  ac.obbligatorio,
+                  ac.valido_dal,
+                  ac.valido_al,
+                  ac.meta,
+                  ac.user_insert,
+                  ac.user_update,
+                  ac.data_insert,
+                  ac.data_update,
+                  ac.tx_id,
+                  ac.attivo,
+                  ac.note_target_tipo,
+                  ac.note_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  (ac.valido_al IS NULL) AS puo_chiudersi,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN GREATEST(ac.valido_dal, ( SELECT (script.fn_data_operativa() - 1)))
+                          ELSE NULL::date
+                      END AS data_min_chiusura,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN GREATEST(ac.valido_dal, ( SELECT script.fn_data_operativa() AS fn_data_operativa))
+                          ELSE NULL::date
+                      END AS data_default_chiusura,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN NULL::text
+                          ELSE 'RIGA_GIA_CHIUSA'::text
+                      END AS motivo_non_chiudibile,
+                  ac.esposizione_in_fattura,
+                  ec.codice AS esposizione_in_fattura_codice,
+                  ec.etichetta_key AS esposizione_in_fattura_etichetta_key
+                 FROM (((catalogo.articoli_componenti ac
+                   LEFT JOIN catalogo.articoli ap ON ((ap.id = ac.prodotto_id)))
+                   LEFT JOIN catalogo.articoli acmp ON ((acmp.id = ac.componente_id)))
+                   LEFT JOIN config.esposizioni_componente ec ON (((ec.codice_interno)::text = (ac.esposizione_in_fattura)::text)));
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_dettaglio
+              IS 'Righe della distinta base (catalogo.articoli_componenti) con codice e descrizione di prodotto e componente, il modo di esposizione in fattura (esposizione_in_fattura, con codice ed etichetta_key da config.esposizioni_componente: la logica confronta esposizione_in_fattura, il codice e'' solo a video) e la capability di riga per «Chiudi riga»: puo_chiudersi (il legame non ha ancora una fine), data_min_chiusura (la prima fine ammessa: la piu'' tarda fra valido_dal e ieri, perche'' la fine non cambia i giorni gia'' passati, come vuole catalogo.trgfn_articoli_componenti_block_modifica_struttura), data_default_chiusura (la piu'' tarda fra valido_dal e oggi), motivo_non_chiudibile (RIGA_GIA_CHIUSA). Sorgente unica delle righe della lista configurabile catalogo.articolo_componenti e del repository. Tutte le righe, anche le non attive e le chiuse: filtro e ordine li mette chi legge.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.prodotto_codice IS 'Il codice del kit (l''articolo prodotto_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.prodotto_descrizione IS 'La descrizione del kit (l''articolo prodotto_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.componente_codice IS 'Il codice del componente (l''articolo componente_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.componente_descrizione IS 'La descrizione del componente (l''articolo componente_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.puo_chiudersi IS 'Il legame si puo'' chiudere: non ha ancora una fine (valido_al NULL).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_min_chiusura IS 'La fine piu'' presto ammessa per un legame aperto: il piu'' tardi fra valido_dal e il giorno prima della data operativa, perche'' un legame si chiude da oggi in poi. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_default_chiusura IS 'La fine proposta per un legame aperto: il piu'' tardi fra valido_dal e la data operativa. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.motivo_non_chiudibile IS 'RIGA_GIA_CHIUSA su un legame che ha gia'' una fine; NULL quando puo_chiudersi.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.esposizione_in_fattura_codice IS 'Il codice dell''esposizione in fattura (config.esposizioni_componente.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.esposizione_in_fattura_etichetta_key IS 'La chiave di traduzione dell''etichetta dell''esposizione in fattura (config.esposizioni_componente.etichetta_key).';
+              GRANT SELECT ON catalogo.vw_articoli_componenti_dettaglio TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_uom_operativa_dettaglio AS
+               SELECT auo.id,
+                  auo.articolo_id,
+                  auo.uom_id,
+                  auo.is_base,
+                  auo.factor_to_base,
+                  auo.is_sell_uom,
+                  auo.is_purchase_uom,
+                  auo.is_logistic_uom,
+                  auo.qty_step,
+                  auo.max_decimals,
+                  auo.forbid_fraction,
+                  auo.gtin,
+                  auo.valido_dal,
+                  auo.valido_al,
+                  auo.validita,
+                  auo.attivo,
+                  auo.meta,
+                  auo.user_insert,
+                  auo.user_update,
+                  auo.data_insert,
+                  auo.data_update,
+                  auo.tx_id,
+                  u.codice AS uom_codice,
+                  u.descrizione AS uom_descrizione,
+                  a.codice AS articolo_codice,
+                  a.descrizione AS articolo_descrizione,
+                  ((NOT auo.is_base) AND cap.puo_eliminarsi) AS puo_eliminarsi,
+                      CASE
+                          WHEN auo.is_base THEN 'UOM_BASE_NON_ELIMINABILE'::text
+                          ELSE cap.motivo_non_eliminabile
+                      END AS motivo_non_eliminabile,
+                  ((NOT auo.is_base) AND cap.puo_cambiare_attivo) AS puo_cambiare_attivo,
+                  ((NOT auo.is_base) AND cap.puo_chiudersi) AS puo_chiudersi,
+                      CASE
+                          WHEN (NOT auo.is_base) THEN cap.data_min_chiusura
+                          ELSE NULL::date
+                      END AS data_min_chiusura,
+                      CASE
+                          WHEN (NOT auo.is_base) THEN cap.data_default_chiusura
+                          ELSE NULL::date
+                      END AS data_default_chiusura,
+                      CASE
+                          WHEN auo.is_base THEN 'UOM_BASE'::text
+                          ELSE cap.motivo_non_chiudibile
+                      END AS motivo_non_chiudibile
+                 FROM (((catalogo.articoli_uom_operativa auo
+                   LEFT JOIN catalogo.unita_misura u ON ((u.id = auo.uom_id)))
+                   LEFT JOIN catalogo.articoli a ON ((a.id = auo.articolo_id)))
+                   CROSS JOIN LATERAL catalogo.fn_uom_conversione_capability(auo.valido_dal, auo.valido_al) cap(puo_eliminarsi, puo_cambiare_attivo, puo_chiudersi, data_min_chiusura, data_default_chiusura, motivo_non_eliminabile, motivo_non_chiudibile));
+              COMMENT ON VIEW catalogo.vw_articoli_uom_operativa_dettaglio
+              IS 'Le unita'' operative di un articolo per la lista e il drawer: le righe di catalogo.articoli_uom_operativa con codice e descrizione dell''unita'' e dell''articolo, e la capability di riga, che dice che cosa il database lascia fare oggi. La da'' catalogo.fn_uom_conversione_capability, lo stesso giudizio di catalogo.trgfn_uom_guard_storia: puo_eliminarsi e puo_cambiare_attivo (spegnere o riaccendere) solo su una mappatura senza giorni passati (motivo_non_eliminabile UOM_STORIA_IN_VIGORE); puo_chiudersi se la fine e'' vuota o non ancora passata (motivo_non_chiudibile UOM_STORIA_CHIUSA), con data_min_chiusura (la piu'' tarda fra inizio e ieri) e data_default_chiusura (la piu'' tarda fra inizio e oggi). Sulla riga dell''unita'' base niente di tutto questo: non si cancella (UOM_BASE_NON_ELIMINABILE, catalogo.trgfn_articoli_uom_operativa_guard_base), e attivo e fine non si offrono (UOM_BASE), perche'' la base vale 1 a ogni data. Le colonne che non si cambiano mai (unita'', articolo, fattore, inizio) il form le legge da dbops.vw_non_editable_fields. Nessuna security_invoker: le tabelle lette non hanno RLS.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.uom_codice IS 'Il codice dell''unita'' della mappatura (catalogo.unita_misura.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.uom_descrizione IS 'La descrizione dell''unita'' della mappatura (catalogo.unita_misura.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.articolo_codice IS 'Il codice dell''articolo della mappatura.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.articolo_descrizione IS 'La descrizione dell''articolo della mappatura.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_eliminarsi IS 'La riga si cancella: non e'' la base e non ha giorni passati (catalogo.fn_uom_conversione_capability).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.motivo_non_eliminabile IS 'Perche'' non si cancella: UOM_BASE_NON_ELIMINABILE (la riga base) o UOM_STORIA_IN_VIGORE (ha giorni passati: si chiude). Vuoto se si cancella.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_cambiare_attivo IS 'La riga si spegne o si riaccende: non e'' la base e non ha giorni passati. Una mappatura in vigore si chiude, non si spegne.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_chiudersi IS 'La fine si mette o si sposta: non e'' la base e la fine e'' vuota o non ancora passata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.data_min_chiusura IS 'La prima fine ammessa: la piu'' tarda fra l''inizio e ieri. Vuota se la riga non si chiude.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.data_default_chiusura IS 'La fine proposta: la piu'' tarda fra l''inizio e oggi. Vuota se la riga non si chiude.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.motivo_non_chiudibile IS 'Perche'' la fine non si mette ne'' si sposta: UOM_BASE (la riga base) o UOM_STORIA_CHIUSA (la fine e'' gia'' passata). Vuoto se si chiude.';
+              GRANT SELECT ON catalogo.vw_articoli_uom_operativa_dettaglio TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW catalogo.vw_articoli_uom_operativa_dettaglio;
+
+              DROP VIEW catalogo.vw_articoli_componenti_dettaglio;
+
+              DROP VIEW catalogo.vw_articoli_dettaglio;
+
+              CREATE VIEW catalogo.vw_articoli_dettaglio AS
+               SELECT a.id,
+                  a.codice,
+                  a.descrizione,
+                  a.descrizione_breve,
+                  a.uom_id,
+                  a.tipo_voce_id,
+                  a.gruppo_voce_id,
+                  a.spesa_id,
+                  a.iva_id,
+                  a.conto_contabile_vendita_id,
+                  a.conto_contabile_acquisto_id,
+                  a.is_composito,
+                  a.is_solo_componente,
+                  a.requires_serial,
+                  a.listino_tipologia_id,
+                  a.meta,
+                  a.user_insert,
+                  a.user_update,
+                  a.data_insert,
+                  a.data_update,
+                  a.tx_id,
+                  a.storicizza,
+                  a.attivo,
+                  a.note_target_tipo,
+                  a.note_id,
+                  u.id AS uom_ref_id,
+                  u.codice AS uom_codice,
+                  u.descrizione AS uom_descrizione,
+                  t.id AS tipologia_ref_id,
+                  t.codice AS tipologia_codice,
+                  t.descrizione AS tipologia_descrizione,
+                  g.id AS gruppo_ref_id,
+                  g.codice AS gruppo_codice,
+                  g.descrizione AS gruppo_descrizione,
+                  s.id AS spesa_ref_id,
+                  s.codice AS spesa_codice,
+                  s.descrizione AS spesa_descrizione,
+                  i.id AS iva_ref_id,
+                  i.codice AS iva_codice,
+                  i.descrizione AS iva_descrizione,
+                  i.aliquota_iva AS iva_aliquota_iva,
+                  lt.codice AS tipologia_listino_codice,
+                  lt.descrizione AS tipologia_listino_descrizione,
+                  (a.is_composito AND (NOT a.is_solo_componente)) AS puo_gestire_bom,
+                      CASE
+                          WHEN (a.is_composito AND (NOT a.is_solo_componente)) THEN NULL::text
+                          WHEN a.is_solo_componente THEN 'ARTICOLO_SOLO_COMPONENTE'::text
+                          ELSE 'ARTICOLO_NON_COMPOSITO'::text
+                      END AS motivo_non_gestibile_bom,
+                  (a.is_composito AND (EXISTS ( SELECT 1
+                         FROM catalogo.fn_distinta_alla_data(a.id, oggi.data_operativa) d(id, componente_id, coeff_qta, obbligatorio, esposizione_in_fattura)))) AS has_componenti_alla_data,
+                  a.natura_vendita_id,
+                  nv.codice_interno AS natura_vendita_codice_interno,
+                  nv.descrizione AS natura_vendita_descrizione,
+                  nv.destinazione_tipo AS natura_vendita_destinazione_tipo,
+                  a.modo_approvvigionamento_id,
+                  ma.codice_interno AS modo_approvvigionamento_codice_interno,
+                  ma.descrizione AS modo_approvvigionamento_descrizione,
+                  a.gestito_a_magazzino,
+                  a.lead_time_giorni,
+                  a.requires_lotto,
+                  (a.causale_onere_id IS NOT NULL) AS e_onere,
+                  a.causale_onere_id,
+                  a.obsoleto_dal,
+                  script.fn_e_obsoleto(a.obsoleto_dal) AS e_obsoleto,
+                  co.codice_interno AS causale_onere_codice_interno,
+                  co.descrizione AS causale_onere_descrizione
+                 FROM ((((((((((catalogo.articoli a
+                   CROSS JOIN ( SELECT script.fn_data_operativa() AS data_operativa
+                       OFFSET 0) oggi)
+                   LEFT JOIN catalogo.unita_misura u ON ((u.id = a.uom_id)))
+                   LEFT JOIN vendite.articoli_tipologie t ON ((t.id = a.tipo_voce_id)))
+                   LEFT JOIN vendite.articoli_gruppi g ON ((g.id = a.gruppo_voce_id)))
+                   LEFT JOIN vendite.articoli_spesa s ON ((s.id = a.spesa_id)))
+                   LEFT JOIN config.iva i ON ((i.id = a.iva_id)))
+                   LEFT JOIN config.listini_tipologie lt ON ((lt.id = a.listino_tipologia_id)))
+                   LEFT JOIN config.nature_vendita nv ON ((nv.id = a.natura_vendita_id)))
+                   LEFT JOIN config.modi_approvvigionamento ma ON ((ma.id = a.modo_approvvigionamento_id)))
+                   LEFT JOIN config.causali_onere co ON ((co.id = a.causale_onere_id)));
+              COMMENT ON VIEW catalogo.vw_articoli_dettaglio
+              IS 'Vista della lista degli articoli (ui.lista_definizione catalogo.articoli) e del drawer articolo: catalogo.articoli con le decodifiche (unita'' di misura, tipologia, gruppo, spesa, IVA, tipologia di listino, natura di vendita, modo di approvvigionamento, causale dell''onere), le capability della distinta (puo_gestire_bom, motivo_non_gestibile_bom, has_componenti_alla_data), l''onere (e_onere) e il ritiro (e_obsoleto). Natura di vendita, modo di approvvigionamento e causale dell''onere escono con codice_interno, per la logica, e descrizione, a video. Quali colonne non si cambiano lo dice dbops.vw_non_editable_fields: i lock di colonna e quelli condizionali (requires_lotto e causale_onere_id, per esempio, non cambiano su un articolo usato). Nessuna security_invoker, e non deve prenderla per imitazione: catalogo.articoli e config.causali_onere non hanno RLS e la vista non attraversa tabelle protette (presidio: db/pgtap/rls/test-rls-viste-security-invoker.sql).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_ref_id IS 'L''unita'' di misura base (catalogo.unita_misura.id): lo stesso valore di uom_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_codice IS 'Il codice dell''unita'' di misura base (catalogo.unita_misura.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.uom_descrizione IS 'La descrizione dell''unita'' di misura base (catalogo.unita_misura.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_ref_id IS 'La tipologia dell''articolo (vendite.articoli_tipologie.id): lo stesso valore di tipo_voce_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_codice IS 'Il codice della tipologia dell''articolo (vendite.articoli_tipologie.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_descrizione IS 'La descrizione della tipologia dell''articolo (vendite.articoli_tipologie.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_ref_id IS 'Il gruppo dell''articolo (vendite.articoli_gruppi.id): lo stesso valore di gruppo_voce_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_codice IS 'Il codice del gruppo dell''articolo (vendite.articoli_gruppi.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.gruppo_descrizione IS 'La descrizione del gruppo dell''articolo (vendite.articoli_gruppi.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_ref_id IS 'La voce di spesa dell''articolo (vendite.articoli_spesa.id): lo stesso valore di spesa_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_codice IS 'Il codice della voce di spesa (vendite.articoli_spesa.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.spesa_descrizione IS 'La descrizione della voce di spesa (vendite.articoli_spesa.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_ref_id IS 'L''IVA dell''articolo (config.iva.id): lo stesso valore di iva_id.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_codice IS 'Il codice dell''IVA (config.iva.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_descrizione IS 'La descrizione dell''IVA (config.iva.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.iva_aliquota_iva IS 'L''aliquota dell''IVA (config.iva.aliquota_iva).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_listino_codice IS 'Il codice della tipologia di listino dell''articolo (config.listini_tipologie.codice, da listino_tipologia_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.tipologia_listino_descrizione IS 'La descrizione della tipologia di listino dell''articolo (config.listini_tipologie.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.puo_gestire_bom IS 'L''articolo ha una distinta da gestire: e'' composito e non e'' solo componente.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.motivo_non_gestibile_bom IS 'Perche'' la distinta non si gestisce: ARTICOLO_SOLO_COMPONENTE o ARTICOLO_NON_COMPOSITO; NULL quando puo_gestire_bom.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.has_componenti_alla_data IS 'Il composito ha almeno un legame alla data operativa (catalogo.fn_distinta_alla_data a script.fn_data_operativa).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_codice_interno IS 'Il codice_interno della natura di vendita (config.nature_vendita), per la logica.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_descrizione IS 'La descrizione della natura di vendita (config.nature_vendita), a video.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.natura_vendita_destinazione_tipo IS 'Dove va la riga dopo l''accettazione del preventivo, per questa natura (config.nature_vendita.destinazione_tipo).';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.modo_approvvigionamento_codice_interno IS 'Il codice_interno del modo di approvvigionamento (config.modi_approvvigionamento), per la logica.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.modo_approvvigionamento_descrizione IS 'La descrizione del modo di approvvigionamento (config.modi_approvvigionamento), a video.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.e_onere IS 'La definizione di articolo-onere: causale_onere_id IS NOT NULL (un articolo-onere non e'' merce, non e'' a magazzino, composito, a lotti o a matricola: catalogo.trgfn_articoli_guard_onere_natura). La leggono il picker delle righe (date di consegna nascoste sulla riga nuova: E_RIGA_ONERE_DATA_CONSEGNA) e il form articolo. Sulla RIGA di documento il discrimine e'' e_onere della vista di riga, sulla natura congelata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_id IS 'La causale dell''onere (config.causali_onere); NULL sulla merce. Il discrimine resta e_onere: questa colonna porta il valore per chi etichetta o raggruppa.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.obsoleto_dal IS 'La data del ritiro dell''articolo (catalogo.articoli.obsoleto_dal): NULL = si sceglie; passata = ritirato; futura = ritiro programmato. Il drawer la mostra e la modifica; cancellarla riattiva.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.e_obsoleto IS 'Ritirato alla data operativa: script.fn_e_obsoleto(obsoleto_dal), lo stesso BB del guard di riga (E_ARTICOLO_OBSOLETO) e del picker (catalogo.fn_articoli_ammessi). La leggono la lista e il drawer: il FE non confronta date. Ritirato non vuol dire non attivo: l''articolo resta valido sulle righe che lo usano gia''.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_codice_interno IS 'Il codice_interno della causale dell''onere (config.causali_onere.codice_interno), per la logica; NULL sulla merce. Il discrimine resta e_onere.';
+              COMMENT ON COLUMN catalogo.vw_articoli_dettaglio.causale_onere_descrizione IS 'La descrizione della causale dell''onere (config.causali_onere.descrizione), a video nella lista, nel drawer articolo e nel picker della porta oneri; NULL sulla merce.';
+              GRANT SELECT ON catalogo.vw_articoli_dettaglio TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_componenti_dettaglio AS
+               SELECT ac.id,
+                  ac.prodotto_id,
+                  ac.componente_id,
+                  ac.coeff_qta,
+                  ac.obbligatorio,
+                  ac.valido_dal,
+                  ac.valido_al,
+                  ac.meta,
+                  ac.user_insert,
+                  ac.user_update,
+                  ac.data_insert,
+                  ac.data_update,
+                  ac.tx_id,
+                  ac.storicizza,
+                  ac.attivo,
+                  ac.note_target_tipo,
+                  ac.note_id,
+                  ap.codice AS prodotto_codice,
+                  ap.descrizione AS prodotto_descrizione,
+                  acmp.codice AS componente_codice,
+                  acmp.descrizione AS componente_descrizione,
+                  (ac.valido_al IS NULL) AS puo_chiudersi,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN GREATEST(ac.valido_dal, ( SELECT (script.fn_data_operativa() - 1)))
+                          ELSE NULL::date
+                      END AS data_min_chiusura,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN GREATEST(ac.valido_dal, ( SELECT script.fn_data_operativa() AS fn_data_operativa))
+                          ELSE NULL::date
+                      END AS data_default_chiusura,
+                      CASE
+                          WHEN (ac.valido_al IS NULL) THEN NULL::text
+                          ELSE 'RIGA_GIA_CHIUSA'::text
+                      END AS motivo_non_chiudibile,
+                  ac.esposizione_in_fattura,
+                  ec.codice AS esposizione_in_fattura_codice,
+                  ec.etichetta_key AS esposizione_in_fattura_etichetta_key
+                 FROM (((catalogo.articoli_componenti ac
+                   LEFT JOIN catalogo.articoli ap ON ((ap.id = ac.prodotto_id)))
+                   LEFT JOIN catalogo.articoli acmp ON ((acmp.id = ac.componente_id)))
+                   LEFT JOIN config.esposizioni_componente ec ON (((ec.codice_interno)::text = (ac.esposizione_in_fattura)::text)));
+              COMMENT ON VIEW catalogo.vw_articoli_componenti_dettaglio
+              IS 'Righe della distinta base (catalogo.articoli_componenti) con codice e descrizione di prodotto e componente, il modo di esposizione in fattura (esposizione_in_fattura, con codice ed etichetta_key da config.esposizioni_componente: la logica confronta esposizione_in_fattura, il codice e'' solo a video) e la capability di riga per «Chiudi riga»: puo_chiudersi (il legame non ha ancora una fine), data_min_chiusura (la prima fine ammessa: la piu'' tarda fra valido_dal e ieri, perche'' la fine non cambia i giorni gia'' passati, come vuole catalogo.trgfn_articoli_componenti_block_modifica_struttura), data_default_chiusura (la piu'' tarda fra valido_dal e oggi), motivo_non_chiudibile (RIGA_GIA_CHIUSA). Sorgente unica delle righe della lista configurabile catalogo.articolo_componenti e del repository. Tutte le righe, anche le non attive e le chiuse: filtro e ordine li mette chi legge.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.prodotto_codice IS 'Il codice del kit (l''articolo prodotto_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.prodotto_descrizione IS 'La descrizione del kit (l''articolo prodotto_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.componente_codice IS 'Il codice del componente (l''articolo componente_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.componente_descrizione IS 'La descrizione del componente (l''articolo componente_id).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.puo_chiudersi IS 'Il legame si puo'' chiudere: non ha ancora una fine (valido_al NULL).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_min_chiusura IS 'La fine piu'' presto ammessa per un legame aperto: il piu'' tardi fra valido_dal e il giorno prima della data operativa, perche'' un legame si chiude da oggi in poi. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.data_default_chiusura IS 'La fine proposta per un legame aperto: il piu'' tardi fra valido_dal e la data operativa. NULL su un legame gia'' chiuso.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.motivo_non_chiudibile IS 'RIGA_GIA_CHIUSA su un legame che ha gia'' una fine; NULL quando puo_chiudersi.';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.esposizione_in_fattura_codice IS 'Il codice dell''esposizione in fattura (config.esposizioni_componente.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_componenti_dettaglio.esposizione_in_fattura_etichetta_key IS 'La chiave di traduzione dell''etichetta dell''esposizione in fattura (config.esposizioni_componente.etichetta_key).';
+              GRANT SELECT ON catalogo.vw_articoli_componenti_dettaglio TO zeroerp_app;
+
+              CREATE VIEW catalogo.vw_articoli_uom_operativa_dettaglio AS
+               SELECT auo.id,
+                  auo.articolo_id,
+                  auo.uom_id,
+                  auo.is_base,
+                  auo.factor_to_base,
+                  auo.is_sell_uom,
+                  auo.is_purchase_uom,
+                  auo.is_logistic_uom,
+                  auo.qty_step,
+                  auo.max_decimals,
+                  auo.forbid_fraction,
+                  auo.gtin,
+                  auo.valido_dal,
+                  auo.valido_al,
+                  auo.validita,
+                  auo.attivo,
+                  auo.meta,
+                  auo.user_insert,
+                  auo.user_update,
+                  auo.data_insert,
+                  auo.data_update,
+                  auo.tx_id,
+                  auo.storicizza,
+                  u.codice AS uom_codice,
+                  u.descrizione AS uom_descrizione,
+                  a.codice AS articolo_codice,
+                  a.descrizione AS articolo_descrizione,
+                  ((NOT auo.is_base) AND cap.puo_eliminarsi) AS puo_eliminarsi,
+                      CASE
+                          WHEN auo.is_base THEN 'UOM_BASE_NON_ELIMINABILE'::text
+                          ELSE cap.motivo_non_eliminabile
+                      END AS motivo_non_eliminabile,
+                  ((NOT auo.is_base) AND cap.puo_cambiare_attivo) AS puo_cambiare_attivo,
+                  ((NOT auo.is_base) AND cap.puo_chiudersi) AS puo_chiudersi,
+                      CASE
+                          WHEN (NOT auo.is_base) THEN cap.data_min_chiusura
+                          ELSE NULL::date
+                      END AS data_min_chiusura,
+                      CASE
+                          WHEN (NOT auo.is_base) THEN cap.data_default_chiusura
+                          ELSE NULL::date
+                      END AS data_default_chiusura,
+                      CASE
+                          WHEN auo.is_base THEN 'UOM_BASE'::text
+                          ELSE cap.motivo_non_chiudibile
+                      END AS motivo_non_chiudibile
+                 FROM (((catalogo.articoli_uom_operativa auo
+                   LEFT JOIN catalogo.unita_misura u ON ((u.id = auo.uom_id)))
+                   LEFT JOIN catalogo.articoli a ON ((a.id = auo.articolo_id)))
+                   CROSS JOIN LATERAL catalogo.fn_uom_conversione_capability(auo.valido_dal, auo.valido_al) cap(puo_eliminarsi, puo_cambiare_attivo, puo_chiudersi, data_min_chiusura, data_default_chiusura, motivo_non_eliminabile, motivo_non_chiudibile));
+              COMMENT ON VIEW catalogo.vw_articoli_uom_operativa_dettaglio
+              IS 'Le unita'' operative di un articolo per la lista e il drawer: le righe di catalogo.articoli_uom_operativa con codice e descrizione dell''unita'' e dell''articolo, e la capability di riga, che dice che cosa il database lascia fare oggi. La da'' catalogo.fn_uom_conversione_capability, lo stesso giudizio di catalogo.trgfn_uom_guard_storia: puo_eliminarsi e puo_cambiare_attivo (spegnere o riaccendere) solo su una mappatura senza giorni passati (motivo_non_eliminabile UOM_STORIA_IN_VIGORE); puo_chiudersi se la fine e'' vuota o non ancora passata (motivo_non_chiudibile UOM_STORIA_CHIUSA), con data_min_chiusura (la piu'' tarda fra inizio e ieri) e data_default_chiusura (la piu'' tarda fra inizio e oggi). Sulla riga dell''unita'' base niente di tutto questo: non si cancella (UOM_BASE_NON_ELIMINABILE, catalogo.trgfn_articoli_uom_operativa_guard_base), e attivo e fine non si offrono (UOM_BASE), perche'' la base vale 1 a ogni data. Le colonne che non si cambiano mai (unita'', articolo, fattore, inizio) il form le legge da dbops.vw_non_editable_fields. Nessuna security_invoker: le tabelle lette non hanno RLS.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.uom_codice IS 'Il codice dell''unita'' della mappatura (catalogo.unita_misura.codice).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.uom_descrizione IS 'La descrizione dell''unita'' della mappatura (catalogo.unita_misura.descrizione).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.articolo_codice IS 'Il codice dell''articolo della mappatura.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.articolo_descrizione IS 'La descrizione dell''articolo della mappatura.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_eliminarsi IS 'La riga si cancella: non e'' la base e non ha giorni passati (catalogo.fn_uom_conversione_capability).';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.motivo_non_eliminabile IS 'Perche'' non si cancella: UOM_BASE_NON_ELIMINABILE (la riga base) o UOM_STORIA_IN_VIGORE (ha giorni passati: si chiude). Vuoto se si cancella.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_cambiare_attivo IS 'La riga si spegne o si riaccende: non e'' la base e non ha giorni passati. Una mappatura in vigore si chiude, non si spegne.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.puo_chiudersi IS 'La fine si mette o si sposta: non e'' la base e la fine e'' vuota o non ancora passata.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.data_min_chiusura IS 'La prima fine ammessa: la piu'' tarda fra l''inizio e ieri. Vuota se la riga non si chiude.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.data_default_chiusura IS 'La fine proposta: la piu'' tarda fra l''inizio e oggi. Vuota se la riga non si chiude.';
+              COMMENT ON COLUMN catalogo.vw_articoli_uom_operativa_dettaglio.motivo_non_chiudibile IS 'Perche'' la fine non si mette ne'' si sposta: UOM_BASE (la riga base) o UOM_STORIA_CHIUSA (la fine e'' gia'' passata). Vuoto se si chiude.';
+              GRANT SELECT ON catalogo.vw_articoli_uom_operativa_dettaglio TO zeroerp_app;

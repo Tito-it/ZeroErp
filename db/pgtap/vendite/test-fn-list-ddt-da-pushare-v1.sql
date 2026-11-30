@@ -292,7 +292,7 @@ WITH ins AS (
   INSERT INTO vendite.ddt (
     destinatario_soggetto_ruolo_id,
     stato_doc_ddt_id, data,
-    emittente_fiscale_id, causale_trasporto_id, storicizza, meta
+    emittente_fiscale_id, causale_trasporto_id, meta
   )
   SELECT
     r.soggetto_ruolo_id,
@@ -303,8 +303,7 @@ WITH ins AS (
     -- causale valorizzata anche qui: questo DDT resta escluso perche' non ha
     -- billing_account (caso 9), non per la causale — l'asserzione deve
     -- continuare a misurare cio' che dice di misurare
-    r.causale_vendita_id,
-    false, jsonb_build_object('test_scope', 'pgtap_fn_list_ddt', 'case', 'no_ba')
+    r.causale_vendita_id, jsonb_build_object('test_scope', 'pgtap_fn_list_ddt', 'case', 'no_ba')
   FROM tmp_refs_ddt r
   RETURNING id, uid
 )
@@ -312,15 +311,13 @@ SELECT * FROM ins;
 
 INSERT INTO vendite.ddt_righe (
   ddt_id, riga_nr, articolo_id, descrizione,
-  qta_operativa, quantita, prezzo_unitario, iva_id, attivo,
-  storicizza, meta
+  qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta
 )
 SELECT
   d.id, 1, r.articolo_id, 'Riga DDT senza BA',
   -- prezzo e iva: il gate di emissione vuole un prezzo risolvibile su causale
   -- fatturabile (rev 22-09). L'esclusione dal push resta per il BA assente.
-  3.000000, 3.000000, 5.000000, (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1), true,
-  false, jsonb_build_object('test_scope', 'pgtap_fn_list_ddt', 'case', 'no_ba')
+  3.000000, 3.000000, 5.000000, (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1), true, jsonb_build_object('test_scope', 'pgtap_fn_list_ddt', 'case', 'no_ba')
 FROM tmp_ddt_no_ba d, tmp_refs_ddt r;
 
 -- ⭐ rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-2): una bolla VENDITA

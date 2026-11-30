@@ -165,21 +165,18 @@ UNION ALL
 SELECT 'B' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore();
 
 -- Tre madri di prova. ⚠️ Nomi con prefisso zz_pgtap: vivono solo in questa
--- transazione. La colonna `storicizza` e' il contratto del trigger.
+-- transazione. Le storicizza il registro (sotto), non una loro colonna.
 CREATE TABLE vendite.zz_pgtap_scope (
     id                   bigint PRIMARY KEY,
     emittente_fiscale_id bigint NOT NULL,
-    nota                 text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    nota                 text);
 CREATE TABLE acquisti.zz_pgtap_scope (           -- OMONIMA: stessa shadow (D2)
     id                   bigint PRIMARY KEY,
-    fornitore_nota       text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    fornitore_nota       text);
 CREATE TABLE vendite.zz_pgtap_scope_riga (        -- figlia, FK a cascata (PADRE)
     id                   bigint PRIMARY KEY,
     zz_pgtap_scope_id    bigint NOT NULL REFERENCES vendite.zz_pgtap_scope (id) ON DELETE CASCADE,
-    qta                  integer,
-    storicizza           boolean NOT NULL DEFAULT true);
+    qta                  integer);
 
 INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna, padre_schema, padre_tabella, ragione) VALUES
     (900101, 'vendite',  'zz_pgtap_scope',      'EF',      'emittente_fiscale_id', NULL, NULL, NULL),

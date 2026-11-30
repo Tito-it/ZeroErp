@@ -20,7 +20,6 @@
 | ordinamento | smallint | NO | 100 |
 | meta | jsonb | NO | '{}'::jsonb |
 | attivo | boolean | NO | true |
-| storicizza | boolean | NO | true |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | NO | now() |

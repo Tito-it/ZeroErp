@@ -50,8 +50,7 @@ SELECT plan(7);
 -- ============================================================
 CREATE TABLE config.pgtap_sto_fk (
     id         bigint PRIMARY KEY,
-    nota       text,
-    storicizza boolean DEFAULT true
+    nota       text
 );
 
 -- ⚠️ INCLUDING IDENTITY non e' ridondante: storico.parameters.id e' un default
@@ -67,7 +66,7 @@ ALTER TABLE storico.pgtap_sto_fk RENAME COLUMN parameters_id TO pgtap_sto_fk_rif
 --   sulle madri del registro config.storico_set_storicizza, e lo smonta dalle altre.
 INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('config.pgtap_sto_fk', 'C');
 
-INSERT INTO config.pgtap_sto_fk (id, nota, storicizza) VALUES (1, 'prima', true);
+INSERT INTO config.pgtap_sto_fk (id, nota) VALUES (1, 'prima');
 
 -- ============================================================
 -- Il rubinetto

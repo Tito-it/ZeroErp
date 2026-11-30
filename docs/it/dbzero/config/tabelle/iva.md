@@ -18,7 +18,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | attivo | boolean | NO | true |
-| storicizza | boolean | YES | true |
 | assoggettamento_id | bigint | YES |  |
 | codice_interno | character varying(20) | NO |  |
 

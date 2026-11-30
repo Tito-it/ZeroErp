@@ -1,5 +1,7 @@
 ## 🌱 Documentazione Concettuale – Tabella `config.tipi_soggetto_dettaglio_tipi_indirizzo`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -67,7 +69,6 @@ Questa tabella consente di:
 | `meta`                       | jsonb       | Sì      | Metadati estendibili.                                         |
 | `user_insert`, `user_update` | text        | Sì      | Audit utente.                                                 |
 | `data_insert`, `data_update` | timestamptz | Sì      | Audit temporale.                                              |
-| `storicizza`                 | boolean     | Sì      | Integrazione con framework di storicizzazione.                |
 
 **Vincoli principali:**
 

@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -131,7 +131,6 @@ perché.
 | `description`   | TEXT                 |    sì    | Descrizione: significato, chi lo legge, perché ha la sua famiglia   |
 | `ammette_override` | BOOLEAN           |    no    | La famiglia: `true` con override, `false` uguale per tutti. Senza default |
 | `tipo_valore`   | TEXT, CHECK          |    no    | La forma del valore, per il default e per ogni override. Senza default |
-| `storicizza`    | BOOLEAN              |    sì    | Flag storicizzazione (default: true)                                |
 | Campi audit     | —                    |    —     | `data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id` |
 
 I parametri si seminano da un CSV solo, `80_data/sql/config/parameters.csv`. Fanno eccezione i
@@ -197,7 +196,6 @@ parametro.
 | `emittente_fiscale_id` | BIGINT, FK   |    sì    | Emittente fiscale                     |
 | `function_name`        | TEXT         |    sì    | Nome funzione                         |
 | `attivo`               | BOOLEAN      |    sì    | Flag attivo/disattivo (default: true) |
-| `storicizza`           | BOOLEAN      |    sì    | Flag storicizzazione (default: true)  |
 | Campi audit            | —            |    —     | come `config.parameters`              |
 
 **Indici** sui livelli più interrogati: `ix_overrides_param_user`,
@@ -394,7 +392,6 @@ erDiagram
         varchar code
         text default_value
         text description
-        boolean storicizza
     }
 
     parameter_overrides {

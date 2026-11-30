@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_iu_clone_catasto_from_parent`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,7 +63,7 @@ La funzione del trigger non decide niente: le condizioni stanno sul trigger, il 
 
 * **L'istanza ha già un'unità**: niente, resta quella.
 * **L'istanza precedente non ha un'unità**: niente, senza errore. Il subentro e la nascita del cliente proseguono.
-* **Altrimenti**: copia l'unità della precedente in una riga nuova, compreso il flag dello storico, e la scrive
+* **Altrimenti**: copia l'unità della precedente in una riga nuova e la scrive
   sull'istanza. Quella scrittura cambia l'unità, e fa scattare
   `anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo`, che lega la copia al civico dell'istanza nuova.
 

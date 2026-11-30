@@ -171,7 +171,6 @@ WITH ins AS (
       codice_fiscale,
       partita_iva,
       tipo_soggetto_dettaglio_id,
-      storicizza,
       attivo
   )
   SELECT
@@ -184,7 +183,6 @@ WITH ins AS (
       'QMMTPK69T01G127B',
       NULL,
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_pr),
-      TRUE,
       TRUE
   RETURNING id
 )
@@ -245,7 +243,6 @@ WITH ins AS (
       codice_fiscale,
       partita_iva,
       tipo_soggetto_dettaglio_id,
-      storicizza,
       attivo
   )
   SELECT
@@ -258,7 +255,6 @@ WITH ins AS (
       'QMMTPK69T01G127B',
       NULL,
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_pr),
-      TRUE,
       TRUE
   RETURNING id
 )
@@ -370,7 +366,6 @@ WITH ins AS (
       codice_fiscale,
       partita_iva,
       tipo_soggetto_dettaglio_id,
-      storicizza,
       attivo
   )
   SELECT
@@ -385,7 +380,6 @@ WITH ins AS (
       (SELECT piva FROM tmp_piva_caso_err),
       (SELECT piva FROM tmp_piva_caso_err),
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_sc),
-      TRUE,
       TRUE
   RETURNING id
 )
@@ -470,7 +464,6 @@ WITH ins AS (
       codice_fiscale,
       partita_iva,
       tipo_soggetto_dettaglio_id,
-      storicizza,
       attivo
   )
   SELECT
@@ -485,7 +478,6 @@ WITH ins AS (
       (SELECT piva FROM tmp_piva_caso_ok),
       (SELECT piva FROM tmp_piva_caso_ok),
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_sc),
-      TRUE,
       TRUE
   RETURNING id
 )

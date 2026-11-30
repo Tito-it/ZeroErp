@@ -5,33 +5,31 @@
 -- Test: lo storico continuo di indirizzi, civici e vie
 --   anagrafiche.indirizzi · anagrafiche.indirizzi_dettaglio · config.stradario
 --   script.trgfn_storico_generic · config.storico_set_storicizza
--- ChangeSet: 20261123-38, -39, -40, -41
+-- ChangeSet: 20261123-38, -39, -40, -41; 20261129-14 (la colonna esce)
 -- Brief: brief-db-revisione-anagrafiche §18 (Q7 riaperta, strada (b), giro 1)
 --
--- Elenco test (plan 16):
---  1-3)  ⭐ storicizza ha DEFAULT true sulle tre tabelle
---  4)    ⭐ le tre tabelle sono nel registro dello storico, classe C (dal
---        2026-11-30 il registro e' il seed dichiarato: brief-db-storico-scrivibile-dall-app)
+-- Elenco test (plan 13):
+--  1-3)  ⭐ le tre tabelle non hanno la colonna storicizza: nessun flag spegne
+--        lo storico (rev 2026-11-30, blocco 2b di brief-db-storico-scrivibile-dall-app;
+--        prima: DEFAULT true)
+--  4)    ⭐ le tre tabelle sono nel registro dello storico, classe C: e' il
+--        registro, e solo lui, a dire che si storicizzano
 --  -- la via (config.stradario) --
---  5)    una via nuova, scritta senza il flag, nasce accesa
+--  5)    fixture: la via nuova c'e'
 --  6)    ⭐ due modifiche lasciano la versione di partenza e due versioni
---  7)    ⭐ dopo le modifiche il flag e' ancora acceso (prima il trigger lo
---        spegneva, e la seconda modifica non lasciava traccia)
---  8)    ⭐ la cancellazione lascia la sua versione
+--  7)    ⭐ la cancellazione lascia la sua versione
 --  -- il civico (anagrafiche.indirizzi_dettaglio) --
---  9)    il civico fabbricato dal building block del dominio nasce acceso
---  10)   ⭐ due modifiche: partenza e due versioni
---  11)   ⭐ la cancellazione dopo le modifiche lascia la sua versione (il
---        trigger guarda il flag SALVATO, che ora resta acceso)
+--  8)    fixture: il civico fabbricato dal building block del dominio c'e'
+--  9)    ⭐ due modifiche: partenza e due versioni
+--  10)   ⭐ la cancellazione dopo le modifiche lascia la sua versione
 --  -- l'indirizzo di ruolo (anagrafiche.indirizzi) --
---  12)   fixture: il ruolo ha un indirizzo (dal builder o dalla madre)
---  13)   l'indirizzo scritto dalla madre del dominio nasce acceso
---  14)   ⭐ due modifiche: partenza e due versioni
---  15)   ⭐ dopo le modifiche il flag e' ancora acceso
---  16)   ⭐ una scrittura che passa storicizza = false lascia la sua versione:
---        dal 2026-11-30 il flag non spegne lo storico (D-S-4 di
---        brief-db-storico-scrivibile-dall-app: l'eccezione la concede solo il
---        proprietario, col trigger sospeso)
+--  11)   fixture: il ruolo ha un indirizzo (dal builder o dalla madre)
+--  12)   ⭐ due modifiche: partenza e due versioni
+--  13)   ⭐ una scrittura che prova a spegnere lo storico (SET storicizza = false)
+--        e' rifiutata: la colonna non c'e' (D-S-4: l'eccezione la concede solo
+--        il proprietario, col trigger sospeso)
+--  Ritirati col blocco 2b: «nasce acceso» e «dopo le modifiche il flag e'
+--  ancora acceso» (via, civico, indirizzo): non c'e' piu' un flag.
 --
 -- ⚠️ Le modifiche sono UPDATE che riscrivono una colonna col suo valore: lo
 --   storico registra ogni UPDATE, non solo quelli che cambiano un valore, e
@@ -52,17 +50,17 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- dei differiti.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(16);
+SELECT plan(13);
 
 -- ============================================================
--- 1-4. La struttura: il default e il registro
+-- 1-4. La struttura: nessuna colonna, il registro
 -- ============================================================
-SELECT col_default_is('anagrafiche', 'indirizzi', 'storicizza', 'true',
-    '1) anagrafiche.indirizzi.storicizza ha DEFAULT true');
-SELECT col_default_is('anagrafiche', 'indirizzi_dettaglio', 'storicizza', 'true',
-    '2) anagrafiche.indirizzi_dettaglio.storicizza ha DEFAULT true');
-SELECT col_default_is('config', 'stradario', 'storicizza', 'true',
-    '3) config.stradario.storicizza ha DEFAULT true');
+SELECT hasnt_column('anagrafiche', 'indirizzi', 'storicizza',
+    '1) anagrafiche.indirizzi non ha la colonna storicizza');
+SELECT hasnt_column('anagrafiche', 'indirizzi_dettaglio', 'storicizza',
+    '2) anagrafiche.indirizzi_dettaglio non ha la colonna storicizza');
+SELECT hasnt_column('config', 'stradario', 'storicizza',
+    '3) config.stradario non ha la colonna storicizza');
 
 SELECT is(
     (SELECT count(*)::integer
@@ -83,7 +81,7 @@ SELECT NULL::integer AS via_id,
        NULL::bigint  AS indirizzo_id;
 
 -- La via: su uno stradario generale nuovo (comune, via generale e CAP sono
--- una chiave unica), scritta SENZA il flag, che deve prendere dal default.
+-- una chiave unica).
 -- Toponimo e via generale come in maintenance/test-bump-toponomastica-v1.
 ALTER TABLE _f ADD COLUMN topo_id integer, ADD COLUMN sg_id integer;
 
@@ -170,10 +168,10 @@ $fx$;
 -- 1 partenza, 2 modifica, 3 cancellazione.
 
 -- ============================================================
--- 5-8. La via
+-- 5-7. La via
 -- ============================================================
-SELECT ok((SELECT s.storicizza FROM config.stradario s JOIN _f ON _f.via_id = s.id),
-    '5) una via scritta senza il flag nasce accesa');
+SELECT ok((SELECT via_id IS NOT NULL FROM _f),
+    '5) fixture: la via nuova c''e''');
 
 UPDATE config.stradario SET meta = meta WHERE id = (SELECT via_id FROM _f);
 UPDATE config.stradario SET meta = meta WHERE id = (SELECT via_id FROM _f);
@@ -185,9 +183,6 @@ SELECT is(
     '1,2,2',
     '6) due modifiche della via: la versione di partenza e due versioni');
 
-SELECT ok((SELECT s.storicizza FROM config.stradario s JOIN _f ON _f.via_id = s.id),
-    '7) dopo le modifiche il flag della via e'' ancora acceso');
-
 DELETE FROM config.stradario WHERE id = (SELECT via_id FROM _f);
 
 SELECT is(
@@ -195,13 +190,13 @@ SELECT is(
        FROM storico.stradario h JOIN _f ON _f.via_id = h.stradario_id
       WHERE h.origine_schema = 'config'),
     '1,2,2,3',
-    '8) la cancellazione della via lascia la sua versione');
+    '7) la cancellazione della via lascia la sua versione');
 
 -- ============================================================
--- 9-11. Il civico
+-- 8-10. Il civico
 -- ============================================================
-SELECT ok((SELECT d.storicizza FROM anagrafiche.indirizzi_dettaglio d JOIN _f ON _f.civico_id = d.id),
-    '9) il civico fabbricato dal building block nasce acceso');
+SELECT ok((SELECT civico_id IS NOT NULL FROM _f),
+    '8) fixture: il civico fabbricato dal building block c''e''');
 
 UPDATE anagrafiche.indirizzi_dettaglio SET civico = civico WHERE id = (SELECT civico_id FROM _f);
 UPDATE anagrafiche.indirizzi_dettaglio SET civico = civico WHERE id = (SELECT civico_id FROM _f);
@@ -211,7 +206,7 @@ SELECT is(
        FROM storico.indirizzi_dettaglio h JOIN _f ON _f.civico_id = h.indirizzi_dettaglio_id
       WHERE h.origine_schema = 'anagrafiche'),
     '1,2,2',
-    '10) due modifiche del civico: la versione di partenza e due versioni');
+    '9) due modifiche del civico: la versione di partenza e due versioni');
 
 DELETE FROM anagrafiche.indirizzi_dettaglio WHERE id = (SELECT civico_id FROM _f);
 
@@ -220,16 +215,13 @@ SELECT is(
        FROM storico.indirizzi_dettaglio h JOIN _f ON _f.civico_id = h.indirizzi_dettaglio_id
       WHERE h.origine_schema = 'anagrafiche'),
     '1,2,2,3',
-    '11) la cancellazione del civico dopo le modifiche lascia la sua versione');
+    '10) la cancellazione del civico dopo le modifiche lascia la sua versione');
 
 -- ============================================================
--- 12-16. L'indirizzo di ruolo
+-- 11-13. L'indirizzo di ruolo
 -- ============================================================
 SELECT ok((SELECT indirizzo_id IS NOT NULL FROM _f),
-    '12) fixture: il ruolo cliente ha un indirizzo');
-
-SELECT ok((SELECT i.storicizza FROM anagrafiche.indirizzi i JOIN _f ON _f.indirizzo_id = i.id),
-    '13) l''indirizzo scritto dalla madre nasce acceso');
+    '11) fixture: il ruolo cliente ha un indirizzo');
 
 UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = tipo_indirizzo_id WHERE id = (SELECT indirizzo_id FROM _f);
 UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = tipo_indirizzo_id WHERE id = (SELECT indirizzo_id FROM _f);
@@ -239,19 +231,12 @@ SELECT is(
        FROM storico.indirizzi h JOIN _f ON _f.indirizzo_id = h.indirizzi_id
       WHERE h.origine_schema = 'anagrafiche'),
     '1,2,2',
-    '14) due modifiche dell''indirizzo di ruolo: la versione di partenza e due versioni');
+    '12) due modifiche dell''indirizzo di ruolo: la versione di partenza e due versioni');
 
-SELECT ok((SELECT i.storicizza FROM anagrafiche.indirizzi i JOIN _f ON _f.indirizzo_id = i.id),
-    '15) dopo le modifiche il flag dell''indirizzo di ruolo e'' ancora acceso');
-
-UPDATE anagrafiche.indirizzi SET storicizza = false WHERE id = (SELECT indirizzo_id FROM _f);
-
-SELECT is(
-    (SELECT count(*)::integer
-       FROM storico.indirizzi h JOIN _f ON _f.indirizzo_id = h.indirizzi_id
-      WHERE h.origine_schema = 'anagrafiche'),
-    4,
-    '16) una scrittura che passa storicizza = false lascia la sua versione: il flag non spegne lo storico');
+SELECT throws_ok(
+    format('UPDATE anagrafiche.indirizzi SET storicizza = false WHERE id = %s', (SELECT indirizzo_id FROM _f)),
+    '42703', NULL,
+    '13) una scrittura che prova a spegnere lo storico e'' rifiutata: la colonna storicizza non c''e''');
 
 SELECT * FROM finish();
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -186,7 +186,7 @@ I campi di sintesi (`imponibile_tot`, `sconto_tot`, `iva_tot`, `totale_doc`) rap
 
 * **`meta jsonb`** – estensioni dinamiche (es. note interne, parametri specifici del cliente o canale).  
 * **Audit standard** – colonne `data_insert`, `user_insert`, `data_update`, `user_update`.  
-* **`storicizza`** – abilita i trigger del framework Zero ERP per la storicizzazione automatica dei record modificati o eliminati.  
+* **Storico** – la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione): i record modificati o eliminati lasciano una versione.  
 * **Idempotenza** – l'`uid` identifica l'ordine nelle sincronizzazioni senza duplicazioni.
 
 ---

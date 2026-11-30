@@ -121,10 +121,10 @@ CREATE TEMP TABLE tmp_titoli AS
 WITH ins AS (
   INSERT INTO anagrafiche.soggetti_titoli_iva (
       soggetto_id, emittente_fiscale_id, tipo_titolo_iva_id, iva_id,
-      ambito, valido_dal, plafond, storicizza, meta)
+      ambito, valido_dal, plafond, meta)
   SELECT CASE g WHEN 1 THEN r.soggetto_1_id ELSE r.soggetto_2_id END,
          r.emittente_fiscale_id, r.tipo_titolo_iva_id, r.iva_id,
-         'TUTTO', script.fn_data_operativa() - 30, 100000, false,
+         'TUTTO', script.fn_data_operativa() - 30, 100000,
          jsonb_build_object('test_scope','pgtap_stiva_annullo', 'n', g)
     FROM tmp_ref r, generate_series(1,2) g
   RETURNING id, meta)

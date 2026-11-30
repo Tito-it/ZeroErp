@@ -1,5 +1,7 @@
 ## 📘 Documentazione Tecnica – Funzione `script.fn_clone_catasto_from_parent_by_istanza` 
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimenti tabelle:**
@@ -154,7 +156,6 @@ Viene inserita una nuova riga in `anagrafiche.catasto_unita_immobiliari` copiand
 * consistenza
 * tipo_accatastamento / rurale / destinazione
 * anno_protocollo / superficie
-* `storicizza` con fallback `COALESCE(..., true)`
 
 L’`id` generato viene salvato in `v_new_catasto_id`.
 

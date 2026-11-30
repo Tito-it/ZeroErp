@@ -220,10 +220,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     numero, rev, billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-BL-PREV', 0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2080-01-01', DATE '2080-12-31', r.valuta_id, r.prev_bozza_id,
-         DATE '2080-01-01', false, false,
+         DATE '2080-01-01', false,
          jsonb_build_object('test_scope','pgtap_dash_backlog'), r.emittente_fiscale_id
     FROM tmp_bl_refs r
   RETURNING id, uid)

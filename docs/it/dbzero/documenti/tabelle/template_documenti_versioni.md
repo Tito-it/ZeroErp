@@ -29,7 +29,6 @@
 | context_schema | jsonb | NO | '{}'::jsonb |
 | meta | jsonb | NO | '{}'::jsonb |
 | attivo | boolean | NO | true |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

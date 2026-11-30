@@ -22,7 +22,6 @@
 | split_payment | boolean | YES |  |
 | dest_billing_account_id | bigint | YES |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | false |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

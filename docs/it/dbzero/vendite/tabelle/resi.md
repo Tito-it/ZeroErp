@@ -22,7 +22,6 @@
 | valuta_id | integer | YES |  |
 | emittente_fiscale_id | bigint | NO |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |

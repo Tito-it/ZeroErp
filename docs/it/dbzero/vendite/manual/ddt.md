@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -144,7 +144,8 @@ DRAFT → EMESSO → SPEDITO → CONSEGNATO → RESO   (+ ANNULLATO; RESO anche 
 
 * La testata si cancella solo bozza vuota; le righe si toccano solo in bozza, e una riga con un
   fulfillment o che è l'origine di un reso non si cancella.
-* **`storicizza`**: alla modifica e alla cancellazione scatta il trigger che copia in `storico.ddt` /
+* **Storico**: testata e righe sono nel registro `config.storico_set_storicizza`, classe `E`
+  (dall'emissione); alla modifica e alla cancellazione scatta il trigger che copia in `storico.ddt` /
   `storico.ddt_righe`.
 * Gli ordini collegati a una bolla si leggono dal fulfillment (riga di bolla → riga d'ordine →
   ordine), o dalla provenienza della testata.

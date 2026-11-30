@@ -23,7 +23,6 @@
 | user_update | text | NO | CURRENT_USER |
 | aliquota_iva | numeric(5,2) | YES |  |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

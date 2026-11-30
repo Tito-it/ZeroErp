@@ -195,13 +195,13 @@ SELECT id FROM c;
 
 CREATE TEMP TABLE _conto AS
 WITH conto AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza)
-  SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'T8CPSPCONTO1'), b.bank_branch_id, true, false FROM _banca b
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo)
+  SELECT dbops.fn_pgtap_iban(b.bank_branch_id, 'T8CPSPCONTO1'), b.bank_branch_id, true FROM _banca b
   RETURNING id
 ), legame AS (
   INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-  SELECT script.fn_pgtap_emittente_sr_operatore(), conto.id, 'INCASSO', false, false
+      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+  SELECT script.fn_pgtap_emittente_sr_operatore(), conto.id, 'INCASSO', false
     FROM conto
   RETURNING id
 )

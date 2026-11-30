@@ -16,7 +16,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | extra_country | jsonb | YES |  |
-| storicizza | boolean | NO | false |
 | tx_id | uuid | YES |  |
 
 ## 🔒 Vincoli

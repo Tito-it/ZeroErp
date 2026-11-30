@@ -24,7 +24,7 @@ DECLARE
     -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
     c_di_sistema CONSTANT text[] := ARRAY['id', 'data_insert', 'user_insert',
                                          'data_update', 'user_update', 'tx_id',
-                                         'storicizza', 'uid'];
+                                         'uid'];
     v_relid      oid;
     v_colonne    text[];
 BEGIN
@@ -57,7 +57,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.fn_pannello_colonne_scrivibili(p_tabella text)
-IS 'Check pura: le colonne che il pannello di configurazione scrive per una tabella di config.tabelle_gestibili con pannello = true (p_tabella = codice_interno, schema.tabella), nell''ordine della tabella. Escluse le colonne che scrive il DB per ogni riga (id, audit, tx_id, storicizza, uid), le generate e le identity ALWAYS. NULL se il pannello non gestisce la tabella (fuori lista, pannello = false, inesistente): a sollevare e'' il verbo. Sede unica della regola: la chiama config.fn_pannello_scrivi (passo 2) e la legge il metadata del backend per i campi del form. STABLE, INVOKER. Brief: brief-db-pannello-config-verbo-generico, sezione 6.';
+IS 'Check pura: le colonne che il pannello di configurazione scrive per una tabella di config.tabelle_gestibili con pannello = true (p_tabella = codice_interno, schema.tabella), nell''ordine della tabella. Escluse le colonne che scrive il DB per ogni riga (id, audit, tx_id, uid), le generate e le identity ALWAYS. NULL se il pannello non gestisce la tabella (fuori lista, pannello = false, inesistente): a sollevare e'' il verbo. Sede unica della regola: la chiama config.fn_pannello_scrivi (passo 2) e la legge il metadata del backend per i campi del form. STABLE, INVOKER.';
 ```
 
 </div>

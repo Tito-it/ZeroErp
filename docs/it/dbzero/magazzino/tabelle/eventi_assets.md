@@ -20,7 +20,6 @@
 | user_update | text | NO | CURRENT_USER |
 | data_insert | timestamp with time zone | NO | now() |
 | data_update | timestamp with time zone | YES |  |
-| storicizza | boolean | NO | false |
 | tipo_evento_id | bigint | NO |  |
 | stato_da_id | bigint | YES |  |
 | stato_a_id | bigint | YES |  |

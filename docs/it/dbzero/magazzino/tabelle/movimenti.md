@@ -21,7 +21,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 | transfer_uid | uuid | YES |  |
 | sorgente_tipo_id | bigint | NO |  |
 | sorgente_riga | bigint | YES |  |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.automation_overrides_cols`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 > Approfondimento funzioni:
 >
 > * [dbops.fn_get_override_col](/dbzero/dbops/funzioni/fn_get_override_col) — la lettura: il nome di qui, o il default del chiamante
-> * [dbops.fn_run_automations_storico_provision](/dbzero/dbops/funzioni/fn_run_automations_storico_provision) — legge `STORICO_FK` e `STORICIZZA_COL`
+> * [dbops.fn_run_automations_storico_provision](/dbzero/dbops/funzioni/fn_run_automations_storico_provision) — legge `STORICO_FK`
 > * [dbops.fn_run_automations_storico](/dbzero/dbops/funzioni/fn_run_automations_storico) — legge `STORICO_FK`
 > * [dbops.fn_run_automations_attivo](/dbzero/dbops/funzioni/fn_run_automations_attivo) — legge `ATTIVO_COL` del padre e del figlio
 > * [dbops.fn_get_lookup_codici](/dbzero/dbops/funzioni/fn_get_lookup_codici) — legge `CODICE_COL` e `CODICE_INTERNO_COL`
@@ -53,14 +53,13 @@ La lettura non controlla che la colonna esista: lo fa, dove serve, chi la usa.
 * `STORICO_FK` — la colonna della tabella di storico che punta alla riga di origine. Default
   `<tabella>_id`, che non va bene quando il nome della tabella è al plurale: il seed la dichiara
   per esempio per `anagrafiche.clienti` (`cliente_id`).
-* `STORICIZZA_COL` — la colonna che dice se una riga si storicizza. Default `storicizza`.
 * `CODICE_COL`, `CODICE_INTERNO_COL` — le colonne che `dbops.fn_get_lookup_codici` espone come
   `codice` e `codice_interno`, per una tabella che ha una chiave naturale con un altro nome (per
   esempio `codice_iso` su `config.lingue`). Senza riga, la funzione guarda la struttura della
   tabella, e senza `codice_interno` restituisce un valore vuoto.
 
 `col_role` è un vocabolario chiuso (CHECK `chk_automation_overrides_cols_col_role`): `ATTIVO_COL`,
-`STORICIZZA_COL`, `STORICO_FK`, `CODICE_COL`, `CODICE_INTERNO_COL`. Un ruolo scritto male non
+`STORICO_FK`, `CODICE_COL`, `CODICE_INTERNO_COL`. Un ruolo scritto male non
 entra. Un ruolo nuovo serve solo se un automatismo lo legge, e allarga il CHECK.
 
 Le colonne di audit (`data_update`, `user_update`) non hanno un ruolo qui: hanno nome fisso per

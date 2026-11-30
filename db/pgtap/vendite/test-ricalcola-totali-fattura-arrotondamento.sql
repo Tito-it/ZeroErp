@@ -201,9 +201,6 @@ SELECT ok(
 -- ============================================================
 -- Cleanup
 -- ============================================================
-UPDATE vendite.fatture
-SET storicizza = false
-WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_rt);
 
 DELETE FROM vendite.fatture_riepiloghi_iva
 WHERE fattura_id = (SELECT id FROM tmp_fattura_rt);

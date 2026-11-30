@@ -208,7 +208,7 @@ operatore, privilegi, proprietario delle shadow).
   madre, non hanno il trigger e non entrano nella mappa. Una shadow orfana — una
   tabella di storico la cui madre non esiste più — non è ammessa: va cancellata, e
   con lei i suoi resti (trigger rimasti sul nome vecchio, righe di mappa,
-  `audit_sources`, `storico_set_storicizza`). Una `storicizza = true` dimenticata su
+  `audit_sources`, `storico_set_storicizza`). Una riga di registro dimenticata su
   una tabella dismessa la farebbe ri-armare a ogni `ci_apply`.
 * ⚠️ **L'ordine delle migrazioni non è un dettaglio.** Il `DROP` di una tabella legacy
   sta in `90_end`, non in `00_schema`: un changeSet di `90_end` può pretendere che
@@ -291,8 +291,8 @@ processi del backend, che per il database sono lo stesso ruolo.
 la transazione. Va bene in una migrazione; su una tabella in uso blocca
 l'applicazione.
 
-Le madri portano ancora una colonna `storicizza`: il trigger non la legge, e il suo
-valore non conta.
+Le madri non hanno una colonna che accenda o spenga lo storico: la classe la dice
+solo il registro.
 
 Da un punto di vista tecnico:
 

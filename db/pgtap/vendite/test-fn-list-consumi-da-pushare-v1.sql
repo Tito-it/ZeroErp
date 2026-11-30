@@ -89,15 +89,13 @@ WITH ins AS (
   INSERT INTO vendite.attivita_consumi (
     billing_account_id, competenza_mese,
     periodo_dal, periodo_al,
-    consumo_totale, uom_id, stato_calcolo,
-    storicizza, meta
+    consumo_totale, uom_id, stato_calcolo, meta
   )
   SELECT
     r.billing_account_id,
     DATE '2026-06-01',
     DATE '2026-06-01', DATE '2026-06-30',
-    155.50, r.uom_id, 'OK',
-    false, jsonb_build_object('test_scope', 'pgtap_fn_list_cons')
+    155.50, r.uom_id, 'OK', jsonb_build_object('test_scope', 'pgtap_fn_list_cons')
   FROM tmp_refs_cons r
   RETURNING id, uid
 )
@@ -150,15 +148,13 @@ WITH ins AS (
   INSERT INTO vendite.attivita_consumi (
     billing_account_id, competenza_mese,
     periodo_dal, periodo_al,
-    consumo_totale, uom_id, stato_calcolo,
-    storicizza, meta
+    consumo_totale, uom_id, stato_calcolo, meta
   )
   SELECT
     r.billing_account_id,
     DATE '2026-06-01',
     DATE '2026-06-01', DATE '2026-06-30',
-    100.00, r.uom_id, 'ERRORE',
-    false, jsonb_build_object('test_scope', 'pgtap_fn_list_cons', 'case', 'errore')
+    100.00, r.uom_id, 'ERRORE', jsonb_build_object('test_scope', 'pgtap_fn_list_cons', 'case', 'errore')
   FROM tmp_refs_cons r
   RETURNING id, uid
 )

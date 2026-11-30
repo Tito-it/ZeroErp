@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruoli_nature_ammesse`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Tabelle di dominio:**
@@ -71,7 +73,6 @@ Con `config.tipi_ruoli_nature_ammesse`:
 | `meta`                       | jsonb       | Si      | Metadati estendibili (note, flag, configurazioni future). Default `'{}'`.                 |
 | `user_insert`, `user_update` | text        | Si      | Audit utente.                                                                             |
 | `data_insert`, `data_update` | timestamptz | Si      | Audit temporale.                                                                          |
-| `storicizza`                 | boolean     | Si      | Flag per eventuali trigger di storicizzazione. Default `false`.                           |
 
 **Vincoli principali:**
 

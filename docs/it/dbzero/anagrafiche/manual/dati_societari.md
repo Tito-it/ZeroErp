@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.dati_societari`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,8 +72,9 @@ pagina racconta i tre livelli e chi li controlla.
 
 ### Lo storico conserva ogni versione
 
-La tabella è nel registro dello storico: ogni modifica e ogni cancellazione lasciano la versione precedente
-nello storico, e il flag `storicizza` non si spegne. Una riga eliminata col suo verbo si ritrova lì.
+La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica e
+ogni cancellazione lasciano la versione precedente nello storico, e nessuna scrittura lo spegne. Una riga eliminata
+col suo verbo si ritrova lì.
 
 ---
 
