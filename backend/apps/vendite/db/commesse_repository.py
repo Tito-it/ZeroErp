@@ -709,21 +709,21 @@ class CommesseRepository(EventLogRepositoryMixin):
         *,
         commessa_id: int,
         righe_ids: list[int] | None = None,
-        user: str | None = None,
     ) -> int:
         """Porta le righe commessa BOZZA→APPROVATA (righe_ids NULL = tutte le
         NON_EMESSA). Idempotente. Restituisce il numero di righe approvate.
-        Wrapper di vendite.fn_approva_commessa_attivita (macchina transizioni)."""
+        Wrapper di vendite.fn_approva_commessa_attivita (macchina transizioni).
+        Senza `p_user` (brief-db-storico-scrivibile-dall-app §5.7.3, D-S-15 a):
+        chi approva lo scrive il trigger di audit dall'operatore della sessione."""
         with connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT vendite.fn_approva_commessa_attivita(
                     p_commessa_id => %s,
-                    p_righe_ids => %s,
-                    p_user => %s
+                    p_righe_ids => %s
                 )
                 """,
-                [commessa_id, righe_ids, user],
+                [commessa_id, righe_ids],
             )
             row = cursor.fetchone()
         assert row is not None
@@ -891,25 +891,24 @@ class CommesseRepository(EventLogRepositoryMixin):
     #        nessun filtro; [] = nessuna riga di questo invio, niente
     #        approvazione ma la testata va comunque pronta; pieno = le sole
     #        righe dell'invio. Gia' pronta: la madre non ritenta; CHIUSA o
-    #        ANNULLATA: la matrice rifiuta forte.
+    #        ANNULLATA: la matrice rifiuta forte. Senza `p_user` (D-S-15 a):
+    #        chi approva lo scrive il trigger di audit dalla sessione.
     # Ritorna: le righe approvate.
     def rendi_commessa_emittibile(
         self,
         *,
         commessa_id: int,
         righe_ids: list[int] | None = None,
-        user: str | None = None,
     ) -> int:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT vendite.fn_rendi_commessa_emittibile(
                     p_commessa_id => %s,
-                    p_righe_ids => %s::bigint[],
-                    p_user => %s
+                    p_righe_ids => %s::bigint[]
                 )
                 """,
-                [commessa_id, righe_ids, user],
+                [commessa_id, righe_ids],
             )
             row = cursor.fetchone()
         assert row is not None

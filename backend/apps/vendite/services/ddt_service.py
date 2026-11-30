@@ -1101,7 +1101,7 @@ def crea_ddt_da_ordine(
 #        (HandlerDdt + fn_list_ddt_da_pushare gia' esistenti): l'eleggibilita'
 #        (tipicamente SPEDITO/CONSEGNATO) e' data-driven nella fn DB. Pattern
 #        push singolo gemello ordini/preventivi/offerte.
-def push_a_commessa(ddt_id: int, *, user: str | None = None) -> dict[str, Any]:
+def push_a_commessa(ddt_id: int) -> dict[str, Any]:
     repo = DdtRepository()
     # Existence-check leggero (lo stato basta): il NOT_FOUND resta distinto
     # dal caso "esiste ma senza righe eleggibili" (E_DDT_NESSUNA_RIGA).
@@ -1127,7 +1127,6 @@ def push_a_commessa(ddt_id: int, *, user: str | None = None) -> dict[str, Any]:
         report = pr_run_commesse_push_one(
             sorgente_codice=SORGENTE_DDT_VENDITA,
             sorgente_id=ddt_id,
-            user=user,
         )
 
     return {

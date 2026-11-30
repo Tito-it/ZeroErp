@@ -289,8 +289,7 @@ class ApiDdtPush(DomainAPIView):
     )
     # Scopo: Push singolo del DDT a commessa (sorgente DDT_VENDITA).
     def post(self, request: Request, ddt_id: int) -> JsonResponse:
-        user = getattr(request.user, "username", None) or None
-        return success_response(ddt_service.push_a_commessa(int(ddt_id), user=user))
+        return success_response(ddt_service.push_a_commessa(int(ddt_id)))
 
 
 # View dal factory condiviso `build_indirizzi_documento_views` (pannello

@@ -42,7 +42,7 @@ Indice test eseguiti:
 26) emetti_trigger_db_codice_propagato                [fix #1]
 27) crea_revisione_stato_lo_dice_il_db                [Step 7, §13.6]
 28) crea_revisione_offerta_inesistente_404            [Step 7, §13.6]
-29) crea_revisione_ok_passa_user_e_legge_nuova       [Step 7]
+29) crea_revisione_ok_senza_user_e_legge_nuova       [Step 7]
 30) crea_revisione_trigger_db_codice_propagato        [Step 7]
 31) list_revisioni_offerta_inesistente_404            [Step 7]
 32) list_revisioni_ok_passa_id_al_repo                [Step 7]
@@ -1010,7 +1010,7 @@ class OfferteServiceTests(ModelloDocumentoMockatoMixin, TestCase):
     #        via get_offerta(new_id).
     @patch("apps.vendite.services.offerte_service.transaction.atomic")
     @patch("apps.vendite.services.offerte_service.OfferteRepository", autospec=True)
-    def test_crea_revisione_ok_passa_user_e_legge_nuova(self, repo_cls, _atomic):
+    def test_crea_revisione_ok_senza_user_e_legge_nuova(self, repo_cls, _atomic):
         from apps.vendite.services.offerte_service import OfferteService
 
         _atomic.return_value.__enter__ = MagicMock()
@@ -1023,9 +1023,9 @@ class OfferteServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         repo.list_eccezioni.return_value = []
         repo.get_utility.return_value = None
 
-        result = OfferteService().crea_revisione(1, user="mctit")
+        result = OfferteService().crea_revisione(1)
 
-        repo.crea_revisione.assert_called_once_with(1, "mctit")
+        repo.crea_revisione.assert_called_once_with(1)
         repo.get_offerta.assert_called_once_with(42)
         self.assertEqual(result["stato_codice_interno"], "BOZZA")
 

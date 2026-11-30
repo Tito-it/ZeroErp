@@ -2,8 +2,9 @@
 
 > **⏭️ Chi riparte — aggiornato al 2026-11-30**
 >
-> **Riparte: Tid, con push e PR dei blocchi 2a e 2b e del passo 9c-1 (`20261129-15`, `p_user DEFAULT NULL`, applicato
-> e committato il 2026-11-30, §5.7.3); poi il team BE/FE con la richiesta di `p_user` (§5.7.3, da leggere con `/arrivi-db`), e il team DB coi giri 3-5, col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: il team DB col passo 9d, `p_user` tolto da quattro firme (§5.7.4), dopo che Tid ha fatto push e PR del
+> passo 8c (BE/FE chiuso e committato su `dev/backend-tid` il 2026-11-30) e la PR è arrivata in `Tito-dev`; poi i giri
+> 3-5, col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -26,17 +27,17 @@
 > | 7 | Tid | ✅ il via del giro 2, D-S-14 e D-S-15 come proposte (2026-11-30) | §5.2, §5.7.2 | 6g |
 > | 8 | team DB | ✅ giro 2, blocco 2a scritto e provato sullo scratch (2026-11-30) | §5.2.1 | 7 |
 > | 8b | Tid | ✅ apply del 2a, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push; PR | §5.2.1 | 8 |
-> | 8c | team BE/FE | la richiesta di D-S-15 **a**: smettere di passare `p_user` alle tre funzioni (✅ scritta il 2026-11-30, elenco chiuso) | §5.7.3 | 9c-2 |
+> | 8c | team BE/FE | ✅ la richiesta di D-S-15 **a**: il BE non passa più `p_user`, a **quattro** funzioni (`fn_rendi_commessa_emittibile` in più, Tid 2026-11-30); ✅ commit su `dev/backend-tid` (2026-11-30); push e PR | §5.7.3, §5.7.4 | 9c-2 |
 > | 9 | Tid | ✅ il via del blocco 2b, col range `20261129-01 …` (2026-11-30) | §5.2.2 | 8b |
 > | 9b | team DB | ✅ blocco 2b scritto e provato sullo scratch (2026-11-30) | §5.2.2 | 9 |
 > | 9c | Tid | ✅ apply del 2b su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push e PR | §5.2.2 | 9b |
 > | 9c-1 | team DB | ✅ `DEFAULT NULL` su `p_user` nelle due funzioni di revisione: via di Tid, scritto e provato sullo scratch (`20261129-15`, 2026-11-30) | §5.7.3 | 9c |
 > | 9c-2 | Tid | ✅ apply del `-15` su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push | §5.7.3 | 9c-1 |
-> | 9d | team DB | `p_user` dalle tre firme, quando il BE ha smesso di passarlo | §5.7.3 | 8c, 9c |
+> | 9d | team DB | `p_user` dalle **quattro** firme (con `fn_rendi_commessa_emittibile`, che lo passa per posizione a `fn_approva_commessa_attivita`), con l'8c già in `Tito-dev`: un BE senza l'8c passa ancora `p_user` e si romperebbe | §5.7.3, §5.7.4 | 8c, 9c |
 > | 10 | team DB | giri 3-5, ciascuno col suo via | §5 | 9c |
 >
-> Decisioni aperte di Tid: il via del giro 3; R-7, il `tx_id` delle versioni, resta facoltativo. Da committare: niente
-> (il passo 9c-1 è nel commit del 2026-11-30); da pushare.
+> Decisioni aperte di Tid: il via del giro 3; R-7, il `tx_id` delle versioni, resta facoltativo. Da committare:
+> niente (il passo 8c è nel commit del 2026-11-30 su `dev/backend-tid`); da pushare.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -819,7 +820,44 @@ Cosa cambia nel BE:
   e lo smoke `smoke-c9`.
 
 Dopo l'esito del BE, il team DB toglie `p_user` dalle tre firme (passo 9d) e riscrive i COMMENT e le pagine `manual/`
-che lo descrivono. Nessun codice d'errore cambia.
+che lo descrivono. Nessun codice d'errore cambia. ⚠️ Le firme sono **quattro**, non tre: §5.7.4.
+
+#### 5.7.4 L'esito del BE/FE — `p_user` — 2026-11-30
+
+Fatto su `dev/backend-tid` (passo 8c), con il 9c-1 già nel branch; committato il 2026-11-30. Il lato BE/FE di
+D-S-15 **a** è chiuso: resta il 9d, del team DB.
+
+**Una quarta funzione, che l'elenco chiuso non aveva.** `vendite.fn_rendi_commessa_emittibile(p_commessa_id,
+p_righe_ids, p_user DEFAULT NULL)` riceve `p_user` dal BE e lo passa soltanto, **per posizione**, a
+`fn_approva_commessa_attivita` (corpo dalla doc auto-generata). È lo stesso contratto falso. Il censimento del §5.7.3
+aveva cercato le chiamate del BE alle tre funzioni, ma questa le chiama dal DB. Tid ha deciso il 2026-11-30 di
+includerla in D-S-15 **a**. ⚠️ **Richiesta al team DB per il 9d:** `p_user` esce da **quattro** firme. Se esce da
+`fn_approva_commessa_attivita` senza riscrivere `fn_rendi_commessa_emittibile`, la sua chiamata a tre argomenti si
+rompe.
+
+| Funzione DB | Che cosa cambia nel BE |
+| --- | --- |
+| `fn_crea_revisione_preventivo` | il wrapper `crea_revisione(preventivo_id)` chiama `(%s)`; il service non passa più la costante `"django_api"` |
+| `fn_crea_revisione_offerta` | il wrapper e `OfferteService.crea_revisione` senza `user`; la vista non lo calcola più, commento sul `COALESCE` riscritto |
+| `fn_approva_commessa_attivita` | il wrapper senza `p_user`; `approva_commessa_attivita` e `approva_attivita_competenza` senza `user`; le due viste non lo calcolano più; lo smoke `smoke-c9` |
+| `fn_rendi_commessa_emittibile` | il wrapper senza `p_user`; `_rendi_commessa_emittibile` e `pr_run_commesse_push_one` senza `user`; `ddt_service.push_a_commessa` e la sua vista (`views_ddt.py`), che calcolavano `user` solo per questo |
+
+`ordini_service.push_a_commessa` tiene `user`: lo usa anche per la pratica (`codice_flusso`), che non è di questo
+giro.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` sulle quattro funzioni, 2026-11-30): `gestione-commesse`
+(l'esempio dell'orchestratore passava `p_user=utente`): **guida indietro**, corretta, data in testa al 30-11;
+`gestione-offerte-commerciali` e `gestione-preventivi` **coerenti**, non parlano di `p_user`;
+`fn_approva_commessa_attivita` senza guida. Nessuna voce del catalogo BB backend, nessuna pagina `manual/` del BE e nessuno schema OpenAPI nominavano `p_user`.
+
+**Prove.** Test dei moduli toccati e di chi li usa (servizi e API di commesse, offerte, DDT, preventivi, attore delle
+viste): 474 verdi. Il binding vero: `test_offerta_cambia_stato_db` con `ZEROERP_TEST_DB_E2E=1` crea una revisione
+d'offerta sul DB (9/9). Per le altre tre funzioni nessun test DB le chiama. Sul catalogo di dbdev (2026-11-30, sola
+lettura) le quattro firme hanno `p_user … DEFAULT NULL`, con un overload ciascuna, quindi la chiamata senza
+`p_user` si risolve. Revisione del 2026-11-30 (`/verifica`): i tre wrapper senza test DB chiamati sul DB vero, in una
+transazione annullata, con un id non valido, arrivano tutti al guard di dominio della funzione (nessun «function does
+not exist»); 535 test dei moduli toccati più ordini verdi; ruff verde (`~/.venvs/zeroerp-tools`); mypy non è
+installato nella shell, lo fa il pre-commit.
 
 ### 5.8 Revisione critica del piano — 2026-11-27
 

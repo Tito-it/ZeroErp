@@ -703,12 +703,15 @@ class PreventiviRepository(
 
     # Scopo: Crea nuova revisione invocando la funzione DB.
     # Copia testata + righe attive + indirizzi, disattiva revisione precedente.
-    def crea_revisione(self, preventivo_id: int, user: str) -> dict[str, Any]:
+    # Chi crea la revisione lo scrive il trigger di audit dall'operatore della
+    # sessione (GUC `app.jwt_user`): nessun utente da passare
+    # (brief-db-storico-scrivibile-dall-app §5.7.3, D-S-15 a).
+    def crea_revisione(self, preventivo_id: int) -> dict[str, Any]:
         sql = """
-            SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, %s)
+            SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [preventivo_id, user])
+            cursor.execute(sql, [preventivo_id])
             result = row_to_dict(cursor)
             assert result is not None
             return result

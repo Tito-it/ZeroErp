@@ -51,7 +51,7 @@ VenditeCommessaTestataApiTests (Blocco C, brief-db-modifiche-certe-ciclo-vendita
 import json
 
 from datetime import date
-from unittest.mock import ANY, Mock, patch
+from unittest.mock import Mock, patch
 
 from django.test import Client
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
@@ -493,7 +493,7 @@ class VenditeCommesseApiTests(JwtMockedApiTest):
         data = response.json()["data"]
         self.assertEqual(data["approvate"], 5)
         mocked_approva.assert_called_once_with(
-            commessa_id=42, righe_ids=None, user=ANY,
+            commessa_id=42, righe_ids=None,
         )
 
     # Scopo: selezione righe → passthrough righe_ids al service.
@@ -509,7 +509,7 @@ class VenditeCommesseApiTests(JwtMockedApiTest):
         )
         self.assertEqual(response.status_code, 200)
         mocked_approva.assert_called_once_with(
-            commessa_id=42, righe_ids=[10, 11], user=ANY,
+            commessa_id=42, righe_ids=[10, 11],
         )
 
     # Scopo: endpoint richiede JWT.
@@ -562,7 +562,7 @@ class VenditeCommesseApiTests(JwtMockedApiTest):
         self.assertEqual(data["commesse"], 2)
         self.assertEqual(data["approvate"], 3)
         mocked_massiva.assert_called_once_with(
-            competenza_mese=_date(2026, 7, 15), commessa_ids=None, user=ANY,
+            competenza_mese=_date(2026, 7, 15), commessa_ids=None,
         )
 
     # Scopo: endpoint richiede JWT.

@@ -293,7 +293,7 @@ stampa_pre_ids = {r[0] for r in q("SELECT id FROM vendite.fatture_stampa_coda")}
 # --- 1) APPROVA competenza (stesso service della view A-2) --------------
 print("== 1) APPROVA competenza", COMPETENZA)
 with operator_identity_context(operatore.id, username=operatore.username, identita_id=identita_id):
-    esito = approva_attivita_competenza(competenza_mese=COMPETENZA, commessa_ids=None, user=operatore.username)
+    esito = approva_attivita_competenza(competenza_mese=COMPETENZA, commessa_ids=None)
 print("    esito approva:", esito)
 bozze_dopo = q(
     "SELECT count(*) FROM vendite.commesse_attivita WHERE competenza_mese=%s AND stato_approvazione='BOZZA'",
