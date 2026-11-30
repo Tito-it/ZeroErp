@@ -111,7 +111,7 @@ nav:
                                                 - pgAgent: it/postgresql/pgAgent.md
                                                 - pgcrypto: it/postgresql/pgcrypto.md
 
-        - DB Zero:
+        - DB:
                   - it/dbzero/index.md
                   - Schemi:
                             - Acquisti: it/dbzero/acquisti/index.md
@@ -130,7 +130,7 @@ nav:
                             - Shop: it/dbzero/shop/index.md
                             - Ui: it/dbzero/ui/index.md
                             - Vendite: it/dbzero/vendite/index.md
-        - Backend (Django):
+        - Backend:
                   - it/backend/index.md
                   - Aree:
                             - Acquisti: it/backend/acquisti/index.md
