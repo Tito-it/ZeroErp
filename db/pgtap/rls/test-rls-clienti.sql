@@ -15,7 +15,7 @@
 --   2) struttura: e la RLS e' ACCESA
 --   3) ⛔ la policy shop chiede il cliente col modo `billing_account_shop`, non
 --      la sola proprieta' (rev 2026-10-21: era `fn_scope_shop_via_ba`)
---   4) `anagrafiche.vw_pdp` ha security_invoker: la porta di servizio e' chiusa
+--   4) `anagrafiche.vw_pdp` non c'e' piu': la porta di servizio e' chiusa
 --   5) OPERATORE: A vede il PROPRIO cliente
 --   6) ⛔ e non quello di B
 --   7) ⛔ SCRITTURA: A non puo' creare una scheda sul billing account di B
@@ -62,7 +62,7 @@
 --   | ------------------------------------------------------ | ----------------- |
 --   | `fn_scope_ba_ownership` al posto di `fn_scope_shop_via_ba` | test 3 e **9**  |
 --   | `clienti` senza `ENABLE`                               | test 2            |
---   | `vw_pdp` senza `security_invoker`                      | test 4            |
+--   | `vw_pdp` ritirata (non c'e' piu' la porta)              | test 4            |
 --   | la policy `INSERT` gate-only della testata RISPECCHIATA | test 1            |
 --
 --   ⛔ La prima e' il difetto che questa slice esiste per evitare, e il test 9
@@ -258,14 +258,14 @@ SELECT ok(
     '3. la policy shop chiede il cliente col modo billing_account_shop, non la sola proprieta'''
 );
 
--- ⭐ La porta di servizio: senza security_invoker questa vista leggerebbe
---   `clienti` con gli occhi del proprietario, che la RLS non applica.
-SELECT ok(
-    EXISTS (SELECT 1 FROM pg_class c, unnest(c.reloptions) opt
-             WHERE c.oid = 'anagrafiche.vw_pdp'::regclass
-               AND opt IN ('security_invoker=on','security_invoker=true')),
-    '4. anagrafiche.vw_pdp ha security_invoker: non aggira il perimetro'
-);
+-- ⭐ La porta di servizio: vw_pdp leggeva `clienti` per il cliente corrente del
+--   PDP, e senza security_invoker lo avrebbe letto con gli occhi del
+--   proprietario. ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4
+--   D-T3-1): la vista e' ritirata con pdp.cliente_id. Il test resta sul
+--   bersaglio: la porta non c'e'. Il cliente del PDP lo legge
+--   anagrafiche.fn_cliente_del_pdp, SECURITY INVOKER.
+SELECT hasnt_view('anagrafiche', 'vw_pdp',
+    '4. anagrafiche.vw_pdp non c''e'' piu'': nessuna vista legge clienti per il PDP');
 
 -- ============================================================
 -- Il perimetro, esercitato da dentro

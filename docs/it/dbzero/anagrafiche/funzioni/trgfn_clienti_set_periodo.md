@@ -19,13 +19,9 @@ AS $function$
 DECLARE
     v_codice_stato config.stati_cliente.codice_interno%TYPE;
 BEGIN
-    -- Scopo: deriva periodo = [data_attivazione, data_chiusura).
-    --   La data di chiusura e' l'estremo escluso; senza chiusura
-    --   il periodo e' aperto.
-    -- ⚠️ rev 2026-10-14 (brief-db-cliente-manuale-uno-per-soggetto-e-utility):
-    --   i controlli sulle date (E_DATA_APERTURA per AT,
-    --   E_DATA_CHIUSURA per CH) sono passati, per tutti gli
-    --   stati, ad anagrafiche.trgfn_clienti_guard_stato_date.
+    -- Scopo: deriva il periodo dalle due date. La chiusura e'
+    --   l'ultimo giorno di fornitura, ed e' compresa; senza
+    --   chiusura il periodo e' aperto.
     SELECT sc.codice_interno
       INTO v_codice_stato
       FROM config.stati_cliente sc
@@ -39,13 +35,12 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF NEW.data_attivazione IS NOT NULL THEN
-        NEW.periodo := daterange(
-            NEW.data_attivazione,
-            COALESCE(NEW.data_chiusura, 'infinity'::date),
-            '[)');
-    ELSE
+    IF NEW.data_attivazione IS NULL THEN
         NEW.periodo := NULL;
+    ELSIF NEW.data_chiusura IS NULL THEN
+        NEW.periodo := daterange(NEW.data_attivazione, 'infinity'::date, '[)');
+    ELSE
+        NEW.periodo := daterange(NEW.data_attivazione, NEW.data_chiusura, '[]');
     END IF;
 
     RETURN NEW;
@@ -53,7 +48,13 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_clienti_set_periodo()
-IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti: deriva periodo = [data_attivazione, data_chiusura) (chiusura esclusa, aperto senza chiusura; NULL senza attivazione). Lo stato AN azzera date e periodo. Il periodo e'' la misura di «cliente attivo» del modello (ex_clienti_no_overlap_stesso_pdp, anagrafiche.fn_clienti_stessa_chiave). rev 2026-10-14: i controlli sulle date stanno in anagrafiche.trgfn_clienti_guard_stato_date. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti: deriva periodo =
+[data_attivazione, data_chiusura], la chiusura compresa (e'' l''ultimo giorno di fornitura;
+in forma canonica [data_attivazione, data_chiusura + 1)). Senza chiusura il periodo e'' aperto,
+senza attivazione NULL; lo stato AN azzera date e periodo. Il periodo e'' la misura di «cliente
+attivo» del modello: ex_clienti_no_overlap_stesso_pdp, anagrafiche.fn_clienti_stessa_chiave,
+anagrafiche.fn_check_pdp_occupato. I controlli sulle date stanno in
+anagrafiche.trgfn_clienti_guard_stato_date.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.clienti`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,8 +54,8 @@ non dalle righe.
 
 Ruolo, utility e istanza del cliente sono **copie** del suo billing account. Due chiavi esterne composte verso il
 conto, `fk_clienti_ba_cliente` (ruolo e utility) e `fk_clienti_billing_account` (istanza), le tengono uguali, e `anagrafiche.trgfn_clienti_sync_utility_from_ba` scrive la utility quando chi crea il cliente
-non la passa. Il ruolo invece va passato: lo controlla prima
-`anagrafiche.trgfn_clienti_guard_ruolo_cliente`, che vuole un ruolo di tipo cliente.
+non la passa. Il ruolo invece va passato: che sia il ruolo cliente del conto lo garantiscono la chiave
+esterna composta e il guard del ruolo sul billing account.
 
 Dopo la nascita le quattro colonne sono bloccate (`E_CLIENTE_FORNITURA_IMMUTABILE`): un cliente non passa a
 un altro conto, a un'altra istanza o a un'altra utility. Una fornitura diversa è un cliente nuovo.
@@ -70,17 +70,20 @@ della stessa utility del cliente.
 
 Lo stato segue il percorso di `config.transizioni_stati_cliente`, e ogni stato pretende le sue date
 (attivazione, sospensione, riattivazione, chiusura): le regole le tiene
-`anagrafiche.trgfn_clienti_guard_stato_date`. Un cliente chiuso non si riapre e non cambia più la data di
-chiusura; chi torna apre una fornitura nuova, collegata alla precedente.
+`anagrafiche.trgfn_clienti_guard_stato_date`. Un cliente nasce in qualunque stato, con le sue date, tranne
+annullato o aggregante (`E_CLIENTE_NASCE_ANNULLATO`): si annulla dal percorso. Un cliente chiuso non si
+riapre e non cambia più la data di chiusura; chi torna apre una fornitura nuova, collegata alla precedente.
 
 Le date fanno il **periodo** (`periodo`), che `anagrafiche.trgfn_clienti_set_periodo` calcola dall'attivazione
-alla chiusura, con il giorno di chiusura escluso; l'annullato non ha date né periodo. Il periodo è la misura
+alla chiusura, **con il giorno di chiusura compreso**: la data di chiusura è l'ultimo giorno di fornitura,
+e chiusura uguale all'attivazione è un giorno. L'annullato non ha date né periodo. Il periodo è la misura
 di «cliente presente» per tutto il modello:
 
 * **un PDP ha un solo cliente alla volta**: due periodi sovrapposti sullo stesso PDP li rifiuta il vincolo di
   esclusione `ex_clienti_no_overlap_stesso_pdp`;
-* **lo stato tecnico del PDP** segue i clienti che lo occupano oggi (`anagrafiche.trgfn_clienti_sync_stato_pdp`,
-  con la domanda `anagrafiche.fn_check_pdp_occupato`);
+  sullo stesso PDP il cliente successivo si attiva sempre dopo la chiusura del precedente;
+* **chi occupa il PDP in un giorno**: `anagrafiche.fn_check_pdp_occupato` (occupato o libero) e
+  `anagrafiche.fn_cliente_del_pdp` (quale cliente), letti dal periodo, il giorno che si chiede;
 * **la catena delle istanze**: l'istanza di un cliente punta a quella del cliente che l'ha preceduto
   (`anagrafiche.trgfn_clienti_set_parent_istanza`).
 
@@ -128,15 +131,9 @@ passano da funzioni `SECURITY DEFINER`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La data di chiusura ha due significati.** Il trigger del periodo la tratta come estremo escluso: il cliente
-  non occupa più il PDP il giorno della chiusura. I commenti delle colonne `data_chiusura` e `periodo` la dicono
-  inclusiva. E `script.fn_subentro_cliente` chiude l'uscente al giorno prima dell'attivazione del nuovo: con la
-  chiusura esclusa, quel giorno il PDP resta senza cliente.
 * **Il PDP del cliente segue l'istanza solo quando si scrive il cliente.** Se cambia `pdp_id` dell'istanza, il
-  cliente tiene il PDP di prima fino alla sua prossima scrittura, e con lui il vincolo di esclusione, lo stato
-  del PDP e la catena.
-* **Lo stato del PDP segue il giorno della scrittura, non il calendario**: un cliente con l'attivazione o la
-  chiusura in un giorno futuro cambia lo stato del PDP alla prossima scrittura, non quel giorno.
+  cliente tiene il PDP di prima fino alla sua prossima scrittura, e con lui il vincolo di esclusione e la
+  catena.
 * **La catena delle istanze si ricalcola un anello per volta**, e sotto la RLS di chi scrive: i casi sono nella
   scheda di `anagrafiche.trgfn_clienti_set_parent_istanza`.
 
@@ -162,7 +159,9 @@ passano da funzioni `SECURITY DEFINER`.
   obbligatorio.
 * `db/pgtap/anagrafiche/test-istanza-cliente-chain.sql` e `db/pgtap/anagrafiche/test-simula-subentro.sql` — la
   catena sul PDP e il subentro.
-* `db/pgtap/script/test-fn-disdetta-cliente.sql` — la chiusura, il periodo e il PDP che torna disponibile.
+* `db/pgtap/script/test-fn-disdetta-cliente.sql` — la chiusura, il periodo e il PDP libero dal giorno dopo.
+* `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` — il subentro senza giorni vuoti, la
+  chiusura nel giorno dell'attivazione, lo stato di nascita.
 
 ---
 
@@ -177,6 +176,9 @@ passano da funzioni `SECURITY DEFINER`.
 * 2026-10-14 — gli stati pretendono le loro date, lo stato del PDP segue il periodo, nasce la chiave del
   cliente manuale.
 * 2026-10-18 — la creazione passa a `anagrafiche.fn_crea_cliente`.
+* 2026-11-30 — il periodo comprende il giorno di chiusura (prima lo escludeva, e il subentro lasciava un
+  giorno senza cliente): i periodi dei clienti chiusi sono stati ricalcolati. Un cliente non nasce più
+  annullato; il trigger del ruolo cliente è ritirato.
 
 ---
 

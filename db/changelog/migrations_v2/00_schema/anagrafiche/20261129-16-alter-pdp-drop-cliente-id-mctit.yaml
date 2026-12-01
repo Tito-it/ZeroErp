@@ -1,0 +1,71 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PDP NON TIENE IL «CLIENTE CORRENTE»: via pdp.cliente_id e vw_pdp
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-1 (a) (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il legame PDP-cliente sta sul cliente: clienti.pdp_id + periodo, con
+#   l'esclusione ex_clienti_no_overlap_stesso_pdp. Un PDP ha N clienti nel
+#   tempo (subentro, switch), al piu' uno per giorno, con la storia.
+#   pdp.cliente_id ne era una copia «corrente», e «corrente» dipende dalla
+#   data, che una colonna non segue. Chi chiede «il cliente del PDP in quel
+#   giorno» chiama anagrafiche.fn_cliente_del_pdp (20261129-17); chi chiede
+#   «il PDP e' occupato» anagrafiche.fn_check_pdp_occupato.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · i dipendenti della colonna (pg_depend, dbdev, 2026-11-30): la FK
+#     fk_pdp_clienti, l'indice generato ix_anagrafiche_pdp_cliente_id (cade
+#     con la colonna; senza FK il runner degli indici non lo rifa'), la
+#     vista vw_pdp. Il DROP COLUMN e' senza CASCADE: un dipendente nuovo
+#     deve fermare il migrate;
+#   · vw_pdp non ha lettori (BE/FE censiti il 2026-11-30, §33.6.1): cade
+#     tutta, non si ricrea senza la colonna;
+#   · storico.pdp e' a snapshot jsonb: le fotografie vecchie tengono la
+#     chiave, le nuove no. Nessuna colonna da togliere li';
+#   · nessun changeSet di 80_data/90_end nomina la colonna, la FK o la vista.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261129-16-alter-pdp-drop-cliente-id-mctit.yaml
+
+  - changeSet:
+      id: 20261129-16-alter-pdp-drop-cliente-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie anagrafiche.vw_pdp, fk_pdp_clienti e anagrafiche.pdp.cliente_id: il legame
+        PDP-cliente sta su clienti.pdp_id e periodo. brief-db-revisione-anagrafiche §33.4 D-T3-1.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: pdp
+            columnName: cliente_id
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS anagrafiche.vw_pdp;
+
+              ALTER TABLE anagrafiche.pdp
+                DROP CONSTRAINT fk_pdp_clienti,
+                DROP COLUMN cliente_id;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- La vista non si ricrea: non aveva lettori.
+              ALTER TABLE anagrafiche.pdp
+                ADD COLUMN cliente_id bigint,
+                ADD CONSTRAINT fk_pdp_clienti FOREIGN KEY (cliente_id)
+                    REFERENCES anagrafiche.clienti(id) ON UPDATE CASCADE;

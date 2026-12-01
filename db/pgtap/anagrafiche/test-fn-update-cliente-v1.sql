@@ -18,6 +18,11 @@
 --                         prova che non resta piu' lo stato parziale.
 --   * not found         : cliente inesistente => E_CLIENTE_NON_TROVATO.
 --   * nothing to change : nessuna categoria e nessun campo => (false, false).
+--   * chiavi ammesse    : una chiave estranea => E_CAMPO_NON_AMMESSO; un delta
+--                         che non e' un oggetto => E_SCRIPT_CHIAMATA_NON_VALIDA;
+--                         la stessa categoria => categoria_aggiornata = FALSE.
+--                         (rev 2026-11-30, brief-db-revisione-anagrafiche §33.4 D-T3-6:
+--                         prima la chiave estranea si ignorava in silenzio)
 --
 -- Nota RLS: fn_update_cliente e' SECURITY INVOKER, quindi eredita le policy
 -- RLS di billing_account. L'enforcement RLS (fail-closed senza GUC, scope
@@ -58,7 +63,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   La finestra la riapre il file, e dice da se' cosa vuole.
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT plan(20);
+SELECT plan(23);
 
 -- =========================================================
 -- Fixture: soggetto PF + ruolo CL + istanza fittizia + BA + cliente
@@ -259,6 +264,28 @@ SELECT is(
       WHERE id = (SELECT id FROM tmp_billing_account)),
     (SELECT cat_c1 FROM k),
     'Solo categoria: categoria BA persistita = C1');
+
+-- =========================================================
+-- CHIAVI AMMESSE (D-T3-6): come fn_crea_cliente
+-- =========================================================
+SELECT throws_like(
+    format($q$SELECT * FROM anagrafiche.fn_update_cliente(%s, NULL, '{"garanzia_importo": 1, "iva_id": 3}'::jsonb)$q$,
+           (SELECT id FROM tmp_cliente)),
+    '%iva_id%',
+    'Chiave estranea: E_CAMPO_NON_AMMESSO (prima si ignorava in silenzio)');
+
+SELECT throws_like(
+    format($q$SELECT * FROM anagrafiche.fn_update_cliente(%s, NULL, '["garanzia_importo"]'::jsonb)$q$,
+           (SELECT id FROM tmp_cliente)),
+    '%anagrafiche.fn_update_cliente%',
+    'Delta che non e'' un oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA');
+
+CREATE TEMP TABLE r_samecat AS
+SELECT * FROM anagrafiche.fn_update_cliente(
+    (SELECT id FROM tmp_cliente), (SELECT cat_c1 FROM k), '{}'::jsonb);
+
+SELECT is((SELECT categoria_aggiornata FROM r_samecat), FALSE,
+          'Stessa categoria: categoria_aggiornata = FALSE (non cambia niente)');
 
 SELECT * FROM finish();
 

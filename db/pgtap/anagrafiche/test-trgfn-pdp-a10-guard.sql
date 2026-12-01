@@ -3,6 +3,12 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: guard su anagrafiche.pdp
+--
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-1, D-T3-2): il
+--   guard scritto a mano (trgfn_pdp_a10_guard) e' ritirato; i due UPDATE li
+--   ferma il lucchetto generato (trg_pdp_a10_lock_columns_upd), sempre P0001.
+--   Via pdp.cliente_id dall'INSERT. Il codice di ciascun rifiuto e la utility
+--   li prova anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql (6-8).
 --       blocco update su pdp e indirizzo_dettaglio_id
 --
 -- Indice test:
@@ -182,14 +188,12 @@ ins AS (
     INSERT INTO anagrafiche.pdp (
         pdp,
         utility_id,
-        indirizzo_dettaglio_id,
-        cliente_id
+        indirizzo_dettaglio_id
     )
     SELECT
         (SELECT pdp_ok FROM tmp_codici_pdp),
         (SELECT utility_id FROM tmp_utility_gas),
-        (SELECT id FROM addr),
-        NULL::bigint
+        (SELECT id FROM addr)
     RETURNING id, pdp, indirizzo_dettaglio_id
 )
 SELECT *

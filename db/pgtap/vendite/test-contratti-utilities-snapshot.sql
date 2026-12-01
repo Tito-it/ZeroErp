@@ -17,7 +17,11 @@
 -- 9) param_1_num snapshot coerente
 -- 10) param_2_txt snapshot coerente
 -- 11) meta snapshot coerente
--- 12) Update precontrattuale bloccato dopo snapshot
+-- 12) Update precontrattuale bloccato dopo snapshot: E_DATI_PRECONTRATTUALI_NOMINATI
+-- 13) chi nomina la riga: fn_dati_precontrattuali_nominati_da = CONTRATTO
+-- 14) Delete precontrattuale bloccata: E_DATI_PRECONTRATTUALI_NOMINATI_DELETE
+--     (rev 2026-12-01, brief-db-revisione-anagrafiche §33.8: i codici del
+--     blocco sul ramo del contratto)
 -- ------------------------------------------------------------
 
 -- ⚠️ Transazione, e non e' una formalita'. Il cleanup di questo file sta in
@@ -44,7 +48,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(14);
 
 -- ============================================================
 -- 0) Costanti e precondizioni
@@ -222,15 +226,29 @@ SELECT is(
 -- ============================================================
 -- 3) Blocco update dopo snapshot
 -- ============================================================
-SELECT throws_ok(
+SELECT throws_like(
     $$
     UPDATE anagrafiche.istanze_dati_precontrattuali
        SET param_1_num = param_1_num + 1
      WHERE id = (SELECT id FROM tmp_idp_test);
     $$,
-    'P0001',
-    NULL,
-    'Update precontrattuale bloccato dopo snapshot'
+    '%sono nominati da un contratto: non si modificano%',
+    'Update precontrattuale bloccato dopo snapshot (E_DATI_PRECONTRATTUALI_NOMINATI)'
+);
+
+SELECT is(
+    anagrafiche.fn_dati_precontrattuali_nominati_da((SELECT id FROM tmp_idp_test)),
+    'CONTRATTO',
+    'La riga e'' nominata dal contratto'
+);
+
+SELECT throws_like(
+    $$
+    DELETE FROM anagrafiche.istanze_dati_precontrattuali
+     WHERE id = (SELECT id FROM tmp_idp_test);
+    $$,
+    '%sono nominati da un contratto: non si cancellano%',
+    'Delete precontrattuale bloccata (E_DATI_PRECONTRATTUALI_NOMINATI_DELETE, prima della FK)'
 );
 
 -- Il ROLLBACK e' la garanzia: comunque vada — verde, rosso, o morto a meta' —

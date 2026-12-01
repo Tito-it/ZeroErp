@@ -15,7 +15,7 @@ CREATE FUNCTION fn_get_evento_stato_corrente_cliente(p_cliente_id bigint)
 CREATE OR REPLACE FUNCTION anagrafiche.fn_get_evento_stato_corrente_cliente(p_cliente_id bigint)
  RETURNS TABLE(data_evento_stato date, tipo_evento text)
  LANGUAGE plpgsql
- STABLE PARALLEL SAFE
+ STABLE
 AS $function$
 -- Scopo: ricavare l'ultimo evento sosp/riatt del cliente
 -- per la detail page. Output a 2 colonne (data + codice

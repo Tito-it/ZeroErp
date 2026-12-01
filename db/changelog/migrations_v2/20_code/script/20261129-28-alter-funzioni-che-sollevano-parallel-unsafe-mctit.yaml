@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA FUNZIONE CHE PUO' SOLLEVARE NON E' PARALLEL SAFE
+#   ALTER FUNCTION ... PARALLEL UNSAFE su sei funzioni:
+#     anagrafiche.fn_get_evento_stato_corrente_cliente
+#     script.fn_search_stradario_generale, script.fn_search_stradario,
+#     script.fn_codice_dominio, script.fn_get_entita_ruolo_detail,
+#     script.fn_check_indirizzo_duplicato
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-7 (a) (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Le sei erano dichiarate PARALLEL SAFE e chiamano
+#   script.fn_log_and_raise_error, che passa da script.fn_log_error_only: il
+#   log scrive su dbops.error_log da una connessione dblink, cioe' cambia lo
+#   stato del database fuori dalla transazione. Tutte e due sono PARALLEL
+#   UNSAFE, e una funzione non e' piu' sicura di cio' che chiama. In un piano
+#   parallelo il rifiuto poteva partire da un worker. L'etichetta giusta e'
+#   UNSAFE, non RESTRICTED: RESTRICTED promette solo che la funzione non
+#   tocca lo stato del backend, e il log lo tocca.
+#   Il prezzo dichiarato: una query che chiama una di loro non prende piu' un
+#   piano parallelo (le due ricerche dello stradario).
+#
+# ── LA FORMA ──────────────────────────────────────────────────────────
+#   ALTER FUNCTION ... PARALLEL UNSAFE, senza toccare il corpo. UNSAFE e' il
+#   default: un CREATE OR REPLACE futuro che non scrive l'etichetta la lascia
+#   giusta (linee-guida-sql §13.7 vale per le clausole che il default rovina,
+#   qui il default e' la risposta). Il presidio e' un pgTAP che conta le
+#   funzioni PARALLEL SAFE o RESTRICTED che chiamano i rubinetti dell'errore:
+#   zero (script/test-parallel-safe-non-solleva-v1).
+#   fn_codice_dominio e' anche IMMUTABLE e chiama una funzione VOLATILE: la
+#   volatilita' resta fuori da questa decisione, nel registro dei residui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261129-28-alter-funzioni-che-sollevano-parallel-unsafe-mctit.yaml
+
+  - changeSet:
+      id: 20261129-28-alter-funzioni-che-sollevano-parallel-unsafe
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Sei funzioni che chiamano fn_log_and_raise_error passano da PARALLEL SAFE a PARALLEL UNSAFE.
+        brief-db-revisione-anagrafiche §33.4 D-T3-7.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_get_evento_stato_corrente_cliente(bigint) PARALLEL UNSAFE;
+              ALTER FUNCTION script.fn_search_stradario_generale(text, integer, integer) PARALLEL UNSAFE;
+              ALTER FUNCTION script.fn_search_stradario(integer, text, integer) PARALLEL UNSAFE;
+              ALTER FUNCTION script.fn_codice_dominio(text, text) PARALLEL UNSAFE;
+              ALTER FUNCTION script.fn_get_entita_ruolo_detail(bigint, integer) PARALLEL UNSAFE;
+              ALTER FUNCTION script.fn_check_indirizzo_duplicato(
+                  integer, integer, character varying, character varying, character varying,
+                  character varying, character varying, integer, integer, integer) PARALLEL UNSAFE;
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_get_evento_stato_corrente_cliente(bigint) PARALLEL SAFE;
+              ALTER FUNCTION script.fn_search_stradario_generale(text, integer, integer) PARALLEL SAFE;
+              ALTER FUNCTION script.fn_search_stradario(integer, text, integer) PARALLEL SAFE;
+              ALTER FUNCTION script.fn_codice_dominio(text, text) PARALLEL SAFE;
+              ALTER FUNCTION script.fn_get_entita_ruolo_detail(bigint, integer) PARALLEL SAFE;
+              ALTER FUNCTION script.fn_check_indirizzo_duplicato(
+                  integer, integer, character varying, character varying, character varying,
+                  character varying, character varying, integer, integer, integer) PARALLEL SAFE;

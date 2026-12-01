@@ -15,7 +15,7 @@ CREATE FUNCTION fn_get_entita_ruolo_detail(p_soggetto_ruolo_id bigint, p_utility
 CREATE OR REPLACE FUNCTION script.fn_get_entita_ruolo_detail(p_soggetto_ruolo_id bigint, p_utility_id integer DEFAULT NULL::integer)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE PARALLEL SAFE
+ STABLE
 AS $function$
 DECLARE
     v_tipo_ruolo_codice  config.tipi_ruoli.codice_interno%TYPE;

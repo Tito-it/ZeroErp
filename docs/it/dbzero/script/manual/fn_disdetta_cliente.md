@@ -21,14 +21,14 @@ per cui la funzione è così breve:
 
 | Trigger | Effetto |
 |---|---|
-| `trgfn_clienti_set_periodo` | aggiorna il periodo di validità |
-| `trgfn_clienti_sync_stato_pdp` | il punto di prelievo torna **DISPONIBILE** |
+| `trgfn_clienti_set_periodo` | aggiorna il periodo di validità: `[data_attivazione, data_cessazione]`, la cessazione compresa |
 | `trgfn_storico_generic` | storicizzazione della riga |
 | `trgfn_audit_data_user_generic` | audit |
 
-⭐ La conseguenza che conta è la seconda: **disdire un cliente libera il PdP**, che torna
-disponibile per un nuovo contratto. Non è la funzione a farlo, ed è giusto — chiunque chiuda
-un cliente per un'altra strada ottiene lo stesso effetto.
+⭐ **La data di cessazione è l'ultimo giorno di servizio**: il cliente è attivo fino alle 23:59 di
+quel giorno, e dal giorno dopo **il PdP è libero** per un nuovo contratto. Non lo scrive nessuno:
+l'occupazione si legge dal periodo (`anagrafiche.fn_check_pdp_occupato`), anche quando la
+cessazione è futura, e chiunque chiuda un cliente per un'altra strada ottiene lo stesso effetto.
 
 ---
 
@@ -46,9 +46,9 @@ diversi, e il modello lo riflette.
 
 ### La differenza dal subentro
 
-Questa è la cessazione **senza** subentro. Nel subentro il PdP non torna disponibile: passa
-direttamente al cliente nuovo, e la continuità della fornitura va preservata. Sono due verbi
-distinti proprio perché l'effetto sul PdP è opposto.
+Questa è la cessazione **senza** subentro. Nel subentro il PdP non resta libero: dal giorno dopo
+la chiusura del cedente passa al cliente nuovo, e la continuità della fornitura va preservata.
+Sono due verbi distinti proprio perché l'effetto sul PdP è opposto.
 
 ---
 

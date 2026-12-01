@@ -1,0 +1,66 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.stati_pdp: il catalogo diventa un seed dichiarato, con ESE.
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-4 (a), §33.7 D-T3-4-bis (a)
+#   (Tid, 2026-11-30).
+#
+# Il perche': lo stato del PDP non dice piu' l'occupazione (ATT/DISP), che si
+#   legge dal periodo dei clienti (20_code/20261129-17). Restano gli stati che
+#   i clienti non dicono: ESE (in esercizio, lo stato di nascita, nuovo), DTEC,
+#   DISM. Le quattro righe di prima le scriveva un INSERT dentro
+#   00_schema/config/20251206-01. Il CSV 80_data/sql/config/stati_pdp.csv
+#   esisteva ma non lo caricava nessuno (un'istantanea del 2025-12-06 con id,
+#   audit e le quattro righe, come quella di storico_set_storicizza riscritta
+#   in 20261128-66): e' riscritto con le colonne del seed e le tre righe, e
+#   questo e' il suo unico caricatore.
+# ATT e DISP non entrano nel CSV: hanno figlie (ogni PDP ne porta uno), e si
+#   tolgono dopo aver portato i PDP in ESE, col DELETE forward-only di
+#   80_data/20261129-21 (loadUpdateData non cancella, linee-guida-sql §11.2).
+#   Spegnerle (attivo = f) dal CSV fermerebbe questo mirror sul BLOCK delle
+#   figlie, prima della bonifica.
+# Chiave: codice_interno (uq_stati_pdp_codice_interno). L'id lo da' la
+#   identity: nessuno nel database lo nomina per numero.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261129-20-mirror-config-stati-pdp-mctit.yaml
+
+  - changeSet:
+      id: 20261129-20-mirror-config-stati-pdp
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed config.stati_pdp: ESE, DTEC, DISM. Mirror loadUpdateData sulla chiave codice_interno.
+        brief-db-revisione-anagrafiche §33.4 D-T3-4, §33.7 D-T3-4-bis.
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/stati_pdp.csv
+            tableName: stati_pdp
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "codice_interno"
+            columns:
+              - column: { name: codice_interno, type: STRING }
+              - column: { name: codice, type: STRING }
+              - column: { name: descrizione, type: STRING }
+              - column: { name: attivo, type: BOOLEAN }
+              - column: { name: ordine, type: NUMERIC }
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- ESE si toglie solo se nessun PDP la porta (la FK lo impedirebbe).
+              DELETE FROM config.stati_pdp sp
+               WHERE sp.codice_interno = 'ESE'
+                 AND NOT EXISTS (SELECT 1 FROM anagrafiche.pdp p WHERE p.stato_pdp_id = sp.id);
