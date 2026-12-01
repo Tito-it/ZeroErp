@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: team DB, con l'archiviazione.** La richiesta del §6 è chiusa dal BE/FE (2026-12-01, §6.1): non rimanda
-niente al DB. Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
+**✅ Chiuso il 2026-12-01.** Riparte: nessuno. La richiesta del §6 è chiusa dal BE/FE (2026-12-01, §6.1): non
+rimanda niente al DB. Il debito che resta, F-2, è nel brief
+[brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
 rigenerata, e **verificato** (`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun
 changeSet). Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`) e
 **verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `11de105b3` (giro C e le correzioni delle due
@@ -11,7 +12,7 @@ verifiche), nella PR #324 (mergiata il 2026-12-01). D-C-0 decisa: **questo brief
 i fatti di §3 e il motivo di D-C-0, e le sue due decisioni sono prese (Tid, 2026-12-01): **un giro DB solo, in tre
 blocchi** (A1, A2, B) con un apply (D-C-1 **b**, rivista lo stesso giorno), la differenza fra riga e storico si
 dichiara (D-C-2 **a**). Il team BE/FE riceve una richiesta sola, a DB chiuso. Nasce alla
-chiusura di [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md) (giri 4
+chiusura di [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md) (giri 4
 e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -26,11 +27,11 @@ e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 | 8 | Tid | ✅ Apply del giro C, pgTAP verdi, doc rigenerata (2026-12-01) | §9.5 | 7 |
 | 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet); commit `11de105b3`, PR #324 (2026-12-01) | §9.5 | 8 |
 | 8-ter | team DB | ✅ Il lettore trovato dal BE, `config.fn_imposta_emittente_attivo` (strada **a**, Tid): `20261201-15` scritto e provato, applicato da Tid, doc rigenerata, commit (2026-12-01) | §6 | — |
-| 9 | team DB | Archiviazione (il BE/FE non rimanda niente, §6.1) | — | 5, 8 |
+| 9 | team DB | ✅ Archiviazione (2026-12-01; il BE/FE non rimanda niente, §6.1) | — | 5, 8 |
 
 **Decisioni aperte di Tid:** nessuna. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4,
 D-C-5 **a**, F-2 **a** (Tid, 2026-12-01). F-2 è un giro a sé, nel brief nuovo
-[brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md): non tiene
+[brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md): non tiene
 aperto questo.
 **Da committare:** niente. Il giro A1-A2-B in `6d9df6802`, il giro C in `11de105b3` (PR #324, mergiata); `20261201-15`
 col brief e la pagina rigenerata nel commit del 2026-12-01 che chiude il lettore dell'emittente attivo. Dal BE
@@ -41,7 +42,7 @@ l'esito del §6.1.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `storico`, `trgfn_storico_generic`, `storicizz` in
 > `work-in-progress/`):
-> * [brief-db-storico-documenti-dall-emissione](brief-db-storico-documenti-dall-emissione.md): il fratello, nato
+> * [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md): il fratello, nato
 >   insieme. Riscrive lo stesso trigger per la classe E. Chi parte secondo riparte dal corpo vivo del primo.
 > * `brief-db-revisione-anagrafiche` (§18): ha lasciato a questo schema le pagine `storico/manual/` nel formato
 >   vecchio (§5.3).
@@ -137,7 +138,7 @@ l'esito del §6.1.
 - [x] Apply di `20261201-15` (Tid), doc rigenerata; commit (2026-12-01)
 - [x] Il ritorno del BE/FE (`/arrivi-db`): niente al DB; esito in §6.1 (2026-12-01)
 - [x] F-2 **a** (Tid, 2026-12-01): il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate`
-- [ ] Archiviazione
+- [x] Archiviazione in `work-done/2026/` (2026-12-01)
 
 ## 1. Il problema, sul modello
 
@@ -203,7 +204,7 @@ Tutte prese il 2026-12-01: D-C-0 (questo prima, col via), D-C-1 **b** (rivista),
   non scrivono `NEW`), con la sola rinomina di `bank_branches`.
 
 * **D-C-0 — Il via, e l'ordine.** Questo brief e
-  [brief-db-storico-documenti-dall-emissione](brief-db-storico-documenti-dall-emissione.md) riscrivono la stessa
+  [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md) riscrivono la stessa
   funzione. Proposta: **questo prima**. ~~Non ha decisioni di modello aperte, e il giro A è piccolo.~~ ⚠️ Motivo
   superato dall'analisi critica (§7): il giro A ha due decisioni (D-C-1, D-C-2) e non è piccolo (§7.1). Il motivo, sul
   modello: R-6 cambia **quando nasce una versione per ogni classe**, E compresa. Il blocco A2 scrive la sezione di
@@ -293,7 +294,7 @@ dello schema si rileggono nello stesso momento.
 | | `maintenance.proc_bump_indirizzi_dettaglio` (aggiornamento neutro che fa ricalcolare la normalizzazione) | coerente: la normalizzazione gira prima dello storico, un cambio vero fa versione |
 | | il `COMMENT` di `script.trgfn_storico_generic` («a ogni modifica e cancellazione, sempre») | si riscrive nel giro |
 | | pgTAP: `test-storico-indirizzi-continuo-v1` (rosso certo); `test-storico-scope-congelato-v1`, `test-documenti-vocabolari-forma-v1` (da verificare) | si adeguano nel giro (§7.3) |
-| | l'SQL dinamico, che la ricerca sui corpi non vede | da rileggere al giro |
+| | l'SQL dinamico, che la ricerca sui corpi non vede: riletto alla chiusura (dbdev, 2026-12-01), le funzioni PL/pgSQL con `EXECUTE` che nominano lo storico. Oltre a quelle già in tabella: `dbops.fn_storico_backfill_scope` (`_tutte`), `fn_storico_arma_scope`, `fn_ensure_storico_table`, `fn_run_automations_date_validita` | non ne dipendono: il backfill scrive sulle tabelle `storico.*`, non sulle madri; le altre toccano la struttura, o escludono lo schema `storico` |
 | | `config.fn_imposta_emittente_attivo`: il commento nel corpo e il `COMMENT` («l'`UPDATE` tocca la riga anche a valore invariato, così la storia registra ogni conferma»), e il commento gemello del BE (`EmittenteAttivoRepository.set_preferenza`). Trovato dal BE il 2026-12-01: il censimento sui corpi non lo vedeva, perché il corpo non legge lo storico | la frase era un effetto collaterale, non un requisito (Tid, 2026-12-01, strada **a**): lo storico della tabella dice in quale emittente l'utente lavora, e la versione aperta lo dice anche senza le conferme; le singole richieste, conferme e tentativi respinti compresi, le registra già `dbops.request_log.emittente_attivo_id` (`20260804-12`). Il DB riscrive i due commenti (`20261201-15`, corpo invariato); il BE il suo |
 | «la versione fotografa la riga com'è dopo l'`UPDATE`» (implicita: nessun trigger `BEFORE UPDATE` dopo lo storico) | `anagrafiche.bank_branches` (`trg_bank_guard_ruolo_bank_branches_ins_upd` assegna `NEW` dopo lo storico); cinque guard su `fatture`, `ordini`, `commesse`, `resi_righe_rinunce`, `ricevute` ordinati dopo lo storico, senza assegnazioni a `NEW` | non è una garanzia che si ritira: con R-6 diventa necessaria. Nomi alla loro fase e presidio di catalogo (§7.2) |
 
@@ -500,7 +501,7 @@ Due fatti che ne discendono, e che il giro **non** chiude:
   storico `AFTER` del giro C non lo risolve: i guard restano `BEFORE`, perché devono fermare la modifica prima. Il
   giro, col censimento sul corpo dei guard (una ricerca larga ne trova 12 su tabelle con colonne generate, da
   verificare uno per uno), è in
-  [brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md).
+  [brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md).
 
 ### 8.2 Come è stato provato, e che cosa fa Tid all'apply
 
@@ -706,3 +707,4 @@ nuovo gira col runner owner.
 | 2026-12-01 | Tid | `20261201-15` applicato. Il giro C è già nella PR #324, mergiata |
 | 2026-12-01 | DB | Doc auto-generata rigenerata da dbdev: cambia solo la pagina della funzione. Commit di `-15`, della pagina e del brief. Resta il ritorno del BE/FE, poi l'archiviazione |
 | 2026-12-01 | BE + Tid | Richiesta del §6 chiusa (§6.1): il commento dell'emittente attivo adeguato; le 55 tabelle fuori dal log di audit, per ora (Tid). Niente al DB. Resta l'archiviazione |
+| 2026-12-01 | DB | Chiusura: l'SQL dinamico del §6 riletto (nessun lettore nuovo); brief archiviato in `work-done/2026/`, rimandi e PROJECT_CONTEXT aggiornati. Il debito, F-2, è in `brief-db-guard-confronto-riga-colonne-generate` |
