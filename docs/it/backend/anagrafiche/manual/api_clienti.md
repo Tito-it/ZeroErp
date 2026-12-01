@@ -106,7 +106,7 @@ una scelta che non aveva effetto.
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; utility con PDP in creazione manuale |
+| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di un carattere (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge maiuscolo; il valore ammesso lo giudica il DB, e uno fuori elenco oggi è ancora `E_DATABASE` (R-DB-T3-2 di `brief-db-revisione-anagrafiche`); utility con PDP in creazione manuale |
 | `E_ANAG_NOT_FOUND` | 404 | `istanza_utility_id` pre-esistente non trovato |
 | `E_BILLING_ACCOUNT_NOT_FOUND` | 404 | `billing_account_id` pre-esistente inesistente o fuori perimetro (dal 2026-11-27, il codice del DB per lo stesso caso; prima `E_ANAG_NOT_FOUND`) |
 | `E_BA_ADMIN_GLOBALE_VIETATO` | 403 | Creazione BA senza un emittente fiscale di lavoro (super admin in «Tutti gli emittenti») con emittenti presenti: scegliere l'emittente in alto |
@@ -145,7 +145,10 @@ lasciava la categoria BA committata su uno stato parziale.
 valore vuoto/`null` → campo azzerato dove nullable):
 `modalita_pagamento_id`, `termine_pagamento_id`, `servizio_da_fatturare`,
 `garanzia_tipo`, `garanzia_importo`, più `ba_categoria_cliente_id` (scritto sul BA;
-`null` = non toccarla). Qualsiasi altra chiave → `400 E_ANAG_VALIDAZIONE`. Le stringhe
+`null` = non toccarla). Qualsiasi altra chiave la rifiuta la funzione madre:
+`400 E_CAMPO_NON_AMMESSO`, col campo. L'elenco ha una sede sola, la funzione: il backend non
+ne tiene una copia (2026-12-01, T3 di `brief-db-revisione-anagrafiche` §33.6.1; fino a quel
+giorno rispondeva `E_ANAG_VALIDAZIONE` prima di arrivare al database). Le stringhe
 vuote sono **normalizzate a NULL** lato BE per i campi che lo ammettono.
 
 **Errori**
@@ -153,7 +156,8 @@ vuote sono **normalizzate a NULL** lato BE per i campi che lo ammettono.
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_ANAG_NOT_FOUND` | 404 | Cliente inesistente o fuori scope emittente |
-| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori dai campi editabili; `ba_categoria_cliente_id` non intero positivo; **oppure nessun campo valido da aggiornare** (il cliente esiste → validazione, non not-found)⁴ |
+| `E_ANAG_VALIDAZIONE` | 400 | `ba_categoria_cliente_id` non intero positivo; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di un carattere (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge maiuscolo; il valore ammesso lo giudica il DB, e uno fuori elenco oggi è ancora `E_DATABASE` (R-DB-T3-2 di `brief-db-revisione-anagrafiche`); **oppure nessun campo da aggiornare** (il cliente esiste → validazione, non not-found)⁴ |
+| `E_CAMPO_NON_AMMESSO` | 400 | Chiave fuori dai campi editabili: la rifiuta `anagrafiche.fn_update_cliente` (dal 2026-12-01; prima `E_ANAG_VALIDAZIONE` dal service) |
 
 ⁴ Contratto aggiornato il 2026-07-08 (review): il caso "niente da aggiornare" era `404
 E_ANAG_NOT_FOUND`; poiché l'esistenza è già garantita dal guard, ora è `400

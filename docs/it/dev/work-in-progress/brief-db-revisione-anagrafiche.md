@@ -2,8 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: il team BE/FE** con la richiesta di T3 (§33.8 «Al team BE/FE»): policy e fallback dei cinque codici nuovi,
-e la decisione sulla copia BE della whitelist di `fn_update_cliente` (§33.6.1, riga 1). Il giro T3 è chiuso lato DB:
+**Riparte: la sessione DB.** Il giro BE di T3 (§33.7 punto 12: policy e ripieghi dei cinque codici nuovi, la copia BE della
+whitelist di `fn_update_cliente` ritirata con la scelta (a), la lettura tipata dei campi del cliente) è committato su
+`dev/backend-tid` (2026-12-01); a Tid la PR. Alla sessione DB restano un commento da correggere
+nel corpo di `fn_update_cliente` (§33.7 punto 12, R-BE-T3-1), da portare col prossimo changeSet sulla funzione, e il tipo
+di garanzia in una tabella di codici (R-DB-T3-2, scelta 2 di Tid). Il giro T3 è chiuso lato DB:
 applicato, pgTAP verdi, doc auto-generata rigenerata, `/verifica-db` fatta, committato in `c252dffb4` e mergiato con la
 PR #315 (2026-12-01). T10, i titoli IVA, è passato il 2026-12-01 a
 [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), con le decisioni già prese:
@@ -41,7 +44,9 @@ numerazione (Tid, 2026-11-30); i loro residui aperti sono in §32.
 | 6-undecies | ✅ sessione DB (lettura, 2026-11-30) | T3: il censimento di §33.6 (le chiavi di `fn_update_cliente`, i lettori delle due viste, i codici che cambiano, chi confronta `data_chiusura` a mano, chi legge `ATT`/`DISP`, `pdp.cliente_id`) | §33.6 | — |
 | 6-duodecies | sessione DB | ✅ T3: il giro scritto e provato il 2026-11-30 (§33.8) | §33.7 | — |
 | 6-terdecies | ✅ Tid | T3: apply, pgTAP verdi, baseline allineata, doc auto-generata rigenerata (giro del §33.8 e -29 del §33.9), `/verifica-db`, commit `c252dffb4`, PR #315 mergiata (2026-12-01) | §33.8, §33.9 | — |
-| 6-quaterdecies | team BE/FE | T3: policy e fallback dei cinque codici nuovi; la copia BE della whitelist di `fn_update_cliente` (non bloccante) | §33.8, §33.6.1 | — |
+| 6-quaterdecies | ✅ team BE/FE | T3: policy e ripieghi dei cinque codici nuovi; la copia BE della whitelist di `fn_update_cliente` ritirata, scelta (a) di Tid; la lettura tipata dei campi del cliente (`/verifica`). Committato su `dev/backend-tid` (2026-12-01); Tid: PR | §33.8, §33.6.1, §33.7 (12) | — |
+| 6-quindecies | sessione DB | T3: R-BE-T3-1, il commento di `fn_update_cliente` che nomina `CLIENTE_UPDATE_ALLOWED` (ritirata), col prossimo changeSet sulla funzione | §33.7 (12) | — |
+| 6-sexdecies | sessione DB | T3: R-DB-T3-2, il tipo di garanzia del cliente in una tabella di codici con FK e un codice per il rifiuto (scelta 2 di Tid) | §33.7 (12) | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 7-bis | ✅ Tid | T10, i titoli IVA (S44): analisi e decisioni fatte, poi spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (2026-12-01) | §34 | — |
 | 7-ter | sessione DB | T11, la forma | §17; §0 fase 8 | il via di Tid |
@@ -53,7 +58,7 @@ temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decis
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** il riallineamento di questa testata, del §0, del §32 e del §33 alla chiusura di T3, e lo spostamento di T10 (§34) nel suo brief (2026-12-01). Il
+**Da committare:** niente. Il giro BE di T3 (§33.7 punto 12, 2026-12-01: policy, ripieghi, la copia BE della whitelist ritirata, la lettura tipata dei campi del cliente, `api_clienti.md`, la richiesta R-DB-T3-2) è committato su `dev/backend-tid`, PR da aprire; il riallineamento di questa testata, del §0, del §32 e del §33 alla chiusura di T3, e lo spostamento di T10 (§34) nel suo brief sono nei commit del 2026-12-01 su `main`. Il
 giro T3, con S1 in `sviluppo-gestione-clienti-v2` §6 e la nota di S17/S35 in `brief-db-catena-istanze-pdp` §5, è in
 `c252dffb4` (PR #315). Il giro BE/FE di §31.9, con le correzioni della verifica (§31.9.3), è in
 `9b268af15` (PR #312). Lo spostamento dei
@@ -176,7 +181,10 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
   * [x] T3: il giro scritto e provato sullo scratch (§33.8, 2026-11-30)
   * [x] T3: apply, pgTAP verdi, baseline, doc auto-generata rigenerata (Tid, 2026-12-01, §33.8, §33.9)
   * [x] T3: `/verifica-db` e commit (`c252dffb4`, PR #315 mergiata, 2026-12-01); i residui nuovi nel §32
-  * [ ] T3: la richiesta al BE (§33.8 «Al team BE/FE»): policy e fallback dei cinque codici nuovi
+  * [x] T3: la richiesta al BE (§33.8 «Al team BE/FE»): policy e ripieghi dei cinque codici nuovi (2026-12-01)
+  * [x] T3: la copia BE della whitelist di `fn_update_cliente` (§33.6.1, riga 1): ritirata, scelta (a) di Tid (2026-12-01)
+  * [ ] T3: R-BE-T3-1, il commento di `fn_update_cliente` (sessione DB, col prossimo changeSet sulla funzione)
+  * [ ] T3: R-DB-T3-2, `clienti.garanzia_tipo` in una tabella di codici (sessione DB, scelta 2 di Tid, 2026-12-01)
   * [x] T10: via all'analisi (Tid, 2026-12-01)
   * [x] T10: analisi sul catalogo, esito di ogni parte di S44, cosa esiste già, storia delle decisioni (P4, decisione C,
     lista sfondati), guide verificate, proposte D-T10-1 … -8 (2026-12-01, §34)
@@ -2595,8 +2603,49 @@ stato tecnico»: un NULL con un significato, e il default trigger si ritira.
   [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) (righe 21, 225, 388); doc
   auto-generata rigenerata
 * [x] **11. Verifica**: `/verifica-db` in una sessione nuova; i pgTAP li lancia Tid (2026-12-01; commit `c252dffb4`, PR #315)
-* [ ] **12. Al BE** (dopo l'apply): rigenerare policy e fallback dei codici nuovi; la whitelist doppia di `fn_update_cliente`
+* [x] **12. Al BE** (dopo l'apply): rigenerare policy e fallback dei codici nuovi; la whitelist doppia di `fn_update_cliente`
   (§33.6.1, riga 1), non bloccante
+  * [x] policy rigenerate (`genera_error_policies`, `--check` pulito): +5 voci, tutte `CONFLITTO_STATO`, nessuna classe
+    cambiata né codice ritirato; i cinque ripieghi senza segnaposto in `error_messages_fallback.py`; i test di
+    policy, divergenza col DB e codici dichiarati verdi (34, con `ZEROERP_TEST_DB_E2E=1`) (2026-12-01)
+  * [x] la whitelist doppia (2026-12-01): Tid sceglie **(a)**, si ritira la copia BE. Il motivo per cui era nata
+    (2026-09-26: la fn scartava in silenzio le chiavi estranee) è caduto con D-T3-6. Fatto: via `CLIENTE_UPDATE_ALLOWED`
+    dal repository e `_UPDATE_CLIENTE_KEYS` dal service; una chiave estranea arriva alla fn e risponde
+    `E_CAMPO_NON_AMMESSO` (400) invece di `E_ANAG_VALIDAZIONE`. La nascita tiene `_CREATE_KEYS_CLIENTE`: lì il service
+    legge e ricompone ogni chiave, l'elenco è suo. Il FE manda solo i cinque campi (`ClienteDrawer.vue`
+    `buildEditablePayload`): nessun lettore contava sul 400 anticipato. Lo schema OpenAPI della PATCH aveva perso
+    `servizio_da_fatturare` e `ba_categoria_cliente_id`: rimessi. Test: il rifiuto provato sul DB vero
+    (`test_clienti_fornitori_scrittura_db`, caso 4: la categoria spedita insieme non si scrive), unitari di service e
+    repository riscritti; 51 verdi con `ZEROERP_TEST_DB_E2E=1`, ruff e mypy puliti. `api_clienti.md` §PATCH aggiornato.
+    Guide: `generazione-cliente` coerente (non descrive la copia BE)
+  * [x] `/verifica` del giro BE (2026-12-01): nella PATCH, e in nascita, `modalita_pagamento_id`,
+    `termine_pagamento_id` e `garanzia_importo` passavano crudi ai cast della fn madre: `"abc"`, `1.5`, un id oltre
+    integer erano `DataError` → `E_DATABASE` (codice tecnico, log d'errore, nessun campo). Ora li legge il service con
+    `PayloadValidator` (`_LETTURA_CAMPI_CLIENTE`, una lettura per nascita e PATCH; non è una whitelist: le chiavi le
+    giudica ancora la fn) e rispondono `E_ANAG_VALIDAZIONE` col campo; la stringa vuota resta «azzera». Test: tre unitari
+    nuovi (rossi col codice di prima, provato), il test DB della PATCH scrive un importo `Decimal` attraverso la fn;
+    51 verdi con `ZEROERP_TEST_DB_E2E=1`, ruff e mypy puliti. `api_clienti.md` allineato
+  * [x] `garanzia_tipo`, la sola FORMA (2026-12-01, ok di Tid): stringa, un carattere, maiuscolo, nella stessa
+    `_LETTURA_CAMPI_CLIENTE` (`optional_string(max_len=1)` più maiuscolo, la regola di `optional_upper`). `"XY"` e un
+    numero erano `E_DATABASE`; in nascita un non-stringa si SCARTAVA in silenzio (`optional_str`); `"f"` era il CHECK,
+    ora è `F`. I valori ammessi NON si copiano nel BE: sarebbe la terza copia dopo il CHECK e `ClienteDrawer.vue`. Test
+    rossi con la lettura di prima (provato), 51 verdi, ruff e mypy puliti
+  * [ ] **R-DB-T3-2, alla sessione DB** (scelta **2** di Tid, 2026-12-01): un valore fuori elenco di
+    `anagrafiche.clienti.garanzia_tipo` (`"X"`) viola `chk_clienti_garanzia_tipo` (`IN ('D','F')`) senza codice: 23514 →
+    `E_DATABASE`, codice tecnico, nessun campo (provato sul DB vero, 2026-12-01). Oggi l'elenco sta in due sedi: il CHECK
+    e le opzioni cablate di `ClienteDrawer.vue` (`garanziaTipoOptions`, `D` deposito, `F` fidejussione). Si chiede:
+    * una **tabella di codici** codice/descrizione per i tipi di garanzia (`D`, `F`), con la FK di `clienti.garanzia_tipo`
+      al posto del CHECK: l'elenco ha una sede sola, e un tipo nuovo è una riga, non un changeSet più il FE;
+    * un **codice di catalogo** per il rifiuto (`DATO_ERRATO`, campo `garanzia_tipo`, VARIADIC il valore), detto da un
+      guard prima della FK: la FK da sola risponderebbe 23503, cioè ancora un errore grezzo;
+    * il default `'D'` della colonna resta una scelta del modello: dire se resta o se passa alla tabella (un flag di
+      predefinito).
+    Ricaduta **BE/FE**, dopo l'apply: il drawer legge le opzioni dalla tabella (`lookupCodici`, whitelist delle
+    tabelle di codici) e ritira `garanziaTipoOptions` e le due chiavi i18n `opt_garanzia_*`; policy e ripiego del codice
+    nuovo. Il BE non cambia: legge già la sola forma. Chi cambia per primo: il DB; il FE resta valido nell'attesa
+  * [ ] **R-BE-T3-1, alla sessione DB**: il corpo di `anagrafiche.fn_update_cliente` dice «Le chiavi del backend
+    (CLIENTE_UPDATE_ALLOWED)» sopra `c_ammesse`: il nome è ritirato, e l'elenco ora sta solo lì. Non bloccante: si
+    corregge col prossimo changeSet che tocca la funzione (il -25 è applicato e non si tocca)
 
 ### 33.8 Il giro scritto (2026-11-30, sessione DB; applicato da Tid, pgTAP verdi, 2026-12-01)
 

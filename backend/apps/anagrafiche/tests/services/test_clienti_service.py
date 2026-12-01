@@ -31,7 +31,7 @@ Indice test eseguiti:
 15) test_update_cliente_ok — aggiorna campi editabili
 16) test_update_cliente_not_found — id inesistente → E_ANAG_NOT_FOUND
 17) test_update_cliente_no_fields — nessun campo → E_ANAG_VALIDAZIONE
-17b) test_update_cliente_chiave_estranea_400 — chiave fuori contratto → 400 prima del repository (2026-09-26)
+17b) test_update_cliente_chiave_estranea_arriva_alla_madre — chiave fuori contratto → al repository, la giudica la fn madre (2026-12-01)
 18) test_guard_admin_globale_blocca_creazione_ba — admin globale + emittenti → E_BA_ADMIN_GLOBALE_VIETATO
 19) test_guard_skip_quando_auth_user_id_none — contesto sistema → no check
 20) test_guard_skip_quando_ba_preesistente — riuso BA → no check (no nuovo INSERT)
@@ -44,6 +44,9 @@ Indice test eseguiti:
 27) test_update_cliente_categoria_invalida_zero — F2-BE-04: ba_categoria_cliente_id=0 -> VALIDAZIONE
 28) test_update_cliente_categoria_invalida_bool — F2-BE-04: ba_categoria_cliente_id=True -> VALIDAZIONE
 29) test_crea_cliente_ba_non_risulta — BA indicato che non risulta → E_BILLING_ACCOUNT_NOT_FOUND (2026-11-27)
+30) test_update_cliente_campo_tipato_sbagliato_400_col_campo — id/importo non del tipo → 400 col campo, non E_DATABASE (2026-12-01)
+31) test_update_cliente_campo_tipato_letto_vuoto_e_null_passano — valore letto tipato; None e "" passano com'erano
+32) test_crea_cliente_garanzia_importo_sbagliato_400_col_campo — idem in nascita, garanzia_tipo compreso (2026-12-01)
 """
 
 from unittest import TestCase
@@ -212,6 +215,25 @@ class TestCreaClienteManuale(TestCase):
         self.assertEqual(kwargs["istanza"], {})
         self.assertIsNone(kwargs["contatto"])
         self.assertEqual(kwargs["indirizzi"], [])
+
+    # ⛔ Fino al 2026-12-01 (/verifica) `garanzia_importo` passava crudo alla
+    #    madre, e l'id di pagamento senza il tetto di integer: un `E_DATABASE`.
+    @patch(CLI_REPO, autospec=True)
+    def test_crea_cliente_garanzia_importo_sbagliato_400_col_campo(self, mock_repo):
+        """Importo non numerico, id oltre integer, tipo garanzia non di un carattere → 400 col campo, prima della madre."""
+        repo = self._setup_repo(mock_repo)
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        for chiave, valore in (
+            ("garanzia_importo", "x"), ("modalita_pagamento_id", 2_147_483_648),
+            # Un non-stringa fino al 2026-12-01 si SCARTAVA in silenzio (`optional_str`).
+            ("garanzia_tipo", 5), ("garanzia_tipo", "XY"),
+        ):
+            with self.subTest(chiave=chiave):
+                with self.assertRaises(ServiceError) as ctx:
+                    ClientiService().crea_cliente({**_base_payload(), chiave: valore})
+                self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+                self.assertEqual(ctx.exception.context["field"], chiave)
+        repo.crea_cliente.assert_not_called()
 
     @patch(CLI_REPO, autospec=True)
     def test_crea_cliente_manuale_con_indirizzo(self, mock_repo):
@@ -528,26 +550,78 @@ class TestUpdateCliente(TestCase):
             ClientiService().update_cliente(1, {})
         self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
 
-    # ⛔ Dal 2026-09-26 una chiave fuori contratto e' un 400 PARLANTE, prima di
-    #    toccare il database: fino a quel giorno il repository la scartava in
-    #    silenzio. `stato_cliente_id` e' il caso vero: `ClienteDrawer.vue` lo
-    #    spedisce in ogni PATCH, ma non e' un campo editabile (non e' nella
-    #    whitelist della fn madre `fn_update_cliente`).
+    # ⛔ Dal 2026-12-01 il service non ricopia i campi della PATCH (T3 di
+    #    brief-db-revisione-anagrafiche §33.6.1, scelta (a) di Tid): dal
+    #    2026-09-26 rispondeva 400 `E_ANAG_VALIDAZIONE` a una chiave estranea,
+    #    perche' la fn madre la scartava in silenzio. Da D-T3-6 la fn la
+    #    rifiuta (`E_CAMPO_NON_AMMESSO`): il service la passa e basta. Il
+    #    rifiuto vero lo prova il test DB in
+    #    `tests/db/test_clienti_fornitori_scrittura_db.py`, che i mock non vedono.
     @patch(CLI_REPO, autospec=True)
-    def test_update_cliente_chiave_estranea_400(self, mock_repo):
-        """Chiave fuori contratto → E_ANAG_VALIDAZIONE con le chiavi ignote nel contesto."""
+    def test_update_cliente_chiave_estranea_arriva_alla_madre(self, mock_repo):
+        """Chiave fuori contratto → passa al repository com'e': la giudica la fn madre."""
         repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "utility_id": 10}
+        repo.update_cliente_atomico.return_value = {
+            "categoria_aggiornata": False, "campi_aggiornati": True,
+        }
         from apps.anagrafiche.services.clienti_service import ClientiService
-        for chiave in ("campo_ignoto", "stato_cliente_id", "iva_id"):
-            with self.subTest(chiave=chiave):
+        ClientiService().update_cliente(1, {"modalita_pagamento_id": 5, "stato_cliente_id": 1})
+        repo.update_cliente_atomico.assert_called_once_with(
+            1,
+            ba_categoria_cliente_id=None,
+            cliente_fields={"modalita_pagamento_id": 5, "stato_cliente_id": 1},
+        )
+
+    # ⛔ Fino al 2026-12-01 (/verifica) questi valori passavano crudi ai cast
+    #    della fn madre: `DataError` → `E_DATABASE`, codice tecnico senza campo.
+    @patch(CLI_REPO, autospec=True)
+    def test_update_cliente_campo_tipato_sbagliato_400_col_campo(self, mock_repo):
+        """Un valore che non e' del tipo della colonna → E_ANAG_VALIDAZIONE col campo."""
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "utility_id": 10}
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        casi = (
+            ("modalita_pagamento_id", "abc"), ("modalita_pagamento_id", 1.5),
+            ("modalita_pagamento_id", 2_147_483_648),  # oltre il tetto di integer
+            ("termine_pagamento_id", "abc"), ("termine_pagamento_id", True),
+            ("garanzia_importo", "x"), ("garanzia_importo", "NaN"),
+            ("garanzia_tipo", "XY"), ("garanzia_tipo", 5),
+        )
+        for chiave, valore in casi:
+            with self.subTest(chiave=chiave, valore=valore):
                 with self.assertRaises(ServiceError) as ctx:
-                    ClientiService().update_cliente(1, {
-                        "modalita_pagamento_id": 5, chiave: 1,
-                    })
+                    ClientiService().update_cliente(1, {chiave: valore})
                 self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-                self.assertEqual(ctx.exception.context["unknown_keys"], [chiave])
-        repo.get_cliente.assert_not_called()
+                self.assertEqual(ctx.exception.context["field"], chiave)
         repo.update_cliente_atomico.assert_not_called()
+
+    @patch(CLI_REPO, autospec=True)
+    def test_update_cliente_campo_tipato_letto_vuoto_e_null_passano(self, mock_repo):
+        """Il valore letto arriva tipato; `None` e la stringa vuota (azzerare) passano com'erano."""
+        from decimal import Decimal
+
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "utility_id": 10}
+        repo.update_cliente_atomico.return_value = {
+            "categoria_aggiornata": False, "campi_aggiornati": True,
+        }
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        ClientiService().update_cliente(1, {
+            "modalita_pagamento_id": "7", "termine_pagamento_id": None,
+            "garanzia_importo": "  ",
+        })
+        ClientiService().update_cliente(1, {"garanzia_importo": "12.50", "garanzia_tipo": " f "})
+        primo, secondo = repo.update_cliente_atomico.call_args_list
+        # Il codice nella sua forma canonica; il valore ammesso lo giudica il DB.
+        self.assertEqual(secondo.kwargs["cliente_fields"]["garanzia_tipo"], "F")
+        self.assertEqual(primo.kwargs["cliente_fields"], {
+            "modalita_pagamento_id": 7, "termine_pagamento_id": None,
+            "garanzia_importo": "  ",
+        })
+        valore = secondo.kwargs["cliente_fields"]["garanzia_importo"]
+        self.assertIsInstance(valore, Decimal)
+        self.assertEqual(valore, Decimal("12.50"))
 
 
 # =================================================================

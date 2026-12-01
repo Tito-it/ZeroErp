@@ -124,11 +124,16 @@ class ClientiDetailView(DomainAPIView):
         return success_response(data)
 
     @extend_schema(
+        # ⚠️ Descrive il contratto, non lo valida: le chiavi le giudica la fn
+        #    madre `anagrafiche.fn_update_cliente` (`E_CAMPO_NON_AMMESSO`). Fino al
+        #    2026-12-01 mancavano `servizio_da_fatturare` e `ba_categoria_cliente_id`.
         request=inline_serializer(name="ClienteUpdateReq", fields={
-            "modalita_pagamento_id": serializers.IntegerField(required=False),
-            "termine_pagamento_id": serializers.IntegerField(required=False),
-            "garanzia_tipo": serializers.CharField(required=False),
-            "garanzia_importo": serializers.FloatField(required=False),
+            "modalita_pagamento_id": serializers.IntegerField(required=False, allow_null=True),
+            "termine_pagamento_id": serializers.IntegerField(required=False, allow_null=True),
+            "servizio_da_fatturare": serializers.BooleanField(required=False),
+            "garanzia_tipo": serializers.CharField(required=False, allow_null=True),
+            "garanzia_importo": serializers.FloatField(required=False, allow_null=True),
+            "ba_categoria_cliente_id": serializers.IntegerField(required=False, allow_null=True),
         }),
         responses={200: inline_serializer(name="ClienteUpdateResp", fields={"data": serializers.DictField()})},
     )
