@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_storico_generic()`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,6 +33,21 @@ argomento del trigger.
 versione fotografa la riga come sarà salvata. Lo monta l'automazione `STORICO` su ogni tabella che ha
 la shadow; non si monta a mano. All'`INSERT` non scrive niente: la nascita di una riga non è una
 versione, e la prima modifica scrive anche lo stato di prima.
+
+⚠️ «Dopo tutti» vale se ogni trigger della madre comincia con `trg_<tabella>_`: un nome con un
+altro prefisso viene dopo `z90` qualunque sia la sua fase, e cambierebbe la riga dopo il confronto.
+Lo presidia `storico/test-storico-niente-before-dopo-lo-storico-v1`; la regola dei nomi è in
+[Linee guida Trigger](/linee-guida-trigger).
+
+### Quando non scrive: la riga non è cambiata
+
+Un `UPDATE` che non cambia la riga non lascia versioni. Il trigger confronta `OLD` e `NEW` senza le
+colonne tecniche, che il database riscrive a ogni salvataggio
+([script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche): `data_update`,
+`user_update`, `tx_id`), e senza le colonne generate della madre, che in un `BEFORE` non sono ancora
+calcolate. Se il resto è uguale esce, e la versione aperta resta quella di prima. È il primo
+controllo dopo quelli del proprietario e del registro: la sezione in cui il trigger decide se
+scrivere è una sola. La `DELETE` scrive sempre.
 
 ---
 
@@ -75,7 +90,7 @@ Ogni versione porta:
 
 * Scrive solo per le madri registrate in
   [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza): lì una versione a
-  ogni modifica e cancellazione, sempre. Fuori dal registro esce senza scrivere: è il caso di una
+  ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro esce senza scrivere: è il caso di una
   madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
 * Nessuna colonna della riga lo spegne: le madri non hanno una colonna che accenda o spenga lo
   storico, e il trigger non riscrive la riga.

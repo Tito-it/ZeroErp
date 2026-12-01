@@ -1,6 +1,6 @@
 ## 📘 Documentazione concettuale - Tabella  `storico.pdp`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,7 @@
 
 ---
 ### 🎯 Scopo Principale
-`storico.pdp` conserva la **timeline** dei Punti di Prelievo: per ogni modifica allo stato corrente (`anagrafiche.pdp`) registra uno **snapshot JSONB**, la **tipologia di operazione** (`I`,`U`,`D`), il **tx_id** e la **finestra di validità** (`valid_from`, `valid_to`).
+`storico.pdp` conserva la **timeline** dei Punti di Prelievo: per ogni modifica che cambia lo stato corrente (`anagrafiche.pdp`), e per ogni cancellazione, registra uno **snapshot JSONB**, la **tipologia di operazione** (`tipo_operazione`: `1` la versione di partenza, `2` una modifica, `3` una cancellazione; l'inserimento non lascia versioni), il **tx_id** e la **finestra di validità** (`valid_from`, `valid_to`).
 È di fatto una **SCD Type 2** (Slowly Changing Dimension) specializzata per i PDP.
 
 ---

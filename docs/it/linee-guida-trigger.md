@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -32,11 +32,22 @@ trg_<schema_opzionale>_<tabella>_<fase>_<descrizione_breve>_<eventi>
 | Parte                | Regola                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------- |
 | `trg_`               | sempre                                                                                                  |
-| `<schema_opzionale>` | solo se esiste una tabella con lo stesso nome in un altro schema                                        |
+| `<schema_opzionale>` | solo se esiste una tabella con lo stesso nome in un altro schema, e **mai** su una tabella storicizzata (vedi sotto) |
 | `<tabella>`          | il nome della tabella                                                                                   |
 | `<fase>`             | l'ordine di esecuzione, vedi sotto                                                                      |
 | `<descrizione_breve>`| snake_case, verbo + oggetto: `guard_codice_forma`, `set_validita`, `only_allowed_tipi`                  |
 | `<eventi>`           | `ins`, `upd`, `dlt`, combinati in quest'ordine: `ins_upd`, `upd_dlt`, `ins_upd_dlt`                       |
+
+⛔ **Il prefisso rompe la fase.** PostgreSQL ordina i trigger per nome intero, e la fase governa
+l'ordine solo se tutti i nomi della tabella cominciano allo stesso modo: `trg_vendite_fatture_a10_…`
+viene dopo `trg_fatture_z90_storico_…` perché «v» viene dopo «f», non per la fase. Su una tabella
+storicizzata il prefisso non si mette mai (e ogni tabella storicizzata ha un'omonima in `storico`,
+quindi la regola qui sopra lo ammetterebbe sempre): lo storico deve essere l'ultimo `BEFORE`, perché
+confronta la riga prima e dopo per decidere se scrivere una versione. Il nome di un trigger è già
+unico per tabella: lo schema serve solo a chi legge. Lo stesso vale per un nome che comincia con
+un'altra parola o con il nome della tabella accorciato. Presidio:
+`storico/test-storico-niente-before-dopo-lo-storico-v1` (nessun `BEFORE UPDATE` o `BEFORE DELETE`
+dopo quello dello storico, confrontati in `COLLATE "C"`).
 
 ⚠️ **63 caratteri.** PostgreSQL tronca i nomi più lunghi; il framework, sui trigger che genera, tronca
 e aggiunge un hash. Un nome generato si scrive in un documento o in un test **solo dopo averlo letto**

@@ -154,8 +154,8 @@ azienda. Il clone scatta allo stesso modo, se la fittizia ha un civico.
 
 * **Nascita fuori dal subentro**: l'applicazione inserisce l'unità e la aggancia all'istanza; l'aggancio fa
   scattare il legame col civico, come al subentro.
-* **Modifica**: `catasto_unita_immobiliari` è registrata in `config.storico_set_storicizza`, quindi ogni modifica e
-  ogni cancellazione lasciano la versione di prima in `storico.catasto_unita_immobiliari`.
+* **Modifica**: `catasto_unita_immobiliari` è registrata in `config.storico_set_storicizza`, quindi ogni modifica che
+  cambia l'unità e ogni cancellazione lasciano la versione di prima in `storico.catasto_unita_immobiliari`.
 * **Il civico**: un legame nella ponte chiede un civico attivo, e un civico che ha legami non si spegne.
 * **Il cambio di civico o di unità**: la ponte segue l'istanza. La coppia (unità, civico) che l'istanza aveva
   portato esce, se nessun'altra istanza ha la stessa coppia, e quella nuova entra. Le coppie scritte a mano con

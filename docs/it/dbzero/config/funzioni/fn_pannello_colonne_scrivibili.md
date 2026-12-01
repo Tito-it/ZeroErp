@@ -22,9 +22,7 @@ AS $function$
 --   NULL se il pannello non gestisce la tabella.
 DECLARE
     -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
-    c_di_sistema CONSTANT text[] := ARRAY['id', 'data_insert', 'user_insert',
-                                         'data_update', 'user_update', 'tx_id',
-                                         'uid'];
+    c_di_sistema CONSTANT text[] := ARRAY['id', 'uid']::text[] || script.fn_colonne_audit();
     v_relid      oid;
     v_colonne    text[];
 BEGIN

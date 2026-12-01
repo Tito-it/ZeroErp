@@ -101,7 +101,7 @@ BEGIN
       'codice',           COALESCE(NULLIF(btrim(a[7]), ''), 'E_RIGA_DOC_NON_BOZZA'),
       -- Le scrive l'audit, non chi modifica la riga: fuori dal
       -- confronto dell'eccezione.
-      'colonne_tecniche', jsonb_build_array('data_update', 'user_update', 'tx_id'),
+      'colonne_tecniche', to_jsonb(script.fn_colonne_tecniche()),
       'errore',
         CASE WHEN n < 2
                OR n > 7

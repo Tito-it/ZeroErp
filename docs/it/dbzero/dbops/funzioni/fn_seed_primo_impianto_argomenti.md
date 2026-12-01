@@ -42,8 +42,7 @@ DECLARE
     -- text nudo: il motivo di una lettura non valida
     errore text;
 BEGIN
-    colonne_libere := ARRAY['id', 'meta', 'data_insert', 'user_insert',
-                            'data_update', 'user_update', 'tx_id'];
+    colonne_libere := ARRAY['id', 'meta']::text[] || script.fn_colonne_audit();
 
     IF a IS NULL THEN
         a := ARRAY[]::text[];

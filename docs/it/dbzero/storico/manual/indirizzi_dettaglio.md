@@ -1,56 +1,42 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.indirizzi_dettaglio`
- 
-> **Ultimo aggiornamento**: 3 novembre 2026
+
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
-> 👀 **Vedi anche**  
+> 👀 **Vedi anche**
 >
-Approfondimento tabelle:   
->
-[anagrafiche.indirizzi_dettaglio](/dbzero/anagrafiche/tabelle/indirizzi_dettaglio)    
->
-Approfondimento funzioni:   
->
-[script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic)    
-### 🎯 Scopo Principale
-* **Audit Trail**: tracciare ogni modifica ai dettagli degli indirizzi consentendo la ricostruzione dello stato storico.
-* **Versioning temporale**: supportare query basate su periodi di validità tramite `valid_from` e `valid_to`.
-* **Schema futuro‑proof**: salvare l’intero stato del record in JSONB senza richiedere aggiornamenti di schema a ogni nuova colonna.
+> * [anagrafiche.indirizzi_dettaglio](/dbzero/anagrafiche/tabelle/indirizzi_dettaglio) — la madre: il significato delle colonne dello snapshot sta lì
+> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger che scrive le versioni
+> * [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle) — il meccanismo, uno per tutte le tabelle di storico
+
+La tabella **`storico.indirizzi_dettaglio`** conserva le versioni di i civici di `anagrafiche.indirizzi_dettaglio`: com'era una riga prima
+di ogni cambio o cancellazione, con l'intervallo in cui è stata quella corrente.
 
 ---
 
-### Struttura Standard delle Tabelle di Storico
+### Come si popola
 
-Tutte le tabelle di storico in Zero ERP, incluso `storico.indirizzi_dettaglio`, adottano uno **schema di colonne standard**:
+La scrive il trigger generico [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic),
+`BEFORE UPDATE OR DELETE` sulla madre, montato dall'automazione `STORICO`. Il meccanismo è uno per
+tutte le tabelle di storico, e sta in un posto solo: la nota in testa a questa pagina e la guida
+[Storicizzazione delle tabelle](/guide/storicizzazione-tabelle). In breve:
 
-* `id`
-* `valid_from` / `valid_to`
-* `change_type`
-* `data_insert`
-* `user_insert`
-* `<entità>_id` (foreign key verso la tabella originale)
-* `snapshot` (JSONB dello stato del record)
-* `tipo_operazione`
-* `tx_id`
+* una versione nasce a ogni modifica che **cambia** la riga e a ogni cancellazione; un salvataggio
+  che riscrive la riga identica non ne lascia;
+* `tipo_operazione`: `1` la versione di partenza (lo stato di prima, scritto al primo cambio, con
+  `valid_from` al 1950-01-01), `2` una modifica, `3` una cancellazione. L'inserimento non lascia
+  versioni;
+* `valid_from` e `valid_to` sono istanti (`timestamptz`), non date;
+* un errore nello scrivere la versione **ferma** la modifica della madre: lo storico non perde
+  versioni in silenzio;
+* `user_insert` è l'operatore, `ruolo_sessione` la porta del database da cui è passata la scrittura.
 
----
+### Che cosa ha di suo
 
-### Meccanismo di Popolamento
-
-La popolazione degli snapshot avviene tramite la trigger function generica `script.trgfn_storico_generic()` applicata sulla tabella sorgente, che:
-
-1. Chiude eventuali snapshot precedenti (`valid_to = CURRENT_DATE`).
-2. Inserisce uno snapshot iniziale (se non esiste) con `valid_from` impostato a una data fissa (1950-01-01).
-3. Crea sempre uno snapshot finale con `valid_from = CURRENT_DATE` e `valid_to = NULL`, serializzando lo stato tramite `to_jsonb(NEW/OLD)`.
-4. Popola `tx_id` tramite `dbops.trgfn_tx_id_managed()` per contestualizzare le transazioni.
-
----
-
-### Vantaggi Operativi
-
-* **Storicizzazione automatica**: nessuna logica custom su ogni tabella; il pattern JSONB consente evoluzioni senza migrazione di schema.
-* **Coerenza transazionale**: associando `tx_id`, si raggruppano snapshot multipli nella stessa operazione di business.
-* **Query efficienti**: reporting storico semplificato tramite campi temporali e codici operazione.
-
----
-
-> **“`storico.indirizzi_dettaglio` segue lo standard storico di Zero ERP: semplici regole per uno storico completo e affidabile, con flessibilità JSONB e robustezza transazionale.”**
+* `anagrafiche.indirizzi_dettaglio` è nel registro dello storico, classe `C` (continuo).
+* Il ricalcolo della normalizzazione (per esempio dopo il cambio di una via, con
+  [maintenance.proc_bump_indirizzi_dettaglio](/dbzero/maintenance/funzioni/proc_bump_indirizzi_dettaglio))
+  lascia una versione solo sui civici che cambiano davvero.
+* ⚠️ `indirizzo_normalizzato` è una colonna generata: nello snapshot è vuota, e si ricava dalle altre
+  colonne della versione.
+* `change_type` vale sempre `A`, il suo default: nessuno lo scrive. Il tipo di evento è
+  `tipo_operazione`.

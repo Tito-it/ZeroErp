@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -242,7 +242,7 @@ Ogni modifica a un record aggiorna automaticamente **chi** ha fatto la modifica 
 
 ### 3.3 STORICO (storicizzazione)
 
-Prima di ogni modifica o cancellazione, il framework salva una **copia del record** nella tabella corrispondente dello schema `storico`. Questo crea un audit trail completo e immutabile.
+Prima di ogni modifica che cambia il record, e di ogni cancellazione, il framework salva una **copia del record** nella tabella corrispondente dello schema `storico`. Un salvataggio che riscrive il record identico non ne lascia ([Storicizzazione delle tabelle](/guide/storicizzazione-tabelle)). Questo crea un audit trail completo e immutabile.
 
 **Come funziona:**
 

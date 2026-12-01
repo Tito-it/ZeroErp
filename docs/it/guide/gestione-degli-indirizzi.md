@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -495,7 +495,7 @@ Per carichi massivi:
 
 1. Caricare i dati in modalità libera: l'inserimento non scrive storico
 2. Normalizzare in batch: creare i civici in `indirizzi_dettaglio`, poi aggiornare `indirizzo_dettaglio_id` sugli indirizzi
-3. Ogni UPDATE della normalizzazione lascia una versione ([Storicizzazione](#storicizzazione)). Una normalizzazione di massa che non deve lasciarne la fa il proprietario del database, col trigger dello storico sospeso, in una migrazione: l'applicazione non ha un modo di saltare lo storico
+3. Ogni UPDATE della normalizzazione che cambia la riga lascia una versione ([Storicizzazione](#storicizzazione)); uno che la riscrive identica no. Una normalizzazione di massa che non deve lasciarne la fa il proprietario del database, col trigger dello storico sospeso, in una migrazione: l'applicazione non ha un modo di saltare lo storico
 
 ### Riclassificazione vie
 
@@ -510,7 +510,7 @@ Per la procedura completa: vedi [Riclassificazione vie e toponomastica](/guide/r
 
 ## Storicizzazione
 
-Ogni modifica e ogni cancellazione di un indirizzo, di un civico o di una via lascia una versione nella sua tabella `storico.*`: lo snapshot JSONB della riga, il tipo di operazione (`1` la versione di partenza, `2` modifica, `3` cancellazione) e il periodo di validità. L'inserimento non scrive storico: la prima modifica registrata salva anche la versione di partenza.
+Ogni modifica che cambia un indirizzo, un civico o una via, e ogni cancellazione, lascia una versione nella sua tabella `storico.*`: lo snapshot JSONB della riga, il tipo di operazione (`1` la versione di partenza, `2` modifica, `3` cancellazione) e il periodo di validità. L'inserimento non scrive storico: la prima modifica registrata salva anche la versione di partenza. Un salvataggio che non cambia niente (per esempio il ricalcolo della normalizzazione su un indirizzo già nella forma di oggi) non lascia versioni.
 
 La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/funzioni/trgfn_storico_generic), prima di ogni UPDATE e DELETE, su:
 

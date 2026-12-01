@@ -1,0 +1,220 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_listini_versioni_guard_per_stato: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Stesso insieme: il comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261115-52-update-trgfn-listini-versioni-guard-per-stato-bozza-dal-vocabolario-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ⚠️ Le chiamate che sollevano passano NULL::uuid invece del tx_id della riga (3): linee-guida-sql
+#   §5, cancello log-tx-id-della-riga. Il tx_id dell'errore e' la transazione in cui succede.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261129-56-update-trgfn-listini-versioni-guard-per-stato-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-56-update-trgfn-listini-versioni-guard-per-stato-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_listini_versioni_guard_per_stato: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: che cosa si cambia di una versione di listino nello
+              --   stato in cui e' (BEFORE UPDATE), e se si cancella (BEFORE
+              --   DELETE). Vedi l'intestazione dei changeSet 20261028-09, -37
+              --   e 20261029-07.
+              DECLARE
+                  v_stato  config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_iniziale config.stati_doc_listino_versioni.iniziale%TYPE;
+                  -- Nomi di colonna della tabella: nessuna colonna di cui
+                  -- siano il riflesso.
+                  v_libere text[] := script.fn_colonne_tecniche()
+                                      || ARRAY['validita', 'stato_doc_listino_versione_id']::text[];
+                  v_campo  text;
+              BEGIN
+                  SELECT s.codice_interno, s.iniziale INTO v_stato, v_iniziale
+                    FROM config.stati_doc_listino_versioni s
+                   WHERE s.id = OLD.stato_doc_listino_versione_id;
+
+                  -- Se si cancella lo dice script.fn_check_versione_listino_eliminabile
+                  -- (20261028-36): la stessa regola del verbo e del pulsante.
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'vendite', TG_NAME::text,
+                          script.fn_check_versione_listino_eliminabile(OLD.id),
+                          NULL,
+                          NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'stato', v_stato));
+                      RETURN OLD;
+                  END IF;
+
+                  -- In bozza (lo stato iniziale del vocabolario) tutto si cambia.
+                  IF v_iniziale THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ATTIVA: in piu' si cambia valido_al (dai verbi, sotto).
+                  -- CHIUSA: niente.
+                  IF v_stato = 'ATTIVA' THEN
+                      v_libere := array_append(v_libere, 'valido_al');
+                  END IF;
+
+                  -- Il primo campo cambiato fuori da quelli liberi, nell'ordine
+                  -- delle colonne della tabella.
+                  SELECT a.attname INTO v_campo
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = TG_RELID
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attname <> ALL (v_libere)
+                     AND (to_jsonb(NEW) -> a.attname) IS DISTINCT FROM (to_jsonb(OLD) -> a.attname)
+                   ORDER BY a.attnum
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE',
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'stato', v_stato, 'campo', v_campo),
+                          NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                          OLD.codice_versione::text,
+                          COALESCE(v_stato, 'NULL'),
+                          v_campo);
+                  END IF;
+
+                  -- La fine di una ATTIVA: solo dalla porta dei verbi («Chiudi»,
+                  -- l'attivazione), per QUESTA versione, dal proprietario della
+                  -- tabella.
+                  IF v_stato = 'ATTIVA'
+                     AND NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND NOT (COALESCE(current_setting('zeroerp.listino_versione_fine', true), '') = OLD.id::text
+                              AND script.fn_is_proprietario_tabella(TG_RELID)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO',
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'valido_al_prima', OLD.valido_al,
+                                             'valido_al', NEW.valido_al),
+                          NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                          OLD.codice_versione::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: che cosa si cambia di una versione di listino nello
+              --   stato in cui e' (BEFORE UPDATE), e se si cancella (BEFORE
+              --   DELETE). Vedi l'intestazione dei changeSet 20261028-09, -37
+              --   e 20261029-07.
+              DECLARE
+                  v_stato  config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_iniziale config.stati_doc_listino_versioni.iniziale%TYPE;
+                  -- Nomi di colonna della tabella: nessuna colonna di cui
+                  -- siano il riflesso.
+                  v_libere text[] := ARRAY['data_update', 'user_update', 'tx_id', 'validita',
+                                           'stato_doc_listino_versione_id'];
+                  v_campo  text;
+              BEGIN
+                  SELECT s.codice_interno, s.iniziale INTO v_stato, v_iniziale
+                    FROM config.stati_doc_listino_versioni s
+                   WHERE s.id = OLD.stato_doc_listino_versione_id;
+
+                  -- Se si cancella lo dice script.fn_check_versione_listino_eliminabile
+                  -- (20261028-36): la stessa regola del verbo e del pulsante.
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'vendite', TG_NAME::text,
+                          script.fn_check_versione_listino_eliminabile(OLD.id),
+                          NULL,
+                          OLD.tx_id,
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'stato', v_stato));
+                      RETURN OLD;
+                  END IF;
+
+                  -- In bozza (lo stato iniziale del vocabolario) tutto si cambia.
+                  IF v_iniziale THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- ATTIVA: in piu' si cambia valido_al (dai verbi, sotto).
+                  -- CHIUSA: niente.
+                  IF v_stato = 'ATTIVA' THEN
+                      v_libere := array_append(v_libere, 'valido_al');
+                  END IF;
+
+                  -- Il primo campo cambiato fuori da quelli liberi, nell'ordine
+                  -- delle colonne della tabella.
+                  SELECT a.attname INTO v_campo
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = TG_RELID
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attname <> ALL (v_libere)
+                     AND (to_jsonb(NEW) -> a.attname) IS DISTINCT FROM (to_jsonb(OLD) -> a.attname)
+                   ORDER BY a.attnum
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE',
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'stato', v_stato, 'campo', v_campo),
+                          NEW.tx_id,
+                          OLD.codice_versione::text,
+                          COALESCE(v_stato, 'NULL'),
+                          v_campo);
+                  END IF;
+
+                  -- La fine di una ATTIVA: solo dalla porta dei verbi («Chiudi»,
+                  -- l'attivazione), per QUESTA versione, dal proprietario della
+                  -- tabella.
+                  IF v_stato = 'ATTIVA'
+                     AND NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND NOT (COALESCE(current_setting('zeroerp.listino_versione_fine', true), '') = OLD.id::text
+                              AND script.fn_is_proprietario_tabella(TG_RELID)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO',
+                          jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
+                                             'valido_al_prima', OLD.valido_al,
+                                             'valido_al', NEW.valido_al),
+                          NEW.tx_id,
+                          OLD.codice_versione::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;

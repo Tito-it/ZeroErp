@@ -22,6 +22,10 @@
 | is_abortito | boolean | NO | false |
 | congela_fiscale | boolean | NO | true |
 | iniziale | boolean | NO | false |
+| data_insert | timestamp with time zone | NO | now() |
+| user_insert | text | NO | CURRENT_USER |
+| data_update | timestamp with time zone | NO | now() |
+| user_update | text | NO | CURRENT_USER |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -59,9 +63,13 @@
 | trg_stati_doc_fiscale_a10_stati_doc_fiscale_transizioni_94ae32 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'stati_doc_fiscale_transizioni', 'stato_from_id', 'id', 'attivo')` |
 | trg_stati_doc_fiscale_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
 | trg_stati_doc_fiscale_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
+| trg_stati_doc_fiscale_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_stati_doc_fiscale_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_stati_doc_fiscale_chiude_lotto_guard_iud | AFTER | UPDATE | `EXECUTE FUNCTION config.trgfn_stati_doc_fiscale_chiude_lotto_guard()` |
 | trg_stati_doc_fiscale_chiude_lotto_guard_iud | AFTER | INSERT | `EXECUTE FUNCTION config.trgfn_stati_doc_fiscale_chiude_lotto_guard()` |
 | trg_stati_doc_fiscale_chiude_lotto_guard_iud | AFTER | DELETE | `EXECUTE FUNCTION config.trgfn_stati_doc_fiscale_chiude_lotto_guard()` |
-| trg_stati_doc_fiscale_chiude_lotto_guard_iud | AFTER | UPDATE | `EXECUTE FUNCTION config.trgfn_stati_doc_fiscale_chiude_lotto_guard()` |
+| trg_stati_doc_fiscale_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_doc_fiscale_id')` |
+| trg_stati_doc_fiscale_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_doc_fiscale_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

@@ -31,7 +31,7 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 >   primo, e l'ordine lo dice Tid. ⚠️ Dall'analisi critica del fratello (2026-12-01, §7.4 e §7.2): chi parte primo
 >   scrive **una sola sezione di decisione** «si scrive una versione?», dopo i controlli del proprietario e del
 >   registro e prima dello scope, e R-5 vi aggiunge un motivo. La regola di R-5 vale solo se nessun `BEFORE UPDATE`
->   modifica `NEW` dopo lo storico: il presidio lo porta il blocco A2 del giro del fratello.
+>   modifica `NEW` dopo lo storico: il presidio lo porta il blocco A2 del giro del fratello. ⚠️ Superato il 2026-12-01: il fratello ha un giro C che porta lo storico ad `AFTER` (F-1 **b**, Tid); questo brief parte dopo quel giro, dal corpo vivo `AFTER`.
 > * `integrazione-ai-sviluppo-v2`: un campo `ai_initiated` nelle tabelle `storico.*`, sviluppo futuro. Stesse
 >   tabelle, altro tema.
 > * Nessun altro brief aperto parla dello storico dei documenti.

@@ -26,11 +26,8 @@ DECLARE
     -- id viene escluso e reinserito come entita_id.
     -- soggetto_ruolo_id e' il filtro, non serve nell'output.
     c_exclude_cols       CONSTANT TEXT[] := ARRAY[
-        'id', 'soggetto_ruolo_id',
-        'data_insert', 'user_insert',
-        'data_update', 'user_update',
-        'tx_id'
-    ];
+        'id', 'soggetto_ruolo_id'
+    ]::text[] || script.fn_colonne_audit();
     -- Frammento SQL per filtro utility_id (vuoto se non applicabile)
     v_utility_filter     TEXT := '';
 BEGIN

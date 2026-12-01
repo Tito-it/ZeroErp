@@ -26,7 +26,7 @@ AS $function$
 DECLARE
     -- Nomi di colonna della tabella: la rettifica cambia prezzo e meta,
     --   le altre tre le scrivono i trigger generati.
-    v_rettifica text[] := ARRAY['prezzo', 'meta', 'data_update', 'user_update', 'tx_id'];
+    v_rettifica text[] := ARRAY['prezzo', 'meta']::text[] || script.fn_colonne_tecniche();
 BEGIN
     -- La porta della rettifica: per QUESTA riga, dal proprietario della
     -- tabella (il verbo e' SECURITY DEFINER), e solo prezzo e meta.
@@ -38,7 +38,7 @@ BEGIN
             'vendite', TG_NAME::text,
             script.fn_check_listino_riga_rettificabile(OLD.id),
             'prezzo',
-            OLD.tx_id,
+            NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
             jsonb_build_object('operazione', 'RETTIFICA', 'tabella', 'listini_righe'));
         RETURN NEW;
     END IF;
@@ -50,7 +50,7 @@ BEGIN
             CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
             TG_OP),
         NULL,
-        CASE WHEN TG_OP = 'INSERT' THEN NEW.tx_id ELSE OLD.tx_id END,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe'));
 
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;

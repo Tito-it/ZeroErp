@@ -3,7 +3,7 @@
 ### 🎯 A che cosa serve una tabella di `storico`
 
 Ogni tabella di questo schema è l'**archivio temporale** di una tabella di uno schema
-principale. Non contiene dati suoi: conserva **com'era** una riga prima di ogni modifica o
+principale. Non contiene dati suoi: conserva **com'era** una riga prima di ogni cambio o
 cancellazione.
 
 Serve a rispondere a tre domande che sulla tabella viva non hanno risposta:
@@ -33,13 +33,21 @@ scrive. Il perché e il limite sono nella guida
 
 ⚠️ **`BEFORE UPDATE OR DELETE` — non `INSERT`.** È la conseguenza da tenere a mente: lo storico
 registra lo stato **precedente** a ogni modifica, quindi **la nascita di una riga non è
-tracciata**. La prima riga di storico compare al primo aggiornamento, e contiene i valori
-originali. Una riga creata e mai più toccata non ha storia.
+tracciata**. La prima riga di storico compare al primo aggiornamento che cambia la riga, e
+contiene i valori originali. Una riga creata e mai più cambiata non ha storia.
+
+⚠️ **Un salvataggio che non cambia niente non lascia versioni.** Il trigger confronta la riga
+prima e dopo senza le colonne che il database riscrive da sé a ogni salvataggio
+(`data_update`, `user_update`, `tx_id`: [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche))
+e senza le colonne generate. Se il resto è uguale, la versione aperta resta quella di prima.
+Per questo la versione aperta dice l'**ultimo cambio** della riga, mentre `data_update` e
+`user_update` della tabella di origine dicono l'**ultimo salvataggio**: possono non
+coincidere. Le colonne generate, nello snapshot, sono vuote.
 
 ⚠️ **Quali tabelle hanno lo storico lo dice il registro**
 [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza), non la riga. Una
-tabella registrata lascia una versione a ogni modifica e cancellazione; una fuori registro non ne
-lascia. Una tabella di storico può quindi smettere di crescere perché la sua madre è uscita dal
+tabella registrata lascia una versione a ogni modifica che cambia la riga e a ogni cancellazione;
+una fuori registro non ne lascia. Una tabella di storico può quindi smettere di crescere perché la sua madre è uscita dal
 registro: le versioni scritte restano, e non ne arrivano altre. Nessuna scrittura
 dell'applicazione apre un buco nella storia di una tabella registrata.
 

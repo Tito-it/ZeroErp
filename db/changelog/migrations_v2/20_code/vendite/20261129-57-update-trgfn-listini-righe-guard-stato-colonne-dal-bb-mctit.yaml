@@ -1,0 +1,132 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_listini_righe_guard_stato: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Stesso insieme: il comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261115-68-update-trgfn-listini-righe-guard-stato-porta-rettifica-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ⚠️ Le chiamate che sollevano passano NULL::uuid invece del tx_id della riga (2): linee-guida-sql
+#   §5, cancello log-tx-id-della-riga. Il tx_id dell'errore e' la transazione in cui succede.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261129-57-update-trgfn-listini-righe-guard-stato-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-57-update-trgfn-listini-righe-guard-stato-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_listini_righe_guard_stato: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_righe_guard_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: le righe di listino secondo lo stato della versione (BEFORE
+              --   INSERT, UPDATE e DELETE). Si scrivono solo in bozza
+              --   (script.fn_check_listino_riga_scrivibile, la stessa che dicono le
+              --   superfici). L'unica eccezione e' la rettifica del prezzo, dalla
+              --   porta del verbo vendite.fn_rettifica_riga_listino: li' risponde
+              --   script.fn_check_listino_riga_rettificabile. Qui si solleva soltanto
+              --   il primo motivo.
+              DECLARE
+                  -- Nomi di colonna della tabella: la rettifica cambia prezzo e meta,
+                  --   le altre tre le scrivono i trigger generati.
+                  v_rettifica text[] := ARRAY['prezzo', 'meta']::text[] || script.fn_colonne_tecniche();
+              BEGIN
+                  -- La porta della rettifica: per QUESTA riga, dal proprietario della
+                  -- tabella (il verbo e' SECURITY DEFINER), e solo prezzo e meta.
+                  IF TG_OP = 'UPDATE'
+                     AND COALESCE(current_setting('zeroerp.listino_riga_rettifica', true), '') = OLD.id::text
+                     AND script.fn_is_proprietario_tabella(TG_RELID)
+                     AND (to_jsonb(NEW) - v_rettifica) = (to_jsonb(OLD) - v_rettifica) THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'vendite', TG_NAME::text,
+                          script.fn_check_listino_riga_rettificabile(OLD.id),
+                          'prezzo',
+                          NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                          jsonb_build_object('operazione', 'RETTIFICA', 'tabella', 'listini_righe'));
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', TG_NAME::text,
+                      script.fn_check_listino_riga_scrivibile(
+                          CASE WHEN TG_OP = 'INSERT' THEN NEW.listino_versione_id ELSE OLD.listino_versione_id END,
+                          CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
+                          TG_OP),
+                      NULL,
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe'));
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_righe_guard_stato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: le righe di listino secondo lo stato della versione (BEFORE
+              --   INSERT, UPDATE e DELETE). Si scrivono solo in bozza
+              --   (script.fn_check_listino_riga_scrivibile, la stessa che dicono le
+              --   superfici). L'unica eccezione e' la rettifica del prezzo, dalla
+              --   porta del verbo vendite.fn_rettifica_riga_listino: li' risponde
+              --   script.fn_check_listino_riga_rettificabile. Qui si solleva soltanto
+              --   il primo motivo.
+              DECLARE
+                  -- Nomi di colonna della tabella: la rettifica cambia prezzo e meta,
+                  --   le altre tre le scrivono i trigger generati.
+                  v_rettifica text[] := ARRAY['prezzo', 'meta', 'data_update', 'user_update', 'tx_id'];
+              BEGIN
+                  -- La porta della rettifica: per QUESTA riga, dal proprietario della
+                  -- tabella (il verbo e' SECURITY DEFINER), e solo prezzo e meta.
+                  IF TG_OP = 'UPDATE'
+                     AND COALESCE(current_setting('zeroerp.listino_riga_rettifica', true), '') = OLD.id::text
+                     AND script.fn_is_proprietario_tabella(TG_RELID)
+                     AND (to_jsonb(NEW) - v_rettifica) = (to_jsonb(OLD) - v_rettifica) THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'vendite', TG_NAME::text,
+                          script.fn_check_listino_riga_rettificabile(OLD.id),
+                          'prezzo',
+                          OLD.tx_id,
+                          jsonb_build_object('operazione', 'RETTIFICA', 'tabella', 'listini_righe'));
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', TG_NAME::text,
+                      script.fn_check_listino_riga_scrivibile(
+                          CASE WHEN TG_OP = 'INSERT' THEN NEW.listino_versione_id ELSE OLD.listino_versione_id END,
+                          CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
+                          TG_OP),
+                      NULL,
+                      CASE WHEN TG_OP = 'INSERT' THEN NEW.tx_id ELSE OLD.tx_id END,
+                      jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe'));
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;

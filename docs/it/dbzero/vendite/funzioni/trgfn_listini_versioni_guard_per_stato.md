@@ -25,8 +25,8 @@ DECLARE
     v_iniziale config.stati_doc_listino_versioni.iniziale%TYPE;
     -- Nomi di colonna della tabella: nessuna colonna di cui
     -- siano il riflesso.
-    v_libere text[] := ARRAY['data_update', 'user_update', 'tx_id', 'validita',
-                             'stato_doc_listino_versione_id'];
+    v_libere text[] := script.fn_colonne_tecniche()
+                        || ARRAY['validita', 'stato_doc_listino_versione_id']::text[];
     v_campo  text;
 BEGIN
     SELECT s.codice_interno, s.iniziale INTO v_stato, v_iniziale
@@ -40,7 +40,7 @@ BEGIN
             'vendite', TG_NAME::text,
             script.fn_check_versione_listino_eliminabile(OLD.id),
             NULL,
-            OLD.tx_id,
+            NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
             jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
                                'stato', v_stato));
         RETURN OLD;
@@ -74,7 +74,7 @@ BEGIN
             'vendite', TG_NAME::text, 'E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE',
             jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
                                'stato', v_stato, 'campo', v_campo),
-            NEW.tx_id,
+            NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
             OLD.codice_versione::text,
             COALESCE(v_stato, 'NULL'),
             v_campo);
@@ -92,7 +92,7 @@ BEGIN
             jsonb_build_object('versione_id', OLD.id, 'listino_id', OLD.listino_id,
                                'valido_al_prima', OLD.valido_al,
                                'valido_al', NEW.valido_al),
-            NEW.tx_id,
+            NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
             OLD.codice_versione::text);
     END IF;
 
