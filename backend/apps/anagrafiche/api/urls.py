@@ -17,6 +17,7 @@ from apps.anagrafiche.api.views_categorie_clienti_listini import (
 from apps.anagrafiche.api.views_clienti import (
     ClientiDetailView,
     ClientiExportView,
+    ClientiFormDefaultsView,
     ClientiView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
@@ -116,6 +117,8 @@ urlpatterns = [
     # con il route detail (Django scarta su tipo, ma l'ordine semantico
     # tiene insieme i route della stessa risorsa).
     path("clienti/export/", ClientiExportView.as_view(), name="anagrafiche-clienti-export"),
+    # I valori che il form di un cliente nuovo propone (il tipo di garanzia).
+    path("clienti/form-defaults/", ClientiFormDefaultsView.as_view(), name="anagrafiche-clienti-form-defaults"),
     path("clienti/<int:cliente_id>/", ClientiDetailView.as_view(), name="anagrafiche-clienti-detail"),
     path(
         "clienti/<int:cliente_id>/invita-portale/",

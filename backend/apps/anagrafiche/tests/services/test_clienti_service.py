@@ -47,6 +47,8 @@ Indice test eseguiti:
 30) test_update_cliente_campo_tipato_sbagliato_400_col_campo — id/importo non del tipo → 400 col campo, non E_DATABASE (2026-12-01)
 31) test_update_cliente_campo_tipato_letto_vuoto_e_null_passano — valore letto tipato; None e "" passano com'erano
 32) test_crea_cliente_garanzia_importo_sbagliato_400_col_campo — idem in nascita, garanzia_tipo compreso (2026-12-01)
+33) test_garanzia_tipo_codice_qualunque_passa_com_e — il codice del catalogo passa senza maiuscolo né tetto a una lettera (2026-12-01)
+34) test_form_defaults_tipo_garanzia_proposto — i valori proposti al form vengono dal repository, cioè dal DB (2026-12-01)
 """
 
 from unittest import TestCase
@@ -220,13 +222,13 @@ class TestCreaClienteManuale(TestCase):
     #    madre, e l'id di pagamento senza il tetto di integer: un `E_DATABASE`.
     @patch(CLI_REPO, autospec=True)
     def test_crea_cliente_garanzia_importo_sbagliato_400_col_campo(self, mock_repo):
-        """Importo non numerico, id oltre integer, tipo garanzia non di un carattere → 400 col campo, prima della madre."""
+        """Importo non numerico, id oltre integer, tipo garanzia non stringa o oltre la colonna → 400 col campo, prima della madre."""
         repo = self._setup_repo(mock_repo)
         from apps.anagrafiche.services.clienti_service import ClientiService
         for chiave, valore in (
             ("garanzia_importo", "x"), ("modalita_pagamento_id", 2_147_483_648),
             # Un non-stringa fino al 2026-12-01 si SCARTAVA in silenzio (`optional_str`).
-            ("garanzia_tipo", 5), ("garanzia_tipo", "XY"),
+            ("garanzia_tipo", 5), ("garanzia_tipo", "X" * 41),  # varchar(40)
         ):
             with self.subTest(chiave=chiave):
                 with self.assertRaises(ServiceError) as ctx:
@@ -586,7 +588,7 @@ class TestUpdateCliente(TestCase):
             ("modalita_pagamento_id", 2_147_483_648),  # oltre il tetto di integer
             ("termine_pagamento_id", "abc"), ("termine_pagamento_id", True),
             ("garanzia_importo", "x"), ("garanzia_importo", "NaN"),
-            ("garanzia_tipo", "XY"), ("garanzia_tipo", 5),
+            ("garanzia_tipo", "X" * 41), ("garanzia_tipo", 5),  # varchar(40)
         )
         for chiave, valore in casi:
             with self.subTest(chiave=chiave, valore=valore):
@@ -613,8 +615,9 @@ class TestUpdateCliente(TestCase):
         })
         ClientiService().update_cliente(1, {"garanzia_importo": "12.50", "garanzia_tipo": " f "})
         primo, secondo = repo.update_cliente_atomico.call_args_list
-        # Il codice nella sua forma canonica; il valore ammesso lo giudica il DB.
-        self.assertEqual(secondo.kwargs["cliente_fields"]["garanzia_tipo"], "F")
+        # Il codice ripulito dagli spazi e basta: maiuscolo o no, il valore
+        # ammesso lo giudica il DB (fino al 2026-12-01 si portava in maiuscolo).
+        self.assertEqual(secondo.kwargs["cliente_fields"]["garanzia_tipo"], "f")
         self.assertEqual(primo.kwargs["cliente_fields"], {
             "modalita_pagamento_id": 7, "termine_pagamento_id": None,
             "garanzia_importo": "  ",
@@ -623,6 +626,33 @@ class TestUpdateCliente(TestCase):
         self.assertIsInstance(valore, Decimal)
         self.assertEqual(valore, Decimal("12.50"))
 
+
+    # ⛔ Fino al 2026-12-01 la lettura voleva UN carattere: la forma del
+    #    `character(1)` col CHECK `IN ('D','F')`. Il tipo e' ora un
+    #    `codice_interno` di `config.tipi_garanzia`, e un tipo che
+    #    l'installazione aggiunge dal pannello puo' avere un codice lungo.
+    @patch(CLI_REPO, autospec=True)
+    def test_garanzia_tipo_codice_qualunque_passa_com_e(self, mock_repo):
+        """Un codice di piu' lettere, anche minuscolo, arriva alla madre com'e' (senza spazi)."""
+        repo = mock_repo.return_value
+        repo.get_utility.return_value = _utility_manifatturiero()
+        repo.crea_cliente.return_value = (1, 200, 100, 50)
+        repo.get_cliente.return_value = {"id": 1, "utility_id": 10}
+        repo.update_cliente_atomico.return_value = {
+            "categoria_aggiornata": False, "campi_aggiornati": True,
+        }
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        ClientiService().crea_cliente({**_base_payload(), "garanzia_tipo": " Polizza_Bancaria "})
+        self.assertEqual(repo.crea_cliente.call_args.kwargs["campi"]["garanzia_tipo"], "Polizza_Bancaria")
+        ClientiService().update_cliente(1, {"garanzia_tipo": "X" * 40})
+        self.assertEqual(repo.update_cliente_atomico.call_args.kwargs["cliente_fields"]["garanzia_tipo"], "X" * 40)
+
+    @patch(CLI_REPO, autospec=True)
+    def test_form_defaults_tipo_garanzia_proposto(self, mock_repo):
+        """Il tipo proposto e' quello del repository (il lettore del DEFAULT): il service non lo sceglie."""
+        mock_repo.return_value.get_garanzia_tipo_proposto.return_value = "F"
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        self.assertEqual(ClientiService().form_defaults(), {"garanzia_tipo": "F"})
 
 # =================================================================
 # F2-BE-04 — ba_categoria_cliente_id (pricing v5 STADIO 2)

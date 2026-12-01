@@ -24,6 +24,15 @@ from apps.core.db._helpers import (
 )
 
 
+# Chi chiede il tipo di garanzia proposto (`p_chi` di
+# `anagrafiche.fn_garanzia_tipo_proposto`): lo STESSO del DEFAULT della colonna
+# `anagrafiche.clienti.garanzia_tipo`. Il lettore lo passa come nome di funzione
+# alla cascata dei parametri, quindi da questo valore dipende un override per
+# funzione: con un nome diverso il form proporrebbe un tipo e il DB, per chi non
+# lo dice, ne scriverebbe un altro.
+CHI_GARANZIA_TIPO_PROPOSTO = "anagrafiche.clienti.garanzia_tipo"
+
+
 # Whitelist colonne ammesse per ORDER BY: chiave = `campo_sorgente` del catalogo
 # 'anagrafiche.clienti' (e' quello che `<ListaConfigurabile>` invia come
 # sortField), valore = la colonna della vista `anagrafiche.vw_clienti_lista`,
@@ -294,6 +303,23 @@ class ClientiRepository:
             row = cursor.fetchone()
             return row[0] if row else None
 
+    # Scopo: il tipo di garanzia PROPOSTO per un cliente nuovo, dal lettore del
+    #        DEFAULT di colonna (`anagrafiche.fn_garanzia_tipo_proposto`, che
+    #        legge il parametro `GARANZIA_TIPO_PROPOSTO` con la cascata di
+    #        sessione) e con lo stesso `p_chi`: un override per funzione vale
+    #        identico per il form e per il DB. ⛔ Non dal lettore dei parametri
+    #        del backend: non passa la funzione, e il form mostrerebbe un tipo
+    #        diverso da quello che il DB scrive per chi non lo dice.
+    #        Fail-loud come la funzione (`E_CONFIG_MANCANTE`, `E_DEFAULT_ERRATO`).
+    def get_garanzia_tipo_proposto(self) -> str:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT anagrafiche.fn_garanzia_tipo_proposto(%s)",
+                [CHI_GARANZIA_TIPO_PROPOSTO],
+            )
+            # Una funzione scalare: una riga sempre, o un errore del DB.
+            return cursor.fetchone()[0]
+
     # Scopo: Dettaglio completo di un cliente con dati istanza, BA, soggetto e FK descrizioni.
     def get_cliente(self, cliente_id: int) -> dict[str, Any] | None:
         sql = """
@@ -328,8 +354,14 @@ class ClientiRepository:
                    --    dato che vive altrove e' la premessa dell'errore che
                    --    questo cantiere sta chiudendo.
                    cl.servizio_da_fatturare,
-                   -- Garanzia
+                   -- Garanzia: il tipo e' il `codice_interno` di
+                   -- `config.tipi_garanzia`; codice e descrizione dal catalogo,
+                   -- anche per un tipo ritirato che il cliente tiene (la tendina
+                   -- propone i soli tipi in uso, e senza queste due il campo
+                   -- apparirebbe vuoto con un valore dentro).
                    cl.garanzia_tipo,
+                   tg.codice AS garanzia_tipo_codice,
+                   tg.descrizione AS garanzia_tipo_descrizione,
                    cl.garanzia_importo,
                    -- Soggetto
                    s.id AS soggetto_id,
@@ -366,6 +398,7 @@ class ClientiRepository:
               JOIN config.stati_cliente sc ON sc.id = cl.stato_cliente_id
               LEFT JOIN config.modalita_pagamento mp ON mp.id = cl.modalita_pagamento_id
               LEFT JOIN config.termini_pagamento tp ON tp.id = cl.termine_pagamento_id
+              LEFT JOIN config.tipi_garanzia tg ON tg.codice_interno = cl.garanzia_tipo
               LEFT JOIN anagrafiche.categorie_clienti cc ON cc.id = ba.categoria_cliente_id
               -- LATERAL: chiama fn_get_evento_stato_corrente_cliente per la riga corrente
               LEFT JOIN LATERAL anagrafiche.fn_get_evento_stato_corrente_cliente(cl.id)

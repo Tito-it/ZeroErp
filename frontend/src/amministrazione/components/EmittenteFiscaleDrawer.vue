@@ -15,7 +15,7 @@ import { getEmittenteFormDefaults } from '../api/amministrazione'
 import { paramBool, paramNumber, paramString } from '../../core/utils/parameterCast'
 import { blockNonAlphanumeric } from '../../core/utils/string'
 import { displayTimestamp, parseIsoDate, toDateString } from '../../core/utils/date'
-import { voceRegimeFiscale } from '../../core/utils/voceRegimeFiscale'
+import { voceDalDettaglio, VOCE_REGIME_FISCALE } from '../../core/utils/voceDalDettaglio'
 import { codiceEmittenteInForma } from '../codiceEmittente'
 import SceltaSoggettoResolver from '../../anagrafiche/components/SceltaSoggettoResolver.vue'
 import { useSceltaSoggetto } from '../../anagrafiche/composables/useSceltaSoggetto'
@@ -122,8 +122,8 @@ const confermaRegime = ref(false)
 const regimeConfermato = computed(() => !!detail.value?.regime_fiscale_confermato_il)
 // La voce del regime dell'emittente come la conosce il dettaglio: un regime
 // disattivato dopo che l'emittente l'ha preso resta suo (Tid, 2026-10-01).
-// BB `voceRegimeFiscale`, lo stesso del drawer fornitore.
-const voceRegimeCorrente = computed(() => voceRegimeFiscale(detail.value))
+// BB `voceDalDettaglio`, con la forma del regime condivisa col drawer fornitore.
+const voceRegimeCorrente = computed(() => voceDalDettaglio(detail.value, VOCE_REGIME_FISCALE))
 const regimeCambiato = computed(() =>
   isEdit.value && form.value.regime_fiscale_rf !== (detail.value?.regime_fiscale_rf ?? null))
 const regimeDaDichiarare = computed(() =>

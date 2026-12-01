@@ -19,6 +19,7 @@ import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { lookupArticoloUom, listArticoloComponenti, makeArticoloNotesApi, getArticoloFormDefaults } from '../api/catalogo'
 import { DATE_FORMAT, DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
 import { oggiAziendaleString, parseIsoDate, toDateString } from '../../core/utils/date'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import DrawerEntityHeader from '../../core/components/DrawerEntityHeader.vue'
 import DrawerActionsBar from '../../core/components/DrawerActionsBar.vue'
@@ -155,15 +156,11 @@ function campiStrutturaCambiati() {
 // (due operatori insieme) lo rifiuta il DB sul campo,
 // `E_ARTICOLO_CAUSALE_ONERE_GIA_USATA`.
 const REL_CAUSALI_ONERE = CATALOGO_LOOKUP_RELS.CAUSALI_ONERE_ASSEGNABILI
-const voceCausaleOnere = computed(() => {
-  const d = detail.value
-  if (d?.causale_onere_id == null) return null
-  return {
-    id: d.causale_onere_id,
-    codice_interno: d.causale_onere_codice_interno,
-    descrizione: d.causale_onere_descrizione,
-  }
-})
+// BB `voceDalDettaglio`.
+const voceCausaleOnere = computed(() => voceDalDettaglio(detail.value, {
+  valore: 'causale_onere_id',
+  campi: { codice_interno: 'causale_onere_codice_interno', descrizione: 'causale_onere_descrizione' },
+}))
 
 // Sub-drawer e riepilogo (edit mode)
 const uomDrawerVisible = ref(false)

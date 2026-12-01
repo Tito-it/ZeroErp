@@ -40,8 +40,12 @@ const { t } = useI18n()
   <div class="app-drawer-section">
     <h4>{{ t('anagrafiche.soggetti.section_indirizzo') }}</h4>
   </div>
+  <!-- ⚠️ `.value`: `legameIndirizzo` e' un `computed` DENTRO la prop
+       `nascita`, e il template non spacchetta i ref annidati. Senza, il form
+       riceveva le chiavi del ref e la sezione indirizzi spariva (fino al
+       2026-12-01; spec di questo componente). -->
   <IndirizzoSoggettoForm
-    v-bind="props.nascita.legameIndirizzo"
+    v-bind="props.nascita.legameIndirizzo.value"
     :campi-errati="props.campiErrati"
   />
 </template>

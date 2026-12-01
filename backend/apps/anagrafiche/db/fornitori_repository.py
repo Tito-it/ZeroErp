@@ -160,7 +160,7 @@ class FornitoriRepository:
                    f.ritenuta_aliquota,
                    f.regime_fiscale_rf,
                    -- Il codice a video del regime: il catalogo lo tiene
-                   -- distinto da `codice_interno` (BB FE `voceRegimeFiscale`).
+                   -- distinto da `codice_interno` (BB FE `voceDalDettaglio`, forma `VOCE_REGIME_FISCALE`).
                    rf.codice              AS regime_fiscale_codice,
                    rf.descrizione         AS regime_fiscale_descrizione,
                    -- Rating

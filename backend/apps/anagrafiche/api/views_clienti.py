@@ -106,6 +106,32 @@ class ClientiView(DomainAPIView):
 
 
 # =================================================================
+# Cliente nuovo: i valori proposti al form
+# =================================================================
+
+class ClientiFormDefaultsView(DomainAPIView):
+    """GET dei valori che il form di un cliente nuovo propone."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        responses={200: inline_serializer(name="ClienteFormDefaultsResp", fields={
+            "data": inline_serializer(name="ClienteFormDefaults", fields={
+                "garanzia_tipo": serializers.CharField(
+                    help_text="Il `codice_interno` di `config.tipi_garanzia` proposto "
+                              "(parametro GARANZIA_TIPO_PROPOSTO), lo stesso che il DB "
+                              "scrive se la creazione non lo indica.",
+                ),
+            }),
+        })},
+    )
+    # Scopo: il tipo di garanzia proposto per un cliente nuovo, dal lettore del
+    #        DEFAULT della colonna (vedi `ClientiService.form_defaults`).
+    def get(self, request: Request) -> JsonResponse:
+        return success_response(ClientiService().form_defaults())
+
+
+# =================================================================
 # Cliente dettaglio
 # =================================================================
 

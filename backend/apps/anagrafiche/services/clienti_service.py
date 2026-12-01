@@ -45,7 +45,7 @@ _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
 
 # La LETTURA dei campi tipati del cliente, col tetto del tipo della colonna
 # (`modalita_pagamento_id` integer, `termine_pagamento_id` bigint,
-# `garanzia_importo` numeric, `garanzia_tipo` character(1)), per la nascita e
+# `garanzia_importo` numeric, `garanzia_tipo` varchar(40)), per la nascita e
 # per la PATCH (2026-12-01).
 # ⚠️ Non decide quali chiavi passano (nella PATCH lo fa la fn madre): dice solo
 # come si legge quella che c'e'. `servizio_da_fatturare` ha la sua riga nei due
@@ -54,18 +54,16 @@ _LETTURA_CAMPI_CLIENTE: dict[str, Callable[[dict[str, Any], str], Any]] = {
     "modalita_pagamento_id": lambda p, k: _V.optional_int(p, k, max_val=INTEGER_MAX),
     "termine_pagamento_id": _V.optional_int,
     "garanzia_importo": _V.optional_decimal,
-    # Solo la FORMA del codice (stringa, un carattere, maiuscolo: la regola di
-    # `optional_upper`, col tetto di `character(1)`). ⛔ I valori ammessi NON si
-    # copiano qui: li giudica il DB (oggi il CHECK `chk_clienti_garanzia_tipo`;
-    # la tabella di codici e' chiesta al team DB, brief-db-revisione-anagrafiche
-    # §33.7 punto 12, R-DB-T3-2). Vuoto → None.
-    "garanzia_tipo": lambda p, k: _upper_o_none(_V.optional_string(p, k, max_len=1)),
+    # Solo la FORMA: una stringa, col tetto della colonna. Il valore e' il
+    # `codice_interno` di `config.tipi_garanzia`, e la sua forma la decide il
+    # catalogo. ⛔ I valori ammessi NON si copiano qui: li giudica il DB
+    # (`anagrafiche.trgfn_clienti_guard_cataloghi`,
+    # `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` col campo). Vuoto → None.
+    # ⛔ Fino al 2026-12-01 la lettura voleva un carattere e lo portava in
+    #    maiuscolo: era la forma del `character(1)` col CHECK `IN ('D','F')`, non
+    #    del modello (D-3 di brief-db-tipi-di-garanzia-del-cliente).
+    "garanzia_tipo": lambda p, k: _V.optional_string(p, k, max_len=40),
 }
-
-
-# Scopo: il maiuscolo di un codice letto, None se manca.
-def _upper_o_none(valore: str | None) -> str | None:
-    return valore.upper() if valore else None
 
 # Il contratto della CREAZIONE di un cliente: le chiavi che `crea_cliente` legge.
 _CREATE_KEYS_CLIENTE: frozenset[str] = frozenset({
@@ -130,6 +128,13 @@ class ClientiService:
             desc = self._repo.get_stato_cliente_descrizione(stato_cliente_id)
             out["Stato"] = desc or f"id={stato_cliente_id}"
         return out
+
+    # Scopo: i valori che il form di un cliente NUOVO propone: il tipo di
+    #        garanzia proposto, dallo stesso lettore del DEFAULT di colonna. Il
+    #        form lo mostra, non lo decide: se non manda la chiave, il DB
+    #        scrive lo stesso valore.
+    def form_defaults(self) -> dict[str, Any]:
+        return {"garanzia_tipo": self._repo.get_garanzia_tipo_proposto()}
 
     # Scopo: Dettaglio completo di un cliente.
     def get_cliente(self, cliente_id: int) -> dict[str, Any]:

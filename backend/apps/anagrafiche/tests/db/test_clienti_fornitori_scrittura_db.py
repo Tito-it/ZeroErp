@@ -21,7 +21,9 @@
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) ScritturaClientiFornitoriDbTests.test_billing_account_e_cliente
    BA nuovo: `fatturazione_ordini` assente -> DEFAULT CONFERMATO, parent NULL.
-   Cliente: stato AT e data di attivazione di oggi dalla madre, garanzia al DEFAULT.
+   Cliente: stato AT e data di attivazione di oggi dalla madre, garanzia al DEFAULT,
+   che e' il tipo che `GET /clienti/form-defaults/` propone (stesso lettore, stesso
+   `p_chi`); il dettaglio ne porta codice e descrizione dal catalogo (2026-12-01).
 2) ScritturaClientiFornitoriDbTests.test_fornitore_nasce_ve
    stato VE dalla madre, opzionali assenti al DEFAULT, `note` scritta, codice generato.
 3) ScritturaClientiFornitoriDbTests.test_fornitore_privato_coi_soli_obbligatori_della_natura
@@ -99,6 +101,8 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
     # 1. Un cliente manuale dal service, cioe' dalla madre: istanza fittizia,
     #    BA nuovo e cliente in un'istruzione.
     def test_billing_account_e_cliente(self):
+        from apps.anagrafiche.services.clienti_service import ClientiService
+
         try:
             with transaction.atomic(), connection.cursor() as cur:
                 esito, categoria_id = self._cliente_manuale(cur)
@@ -127,8 +131,23 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                 self.assertEqual(sr_id, esito["soggetto_ruolo_id"])
                 cur.execute("SELECT script.fn_data_operativa()")
                 self.assertEqual(attivazione, cur.fetchone()[0])
-                # Chiave assente -> DEFAULT 'D' della colonna, come prima.
-                self.assertEqual(garanzia_tipo, "D")
+                # Chiave assente -> il DEFAULT della colonna, che e' il tipo
+                # che il form propone: il form lo mostra, il DB lo scrive.
+                # ⛔ Fino al 2026-12-01 era la costante 'D'; ora e' il parametro
+                #    GARANZIA_TIPO_PROPOSTO, e un override lo cambia per tutti e due.
+                proposto = ClientiService().form_defaults()["garanzia_tipo"]
+                self.assertEqual(garanzia_tipo, proposto)
+                cur.execute(
+                    "SELECT codice, descrizione FROM config.tipi_garanzia WHERE codice_interno = %s",
+                    [proposto],
+                )
+                codice, descrizione = cur.fetchone()
+                dettaglio = ClientiService().get_cliente(esito["id"])
+                self.assertEqual(
+                    (dettaglio["garanzia_tipo"], dettaglio["garanzia_tipo_codice"],
+                     dettaglio["garanzia_tipo_descrizione"]),
+                    (proposto, codice, descrizione),
+                )
                 self.assertFalse(da_fatturare)
                 raise Annulla
         except Annulla:
@@ -253,8 +272,13 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                 # ⭐ Con un importo: il service lo legge come `Decimal` (2026-12-01,
                 #    /verifica), e il viaggio jsonb → `::numeric` della madre
                 #    si prova qui, non coi mock.
+                # Il tipo che il cliente ha gia': un tipo vero del catalogo,
+                # senza dipendere dalle righe del seed.
                 ClientiService().update_cliente(
-                    esito["id"], {"garanzia_tipo": "D", "garanzia_importo": "12.50"},
+                    esito["id"], {
+                        "garanzia_tipo": ClientiService().form_defaults()["garanzia_tipo"],
+                        "garanzia_importo": "12.50",
+                    },
                 )
                 cur.execute(
                     "SELECT garanzia_importo FROM anagrafiche.clienti WHERE id = %s",

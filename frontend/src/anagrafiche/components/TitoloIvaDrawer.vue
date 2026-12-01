@@ -45,6 +45,7 @@ import {
 import { DRAWER_WIDTH, MANAGE_ICONS, DATE_FORMAT } from '../../core/constants'
 import { toDateString, parseIsoDate, oggiAziendale } from '../../core/utils/date'
 import { formatCurrency } from '../../core/utils/format'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import AppDialog from '../../core/components/AppDialog.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
@@ -136,10 +137,10 @@ const aperture = ref(0)
 const fetchTipiAmmessi = () => lookupTipiTitoloIvaAmmessi(props.soggettoId)
 // In modifica, il tipo che il titolo ha gia' resta visibile anche se la natura
 // non lo ammette piu' (marcato «non attiva» dal BB): un campo vuoto con un
-// valore dentro farebbe confermare cio' che non si vede.
-const voceTipoCorrente = computed(() => (detail.value
-  ? { id: detail.value.tipo_titolo_iva_id, descrizione: detail.value.tipo_descrizione }
-  : null))
+// valore dentro farebbe confermare cio' che non si vede. BB `voceDalDettaglio`.
+const voceTipoCorrente = computed(() => voceDalDettaglio(detail.value, {
+  valore: 'tipo_titolo_iva_id', campi: { descrizione: 'tipo_descrizione' },
+}))
 const tipoSelezionato = computed(
   () => tipiTitolo.value.find(x => x.id === form.value.tipo_titolo_iva_id) || null,
 )
