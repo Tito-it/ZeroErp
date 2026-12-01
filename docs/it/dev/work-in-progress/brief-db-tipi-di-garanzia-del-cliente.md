@@ -17,8 +17,8 @@ di Tid (scelta 2), il default è deciso (§2). Viene prima di T11 della revision
 
 **Decisioni aperte di Tid:** il via. Quelle che l'analisi porterà (schema e nome della tabella, nome del codice) le
 scrive il §3.
-**Da committare:** questo brief, nato il 2026-12-01 dallo spostamento della richiesta fuori dalla revisione di
-`anagrafiche`.
+**Da committare:** niente: il brief è nato il 2026-12-01 dallo spostamento della richiesta fuori dalla revisione di
+`anagrafiche`, ed è in `391cce1a8`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§4).
 > **Origine:** la verifica del giro BE di T3 (`b492dcebb`, PR #317), scritta in

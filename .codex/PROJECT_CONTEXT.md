@@ -252,8 +252,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (giro 0, 2026-11-22) e poi un giro di codice per tema. Il 2026-12-01 Tid lo ha riportato al suo perimetro: i giri
   chiusi (1-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3, coi loro passaggi BE/FE) sono nell'archivio
   `work-done/2026/brief-db-revisione-anagrafiche-storia.md`, i temi di modello nei loro brief. Restano T11, la forma
-  (col via di Tid, dopo il tipo di garanzia), il giro dei metadati, due pgTAP mancanti e i collaudi a video di Tid
-  (§32). Chi riparte nella testata.
+  (col via di Tid, dopo il tipo di garanzia), il giro dei metadati e i collaudi a video di Tid (§32); i due pgTAP
+  mancanti sono fatti (2026-12-01). Chi riparte nella testata.
 - 📝 **Il tipo di garanzia del cliente in una tabella di codici** (`work-in-progress/brief-db-tipi-di-garanzia-del-cliente.md`,
   aperto il 2026-12-01 da R-DB-T3-2 del team BE): il CHECK diventa una FK con un codice parlante, il default un flag
   della tabella (deciso). Primo nell'ordine di Tid, prima di T11; aspetta il via.

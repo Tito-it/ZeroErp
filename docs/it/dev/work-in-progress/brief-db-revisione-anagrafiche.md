@@ -4,7 +4,7 @@
 
 **Riparte: la sessione DB, con T11, la forma, quando Tid dà il via.** Il 2026-12-01 Tid ha riportato questo brief al suo
 perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano T11, il giro
-dei metadati (fase 9, con R-BE-T3-1), i due pgTAP mancanti del §32 e l'archiviazione. Tutto il resto è altrove:
+dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono fatti, verdi e committati il 2026-12-01). Tutto il resto è altrove:
 
 * i giri chiusi §27-§31 e §33 (T12, Q-BE-1, Q-BE-4, il giro BE/FE di §30, T13, T3) sono in
   [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md), con la stessa
@@ -22,16 +22,17 @@ dei metadati (fase 9, con R-BE-T3-1), i due pgTAP mancanti del §32 e l'archivia
 | --- | --- | --- | --- | --- |
 | 1 | Tid | Il via a T11, dopo il giro di [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) | §17; §0 fase 8 | — |
 | 2 | sessione DB | T11, la forma: S15, S21, le pagine fuori forma del giro 6, la volatilità di `script.fn_codice_dominio` | §17; §32 | 1 |
-| 3 | Tid | I pgTAP mancanti del §32: il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente`; i casi 4-7 di `test-fn-lookup-utilities-per-ba` costruiti dal test. Restano qui (Tid, 2026-12-01): quando farli | §32 | — |
+| 3 | ✅ Tid | I due pgTAP del §32: `test-clienti-fornitura-immutabile-v1` (nuovo) e `test-fn-lookup-utilities-per-ba` (riscritto), verdi sul runner e committati (2026-12-01) | §0 fase 8; §32 | — |
 | 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4) | §32 | — |
 | 5 | sessione DB | Il giro dei metadati, con R-BE-T3-1 | §8; §0 fase 9 | 2 |
 | 6 | sessione DB | L'archiviazione in `work-done/`, coi residui del §32 portati ai loro brief | §11; §32 | 2 … 5 |
 
-**Decisioni aperte di Tid:** il via a T11, dopo il giro del tipo di garanzia (ordine deciso il 2026-12-01); quando fare
-i pgTAP del §32. Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
-**Da committare:** lo spostamento del 2026-12-01 (questo brief, l'archivio, i due brief nuovi, S-T5-a in
-[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica del giro BE di T3 e le decisioni
-di Tid su R-DB-T3-2 e R-BE-T3-1 (§33.7 punto 12, in archivio). Il giro BE di T3 è in `b492dcebb` (PR #317).
+**Decisioni aperte di Tid:** il via a T11, dopo il giro del tipo di garanzia (ordine deciso il 2026-12-01). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
+**Da committare:** niente. I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
+anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01). Lo spostamento del 2026-12-01 (questo brief, l'archivio,
+i due brief nuovi, S-T5-a in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica
+del giro BE di T3 e le decisioni di Tid su R-DB-T3-2 e R-BE-T3-1, è in `391cce1a8`. Il giro BE di T3 è in `b492dcebb`
+(PR #317).
 
 ## 0. Il piano da percorrere
 
@@ -78,6 +79,14 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
   * [x] Il brief riportato al suo perimetro: §27-§31 e §33 in archivio, T6 e R-DB-T3-2 nei loro brief, S-T5-a negli
     accessi (Tid, 2026-12-01)
   * [ ] T11, la forma (§17; nel §32 le voci che porta): il via di Tid
+  * [x] pgTAP: il lucchetto del cliente, `test-clienti-fornitura-immutabile-v1` nuovo (plan 6); provato sullo
+    scratch, verde, e rosso sui casi 1-5 senza il trigger del lucchetto (2026-12-01, §32)
+  * [x] pgTAP: `fn_guard_campi_ammessi` su `fn_crea_cliente`: **era già provato** dal 2026-10-18 (caso 19 di
+    `test-fn-crea-cliente-v1`, la sola chiamata del guard nella madre); la voce di §12.3 era sbagliata (2026-12-01, §32)
+  * [x] pgTAP: `test-fn-lookup-utilities-per-ba` riscritto sul mondo costruito, casi 3-7 senza `LIMIT 1` né
+    soft-pass; provato sullo scratch, 7 su 7 verdi, e rosso sul caso 7 con un lookup che ignora «gestita»
+    (2026-12-01, §32)
+  * [x] Tid: i due pgTAP sul runner, verdi (2026-12-01); commit «DB: anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01)
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
   * [ ] R-BE-T3-1: nel corpo di `anagrafiche.fn_update_cliente`, il commento sopra `c_ammesse` che nomina
@@ -857,9 +866,9 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
 | §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
-| §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | questa revisione: un pgTAP che i casi li costruisce (Tid, 2026-12-01: resta qui) |
+| §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | ✅ riscritto il 2026-12-01 sul mondo di `dbops.fn_pgtap_crea_mondo_cliente` (casi 3-7); verde sul runner (Tid) |
 | §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | T11 |
-| §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | questa revisione (Tid, 2026-12-01: resta qui) |
+| §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | ✅ 2026-12-01: il lucchetto in `test-clienti-fornitura-immutabile-v1` (nuovo); il guard era già provato dal caso 19 di `test-fn-crea-cliente-v1` (2026-10-18). Verde sul runner (Tid) |
 | §33.8 | `DTEC` e `DISM` non li scrive nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di D-T3-3-bis presidia uno stato che si scrive a mano | parte dello sviluppo utility che porterà i processi della rete: nessun brief aperto lo copre, resta qui e va nell'archivio marcato così |
 | §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 |
 | §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole |

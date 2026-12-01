@@ -16,7 +16,7 @@ deve portare a Tid (§3).
 | 5 | team BE/FE | Il codice parlante sull'ultimo contatto cancellato, e il resto della ricaduta | §2 | 4 |
 
 **Decisioni aperte di Tid:** il via; poi quelle del §3.
-**Da committare:** questo brief, aperto il 2026-12-01.
+**Da committare:** niente: il brief, aperto il 2026-12-01, è in `391cce1a8`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§2).
 > **Origine:** T6 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17 (S39, S45), più il debito

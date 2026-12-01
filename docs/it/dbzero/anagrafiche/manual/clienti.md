@@ -152,6 +152,8 @@ passano da funzioni `SECURITY DEFINER`.
 
 * `db/pgtap/anagrafiche/test-un-ba-un-cliente-v1.sql` — un cliente per billing account, più clienti sulla
   stessa istanza.
+* `db/pgtap/anagrafiche/test-clienti-fornitura-immutabile-v1.sql` — billing account, istanza, ruolo e utility del
+  cliente non cambiano (`E_CLIENTE_FORNITURA_IMMUTABILE`); riscriverli coi valori che hanno passa.
 * `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — la chiave del cliente manuale, stati e
   date, la catena delle istanze fittizie.
 * `db/pgtap/anagrafiche/test-clienti-sync-utility-pdp-policy.sql` — utility dal billing account e PDP

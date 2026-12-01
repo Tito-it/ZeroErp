@@ -45,7 +45,7 @@ applicati, pgTAP verdi col runner di Tid), lato BE/FE lo stesso giorno (§5.3.10
 ([sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6) è chiusa: D-IS-1-bis e D-IS-2-bis,
 2026-11-28 (§5.6.4). Aperte per il giro dell'iscrizione: **D-IS-3 … D-IS-6** (§5.6.5).
 ⚠️ ~~Fino al passaggio del BE l'invito si fermava con `42501` dopo la mail~~: chiuso dal 3c-2 (§5.3.10).
-**Da committare:** il §5.7, S-T5-a arrivata dalla revisione di `anagrafiche` (2026-12-01). Prima: la proposta del §5.6 e la testata (2026-11-28, solo doc). B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
+**Da committare:** niente di questo giro (il §5.7, S-T5-a, è in `391cce1a8`, 2026-12-01). Prima: la proposta del §5.6 e la testata (2026-11-28, solo doc). B5 del §5.5.8 (BE, FE, doc, la `/verifica`) è committato il 2026-11-28. B1-B4 del §5.5.7 sono committati il 2026-11-28 (`529e4d05d`); i giri 3 e 4 del DB in `9be82d42c`, il 3c in `1405f8ce4`.
 
 ## 0. Il piano da percorrere
 
