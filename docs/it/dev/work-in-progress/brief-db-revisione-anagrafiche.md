@@ -2,13 +2,14 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: Tid** con `/verifica-db` del giro T3 in una sessione nuova, poi il commit. Il giro (§33.8) e il suo
-seguito sul blocco dei dati precontrattuali (§33.9) sono applicati, coi pgTAP verdi e la doc auto-generata rigenerata
-(2026-12-01), baseline allineata. Il censimento BE/FE è fatto (§33.6.1): dopo il push, al team BE/FE la policy e i fallback dei cinque
-codici nuovi. Poi il collaudo a video del giro BE/FE di T13
-(§31.9.2, committato in `9b268af15`, PR #312). Per Tid restano anche il
-collaudo a video di §30.3 (il giro BE/FE di §30 è committato, `f698949ec`), la baseline B-7 di Q-BE-4 se vuole
-confermarla (§29.4), e poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
+**Riparte: il team BE/FE** con la richiesta di T3 (§33.8 «Al team BE/FE»): policy e fallback dei cinque codici nuovi,
+e la decisione sulla copia BE della whitelist di `fn_update_cliente` (§33.6.1, riga 1). Il giro T3 è chiuso lato DB:
+applicato, pgTAP verdi, doc auto-generata rigenerata, `/verifica-db` fatta, committato in `c252dffb4` e mergiato con la
+PR #315 (2026-12-01). T10, i titoli IVA, è passato il 2026-12-01 a
+[brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), con le decisioni già prese:
+lì aspetta il via. **Poi la sessione DB**: T11, la forma, col via di Tid. Per Tid restano il collaudo a
+video del giro BE/FE di T13 (§31.9.2, `9b268af15`, PR #312), quello di §30.3 (`f698949ec`) e la baseline B-7 di Q-BE-4
+se vuole confermarla (§29.4). Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
 collaudo a video del ritiro (§27.8.3).
 Lo stato di ogni giro sta nel piano a spunta del §0 e nella sua sezione: qui solo chi e dove.
@@ -39,18 +40,22 @@ numerazione (Tid, 2026-11-30); i loro residui aperti sono in §32.
 | 6-decies | Tid | ✅ T3: decise tutte il 2026-11-30 (D-T3-1 … -11 e -3-bis) | §33.4 | — |
 | 6-undecies | ✅ sessione DB (lettura, 2026-11-30) | T3: il censimento di §33.6 (le chiavi di `fn_update_cliente`, i lettori delle due viste, i codici che cambiano, chi confronta `data_chiusura` a mano, chi legge `ATT`/`DISP`, `pdp.cliente_id`) | §33.6 | — |
 | 6-duodecies | sessione DB | ✅ T3: il giro scritto e provato il 2026-11-30 (§33.8) | §33.7 | — |
-| 6-terdecies | Tid | ✅ T3: apply, pgTAP verdi, baseline allineata, doc auto-generata rigenerata (giro del §33.8 e -29 del §33.9, 2026-12-01). Resta `/verifica-db` in una sessione nuova, poi il commit | §33.8, §33.9 | 6-duodecies |
+| 6-terdecies | ✅ Tid | T3: apply, pgTAP verdi, baseline allineata, doc auto-generata rigenerata (giro del §33.8 e -29 del §33.9), `/verifica-db`, commit `c252dffb4`, PR #315 mergiata (2026-12-01) | §33.8, §33.9 | — |
+| 6-quaterdecies | team BE/FE | T3: policy e fallback dei cinque codici nuovi; la copia BE della whitelist di `fn_update_cliente` (non bloccante) | §33.8, §33.6.1 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
+| 7-bis | ✅ Tid | T10, i titoli IVA (S44): analisi e decisioni fatte, poi spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (2026-12-01) | §34 | — |
+| 7-ter | sessione DB | T11, la forma | §17; §0 fase 8 | il via di Tid |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su T3: D-T3-1 … -11, -3-bis e -4-bis decise il 2026-11-30, via al giro lo stesso giorno (§33.4, §33.7): D-T3-4 (a) è un cambio di modello; D-T3-9 corregge il periodo del cliente sulla chiusura **inclusiva**. Nessuna su T13 (D-BE-T13-2 e -3 decise «ok» il 2026-11-30 e fatte, §31.9.4); D-BE-T13-1 decisa **(a)** il 2026-11-30, §31.9. Nessuna sul giro DB di T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** il via a T11. T10 è nel suo brief (2026-12-01). Nessuna su T3: D-T3-1 … -11, -3-bis e -4-bis decise il 2026-11-30, via al giro lo stesso giorno (§33.4, §33.7): D-T3-4 (a) è un cambio di modello; D-T3-9 corregge il periodo del cliente sulla chiusura **inclusiva**. Nessuna su T13 (D-BE-T13-2 e -3 decise «ok» il 2026-11-30 e fatte, §31.9.4); D-BE-T13-1 decisa **(a)** il 2026-11-30, §31.9. Nessuna sul giro DB di T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** questa testata e il §33 (2026-11-30), con S1 in `sviluppo-gestione-clienti-v2` §6 e la nota di S17/S35
-in `brief-db-catena-istanze-pdp` §5. Il giro BE/FE di §31.9, con le correzioni della verifica (§31.9.3), è in
+**Da committare:** il riallineamento di questa testata, del §0, del §32 e del §33 alla chiusura di T3, e lo spostamento di T10 (§34) nel suo brief (2026-12-01). Il
+giro T3, con S1 in `sviluppo-gestione-clienti-v2` §6 e la nota di S17/S35 in `brief-db-catena-istanze-pdp` §5, è in
+`c252dffb4` (PR #315). Il giro BE/FE di §31.9, con le correzioni della verifica (§31.9.3), è in
 `9b268af15` (PR #312). Lo spostamento dei
 giri chiusi in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) e il
 §32 sono in `858599a32`. Il giro T13, il loop dei grant `runAlways` e la correzione dei due pgTAP dello storico sono nel
@@ -107,7 +112,8 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
     committati, passaggi al BE fatti; il reseller portato in [brief-db-reseller](brief-db-reseller.md)
     (2026-11-26/27, §25, in archivio)
   * [x] Il ritorno del team BE/FE del 2026-11-27: esiti, decisioni D-BE-1 … -4, domande Q-BE-1 … -5 (§26, in archivio)
-  * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11
+  * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11 (T12 e T3 fatti; T10 spostato nel suo brief il
+    2026-12-01; resta T11)
   * [x] T12: analisi sul catalogo, decisioni esistenti, guide verificate; la guida degli emittenti riallineata su S53 (2026-11-29, §27)
   * [x] T12: le decisioni D-T12-0 … -6 e D-U-14, tutte come proposte (Tid, 2026-11-29, §27.4)
   * [x] T12: il piano a spunta del giro (2026-11-29, §27.6)
@@ -168,7 +174,15 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
   * [x] T3: il piano a spunta del giro (§33.7)
   * [x] T3: D-T3-4-bis (a), lo stato neutro `ESE`, e il via di Tid (2026-11-30)
   * [x] T3: il giro scritto e provato sullo scratch (§33.8, 2026-11-30)
-  * [ ] T3: apply, pgTAP e doc auto-generata (Tid); `/verifica-db`
+  * [x] T3: apply, pgTAP verdi, baseline, doc auto-generata rigenerata (Tid, 2026-12-01, §33.8, §33.9)
+  * [x] T3: `/verifica-db` e commit (`c252dffb4`, PR #315 mergiata, 2026-12-01); i residui nuovi nel §32
+  * [ ] T3: la richiesta al BE (§33.8 «Al team BE/FE»): policy e fallback dei cinque codici nuovi
+  * [x] T10: via all'analisi (Tid, 2026-12-01)
+  * [x] T10: analisi sul catalogo, esito di ogni parte di S44, cosa esiste già, storia delle decisioni (P4, decisione C,
+    lista sfondati), guide verificate, proposte D-T10-1 … -8 (2026-12-01, §34)
+  * [x] T10: D-T10-1 … -8 e -3-bis decise da Tid, tutte come proposte; D-T10-4 strada (a) (2026-12-01, §34.4)
+  * [x] T10: spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md)
+    (Tid, 2026-12-01, §34); il resto del suo piano sta lì
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -810,7 +824,7 @@ Due regole valgono per tutti i giri:
 | **T7** Indirizzi e contatti | S3 ✔︎, S8, S10, S11, S16 (seconda metà), S19, S46, S47, S48, S49, S50 | S3: un indirizzo libero esce una volta per ogni via del comune. S48: un requisito nuovo blocca la prossima scrittura di chi esiste già | Qui. ⚠️ 2026-11-23: la porta di S50 (`zeroerp.maintenance_indirizzi_dettaglio`) è la **porta 14** di `brief-db-porte-aperte-dalla-sola-guc`: ~~la regola si decide lì (D-C), e D-D propone di applicarla qui, in T7~~ ⚠️ decise da Tid il 2026-11-23: D-C **b**, D-D **a**, la porta la chiude il giro 1 di quel brief, non T7. T7 non tocca `trgfn_indirizzi_dettaglio_protect_update` |
 | **T8** Ruoli d'impresa, conti, emittente | S12 ✔︎, S13, S15 (parte), S18, S53, S54, S55, S56, S57; il ritiro di `fn_check_fornitore_attivo` e `fn_guard_fornitore_attivo` (R-BE3); «un predefinito non si blocca» al DB (R-BE4) | S12: `resellers.codice` è NOT NULL e nessuno lo genera. S53: un emittente con fatture si spegne | Qui, salvo S53, che tocca tutte le tabelle di documento che puntano a `soggetti_ruoli`: ~~da decidere se è un tema proprio~~ → lo è, T12 (§17.1) |
 | **T9** Gli accessi | S5, S6, S22 (⚠️ tutta, §17.1), S59-S67, R-BE6 | S59: una credenziale rimasta senza vesti resta accesa per sempre. S61: l'ultimo SUPER_ADMIN si sposta senza passare da un guard | **Brief DB nuovo sugli accessi**, che porti anche **R-4** di [piano-be-fe-accessi-credenziale-e-vesti](../work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md) (la veste revocata), che aspetta un brief DB mai scritto. S67 (lo shop nasce acceso o spento) è la stessa materia di R-4 |
-| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1) |
+| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1). ⚠️ 2026-12-01: in un brief suo, [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34) |
 | **T11** La forma | S15 (i quattro `*_normalize` vuoti), S21 (fasce, `%TYPE`, `CODICE_NON_MODIFICABILE`), ~~S22 (i nomi `_v2`)~~ → in T9 (§17.1) | — | Qui, per ultimo |
 | fuori DB | S23 (`scripts/gen_db_docs.py` non mostra i vincoli `EXCLUDE` fra i vincoli) | — | Una correzione dello strumento della doc, quando Tid lo dice |
 
@@ -833,7 +847,9 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
   [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md); T6 in un brief nuovo; T9 in un brief DB nuovo sugli
   accessi, con R-4 del piano accessi (la veste **non** si tratta qui); S23 fuori DB, quando lo dice Tid. L'ordine è quello
   proposto, con T12 dopo T8: T2 (giro 2), T5, T7, T4, T8, T12, T3, T10, T11.
-* **T10, i titoli IVA: qui**, come giro di questa revisione e non col cantiere delle note di credito.
+* **T10, i titoli IVA: qui**, come giro di questa revisione e non col cantiere delle note di credito. ⚠️ Revocato da
+  Tid il 2026-12-01 per il solo T10: dopo l'analisi va in
+  [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34).
 * **S4: la chiave è la coppia** CF e P.IVA, come l'indice unico `uq_soggetto_idstato_id_fiscale_univoco`. Il giro T5
   allinea il pre-controllo «già presente» di `fn_crea_soggetto_pf` e `fn_crea_soggetto_pg` all'indice. Argomento sul
   modello: i membri di un gruppo IVA hanno la stessa P.IVA e CF diversi.
@@ -2403,7 +2419,7 @@ contesto cadono sempre sul ripiego.
 
 **Decisioni aperte di Tid:** nessuna su §31.9.
 
-## 32. Residui dei giri chiusi (raccolti il 2026-11-30, allo spostamento in archivio)
+## 32. Residui dei giri chiusi (raccolti il 2026-11-30, allo spostamento in archivio; più quelli di T3, 2026-12-01)
 
 Le sezioni §12-§16 e §18-§26 sono in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md). Qui restano le voci che, in quelle
 sezioni, erano ancora aperte il 2026-11-30, col rimando al paragrafo d'origine.
@@ -2416,6 +2432,10 @@ sezioni, erano ancora aperte il 2026-11-30, col rimando al paragrafo d'origine.
 | §22.7 | T6 tiene il contatto obbligatorio, `soggetti.default_contatto_id` e l'ultimo contatto cancellato; la cancellazione dell'ultimo contatto del soggetto arriva al client come `400 E_DATABASE` (`fk_contatti_anagrafiche`), e il BE aspetta il codice parlante di T6 | T6 |
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | da decidere: un pgTAP che i casi li costruisce |
+| §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | T11 |
+| §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | un giro di questa revisione: decide Tid |
+| §33.8 | `DTEC` e `DISM` non li scrive nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di D-T3-3-bis presidia uno stato che si scrive a mano | lo sviluppo utility che porterà i processi della rete |
+| §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 |
 | §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole |
 
 ## 33. T3 — il cliente e il PDP (2026-11-30: analisi letta sul catalogo di dbdev, decisioni per Tid)
@@ -2532,7 +2552,7 @@ Solo lettura del codice di oggi (`d3649ed7d`); nessun file BE/FE toccato.
 | 5 | Nessun lettore di `stato_pdp_id`, `config.stati_pdp`, `ATT`/`DISP`/`DTEC`/`DISM`. Del PDP il BE legge solo il codice `p.pdp` (`billing_account_repository.py`, `istanze_utility_repository.py`, `pagamenti_repository.py`) | **Il DB** |
 | 6 | Nessun lettore di `pdp.cliente_id` né di `vw_pdp` (conferma di R-BE1/R-BE2 sul codice di oggi) | **Il DB** |
 
-### 33.7 Il giro: piano a spunta (scritto il 2026-11-30; via di Tid lo stesso giorno; giro scritto, §33.8)
+### 33.7 Il giro: piano a spunta (scritto il 2026-11-30; via di Tid lo stesso giorno; giro chiuso lato DB il 2026-12-01)
 
 ✅ **D-T3-4-bis decisa da Tid il 2026-11-30: (a), stato neutro `ESE`; via al giro lo stesso giorno.** Con `ATT` e `DISP` fuori dagli stati, i 68 PDP di dbdev (67 `DISP`, 1 `ATT`:
 fatto datato) e ogni PDP nuovo non hanno uno stato tecnico, e `stato_pdp_id` è `NOT NULL`. **(a) proposta:** uno stato
@@ -2574,7 +2594,7 @@ stato tecnico»: un NULL con un significato, e il default trigger si ritira.
   guide: [generazione-cliente](../../guide/generazione-cliente.md) (righe 130, 262, 419, 466-467, 515-521),
   [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) (righe 21, 225, 388); doc
   auto-generata rigenerata
-* [ ] **11. Verifica**: `/verifica-db` in una sessione nuova; i pgTAP li lancia Tid
+* [x] **11. Verifica**: `/verifica-db` in una sessione nuova; i pgTAP li lancia Tid (2026-12-01; commit `c252dffb4`, PR #315)
 * [ ] **12. Al BE** (dopo l'apply): rigenerare policy e fallback dei codici nuovi; la whitelist doppia di `fn_update_cliente`
   (§33.6.1, riga 1), non bloccante
 
@@ -2637,7 +2657,7 @@ Attributi delle funzioni ricreate (§13.7): tutti di default prima e dopo.
 * **D-T3-11, l'UPDATE a valori uguali**: passa (prima ogni UPDATE si fermava); il campo del contesto è la prima colonna che
   cambia davvero. La lettura dei documenti è `SECURITY DEFINER`: il blocco di prima la faceva sotto la RLS di chi scrive.
 
-**Residui nuovi** (nel registro del §32 quando il giro si chiude):
+**Residui nuovi** (portati nel §32 il 2026-12-01, alla chiusura del giro):
 
 * `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità resta fuori da D-T3-7;
 * da §12.3 restano senza pgTAP il lock del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente`;
@@ -2647,7 +2667,7 @@ Attributi delle funzioni ricreate (§13.7): tutti di default prima e dopo.
 * `script.fn_subentro_cliente`, `fn_disdetta_cliente`: corretti dal periodo, non toccati; il resto di S1 è di
   [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6.
 
-**Per Tid, all'apply** (1-3 fatti il 2026-12-01: migrate, pgTAP verdi, baseline allineata, doc auto-generata rigenerata):
+**Per Tid, all'apply** (tutti fatti il 2026-12-01; commit `c252dffb4`, PR #315):
 
 1. migrate (il lucchetto del PDP lo monta `90_end/20261129-22`: niente `db-ci-apply` per questo);
 2. i pgTAP nuovi e adeguati sopra, poi la baseline;
@@ -2684,3 +2704,11 @@ porta dalla DELETE («togliela come consigliato», 2026-12-01).
   `test-contratti-utilities-snapshot` 14 ok prima e dopo (il ramo del contratto c'era già, mancava l'asserzione). Cancelli
   statici del changeSet e dei due pgTAP verdi.
 * [x] **Tid** (2026-12-01): migrate del -29, i due pgTAP verdi, doc auto-generata rigenerata.
+
+## 34. T10 — i titoli IVA (⚠️ spostato il 2026-12-01 in un brief suo)
+
+> Analisi, decisioni D-T10-1 … -8 e -3-bis (prese da Tid il 2026-12-01, tutte come proposte) e piano del giro stanno in
+> [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), con la numerazione §1-§7 al
+> posto di §34.1-§34.7. Tid lo ha deciso il 2026-12-01 («apri il brief nuovo e sposta il §34»), e la decisione revoca il
+> «qui» del §17.1 per il solo T10. T10 completa P4, una decisione di modello, e ha un giro BE/FE suo: questa revisione non
+> lo aspetta per chiudersi.
