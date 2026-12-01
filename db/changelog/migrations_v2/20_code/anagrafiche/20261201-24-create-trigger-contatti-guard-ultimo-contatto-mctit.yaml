@@ -1,0 +1,134 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ULTIMO CONTATTO DEL SOGGETTO NON SE NE VA
+#   anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, montata come
+#   trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt (constraint trigger
+#   AFTER DELETE OR UPDATE OF soggetto_id, differito).
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-2, R7 del §4.10).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   «Almeno un contatto, sempre» si presidia dove si rompe. Prima la
+#   cancellazione dell'ultimo contatto passava, e la pagava la prossima
+#   modifica del soggetto; nel contesto del soggetto urtava la FK del
+#   puntatore al COMMIT (23503, E_DATABASE senza frase). Ora risponde
+#   E_SOGGETTO_NO_CONTATTI, il codice che il backend aspetta.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · differito: sostituire l'ultimo contatto nella stessa transazione resta
+#     possibile; i pgTAP girano IMMEDIATE, e li' la regola scatta a fine
+#     istruzione;
+#   · UPDATE OF soggetto_id: nessun trigger BEFORE di contatti scrive
+#     soggetto_id (pg_trigger, 2026-12-02), e il corpo confronta comunque OLD
+#     e NEW;
+#   · FOR NO KEY UPDATE sulla riga del soggetto: mette in fila due
+#     cancellazioni concorrenti, senza fermare chi scrive una figlia del
+#     soggetto (le FK prendono KEY SHARE, che non confligge);
+#   · il soggetto sparito (cascata) non si giudica: ON DELETE CASCADE di
+#     fk_soggetti_anagrafiche porta via i contatti col soggetto;
+#   · nessun campo: la regola e' sulle righe, non su una colonna; il
+#     soggetto e' nel contesto. contatti non e' sotto row level security.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-24-create-trigger-contatti-guard-ultimo-contatto-mctit.yaml
+
+  - changeSet:
+      id: 20261201-24-create-trigger-contatti-guard-ultimo-contatto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti e trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt:
+        l'ultimo contatto del soggetto non se ne va (E_SOGGETTO_NO_CONTATTI). Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti';
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un soggetto ha sempre almeno un contatto, di qualunque
+                  --   contesto: la regola si giudica dove un contatto se ne va.
+                  --
+                  -- Regole:
+                  --   - si giudica al COMMIT (constraint trigger differito), cosi'
+                  --     l'ultimo contatto si sostituisce nella stessa transazione;
+                  --   - il soggetto giudicato e' quello che il contatto lascia
+                  --     (OLD.soggetto_id): alla cancellazione, o al cambio di soggetto;
+                  --   - il soggetto che non c'e' piu' (la cascata della sua
+                  --     cancellazione) non si giudica;
+                  --   - la riga del soggetto si prende FOR NO KEY UPDATE prima di
+                  --     contare: due transazioni che tolgono ciascuna l'ultimo contatto
+                  --     di un contesto diverso si mettono in fila, e la seconda vede la
+                  --     cancellazione della prima;
+                  --   - nessun contatto rimasto: E_SOGGETTO_NO_CONTATTI.
+                  -- =========================================================
+                  IF TG_OP = 'UPDATE' AND OLD.soggetto_id IS NOT DISTINCT FROM NEW.soggetto_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  PERFORM 1
+                     FROM anagrafiche.soggetti s
+                    WHERE s.id = OLD.soggetto_id
+                      FOR NO KEY UPDATE;
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM anagrafiche.contatti c
+                                  WHERE c.soggetto_id = OLD.soggetto_id)
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SOGGETTO_NO_CONTATTI',
+                          jsonb_build_object('tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'operazione',  TG_OP,
+                                             'contatto_id', OLD.id,
+                                             'soggetto_id', OLD.soggetto_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NULL;  -- AFTER: ritorno ignorato
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt ON anagrafiche.contatti;
+
+              CREATE CONSTRAINT TRIGGER trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt
+                AFTER DELETE OR UPDATE OF soggetto_id ON anagrafiche.contatti
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() IS
+                'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti.';
+
+              COMMENT ON TRIGGER trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt ON anagrafiche.contatti IS
+                'Il soggetto che il contatto lascia ne ha ancora uno, al COMMIT (anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt ON anagrafiche.contatti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti();

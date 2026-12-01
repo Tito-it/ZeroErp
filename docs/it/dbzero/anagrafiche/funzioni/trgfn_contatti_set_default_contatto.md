@@ -17,6 +17,7 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_contatti_set_default_contatto()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
+    -- interruttori calcolati qui: nessuna colonna ne e' il riflesso
     v_entra   boolean;
     v_chiesto boolean;
 BEGIN
@@ -37,8 +38,10 @@ BEGIN
     --      contesto non ne ha uno;
     --   3. default_context = il livello del predefinito, NULL
     --      sugli altri;
-    --   4. il predefinito del soggetto e' anche
-    --      soggetti.default_contatto_id.
+    --   - prima della domanda «il contesto ha un predefinito?» si
+    --     prende la riga del soggetto FOR NO KEY UPDATE: due contatti
+    --     che entrano insieme in un contesto vuoto si mettono in fila,
+    --     e il secondo vede il primo.
     --   Il segno tolto lo giudica trgfn_contatti_guard_predefinito.
     -- =========================================================
     v_entra := TG_OP = 'INSERT'
@@ -46,6 +49,15 @@ BEGIN
                IS DISTINCT FROM
                (NEW.soggetto_id, NEW.soggetto_ruolo_id, NEW.istanza_utility_id);
     v_chiesto := NEW.is_default AND (TG_OP = 'INSERT' OR NOT OLD.is_default);
+
+    -- 0) Il lucchetto: chi entra o chiede il segno si mette in fila sul
+    --    soggetto, prima di leggere i predefiniti del contesto.
+    IF v_chiesto OR v_entra THEN
+        PERFORM 1
+           FROM anagrafiche.soggetti s
+          WHERE s.id = NEW.soggetto_id
+            FOR NO KEY UPDATE;
+    END IF;
 
     IF v_chiesto THEN
         -- 1) Il segno passa a questa riga.
@@ -76,24 +88,12 @@ BEGIN
         ELSE 'soggetto'
     END;
 
-    -- 4) Il predefinito del soggetto, quando lo diventa.
-    IF NEW.is_default
-       AND NEW.soggetto_ruolo_id IS NULL
-       AND NEW.istanza_utility_id IS NULL
-       AND (v_entra OR NOT OLD.is_default)
-    THEN
-        UPDATE anagrafiche.soggetti s
-           SET default_contatto_id = NEW.id
-         WHERE s.id = NEW.soggetto_id
-           AND s.default_contatto_id IS DISTINCT FROM NEW.id;
-    END IF;
-
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_contatti_set_default_contatto()
-IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.contatti (fase a20): il predefinito della riga di contesto (soggetto, ruolo, istanza). Chi chiede il segno (is_default a true all''INSERT, o da false a true) lo toglie agli altri del contesto; chi entra nel contesto (nasce, o cambia soggetto, ruolo o istanza) senza chiederlo e'' predefinito se il contesto non ne ha uno. Un segno portato da un altro contesto non e'' una richiesta. default_context e'' il livello del predefinito (soggetto|ruolo|istanza), NULL sugli altri. Il predefinito del soggetto e'' anche soggetti.default_contatto_id, scritto quando lo diventa. Il segno tolto e il predefinito cancellato li giudica anagrafiche.trgfn_contatti_guard_predefinito; l''unicita'' la scrive l''indice uq_contatti_predefinito_contesto. La regola sta nella nota _contatto-predefinito.';
+IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.contatti (fase a20): il predefinito della riga di contesto (soggetto, ruolo, istanza). Chi chiede il segno (is_default a true all''INSERT, o da false a true) lo toglie agli altri del contesto; chi entra nel contesto (nasce, o cambia soggetto, ruolo o istanza) senza chiederlo e'' predefinito se il contesto non ne ha uno. Un segno portato da un altro contesto non e'' una richiesta. Prima di leggere i predefiniti prende la riga del soggetto FOR NO KEY UPDATE: due contatti che entrano insieme in un contesto vuoto si mettono in fila, e il secondo trova il primo. default_context e'' il livello del predefinito (soggetto|ruolo|istanza), NULL sugli altri. Non scrive anagrafiche.soggetti: il predefinito del soggetto e'' il contatto con default_context = ''soggetto''. Il segno tolto e il predefinito cancellato li giudica anagrafiche.trgfn_contatti_guard_predefinito; l''unicita'' la scrive l''indice uq_contatti_predefinito_contesto. La regola sta nella nota _contatto-predefinito.';
 ```
 
 </div>

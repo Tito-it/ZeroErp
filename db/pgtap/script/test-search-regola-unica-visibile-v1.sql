@@ -47,10 +47,12 @@
 --  - 13-15: un rapporto finito si ritrova (decisione di Tid, Q-3).
 --
 -- ⚠️ soggetti.attivo NON e' nella regola (Q-5), e qui non c'e' un test che lo
---   provi: il modello non ammette un soggetto-ruolo col soggetto spento
---   (trg_soggetti_a10_soggetti_ruoli_block_deact_upd,
---   trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd), quindi il caso
---   non si puo' costruire.
+--   provi. Dal 2026-12-02 (brief-db-spegnimento-del-soggetto D-SP-1) un ruolo
+--   SPENTO puo' avere il soggetto spento, e un ruolo acceso ha sempre il
+--   soggetto acceso (anagrafiche.trgfn_soggetti_guard_ruoli_accesi,
+--   anagrafiche.trgfn_specializzazione_guard_soggetto_acceso, il require
+--   generato su soggetti_ruoli): il ruolo di un soggetto spento la regola lo
+--   tratta come ogni ruolo spento.
 --
 -- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca: soggetti PG nuovi
 --   (dbops.fn_pgtap_crea_soggetto_pg) con una ragione sociale che porta un

@@ -1,0 +1,192 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Le versioni scritte dalla regola di prima, per i documenti che oggi non sono
+#   emessi: si cancellano (D-E-9 a).
+#   Brief: brief-db-storico-documenti-dall-emissione §4 (D-E-9), §5.
+#
+# Il perche': fino al 20261201-32 le madri in classe E si storicizzavano come le C,
+#   bozza compresa. Un documento oggi in bozza ha quindi versioni di lavoro, e
+#   l'ultima resta aperta: con la regola nuova i suoi cambi in bozza non scrivono
+#   piu', e la lettura alla data di oggi restituirebbe quella fotografia vecchia
+#   invece della riga viva. Lo stesso per le righe di quei documenti, e per i
+#   documenti cancellati in bozza.
+# Che cosa si cancella, per ogni testata del modello in classe E
+#   (script.fn_doc_stato_modello, config.storico_set_storicizza):
+#   * le versioni dei documenti non emessi secondo dbops.fn_storico_emesso, letti
+#     dalla riga viva o, se il documento non c'e' piu', dalla sua ultima versione;
+#   * le versioni delle loro righe, a ogni livello delle appartenenze
+#     (dbops.fn_storico_appartenenze): le righe vive, quelle che l'archivio nomina,
+#     e le orfane il cui padre non c'e' piu' ne' vivo ne' in archivio, cioe' una
+#     bozza cancellata (un documento emesso ha sempre un archivio, e non si
+#     cancella).
+#   Solo le versioni dello schema della madre (origine_schema): le shadow condivise
+#   con acquisti (storico.ddt, storico.ordini, …) non perdono le sue.
+# Che cosa resta: i documenti emessi tengono il loro archivio com'e', comprese le
+#   versioni scritte quando erano in bozza.
+# Su un database nuovo non trova niente: le shadow sono vuote. Gira una volta.
+# Nessun trigger sulle shadow ferma un DELETE (c'e' solo quello del tx_id, su
+#   INSERT e UPDATE). Nessun lettore lato DB conta sulle versioni di bozza (§6).
+# Irreversibile: nessun rollback.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/storico/20261201-33-delete-versioni-documenti-non-emessi-mctit.yaml
+
+  - changeSet:
+      id: 20261201-33-delete-versioni-documenti-non-emessi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Cancella dalle shadow le versioni dei documenti in classe E che oggi non sono emessi, e delle
+        loro righe a ogni livello. Brief: brief-db-storico-documenti-dall-emissione (D-E-9 a).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $do$
+              DECLARE
+                  -- Nomi di tabella, colonna e tipo dal catalogo: nessuna colonna ne e' il riflesso.
+                  v_tab       regclass;
+                  v_schema    text;
+                  v_nome      text;
+                  v_sto       regclass;
+                  v_fk_hist   text;
+                  v_tipo_id   text;
+                  v_figlia    regclass;
+                  v_colonna   text;
+                  v_f_schema  text;
+                  v_f_nome    text;
+                  v_f_sto     regclass;
+                  v_f_fk_hist text;
+                  v_f_tipo_id text;
+                  -- Id di madri diverse: testo. Un conteggio.
+                  v_ids       text[];
+                  v_f_ids     text[];
+                  v_padre_arch text[];
+                  v_n         bigint;
+              BEGIN
+                  -- La coda: (madre, id delle sue righe da ripulire), dalla testata in giu'.
+                  CREATE TEMP TABLE _coda_pulizia (n serial, tab regclass, ids text[]) ON COMMIT DROP;
+
+                  FOR v_tab IN
+                      SELECT s.table_name::regclass
+                        FROM config.storico_set_storicizza s
+                       WHERE s.classe = 'E'
+                         AND pg_catalog.to_regclass(s.table_name) IS NOT NULL
+                         AND EXISTS (SELECT 1 FROM script.fn_doc_stato_modello(s.table_name::regclass))
+                  LOOP
+                      SELECT n.nspname, c.relname INTO v_schema, v_nome
+                        FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.oid = v_tab;
+                      v_sto := pg_catalog.to_regclass(pg_catalog.format('storico.%I', v_nome));
+                      CONTINUE WHEN v_sto IS NULL;
+                      v_fk_hist := dbops.fn_get_override_col(v_schema, v_nome, 'STORICO_FK', v_nome || '_id');
+                      SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO v_tipo_id
+                        FROM pg_catalog.pg_attribute a
+                       WHERE a.attrelid = v_tab AND a.attname = 'id' AND NOT a.attisdropped;
+
+                      -- I documenti che oggi non sono emessi, vivi o ricordati
+                      -- dall'archivio: lo stato dalla riga viva, o dall'ultima versione se
+                      -- il documento non c'e' piu'. Anche quelli vivi senza archivio: le
+                      -- loro righe possono averne uno.
+                      EXECUTE pg_catalog.format($q$
+                          SELECT pg_catalog.array_agg(x.k)
+                            FROM (SELECT s.%1$I::text AS k FROM %3$s s WHERE s.origine_schema = $1
+                                  UNION
+                                  SELECT t.id::text FROM %2$s t) x
+                           WHERE dbops.fn_storico_emesso($2,
+                                   COALESCE((SELECT pg_catalog.to_jsonb(t) FROM %2$s t WHERE t.id = x.k::%4$s),
+                                            (SELECT u.snapshot FROM %3$s u
+                                              WHERE u.%1$I = x.k::%4$s AND u.origine_schema = $1
+                                              ORDER BY u.valid_from DESC, u.id DESC LIMIT 1))) IS FALSE
+                          $q$, v_fk_hist, v_tab, v_sto, v_tipo_id)
+                         INTO v_ids USING v_schema, v_tab;
+                      CONTINUE WHEN v_ids IS NULL;
+                      INSERT INTO _coda_pulizia (tab, ids) VALUES (v_tab, v_ids);
+                  END LOOP;
+
+                  -- Dalla coda: si cancellano le versioni, e si accodano le righe figlie.
+                  LOOP
+                      SELECT q.tab, q.ids INTO v_tab, v_ids FROM _coda_pulizia q ORDER BY q.n LIMIT 1;
+                      EXIT WHEN NOT FOUND;
+                      DELETE FROM _coda_pulizia q
+                       WHERE q.n = (SELECT min(q2.n) FROM _coda_pulizia q2);
+
+                      SELECT n.nspname, c.relname INTO v_schema, v_nome
+                        FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.oid = v_tab;
+                      v_sto := pg_catalog.to_regclass(pg_catalog.format('storico.%I', v_nome));
+                      SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO v_tipo_id
+                        FROM pg_catalog.pg_attribute a
+                       WHERE a.attrelid = v_tab AND a.attname = 'id' AND NOT a.attisdropped;
+                      IF v_sto IS NOT NULL THEN
+                          v_fk_hist := dbops.fn_get_override_col(v_schema, v_nome, 'STORICO_FK', v_nome || '_id');
+                          EXECUTE pg_catalog.format(
+                              'DELETE FROM %s s WHERE s.%I = ANY ($1::%s[]) AND s.origine_schema = $2',
+                              v_sto, v_fk_hist, v_tipo_id)
+                            USING v_ids, v_schema;
+                          GET DIAGNOSTICS v_n = ROW_COUNT;
+                          RAISE NOTICE 'storico dall''emissione: % versioni cancellate da % (% righe di %)',
+                              v_n, v_sto, pg_catalog.cardinality(v_ids), v_tab;
+                          -- Le righe di questa madre che l'archivio ricorda ancora, dopo la pulizia.
+                          EXECUTE pg_catalog.format(
+                              'SELECT pg_catalog.array_agg(DISTINCT s.%I::text) FROM %s s WHERE s.origine_schema = $1',
+                              v_fk_hist, v_sto)
+                             INTO v_padre_arch USING v_schema;
+                      ELSE
+                          v_padre_arch := NULL;
+                      END IF;
+                      v_padre_arch := COALESCE(v_padre_arch, '{}'::text[]);
+
+                      FOR v_figlia, v_colonna IN
+                          SELECT a.figlia, a.colonna FROM dbops.fn_storico_appartenenze() a WHERE a.padre = v_tab
+                      LOOP
+                          SELECT n.nspname, c.relname INTO v_f_schema, v_f_nome
+                            FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                           WHERE c.oid = v_figlia;
+                          v_f_sto := pg_catalog.to_regclass(pg_catalog.format('storico.%I', v_f_nome));
+                          SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO v_f_tipo_id
+                            FROM pg_catalog.pg_attribute a
+                           WHERE a.attrelid = v_figlia AND a.attname = 'id' AND NOT a.attisdropped;
+                          -- Le righe figlie: quelle vive del documento, quelle che solo
+                          -- l'archivio ricorda, e le orfane il cui padre non c'e' piu' ne' vivo
+                          -- ne' in archivio (dopo la pulizia qui sopra): era una bozza
+                          -- cancellata, perche' un documento emesso ha un archivio.
+                          IF v_f_sto IS NULL THEN
+                              EXECUTE pg_catalog.format(
+                                  'SELECT pg_catalog.array_agg(DISTINCT t.id::text) FROM %s t WHERE t.%I::text = ANY ($1)',
+                                  v_figlia, v_colonna)
+                                 INTO v_f_ids USING v_ids;
+                          ELSE
+                              v_f_fk_hist := dbops.fn_get_override_col(v_f_schema, v_f_nome, 'STORICO_FK',
+                                                                       v_f_nome || '_id');
+                              EXECUTE pg_catalog.format($q$
+                                  SELECT pg_catalog.array_agg(DISTINCT k) FROM (
+                                      SELECT t.id::text AS k FROM %1$s t WHERE t.%2$I::text = ANY ($1)
+                                      UNION
+                                      SELECT s.%4$I::text FROM %3$s s
+                                       WHERE s.origine_schema = $2 AND s.snapshot ->> %5$L = ANY ($1)
+                                      UNION
+                                      SELECT s.%4$I::text FROM %3$s s
+                                       WHERE s.origine_schema = $2
+                                         AND NOT EXISTS (SELECT 1 FROM %6$s p WHERE p.id::text = s.snapshot ->> %5$L)
+                                         AND NOT ((s.snapshot ->> %5$L) = ANY ($3))) x
+                                  $q$, v_figlia, v_colonna, v_f_sto, v_f_fk_hist, v_colonna, v_tab)
+                                 INTO v_f_ids USING v_ids, v_f_schema, v_padre_arch;
+                          END IF;
+                          IF v_f_ids IS NOT NULL THEN
+                              INSERT INTO _coda_pulizia (tab, ids) VALUES (v_figlia, v_f_ids);
+                          END IF;
+                      END LOOP;
+                  END LOOP;
+              END;
+              $do$;

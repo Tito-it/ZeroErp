@@ -18,7 +18,8 @@ CREATE OR REPLACE FUNCTION dbops.fn_ritira_attivo_eccezioni()
 AS $function$
 -- Scopo: togliere i trigger ATTIVO gia' generati per le FK che
 --   l'automazione non lega (dbops.fn_attivo_fk_esclusa): le eccezioni
---   dichiarate e le FK ereditate da una radice partizionata.
+--   dichiarate e le FK ereditate da una radice partizionata. Di
+--   un'eccezione «solo blocco» toglie il block e lascia il require.
 --   ⛔ Un clone (tgparentid <> 0) non si tocca: lo governa il trigger
 --   della radice, e PostgreSQL ne rifiuta il DROP.
 -- Uso: SELECT dbops.fn_ritira_attivo_eccezioni();  -- quanti ne ha tolti
@@ -32,6 +33,7 @@ BEGIN
         WITH trg AS (
             SELECT t.tgname,
                    t.tgrelid,
+                   p.proname,
                    -- la figlia: il block la nomina negli argomenti,
                    -- il require sta sulla figlia stessa
                    CASE WHEN p.proname = 'trgfn_prevent_deactivate_if_children'
@@ -57,7 +59,12 @@ BEGIN
         )
         SELECT trg.tgname, trg.tgrelid
           FROM trg
-         WHERE dbops.fn_attivo_fk_esclusa(trg.figlia_schema, trg.figlia_tabella, trg.fk_col) IS NOT NULL
+         CROSS JOIN LATERAL (SELECT dbops.fn_attivo_fk_esclusa(
+                  trg.figlia_schema, trg.figlia_tabella, trg.fk_col) AS motivo) AS x
+         WHERE x.motivo IS NOT NULL
+           -- l'eccezione «solo blocco» toglie il block e lascia il require
+           AND NOT (x.motivo = 'ECCEZIONE_SOLO_BLOCCO'
+                    AND trg.proname = 'trgfn_child_requires_active_parent')
     LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS %I ON %s', v_trigger, v_tabella::regclass);
         RAISE NOTICE 'fn_ritira_attivo_eccezioni: ritirato % su %', v_trigger, v_tabella::regclass;
@@ -69,7 +76,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_ritira_attivo_eccezioni()
-IS 'Toglie i trigger ATTIVO gia'' generati per le FK che l''automazione non lega, chiedendolo a dbops.fn_attivo_fk_esclusa: le FK dichiarate in dbops.automazione_attivo_eccezioni e le FK ereditate da una radice partizionata, che si legano o si escludono sulla radice. Toglie il require sul figlio (dbops.trgfn_child_requires_active_parent, sulla tabella figlia, con quella colonna FK) e il block sul padre (dbops.trgfn_prevent_deactivate_if_children, che nomina quella figlia e quella colonna FK); vale anche per un trigger ATTIVO montato a mano. Non tocca un clone (tgparentid <> 0), il trigger che PostgreSQL copia su una partizione da quello della radice: lo governa la radice. Li riconosce per FUNZIONE e ARGOMENTI, non per nome (i nomi generati oltre 63 caratteri sono troncati con un hash); gli argomenti li legge per nome dbops.fn_trigger_attivo_argomenti, la grammatica delle funzioni trigger. Un montaggio fuori grammatica non si tocca: lo riporta dbops.fn_trigger_attivo_orfani. Torna quanti ne ha tolti. Chiamata in testa da dbops.fn_run_automations_attivo (chi genera ritira).';
+IS 'Toglie i trigger ATTIVO gia'' generati per le FK che l''automazione non lega, chiedendolo a dbops.fn_attivo_fk_esclusa: le FK dichiarate in dbops.automazione_attivo_eccezioni e le FK ereditate da una radice partizionata, che si legano o si escludono sulla radice. Toglie il require sul figlio (dbops.trgfn_child_requires_active_parent, sulla tabella figlia, con quella colonna FK) e il block sul padre (dbops.trgfn_prevent_deactivate_if_children, che nomina quella figlia e quella colonna FK); di un''eccezione solo_blocco toglie il block e lascia il require. Vale anche per un trigger ATTIVO montato a mano. Non tocca un clone (tgparentid <> 0), il trigger che PostgreSQL copia su una partizione da quello della radice: lo governa la radice. Li riconosce per FUNZIONE e ARGOMENTI, non per nome (i nomi generati oltre 63 caratteri sono troncati con un hash); gli argomenti li legge per nome dbops.fn_trigger_attivo_argomenti, la grammatica delle funzioni trigger. Un montaggio fuori grammatica non si tocca: lo riporta dbops.fn_trigger_attivo_orfani. Torna quanti ne ha tolti. Chiamata in testa da dbops.fn_run_automations_attivo (chi genera ritira).';
 ```
 
 </div>

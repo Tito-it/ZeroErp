@@ -1,21 +1,23 @@
 # Brief DB — Lo spegnimento del soggetto e il contatto obbligatorio
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-01
+## ⏭️ Chi riparte — aggiornato al 2026-12-02
 
-**Riparte: Tid, con il via al giro e il range dei changeSet.** Analisi fatta e decisioni prese (2026-12-01, §4.7):
-le proposte passano tutte, D-SP-1 con la strada (c), che revoca in parte Q-5 del 2026-10-10.
+**Riparte: il team BE/FE, con la richiesta del §5.3** (dopo il push del giro, committato il 2026-12-02: «DB: lo spegnimento del soggetto e il contatto obbligatorio»).
+Il giro `20261201-16` … `-29` è applicato, `db-ci-apply` fatto, pgTAP verdi, doc rigenerata (§6.3).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | Tid | ✅ Il via all'analisi (2026-12-01) | — | — |
 | 2 | sessione DB | ✅ L'analisi sul catalogo, la storia, le guide con esito, le proposte (2026-12-01) | §4 | 1 |
-| 3 | Tid | ✅ Le decisioni D-SP-1 (c) … D-SP-4 (2026-12-01) | §4.7 | 2 |
-| 4 | Tid | Il via al giro, e il range dei changeSet | — | 3 |
-| 5 | sessione DB | Il giro: scritto, provato, applicato, committato; guide e note; la sezione «Garanzie ritirate» | §4.6 | 4 |
-| 6 | team BE/FE | Il codice parlante sull'ultimo contatto cancellato, i due censimenti di lettori, la strada per spegnere | §4.6 | 5 |
+| 3 | Tid | ✅ Le decisioni D-SP-1 … D-SP-4 (2026-12-01), rivedute dalla revisione critica (§4.10, 2026-12-02) | §5.1 | 2 |
+| 4 | Tid | ✅ Il via al giro (2026-12-02), range `20261201-16` … `-29` | — | 3 |
+| 5 | sessione DB | ✅ Il giro scritto e provato sullo scratch, guide e note, la sezione «Garanzie ritirate» (2026-12-02) | §6 | 4 |
+| 5-bis | Tid | ✅ Il migrate del giro, `db-ci-apply`, i pgTAP del §6.3, la doc rigenerata (2026-12-02) | §6.3 | 5 |
+| 5-ter | sessione DB | ✅ Il commit del giro e del brief (2026-12-02) | §6.1 | 5-bis |
+| 6 | team BE/FE | Il codice parlante sull'ultimo contatto cancellato, i censimenti di lettori, la strada per spegnere | §5.3 | 5-ter |
 
-**Decisioni aperte di Tid:** nessuna; il via al giro.
-**Da committare:** l'analisi (§4), le decisioni (§4.7), questa testata; la voce nuova del registro dei residui.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§2).
 > **Origine:** T6 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17 (S39, S45), più il debito
@@ -42,9 +44,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] Il brief aperto, con le segnalazioni e il debito ereditato (2026-12-01)
 * [x] Il via di Tid all'analisi (2026-12-01)
 * [x] L'analisi sul catalogo, la storia delle decisioni, le guide con esito, le proposte (§4, 2026-12-01)
-* [x] Le decisioni di Tid (2026-12-01, §4.7)
-* [ ] Il via di Tid al giro, e il range
-* [ ] Il giro (o i giri): scritti, provati, applicati, committati
+* [x] Le decisioni di Tid (2026-12-01, §5.1)
+* [x] La revisione critica delle decisioni, chiusa da Tid (§4.10, 2026-12-02)
+* [x] Il via di Tid al giro, e il range: `20261201-16` … `-29`, occupato con uno scheletro per numero (2026-12-02)
+* [x] Il giro scritto e provato sullo scratch (§6, 2026-12-02)
+* [x] Il giro applicato da Tid (migrate e `db-ci-apply`), i pgTAP del §6.3 verdi, la doc rigenerata (2026-12-02)
+* [x] Il commit del giro (2026-12-02)
 * [ ] La richiesta al team BE/FE (§2): fatta, verificata
 * [ ] L'archiviazione in `work-done/`
 
@@ -185,7 +190,7 @@ Il punto difficile è **il ruolo**. Tre strade:
 * **(b) blocca il ruolo acceso**, secondo `vw_soggetti_ruoli_stato`: chi ha un interruttore suo (cliente, fornitore,
   emittente, vettore, PSP, risorsa umana) va spento prima. I ruoli **senza** interruttore (venditore, distributore,
   processo automatico, gestore) sono accesi per sempre, e il soggetto che ne ha uno non si spegne;
-* **(c) ⭐ proposta: il soggetto è l'interruttore dei ruoli che non ne hanno uno.** Blocca solo il ruolo con una
+* ⚠️ *(rivista da Tid, §4.8: non vale; decide il §5.1)* **(c) proposta: il soggetto è l'interruttore dei ruoli che non ne hanno uno.** Blocca solo il ruolo con una
   specializzazione accesa; il ruolo senza interruttore si spegne con il soggetto. `vw_soggetti_ruoli_stato` dice
   `acceso = (specializzazione accesa o assente) e soggetto attivo`.
 
@@ -237,6 +242,8 @@ tiene allineate, e la regola del 2 dice di no.
 
 ### 4.6 Che cosa ne viene (le proposte sono passate, §4.7)
 
+> ⚠️ **Superata dal §5.2** (2026-12-01): scritta sulla (c) di D-SP-1, che Tid ha rivisto.
+
 Un giro DB solo: i cinque `block_deact` ritirati (D-SP-1), il blocco dei ruoli sui ruoli accesi e la vista dello
 stato col soggetto (D-SP-1 c), la sync dell'accesso sul soggetto spento, il guard del contatto spostato (D-SP-2), il
 puntatore ritirato con le due viste e la funzione (D-SP-3), il lucchetto del predefinito (D-SP-4); pgTAP che
@@ -247,11 +254,257 @@ spegnere un soggetto dall'interfaccia (se c'è e cosa mostra).
 
 ### 4.7 Le decisioni (Tid, 2026-12-01: «accetto le proposte, D-SP-1 con la (c)»)
 
+> ⚠️ **Il testo definitivo è nel §5.1.** Qui la prima risposta di Tid, com'era.
+
 | # | Decisione |
 | --- | --- |
-| D-SP-1 | **(c).** Il soggetto spento non entra in niente di nuovo, resta leggibile e congelato. Non bloccano più: `contatti`, `dati_societari`, `indirizzi_soggetti`, `soggetti_conti_bancari`, `soggetti_titoli_iva`. Bloccano: `risorse_umane` attive, `istanze_utilities` e `pratiche` finché esistono, e i ruoli con una specializzazione **accesa**. Il soggetto è l'interruttore dei ruoli senza specializzazione: `vw_soggetti_ruoli_stato.acceso` prende la condizione del soggetto attivo. ⛔ **Revoca parziale di Q-5 (2026-10-10)**: «un ruolo ha sempre il soggetto acceso» non vale più; il giro monta la sincronizzazione dell'accesso sullo spegnimento del soggetto (S5 di `brief-db-accessi-area-clienti`) e scrive la sezione «Garanzie ritirate» col censimento dei lettori lato DB |
+| D-SP-1 | ⚠️ **Rivista da Tid lo stesso giorno (§4.8, decisa al §4.9): la (c) non vale più**, un soggetto non si spegne con un ruolo attivo, di qualunque tipo. Testo di prima: **(c).** Il soggetto spento non entra in niente di nuovo, resta leggibile e congelato. Non bloccano più: `contatti`, `dati_societari`, `indirizzi_soggetti`, `soggetti_conti_bancari`, `soggetti_titoli_iva`. Bloccano: `risorse_umane` attive, `istanze_utilities` e `pratiche` finché esistono, e i ruoli con una specializzazione **accesa**. Il soggetto è l'interruttore dei ruoli senza specializzazione: `vw_soggetti_ruoli_stato.acceso` prende la condizione del soggetto attivo. ⛔ **Revoca parziale di Q-5 (2026-10-10)**: «un ruolo ha sempre il soggetto acceso» non vale più; il giro monta la sincronizzazione dell'accesso sullo spegnimento del soggetto (S5 di `brief-db-accessi-area-clienti`) e scrive la sezione «Garanzie ritirate» col censimento dei lettori lato DB |
 | D-SP-2 | «Almeno un contatto, di qualunque contesto, sempre». Il presidio passa su `contatti` (differito, alla cancellazione e al cambio di soggetto), con `E_SOGGETTO_NO_CONTATTI` e il campo; il guard sul soggetto resta sulla sola nascita; il messaggio dice «almeno un contatto» e il ramo «con un recapito» esce dal corpo |
 | D-SP-3 | `soggetti.default_contatto_id` si ritira. Le due viste e `fn_get_soggetto_dati_by_ruolo` lo leggono dal contatto predefinito del contesto del soggetto, con lo stesso nome in uscita; il punto 4 di `trgfn_contatti_set_default_contatto` esce |
 | D-SP-4 | I due primi contatti concorrenti: qui, col lucchetto sulla riga del soggetto prima della domanda «il contesto ha un predefinito?». L'unità catastale lasciata da un'istanza cancellata: fuori da questo brief, nel [registro dei residui](registro-residui-aperti.md) (§«L'unità catastale lasciata da un'istanza cancellata») |
 
 Nessuna decisione successiva nel brief o nei vicini corregge le proposte (verificato il 2026-12-01).
+
+### 4.8 Le domande di Tid sulle decisioni, e che cosa dice la storia (2026-12-01)
+
+Tid ha chiesto, dopo il §4.7: (1) un soggetto non si spegne con un ruolo **attivo**, di qualunque tipo, non solo cliente
+e fornitore; e che cosa sarebbe il ritiro (`obsoleto_dal`); (2) se la cancellazione dei contatti era stata permessa
+proprio per poter spegnere il soggetto; (3) se il puntatore del soggetto aveva uno scopo; (4) il problema dei contatti
+concorrenti si risolve qui.
+
+**(1) Il ruolo attivo.** La regola di Tid è la (b) del §4.5, ed è quella che regge su Q-5: **«un ruolo acceso ha
+sempre il soggetto acceso»**. Q-5 non si revoca, si precisa: un ruolo **spento** può avere il soggetto spento, e i
+lettori che Q-5 ha ripulito vedono il soggetto spento solo coi ruoli già spenti. Restano da fare la sincronizzazione
+dell'accesso sul soggetto spento (S5: la veste di un ruolo spento può essere ancora accesa) e la condizione del
+soggetto in `vw_soggetti_ruoli_stato`, che costa poco e la rende vera anche da sola.
+
+⚠️ **Il controesempio, sul modello**: i ruoli **senza interruttore** (venditore, distributore, processo automatico,
+gestore) sono accesi finché esistono (`vw_soggetti_ruoli_stato`: `specializzazione IS NULL → acceso`), e un ruolo
+che un documento nomina non si cancella: `vendite.ordini.agente_soggetto_ruolo_id` nomina il ruolo venditore. Un
+agente che ha un ordine non si spegnerebbe mai, nemmeno dopo aver smesso di lavorare. **D-SP-1-R**:
+
+* **(i)** si accetta: i ruoli senza interruttore bloccano finché esistono; si spegne il soggetto che non li ha, o che
+  può cancellarli. Si scrive nella guida come limite.
+
+**Il ritiro (`obsoleto_dal`)** non è proposto. È l'altra forma di «non più»: la riga **resta accesa** per ciò che ha
+in corso e **non si propone per il nuovo**. Esiste su `emittenti_fiscali` (un'azienda ritirata incassa e rettifica, ma
+non apre contratti nuovi), sui conti bancari, sugli articoli e sulle voci di catalogo; il blocco lo riconosce
+(`E_ATTIVO_BLOCK_SI_RITIRA`: «non si spegne, si ritira con una data»). Sul soggetto vorrebbe dire «un ex cliente con
+scadenze aperte resta in uso per incassarle, ma non si sceglie per un ordine nuovo»: oggi lo fa già lo stato del
+**ruolo** (il cliente spento, il fornitore bloccato), che è il livello giusto, perché lo stesso soggetto può restare
+fornitore mentre smette di essere cliente. Un ritiro del soggetto sarebbe una seconda sede della stessa domanda.
+
+**D-SP-1-F — le figlie che non bloccano.** I nove blocchi non nascono da una decisione sul soggetto: li genera
+l'automazione `ATTIVO` (`dbops.fn_run_automations_attivo`, dal 2026-01-13) per ogni FK verso una tabella con
+`attivo`. ⛔ Un trigger generato non si tocca con un DDL (`linee-guida-sql` §11.5): la strada è una riga in
+`dbops.automazione_attivo_eccezioni`. **Il precedente c'è**: le righe di composizione di `ui` (Tid, 2026-11-08,
+`brief-db-revisione-dbops` §23.12): «è una parte, non un'entità che dipende dal padre; senza attivo il padre non si
+spegnerebbe mai; spegnere il padre spegne le parti». Contatti, dati societari e indirizzi sono la stessa cosa:
+D-SP-1-F **completa** quella decisione, non ne prende una nuova.
+
+⚠️ L'eccezione toglie **due** trigger, il blocco e il «richiede il padre attivo»: i contatti, i dati societari e gli
+indirizzi di un soggetto spento si potranno ancora **modificare** (il congelamento del §4.5 cade per loro). Il
+precedente lo accetta per le parti. Le strade:
+
+* **(i)** l'eccezione come per `ui`: il soggetto spento tiene le sue parti modificabili (si corregge il telefono di
+  un ex cliente);
+* **(ii)** un'eccezione «solo blocco», che l'automazione oggi non ha: una variante del building block, per tenere il
+  congelamento.
+
+Proposta: la (i), che non costruisce niente di nuovo. Le figlie sono `contatti`, `dati_societari`,
+`indirizzi_soggetti`, `soggetti_conti_bancari` (il legame al conto, con le sue date) e `soggetti_titoli_iva` (ha già
+un `attivo`: blocca solo il titolo vigente; resta come oggi, se Tid preferisce, perché un titolo acceso su un soggetto
+spento non serve a nessuno).
+
+**(2) La cancellazione dei contatti e lo spegnimento: nessuna decisione li lega.** I contatti si sono sempre potuti
+cancellare: nessun guard sulla cancellazione è mai esistito. D-T7b-2 (2026-11-25) ha scritto «cancellare l'ultimo
+contatto del contesto passa» per un altro motivo: nessuna promozione automatica del predefinito. E la strada non
+avrebbe funzionato: tolti tutti i contatti, è la scrittura dello spegnimento stesso (un `UPDATE` del soggetto) a
+fermarsi su `E_SOGGETTO_NO_CONTATTI`. D-SP-2 non toglie niente che fosse stato deciso.
+
+**(3) Il puntatore aveva due scopi, tutti e due già passati ad altri** (git, 2025):
+
+| Data | Che cosa | Commit |
+| --- | --- | --- |
+| 2025-05-02 | `default_contatto_id NOT NULL`: era **il contatto obbligatorio** (il soggetto non nasceva senza); e `script.fn_get_contatto_fallback` lo usava come ultimo livello per scegliere il contatto da usare | `2217f57dc` (baseline) |
+| 2025-06-20 | `NOT NULL` tolto (il soggetto si scrive prima dei suoi contatti) e, **nello stesso commit**, nasce il guard «almeno un contatto»: lo scopo 1 passa al guard | `694fdb944` |
+| 2025-06-24 | La scelta del contatto da usare passa a `is_default` (`fn_get_contatti`): lo scopo 2 esce dal puntatore | `b36dc2cf0`, `5f9c1ab3b` |
+| da allora | Lo scrive solo il trigger del predefinito; lo espone `fn_get_soggetto_dati_by_ruolo` (profilo utente: «ogni FK del soggetto è esposta») e lo citano le due viste | — |
+
+D-SP-3 resta: il ritiro non toglie uno scopo, toglie una copia rimasta dopo che gli scopi sono passati altrove. Il
+profilo utente (BE/FE) lo riceve ancora con lo stesso nome, letto dal contatto.
+
+**(4)** Confermato: i due primi contatti concorrenti si risolvono in questo giro (D-SP-4).
+
+### 4.9 D-SP-1 decisa (Tid, 2026-12-01: «(i) per tutte e due»)
+
+> ⚠️ **Il testo definitivo è nel §5.1**, con tutte le altre decisioni.
+
+| # | Decisione |
+| --- | --- |
+| D-SP-1 | Il soggetto spento non entra in niente di nuovo e resta leggibile. **Un ruolo acceso blocca lo spegnimento, di qualunque tipo** (`vw_soggetti_ruoli_stato.acceso`); bloccano anche le `risorse_umane` attive e, finché esistono, `istanze_utilities` e `pratiche`. Q-5 (2026-10-10) **non si revoca, si precisa**: «un ruolo acceso ha sempre il soggetto acceso». Il giro monta la sincronizzazione dell'accesso sullo spegnimento del soggetto (S5 di `brief-db-accessi-area-clienti`) e la condizione del soggetto in `vw_soggetti_ruoli_stato` |
+| D-SP-1-R | **(i)**: i ruoli senza interruttore (venditore, distributore, processo automatico, gestore) bloccano finché esistono. Si scrive nella guida `soggetti-e-ruoli-anagrafici` come **limite**: un agente nominato da un ordine non si spegne |
+| D-SP-1-F | **(i)**: `contatti`, `dati_societari`, `indirizzi_soggetti`, `soggetti_conti_bancari`, `soggetti_titoli_iva` entrano in `dbops.automazione_attivo_eccezioni` sulla FK verso `soggetti`, col motivo delle parti (completa la decisione del 2026-11-08, `brief-db-revisione-dbops` §23.12). Il ritiro dei trigger già generati lo fa l'automazione, non un DDL (§11.5). Le parti di un soggetto spento restano modificabili: si dichiara nelle guide |
+
+Con queste, il piano del §4.6 cambia così: niente revoca di Q-5 e niente «soggetto interruttore dei ruoli»; le figlie
+escono per eccezione dichiarata; la sezione «Garanzie ritirate» del giro censisce i lettori di «un soggetto con
+contatti, dati societari, indirizzi è acceso» (oggi nessuno la dichiara) e di `soggetti.default_contatto_id` (D-SP-3).
+
+### 4.10 La revisione critica delle decisioni (sessione DB e Tid, 2026-12-01 e 2026-12-02)
+
+Rilettura del §5.1 sul catalogo di dbdev (`pg_get_viewdef`, `pg_trigger`, `pg_constraint`, la guida
+`soggetti-e-ruoli-anagrafici` §«Il ruolo acceso»). Le risposte di Tid accanto.
+
+| # | Che cosa si è trovato | Tid (2026-12-01) |
+| --- | --- | --- |
+| R1 | ⛔ **Il cliente non ha interruttore**: `vw_soggetti_ruoli_stato` non ha CL né BANK_B fra le specializzazioni, e li dà accesi finché esistono (lo stato è del singolo cliente, non del ruolo). Il §4.5 (b) li metteva fra i ruoli con interruttore: errato. I ruoli senza interruttore sono sei (CL, BANK_B, VE, DI, PROC_AUTO, GE), non quattro; e l'argomento del §4.8 contro il ritiro («lo fa lo stato del ruolo, il cliente spento») cade per il cliente | **Si accetta il limite**: il soggetto è un censimento di pochi dati anagrafici e può non spegnersi mai; il «non più» sta sul cliente, che ha la data di fine attività e lo stato. D-SP-1-R si corregge coi sei ruoli |
+| R2 | ⛔ `istanze_utilities` e `pratiche.pratiche` bloccano finché esistono, anche cessate o chiuse: il soggetto che ne ha avuta una non si spegne, per costruzione. Il §5.1 non lo dichiarava | **Limite dichiarato**, come R1: il soggetto che ha avuto un'istanza o una pratica, anche cessata o chiusa, non si spegne |
+| R3 | ⛔ **Il ruolo si riaccende sul soggetto spento**: nessuna specializzazione (`fornitori`, `vettori`, `psp`, `emittenti_fiscali`, `resellers`) richiede il soggetto attivo; solo `risorse_umane`, per la FK diretta. La condizione del soggetto nella vista nasconde il caso, non lo impedisce | **Si presidia, per tutti i ruoli**: un ruolo si accende (nasce acceso, o passa ad acceso) solo su un soggetto acceso |
+| R4 | ⚠️ Il guard «un ruolo acceso blocca» che legge `vw_soggetti_ruoli_stato.acceso`, con dentro la condizione del soggetto, se è AFTER o differito vede il soggetto già spento e non ferma niente | **Deve funzionare sulle regole stabilite**: il guard legge lo stato della specializzazione (o la nascita, per i ruoli senza interruttore), mai un `acceso` che dipende dal soggetto stesso |
+| R5 | ⚠️ `soggetti_titoli_iva` ha `attivo`: il precedente di `ui` (righe di composizione **senza** `attivo`) non la copre, e in eccezione ammetterebbe un titolo IVA acceso, anche nuovo, su un soggetto spento | **Esce da D-SP-1-F**: i titoli IVA restano col blocco e il «richiede il padre attivo» generati |
+| R6 | ⚠️ Per `soggetti_ruoli` il §5.2 mette la FK in eccezione e rimonta a mano il «richiede il padre attivo»: una copia del building block generato, cioè la (ii) di D-SP-1-F costruita fuori dal BB | **Variante del building block**: un'eccezione «solo blocco» nell'automazione `ATTIVO`; per `soggetti_ruoli` esce il blocco generato e il «richiede il padre attivo» resta generato |
+| R7 | ⚠️ Il guard differito di D-SP-2 ha una gara: due transazioni cancellano ciascuna l'ultimo contatto di un contesto diverso, ciascuna vede ancora quello dell'altra, il soggetto resta senza contatti. Il lucchetto di D-SP-4 copre solo l'inserimento | **Il lucchetto anche qui**: il guard prende la riga del soggetto `FOR UPDATE` prima di contare |
+| R8 | ⚠️ D-SP-2 allinea il messaggio al corpo («almeno un contatto»): nessun `CHECK` su `contatti` chiede un recapito, la regola si soddisfa con un contatto che ha solo un nome. L'alternativa è il corpo allineato al messaggio («almeno un contatto con un recapito») | **Resta la (a), «almeno un contatto»**, verificato sul controesempio: `script.fn_applica_crea_utente_tecnico` crea il soggetto del processo automatico con un contatto predefinito **senza canali**, di proposito («un processo canali non ne ha»). La regola chiede un riferimento, non la raggiungibilità |
+
+Minori, da correggere nel giro: Q-5 «si precisa» è una **revoca parziale** (ammette un ruolo spento col soggetto
+spento) e si chiama così; `fn_veste_utilizzabile` non legge lo stato del ruolo, quindi la veste di un fornitore spento
+resta utilizzabile finché il soggetto è acceso (resta di S5, `brief-db-accessi-area-clienti`); il §4.3 data il guard dei
+contatti al 2025-11, il §4.8 al 2025-06-20 (`694fdb944`): vale la seconda.
+
+## 5. Le decisioni, tutte (definitive al 2026-12-01)
+
+Prese da Tid il 2026-12-01 in quattro passaggi (§4.7, §4.8, §4.9, la revisione critica del §4.10); qui il testo che
+vale. Nessuna decisione successiva, nel brief o nei vicini, le corregge.
+
+### 5.1 Le decisioni
+
+| # | Decisione |
+| --- | --- |
+| D-SP-1 | **Che cosa vuol dire spegnere un soggetto.** Il soggetto spento (`soggetti.attivo = false`, la colonna che c'è) non entra in niente di nuovo e resta leggibile. **Un ruolo acceso blocca lo spegnimento, di qualunque tipo**: quello con interruttore (FO, EF, RE, VT, PSP, RIS_UMANA) finché la sua specializzazione è accesa, quello senza (CL, BANK_B, VE, DI, PROC_AUTO, GE) finché esiste. Bloccano anche le `risorse_umane` attive e, finché esistono, `istanze_utilities` e `pratiche.pratiche`. ⛔ **Revoca parziale di Q-5 (2026-10-10)**: il modello ammette ora un ruolo **spento** col soggetto spento; resta «un ruolo acceso ha sempre il soggetto acceso». Il ritiro (`obsoleto_dal`) sul soggetto non si fa: il «non più» sta sul ruolo (il cliente ha la data di fine attività e lo stato) |
+| D-SP-1-R | **Limite dichiarato** (§4.10 R1, R2): il soggetto è un censimento di pochi dati anagrafici, e può non spegnersi mai. Non si spegne il soggetto che ha un ruolo senza interruttore (un ex cliente, un agente nominato da un ordine), né quello che ha avuto un'istanza o una pratica, anche cessata o chiusa. Si scrive nella guida `soggetti-e-ruoli-anagrafici` come limite |
+| D-SP-1-A | **Un ruolo si accende solo su un soggetto acceso, per tutti i ruoli** (§4.10 R3): la nascita del ruolo (il «richiede il padre attivo» generato su `soggetti_ruoli`, che resta) e l'accensione della specializzazione (nascita accesa o passaggio ad acceso, su ogni specializzazione con `attivo`). Con l'invariante presidiato dai due lati, `vw_soggetti_ruoli_stato` **non** prende la condizione del soggetto: non serve, e renderebbe circolare il guard dello spegnimento (R4) |
+| D-SP-1-B | **Il guard dello spegnimento** (§4.10 R4) legge lo stato della specializzazione, o l'esistenza del ruolo senza interruttore: mai un `acceso` che dipende dal soggetto che si sta spegnendo |
+| D-SP-1-F | **Le parti del soggetto non bloccano**: `contatti`, `dati_societari`, `indirizzi_soggetti`, `soggetti_conti_bancari` entrano in `dbops.automazione_attivo_eccezioni` sulla loro FK verso `soggetti`, col motivo delle parti; completa la decisione del 2026-11-08 sulle righe di composizione (`brief-db-revisione-dbops` §23.12). Le parti di un soggetto spento restano modificabili, e le guide lo dicono. **`soggetti_titoli_iva` resta com'è** (§4.10 R5): ha `attivo`, il blocco conta solo i titoli vigenti, e un titolo IVA non si accende su un soggetto spento. I trigger già generati li ritira l'automazione, non un DDL (`linee-guida-sql` §11.5) |
+| D-SP-1-V | **L'eccezione «solo blocco»** (§4.10 R6): una variante del building block dell'automazione `ATTIVO`, che toglie il blocco generato e lascia il «richiede il padre attivo». La usa la FK `soggetti_ruoli → soggetti`; il blocco dei ruoli accesi lo dice il guard di D-SP-1-B |
+| D-SP-2 | **Il contatto obbligatorio**: «almeno un contatto, di qualunque contesto, sempre». Il presidio passa su `contatti`, differito, alla cancellazione e al cambio di soggetto, con `E_SOGGETTO_NO_CONTATTI` e il campo: è il codice parlante che il BE aspetta. Il guard prende la riga del soggetto `FOR UPDATE` prima di contare (§4.10 R7: due cancellazioni concorrenti). Il guard sul soggetto resta sulla sola nascita. Il messaggio dice «almeno un contatto», e il ramo «con un recapito» esce dal corpo: la regola chiede un riferimento, non la raggiungibilità (§4.10 R8: il processo automatico nasce con un predefinito senza canali, di proposito). La cascata della cancellazione del soggetto passa |
+| D-SP-3 | **`soggetti.default_contatto_id` si ritira.** I due scopi che aveva (il contatto obbligatorio, la scelta del contatto da usare) sono passati ad altri nel 2025 (§4.8): resta una copia del predefinito, ed è la copia che sbaglia. Le due viste (`vw_soggetti_ruoli_dettaglio`, `vw_risorse_umane_dettaglio`) e `script.fn_get_soggetto_dati_by_ruolo` lo leggono dal contatto predefinito del contesto del soggetto, con lo **stesso nome** in uscita; il punto 4 di `trgfn_contatti_set_default_contatto` esce, con la colonna e la sua FK |
+| D-SP-4 | **I due primi contatti concorrenti** si risolvono qui: `trgfn_contatti_set_default_contatto` prende la riga del soggetto `FOR UPDATE` prima di chiedersi se il contesto ha un predefinito (lo stesso lucchetto di D-SP-2). **L'unità catastale lasciata da un'istanza cancellata** è fuori da questo brief, nel [registro dei residui](registro-residui-aperti.md) |
+
+### 5.2 Il giro (uno solo, al via di Tid)
+
+* **Lo spegnimento**: la variante «solo blocco» dell'automazione (D-SP-1-V), con la sua riga per `soggetti_ruoli`; le
+  quattro righe di `automazione_attivo_eccezioni` delle parti (D-SP-1-F); il guard del soggetto che blocca sui ruoli
+  accesi (D-SP-1-B); la sincronizzazione dell'accesso sullo spegnimento del soggetto (S5 di
+  `brief-db-accessi-area-clienti`);
+* **l'accensione dei ruoli** (D-SP-1-A): il guard sulle specializzazioni con `attivo` (fornitori, emittenti fiscali,
+  reseller, vettori, PSP, risorse umane), alla nascita accesa e al passaggio ad acceso; un building block solo, se le
+  copie sono più d'una (regola del 2);
+* **il contatto obbligatorio** (D-SP-2): il guard su `contatti` col lucchetto, il guard del soggetto sulla sola
+  nascita, il messaggio;
+* **il puntatore** (D-SP-3): le due viste e la funzione, il trigger del predefinito, la colonna e la FK;
+* **il lucchetto** del predefinito (D-SP-4);
+* **pgTAP che costruiscono i casi**: un soggetto con contatti, dati societari e indirizzi che si spegne; un ruolo
+  acceso che lo ferma, con e senza interruttore; il titolo IVA vigente che lo ferma; il ruolo che non si riaccende sul
+  soggetto spento; l'ultimo contatto cancellato, per contesto; due cancellazioni concorrenti degli ultimi contatti (se
+  pgTAP non sa fare due sessioni, si prova il lucchetto e lo si dichiara); il predefinito spostato dal contesto del
+  soggetto; la credenziale che si spegne col soggetto; due contatti nati insieme;
+* **le guide e le note nello stesso giro**: `gestione-dei-contatti`, `soggetti-e-ruoli-anagrafici` (il limite di
+  D-SP-1-R; «Il soggetto non conta» si riscrive con D-SP-1-A), `risorse-umane-e-accessi`, `automazione-db` (la
+  variante «solo blocco» e le eccezioni), le note `_contatto-predefinito` e `_sincronizzazione-accesso`;
+* **la sezione «Garanzie ritirate»**: «un soggetto con contatti, dati societari, indirizzi o conti è acceso», «le parti
+  di un soggetto spento non si scrivono», «il soggetto porta in riga il suo contatto predefinito», «un ruolo spento ha
+  il soggetto acceso» (Q-5), ciascuna col censimento dei lettori lato DB e l'esito.
+
+⚠️ Come si scrive la variante «solo blocco» lo dice la lettura di `automazione-db` all'inizio del giro: se la strada
+cambia, la si scrive qui prima di costruire.
+
+### 5.3 La richiesta al team BE/FE (una sola, a giro chiuso)
+
+* `DELETE /soggetti/{id}/contatti/{contatto_id}/`: l'ultimo contatto del soggetto risponde `E_SOGGETTO_NO_CONTATTI`
+  (`DATO_ERRATO`) con la sua frase, al posto di `E_DATABASE`. ⚠️ **Senza campo**: la regola è sulle righe, non su
+  una colonna; il soggetto è nel contesto (`soggetto_id`). L'ultimo contatto **del contesto** del soggetto, con altri
+  contatti altrove, ora passa. Lo stesso codice esce da ogni strada che cancella un contatto o lo sposta su un altro
+  soggetto, al COMMIT;
+* lo spegnimento del soggetto con un ruolo acceso risponde `E_SOGGETTO_RUOLI_ACCESI` (`CONFLITTO_STATO`, campo
+  `attivo`, la frase dice quanti e quali ruoli);
+* l'accensione di una specializzazione (fornitore, azienda, vettore, PSP, reseller) su un soggetto spento risponde
+  `E_RUOLO_SOGGETTO_SPENTO` (`CONFLITTO_STATO`, campo `attivo`): censisci gli endpoint che accendono o creano una
+  specializzazione;
+* censisci i lettori di `soggetti.default_contatto_id` letto dalla tabella (le viste e la funzione lo danno ancora,
+  con lo stesso nome);
+* censisci i lettori di `soggetti.attivo` e di `vw_soggetti_ruoli_stato` che contano su «un soggetto con contatti,
+  indirizzi, dati societari o conti è acceso» e su «un ruolo spento ha il soggetto acceso»;
+* la strada per spegnere un soggetto dall'interfaccia: se c'è, e che cosa mostra quando un ruolo acceso, un'istanza o
+  una pratica la fermano.
+
+
+## 6. Il giro (sessione DB, 2026-12-02)
+
+### 6.1 Che cosa c'è
+
+| ChangeSet | Che cosa | Decisione |
+| --- | --- | --- |
+| `20261201-16` | `dbops.automazione_attivo_eccezioni.solo_blocco` | D-SP-1-V |
+| `-17` | `dbops.fn_attivo_fk_esclusa` risponde `ECCEZIONE_SOLO_BLOCCO` | D-SP-1-V |
+| `-18` | `dbops.fn_ritira_attivo_eccezioni`: di un'eccezione solo blocco toglie il block e lascia il require | D-SP-1-V |
+| `-19` | `dbops.fn_run_automations_attivo`: per un'eccezione solo blocco genera il require e salta il block | D-SP-1-V |
+| `-20` | `anagrafiche.trgfn_soggetti_guard_ruoli_accesi` (BEFORE UPDATE, da acceso a spento): `E_SOGGETTO_RUOLI_ACCESI` | D-SP-1, D-SP-1-B |
+| `-21` | `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso`, fase `z10` su emittenti, fornitori, PSP, reseller, vettori: `E_RUOLO_SOGGETTO_SPENTO` | D-SP-1-A |
+| `-22` | `anagrafiche.trgfn_soggetti_sync_auth_user_active` (AFTER UPDATE, `attivo` cambiato) | D-SP-1 (S5) |
+| `-23` | il contatto obbligatorio sul soggetto solo alla nascita, senza il ramo del recapito | D-SP-2 |
+| `-24` | `anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti` (differito, DELETE e cambio di soggetto, col lucchetto) | D-SP-2 |
+| `-25` | `anagrafiche.trgfn_contatti_set_default_contatto`: il lucchetto, e niente più puntatore | D-SP-3, D-SP-4 |
+| `-26`, `-27` | le due viste di dettaglio: `default_contatto_id` dal contatto predefinito, stesso nome | D-SP-3 |
+| `-28` | `script.fn_get_soggetto_dati_by_ruolo`: idem | D-SP-3 |
+| `-29` | si ritirano `soggetti.default_contatto_id` e `fk_contatti_anagrafiche` (preCondition: nessuna vista la legge) | D-SP-3 |
+
+Fuori dai changeSet: il CSV delle eccezioni ATTIVO (colonna `solo_blocco`, cinque righe nuove) e il suo mirror
+`20260925-49` (la colonna nell'elenco); il catalogo degli errori (`E_SOGGETTO_RUOLI_ACCESI` e
+`E_RUOLO_SOGGETTO_SPENTO` nuovi, messaggi 1584 e 1585; `E_SOGGETTO_NO_CONTATTI` riscritto, «almeno un contatto»).
+
+Scelte di forma, scritte nelle testate: il guard dell'accensione sta in fase `z10`, perché su ogni specializzazione
+un trigger senza fase (`trg_<tabella>_guard_ruolo_*`) riscrive `soggetto_ruolo_id`; la risorsa umana non lo monta,
+perché il require generato sulla sua FK `soggetto_id` la lega già; i lucchetti sono `FOR NO KEY UPDATE`, che non
+fermano chi scrive una figlia del soggetto; `E_SOGGETTO_NO_CONTATTI` non ha campo né bersaglio (`config.tipi_entita`
+non ha il soggetto).
+
+### 6.2 Garanzie ritirate
+
+| Oggetto | La proprietà che i lettori davano per scontata | Lettori lato DB, con l'esito |
+| --- | --- | --- |
+| i block ATTIVO di `contatti`, `dati_societari`, `indirizzi_soggetti`, `soggetti_conti_bancari` verso `soggetti` | «un soggetto con contatti, dati societari, indirizzi o conti è acceso» | nessun lettore la usa: i lettori di `soggetti.attivo` (`vw_soggetti_ruoli_dettaglio`, `vw_risorse_umane_dettaglio`, `script.fn_veste_utilizzabile`, `script.fn_get_soggetto_dati_by_ruolo`) espongono o chiedono l'attivo, non lo deducono dalle parti. **Non ne dipendono** |
+| i require ATTIVO delle stesse quattro FK | «le parti di un soggetto spento non si scrivono» | nessuna funzione scrive una parte contando sul rifiuto; la scelta è di Tid (D-SP-1-F: si corregge il telefono di un ex fornitore). **Non ne dipendono** |
+| il block ATTIVO di `soggetti_ruoli` verso `soggetti` (Q-5, revoca parziale) | «un ruolo, acceso o spento, ha il soggetto acceso» | resta «un ruolo **acceso** ha il soggetto acceso», presidiata dai due lati (`-20`, `-21`). La regola unica di chi si vede non legge `soggetti.attivo` (Q-5): il ruolo spento di un soggetto spento si tratta come ogni ruolo spento (commento di `script/test-search-regola-unica-visibile-v1` riscritto). `script.fn_veste_utilizzabile` legge già il soggetto (D-3). La sincronizzazione dell'accesso **si adegua** (`-22`) |
+| `soggetti.default_contatto_id` | «il soggetto porta in riga il suo predefinito» | le due viste e la funzione del profilo **si adeguano** (`-26` … `-28`), lo scrittore pure (`-25`); `anagrafiche/test-contatti-soggetto-cliente` legge dalla vista. Nessun altro lettore (pg_depend, corpi vivi, pgTAP, 80_data) |
+| il guard del contatto obbligatorio su ogni UPDATE del soggetto | «un soggetto modificato ha un contatto» | la regola ora vale sempre, dal contatto che se ne va (`-24`): la proprietà è più forte di prima, non più debole |
+
+### 6.3 Le prove, e che cosa resta a Tid
+
+Sullo scratch (`zeroerp_ruoli`), coi 14 changeSet in fila, i mirror simulati (eccezioni, catalogo errori) e il giro
+`ci_apply` simulato in coda, in transazione annullata (2026-12-02):
+
+* `anagrafiche/test-spegnimento-soggetto-v1` (nuovo, plan 19): **19 ok**;
+* adeguati e verdi: `dbops/test-automazione-attivo-eccezioni-v1` (test 9 riscritto, test 10 nuovo: plan 10, 10 ok),
+  `anagrafiche/test-contatti-soggetto-cliente` (test 7 dalla vista, 12 ok), `script/test-search-regola-unica-visibile-v1`
+  (solo il commento, 17 ok);
+* 21 pgTAP che toccano gli stessi oggetti, verdi prima e dopo con lo stesso conteggio;
+* ⚠️ due **rossi preesistenti** sullo scratch, identici prima e dopo il giro, non di questo cantiere:
+  `anagrafiche/test-identita-digitali-guard-coerenza` (la fixture pesca un soggetto, e sullo scratch ne trova uno
+  senza la residenza: interrotto al test 1, quindi non prova niente) e `anagrafiche/test-sync-auth-user-is-active-multi-role`
+  (test 3a: `t` contro `true`);
+* guardrail delle forme, dei COMMENT, di `runOnChange`, delle DDL sui trigger generati, delle preCondition: verdi.
+
+Non provato nel pgTAP, dichiarato: le due concorrenze (una sessione sola: si prova la forma dei lucchetti) e la
+credenziale spenta col soggetto (nessuna fabbrica costruisce la veste del portale di un fornitore: si prova il
+montaggio del trigger).
+
+**A Tid:** il migrate; poi `db-ci-apply`, perché i block generati delle quattro parti e di `soggetti_ruoli` li ritira
+il giro delle automazioni e non un changeSet (§11.5). Fino a quel giro sul database di sviluppo il block generato di
+`soggetti_ruoli` resta, e parla dopo il guard nuovo (`a10_guard_ruoli_accesi` < `a10_soggetti_ruoli_block`). Poi i
+pgTAP del giro: `anagrafiche/test-spegnimento-soggetto-v1`, `dbops/test-automazione-attivo-eccezioni-v1`,
+`anagrafiche/test-contatti-soggetto-cliente`.
+
+**Esito su dbdev** (Tid, 2026-12-02): migrate e `db-ci-apply` fatti, i pgTAP del giro verdi, la doc auto-generata
+rigenerata. Riletto sul catalogo lo stesso giorno: sul soggetto restano i soli block di istanze, pratiche, risorse
+umane e titoli IVA; `soggetti.default_contatto_id` non c'è più; il require generato di `soggetti_ruoli` verso
+`soggetti` c'è ancora.

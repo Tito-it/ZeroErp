@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -181,7 +181,8 @@ ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione divent
   sua data di fine, e resta.
 * **Il conto di un legame è attivo**, controllato al COMMIT (`E_ATTIVO_PADRE_NON_ATTIVO`).
 * **Un conto attivo sta su una filiale attiva**, controllato al COMMIT; una filiale con conti attivi non si spegne.
-* **Il soggetto di un legame del soggetto è attivo**, controllato al COMMIT; un soggetto con legami non si spegne.
+* **Il legame del soggetto è una sua parte**: non ferma lo spegnimento del soggetto, e resta col soggetto spento,
+  con le sue date (vedi [Soggetti e Ruoli](/guide/soggetti-e-ruoli-anagrafici)).
 * **Il ruolo di un legame del ruolo è acceso quando il legame nasce** (`E_CONTO_LEGAME_RUOLO_SPENTO`): un fornitore,
   un vettore o un PSP spento non riceve un conto nuovo. Conta l'acceso, non il ritiro: un'azienda ritirata incassa, e
   il suo conto nasce. Il verso opposto non c'è: un ruolo spento dopo resta sui suoi legami, come i legami chiusi

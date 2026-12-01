@@ -61,7 +61,7 @@ DECLARE
   v_reconcile      boolean;
   v_child_upd_cols text;
   -- il motivo dell'esclusione da dbops.fn_attivo_fk_esclusa (NULL = si lega):
-  -- uno di due token, nessuna colonna ne e' il riflesso
+  -- uno di tre token, nessuna colonna ne e' il riflesso
   v_esclusa        text;
 BEGIN
   /*
@@ -71,7 +71,8 @@ BEGIN
     Una FK si lega se dbops.fn_attivo_fk_esclusa non la esclude: non e'
     dichiarata in dbops.automazione_attivo_eccezioni e non e' ereditata da
     una radice partizionata (la lega, o la esclude, la radice). Il nome
-    della colonna non conta.
+    della colonna non conta. Un'eccezione «solo blocco»
+    (ECCEZIONE_SOLO_BLOCCO) lega il require e non il block.
     Per ogni FK eleggibile nello scope:
     - sul PADRE: trigger BEFORE UPDATE OF attivo che impedisce la
       disattivazione se esistono righe figlie attive;
@@ -207,7 +208,8 @@ BEGIN
       --   radice lo clona PostgreSQL, e il block della radice conta tutte le partizioni.
       --   Il suffisso _id non decide piu' niente (Tid, 2026-11-21, D-1 «a»).
       v_esclusa := dbops.fn_attivo_fk_esclusa(rfk.child_schema, rfk.child_table, fk_col);
-      IF v_esclusa IS NOT NULL THEN
+      -- l'eccezione «solo blocco» passa: il require si genera, il block no (7)
+      IF v_esclusa IS NOT NULL AND v_esclusa <> 'ECCEZIONE_SOLO_BLOCCO' THEN
         IF p_dry_run THEN
           PERFORM dbops.fn_audit_log_once(
             p_function_name => 'dbops.fn_run_automations_attivo',
@@ -370,6 +372,30 @@ BEGIN
             p_message       => 'No action: REQUIRE trigger already exists'
           );
         END IF;
+      END IF;
+
+      -- 6-bis) L'eccezione «solo blocco»: il block non si genera, e quello gia'
+      --    generato lo toglie dbops.fn_ritira_attivo_eccezioni in testa al giro.
+      IF v_esclusa = 'ECCEZIONE_SOLO_BLOCCO' THEN
+        IF p_dry_run THEN
+          PERFORM dbops.fn_audit_log_once(
+            p_function_name => 'dbops.fn_run_automations_attivo',
+            p_status        => 'DRYRUN',
+            p_rule_type     => 'ATTIVO_SKIP_ECCEZIONE',
+            p_exec_mode     => p_exec_mode,
+            p_parts         => ARRAY['ATTIVO_BLOCK'],
+            p_dry_run       => true,
+            p_params        => jsonb_build_object(
+                                'action','SKIP',
+                                'reason', v_esclusa,
+                                'parent', rfk.parent_schema||'.'||rfk.parent_table,
+                                'child',  rfk.child_schema||'.'||rfk.child_table,
+                                'fk',     fk_col
+                              ),
+            p_message       => 'Skip BLOCK: FK dichiarata solo_blocco in dbops.automazione_attivo_eccezioni'
+          );
+        END IF;
+        CONTINUE;
       END IF;
 
       -- 7) Nome trigger BLOCK (padre): hash se un'altra FK darebbe lo stesso

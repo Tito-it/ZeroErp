@@ -34,8 +34,18 @@ AS $function$
         op_type         SMALLINT;     -- 1=creazione, 2=modifica, 3=eliminazione
         v_id_value      TEXT;       -- Valore ID del record originale
         v_id_col_type  TEXT; -- Tipo della colonna ID nella tabella originale
-        -- esito calcolato qui: «la madre e' nel registro», nessuna colonna ne e' il riflesso
-        v_registrata    BOOLEAN;
+        -- la classe della madre nel registro (C continuo, E dall'emissione); NULL = fuori dal registro
+        v_classe        config.storico_set_storicizza.classe%TYPE;
+        -- esiti calcolati qui per la classe E, nessuna colonna ne e' il riflesso: il
+        -- documento era emesso (OLD), lo e' (NEW), e che cosa fa la scrittura
+        -- (SCRIVE, APRE, CHIUDE)
+        v_emesso_old    BOOLEAN;
+        v_emesso_new    BOOLEAN;
+        v_passaggio     TEXT;
+        -- valid_from della versione iniziale: il 1950, o per la classe E la nascita della riga.
+        -- timestamptz: il valid_from della shadow di questa madre, una fra tante, nessuna
+        -- colonna sola ne e' il riflesso
+        v_valid_from_iniziale timestamptz;
         -- rev 2026-09-11 (brief-db-rls-storico-scope-congelato §4b): lo scope
         -- della versione, risolto UNA volta per scrittura dalla mappa
         -- dbops.storico_scope_policy e congelato nella shadow. Due variabili
@@ -78,13 +88,13 @@ AS $function$
         --    «una tantum» (D-S-3).
         --    Il nome e' QUALIFICATO (schema.tabella): `acquisti.ddt` e
         --    `vendite.ddt` sono due righe diverse.
-        SELECT EXISTS (
-          SELECT 1
-            FROM config.storico_set_storicizza s
-           WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
-        ) INTO v_registrata;
+        --    La riga del registro porta anche la classe, che la sezione 0.2 legge.
+        SELECT s.classe
+          INTO v_classe
+          FROM config.storico_set_storicizza s
+         WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME;
 
-        IF NOT v_registrata THEN
+        IF v_classe IS NULL THEN
           RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
         END IF;
 
@@ -124,6 +134,34 @@ AS $function$
           END IF;
         END IF;
 
+        --    * Classe E, dall'emissione: si scrive solo se il documento era emesso
+        --      o lo diventa. dbops.fn_storico_emesso lo dice dallo stato della
+        --      testata (per la fattura il fiscale congelato, per gli altri ogni
+        --      stato che non e' l'iniziale), risalendo dalla riga alla testata, e
+        --      per una riga orfana dall'archivio del padre. NULL (non si sa dire)
+        --      conta come emesso: nel dubbio si conserva, come in classe C.
+        --      Bozza -> bozza: niente. Bozza -> emesso: si APRE la prima versione,
+        --      NEW, per la testata e per ogni sua riga (sezione 5); la bozza non si
+        --      salva. Emesso -> bozza: si CHIUDE la versione aperta, della testata e
+        --      delle righe (sezione 3b), e non se ne apre una nuova. Emesso ->
+        --      emesso, e la cancellazione di un emesso: si SCRIVE come in classe C.
+        v_passaggio := 'SCRIVE';
+        IF v_classe = 'E' THEN
+          v_emesso_old := COALESCE(dbops.fn_storico_emesso(TG_RELID::regclass, to_jsonb(OLD)), true);
+          IF TG_OP = 'UPDATE' THEN
+            v_emesso_new := COALESCE(dbops.fn_storico_emesso(TG_RELID::regclass, to_jsonb(NEW)), true);
+          ELSE
+            v_emesso_new := v_emesso_old;
+          END IF;
+          IF NOT v_emesso_old AND NOT v_emesso_new THEN
+            RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+          ELSIF NOT v_emesso_old THEN
+            v_passaggio := 'APRE';
+          ELSIF NOT v_emesso_new THEN
+            v_passaggio := 'CHIUDE';
+          END IF;
+        END IF;
+
       -- 0.1) Trova il tipo della colonna PK (id) nella tabella origine
         SELECT format_type(a.atttypid, a.atttypmod)
           INTO v_id_col_type
@@ -157,7 +195,9 @@ AS $function$
         -- Serializza i dati del record in formato JSONB
         -- Assegna il tipo di operazione (2=UPDATE, 3=DELETE)
         IF TG_OP = 'UPDATE' THEN
-          op_type := 2;
+          -- La prima versione di un documento che entra nell'emissione e' la sua
+          -- nascita come fatto: tipo 1, come la versione iniziale.
+          op_type := CASE WHEN v_passaggio = 'APRE' THEN 1 ELSE 2 END;
           snapshot_data := to_jsonb(NEW); -- Snapshot dello stato nuovo (in AFTER: la riga salvata)
         ELSIF TG_OP = 'DELETE' THEN
           op_type := 3;
@@ -204,24 +244,42 @@ AS $function$
           );
         END;
 
+        -- [Sezione 3b] Classe E, il documento esce dall'emissione: la versione
+        -- della riga si e' chiusa qui sopra, quelle delle sue righe si chiudono con
+        -- lei, e non se ne apre una nuova.
+        IF v_passaggio = 'CHIUDE' THEN
+          PERFORM dbops.fn_storico_segui_testata(TG_RELID::regclass, ARRAY[v_id_value], false);
+          RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+        END IF;
+
         -- [Sezione 4] Inserimento dati storici -------------------------------------
         BEGIN
           -- [4.1] Inserimento storico INIZIALE (solo se non c'erano snapshot aperti)
           -- Crea un record storico con intervallo di validità fisso (1950-01-01 -> CURRENT_DATE)
           -- per mantenere traccia dello stato precedente all'operazione corrente
-          IF NOT v_snapshot_open THEN
+          -- Non quando il documento entra nell'emissione: la bozza non si salva.
+          IF NOT v_snapshot_open AND v_passaggio = 'SCRIVE' THEN
             BEGIN
               -- Lo scope di com'era la riga PRIMA: e' la versione che si sta
               -- fotografando. Di norma coincide con quello della versione finale
               -- (l'emittente non cambia), ma si risolve sulla riga giusta.
               v_scope_old := dbops.fn_storico_risolvi_scope(orig_schema, orig_table, to_jsonb(OLD));
+              -- La versione iniziale vale «da sempre» (1950) per la classe C. Per la
+              -- classe E prima dell'emissione il documento non era un fatto: vale
+              -- dalla nascita della riga (una riga aggiunta a un documento gia'
+              -- emesso, o un documento emesso prima che lo storico partisse
+              -- dall'emissione).
+              v_valid_from_iniziale := CASE WHEN v_classe = 'E'
+                                            THEN COALESCE((to_jsonb(OLD) ->> 'data_insert')::timestamptz,
+                                                          v_fixed_date)
+                                            ELSE v_fixed_date END;
               EXECUTE format(
                 'INSERT INTO %I.%I (%I, valid_from, valid_to, data_insert, user_insert, ruolo_sessione, snapshot, tipo_operazione,
                                     origine_schema, scope_emittente_fiscale_id)
                 VALUES ($1::%s, $2, $3, now(), $7, session_user, $4, 1, $5, $6)',
                 hist_schema, hist_table, id_col_hist, v_id_col_type
               )
-              USING v_id_value, v_fixed_date, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old, v_operatore;
+              USING v_id_value, v_valid_from_iniziale, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old, v_operatore;
 
             EXCEPTION WHEN OTHERS THEN
               -- Gestione errore inserimento storico iniziale
@@ -256,6 +314,12 @@ AS $function$
           END;
         END;
 
+        -- [Sezione 5] Classe E, il documento entra nell'emissione: le sue righe
+        -- aprono la loro prima versione con lui, a ogni livello.
+        IF v_passaggio = 'APRE' THEN
+          PERFORM dbops.fn_storico_segui_testata(TG_RELID::regclass, ARRAY[v_id_value], true);
+        END IF;
+
         -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE).
         -- Montato AFTER, PostgreSQL ignora il valore: conta solo in un montaggio BEFORE.
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -263,7 +327,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Il trigger generico dello storico (AFTER UPDATE OR DELETE, per riga, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Montato AFTER fotografa la riga com''è salvata: finita da tutti i BEFORE, in qualunque ordine, e con le colonne generate calcolate, che entrano nella versione e nel confronto. Montato BEFORE (la finestra fra il migrate e il giro delle automazioni, che lo rimonta AFTER, o un montaggio a mano) lascia le generate fuori dal confronto e vuote nella versione. Una cancellazione a cascata scrive la versione della figlia dopo quella del padre (le azioni delle FK accodano i trigger AFTER della figlia alla fine dell''istruzione), e lo scope della figlia si risolve dall''archivio del padre. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
+IS 'Il trigger generico dello storico (AFTER UPDATE OR DELETE, per riga, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Una madre in classe E (un documento, o una sua riga) scrive solo se il documento era emesso o lo diventa, secondo dbops.fn_storico_emesso: per la fattura il fiscale congelato (congela_fiscale), per gli altri documenti ogni stato che non è l''iniziale; per una riga lo stato della sua testata, per una riga orfana di una cancellazione a cascata l''archivio del padre, che deve chiudersi con una cancellazione. Quando il documento entra nell''emissione apre la prima versione (tipo_operazione 1) per sé e per ognuna delle sue righe, a ogni livello (dbops.fn_storico_segui_testata); quando torna in bozza chiude la versione aperta, sua e delle righe, senza aprirne un''altra; in bozza non scrive. Quando non si sa dire se il documento è emesso, scrive come per la classe C. Montato AFTER fotografa la riga com''è salvata: finita da tutti i BEFORE, in qualunque ordine, e con le colonne generate calcolate, che entrano nella versione e nel confronto. Montato BEFORE (la finestra fra il migrate e il giro delle automazioni, che lo rimonta AFTER, o un montaggio a mano) lascia le generate fuori dal confronto e vuote nella versione. Una cancellazione a cascata scrive la versione della figlia dopo quella del padre (le azioni delle FK accodano i trigger AFTER della figlia alla fine dell''istruzione), e lo scope della figlia si risolve dall''archivio del padre. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, valida dal 1950-01-01 per la classe C e dalla nascita della riga (data_insert) per la classe E. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

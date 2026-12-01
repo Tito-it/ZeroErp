@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 
 ### 📋 I documenti interni di magazzino — la famiglia
 
@@ -36,6 +36,21 @@ da lì: un nome di tabella non arriva mai da chi chiama.
   regola la dice la tabella, la seconda il verbo di modifica.
 * **Si elimina** solo un documento in bozza (`E_MAG_DOCUMENTO_NON_ELIMINABILE`), e le righe
   vanno con lui.
+
+### Lo storico: come un dato deciso, bozza compresa
+
+Le testate e le righe dei tre documenti
+([magazzino.inventari](/dbzero/magazzino/tabelle/inventari) e
+[inventari_righe](/dbzero/magazzino/tabelle/inventari_righe),
+[magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche) e
+[rettifiche_righe](/dbzero/magazzino/tabelle/rettifiche_righe),
+[magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) e
+[trasferimenti_righe](/dbzero/magazzino/tabelle/trasferimenti_righe)) sono storicizzate in
+classe `C`: ogni cambio lascia una versione, anche in bozza. I documenti di vendita si
+storicizzano invece dall'emissione, perché il loro stato sta in un vocabolario che dice quale
+stato è la bozza. Qui lo stato è un testo con un controllo della tabella: i tre documenti
+passano allo storico dall'emissione quando il dominio porterà il loro stato in un vocabolario.
+La regola è nella guida [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle).
 
 ### ⚠️ La registrazione apre le porte, nessun altro
 

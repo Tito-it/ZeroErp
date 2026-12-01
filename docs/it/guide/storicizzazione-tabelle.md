@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -8,12 +8,17 @@
 >
 > * `storico.<nome_tabella>` — una tabella di storico per ogni tabella operativa storicizzata
 > * [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza) — il registro delle tabelle storicizzate, con la loro classe
+> * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — `congela_fiscale`: da dove la fattura è un fatto per lo storico
+> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari), [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche), [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — documenti interni di magazzino: in classe `C` finché il loro stato non è in un vocabolario
 > * [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy) — la mappa da cui si ricava l'emittente di una versione
 > * [dbops.vw_storico_scope_da_dichiarare](/dbzero/dbops/views/vw_storico_scope_da_dichiarare) — il debito della mappa: deve restare vuota
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico AFTER UPDATE/DELETE
+> * [dbops.fn_storico_emesso](/dbzero/dbops/funzioni/fn_storico_emesso) — classe `E`: il documento è un fatto? Dalla testata, dalla riga, dall'archivio del padre
+> * [dbops.fn_storico_appartenenze](/dbzero/dbops/funzioni/fn_storico_appartenenze) — classe `E`: chi appartiene a chi, dalle FK a cascata
+> * [dbops.fn_storico_segui_testata](/dbzero/dbops/funzioni/fn_storico_segui_testata) — classe `E`: le righe aprono e chiudono la versione con la testata
 > * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che il database riscrive a ogni salvataggio, fuori dal confronto
 > * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
@@ -252,7 +257,7 @@ classe di una tabella si sceglie da **che cosa è il dato**, non da quante righe
 | Classe | Che dato è | Esempi | Nel registro |
 | --- | --- | --- | --- |
 | **C — continuo** | un dato **deciso** da qualcuno | anagrafiche, parametri, permessi, prezzi, causali, pratiche | sì, classe `C` |
-| **E — dall'emissione** | un **documento**: la bozza è lavoro, il documento emesso è un fatto | fatture, ordini, DDT, resi, inventari, versioni di template | sì, classe `E` |
+| **E — dall'emissione** | un **documento** il cui stato sta in un vocabolario del modello del documento: la bozza è lavoro, il documento emesso è un fatto | preventivi, ordini, DDT, resi e fatture di vendita, con le loro righe | sì, classe `E` |
 | **nessuno** | un dato **calcolato** o **di lavoro**, un registro già append-only, un catalogo che cambia solo con una migrazione | righe e riepiloghi IVA di fattura, lavoro dei lotti, movimenti di magazzino, comuni | no |
 
 * Un dato calcolato ha già la sua storia nel processo che lo calcola (il lotto, il suo
@@ -268,8 +273,51 @@ classe di una tabella si sceglie da **che cosa è il dato**, non da quante righe
   che entra nel pannello entra anche nel registro e nella mappa dello scope, e prende le
   colonne di audit se non le ha. Lo presidia il pgTAP `storico/test-storico-tabelle-del-pannello-v1`.
 
-⚠️ Finché il trigger non legge la classe, le tabelle `E` si storicizzano come le `C`,
-bozza compresa.
+### Un documento si storicizza dall'emissione
+
+Per una tabella in classe `E` il trigger guarda lo **stato del documento**, e scrive una
+versione solo se il documento era emesso o lo diventa:
+
+* **Che cosa vuol dire «emesso»** lo dice il vocabolario degli stati, non un elenco di codici:
+  per i documenti del modello è ogni stato che non è quello **iniziale** (la bozza, colonna
+  `iniziale`); per la fattura è ogni stato in cui il fiscale è **congelato**
+  ([config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale), colonna
+  `congela_fiscale`), cioè da `DEFINITIVA`. `EMESSA` è ancora lavorazione della pipeline:
+  rate, date e totali si rifanno, e il lotto può tornare in bozza o cancellarla.
+* **Bozza → emesso**: si apre la prima versione, la riga emessa, valida dal momento
+  dell'emissione, per la testata **e per ognuna delle sue righe**. La bozza non si salva.
+* **Emesso → bozza**, dove la matrice lo ammette: si chiude la versione aperta della testata e
+  delle sue righe, e non se ne apre una nuova; la riemissione ne apre un'altra per tutte. Nel
+  mezzo la storia ha un vuoto, il tempo passato in bozza, e quello che le righe cambiano lì
+  non si salva.
+* **Bozza → bozza**: niente.
+* **Bozza → annullato**: una versione, l'annullamento. Il documento non è mai stato un
+  impegno, ma è stato annullato, e questo è un fatto.
+* **Cancellazione di un emesso**: si scrive come in classe `C`, anche se oggi i controlli dei
+  documenti ammettono la cancellazione solo in bozza.
+* **Le righe seguono la loro testata.** Quando la testata non c'è più (la cancellazione a
+  cascata), la riga guarda l'**archivio** del suo padre: si scrive se quell'archivio si chiude
+  con una **cancellazione**, cioè se il padre, cancellandosi, ha lasciato la prova di un fatto;
+  altrimenti tace. Nella cascata la testata scrive prima delle righe, e le righe prima dei loro
+  figli: così la regola vale a ogni livello, e la cancellazione di una bozza non lascia niente.
+* **La prima versione** di una tabella `E` non vale «da sempre»: vale dall'emissione, per la
+  testata e per le righe che ha in quel momento; una riga aggiunta dopo l'emissione, dove il
+  documento lo ammette, vale dalla propria nascita.
+* **Riga e testata** si legano con la FK a cascata (`ON DELETE CASCADE`) verso un'altra tabella
+  in classe `E`: è l'appartenenza, la stessa che porta via le righe quando si cancella la
+  testata. Ogni tabella `E` è una testata del modello del documento oppure ne ha una sola. Quando
+  non si sa dire se il documento è emesso (una tabella che non risale a una testata), il trigger
+  scrive come per la classe `C`: nel dubbio si conserva.
+
+Un documento resta in classe `C` finché il suo stato non è nel modello del documento: gli
+**ordini** e i **DDT d'acquisto**, gli **inventari**, le **rettifiche** e i **trasferimenti** di magazzino
+([magazzino.inventari](/dbzero/magazzino/tabelle/inventari),
+[magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche),
+[magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti), lo stato è un testo con un
+controllo) e le **versioni di template**
+([documenti.template_documenti_versioni](/dbzero/documenti/tabelle/template_documenti_versioni)).
+Ci entrano quando il loro dominio li porta al modello del documento. Le **ricevute** dello shop
+nascono già emesse e non hanno uno stato: sono in classe `C`.
 
 ### Come entra e come esce una tabella
 
@@ -386,7 +434,7 @@ Aggiorna in `storico.<tabella>` tutti gli snapshot con `valid_to IS NULL` per lo
 
 **4.1 — Snapshot iniziale (solo se non esistevano snapshot aperti):**
 
-Se nessuno snapshot era aperto (prima storicizzazione del record), inserisce un record con `valid_from = '1950-01-01'` e `valid_to = CURRENT_TIMESTAMP`, `tipo_operazione = 1`. Questo rappresenta lo stato "originale" del record prima della modifica corrente, con `to_jsonb(OLD)`.
+Se nessuno snapshot era aperto (prima storicizzazione del record), inserisce un record con `valid_from = '1950-01-01'` e `valid_to = CURRENT_TIMESTAMP`, `tipo_operazione = 1`. Questo rappresenta lo stato "originale" del record prima della modifica corrente, con `to_jsonb(OLD)`. Per la classe `E` la regola è un'altra (sezione «Un documento si storicizza dall'emissione»): all'emissione la prima versione è la riga emessa, e la versione iniziale di una riga aggiunta dopo vale dalla sua `data_insert`.
 
 **4.2 — Snapshot finale (sempre):**
 
@@ -431,6 +479,11 @@ Da un punto di vista tecnico:
 2. Cerca in `storico.<tabella>` lo snapshot valido: `valid_from <= p_as_of AND (valid_to > p_as_of OR valid_to IS NULL)`
 3. Se trovato: restituisce lo snapshot
 4. Se non trovato: serializza la riga corrente dalla tabella operativa (`to_jsonb(t)`)
+
+Per una tabella in classe `E` il ripiego sulla riga corrente non vale: senza una versione valida alla data
+la risposta è NULL. Una data prima dell'emissione, o nel tempo passato in bozza, chiede com'era un documento
+che a quella data non era un fatto, e la riga di oggi sarebbe una risposta falsa. Un documento emesso ha
+sempre una versione dall'emissione in poi, per la testata e per le righe.
 
 **Esempio:** una riga sola, con lo snapshot risultante. Vedi
 [Area tecnica](#area-tecnica-esempi).
@@ -592,7 +645,7 @@ flowchart TD
 
 8. **Idempotenza del provisioning**: sia `fn_ensure_storico_table` sia `fn_run_automations_storico` sono idempotenti — sicure da rieseguire.
 
-9. **Snapshot iniziale retrodatato**: alla prima storicizzazione, viene creato un record con `valid_from = '1950-01-01'` che rappresenta lo stato "originale" del record prima di qualsiasi modifica tracciata.
+9. **Snapshot iniziale retrodatato**: alla prima storicizzazione, viene creato un record con `valid_from = '1950-01-01'` che rappresenta lo stato "originale" del record prima di qualsiasi modifica tracciata. Per la classe `E` la prima versione vale invece dall'emissione (vedi la sezione «Un documento si storicizza dall'emissione»).
 
 ---
 

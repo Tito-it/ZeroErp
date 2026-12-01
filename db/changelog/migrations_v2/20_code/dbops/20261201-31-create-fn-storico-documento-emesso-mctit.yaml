@@ -1,0 +1,295 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Lo storico dei documenti parte dall'emissione: le tre funzioni che il trigger
+#   dello storico (20261201-32) chiama per le madri in classe E.
+#   Brief: brief-db-storico-documenti-dall-emissione §5 (R-5, D-E-1 … D-E-8).
+#
+# * dbops.fn_storico_appartenenze(): chi appartiene a chi fra le madri E. La
+#   fonte e' la FK a cascata (ON DELETE CASCADE) verso un'altra madre E: e' il
+#   contratto dell'appartenenza, lo stesso su cui poggia la cancellazione a
+#   cascata di D-E-7, e vale per ogni famiglia di documenti che entra in classe
+#   E senza un registro in piu'. Scartate (§3-ter.5): la mappa dello scope, che
+#   dice da dove si prende l'emittente e non chi e' la testata; i lettori del
+#   blocco fuori bozza, chiusi su un elenco di tipi che non copre fatture_scadenze,
+#   resi_righe_accrediti e resi_righe_rinunce.
+# * dbops.fn_storico_emesso(tabella, riga): il documento e' un fatto? Per una
+#   testata del modello (script.fn_doc_stato_modello) lo dice il vocabolario:
+#   congela_fiscale dove la colonna c'e' (la fattura, D-E-1), altrimenti «non
+#   iniziale» (D-E-4). Per una riga lo dice la sua testata, risalendo le
+#   appartenenze; per una riga orfana l'archivio del padre: si', se si chiude con
+#   una cancellazione (D-E-7). NULL = non si sa dire.
+# * dbops.fn_storico_segui_testata(tabella, ids, apri): le righe seguono la
+#   testata (D-E-8). Chiude le versioni aperte delle righe (a ogni livello) e,
+#   se la testata entra nell'emissione, ne apre una nuova per ognuna.
+#
+# INVOKER: le chiama il trigger dello storico, SECURITY DEFINER del proprietario,
+#   e dentro di lui leggono e scrivono come proprietario. Chiamate dall'app
+#   leggerebbero sotto la sua RLS e non potrebbero scrivere una shadow.
+# Funzioni nuove: nessun chiamante da censire.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261201-31-create-fn-storico-documento-emesso-mctit.yaml
+
+  - changeSet:
+      id: 20261201-31-create-fn-storico-documento-emesso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_storico_appartenenze, dbops.fn_storico_emesso, dbops.fn_storico_segui_testata: le
+        appartenenze fra madri in classe E, il documento emesso per lo storico, le righe che seguono
+        la testata. Brief: brief-db-storico-documenti-dall-emissione §5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_storico_appartenenze()
+               -- regclass e text: tabelle e nomi di colonna, nessuna colonna di cui siano il riflesso
+               RETURNS TABLE(figlia regclass, colonna text, padre regclass)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Una madre E appartiene a un'altra madre E se ha verso di lei una
+                  -- FK a una colonna con ON DELETE CASCADE: cancellato il padre, la
+                  -- riga sparisce con lui. Una FK verso se stessa non e' appartenenza.
+                  SELECT c.conrelid::regclass, a.attname::text, c.confrelid::regclass
+                    FROM pg_catalog.pg_constraint c
+                    JOIN pg_catalog.pg_attribute a
+                      ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                    JOIN config.storico_set_storicizza f
+                      ON f.table_name = c.conrelid::regclass::text AND f.classe = 'E'
+                    JOIN config.storico_set_storicizza p
+                      ON p.table_name = c.confrelid::regclass::text AND p.classe = 'E'
+                   WHERE c.contype = 'f'
+                     AND c.confdeltype = 'c'
+                     AND pg_catalog.cardinality(c.conkey) = 1
+                     AND c.conrelid <> c.confrelid;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_storico_appartenenze() IS
+                'Le appartenenze fra le madri dello storico in classe E (config.storico_set_storicizza): una riga per ogni FK a una colonna con ON DELETE CASCADE da una madre E (figlia, colonna) verso un''altra madre E (padre). È la strada con cui una riga risale alla sua testata, e una testata scende alle sue righe, a ogni livello. Una madre E che non è una testata del modello del documento (script.fn_doc_stato_modello) ne ha una sola: lo presidia storico/test-storico-dall-emissione-v1. I nomi di tabella sono qualificati con lo schema, qualunque sia il search_path di chi chiama.';
+
+              CREATE OR REPLACE FUNCTION dbops.fn_storico_emesso(
+                  p_tabella    regclass,  -- la madre: una tabella, nessuna colonna ne e' il riflesso
+                  p_riga       jsonb,     -- la riga, com'e' (OLD o NEW, o una versione dell'archivio)
+                  p_profondita integer DEFAULT 0)  -- un contatore di risalita, non una colonna
+               RETURNS boolean
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  -- Tetto contro un ciclo di appartenenze: la catena piu' lunga e' a due
+                  -- salti (la nipote). Non e' un limite di disegno.
+                  c_max_profondita CONSTANT integer := 8;
+                  -- Nomi di colonna e di tabella dal catalogo: nessuna colonna ne e' il riflesso.
+                  v_col_stato   text;
+                  v_vocabolario regclass;
+                  v_colonna     text;
+                  v_padre       regclass;
+                  v_padre_sch   text;
+                  v_padre_tab   text;
+                  v_sto         regclass;
+                  v_fk_hist     text;
+                  v_tipo_id     text;
+                  -- Valori letti dal JSON della riga, di tabelle diverse: testo.
+                  v_stato_id    text;
+                  v_chiave      text;
+                  v_padre_riga  jsonb;
+                  -- Un conteggio e un esito: nessuna colonna ne e' il riflesso.
+                  v_n           integer;
+                  v_esito       boolean;
+                  -- smallint: il tipo_operazione della shadow del padre, una fra tante
+                  -- (storico.<tabella>), nessuna colonna sola di cui sia il riflesso
+                  v_tipo_op     smallint;
+              BEGIN
+                  IF p_profondita > c_max_profondita THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- 1) Una testata del modello: lo dice lo stato della riga.
+                  SELECT m.colonna_stato, m.vocabolario
+                    INTO v_col_stato, v_vocabolario
+                    FROM script.fn_doc_stato_modello(p_tabella) m;
+                  IF FOUND THEN
+                      v_stato_id := NULLIF(p_riga ->> v_col_stato, '');
+                      IF v_stato_id IS NULL THEN
+                          RETURN NULL;
+                      END IF;
+                      -- La soglia sta nel vocabolario: congela_fiscale dove c'e' (da li'
+                      -- il documento non si rifa' piu'), altrimenti ogni stato che non e'
+                      -- quello in cui si nasce. Nessun codice di stato qui.
+                      IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = v_vocabolario AND a.attname = 'congela_fiscale'
+                                    AND a.attnum > 0 AND NOT a.attisdropped) THEN
+                          EXECUTE pg_catalog.format(
+                              'SELECT v.congela_fiscale FROM %s v WHERE v.id = $1::bigint', v_vocabolario)
+                             INTO v_esito USING v_stato_id;
+                      ELSE
+                          EXECUTE pg_catalog.format(
+                              'SELECT NOT v.iniziale FROM %s v WHERE v.id = $1::bigint', v_vocabolario)
+                             INTO v_esito USING v_stato_id;
+                      END IF;
+                      RETURN v_esito;
+                  END IF;
+
+                  -- 2) Una riga: la sua appartenenza, che dev'essere una sola.
+                  SELECT a.colonna, a.padre, pg_catalog.count(*) OVER ()
+                    INTO v_colonna, v_padre, v_n
+                    FROM dbops.fn_storico_appartenenze() a
+                   WHERE a.figlia = p_tabella
+                   LIMIT 1;
+                  IF NOT FOUND OR v_n > 1 THEN
+                      RETURN NULL;
+                  END IF;
+                  v_chiave := NULLIF(p_riga ->> v_colonna, '');
+                  IF v_chiave IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT pg_catalog.format_type(a.atttypid, a.atttypmod)
+                    INTO v_tipo_id
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = v_padre AND a.attname = 'id' AND NOT a.attisdropped;
+                  IF v_tipo_id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- 2a) Il padre e' vivo: decide lui, risalendo.
+                  EXECUTE pg_catalog.format('SELECT pg_catalog.to_jsonb(t) FROM %s t WHERE t.id = $1::%s',
+                                            v_padre, v_tipo_id)
+                     INTO v_padre_riga USING v_chiave;
+                  IF v_padre_riga IS NOT NULL THEN
+                      RETURN dbops.fn_storico_emesso(v_padre, v_padre_riga, p_profondita + 1);
+                  END IF;
+
+                  -- 2b) Il padre non c'e' piu' (cancellazione a cascata: il suo trigger
+                  --     dello storico ha gia' scritto, o taciuto). La riga orfana si scrive
+                  --     se l'archivio del padre si chiude con una cancellazione; un padre
+                  --     senza archivio era lavoro, e tace. Senza shadow: non si sa dire.
+                  SELECT n.nspname, c.relname INTO v_padre_sch, v_padre_tab
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                   WHERE c.oid = v_padre;
+                  v_sto := pg_catalog.to_regclass(pg_catalog.format('storico.%I', v_padre_tab));
+                  IF v_sto IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+                  v_fk_hist := dbops.fn_get_override_col(v_padre_sch, v_padre_tab, 'STORICO_FK',
+                                                         v_padre_tab || '_id');
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = v_sto AND a.attname = v_fk_hist
+                                    AND a.attnum > 0 AND NOT a.attisdropped) THEN
+                      RETURN NULL;
+                  END IF;
+                  EXECUTE pg_catalog.format(
+                      'SELECT s.tipo_operazione FROM %s s
+                        WHERE s.%I = $1::%s AND s.origine_schema = $2
+                        ORDER BY s.valid_from DESC, s.id DESC LIMIT 1',
+                      v_sto, v_fk_hist, v_tipo_id)
+                     INTO v_tipo_op USING v_chiave, v_padre_sch;
+                  GET DIAGNOSTICS v_n = ROW_COUNT;
+                  IF v_n = 0 THEN
+                      RETURN false;
+                  END IF;
+                  RETURN v_tipo_op = 3;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_storico_emesso(regclass, jsonb, integer) IS
+                'Per lo storico dei documenti (classe E): il documento a cui appartiene la riga p_riga della madre p_tabella è un fatto? Per una testata del modello del documento (script.fn_doc_stato_modello) lo dice lo stato della riga, letto dal vocabolario: dove il vocabolario ha congela_fiscale (la fattura) è quella colonna, altrimenti ogni stato che non è l''iniziale (anche l''annullato). Per una riga lo dice la testata, risalendo le appartenenze di dbops.fn_storico_appartenenze. Se il padre non c''è più (cancellazione a cascata) risponde dall''archivio del padre: true se la sua ultima versione è una cancellazione (tipo_operazione 3), false se non ha versioni. NULL quando non si sa dire: madre senza testata né appartenenza, o con due appartenenze, chiave o stato vuoti, padre senza shadow; il trigger dello storico allora scrive, come per la classe C. Non solleva. La chiama script.trgfn_storico_generic, che gira come proprietario: chiamata da un altro ruolo legge sotto la sua RLS.';
+
+              CREATE OR REPLACE FUNCTION dbops.fn_storico_segui_testata(
+                  p_tabella    regclass,  -- la madre che entra o esce dall'emissione: una tabella
+                  p_ids        text[],    -- le sue righe, per id: madri diverse, tipi diversi
+                  p_apri       boolean,   -- entra nell'emissione (apre) o ne esce (chiude): un interruttore
+                  p_profondita integer DEFAULT 0)  -- un contatore di discesa, non una colonna
+               RETURNS void
+               LANGUAGE plpgsql
+               VOLATILE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_max_profondita CONSTANT integer := 8;
+                  -- L'istante della versione, lo stesso del trigger che chiama. timestamptz:
+                  -- il valid_from di shadow diverse, nessuna colonna sola ne e' il riflesso.
+                  v_ora       CONSTANT timestamptz := CURRENT_TIMESTAMP;
+                  -- text: va nello user_insert di shadow diverse, nessuna e' la sua sede
+                  v_operatore text := script.fn_nome_utente_di_sessione();
+                  -- Nomi di tabella, colonna e tipo dal catalogo: nessuna colonna ne e' il riflesso.
+                  v_figlia    regclass;
+                  v_colonna   text;
+                  v_schema    text;
+                  v_tab       text;
+                  v_sto       regclass;
+                  v_fk_hist   text;
+                  v_tipo_fk   text;
+                  v_tipo_id   text;
+                  -- Gli id delle righe figlie, di madri diverse: testo.
+                  v_ids       text[];
+              BEGIN
+                  IF p_profondita > c_max_profondita OR p_ids IS NULL
+                     OR pg_catalog.cardinality(p_ids) = 0 THEN
+                      RETURN;
+                  END IF;
+
+                  FOR v_figlia, v_colonna IN
+                      SELECT a.figlia, a.colonna FROM dbops.fn_storico_appartenenze() a
+                       WHERE a.padre = p_tabella
+                  LOOP
+                      SELECT n.nspname, c.relname INTO v_schema, v_tab
+                        FROM pg_catalog.pg_class c
+                        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                       WHERE c.oid = v_figlia;
+                      SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO v_tipo_fk
+                        FROM pg_catalog.pg_attribute a
+                       WHERE a.attrelid = v_figlia AND a.attname = v_colonna AND NOT a.attisdropped;
+                      SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO v_tipo_id
+                        FROM pg_catalog.pg_attribute a
+                       WHERE a.attrelid = v_figlia AND a.attname = 'id' AND NOT a.attisdropped;
+
+                      EXECUTE pg_catalog.format(
+                          'SELECT pg_catalog.array_agg(t.id::text) FROM %s t WHERE t.%I = ANY ($1::%s[])',
+                          v_figlia, v_colonna, v_tipo_fk)
+                         INTO v_ids USING p_ids;
+                      CONTINUE WHEN v_ids IS NULL;
+
+                      -- La shadow della figlia: senza (provisioning non ancora passato)
+                      -- non c'e' niente da scrivere, ma le nipoti si seguono lo stesso.
+                      v_sto := pg_catalog.to_regclass(pg_catalog.format('storico.%I', v_tab));
+                      IF v_sto IS NOT NULL THEN
+                          v_fk_hist := dbops.fn_get_override_col(v_schema, v_tab, 'STORICO_FK', v_tab || '_id');
+                          EXECUTE pg_catalog.format(
+                              'UPDATE %s s SET valid_to = $1
+                                WHERE s.%I = ANY ($2::%s[]) AND s.valid_to IS NULL AND s.origine_schema = $3',
+                              v_sto, v_fk_hist, v_tipo_id)
+                            USING v_ora, v_ids, v_schema;
+                          IF p_apri THEN
+                              EXECUTE pg_catalog.format(
+                                  'INSERT INTO %s (%I, valid_from, data_insert, user_insert, ruolo_sessione,
+                                                   snapshot, tipo_operazione, origine_schema, scope_emittente_fiscale_id)
+                                   SELECT t.id, $1, pg_catalog.now(), $2, session_user, pg_catalog.to_jsonb(t), 1, $3,
+                                          dbops.fn_storico_risolvi_scope($3, $4, pg_catalog.to_jsonb(t))
+                                     FROM %s t WHERE t.id = ANY ($5::%s[])',
+                                  v_sto, v_fk_hist, v_figlia, v_tipo_id)
+                                USING v_ora, v_operatore, v_schema, v_tab, v_ids;
+                          END IF;
+                      END IF;
+
+                      PERFORM dbops.fn_storico_segui_testata(v_figlia, v_ids, p_apri, p_profondita + 1);
+                  END LOOP;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_storico_segui_testata(regclass, text[], boolean, integer) IS
+                'Le righe di un documento seguono la testata nello storico (classe E). Per le righe di p_tabella con id in p_ids, a ogni livello delle appartenenze di dbops.fn_storico_appartenenze: chiude la versione aperta e, con p_apri, ne apre una nuova (tipo_operazione 1, valida da adesso) con la riga com''è. Con p_apri = false le lascia senza versione aperta: il documento è tornato in bozza, e i cambi delle righe in bozza non si scrivono. Ogni versione porta origine_schema e lo scope risolto da dbops.fn_storico_risolvi_scope, come quelle del trigger. Una figlia senza shadow non si scrive, e le sue figlie si seguono lo stesso. La chiama script.trgfn_storico_generic quando la testata entra o esce dall''emissione, come proprietario: un altro ruolo non scrive le shadow.';

@@ -1,6 +1,6 @@
 ### 🧩 La sincronizzazione dell'accesso
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 
 Una **credenziale** è la riga di `django.auth_user`: lo username e la password, una sola per tutte le porte. Le
 **vesti** sono le righe di `anagrafiche.identita_digitali` che la legano a un ruolo d'impresa: operatore, cliente
@@ -28,30 +28,33 @@ porta chiusa la chiude chi legge la veste, non questo flag.
 Una credenziale **senza vesti** sta fuori dalla regola: la sincronizzazione periodica la lascia com'è, e la
 segnala il presidio `dbops.vw_credenziali_da_sanare` (motivo `NESSUNA_VESTE`).
 
-#### Tre strade, una funzione che decide
+#### Quattro strade, una funzione che decide
 
-Tutte e tre le strade finiscono in `anagrafiche.fn_sync_auth_user_is_active`, che riceve una credenziale, calcola
+Tutte e quattro le strade finiscono in `anagrafiche.fn_sync_auth_user_is_active`, che riceve una credenziale, calcola
 se deve essere accesa e scrive `is_active` **solo se cambia**. Chiamarla due volte non cambia niente.
 
 | Chi | Quando scatta | Quale credenziale passa |
 | --- | --- | --- |
 | `trgfn_identita_digitali_sync_auth_user_active` | dopo l'inserimento di una veste, e dopo ogni modifica che nomina `attivo`, `valido_dal`, `valido_al`, `ruolo_applicativo` o `auth_user_id`, anche se il valore resta uguale | quella scritta nella riga nuova della veste |
-| `trgfn_risorse_umane_sync_auth_user_active` | dopo una modifica della risorsa umana che cambia davvero `attivo`, `valido_dal` o `valido_al` | quella della veste `OPERATORE` dello stesso ruolo del soggetto, se c'è |
+| `trgfn_risorse_umane_sync_auth_user_active` | dopo la nascita e la cancellazione di una risorsa umana, e dopo una modifica che cambia davvero `attivo`, `valido_dal`, `valido_al` o `soggetto_ruolo_id` | quelle delle vesti `OPERATORE` sul ruolo del rapporto, e sul ruolo di prima se è cambiato |
+| `trgfn_soggetti_sync_auth_user_active` | dopo lo spegnimento o la riaccensione del soggetto (`attivo` che cambia davvero) | quelle delle vesti sui ruoli del soggetto |
 | `fn_sync_auth_user_expired` | ogni ora al minuto 10, e a mano dal comando di gestione del backend | ogni credenziale che ha delle vesti e il cui `is_active` non dice più la regola, nei due versi |
 
 ```mermaid
 flowchart LR
     V[scrittura su una veste] --> TV[trgfn_identita_digitali_sync_auth_user_active]
     R[scrittura sul rapporto] --> TR[trgfn_risorse_umane_sync_auth_user_active]
+    G[soggetto spento o riacceso] --> TG[trgfn_soggetti_sync_auth_user_active]
     J[job sync_auth_user_expired_daily, ogni ora] --> B[fn_sync_auth_user_expired]
     TV --> S[fn_sync_auth_user_is_active]
     TR --> S
+    TG --> S
     B --> S
     S --> U[fn_veste_utilizzabile su ogni veste della credenziale]
     U --> A[django.auth_user.is_active, scritto solo se cambia]
 ```
 
-I due trigger girano dopo i controlli della riga, nella stessa transazione di chi scrive: una scrittura rifiutata
+I tre trigger girano dopo i controlli della riga, nella stessa transazione di chi scrive: una scrittura rifiutata
 non arriva alla sincronizzazione, e una transazione annullata annulla anche il cambio del flag.
 
 #### ⭐ Perché serve il passaggio periodico: il tempo non scrive
@@ -68,7 +71,7 @@ idempotente, e una sveglia ogni ora riallinea una scadenza entro l'ora invece ch
 
 #### ⚠️ Che cosa nessun trigger copre
 
-Sono le scritture che cambiano la risposta della regola senza passare da uno dei due trigger. Quando la credenziale
+Sono le scritture che cambiano la risposta della regola senza passare da uno dei tre trigger. Quando la credenziale
 ha ancora delle vesti, le riallinea il passaggio periodico **entro l'ora**; fino ad allora il flag dice il vero di
 prima.
 
@@ -79,12 +82,5 @@ prima.
   la credenziale resta accesa com'era.
 * **Una veste che cambia ruolo del soggetto, o natura.** `soggetto_ruolo_id` e `tecnica` non sono fra le colonne
   del trigger, e per l'operatore cambiano il rapporto che la regola guarda.
-* **Un rapporto che cambia ruolo del soggetto, o che nasce.** Il trigger della risorsa umana non guarda
-  `soggetto_ruolo_id` e non scatta sull'inserimento: una risorsa umana creata dopo la veste dell'operatore la rende
-  utilizzabile senza che il flag lo sappia.
-* **Il soggetto spento.** La regola lo legge, e nessun trigger su `anagrafiche.soggetti` chiama la
-  sincronizzazione. Oggi però il caso non si raggiunge: un soggetto non si spegne finché ha un ruolo (il blocco di
-  disattivazione conta ogni riga di `soggetti_ruoli`, che non ha una colonna `attivo`), e una veste ha sempre un
-  ruolo.
 * **La sveglia spenta.** Con la sveglia del job spenta nessuno riallinea le date, se non il comando del backend
   lanciato a mano.

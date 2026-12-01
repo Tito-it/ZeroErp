@@ -31,7 +31,9 @@ SELECT sr.id AS soggetto_ruolo_id,
     s.stato_id,
     s.comune_id,
     s.titolo_cortesia_id,
-    s.default_contatto_id,
+    ( SELECT c.id
+           FROM anagrafiche.contatti c
+          WHERE ((c.soggetto_id = s.id) AND (c.soggetto_ruolo_id IS NULL) AND (c.istanza_utility_id IS NULL) AND c.is_default)) AS default_contatto_id,
     s.tipo_soggetto_dettaglio_id,
     s.attivo AS soggetto_attivo,
     s.tx_id AS soggetto_tx_id,

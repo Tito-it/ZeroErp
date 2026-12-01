@@ -1,0 +1,168 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTATTO OBBLIGATORIO SUL SOGGETTO: SOLO ALLA NASCITA
+#   anagrafiche.trgfn_soggetti_guard_soggetto_contatti riscritta; il montaggio
+#   trg_soggetti_def_guard_soggetto_contatti_ins_upd diventa
+#   trg_soggetti_def_guard_soggetto_contatti_ins (AFTER INSERT, differito).
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-2).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   La regola «almeno un contatto, sempre» si rompe dove un contatto se ne
+#   va, e il guard la giudicava a ogni UPDATE del soggetto: cancellato
+#   l'ultimo contatto di un ruolo, la prossima modifica del soggetto,
+#   qualunque colonna toccasse, era rifiutata. Dopo la nascita la presidia
+#   anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti (20261201-24).
+#   Il ramo «o un contatto con un recapito» esce: ogni contesto con contatti
+#   ha il suo predefinito, e il guard accettava gia' un predefinito senza
+#   canali. La regola chiede un riferimento, non la raggiungibilita' (R8 del
+#   §4.10: il processo automatico nasce con un contatto senza canali).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · si rimonta per funzione: i nomi della funzione su anagrafiche.soggetti
+#     sono due nella storia (trg_soggetti_def_check_soggetto_contatti_ins_upd,
+#     di una funzione ritirata, e il _ins_upd di oggi): si tolgono tutti con
+#     IF EXISTS, poi nasce il _ins;
+#   · un constraint trigger vive in pg_trigger e pg_constraint: si toglie e
+#     si ricrea, non si rinomina (linee-guida-trigger);
+#   · il contesto dell'errore sullo schema anagrafiche, tx_id NULL (§5);
+#   · il messaggio di E_SOGGETTO_NO_CONTATTI si riscrive nel CSV del catalogo
+#     («almeno un contatto»), nello stesso giro.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-23-update-trigger-soggetti-guard-contatti-alla-nascita-mctit.yaml
+
+  - changeSet:
+      id: 20261201-23-update-trigger-soggetti-guard-contatti-alla-nascita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_guard_soggetto_contatti sulla sola nascita del soggetto, senza il ramo del recapito;
+        montaggio trg_soggetti_def_guard_soggetto_contatti_ins. Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_soggetto_contatti';
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il soggetto nasce con almeno un contatto, di qualunque
+                  --   contesto (soggetto, ruolo, istanza).
+                  --
+                  -- Regole:
+                  --   - si giudica al COMMIT della transazione che crea il soggetto
+                  --     (constraint trigger differito su INSERT): il soggetto si
+                  --     scrive prima dei suoi contatti;
+                  --   - un contatto vale anche senza recapiti: il processo automatico
+                  --     nasce con un contatto di riferimento senza canali;
+                  --   - nessun contatto: E_SOGGETTO_NO_CONTATTI.
+                  --   Dopo la nascita la regola la tiene
+                  --   anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, dove
+                  --   un contatto se ne va.
+                  -- =========================================================
+                  IF NOT EXISTS (SELECT 1
+                                   FROM anagrafiche.contatti c
+                                  WHERE c.soggetto_id = NEW.id)
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SOGGETTO_NO_CONTATTI',
+                          jsonb_build_object('tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'operazione',  TG_OP,
+                                             'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NULL;  -- AFTER: ritorno ignorato
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_def_check_soggetto_contatti_ins_upd ON anagrafiche.soggetti;
+              DROP TRIGGER IF EXISTS trg_soggetti_def_guard_soggetto_contatti_ins_upd ON anagrafiche.soggetti;
+              DROP TRIGGER IF EXISTS trg_soggetti_def_guard_soggetto_contatti_ins ON anagrafiche.soggetti;
+
+              CREATE CONSTRAINT TRIGGER trg_soggetti_def_guard_soggetto_contatti_ins
+                AFTER INSERT ON anagrafiche.soggetti
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() IS
+                'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove.';
+
+              COMMENT ON TRIGGER trg_soggetti_def_guard_soggetto_contatti_ins ON anagrafiche.soggetti IS
+                'Il soggetto nasce con almeno un contatto: si giudica al COMMIT (anagrafiche.trgfn_soggetti_guard_soggetto_contatti).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+                DECLARE
+                  v_count INTEGER;
+
+                BEGIN
+
+                  -- ====================================================================
+                  -- Verifica che il soggetto abbia almeno:
+                  --   • un contatto di default (is_default = TRUE), oppure
+                  --   • un contatto con almeno un canale non nullo 
+                  -- ====================================================================
+                  SELECT COUNT(*) INTO v_count
+                    FROM anagrafiche.contatti c
+                  WHERE c.soggetto_id = NEW.id
+                    AND (
+                      c.is_default
+                      OR c.email      IS NOT NULL
+                      OR c.telefono   IS NOT NULL
+                      OR c.cellulare  IS NOT NULL
+                      OR c.pec        IS NOT NULL
+                    );
+
+                  IF v_count = 0 THEN
+                    -- Logga e solleva errore usando il wrapper centralizzato
+                    PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME,                               -- nome del trigger
+                      'E_SOGGETTO_NO_CONTATTI',              -- codice messaggio
+                      jsonb_build_object('soggetto_id', NEW.id),  -- contesto JSON
+                      NULL::uuid,                                    
+                      VARIADIC ARRAY[]::text[]                -- argomenti variabili
+                    );
+                    -- fn_log_and_raise_error darà RAISE EXCEPTION internamente
+                  END IF;
+
+                  RETURN NEW;
+                END;
+                $function$;
+
+              DROP TRIGGER IF EXISTS trg_soggetti_def_guard_soggetto_contatti_ins ON anagrafiche.soggetti;
+              DROP TRIGGER IF EXISTS trg_soggetti_def_guard_soggetto_contatti_ins_upd ON anagrafiche.soggetti;
+              CREATE CONSTRAINT TRIGGER trg_soggetti_def_guard_soggetto_contatti_ins_upd
+                AFTER INSERT OR UPDATE ON anagrafiche.soggetti
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti();
