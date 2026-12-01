@@ -46,7 +46,7 @@
 > | 9g | Tid | ✅ `/verifica-db` sul commit; ✅ push e PR #316, in `Tito-dev` (2026-12-01) | §5.7.5 | 9f |
 > | 10 | Tid | ✅ R-5, R-6 (D-S-11 b revocata), R-7; la chiusura in due brief nuovi (2026-12-01) | §5.8 | — |
 > | 10b | Tid | ✅ la suite pgTAP intera (2026-12-01): due rossi, nessuno un difetto dello storico; corretti (registro) | — | 9g |
-> | 11 | team DB | ✅ i due brief nuovi, «aperti, non iniziati» (2026-12-01): [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md) (giro 3) e [brief-db-storico-continuo-versioni-e-tabelle](../../work-in-progress/brief-db-storico-continuo-versioni-e-tabelle.md) (giri 4-5) | §5.8 | 10 |
+> | 11 | team DB | ✅ i due brief nuovi, «aperti, non iniziati» (2026-12-01): [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md) (giro 3) e [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md) (giri 4-5) | §5.8 | 10 |
 > | 12 | team DB | ✅ l'archiviazione in `work-done/2026/`, con `PROJECT_CONTEXT.md` e il registro dei residui (2026-12-01) | — | 10b, 11 |
 >
 > Decisioni aperte di Tid: nessuna. ✅ R-5, R-6 (con la revoca di D-S-11 b) e R-7 (il `tx_id` si scrive: è già così, §5.8) decise il

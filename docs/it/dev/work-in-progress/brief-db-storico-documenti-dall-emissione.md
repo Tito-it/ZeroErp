@@ -25,7 +25,7 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `storico`, `trgfn_storico_generic`, `storicizz` in
 > `work-in-progress/`):
-> * [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md): il fratello,
+> * [brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md): il fratello,
 >   nato insieme. Tocca lo stesso trigger (`script.trgfn_storico_generic`) per un'altra regola, «niente versione se
 >   la riga non cambia». I due giri riscrivono la stessa funzione: chi parte secondo riparte dal corpo vivo del
 >   primo, e l'ordine lo dice Tid. ⚠️ Dall'analisi critica del fratello (2026-12-01, §7.4 e §7.2): chi parte primo
