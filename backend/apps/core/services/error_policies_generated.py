@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1311, di cui 136 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1316, di cui 136 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -312,6 +312,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CLIENTE_DATA_CHIUSURA_IMMUTABILE": "CONFLITTO_STATO",
     # Lock di colonna (dbops.automation_lock_columns) su anagrafiche.clienti.billing_account_id, istanza_utility_id, soggetto_ruolo_id, utility_id - D-7 di brief-db-esecutivi-ba-coppia (Tid, 2026-10-09): il cliente non cambia fornitura ne' intestatario (il subentro crea un cliente nuovo). Le quattro insieme perche' le FK composte verso il BA (fk_clienti_billing_account, fk_clienti_ba_cliente) bloccherebbero le altre tre comunque, ma con un 23503 grezzo. CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna.
     "E_CLIENTE_FORNITURA_IMMUTABILE": "CONFLITTO_STATO",
+    # anagrafiche.trgfn_clienti_guard_stato_date (BEFORE INSERT di anagrafiche.clienti): un cliente nasce in qualunque stato, con le sue date, tranne quelli del gruppo AN di config.stati_cliente.codice (AN, AG). Un cliente nato annullato non ha date, non occupa niente e prende per sempre il posto del suo billing account (uq_clienti_billing_account). Il passaggio ad AN da uno stato vivo resta del grafo. CONFLITTO_STATO; campo stato_cliente_id. VARIADIC: il codice del billing account e la descrizione dello stato. Brief: brief-db-revisione-anagrafiche §33.4 D-T3-8 (Tid, 2026-11-30).
+    "E_CLIENTE_NASCE_ANNULLATO": "CONFLITTO_STATO",
     # Ritirato il 2026-10-14 (brief-db-cliente-manuale-uno-per-soggetto-e-utility, C-6): lo sollevava solo script.fn_disdetta_cliente, che accettava solo un cliente in stato AT. Da dove si puo' chiudere lo dice ora il grafo config.transizioni_stati_cliente, letto dal guard anagrafiche.trgfn_clienti_guard_stato_date (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA). Nessun punto del database lo solleva piu'.
     # ⚠️ RITIRATO il 2026-10-14
     "E_CLIENTE_NON_ATTIVO": "CONFLITTO_STATO",
@@ -573,6 +575,10 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_DATE_VALIDITA": "TECNICO",
     # La regola dbops.fn_dati_di_sviluppo_ammessi_su_valori (brief-db-processi-accensione-per-ambiente, R-4): i dati di sviluppo nascono solo in un'installazione SVILUPPO. La sollevano il guard dbops.trgfn_etichette_di_prova_guard (un'etichetta di prova su un database PRODUZIONE) il verbo anagrafiche.fn_provisiona_dati_di_sviluppo (che in PRODUZIONE non parte) il builder dbops.fn_crea_regime_fiscale_di_prova (brief-db-fornitore-doppioni-del-soggetto, D-9) e le fixture dei pgTAP dbops.fn_pgtap_fixture_crea_operatore e dbops.fn_pgtap_fixture_crea_utente_tecnico (brief-db-porte-aperte-dalla-sola-guc §14): e' la stessa decisione, quindi un codice. Il VARIADIC porta l'ambiente. NON_ESEGUIBILE: non e' un dato sbagliato, e' un gesto che su questa installazione non si fa.
     "E_DATI_DI_SVILUPPO_IN_PRODUZIONE": "NON_ESEGUIBILE",
+    # anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update (BEFORE UPDATE di anagrafiche.istanze_dati_precontrattuali): una riga nominata da un contratto (vendite.contratti_utilities) o da un'offerta (vendite.offerte_commerciali_utilities) non cambia; un UPDATE che riscrive gli stessi valori passa. Chi la nomina lo legge anagrafiche.fn_dati_precontrattuali_nominati_da (SECURITY DEFINER). CONFLITTO_STATO; campo: la prima colonna che cambia. VARIADIC: il codice dell'istanza e il documento (un contratto, un'offerta). Porta di manutenzione zeroerp.allow_dati_precontrattuali_override. Brief: brief-db-revisione-anagrafiche §33.4 D-T3-11 (Tid, 2026-11-30).
+    "E_DATI_PRECONTRATTUALI_NOMINATI": "CONFLITTO_STATO",
+    # anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update (BEFORE DELETE di anagrafiche.istanze_dati_precontrattuali): una riga nominata da un contratto o da un'offerta non si cancella. Parla prima della FK RESTRICT dei due documenti, che risponderebbe 23503. CONFLITTO_STATO. VARIADIC: il codice dell'istanza e il documento. Brief: brief-db-revisione-anagrafiche §33.4 D-T3-11 (Tid, 2026-11-30).
+    "E_DATI_PRECONTRATTUALI_NOMINATI_DELETE": "CONFLITTO_STATO",
     # Canale della fattura elettronica C (codice SDI) senza codice_sdi. Lo solleva anagrafiche.trgfn_dati_societari_guard_canale_fe; il CHECK chk_dati_societari_canale_fe_coerente resta la rete. DATO_ERRATO, campo codice_sdi. Frase chiusa. Brief: brief-db-character-n-spazi-di-riempimento (D-6, Tid 2026-10-10).
     "E_DATI_SOCIETARI_CODICE_SDI_MANCANTE": "DATO_ERRATO",
     # anagrafiche.dati_societari.codice_sdi non ha la forma del codice destinatario SDI: 7 caratteri maiuscoli o cifre (6 per la PA). Lo solleva anagrafiche.trgfn_dati_societari_guard_canale_fe; il CHECK chk_dati_societari_codice_sdi_forma resta la rete. DATO_ERRATO, campo codice_sdi. VARIADIC: il codice scritto. Brief: brief-db-character-n-spazi-di-riempimento (D-6, Tid 2026-10-10).
@@ -1465,8 +1471,12 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_PARENT_SELF": "DATO_ERRATO",
     # Guard trgfn_billing_account_guard_normalize §2.2: padre e figlio appartengono a soggetti DIVERSI e almeno uno dei due non ha id_fiscale_univoco_cf_piva, quindi il confronto sul codice fiscale non e' utilizzabile come prova di identita'. Chiude il fail-open del NULL: `NULL IS DISTINCT FROM NULL` e' falso, quindi due BA entrambi senza CF passavano anche se di soggetti diversi. Il confronto ripiega sul soggetto, che e' sempre disponibile: due BA dello STESSO soggetto senza CF restano legittimi. Campo da dichiarare al client: parent_account_id. Piano: brief-db-perimetro-emittente-liste-e-gerarchia-ba §4, passo 3 (P-3).
     "E_PARENT_SOGGETTO_DIVERSO": "DATO_ERRATO",
+    # anagrafiche.fn_guard_pdp_in_servizio (dai trigger z20 di anagrafiche.clienti e anagrafiche.istanze_utilities): su un punto di prelievo staccato (DTEC) o dismesso (DISM) non nasce ne' si attiva una fornitura; quella che c'e' resta. CONFLITTO_STATO: e' lo stato del PDP a non ammettere la scrittura. VARIADIC: il codice del PDP e la descrizione dello stato in minuscolo; campo pdp_id sull'istanza, istanza_utility_id o stato_cliente_id sul cliente. Brief: brief-db-revisione-anagrafiche §33.4 D-T3-3-bis (Tid, 2026-11-30).
+    "E_PDP_FUORI_SERVIZIO": "CONFLITTO_STATO",
     # --- Coerenza dati (400) ---
     "E_PDP_OBBLIGATORIO": "DATO_ERRATO",
+    # Lock di colonna (dbops.automation_lock_columns) su anagrafiche.pdp.indirizzo_dettaglio_id e utility_id - D-T3-2 di Tid (2026-11-30): il punto di prelievo non cambia civico ne' servizio; il codice ha E_CODICE_NON_MODIFICABILE. CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna. Brief: brief-db-revisione-anagrafiche §33.4 (giro T3).
+    "E_PDP_PUNTO_IMMUTABILE": "CONFLITTO_STATO",
     "E_PDP_UTILITY_MISMATCH": "DATO_ERRATO",
     # ⚠️ RITIRATO il 2026-08-07
     "E_PERC_IVA_NO_MOD": "CONFLITTO_STATO",
