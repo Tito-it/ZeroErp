@@ -434,7 +434,7 @@ SELECT alike(
 CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id
   FROM vendite.fn_crea_revisione_preventivo(
-         (SELECT testata_id FROM _doc WHERE famiglia = 'PREVENTIVO'), 'pgtap') r;
+         (SELECT testata_id FROM _doc WHERE famiglia = 'PREVENTIVO')) r;
 
 -- I componenti di una revisione, con la riga e il kit a cui stanno sotto.
 CREATE TEMP TABLE _comp_rev AS

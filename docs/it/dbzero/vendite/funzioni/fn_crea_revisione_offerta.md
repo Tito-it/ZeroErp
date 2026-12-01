@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_crea_revisione_offerta`
 
 ```sql
-CREATE FUNCTION fn_crea_revisione_offerta(p_offerta_id bigint, p_user text)
+CREATE FUNCTION fn_crea_revisione_offerta(p_offerta_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,15 +12,14 @@ CREATE FUNCTION fn_crea_revisione_offerta(p_offerta_id bigint, p_user text)
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint, p_user text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint)
  RETURNS bigint
  LANGUAGE plpgsql
 AS $function$
--- rev 2026-11-30 (brief-db-storico-scrivibile-dall-app §5.7.3, passo 9c-1;
---   20261129-15): p_user prende DEFAULT NULL, e il BE puo' smettere di
---   passarlo. Il parametro non decide niente: user_insert e user_update
---   li riscrive il trigger di audit con l'operatore della GUC. Esce dalla
---   firma quando il BE ha smesso di passarlo (passo 9d).
+-- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d;
+--   20261129-30): p_user esce dalla firma, e le colonne di audit escono
+--   dalle INSERT: user_insert e user_update li scrive il trigger di audit
+--   con l'operatore della sessione.
 -- rev 2026-10-31 (20261031-21, brief-modello-documento-vendita §17), R-1):
 --   l'offerta che non c'e' e' E_OFFERTA_NON_TROVATA (404), non
 --   E_PARAMETRO_INVALIDO; lo stato da cui si revisiona e' l'emissione
@@ -57,7 +56,6 @@ AS $function$
 --
 -- Parametri:
 --   p_offerta_id : ID dell'offerta da revisionare
---   p_user       : utente che esegue l'operazione (audit)
 DECLARE
     v_stato_corrente_cod  config.stati_doc_offerte.codice_interno%TYPE;
     v_emissione           config.stati_doc_offerte.emissione%TYPE;
@@ -151,9 +149,7 @@ BEGIN
         revisione_padre_id,
         generazione_canone,
         mese_partenza_canone,
-        meta,
-        user_insert,
-        user_update
+        meta
     )
     SELECT
         oc.emittente_fiscale_id,
@@ -175,9 +171,7 @@ BEGIN
         p_offerta_id,
         oc.generazione_canone,
         oc.mese_partenza_canone,
-        oc.meta,
-        COALESCE(p_user, CURRENT_USER),
-        COALESCE(p_user, CURRENT_USER)
+        oc.meta
     FROM vendite.offerte_commerciali oc
     WHERE oc.id = p_offerta_id
     RETURNING id INTO v_new_id;
@@ -235,9 +229,7 @@ BEGIN
             origine_prezzo,
             listino_versione_id,
             listino_riga_id,
-            prezzo_resolver_context,
-            user_insert,
-            user_update
+            prezzo_resolver_context
         )
         VALUES (
             v_new_id,
@@ -260,9 +252,7 @@ BEGIN
             v_ecc.origine_prezzo,
             v_ecc.listino_versione_id,
             v_ecc.listino_riga_id,
-            v_ecc.prezzo_resolver_context,
-            COALESCE(p_user, CURRENT_USER),
-            COALESCE(p_user, CURRENT_USER)
+            v_ecc.prezzo_resolver_context
         )
         RETURNING id INTO v_new_ecc_id;
 
@@ -291,9 +281,7 @@ BEGIN
             pratica_approvazione_prezzo_id,
             meta,
             ordine,
-            attivo,
-            user_insert,
-            user_update
+            attivo
         )
         SELECT
             v_new_ecc_id,
@@ -316,9 +304,7 @@ BEGIN
                  THEN NULL ELSE occ.pratica_approvazione_prezzo_id END,
             occ.meta,
             occ.ordine,
-            occ.attivo,
-            COALESCE(p_user, CURRENT_USER),
-            COALESCE(p_user, CURRENT_USER)
+            occ.attivo
         FROM vendite.offerte_commerciali_eccezioni_componenti occ
         WHERE occ.eccezione_offerta_id = v_ecc.id
         ORDER BY occ.id;
@@ -336,9 +322,7 @@ BEGIN
         tipo_utenza_id,
         param_1_num,
         param_2_txt,
-        meta,
-        user_insert,
-        user_update
+        meta
     )
     SELECT
         v_new_id,
@@ -349,9 +333,7 @@ BEGIN
         ocu.tipo_utenza_id,
         ocu.param_1_num,
         ocu.param_2_txt,
-        ocu.meta,
-        COALESCE(p_user, CURRENT_USER),
-        COALESCE(p_user, CURRENT_USER)
+        ocu.meta
     FROM vendite.offerte_commerciali_utilities ocu
     WHERE ocu.offerta_id = p_offerta_id;
 
@@ -365,13 +347,11 @@ BEGIN
     -- e il lock dei satelliti lascia scrivere.
     INSERT INTO vendite.offerte_commerciali_indirizzi (
         offerta_id, tipo_indirizzo_id, snapshot,
-        origine_indirizzo_id, origine_soggetto_ruolo_id,
-        user_insert, user_update
+        origine_indirizzo_id, origine_soggetto_ruolo_id
     )
     SELECT
         v_new_id, oi.tipo_indirizzo_id, oi.snapshot,
-        oi.origine_indirizzo_id, oi.origine_soggetto_ruolo_id,
-        COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
+        oi.origine_indirizzo_id, oi.origine_soggetto_ruolo_id
     FROM vendite.offerte_commerciali_indirizzi oi
     WHERE oi.offerta_id = p_offerta_id;
 
@@ -379,8 +359,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint, p_user text)
-IS 'Crea rev.N+1 di un''offerta EMESSA: copia testata + eccezioni attive coi loro componenti + utility (1:1). Rev2 (2026-06-01): carry-forward 1:1 di stato_approvazione_prezzo + pratica_approvazione_prezzo_id sulle eccezioni (preserva l''invariante "prezzo fuori-policy sempre marcato"). uid e codice OFC-* generati ex novo. Il trigger z90 revisione (Step 6) marca automaticamente il padre SUPERATA. Guard: stato EMESSA obbligatorio. Parametri: p_offerta_id, p_user. rev 2026-09-24 (20260924-35, decisione di Tid): nessuna revisione con un prezzo IN ATTESA — guard sul primo motivo di script.fn_check_prezzi_in_attesa (eccezioni e loro componenti attivi PENDING), lo stesso con cui la capability spegne «Crea revisione»: un''eccezione in attesa ricopiata restava legata alla pratica della rev N. Approvato e rifiutato continuano a ricopiarsi. Firma e RETURNS ancorati con %TYPE, SECURITY INVOKER esplicito. Brief: brief-db-preventivi-congelamento-pricing §10. rev 2026-10-05 (20261005-19, decisione di Tid): la revisione copia anche i COMPONENTI delle eccezioni copiate (vendite.offerte_commerciali_eccezioni_componenti), tutti, rimappati sull''eccezione nuova riga per riga con RETURNING, con stato e pratica di approvazione 1:1. Prima una revisione di un''offerta con un bundle nasceva senza componenti e il push la portava cosi'' nel contratto. Brief: brief-db-righe-esclusione-solo-non-si-vende §8.2 B1. rev 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.1.1, decisione A-D3 di Tid): la revisione nasce con listino_versione_id NULL e congela la versione alla sua emissione (trgfn_offerte_commerciali_guard_transizione). Prima ricopiava la versione congelata del padre, e una revisione su una versione nel frattempo chiusa non si emetteva più. Il listino e la variazione globale si ricopiano come prima. rev 2026-10-08 (20261008-88, brief-db-righe-e-componenti-debiti-residui §3, D-3 di Tid): un componente SPENTO in PENDING di un''eccezione copiata si copia con stato_approvazione_prezzo e pratica_approvazione_prezzo_id a NULL. La pratica e'' della rev N e sulla rev N+1 non si esiterebbe mai; un attivo in attesa continua a fermare la revisione, approvato e rifiutato si copiano 1:1. La richiesta nuova alla riaccensione e'' dell''L3 dei componenti, che non esiste ancora (debito dichiarato). Gemella: fn_crea_revisione_preventivo (20261008-87). rev 2026-10-11 (brief-db-indirizzi-documento-seguono-il-cliente, D-4 di Tid): la revisione copia anche gli INDIRIZZI (vendite.offerte_commerciali_indirizzi), tutti gli slot con snapshot e origini 1:1, come fn_crea_revisione_preventivo. Prima la rev.N+1 nasceva senza indirizzi. Stesso cliente sulla testata: il guard d''origine li trova del cliente.';
+COMMENT ON FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint)
+IS 'Crea la revisione N+1 di un''offerta nello stato di emissione del vocabolario (altrimenti E_OFFERTA_REVISIONE_STATO_NON_AMMESSO; E_OFFERTA_NON_TROVATA se l''offerta non c''e'') e ne ritorna l''id. Rifiuta se un prezzo e'' in attesa: il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso con cui la capability spegne «Crea revisione». Copia la testata con il listino e la variazione globale; listino_versione_id nasce NULL e la versione si congela all''emissione della revisione (trgfn_offerte_commerciali_guard_transizione). Copia le eccezioni attive e, per ciascuna, tutti i suoi componenti, anche gli opzionali spenti, rimappati sull''eccezione nuova. Le marche di approvazione prezzo si copiano 1:1; il componente spento in attesa si copia senza marca e senza pratica. Copia le utility e gli indirizzi, tutti gli slot con snapshot e origini. uid e codice nascono nuovi; lo stato iniziale lo mette script.trgfn_doc_stato_iniziale, e il trigger della revisione porta il padre a SUPERATA. Chi crea la revisione lo scrive il trigger di audit, dall''operatore della sessione.';
 ```
 
 </div>

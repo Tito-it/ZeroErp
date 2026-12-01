@@ -1,5 +1,21 @@
 # Brief DB — La catena delle istanze su un PDP: quando un anello esce o entra
 
+## ⏭️ Chi riparte — aggiornato al 2026-12-01
+
+**Riparte: Tid**, col via al giro. Le decisioni D-1, D-2 (a), D-3, D-5, D-6 e D-7 (EXECUTE resta all'app) sono prese il 2026-12-01, tutte come proposte (§6). D-4 è chiusa dal giro T3 della revisione di
+`anagrafiche`. Il brief è stato riletto sul catalogo di dbdev il 2026-12-01 (§9): il difetto regge, la forma proposta
+va corretta in due punti prima di costruire.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | ✅ sessione DB | Rilettura sul catalogo dopo T3: cosa regge, cosa è superato, cosa va corretto (2026-12-01) | §9 | — |
+| 2 | Tid | ✅ D-1, D-2 (a), D-3, D-5, D-6, D-7 come proposte (2026-12-01); resta il via | §6 | — |
+| 3 | sessione DB | Il giro di §7, con le correzioni di §9 | §7, §9 | 2 |
+| 4 | Tid | Apply, pgTAP, doc auto-generata; `/verifica-db`; commit | — | 3 |
+| 5 | team BE/FE | Il codice di D-2 (a), se passa | §8 | 4 |
+
+**Decisioni aperte di Tid:** nessuna; manca il via. D-1 … D-7 decise o chiuse (D-4 dal giro T3) il 2026-12-01. **Da committare:** questa rilettura (2026-12-01).
+
 > **Chi scrive:** team DB (`dev/db-tid`), 2026-10-05. **A chi:** Tid (analisi, decisioni aperte
 > di §6, poi apply e pgTAP).
 > **Origine:** censimento `UPDATE OF` di
@@ -10,7 +26,7 @@
 > `20261014-17` per la catena delle istanze **fittizie** (C-9 di
 > [brief-db-cliente-manuale-uno-per-soggetto-e-utility](../work-done/2026/brief-db-cliente-manuale-uno-per-soggetto-e-utility.md)):
 > il corpo di partenza è quello della doc auto-generata, e i difetti di §2 valgono anche per quel ramo.
-> **Stato:** 📝 **proposta da analizzare**. Niente scritto in `migrations_v2/`.
+> **Stato:** 📝 **decisa, aspetta il via** (2026-12-01), riletta sul catalogo il 2026-12-01 (§9). Niente scritto in `migrations_v2/`.
 
 ## 1. In parole semplici
 
@@ -19,7 +35,7 @@ subentra a chi c'era prima. Il DB tiene questa successione come una **catena**: 
 ogni cliente punta a quella del cliente precedente sullo stesso PDP
 (`istanze_utilities.parent_istanza_id`). La catena serve al subentro: per esempio il catasto
 dell'immobile si copia dall'istanza precedente
-(`trg_iu_z50_clone_catasto_from_parent_aft_upd`).
+(`trg_istanze_utilities_z50_clone_catasto_from_parent_ins` e `…_upd`; nome corretto il 2026-12-01).
 
 Oggi la catena la calcola un trigger sul cliente, e ha due difetti:
 
@@ -40,6 +56,9 @@ data_attivazione`. Quando si annulla un cliente, nel `SET` c'è `stato_cliente_i
 Con un `UPDATE OF`, le colonne cambiate da un altro trigger `BEFORE` non contano (linee-guida-trigger
 §«Scelta tra `UPDATE` vs `UPDATE OF colonna`»): il trigger non scatta.
 
+> ⚠️ **Rilettura del 2026-12-01 (§9):** il trigger ha anche `WHEN (new.data_attivazione IS NOT NULL)`, e dal giro T3
+> (D-T3-8, `E_CLIENTE_NASCE_ANNULLATO`) un cliente non nasce più annullato. Il ragionamento qui sotto resta vero.
+
 `trgfn_clienti_set_parent_istanza` ha **due rami scritti apposta** per il cliente annullato
 (`data_attivazione IS NULL` e stato `AN` → `parent_istanza_id = NULL`). Su un UPDATE non ci arriva
 mai. Li raggiunge solo un INSERT, e lo stesso vale per il pgTAP
@@ -53,8 +72,8 @@ mai. Li raggiunge solo un INSERT, e lo stesso vale per il pgTAP
 
 Lo stesso buco c'è su `pdp_id`. Sul cliente è una **copia** della colonna dell'istanza, che
 `trgfn_clienti_sync_pdp` (`BEFORE`) riscrive a ogni INSERT/UPDATE: chi aggiorna un cliente non la
-mette mai nel `SET`. Ne soffre anche `trg_clienti_a20_sync_stato_pdp_aft_ins_upd`
-(`AFTER … UPDATE OF stato_cliente_id, pdp_id`), vedi §5.
+mette mai nel `SET`. ~~Ne soffre anche `trg_clienti_a20_sync_stato_pdp_aft_ins_upd`
+(`AFTER … UPDATE OF stato_cliente_id, pdp_id`), vedi §5.~~ ⚠️ Ritirato dal giro T3 (2026-11-30, D-T3-4): §5.
 
 ### 2.2 Un anello si ricalcola da solo, la catena no
 
@@ -182,15 +201,22 @@ stato del PDP, quindi propongo di non metterla qui: Tid decide se aprirle un bri
 > `fk_istanze_utilities_parent_istanza` lo ammette. Va nel ricalcolo di §3.1 (un anello non è mai padre di sé stesso)
 > e in un `CHECK (parent_istanza_id <> id)`. T3 non tocca la catena.
 
+> ⚠️ **Chiuso dal giro T3 (2026-11-30, applicato e committato in `c252dffb4`).** `trgfn_clienti_sync_stato_pdp` e il
+> suo trigger sono ritirati, e `ATT`/`DISP` sono usciti dagli stati del PDP (D-T3-4): l'occupazione non si memorizza, si
+> legge dal periodo del cliente (`fn_check_pdp_occupato`, `fn_cliente_del_pdp`). Il PDP annullato che resta `ATT` non
+> esiste più. D-4 è chiusa.
+
 ## 6. Decisioni aperte (Tid)
 
 | # | Domanda | Proposta |
 | --- | --- | --- |
-| D-1 | Ricalcolo DEFINER su tutto il PDP (§3.1) al posto del calcolo INVOKER del singolo anello | sì |
-| D-2 | La copia `pdp_id` istanza → cliente (§3.3) | (a) guard: un'istanza con un cliente non cambia PDP |
-| D-3 | Le catene sbagliate già presenti nei dati di dev | a mano, con una chiamata al ricalcolo per ogni PDP; niente changeSet di bonifica (AGENTS.md, «bug di dati in sviluppo») |
-| D-4 | Lo stato del PDP sull'annullamento (§5) | brief a parte |
-| D-5 | L'istanza rimasta senza cliente dopo una DELETE (§3.2) | il ricalcolo legge anche le istanze del PDP senza cliente e le stacca |
+| ✅ D-1 | Ricalcolo DEFINER su tutto il PDP (§3.1) al posto del calcolo INVOKER del singolo anello | sì. ✅ **Decisa da Tid il 2026-12-01** |
+| ✅ D-2 | La copia `pdp_id` istanza → cliente (§3.3) | (a) guard: un'istanza con un cliente non cambia PDP. ✅ **Decisa da Tid il 2026-12-01: (a)** |
+| ✅ D-3 | Le catene sbagliate già presenti nei dati di dev | a mano, con una chiamata al ricalcolo per ogni PDP; niente changeSet di bonifica (AGENTS.md, «bug di dati in sviluppo»). ✅ **Decisa da Tid il 2026-12-01** |
+| ~~D-4~~ | ~~Lo stato del PDP sull'annullamento (§5)~~ | ✅ chiusa dal giro T3 (2026-11-30): lo stato di occupazione non esiste più |
+| ✅ D-5 | L'istanza rimasta senza cliente dopo una DELETE (§3.2) | il ricalcolo legge anche le istanze del PDP senza cliente e le stacca. ✅ **Decisa da Tid il 2026-12-01** |
+| ✅ D-6 | La catena delle istanze **fittizie** (senza PDP, per chiave soggetto, utility, emittente: C-9, `fn_clienti_stessa_chiave`), che il §3.1 non copre (§9) | lo stesso ricalcolo, con due perimetri: per PDP e per chiave del cliente manuale. Una sola regola «anello valido», due modi di trovare i vicini. ✅ **Decisa da Tid il 2026-12-01: come proposta** |
+| ✅ D-7 | Dove si chiude il permesso del ricalcolo (§9, correzione di §3.1) | il ricalcolo è chiamato solo dalla funzione di trigger, che diventa anche lei `SECURITY DEFINER`; oppure EXECUTE resta a `zeroerp_app` e la funzione si dichiara innocua (un `pdp_id`, nessun dato restituito). Proposta: la seconda, più semplice e già argomentata in §3.1. ✅ **Decisa da Tid il 2026-12-01: la seconda**, EXECUTE resta a `zeroerp_app` |
 
 ## 7. Consegna prevista (dopo le decisioni)
 
@@ -222,3 +248,41 @@ Poi il censimento dei pgTAP di §4 e i due presidi per una funzione plpgsql nuov
 
 Nessuna attesa: la catena è un dato che calcola il DB, il BE la legge dalle viste. Se D-2 diventa
 (a) c'è un codice errore nuovo, che va in `error_policies_generated.py` come tutti.
+
+## 9. Rilettura sul catalogo dopo il giro T3 (2026-12-01)
+
+Catalogo di dbdev del 2026-12-01, dopo il giro T3 della revisione di `anagrafiche` (`c252dffb4`, PR #315).
+
+**Regge:**
+
+* `trg_clienti_z10_set_parent_istanza_ins_upd` è ancora `BEFORE INSERT OR UPDATE OF pdp_id, data_attivazione`, con
+  `WHEN (new.data_attivazione IS NOT NULL)`. `trgfn_clienti_set_periodo` azzera ancora le date dell'annullato, e viene
+  prima per nome. §2.1 è vero, e i due rami dell'annullato sono morti due volte: lo dice il `WHEN`, e dal giro T3
+  l'annullato non nasce (D-T3-8);
+* la funzione è ancora INVOKER, scrive un anello solo e cerca il predecessore in `clienti` sotto RLS (§2.2, §2.3);
+* `trgfn_clienti_sync_pdp` copia ancora `pdp_id` dall'istanza solo quando si scrive il cliente, e
+  `istanze_utilities.pdp_id` non è bloccato (S17, D-2). Il giro T3 ha aggiunto un guard sul cambio di `pdp_id`
+  dell'istanza, ma solo verso un PDP fuori servizio (D-T3-3-bis): D-2 resta aperta;
+* la DELETE del cliente c'è ancora, dietro `zeroerp.maintenance_ruoli_delete` (la riga «B cancellato» di §2.2);
+* S35: nessun `CHECK (parent_istanza_id <> id)`, e la FK lo ammette;
+* i tre pgTAP di §4 esistono.
+
+**Superato:** il §5 e D-4 (sopra), e il nome del trigger del clone del catasto (corretto in §1).
+
+**Da correggere nella forma di §3.1, prima di costruire:**
+
+* **Il permesso.** «EXECUTE revocato a `PUBLIC` e a `zeroerp_app`: la chiama solo il trigger» non funziona: una funzione
+  di trigger INVOKER chiama il ricalcolo con l'utente della sessione, e senza EXECUTE l'app si ferma alla prima scrittura
+  di un cliente. Si decide con D-7.
+* **«Anello valido» ha ora una forma nel modello.** Dal giro T3 il legame PDP-cliente è il **periodo** del cliente (D-T3-1).
+  `periodo` è NULL esattamente quando il cliente è annullato o senza attivazione (`trgfn_clienti_set_periodo`), e la
+  chiusura è inclusiva (D-T3-9). Il ricalcolo legge `periodo IS NOT NULL` e ordina per `lower(periodo)`, invece di
+  ripetere `data_attivazione IS NOT NULL AND stato <> 'AN'`: è la stessa regola, letta dalla sede che il modello ha scelto.
+  ⚠️ `fn_cliente_del_pdp` (INVOKER) e `fn_check_pdp_occupato` (DEFINER) rispondono a «chi c'è quel giorno», non a «chi
+  viene prima»: non sono il BB della catena. La scelta DEFINER di `fn_check_pdp_occupato` (il PDP è fisico e attraversa
+  le aziende) è però lo stesso argomento di D-1, e lo conferma.
+* **Le istanze fittizie** (C-9). La funzione di oggi ha un secondo ramo: senza PDP, sull'istanza fittizia, il
+  predecessore si cerca per chiave del cliente manuale (`fn_clienti_stessa_chiave`). Il §3.1 ricalcola solo per PDP,
+  quindi ritirando la funzione quel ramo si perderebbe. Si decide con D-6.
+
+Il brief resta aperto. Il giro di §7 prende le tre correzioni, e il pgTAP di §7 prende i casi delle fittizie e di S35.

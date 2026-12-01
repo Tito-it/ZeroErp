@@ -240,7 +240,7 @@ SELECT throws_like(
 
 -- 13) Una revisione nuova supera il padre (la proiezione, dal trigger)
 CREATE TEMP TABLE t_rev AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM t_off), 'pgtap') AS id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM t_off)) AS id;
 
 SELECT is(
     (SELECT s.codice_interno FROM vendite.offerte_commerciali o

@@ -24,9 +24,9 @@
 
 ### 🎯 Scopo Principale
 
-(rev 2026-05-25; ultima revisione 2026-11-30)
+(rev 2026-05-25; ultima revisione 2026-12-01)
 
-`vendite.fn_crea_revisione_offerta(p_offerta_id, p_user)` crea una **nuova
+`vendite.fn_crea_revisione_offerta(p_offerta_id)` crea una **nuova
 revisione** (rev.N+1) di un'offerta commerciale, copiando testata, eccezioni
 attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
 `fn_crea_revisione_preventivo` (§6.3 analisi offerta).
@@ -81,7 +81,8 @@ attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
 | Parametro     | Tipo                                      | Note                                        |
 | ------------- | ----------------------------------------- | ------------------------------------------- |
 | `p_offerta_id` | `vendite.offerte_commerciali.id%TYPE`    | ID offerta da revisionare. Obbligatorio, > 0. |
-| `p_user`      | `vendite.offerte_commerciali.user_update%TYPE` | Facoltativo (`DEFAULT NULL`, dal 2026-11-30, `20261129-15`) e non decide niente: `user_insert` e `user_update` della revisione li scrive il trigger di audit con l'operatore della GUC `app.jwt_user`. Esce dalla firma quando il BE ha smesso di passarlo. |
+
+Chi crea la revisione non lo passa il chiamante: `user_insert` e `user_update` di ogni riga nuova li scrive il trigger di audit, con l'operatore della sessione (GUC `app.jwt_user`).
 
 ---
 
@@ -125,7 +126,7 @@ fn_crea_revisione_offerta
 
 ```sql
 -- Crea rev.2 dell'offerta 42 (deve essere in stato EMESSA)
-SELECT vendite.fn_crea_revisione_offerta(42, 'operatore1');
+SELECT vendite.fn_crea_revisione_offerta(42);
 -- Restituisce: 99  (id della nuova rev.2 in stato BOZZA)
 -- L'offerta 42 passa automaticamente a SUPERATA.
 ```

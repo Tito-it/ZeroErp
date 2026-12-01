@@ -442,7 +442,7 @@ SELECT is(
 -- =========================================================
 CREATE TEMP TABLE _rev_prev AS
 SELECT r.nuovo_preventivo_id
-  FROM vendite.fn_crea_revisione_preventivo(pg_temp.doc('PREVENTIVO'), 'pgtap') r;
+  FROM vendite.fn_crea_revisione_preventivo(pg_temp.doc('PREVENTIVO')) r;
 
 -- I componenti di un documento in forma confrontabile: sigla:stato:pratica
 CREATE FUNCTION pg_temp.marche_prev(p_preventivo bigint, p_sigle text[]) RETURNS text
@@ -477,7 +477,7 @@ SELECT is(
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', pg_temp.doc('OFFERTA'), 'EMESSA');
 
 CREATE TEMP TABLE _rev_off AS
-SELECT vendite.fn_crea_revisione_offerta(pg_temp.doc('OFFERTA'), 'pgtap') AS offerta_id;
+SELECT vendite.fn_crea_revisione_offerta(pg_temp.doc('OFFERTA')) AS offerta_id;
 
 CREATE FUNCTION pg_temp.marche_off(p_offerta bigint, p_sigle text[]) RETURNS text
 LANGUAGE sql STABLE AS $f$

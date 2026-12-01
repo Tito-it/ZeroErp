@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_crea_revisione_preventivo`
 
 ```sql
-CREATE FUNCTION fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text)
+CREATE FUNCTION fn_crea_revisione_preventivo(p_preventivo_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,15 +12,14 @@ CREATE FUNCTION fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint)
  RETURNS TABLE(nuovo_preventivo_id bigint, numero character varying, nuova_rev integer)
  LANGUAGE plpgsql
 AS $function$
--- rev 2026-11-30 (brief-db-storico-scrivibile-dall-app §5.7.3, passo 9c-1;
---   20261129-15): p_user prende DEFAULT NULL, e il BE puo' smettere di
---   passarlo. Il parametro non decide niente: user_insert e user_update
---   li riscrive il trigger di audit con l'operatore della GUC. Esce dalla
---   firma quando il BE ha smesso di passarlo (passo 9d).
+-- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d;
+--   20261129-30): p_user esce dalla firma, e le colonne di audit escono
+--   dalle INSERT: user_insert e user_update li scrive il trigger di audit
+--   con l'operatore della sessione.
 -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6a):
 --   la revisione gia' in bozza e' quella nello stato iniziale del
 --   vocabolario (colonna iniziale), non nel codice DRAFT.
@@ -72,7 +71,6 @@ BEGIN
   --
   -- Parametri:
   --   p_preventivo_id : ID del preventivo da revisionare
-  --   p_user          : utente che esegue l'operazione
   --
   -- NOTE codice_interno (rev 2026-06-28, analisi-hardcoded-codice §3a #2):
   --   stato corrente e risoluzione DRAFT per codice_interno (immutabile),
@@ -248,8 +246,7 @@ BEGIN
     totale_imponibile, totale_iva, totale_documento,
     valuta_id, competenza_mese, fatturazione_immediata,
     data, termine_pagamento_id,
-    meta,
-    user_insert, user_update
+    meta
   )
   SELECT
     p.numero, v_new_rev, p.emittente_fiscale_id,
@@ -258,8 +255,7 @@ BEGIN
     0, 0, 0,
     p.valuta_id, p.competenza_mese, p.fatturazione_immediata,
     (SELECT script.fn_data_operativa()), p.termine_pagamento_id,
-    p.meta,
-    COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
+    p.meta
   FROM vendite.preventivi p
   WHERE p.id = p_preventivo_id
   RETURNING id, data INTO v_new_id, v_new_data;
@@ -291,8 +287,7 @@ BEGIN
       stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
       origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
       meta,
-      sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga,
-      user_insert, user_update
+      sorgente_tipo_id, sorgente_id, sorgente_uid, sorgente_riga
     )
     VALUES (
       v_new_id, v_riga.articolo_id, v_riga.descrizione,
@@ -311,8 +306,7 @@ BEGIN
       v_riga.meta,
       -- La provenienza: la rev N e la riga copiata. Non quella della rev N,
       -- che dice da dove veniva lei.
-      v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.id,
-      COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
+      v_prov_tipo_id, v_prov_id, v_prov_uid, v_riga.id
     )
     RETURNING id INTO v_new_riga_id;
 
@@ -332,8 +326,7 @@ BEGIN
         origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context,
         stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
         uom_operativa_id, factor_to_base, qta_operativa,
-        ordine, attivo, meta,
-        user_insert, user_update
+        ordine, attivo, meta
     )
     SELECT
         v_new_riga_id,
@@ -345,8 +338,7 @@ BEGIN
         CASE WHEN prc.attivo IS NOT TRUE AND prc.stato_approvazione_prezzo = 'PENDING'
              THEN NULL ELSE prc.pratica_approvazione_prezzo_id END,
         prc.uom_operativa_id, prc.factor_to_base, prc.qta_operativa,
-        prc.ordine, prc.attivo, prc.meta,
-        COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
+        prc.ordine, prc.attivo, prc.meta
       FROM vendite.preventivi_righe_componenti prc
      WHERE prc.riga_preventivo_id = v_riga.id
      ORDER BY prc.ordine, prc.id;
@@ -355,13 +347,11 @@ BEGIN
   -- Copia indirizzi
   INSERT INTO vendite.preventivi_indirizzi (
     preventivo_id, tipo_indirizzo_id, snapshot,
-    origine_indirizzo_id, origine_soggetto_ruolo_id,
-    user_insert, user_update
+    origine_indirizzo_id, origine_soggetto_ruolo_id
   )
   SELECT
     v_new_id, pi.tipo_indirizzo_id, pi.snapshot,
-    pi.origine_indirizzo_id, pi.origine_soggetto_ruolo_id,
-    COALESCE(p_user, CURRENT_USER), COALESCE(p_user, CURRENT_USER)
+    pi.origine_indirizzo_id, pi.origine_soggetto_ruolo_id
   FROM vendite.preventivi_indirizzi pi
   WHERE pi.preventivo_id = p_preventivo_id;
 
@@ -371,7 +361,7 @@ BEGIN
 END
 $function$
 
-COMMENT ON FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint, p_user text)
+COMMENT ON FUNCTION vendite.fn_crea_revisione_preventivo(p_preventivo_id bigint)
 IS 'Crea la revisione N+1, nello stato iniziale, di un preventivo nello stato di emissione o in quello di scadenza del vocabolario (altrimenti E_PREV_REVISIONE_STATO_NON_AMMESSO; E_PREV_STATO_CORRENTE_NON_TROVATO se lo stato non si legge), se non ne esiste gia'' una nello stato iniziale del vocabolario (E_PREV_REVISIONE_BOZZA_ESISTENTE) e se nessun prezzo e'' in attesa (il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso della capability). Copia la testata, con l''emittente della revisione N; le righe attive con quantita'' maggiore di zero, nel loro ordine; per ogni riga tutti i suoi componenti, anche gli opzionali spenti, rimappati sulla riga nuova; gli indirizzi. Ogni riga copiata porta la provenienza: PREVENTIVO con la chiave della revisione N da script.fn_sorgente_provenienza, e in sorgente_riga la riga copiata. La data chiesta dal cliente si copia, NULL se anteriore alla data della revisione (script.fn_data_consegna_ammessa). Le marche di approvazione prezzo si copiano 1:1 su righe e componenti; il componente spento in attesa si copia senza marca. Lo stato della revisione N non cambia; lo stato iniziale della N+1 lo mette script.trgfn_doc_stato_iniziale. L''elenco delle colonne copiate lo presidia vendite/test-fn-crea-revisione-preventivo-riga-completa-v1.';
 ```
 

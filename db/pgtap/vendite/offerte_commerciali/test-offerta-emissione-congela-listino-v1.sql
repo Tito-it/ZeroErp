@@ -233,7 +233,7 @@ SELECT is(
 -- ============================================================
 INSERT INTO tmp_cl_off
 SELECT 'A2', vendite.fn_crea_revisione_offerta(
-    (SELECT offerta_id FROM tmp_cl_off WHERE slot = 'A'), 'pgtap');
+    (SELECT offerta_id FROM tmp_cl_off WHERE slot = 'A'));
 
 SELECT is(
     (SELECT o.listino_versione_id FROM vendite.offerte_commerciali o

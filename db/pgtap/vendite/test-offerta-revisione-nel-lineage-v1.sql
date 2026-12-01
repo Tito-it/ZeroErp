@@ -90,7 +90,7 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', (SELECT id FR
 
 -- Il verbo in un'istruzione sua: in una WHERE girerebbe per ogni riga scandita.
 CREATE TEMP TABLE t_rev AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM t_madre), NULL) AS id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM t_madre)) AS id;
 
 CREATE TEMP TABLE t_figlia AS
 SELECT oc.id, oc.uid FROM vendite.offerte_commerciali oc WHERE oc.id = (SELECT id FROM t_rev);

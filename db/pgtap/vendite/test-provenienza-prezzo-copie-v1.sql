@@ -98,7 +98,7 @@ SELECT pg_temp.da_listino('vendite.preventivi_righe', 'preventivo_id', (SELECT p
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.preventivi', (SELECT preventivo_id FROM t_p), 'EMESSO');
 CREATE TEMP TABLE t_rev AS
 SELECT r.nuovo_preventivo_id AS id
-  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM t_p), NULL) r;
+  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM t_p)) r;
 
 -- Ordine: in bozza la riga dichiara R1, poi confermato, poi la bolla.
 CREATE TEMP TABLE t_o AS

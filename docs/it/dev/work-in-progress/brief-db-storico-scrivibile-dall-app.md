@@ -1,10 +1,12 @@
 # Brief DB — lo schema `storico` scrivibile dall'app
 
-> **⏭️ Chi riparte — aggiornato al 2026-11-30**
+> **⏭️ Chi riparte — aggiornato al 2026-12-01**
 >
-> **Riparte: il team DB col passo 9d, `p_user` tolto da quattro firme (§5.7.4), dopo che Tid ha fatto push e PR del
-> passo 8c (BE/FE chiuso e committato su `dev/backend-tid` il 2026-11-30) e la PR è arrivata in `Tito-dev`; poi i giri
-> 3-5, col via di Tid.** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
+> **Riparte: `/verifica-db` sul commit del 9d, in una sessione nuova, poi push e PR (Tid). Il 9d (`20261129-30`) è
+> applicato su dbdev il 2026-12-01, con i pgTAP col runner verdi e la doc rigenerata, ed è committato lo stesso giorno
+> su richiesta di Tid, prima della verifica (§5.7.5). Con il 9d si chiude
+> D-S-15 **a**. Poi il brief si chiude: i giri che restano vanno in due brief nuovi, con R-5, R-6 (D-S-11 b revocata)
+> e R-7 già decise (§5.8, Tid 2026-12-01).** Giro 1 (PR #309) e lavoro BE/FE (`62d1590ca`, PR #310) sono in `Tito-dev`. Il brief l'ha aperto D-AL **a** (Tid,
 > 2026-11-27) del giro 10-quater di [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) §15.4.
 > L'analisi è partita lo stesso giorno: le cinque decisioni sul **perimetro e sul flag `storicizza`** sono prese
 > (D-S-1 … D-S-5, §4.1), e sono un cambio di modello; poi D-S-6 … D-S-9 e il censimento (§6).
@@ -26,18 +28,24 @@
 > | 6g | team DB | ✅ la risposta alle due richieste nuove (2026-11-30): l'ottava copia è `user_conferma`, il resto è testo morto; T-1 è già costruito dal 2026-08-30 | §5.7.2 | 6f |
 > | 7 | Tid | ✅ il via del giro 2, D-S-14 e D-S-15 come proposte (2026-11-30) | §5.2, §5.7.2 | 6g |
 > | 8 | team DB | ✅ giro 2, blocco 2a scritto e provato sullo scratch (2026-11-30) | §5.2.1 | 7 |
-> | 8b | Tid | ✅ apply del 2a, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push; PR | §5.2.1 | 8 |
-> | 8c | team BE/FE | ✅ la richiesta di D-S-15 **a**: il BE non passa più `p_user`, a **quattro** funzioni (`fn_rendi_commessa_emittibile` in più, Tid 2026-11-30); ✅ commit su `dev/backend-tid` (2026-11-30); push e PR | §5.7.3, §5.7.4 | 9c-2 |
+> | 8b | Tid | ✅ apply del 2a, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push e PR #311 | §5.2.1 | 8 |
+> | 8c | team BE/FE | ✅ la richiesta di D-S-15 **a**: il BE non passa più `p_user`, a **quattro** funzioni (`fn_rendi_commessa_emittibile` in più, Tid 2026-11-30); ✅ commit su `dev/backend-tid` (2026-11-30); ✅ push e PR #313 | §5.7.3, §5.7.4 | 9c-2 |
 > | 9 | Tid | ✅ il via del blocco 2b, col range `20261129-01 …` (2026-11-30) | §5.2.2 | 8b |
 > | 9b | team DB | ✅ blocco 2b scritto e provato sullo scratch (2026-11-30) | §5.2.2 | 9 |
-> | 9c | Tid | ✅ apply del 2b su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push e PR | §5.2.2 | 9b |
+> | 9c | Tid | ✅ apply del 2b su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push e PR #311 | §5.2.2 | 9b |
 > | 9c-1 | team DB | ✅ `DEFAULT NULL` su `p_user` nelle due funzioni di revisione: via di Tid, scritto e provato sullo scratch (`20261129-15`, 2026-11-30) | §5.7.3 | 9c |
-> | 9c-2 | Tid | ✅ apply del `-15` su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); push | §5.7.3 | 9c-1 |
-> | 9d | team DB | `p_user` dalle **quattro** firme (con `fn_rendi_commessa_emittibile`, che lo passa per posizione a `fn_approva_commessa_attivita`), con l'8c già in `Tito-dev`: un BE senza l'8c passa ancora `p_user` e si romperebbe | §5.7.3, §5.7.4 | 8c, 9c |
-> | 10 | team DB | giri 3-5, ciascuno col suo via | §5 | 9c |
+> | 9c-2 | Tid | ✅ apply del `-15` su dbdev, pgTAP col runner verdi, doc rigenerata, commit (2026-11-30); ✅ push e PR #311 | §5.7.3 | 9c-1 |
+> | 9d-0 | team DB | ✅ analisi critica e piano del 9d (2026-12-01): i corpi scrivono `COALESCE(p_user, CURRENT_USER)` in 15 punti, che escono con le colonne di audit; una trentina di pgTAP; COMMENT al presente; firma di `fn_approva` da ri-ancorare | §5.7.5 | 8c |
+> | 9d-1 | Tid | ✅ il via del 9d e la frase del §5f (2026-12-01) | §5.7.5 | 9d-0 |
+> | 9d | team DB | ✅ `p_user` dalle **quattro** firme e dai corpi, pgTAP, pagine `manual/` e §5f: scritto e provato sullo scratch (`20261129-30`, 2026-12-01) | §5.7.5 | 9d-1 |
+> | 9e | Tid | ✅ apply del 9d su dbdev, pgTAP col runner verdi, doc rigenerata (2026-12-01) | §5.7.5 | 9d |
+> | 9f | team DB | ✅ commit del 9d, `75831332e` (2026-12-01, su richiesta di Tid, prima della verifica) | §5.7.5 | 9e |
+> | 9g | team DB | `/verifica-db` sul commit, in una sessione nuova; push e PR (Tid) | §5.7.5 | 9f |
+> | 10 | Tid | ✅ R-5, R-6 (D-S-11 b revocata), R-7; la chiusura in due brief nuovi (2026-12-01) | §5.8 | — |
+> | 11 | team DB | alla chiusura, dopo la PR del 9d: i due brief nuovi (giro 3; giri 4-5) e l'archiviazione di questo | §5.8 | 9g, 10 |
 >
-> Decisioni aperte di Tid: il via del giro 3; R-7, il `tx_id` delle versioni, resta facoltativo. Da committare:
-> niente (il passo 8c è nel commit del 2026-11-30 su `dev/backend-tid`); da pushare.
+> Decisioni aperte di Tid: nessuna. ✅ R-5, R-6 (con la revoca di D-S-11 b) e R-7 decise il 2026-12-01 (§5.8). ✅ La chiusura di questo brief in due brief nuovi, dopo la PR del 9d (Tid, 2026-12-01); R-7, il `tx_id` delle versioni, resta facoltativa. Da committare:
+> niente (il 9d è nel commit del 2026-12-01); da verificare e pushare.
 >
 > **Brief vicini verificati** (2026-11-27, ricerca su `storico`, `trgfn_storico_generic`, `fn_ensure_storico_table`,
 > `storico_set_storicizza` in `work-in-progress/`):
@@ -614,6 +622,11 @@ passarlo (§5.2.1).
 
 ### 5.4 Giro 4 — le colonne di processo (D-S-11)
 
+⚠️ Superato il 2026-12-01: D-S-11 b è revocata (§5.8, R-6), e il registro qui sotto non si costruisce. Il giro diventa
+«niente versione se la riga non cambia, a parte le colonne tecniche `data_update`, `user_update` e `tx_id`», con la
+costante estratta in un BB (oggi è già in `trgfn_righe_guard_esclusione_immutabile` e `fn_doc_lock_regola`), e il
+`tx_id` scritto sulle versioni (R-7). Va nel brief nuovo dello storico continuo.
+
 * Un registro (tabella, colonna) delle colonne che scrive un processo, sulla forma dei registri di
   `automazione-db`; il trigger non scrive la versione quando un UPDATE cambia solo quelle. Prime righe:
   `vendite.commesse_attivita` (lo stato di fatturazione), `anagrafiche.soggetti_titoli_iva` (il contatore del
@@ -621,8 +634,11 @@ passarlo (§5.2.1).
 
 ### 5.5 Giro 5 — le tabelle C che oggi non hanno storico (D-S-12, D-S-13)
 
-* Le 55 tabelle del pannello prendono `storicizza` DEFAULT `true` e la riga di `dbops.storico_scope_policy`
-  (`NESSUNO` per i cataloghi globali); le 8 senza `user_update` prendono prima le colonne di audit.
+* ⚠️ Superato il 2026-12-01 (rilettura del piano): la colonna `storicizza` non esiste più (R-2 **b**, blocco 2b).
+  ~~Le 55 tabelle del pannello prendono `storicizza` DEFAULT `true`~~. Le 55 tabelle del pannello **entrano nel registro**
+  `config.storico_set_storicizza` con la classe C e prendono la riga di `dbops.storico_scope_policy` (`NESSUNO` per i
+  cataloghi globali). Le 8 senza `user_update` prendono prima le colonne di audit. L'elenco va riletto sulla struttura
+  al via del giro: è del 2026-11-27.
 * ⚠️ Superato il 2026-11-30: ~~Le madri C che oggi hanno DEFAULT `false` (`config.forme_giuridiche`, `stati_pdp`,
   `magazzino.assets`, `causali`, `pratiche.sospensioni`) passano a DEFAULT `true`, con le righe esistenti accese a
   trigger sospeso, come `20261123-38`.~~ Sono entrate nel registro con la classe C nel blocco 2a (§5.2.1): il flag non
@@ -859,6 +875,136 @@ transazione annullata, con un id non valido, arrivano tutti al guard di dominio 
 not exist»); 535 test dei moduli toccati più ordini verdi; ruff verde (`~/.venvs/zeroerp-tools`); mypy non è
 installato nella shell, lo fa il pre-commit.
 
+#### 5.7.5 Il passo 9d — analisi critica e piano — 2026-12-01
+
+Letta sul catalogo di dbdev, in sola lettura, a branch allineato con `Tito-dev`, dove ci sono il 9c-1 (PR #311) e
+l'8c (`abe931bbf`, PR #313). **Il prerequisito c'è**: nessun chiamante del BE passa più `p_user`, e sul vivo le
+quattro funzioni hanno una firma sola ciascuna, con `p_user … DEFAULT NULL` in coda.
+
+**Che cosa il §5.7.3 e il §5.7.4 non dicevano: il 9d non è solo una firma.** Il parametro è letto nei corpi.
+* `fn_crea_revisione_preventivo` e `fn_crea_revisione_offerta` lo usano in **18** `COALESCE(p_user, CURRENT_USER)`
+  (⚠️ corretto il 2026-12-01 scrivendo il 9d: il primo conteggio, 14, contava le righe e non le espressioni), in
+  **9** `INSERT`, per `user_insert` e `user_update`. Le tabelle scritte sono `preventivi`, `preventivi_righe`,
+  `preventivi_righe_componenti` e `preventivi_indirizzi`, `offerte_commerciali` con le sue `_eccezioni`,
+  `_eccezioni_componenti`, `_utilities` e `_indirizzi`.
+* `fn_approva_commessa_attivita` lo usa nel `SET user_update = COALESCE(p_user, CURRENT_USER)`.
+* `fn_rendi_commessa_emittibile` lo passa soltanto, per posizione.
+
+Tolto il parametro, quelle espressioni non compilano più. Per D-S-15 le assegnazioni esplicite «si tolgono quando un
+cantiere riscrive quelle funzioni», e il 9d le riscrive, quindi **escono**: le colonne `user_insert`/`user_update`
+lasciano le liste di `INSERT` e il `SET`. Sostituirle con `CURRENT_USER` scriverebbe di nuovo testo morto.
+
+Verificato sulla struttura (2026-12-01): tutte e 10 le tabelle hanno `trgfn_audit_data_user_generic`, e le due
+colonne sono `NOT NULL` con default. Chi scrive la riga lo decide il trigger, come già oggi. Non cambia nessun valore
+scritto, e il debito del registro dei residui si riduce di queste quattro funzioni.
+
+**Gli altri punti del censimento** (§5f di linee-guida-sql: chi chiama, chi verifica, cioè corpi, `pg_depend`,
+pgTAP, CSV e job).
+* **Chiamanti DB**: il solo `fn_rendi_commessa_emittibile` → `fn_approva_commessa_attivita`. Le altre sei funzioni
+  che nominano le quattro (`fn_available_actions_offerta`/`_preventivo`, `fn_commessa_proietta_stato_emittibile`,
+  `trgfn_offerte_commerciali_guard_transizione`, `dbops.fn_pgtap_porta_a_stato`) le citano solo nei commenti.
+  `pg_depend` è vuoto, e nessun job pgAgent le nomina. I CSV (`codici_errore`, `messaggi_errore`) citano il nome,
+  non la firma.
+* **pgTAP: 31 file nominano le quattro, e circa 25 le chiamano col secondo o terzo argomento** (`'pgtap'`, `NULL`),
+  anche su più righe. Due asseriscono la firma testuale `fn_crea_revisione_preventivo(bigint,text)`
+  (`test-preventivo-stati-dal-vocabolario-v1`, `test-sorgente-commenti-al-presente-v1`). Col `DROP` della firma
+  vecchia muoiono tutti in «function does not exist» e perdono le asserzioni successive: è la parte più lunga del
+  passo. Il censimento si rifà sul nome, chiamata per chiamata, non sul grep di una riga.
+* **Firme**: ⚠️ corretto il 2026-12-01. ~~`fn_approva_commessa_attivita` è a tipi nudi dal `20260607-04`~~: nello
+  YAML la firma è già ancorata (`p_commessa_id vendite.commesse.id%TYPE`), e a tipi nudi era solo quella del suo
+  COMMENT. L'avevo letta dal catalogo, che scioglie i `%TYPE`. Il 9d ripete le firme ancorate. `p_righe_ids` resta
+  `bigint[]`, con la ragione in un commento: `%TYPE[]` non esiste.
+* **COMMENT**: il `DROP` li porta via, e i quattro nuovi passano dal cancello `guardrail_comment_al_presente`, quindi
+  si scrivono **al presente**. Quello di `fn_crea_revisione_offerta` (2.695 caratteri di storia, «Parametri:
+  p_offerta_id, p_user») e quello di `fn_rendi_commessa_emittibile` («Madre (2026-10-12, brief-…») oggi non
+  passerebbero. Il rollback li rimette identici dal vivo, come il `-15` (`comment-al-presente: ammesso`).
+* **Privilegi**: `EXECUTE` a `zeroerp_app` e a `PUBLIC` (il default). Il `DROP` li porta via, e il changeSet ripete il
+  `GRANT` all'app, come il rollback del `-15`.
+
+**Una regola che il 9d contraddice, ed è voluto.** Il §5f di linee-guida-sql dice che un parametro esistente «non si
+toglie», perché i chiamanti chiamano per posizione. D-S-15 **a** (Tid, 2026-11-30) l'ha deciso lo stesso, e il rischio
+che la regola previene qui è chiuso: il parametro è in coda, ha avuto il default (9c-1) e i chiamanti hanno smesso
+(8c). Proposta: il §5f dice in una frase come si toglie un parametro in coda, in **tre passi** (default, chiamanti,
+`DROP`), con questo brief come caso. Così chi legge la regola non trova il 9d in contraddizione.
+
+**Guide** (`guide_coinvolte.py --oggetti` sulle quattro, 2026-12-01):
+* `gestione-commesse`: **coerente**. L'esempio dell'orchestratore non passa più `p_user`, l'ha corretto l'8c.
+* `gestione-offerte-commerciali` e `gestione-preventivi`: **coerenti**, non parlano di `p_user`.
+* `fn_approva_commessa_attivita`: nessuna guida, è un dettaglio del dominio commesse.
+* Pagine `manual/` **indietro**, da riscrivere nel passo: `fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`,
+  `fn_approva_commessa_attivita`. Quest'ultima dice ancora «default `CURRENT_USER`».
+
+**Il piano del 9d.** Un changeSet, perché `fn_rendi` e `fn_approva` cambiano insieme: con la firma nuova di
+`fn_approva` la chiamata a tre argomenti di `fn_rendi` si rompe.
+1. `20_code/vendite/<NN>-update-fn-p-user-fuori-dalle-firme`. Il numero si prende con `prossimo_changeset.py`
+   subito prima di salvare. Il changeSet contiene:
+   * `DROP FUNCTION` delle quattro firme vecchie, ancorate come sul vivo;
+   * `CREATE` delle quattro coi corpi del catalogo (la doc auto-generata è rigenerata dopo il `-15`), senza `p_user`
+     e senza le colonne di audit nelle `INSERT` e nel `SET`, con una riga di rev;
+   * COMMENT al presente e `GRANT` all'app.
+
+   Il rollback fa `DROP` delle nuove e `CREATE` delle vecchie coi corpi di oggi, poi COMMENT dal vivo e `GRANT`.
+2. pgTAP: le chiamate e le due firme testuali riscritte. Un caso nuovo, che prova sul controesempio il contratto
+   rimasto: una revisione creata con `app.jwt_user` impostata porta l'operatore in `user_insert`, su testata e righe.
+   Prima lo «decideva» `p_user`, adesso lo decide il trigger. Un caso per ciascuna revisione, in
+   `test-fn-crea-revisione-preventivo` e `test_fn_crea_revisione_offerta`.
+3. Prova con `prova_changeset.py --pgtap` sui pgTAP che nominano le quattro: una firma per nome, argomenti come
+   attesi, rossi solo se già rossi prima.
+4. Pagine `manual/` (le tre sopra), la frase del §5f se Tid la vuole, brief.
+5. Apply, pgTAP col runner e doc rigenerata (Tid), poi `/verifica-db` in una sessione nuova e il commit.
+
+Nessuna richiesta al BE/FE: l'8c ha già tolto tutte le chiamate col parametro. Nessun codice d'errore cambia.
+
+**Il 9d scritto e provato — 2026-12-01** (via di Tid, con la frase del §5f). ✅ **Applicato da Tid lo stesso giorno**:
+migrate su dbdev alle 09:51, pgTAP col runner verdi, doc rigenerata. Sul catalogo resta una sola firma per funzione,
+senza `p_user`: `fn_crea_revisione_preventivo(bigint)`, `fn_crea_revisione_offerta(bigint)`,
+`fn_approva_commessa_attivita(bigint, bigint[])`, `fn_rendi_commessa_emittibile(bigint, bigint[])`.
+* **ChangeSet** `20_code/vendite/20261129-30-update-fn-p-user-fuori-dalle-firme`. Fa nell'ordine:
+  * i `DROP` delle quattro firme vecchie;
+  * i `CREATE` dai corpi del vivo, verificati uguali a `-15`, `20261026-32` e `20260607-04`;
+  * le 9 `INSERT` e il `SET` senza colonne di audit, e `fn_rendi` che chiama `fn_approva` a due argomenti;
+  * una riga di rev in ogni corpo;
+  * COMMENT al presente (quello del preventivo lo era già, e si ripete identico) e `GRANT` all'app.
+
+  Il rollback rimette firme, corpi, COMMENT dal vivo e `GRANT`. La trasformazione dei corpi l'ha fatta uno script, e
+  il diff contro il vivo è letto riga per riga: solo le righe di audit, le virgole che le precedevano, le firme, i
+  commenti dei parametri e la rev.
+* **pgTAP.** Uno script che segue le parentesi ha trovato e riscritto **39 chiamate in 26 file**, anche quelle su più
+  righe e quelle dentro `format()`. Due erano `format(… %L)`, sistemate a mano perché resterebbe un argomento in più.
+  Le firme testuali `(bigint,text)` diventano `(bigint)` in due file. Casi nuovi:
+  * `test-fn-crea-revisione-preventivo` 11 e `test_fn_crea_revisione_offerta` 8: con `app.jwt_user` impostata, le
+    righe della revisione portano quel nome in `user_insert` e `user_update` (testata, righe e indirizzi; testata,
+    eccezioni e utility). Sono verdi anche senza l'estratto, ed è giusto così: decideva già il trigger. Tengono
+    fermo il contratto, non rilevano il cambio.
+  * `test-fn-crea-revisione-preventivo-riga-completa-v1`: il presidio dell'elenco delle colonne copiate è
+    scattato, come doveva. `user_insert` e `user_update` entrano in `_escluse` con la ragione. Senza l'estratto 7/1,
+    con l'estratto 8/0.
+* **Prova** sullo scratch con `prova_changeset.py`:
+  * estratto eseguito per intero, catalogo identico dopo il `ROLLBACK`;
+  * i **28 pgTAP** che nominano le quattro sono verdi con l'estratto. Senza l'estratto erano verdi tutti tranne tre,
+    perché le firme vecchie col default accettano le chiamate nuove: `riga-completa` (l'esclusione dichiarata),
+    `test-preventivo-stati-dal-vocabolario-v1` (si interrompeva) e `test-sorgente-commenti-al-presente-v1` (2
+    rossi), per le firme testuali;
+  * i presidi trasversali (`comment-al-presente`, `corpo-funzione-senza-commenti`, `riferimenti-morti`,
+    `bersagli-non-dichiarati`, `presidi-codici-corpo-leggibile`, i due dei codici d'errore, `definer-senza-public`,
+    `punti-canale-campo`) sono verdi prima e dopo. `test-sec-functions-owner-riservato-v1` ha 5 rossi identici prima
+    e dopo: gira come app con una connessione vera, e la prova è da owner. Riguarda le DEFINER riservate, non
+    queste quattro;
+  * guardrail verdi: `forme_changeset`, `comment_al_presente`, `run_on_change`, `sql_letterali`,
+    `pgtap_testo_catalogo`, `pgtap_preambolo`.
+* **Doc.** Le pagine `manual/` delle due revisioni e di `fn_approva_commessa_attivita` sono riscritte: firma, niente
+  riga `p_user`, chi scrive la riga, esempi. In `fn_approva` anche il «tipico chiamante», che nominava un handler
+  del vecchio push. Il §5f di linee-guida-sql ha la regola dei tre passi. Guide (`guide_coinvolte.py` sui file
+  cambiati): nessuna guida né nota di dominio nomina `p_user`. `gestione-commesse`, `gestione-preventivi`,
+  `gestione-offerte-commerciali`, `audit-e-tracciabilita` e `contratto-guc-app` sono **coerenti**: descrivono il
+  trigger di audit che scrive l'operatore.
+* ✅ Corretta su richiesta di Tid (2026-12-01) la pagina `manual/` di `vendite.fn_cambia_stato_preventivo`. Era ferma
+  ad aprile, e la funzione ha perso `p_user` già il 2026-10-25 (`20261025-42`, firma `(p_preventivo_id, p_stato)`).
+  Firma, parametri ed esempi descrivevano ancora tre argomenti. La pagina è riscritta dal corpo vivo e dal COMMENT:
+  * il verbo controlla perimetro e permesso e scrive lo stato dalla porta;
+  * matrice, emissione, prezzi e annullabilità li giudicano i guard della tabella;
+  * i codici d'errore sono quelli del verbo.
+
 ### 5.8 Revisione critica del piano — 2026-11-27
 
 Riletto il piano sul corpo di `script.trgfn_storico_generic`, `dbops.fn_run_automations_storico`,
@@ -945,6 +1091,92 @@ buchi del **piano dei giri**, e R-1 … R-4 vanno decisi prima del via del giro 
 * La colonna dell'emittente nello storico (domanda di Tid, 2026-11-29): c'è già, `scope_emittente_fiscale_id`,
   congelata alla scrittura (con `origine_schema`), con RLS e indice; NULL sulle madri `NESSUNO`. Nessun lavoro.
 
+**Stato dei punti non decisi, riletto il 2026-12-01:**
+
+* **R-5 è aperta, e va decisa prima del via del giro 3.** Il §5.3 dice ancora soltanto «la prima versione si scrive
+  alla prima modifica dopo l'emissione». Mancano il ritorno in bozza, il `DELETE` di un emesso e il ripiego delle
+  righe quando la testata non c'è più.
+* **R-6 è aperta, e va decisa nel giro 4**: le colonne di processo restano nello snapshot o ne escono, e un UPDATE
+  che non cambia niente lascia o no una versione.
+* **R-7 resta facoltativa**: la nota `_tabelle-storico` dichiara già che il trigger non scrive `tx_id` (giro 1).
+* **R-9 è fatta nel giro 1**: il vincolo del lucchetto sta nella guida `storicizzazione-tabelle` (§ sulla
+  sospensione del trigger).
+
+**R-5 e R-6 — analisi e proposte, 2026-12-01** (catalogo di dbdev, sola lettura). Sono proposte: decide Tid.
+
+*Come scrive oggi il trigger* (`script.trgfn_storico_generic`, corpo vivo). All'`INSERT` non scrive niente. Al primo
+`UPDATE` salva `OLD` come versione «da sempre» (`valid_from` 1950-01-01, operazione 1) e apre `NEW` (operazione 2,
+`valid_to` NULL). Agli `UPDATE` successivi chiude la versione aperta e apre la nuova. Al `DELETE` chiude e apre
+`OLD` con operazione 3. Scrive una versione a **ogni** `UPDATE`, anche quando non cambia niente.
+
+*Che cosa c'è già per la classe E* (struttura, 2026-12-01):
+* il registro «tabella → colonna di stato → vocabolario» che il §5.3 voleva costruire **esiste**: è
+  `script.fn_doc_stato_modello` (il BB del modello del documento). Copre le testate di `vendite`: preventivi,
+  offerte, contratti, ordini, DDT, resi, commesse, fatture, lotti, versioni di listino;
+* tutti i suoi vocabolari hanno già la colonna **`iniziale`**, la bozza. «Il documento è emesso» si può dire
+  «lo stato non è quello iniziale», senza un attributo nuovo;
+* delle 25 tabelle in classe E, restano **fuori** dal BB:
+  * `acquisti.ordini` e `acquisti.ddt`, che hanno i vocabolari di `vendite`, con `iniziale`;
+  * `magazzino.inventari`, `rettifiche` e `trasferimenti`, e `documenti.template_documenti_versioni`, che hanno lo
+    stato in un `varchar`, senza vocabolario;
+  * `shop.ricevute`, che non ha uno stato: nasce emessa, quindi la sua classe è da rileggere (C?);
+* la fattura: `DRAFT` è `iniziale`, poi `EMESSA`. Il fiscale si congela da `INVIATA` (`congela_fiscale`). Da
+  decidere se lo storico parte dall'emissione o dal congelamento: dipende da che cosa la pipeline riscrive su una
+  fattura `EMESSA` di un lotto non definitivo.
+
+*Proposta R-5* (giro 3). Il trigger guarda **`OLD` e `NEW`**: si scrive se **almeno uno dei due è emesso**.
+* **Bozza → emesso**: si apre la prima versione con `NEW`, `valid_from` = il momento dell'emissione. La bozza non si
+  salva. Meglio di «alla prima modifica dopo», che salverebbe la versione emessa con `valid_from` 1950.
+* **Emesso → bozza**, dove il modello lo ammette: si chiude la versione aperta e non se ne apre una nuova. La storia
+  ha un buco, che è il tempo passato in bozza; la riemissione apre una versione nuova.
+* **Bozza → bozza**: niente.
+* **`DELETE` di un emesso**: si scrive come in classe C (operazione 3). Oggi lo ferma il guard «si cancella solo in
+  bozza», ma la regola non si appoggia al guard.
+* **Le righe** seguono la testata, risalendo al padre. Nel `DELETE` in cascata la testata non c'è più. Il ripiego
+  proposto è **si scrive**: una versione in più costa meno di una prova persa. Da pesare il rumore che fa la
+  cancellazione di una bozza con le sue righe; l'alternativa è un'informazione che la riga porta da sé.
+
+*Proposta R-6* (giro 4). **Un solo meccanismo: «le colonne che non fanno versione».** Il trigger confronta `OLD` e
+`NEW` senza quelle colonne, e se sono uguali non scrive. Le colonne sono di due tipi:
+* quelle di **audit**, che dice la struttura: `data_update`, `user_update`, `tx_id`. Così un `UPDATE` che non cambia
+  niente non lascia più una versione;
+* quelle **di processo**, scritte nel registro di D-S-11.
+
+Lo **snapshot resta la riga intera**. Le colonne di processo valgono al momento in cui la versione è scritta, non per
+tutto l'intervallo, e lo dichiara la nota `_tabelle-storico`. Toglierle dallo snapshot perde l'informazione e
+cambia la forma che leggono `fn_get_snapshot_as_of` e i lettori.
+
+*Proposta sulla forma del lavoro.* Questo brief ha raggiunto il suo scopo: lo storico non è più scrivibile dall'app
+(giro 1), la classe la decide il registro (giro 2), `p_user` è uscito (9d). Si chiude dopo `/verifica-db` e la PR
+del 9d. I giri che restano vanno in brief nuovi, «aperti, non iniziati», come vuole la regola del debito residuo:
+* **lo storico dei documenti dall'emissione** (giro 3, R-5). È un tema che tocca tutte le famiglie di documenti,
+  quindi vuole l'ok di Tid (`AGENTS.md`). Poggia su un pezzo comune che c'è già, `fn_doc_stato_modello`, che però va
+  esteso ad acquisti, magazzino e template. Ha una richiesta al BE: chi legge lo storico di una bozza;
+* **lo storico continuo: che cosa fa una versione, e chi entra** (giri 4 e 5, R-6): le colonne che non fanno
+  versione, e le 55 tabelle del pannello.
+
+R-7 (il `tx_id` delle versioni) va nel secondo brief come punto facoltativo, oppure si scarta.
+
+✅ **Deciso da Tid il 2026-12-01**: questo brief si chiude dopo `/verifica-db` e la PR del 9d, e i giri che restano
+vanno nei due brief nuovi sopra. R-5, R-6 e R-7 restano aperte: Tid ha chiesto una spiegazione semplice.
+
+✅ **Decise da Tid il 2026-12-01**, dopo la spiegazione semplice:
+* **R-5 come proposta**: si scrive se `OLD` o `NEW` è emesso. Le righe che non trovano più la testata (cancellazione
+  in cascata) **si scrivono**: nel dubbio si conserva la prova.
+* **R-7: il `tx_id` si scrive** sulle versioni.
+* **R-6, la prima parte**: niente versione se la riga non è cambiata. ⚠️ Tid scarta la lista **configurata** dei
+  campi che non contano («la configurazione diventerebbe troppo complicata»), e osserva che `user_update` e
+  `data_update` cambiano sempre e non devono contare. Il fatto di struttura che risponde (2026-12-01): le colonne
+  tecniche sono le stesse su ogni tabella, e il codice le conosce già. `script.trgfn_righe_guard_esclusione_immutabile`
+  e `script.fn_doc_lock_regola` hanno entrambe la costante `data_update`, `user_update`, `tx_id`. Per il trigger dello
+  storico basta questa costante, non un registro: sarebbe la **terza copia**, e per la regola del 2 si estrae in un
+  BB letto da tutte e tre.
+* ✅ **Confermato da Tid il 2026-12-01: D-S-11 b è revocata**, e niente registro delle colonne di processo. Il
+  contatore del plafond (`soggetti_titoli_iva`) e lo stato di fatturazione di `commesse_attivita` lasciano una
+  versione a ogni scrittura del processo, come oggi: è la strada **a** di D-S-11. R-6 si riduce a «niente versione se
+  la riga non cambia, a parte le colonne tecniche». Senza colonne di processo cade anche la domanda sullo snapshot:
+  la versione è la riga intera, e vale per tutto il suo intervallo.
+
 ## 6. Il censimento delle tabelle storicizzate — 2026-11-27
 
 Letto sul catalogo di dbdev, in sola lettura: le madri che portano il trigger `trgfn_storico_generic`, il default di
@@ -1019,7 +1251,8 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
   del documento (un attributo dello stato nel vocabolario, non un elenco di codici nel trigger). Il preventivo ha già
   le sue revisioni (`fn_crea_revisione_preventivo`): il censimento non le tocca. Le righe ⚠️ di D-S-10 nella
   tabella sopra passano in E.
-* **D-S-11 — Le colonne scritte da un processo su una riga decisa.** ✅ Deciso da Tid il 2026-11-27: strada **b**. `commesse_attivita` (lo stato di
+* ⚠️ **Revocata da Tid il 2026-12-01 (§5.8, R-6): si torna alla strada a, nessun registro delle colonne di processo.**
+  **D-S-11 — Le colonne scritte da un processo su una riga decisa.** ~~✅ Deciso da Tid il 2026-11-27: strada **b**.~~ `commesse_attivita` (lo stato di
   fatturazione, scritto da emissione e liberazione del lotto), `soggetti_titoli_iva` (l'accumulatore del plafond):
   oggi ogni scrittura del processo lascia una versione della riga. (a) va bene così; (b) un registro delle colonne di
   processo, e il trigger non scrive la versione quando cambiano solo quelle. Proposta: **b**, sulla forma dei
@@ -1072,17 +1305,25 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 - [x] Giro 2, blocco 2a — apply, `db-ci-apply`, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-30)
 - [x] Giro 2, blocco 2a — commit (2026-11-30)
 - [x] Giro 2, blocco 2a — push (Tid, 2026-11-30)
-- [ ] Giro 2, blocco 2a — PR (Tid)
+- [x] Giro 2, blocco 2a — PR #311 (Tid, 2026-11-30)
 - [x] La richiesta di D-S-15 a al team BE/FE scritta, con l'elenco chiuso (§5.7.3, 2026-11-30)
 - [x] 9c-1: `DEFAULT NULL` su `p_user` nelle due funzioni di revisione, scritto e provato (`20261129-15`, 2026-11-30)
 - [x] 9c-1: apply, pgTAP col runner verdi, doc rigenerata (Tid), commit (2026-11-30)
-- [ ] Il BE/FE smette di passare `p_user` (§5.7.3)
+- [x] Il BE/FE smette di passare `p_user`, a quattro funzioni (§5.7.4, `abe931bbf`, PR #313, 2026-11-30)
 - [x] Il via del blocco 2b, range `20261129-01 …` (Tid, 2026-11-30)
 - [x] Giro 2, blocco 2b — scritto e provato sullo scratch (§5.2.2, 2026-11-30)
 - [x] Giro 2, blocco 2b — apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-11-30)
 - [x] Giro 2, blocco 2b — commit (2026-11-30)
-- [ ] Blocchi 2a e 2b — push e PR (Tid)
-- [ ] `p_user` dalle tre firme, dopo il BE (§5.7.3)
+- [x] Blocchi 2a e 2b e passo 9c-1 — push e PR #311 (Tid, 2026-11-30)
+- [x] 9d — analisi critica e piano (§5.7.5, 2026-12-01)
+- [x] 9d — il via, e la frase del §5f (Tid, 2026-12-01)
+- [x] 9d — `p_user` dalle **quattro** firme e dai corpi, pgTAP, pagine `manual/`: scritto e provato sullo scratch (`20261129-30`, §5.7.5, 2026-12-01)
+- [x] 9d — apply su dbdev, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-01)
+- [x] 9d — commit `75831332e` (2026-12-01, su richiesta di Tid, prima di `/verifica-db`)
+- [ ] 9d — `/verifica-db` sul commit, in una sessione nuova; push e PR (Tid)
+- [x] R-5, R-6 (D-S-11 b revocata) e R-7 (Tid, 2026-12-01, §5.8)
+- [x] La chiusura: questo brief si chiude dopo la PR del 9d, i giri che restano in due brief nuovi (Tid, 2026-12-01)
+- [ ] Alla chiusura: i due brief nuovi, «aperti, non iniziati», con le decisioni prese; questo brief in `work-done/`
 - [ ] Giro 3 — la classe E (§5.3)
 - [ ] Giro 4 — le colonne di processo (§5.4)
 - [ ] Giro 5 — le tabelle C senza storico (§5.5)
@@ -1117,3 +1358,12 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-11-30 | DB | La richiesta di `p_user` al BE/FE scritta nel §5.7.3, con l'elenco chiuso dei punti del BE (censiti su `origin/dev/backend-tid`): tre wrapper, due service, tre viste, due test, uno smoke. Corretto il «caso noto» del §5.2.1: non era `pratiche/api/views.py`, i chiamanti sono tutti in `vendite`. Le due funzioni di revisione hanno `p_user` senza default: prima del BE serve un passo DB (9c-1, `DEFAULT NULL`) |
 | 2026-11-30 | DB + Tid | Via del passo 9c-1 (Tid). Scritto e provato `20261129-15`: `p_user DEFAULT NULL` nelle due funzioni di revisione, rollback con DROP e CREATE; pagine `manual/` allineate. Aspetta l'apply |
 | 2026-11-30 | Tid | Passo 9c-1 applicato: migrate su dbdev, pgTAP col runner verdi, doc rigenerata. Committato con la richiesta del §5.7.3; restano push e PR, poi il BE/FE |
+| 2026-12-01 | DB | Branch allineato (8c in `Tito-dev`, PR #313). Analisi critica e piano del 9d (§5.7.5): `p_user` è letto nei corpi (14 `COALESCE` nelle due revisioni, uno in `fn_approva`) e quelle assegnazioni escono con le colonne di audit, perché lo decide il trigger su tutte e 10 le tabelle; circa 25 pgTAP lo passano; COMMENT al presente; `fn_approva` a tipi nudi. Il §5f di linee-guida-sql («un parametro non si toglie»): proposta di una frase sui tre passi. Rilettura del piano: §5.5 superato in parte (la colonna non c'è più), R-5 e R-6 aperte, R-9 fatta nel giro 1. Piano a spunta allineato alle PR #311 e #313 |
+| 2026-12-01 | DB + Tid | Via del 9d e della frase del §5f (Tid). Scritto e provato `20261129-30` (§5.7.5): quattro firme senza `p_user`, le colonne di audit fuori da 9 `INSERT` e un `SET`, COMMENT al presente; 39 chiamate in 26 pgTAP, due firme testuali, `_escluse` del presidio delle colonne copiate, due casi nuovi sull'operatore della sessione; 28 pgTAP e i presidi trasversali verdi sullo scratch; tre pagine `manual/` e il §5f. Corretti due fatti dell'analisi: 18 `COALESCE` (non 14), e la firma di `fn_approva` era già ancorata. Aspetta l'apply |
+| 2026-12-01 | DB + Tid | Riscritta la pagina `manual/` di `fn_cambia_stato_preventivo` (firma a due argomenti dal `20261025-42`; regole e codici d'errore dal corpo vivo). Entra nel commit del 9d |
+| 2026-12-01 | Tid | 9d applicato: migrate su dbdev, pgTAP col runner verdi, doc rigenerata; sul catalogo le quattro firme senza `p_user`. D-S-15 **a** chiusa. Restano `/verifica-db`, il commit, push e PR |
+| 2026-12-01 | DB | 9d committato su richiesta di Tid (`75831332e`, 42 file: changeSet, 28 pgTAP, quattro pagine `manual/`, doc rigenerata, §5f, brief, PROJECT_CONTEXT); pre-commit e guardrail dei changeSet verdi a mano. Restano `/verifica-db`, push e PR |
+| 2026-12-01 | DB | Analisi di R-5 e R-6 (§5.8): il registro della classe E c'è già (`script.fn_doc_stato_modello`, con `iniziale` in ogni vocabolario) ma copre solo `vendite`; proposte su emissione, ritorno in bozza, `DELETE` e righe (R-5), e sulle «colonne che non fanno versione» (R-6). Proposta: chiudere il brief dopo la PR del 9d, con i giri 3 e 4-5 in due brief nuovi |
+| 2026-12-01 | Tid | Deciso: questo brief si chiude dopo `/verifica-db` e la PR del 9d; i giri 3 e 4-5 vanno in due brief nuovi. R-5, R-6, R-7 aperte |
+| 2026-12-01 | Tid | R-5 decisa (le righe orfane si scrivono), R-7 decisa (il `tx_id` si scrive). R-6: niente versione se la riga non cambia, senza lista configurata; le colonne tecniche sono una costante del codice (già in due funzioni). Da confermare la revoca di D-S-11 b |
+| 2026-12-01 | Tid | Confermata la revoca di D-S-11 b: nessun registro delle colonne di processo. R-6 = niente versione se la riga non cambia, a parte `data_update`, `user_update`, `tx_id`. Nessuna decisione aperta |
