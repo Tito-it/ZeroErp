@@ -1,9 +1,9 @@
 # Migliorie generali da test valutazione
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-30
+## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
 **Riparte: Tid** col commit della correzione della regressione (riga 1) e coi due rientrati (riga
-2), poi il team DB sui 17 rossi noti. **Tid** ha le decisioni che tengono ferme D18, D7 e
+2), poi il team DB sui 17 rossi noti. **Tid** ha le decisioni che tengono ferme D7 e
 D31. La corsa `46297003492` (29-11, `76a33dccc`, il merge del giro 1 dello storico) dà 16 rossi su
 1.182: **1 regressione** e 15 noti; 2 dei 17 noti sono rientrati (§3 D7). La scorecard di §5 è rivotata il
 29-11.
@@ -13,16 +13,16 @@ D31. La corsa `46297003492` (29-11, `76a33dccc`, il merge del giro 1 dello stori
 | 1 | Tid | La regressione `dbops/test-storico-scope-policy-v1` (`ERRORE_FIXTURE`, `permission denied for function script.trgfn_storico_generic`, nata col giro 1 dello storico): ✍️ corretta il 30-11 (i test 30 e 31, che montavano come app il trigger dello storico, vanno in `dbops/test-storico-scope-madre-costruita-v1`, col runner `owner`), da committare; si chiude alla prima corsa CI verde | `brief-db-storico-scrivibile-dall-app.md` | — |
 | 2 | Tid | `pgtap-baseline-ci-rientrati.sh 46297003492`: toglie i rientrati `anagrafiche/test-identita-digitali-unique-multi-veste` e `vendite/test-offerta-righe-espanse` (17 → 15). Letto in `--dry-run` il 29-11 | §3 D7 | — |
 | 3 | team DB | D7: i rossi noti della CI (14 `ASSERZIONE`, 3 `ERRORE_FIXTURE` al 29-11), uno per uno | §3 D7 | la riga 2 |
-| 4 | ✅ Tid | D18: le decisioni della catena delle istanze, ferme dal 2026-10-05: prese tutte come proposte il 2026-12-01 (D-4 chiusa dal giro T3); il giro aspetta il via | `brief-db-catena-istanze-pdp.md` §6 | — |
 | 5 | Tid | D7: i test legati a dati di macchina; il ramo «ultimo SUPER_ADMIN» | §3 D7 | — |
 | 6 | Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
 
+✅ **Chiusa dalla testata il 01-12**: D18, la catena delle istanze (§3 D18).
 ✅ **Chiuse dalla testata il 29-11**: il rientrato `vendite/test-documento-trattenuto-da-lotto-v1`
 (tolto dal registro in `aa2064bb2`, 29-11) e D17 Q-2 (chiusa il 27-11, §3 D17).
 ✅ **Chiuse dalla testata il 21-11**: la regressione `catalogo/test-comment-al-presente-catalogo-v1`
 e la riga di contesto di `config/test-stati-raggiungibili-v1`.
 
-Decisioni aperte di Tid: righe 4, 5 e 6. Lavoro da committare: questo riallineamento della testata
+Decisioni aperte di Tid: righe 5 e 6. Lavoro da committare: questo riallineamento della testata
 (30-11) e la correzione della riga 1; la rilettura del 29-11 è in `1e7a0a73a`.
 ⚠️ Fuori dal perimetro di questo documento, ma è la stessa catena: il 29-11 `CI-Validate` su
 `Tito-dev` è **verde** dopo il merge BE (`46296892553`, Django compreso) e **rosso al pre-commit**
@@ -136,7 +136,9 @@ solo, e la forma proposta si scrive più semplice di quanto sarebbe stata il 04-
 ⏸️ **Al 2026-11-14: via di Tid il 2026-11-03, brief non ancora aperto.** Nessun file in
 `work-in-progress/` porta il lavoro; la voce è ferma da sei settimane.
 
-### 🔴 D18 — La catena delle istanze su un PDP si rompe quando un anello esce o entra
+### ✅ D18 — La catena delle istanze su un PDP si rompe quando un anello esce o entra
+
+✅ **Chiusa il 2026-12-01.** Il ricalcolo della catena intera, DEFINER, per PDP e per chiave del cliente manuale, con i guard `E_ISTANZA_PDP_CON_CLIENTE` ed `E_ISTANZA_FITTIZIA_PIU_UTILITY`: [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) (DB nella PR #318, BE in `ec32618dc`, §8.1). La storia qui sotto resta com'era.
 
 Trovata il 2026-10-05 verificando il censimento `UPDATE OF` di D17. Su un PDP i
 clienti si succedono, e ogni istanza punta a quella del cliente precedente
@@ -153,7 +155,7 @@ calcolo ha tre difetti, tutti sul modello:
   predecessore di un'altra azienda per chi lavora non esiste.
 
 Proposta nel brief
-[brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md): un ricalcolo
+[brief-db-catena-istanze-pdp.md](../work-done/2026/brief-db-catena-istanze-pdp.md): un ricalcolo
 DEFINER della catena intera del PDP, da un trigger `AFTER` senza `OF`. Cinque
 decisioni aperte per Tid.
 
@@ -656,10 +658,9 @@ policy inerti di `acquisti` (D4 → D8, a registro con la ragione), D18, la regr
 
 ### 🔴 Il perimetro
 
-* [ ] **D18** — la catena delle istanze su un PDP: ricalcolo DEFINER della
+* [x] **D18** — ✅ chiusa il 2026-12-01 (§3 D18). La catena delle istanze su un PDP: ricalcolo DEFINER della
       catena intera da un trigger `AFTER` senza `OF`; brief
-      `work-in-progress/brief-db-catena-istanze-pdp.md`, da analizzare con Tid
-      (fermo dal 05-10; il ramo delle istanze fittizie del 14-10 eredita i difetti).
+      `work-done/2026/brief-db-catena-istanze-pdp.md`.
 * [x] **D17** — ✅ chiusa il 2026-11-27 (§3 D17). Q-2: legare le GUC di bypass al proprietario delle tabelle (proposta in
       `work-done/2026/brief-db-esclusioni-implicite.md` §4). Via di Tid il 2026-11-03; il brief suo non è
       ancora aperto (14-11). Il resto di D17 è chiuso (§7), R-1 del BE compresa.

@@ -202,7 +202,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
 > quelle che non descrivono lo sviluppo di oggi. Metodo dei brief di revisione di `catalogo`, `dbops`, `documenti`,
 > `maintenance` e `ui` ([brief-db-revisione-ui](brief-db-revisione-ui.md)).
 > **Brief vicini verificati:**
-> [brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
+> [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
 > segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
@@ -253,7 +253,7 @@ ogni difetto sta al presente nella sezione «⚠️ Che cosa oggi non copre» de
   solo per la utility.
 * **I rami «senza data» e «annullato» di `trgfn_clienti_set_parent_istanza` sono irraggiungibili anche in INSERT**: la
   `WHEN` del trigger si valuta dopo `trgfn_clienti_set_periodo`, che all'annullato toglie le date. Ricavato dalla
-  semantica dei trigger, non provato con un caso. Smentisce il §2.1 di [brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md)
+  semantica dei trigger, non provato con un caso. Smentisce il §2.1 di [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md)
   («li raggiunge solo un INSERT»), e il suo §5 è vecchio: `trgfn_clienti_sync_stato_pdp` segue l'occupazione, non AT/CH.
   Da riportare in quel brief quando si riprende (non toccato da qui).
 * **Lo stato del PDP non si aggiorna col calendario**: si ricalcola solo quando si scrive un cliente, e nessun job lo
@@ -1544,7 +1544,7 @@ scritto la chiave «ruolo, istanza, uso» con due indici unici parziali. Le fras
 giro 0c (2026-11-22), lette sul corpo. **Nessuno ha mai scelto che due ruoli condividano un predefinito**: come per
 D-T7a-1, la guida fotografa il codice. Il catasto nasce il 2025-12-16 (`1b18c56b64`); «un'istanza, un'unità» è il
 modello dichiarato dalla guida, e nessun vincolo lo scrive. Sul clone e sulla catena c'è il §4 di
-[brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) (aperto, cinque decisioni di Tid): un'istanza che ha già
+[brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (aperto, cinque decisioni di Tid): un'istanza che ha già
 l'unità la tiene anche se il padre cambia, «sullo stesso PDP l'immobile è lo stesso».
 
 ### 22.1 Che cosa dice il catalogo, segnalazione per segnalazione
