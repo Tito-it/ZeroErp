@@ -13,7 +13,7 @@ D31. La corsa `46297003492` (29-11, `76a33dccc`, il merge del giro 1 dello stori
 | 1 | Tid | La regressione `dbops/test-storico-scope-policy-v1` (`ERRORE_FIXTURE`, `permission denied for function script.trgfn_storico_generic`, nata col giro 1 dello storico): ✍️ corretta il 30-11 (i test 30 e 31, che montavano come app il trigger dello storico, vanno in `dbops/test-storico-scope-madre-costruita-v1`, col runner `owner`), da committare; si chiude alla prima corsa CI verde | `brief-db-storico-scrivibile-dall-app.md` | — |
 | 2 | Tid | `pgtap-baseline-ci-rientrati.sh 46297003492`: toglie i rientrati `anagrafiche/test-identita-digitali-unique-multi-veste` e `vendite/test-offerta-righe-espanse` (17 → 15). Letto in `--dry-run` il 29-11 | §3 D7 | — |
 | 3 | team DB | D7: i rossi noti della CI (14 `ASSERZIONE`, 3 `ERRORE_FIXTURE` al 29-11), uno per uno | §3 D7 | la riga 2 |
-| 4 | Tid | D18: le cinque decisioni della catena delle istanze (ferma dal 2026-10-05) | `brief-db-catena-istanze-pdp.md` §6 | — |
+| 4 | ✅ Tid | D18: le decisioni della catena delle istanze, ferme dal 2026-10-05: prese tutte come proposte il 2026-12-01 (D-4 chiusa dal giro T3); il giro aspetta il via | `brief-db-catena-istanze-pdp.md` §6 | — |
 | 5 | Tid | D7: i test legati a dati di macchina; il ramo «ultimo SUPER_ADMIN» | §3 D7 | — |
 | 6 | Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
 
