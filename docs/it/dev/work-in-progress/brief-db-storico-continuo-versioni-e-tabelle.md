@@ -2,12 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: team DB, col commit del giro C e delle due verifiche quando lo chiede Tid** (§9.5), poi push e PR. Il giro C è
-**applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata rigenerata, e **verificato**
-(`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun changeSet). In parallelo il team BE/FE con la richiesta del §6.
-Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`), committato in
-`6d9df6802` e **verificato** (`/verifica-db`, 2026-12-01). Le correzioni della verifica sono ancora da committare, e
-nessuna ha chiesto un changeSet. Restano push e PR. D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
+**Riparte: team DB, con push e PR quando lo chiede Tid**; poi il team BE/FE con la richiesta del §6, all'arrivo
+(`/arrivi-db`). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
+rigenerata, e **verificato** (`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun
+changeSet). Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`) e
+**verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `9c19aa38e` (giro C e le correzioni delle due
+verifiche), locali, non ancora pushati. D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
 i fatti di §3 e il motivo di D-C-0, e le sue due decisioni sono prese (Tid, 2026-12-01): **un giro DB solo, in tre
 blocchi** (A1, A2, B) con un apply (D-C-1 **b**, rivista lo stesso giorno), la differenza fra riga e storico si
 dichiara (D-C-2 **a**). Il team BE/FE riceve una richiesta sola, a DB chiuso. Nasce alla
@@ -19,26 +19,21 @@ e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 | 1 | Tid | ✅ D-C-0: questo prima; il via e il range `20261129-49 … -88` (2026-12-01) | §4 | — |
 | 2 | team DB | ✅ scritto e provato il 2026-12-01 (§8). Il giro, in tre blocchi nell'ordine dei changeSet: **A1** il BB delle colonne tecniche e il ritiro delle copie (§7.1); **A2** il salto nello storico, i trigger dopo lo storico e il loro presidio, i pgTAP rossi (§7.2-7.4); **B** le 55 tabelle del pannello. Prova per blocco, guide, nota, pagine `storico/manual/`; censimento dei lettori lato DB | §5, §7 | 1, range |
 | 3 | Tid | ✅ Apply, pgTAP verdi, doc rigenerata (2026-12-01) | §8.2 | 2 |
-| 4 | team DB | ✅ Commit (`6d9df6802`) e `/verifica-db` (2026-12-01). Da fare: il commit delle correzioni della verifica, push e PR | §8 | 3 |
+| 4 | team DB | ✅ Commit (`6d9df6802`), `/verifica-db`, commit delle correzioni (`9c19aa38e`) (2026-12-01). Da fare: push e PR | §8 | 3 |
 | 5 | team BE/FE | La richiesta unica (§6), all'arrivo del giro (`/arrivi-db`): chi conta su una versione a ogni salvataggio; chi legge «ultima modifica» dalla riga e dallo storico come la stessa cosa; le 8 tabelle con le colonne di audit nuove; l'audit e le 55 tabelle nuove | §6 | 3 |
 | 6 | Tid | ✅ Giro C: il range da `20261130-01`, D-C-5 **a**, il segnale (2026-12-01) | §9 | 4 |
 | 7 | team DB | Giro C, lo storico `AFTER`: ✅ scritto e provato (2026-12-01, §9.5) | §9 | 6 |
 | 8 | Tid | ✅ Apply del giro C, pgTAP verdi, doc rigenerata (2026-12-01) | §9.5 | 7 |
-| 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet). Da fare: commit del giro C, delle correzioni delle due verifiche e del brief; push e PR | §9.5 | 8 |
+| 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet); commit `9c19aa38e` (2026-12-01). Da fare: push e PR | §9.5 | 8 |
 | 9 | team DB | Ciò che il BE/FE rimanda al DB, se rimanda qualcosa; archiviazione | — | 5, 8 |
 
 **Decisioni aperte di Tid:** nessuna. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4,
 D-C-5 **a**, F-2 **a** (Tid, 2026-12-01). F-2 è un giro a sé, nel brief nuovo
 [brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md): non tiene
 aperto questo.
-**Da committare:** il giro A1-A2-B è nel commit `6d9df6802` (locale, non ancora pushato). Dopo il commit: le
-correzioni di `/verifica-db` (i test 8-9 di `storico/test-storico-tabelle-del-pannello-v1`, la nota sulla scala
-`numeric` nella pagina `manual/` di `trgfn_storico_generic`, una frase di `gestione-degli-indirizzi`), tutto il giro
-C applicato (§9.5: 3 changeSet, un pgTAP nuovo, uno ritirato, cinque toccati, guide, note, pagine `manual/`, la doc
-rigenerata), le correzioni della sua verifica (il 14-15 di `storico/test-storico-dopo-la-scrittura-v1`,
-`generazione-cliente`, la pagina `manual/` di `trgfn_doc_guard_delete_solo_bozza`) e questo brief.
-⚠️ Nell'albero lavora anche la sessione `anagrafiche` (tipi di garanzia, che tocca anche i CSV dello storico): si
-committano solo i file di questo brief.
+**Da committare:** niente del lavoro: committato il 2026-12-01 in `6d9df6802` e `9c19aa38e` (191 file: il giro C,
+le correzioni delle due verifiche, il brief nuovo di F-2, PROJECT_CONTEXT), locali, non ancora pushati. Questa riga,
+la testata e la riga del registro sono l'unica modifica dopo il commit.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
@@ -116,7 +111,8 @@ committano solo i file di questo brief.
 - [x] `/verifica-db` (2026-12-01): correzioni nei pgTAP e nella doc, nessun changeSet
 - [x] Apply unico, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-01)
 - [x] Commit del giro, `6d9df6802` (2026-12-01)
-- [ ] Commit delle correzioni della verifica, push e PR
+- [x] Commit delle correzioni della verifica (`9c19aa38e`, 2026-12-01)
+- [ ] Push e PR
 
 **Giro C — lo storico `AFTER`** (§9; F-1 **b**, Tid, 2026-12-01)
 - [x] La decisione: F-1 **b**, con le prove che la reggono (cancellazione, cascata, memoria; §8.1) (2026-12-01)
@@ -130,7 +126,8 @@ committano solo i file di questo brief.
 - [x] Prova sullo scratch col giro di `ci_apply` simulato; regressione di 43 pgTAP, nessun rosso nuovo (2026-12-01)
 - [x] Apply (Tid); pgTAP col runner verdi, doc rigenerata (2026-12-01)
 - [ ] `/verifica-db` in una sessione nuova (dopo l'apply: le correzioni vanno in changeSet nuovi)
-- [ ] Commit, push e PR
+- [x] Commit (`9c19aa38e`, 2026-12-01)
+- [ ] Push e PR
 
 **Dopo i giri**
 - [ ] Il ritorno del BE/FE (`/arrivi-db`): ciò che rimanda al DB, se rimanda qualcosa
@@ -675,3 +672,4 @@ nuovo gira col runner owner.
 | 2026-12-01 | Tid | Giro C applicato, pgTAP verdi, doc auto-generata rigenerata. Restano `/verifica-db` e il commit |
 | 2026-12-01 | DB | `/verifica` sul giro C: il pgTAP nuovo prende il 14-15 (il rimontaggio annullato dal nome del template preso, provato con un mutante); `generazione-cliente` e la pagina `manual/` del guard di cancellazione dicevano lo storico `BEFORE`. Nessun changeSet. Da committare |
 | 2026-12-01 | Tid | F-2 **a**: le colonne generate fuori dal confronto della riga nei guard. Il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate` (aperto, non iniziato); qui non resta niente di F-2 |
+| 2026-12-01 | DB | Commit del giro C e delle correzioni delle due verifiche: `9c19aa38e`, 191 file, da un indice privato. Restano push e PR |
