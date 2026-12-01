@@ -12,7 +12,6 @@ from apps.core.api.views import (
     ApiDiagnosticsErrorEnvelope,
     ApiLookupCodici,
     ApiPermessiAudit,
-    ApiPermessiEffettivi,
 )
 from apps.core.api.search_view import (
     LookupTipiRuoliView,
@@ -74,7 +73,6 @@ from apps.core.api.views_tracciamento import (
     ApiCodeConteggi,
     ApiDominiTask,
     ApiJobRuns,
-    ApiJobSummary,
     ApiTaskImplementations,
     ApiTaskRegistry,
 )
@@ -198,11 +196,6 @@ urlpatterns = [
         name="core-search-stradario-generale",
     ),
     path(
-        "users/<int:user_id>/permessi-effettivi/",
-        ApiPermessiEffettivi.as_view(),
-        name="core-permessi-effettivi",
-    ),
-    path(
         "users/<int:user_id>/permessi-audit/",
         ApiPermessiAudit.as_view(),
         name="core-permessi-audit",
@@ -243,11 +236,6 @@ urlpatterns = [
         "tracciamento/job-runs/",
         ApiJobRuns.as_view(),
         name="core-job-runs",
-    ),
-    path(
-        "tracciamento/job-summary/",
-        ApiJobSummary.as_view(),
-        name="core-job-summary",
     ),
     # Gestione code (brief-be-fe-gestione-code-lavori-stampa): badge conteggi,
     # liste coda lavori/stampa, dettaglio job e azioni annulla/requeue.

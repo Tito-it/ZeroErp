@@ -199,17 +199,3 @@ def fn_list_job_runs(
         search=search, limit=limit, offset=offset,
     )
     return pagina_con_totale(results, total_count)
-
-
-# Scopo: Restituisce il riepilogo per corsia — la coppia (processo_codice,
-#        jobname) — con conteggi esecuzioni e ultimo esito.
-def fn_list_job_summary(
-    *,
-    limit: int = DEFAULT_LIMIT,
-    offset: int = 0,
-) -> dict:
-    repo = MaintenanceRepository()
-    results, total_count = repo.list_job_summary(
-        limit=limit, offset=offset,
-    )
-    return pagina_con_totale(results, total_count)

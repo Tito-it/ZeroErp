@@ -20,7 +20,7 @@ non ripetere lo stesso round-trip due volte nella stessa richiesta HTTP.
 
 Classe in `apps/core/services/permissions_resolver.py`. La usano
 `ZeroERPPermission` (DRF), `JwtAuditMiddleware`,
-gli endpoint `/api/v1/core/me/` e `/users/{id}/permessi-effettivi/`, i service
+l'endpoint `/api/v1/core/me/` e `/users/{id}/permessi-audit/`, i service
 che applicano lo **scope emittente** (documenti, vendite, coda lavori, AI).
 
 **Il modello che risolve** (guida `risorse-umane-e-accessi.md`,
@@ -54,7 +54,6 @@ LIVELLO_MAP = {
 | --- | --- | --- | --- |
 | `is_super_admin(user, cache=None)` | `script.fn_is_super_admin` | `bool` — binding `SUPER_ADMIN` attivo **sulla veste OPERATORE** (una identità portale/shop con lo stesso binding non attiva il bypass); fail-closed su identità inattiva o fuori finestra | `is_super_admin` |
 | `get_ruolo_applicativo(user, cache=None)` | GUC `app.ruolo_applicativo` (propagata da `JwtAuditAuthentication`), fallback su una qualsiasi `identita_digitali` attiva dell'utente (`LIMIT 1` senza ordinamento) ⛔ Risponde per la **sessione**, non per `user`: `user` dev'essere l'utente della richiesta (S-6). | `str \| None` — `OPERATORE`, `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`, `API_CLIENT` (mai `DISABILITATO` dal 2026-10-02: una veste spenta non e' attiva, R-DB-1) | `ruolo_applicativo` |
-| `has_veste_operatore_attiva(user, cache=None)` | `script.fn_has_identita_attiva(user, 'OPERATORE')` | `bool` — veste OPERATORE attiva e nella finestra: il passo 1 della catena area/oggetto. Risponde per `user`, qualunque sia la sessione: è la domanda da fare su un **altro** utente (permessi-effettivi) | `veste_operatore_attiva` |
 | `get_livello_area(user, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_area` | `"TUTTO" \| "LETTURA" \| "BLOCCATO"` (default `BLOCCATO`) | `area:{schema_db}` |
 | `get_livello_oggetto(user, app_label, model_name, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_oggetto` | livello del singolo model, con ripiego sull'area | `oggetto:{app_label}.{model_name}` |
 | `check_azione(user, permission_codename, *, cache=None)` | `script.fn_check_azione_processo` | `bool` | `azione:{codename}` |
@@ -64,7 +63,6 @@ LIVELLO_MAP = {
 | `get_unita_organizzativa_id(user, cache=None)` | `script.fn_get_uo_id_for_user` | `int \| None` — l'UO della risorsa umana dell'identità OPERATORE | `uo_id` |
 | `has_profilo_applicabile_per_area(user, area_schema_db, *, cache=None)` | `script.fn_get_profili_accesso_applicabili` ⋈ `profili_accesso_aree` | `bool` — distingue «BLOCCATO intenzionale» da «nessun profilo configurato» nei messaggi di diniego | `has_profilo:{schema_db}` |
 | `get_area_schema_db(app_label, model_name)` | `config.area_model_overrides` | lo `schema_db` dell'area di un model (default `app_label`) | — |
-| `list_model_overrides_grouped()` | `config.area_model_overrides` | `{schema_db: [{app_label, model_name}]}` per `permessi-effettivi` | — |
 
 ### Scope emittente: SR contro PK, e sono due nomi soltanto
 
@@ -116,7 +114,6 @@ chiamanti — è stato **tolto il 2026-09-12** (analisi-software-per-dati-morti
 | `script.fn_get_uo_id_for_user` | unità organizzativa (`identita_digitali` → `soggetti_ruoli` → `risorse_umane`) |
 | `script.fn_get_profili_accesso_applicabili` | profili applicabili all'identità |
 | `anagrafiche.identita_digitali` | fallback di `get_ruolo_applicativo` senza GUC |
-| `script.fn_has_identita_attiva` | veste OPERATORE del consultato (`has_veste_operatore_attiva`) |
 | `config.area_model_overrides` · `config.aree_funzionali` · `config.profili_accesso_aree` | catalogo aree/model |
 
 ## Note di migrazione

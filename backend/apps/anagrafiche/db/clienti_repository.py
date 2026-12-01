@@ -21,7 +21,6 @@ from apps.core.db._helpers import (
     sql_order_clause,
     fetch_paged_with_total,
     row_to_dict,
-    rows_to_list,
 )
 
 
@@ -271,18 +270,6 @@ class ClientiRepository:
         """  # noqa: S608
         params.extend([limit, offset])
         return fetch_paged_with_total(sql, params, offset=offset)
-
-    # Scopo: Lista utility ammesse per creazione manuale (richiede_pdp = false, attivo).
-    def list_utilities_manuali(self) -> list[dict[str, Any]]:
-        sql = """
-            SELECT id, codice, descrizione
-              FROM config.utilities
-             WHERE richiede_pdp = false
-             ORDER BY descrizione
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql)
-            return rows_to_list(cursor)
 
     # Scopo: Risolve la descrizione di un'utility per id (DEF-1, header
     #        filtri leggibili nell'export). Niente cache: lookup

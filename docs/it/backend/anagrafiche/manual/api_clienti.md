@@ -24,7 +24,6 @@ un'altra entità, legata via `soggetti_ruoli`).
 | `GET` | `/api/v1/anagrafiche/clienti/{id}/` | Dettaglio completo |
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
 | `GET` | `/api/v1/anagrafiche/clienti/export/?formato=csv\|xlsx` | Export lista (DEF-1) |
-| `GET` | `/api/v1/anagrafiche/utilities/manual-lookup/` | Utility ammesse per creazione manuale |
 
 > Gli endpoint di invito/accesso portale e shop
 > (`/{id}/invita-portale/`, `/{id}/invita-shop/`, `/{id}/stato-accessi/`,
@@ -167,11 +166,11 @@ Risposta `200`: `{ "updated": true }`.
 
 ---
 
-## Utility per creazione manuale — `GET /utilities/manual-lookup/`
+## Utility per creazione manuale — rotta ritirata
 
-Elenco delle utility ammesse per la creazione manuale del cliente (`richiede_pdp = false`,
-attive). Risposta: `{ "results": [ { id, codice, descrizione } ] }`. Le utility con PDP
-richiedono il **motore pratiche**, non la creazione manuale.
+⛔ `GET /utilities/manual-lookup/` è ritirata dal 2026-12-01: nessun chiamante, superata dai lookup ricchi
+(`billing-account/lookup/`, `istanze-utility/lookup/`)
+([brief-be-endpoint-senza-porta](../../../dev/work-done/2026/brief-be-endpoint-senza-porta.md) §2).
 
 ## Export — `GET /clienti/export/?formato=csv|xlsx`
 

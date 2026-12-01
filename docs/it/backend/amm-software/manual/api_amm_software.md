@@ -1138,8 +1138,9 @@ ma **dormiente**: non vale finche' l'area non si riapre. Il pannello permessi
 lo mostra con l'etichetta «limitata dall'area»; senza questa lettura
 mostrerebbe «abilitata» su un'azione che il sistema nega.
 
-⛔ **Non e' `GET /api/v1/core/users/{id}/permessi-effettivi/`**, il riepilogo
-per area senza azioni. Il calcolo sta a DB
+⭐ **È l'unica lettura dei permessi effettivi**: il riepilogo per area di
+`core`, `users/{id}/permessi-effettivi/`, è ritirato dal 2026-12-01 (nessun
+chiamante). Il calcolo sta a DB
 (`script.fn_get_permessi_effettivi_azioni` / `..._oggetti`): sono la stessa
 catena che usano i resolver del backend e le mappe di `/me/`, non una copia.
 
@@ -2057,7 +2058,7 @@ service, tenute uguali ai `CHECK` di `dbops.processi` dal guardrail
 | `ultimo_ok` | l'esito dell'ultima corsa **conclusa**: lo stesso di `ultima_conclusa.ok`, dalla stessa riga. È il campo della colonna «Esito» a catalogo (`ui.lista_colonna` 722, booleano): l'export scrive l'esito senza la data, che a video aggiunge la cella leggendo `ultima_conclusa` |
 
 ⭐ **Le corse nella forma unica** (dal 2026-11-22), la stessa di `job_liveness` e
-`job-summary` ([api_tracciamento.md](../../core/manual/api_tracciamento.md)): le
+`list_job_summary` ([api_tracciamento.md](../../core/manual/api_tracciamento.md)): le
 leggono le CTE comuni `cte_corse(..., chiave="processo_codice")`, per chiave, di
 `maintenance_repository`. ⛔ Fino a quel giorno una lettura locale dava
 `ultimo_run` (anche una saltata) accanto a `ultimo_ok` (l'ultima corsa vera):

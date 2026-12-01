@@ -149,24 +149,6 @@ class ClientiDetailView(DomainAPIView):
 
 
 # =================================================================
-# Lookup utility ammesse per creazione manuale
-# =================================================================
-
-class UtilitiesManualLookupView(DomainAPIView):
-    """GET utility con richiede_pdp=false per creazione manuale cliente."""
-    area_funzionale = "anagrafiche"
-
-    @extend_schema(
-        responses={200: inline_serializer(name="UtilitiesManualResp", fields={"data": serializers.DictField()})},
-    )
-    # Scopo: Lista utility ammesse per creazione manuale (richiede_pdp = false).
-    def get(self, request: Request) -> JsonResponse:
-        svc = ClientiService()
-        results = svc.list_utilities_manuali()
-        return success_response({"results": results})
-
-
-# =================================================================
 # Export lista clienti — DEF-1 (CSV / Excel)
 # =================================================================
 

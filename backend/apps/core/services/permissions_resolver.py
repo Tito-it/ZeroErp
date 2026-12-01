@@ -14,7 +14,6 @@ from typing import Any, Callable, TypeVar
 from django.db import connection
 
 from apps.core.db import emittente_scope_helpers
-from apps.core.services.auth_constants import RUOLO_APPLICATIVO_OPERATORE
 
 T = TypeVar("T")
 
@@ -86,8 +85,8 @@ class PermissionResolver:
         2026-09-27): la GUC e' della sessione, e una credenziale puo' avere
         piu' vesti, quindi «il» ruolo applicativo di un altro utente non
         esiste. `user` deve essere l'utente della richiesta. Per chiedere
-        qualcosa di un ALTRO utente si usa la domanda precisa
-        (`has_veste_operatore_attiva`), come fa permessi-effettivi.
+        qualcosa di un ALTRO utente si fa al DB la domanda precisa (per la
+        veste: `script.fn_has_identita_attiva`).
 
         Strategia GUC-first (Q1): se `app.ruolo_applicativo` e'
         popolato (JwtAuditAuthentication lo ha gia' propagato per la
@@ -131,30 +130,6 @@ class PermissionResolver:
             return str(row[0]) if row and row[0] else None
 
         return _cached(cache, "ruolo_applicativo", _query)
-
-    @classmethod
-    def has_veste_operatore_attiva(
-        cls, user: Any, cache: dict[str, Any] | None = None
-    ) -> bool:
-        """Scopo: L'utente ha una veste OPERATORE attiva (e nella finestra)?
-
-        E' il passo 1 della catena di `fn_resolve_livello_area` e
-        `fn_resolve_livello_oggetto`: senza, ogni area e' BLOCCATO. Livelli
-        d'area, livelli oggetto e super admin esistono SOLO per la veste
-        OPERATORE; le altre vesti passano dalla porta, non dalle aree.
-        Delega a `script.fn_has_identita_attiva` (stessa lettura della
-        catena): risponde per `user`, qualunque sia la sessione.
-        """
-        def _query() -> bool:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT script.fn_has_identita_attiva(%s, %s::config.ruolo_applicativo)",
-                    [user.id, RUOLO_APPLICATIVO_OPERATORE],
-                )
-                row = cursor.fetchone()
-            return bool(row[0]) if row else False
-
-        return _cached(cache, "veste_operatore_attiva", _query)
 
     @classmethod
     def get_livello_area(
@@ -350,33 +325,6 @@ class PermissionResolver:
             return int(row[0]) if row and row[0] is not None else None
 
         return _cached(cache, "emittente_for_user", _query)
-
-    @classmethod
-    def list_model_overrides_grouped(cls) -> dict[str, list[dict[str, str]]]:
-        """Scopo: Restituisce tutti i model configurabili raggruppati per schema_db.
-        Usato da permessi-effettivi per mostrare il livello oggetto per area.
-
-        ⚠️ Solo i NON riservati (`area_model_overrides.riservato`, dal
-        2026-09-28): i dieci oggetti del kernel stanno a catalogo per essere
-        dichiarati, non per essere personalizzati — senza il filtro la pagina
-        li mostrerebbe come oggetti della loro area."""
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT af.schema_db, amo.app_label, amo.model_name
-                  FROM config.area_model_overrides amo
-                  JOIN config.aree_funzionali af ON af.id = amo.area_id
-                 WHERE NOT amo.riservato
-                 ORDER BY af.schema_db, amo.model_name
-                """
-            )
-            rows = cursor.fetchall()
-        result: dict[str, list[dict[str, str]]] = {}
-        for schema_db, app_label, model_name in rows:
-            result.setdefault(schema_db, []).append(
-                {"app_label": app_label, "model_name": model_name}
-            )
-        return result
 
     @classmethod
     def get_area_schema_db(cls, app_label: str, model_name: str) -> str:

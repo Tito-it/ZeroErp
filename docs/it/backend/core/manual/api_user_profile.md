@@ -111,7 +111,7 @@ Il FE usa `identita.ruolo_applicativo` per decidere la UI della veste attiva.
 
 ## Regole
 
-- L'endpoint restituisce sempre i dati dell'utente **autenticato** — non e' possibile consultare il profilo di altri utenti (per quello usare `/users/<id>/permessi-effettivi/`)
+- L'endpoint restituisce sempre i dati dell'utente **autenticato** — non e' possibile consultare il profilo di altri utenti (per i permessi di un operatore, il pannello `amm-software/operatori/<id>/permessi-effettivi/`, solo SUPER_ADMIN)
 - Se l'utente non ha un'identita' digitale OPERATORE (`identita_digitali`) associata, la funzione DB solleva `E_ADMIN_VALIDAZIONE` (400)
 - Veste non utilizzabile (spenta o fuori dalle sue date, o rapporto non attivo o fuori date: `script.fn_veste_utilizzabile`): `E_UTENTE_DISABILITATO` (403). I codici delle date `E_UTENTE_NON_ATTIVO` / `E_UTENTE_SCADUTO` sono ritirati dal 2026-10-07 (brief-db-veste-utilizzabile D-4)
 - Emittente: si prende il primo emittente attivo della whitelist `user_emittenti_fiscali` (ordine per id); se la whitelist non ne da', il gestore globale (`emittenti_fiscali_billing_account` con billing account NULL e `is_default = true`), con `user_emittente_fiscale_id` NULL

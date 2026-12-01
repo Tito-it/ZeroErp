@@ -18,7 +18,6 @@ from apps.anagrafiche.api.views_clienti import (
     ClientiDetailView,
     ClientiExportView,
     ClientiView,
-    UtilitiesManualLookupView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
 from apps.anagrafiche.api.views_invito_portale import (
@@ -179,8 +178,6 @@ urlpatterns = [
     # Sub-resource: utilities per emittente
     path("emittenti-fiscali/<int:emittente_id>/utilities/", EmittentiFiscaliUtilitiesView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-list"),
     path("emittenti-fiscali/<int:emittente_id>/utilities/<int:record_id>/", EmittentiFiscaliUtilitiesDetailView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-detail"),
-    # Utility ammesse per creazione manuale
-    path("utilities/manual-lookup/", UtilitiesManualLookupView.as_view(), name="anagrafiche-utilities-manual-lookup"),
     # Billing account — lookup ricco per autocomplete cross-dominio
     path("billing-account/lookup/", BillingAccountLookupView.as_view(), name="anagrafiche-billing-account-lookup"),
     path("billing-account/<int:billing_account_id>/lookup/", BillingAccountLookupByIdView.as_view(), name="anagrafiche-billing-account-lookup-by-id"),

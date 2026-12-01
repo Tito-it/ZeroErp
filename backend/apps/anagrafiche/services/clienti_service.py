@@ -131,10 +131,6 @@ class ClientiService:
             out["Stato"] = desc or f"id={stato_cliente_id}"
         return out
 
-    # Scopo: Lista utility ammesse per creazione manuale.
-    def list_utilities_manuali(self) -> list[dict[str, Any]]:
-        return self._repo.list_utilities_manuali()
-
     # Scopo: Dettaglio completo di un cliente.
     def get_cliente(self, cliente_id: int) -> dict[str, Any]:
         return require_found(self._repo.get_cliente(cliente_id), "Cliente non trovato.")
@@ -318,6 +314,8 @@ class ClientiService:
         # Se creazione manuale (nasce un'istanza fittizia: ne' istanza ne' BA
         # indicati), l'utility non deve richiedere PDP. Con un BA indicato
         # l'istanza e' la sua, e il PDP lo verifica `trgfn_clienti_sync_pdp`.
+        # ⚠️ L'altra meta' della regola: la combo del drawer non propone le
+        #    utility col PDP (`utilities-per-emittente?creazione_manuale=true`).
         if istanza_utility_id is None and billing_account_id is None:
             ErrorManager.require(
                 not utility["richiede_pdp"], code=E_ANAG_VALIDAZIONE,
