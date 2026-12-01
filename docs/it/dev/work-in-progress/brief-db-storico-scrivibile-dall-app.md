@@ -38,7 +38,7 @@
 > | 9d-1 | Tid | ✅ il via del 9d e la frase del §5f (2026-12-01) | §5.7.5 | 9d-0 |
 > | 9d | team DB | ✅ `p_user` dalle **quattro** firme e dai corpi, pgTAP, pagine `manual/` e §5f: scritto e provato sullo scratch (`20261129-30`, 2026-12-01) | §5.7.5 | 9d-1 |
 > | 9e | Tid | ✅ apply del 9d su dbdev, pgTAP col runner verdi, doc rigenerata (2026-12-01) | §5.7.5 | 9d |
-> | 9f | team DB | ✅ commit del 9d (2026-12-01, su richiesta di Tid, prima della verifica) | §5.7.5 | 9e |
+> | 9f | team DB | ✅ commit del 9d, `75831332e` (2026-12-01, su richiesta di Tid, prima della verifica) | §5.7.5 | 9e |
 > | 9g | team DB | `/verifica-db` sul commit, in una sessione nuova; push e PR (Tid) | §5.7.5 | 9f |
 > | 10 | Tid | R-5 (giro 3) e R-6 (giro 4) | §5.8 | — |
 > | 11 | team DB | giri 3-5, ciascuno col suo via | §5 | 10 |
@@ -1237,7 +1237,7 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 - [x] 9d — il via, e la frase del §5f (Tid, 2026-12-01)
 - [x] 9d — `p_user` dalle **quattro** firme e dai corpi, pgTAP, pagine `manual/`: scritto e provato sullo scratch (`20261129-30`, §5.7.5, 2026-12-01)
 - [x] 9d — apply su dbdev, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-01)
-- [x] 9d — commit (2026-12-01, su richiesta di Tid, prima di `/verifica-db`)
+- [x] 9d — commit `75831332e` (2026-12-01, su richiesta di Tid, prima di `/verifica-db`)
 - [ ] 9d — `/verifica-db` sul commit, in una sessione nuova; push e PR (Tid)
 - [ ] R-5 e R-6 (Tid, §5.8)
 - [ ] Giro 3 — la classe E (§5.3)
@@ -1278,4 +1278,4 @@ struttura e dalle funzioni che scrivono: questi sono i punti dove la proposta è
 | 2026-12-01 | DB + Tid | Via del 9d e della frase del §5f (Tid). Scritto e provato `20261129-30` (§5.7.5): quattro firme senza `p_user`, le colonne di audit fuori da 9 `INSERT` e un `SET`, COMMENT al presente; 39 chiamate in 26 pgTAP, due firme testuali, `_escluse` del presidio delle colonne copiate, due casi nuovi sull'operatore della sessione; 28 pgTAP e i presidi trasversali verdi sullo scratch; tre pagine `manual/` e il §5f. Corretti due fatti dell'analisi: 18 `COALESCE` (non 14), e la firma di `fn_approva` era già ancorata. Aspetta l'apply |
 | 2026-12-01 | DB + Tid | Riscritta la pagina `manual/` di `fn_cambia_stato_preventivo` (firma a due argomenti dal `20261025-42`; regole e codici d'errore dal corpo vivo). Entra nel commit del 9d |
 | 2026-12-01 | Tid | 9d applicato: migrate su dbdev, pgTAP col runner verdi, doc rigenerata; sul catalogo le quattro firme senza `p_user`. D-S-15 **a** chiusa. Restano `/verifica-db`, il commit, push e PR |
-| 2026-12-01 | DB | 9d committato su richiesta di Tid (42 file: changeSet, 28 pgTAP, quattro pagine `manual/`, doc rigenerata, §5f, brief, PROJECT_CONTEXT); pre-commit e guardrail dei changeSet verdi a mano. Restano `/verifica-db`, push e PR |
+| 2026-12-01 | DB | 9d committato su richiesta di Tid (`75831332e`, 42 file: changeSet, 28 pgTAP, quattro pagine `manual/`, doc rigenerata, §5f, brief, PROJECT_CONTEXT); pre-commit e guardrail dei changeSet verdi a mano. Restano `/verifica-db`, push e PR |
