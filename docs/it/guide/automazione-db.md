@@ -192,7 +192,7 @@ Sono le regole fondamentali, applicate a **tutte** (o quasi) le tabelle del sist
 | --------------------- | ---------------------------------------------------------------- | -------------------------------- | ------------------------------- |
 | **TX_ID**             | Assegna un UUID di transazione a ogni riga inserita/modificata   | `tx_id uuid`                     | `BEFORE INSERT OR UPDATE`       |
 | **AUDIT_UPDATE**      | Aggiorna i campi `data_update` e `user_update` a ogni modifica   | le due colonne di audit          | `BEFORE INSERT OR UPDATE`       |
-| **STORICO**           | Salva uno snapshot del record prima di modificarlo o cancellarlo | la riga nel registro `config.storico_set_storicizza` e la tabella `storico.<tabella>` | `BEFORE UPDATE OR DELETE`       |
+| **STORICO**           | Salva uno snapshot del record prima di modificarlo o cancellarlo | la riga nel registro `config.storico_set_storicizza` e la tabella `storico.<tabella>` | `AFTER UPDATE OR DELETE`        |
 | **STORICO_PROVISION** | Crea la tabella `storico.<tabella>` se non esiste                | la riga nel registro `config.storico_set_storicizza` | Nessun trigger (crea struttura) |
 
 Le regole scattano sulla **presenza** delle colonne: una tabella che non le ha viene saltata, senza errore.
@@ -246,7 +246,7 @@ Prima di ogni modifica che cambia il record, e di ogni cancellazione, il framewo
 
 **Come funziona:**
 
-* Trigger **unico** `BEFORE UPDATE OR DELETE` che chiama `script.trgfn_storico_generic(fk_col)`
+* Trigger **unico** `AFTER UPDATE OR DELETE`, per riga, che chiama `script.trgfn_storico_generic(fk_col)`: la versione è la riga salvata, colonne generate comprese. Un montaggio della funzione in un'altra forma il runner lo smonta e lo rimonta `AFTER`, con lo stesso stato di accensione (`REMOUNT_TRIGGER_UD` nell'audit)
 * Scrive su `storico.<stesso_nome_tabella>` (senza suffisso `_storico` e senza lo schema: tabelle omonime di schemi diversi condividono la tabella di storico e si distinguono per `origine_schema`)
 * Lo snapshot del record viene salvato in un campo JSONB
 * Si monta solo sulle tabelle **registrate** in `config.storico_set_storicizza` dove la tabella di storico **esiste già**, e la colonna verso la madre è `<tabella>_id` (override `STORICO_FK`); se manca, il runner si ferma con `E_STORICO_FK_COL_ASSENTE`
@@ -925,6 +925,7 @@ Verifica in ordine:
 3. Il trigger esiste già? → il runner lo salta; se il nome era preso da un altro trigger, lo dice in `audit_log` con status `WARN` e azione `SKIP_EXISTS`
 4. La tabella ha le colonne necessarie? → es. `tx_id` per TX_ID, `attivo` per ATTIVO; per lo storico non una colonna ma la riga in `config.storico_set_storicizza`
 5. Per STORICO: la tabella di storico esiste? → finché STORICO_PROVISION non l'ha creata, il trigger non compare nemmeno in dry-run
+6. Per STORICO: il trigger c'è ma non è `AFTER UPDATE OR DELETE` per riga? → non è un salto: il runner lo rimonta, e in dry-run lo dice con l'azione `DRYRUN_REMOUNT_TRIGGER_UD`
 
 ### C'è la tabella di storico ma non il trigger
 

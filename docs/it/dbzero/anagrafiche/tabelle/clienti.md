@@ -101,8 +101,8 @@
 | trg_clienti_z20_guard_pdp_in_servizio_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio()` |
 | trg_clienti_z90_guard_chiave_unica_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica()` |
 | trg_clienti_z90_guard_chiave_unica_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica()` |
-| trg_clienti_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
-| trg_clienti_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
+| trg_clienti_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
+| trg_clienti_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

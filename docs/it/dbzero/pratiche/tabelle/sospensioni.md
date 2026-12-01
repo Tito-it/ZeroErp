@@ -56,8 +56,8 @@
 | trg_sospensioni_z90_giornale_riattivazione_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_giornale_riattivazione()` |
 | trg_sospensioni_z90_propaga_riattivazione_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_riattiva()` |
 | trg_sospensioni_z90_propaga_sospensione_ins | AFTER | INSERT | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_propaga()` |
-| trg_sospensioni_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('sospensioni_id')` |
-| trg_sospensioni_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('sospensioni_id')` |
+| trg_sospensioni_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('sospensioni_id')` |
+| trg_sospensioni_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('sospensioni_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

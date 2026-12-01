@@ -1,6 +1,6 @@
 ## Documentazione Concettuale — Tabella `config.parameter_overrides`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 
 > **Vedi anche**
 >
@@ -107,7 +107,7 @@ per Mario sempre, anche fuori da PREMIUM (`brief-db-codici-sfilati-e-lista-param
 | `trg_parameter_overrides_a10_cat_clienti_req_attivo_ins_upd` | AFTER | INSERT, UPDATE OF `categoria_cliente_id` | Blocca override su categoria cliente disattivata |
 | `trg_parameter_overrides_audit_data_user_upd` | BEFORE | INSERT, UPDATE | Aggiorna campi audit `data_update`, `user_update` |
 | `trg_parameter_overrides_gen_tx_id_ins_upd` | BEFORE | INSERT, UPDATE | Gestisce `tx_id` di sessione |
-| `trg_parameter_overrides_z90_storico_upd_dlt` | BEFORE | UPDATE, DELETE | Storicizza la riga in `storico.parameter_overrides` |
+| `trg_parameter_overrides_z90_storico_upd_dlt` | AFTER | UPDATE, DELETE | Storicizza la riga in `storico.parameter_overrides` |
 
 ---
 

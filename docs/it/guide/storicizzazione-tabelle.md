@@ -13,7 +13,7 @@
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
-> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico BEFORE UPDATE/DELETE
+> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico AFTER UPDATE/DELETE
 > * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che il database riscrive a ogni salvataggio, fuori dal confronto
 > * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
@@ -62,7 +62,7 @@ Il modello e completamente automatizzato: il framework di automazione DB crea si
 Schema operativo (es. anagrafiche)
 └── soggetti                        -- tabella operativa, registrata
     └── trigger trg_soggetti_z90_storico_upd_dlt
-        └── BEFORE UPDATE OR DELETE → script.trgfn_storico_generic('soggetto_id')
+        └── AFTER UPDATE OR DELETE → script.trgfn_storico_generic('soggetto_id')
 
 Schema storico
 └── soggetti                        -- tabella di storico (stesso nome, schema diverso)
@@ -316,7 +316,7 @@ Da un punto di vista tecnico:
 
 ## Trigger function: `trgfn_storico_generic`
 
-Questa e la trigger function centrale del sistema di storicizzazione. Viene eseguita `BEFORE UPDATE OR DELETE` su ogni tabella storicizzata. Gestisce la chiusura degli snapshot precedenti e la creazione di quelli nuovi.
+Questa e la trigger function centrale del sistema di storicizzazione. Viene eseguita `AFTER UPDATE OR DELETE`, per riga, su ogni tabella storicizzata: dopo che la riga è scritta. Gestisce la chiusura degli snapshot precedenti e la creazione di quelli nuovi.
 
 Gira `SECURITY DEFINER` del proprietario, con `search_path` fissato: è lei, e non chi modifica la madre, a scrivere la tabella di storico (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)). In testa controlla che la madre sia del proprietario, altrimenti solleva `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 
@@ -344,15 +344,12 @@ Da un punto di vista tecnico:
 ### Niente versione se la riga non cambia
 
 Un `UPDATE` lascia una versione solo se la riga è cambiata. Il trigger confronta la riga
-prima (`OLD`) e dopo (`NEW`) senza due gruppi di colonne:
-
-* le **colonne tecniche**, che il database riscrive a ogni salvataggio anche quando
-  l'applicazione salva la riga identica: `data_update`, `user_update`, `tx_id`. L'elenco ha
-  una sede sola, [`script.fn_colonne_tecniche`](/dbzero/script/funzioni/fn_colonne_tecniche).
-  `data_insert` e `user_insert` non ci sono: nessun trigger le riscrive, e un loro cambio è
-  un cambio vero;
-* le **colonne generate** della tabella: dipendono dalle altre colonne della riga, e nel
-  momento del confronto non sono ancora calcolate.
+prima (`OLD`) e dopo (`NEW`) senza le **colonne tecniche**, che il database riscrive a ogni
+salvataggio anche quando l'applicazione salva la riga identica: `data_update`,
+`user_update`, `tx_id`. L'elenco ha una sede sola,
+[`script.fn_colonne_tecniche`](/dbzero/script/funzioni/fn_colonne_tecniche). `data_insert` e
+`user_insert` non ci sono: nessun trigger le riscrive, e un loro cambio è un cambio vero. Le
+colonne generate sono nel confronto, come le altre.
 
 Se il resto è uguale, la versione aperta resta quella del cambio precedente, col suo
 `valid_from`: lo storico resta continuo. Da qui una conseguenza da sapere: `data_update` e
@@ -360,12 +357,15 @@ Se il resto è uguale, la versione aperta resta quella del cambio precedente, co
 dello storico l'**ultimo cambio**. Chi chiede «chi ha modificato questa riga per ultimo?»
 sceglie quale delle due domande sta facendo.
 
-Il confronto vale perché il trigger dello storico è l'ultimo `BEFORE` della tabella (vedi la
-regola 5 più sotto): la riga che confronta è quella che verrà salvata.
+Il confronto vale perché il trigger dello storico è `AFTER` (vedi la regola 4 più sotto): la
+riga che confronta, e che fotografa, è quella salvata, finita da tutti i `BEFORE` e con le
+colonne generate calcolate.
 
-⚠️ **Limite noto**: nello snapshot le colonne generate sono vuote, per la stessa ragione per
-cui restano fuori dal confronto (in un `BEFORE` non sono ancora calcolate). Si ricavano
-dalle altre colonne della versione.
+⚠️ Montato `BEFORE`, cioè nella finestra fra un migrate che porta la funzione e il giro delle
+automazioni che rimonta il trigger, o in un montaggio a mano, la funzione si comporta come
+prima: le colonne generate restano fuori dal confronto e sono vuote nella versione. Il giro
+delle automazioni chiude la finestra, e il pgTAP `storico/test-storico-dopo-la-scrittura-v1`
+segnala ogni trigger dello storico che non è `AFTER`.
 
 ### Fase 1 — Recupero ID record
 
@@ -511,7 +511,7 @@ Funzione idempotente che crea la tabella di storico con la struttura standard se
 
 ### Provisioning trigger: `fn_run_automations_storico`
 
-Converge nei due sensi: monta il trigger `BEFORE UPDATE OR DELETE` sulle tabelle registrate che hanno la tabella di storico, e lo **smonta** da quelle fuori dal registro.
+Converge nei due sensi: monta il trigger `AFTER UPDATE OR DELETE`, per riga, sulle tabelle registrate che hanno la tabella di storico, e lo **smonta** da quelle fuori dal registro. Un montaggio in un'altra forma lo rimonta.
 
 | Parametro     | Tipo    | Descrizione |
 | ------------- | ------- | ----------- |
@@ -526,17 +526,18 @@ Converge nei due sensi: monta il trigger `BEFORE UPDATE OR DELETE` sulle tabelle
 3. Per ogni tabella registrata: verifica che `storico.<tabella>` esista
 4. Risolve la colonna FK (default `<tabella>_id`, override via `STORICO_FK`)
 5. Genera il nome trigger dal template della regola, obbligatorio (nel seed: `trg_{table}_z90_storico_upd_dlt`)
-6. Verifica se sulla tabella c'è già un trigger su `script.trgfn_storico_generic`, con qualunque nome: il trigger si riconosce dalla funzione
-7. Se non esiste: crea il trigger col nome del passo 5
+6. Legge i trigger della tabella su `script.trgfn_storico_generic`, con qualunque nome (il trigger si riconosce dalla funzione), e la loro forma
+7. Se nessuno è `AFTER UPDATE OR DELETE` per riga: smonta quelli in un'altra forma e crea il trigger col nome del passo 5, nello stesso blocco. Se il nome è preso da un trigger di un'altra funzione il blocco si annulla e la tabella tiene il montaggio che aveva (`WARN`, `SKIP_EXISTS`). Il trigger nuovo prende lo stato di accensione di quello che sostituisce: uno sospeso resta sospeso. Nell'audit: `REMOUNT_TRIGGER_UD`
+8. Se uno è giusto e accanto ce ne sono altri: smonta gli altri (`DROP_TRIGGER_UD`), perché due trigger dello storico scriverebbero due versioni
 
 ⭐ **Il trigger si riconosce dalla funzione, mai dal nome**, sia per montarlo sia per
 smontarlo: nella storia del progetto lo stesso trigger ha avuto tre forme di nome, e un
 `DROP TRIGGER IF EXISTS` su un nome non aggancia le altre due.
 
-**Naming convention del trigger:** la forma è `trg_<tabella>_z90_storico_upd_dlt`,
-e l'infisso `_z90_` garantisce che il trigger di storico venga eseguito per
-ultimo nell'ordine alfabetico PostgreSQL, dopo tutti i trigger di guard e
-validazione.
+**Naming convention del trigger:** la forma è `trg_<tabella>_z90_storico_upd_dlt`.
+L'infisso `_z90_` dice la zona degli effetti finali. Non è il nome a far scattare lo
+storico dopo guard e derivazioni: è `AFTER`, e scatta dopo ogni `BEFORE` qualunque nome
+abbia.
 
 > ⚠️ **Non esiste nessun trigger che cominci per `trgx_`**: i trigger di
 > storicizzazione usano tutti la forma qui sopra. Chi li cercasse per quel prefisso
@@ -553,7 +554,7 @@ flowchart TD
     B -->|No| D[Creazione manuale DDL]
     C --> E{Regola STORICO?}
     D --> E
-    E -->|Si| F[fn_run_automations_storico<br/>crea trigger BEFORE UPDATE/DELETE]
+    E -->|Si| F[fn_run_automations_storico<br/>crea trigger AFTER UPDATE/DELETE]
     E -->|No| G[Creazione manuale trigger]
     F --> H[Trigger attivo]
     G --> H
@@ -581,9 +582,9 @@ flowchart TD
 
 3-bis. **Lo storico lo scrive solo il trigger**, come proprietario: l'applicazione lo legge e basta (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)).
 
-4. **Trigger BEFORE, non AFTER**: il trigger è `BEFORE UPDATE OR DELETE`, nella fase `z90`: fotografa la riga dopo che guard e derivazioni l'hanno giudicata e completata.
+4. **Trigger AFTER, non BEFORE**: il trigger è `AFTER UPDATE OR DELETE`, per riga. Una versione è la riga com'è salvata: finita da tutti i `BEFORE`, in qualunque ordine si chiamino, e con le colonne generate calcolate. Una cancellazione regge come prima, anche a cascata: le azioni delle FK accodano i trigger `AFTER` della figlia dopo quello del padre, che ha già scritto la sua versione quando la figlia ne risolve lo scope. La garanzia che ne discende: ⛔ **un trigger `AFTER` di una tabella storicizzata non riscrive la propria tabella** (la regola e il perché in [Linee guida Trigger](/linee-guida-trigger#before-e-after-che-cosa-vede-il-trigger)). Il pgTAP `storico/test-storico-dopo-la-scrittura-v1` presidia la forma del montaggio e questa regola.
 
-5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): garantisce l'esecuzione per ultima nell'ordine alfabetico, dopo tutti i trigger di guard e validazione, **purché** ogni trigger della tabella cominci con `trg_<tabella>_`. Un nome con un altro prefisso (lo schema, un'altra parola) viene dopo lo storico qualunque sia la sua fase: per questo sulle tabelle storicizzate il prefisso di schema non si usa ([Linee guida Trigger](/linee-guida-trigger)). Lo presidia il pgTAP `storico/test-storico-niente-before-dopo-lo-storico-v1`.
+5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): la zona degli effetti finali. Sulle tabelle storicizzate il prefisso di schema non si usa nei nomi dei trigger, perché romperebbe l'ordine delle fasi fra i `BEFORE` della tabella ([Linee guida Trigger](/linee-guida-trigger)).
 
 6. **Il registro decide, non una colonna**: una tabella è storicizzata se è in `config.storico_set_storicizza`, e allora lo è sempre: a ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro non lascia versioni.
 

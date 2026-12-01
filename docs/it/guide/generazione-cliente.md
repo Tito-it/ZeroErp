@@ -493,7 +493,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | --- | --- | --- |
 | [`dbops.trgfn_tx_id_managed`](/dbzero/dbops/funzioni/trgfn_tx_id_managed) | BEFORE INSERT/UPDATE | Genera `tx_id` per tracciabilita transazionale |
 | [`script.trgfn_audit_data_user_generic`](/dbzero/script/funzioni/trgfn_audit_data_user_generic) | BEFORE INSERT/UPDATE | Aggiorna i campi audit (`data_update`, `user_update`) |
-| [`script.trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) | BEFORE UPDATE/DELETE su `billing_account` e `clienti` | Snapshot storico del record modificato; l'istanza non ha storico |
+| [`script.trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) | AFTER UPDATE/DELETE su `billing_account` e `clienti` | Snapshot storico del record com'è salvato; l'istanza non ha storico |
 
 ---
 

@@ -16,7 +16,7 @@ di ogni cambio o cancellazione, con l'intervallo in cui è stata quella corrente
 ### Come si popola
 
 La scrive il trigger generico [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic),
-`BEFORE UPDATE OR DELETE` sulla madre, montato dall'automazione `STORICO`. Il meccanismo è uno per
+`AFTER UPDATE OR DELETE` sulla madre, montato dall'automazione `STORICO`. Il meccanismo è uno per
 tutte le tabelle di storico, e sta in un posto solo: la nota in testa a questa pagina e la guida
 [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle). In breve:
 

@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -669,7 +669,7 @@ c'è la risposta dell'altro.
 | «Perché questa fattura è bloccata?»                          | `vendite.fatture_log`                                             | Warning e critici del singolo documento. I critici **bloccano numerazione e invio** finché non sono disabilitati                                                                                                                                                                               |
 | «Questo lotto è fermo? e quali lotti sono fermi adesso?»     | `vendite.vw_lotti_segnalazioni_summary`                           | La **sede unica** del verdetto «fermo» (dal 19-09-2026): `fermo`, `fermo_motivo`, `fermo_da` su ogni lotto. La legge il backend per il banner e la legge il presidio `dbops.vw_lotti_fermi_da_guardare` (pre-fiscali fermi da oltre un'ora) per il digest e il pallino — una riga, tre lettori |
 | «Il lavoro che ho lanciato a che punto è?»                   | `dbops.coda_lavori`                                               | Stato, tentativi, `ultimo_errore`, backoff                                                                                                                                                                                                                                                     |
-| «Com'era questo record prima?»                               | schema `storico.*`                                                | Snapshot JSONB completo a ogni UPDATE/DELETE — non è un log eventi, è la storia del dato                                                                                                                                                                                                       |
+| «Com'era questo record prima?»                               | schema `storico.*`                                                | Snapshot JSONB completo a ogni UPDATE che cambia la riga e a ogni DELETE — non è un log eventi, è la storia del dato                                                                                                                                                                                                       |
 
 **Il filo che li lega.** `tx_id` attraversa i registri scritti nella stessa
 transazione (dal 19-09-2026 `dbops.error_log` ha l'indice su `tx_id`: dal

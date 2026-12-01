@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `dbops.trgfn_tx_id_managed`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,8 +63,8 @@ Due conseguenze da sapere:
 * una migrazione gira senza canale di log, quindi le righe che modifica ricevono la sentinella
   `script.uuid_nil()`: l'ultima scrittura è di una transazione non tracciata.
 
-Lo storico è `BEFORE UPDATE` e fotografa `NEW`: il trigger del `tx_id` scatta prima di lui, quindi la
-versione nuova porta il `tx_id` della modifica.
+Lo storico è `AFTER UPDATE` e fotografa la riga salvata: il trigger del `tx_id`, che è `BEFORE`,
+scatta sempre prima di lui, quindi la versione nuova porta il `tx_id` della modifica.
 
 ---
 

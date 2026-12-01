@@ -40,14 +40,14 @@ trg_<schema_opzionale>_<tabella>_<fase>_<descrizione_breve>_<eventi>
 
 ⛔ **Il prefisso rompe la fase.** PostgreSQL ordina i trigger per nome intero, e la fase governa
 l'ordine solo se tutti i nomi della tabella cominciano allo stesso modo: `trg_vendite_fatture_a10_…`
-viene dopo `trg_fatture_z90_storico_…` perché «v» viene dopo «f», non per la fase. Su una tabella
-storicizzata il prefisso non si mette mai (e ogni tabella storicizzata ha un'omonima in `storico`,
-quindi la regola qui sopra lo ammetterebbe sempre): lo storico deve essere l'ultimo `BEFORE`, perché
-confronta la riga prima e dopo per decidere se scrivere una versione. Il nome di un trigger è già
-unico per tabella: lo schema serve solo a chi legge. Lo stesso vale per un nome che comincia con
-un'altra parola o con il nome della tabella accorciato. Presidio:
-`storico/test-storico-niente-before-dopo-lo-storico-v1` (nessun `BEFORE UPDATE` o `BEFORE DELETE`
-dopo quello dello storico, confrontati in `COLLATE "C"`).
+viene dopo `trg_fatture_z50_…` perché «v» viene dopo «f», non per la fase. I trigger generati
+(audit, `tx_id`, lucchetti, ATTIVO) non portano lo schema: un trigger scritto a mano col prefisso
+finisce in un punto qualsiasi rispetto a loro, e un guard che legge una colonna risolta da un
+altro trigger può trovarla non ancora scritta (vedi «Chi legge una colonna gira dopo chi la
+risolve», più sotto). Su una tabella storicizzata il prefisso non si mette mai: ogni tabella
+storicizzata ha un'omonima in `storico`, quindi la regola qui sopra lo ammetterebbe sempre. Il
+nome di un trigger è già unico per tabella: lo schema serve solo a chi legge. Lo stesso vale per un
+nome che comincia con un'altra parola o con il nome della tabella accorciato.
 
 ⚠️ **63 caratteri.** PostgreSQL tronca i nomi più lunghi; il framework, sui trigger che genera, tronca
 e aggiunge un hash. Un nome generato si scrive in un documento o in un test **solo dopo averlo letto**
@@ -79,7 +79,7 @@ ordina dentro la zona.
 | `a10`      | **verifica e blocco**: i guard. Se la regola non è rispettata, sollevano l'errore e l'operazione non passa                                   |
 | `a15`, `a20` | **derivazioni e normalizzazioni** che vengono dopo i guard: un valore calcolato da altri (`set_validita`, `set_periodo`)                  |
 | `m10` … `m50` | passi intermedi (per esempio `m50` per la scadenza `cleanup_at` alla nascita)                                                           |
-| `z10` … `z95` | **effetti finali**, a valle di tutto; `z90` è lo storico, generato                                                                        |
+| `z10` … `z95` | **effetti finali**, a valle di tutto; `z90` è il nome dello storico, generato, che però è `AFTER` e scatta dopo ogni `BEFORE`          |
 
 ⭐ **Fra due guard che possono rifiutare la stessa riga, parla quello col nome minore**, e la frase
 che l'operatore legge è la sua. Prima l'immutabilità, poi la validità del valore nuovo: se una cosa
@@ -255,6 +255,20 @@ proposito. Un dato di dominio, invece, passa dai trigger.
   Prima di montarlo si cercano i confronti con letterali, quelli con espressioni e variabili, e i
   lettori applicativi che partono da un valore digitato dall'operatore. Le collisioni create dalla
   normalizzazione si contano sull'intera chiave `UNIQUE`, non sulla sola colonna.
+* ⛔ **Un `AFTER` di una tabella storicizzata non riscrive la propria tabella.** Lo storico è un
+  `AFTER` (vedi [I trigger generati](#i-trigger-generati)): PostgreSQL tiene il suo evento in coda
+  fino alla fine dell'istruzione, e intanto gli altri `AFTER` della tabella scattano prima di lui,
+  in ordine di nome. Se uno di loro aggiorna di nuovo la stessa riga, quell'`UPDATE` chiude il suo
+  giro e lo storico scrive la versione finale. Poi scatta l'evento rimasto, che scrive come
+  **aperta** la versione di mezzo, e la storia della riga dice il falso senza errore. Un valore
+  che dipende dalla riga si scrive in un `BEFORE` (`NEW.colonna := …`), e un effetto su **un'altra**
+  tabella resta in un `AFTER`. Lo presidia sulla forma
+  `storico/test-storico-dopo-la-scrittura-v1`, che legge il corpo della funzione del trigger
+  (non le funzioni che chiama).
+* ⭐ **Un `AFTER` vede la riga finita.** Il `WHEN` e il corpo di un `AFTER` vedono la riga com'è
+  salvata: dopo tutti i `BEFORE`, in qualunque ordine si chiamino, e con le colonne generate
+  calcolate. Le azioni a cascata delle FK accodano i trigger `AFTER` delle righe figlie dopo quelli
+  della riga padre: lo storico del padre scrive la sua versione prima di quello della figlia.
 
 ---
 
@@ -379,6 +393,7 @@ seguono i template del framework, non la regola delle fasi qui sopra
 * [ ] Un guard `BEFORE ROW` non rilegge per id la riga che sta cambiando: i valori entrano come parametri.
 * [ ] Il pgTAP prova `INSERT` e `UPDATE`, l'`UPDATE` in un'istruzione sola, e asserisce la frase quando conta chi parla per primo.
 * [ ] Un `BEFORE` che legge una colonna risolta da un altro trigger ha una fase che lo fa girare dopo.
+* [ ] Un `AFTER` su una tabella storicizzata non aggiorna la propria tabella: un valore della riga si scrive in un `BEFORE`.
 * [ ] Cercati tutti gli scrittori della colonna o della tabella presidiata, nel database e nel backend: `UPDATE` diretti e funzioni madri di sistema.
 * [ ] Cercati i seed di `80_data` che scrivono la stessa tabella.
 * [ ] Cercati in `db/pgtap` i test scritti sul contratto di prima, e riscritti nello stesso changeSet.

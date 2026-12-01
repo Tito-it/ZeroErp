@@ -29,25 +29,37 @@ argomento del trigger.
 
 ### Quando scatta
 
-`BEFORE UPDATE OR DELETE`, per riga, in fase `z90`: dopo tutti i guard e le derivazioni, così la
-versione fotografa la riga come sarà salvata. Lo monta l'automazione `STORICO` su ogni tabella che ha
-la shadow; non si monta a mano. All'`INSERT` non scrive niente: la nascita di una riga non è una
-versione, e la prima modifica scrive anche lo stato di prima.
+`AFTER UPDATE OR DELETE`, per riga: dopo che la riga è scritta. La versione è la riga com'è
+salvata, finita da tutti i `BEFORE` in qualunque ordine si chiamino, e con le colonne generate
+calcolate. Lo monta l'automazione `STORICO` su ogni tabella che ha la shadow; non si monta a mano.
+All'`INSERT` non scrive niente: la nascita di una riga non è una versione, e la prima modifica
+scrive anche lo stato di prima.
 
-⚠️ «Dopo tutti» vale se ogni trigger della madre comincia con `trg_<tabella>_`: un nome con un
-altro prefisso viene dopo `z90` qualunque sia la sua fase, e cambierebbe la riga dopo il confronto.
-Lo presidia `storico/test-storico-niente-before-dopo-lo-storico-v1`; la regola dei nomi è in
-[Linee guida Trigger](/linee-guida-trigger).
+⚠️ Montata `BEFORE` (la finestra fra il migrate che porta la funzione e il giro delle automazioni
+che rimonta il trigger, o un montaggio a mano) la funzione si comporta come prima: le colonne
+generate restano fuori dal confronto e sono vuote nella versione. Lo segnala il pgTAP
+`storico/test-storico-dopo-la-scrittura-v1`.
+
+⚠️ Una cancellazione a cascata storicizza la figlia **dopo** il padre: le azioni delle FK accodano
+i trigger `AFTER` della figlia alla fine dell'istruzione. Lo scope della figlia si risolve
+dall'archivio del padre, che ha già la versione della cancellazione.
+
+⛔ Un altro trigger `AFTER` della madre non deve riscrivere la propria tabella: lo storico
+scriverebbe come aperta una versione intermedia
+([Linee guida Trigger](/linee-guida-trigger#before-e-after-che-cosa-vede-il-trigger)).
 
 ### Quando non scrive: la riga non è cambiata
 
 Un `UPDATE` che non cambia la riga non lascia versioni. Il trigger confronta `OLD` e `NEW` senza le
 colonne tecniche, che il database riscrive a ogni salvataggio
 ([script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche): `data_update`,
-`user_update`, `tx_id`), e senza le colonne generate della madre, che in un `BEFORE` non sono ancora
-calcolate. Se il resto è uguale esce, e la versione aperta resta quella di prima. È il primo
+`user_update`, `tx_id`); le colonne generate ci sono, calcolate. Se il resto è uguale esce, e la versione aperta resta quella di prima. È il primo
 controllo dopo quelli del proprietario e del registro: la sezione in cui il trigger decide se
 scrivere è una sola. La `DELETE` scrive sempre.
+
+⚠️ Il confronto è fra le due righe in `jsonb`, e ne eredita l'uguaglianza: in una colonna `numeric`
+senza scala fissa `1.0` e `1.00` sono lo stesso valore, quindi un cambio della sola scala non lascia
+versioni. I guard che confrontano la riga allo stesso modo si comportano uguale.
 
 ---
 

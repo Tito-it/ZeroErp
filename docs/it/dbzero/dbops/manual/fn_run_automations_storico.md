@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_run_automations_storico`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,7 @@
 
 ### 🎯 Scopo Principale
 
-Monta il trigger generico di storicizzazione, `BEFORE UPDATE OR DELETE` su `script.trgfn_storico_generic`,
+Monta il trigger generico di storicizzazione, `AFTER UPDATE OR DELETE` per riga su `script.trgfn_storico_generic`,
 sulle tabelle registrate in [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza)
 che hanno già la loro shadow nello schema `storico`, passandogli il nome della colonna della shadow che
 lega una versione alla madre. **Converge nei due sensi**: dalle tabelle fuori dal registro il trigger
@@ -92,8 +92,19 @@ Il trigger c'è se sulla madre esiste un trigger su `script.trgfn_storico_generi
 nome: si riconosce dalla **funzione**. Il nome serve solo a creare un trigger nuovo.
 
 Il nome viene dal template della regola, obbligatorio: la funzione non ha un nome di ripiego. Il
-seed usa la forma `trg_<tabella>_z90_storico_upd_dlt`, con l'infisso che fa scattare il trigger di
-storico dopo i guard.
+seed usa la forma `trg_<tabella>_z90_storico_upd_dlt`: l'infisso dice la zona degli effetti finali.
+Dopo i guard lo fa scattare la forma `AFTER`, non il nome.
+
+### ⭐ La forma: `AFTER UPDATE OR DELETE`, per riga
+
+Il trigger si riconosce dalla funzione **e** dalla forma (`pg_trigger.tgtype`). Un montaggio della
+funzione in un'altra forma (il `BEFORE` di prima, uno a mano) la funzione lo smonta e monta il
+trigger `AFTER` **nello stesso blocco**: se il `CREATE` trova il nome preso da un altro trigger, il
+blocco si annulla, smontaggio compreso, e la madre tiene il montaggio che aveva (il salto `WARN` qui
+sotto). Il trigger nuovo prende lo stato di accensione di quello che sostituisce: uno sospeso resta
+sospeso. Nell'audit l'azione è `REMOUNT_TRIGGER_UD`. Se accanto a un montaggio giusto ce ne sono
+altri, smonta gli altri (`DROP_TRIGGER_UD`): due trigger dello storico scriverebbero due versioni.
+In dry run le azioni hanno il prefisso `DRYRUN_`.
 
 Se il controllo dice «assente» ma il nome è già preso da un altro trigger (un trigger col nome del
 template su un'altra funzione), la creazione fallisce per nome duplicato: la
