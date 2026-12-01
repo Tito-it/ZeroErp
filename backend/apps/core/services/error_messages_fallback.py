@@ -200,6 +200,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CHIUDE_LOTTO_SINGLETON": "Un solo stato puo' avere il flag chiude_lotto attivo.",
     "E_CLIENTE_DATA_CHIUSURA_IMMUTABILE": "Il cliente e' chiuso: la data di chiusura non si cambia piu'.",
     "E_CLIENTE_FORNITURA_IMMUTABILE": "Un cliente appartiene per sempre alla sua fornitura: per un'altra fornitura si crea un cliente nuovo, per un nuovo intestatario si usa il subentro.",
+    "E_CLIENTE_GARANZIA_TIPO_INESISTENTE": "Il tipo di garanzia indicato non esiste.",
     "E_CLIENTE_NASCE_ANNULLATO": "Un cliente non puo' nascere annullato: lo si crea nello stato vero del rapporto e, se non parte, lo si annulla dopo.",
     "E_CLIENTE_NON_ATTIVO": "Il cliente non e' in stato attivo.",
     "E_CLIENTE_NON_TROVATO": "Cliente non trovato.",

@@ -378,6 +378,13 @@ export function getCliente(id) {
   return api.get(`${BASE}/clienti/${id}/`)
 }
 
+// Scopo: i valori che il form di un cliente NUOVO propone (oggi il tipo di
+// garanzia, dal parametro GARANZIA_TIPO_PROPOSTO letto dal DB come lo legge il
+// DEFAULT della colonna).
+export function getClienteFormDefaults() {
+  return api.get(`${BASE}/clienti/form-defaults/`)
+}
+
 export function createCliente(payload) {
   return api.post(`${BASE}/clienti/`, payload)
 }

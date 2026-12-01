@@ -240,7 +240,7 @@ class EmittentiFiscaliRepository:
                    script.fn_e_obsoleto(ef.obsoleto_dal) AS ritirato,
                    ef.regime_fiscale_rf,
                    -- Il codice a video del regime: il catalogo lo tiene
-                   -- distinto da `codice_interno` (BB FE `voceRegimeFiscale`).
+                   -- distinto da `codice_interno` (BB FE `voceDalDettaglio`, forma `VOCE_REGIME_FISCALE`).
                    rf.codice              AS regime_fiscale_codice,
                    rf.descrizione         AS regime_fiscale_descrizione,
                    ef.regime_fiscale_confermato_il,

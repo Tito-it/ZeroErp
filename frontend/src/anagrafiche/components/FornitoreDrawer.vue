@@ -14,7 +14,7 @@ import { DRAWER_WIDTH, TIPO_RUOLO, DATE_FORMAT } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { statoFornitoreSeverity } from '../../core/utils/severity'
 import { toDateString, parseIsoDate } from '../../core/utils/date'
-import { voceRegimeFiscale } from '../../core/utils/voceRegimeFiscale'
+import { voceDalDettaglio, VOCE_REGIME_FISCALE } from '../../core/utils/voceDalDettaglio'
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
@@ -102,9 +102,9 @@ function populateFormFromDetail(d) {
 }
 
 // La voce del regime del fornitore come la conosce il dettaglio: un regime
-// disattivato dopo la scelta resta del fornitore. BB `voceRegimeFiscale`, lo
-// stesso del drawer emittente.
-const voceRegimeCorrente = computed(() => voceRegimeFiscale(detail.value))
+// disattivato dopo la scelta resta del fornitore. BB `voceDalDettaglio`, con la
+// forma del regime condivisa col drawer emittente.
+const voceRegimeCorrente = computed(() => voceDalDettaglio(detail.value, VOCE_REGIME_FISCALE))
 
 // Carica dati. ⚠️ Anche su `mode` e id: dopo la CREATE il padre riapre in
 // modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,

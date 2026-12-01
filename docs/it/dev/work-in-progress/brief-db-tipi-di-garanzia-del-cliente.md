@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: il team BE/FE, col §4** (passo 8); Tid, quando vuole, su V-1 e V-2 (§3.11), che non bloccano niente. I due
-giri sono applicati su dbdev e sullo scratch, verificati e committati (2026-12-01, §3.9 … §3.11):
+**Riparte: la sessione DB, col passo 9** (la verifica del ritorno BE/FE, §4.1, poi l'archiviazione); Tid, quando vuole,
+su V-1 e V-2 (§3.11), che non bloccano niente. Il giro BE/FE è fatto, collaudato a video da Tid e committato
+(2026-12-01, §4.1). I due giri DB sono applicati su dbdev e sullo scratch, verificati e committati (2026-12-01, §3.9 … §3.11):
 il tipo di garanzia in `config.tipi_garanzia`, il tipo proposto dal parametro `GARANZIA_TIPO_PROPOSTO`, e il guard che
 dice col codice il valore che non esiste anche per termine e modalità di pagamento. Viene prima di T11 della revisione
 di `anagrafiche` (ordine di Tid, 2026-12-01).
@@ -22,14 +23,15 @@ di `anagrafiche` (ordine di Tid, 2026-12-01).
 | 6-ter | ✅ sessione DB | Il commit «DB: anagrafiche, il tipo di garanzia del cliente in un catalogo» (Tid: «fai il commit», 2026-12-01) | — | — |
 | 6-quater | Tid | V-1 (il padre che non esiste, un BB per ogni FK verso un catalogo?) e V-2 (il tipo proposto ritirato) | §3.11 | — |
 | 7 | ✅ Tid | La famiglia «codice proposto da un parametro»: il building block ora (2026-12-01) | §3.10 | — |
-| 8 | team BE/FE | Policy del codice nuovo, lettura della forma, drawer dal lookup, tipo proposto, pannello, censimento | §4 | 6-ter |
-| 9 | sessione DB | La verifica del ritorno BE/FE; l'archiviazione | §4 | 8 |
+| 8 | ✅ team BE/FE | Policy del codice nuovo, lettura della forma, drawer dal lookup, tipo proposto, pannello, censimento (2026-12-01) | §4.1 | — |
+| 8-bis | ✅ Tid | Il collaudo a video e il commit del giro BE/FE (su `dev/backend-tid`, 2026-12-01) | §4.1 | — |
+| 9 | sessione DB | La verifica del ritorno BE/FE; l'archiviazione | §4.1 | 8-bis |
 
 **Decisioni aperte di Tid:** V-1 (il «padre che non esiste» detto prima della FK: copia della regola del require
 ATTIVO, e un BB per tutte le FK verso un catalogo?), V-2 (il tipo proposto ritirato), §3.11. Nessuna blocca il commit.
-**Da committare:** niente. I due giri, l'analisi e le correzioni della verifica sono nel commit «DB: anagrafiche, il
-tipo di garanzia del cliente in un catalogo» (2026-12-01); di `guide/gestione-degli-indirizzi.md` solo la riga della
-verifica, l'altra è della sessione dello storico.
+**Da committare:** niente. Il giro BE/FE (§4.1) è nel commit «BE/FE: anagrafiche, il tipo di garanzia dal catalogo»
+su `dev/backend-tid` (2026-12-01); i due giri DB, l'analisi e le correzioni della verifica nel commit «DB: anagrafiche,
+il tipo di garanzia del cliente in un catalogo» (2026-12-01).
 Il brief è nato in `391cce1a8`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§4).
@@ -65,7 +67,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] Apply del secondo giro su dbdev e scratch, pgTAP verdi, doc auto-generata (Tid, 2026-12-01)
 * [x] `/verifica-db` dei due giri in una sessione nuova (2026-12-01, §3.11)
 * [x] Commit «DB: anagrafiche, il tipo di garanzia del cliente in un catalogo» (2026-12-01)
-* [ ] La richiesta al team BE/FE (§4): fatta, verificata
+* [ ] La richiesta al team BE/FE (§4): fatta (2026-12-01, §4.1), da verificare
 * [ ] L'archiviazione in `work-done/`
 
 ## 1. Il problema (verificato il 2026-12-01)
@@ -447,3 +449,102 @@ giro BE/FE il drawer resta valido: manda `D` o `F`, che il catalogo ha. Il cance
    tipi dal pannello.
 
 Il ritorno va nel brief, punto per punto, con l'esito («fatto», «non serve perché…»).
+
+### 4.1 Il ritorno del team BE/FE (sessione BE/FE, `dev/backend-tid`, 2026-12-01; collaudato e committato)
+
+**Guide** (`scripts/guide_coinvolte.py` sui file toccati e su `config.tipi_garanzia`,
+`anagrafiche.fn_garanzia_tipo_proposto`, `anagrafiche.clienti`): [generazione-cliente](../../guide/generazione-cliente.md)
+coerente (descrive il catalogo, il tipo proposto, il ritiro e il rifiuto; il form ora fa lo stesso, e la guida non
+descrive rotte né maschere); [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) coerente (la tendina esclude i tipi
+ritirati e tiene leggibile quello che il cliente ha); [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md)
+coerente (descrive il livello «funzione», ed è il motivo del punto 4); [termini-di-pagamento](../../guide/termini-di-pagamento.md)
+coerente. Le altre guide dello script nominano `clienti` per altro.
+
+1. **Il codice nuovo — fatto.** `genera_error_policies` col DB allineato a git (il codice è nel CSV di `fb5f19141`):
+   il diff è il solo `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` (`DATO_ERRATO`, 400) e la nota rigenerata di
+   `E_PADRE_INESISTENTE`, nessuna classe spostata; `--check` pulito. Ripiego senza `%s` in `error_messages_fallback.py`
+   («Il tipo di garanzia indicato non esiste.»). Il form accende il campo che il contesto nomina già da sé
+   (`useApiHandler` → `campiErrati`): la tendina del tipo ha `:invalid`, e dalla `/verifica` del 2026-12-01 anche
+   quelle di termine e modalità (`E_PADRE_INESISTENTE` col campo), che prima non l'avevano.
+2. **La lettura della forma — fatta.** `garanzia_tipo` in `_LETTURA_CAMPI_CLIENTE`: una stringa col tetto della colonna
+   (`varchar(40)`), senza maiuscolo né lettera unica; `_upper_o_none` ritirata (nessun altro lettore). Un codice di più
+   lettere passa com'è (test nuovo), uno di 41 caratteri è il 400 col campo.
+3. **Il drawer — fatto.** `ClienteDrawer.vue`: `LookupSelect rel="config.tipi_garanzia" value-field="codice_interno"
+   :includi-obsoleti="false"`, con `voceCorrente` dal dettaglio per il tipo ritirato o spento che il cliente ha (marcato
+   «non attiva»). Il dettaglio (`ClientiRepository.get_cliente`) porta `garanzia_tipo_codice` e
+   `garanzia_tipo_descrizione` dal catalogo (LEFT JOIN su `codice_interno`). Ritirate `garanziaTipoOptions` e le chiavi
+   `opt_garanzia_deposito`/`opt_garanzia_fidejussione` (it, en). In modifica il campo si svuota (`show-clear`); alla
+   nascita no, perché un `null` diventa il DEFAULT. Il ripiego `(d.garanzia_tipo || 'D')` del popolamento è tolto: un
+   cliente senza tipo si mostra senza tipo.
+4. **Il tipo proposto — fatto, con una rotta nuova.** `GET /api/v1/anagrafiche/clienti/form-defaults/` →
+   `{garanzia_tipo}`, letto con `anagrafiche.fn_garanzia_tipo_proposto` e **lo stesso `p_chi` del DEFAULT**
+   (`anagrafiche.clienti.garanzia_tipo`, costante `CHI_GARANZIA_TIPO_PROPOSTO`). Il perché è nel modello, non in una
+   preferenza: `config.parameter_overrides` ha il livello «funzione» (`function_name`), che il DEFAULT legge e
+   `GET /core/parameters/defaults/` (`ParameterService.get_defaults`) no; con quel lettore un override per funzione
+   farebbe proporre al form un tipo e scrivere al DB un altro. Il precedente è la tendina degli stati
+   (`proposto` da `script.fn_stato_proposto_id`). Il drawer lo legge all'apertura in creazione e lo scrive solo nel
+   campo vuoto, **dopo** il controllo di versione dell'apertura (`fgFv.isCurrent`): la prima stesura lo scriveva
+   dentro la lettura, e una risposta arrivata dopo una riapertura in modifica finiva nel form di un cliente senza tipo
+   (colonna nullable), che il Salva mandava (`/verifica` 2026-12-01, test nuovo rosso col codice di prima); una lettura fallita (`E_CONFIG_MANCANTE`, `E_DEFAULT_ERRATO`) va in toast e lascia il campo vuoto.
+   Il test sul DB vero prova che il tipo che il DB scrive per la chiave assente è quello di `form_defaults`.
+5. **Il pannello — fatto.** Il FE tiene le etichette per tabella (`config_panel.tabelle.config.*`): aggiunta
+   `tipi_garanzia` («Tipi Garanzia», «Guarantee Types»). Le etichette delle colonne sono già quelle generiche.
+6. **Censimento — fatto.** Lettori applicativi di `garanzia_tipo` (ricerca su tutto il repo fuori da `db/`):
+   * `ClienteDrawer.vue` (opzioni a mano, default `'D'`, ripiego `'D'`): adeguato (punti 3 e 4);
+   * `it.json`/`en.json` (`opt_garanzia_*`): ritirate;
+   * `clienti_service.py` (`_LETTURA_CAMPI_CLIENTE`): adeguato (punto 2);
+   * `clienti_repository.py` (`get_cliente`): non contava su `D`/`F`, ora porta anche codice e descrizione;
+   * `views_clienti.py` (schema della PATCH, `CharField`): non ne dipende, non elenca valori;
+   * test: `test_clienti_service.py` (i casi «`XY` è un 400» e «`' f '` → `'F'`» erano la forma vecchia: riscritti),
+     `test_clienti_fornitori_scrittura_db.py` (asseriva il DEFAULT `'D'` e scriveva `'D'`: ora il proposto, letto),
+     `test_clienti_api.py` e `test_clienti_repository.py` (`'F'`/spazi nel trasporto mockato: non dipendono dai valori
+     ammessi), `ClienteDrawer.spec.js` (due casi nuovi);
+   * liste, viste di lista, export, assistente AI, portale, smoke: nessuno legge la colonna (`vw_clienti_lista` non la
+     porta, §3.1);
+   * doc: `docs/it/backend/anagrafiche/manual/api_clienti.md` diceva «più lungo di un carattere», «si legge maiuscolo»
+     e «fuori elenco è ancora `E_DATABASE`»: aggiornata (la rotta nuova, il campo, i tre rifiuti del DB, il dettaglio).
+
+**Provato** (i soli moduli toccati, AGENTS §«I test si lanciano sul blocco»): `test_clienti_service` 44,
+`test_clienti_api` + `test_clienti_repository` 9, `test_clienti_fornitori_scrittura_db` 4 sul DB vero
+(`ZEROERP_TEST_DB_E2E=1`), i cancelli `test_copertura_doc_api(_cancello)`, `test_error_policies_divergenza_db`,
+`test_error_policies_classi` 36, `test_schema_openapi_registro` 5; `ClienteDrawer.spec.js` 9 (dopo la `/verifica`), `LookupSelect.spec.js`;
+ruff, eslint, mypy a cricchetto (0 rilievi nuovi).
+
+**Collaudo a video di Tid (2026-12-01): fatto.** Il drawer del cliente (tipo proposto, tendina, voce ritirata, toast del
+parametro mancante), le voci correnti degli altri drawer del BB `voceDalDettaglio`, la sezione indirizzi della
+nascita e la riapertura in modifica dopo la creazione di cliente e contratto (le tre correzioni sotto vengono da
+qui). **Non provato:** la suite intera (la fa la CI).
+
+**Fuori dal giro, fatto su richiesta di Tid (`/verifica` 2026-12-01):** il termine e la modalità di pagamento del
+drawer non avevano `:invalid`, quindi `E_PADRE_INESISTENTE` col campo arrivava in toast senza accendere la tendina.
+Ora la accendono (test nuovo nello spec, rosso senza le due righe).
+
+**`/verifica` 2026-12-01:** oltre ai due punti sopra, `ClientiRepository.get_garanzia_tipo_proposto` non usa più un
+`assert` sulla riga (una funzione scalare torna sempre una riga). Rilanciati i 52 test BE dei tre moduli (DB vero
+compreso), ruff, `ClienteDrawer.spec.js`, i18n e classi morte: verdi.
+
+**Building block `voceDalDettaglio` (regola del 2, ok Tid 2026-12-01, dalla stessa `/verifica`):** la voce che il
+record ha già, per la `voceCorrente` di `LookupSelect`, era scritta a mano in cinque punti. Ora è
+`core/utils/voceDalDettaglio.js` (`voceDalDettaglio(dettaglio, { valore, valueField, campi })`, più la forma condivisa
+`VOCE_REGIME_FISCALE`), usata da `ClienteDrawer` (garanzia), `ArticoloDrawer` (causale onere), `TitoloIvaDrawer`,
+`MagazzinoDocumentoSelect`, `EmittenteFiscaleDrawer` e `FornitoreDrawer`. Ritirato `voceRegimeFiscale` (file e spec),
+catalogo BB e indice rigenerato, rimandi nei commenti BE aggiornati. Provati: lo spec del BB, gli spec dei drawer che
+ne hanno uno (51 test), eslint, la build. `FornitoreDrawer`, `TitoloIvaDrawer` e `MagazzinoDocumentoSelect` non
+avevano spec: ne hanno uno nuovo ciascuno, sulla voce che la tendina riceve (7 test; con il BB rotto cadono i 4 che
+aspettano una voce).
+
+**Fuori dal giro, trovato da Tid al collaudo (2026-12-01):** in creazione di cliente, fornitore e specializzazione la
+sezione indirizzi non compariva, e il Salva tornava `E_INDIRIZZO_OBBLIGATORIO_MANCANTE`. Non veniva da questo giro: dal
+BB della nascita (`9b268af15`) `NascitaRecapitiSezione` faceva `v-bind="props.nascita.legameIndirizzo"` su un `computed`
+annidato nella prop, che il template non spacchetta. Corretto con `.value`; spec nuovo `NascitaRecapitiSezione.spec.js`
+(rosso col codice di prima). Gli spec dei tre drawer fingevano collegamento o sezione, e non potevano vederlo.
+
+**Fuori dal giro, sempre dal collaudo di Tid (2026-12-01):** dopo il Salva di un cliente nuovo il drawer si riapriva
+in «Modifica» con l'utility vuota e garanzia e importo della creazione. La riapertura è voluta
+(`useDrawerSavedListRefresh` → `editRow`), ma avviene col drawer già aperto e il `ClienteDrawer` guardava il solo
+`visible`: il dettaglio non si leggeva. Ora guarda anche `mode` e `clienteId`, come `FornitoreDrawer`; test nuovo in
+`ClienteDrawer.spec.js` (rosso col watch di prima). Lo stesso schema sembra esserci in `ContrattoDrawer` (crea, emette
+`saved` senza chiudere, guarda il solo `visible`): segnalato a Tid e corretto col suo ok, stesso modo; spec nuovo
+`ContrattoDrawer.spec.js` (rosso col watch di prima). Gli altri drawer riaperti da `useDrawerSavedListRefresh`
+(articolo, listino) si chiudono da sé dopo la creazione, e la riapertura passa da `visible`.
+

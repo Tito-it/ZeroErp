@@ -13,12 +13,13 @@ import { useLookup } from '../../core/composables/useLookup'
 import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
-import { listUtilitiesPerBillingAccount } from '../api/anagrafiche'
+import { listUtilitiesPerBillingAccount, getClienteFormDefaults } from '../api/anagrafiche'
 import { lookupUtilitiesPerEmittente } from '../../core/apiCore'
 import { DRAWER_WIDTH, TIPO_RUOLO, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate } from '../../core/utils/date'
 import { statoClienteSeverity } from '../../core/utils/severity'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
@@ -36,6 +37,10 @@ const { t } = useI18n()
 const store = useClientiStore()
 const auth = useAuthStore()
 const { execute, loading, campiErrati } = useApiHandler()
+// Un'istanza sua per i valori proposti: la lettura all'apertura non tocca il
+// `loading` e i campi errati del salvataggio. Un errore (il parametro del tipo
+// proposto mancante o sbagliato) va in toast, e il campo resta vuoto.
+const { execute: executeProposti } = useApiHandler()
 const { warn } = useNotify()
 // ⭐ La nascita del ruolo (BB `useNascitaRuolo`, regola del 2, ok Tid
 //    2026-11-30): il soggetto scelto, contatto e indirizzo inline, la loro
@@ -77,10 +82,10 @@ const utilities = useLookup(
 //    il 2026-08-29 (I0/D8): i due flag sono proprieta' del SOGGETTO — un ente
 //    e' o non e' una Pubblica Amministrazione, e non lo e' per il gas e non per
 //    l'acqua. Qui non resta nessun consumatore.
-const garanziaTipoOptions = computed(() => [
-  { value: 'D', label: t('anagrafiche.clienti.opt_garanzia_deposito') },
-  { value: 'F', label: t('anagrafiche.clienti.opt_garanzia_fidejussione') },
-])
+// ⛔ `garanziaTipoOptions` (D deposito, F fideiussione, scritte qui) ritirate il
+//    2026-12-01 (brief-db-tipi-di-garanzia-del-cliente §4): i tipi sono il
+//    catalogo `config.tipi_garanzia`, che l'installazione allarga dal pannello.
+//    La tendina li legge dal lookup generico (valore: `codice_interno`).
 
 const props = defineProps({
   visible: Boolean,
@@ -148,7 +153,9 @@ function defaultForm() {
     ba_categoria_cliente_id: null,
     modalita_pagamento_id: null, termine_pagamento_id: null,
     servizio_da_fatturare: true,
-    garanzia_tipo: 'D', garanzia_importo: 0,
+    // Il tipo proposto arriva dal backend all'apertura (`leggiProposti`,
+    // scritto dopo il controllo di versione): nessun valore scritto qui.
+    garanzia_tipo: null, garanzia_importo: 0,
     stato_cliente_id: null
   }
 }
@@ -172,10 +179,33 @@ function populateFormFromDetail(d) {
     modalita_pagamento_id: d.modalita_pagamento_id,
     termine_pagamento_id: d.termine_pagamento_id,
     servizio_da_fatturare: d.servizio_da_fatturare ?? true,
-    garanzia_tipo: (d.garanzia_tipo || 'D').trim(),
+    // Il tipo che il cliente ha, anche nessuno: un ripiego qui mostrerebbe un
+    // tipo che il cliente non ha (fino al 2026-12-01 era `'D'`).
+    garanzia_tipo: d.garanzia_tipo ?? null,
     stato_cliente_id: d.stato_cliente_id,
     garanzia_importo: d.garanzia_importo || 0
   }
+}
+
+// Il tipo di garanzia che il cliente HA GIA', per la tendina (`voceCorrente` di
+// `LookupSelect`): la tendina propone i soli tipi in uso, e uno ritirato o
+// spento dopo la scelta resta del cliente. Senza questa voce il campo
+// apparirebbe vuoto con un valore dentro. BB `voceDalDettaglio`.
+const voceGaranziaCorrente = computed(() => voceDalDettaglio(detail.value, {
+  valore: 'garanzia_tipo',
+  valueField: 'codice_interno',
+  campi: { codice: 'garanzia_tipo_codice', descrizione: 'garanzia_tipo_descrizione' },
+}))
+
+// Scopo: i valori che il form di un cliente nuovo propone (il tipo di
+// garanzia), dal backend, che li legge dal DB come li legge il DEFAULT della
+// colonna. Il form li mostra; scritti solo se il campo e' ancora vuoto.
+// ⚠️ Li scrive il chiamante DOPO `fgFv.isCurrent(v)`, non questa funzione: una
+//    risposta arrivata dopo che il drawer si e' chiuso e riaperto in modifica
+//    finirebbe nel form di un cliente esistente senza tipo (la colonna e'
+//    nullable), e il Salva la manderebbe.
+async function leggiProposti() {
+  return executeProposti(() => getClienteFormDefaults())
 }
 
 // Scopo: estrae soggetto_ruolo_id CLIENTE dal soggetto selezionato (se ha gia il ruolo)
@@ -203,8 +233,12 @@ const ready = ref(false)
 //    tre `LookupSelect` di questo drawer fanno fetch AL MOUNT — durante lo
 //    slide-in partivano tre richieste in piu', e l'animazione si inceppava.
 
-// Carica dati
-watch(() => props.visible, async (val) => {
+// Carica dati. ⚠️ Anche su `mode` e id: dopo la CREATE il padre riapre in
+// modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,
+// e col solo `visible` il dettaglio non si leggeva: restava il form della
+// creazione, con l'utility vuota (le opzioni della modifica vengono dal BA) e
+// garanzia e importo della creazione (fino al 2026-12-01; come `FornitoreDrawer`).
+watch([() => props.visible, () => props.mode, () => props.clienteId], async ([val]) => {
   if (!val) { fgFv.invalidate(); ready.value = false; return }
   const v = fgFv.tag()
   ready.value = false
@@ -256,10 +290,13 @@ watch(() => props.visible, async (val) => {
     // Attendiamo utilityDefault cosi' la Utility di default e' gia' presente al
     // primo render → niente flash da null a valore.
     // utilityDefault risolve codice_interno -> id via lookup utilities-per-emittente.
-    await loadUtilityDefault()
+    const [, proposti] = await Promise.all([loadUtilityDefault(), leggiProposti()])
     if (!fgFv.isCurrent(v)) return
     if (utilityDefaultId.value) {
       form.value.utility_id = utilityDefaultId.value
+    }
+    if (proposti?.garanzia_tipo && form.value.garanzia_tipo == null) {
+      form.value.garanzia_tipo = proposti.garanzia_tipo
     }
     // La matrice degli indirizzi del ruolo CL si legge alla scelta del
     // soggetto (`seguiSoggettoDelRuolo`): prima la sezione non c'e'.
@@ -469,12 +506,16 @@ const eventoStatoDetail = computed(() => {
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_modalita_pagamento') }}</label>
             <LookupSelect v-model="form.modalita_pagamento_id" rel="config.modalita_pagamento"
-              :placeholder="t('anagrafiche.clienti.select_modalita')" show-clear />
+              :placeholder="t('anagrafiche.clienti.select_modalita')" show-clear
+              :invalid="campiErrati.includes('modalita_pagamento_id')" />
           </div>
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_termine_pagamento') }}</label>
+            <!-- Un valore che non esiste: `E_PADRE_INESISTENTE` col campo, dal
+                 guard dei cataloghi del cliente (come il tipo di garanzia). -->
             <LookupSelect v-model="form.termine_pagamento_id" rel="config.termini_pagamento"
-              :placeholder="t('anagrafiche.clienti.select_termine')" show-clear />
+              :placeholder="t('anagrafiche.clienti.select_termine')" show-clear
+              :invalid="campiErrati.includes('termine_pagamento_id')" />
           </div>
         </div>
 
@@ -496,8 +537,19 @@ const eventoStatoDetail = computed(() => {
         <div class="form-grid-2col">
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_garanzia_tipo') }}</label>
-            <Select v-model="form.garanzia_tipo" :options="garanziaTipoOptions"
-              option-label="label" option-value="value" />
+            <!-- Dal catalogo dei tipi di garanzia; per un cliente nuovo o un
+                 cambio i soli tipi in uso (`includi-obsoleti` spento), quello
+                 che il cliente ha resta leggibile anche se ritirato. Un tipo
+                 che non esiste e' un 400 sul campo. Svuotare toglie il tipo
+                 (solo in modifica: alla nascita il DB scrive il proposto). -->
+            <LookupSelect v-model="form.garanzia_tipo"
+              rel="config.tipi_garanzia"
+              value-field="codice_interno"
+              :includi-obsoleti="false"
+              :voce-corrente="voceGaranziaCorrente"
+              :show-clear="isEdit"
+              :placeholder="t('anagrafiche.clienti.field_garanzia_tipo')"
+              :invalid="campiErrati.includes('garanzia_tipo')" />
           </div>
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_garanzia_importo') }}</label>

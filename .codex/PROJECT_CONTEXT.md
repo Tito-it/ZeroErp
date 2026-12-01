@@ -255,8 +255,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (col via di Tid, dopo il tipo di garanzia), il giro dei metadati e i collaudi a video di Tid (§32); i due pgTAP
   mancanti sono fatti (2026-12-01). Chi riparte nella testata.
 - 📝 **Il tipo di garanzia del cliente in una tabella di codici** (`work-in-progress/brief-db-tipi-di-garanzia-del-cliente.md`,
-  aperto il 2026-12-01 da R-DB-T3-2 del team BE): il CHECK diventa una FK con un codice parlante, il default un flag
-  della tabella (deciso). Primo nell'ordine di Tid, prima di T11; aspetta il via.
+  aperto il 2026-12-01 da R-DB-T3-2 del team BE): il CHECK è diventato una FK verso `config.tipi_garanzia` con un codice
+  parlante, il default il parametro `GARANZIA_TIPO_PROPOSTO` (D-1 b). Giri DB applicati e committati (`fb5f19141`); giro
+  BE/FE fatto, collaudato e committato il 2026-12-01 (§4.1); resta la verifica della sessione DB e l'archiviazione.
+  Prima di T11.
 - 📝 **Lo spegnimento del soggetto e il contatto obbligatorio** (`work-in-progress/brief-db-spegnimento-del-soggetto.md`,
   aperto, non iniziato, 2026-12-01; T6 della revisione di `anagrafiche`): un soggetto non si spegne, l'ultimo
   contatto cancellato arriva al client come `E_DATABASE`, il BE aspetta un codice parlante. Aspetta il via all'analisi.

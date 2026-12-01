@@ -254,7 +254,7 @@ class RegimeFiscaleSpentoDbTests(unittest.TestCase):
         self.assertEqual(_CAMPO, ctx.exception.context.get("field"))
 
     # 8. I due dettagli portano `regime_fiscale_codice`, il codice A VIDEO del
-    #    catalogo, che la combo dei drawer mostra (BB FE `voceRegimeFiscale`).
+    #    catalogo, che la combo dei drawer mostra (BB FE `voceDalDettaglio`, forma `VOCE_REGIME_FISCALE`).
     #    Il regime di prova ha `codice` diverso da `codice_interno`: nel seed di
     #    oggi coincidono, e una lettura che li scambiasse resterebbe verde.
     def test_dettagli_portano_il_codice_a_video_del_regime(self):
