@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: Tid**, col commit BE delle richieste di §8 (fatte il 2026-12-01, esiti in §8.1), poi la suite intera e l'archiviazione. Nessuna decisione aperta. `20261129-47` e `-48` (V-1, V-2) applicati il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Il giro (§11: `20261129-31 … -38`, due codici, due pgTAP nuovi, quattro adeguati) è applicato il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Tutte le decisioni D-1 … D-10 sono prese il 2026-12-01, come proposte (§6). D-4 è chiusa dal giro T3 della revisione di
+**Riparte: nessuno. ✅ Chiuso e archiviato il 2026-12-01**: lavoro DB nella PR #318, lavoro BE in `ec32618dc` (§8.1), suite intera fatta da Tid alla chiusura. Nessun residuo. `20261129-47` e `-48` (V-1, V-2) applicati il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Il giro (§11: `20261129-31 … -38`, due codici, due pgTAP nuovi, quattro adeguati) è applicato il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Tutte le decisioni D-1 … D-10 sono prese il 2026-12-01, come proposte (§6). D-4 è chiusa dal giro T3 della revisione di
 `anagrafiche`. Il brief è stato riletto sul catalogo di dbdev il 2026-12-01 (§9) e poi analizzato in modo critico lo
 stesso giorno (§10): il difetto regge, ma la forma di §3.2 e il pgTAP di §7 hanno un errore che fa fallire il changeSet, un caso
 impossibile e due buchi di perimetro, e tre punti chiedono una decisione di Tid.
@@ -21,14 +21,14 @@ impossibile e due buchi di perimetro, e tre punti chiedono una decisione di Tid.
 | 7-ter | ✅ Tid | Apply di `-47` e `-48`, pgTAP verdi, doc auto-generata rigenerata (2026-12-01); i pgTAP `anagrafiche/test-catena-istanze-v1` (35) e `anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1` (13) col runner | §11.6, §11.8 | 7-quater |
 | 8 | ✅ Tid | Commit, push e PR (#318, mergiata) | — | — |
 | 9 | ✅ sessione BE | Le richieste di §8 (2026-12-01): policy e ripiego dei due codici, censimento, una fixture Django adeguata a D-10 | §8.1 | — |
-| 10 | Tid | Commit BE (`dev/backend-tid`) di §8.1 | — | — |
-| 11 | Tid | Suite intera alla chiusura, poi archiviazione in `work-done/` | — | 10 |
+| 10 | ✅ Tid | Commit BE (`dev/backend-tid`) di §8.1: `ec32618dc` (2026-12-01) | — | — |
+| 11 | ✅ Tid | Suite intera alla chiusura, poi archiviazione in `work-done/` (2026-12-01) | — | — |
 
-**Decisioni aperte di Tid:** nessuna. V-1 (§11.6) e V-2 (§11.7) decise il 2026-12-01 ed eseguite (`-47`, `-48`). La ragione di D-8 è corretta in §11.3 (il nuovo allaccio di luce e gas non passa da lì); la decisione non cambia. **Da committare:** il lavoro BE di §8.1 e questo brief (2026-12-01); il lavoro DB è nella PR #318.
+**Decisioni aperte di Tid:** nessuna. V-1 (§11.6) e V-2 (§11.7) decise il 2026-12-01 ed eseguite (`-47`, `-48`). La ragione di D-8 è corretta in §11.3 (il nuovo allaccio di luce e gas non passa da lì); la decisione non cambia. **Da committare:** l'archiviazione (2026-12-01).
 
-**Brief vicini verificati (2026-12-01):** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T3 chiuso,
+**Brief vicini verificati (2026-12-01):** [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (T3 chiuso,
 non tocca la catena; S17 e S35 sono qui; §7 del suo vaglio segna da riscrivere il `manual/` di
-`trgfn_clienti_set_parent_istanza`, che questo giro ritira); [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md)
+`trgfn_clienti_set_parent_istanza`, che questo giro ritira); [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md)
 (`istanze_utilities` non ha il trigger dello storico: nessun intreccio). Nessun altro brief aperto scrive la catena.
 
 **Guide verificate (2026-12-01, `scripts/guide_coinvolte.py`):** l'esito di ciascuna è in §10.4.
@@ -36,14 +36,14 @@ non tocca la catena; S17 e S35 sono qui; §7 del suo vaglio segna da riscrivere 
 > **Chi scrive:** team DB (`dev/db-tid`), 2026-10-05. **A chi:** Tid (analisi, decisioni aperte
 > di §6, poi apply e pgTAP).
 > **Origine:** censimento `UPDATE OF` di
-> [brief-db-esclusioni-implicite.md](../work-done/2026/brief-db-esclusioni-implicite.md) §6.2, verificato il
+> [brief-db-esclusioni-implicite.md](brief-db-esclusioni-implicite.md) §6.2, verificato il
 > 2026-10-05. Tid (stesso giorno): «l'osservazione va risolta, anche il difetto del cliente».
-> Voce **D18** di [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md).
+> Voce **D18** di [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
 > ⚠️ **Eredità del 2026-10-14/15:** `trgfn_clienti_set_parent_istanza` è stato riscritto da
 > `20261014-17` per la catena delle istanze **fittizie** (C-9 di
-> [brief-db-cliente-manuale-uno-per-soggetto-e-utility](../work-done/2026/brief-db-cliente-manuale-uno-per-soggetto-e-utility.md)):
+> [brief-db-cliente-manuale-uno-per-soggetto-e-utility](brief-db-cliente-manuale-uno-per-soggetto-e-utility.md)):
 > il corpo di partenza è quello della doc auto-generata, e i difetti di §2 valgono anche per quel ramo.
-> **Stato:** 🔨 **giro applicato** il 2026-12-01 (§11): pgTAP verdi, doc rigenerata; `/verifica-db` fatta lo stesso giorno (§11.6); V-1 eseguita col `-47` (§11.6), concorrenza provata (§11.7); V-2 eseguita col `-48` (§11.8); `-47` e `-48` applicati lo stesso giorno, pgTAP verdi, doc rigenerata; resta il commit. Decisioni D-1 … D-10 prese il 2026-12-01; riletta sul catalogo e analizzata lo stesso giorno (§9, §10).
+> **Stato:** ✅ **chiuso e archiviato** il 2026-12-01. Giro applicato lo stesso giorno (§11): pgTAP verdi, doc rigenerata; `/verifica-db` fatta lo stesso giorno (§11.6); V-1 eseguita col `-47` (§11.6), concorrenza provata (§11.7); V-2 eseguita col `-48` (§11.8); `-47` e `-48` applicati lo stesso giorno, pgTAP verdi, doc rigenerata; commit DB nella PR #318, ricadute BE in `ec32618dc` (§8.1). Decisioni D-1 … D-10 prese il 2026-12-01; riletta sul catalogo e analizzata lo stesso giorno (§9, §10).
 
 ## 1. In parole semplici
 
@@ -85,7 +85,7 @@ mai. Li raggiunge solo un INSERT, e lo stesso vale per il pgTAP
 > sono irraggiungibili **anche in INSERT**: la `WHEN` di un trigger `BEFORE` si valuta subito prima della sua
 > funzione, quindi dopo `trgfn_clienti_set_periodo`, che al cliente annullato toglie le date. Ricavato dalla
 > semantica dei trigger, non provato con un caso: il pgTAP di questo brief deve costruirlo. Fonte:
-> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §12.2.
+> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §12.2.
 
 Lo stesso buco c'è su `pdp_id`. Sul cliente è una **copia** della colonna dell'istanza, che
 `trgfn_clienti_sync_pdp` (`BEFORE`) riscrive a ogni INSERT/UPDATE: chi aggiorna un cliente non la
@@ -212,11 +212,11 @@ stato del PDP, quindi propongo di non metterla qui: Tid decide se aprirle un bri
 > ⚠️ **Superato (revisione di `anagrafiche`, giro 0a, 2026-11-22).** `trgfn_clienti_sync_stato_pdp` non segue più
 > `AT`/`CH`: ricalcola lo stato dall'**occupazione per periodo** (`anagrafiche.fn_check_pdp_occupato`), anche sul
 > PDP lasciato. Lo stato non si aggiorna col calendario: si ricalcola solo quando si scrive un cliente. Da rileggere
-> sul corpo prima di decidere D-4. Fonte: [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §4.1 e
+> sul corpo prima di decidere D-4. Fonte: [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §4.1 e
 > §12.2.
 
 > ⚠️ **Dal giro T3 della revisione di `anagrafiche` (2026-11-30, §33.1 di
-> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)).** Due segnalazioni sono di questo brief:
+> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md)).** Due segnalazioni sono di questo brief:
 > S17, il `pdp_id` dell'istanza che cambia dopo la nascita del cliente, è D-2 qui sotto, letta di nuovo sul catalogo
 > e ancora vera; S35, **`parent_istanza_id` può puntare alla riga stessa**: nessun `CHECK` lo impedisce, e la FK
 > `fk_istanze_utilities_parent_istanza` lo ammette. Va nel ricalcolo di §3.1 (un anello non è mai padre di sé stesso)

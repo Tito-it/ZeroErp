@@ -11,7 +11,7 @@
 | 5 | ✅ BE | `smoke-test-clienti.sh` verde (16 OK, 2026-10-15), fuori da `baseline-smoke.tsv` | §6-bis |
 | 6 | ✅ team DB | l'archivio; i residui passano allo sviluppo delle utility (Tid, 2026-10-15) | §7, §8 |
 
-Residui (§7): fanno parte dello sviluppo delle utility (Tid, 2026-10-15); la catena sul PDP resta in [brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) (D18).
+Residui (§7): fanno parte dello sviluppo delle utility (Tid, 2026-10-15); la catena sul PDP resta in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (D18).
 
 > **Chi scrive:** team DB (`dev/db-tid`), 2026-10-13. **A chi:** Tid, poi il team DB.
 > **Origine:** lo smoke `smoke-test-clienti.sh` del giro notturno (commit BE `b3e35f899`), il passo
@@ -218,7 +218,7 @@ oggi per il PDP (`ex_clienti_no_overlap_stesso_pdp`). Si chiude in questo cantie
 * ✅ **C-9 — la catena delle fittizie** (Tid, 2026-10-14, proposta del team DB). Il predecessore di
   un'istanza fittizia è l'istanza dell'ultimo cliente con la **stessa chiave** (C-1), letta dalla
   stessa funzione del guard e dell'avviso; `set_parent_istanza` si riscrive in questo cantiere, e
-  [brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) (D18, che riscrive lo stesso
+  [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (D18, che riscrive lo stesso
   trigger per il PDP) lo eredita. Rettifica del fatto del §4-bis: il trigger non **azzerava** il
   parent delle fittizie, **non scattava** (`WHEN pdp_id IS NOT NULL`): l'effetto era lo stesso,
   nessuna catena.
@@ -417,7 +417,7 @@ rifiutato, che è l'esito atteso.
   per data (job notturno o estensione del framework delle chiusure per scadenza);
 * **un pgTAP per il PDP sul periodo** (C-8): vuole una utility con PDP e il suo punto;
 * **la catena sul PDP** resta con i difetti di D18 (l'annullo non ricalcola, un anello solo, la
-  lettura sotto RLS): [brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) eredita anche
+  lettura sotto RLS): [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) eredita anche
   il ramo delle fittizie;
 * **la data di attivazione di un chiuso** non è ferma (C-5 ha fermato la chiusura): cambiandola si
   sposta l'inizio del periodo di un cliente storico. Da decidere, di Tid.
@@ -427,5 +427,5 @@ rifiutato, che è l'esito atteso.
 Archiviato dal team DB dopo il giro BE (§6-bis, commit `8aaf95296`). I residui del §7 non hanno un
 brief loro: per decisione di Tid del 2026-10-15 fanno parte dello sviluppo delle utility, e lì si
 riprendono. La catena sul PDP resta in
-[brief-db-catena-istanze-pdp](../../work-in-progress/brief-db-catena-istanze-pdp.md) (D18) col ramo delle
+[brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (D18) col ramo delle
 fittizie. D33 chiusa in [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md) §7.

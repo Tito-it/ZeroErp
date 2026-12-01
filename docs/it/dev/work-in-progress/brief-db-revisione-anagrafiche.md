@@ -201,7 +201,7 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
 > quelle che non descrivono lo sviluppo di oggi. Metodo dei brief di revisione di `catalogo`, `dbops`, `documenti`,
 > `maintenance` e `ui` ([brief-db-revisione-ui](../work-done/2026/brief-db-revisione-ui.md)).
 > **Brief vicini verificati:**
-> [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
+> [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
 > segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
@@ -575,7 +575,7 @@ vanno provate con un caso costruito prima di scriverne la correzione.
 | S23 | Lo strumento della doc | `scripts/gen_db_docs.py` non mostra i vincoli `EXCLUDE` fra i vincoli della scheda (`ex_clienti_no_overlap_stesso_pdp`, `ex_categ_cli_listini_no_overlap`): compaiono solo fra gli indici |
 
 I rami irraggiungibili di `trgfn_clienti_set_parent_istanza` non sono qui: sono il §2.1 di
-[brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md).
+[brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md).
 
 ## 8. I metadati
 
@@ -825,7 +825,7 @@ Due regole valgono per tutti i giri:
 | --- | --- | --- | --- |
 | **T1** Lo storico degli indirizzi | S9 | Nessuna modifica fatta dall'app lascia traccia | Qui. **Deciso** (Q7), è il giro 1 (§18) |
 | **T2** I permessi delle viste e delle funzioni | S21 (il DML), S37 (`security_invoker`), S40, S51, S58, S68 | `fn_soggetto_primo_documento` e `fn_titoli_iva_non_ammessi_conta` sono `SECURITY DEFINER` con EXECUTE a `PUBLIC` | Qui, giro 2. Il `REVOKE` del DML sulle viste va nel loop dei grant, non in un changeSet a parte (`linee-guida-sql.md` §11.8) |
-| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) |
+| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) |
 | **T4** L'azienda del billing account | S2 ✔︎, S24, S25, S26, S27, S28, S29, S31 ✔︎, S32, S33 | S2: due definizioni di «storia» fanno scegliere i BA sbagliati da controllare | Qui. S27 monta su `vendite.fatture` il guard che ordini, DDT, commesse e resi hanno già: poggia su un pezzo comune già fatto, quindi il fermo allentato del 2026-10-25 lo ammette |
 | **T5** Il soggetto: natura, identificativo, ruoli | S4, S20, S30, S38 ✔︎, S41, S42, S43, S52 | S38: passando dalla natura vuota si aggirano i due divieti definitivi del cambio di natura | Qui. Bloccare `soggetti_ruoli.tipo_ruolo_id` (S30) chiude anche S52 e metà di S49 |
 | **T6** Lo spegnimento del soggetto e il contatto obbligatorio | S39, S45 | Un soggetto non si spegne: delle nove figlie che bloccano, sette non hanno `attivo` | **Brief nuovo**: è una decisione di modello («che cosa vuol dire spegnere un soggetto»), non una correzione |
@@ -2461,10 +2461,10 @@ il 2026-11-30. Nessun changeSet scritto: aspetta le decisioni e poi il via.
 | S14 | Regge, ed è più larga: `pdp.cliente_id` non lo scrive **nessuno** (né il DB, né il BE, R-BE2) e non lo legge nessuno, salvo `vw_pdp`, che non ha lettori (R-BE1). Il COMMENT promette «timeline completa nello storico»: l'ombra `storico.pdp` è a `snapshot`, e lì il valore è sempre NULL | D-T3-1 |
 | S14 (i due presidi) | Regge. `trg_pdp_a10_guard_upd` e `trg_pdp_a10_lock_columns_upd` bloccano tutti e due `pdp`; il guard parla per primo (per nome), quindi il lock non parla mai. **Nuovo:** `pdp.utility_id` non è bloccato da nessuno dei due, e la guida delle istanze dice «il PDP non cambia utility» | D-T3-2 |
 | S16 (prima metà) | Regge, ridotta: `vw_istanze_dati_precontrattuali_dettaglio` espone la utility della riga (`istanza_dati_utility_id`, solo l'id) e chiama `utility_id`, `utility_codice`, `utility_descrizione` quelle del **PDP** (da `vw_istanze_utilities_dettaglio`). Un'istanza ha più utility (`uq_istanze_dati_precontrattuali_id_utility_id`), un PDP una | D-T3-10 |
-| S17 (prima metà) | Regge: `istanze_utilities.pdp_id` non è bloccato e `trgfn_clienti_sync_pdp` copia solo alla scrittura del cliente | **Non qui:** è D-2 di [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) §3.3, aperto e con la stessa proposta. Decisione del 2026-11-23 (§17.1): la catena resta là |
+| S17 (prima metà) | Regge: `istanze_utilities.pdp_id` non è bloccato e `trgfn_clienti_sync_pdp` copia solo alla scrittura del cliente | **Non qui:** è D-2 di [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) §3.3, aperto e con la stessa proposta. Decisione del 2026-11-23 (§17.1): la catena resta là |
 | S17 (seconda metà) | Regge: `fn_crea_cliente` rifiuta la chiave estranea col BB `script.fn_guard_campi_ammessi` (`E_CAMPO_NON_AMMESSO`); `fn_update_cliente` la ignora | D-T3-6 |
 | S34 | Regge in tutte e cinque le parti (sotto) | D-T3-5 … D-T3-9 |
-| S35 (`parent_istanza_id` su sé stessa) | Regge: nessun `CHECK`; la FK lo ammette | **Non qui:** catena delle istanze, riportata in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (2026-11-30) |
+| S35 (`parent_istanza_id` su sé stessa) | Regge: nessun `CHECK`; la FK lo ammette | **Non qui:** catena delle istanze, riportata in [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) (2026-11-30) |
 | S35 (il resto) | Regge: il PDP con un cliente (anche chiuso) non si spegne, e il rifiuto è `E_ATTIVO_BLOCK_CHILDREN_EXIST` («togli le righe») su clienti che non si cancellano; `DISM` non lo legge nessuno; contesto con `column` e non `campo`; contesto di `E_CODICE` malformato (la chiave è il messaggio); uno stato `ATT` passato all'INSERT resta | D-T3-2, D-T3-3, D-T3-4 |
 | S36 | Regge. Il blocco e la copia nel contratto sono nati insieme (`080f68685b`, 2026-01-21); il 2026-10-12 la scheda di fornitura è diventata **una regola sola** per contratto e offerta (D-5-bis di [brief-db-indirizzi-documento-seguono-il-cliente](../work-done/2026/brief-db-indirizzi-documento-seguono-il-cliente.md) §8.4), e il blocco è rimasto sul solo contratto | D-T3-11 |
 | S37 | Il `security_invoker` è chiuso dal giro 2 (§19, voluto e presidiato). Resta `vw_pdp`: `LEFT JOIN clienti` che non espone né filtra niente, nessun `attivo`, nessun lettore | D-T3-1 |
