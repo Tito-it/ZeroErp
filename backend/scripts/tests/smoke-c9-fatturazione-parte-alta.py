@@ -34,15 +34,13 @@ import psycopg
 from django.contrib.auth import get_user_model
 
 from apps.core.services.coda_lavori.context import operator_identity_context
-from apps.core.services.coda_lavori.repository import (
-    ORIGINE_API,
-    RUN_AS_OPERATORE,
-    CodaLavoriRepository,
-)
+from apps.core.services.coda_lavori.repository import CodaLavoriRepository
 from apps.core.services.coda_lavori.scope import scope_key_da_emittenti
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.processi import PROCESSO_RUN_FATTURAZIONE_BATCH
+from apps.documenti.services.storage import get_storage, leggi_da_storage
 from apps.vendite.services.commesse_service import approva_attivita_competenza
+from apps.vendite.services.fatturazione_accodamento_service import accoda_per_azienda
 
 # Scopo: Competenza su cui gira lo smoke. Da `SMOKE_C9_COMPETENZA` (ISO
 #        `YYYY-MM-DD`), altrimenti il default storico. Il valore viene
@@ -255,11 +253,15 @@ def snapshot(label):
             "stampa": dict(stampa)}
 
 
+# ⚠️ `dbops.coda_lavori` e' sotto RLS (blocco 5b di brief-db-revisione-dbops):
+#    letta senza identita' sembra VUOTA, e il poll finirebbe in un timeout che
+#    non dice perche'. Si legge con l'identita' di chi ha accodato, come la UI.
 def poll_job(job_id, label, timeout_s=240):
     repo = CodaLavoriRepository()
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout_s:
-        st = repo.get_stato(int(job_id), owner_scope_key=None)
+        with operator_identity_context(operatore.id, username=operatore.username, identita_id=identita_id):
+            st = repo.get_stato(int(job_id))
         stato = st["stato"] if st else None
         if stato in ("FATTO", "ERRORE", "ANNULLATO"):
             print(f"    job {job_id} [{label}] -> {stato} result={st.get('result')} err={st.get('ultimo_errore')}")
@@ -303,24 +305,45 @@ check("approva: nessuna attivita' BOZZA residua nel mese", bozze_dopo == 0, f"re
 
 # --- 2) GIRO di fatturazione (enqueue identico alla view C-3) -----------
 print("== 2) GIRO FATTURAZIONE (enqueue + drain worker systemd)")
+# ⛔ Lo scope NON si compone a mano qui: e' la forma di `scope_operatore_da_request`
+#    (la stessa della view) in modalita' globale — l'utente degli smoke non ha
+#    scelto un'azienda. Fino al 2026-12-01 lo smoke ne teneva una copia senza
+#    `emittente_attivo_id`, e da BE10 (a) di brief-db-revisione-dbops (porta
+#    giro 5a, 2026-11-07) la porta la rifiutava (`E_CODA_LAVORO_SENZA_EMITTENTE`):
+#    la view era passata a un lavoro per azienda, la copia no.
 scope = {
     "auth_user_id": int(operatore.id),
     "username": str(operatore.username),
     "identita_id": identita_id,
+    "emittente_attivo_id": None,
     "emittente_ids": emittente_ids,
     "scope_key": scope_key,
 }
-job_giro = CodaLavoriRepository().accoda(
-    job_type="FATTURAZIONE_GIRO",
-    payload={"competenza_mese": COMPETENZA.isoformat()},
-    run_as=RUN_AS_OPERATORE,
-    scope=scope,
-    idempotency_key=f"FATTURAZIONE_GIRO:{COMPETENZA.isoformat()}:{scope_key}",
-    origine=ORIGINE_API,
-)
-print("    accodato job giro:", job_giro)
-st = poll_job(job_giro, "GIRO")
-check("giro: job FATTO", bool(st) and st["stato"] == "FATTO", str(st and st.get("ultimo_errore")))
+
+
+# Scopo: Accoda come la view (`accoda_per_azienda`, un lavoro per azienda, con
+#        la chiave di dedup di ciascuna) DENTRO l'identita' dell'operatore —
+#        la porta, da una sessione dell'applicazione, accoda solo a nome di chi
+#        e' in sessione — e aspetta che ogni lavoro si chiuda. Ritorna
+#        `[(voce, stato_finale)]`.
+def accoda_e_attendi(job_type, label):
+    with operator_identity_context(operatore.id, username=operatore.username, identita_id=identita_id):
+        lavori = accoda_per_azienda(
+            scope,
+            job_type=job_type,
+            competenza=COMPETENZA,
+            payload={"competenza_mese": COMPETENZA.isoformat()},
+        )
+    print(f"    accodati {len(lavori)} lavori {label}:",
+          [(v["emittente_codice"], v["job_id"], v["stato"]) for v in lavori])
+    return [(v, poll_job(v["job_id"], f"{label} {v['emittente_codice']}")) for v in lavori]
+
+
+esiti_giro = accoda_e_attendi("FATTURAZIONE_GIRO", "GIRO")
+check("giro: almeno un lavoro accodato", bool(esiti_giro))
+for voce, st in esiti_giro:
+    check(f"giro {voce['emittente_codice']}: job FATTO",
+          bool(st) and st["stato"] == "FATTO", str(st and st.get("ultimo_errore")))
 
 mid = snapshot("POST-GIRO")
 lotti_nuovi = {r[0] for r in q("SELECT id FROM vendite.fatturazione_lotti WHERE competenza_mese=%s", [COMPETENZA])} - lotti_pre_ids
@@ -361,17 +384,11 @@ else:
 
 # --- 3) NUMERA di perimetro (enqueue identico alla view C-4) ------------
 print("== 3) NUMERA (Rendi definitive) perimetro", COMPETENZA)
-job_num = CodaLavoriRepository().accoda(
-    job_type="FATTURAZIONE_NUMERA",
-    payload={"competenza_mese": COMPETENZA.isoformat()},
-    run_as=RUN_AS_OPERATORE,
-    scope=scope,
-    idempotency_key=f"FATTURAZIONE_NUMERA:{COMPETENZA.isoformat()}:{scope_key}",
-    origine=ORIGINE_API,
-)
-print("    accodato job numera:", job_num)
-st = poll_job(job_num, "NUMERA")
-check("numera: job FATTO", bool(st) and st["stato"] == "FATTO", str(st and st.get("ultimo_errore")))
+esiti_numera = accoda_e_attendi("FATTURAZIONE_NUMERA", "NUMERA")
+check("numera: almeno un lavoro accodato", bool(esiti_numera))
+for voce, st in esiti_numera:
+    check(f"numera {voce['emittente_codice']}: job FATTO",
+          bool(st) and st["stato"] == "FATTO", str(st and st.get("ultimo_errore")))
 
 # fatture del mese: tutte DEFINITIVE e NUMERATE
 rows = q(
@@ -391,10 +408,11 @@ print("    fatture mese:", rows)
 # fattura). NON e' una regressione di questa esecuzione: va segnalato forte
 # (WARN + causa) ma non fa fallire lo smoke, altrimenti il verde dipende dalla
 # bonifica dei dati storici invece che dal codice.
-result_numera = (st or {}).get("result") or {}
-saltati_dett = result_numera.get("saltati_dett") or []
+# Un lavoro per azienda: i saltati e i numerati sono la somma dei lavori.
+risultati_numera = [(st or {}).get("result") or {} for _voce, st in esiti_numera]
+saltati_dett = [s for r in risultati_numera for s in (r.get("saltati_dett") or [])]
 lotti_saltati = {int(s["lotto_id"]) for s in saltati_dett if s.get("lotto_id")}
-n_numerati = int(result_numera.get("numerati") or 0)
+n_numerati = sum(int(r.get("numerati") or 0) for r in risultati_numera)
 for s in saltati_dett:
     errore = s.get("errore") or {}
     warn(
@@ -458,21 +476,30 @@ for _sid, fid, _lotto, _stato, _tent, doc_id in [(r[0], r[1], r[2], r[3], r[4], 
         continue
     frow = q(
         """SELECT dgf.storage_key, dgf.file_name FROM documenti.documenti_generati_file dgf
-            WHERE dgf.documento_id=%s ORDER BY dgf.id DESC LIMIT 1""",
+            WHERE dgf.documento_generato_id=%s
+            ORDER BY dgf.is_principale DESC, dgf.id DESC LIMIT 1""",
         [doc_id],
     )
     if not frow:
         check(f"doc {doc_id} fattura {fid}: riga file presente", False, "nessuna riga documenti_generati_file")
         continue
     storage_key, fname = frow[0]
-    from django.conf import settings
-
-    path = os.path.join(settings.DOCUMENTI_STORAGE_ROOT, storage_key)
-    ok = os.path.isfile(path) and os.path.getsize(path) > 1000
+    # ⛔ Il path NON si ricompone a mano (`root + storage_key`): lo storage
+    #    antepone il suo prefisso, e la copia qui l'aveva perso — cercava il
+    #    file un livello sopra dove sta. Si legge come il download vero.
+    try:
+        contenuto = leggi_da_storage(
+            get_storage(), storage_key,
+            message="PDF della fattura non leggibile dallo storage.",
+            detail=f"documento_generato_id={doc_id}",
+        )
+        esito = f"{fname}: {len(contenuto)} byte"
+    except Exception as exc:  # lo smoke riporta, non propaga
+        contenuto, esito = b"", f"{fname}: {exc}"
     check(
-        f"doc {doc_id} fattura {fid}: PDF su disco",
-        ok,
-        f"{path} ({os.path.getsize(path) if os.path.isfile(path) else 'assente'} byte)",
+        f"doc {doc_id} fattura {fid}: PDF sullo storage",
+        contenuto.startswith(b"%PDF") and len(contenuto) > 1000,
+        esito,
     )
 
 post = snapshot("POST")
