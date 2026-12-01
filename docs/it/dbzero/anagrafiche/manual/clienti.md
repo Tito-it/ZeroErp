@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.clienti`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -85,7 +85,8 @@ di «cliente presente» per tutto il modello:
 * **chi occupa il PDP in un giorno**: `anagrafiche.fn_check_pdp_occupato` (occupato o libero) e
   `anagrafiche.fn_cliente_del_pdp` (quale cliente), letti dal periodo, il giorno che si chiede;
 * **la catena delle istanze**: l'istanza di un cliente punta a quella del cliente che l'ha preceduto
-  (`anagrafiche.trgfn_clienti_set_parent_istanza`).
+  (`anagrafiche.trgfn_clienti_ricalcola_catena_istanze`, che la ricalcola intera a ogni nascita, cambio di
+  data di attivazione, stato o PDP, e cancellazione).
 
 ---
 
@@ -131,11 +132,9 @@ passano da funzioni `SECURITY DEFINER`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il PDP del cliente segue l'istanza solo quando si scrive il cliente.** Se cambia `pdp_id` dell'istanza, il
-  cliente tiene il PDP di prima fino alla sua prossima scrittura, e con lui il vincolo di esclusione e la
-  catena.
-* **La catena delle istanze si ricalcola un anello per volta**, e sotto la RLS di chi scrive: i casi sono nella
-  scheda di `anagrafiche.trgfn_clienti_set_parent_istanza`.
+* **Il PDP del cliente è una copia di quello dell'istanza.** Un'istanza che ha un cliente non cambia PDP
+  (`E_ISTANZA_PDP_CON_CLIENTE`); quando un'istanza nata senza riceve il suo primo PDP, la copia sui suoi clienti si
+  riallinea da sé.
 
 ---
 

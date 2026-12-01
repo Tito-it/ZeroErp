@@ -1,0 +1,347 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CATENA DELLE ISTANZE SI RICALCOLA INTERA, DA TUTTE LE RIGHE
+#   NASCE   anagrafiche.fn_ricalcola_catena_istanze_pdp(pdp)
+#   NASCE   anagrafiche.fn_ricalcola_catena_istanze_chiave(soggetto_ruolo, utility, emittente)
+#   NASCE   anagrafiche.fn_ricalcola_catena_dell_istanza(istanza)
+#   COMMENT script.fn_subentro_cliente
+#   Brief: brief-db-catena-istanze-pdp §3.1, §9, §10, D-1, D-5, D-6, D-7, D-9 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La catena (parent_istanza_id) la scriveva un trigger BEFORE sul cliente,
+#   INVOKER, un anello per volta: un annullamento non la toccava, il vicino
+#   restava sull'anello vecchio, e il predecessore di un'altra azienda era
+#   invisibile sotto la RLS. La catena e' un dato derivato da TUTTE le righe
+#   del suo perimetro: si ricalcola intera, come proprietario.
+#
+# ── LA REGOLA, UNA ────────────────────────────────────────────────────
+#   Anello = un cliente con un periodo, in uno stato di fornitura
+#   (anagrafiche.fn_stati_cliente_fornitura, D-9: fuori AN, PR, AG). Un'istanza
+#   e' un anello dalla prima attivazione dei suoi clienti anelli; ordinate
+#   per quella data (e per id), ognuna ha per padre l'istanza che la precede.
+#   Tutte le altre istanze del perimetro (senza cliente, o coi soli clienti
+#   PR/AN) restano senza padre. Due modi di trovare il perimetro (D-6):
+#     · per PDP: le istanze con quel pdp_id (il PDP e' fisico e attraversa le
+#       aziende: §2.3, D-1);
+#     · per chiave del cliente manuale, sulle fittizie: soggetto + utility +
+#       azienda dell'installazione, con fn_clienti_stessa_chiave per gli
+#       anelli (gia' SECURITY DEFINER, predicato unico C-4).
+#   fn_ricalcola_catena_dell_istanza sceglie il perimetro dall'istanza: PDP,
+#   altrimenti chiave se e' fittizia, altrimenti nessuno (un'istanza vera
+#   senza PDP, un'istanza senza cliente: padre NULL, D-5).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · SECURITY DEFINER, search_path blindato. EXECUTE resta all'app (D-7):
+#     la chiama la funzione di trigger INVOKER; ogni funzione riceve un id,
+#     scrive la sola parent_istanza_id e non restituisce dati. Ricalcolare
+#     una catena gia' giusta non scrive niente (IS DISTINCT FROM), quindi non
+#     sveglia il clone del catasto. EXECUTE a PUBLIC: revocato qui, la
+#     postura delle DEFINER (90_end/20261128-32);
+#   · un lucchetto di transazione per perimetro, a un argomento bigint
+#     (hashtextextended): due transazioni sullo stesso PDP o sulla stessa
+#     chiave non calcolano due catene sulla stessa fotografia. Le funzioni
+#     sono VOLATILE: in READ COMMITTED la query dopo il lucchetto prende una
+#     fotografia nuova e vede il cliente committato dall'altra transazione;
+#   · l'anello e' l'istanza, non il cliente: si raggruppa per istanza
+#     (min della data di attivazione), cosi' un'istanza non e' mai padre di
+#     se stessa (chk_istanze_utilities_parent_non_se_stessa, 20261129-31).
+#     Su un PDP un'istanza ha al piu' un cliente: il cliente ha la utility
+#     del suo PDP (E_PDP_UTILITY_MISMATCH, trgfn_clienti_sync_utility_from_ba)
+#     e un solo BA per istanza e utility. Sulle fittizie una sola utility per
+#     istanza la garantisce il guard di D-10 (20261129-37);
+#   · il parametro mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA: chi chiama
+#     da un trigger controlla prima che il perimetro ci sia;
+#   · scrittori di parent_istanza_id censiti il 2026-12-01: nel database il
+#     solo anagrafiche.trgfn_clienti_set_parent_istanza (si ritira in
+#     20261129-34); nel backend nessuno. Lettori: il clone del catasto e le
+#     due viste delle istanze, che non cambiano contratto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-33-create-fn-ricalcola-catena-istanze-mctit.yaml
+
+  - changeSet:
+      id: 20261129-33-create-fn-ricalcola-catena-istanze
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il ricalcolo della catena delle istanze, intero e da proprietario: per PDP, per chiave del
+        cliente manuale, e la scelta del perimetro dall'istanza. brief-db-catena-istanze-pdp D-1,
+        D-5, D-6, D-7, D-9.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_ricalcola_catena_istanze_pdp(
+                  p_pdp_id anagrafiche.istanze_utilities.pdp_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): scrive, e prende il lucchetto.
+              AS $fn$
+              BEGIN
+                  IF p_pdp_id IS NULL OR p_pdp_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_ricalcola_catena_istanze_pdp',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('pdp_id', p_pdp_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_ricalcola_catena_istanze_pdp',
+                          'il punto di prelievo manca');
+                  END IF;
+
+                  -- Una catena per volta su questo PDP.
+                  PERFORM pg_advisory_xact_lock(
+                      hashtextextended('anagrafiche.catena_istanze_pdp:' || p_pdp_id::text, 0));
+
+                  WITH anelli AS (
+                      -- Un anello per istanza, dalla prima attivazione dei
+                      -- suoi clienti di fornitura.
+                      SELECT c.istanza_utility_id AS istanza_id,
+                             min(lower(c.periodo)) AS inizio
+                        FROM anagrafiche.clienti c
+                        JOIN anagrafiche.istanze_utilities iu
+                          ON iu.id = c.istanza_utility_id
+                        JOIN config.stati_cliente sc
+                          ON sc.id = c.stato_cliente_id
+                       WHERE iu.pdp_id = p_pdp_id
+                         AND c.periodo IS NOT NULL
+                         AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
+                       GROUP BY c.istanza_utility_id),
+                  catena AS (
+                      SELECT a.istanza_id,
+                             lag(a.istanza_id) OVER (ORDER BY a.inizio, a.istanza_id) AS parent_id
+                        FROM anelli a),
+                  voluto AS (
+                      -- Tutte le istanze del PDP: chi non e' anello resta
+                      -- senza padre.
+                      SELECT iu.id, ca.parent_id
+                        FROM anagrafiche.istanze_utilities iu
+                        LEFT JOIN catena ca
+                          ON ca.istanza_id = iu.id
+                       WHERE iu.pdp_id = p_pdp_id)
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET parent_istanza_id = v.parent_id
+                    FROM voluto v
+                   WHERE iu.id = v.id
+                     AND iu.parent_istanza_id IS DISTINCT FROM v.parent_id;
+              END
+              $fn$;
+
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_pdp(
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_pdp(
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_pdp(
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) IS
+                'Ricalcola la catena delle istanze di un punto di prelievo (parent_istanza_id), intera. Anello:
+              un''istanza del PDP con almeno un cliente con periodo in uno stato di fornitura
+              (anagrafiche.fn_stati_cliente_fornitura), dalla prima attivazione; ordinati per quella data e
+              per id, ognuno ha per padre l''istanza che lo precede. Le altre istanze del PDP restano senza
+              padre. Scrive solo dove il padre cambia. SECURITY DEFINER: il PDP e'' fisico, e il cliente di
+              un''altra azienda e'' un anello anche se chi scrive non lo vede. Un lucchetto di transazione per
+              PDP serializza i ricalcoli. Il PDP mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiama
+              anagrafiche.fn_ricalcola_catena_dell_istanza.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                  p_soggetto_ruolo_id           anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  p_utility_id                  anagrafiche.clienti.utility_id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): scrive, e prende il lucchetto.
+              AS $fn$
+              BEGIN
+                  IF p_soggetto_ruolo_id IS NULL OR p_utility_id IS NULL
+                     OR p_emittente_soggetto_ruolo_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_ricalcola_catena_istanze_chiave',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object(
+                              'soggetto_ruolo_id',           p_soggetto_ruolo_id,
+                              'utility_id',                  p_utility_id,
+                              'emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_ricalcola_catena_istanze_chiave',
+                          'la chiave del cliente e'' incompleta');
+                  END IF;
+
+                  -- Una catena per volta su questa chiave.
+                  PERFORM pg_advisory_xact_lock(
+                      hashtextextended(format('anagrafiche.catena_istanze_chiave:%s:%s:%s',
+                                              p_soggetto_ruolo_id, p_utility_id,
+                                              p_emittente_soggetto_ruolo_id), 0));
+
+                  WITH anelli AS (
+                      SELECT k.istanza_utility_id AS istanza_id,
+                             min(lower(k.periodo)) AS inizio
+                        FROM anagrafiche.fn_clienti_stessa_chiave(
+                                 p_soggetto_ruolo_id, p_utility_id,
+                                 p_emittente_soggetto_ruolo_id) k
+                       GROUP BY k.istanza_utility_id),
+                  catena AS (
+                      SELECT a.istanza_id,
+                             lag(a.istanza_id) OVER (ORDER BY a.inizio, a.istanza_id) AS parent_id
+                        FROM anelli a),
+                  voluto AS (
+                      -- Le istanze fittizie dei clienti della chiave, in ogni
+                      -- stato: chi non e' anello resta senza padre.
+                      SELECT DISTINCT c.istanza_utility_id AS id, ca.parent_id
+                        FROM anagrafiche.clienti c
+                        JOIN anagrafiche.istanze_utilities iu
+                          ON iu.id = c.istanza_utility_id
+                         AND iu.fittizia
+                        LEFT JOIN catena ca
+                          ON ca.istanza_id = c.istanza_utility_id
+                       WHERE c.soggetto_ruolo_id = p_soggetto_ruolo_id
+                         AND c.utility_id = p_utility_id
+                         AND script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                             = p_emittente_soggetto_ruolo_id)
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET parent_istanza_id = v.parent_id
+                    FROM voluto v
+                   WHERE iu.id = v.id
+                     AND iu.parent_istanza_id IS DISTINCT FROM v.parent_id;
+              END
+              $fn$;
+
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  anagrafiche.clienti.utility_id%TYPE,
+                  anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  anagrafiche.clienti.utility_id%TYPE,
+                  anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  anagrafiche.clienti.utility_id%TYPE,
+                  anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE) IS
+                'Ricalcola la catena delle istanze fittizie di una chiave del cliente manuale (soggetto + utility
+              + azienda dell''installazione), intera. Anelli: le istanze dei clienti di
+              anagrafiche.fn_clienti_stessa_chiave, dalla prima attivazione; ordinate per quella data e per id,
+              ognuna ha per padre l''istanza che la precede. Le altre istanze fittizie dei clienti della chiave
+              restano senza padre. Scrive solo dove il padre cambia. SECURITY DEFINER: clienti e billing account
+              sono in RLS. Un lucchetto di transazione per chiave serializza i ricalcoli. Una chiave incompleta
+              risponde E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano anagrafiche.fn_ricalcola_catena_dell_istanza e
+              il trigger del collegamento all''azienda del billing account.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_ricalcola_catena_dell_istanza(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): scrive.
+              AS $fn$
+              DECLARE
+                  v_pdp_id       anagrafiche.istanze_utilities.pdp_id%TYPE;
+                  v_fittizia     anagrafiche.istanze_utilities.fittizia%TYPE;
+                  v_sr_id        anagrafiche.clienti.soggetto_ruolo_id%TYPE;
+                  v_utility_id   anagrafiche.clienti.utility_id%TYPE;
+                  v_emittente_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
+                  v_ricalcolata  boolean := false;   -- interruttore: la chiave ha coperto l'istanza
+              BEGIN
+                  IF p_istanza_utility_id IS NULL OR p_istanza_utility_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_ricalcola_catena_dell_istanza',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('istanza_utility_id', p_istanza_utility_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_ricalcola_catena_dell_istanza',
+                          'l''istanza manca');
+                  END IF;
+
+                  SELECT iu.pdp_id, iu.fittizia
+                    INTO v_pdp_id, v_fittizia
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  -- Istanza che non c'e' piu': nessuna catena da tenere.
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  -- 1) Con un PDP: la catena del PDP.
+                  IF v_pdp_id IS NOT NULL THEN
+                      PERFORM anagrafiche.fn_ricalcola_catena_istanze_pdp(v_pdp_id);
+                      RETURN;
+                  END IF;
+
+                  -- 2) Fittizia: la catena della chiave di ciascun suo cliente
+                  --    (una sola, con una utility per istanza fittizia).
+                  IF v_fittizia THEN
+                      FOR v_sr_id, v_utility_id, v_emittente_id IN
+                          SELECT DISTINCT c.soggetto_ruolo_id,
+                                 c.utility_id,
+                                 script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                            FROM anagrafiche.clienti c
+                           WHERE c.istanza_utility_id = p_istanza_utility_id
+                      LOOP
+                          IF v_emittente_id IS NOT NULL THEN
+                              PERFORM anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                                  v_sr_id, v_utility_id, v_emittente_id);
+                              v_ricalcolata := true;
+                          END IF;
+                      END LOOP;
+
+                      IF v_ricalcolata THEN
+                          RETURN;
+                      END IF;
+                  END IF;
+
+                  -- 3) Nessun perimetro: un'istanza vera senza PDP, o
+                  --    un'istanza senza cliente. Senza perimetro non c'e'
+                  --    precedente.
+                  UPDATE anagrafiche.istanze_utilities iu
+                     SET parent_istanza_id = NULL
+                   WHERE iu.id = p_istanza_utility_id
+                     AND iu.parent_istanza_id IS NOT NULL;
+              END
+              $fn$;
+
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_dell_istanza(
+                  anagrafiche.istanze_utilities.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_ricalcola_catena_dell_istanza(
+                  anagrafiche.istanze_utilities.id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_ricalcola_catena_dell_istanza(
+                  anagrafiche.istanze_utilities.id%TYPE) IS
+                'Ricalcola la catena a cui appartiene un''istanza, scegliendo il perimetro dall''istanza: con un
+              punto di prelievo la catena del PDP (anagrafiche.fn_ricalcola_catena_istanze_pdp); fittizia, la
+              catena della chiave dei suoi clienti (anagrafiche.fn_ricalcola_catena_istanze_chiave); senza
+              perimetro (un''istanza vera senza PDP, un''istanza senza cliente) l''istanza resta senza padre.
+              Un''istanza che non esiste non fa niente. SECURITY DEFINER, come le due funzioni che chiama. La
+              chiamano i trigger di anagrafiche.clienti, anagrafiche.istanze_utilities e
+              anagrafiche.emittenti_fiscali_billing_account.';
+
+              COMMENT ON FUNCTION script.fn_subentro_cliente(
+                  anagrafiche.pdp.id%TYPE, anagrafiche.clienti.data_attivazione%TYPE) IS
+                'Il subentro su un punto di prelievo: chiude il cliente aperto prima della data di attivazione
+              del nuovo (data di chiusura il giorno prima, stato CH), cosi'' il nuovo cliente rispetta
+              ex_clienti_no_overlap_stesso_pdp. Restituisce l''id del cliente chiuso, o NULL se non c''e''. Non
+              crea l''istanza ne'' il cliente nuovi. Il cliente da chiudere e'' il piu'' recente non annullato e
+              attivato strettamente prima della data: e'' una domanda diversa da quella della catena delle
+              istanze (anagrafiche.fn_ricalcola_catena_istanze_pdp, gli stati di fornitura). Se cambia che cosa
+              vuol dire «cliente in fornitura», si guardano tutte e due.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_ricalcola_catena_dell_istanza(bigint);
+              DROP FUNCTION IF EXISTS anagrafiche.fn_ricalcola_catena_istanze_chiave(bigint, integer, bigint);
+              DROP FUNCTION IF EXISTS anagrafiche.fn_ricalcola_catena_istanze_pdp(bigint);
+              COMMENT ON FUNCTION script.fn_subentro_cliente(bigint, date) IS NULL;

@@ -9,7 +9,7 @@
 > del suo giro.
 >
 > Restano fuori, con un brief loro: lo schema `storico` scrivibile dall'app (D-AL **a**,
-> [brief-db-storico-scrivibile-dall-app](../../work-in-progress/brief-db-storico-scrivibile-dall-app.md), aperto e non iniziato).
+> [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md), aperto e non iniziato).
 >
 > ⭐ **Pulizia del 2026-11-27** (Tid): tolte la tabella «chi fa cosa» della testata (116 righe) e il registro in fondo
 > (114 righe), e nel piano le voci di processo ripetute per ogni giro (apply, doc rigenerata, commit, il via).
@@ -3482,7 +3482,7 @@ frontend quale controllo e quale verbo legge un pulsante, e il verbo tiene il su
 ✅ **Deciso (Tid, 2026-11-27): D-AI a, D-AJ a, D-AK a, D-AL a.** I due cataloghi restano del seed, senza verbo; gli
 override li scrive solo il SUPER_ADMIN, dai verbi «sostituisci l'elenco» `config.fn_imposta_override_aree`,
 `config.fn_imposta_override_azioni` e `config.fn_imposta_override_oggetti`; lo storico va nel brief nuovo
-[brief-db-storico-scrivibile-dall-app](../../work-in-progress/brief-db-storico-scrivibile-dall-app.md). Lo sviluppo aspetta il via.
+[brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md). Lo sviluppo aspetta il via.
 
 ### 15.5 Il censimento, letto dal DB sul ramo del BE — 2026-11-26
 

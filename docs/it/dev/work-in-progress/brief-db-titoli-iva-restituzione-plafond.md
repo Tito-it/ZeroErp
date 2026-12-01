@@ -26,7 +26,7 @@
 > giorno, così come erano (Tid: «apri il brief nuovo e sposta il §34»). Le ragioni stanno nel §7.
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief ha per tema i titoli IVA o il plafond.
 > [registro-residui-aperti](registro-residui-aperti.md) ha D-4 (`COOPERATIVA` senza righe di matrice): è l'ammissione per
-> natura, non il registro, e resta lì. [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md)
+> natura, non il registro, e resta lì. [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md)
 > tocca il registro solo per lo storno dell'annullo (T-1), già fatto: questo giro non cambia l'annullo.
 > **Guide verificate:** §3.
 > **Decisioni da cui parte:** P3, P4, D5 e D10-bis di

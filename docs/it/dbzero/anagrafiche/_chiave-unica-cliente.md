@@ -1,6 +1,6 @@
 ### 🔑 La chiave unica del cliente manuale
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 
 Fra i clienti delle **istanze fittizie** (quelle della creazione manuale, senza punto di fornitura), due
 clienti con lo stesso **soggetto**, lo stesso **servizio** (la utility) e la stessa **azienda**, con periodi
@@ -19,13 +19,14 @@ servizio o un'altra azienda sono un'altra fornitura, e convivono.
 
 Una sola lettura dice chi occupa una chiave, `anagrafiche.fn_clienti_stessa_chiave`, e la usano tutti: il
 rifiuto, l'avviso che l'applicazione dà mentre si prepara un pre-contrattuale, e la catena delle istanze
-fittizie (`anagrafiche.trgfn_clienti_set_parent_istanza`), che collega l'istanza di una fornitura che
+fittizie (`anagrafiche.fn_ricalcola_catena_istanze_chiave`), che collega l'istanza di una fornitura che
 riparte a quella del cliente precedente. Con due letture, prima o poi l'avviso e il rifiuto direbbero due
 cose diverse.
 
 * Occupa la chiave un cliente che **è o è stato una fornitura**: attivo, in richiesta di sospensione,
   sospeso (fatturabile o no), chiuso in una qualunque delle sue forme (`AT`, `RS`, `SF`, `SC`, `CH`, `CM`,
-  `CW`, `CF`), e con un periodo.
+  `CW`, `CF`), e con un periodo. L'elenco degli stati ha una sede sola,
+  `anagrafiche.fn_stati_cliente_fornitura`, che leggono anche la catena delle istanze sul punto di fornitura e il guard degli stati del cliente (ogni stato di fornitura pretende la data di attivazione).
 * Non la occupano l'annullato (`AN`), che non è mai esistito come fornitura; il pre-contrattuale (`PR`),
   che si sta preparando e si prepara anche accanto a un attivo: il rifiuto arriva quando lo si attiva;
   l'aggregante (`AG`), che non è una fornitura.

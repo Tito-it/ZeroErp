@@ -7,7 +7,7 @@
 -- Oggetti: anagrafiche.fn_clienti_stessa_chiave, anagrafiche.fn_guard_cliente_chiave_unica
 --   e i tre constraint trigger che la chiamano (clienti, collegamento BA ->
 --   azienda, istanze_utilities.fittizia), anagrafiche.trgfn_clienti_guard_stato_date,
---   config.transizioni_stati_cliente, anagrafiche.trgfn_clienti_set_parent_istanza,
+--   config.transizioni_stati_cliente, anagrafiche.fn_ricalcola_catena_istanze_chiave,
 --   script.fn_disdetta_cliente.
 -- Riferimento: brief-db-cliente-manuale-uno-per-soggetto-e-utility (C-1…C-9).
 --

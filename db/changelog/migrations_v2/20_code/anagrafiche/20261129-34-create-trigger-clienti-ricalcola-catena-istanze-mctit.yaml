@@ -1,0 +1,151 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CLIENTE CHE NASCE, CAMBIA O SE NE VA RICALCOLA LA SUA CATENA
+#   NASCE   anagrafiche.trgfn_clienti_ricalcola_catena_istanze
+#           + trg_clienti_z10_ricalcola_catena_istanze_ins / _upd / _dlt (AFTER)
+#   RITIRA  trg_clienti_z10_set_parent_istanza_ins_upd
+#           e anagrafiche.trgfn_clienti_set_parent_istanza
+#   Brief: brief-db-catena-istanze-pdp §3.2, §10.1 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il trigger di prima era BEFORE … UPDATE OF pdp_id, data_attivazione:
+#   l'annullamento cambia lo stato e le date le azzera un altro BEFORE
+#   (trgfn_clienti_set_periodo), quindi non scattava; e scriveva un anello
+#   solo. Ora scatta AFTER, quando la riga e' quella finale, e ricalcola la
+#   catena intera (20261129-33).
+#
+# ── LA FORMA ──────────────────────────────────────────────────────────
+#   Tre trigger e non uno: PostgreSQL rifiuta una WHEN che legge OLD in un
+#   trigger che scatta anche su INSERT, e NEW se scatta anche su DELETE.
+#   · _ins: ogni cliente nuovo;
+#   · _upd: WHEN cambia data_attivazione, stato_cliente_id o pdp_id. Senza
+#     OF (linee-guida-trigger: data_attivazione e pdp_id li scrivono altri
+#     BEFORE); in un AFTER la WHEN vede la riga finale. soggetto_ruolo_id,
+#     utility_id, billing_account_id e istanza_utility_id non cambiano
+#     (trg_clienti_a10_lock_columns_upd), quindi la chiave del cliente manuale
+#     resta quella;
+#   · _dlt: la cancellazione (dietro zeroerp.maintenance_ruoli_delete).
+#     L'istanza resta: perde il padre (D-5) e i vicini si riallacciano. Sulle
+#     fittizie la chiave si legge dal cliente tolto, che non c'e' piu'.
+#   Fase z10, come il trigger ritirato. La funzione di trigger e' INVOKER e
+#   chiama le DEFINER del ricalcolo (D-7); emittenti_fiscali_billing_account
+#   e istanze_utilities non sono in RLS.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · la funzione ritirata ha avuto un solo nome di montaggio in tutti i
+#     changelog (20251208-11, 20251215-05, 20261014-17): si toglie con
+#     IF EXISTS, poi la funzione SENZA CASCADE (un montaggio ignoto deve
+#     fermare il migrate);
+#   · nessun changeSet di 70/80/90 nomina la funzione o il trigger;
+#   · i pgTAP che leggono la catena (test-istanza-cliente-chain,
+#     test-simula-subentro, test-cliente-manuale-chiave-unica-v1) restano sul
+#     contratto: la regola dell'anello cambia solo per il PR con data (D-9),
+#     che nessuno di loro costruisce.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-34-create-trigger-clienti-ricalcola-catena-istanze-mctit.yaml
+
+  - changeSet:
+      id: 20261129-34-create-trigger-clienti-ricalcola-catena-istanze
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Tre trigger AFTER su anagrafiche.clienti ricalcolano la catena delle istanze; si ritira
+        trgfn_clienti_set_parent_istanza. brief-db-catena-istanze-pdp §3.2, §10.1.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_emittente_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      -- L'istanza resta senza questo cliente.
+                      PERFORM anagrafiche.fn_ricalcola_catena_dell_istanza(OLD.istanza_utility_id);
+
+                      -- Sulle fittizie i vicini stanno sulla chiave del
+                      -- cliente tolto: l'istanza da sola non la dice piu'.
+                      IF OLD.pdp_id IS NULL THEN
+                          v_emittente_id := script.fn_get_ba_emittente_sr_id_installazione(OLD.billing_account_id);
+                          IF v_emittente_id IS NOT NULL THEN
+                              PERFORM anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                                  OLD.soggetto_ruolo_id, OLD.utility_id, v_emittente_id);
+                          END IF;
+                      END IF;
+                      RETURN NULL;
+                  END IF;
+
+                  PERFORM anagrafiche.fn_ricalcola_catena_dell_istanza(NEW.istanza_utility_id);
+
+                  -- Il PDP che il cliente lascia ha un buco da chiudere.
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.pdp_id IS NOT NULL
+                     AND OLD.pdp_id IS DISTINCT FROM NEW.pdp_id THEN
+                      PERFORM anagrafiche.fn_ricalcola_catena_istanze_pdp(OLD.pdp_id);
+                  END IF;
+
+                  RETURN NULL;   -- trigger AFTER: il valore di ritorno e' ignorato
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze() IS
+                'Trigger AFTER INSERT, UPDATE e DELETE su anagrafiche.clienti: ricalcola la catena delle istanze
+              a cui il cliente appartiene (anagrafiche.fn_ricalcola_catena_dell_istanza) e, se il cliente ha
+              lasciato un punto di prelievo, la catena di quel PDP. Sulla cancellazione l''istanza resta senza
+              padre e, su un''istanza fittizia, si ricalcola la chiave del cliente tolto
+              (anagrafiche.fn_ricalcola_catena_istanze_chiave).';
+
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_ins ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_z10_ricalcola_catena_istanze_ins
+                AFTER INSERT ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze();
+
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_upd ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_z10_ricalcola_catena_istanze_upd
+                AFTER UPDATE ON anagrafiche.clienti
+                FOR EACH ROW
+                WHEN (OLD.data_attivazione IS DISTINCT FROM NEW.data_attivazione
+                      OR OLD.stato_cliente_id IS DISTINCT FROM NEW.stato_cliente_id
+                      OR OLD.pdp_id IS DISTINCT FROM NEW.pdp_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze();
+
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_dlt ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_z10_ricalcola_catena_istanze_dlt
+                AFTER DELETE ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze();
+
+              COMMENT ON TRIGGER trg_clienti_z10_ricalcola_catena_istanze_ins ON anagrafiche.clienti IS
+                'Un cliente nuovo ricalcola la catena delle istanze del suo perimetro.';
+              COMMENT ON TRIGGER trg_clienti_z10_ricalcola_catena_istanze_upd ON anagrafiche.clienti IS
+                'Cambiano data di attivazione, stato o punto di prelievo: si ricalcola la catena. AFTER e senza
+              OF: la WHEN vede la riga finale, comprese le colonne scritte da altri trigger BEFORE.';
+              COMMENT ON TRIGGER trg_clienti_z10_ricalcola_catena_istanze_dlt ON anagrafiche.clienti IS
+                'Un cliente cancellato esce dalla catena: la sua istanza resta senza padre, i vicini si
+              riallacciano.';
+
+              DROP TRIGGER IF EXISTS trg_clienti_z10_set_parent_istanza_ins_upd ON anagrafiche.clienti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_set_parent_istanza();
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Il trigger e la funzione ritirati si ripristinano rieseguendo 20261014-17.
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_dlt ON anagrafiche.clienti;
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_upd ON anagrafiche.clienti;
+              DROP TRIGGER IF EXISTS trg_clienti_z10_ricalcola_catena_istanze_ins ON anagrafiche.clienti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_ricalcola_catena_istanze();

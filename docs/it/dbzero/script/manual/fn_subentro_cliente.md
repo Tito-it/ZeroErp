@@ -14,7 +14,7 @@
 > [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities)
 > [anagrafiche.pdp](/dbzero/anagrafiche/tabelle/pdp)
 > [config.stati_cliente](/dbzero/config/tabelle/stati_cliente)
-> [`anagrafiche.trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza)
+> [`anagrafiche.fn_ricalcola_catena_istanze_pdp`](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_pdp) — la catena dei subentri sul PDP
 > [`anagrafiche.trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp)
 > [`anagrafiche.fn_cliente_del_pdp`](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
 > [`script.fn_disdetta_cliente`](/dbzero/script/funzioni/fn_disdetta_cliente) — cessazione senza subentro

@@ -42,16 +42,23 @@ AS $function$
        AND c.utility_id = p_utility_id
        AND iu.fittizia
        AND c.periodo IS NOT NULL
-       -- Gli stati di fornitura, per elenco (C-2, C-6, C-7).
-       AND sc.codice_interno IN ('AT', 'RS', 'SF', 'SC',
-                                 'CH', 'CM', 'CW', 'CF')
+       -- Gli stati di fornitura, dall'elenco unico.
+       AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
        AND script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
            = p_emittente_soggetto_ruolo_id
      ORDER BY c.data_attivazione DESC, c.id DESC;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_clienti_stessa_chiave(p_soggetto_ruolo_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint)
-IS 'I clienti delle istanze fittizie che occupano la chiave soggetto (ruolo CL) + utility + azienda emittente (C-1 di Tid del 2026-10-13): con un periodo e in uno stato di fornitura per elenco (AT, RS, SF, SC, CH, CM, CW, CF; fuori AN, PR, AG). L''azienda si legge per l''installazione (script.fn_get_ba_emittente_sr_id_installazione), mai per chi agisce. Restituisce anche il periodo: la sovrapposizione la decide chi legge. Predicato unico (C-4) di tre lettori: il guard anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE), l''avviso del pre-contrattuale (BE) e la catena delle fittizie (anagrafiche.trgfn_clienti_set_parent_istanza, C-9). SECURITY DEFINER: clienti e billing_account sono in RLS. Ordine: data_attivazione e id decrescenti. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+IS 'I clienti delle istanze fittizie che occupano la chiave soggetto (ruolo CL) + utility +
+azienda emittente: con un periodo e in uno stato di fornitura (anagrafiche.fn_stati_cliente_fornitura:
+fuori AN, PR, AG). L''azienda si legge per l''installazione
+(script.fn_get_ba_emittente_sr_id_installazione), mai per chi agisce. Restituisce anche il
+periodo: la sovrapposizione la decide chi legge. Predicato unico di tre lettori: il guard
+anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE), l''avviso del
+pre-contrattuale (BE) e la catena delle istanze fittizie
+(anagrafiche.fn_ricalcola_catena_istanze_chiave). SECURITY DEFINER: clienti e billing_account
+sono in RLS. Ordine: data_attivazione e id decrescenti.';
 ```
 
 </div>

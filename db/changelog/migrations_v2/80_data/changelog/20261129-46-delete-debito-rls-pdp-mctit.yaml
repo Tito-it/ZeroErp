@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL DEBITO ESTINTO ESCE DAL REGISTRO — anagrafiche.pdp (id 54, FIGLIA_DI_TABELLA_PROTETTA)
+#   Brief: brief-db-revisione-anagrafiche, giro T3 (§33), il lettore che il
+#   censimento del giro non aveva trovato.
+#
+# La riga diceva «pdp e' figlia di anagrafiche.clienti (protetta) attraverso
+# pdp.cliente_id, nullable, e non e' protetta a sua volta». Il 20261129-16 toglie
+# pdp.cliente_id (il legame PDP-cliente sta sul periodo del cliente, D-T3 di Tid):
+# pdp non e' piu' figlia di una tabella protetta, e la riga e' estinta. La suite
+# pgTAP del 2026-12-01 l'ha trovata: rls/test-rls-perimetro-scoperto, test 2,
+# DEBITO_ESTINTO.
+#
+# ── ⛔ PERCHE' UNA `DELETE` E NON SOLO LA RIGA TOLTA DAL CSV ─────────
+#   `loadUpdateData` aggiorna e inserisce, non cancella (come il 20261108-08).
+#   Le due cose vanno insieme: il CSV `80_data/sql/dbops/rls_perimetro_debito.csv`
+#   senza la riga, perche' un database ricostruito da zero non la crei; questa
+#   `DELETE`, perche' dove c'e' gia' se ne vada.
+#
+# ⚠️ Da zero gira dopo il 20261129-16, che e' in 00_schema: l'ordine e' per fase,
+#   poi per numero (linee-guida-sql §11.14).
+# ⚠️ Si cancella per id E per coordinate: sul solo id si scommetterebbe che
+#   nessuno abbia riusato quel numero.
+# ⚠️ Il rollback rimette la riga com'era (dal CSV, 2026-12-01). Ha senso solo
+#   insieme al rollback del 20261129-16, che rimette pdp.cliente_id: da solo
+#   farebbe ricomparire un debito estinto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261129-46-delete-debito-rls-pdp-mctit.yaml
+
+  - changeSet:
+      id: 20261129-46-delete-debito-rls-pdp
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie dal registro del debito RLS la riga di anagrafiche.pdp (id 54,
+        FIGLIA_DI_TABELLA_PROTETTA): il 20261129-16 toglie pdp.cliente_id, e pdp
+        non e' piu' figlia di una tabella protetta. loadUpdateData non cancella,
+        quindi togliere la riga dal CSV non basta. Giro T3 di
+        brief-db-revisione-anagrafiche.
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            schemaName: dbops
+            tableName: rls_perimetro_debito
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.rls_perimetro_debito d
+               WHERE d.criterio = 'FIGLIA_DI_TABELLA_PROTETTA'
+                 AND (d.id, d.schema_tabella, d.nome_tabella) = (54, 'anagrafiche', 'pdp');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO dbops.rls_perimetro_debito
+                     (id, criterio, schema_tabella, nome_tabella, ragione, data_registrazione)
+              VALUES (54, 'FIGLIA_DI_TABELLA_PROTETTA', 'anagrafiche', 'pdp',
+                      $r$Legame BIDIREZIONALE con anagrafiche.clienti (protetta da 20260910-41) e tutte e due le chiavi NULLABLE: clienti.pdp_id verso pdp e pdp.cliente_id verso clienti. Una policy costruita su una chiave nullable ha un buco esatto dove passa il NULL, quindi prima va deciso quale dei due versi porta il perimetro e se quel NULL sia ammesso davvero. Stessa natura di magazzino.assets: e' una domanda di modello, non un armamento. Entrata nel criterio armando clienti, e dichiarata nello stesso gesto per non farla trovare NON_DICHIARATO.$r$,
+                      DATE '2026-09-10')
+              ON CONFLICT (id) DO NOTHING;

@@ -2196,7 +2196,7 @@ decimi di secondo, letto dal `databasechangelog`).
 * ⚠️ un rosso emerso col runner, `dbops/test-storico-scope-policy-v1`, **non dipende da questo passaggio**: il trigger
   dello storico è riservato al proprietario dal giro 1 dello storico (`REVOKE` su dbdev dalle 19:33:14), e il test lo
   montava come app. Corretto e registrato in
-  [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md) §5.1.1 (2026-11-30).
+  [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md) §5.1.1 (2026-11-30).
 * Resta da sapere se `scripts/ci-local.sh --fresh --ci-apply` (la forma della CI) è stato lanciato: se no, lo dice la
   CI della PR.
 
@@ -2753,6 +2753,25 @@ porta dalla DELETE («togliela come consigliato», 2026-12-01).
   `test-contratti-utilities-snapshot` 14 ok prima e dopo (il ramo del contratto c'era già, mancava l'asserzione). Cancelli
   statici del changeSet e dei due pgTAP verdi.
 * [x] **Tid** (2026-12-01): migrate del -29, i due pgTAP verdi, doc auto-generata rigenerata.
+
+### 33.10 Il lettore mancato: il debito RLS del PDP è estinto (2026-12-01)
+
+Trovato dalla suite pgTAP intera che Tid ha lanciato per chiudere `brief-db-storico-scrivibile-dall-app`:
+`rls/test-rls-perimetro-scoperto`, test 2, `DEBITO_ESTINTO FIGLIA_DI_TABELLA_PROTETTA anagrafiche.pdp`.
+
+Il registro del debito RLS (`dbops.rls_perimetro_debito`, riga 54, del 2026-09-10) dichiarava un buco: `pdp` era
+figlia di `clienti`, che è protetta, attraverso `pdp.cliente_id`, nullable, e non era protetta a sua volta. Il
+`20261129-16` di questo giro toglie `pdp.cliente_id` (D-T3-1): il buco non c'è più, e il presidio chiede di togliere
+la dichiarazione. Il censimento del §33.6 aveva cercato i lettori della colonna nei corpi, nelle viste e nei pgTAP, non
+nei registri del debito, che la nominano solo nel testo della `ragione`.
+
+* [x] Il via e il numero, `-46` (Tid, 2026-12-01).
+* [x] **ChangeSet** `80_data/changelog/20261129-46-delete-debito-rls-pdp`: `DELETE` della riga per id e coordinate, come
+  `20261108-08`; il rollback la rimette dal CSV. La riga esce anche da `80_data/sql/dbops/rls_perimetro_debito.csv`.
+* [x] **Prova** (`prova_changeset.py`, scratch con il T3 già applicato, 2026-12-01): `rls/test-rls-perimetro-scoperto`
+  senza il -46 7 ok e 1 not ok (il test 2), con il -46 8 ok. Guardrail del changeSet verdi.
+* [x] **Tid** (2026-12-01): migrate del -46 su dbdev; `rls/test-rls-perimetro-scoperto` verde, 8/8 (`testpgtap.sh`).
+* [x] Commit (2026-12-01).
 
 ## 34. T10 — i titoli IVA (⚠️ spostato il 2026-12-01 in un brief suo)
 

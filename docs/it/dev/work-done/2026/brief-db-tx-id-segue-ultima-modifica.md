@@ -21,7 +21,7 @@ residui (§9): la richiesta al team BE/FE del §4.2 e il debito vivo di D-7 (§8
 >
 > **Brief vicini verificati:**
 >
-> * [brief-db-storico-scrivibile-dall-app](../../work-in-progress/brief-db-storico-scrivibile-dall-app.md): riscrive gli `INSERT` del
+> * [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md): riscrive gli `INSERT` del
 >   trigger dello storico (giro 1) e ha la voce R-7 sul `tx_id` delle shadow. Tema diverso (chi scrive lo
 >   storico), stessa colonna. ⚠️ R-7 dice che il `tx_id` della shadow «non lo scrive nessuno»: le 114 shadow
 >   con la colonna hanno tutte il trigger `dbops.trgfn_tx_id_managed` (`pg_trigger` su dbdev, 2026-11-29),

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_iu_clone_catasto_from_parent`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [script.fn_clone_catasto_from_parent_by_istanza](/dbzero/script/funzioni/fn_clone_catasto_from_parent_by_istanza) — il clone vero e proprio
 > * [script.fn_get_catasto_source_by_istanza](/dbzero/script/funzioni/fn_get_catasto_source_by_istanza) — l'unità da copiare, quella dell'istanza precedente
-> * [anagrafiche.trgfn_clienti_set_parent_istanza](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza) — chi scrive la catena che fa scattare il clone
+> * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — chi scrive la catena che fa scattare il clone
 > * [anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo) — il legame della copia col civico
 >
 > Guide:
@@ -48,8 +48,9 @@ Il clone scatta quando nasce il legame con l'istanza precedente, sempre con l'is
 * `trg_istanze_utilities_z50_clone_catasto_from_parent_upd` — la modifica che cambia la precedente. Il trigger
   confronta il valore di prima con quello nuovo: una riscrittura uguale di `parent_istanza_id` non clona.
 
-Di solito la precedente la scrive `anagrafiche.trgfn_clienti_set_parent_istanza`, alla scrittura del cliente: il
-clone arriva allora con la nascita del cliente sull'istanza nuova. Un'istanza fittizia senza civico non riceve il
+Di solito la precedente la scrive il ricalcolo della catena (`anagrafiche.fn_ricalcola_catena_dell_istanza`), alla
+scrittura del cliente: il clone arriva allora con la nascita del cliente sull'istanza nuova. Il ricalcolo gira come
+proprietario, quindi il clone vede anche la precedente di un'altra azienda. Un'istanza fittizia senza civico non riceve il
 clone.
 
 Il clone copia ciò che la precedente ha quando il legame nasce: un'unità che compare dopo sulla precedente non

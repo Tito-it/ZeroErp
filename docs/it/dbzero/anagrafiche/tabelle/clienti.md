@@ -88,12 +88,13 @@
 | trg_clienti_sync_pdp_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_sync_pdp()` |
 | trg_clienti_sync_utility_from_ba_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba()` |
 | trg_clienti_sync_utility_from_ba_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba()` |
-| trg_clienti_z10_set_parent_istanza_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_set_parent_istanza()` |
-| trg_clienti_z10_set_parent_istanza_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_set_parent_istanza()` |
+| trg_clienti_z10_ricalcola_catena_istanze_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze()` |
+| trg_clienti_z10_ricalcola_catena_istanze_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze()` |
+| trg_clienti_z10_ricalcola_catena_istanze_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_ricalcola_catena_istanze()` |
 | trg_clienti_z20_guard_pdp_in_servizio_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio()` |
 | trg_clienti_z20_guard_pdp_in_servizio_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio()` |
-| trg_clienti_z90_guard_chiave_unica_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica()` |
 | trg_clienti_z90_guard_chiave_unica_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica()` |
+| trg_clienti_z90_guard_chiave_unica_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica()` |
 | trg_clienti_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
 | trg_clienti_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('cliente_id')` |
 

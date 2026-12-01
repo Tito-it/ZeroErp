@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -28,6 +28,9 @@
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — un cliente occupa il PDP in un giorno?
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
+> * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — la catena dei subentri, ricalcolata intera
+> * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati in cui un cliente è o è stato una fornitura
+> * [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente) — un'istanza con un cliente non cambia PDP
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
 > * [anagrafiche.trgfn_billing_account_guard_normalize](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) — il padre del billing account
@@ -427,9 +430,9 @@ INSERT cliente
          ├─ set_periodo           → periodo [attivazione, chiusura]
          ├─ sync_pdp              → pdp_id dall'istanza
          ├─ sync_utility_from_ba  → ruolo e utility dal BA; PDP obbligatorio e della stessa utility
-         ├─ set_parent_istanza    → catena dei subentri sull'istanza
          └─ guard_pdp_in_servizio → il PDP non e staccato ne dismesso
-  AFTER  └─ alla conferma         → PDP e termine di pagamento attivi; chiave unica del cliente manuale
+  AFTER  ├─ ricalcola_catena      → catena dei subentri, intera, sul PDP o sulla chiave
+         └─ alla conferma         → PDP e termine di pagamento attivi; chiave unica del cliente manuale
 ```
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
@@ -473,8 +476,8 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) | BEFORE INSERT/UPDATE | Calcola `periodo` = `[data_attivazione, data_chiusura]`, la chiusura compresa; un annullato non ha date né periodo |
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |
 | [`trgfn_clienti_sync_utility_from_ba`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) | BEFORE INSERT/UPDATE | Ruolo e utility dal BA (via [`script.fn_cliente_dal_billing_account`](/dbzero/script/funzioni/fn_cliente_dal_billing_account)); PDP obbligatorio se la utility lo richiede, e della stessa utility |
-| [`trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza) | BEFORE INSERT, UPDATE OF `pdp_id`, `data_attivazione`, con data di attivazione | Scrive `parent_istanza_id` sull'istanza del cliente |
 | [`trgfn_clienti_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) | BEFORE INSERT/UPDATE (fase z20, dopo `sync_pdp`) | Il cliente non nasce, non cambia PDP e non si attiva su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
+| [`trgfn_clienti_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) | AFTER INSERT; AFTER UPDATE se cambiano data di attivazione, stato o PDP; AFTER DELETE | Ricalcola la catena dei subentri a cui il cliente appartiene (sotto, «Catena trigger del subentro») |
 | `dbops.trgfn_child_requires_active_parent` | AFTER INSERT/UPDATE, alla conferma | Il PDP e il termine di pagamento del cliente sono attivi |
 | [`trgfn_clienti_guard_chiave_unica`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_chiave_unica) | AFTER INSERT/UPDATE, alla conferma | Un cliente manuale per soggetto, servizio e azienda (`E_CLIENTE_STESSA_CHIAVE`) |
 
@@ -530,8 +533,9 @@ Tutti questi passi vanno eseguiti nella stessa transazione.
 
 Quando si crea un nuovo cliente sullo stesso PDP dopo la chiusura del precedente, scatta una catena di trigger:
 
-**Passo 1** — `trgfn_clienti_set_parent_istanza` (BEFORE INSERT su clienti, se c'e la data di attivazione)
-Cerca il cliente precedente sullo stesso PDP (non annullato, attivato non dopo il nuovo) e scrive la sua istanza in `parent_istanza_id` sulla nuova istanza. Su un'istanza fittizia, senza PDP, il predecessore e l'ultimo cliente con lo stesso soggetto, servizio e azienda. Questo mantiene la catena storica dei subentri.
+**Passo 1** — `trgfn_clienti_ricalcola_catena_istanze` (AFTER su clienti)
+Ricalcola la catena **intera**, non il solo anello del cliente toccato. Un anello è un'istanza con un cliente che è o è stato una fornitura (attivo, sospeso, chiuso: non il pre-contrattuale né l'annullato); in ordine di attivazione, ogni istanza ha per precedente quella attivata subito prima, e le altre istanze del perimetro restano senza precedente. Il perimetro è il PDP; su un'istanza fittizia, senza PDP, è la chiave soggetto + servizio + azienda. Il calcolo vede anche i clienti di altre aziende sullo stesso PDP, che chi lavora non vede: il PDP è un luogo fisico.
+Si ricalcola quando un cliente nasce, cambia data di attivazione o stato (anche quando si annulla), cambia PDP o viene cancellato; quando un'istanza entra o esce dalle fittizie o riceve il suo primo PDP; quando il billing account di un cliente manuale cambia azienda. Un'istanza che ha un cliente non cambia PDP ([`E_ISTANZA_PDP_CON_CLIENTE`](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova.
 
 **Passo 2** — `trgfn_iu_clone_catasto_from_parent` (AFTER INSERT con la precedente, o UPDATE che cambia `parent_istanza_id`, su istanze)
 Quando nasce il legame con l'istanza precedente, la nuova istanza ha un indirizzo e non ha ancora un catasto, clona i dati catastali dall'istanza precedente. Il catasto non e mai condiviso: viene sempre duplicato.
@@ -543,7 +547,9 @@ Tutti questi trigger avvengono nella stessa transazione. Se uno fallisce, tutto 
 
 ### Funzioni e trigger coinvolti nel subentro
 
-* [`anagrafiche.trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza)
+* [`anagrafiche.trgfn_clienti_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze)
+* [`anagrafiche.fn_ricalcola_catena_istanze_pdp`](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_pdp)
+* [`anagrafiche.trgfn_istanze_utilities_ricalcola_catena`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_ricalcola_catena) — l'istanza che riceve il primo PDP o entra ed esce dalle fittizie
 * [`anagrafiche.trgfn_iu_clone_catasto_from_parent`](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent)
 * [`anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo)
 * [`script.fn_subentro_cliente`](/dbzero/script/funzioni/fn_subentro_cliente)

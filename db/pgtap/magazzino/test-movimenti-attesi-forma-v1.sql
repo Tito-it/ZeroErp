@@ -30,8 +30,12 @@
 --   La rinomina e' di tutto:
 --    1) nessun vincolo, indice, sequenza o trigger della tabella — ne' trigger
 --       sui padri — nomina piu' `reservations`
---    2) i generati col nome nuovo ci sono: audit, tx_id, storico, i sette require_attivo
---       verso articoli/magazzini/ubicazioni/causali/sorgenti/lotti/assets
+--    2) i generati col nome nuovo ci sono: audit, tx_id, i sette require_attivo
+--       verso articoli/magazzini/ubicazioni/causali/sorgenti/lotti/assets; e il trigger
+--       dello storico NON c'e' (rev 2026-12-01, brief-db-storico-scrivibile-dall-app,
+--       giro 2: la tabella e' in classe N, fuori dal registro, e le automazioni lo
+--       smontano. Prima il test lo voleva fra i generati: il censimento del giro 2
+--       cercava la colonna storicizza, non il nome del trigger)
 --       (⚠️ non verso soggetti_ruoli: quella tabella non ha `attivo`, il framework non genera)
 --   Il verso (M-1):
 --    3) qta = 0 -> P0001 dal guard del verso
@@ -82,20 +86,22 @@ SELECT is(
     '1) nessun oggetto della tabella, ne'' trigger sui padri, nomina piu'' reservations (ne'' mag_res_)');
 
 SELECT is(
-    (SELECT count(*)::int FROM pg_trigger
-      WHERE tgrelid = 'magazzino.movimenti_attesi'::regclass AND NOT tgisinternal
-        AND tgname IN ('trg_movimenti_attesi_audit_data_user_upd',
+    (SELECT count(*) FILTER (WHERE tgname IN (
+                       'trg_movimenti_attesi_audit_data_user_upd',
                        'trg_movimenti_attesi_gen_tx_id_ins_upd',
-                       'trg_movimenti_attesi_z90_storico_upd_dlt',
                        'trg_movimenti_attesi_a10_articoli_require_attivo_ins_upd',
                        'trg_movimenti_attesi_a10_magazzini_require_attivo_ins_upd',
                        'trg_movimenti_attesi_a10_ubicazioni_require_attivo_ins_upd',
                        'trg_movimenti_attesi_a10_causali_require_attivo_ins_upd',
                        'trg_movimenti_attesi_a10_sorgenti_require_attivo_ins_upd',
                        'trg_movimenti_attesi_a10_lotti_require_attivo_ins_upd',
-                       'trg_movimenti_attesi_a10_assets_require_attivo_ins_upd')),
-    10,
-    '2) i generati col nome nuovo ci sono tutti (a ci_apply avvenuto): audit, tx_id, storico, sette require_attivo');
+                       'trg_movimenti_attesi_a10_assets_require_attivo_ins_upd'))
+            || ' generati, ' ||
+            count(*) FILTER (WHERE tgfoid = 'script.trgfn_storico_generic'::regproc) || ' dello storico'
+       FROM pg_trigger
+      WHERE tgrelid = 'magazzino.movimenti_attesi'::regclass AND NOT tgisinternal),
+    '9 generati, 0 dello storico',
+    '2) i generati col nome nuovo ci sono tutti (a ci_apply avvenuto): audit, tx_id, sette require_attivo; nessun trigger dello storico (classe N)');
 
 -- ============================================================
 -- Fixture

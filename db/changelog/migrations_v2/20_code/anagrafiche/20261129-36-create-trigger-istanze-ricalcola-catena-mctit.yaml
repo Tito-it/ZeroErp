@@ -1,0 +1,141 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ISTANZA CHE CAMBIA PERIMETRO RICALCOLA LE SUE CATENE
+#   NASCE anagrafiche.trgfn_istanze_utilities_ricalcola_catena
+#         + trg_istanze_utilities_z60_ricalcola_catena_upd (AFTER)
+#   Brief: brief-db-catena-istanze-pdp §10.2, D-6, D-8 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il perimetro della catena lo decide l'istanza: il suo PDP, o la chiave
+#   del cliente manuale se e' fittizia. Due cambi lo spostano senza toccare
+#   il cliente, e il trigger del cliente (20261129-34) non li vede:
+#   · fittizia cambia (l'istanza entra o esce dalle fittizie);
+#   · pdp_id cambia: con un cliente solo dal vuoto al primo PDP (D-8, il
+#     guard di 20261129-35); senza cliente liberamente.
+#
+# ── CHE COSA FA, NELL'ORDINE ─────────────────────────────────────────
+#   1. il primo PDP di un'istanza con clienti: la copia clienti.pdp_id si
+#      riallinea (D-8). L'UPDATE del cliente passa dai suoi trigger:
+#      trgfn_clienti_sync_pdp riscrive la copia dall'istanza, il guard del
+#      PDP fuori servizio giudica, lo storico versiona, e il trigger della
+#      catena del cliente scatta (pdp_id cambiato);
+#   2. l'istanza che esce dalle fittizie: si ricalcola la chiave dei suoi
+#      clienti, che non la conta piu';
+#   3. il PDP che l'istanza lascia;
+#   4. la catena in cui l'istanza sta adesso
+#      (anagrafiche.fn_ricalcola_catena_dell_istanza).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · funzione di trigger SECURITY DEFINER: legge e riallinea
+#     anagrafiche.clienti, che ha la RLS (linee-guida-trigger, «un guard
+#     che decide su una riga correlata»). Chi aggiorna l'istanza non vede
+#     per forza i clienti di un'altra azienda sulla stessa istanza;
+#   · AFTER UPDATE senza OF, WHEN sui valori: la riga e' quella finale;
+#   · fase z60, dopo il clone del catasto (z50); il ricalcolo che riscrive
+#     parent_istanza_id non cambia fittizia ne' pdp_id, quindi non riscatta;
+#   · AFTER, non BEFORE: un'istanza che diventa fittizia con un PDP resta
+#     rifiutata da chk_iu_pdp_not_fittizia (23514), che parla prima
+#     (test-create-istanza-from-pdp lo asserisce).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-36-create-trigger-istanze-ricalcola-catena-mctit.yaml
+
+  - changeSet:
+      id: 20261129-36-create-trigger-istanze-ricalcola-catena
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'istanza che entra o esce dalle fittizie, o riceve il primo PDP, ricalcola le sue catene e
+        riallinea la copia del PDP sul cliente. brief-db-catena-istanze-pdp D-6, D-8.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_utilities_ricalcola_catena()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $fn$
+              DECLARE
+                  v_sr_id        anagrafiche.clienti.soggetto_ruolo_id%TYPE;
+                  v_utility_id   anagrafiche.clienti.utility_id%TYPE;
+                  v_emittente_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- 1) La copia del PDP sul cliente (D-8). Con un cliente il
+                  --    guard a05 lascia passare solo il primo PDP.
+                  IF OLD.pdp_id IS DISTINCT FROM NEW.pdp_id THEN
+                      UPDATE anagrafiche.clienti c
+                         SET pdp_id = NEW.pdp_id
+                       WHERE c.istanza_utility_id = NEW.id
+                         AND c.pdp_id IS DISTINCT FROM NEW.pdp_id;
+                  END IF;
+
+                  -- 2) La chiave che l'istanza lascia uscendo dalle fittizie.
+                  IF OLD.fittizia AND NOT NEW.fittizia THEN
+                      FOR v_sr_id, v_utility_id, v_emittente_id IN
+                          SELECT DISTINCT c.soggetto_ruolo_id,
+                                 c.utility_id,
+                                 script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                            FROM anagrafiche.clienti c
+                           WHERE c.istanza_utility_id = NEW.id
+                      LOOP
+                          IF v_emittente_id IS NOT NULL THEN
+                              PERFORM anagrafiche.fn_ricalcola_catena_istanze_chiave(
+                                  v_sr_id, v_utility_id, v_emittente_id);
+                          END IF;
+                      END LOOP;
+                  END IF;
+
+                  -- 3) Il PDP che l'istanza lascia.
+                  IF OLD.pdp_id IS NOT NULL AND OLD.pdp_id IS DISTINCT FROM NEW.pdp_id THEN
+                      PERFORM anagrafiche.fn_ricalcola_catena_istanze_pdp(OLD.pdp_id);
+                  END IF;
+
+                  -- 4) La catena in cui l'istanza sta adesso.
+                  PERFORM anagrafiche.fn_ricalcola_catena_dell_istanza(NEW.id);
+
+                  RETURN NULL;   -- trigger AFTER: il valore di ritorno e' ignorato
+              END
+              $fn$;
+
+              -- Una DEFINER non si esegue da PUBLIC (90_end/20261128-32). Di una
+              -- funzione di trigger l'EXECUTE si controlla al CREATE TRIGGER.
+              REVOKE EXECUTE ON FUNCTION anagrafiche.trgfn_istanze_utilities_ricalcola_catena() FROM PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_ricalcola_catena() IS
+                'Trigger AFTER UPDATE su anagrafiche.istanze_utilities, quando cambiano fittizia o pdp_id: riallinea
+              la copia del punto di prelievo sui clienti dell''istanza (clienti.pdp_id), ricalcola la chiave del
+              cliente manuale che l''istanza lascia uscendo dalle fittizie, la catena del PDP che lascia e quella in
+              cui sta adesso (anagrafiche.fn_ricalcola_catena_dell_istanza). SECURITY DEFINER: legge e scrive
+              anagrafiche.clienti, che ha la RLS.';
+
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z60_ricalcola_catena_upd
+                ON anagrafiche.istanze_utilities;
+              CREATE TRIGGER trg_istanze_utilities_z60_ricalcola_catena_upd
+                AFTER UPDATE ON anagrafiche.istanze_utilities
+                FOR EACH ROW
+                WHEN (OLD.fittizia IS DISTINCT FROM NEW.fittizia
+                      OR OLD.pdp_id IS DISTINCT FROM NEW.pdp_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_ricalcola_catena();
+
+              COMMENT ON TRIGGER trg_istanze_utilities_z60_ricalcola_catena_upd
+                ON anagrafiche.istanze_utilities IS
+                'L''istanza che entra o esce dalle fittizie, o cambia punto di prelievo, ricalcola le sue
+              catene e riallinea la copia del PDP sui clienti. Fase z60, dopo il clone del catasto.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z60_ricalcola_catena_upd
+                ON anagrafiche.istanze_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_istanze_utilities_ricalcola_catena();

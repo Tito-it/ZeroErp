@@ -102,6 +102,10 @@ SELECT trti.tipo_indirizzo_id
   JOIN config.tipi_ruoli tr ON tr.id = trti.tipo_ruolo_id
  WHERE tr.codice_interno = 'CL' AND trti.attivo AND trti.obbligatorio;
 
+-- Il civico dell'istanza vera del caso 7 (un builder: prima della finestra).
+CREATE TEMP TABLE t_civ AS
+SELECT dbops.fn_pgtap_crea_indirizzo_dettaglio('crea cliente istanza vera') AS id;
+
 -- ⚠️ DEFERRED dopo i builder: rimettono i vincoli IMMEDIATE.
 SET CONSTRAINTS ALL DEFERRED;
 
@@ -116,12 +120,28 @@ SELECT b.*
   FROM t_m m, t_sr r,
        anagrafiche.fn_crea_billing_account(r.sr_id, m.u1, jsonb_build_object('categoria_cliente_id', m.cat)) b;
 
+-- ⚠️ rev 2026-12-01 (brief-db-catena-istanze-pdp D-10): un'istanza FITTIZIA ha
+--   billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY), e il BB
+--   fa nascere le istanze fittizie. Il secondo BA su un'istanza esistente si prova
+--   su un'istanza vera: quella di t_ba0, che nasce dal BB e diventa vera col suo
+--   civico. t_ba1 resta il caso 3 (l'istanza nasce fittizia).
+CREATE TEMP TABLE t_ba0 AS
+SELECT b.*
+  FROM t_m m, t_sr r,
+       anagrafiche.fn_crea_billing_account(r.sr_id, m.u1, jsonb_build_object('categoria_cliente_id', m.cat)) b;
+
+UPDATE anagrafiche.istanze_utilities iu
+   SET fittizia = false,
+       indirizzo_dettaglio_id = (SELECT id FROM t_civ)
+  FROM t_ba0 b0
+ WHERE iu.id = b0.istanza_utility_id;
+
 CREATE TEMP TABLE t_ba2 AS
 SELECT b.*
-  FROM t_m m, t_sr r, t_ba1 b1,
+  FROM t_m m, t_sr r, t_ba0 b0,
        anagrafiche.fn_crea_billing_account(
            r.sr_id, m.u2, jsonb_build_object('categoria_cliente_id', m.cat),
-           p_istanza_utility_id := b1.istanza_utility_id) b;
+           p_istanza_utility_id := b0.istanza_utility_id) b;
 
 CREATE TEMP TABLE t_bae AS
 SELECT b.*
@@ -207,8 +227,8 @@ SELECT is(
     '6. senza emittente chiesto e senza sessione: il legame alla predefinita');
 
 SELECT is(
-    (SELECT format('%s|%s', b2.istanza_utility_id = b1.istanza_utility_id, ba.utility_id = m.u2)
-       FROM t_ba1 b1, t_ba2 b2, t_m m, anagrafiche.billing_account ba
+    (SELECT format('%s|%s', b2.istanza_utility_id = b0.istanza_utility_id, ba.utility_id = m.u2)
+       FROM t_ba0 b0, t_ba2 b2, t_m m, anagrafiche.billing_account ba
       WHERE ba.id = b2.billing_account_id),
     't|t',
     '7. un''istanza esistente: un secondo BA, per un''altra utility, sulla stessa');

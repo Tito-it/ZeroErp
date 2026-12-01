@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 
 ### 🎯 A che cosa serve una tabella di `storico`
 
@@ -54,7 +54,7 @@ dell'applicazione apre un buco nella storia di una tabella registrata.
 | `snapshot` (`jsonb`) | **la riga com'era**, per intero |
 | `change_type` / `tipo_operazione` | che tipo di cambiamento l'ha generata |
 | `valid_from` / `valid_to` | l'intervallo in cui quella versione è stata quella corrente |
-| `tx_id` | la transazione che ha prodotto il cambiamento: ⚠️ oggi il trigger non la scrive, ed è vuota |
+| `tx_id` | la transazione che ha prodotto il cambiamento. La scrive `dbops.trgfn_tx_id_managed`, montato su ogni tabella di storico come sulle madri |
 | `user_insert` / `data_insert` | chi e quando: l'**operatore**, con la stessa regola della madre (il nome che il backend dichiara, altrimenti l'utente di connessione) |
 | `ruolo_sessione` | da quale **porta del database** è passata la scrittura (l'utente di connessione); vuota nelle versioni scritte prima che esistesse |
 
@@ -88,6 +88,6 @@ ciò che è già stato superato.
 * **Lo storico sopravvive alla fonte.** Se la tabella viva viene rimossa, il suo storico resta
   — ed è corretto: i dati archiviati non diventano meno veri perché la struttura che li
   produceva non c'è più.
-* **`tx_id` sarebbe la chiave di correlazione** fra le righe archiviate dalla stessa
-  operazione, anche su tabelle diverse. ⚠️ Oggi il trigger non la valorizza: la correlazione
-  di un'operazione multi-tabella a posteriori passa da `data_insert` e da `user_insert`.
+* **`tx_id` è la chiave di correlazione** fra le righe archiviate dalla stessa operazione,
+  anche su tabelle diverse: le versioni scritte nella stessa transazione portano lo stesso
+  valore, lo stesso delle righe della madre.
