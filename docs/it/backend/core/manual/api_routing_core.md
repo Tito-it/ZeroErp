@@ -46,7 +46,6 @@ Path relativi a `/api/v1/core/`. «—» = nessuna doc dedicata in questa cartel
 | `lookup/comuni/` | `LookupComuniView` | [api_lookup_dedicati.md](api_lookup_dedicati.md) |
 | `search/stradario/` | `SearchStradarioView` | [api_search_universale.md](api_search_universale.md) |
 | `search/stradario-generale/` | `SearchStradarioGeneraleView` | [api_search_universale.md](api_search_universale.md) |
-| `users/<int:user_id>/permessi-effettivi/` | `ApiPermessiEffettivi` | [api_permessi_effettivi.md](api_permessi_effettivi.md) |
 | `users/<int:user_id>/permessi-audit/` | `ApiPermessiAudit` | [api_permessi_audit.md](api_permessi_audit.md) |
 | `search/` | `SearchUniversaleView` | [api_search_universale.md](api_search_universale.md) |
 | `search/<uuid:soggetto_id>/detail/` | `SearchDetailView` | [api_search_universale.md](api_search_universale.md) |
@@ -55,7 +54,6 @@ Path relativi a `/api/v1/core/`. «—» = nessuna doc dedicata in questa cartel
 | `tracciamento/task-registry/` | `ApiTaskRegistry` | [api_tracciamento.md](api_tracciamento.md) |
 | `tracciamento/task-implementations/` | `ApiTaskImplementations` | [api_tracciamento.md](api_tracciamento.md) |
 | `tracciamento/job-runs/` | `ApiJobRuns` | [api_tracciamento.md](api_tracciamento.md) |
-| `tracciamento/job-summary/` | `ApiJobSummary` | [api_tracciamento.md](api_tracciamento.md) |
 | `tracciamento/code/conteggi/` | `ApiCodeConteggi` | [api_gestione_code.md](api_gestione_code.md) |
 | `tracciamento/coda-lavori/` | `ApiCodaLavoriList` | [api_gestione_code.md](api_gestione_code.md) |
 | `tracciamento/coda-lavori/<int:job_id>/` | `ApiCodaLavoriDetail` | [api_gestione_code.md](api_gestione_code.md) |

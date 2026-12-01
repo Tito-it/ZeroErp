@@ -16,7 +16,7 @@
 #  9) Job runs — lista completa
 # 10) Job runs — filtro ok=true / ok=false
 # 11) Job runs — search ILIKE
-# 12) Job summary — riepilogo con dettaglio
+# 12) Job summary — rotta ritirata (2026-12-01): risponde 404
 # 13) Validazione — status invalido (400), limit oltre il massimo (400)
 # 14) Accesso senza token valido (401)
 # ------------------------------------------------------------
@@ -236,31 +236,16 @@ check "GET job-runs search='maintenance'" 200 ".data.count"
 log_info "risultati search 'maintenance': $EXTRACTED"
 
 # ================================================================
-# JOB SUMMARY
+# JOB SUMMARY — rotta ritirata il 2026-12-01
 # ================================================================
+# ⛔ Nessun chiamante; la stessa domanda la servono il pannello code e il
+#    digest dei presidi (brief-be-endpoint-senza-porta §2). Il passo resta
+#    come presidio del ritiro: la rotta non deve tornare.
 echo ""
-echo "-- 12. Job summary --"
+echo "-- 12. Job summary ritirato --"
 
 do_curl GET "/api/v1/core/tracciamento/job-summary/"
-check "GET job-summary" 200 ".data.count"
-log_info "job distinti: $EXTRACTED"
-
-# Mostra dettaglio summary
-echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    d = json.load(sys.stdin)
-    results = d['data']['results']
-    for r in results[:10]:
-        jn = r.get('jobname','?')
-        total = r.get('total_runs', 0)
-        ok = r.get('ok_count', 0)
-        fail = r.get('fail_count', 0)
-        last = r.get('last_run_at','?')
-        print(f'      {jn}: total={total} ok={ok} fail={fail} last={last}')
-except Exception as e:
-    print(f'      (errore parsing: {e})')
-" 2>/dev/null
+check "GET job-summary ritirato → 404" 404
 
 # ================================================================
 # TEST ERRORI

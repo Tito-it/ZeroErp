@@ -19,6 +19,7 @@ from apps.core.api.endpoint_helpers import get_scope_user_id
 
 from apps.core.api.payload_validators import (
     parse_list_params,
+    qp_bool_optional,
     qp_int_strict,
     qp_str,
     qp_uuid_optional,
@@ -155,6 +156,13 @@ class LookupUtilitiesPerEmittenteView(DomainAPIView):
     - senza: le utility gestite da almeno un'azienda del perimetro di chi
       chiede. Lo usano i filtri di lista.
     - `?ruolo=CL|FO|...`: in piu', ammesse per il ruolo del soggetto.
+    - `?creazione_manuale=true`: in piu', solo quelle che non chiedono il PDP
+      (`config.utilities.richiede_pdp = false`). Lo passa il drawer del
+      cliente in creazione: il cliente creato a mano nasce su un'istanza
+      fittizia, e su un'utility col PDP il salvataggio lo rifiuta
+      (`ClientiService.crea_cliente`). Fino al 2026-12-01 la regola stava
+      solo nella rotta `anagrafiche/utilities/manual-lookup/`, ritirata, che
+      non filtrava per azienda.
 
     La regola sta nel BB del DB `anagrafiche.fn_utilities_emittente`
     (dettaglio nel repository, `list_utilities_per_emittente`).
@@ -184,21 +192,36 @@ class LookupUtilitiesPerEmittenteView(DomainAPIView):
                 ),
                 required=False,
             ),
+            OpenApiParameter(
+                name="creazione_manuale",
+                type=bool,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "true: solo le utility che non chiedono il PDP, le sole su cui "
+                    "un cliente si crea a mano. Assente o false: tutte."
+                ),
+                required=False,
+            ),
         ],
         responses={200: risposta_lookup("UtilitiesPerEmittenteResponse")},
     )
     # Scopo: Le utility gestite dall'azienda data, o dalle aziende del
-    #        perimetro; con `ruolo`, anche ammesse per il ruolo del soggetto.
+    #        perimetro; con `ruolo`, anche ammesse per il ruolo del soggetto;
+    #        con `creazione_manuale`, solo quelle senza PDP.
     def get(self, request: Request) -> JsonResponse:
         # `ruolo` e' il `codice_interno` del tipo ruolo, chiave tecnica: si confronta ESATTA, niente maiuscolo (Tid, 2026-11-04, brief-be-codice-maiuscolo §7.2).
         ruolo = (request.query_params.get("ruolo") or "").strip() or None
         emittente_fiscale_id = qp_int_optional(
             request.query_params.get("emittente_fiscale_id"), "emittente_fiscale_id", min_val=1,
         )
+        creazione_manuale = qp_bool_optional(
+            request.query_params.get("creazione_manuale"), "creazione_manuale", default=False,
+        )
         results = LookupRepository().list_utilities_per_emittente(
             auth_user_id=get_scope_user_id(request),
             ruolo_codice_soggetto=ruolo,
             emittente_fiscale_id=emittente_fiscale_id,
+            creazione_manuale=creazione_manuale,
         )
         return success_response({"results": results})
 

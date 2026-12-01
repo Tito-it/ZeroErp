@@ -19,10 +19,12 @@
 #   1. senza parametri: il repository riceve il perimetro, nessun ruolo, nessuna azienda
 #   2. `?ruolo= cl ` arriva com'e' (strip, niente maiuscolo); `emittente_fiscale_id` intero
 #   3. `emittente_fiscale_id` non numerico: 400 prima del repository
+#   3-bis. `creazione_manuale=true` arriva al repository; un valore non booleano e' un 400
 #   4. [DB vero] con l'azienda: le gestite ci sono; tolta la riga, l'utility esce;
 #      quella non ammessa per EF non c'e'
 #   5. [DB vero] col ruolo del soggetto: solo quelle ammesse ANCHE per quel ruolo
 #   6. [DB vero] senza azienda: le gestite dalle aziende del PERIMETRO, non da altre
+#   7. [DB vero] `creazione_manuale`: l'utility col PDP esce, quella senza resta
 # ------------------------------------------------------------
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -61,6 +63,7 @@ class LookupUtilitiesPerEmittenteApiTests(JwtMockedApiTest):
         self.assertEqual(len(resp.json()["data"]["results"]), 1)
         repo_cls.return_value.list_utilities_per_emittente.assert_called_once_with(
             auth_user_id=42, ruolo_codice_soggetto=None, emittente_fiscale_id=None,
+            creazione_manuale=False,
         )
 
     # 2. Il ruolo e' il `codice_interno`: arriva al repository com'e' (solo
@@ -72,11 +75,27 @@ class LookupUtilitiesPerEmittenteApiTests(JwtMockedApiTest):
         self.assertEqual(resp.status_code, 200, resp.content)
         repo_cls.return_value.list_utilities_per_emittente.assert_called_once_with(
             auth_user_id=42, ruolo_codice_soggetto="cl", emittente_fiscale_id=7,
+            creazione_manuale=False,
         )
 
     # 3. Un'azienda non numerica e' un 400, e il repository non si chiama.
     def test_azienda_non_numerica(self, repo_cls, _auth) -> None:
         resp = self.client.get(_URL, {"emittente_fiscale_id": "abc"})
+        self.assertEqual(resp.status_code, 400, resp.content)
+        repo_cls.return_value.list_utilities_per_emittente.assert_not_called()
+
+    # 3-bis. La creazione manuale arriva al repository; un valore che non e'
+    #        `true`/`false` e' un 400, non un «tutte» silenzioso.
+    def test_creazione_manuale(self, repo_cls, _auth) -> None:
+        repo_cls.return_value.list_utilities_per_emittente.return_value = []
+        resp = self.client.get(_URL, {"ruolo": "CL", "creazione_manuale": "true"})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        repo_cls.return_value.list_utilities_per_emittente.assert_called_once_with(
+            auth_user_id=42, ruolo_codice_soggetto="CL", emittente_fiscale_id=None,
+            creazione_manuale=True,
+        )
+        repo_cls.return_value.list_utilities_per_emittente.reset_mock()
+        resp = self.client.get(_URL, {"creazione_manuale": "si"})
         self.assertEqual(resp.status_code, 400, resp.content)
         repo_cls.return_value.list_utilities_per_emittente.assert_not_called()
 
@@ -175,3 +194,17 @@ class LookupUtilitiesPerEmittenteDbTests(TestCase):
         self._togli(self.azienda, self.ammessa_ef)
         self.assertNotIn(self.ammessa_ef, self._ids())
         self.assertNotIn(self.ammessa_ef, self._ids(emittente_fiscale_id=self.altra))
+
+    # 7. La creazione manuale: l'utility che chiede il PDP esce, le altre
+    #    restano. Il caso si costruisce: si accende `richiede_pdp` su una delle
+    #    utility di prova (default della colonna: false).
+    def test_creazione_manuale_esclude_il_pdp(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE config.utilities SET richiede_pdp = true WHERE id = %s",
+                [self.ammessa_ef],
+            )
+        self.assertIn(self.ammessa_ef, self._ids(emittente_fiscale_id=self.azienda))
+        ids = self._ids(emittente_fiscale_id=self.azienda, creazione_manuale=True)
+        self.assertNotIn(self.ammessa_ef, ids)
+        self.assertIn(self.ammessa_ef_e_cl, ids)

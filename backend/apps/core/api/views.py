@@ -11,7 +11,7 @@ from apps.core.api.payload_validators import pagina_da_query, qp_bool_optional, 
 from apps.core.api.success_responses import success_response
 from apps.core.api.throttling import SearchBurstRateThrottle
 from apps.core.services.lookup_service import fn_list_lookup_codici
-from apps.core.services.permissions_resolver import LIVELLO_MAP, PermissionResolver
+from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.utente_per_id import utente_per_id
 
@@ -131,10 +131,11 @@ class ApiLookupCodici(DomainAPIView):
         return success_response(data)
 
 
-# Scopo: L'utente consultato da permessi effettivi e audit, o 404.
+# Scopo: L'utente consultato dall'audit dei permessi, o 404.
 #        `user_id` arriva dall'URL: un id che non esiste e' un «non trovato»
 #        (E-4 di analisi-be-difetti-emersi-verifica-doc-api-core). Fino al
-#        2026-10-08 le due view lo scrivevano ciascuna per conto suo con
+#        2026-10-08 le due view (audit e i permessi effettivi, ritirati il
+#        2026-12-01) lo scrivevano ciascuna per conto suo con
 #        `E_CORE_VALIDATION` (DATO_ERRATO), cioe' 400.
 def _utente_target(user_id: int):
     utente = utente_per_id(user_id)
@@ -146,120 +147,6 @@ def _utente_target(user_id: int):
             context={"user_id": user_id},
         )
     return utente
-
-
-class ApiPermessiEffettivi(DomainAPIView):
-    skip_area_check = True
-    @extend_schema(
-        responses={
-            200: inline_serializer(
-                name="CorePermessiEffettiviResponse",
-                fields={
-                    "data": inline_serializer(
-                        name="CorePermessiEffettiviData",
-                        fields={
-                            "user_id": serializers.IntegerField(),
-                            "username": serializers.CharField(),
-                            "is_super_admin": serializers.BooleanField(),
-                            "veste_operatore_attiva": serializers.BooleanField(),
-                            "is_active": serializers.BooleanField(),
-                            "unita_organizzativa_id": serializers.IntegerField(allow_null=True),
-                            "aree": serializers.ListField(child=serializers.DictField()),
-                            "emittenti_ids": serializers.ListField(
-                                child=serializers.IntegerField(), allow_null=True
-                            ),
-                        },
-                    ),
-                    "meta": serializers.DictField(required=False),
-                },
-            )
-        },
-    )
-    # Scopo: Restituisce via GET i permessi effettivi risolti per un utente.
-    # Solo SUPER_ADMIN puo' consultare altri utenti.
-    def get(self, request: Request, user_id: int) -> JsonResponse:
-        richiedi_se_stesso_o_amministratore(
-            request.user, user_id, cache={},
-            detail="Solo un amministratore (SUPER_ADMIN) puo' consultare i permessi di un altro utente.",
-        )
-
-        target_user = _utente_target(user_id)
-
-        # Risolvi i campi nativi multi-face (Fase 7).
-        # `is_active` arriva da `auth_user.is_active`; e' la dimensione
-        # ortogonale "puo' loggarsi vs no" (sync-ata da fn_sync_auth_user_is_active).
-        # ⭐ Livelli d'area, livelli oggetto e super admin sono della veste
-        #    OPERATORE (passi 0-1 di `fn_resolve_livello_area`): la risposta
-        #    dice se il consultato ce l'ha, cioe' il fatto da cui dipendono.
-        # ⛔ Non `get_ruolo_applicativo(target_user)`: risponde per la
-        #    SESSIONE, e qui riportava la veste di chi guarda (S-6,
-        #    2026-09-27) — per un cliente del portale diceva OPERATORE.
-        target_cache: dict = {}
-        is_super = PermissionResolver.is_super_admin(target_user, cache=target_cache)
-        veste_operatore = PermissionResolver.has_veste_operatore_attiva(
-            target_user, cache=target_cache
-        )
-        uo_id = PermissionResolver.get_unita_organizzativa_id(
-            target_user, cache=target_cache
-        )
-        emittenti_ids = PermissionResolver.get_emittenti_pk_ids(
-            target_user, cache=target_cache
-        )
-
-        # Itera tutte le aree funzionali attive
-        from apps.config.models import AreaFunzionale
-
-        # Carica una volta sola il catalogo model configurabili, raggruppati per area.
-        model_map = PermissionResolver.list_model_overrides_grouped()
-
-        aree_result = []
-        for area in AreaFunzionale.objects.filter(attivo=True):
-            livello = PermissionResolver.get_livello_area(
-                target_user, area.schema_db, cache=target_cache
-            )
-            # Field name output `has_profilo_reparto` mantenuto per
-            # retrocompat frontend (Stage B lo rinominera' coerente).
-            has_profilo = PermissionResolver.has_profilo_applicabile_per_area(
-                target_user, area.schema_db, cache=target_cache
-            )
-            # Livello oggetto per ogni model registrato nell'area.
-            modelli = []
-            for m in model_map.get(area.schema_db, []):
-                livello_obj = PermissionResolver.get_livello_oggetto(
-                    target_user,
-                    m["app_label"],
-                    m["model_name"],
-                    area.schema_db,
-                    cache=target_cache,
-                )
-                modelli.append({
-                    "app_label": m["app_label"],
-                    "model_name": m["model_name"],
-                    "livello": livello_obj,
-                })
-            aree_result.append({
-                "codice": area.codice,
-                "schema_db": area.schema_db,
-                "descrizione": area.descrizione,
-                "livello": livello,
-                "azioni_consentite": sorted(LIVELLO_MAP.get(livello, frozenset())),
-                "has_profilo_reparto": has_profilo,
-                "modelli": modelli,
-            })
-
-        data = {
-            "user_id": target_user.id,
-            "username": target_user.get_username(),
-            "is_super_admin": is_super,
-            "veste_operatore_attiva": veste_operatore,
-            "is_active": bool(target_user.is_active),
-            "unita_organizzativa_id": uo_id,
-            "aree": aree_result,
-            "emittenti_ids": emittenti_ids,
-        }
-        return success_response(data)
-
-
 
 
 class ApiPermessiAudit(DomainAPIView):
@@ -295,7 +182,7 @@ class ApiPermessiAudit(DomainAPIView):
     def get(self, request: Request, user_id: int) -> JsonResponse:
         from apps.core.db.permissions_audit_repository import PermissionsAuditRepository
 
-        # Stessa policy di permessi-effettivi: lo stesso BB.
+        # La policy «se stesso o amministratore»: il BB condiviso.
         richiedi_se_stesso_o_amministratore(
             request.user, user_id, cache={},
             detail="Solo un amministratore (SUPER_ADMIN) puo' consultare l'audit permessi di un altro utente.",

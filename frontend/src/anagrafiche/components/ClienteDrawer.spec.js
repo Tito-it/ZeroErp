@@ -20,6 +20,7 @@
 //  2. ricerca annullata senza scelta: il drawer si chiude
 //  3. Salva: soggetto, utility, categoria; contatto e indirizzi solo se compilati
 //  4. contatto a meta': nessuna creazione, e l'avviso
+//  5. la combo delle utility chiede le sole utility senza PDP (creazione manuale)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +29,7 @@ import { flushPromises } from '@vue/test-utils'
 
 const create = vi.fn()
 const warn = vi.fn()
+const lookupUtility = vi.fn()
 vi.mock('../stores/clienti', () => ({
   useClientiStore: () => ({ fetchDetail: vi.fn(), update: vi.fn(), create: (...a) => create(...a) }),
 }))
@@ -42,7 +44,7 @@ vi.mock('../../core/composables/useUtilityDefaultId', () => ({
 }))
 vi.mock('../../core/apiCore', async (originale) => ({
   ...(await originale()),
-  lookupUtilitiesPerEmittente: () => Promise.resolve({ data: { data: [{ id: 9, descrizione: 'Gas' }] } }),
+  lookupUtilitiesPerEmittente: (...a) => lookupUtility(...a),
 }))
 // La rotta della pagina (la legge «modifiche non salvate»).
 vi.mock('vue-router', () => ({
@@ -148,6 +150,7 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
   beforeEach(() => {
     create.mockReset().mockResolvedValue({ id: 50 })
     warn.mockReset()
+    lookupUtility.mockReset().mockResolvedValue({ data: { data: [{ id: 9, descrizione: 'Gas' }] } })
   })
 
   it('si vede la sola ricerca; scelto il soggetto il drawer si apre', async () => {
@@ -197,5 +200,12 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
     await salva(w)
     expect(create).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('anagrafiche.clienti.contatto_campi_obbligatori')
+  })
+
+  // Il cliente creato qui nasce su un'istanza fittizia: su un'utility col PDP il
+  // salvataggio lo rifiuta, e la combo non la deve proporre.
+  it('la combo delle utility chiede le sole utility senza PDP', async () => {
+    await apriInCreazione()
+    expect(lookupUtility).toHaveBeenCalledWith('CL', 1, { creazioneManuale: true })
   })
 })

@@ -33,7 +33,6 @@ from apps.core.services.tracciamento_service import (
     fn_list_audit_logs,
     fn_list_domini_task,
     fn_list_job_runs,
-    fn_list_job_summary,
     fn_list_task_implementations,
     fn_list_task_registry,
 )
@@ -360,44 +359,6 @@ class ApiJobRuns(DomainAPIView):
             date_from=qp_iso_date_optional(qp.get("date_from"), "date_from"),
             date_to=qp_iso_date_optional(qp.get("date_to"), "date_to"),
             search=qp_str(qp.get("search")),
-            limit=limit,
-            offset=offset,
-        )
-        return success_response(data)
-
-
-
-
-# ==================================================================
-# Job Summary
-# ==================================================================
-
-class ApiJobSummary(DomainAPIView):
-    area_funzionale = "core"
-
-    @extend_schema(
-        parameters=[*parametri_finestra()],
-        responses={200: inline_serializer(
-            name="JobSummaryResponse",
-            fields={
-                "data": inline_serializer(
-                    name="JobSummaryData",
-                    fields={
-                        "count": serializers.IntegerField(),
-                        "results": serializers.ListField(child=serializers.DictField()),
-                    },
-                ),
-                "meta": serializers.DictField(required=False),
-            },
-        )},
-    )
-    # Scopo: Restituisce via GET il riepilogo per corsia — la coppia
-    # (processo_codice, jobname), una riga ciascuna — con conteggi esecuzioni,
-    # successi, fallimenti e ultimo esito.
-    def get(self, request: Request) -> JsonResponse:
-        qp = request.query_params
-        limit, offset = pagina_da_query(qp)
-        data = fn_list_job_summary(
             limit=limit,
             offset=offset,
         )

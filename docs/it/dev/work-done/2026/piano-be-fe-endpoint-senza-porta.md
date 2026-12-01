@@ -30,7 +30,7 @@
 >   esiste a catalogo e che nessun brief DB chiede; i ritiri di `job-summary` e
 >   `manual-lookup` (§2.5), mai decisi, più quello di `permessi-effettivi`.
 >   Continuano in
->   [brief-be-endpoint-senza-porta.md](../../work-in-progress/brief-be-endpoint-senza-porta.md).
+>   [brief-be-endpoint-senza-porta.md](brief-be-endpoint-senza-porta.md).
 >
 > **Stato al 2026-09-25** (dettaglio in §3):
 >

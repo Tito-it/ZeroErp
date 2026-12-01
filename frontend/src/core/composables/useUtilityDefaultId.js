@@ -23,6 +23,8 @@
 //   })
 //   await load()
 //   form.utility_id = defaultUtilityId.value  // id risolto, oppure null
+// `creazioneManuale: true` (il cliente creato a mano) cerca il default fra le
+// sole utility senza PDP: un default col PDP il salvataggio lo rifiuterebbe.
 // `emittenteFiscaleId` e' un valore, un ref o un getter: si legge a ogni
 // `load()`, e un'azienda diversa da quella dell'ultima lettura rilegge.
 
@@ -32,7 +34,7 @@ import { lookupUtilitiesPerEmittente } from '../apiCore'
 
 const PARAM_CODE = 'DEFAULT_UTILITY'
 
-export function useUtilityDefaultId({ ruolo = null, emittenteFiscaleId = null } = {}) {
+export function useUtilityDefaultId({ ruolo = null, emittenteFiscaleId = null, creazioneManuale = false } = {}) {
   const store = useParametersStore()
   const utilities = ref([])
   // fetchedPer: l'azienda dell'ultima lettura del lookup (undefined = mai
@@ -55,7 +57,7 @@ export function useUtilityDefaultId({ ruolo = null, emittenteFiscaleId = null } 
         await store.ensure([PARAM_CODE])
         const codiceInterno = store.get(PARAM_CODE)
         if (codiceInterno && fetchedPer.value !== azienda) {
-          const res = await lookupUtilitiesPerEmittente(ruolo, azienda)
+          const res = await lookupUtilitiesPerEmittente(ruolo, azienda, { creazioneManuale })
           utilities.value = res.data?.data?.results || []
           fetchedPer.value = azienda
         }

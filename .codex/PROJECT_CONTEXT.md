@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-01 (anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
+> Ultima revisione: 2026-12-01 (mail dei documenti stampati: analisi aperta, brief degli endpoint senza porta chiuso; anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
 
 ## Identità del Progetto
 
@@ -261,6 +261,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   aperto, non iniziato, 2026-12-01; T6 della revisione di `anagrafiche`): un soggetto non si spegne, l'ultimo
   contatto cancellato arriva al client come `E_DATABASE`, il BE aspetta un codice parlante. Aspetta il via all'analisi.
 - 📝 **I titoli IVA: la nota di credito restituisce il plafond** (`work-in-progress/brief-db-titoli-iva-restituzione-plafond.md`, aperto il 2026-12-01 da T10 della revisione di `anagrafiche`): la NC non restituisce il plafond che P4 ha deciso; il registro non controlla che il titolo sia del cliente e dell'emittente della fattura; `imponibile_utilizzato` si scrive a mano. Decisioni D-T10-1 … -8 prese da Tid come proposte; aspetta il via al giro e la richiesta al BE.
+- 📝 **La mail del documento stampato** (`work-in-progress/analisi-email-documenti-stampati.md`, aperta il 2026-12-01): dalla stampa si spedisce il PDF alla controparte (ruolo del soggetto), coi destinatari dai suoi contatti; lo storico per documento e per controparte; l'azione `consulta_email_tutte` per chi vede tutte le mail, sempre dentro il perimetro emittente; `invia_email` apre l'outbox all'operatore (ha assorbito il §1 di `work-done/2026/brief-be-endpoint-senza-porta.md`, chiuso il 2026-12-01 coi tre ritiri fatti). Decise D-0 … D-10 (2026-12-01; D-6: destinatari e copie liberi, lo storico resta della controparte del documento; la mail spedita si conserva intera, R-6). Riparte la sessione DB col giro 1.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha

@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1573,14 +1573,18 @@ coerente con la filosofia di Zero ERP.
 
 ### 13.1 L'endpoint dei permessi effettivi
 
-`/api/v1/core/users/{id}/permessi-effettivi/` restituisce la risoluzione completa per
-l'utente indicato:
+`/api/v1/amm-software/operatori/{id}/permessi-effettivi/` (solo SUPER_ADMIN) restituisce
+la risoluzione per l'operatore indicato, letta dalle funzioni DB che usano anche i
+resolver (`script.fn_get_permessi_effettivi_azioni` e `..._oggetti`):
 
-* `aree` — per ogni area funzionale attiva: `livello`, `azioni_consentite`,
-  `has_profilo_reparto`;
-* `modelli` — per ogni area, i model registrati in `config.area_model_overrides` con
-  il livello oggetto risolto (`fn_resolve_livello_oggetto`: override esplicito o
-  livello dell'area, sotto il tetto dell'area).
+* `azioni` — per ogni azione attiva: se è abilitata da sola, il livello dell'area e
+  quello minimo che chiede, se è abilitata davvero e se il tetto dell'area la ferma;
+* `oggetti` — per ogni model di `config.area_model_overrides`: l'override, il livello
+  dell'area, quello specifico, quello applicato e se il tetto dell'area lo ferma.
+
+Il livello di un'area è l'override o l'ereditato, che il pannello mostra già. Fino al
+2026-12-01 c'era anche un riepilogo per area in `core`
+(`users/{id}/permessi-effettivi/`), ritirato perché nessuno lo chiamava.
 
 Serve quando un operatore risulta `BLOCCATO` su un model specifico e bisogna
 distinguere la causa: override oggetto, profilo dell'area, tetto dell'area o

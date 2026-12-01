@@ -229,7 +229,7 @@ Il sistema supporta due modalita di creazione del cliente, governate dal flag `c
 
 **Creazione manuale** (`richiede_pdp = false`):
 
-L'operatore crea il cliente direttamente dall'interfaccia. `fn_crea_cliente` genera in trasparenza l'istanza fittizia, il billing account e il record cliente in una transazione atomica. L'operatore puo facoltativamente collegare un indirizzo all'istanza, ma non e obbligatorio. L'istanza resta fittizia in entrambi i casi perche non rappresenta un punto di erogazione fisico.
+L'operatore crea il cliente direttamente dall'interfaccia, che nella scelta dell'utility propone le sole utility senza PDP gestite dall'azienda su cui il cliente nasce. `fn_crea_cliente` genera in trasparenza l'istanza fittizia, il billing account e il record cliente in una transazione atomica. L'operatore puo facoltativamente collegare un indirizzo all'istanza, ma non e obbligatorio. L'istanza resta fittizia in entrambi i casi perche non rappresenta un punto di erogazione fisico.
 
 **Creazione da pratica** (`richiede_pdp = true`):
 

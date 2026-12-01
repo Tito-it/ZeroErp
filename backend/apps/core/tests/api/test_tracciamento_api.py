@@ -14,7 +14,6 @@ Indice test eseguiti:
 5) TestApiTaskImplementations.test_task_implementations_200 — lista implementazioni
 6) TestApiJobRuns.test_job_runs_200 — lista esecuzioni
 6-bis) TestApiJobRuns.test_job_runs_passa_la_corsia — processo e jobname al service
-7) TestApiJobSummary.test_job_summary_200 — riepilogo job
 """
 
 import json
@@ -162,21 +161,3 @@ class TestApiJobRuns(TestCase):
         kwargs = mock_fn.call_args.kwargs
         self.assertEqual(kwargs["processo_codice"], "draina_coda_lavori")
         self.assertEqual(kwargs["jobname"], "draina_coda_lavori")
-
-
-class TestApiJobSummary(TestCase):
-
-    # Scopo: Verifica risposta 200 riepilogo job.
-    @patch("apps.core.api.views_tracciamento.fn_list_job_summary")
-    def test_job_summary_200(self, mock_fn):
-        from apps.core.api.views_tracciamento import ApiJobSummary
-
-        mock_fn.return_value = {
-            "count": 1, "results": [{"jobname": "cleanup_weekly", "total_runs": 5}],
-        }
-        view = ApiJobSummary()
-        request = _make_get_request("/api/v1/core/tracciamento/job-summary/")
-        response = view.get(request)
-        self.assertEqual(response.status_code, 200)
-        body = json.loads(response.content)
-        self.assertEqual(body["data"]["results"][0]["total_runs"], 5)

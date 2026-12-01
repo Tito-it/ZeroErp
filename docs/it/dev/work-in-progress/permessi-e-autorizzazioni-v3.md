@@ -233,8 +233,9 @@ cliente, e il permesso è `cliente` — D-5 del brief del catalogo.)
 - [ ] BE-1 — Endpoint `GET /api/v1/amm-software/lookup/model-overrides/` (esiste, piatto,
              con `can_override`) esteso con gerarchia
 - [ ] BE-2 — ~~Endpoint `permessi-effettivi-oggetti`~~ — **coperto in parte**:
-             `GET /api/v1/core/users/{id}/permessi-effettivi/` restituisce già, per area,
-             i suoi oggetti col livello risolto; manca `is_override`. La matrice FE lo
+             `GET /api/v1/amm-software/operatori/{id}/permessi-effettivi/` restituisce già
+             gli oggetti col livello risolto, l'override e il tetto d'area (il riepilogo
+             per area di `core` è ritirato dal 2026-12-01). La matrice FE lo
              ricava dagli override. Da riaprire solo se la gerarchia lo richiede
 - [x] BE-3 — ~~Registrare `model_permission` sulle view mancanti~~ — spostato nel
              [brief del catalogo](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md) §3.2, chiuso il 2026-09-28

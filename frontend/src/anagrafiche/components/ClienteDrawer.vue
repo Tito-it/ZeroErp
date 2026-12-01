@@ -58,15 +58,18 @@ const soggettoSelezionato = nascita.soggetto
 const { id: utilityDefaultId, load: loadUtilityDefault } = useUtilityDefaultId({
   ruolo: TIPO_RUOLO.CLIENTE,
   emittenteFiscaleId: () => auth.emittenteScritturaId,
+  creazioneManuale: true,
 })
 
 // Lookup utility per creazione: le utility che GESTISCE l'azienda su cui nasce
 // il cliente (quella su cui la sessione scrive), ammesse per il ruolo CL
 // (brief-db-utility-gestite-dall-emittente R-2: il billing account su
-// un'utility non gestita il DB lo rifiuta). In edit l'endpoint BA-driven.
+// un'utility non gestita il DB lo rifiuta) e, in creazione, senza PDP: il cliente
+// creato qui nasce su un'istanza fittizia, e su un'utility col PDP il salvataggio
+// lo rifiuta. In edit l'endpoint BA-driven.
 // Lazy: load() viene chiamato in watch(visible) solo quando il drawer apre in create.
 const utilities = useLookup(
-  () => lookupUtilitiesPerEmittente(TIPO_RUOLO.CLIENTE, auth.emittenteScritturaId)
+  () => lookupUtilitiesPerEmittente(TIPO_RUOLO.CLIENTE, auth.emittenteScritturaId, { creazioneManuale: true })
 )
 
 // Opzioni statiche (label tramite i18n)
