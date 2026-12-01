@@ -3,7 +3,10 @@
 
 > 📝 **Descrizione**
 >
-> Stati tecnici dei punti di prelievo (PDP): disponibile, attivo, disattivo tecnico, dismesso.
+> Stati tecnici dei punti di prelievo: ESE in esercizio (lo stato di nascita), DTEC staccato,
+> DISM dismesso. Su un PDP DTEC o DISM non nasce ne' si attiva una fornitura
+> (anagrafiche.fn_guard_pdp_in_servizio). Se il PDP ha un cliente non lo dice lo stato: lo dice
+> il periodo dei clienti (anagrafiche.fn_check_pdp_occupato). Seed: 80_data/sql/config/stati_pdp.csv.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

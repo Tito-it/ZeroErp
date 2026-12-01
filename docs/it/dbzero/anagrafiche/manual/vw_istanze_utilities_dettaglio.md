@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_istanze_utilities_dettaglio`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,14 +22,16 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.vw_istanze_utilities_dettaglio` mostra un'istanza con il suo titolare, il suo PDP con lo stato
-tecnico e la utility, e il suo indirizzo con le decodifiche di comune e strada. Una riga per istanza.
+tecnico e la sua utility, e il suo indirizzo con le decodifiche di comune e strada. Una riga per istanza.
 
 ---
 
 ### Che cosa porta
 
 * **Il titolare**: ragione sociale e identificativo fiscale del soggetto; ogni istanza ha il suo.
-* **Il PDP**, quando c'è: codice, stato tecnico, e la utility **del PDP**.
+* **Il PDP**, quando c'è: codice, stato tecnico, e la utility **del PDP** (`pdp_utility_id`,
+  `pdp_utility_codice`, `pdp_utility_descrizione`, `pdp_utility_codice_interno`). L'istanza non ha una
+  utility sua: le sue utility stanno nei billing account. Senza PDP questi campi sono vuoti.
 * **L'indirizzo**, quando c'è: i campi normalizzati e le geolocalizzazioni da `vw_indirizzi_dettaglio`;
   comune, provincia, CAP, toponimo e nome della strada da `script.vw_indirizzo_completo`.
 
@@ -47,10 +49,21 @@ ha la RLS, e oggi la differenza non toglie né aggiunge righe. La compone
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La utility è quella del PDP.** `utility_id`, il codice e la descrizione vengono dal PDP dell'istanza, non
-  dai suoi billing account: un'istanza senza PDP non ha utility nella vista, e un'istanza con più utility ne
-  mostra una sola, quella del PDP.
 * **Se una delle tabelle avesse la RLS**, la vista la scavalcherebbe senza errori.
+
+---
+
+### Test
+
+* `db/pgtap/anagrafiche/test-dati-precontrattuali-nominati-v1.sql` — casi 1-2: la utility del PDP si chiama
+  `pdp_utility_id`, e `utility_id` non c'è più.
+
+---
+
+### Note di migrazione
+
+* 2026-11-30 — `utility_id`, `utility_codice`, `utility_descrizione` e `utility_codice_interno` diventano
+  `pdp_utility_*`: dicono che la utility è quella del PDP.
 
 ---
 

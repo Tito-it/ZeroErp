@@ -1,0 +1,179 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'OCCUPAZIONE DEL PDP SI LEGGE DAL PERIODO, NON SI MEMORIZZA
+#   NASCE   anagrafiche.fn_cliente_del_pdp(pdp, data)
+#   COMMENT anagrafiche.fn_check_pdp_occupato
+#   RITIRA  anagrafiche.trgfn_clienti_sync_stato_pdp e il suo trigger
+#   UPDATE  anagrafiche.trgfn_pdp_set_default_stato: alla nascita ESE
+#   COMMENT anagrafiche.pdp, anagrafiche.pdp.stato_pdp_id
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-1 (a), D-T3-4 (a), §33.7 D-T3-4-bis (a)
+#   (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   ATT/DISP erano l'occupazione del PDP copiata nello stato, ricalcolata
+#   solo quando si scriveva un cliente: un'attivazione futura lasciava il
+#   PDP DISP anche dal suo giorno, una chiusura futura lo lasciava ATT dopo,
+#   e nessun job la rifaceva. L'occupazione dipende dal giorno: si chiede,
+#   non si memorizza. Lo stato del PDP resta per cio' che i clienti non
+#   dicono: ESE (in esercizio, lo stato di nascita), DTEC, DISM. Il catalogo
+#   cambia in 80_data (20261129-20, 20261129-21).
+#
+# ── LE DUE DOMANDE, DUE PERIMETRI ─────────────────────────────────────
+#   · «Il PDP e' occupato in quel giorno?» -> fn_check_pdp_occupato,
+#     SECURITY DEFINER: il PDP e' fisico, e il cliente di un'altra azienda
+#     lo occupa anche se l'operatore non lo vede (e' la stessa misura
+#     dell'esclusione ex_clienti_no_overlap_stesso_pdp, che e' globale).
+#   · «Quale cliente?» -> fn_cliente_del_pdp, SECURITY INVOKER: risponde
+#     sotto la RLS di chi chiede. NULL vuol dire «nessun cliente che tu
+#     veda»; libero o occupato lo dice l'altra.
+#   La decisione chiedeva che la lettura assorbisse fn_check_pdp_occupato:
+#   le due restano perche' rispondono con due perimetri diversi, e il
+#   predicato in comune e' una riga (pdp_id + periodo @> giorno).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · trgfn_clienti_sync_stato_pdp era montata col nome di oggi
+#     (trg_clienti_a20_…) e, prima del 2026-10-14, con quello storico
+#     (trg_clienti_sync_stato_pdp_aft_ins_upd): si tolgono tutti e due con
+#     IF EXISTS, poi la funzione SENZA CASCADE (un montaggio ignoto deve
+#     fermare il migrate);
+#   · trgfn_pdp_set_default_stato propone ESE solo se lo stato manca: uno
+#     stato esplicito (DTEC, DISM) passa com'e'. Su un database dove ESE
+#     non c'e' risponde E_CODICE (ESE nasce in 80_data, prima di qualunque
+#     PDP);
+#   · i lettori di ATT/DISP: nessuno nel BE/FE (§33.6.1). Nel DB li legge
+#     solo la funzione che si ritira qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-17-pdp-occupazione-letta-dal-periodo-mctit.yaml
+
+  - changeSet:
+      id: 20261129-17-pdp-occupazione-letta-dal-periodo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'occupazione del PDP si legge dal periodo dei clienti: nasce fn_cliente_del_pdp, si ritira
+        trgfn_clienti_sync_stato_pdp, il PDP nasce in ESE. brief-db-revisione-anagrafiche §33.4
+        D-T3-1, D-T3-4, §33.7 D-T3-4-bis.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_cliente_del_pdp(
+                  p_pdp_id anagrafiche.pdp.id%TYPE,
+                  p_data   anagrafiche.clienti.data_attivazione%TYPE DEFAULT NULL)
+              RETURNS anagrafiche.clienti.id%TYPE
+              LANGUAGE plpgsql
+              -- VOLATILE (il default): sul parametro mancante solleva, e il log
+              -- dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_data      anagrafiche.clienti.data_attivazione%TYPE;
+                  v_cliente   anagrafiche.clienti.id%TYPE;
+              BEGIN
+                  IF p_pdp_id IS NULL OR p_pdp_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_cliente_del_pdp',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('pdp_id', p_pdp_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_cliente_del_pdp',
+                          'il punto di prelievo manca');
+                  END IF;
+
+                  v_data := COALESCE(p_data, script.fn_data_operativa());
+
+                  -- Al piu' una riga: ex_clienti_no_overlap_stesso_pdp.
+                  SELECT c.id
+                    INTO v_cliente
+                    FROM anagrafiche.clienti c
+                   WHERE c.pdp_id = p_pdp_id
+                     AND c.periodo @> v_data;
+
+                  RETURN v_cliente;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_cliente_del_pdp(
+                  anagrafiche.pdp.id%TYPE, anagrafiche.clienti.data_attivazione%TYPE) IS
+                'Il cliente del punto di prelievo nel giorno dato (senza giorno, la data operativa): quello
+              il cui periodo contiene il giorno. Al piu'' uno, per ex_clienti_no_overlap_stesso_pdp.
+              SECURITY INVOKER: risponde sotto la RLS di chi chiede, e NULL vuol dire nessun cliente
+              visibile. Se il PDP e'' libero o occupato da chiunque lo dice anagrafiche.fn_check_pdp_occupato.
+              Il punto di prelievo mancante risponde E_SCRIPT_CHIAMATA_NON_VALIDA.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_pdp_occupato(bigint, date) IS
+                'Check: un cliente occupa il punto di prelievo nel giorno dato, cioe'' il suo periodo
+              [data_attivazione, data_chiusura] lo contiene. E'' la misura di ex_clienti_no_overlap_stesso_pdp.
+              Annullati e pre-contrattuali non hanno periodo; un sospeso occupa. SECURITY DEFINER: il PDP e''
+              fisico, e lo occupa anche il cliente di un''altra azienda, che la RLS nasconderebbe. Quale
+              cliente lo dice anagrafiche.fn_cliente_del_pdp.';
+
+              DROP TRIGGER IF EXISTS trg_clienti_a20_sync_stato_pdp_aft_ins_upd ON anagrafiche.clienti;
+              DROP TRIGGER IF EXISTS trg_clienti_sync_stato_pdp_aft_ins_upd ON anagrafiche.clienti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_sync_stato_pdp();
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_pdp_set_default_stato()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_stato_ese_id config.stati_pdp.id%TYPE;
+              BEGIN
+                  -- Lo stato di nascita, se chi scrive non lo dice: ESE.
+                  -- Uno stato esplicito (DTEC, DISM) passa com'e'.
+                  IF NEW.stato_pdp_id IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT sp.id
+                    INTO v_stato_ese_id
+                    FROM config.stati_pdp sp
+                   WHERE sp.codice_interno = 'ESE';
+
+                  IF v_stato_ese_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_pdp_set_default_stato',
+                          'E_CODICE',
+                          jsonb_build_object('codice_interno', 'ESE',
+                                             'tabella',        'config.stati_pdp'),
+                          NULL::uuid,
+                          'ESE', 'config.stati_pdp');
+                  END IF;
+
+                  NEW.stato_pdp_id := v_stato_ese_id;
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_pdp_set_default_stato() IS
+                'BEFORE INSERT su anagrafiche.pdp: senza stato il punto di prelievo nasce in ESE (in
+              esercizio); uno stato esplicito passa com''e''. Senza la riga ESE in config.stati_pdp risponde
+              E_CODICE.';
+
+              COMMENT ON TABLE anagrafiche.pdp IS
+                'Punti di prelievo (POD, PDR): il punto fisico di una fornitura, ancorato a un civico
+              (indirizzo_dettaglio_id) e a una utility. Codice univoco globale. Codice, civico e utility non
+              cambiano dopo la nascita. Il cliente del PDP sta sul cliente (clienti.pdp_id e periodo): lo
+              leggono anagrafiche.fn_cliente_del_pdp e anagrafiche.fn_check_pdp_occupato. Lo stato dice cio''
+              che i clienti non dicono: in esercizio, staccato, dismesso.';
+
+              COMMENT ON COLUMN anagrafiche.pdp.stato_pdp_id IS
+                'Lo stato tecnico del punto di prelievo (config.stati_pdp): ESE in esercizio, DTEC staccato,
+              DISM dismesso. Non dice se il PDP ha un cliente: quello si legge dal periodo dei clienti.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- La sincronia e il default DISP si ripristinano rieseguendo i corpi di
+              -- 20261014-18 e 20251206-04; qui si toglie solo cio' che nasce.
+              DROP FUNCTION IF EXISTS anagrafiche.fn_cliente_del_pdp(bigint, date);

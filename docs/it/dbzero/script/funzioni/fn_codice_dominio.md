@@ -15,7 +15,7 @@ CREATE FUNCTION fn_codice_dominio(p_sqlstate text, p_vincolo text)
 CREATE OR REPLACE FUNCTION script.fn_codice_dominio(p_sqlstate text, p_vincolo text)
  RETURNS text
  LANGUAGE sql
- IMMUTABLE PARALLEL SAFE
+ IMMUTABLE
 AS $function$
     -- Per un 23505 o un 23514 il CONSTRAINT e' il nome di un vincolo,
     -- non un codice: conta solo col P0001 di fn_log_and_raise_error.

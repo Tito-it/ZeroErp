@@ -1,0 +1,201 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SU UN PDP STACCATO O DISMESSO NON NASCE NE' SI ATTIVA UNA FORNITURA
+#   NASCE anagrafiche.fn_guard_pdp_in_servizio(pdp)
+#   NASCE anagrafiche.trgfn_clienti_guard_pdp_in_servizio
+#         + trg_clienti_z20_guard_pdp_in_servizio_ins_upd
+#   NASCE anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio
+#         + trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-3 e D-T3-3-bis (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   DTEC (staccato) e DISM (dismesso) li decide la rete, anche su un PDP
+#   libero; il software li tratta allo stesso modo. Prima nessuno li leggeva:
+#   su un PDP dismesso nasceva un cliente. Da oggi la fornitura su un PDP
+#   fuori servizio non nasce e non si (ri)attiva; quella che c'e' resta
+#   (un cliente sospeso per morosita' su un PDP staccato e' il caso
+#   normale). Per riattivare, il processo riporta prima il PDP in ESE.
+#
+# ── QUANDO PARLA ──────────────────────────────────────────────────────
+#   · istanze_utilities: alla nascita con un PDP, e quando pdp_id cambia;
+#   · clienti, con il codice di gruppo dello stato (config.stati_cliente.codice):
+#       INSERT          -> tranne un cliente che nasce chiuso (CH) o annullato
+#                          (AN): non occupa da oggi in poi, e l'import di un
+#                          rapporto chiuso su un PDP dismesso e' storia vera;
+#       cambio di PDP   -> stesse eccezioni;
+#       verso AT        -> da uno stato che non e' gia' AT o RS (PR -> AT,
+#                          SF/SC -> AT): attivare e riattivare.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · fase z20, BEFORE senza OF: clienti.pdp_id lo scrive
+#     trg_clienti_sync_pdp_ins_upd (senza fase: ordina dopo gli a…), dalla
+#     istanza; un guard a10 leggerebbe il PDP di prima. Su istanze_utilities
+#     viene dopo trg_istanze_utilities_normalize_ins_upd;
+#   · anagrafiche.pdp e config.stati_pdp non sono sotto RLS: il guard li
+#     legge da invocante;
+#   · E_PDP_FUORI_SERVIZIO, CONFLITTO_STATO, campo pdp_id (sul cliente
+#     istanza_utility_id, la colonna che l'operatore sceglie);
+#   · i seed di 80_data non scrivono clienti ne' istanze con un PDP; nessun
+#     pgTAP mette un PDP in DTEC o DISM.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-19-create-guard-pdp-in-servizio-mctit.yaml
+
+  - changeSet:
+      id: 20261129-19-create-guard-pdp-in-servizio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Su un PDP DTEC o DISM non nasce ne' si attiva un cliente, ne' nasce un'istanza
+        (E_PDP_FUORI_SERVIZIO). brief-db-revisione-anagrafiche §33.4 D-T3-3-bis.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_pdp_in_servizio(
+                  p_pdp_id anagrafiche.pdp.id%TYPE,
+                  p_campo  text)   -- la colonna da accendere: dipende da chi scrive
+              RETURNS void
+              LANGUAGE plpgsql
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_pdp      anagrafiche.pdp.pdp%TYPE;
+                  v_stato    config.stati_pdp.codice_interno%TYPE;
+                  v_descr    config.stati_pdp.descrizione%TYPE;
+              BEGIN
+                  IF p_pdp_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT p.pdp, sp.codice_interno, sp.descrizione
+                    INTO v_pdp, v_stato, v_descr
+                    FROM anagrafiche.pdp p
+                    JOIN config.stati_pdp sp ON sp.id = p.stato_pdp_id
+                   WHERE p.id = p_pdp_id;
+
+                  IF v_stato IN ('DTEC', 'DISM') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.fn_guard_pdp_in_servizio',
+                          'E_PDP_FUORI_SERVIZIO',
+                          jsonb_build_object(
+                              'campo',  p_campo,
+                              'pdp_id', p_pdp_id,
+                              'stato',  v_stato),
+                          NULL::uuid,
+                          v_pdp::text, lower(v_descr::text));
+                  END IF;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_pdp_in_servizio(anagrafiche.pdp.id%TYPE, text) IS
+                'Guard: il punto di prelievo e'' in esercizio. Su un PDP staccato (DTEC) o dismesso (DISM)
+              risponde E_PDP_FUORI_SERVIZIO, con p_campo come campo del contesto; senza PDP tace. La
+              chiamano i trigger di anagrafiche.clienti e anagrafiche.istanze_utilities.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_gruppo     config.stati_cliente.codice%TYPE;
+                  v_a          config.stati_cliente.codice_interno%TYPE;
+                  v_da         config.stati_cliente.codice_interno%TYPE;
+              BEGIN
+                  IF NEW.pdp_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT sc.codice, sc.codice_interno
+                    INTO v_gruppo, v_a
+                    FROM config.stati_cliente sc
+                   WHERE sc.id = NEW.stato_cliente_id;
+
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT sc.codice_interno
+                        INTO v_da
+                        FROM config.stati_cliente sc
+                       WHERE sc.id = OLD.stato_cliente_id;
+                  END IF;
+
+                  -- Nasce, o cambia PDP, in uno stato che occupa da oggi in poi.
+                  IF (TG_OP = 'INSERT' OR NEW.pdp_id IS DISTINCT FROM OLD.pdp_id)
+                     AND v_gruppo IS DISTINCT FROM 'CH'
+                     AND v_gruppo IS DISTINCT FROM 'AN' THEN
+                      PERFORM anagrafiche.fn_guard_pdp_in_servizio(NEW.pdp_id, 'istanza_utility_id');
+                  -- Si attiva o si riattiva.
+                  ELSIF TG_OP = 'UPDATE'
+                     AND v_a = 'AT'
+                     AND v_da IS DISTINCT FROM 'AT'
+                     AND v_da IS DISTINCT FROM 'RS' THEN
+                      PERFORM anagrafiche.fn_guard_pdp_in_servizio(NEW.pdp_id, 'stato_cliente_id');
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.clienti: un cliente non nasce, non passa a un altro
+              PDP e non si attiva o riattiva (verso AT da uno stato diverso da AT e RS) su un punto di prelievo
+              staccato o dismesso (anagrafiche.fn_guard_pdp_in_servizio, E_PDP_FUORI_SERVIZIO). Chi nasce
+              chiuso o annullato passa: non occupa da oggi in poi. Il cliente che c''e'' gia'' resta.';
+
+              DROP TRIGGER IF EXISTS trg_clienti_z20_guard_pdp_in_servizio_ins_upd ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_z20_guard_pdp_in_servizio_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_pdp_in_servizio();
+
+              COMMENT ON TRIGGER trg_clienti_z20_guard_pdp_in_servizio_ins_upd ON anagrafiche.clienti IS
+                'Il cliente non nasce ne'' si attiva su un PDP fuori servizio. Fase z20: legge pdp_id dopo
+              trg_clienti_sync_pdp_ins_upd, che lo copia dall''istanza.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              BEGIN
+                  IF TG_OP = 'INSERT' OR NEW.pdp_id IS DISTINCT FROM OLD.pdp_id THEN
+                      PERFORM anagrafiche.fn_guard_pdp_in_servizio(NEW.pdp_id, 'pdp_id');
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio() IS
+                'BEFORE INSERT OR UPDATE su anagrafiche.istanze_utilities: un''istanza non nasce e non passa
+              su un punto di prelievo staccato o dismesso (anagrafiche.fn_guard_pdp_in_servizio,
+              E_PDP_FUORI_SERVIZIO). L''istanza che c''e'' gia'' resta.';
+
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd
+                ON anagrafiche.istanze_utilities;
+              CREATE TRIGGER trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.istanze_utilities
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio();
+
+              COMMENT ON TRIGGER trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd
+                ON anagrafiche.istanze_utilities IS
+                'L''istanza non nasce su un PDP fuori servizio. Fase z20: dopo la normalizzazione.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd
+                ON anagrafiche.istanze_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio();
+              DROP TRIGGER IF EXISTS trg_clienti_z20_guard_pdp_in_servizio_ins_upd ON anagrafiche.clienti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_guard_pdp_in_servizio();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_guard_pdp_in_servizio(bigint, text);

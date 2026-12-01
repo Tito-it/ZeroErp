@@ -13,8 +13,13 @@
 --   T06) DB-07: data_cessazione < data_attivazione -> errore
 --   T07) DB-05: disdetta happy path -> restituisce ID cliente
 --   T08) DB-05: stato cliente = CH dopo disdetta
---   T09) DB-05: periodo = [data_attivazione, data_cessazione) dopo disdetta
---   T10) DB-05: PDP stato = DISP dopo disdetta
+--   T09) DB-05: periodo = [data_attivazione, data_cessazione] dopo disdetta
+--   T10) DB-05: il PDP e' occupato l'ultimo giorno e libero il giorno dopo
+--
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-4, D-T3-9):
+--   la data di cessazione e' l'ultimo giorno di servizio (il periodo la
+--   include), e lo stato del PDP non dice piu' l'occupazione (via ATT/DISP):
+--   T10 la legge con anagrafiche.fn_check_pdp_occupato.
 --   T11) DB-09: BA valido_al IS NULL dopo disdetta (policy: BA resta attivo)
 --   T12) DB-06: fn_disdetta_cliente su cliente gia chiuso -> errore
 --
@@ -66,13 +71,12 @@ SELECT
      WHERE sc.codice_interno = 'AT') AS stato_at_id,
     (SELECT sc.id FROM config.stati_cliente sc
      WHERE sc.codice_interno = 'CH') AS stato_ch_id,
-    (SELECT sp.id FROM config.stati_pdp sp
-     WHERE sp.codice_interno = 'DISP') AS stato_pdp_disp_id,
-    (SELECT sp.id FROM config.stati_pdp sp
-     -- rev 2026-08-29: via il codice IVA da questa configurazione e dalla
-     --   fixture. La colonna omonima non esiste piu' su anagrafiche.clienti
-     --   (changeSet 20260829-22): l'aliquota la decide la merce, non il cliente.
-     WHERE sp.codice_interno = 'ATT') AS stato_pdp_att_id;
+    -- rev 2026-08-29: via il codice IVA da questa configurazione e dalla
+    --   fixture. La colonna omonima non esiste piu' su anagrafiche.clienti
+    --   (changeSet 20260829-22): l'aliquota la decide la merce, non il cliente.
+    -- rev 2026-11-30: via gli stati PDP ATT/DISP, ritirati (D-T3-4).
+    (SELECT sc.id FROM config.stati_cliente sc
+     WHERE sc.codice_interno = 'AT') IS NOT NULL AS cfg_ok;
 
 -- ⛔ 2026-09-23: PDP e soggetto erano PESCATI — «il primo PDP GAS attivo con
 --   un indirizzo», «il soggetto del primo billing account senza padre». Su un
@@ -97,14 +101,13 @@ FROM tmp_dis_soggetto_pg s;
 SELECT ok(
     (SELECT stato_at_id IS NOT NULL
         AND stato_ch_id IS NOT NULL
-        AND stato_pdp_disp_id IS NOT NULL
-        AND stato_pdp_att_id IS NOT NULL
+        AND cfg_ok
      FROM tmp_dis_cfg)
     AND (SELECT pdp_id IS NOT NULL FROM tmp_dis_pdp)
     AND (SELECT soggetto_id IS NOT NULL
             AND soggetto_ruolo_id IS NOT NULL
          FROM tmp_dis_soggetto),
-    'T01 Precondizioni: stati AT/CH, stati PDP ATT/DISP, IVA, PDP GAS, soggetto presenti'
+    'T01 Precondizioni: stati AT/CH, PDP GAS, soggetto presenti'
 );
 
 -- =========================================================
@@ -294,27 +297,26 @@ SELECT is(
 );
 
 -- =========================================================
--- 7) DB-05: periodo aggiornato [data_attivazione, data_cessazione)
+-- 7) DB-05: periodo aggiornato [data_attivazione, data_cessazione]:
+--    la cessazione e' l'ultimo giorno di servizio, il periodo la include
+--    (in forma canonica l'estremo superiore e' il giorno dopo)
 -- =========================================================
 SELECT ok(
     (SELECT c.periodo IS NOT NULL
         AND lower(c.periodo) = (SELECT d0 FROM tmp_dis_base)
-        AND upper(c.periodo) = (SELECT (d0 + 10)::date FROM tmp_dis_base)
+        AND upper(c.periodo) = (SELECT (d0 + 11)::date FROM tmp_dis_base)
        FROM anagrafiche.clienti c
       WHERE c.id = (SELECT cliente_id FROM tmp_dis_ids)),
-    'T09 DB-05: periodo = [data_attivazione, data_cessazione) dopo disdetta'
+    'T09 DB-05: periodo = [data_attivazione, data_cessazione] dopo disdetta'
 );
 
 -- =========================================================
--- 8) DB-05: PDP stato = DISP dopo disdetta
+-- 8) DB-05: il PDP e' occupato fino al giorno di cessazione, libero dopo
 -- =========================================================
-SELECT is(
-    (SELECT sp.codice_interno
-       FROM anagrafiche.pdp p
-       JOIN config.stati_pdp sp ON sp.id = p.stato_pdp_id
-      WHERE p.id = (SELECT pdp_id FROM tmp_dis_pdp)),
-    'DISP'::varchar,
-    'T10 DB-05: PDP stato = DISP dopo disdetta'
+SELECT ok(
+    anagrafiche.fn_check_pdp_occupato((SELECT pdp_id FROM tmp_dis_pdp), (SELECT (d0 + 10)::date FROM tmp_dis_base))
+    AND NOT anagrafiche.fn_check_pdp_occupato((SELECT pdp_id FROM tmp_dis_pdp), (SELECT (d0 + 11)::date FROM tmp_dis_base)),
+    'T10 DB-05: il PDP e'' occupato il giorno di cessazione e libero il giorno dopo'
 );
 
 -- =========================================================

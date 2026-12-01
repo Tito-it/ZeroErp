@@ -175,6 +175,13 @@ stato del PDP, quindi propongo di non metterla qui: Tid decide se aprirle un bri
 > sul corpo prima di decidere D-4. Fonte: [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §4.1 e
 > §12.2.
 
+> ⚠️ **Dal giro T3 della revisione di `anagrafiche` (2026-11-30, §33.1 di
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)).** Due segnalazioni sono di questo brief:
+> S17, il `pdp_id` dell'istanza che cambia dopo la nascita del cliente, è D-2 qui sotto, letta di nuovo sul catalogo
+> e ancora vera; S35, **`parent_istanza_id` può puntare alla riga stessa**: nessun `CHECK` lo impedisce, e la FK
+> `fk_istanze_utilities_parent_istanza` lo ammette. Va nel ricalcolo di §3.1 (un anello non è mai padre di sé stesso)
+> e in un `CHECK (parent_istanza_id <> id)`. T3 non tocca la catena.
+
 ## 6. Decisioni aperte (Tid)
 
 | # | Domanda | Proposta |

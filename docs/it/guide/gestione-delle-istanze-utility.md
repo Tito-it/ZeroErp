@@ -1,6 +1,6 @@
 # Guida — Gestione delle Istanze Utility
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -18,7 +18,9 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [anagrafiche.trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) — il cliente eredita la utility dal billing account
-> * [anagrafiche.trgfn_clienti_sync_stato_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp) — lo stato del PDP segue il cliente
+> * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — il PDP è occupato in un giorno (dal periodo dei clienti)
+> * [anagrafiche.fn_cliente_del_pdp](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
+> * [anagrafiche.fn_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/fn_guard_pdp_in_servizio) — su un PDP staccato o dismesso non nasce una fornitura
 > * [script.fn_check_utility_istanza_coerenza](/dbzero/script/funzioni/fn_check_utility_istanza_coerenza) — il check riusabile sulla coppia istanza/utility
 > * [anagrafiche.fn_guard_istanza_ha_ba](/dbzero/anagrafiche/manual/fn_guard_istanza_ha_ba) — un'istanza non resta mai senza billing account
 > * [anagrafiche.fn_guard_istanza_ba_emittente](/dbzero/anagrafiche/manual/fn_guard_istanza_ba_emittente) — i billing account di un'istanza sono di una sola azienda
@@ -222,7 +224,7 @@ Il PDP ENERGIA di Mario Rossi non viene toccato.
 
 ### Il PDP è un'entità fisica
 
-Il PDP rappresenta il contatore o allaccio a un indirizzo. Non cambia indirizzo, non cambia utility, e ha un proprio stato tecnico — disponibile, attivo, staccato, dismesso, a catalogo in [config.stati_pdp](/dbzero/config/tabelle/stati_pdp) — indipendente dalle istanze.
+Il PDP rappresenta il contatore o allaccio a un indirizzo. Codice, indirizzo e utility non cambiano dopo la nascita (`E_CODICE_NON_MODIFICABILE`, `E_PDP_PUNTO_IMMUTABILE`): un PDP sbagliato se ne crea uno nuovo. Ha un proprio stato tecnico — in esercizio, staccato, dismesso, a catalogo in [config.stati_pdp](/dbzero/config/tabelle/stati_pdp) — indipendente dalle istanze e dai clienti.
 
 ### Regole di collegamento
 
@@ -240,19 +242,23 @@ Al collegamento **non** si controllano la utility e lo stato del PDP:
   l'esclusione per periodo `ex_clienti_no_overlap_stesso_pdp`, e il cliente richiede, alla
   conferma, un PDP con `attivo` acceso
 
-### Aggiornamento automatico dello stato PDP
+### Il PDP occupato, e il PDP fuori servizio
 
-Lo stato del PDP segue l'**occupazione**: un PDP è occupato se un suo cliente ha un periodo di
-fornitura che contiene la data di oggi (trigger `trgfn_clienti_sync_stato_pdp`):
+Se un PDP ha un cliente **non è uno stato**: si legge dal periodo dei clienti, il giorno che si
+chiede. Un PDP è occupato in un giorno se un suo cliente ha un periodo di fornitura che lo
+contiene ([`fn_check_pdp_occupato`](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato), che vede
+anche il cliente di un'altra azienda); quale cliente lo dice
+[`fn_cliente_del_pdp`](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp), fra quelli che chi chiede
+vede. Un cliente sospeso occupa ancora il PDP; un annullato e un pre-contrattuale no.
+Un'attivazione o una chiusura con data futura valgono dal loro giorno, senza che nessuno
+riscriva niente.
 
-* PDP occupato e **DISPONIBILE** → diventa **ATTIVO**
-* PDP libero e **ATTIVO** → torna **DISPONIBILE**
-
-Un cliente sospeso occupa ancora il PDP; un annullato e un pre-contrattuale no. Gli stati
-tecnici «staccato» e «dismesso» non cambiano da qui: li governano processi loro.
-
-⚠️ Lo stato si ricalcola quando si scrive il cliente. Una chiusura con data futura libera il PDP
-alla prossima scrittura del cliente, non il giorno della chiusura.
+Lo stato del PDP dice ciò che i clienti non dicono. Nasce **in esercizio**; «staccato» e
+«dismesso» li decide la rete, anche su un PDP senza cliente, e li governano processi loro. Su un
+PDP staccato o dismesso non nasce un'istanza, e un cliente non nasce, non ci passa e non si
+attiva o riattiva (`E_PDP_FUORI_SERVIZIO`); la fornitura che c'è resta. Per riattivarla, il
+processo riporta prima il PDP in esercizio. Un cliente che nasce già chiuso (l'import di un
+rapporto passato) passa: non occupa da oggi in poi.
 
 ---
 
@@ -385,7 +391,7 @@ account del cliente che esiste già.
 | stesso soggetto e azienda, un altro servizio | due forniture: ammesso |
 | stesso soggetto e servizio, un'altra azienda | due forniture: ammesso |
 | il cliente esistente è sospeso | la fornitura c'è ancora: rifiutato |
-| il cliente esistente è chiuso | dalla data di chiusura la fornitura è libera: la catena nuova parte da lì |
+| il cliente esistente è chiuso | dal giorno dopo la chiusura la fornitura è libera: la catena nuova parte da lì (il giorno di chiusura è ancora suo) |
 | il cliente esistente è annullato | non conta |
 | un cliente pre-contrattuale | si prepara anche se un altro è attivo; il rifiuto arriva quando lo si attiva |
 
@@ -422,6 +428,17 @@ Un cliente chiuso **non torna attivo**, e la sua data di chiusura non cambia pi�
 pretende la sua data: l'attivo quella di attivazione, il sospeso quella di sospensione, il chiuso
 quella di chiusura, e chi torna attivo da una sospensione quella di riattivazione. La chiusura
 non può precedere l'attivazione.
+
+**La data di chiusura è l'ultimo giorno di fornitura** (decisione del 2026-11-30): il cliente è
+attivo fino alle 23:59 di quel giorno, e il suo periodo la comprende. Chiusura uguale
+all'attivazione è un giorno di fornitura. Sullo stesso PDP il cliente successivo si attiva sempre
+**dopo** la chiusura del precedente: il subentro chiude il cedente il giorno prima
+dell'attivazione nuova, e il PDP non resta mai un giorno senza cliente.
+
+Un cliente **nasce** in qualunque stato, con le sue date (anche un rapporto già in corso o già
+chiuso, da un import), tranne annullato o aggregante (`E_CLIENTE_NASCE_ANNULLATO`): l'annullato
+non ha date, non occupa niente, e nato così terrebbe per sempre il posto del suo billing account.
+Si annulla dal percorso, dal suo stato.
 
 Lo stato «Aggregante» resta a catalogo come promemoria: non è una fornitura, non entra nel
 percorso e non occupa la fornitura.

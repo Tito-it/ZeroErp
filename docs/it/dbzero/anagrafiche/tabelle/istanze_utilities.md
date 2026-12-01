@@ -65,6 +65,8 @@
 | trg_istanze_utilities_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_istanze_utilities_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_normalize()` |
 | trg_istanze_utilities_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_normalize()` |
+| trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio()` |
+| trg_istanze_utilities_z20_guard_pdp_in_servizio_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_in_servizio()` |
 | trg_istanze_utilities_z40_sync_catasto_unita_indirizzo_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo()` |
 | trg_istanze_utilities_z40_sync_catasto_unita_indirizzo_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo()` |
 | trg_istanze_utilities_z50_clone_catasto_from_parent_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_iu_clone_catasto_from_parent()` |

@@ -15,7 +15,7 @@ CREATE FUNCTION fn_search_stradario(p_comune_id integer, p_search text, p_limit 
 CREATE OR REPLACE FUNCTION script.fn_search_stradario(p_comune_id integer DEFAULT NULL::integer, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 30)
  RETURNS TABLE(stradario_id integer, toponimo character varying, denominazione character varying, indirizzo_normalizzato text, comune_id integer, comune_descrizione character varying, provincia_sigla text, codice_postale_id integer, cap text)
  LANGUAGE plpgsql
- STABLE PARALLEL SAFE
+ STABLE
 AS $function$
 DECLARE
     v_search  text;

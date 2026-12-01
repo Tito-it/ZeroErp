@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -18,6 +18,7 @@
 > * [config.utilities](/dbzero/config/tabelle/utilities) — il tipo di servizio (GAS, ENERGIA, …)
 > * [config.stati_cliente](/dbzero/config/tabelle/stati_cliente) — gli stati del cliente (AT, CH, AN, …)
 > * [config.stati_pdp](/dbzero/config/tabelle/stati_pdp) — gli stati tecnici del PDP
+> * [anagrafiche.fn_cliente_del_pdp](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
 >
 > **Vedi anche** — funzioni DB:
 >
@@ -127,7 +128,9 @@ Ruolo e utility del cliente sono **copie** di quelle del suo billing account, e 
 
 ### PDP (Punto Di Prelievo)
 
-E l'entita fisica che rappresenta il contatore o allaccio a un indirizzo, per una utility. Il PDP ha un proprio stato tecnico, a catalogo in [config.stati_pdp](/dbzero/config/tabelle/stati_pdp): disponibile, attivo, staccato, dismesso. Il passaggio fra **disponibile** e **attivo** e automatico e segue l'occupazione da parte dei clienti; «staccato» e «dismesso» li governano processi loro.
+E l'entita fisica che rappresenta il contatore o allaccio a un indirizzo, per una utility. Il PDP ha un proprio stato tecnico, a catalogo in [config.stati_pdp](/dbzero/config/tabelle/stati_pdp): **in esercizio** (lo stato di nascita), **staccato**, **dismesso**. Gli ultimi due li decide la rete, anche su un PDP senza cliente, e li governano processi loro: su un PDP staccato o dismesso non nasce e non si attiva una fornitura (`E_PDP_FUORI_SERVIZIO`), quella che c'e resta. Codice, civico e utility del PDP non cambiano dopo la nascita: un PDP sbagliato se ne crea uno nuovo.
+
+Se il PDP ha un cliente non lo dice lo stato: lo dice il periodo dei clienti, il giorno che si chiede. [`fn_check_pdp_occupato`](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) risponde se e occupato (da chiunque, anche dal cliente di un'altra azienda); [`fn_cliente_del_pdp`](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) risponde quale cliente, fra quelli che chi chiede vede. Un'attivazione o una chiusura con data futura vale dal suo giorno, senza che nessuno riscriva niente.
 
 Non tutti i clienti hanno un PDP (le istanze possono essere "fittizie"), ma quando c'e un PDP, esso diventa il perno del vincolo di unicita: **un solo cliente per PDP in ogni giorno**.
 
@@ -259,7 +262,12 @@ vedi il paragrafo successivo.
 I trigger sulla tabella clienti si occupano automaticamente di:
 
 * controllare che lo stato segua il percorso ammesso e che ogni stato abbia la sua data
-* calcolare il `periodo` commerciale (daterange `[data_attivazione, data_chiusura)`)
+* calcolare il `periodo` commerciale: `[data_attivazione, data_chiusura]`, la chiusura compresa
+
+> ⭐ **La data di chiusura e l'ultimo giorno di fornitura**: il cliente e attivo fino alle 23:59 di
+> quel giorno. Chiusura uguale all'attivazione vuol dire un giorno di fornitura. Sullo stesso PDP
+> l'attivazione del cliente successivo viene sempre **dopo** la chiusura del precedente: il giorno
+> di chiusura e ancora del precedente, e l'esclusione rifiuta due clienti nello stesso giorno.
 * copiare `pdp_id` dall'istanza, e ruolo e utility dal billing account
 * aggiornare lo stato del PDP secondo l'occupazione (vedi [Ordine di esecuzione](#ordine-di-esecuzione-visione-rapida))
 * mantenere la catena `parent_istanza_id` per la tracciabilita dei subentri
@@ -416,13 +424,12 @@ INSERT billing_account
 INSERT cliente
   BEFORE ├─ guard_stato_date      → lo stato e le sue date
          ├─ audit + tx_id
-         ├─ guard_ruolo_cliente   → il ruolo e un ruolo cliente
-         ├─ set_periodo           → periodo [attivazione, chiusura)
+         ├─ set_periodo           → periodo [attivazione, chiusura]
          ├─ sync_pdp              → pdp_id dall'istanza
          ├─ sync_utility_from_ba  → ruolo e utility dal BA; PDP obbligatorio e della stessa utility
-         └─ set_parent_istanza    → catena dei subentri sull'istanza
-  AFTER  ├─ sync_stato_pdp        → stato del PDP secondo l'occupazione
-         └─ alla conferma         → PDP e termine di pagamento attivi; chiave unica del cliente manuale
+         ├─ set_parent_istanza    → catena dei subentri sull'istanza
+         └─ guard_pdp_in_servizio → il PDP non e staccato ne dismesso
+  AFTER  └─ alla conferma         → PDP e termine di pagamento attivi; chiave unica del cliente manuale
 ```
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
@@ -461,14 +468,13 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 
 | Trigger / Funzione | Quando scatta | Cosa fa |
 | --- | --- | --- |
-| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Il cambio di stato segue il percorso; ogni stato ha la sua data; la chiusura di un chiuso non cambia |
+| [`trgfn_clienti_guard_stato_date`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) | BEFORE INSERT/UPDATE | Non si nasce annullati (`E_CLIENTE_NASCE_ANNULLATO`); il cambio di stato segue il percorso; ogni stato ha la sua data; la chiusura di un chiuso non cambia |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF BA, istanza, ruolo, utility | La fornitura del cliente non cambia (`E_CLIENTE_FORNITURA_IMMUTABILE`) |
-| [`trgfn_clienti_guard_ruolo_cliente`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_ruolo_cliente) | BEFORE INSERT/UPDATE | Il ruolo del cliente è un ruolo CLIENTE |
-| [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) | BEFORE INSERT/UPDATE | Calcola `periodo` = `[data_attivazione, data_chiusura)`; un annullato non ha date né periodo |
+| [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) | BEFORE INSERT/UPDATE | Calcola `periodo` = `[data_attivazione, data_chiusura]`, la chiusura compresa; un annullato non ha date né periodo |
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |
 | [`trgfn_clienti_sync_utility_from_ba`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) | BEFORE INSERT/UPDATE | Ruolo e utility dal BA (via [`script.fn_cliente_dal_billing_account`](/dbzero/script/funzioni/fn_cliente_dal_billing_account)); PDP obbligatorio se la utility lo richiede, e della stessa utility |
 | [`trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza) | BEFORE INSERT, UPDATE OF `pdp_id`, `data_attivazione`, con data di attivazione | Scrive `parent_istanza_id` sull'istanza del cliente |
-| [`trgfn_clienti_sync_stato_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp) | AFTER INSERT, UPDATE OF stato, PDP, date | Ricalcola lo stato del PDP del cliente, e di quello lasciato, secondo l'occupazione di oggi ([`fn_check_pdp_occupato`](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato)) |
+| [`trgfn_clienti_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) | BEFORE INSERT/UPDATE (fase z20, dopo `sync_pdp`) | Il cliente non nasce, non cambia PDP e non si attiva su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
 | `dbops.trgfn_child_requires_active_parent` | AFTER INSERT/UPDATE, alla conferma | Il PDP e il termine di pagamento del cliente sono attivi |
 | [`trgfn_clienti_guard_chiave_unica`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_chiave_unica) | AFTER INSERT/UPDATE, alla conferma | Un cliente manuale per soggetto, servizio e azienda (`E_CLIENTE_STESSA_CHIAVE`) |
 
@@ -511,15 +517,7 @@ Effetti:
 * Imposta `data_chiusura = p_data_attivazione - 1 giorno`
 * Imposta lo stato **CH** (chiuso); se la chiusura e ammessa dallo stato in cui il cliente si trova lo decide il guard degli stati
 * Se non esiste alcun cliente da chiudere → ritorna NULL (prima attivazione)
-* I trigger aggiornano in automatico il `periodo` e lo stato del PDP
-
-> ⚠️ **Il giorno prima del subentro il PDP resta senza cliente.** La funzione chiude il
-> precedente al giorno prima dell'attivazione nuova, e il `periodo` calcolato da
-> [`trgfn_clienti_set_periodo`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) esclude
-> il giorno di chiusura: il periodo del precedente finisce cosi due giorni prima del nuovo, non
-> uno. I commenti delle colonne `data_chiusura` e `periodo` descrivono invece la chiusura come
-> inclusiva, e la disdetta scrive la data di cessazione cosi com'e. Le due letture della data di
-> chiusura non coincidono.
+* I trigger aggiornano in automatico il `periodo`: il giorno di chiusura e ancora del cedente, il subentrante parte il giorno dopo, e il PDP non resta mai senza cliente
 
 **La funzione non crea** la nuova istanza, il nuovo billing account e il nuovo cliente. Questi passi sono a carico del chiamante. La sequenza completa e:
 
@@ -541,9 +539,6 @@ Quando nasce il legame con l'istanza precedente, la nuova istanza ha un indirizz
 **Passo 3** — `trgfn_iu_sync_catasto_unita_indirizzo` (AFTER INSERT/UPDATE su istanze)
 Inserisce automaticamente il legame tra il catasto clonato e l'indirizzo nella tabella ponte `catasto_unita_immobiliari_indirizzi`.
 
-**Passo 4** — `trgfn_clienti_sync_stato_pdp` (AFTER INSERT/UPDATE su clienti)
-Ricalcola lo stato del PDP: se oggi un cliente lo occupa e il PDP e disponibile, diventa attivo.
-
 Tutti questi trigger avvengono nella stessa transazione. Se uno fallisce, tutto viene annullato (vedi sezione "Garanzia transazionale").
 
 ### Funzioni e trigger coinvolti nel subentro
@@ -551,7 +546,6 @@ Tutti questi trigger avvengono nella stessa transazione. Se uno fallisce, tutto 
 * [`anagrafiche.trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza)
 * [`anagrafiche.trgfn_iu_clone_catasto_from_parent`](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent)
 * [`anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo)
-* [`anagrafiche.trgfn_clienti_sync_stato_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp)
 * [`script.fn_subentro_cliente`](/dbzero/script/funzioni/fn_subentro_cliente)
 * [`script.fn_get_catasto_source_by_istanza`](/dbzero/script/funzioni/fn_get_catasto_source_by_istanza)
 * [`script.fn_clone_catasto_from_parent_by_istanza`](/dbzero/script/funzioni/fn_clone_catasto_from_parent_by_istanza)
@@ -571,18 +565,17 @@ Effetti:
 * Verifica che `p_data_cessazione >= data_attivazione` del cliente
 * Da quale stato si può chiudere lo decide il percorso degli stati del cliente: attivo e sospeso
   sì, un cliente già chiuso, annullato o pre-contrattuale no ([Gli stati del cliente](/guide/gestione-delle-istanze-utility#gli-stati-del-cliente-e-le-loro-date))
-* Imposta `data_chiusura = p_data_cessazione`
+* Imposta `data_chiusura = p_data_cessazione`: la cessazione e l'**ultimo giorno di servizio**
 * Imposta `stato_cliente = CH` (chiuso)
 * Ritorna l'`id` del cliente chiuso
 
 I trigger si occupano automaticamente di:
 
-* Ricalcolare il `periodo` commerciale → `[data_attivazione, data_cessazione)`
-* Aggiornare lo stato PDP → **disponibile**, se oggi nessun altro cliente lo occupa
+* Ricalcolare il `periodo` commerciale → `[data_attivazione, data_cessazione]`
 * Storicizzare il record e aggiornare i campi audit
 
-⚠️ Lo stato del PDP si ricalcola quando si scrive il cliente: una cessazione con data futura
-libera il PDP alla prossima scrittura del cliente, non il giorno della cessazione.
+Il PDP risulta libero dal giorno dopo la cessazione, anche se la data e futura: l'occupazione si
+legge dal periodo, non si memorizza.
 
 ### Policy sul billing account dopo la disdetta
 
@@ -611,7 +604,7 @@ L'istanza non ha un campo "stato" proprio. La sua "chiusura" e implicita: quando
 |              | Subentro                                                             | Disdetta                                         |
 | ------------ | -------------------------------------------------------------------- | ------------------------------------------------ |
 | Cosa succede | Un cliente esce, un altro entra                                      | Il cliente esce, nessuno entra                   |
-| PDP dopo     | Resta attivo, se il nuovo cliente lo occupa gia oggi                 | Torna disponibile, se oggi nessuno lo occupa     |
+| PDP dopo     | Occupato senza buchi: il cedente fino alla chiusura, il nuovo dopo   | Libero dal giorno dopo la cessazione             |
 | Funzione DB  | `fn_subentro_cliente` (chiude il precedente) + creazione nuovo ciclo | `fn_disdetta_cliente` (solo chiusura)            |
 | BA           | Nuovo BA per il nuovo intestatario                                   | BA resta attivo per fatture finali               |
 | Istanza      | Nuova istanza con `parent_istanza_id`                                | L'istanza resta come record storico              |

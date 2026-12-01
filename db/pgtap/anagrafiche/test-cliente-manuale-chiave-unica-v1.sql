@@ -35,14 +35,14 @@
 --    4) la frase del rifiuto porta il codice del BA1 (C-3)
 --    5) C2 sull'altra utility -> vive
 --    6) PR stessa chiave -> vive (il pre-contrattuale non blocca)
---    7) AN stessa chiave -> vive
+--    7) AN stessa chiave (nato PR, poi annullato) -> vive
 --    8) C1 SF senza data di sospensione -> E_CLIENTE_STATO_SENZA_DATA
 --    9) C1 SF con la data -> vive
 --   10) * AT stessa chiave mentre C1 e' sospeso -> E_CLIENTE_STESSA_CHIAVE
 --   11) C1 SF -> AT senza data di riattivazione -> E_CLIENTE_STATO_SENZA_DATA
 --   12) C1 SF -> AT con la data -> vive
 --   13) C1 CH senza data di chiusura -> E_CLIENTE_STATO_SENZA_DATA
---   14) C1 CH con la chiusura oggi -> vive
+--   14) C1 CH con la chiusura ieri -> vive (la chiusura e' compresa nel periodo)
 --   15) catena nuova: C6 AT da oggi su istanza e BA nuovi -> vive
 --   16) l'istanza di C6 punta a quella di C1 (C-9)
 --   17) * C1 CH -> AT -> E_CLIENTE_STATO_TRANSIZIONE_INVALIDA
@@ -67,9 +67,9 @@
 --   e' il punto in cui il guard parla.
 -- ⚠️ Lo spostamento della predefinita non ha piu' guard (20261126-33): con
 --   ogni BA collegato non cambia l'azienda di nessun cliente.
--- ⚠️ Non provato qui: il riallineamento dello stato del PDP sul periodo
---   (trgfn_clienti_sync_stato_pdp, C-8) — vuole una utility con PDP e il suo
---   punto; dichiarato nel brief.
+-- ⚠️ L'occupazione del PDP sul periodo non si prova qui: lo stato del PDP non
+--   la porta piu' (trgfn_clienti_sync_stato_pdp ritirata il 2026-11-30), e la
+--   lettura la prova anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -239,7 +239,14 @@ SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.cliente_sql('c2', 'AT', 'script.f
 SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.cliente_sql('pr', 'PR', 'NULL')),
           NULL, '6. Un pre-contrattuale con la stessa chiave: vive (non blocca)');
 
-SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.cliente_sql('an', 'AN', 'NULL')),
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-8): un cliente
+--   non nasce piu' annullato (E_CLIENTE_NASCE_ANNULLATO). L'annullato ci arriva
+--   dal grafo, PR -> AN; il test resta sul suo bersaglio: annullato, non occupa.
+SELECT dbops.fn_pgtap_codice_errore(pg_temp.cliente_sql('an', 'PR', 'NULL'));
+
+SELECT is(dbops.fn_pgtap_codice_errore(format(
+    'UPDATE anagrafiche.clienti SET stato_cliente_id = pg_temp.stato(''AN'') WHERE id = %s',
+    pg_temp.cid('an'))),
           NULL, '7. Un annullato con la stessa chiave: vive');
 
 -- ============================================================
@@ -275,9 +282,13 @@ SELECT is(dbops.fn_pgtap_codice_errore(format(
     'E_CLIENTE_STATO_SENZA_DATA', '13. Chiuso senza data di chiusura: E_CLIENTE_STATO_SENZA_DATA');
 
 SELECT is(dbops.fn_pgtap_codice_errore(format(
-    'UPDATE anagrafiche.clienti SET stato_cliente_id = pg_temp.stato(''CH''), data_chiusura = script.fn_data_operativa() WHERE id = %s',
+    'UPDATE anagrafiche.clienti SET stato_cliente_id = pg_temp.stato(''CH''), data_chiusura = script.fn_data_operativa() - 1 WHERE id = %s',
     pg_temp.cid('c1'))),
-    NULL, '14. Chiuso con la chiusura oggi: vive');
+    NULL, '14. Chiuso con la chiusura ieri: vive');
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-9): la chiusura
+--   e' l'ultimo giorno di fornitura, compreso nel periodo. La catena nuova (15)
+--   parte oggi, quindi il precedente chiude ieri: chiuso «oggi», oggi sarebbe
+--   ancora suo, e la chiave unica rifiuterebbe C6 (E_CLIENTE_STESSA_CHIAVE).
 
 -- ============================================================
 -- 15-16) La catena nuova

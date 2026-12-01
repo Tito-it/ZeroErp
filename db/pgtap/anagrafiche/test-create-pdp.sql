@@ -9,8 +9,12 @@
 -- 4) Gli indirizzi_dettaglio di test coprono esattamente i 3 stradario_id richiesti
 -- 5) Inseriti/riusati esattamente 3 PDP di test
 -- 6) Tutti i PDP di test appartengono alla stessa utility (GAS)
--- 7) Esiste lo stato tecnico DISP (DISPONIBILE) in config.stati_pdp
--- 8) Tutti i PDP creati dal test sono inizialmente in stato DISPONIBILE
+-- 7) Esiste lo stato tecnico ESE (IN_ESERCIZIO) in config.stati_pdp
+-- 8) Tutti i PDP creati dal test nascono in stato ESE
+--
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-1, D-T3-4): via
+--   pdp.cliente_id (il cliente del PDP sta sul cliente), e lo stato di nascita
+--   e' ESE, non DISP (l'occupazione non e' piu' uno stato).
 --
 -- Test: creazione indirizzi_dettaglio + PDP di esempio (GAS)
 --       partendo da config.stradario.id IN (1,3,4)
@@ -215,14 +219,12 @@ ins AS (
     INSERT INTO anagrafiche.pdp (
         pdp,
         utility_id,
-        indirizzo_dettaglio_id,
-        cliente_id
+        indirizzo_dettaglio_id
     )
     SELECT
         p.pdp_code,
         g.utility_id,
-        p.indirizzo_dettaglio_id,
-        NULL::bigint
+        p.indirizzo_dettaglio_id
     FROM pdp_params p
     CROSS JOIN gas g
     WHERE NOT EXISTS (
@@ -236,7 +238,6 @@ ins AS (
         pdp,
         utility_id,
         indirizzo_dettaglio_id,
-        cliente_id,
         stato_pdp_id,
         TRUE AS created_now
 ),
@@ -247,7 +248,6 @@ all_pdp AS (
         i.pdp,
         i.utility_id,
         i.indirizzo_dettaglio_id,
-        i.cliente_id,
         i.stato_pdp_id,
         i.created_now
     FROM ins i
@@ -260,7 +260,6 @@ all_pdp AS (
         px.pdp,
         px.utility_id,
         px.indirizzo_dettaglio_id,
-        px.cliente_id,
         px.stato_pdp_id,
         FALSE AS created_now
     FROM anagrafiche.pdp px
@@ -290,22 +289,22 @@ SELECT is(
 );
 
 -- ============================================================
--- 3) Verifica stato tecnico di default (DISPONIBILE)
---     (richiede che trgfn_pdp_set_default_stato imposti DISP)
+-- 3) Verifica stato tecnico di default (ESE, in esercizio)
+--     (richiede che trgfn_pdp_set_default_stato imposti ESE)
 -- ============================================================
 
--- Recupera l'id dello stato DISPONIBILE
+-- Recupera l'id dello stato ESE
 CREATE TEMP TABLE tmp_stato_disp AS
 SELECT id AS stato_id
 FROM config.stati_pdp
-WHERE codice_interno = 'DISP';
+WHERE codice_interno = 'ESE';
 
 SELECT ok(
     (SELECT count(*) FROM tmp_stato_disp) = 1,
-    'Esiste lo stato tecnico DISP (DISPONIBILE) in config.stati_pdp'
+    'Esiste lo stato tecnico ESE (IN_ESERCIZIO) in config.stati_pdp'
 );
 
--- Verifica che tutti i PDP di test siano in stato DISPONIBILE
+-- Verifica che tutti i PDP di test nascano in stato ESE
 SELECT is(
     (
         SELECT count(*)::int
@@ -319,7 +318,7 @@ SELECT is(
         FROM tmp_pdp_test
         WHERE created_now = TRUE
     ),
-    'Tutti i PDP creati dal test sono inizialmente in stato DISPONIBILE'
+    'Tutti i PDP creati dal test nascono in stato ESE'
 );
 
 -- ============================================================

@@ -1,0 +1,218 @@
+-- ------------------------------------------------------------
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- pgTAP test per Zero ERP
+--
+-- La data di chiusura del cliente e' l'ultimo giorno di fornitura, e il
+-- cliente non nasce annullato.
+-- Brief: brief-db-revisione-anagrafiche §33.4 D-T3-9, D-T3-8, D-T3-5
+-- (Tid, 2026-11-30); sviluppo-gestione-clienti-v2 §6.
+--
+-- Indice test (12):
+--   1) subentro: il cedente e' chiuso il giorno prima dell'attivazione nuova
+--   2) il giorno di chiusura del cedente il PDP e' occupato (S1: era libero)
+--   3) ... ed e' il cedente il cliente di quel giorno
+--   4) dal giorno dopo e' il subentrante
+--   5) chiusura = attivazione: il periodo non e' vuoto, contiene quel giorno
+--   6) lo stesso giorno su due clienti dello stesso PDP e' sovrapposizione (23P01)
+--   7) un cliente non nasce annullato (AN) -> E_CLIENTE_NASCE_ANNULLATO
+--   8) ne' aggregante (AG, gruppo AN) -> E_CLIENTE_NASCE_ANNULLATO
+--   9) un cliente nasce pre-contrattuale: la regola non tocca gli altri stati
+--  10) il trigger del ruolo cliente non c'e' piu' (D-T3-5)
+--  11) un cliente senza ruolo prende quello del suo BA (la copia)
+--  12) un ruolo diverso da quello del BA -> E_DOC_CLIENTE_DIVERSO_DA_BA
+--
+-- Fixture: come anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql. I
+-- builder dei soggetti si chiamano prima della fase differita.
+-- ------------------------------------------------------------
+BEGIN;
+
+SET CONSTRAINTS ALL IMMEDIATE;
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+
+SELECT plan(12);
+
+CREATE TEMP TABLE _cfg AS
+SELECT script.fn_data_operativa()                                         AS oggi,
+       (SELECT id FROM config.stati_cliente WHERE codice_interno = 'AT')  AS st_at,
+       (SELECT id FROM config.stati_cliente WHERE codice_interno = 'CH')  AS st_ch,
+       (SELECT id FROM config.stati_cliente WHERE codice_interno = 'AN')  AS st_an,
+       (SELECT id FROM config.stati_cliente WHERE codice_interno = 'AG')  AS st_ag,
+       (SELECT id FROM config.stati_cliente WHERE codice_interno = 'PR')  AS st_pr,
+       (SELECT cc.id FROM anagrafiche.categorie_clienti cc
+         WHERE cc.attivo IS TRUE ORDER BY cc.id LIMIT 1)                  AS categoria;
+
+-- P: il PDP del subentro. Q: il PDP della chiusura nel giorno e della
+-- sovrapposizione. Sei soggetti, uno per fornitura.
+CREATE TEMP TABLE _pdp AS
+SELECT 'P'::text AS k, p.* FROM dbops.fn_pgtap_crea_pdp('GAS') p
+UNION ALL
+SELECT 'Q', p.* FROM dbops.fn_pgtap_crea_pdp('GAS') p;
+
+CREATE TEMP TABLE _sogg AS
+SELECT k, pk, s.soggetto_id, dbops.fn_pgtap_crea_soggetto_ruolo(s.soggetto_id, 'CL') AS soggetto_ruolo_id
+  FROM (SELECT v.k, v.pk, dbops.fn_pgtap_crea_soggetto_pg('Chiusura ' || v.k) AS soggetto_id
+          FROM (VALUES ('CED', 'P'), ('SUB', 'P'), ('UNO', 'Q'), ('DUE', 'Q'),
+                       ('ANN', 'Q'), ('PRE', 'Q'), ('RU1', 'Q'), ('RU2', 'Q')) v(k, pk)) s;
+
+CREATE FUNCTION pg_temp.fornitura(p_k text)
+RETURNS TABLE(istanza_id bigint, ba_id bigint, soggetto_ruolo_id bigint)
+LANGUAGE plpgsql AS $f$
+DECLARE
+    v_sogg uuid;
+    v_sr   bigint;
+    v_p    record;
+    v_ist  bigint;
+    v_ba   bigint;
+BEGIN
+    SELECT so.soggetto_id, so.soggetto_ruolo_id INTO v_sogg, v_sr FROM _sogg so WHERE so.k = p_k;
+    SELECT x.* INTO v_p FROM _pdp x JOIN _sogg so ON so.pk = x.k WHERE so.k = p_k;
+    INSERT INTO anagrafiche.istanze_utilities (soggetto_id, fittizia, indirizzo_dettaglio_id, pdp_id)
+    VALUES (v_sogg, false, v_p.indirizzo_dettaglio_id, v_p.pdp_id)
+    RETURNING id INTO v_ist;
+    INSERT INTO anagrafiche.billing_account
+        (istanza_utility_id, soggetto_ruolo_id, utility_id, valido_dal, categoria_cliente_id)
+    VALUES (v_ist, v_sr, v_p.utility_id::integer, script.fn_data_operativa() - 200,
+            (SELECT categoria FROM _cfg))
+    RETURNING id INTO v_ba;
+    RETURN QUERY SELECT v_ist, v_ba, v_sr;
+END
+$f$;
+
+SET CONSTRAINTS ALL DEFERRED;
+CREATE TEMP TABLE _f AS
+SELECT so.k, f.* FROM _sogg so, LATERAL pg_temp.fornitura(so.k) f;
+SET CONSTRAINTS ALL IMMEDIATE;
+
+-- ============================================================
+-- 1-4. Il subentro sullo stesso PDP: nessun giorno senza cliente
+-- ============================================================
+CREATE TEMP TABLE _ced AS
+WITH ins AS (
+    INSERT INTO anagrafiche.clienti
+        (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+    SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi - 100
+      FROM _f f, _cfg c WHERE f.k = 'CED'
+    RETURNING id
+)
+SELECT id FROM ins;
+
+SELECT script.fn_subentro_cliente((SELECT pdp_id FROM _pdp WHERE k = 'P'), (SELECT oggi FROM _cfg));
+
+CREATE TEMP TABLE _sub AS
+WITH ins AS (
+    INSERT INTO anagrafiche.clienti
+        (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+    SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi
+      FROM _f f, _cfg c WHERE f.k = 'SUB'
+    RETURNING id
+)
+SELECT id FROM ins;
+
+SELECT is(
+    (SELECT data_chiusura FROM anagrafiche.clienti WHERE id = (SELECT id FROM _ced)),
+    (SELECT oggi - 1 FROM _cfg),
+    '1) subentro: il cedente e'' chiuso il giorno prima dell''attivazione nuova');
+
+SELECT is(
+    anagrafiche.fn_check_pdp_occupato((SELECT pdp_id FROM _pdp WHERE k = 'P'), (SELECT oggi - 1 FROM _cfg)),
+    true,
+    '2) il giorno di chiusura del cedente il PDP e'' occupato: nessun giorno senza cliente');
+
+SELECT is(
+    anagrafiche.fn_cliente_del_pdp((SELECT pdp_id FROM _pdp WHERE k = 'P'), (SELECT oggi - 1 FROM _cfg)),
+    (SELECT id FROM _ced),
+    '3) ... ed e'' il cedente il cliente di quel giorno');
+
+SELECT is(
+    anagrafiche.fn_cliente_del_pdp((SELECT pdp_id FROM _pdp WHERE k = 'P'), (SELECT oggi FROM _cfg)),
+    (SELECT id FROM _sub),
+    '4) dal giorno dopo e'' il subentrante');
+
+-- ============================================================
+-- 5-6. Un giorno solo, e lo stesso giorno a due
+-- ============================================================
+CREATE TEMP TABLE _uno AS
+WITH ins AS (
+    INSERT INTO anagrafiche.clienti
+        (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id,
+         data_attivazione, data_chiusura)
+    SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_ch, c.oggi - 30, c.oggi - 30
+      FROM _f f, _cfg c WHERE f.k = 'UNO'
+    RETURNING id, periodo
+)
+SELECT id, periodo FROM ins;
+
+SELECT ok(
+    (SELECT NOT isempty(periodo) AND periodo @> (SELECT oggi - 30 FROM _cfg) FROM _uno),
+    '5) chiusura = attivazione: un giorno di fornitura, il periodo lo contiene');
+
+SELECT throws_ok(
+    $$INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+      SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi - 30
+        FROM _f f, _cfg c WHERE f.k = 'DUE'$$,
+    '23P01',
+    NULL,
+    '6) attivarsi il giorno di chiusura del precedente sullo stesso PDP e'' sovrapposizione');
+
+-- ============================================================
+-- 7-9. Lo stato di nascita
+-- ============================================================
+SELECT throws_like(
+    $$INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id)
+      SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_an
+        FROM _f f, _cfg c WHERE f.k = 'ANN'$$,
+    '%non può nascere nello stato%',
+    '7) un cliente non nasce annullato -> E_CLIENTE_NASCE_ANNULLATO');
+
+SELECT throws_like(
+    $$INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id)
+      SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_ag
+        FROM _f f, _cfg c WHERE f.k = 'ANN'$$,
+    '%non può nascere nello stato%',
+    '8) ne'' aggregante (gruppo AN) -> E_CLIENTE_NASCE_ANNULLATO');
+
+SELECT lives_ok(
+    $$INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id)
+      SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_pr
+        FROM _f f, _cfg c WHERE f.k = 'PRE'$$,
+    '9) un cliente nasce pre-contrattuale: la regola tocca solo il gruppo AN');
+
+-- ============================================================
+-- 10. Il ruolo
+-- ============================================================
+SELECT is(
+    (SELECT count(*)::int FROM pg_trigger t
+      WHERE t.tgrelid = 'anagrafiche.clienti'::regclass
+        AND t.tgfoid IN (SELECT p.oid FROM pg_proc p
+                          WHERE p.proname = 'trgfn_clienti_guard_ruolo_cliente')),
+    0,
+    '10) il trigger del ruolo cliente non c''e'' piu'': lo garantiscono la FK e il guard del BA');
+
+CREATE TEMP TABLE _ru1 AS
+WITH ins AS (
+    INSERT INTO anagrafiche.clienti (istanza_utility_id, billing_account_id, stato_cliente_id)
+    SELECT f.istanza_id, f.ba_id, c.st_pr
+      FROM _f f, _cfg c WHERE f.k = 'RU1'
+    RETURNING soggetto_ruolo_id)
+SELECT soggetto_ruolo_id FROM ins;
+
+SELECT is(
+    (SELECT soggetto_ruolo_id FROM _ru1),
+    (SELECT soggetto_ruolo_id FROM _f WHERE k = 'RU1'),
+    '11) un cliente senza ruolo prende quello del suo BA: lo scrive la copia');
+
+SELECT throws_like(
+    $$INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id)
+      SELECT (SELECT soggetto_ruolo_id FROM _f WHERE k = 'PRE'), f.istanza_id, f.ba_id, c.st_pr
+        FROM _f f, _cfg c WHERE f.k = 'RU2'$$,
+    '%non corrisponde al billing account%',
+    '12) un ruolo diverso da quello del BA si ferma (E_DOC_CLIENTE_DIVERSO_DA_BA)');
+
+SELECT * FROM finish();
+ROLLBACK;

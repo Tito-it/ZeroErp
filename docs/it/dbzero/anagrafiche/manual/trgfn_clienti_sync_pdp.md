@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_clienti_sync_pdp`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) — il PDP obbligatorio e della stessa utility
-> * [anagrafiche.trgfn_clienti_sync_stato_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp) — lo stato del PDP, che segue i clienti
+> * [anagrafiche.trgfn_clienti_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) — il PDP copiato non è staccato né dismesso; legge la copia, quindi viene dopo
 
 ---
 
@@ -44,10 +44,6 @@ dell'istanza, non un'istanza diversa.
 
 * **Un cambio di PDP dell'istanza arriva al cliente solo alla sua prossima scrittura.** Fino ad allora il
   cliente tiene il PDP di prima, e con lui il vincolo di esclusione e la catena delle istanze.
-* **Quando la copia cambia, lo stato dei due PDP può non ricalcolarsi.** Il riallineamento dello stato del PDP
-  (`anagrafiche.trgfn_clienti_sync_stato_pdp`) scatta solo sulle modifiche che nominano lo stato, il PDP o le
-  date fra le colonne scritte: una modifica che tocca, per esempio, il solo termine di pagamento porta sul
-  cliente il PDP nuovo e lascia i due PDP nello stato di prima.
 
 ---
 

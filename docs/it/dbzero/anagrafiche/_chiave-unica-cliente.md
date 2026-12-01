@@ -1,6 +1,6 @@
 ### 🔑 La chiave unica del cliente manuale
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 Fra i clienti delle **istanze fittizie** (quelle della creazione manuale, senza punto di fornitura), due
 clienti con lo stesso **soggetto**, lo stesso **servizio** (la utility) e la stessa **azienda**, con periodi
@@ -29,8 +29,9 @@ cose diverse.
 * Non la occupano l'annullato (`AN`), che non è mai esistito come fornitura; il pre-contrattuale (`PR`),
   che si sta preparando e si prepara anche accanto a un attivo: il rifiuto arriva quando lo si attiva;
   l'aggregante (`AG`), che non è una fornitura.
-* Il periodo va dalla data di attivazione alla data di chiusura, che ne è esclusa: un cliente chiuso
-  libera la chiave **dalla sua data di chiusura**, e la fornitura nuova può partire quel giorno.
+* Il periodo va dalla data di attivazione alla data di chiusura, che ne fa parte (è l'ultimo giorno
+  di fornitura): un cliente chiuso libera la chiave **dal giorno dopo la sua chiusura**, e la
+  fornitura nuova può partire da quel giorno.
 
 #### L'azienda è quella dell'installazione
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_indirizzi_dettaglio`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,6 @@
 >
 > * [script.vw_indirizzo_completo](/dbzero/script/views/vw_indirizzo_completo) — la via risolta, da cui vengono nome del comune, CAP e provincia
 > * [anagrafiche.vw_indirizzi_resolved_base](/dbzero/anagrafiche/views/vw_indirizzi_resolved_base) — la lettura risolta degli indirizzi, che la usa per quelli col dettaglio
-> * [anagrafiche.vw_pdp](/dbzero/anagrafiche/views/vw_pdp) — i punti di fornitura, che la usano per il loro civico
 > * [anagrafiche.vw_istanze_utilities_dettaglio](/dbzero/anagrafiche/views/vw_istanze_utilities_dettaglio) — le istanze, che la usano per il loro civico
 >
 > Approfondimento funzioni:

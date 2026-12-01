@@ -96,8 +96,8 @@ Il subentro chiude il ciclo di un cliente su un'utility e ne apre uno nuovo per 
 
 - Solo utility con `richiede_pdp = true` passano per pratiche; le altre ammettono subentro manuale
 - Il subentro crea un **nuovo ciclo completo**: nuova istanza (se fittizia), nuovo BA, nuovo record clienti
-- Il cliente cedente passa in stato CH (chiuso) con `data_fine_validita` = oggi
-- Il nuovo cliente ha `data_inizio_validita` = oggi
+- Il cliente cedente passa in stato CH (chiuso) con chiusura = ieri (la chiusura è inclusiva, §6)
+- Il nuovo cliente ha attivazione = oggi
 - Tracciabilita': il record del nuovo cliente dovrebbe avere un riferimento al predecessore (campo `cliente_predecessore_id` o equivalente — verificare se esiste nel modello DB, altrimenti aggiungerlo)
 
 ---
@@ -175,6 +175,26 @@ Gli endpoint clienti usano `DomainAPIView` con `ZeroERPPermission` sull'area `an
 | 3 | Subentro | **MEDIA** | Piu' complesso, ma essenziale per il ciclo di vita |
 | 4 | Permessi | **BASSA** | Puo' seguire dopo il primo rilascio funzionale |
 | 5 | Documentazione API | **BASSA** | Da completare progressivamente |
+
+---
+
+## 6. S1 — la data di chiusura e il giorno senza cliente (dalla revisione di `anagrafiche`, 2026-11-30)
+
+Portata qui da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §7 e §33. Riallineata il 2026-11-30
+con la decisione di Tid D-T3-9.
+
+* **Il modello (Tid, 2026-11-30).** La data di chiusura è **inclusiva**: il cliente è attivo fino alle 23:59 di quel
+  giorno. In una sequenza di clienti sullo stesso PDP l'attivazione del successivo è sempre **dopo** la chiusura del
+  precedente.
+* **Il difetto era nel periodo.** `trgfn_clienti_set_periodo` calcola `[data_attivazione, data_chiusura)` ed esclude il
+  giorno di chiusura: da lì il giorno senza cliente del subentro. Si corregge nel giro T3 della revisione (D-T3-9): il
+  periodo include la chiusura, e quello dei clienti chiusi si ricalcola.
+* **`script.fn_subentro_cliente` è giusta**: chiude il cedente a «attivazione del subentrante − 1 giorno». La regola di
+  §2.3 qui sopra va letta così: **cedente chiuso a ieri, subentrante da oggi** (non «tutti e due a oggi»: lo stesso giorno
+  su due clienti è una sovrapposizione, e l'esclusione la rifiuta).
+* **`script.fn_disdetta_cliente`** riceve **l'ultimo giorno di servizio**, e lo scrive così com'è. Il payload di §3.1.3
+  (`data_effetto`, «default oggi») vuol dire «attivo fino a stasera».
+* I COMMENT di `clienti.data_chiusura` e `clienti.periodo` dicono già il modello giusto.
 
 ---
 

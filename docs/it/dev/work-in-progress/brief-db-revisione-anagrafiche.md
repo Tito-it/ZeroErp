@@ -1,9 +1,12 @@
 # Brief DB — Revisione dello schema `anagrafiche`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-30
+## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: Tid** col commit del giro BE/FE di T13 (§31.9: le gestioni di vettori e PSP sul building block delle
-specializzazioni, D-BE-T13-1 (a); fatto e provato il 2026-11-30, verificato con tre correzioni, §31.9.3; D-BE-T13-2 e -3 e il chip di contesto fatti, §31.9.4) e il suo collaudo a video (§31.9.2). Per Tid restano anche il
+**Riparte: Tid** con `/verifica-db` del giro T3 in una sessione nuova, poi il commit. Il giro (§33.8) e il suo
+seguito sul blocco dei dati precontrattuali (§33.9) sono applicati, coi pgTAP verdi e la doc auto-generata rigenerata
+(2026-12-01), baseline allineata. Il censimento BE/FE è fatto (§33.6.1): dopo il push, al team BE/FE la policy e i fallback dei cinque
+codici nuovi. Poi il collaudo a video del giro BE/FE di T13
+(§31.9.2, committato in `9b268af15`, PR #312). Per Tid restano anche il
 collaudo a video di §30.3 (il giro BE/FE di §30 è committato, `f698949ec`), la baseline B-7 di Q-BE-4 se vuole
 confermarla (§29.4), e poi T3, T10, T11, ciascuno col via. Q-BE-3 e R-BE6 sono passate a
 [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6 (Tid, 2026-11-29). Tid, quando vuole: il
@@ -32,17 +35,23 @@ numerazione (Tid, 2026-11-30); i loro residui aperti sono in §32.
 | 6-septies-ter | ✅ Tid | T13: ✅ apply, pgTAP verdi, doc auto-generata rigenerata (2026-11-29); ✅ il -41 `runAlways` provato, le due viste a `r`; ✅ baseline B-7; ✅ commit (2026-11-30); ✅ push e PR #309, mergiata | §31.6, §31.8 | — |
 | 6-septies | ✅ team BE/FE | T13: le chiavi i18n, i modelli `anagrafiche/vettore` e `pagamenti/psp`, il censimento della ricerca (2026-11-30) | §31.7, §31.9 | — |
 | 6-octies | ✅ team BE/FE | T13: le due gestioni sul BB delle specializzazioni (D-BE-T13-1 (a)), fatte e provate (2026-11-30) | §31.9.1 | — |
-| 6-nonies | Tid | T13: commit del giro BE/FE (con la verifica, §31.9.3, e D-BE-T13-2/-3 e il chip, §31.9.4) e collaudo a video | §31.9.2 … §31.9.4 | — |
+| 6-nonies | Tid | T13: ✅ commit del giro BE/FE (`9b268af15`, PR #312, 2026-11-30); collaudo a video | §31.9.2 … §31.9.4 | — |
+| 6-decies | Tid | ✅ T3: decise tutte il 2026-11-30 (D-T3-1 … -11 e -3-bis) | §33.4 | — |
+| 6-undecies | ✅ sessione DB (lettura, 2026-11-30) | T3: il censimento di §33.6 (le chiavi di `fn_update_cliente`, i lettori delle due viste, i codici che cambiano, chi confronta `data_chiusura` a mano, chi legge `ATT`/`DISP`, `pdp.cliente_id`) | §33.6 | — |
+| 6-duodecies | sessione DB | ✅ T3: il giro scritto e provato il 2026-11-30 (§33.8) | §33.7 | — |
+| 6-terdecies | Tid | ✅ T3: apply, pgTAP verdi, baseline allineata, doc auto-generata rigenerata (giro del §33.8 e -29 del §33.9, 2026-12-01). Resta `/verifica-db` in una sessione nuova, poi il commit | §33.8, §33.9 | 6-duodecies |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
 
-**Decisioni aperte di Tid:** nessuna su T13 (D-BE-T13-2 e -3 decise «ok» il 2026-11-30 e fatte, §31.9.4); D-BE-T13-1 decisa **(a)** il 2026-11-30, §31.9. Nessuna sul giro DB di T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
+**Decisioni aperte di Tid:** nessuna su T3: D-T3-1 … -11, -3-bis e -4-bis decise il 2026-11-30, via al giro lo stesso giorno (§33.4, §33.7): D-T3-4 (a) è un cambio di modello; D-T3-9 corregge il periodo del cliente sulla chiusura **inclusiva**. Nessuna su T13 (D-BE-T13-2 e -3 decise «ok» il 2026-11-30 e fatte, §31.9.4); D-BE-T13-1 decisa **(a)** il 2026-11-30, §31.9. Nessuna sul giro DB di T13 (D-T13-0 … -2, §31.2, e D-T13-3 … -11, §31.5.2, decise il 2026-11-29; via lo stesso giorno). Nessuna su Q-BE-4 (D-QBE4-1 … -3 come proposte, 2026-11-29). Nessuna sul giro del §28: D-QBE1-1 … -6 come proposte, D-QBE1-7 **c** (rosso i18n
 temporaneo accettato), 2026-11-29. Nessuna su T12 (D-T12-0 … -6 e D-U-14 decise il
 2026-11-29, §27.4); D-T12-6 prende D-T8a-6 e va con Q-BE-1, in §28. D-T8a-12 è passata a
 [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (chiuso il 2026-11-28: il modello resta, il ritiro del conto in
 [brief-db-ritiro-conto-bancario](../work-done/2026/brief-db-ritiro-conto-bancario.md)), D-T8a-6 a T12.
-**Da committare:** il giro BE/FE di §31.9 (BE, FE, presidi, doc), le correzioni della verifica (§31.9.3) e questa testata (2026-11-30). Lo spostamento dei
+**Da committare:** questa testata e il §33 (2026-11-30), con S1 in `sviluppo-gestione-clienti-v2` §6 e la nota di S17/S35
+in `brief-db-catena-istanze-pdp` §5. Il giro BE/FE di §31.9, con le correzioni della verifica (§31.9.3), è in
+`9b268af15` (PR #312). Lo spostamento dei
 giri chiusi in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) e il
 §32 sono in `858599a32`. Il giro T13, il loop dei grant `runAlways` e la correzione dei due pgTAP dello storico sono nel
 commit «DB: anagrafiche giro T13, la nascita di vettori e PSP» (`8fc6ec610`), mergiato con la PR #309. Il giro BE/FE di §30 è in `f698949ec`. Il giro di Q-BE-4 è
@@ -73,7 +82,8 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
   * [x] S4: la chiave è la coppia CF e P.IVA. S53: tema proprio (T12). S64 e S67 vanno nel brief degli accessi (T9)
     (Tid, 2026-11-23)
   * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
-  * [ ] Il brief nuovo di T6; S1 scritta in `sviluppo-gestione-clienti-v2`
+  * [x] S1 scritta in `sviluppo-gestione-clienti-v2` §6 (2026-11-30, col giro T3)
+  * [ ] Il brief nuovo di T6
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
   * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
     credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
@@ -145,7 +155,20 @@ Le voci dei giri chiusi, una per una, sono nel piano com'era al 2026-11-30, in t
   * [x] T13: commit (2026-11-30, «DB: anagrafiche giro T13, la nascita di vettori e PSP»)
   * [x] T13: la richiesta al BE (§31.7) e le due gestioni (§31.4) sul BB delle specializzazioni, D-BE-T13-1 (a) (team
     BE/FE, 2026-11-30, §31.9)
-  * [ ] T13: commit e collaudo a video del giro BE/FE (Tid, §31.9.2)
+  * [x] T13: commit del giro BE/FE (`9b268af15`, PR #312, 2026-11-30)
+  * [ ] T13: il collaudo a video del giro BE/FE (Tid, §31.9.2)
+  * [x] T3: via all'analisi (Tid, 2026-11-30)
+  * [x] T3: analisi sul catalogo, esito di ogni segnalazione, cosa esiste già, guide verificate, proposte D-T3-1 … -11
+    (2026-11-30, §33); S17 e S35 (parent) riportate in `brief-db-catena-istanze-pdp`
+  * [x] T3: D-T3-1 decisa (a), il legame PDP-cliente resta sul periodo del cliente (2026-11-30)
+  * [x] T3: D-T3-4 decisa (a), l'occupazione del PDP non si memorizza: `ATT`/`DISP` escono dagli stati (2026-11-30)
+  * [x] T3: D-T3-2, -5 … -8, -10, -11 come proposte; D-T3-3 `DISM` resta; D-T3-9 chiusura inclusiva (2026-11-30)
+  * [x] T3: D-T3-3-bis, nessun cliente né istanza su un PDP `DTEC`/`DISM` (2026-11-30)
+  * [x] T3: il censimento BE/FE, letto dalla sessione DB su richiesta di Tid (§33.6.1, 2026-11-30): nessun lettore rompe, il DB va per primo
+  * [x] T3: il piano a spunta del giro (§33.7)
+  * [x] T3: D-T3-4-bis (a), lo stato neutro `ESE`, e il via di Tid (2026-11-30)
+  * [x] T3: il giro scritto e provato sullo scratch (§33.8, 2026-11-30)
+  * [ ] T3: apply, pgTAP e doc auto-generata (Tid); `/verifica-db`
 * **Fase 9 — Il giro dei metadati** (§8)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
 * **Fase 10 — L'archiviazione** (§11)
@@ -2394,3 +2417,270 @@ sezioni, erano ancora aperte il 2026-11-30, col rimando al paragrafo d'origine.
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | da decidere: un pgTAP che i casi li costruisce |
 | §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole |
+
+## 33. T3 — il cliente e il PDP (2026-11-30: analisi letta sul catalogo di dbdev, decisioni per Tid)
+
+Via di Tid all'analisi: 2026-11-30. Le segnalazioni del tema (§17): S14, S16 (prima metà), S17, S34, S35, S36,
+S37 (`vw_pdp`), e il ritiro di `vw_pdp` (R-BE1). S1 va in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) (§17.1).
+Ogni fatto è letto sul catalogo di dbdev (`pg_get_functiondef`, `pg_get_triggerdef`, `pg_constraint`, privilegi)
+il 2026-11-30. Nessun changeSet scritto: aspetta le decisioni e poi il via.
+
+### 33.1 Dove va ciascuna segnalazione
+
+| # | Esito sul catalogo | Dove va |
+| --- | --- | --- |
+| S1 | ✏️ **Ribaltata il 2026-11-30 (D-T3-9).** Il modello è la chiusura **inclusiva** (Tid): `fn_subentro_cliente` («attivazione nuova − 1») è giusta, i COMMENT M1 sono giusti, ed è sbagliato il corpo di `trgfn_clienti_set_periodo`, che esclude il giorno di chiusura. Il giorno senza cliente nasce da lì | Si corregge **in questo giro** (D-T3-9). [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 riallineato lo stesso giorno |
+| S14 | Regge, ed è più larga: `pdp.cliente_id` non lo scrive **nessuno** (né il DB, né il BE, R-BE2) e non lo legge nessuno, salvo `vw_pdp`, che non ha lettori (R-BE1). Il COMMENT promette «timeline completa nello storico»: l'ombra `storico.pdp` è a `snapshot`, e lì il valore è sempre NULL | D-T3-1 |
+| S14 (i due presidi) | Regge. `trg_pdp_a10_guard_upd` e `trg_pdp_a10_lock_columns_upd` bloccano tutti e due `pdp`; il guard parla per primo (per nome), quindi il lock non parla mai. **Nuovo:** `pdp.utility_id` non è bloccato da nessuno dei due, e la guida delle istanze dice «il PDP non cambia utility» | D-T3-2 |
+| S16 (prima metà) | Regge, ridotta: `vw_istanze_dati_precontrattuali_dettaglio` espone la utility della riga (`istanza_dati_utility_id`, solo l'id) e chiama `utility_id`, `utility_codice`, `utility_descrizione` quelle del **PDP** (da `vw_istanze_utilities_dettaglio`). Un'istanza ha più utility (`uq_istanze_dati_precontrattuali_id_utility_id`), un PDP una | D-T3-10 |
+| S17 (prima metà) | Regge: `istanze_utilities.pdp_id` non è bloccato e `trgfn_clienti_sync_pdp` copia solo alla scrittura del cliente | **Non qui:** è D-2 di [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) §3.3, aperto e con la stessa proposta. Decisione del 2026-11-23 (§17.1): la catena resta là |
+| S17 (seconda metà) | Regge: `fn_crea_cliente` rifiuta la chiave estranea col BB `script.fn_guard_campi_ammessi` (`E_CAMPO_NON_AMMESSO`); `fn_update_cliente` la ignora | D-T3-6 |
+| S34 | Regge in tutte e cinque le parti (sotto) | D-T3-5 … D-T3-9 |
+| S35 (`parent_istanza_id` su sé stessa) | Regge: nessun `CHECK`; la FK lo ammette | **Non qui:** catena delle istanze, riportata in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (2026-11-30) |
+| S35 (il resto) | Regge: il PDP con un cliente (anche chiuso) non si spegne, e il rifiuto è `E_ATTIVO_BLOCK_CHILDREN_EXIST` («togli le righe») su clienti che non si cancellano; `DISM` non lo legge nessuno; contesto con `column` e non `campo`; contesto di `E_CODICE` malformato (la chiave è il messaggio); uno stato `ATT` passato all'INSERT resta | D-T3-2, D-T3-3, D-T3-4 |
+| S36 | Regge. Il blocco e la copia nel contratto sono nati insieme (`080f68685b`, 2026-01-21); il 2026-10-12 la scheda di fornitura è diventata **una regola sola** per contratto e offerta (D-5-bis di [brief-db-indirizzi-documento-seguono-il-cliente](../work-done/2026/brief-db-indirizzi-documento-seguono-il-cliente.md) §8.4), e il blocco è rimasto sul solo contratto | D-T3-11 |
+| S37 | Il `security_invoker` è chiuso dal giro 2 (§19, voluto e presidiato). Resta `vw_pdp`: `LEFT JOIN clienti` che non espone né filtra niente, nessun `attivo`, nessun lettore | D-T3-1 |
+
+### 33.2 Che cosa c'è già (struttura, 2026-11-30)
+
+| Oggetto | Che cosa garantisce | Pgtap che lo prova |
+| --- | --- | --- |
+| `fk_clienti_ba_cliente` (`billing_account_id, soggetto_ruolo_id, utility_id` → `billing_account`) | Il ruolo del cliente **è** quello del suo BA | `vendite/test-esecutivi-ba-coppia-v1` |
+| `trgfn_billing_account_guard_soggetto_coerenza_istanza` (rev 2026-10-09, D-7) | Il ruolo del BA è di tipo CLIENTE, dal BB `script.fn_guard_soggetto_ruolo` | `test-trgfn-billing-account-guard-soggetto-coerenza-istanza-v1` |
+| `clienti.soggetto_ruolo_id NOT NULL`; `soggetti_ruoli.tipo_ruolo_id` bloccato (T5, S30) | Un ruolo non cambia tipo dopo la nascita | §20, in archivio |
+| `trg_clienti_a10_lock_columns_upd` | Ruolo, BA, istanza e utility del cliente non cambiano | **nessuno** (`E_CLIENTE_FORNITURA_IMMUTABILE` non compare nei pgTAP): entra nel giro |
+| `script.trgfn_lock_columns` | Blocco a coppie (colonna, codice), contesto con `campo`, porta di manutenzione `zeroerp.allow_lock_columns_override` | `catalogo/test-articoli-seed-uom-base-lock`, `config/test-seed-primo-impianto-installazione-v1` |
+| `script.fn_guard_campi_ammessi` | La chiave estranea in un JSON di campi: `E_CAMPO_NON_AMMESSO` | sul BB, `test-fn-crea-fornitore-v1` e `test-fn-crea-contatto-v1`; su `fn_crea_cliente` **nessuno** |
+| `dbops.trgfn_prevent_deactivate_if_children` | Il padre con figli non si spegne; col `obsoleto_dal` risponde `E_ATTIVO_BLOCK_SI_RITIRA` | `brief-db-block-attivo-e-validita` (chiuso il 2026-11-28: il block conta anche le figlie scadute) |
+| `dbops.trgfn_child_requires_non_obsolete_parent`, `script.fn_e_obsoleto` | Su una voce ritirata non nasce niente di nuovo dalla data | T12 (§27), guida [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) |
+| `trgfn_clienti_sync_stato_pdp` + `fn_check_pdp_occupato` (C-8, 2026-10-14) | `DISP` ↔ `ATT` seguono l'occupazione per periodo; `DTEC` e `DISM` non si toccano | solo il ritorno a `DISP` (§12.3) |
+| `chk_clienti_date_coerenti` (`data_chiusura >= data_attivazione`) e il guard delle date (`<`) | La chiusura non precede l'attivazione: l'uguaglianza passa | `test-cliente-manuale-chiave-unica-v1` (la chiusura prima dell'attivazione); l'uguaglianza non è provata |
+
+Privilegi (2026-11-30): `zeroerp_app` ha `INSERT` e `UPDATE` su `pdp` e `INSERT` su `clienti`, anche se il BE non scrive
+`pdp` (R-BE2). Il modello ammette quindi ogni scrittura su `pdp` dall'app: le regole sotto valgono per tutte.
+
+### 33.3 Le guide (`scripts/guide_coinvolte.py --oggetti`, 16 oggetti, 2026-11-30)
+
+| Guida | Esito |
+| --- | --- |
+| [generazione-cliente](../../guide/generazione-cliente.md) | Coerente col codice di oggi. **Guida indietro dopo il giro**: l'ordine dei trigger (righe 419, 466) perde `guard_ruolo_cliente` se passa D-T3-5; gli stati del PDP (riga 130) cambiano con D-T3-4; il periodo `[data_attivazione, data_chiusura)` (righe 262, 467) e l'avviso del giorno senza cliente (righe 515-521) si riscrivono con D-T3-9 |
+| [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) | Riga 225, «il PDP non cambia utility»: **oggi falsa** (`pdp.utility_id` non è bloccato), D-T3-2 la rende vera. Riga 252, «“staccato” e “dismesso” li governano processi loro»: coerente con D-T3-3 come deciso. Riga 21 («lo stato del PDP segue il cliente»): **contraddetta da D-T3-4 (a)**, decisa da Tid. Riga 388 («dalla data di chiusura la fornitura è libera»): con D-T3-9 è libera **dal giorno dopo** |
+| [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) | Coerente: D-T3-3 tiene `DISM`, il PDP non entra fra i casi di `obsoleto_dal` |
+| [catasto-delle-istanze](../../guide/catasto-delle-istanze.md) | Coerente: la catena e il clone del catasto non li tocca T3 |
+| `architettura-permessi-e-autorizzazioni`, `configurazione-liste`, `gestione-degli-indirizzi`, `gestione-dei-contatti`, `iva-risolutore-di-riga`, `pgtap-come-si-scrive-un-test`, `soggetti-e-ruoli-anagrafici` | Coerenti: citano `clienti` o `istanze_utilities` per aspetti che T3 non tocca (override di permesso, codici di lista, FK degli indirizzi, il BB di pgTAP, «una per billing account») |
+| `anagrafiche/_emittente-del-billing-account.md` | Coerente: T3 non tocca l'azienda del BA |
+
+**Nomi orfani** (lo script): `fn_get_evento_stato_corrente_cliente`, `istanze_dati_precontrattuali`, `trgfn_pdp_a10_guard`,
+`trgfn_pdp_set_default_stato`, le due viste di dettaglio delle istanze, `vw_pdp`. I due trigger e `vw_pdp` escono con
+D-T3-1/-2; la funzione e le viste sono dettagli interni. **`istanze_dati_precontrattuali` è un concetto del dominio**: la
+guida delle istanze la nomina (righe 124, 134) senza averla nell'header «Vedi anche». Si aggiunge nel giro.
+
+### 33.4 Le decisioni per Tid
+
+| # | Domanda | Proposta | Sul caso di partenza |
+| --- | --- | --- | --- |
+| **D-T3-1** | `pdp.cliente_id` e `vw_pdp` (S14, S37, R-BE1) | ✅ **Decisa da Tid il 2026-11-30: (a).** Riaperta lo stesso giorno: il bisogno è vero (per le utility serve sapere a quale cliente è legato un PDP, e quali PDP sono liberi), e «nessuno la scrive» è una misura, non un motivo. La domanda è **dove sta il fatto**: nel modello il legame è `clienti.pdp_id` + `periodo`, con l'esclusione `ex_clienti_no_overlap_stesso_pdp`. Un PDP ha **N clienti nel tempo** (subentro), al più uno per giorno, con la storia; `pdp.cliente_id` ne terrebbe una copia «corrente», e «corrente» dipende dalla data, che una colonna non segue. **Si fa:** il legame resta sul cliente; «chi è il cliente del PDP in quel giorno» diventa una funzione di lettura sul periodo, che assorbe `fn_check_pdp_occupato` (occupato = c'è un cliente: regola del 2); si ritirano la colonna, `fk_pdp_clienti` e `vw_pdp`. Scartata (b): la colonna tenuta da un trigger su `clienti` | La colonna oggi vale sempre NULL, dopo non c'è; chi chiede «il cliente del PDP» chiama la funzione. I due pgTAP che la nominano all'INSERT (`test-create-pdp`, `test-trgfn-pdp-a10-guard`) si adeguano |
+| **D-T3-2** | L'immutabilità del PDP (S14, S35, la utility) | ✅ **Decisa da Tid il 2026-11-30: la proposta.** **Una sede sola**, il BB: `trg_pdp_a10_lock_columns_upd` su `pdp` (`E_CODICE_NON_MODIFICABILE`), `indirizzo_dettaglio_id` e `utility_id` (`E_COLONNA_NON_MODIFICABILE`). `trgfn_pdp_a10_guard` si ritira (regola del 2): così arrivano anche `campo` e la porta di manutenzione | Oggi il cambio di `pdp` risponde `E_COLONNA_NON_MODIFICABILE` dal guard; dopo, `E_CODICE_NON_MODIFICABILE` dal lock, come il codice delle istanze. Cambia un codice al client: si dice al BE |
+| **D-T3-3** | Il PDP che smette (S35: non si spegne, `DISM` non chiude niente) | ✅ **Decisa da Tid il 2026-11-30: `DISM` resta.** La dismissione non coincide col cliente (avviene anche su un PDP libero, quando lo decide la rete): è uno **stato**, come `DTEC`, e il software li tratta allo stesso modo. Scartata (a), `obsoleto_dal`. Con D-T3-4 (a) gli stati del PDP restano due, `DTEC` e `DISM`, e sono esattamente quelli che non vengono dai clienti. ✅ **D-T3-3-bis decisa da Tid il 2026-11-30, la proposta:** su un PDP in `DTEC` o `DISM` non nasce e non si attiva un cliente, né un'istanza (un guard sullo stato, codice nuovo; la riattivazione passa dal processo che riporta il PDP fuori da `DTEC`). `attivo` resta per il PDP creato per errore | Coerente con la riga 252 della guida delle istanze («staccato» e «dismesso» li governano processi loro): nessun cambio di modello. Sul caso: oggi su un PDP `DISM` nasce un cliente; dopo (D-T3-3-bis) il guard lo rifiuta. Resta il rimedio sbagliato del block su un PDP con clienti chiusi («togli le righe»): il rimedio giusto è lo stato `DISM`, e lo dice il COMMENT |
+| **D-T3-4** | Lo stato del PDP: alla nascita (S35) e col passare dei giorni | ✅ **Decisa da Tid il 2026-11-30: (a).** **Alla nascita:** `ATT` e `DISP` sono **calcolati**, come il periodo del cliente: all'INSERT lo stato è `DISP` (un PDP nuovo non ha clienti) anche se arriva `ATT`; `DTEC` passato resta. Il contesto di `E_CODICE` si scrive con le chiavi giuste. **Col calendario** (verificato il 2026-11-30, già annotato nel giro 0a e mai portato a decisione): `trgfn_clienti_sync_stato_pdp` confronta il periodo con `fn_data_operativa()` **solo quando si scrive un cliente**, e nessun job lo rifà (dei sedici job pgAgent nessuno tocca `clienti` o `pdp`; `chiusura_scadenze_daily` accoda i processi del roster). È lo stesso difetto per cui D-T3-1 ha ritirato `cliente_id`: l'occupazione dipende dalla data. **(a) proposta, coerente con D-T3-1:** l'occupazione **non si memorizza**: `ATT`/`DISP` escono da `config.stati_pdp` e «libero/occupato in quel giorno» si legge dalla funzione di D-T3-1; lo stato del PDP resta per ciò che non viene dai clienti (`DTEC`, e `DISM` finché D-T3-3 non decide); il trigger di sincronia si ritira. ⚠️ Cambio di modello: la guida delle istanze dice «lo stato del PDP segue il cliente», e il BE legge lo stato (censimento in §33.6). **(b)** si tengono `ATT`/`DISP` memorizzati e si aggiunge un job giornaliero (sveglia e roster) che ricalcola i PDP i cui periodi cominciano o finiscono alla data operativa | Oggi un cliente con attivazione futura lascia il PDP `DISP` anche dal giorno dell'attivazione, e una chiusura con data futura lo lascia `ATT` dopo la chiusura, finché qualcuno non scrive un cliente su quel PDP. Con (a) la risposta è sempre quella del giorno chiesto; con (b) è giusta dal mattino dopo la corsa del job, e sbagliata nei giorni in cui la sveglia è spenta |
+| **D-T3-5** | `trgfn_clienti_guard_ruolo_cliente` (S34) | ✅ **Decisa da Tid il 2026-11-30: la proposta.** **Si ritira**: «il ruolo è CLIENTE» lo garantiscono la FK composta col BA, il guard del BA e il tipo bloccato (§33.2). Anche il ruolo di un altro soggetto, che il trigger lascia passare, lo ferma la FK | Un INSERT diretto con un ruolo di fornitore: oggi `E_SOGGETTI_RUOLI`, dopo la FK (`23503`, `E_DATABASE` al client). Le strade dell'app (`fn_crea_cliente`, che prende il ruolo dal BA) non lo producono. Se Tid vuole il codice parlante anche lì, il trigger resta e si dice perché nel COMMENT |
+| **D-T3-6** | `fn_update_cliente` (S17, S34) | ✅ **Decisa da Tid il 2026-11-30: la proposta.** Chi cambia per primo, dopo il censimento del BE. Il delta che non è un oggetto: `E_SCRIPT_CHIAMATA_NON_VALIDA`, come `fn_crea_cliente`; la chiave estranea: `script.fn_guard_campi_ammessi`, `E_CAMPO_NON_AMMESSO`; `categoria_aggiornata` vera solo se la categoria cambia (`IS DISTINCT FROM`) | **Chi cambia per primo**: il BE dice quali chiavi manda oggi (§33.6). Se ne manda di estranee, il DB le rifiuterebbe: va prima il BE, oppure il DB (sviluppo, rotture BE ammesse) col BE nello stesso giro |
+| **D-T3-7** | `PARALLEL SAFE` su una funzione che chiama `fn_log_and_raise_error` (S34) | ✅ **Decisa da Tid il 2026-11-30: (a), tutte e sei.** **(a)** Le sei del catalogo in questo giro: `anagrafiche.fn_get_evento_stato_corrente_cliente`, `script.fn_search_stradario_generale`, `script.fn_search_stradario`, `script.fn_codice_dominio`, `script.fn_get_entita_ruolo_detail`, `script.fn_check_indirizzo_duplicato`. **(b)** La sola di `anagrafiche`, le cinque di `script` nel registro dei residui. La marcatura giusta (`RESTRICTED` o `UNSAFE`) si fissa nel giro, leggendo come scrive `fn_log_error_only` | Un rifiuto dentro un piano parallelo: oggi il log dell'errore fallisce nel worker invece di partire; dopo la funzione non entra nel piano parallelo |
+| **D-T3-8** | In quali stati nasce un cliente (S34) | ✅ **Decisa da Tid il 2026-11-30: la proposta.** Tutti, con le loro date (è anche l'import di un rapporto già in corso), **tranne gli annullati** (`codice` `AN`: `AN` e `AG`): un cliente che nasce annullato non ha date, non occupa niente e prende per sempre l'unico posto del suo BA (`uq_clienti_billing_account`). Rifiuto con un codice nuovo | Oggi `fn_crea_cliente` con `stato_cliente_id` di `AN` crea il cliente; dopo, il codice nuovo |
+| **D-T3-9** | La data di chiusura del cliente (S1, S34) | ❌ **Proposta respinta da Tid il 2026-11-30, e corretto il significato.** **La data di chiusura è inclusiva**: il cliente è attivo fino alle 23:59 di quel giorno. Chiusura uguale all'attivazione = un giorno di fornitura, e resta ammessa (`>=` invariato). In una sequenza di clienti sullo stesso PDP l'attivazione del successivo è **sempre successiva** alla chiusura del precedente. **Storia verificata il 2026-11-30:** il corpo di `trgfn_clienti_set_periodo` calcola `[attivazione, chiusura)` almeno dal 2026-08-09 (20260808-09) e il 2026-10-14 (20261014-16) l'ha solo ripulito; C-8 riallinea le definizioni di «attivo» **sul periodo**, non sceglie l'estremo. I COMMENT di `data_chiusura` («inclusiva») e `periodo` («`data_chiusura+1`») e `fn_subentro_cliente` («attivazione − 1») dicevano già il modello: **sbagliato è il corpo**. **Si fa:** `periodo = [data_attivazione, data_chiusura]` (estremo incluso; `daterange(..., '[]')`, che Postgres normalizza a `[a, c+1)`); l'esclusione `ex_clienti_no_overlap_stesso_pdp` rende automatica la regola «il successivo parte dopo»: lo stesso giorno su due clienti è sovrapposizione. Il periodo dei clienti già chiusi si ricalcola nello stesso changeSet | Oggi un cliente chiuso il 31 non copre il 31, il PDP risulta libero quel giorno, e col subentro («− 1») resta un giorno senza cliente (S1). Dopo: il 31 è del cedente, il subentrante parte l'1, nessun buco e nessuna sovrapposizione. Il chiuso il giorno dell'attivazione copre quel giorno. Lettori del DB: tutti passano dal `periodo` (`fn_clienti_stessa_chiave`, `fn_check_pdp_occupato`, l'esclusione), nessuno confronta `data_chiusura` a mano. Fatto datato (dbdev, 2026-11-30): nessuna coppia sullo stesso PDP con attivazione = chiusura del precedente, che il ricalcolo farebbe sovrapporre. Il BE: censimento in §33.6 |
+| **D-T3-10** | Le utility nelle viste di dettaglio delle istanze (S16) | ✅ **Decisa da Tid il 2026-11-30: la proposta.** Il contratto delle viste cambia dopo il censimento del BE. In `vw_istanze_dati_precontrattuali_dettaglio`, `utility_*` diventa la utility **della riga**, e quella del PDP passa a `pdp_utility_*`; in `vw_istanze_utilities_dettaglio` `utility_*` diventa `pdp_utility_*` (l'istanza non ha una utility sua) | Cambia il contratto di due viste: prima il censimento dei lettori del BE (§33.6) |
+| **D-T3-11** | Il blocco dei dati precontrattuali (S36) | ✅ **Decisa da Tid il 2026-11-30: (a).** **(a)** Si estende all'offerta, come la regola unica della scheda di fornitura (D-5-bis, 2026-10-12); il rifiuto della DELETE con un codice suo e `campo`; la porta di manutenzione dal BB, come il lock. **(b)** Si ritira: offerta e contratto hanno la loro copia, e l'anagrafica resta viva. È la revoca della scelta del 2026-01-21 | Oggi una riga nominata da un'offerta si modifica, e una nominata da un contratto no; dopo (a), nessuna delle due. La DELETE la ferma già la FK `RESTRICT` di tutte e due |
+
+I pgTAP mancanti del tema (§12.3) entrano nel giro: `trgfn_clienti_set_periodo`, `fn_check_pdp_occupato`, e il passaggio
+a `ATT` di `trgfn_clienti_sync_stato_pdp`. Ogni segnalazione entra con un caso costruito che la vede rossa (§17).
+
+### 33.5 Il giro, se le proposte passano
+
+Si scrive il piano a spunta dopo le decisioni. A grandi linee: un pgTAP rosso per D-T3-2 … -4, -6, -8, -9 (cedente e subentrante sullo stesso PDP, il giorno di mezzo), -11; i
+changeSet in `20_code/anagrafiche` (lock del PDP e ritiro del guard; stato alla nascita; ritiro del trigger del ruolo;
+`fn_update_cliente`; date del cliente; dati precontrattuali; le due viste; `vw_pdp`), in `00_schema` (via
+`pdp.cliente_id`), il CSV di `config.stati_pdp` (via `ATT` e `DISP`, D-T3-4) e quelli dei codici nuovi; il periodo
+inclusivo e il ricalcolo dei chiusi (D-T3-9); i COMMENT di `pdp` (M1 è già giusto); le pagine `manual/` e le tre guide di §33.3. Il numero dei
+changeSet si prende con `scripts/prossimo_changeset.py` al via.
+
+### 33.6 La richiesta al team BE/FE (da aprire con le decisioni, prima del giro)
+
+1. **`fn_update_cliente`** (D-T3-6): quali chiavi manda oggi il BE in `p_cliente_fields`, e da dove (whitelist del service,
+   payload intero del drawer). Censisci i chiamanti che contano su «una chiave estranea si ignora».
+2. **Le due viste di dettaglio delle istanze** (D-T3-10): censisci i lettori di `utility_id`, `utility_codice`,
+   `utility_descrizione`, `utility_codice_interno` di `vw_istanze_utilities_dettaglio` e
+   `vw_istanze_dati_precontrattuali_dettaglio`, e se ciascuno vuole la utility del PDP o quella della riga.
+3. **I codici che cambiano**: il cambio del codice PDP risponde `E_CODICE_NON_MODIFICABILE` (D-T3-2); i codici nuovi
+   di D-T3-8, -11 e D-T3-3-bis (cliente su un PDP `DTEC`/`DISM`).
+4. **La data di chiusura inclusiva** (D-T3-9): censisci chi confronta `data_chiusura` a mano invece di leggere
+   `periodo` (filtri «attivo», liste, il subentro e la disdetta del BE), e con quale operatore.
+5. **Lo stato del PDP** (D-T3-4): censisci chi legge o filtra `ATT`/`DISP` (`stato_pdp_id`, `codice_interno`): passa
+   alla funzione di lettura sul periodo.
+6. **`pdp.cliente_id` e `vw_pdp`** (D-T3-1): R-BE1 e R-BE2 dicono che nessuno li legge (2026-11-22). Conferma sul codice
+   di oggi.
+
+#### 33.6.1 Esito del censimento (letto dalla sessione DB su `backend/` e `frontend/src`, 2026-11-30, su richiesta di Tid)
+
+Solo lettura del codice di oggi (`d3649ed7d`); nessun file BE/FE toccato.
+
+| # | Esito | Chi cambia per primo |
+| --- | --- | --- |
+| 1 | Il BE manda a `fn_update_cliente` **solo** le cinque chiavi di `CLIENTE_UPDATE_ALLOWED` (`clienti_repository.py:73`), identiche alla whitelist della funzione, e dal 2026-09-26 rifiuta già le altre (`RuntimeError`, 400 dal service). Nessun chiamante conta su «la chiave estranea si ignora» | **Il DB**, senza attese. ⚠️ Le due whitelist restano due sedi dello stesso elenco (il commento del repository lo dice): dopo D-T3-6 il DB rifiuta con `E_CAMPO_NON_AMMESSO`, e la copia BE serve solo al 400 anticipato. Richiesta al BE, non bloccante: decidere se tenerla |
+| 2 | Le due viste di dettaglio delle istanze **non hanno lettori** BE/FE (l'unica menzione è un commento di `pagamenti_repository.py:672`, che spiega perché non la usa) | **Il DB**: il rinomino non rompe nessuno |
+| 3 | Nessun ramo BE/FE sui codici che cambiano (`E_COLONNA_NON_MODIFICABILE` del PDP, `E_SOGGETTI_RUOLI`); le occorrenze sono nei fallback e nelle policy generate | **Il DB**; poi il BE rigenera `error_policies_generated.py` e i fallback per i codici nuovi (D-T3-3-bis, -8, -11) |
+| 4 | Nessun confronto a mano su `data_chiusura`: il BE la mostra (`clienti_repository.py:274, 334`), il FE la formatta (`ClientiSearchTable.vue`, `ClienteDrawer.vue`); `PraticheRepository.ha_ba_attivo` legge `periodo @> fn_data_operativa()` (`pratiche_repository.py:1611`), quindi segue il giro da solo | **Il DB** |
+| 5 | Nessun lettore di `stato_pdp_id`, `config.stati_pdp`, `ATT`/`DISP`/`DTEC`/`DISM`. Del PDP il BE legge solo il codice `p.pdp` (`billing_account_repository.py`, `istanze_utility_repository.py`, `pagamenti_repository.py`) | **Il DB** |
+| 6 | Nessun lettore di `pdp.cliente_id` né di `vw_pdp` (conferma di R-BE1/R-BE2 sul codice di oggi) | **Il DB** |
+
+### 33.7 Il giro: piano a spunta (scritto il 2026-11-30; via di Tid lo stesso giorno; giro scritto, §33.8)
+
+✅ **D-T3-4-bis decisa da Tid il 2026-11-30: (a), stato neutro `ESE`; via al giro lo stesso giorno.** Con `ATT` e `DISP` fuori dagli stati, i 68 PDP di dbdev (67 `DISP`, 1 `ATT`:
+fatto datato) e ogni PDP nuovo non hanno uno stato tecnico, e `stato_pdp_id` è `NOT NULL`. **(a) proposta:** uno stato
+neutro, `ESE` «in esercizio», che `trgfn_pdp_set_default_stato` dà alla nascita (il BB c'è già) e da cui i processi
+portano a `DTEC`/`DISM`; i filtri restano «stato = X». **(b)** `stato_pdp_id` diventa nullable e NULL vuol dire «nessuno
+stato tecnico»: un NULL con un significato, e il default trigger si ritira.
+
+* [x] **0. Prima di scrivere**: `scripts/prossimo_changeset.py` (rilanciato prima di ogni file); `scripts/guide_coinvolte.py`
+  sui file del giro prima del commit.
+* [x] **1. pgTAP rossi** (ognuno vede il difetto prima della correzione, §17), con `scripts/prova_changeset.py --pgtap`:
+  * [x] D-T3-2: l'UPDATE di `pdp.utility_id` passa
+  * [x] D-T3-3-bis: un cliente e un'istanza nascono su un PDP `DISM` e su uno `DTEC`
+  * [x] D-T3-4: la funzione di lettura risponde «occupato» il giorno dell'attivazione futura, senza scritture
+  * [x] D-T3-6: `fn_update_cliente` con una chiave estranea e con un delta che non è un oggetto
+  * [x] D-T3-8: `fn_crea_cliente` in stato `AN`
+  * [x] D-T3-9: cedente e subentrante sullo stesso PDP, il giorno di mezzo coperto e nessuna sovrapposizione; chiusura
+    = attivazione copre un giorno
+  * [x] D-T3-11: l'UPDATE di una riga precontrattuale nominata da un'offerta passa
+  * [x] da §12.3, fatti: `set_periodo` (il periodo), la funzione di lettura del PDP
+  * [ ] da §12.3, **non fatti in questo giro**: il lock del cliente; `fn_guard_campi_ammessi`
+    su `fn_crea_cliente`
+* [x] **2. Il legame PDP-cliente** (D-T3-1, D-T3-4): funzione di lettura `anagrafiche` «il cliente del PDP in quel giorno»
+  sul `periodo`, che assorbe `fn_check_pdp_occupato`; ritiro di `trgfn_clienti_sync_stato_pdp` e del suo trigger; via
+  `vw_pdp`; via `pdp.cliente_id` e `fk_pdp_clienti` (`00_schema`, con la colonna dell'ombra `storico.pdp`)
+* [x] **3. Gli stati del PDP** (D-T3-4, -4-bis): CSV di `config.stati_pdp` (via `ATT`/`DISP`, bonifica dei PDP che li
+  portano e riancoraggio); `trgfn_pdp_set_default_stato` secondo D-T3-4-bis; contesto di `E_CODICE` corretto
+* [x] **4. Il PDP immutabile** (D-T3-2): `trg_pdp_a10_lock_columns_upd` su `pdp`, `indirizzo_dettaglio_id`, `utility_id`;
+  ritiro di `trgfn_pdp_a10_guard` e del suo trigger
+* [x] **5. PDP tecnico** (D-T3-3-bis): guard su `clienti` (nascita, cambio di `pdp_id`, passaggio ad `AT`) e su
+  `istanze_utilities` (nascita, cambio di `pdp_id`); codice nuovo in `config.messaggi_errore`
+* [x] **6. Il cliente**: ritiro di `trgfn_clienti_guard_ruolo_cliente` (D-T3-5); `fn_update_cliente` (D-T3-6); nascita non
+  annullata in `fn_crea_cliente`, codice nuovo (D-T3-8)
+* [x] **7. Il periodo inclusivo** (D-T3-9): `trgfn_clienti_set_periodo` con `'[]'`; ricalcolo del periodo dei clienti
+  chiusi nello stesso changeSet (sull'id, rete dell'esclusione)
+* [x] **8. `PARALLEL`** (D-T3-7): le sei funzioni, marcatura fissata leggendo `fn_log_error_only`
+* [x] **9. Precontrattuali** (D-T3-10, -11): le due viste con `pdp_utility_*`; il blocco esteso all'offerta, la DELETE
+  col suo codice e `campo`, la porta di manutenzione
+* [x] **10. Documentazione** (2026-11-30; doc auto-generata rigenerata da Tid il 2026-12-01): COMMENT di `pdp`, `stati_pdp`, `clienti.periodo` (M1 è giusto: verifica); pagine `manual/`;
+  guide: [generazione-cliente](../../guide/generazione-cliente.md) (righe 130, 262, 419, 466-467, 515-521),
+  [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) (righe 21, 225, 388); doc
+  auto-generata rigenerata
+* [ ] **11. Verifica**: `/verifica-db` in una sessione nuova; i pgTAP li lancia Tid
+* [ ] **12. Al BE** (dopo l'apply): rigenerare policy e fallback dei codici nuovi; la whitelist doppia di `fn_update_cliente`
+  (§33.6.1, riga 1), non bloccante
+
+### 33.8 Il giro scritto (2026-11-30, sessione DB; applicato da Tid, pgTAP verdi, 2026-12-01)
+
+**ChangeSet**, nell'ordine in cui girano da zero (§11.14):
+
+| Fase | ChangeSet | Che cosa |
+| --- | --- | --- |
+| `00_schema` | `20261129-16-alter-pdp-drop-cliente-id` | via `vw_pdp`, `fk_pdp_clienti`, `pdp.cliente_id` (D-T3-1) |
+| `20_code` | `20261129-17-pdp-occupazione-letta-dal-periodo` | nasce `fn_cliente_del_pdp`; via `trgfn_clienti_sync_stato_pdp`; il PDP nasce `ESE`; COMMENT di `pdp` (D-T3-1, -4, -4-bis) |
+| `20_code` | `20261129-18-drop-trgfn-pdp-a10-guard` | via il guard scritto a mano (D-T3-2) |
+| `20_code` | `20261129-19-create-guard-pdp-in-servizio` | `fn_guard_pdp_in_servizio` e i due trigger z20 su clienti e istanze (D-T3-3-bis) |
+| `20_code` | `20261129-23-update-trgfn-clienti-set-periodo-chiusura-inclusiva` | periodo `[attivazione, chiusura]` e ricalcolo dei chiusi coi trigger sospesi (D-T3-9) |
+| `20_code` | `20261129-24-update-guard-clienti-nascita-e-ruolo` | `E_CLIENTE_NASCE_ANNULLATO`; via il trigger del ruolo (D-T3-8, -5) |
+| `20_code` | `20261129-25-update-fn-update-cliente-campi-ammessi` | `fn_guard_campi_ammessi`, categoria aggiornata solo se cambia (D-T3-6) |
+| `20_code` | `20261129-26-recreate-viste-istanze-utility-del-pdp` | `pdp_utility_*` nelle due viste (D-T3-10) |
+| `20_code` | `20261129-27-update-blocco-dati-precontrattuali-nominati` | il blocco anche sull'offerta, lettura DEFINER, due codici, porta (D-T3-11) |
+| `20_code` | `20261129-28-alter-funzioni-che-sollevano-parallel-unsafe` | sei funzioni `PARALLEL UNSAFE` (D-T3-7) |
+| `20_code` | `20261129-29-update-blocco-dati-precontrattuali-porta-solo-update` | la porta solo sull'UPDATE (§33.9, 2026-12-01) |
+| `80_data` | `20261129-20-mirror-config-stati-pdp` | il catalogo degli stati diventa seed CSV, con `ESE` |
+| `80_data` | `20261129-21-delete-stati-pdp-occupazione` | i PDP `ATT`/`DISP` passano a `ESE`, le due righe cadono |
+| `90_end` | `20261129-22-provision-lock-pdp-punto` | il runner monta il lucchetto del PDP su codice, civico, utility |
+
+CSV: `config/stati_pdp.csv` (riscritto: era un'istantanea senza caricatore), `dbops/automation_lock_columns.csv` (+2),
+`config/codici_errore.csv` e `config/messaggi_errore.csv` (+5 codici: `E_PDP_PUNTO_IMMUTABILE`, `E_PDP_FUORI_SERVIZIO`,
+`E_CLIENTE_NASCE_ANNULLATO`, `E_DATI_PRECONTRATTUALI_NOMINATI`, `E_DATI_PRECONTRATTUALI_NOMINATI_DELETE`; id 1576-1580).
+
+**pgTAP nuovi**: `anagrafiche/test-pdp-in-servizio-e-occupazione-v1` (16), `anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1`
+(12), `anagrafiche/test-dati-precontrattuali-nominati-v1` (9), `script/test-parallel-safe-non-solleva-v1` (1, presidio:
+conta i cattivi). **Adeguati**: `test-create-pdp`, `test-trgfn-pdp-a10-guard`, `rls/test-rls-clienti` (4),
+`script/test-fn-disdetta-cliente` (T01, T09, T10), `test-cliente-manuale-chiave-unica-v1` (7, 14: il caso 7 nasce `PR` e
+si annulla dal grafo; il 14 chiude ieri), `test-istanza-cliente-chain` (il cliente annullato nasce `PR`),
+`test-fn-update-cliente-v1` (+3).
+
+**La prova** (`scripts/prova_changeset.py`, scratch `zeroerp_ruoli`, mirror simulati da YAML nello scratchpad, 2026-11-30):
+l'estratto gira per intero; i quattro pgTAP nuovi sono rossi senza il giro e verdi con; regressione su 22 pgTAP che
+scrivono clienti, PDP o stati e sui 17 presidi trasversali (commenti al presente, riferimenti morti, `SECURITY DEFINER`
+e `search_path`, catalogo dei messaggi, motivi nominati, bersagli, storico, stati-check, viste `security_invoker`…):
+tutti verdi. Tre rossi preesistenti, identici prima e dopo: `magazzino/test-blocco-manuale-e-porta-lotto3-v1`,
+`magazzino/test-movimenti-attesi-forma-v1`, `vendite/test-esecutivi-ba-coppia-v1` (uno ciascuno, non toccati dal giro).
+Attributi delle funzioni ricreate (§13.7): tutti di default prima e dopo.
+
+**Dove il giro si scosta dalla decisione, e perché** (da guardare):
+
+* **D-T3-1, la funzione che «assorbe» `fn_check_pdp_occupato`**: restano due funzioni, perché rispondono con due perimetri.
+  «Occupato» è globale (`SECURITY DEFINER`: il PDP è fisico, e il cliente di un'altra azienda lo occupa); «quale cliente»
+  risponde sotto la RLS di chi chiede (`fn_cliente_del_pdp`, `SECURITY INVOKER`). Il predicato in comune è una riga.
+* **D-T3-2, il codice di civico e utility**: `E_PDP_PUNTO_IMMUTABILE`, nuovo, invece del generico
+  `E_COLONNA_NON_MODIFICABILE`: la colonna d'identità porta un codice col suo rimedio («se ne crea uno nuovo»), come
+  `E_CLIENTE_FORNITURA_IMMUTABILE` (linee-guida-trigger).
+* **D-T3-3-bis, chi nasce chiuso**: un cliente che nasce chiuso o annullato su un PDP fuori servizio passa (l'import di un
+  rapporto passato); il guard parla sulla nascita in uno stato che occupa, sul cambio di PDP e su «verso `AT`» da uno
+  stato diverso da `AT` e `RS`.
+* **D-T3-5, l'effetto**: non è la FK a rispondere. Senza il trigger del ruolo, il ruolo lo copia dal BA
+  `script.fn_cliente_dal_billing_account`, come la utility: un ruolo mancante lo scrive la copia, un ruolo diverso
+  risponde `E_DOC_CLIENTE_DIVERSO_DA_BA` col campo (pgTAP 11-12). Meglio di quanto scritto in §33.4.
+* **D-T3-7, l'etichetta**: `UNSAFE`, non `RESTRICTED`: il log scrive su `dbops.error_log` via dblink, e chi lo chiama non è
+  più sicuro di lui. Il prezzo: le due ricerche dello stradario non prendono più un piano parallelo.
+* **D-T3-11, l'UPDATE a valori uguali**: passa (prima ogni UPDATE si fermava); il campo del contesto è la prima colonna che
+  cambia davvero. La lettura dei documenti è `SECURITY DEFINER`: il blocco di prima la faceva sotto la RLS di chi scrive.
+
+**Residui nuovi** (nel registro del §32 quando il giro si chiude):
+
+* `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità resta fuori da D-T3-7;
+* da §12.3 restano senza pgTAP il lock del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente`;
+* ~~il blocco dei dati precontrattuali provato solo con l'offerta~~ **chiuso il 2026-12-01** (§33.9);
+* `DTEC` e `DISM` non li scrive oggi nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di
+  D-T3-3-bis presidia uno stato che si scrive a mano, finché lo sviluppo utility non porta i processi della rete;
+* `script.fn_subentro_cliente`, `fn_disdetta_cliente`: corretti dal periodo, non toccati; il resto di S1 è di
+  [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6.
+
+**Per Tid, all'apply** (1-3 fatti il 2026-12-01: migrate, pgTAP verdi, baseline allineata, doc auto-generata rigenerata):
+
+1. migrate (il lucchetto del PDP lo monta `90_end/20261129-22`: niente `db-ci-apply` per questo);
+2. i pgTAP nuovi e adeguati sopra, poi la baseline;
+3. la doc auto-generata si rigenera dopo l'apply: le pagine `funzioni/` e `views/` di `trgfn_clienti_guard_ruolo_cliente`,
+   `trgfn_clienti_sync_stato_pdp`, `trgfn_pdp_a10_guard`, `vw_pdp` includono pagine `manual/` che il giro ha cancellato,
+   e `index.ci.md` le elenca ancora;
+4. `/verifica-db` in una sessione nuova.
+
+**Al team BE/FE** (dopo l'apply, non bloccante): rigenerare policy e fallback dei cinque codici nuovi; decidere se tenere la
+copia BE della whitelist di `fn_update_cliente` (§33.6.1, riga 1).
+
+### 33.9 Il blocco dei dati precontrattuali: i casi senza pgTAP e la porta sulla DELETE (2026-12-01)
+
+Tid ha applicato il giro e lanciato i pgTAP (verdi), poi ha dato il via ai tre casi rimasti del §33.8 e a togliere la
+porta dalla DELETE («togliela come consigliato», 2026-12-01).
+
+* [x] **ChangeSet** `20_code/anagrafiche/20261129-29-update-blocco-dati-precontrattuali-porta-solo-update` (2026-12-01): la
+  porta `zeroerp.allow_dati_precontrattuali_override` vale solo per l'UPDATE. Sulla DELETE prometteva un'apertura che la
+  FK `RESTRICT` del documento negava, e lasciava nel diario un passaggio mai avvenuto. Ora la DELETE di una riga nominata
+  risponde sempre `E_DATI_PRECONTRATTUALI_NOMINATI_DELETE`. Il -27 è applicato e non si tocca.
+* [x] **Il contratto** (2026-12-01): `vendite/test-contratti-utilities-snapshot`, che ha già il contratto nato dalla madre,
+  asserisce il messaggio di `E_DATI_PRECONTRATTUALI_NOMINATI` al posto del solo `P0001`, più `CONTRATTO` dalla funzione e la
+  DELETE con `E_DATI_PRECONTRATTUALI_NOMINATI_DELETE` (plan 12 → 14).
+* [x] **Il documento di un'altra azienda** (2026-12-01): con dati coerenti il caso non si costruisce. Documento, riga e BA
+  stanno sulla stessa coppia (istanza, utility), quindi nello stesso emittente, e un operatore che vede la riga vede anche il
+  documento; chi non vede il documento non vede nemmeno la riga, e la sua scrittura tocca zero righe. Il `SECURITY DEFINER`
+  resta una difesa (linee-guida-trigger), e si presidia la forma: `test-dati-precontrattuali-nominati-v1` caso 10
+  (`prosecdef` e `search_path` della funzione).
+* [x] **La porta** (2026-12-01): `test-dati-precontrattuali-nominati-v1` casi 11-13 (plan 9 → 13). L'esito atteso lo
+  chiede a `dbops.fn_sessione_del_migratore`: dal runner owner l'UPDATE passa e lascia la riga nel diario, dall'app si
+  ferma e non la lascia; la DELETE si ferma sempre.
+* [x] **Prova** (`prova_changeset.py`, scratch, 2026-12-01): `test-dati-precontrattuali-nominati-v1` senza il -29 12 ok e 1
+  not ok (il 13: la FK, `fk_offerte_utilities_istanza_dati_precontrattuali`), con il -29 13 ok;
+  `test-contratti-utilities-snapshot` 14 ok prima e dopo (il ramo del contratto c'era già, mancava l'asserzione). Cancelli
+  statici del changeSet e dei due pgTAP verdi.
+* [x] **Tid** (2026-12-01): migrate del -29, i due pgTAP verdi, doc auto-generata rigenerata.
