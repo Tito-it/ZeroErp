@@ -40,6 +40,7 @@ from apps.pagamenti.api.views import (
     ApiSistemazioneDetail,
     ApiSistemazioni,
 )
+from apps.pagamenti.api.views_psp import ApiPspDetail, ApiPspExport, ApiPspList
 
 urlpatterns = [
     # --- Distinte contabili ---
@@ -167,6 +168,10 @@ urlpatterns = [
         ApiEnteIncassoDetail.as_view(),
         name="pagamenti-ente-incasso-detail",
     ),
+    # --- I PSP: i prestatori dei canali d'incasso (T13, D-T13-2) ---
+    path("psp/", ApiPspList.as_view(), name="pagamenti-psp-list"),
+    path("psp/export/", ApiPspExport.as_view(), name="pagamenti-psp-export"),
+    path("psp/<int:specializzazione_id>/", ApiPspDetail.as_view(), name="pagamenti-psp-detail"),
     # --- Le sistemazioni: l'elenco presenta, la persona decide, i due verbi
     #     fanno diventare la decisione un fatto (o la scartano) ---
     path("eccedenze/", ApiEccedenze.as_view(), name="pagamenti-eccedenze"),

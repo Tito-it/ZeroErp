@@ -1,25 +1,26 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
 > **Vedi anche** — schemi DB:
 >
 > * `storico.<nome_tabella>` — una tabella di storico per ogni tabella operativa storicizzata
-> * [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza) — il registro delle tabelle con storicizzazione permanente
+> * [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza) — il registro delle tabelle storicizzate, con la loro classe
 > * [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy) — la mappa da cui si ricava l'emittente di una versione
 > * [dbops.vw_storico_scope_da_dichiarare](/dbzero/dbops/views/vw_storico_scope_da_dichiarare) — il debito della mappa: deve restare vuota
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
-> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico BEFORE UPDATE/DELETE
+> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico AFTER UPDATE/DELETE
+> * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che il database riscrive a ogni salvataggio, fuori dal confronto
+> * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
 > * [script.fn_get_record_id_as_of](/dbzero/script/funzioni/fn_get_record_id_as_of) — l'ID del record storico a una data
 > * [dbops.fn_ensure_storico_table](/dbzero/dbops/funzioni/fn_ensure_storico_table) — il provisioning idempotente di una tabella
 > * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) / [dbops.fn_storico_backfill_scope](/dbzero/dbops/funzioni/fn_storico_backfill_scope) — arma lo scope e converte il pregresso
 > * [dbops.fn_run_automations_storico](/dbzero/dbops/funzioni/fn_run_automations_storico) / [dbops.fn_run_automations_storico_provision](/dbzero/dbops/funzioni/fn_run_automations_storico_provision) — creazione dei trigger e delle tabelle
-> * [maintenance.proc_sync_storico_set_storicizza](/dbzero/maintenance/funzioni/proc_sync_storico_set_storicizza) / [maintenance.fn_apply_storicizza_defaults](/dbzero/maintenance/funzioni/fn_apply_storicizza_defaults) — sincronizzazione del catalogo e applicazione dei default
 >
 > **Vedi anche** — guide correlate:
 >
@@ -41,18 +42,17 @@ come funziona il provisioning automatico delle tabelle e dei trigger nello schem
 
 In un ERP che gestisce anagrafiche, contratti, fatture e documenti fiscali, poter ricostruire lo stato di un record a una data specifica e un requisito fondamentale. La storicizzazione in Zero ERP risponde a questa esigenza con un modello unificato basato su snapshot JSONB.
 
-Ogni volta che un record viene modificato o cancellato, il trigger di storico cattura l'intero stato del record come oggetto JSONB e lo inserisce nella tabella corrispondente nello schema `storico`. Il risultato e una catena di snapshot con intervalli di validita (`valid_from` / `valid_to`) che permette di navigare la storia completa di qualsiasi entita.
+Ogni volta che un record di una tabella storicizzata cambia o viene cancellato, il trigger di storico cattura l'intero stato del record come oggetto JSONB e lo inserisce nella tabella corrispondente nello schema `storico`. Un salvataggio che riscrive il record identico non lascia versioni: una versione dice che qualcosa è cambiato. Il risultato e una catena di snapshot con intervalli di validita (`valid_from` / `valid_to`) che permette di navigare la storia completa di qualsiasi entita.
 
 Il modello e completamente automatizzato: il framework di automazione DB crea sia le tabelle di storico sia i trigger necessari, senza intervento manuale.
 
 **Cosa troverai in questa guida:**
 
 * La struttura standard delle tabelle di storico
-* La colonna `storicizza` e il suo ciclo di vita
+* Il registro: quali tabelle si storicizzano, e come
 * Il trigger generico `trgfn_storico_generic` e il suo flusso dettagliato
 * Le funzioni di consultazione snapshot
-* Il provisioning automatico e le procedure di manutenzione
-* La tabella di configurazione `storico_set_storicizza`
+* Il provisioning automatico
 
 ---
 
@@ -60,10 +60,9 @@ Il modello e completamente automatizzato: il framework di automazione DB crea si
 
 ```text
 Schema operativo (es. anagrafiche)
-└── soggetti                        -- tabella operativa
-    ├── colonna storicizza BOOLEAN  -- flag per-record (default true se configurato)
+└── soggetti                        -- tabella operativa, registrata
     └── trigger trg_soggetti_z90_storico_upd_dlt
-        └── BEFORE UPDATE OR DELETE → script.trgfn_storico_generic('soggetto_id')
+        └── AFTER UPDATE OR DELETE → script.trgfn_storico_generic('soggetto_id')
 
 Schema storico
 └── soggetti                        -- tabella di storico (stesso nome, schema diverso)
@@ -76,7 +75,7 @@ Schema storico
     └── tx_id UUID                  -- correlazione transazionale
 
 config
-└── storico_set_storicizza          -- registro tabelle con storicizza permanente
+└── storico_set_storicizza          -- il registro: le tabelle storicizzate e la classe
 
 dbops
 ├── automation_rules_tbl            -- regole STORICO e STORICO_PROVISION
@@ -102,7 +101,8 @@ Da un punto di vista tecnico:
 | `snapshot`        | JSONB                          |    si    | —              | Stato completo del record al momento dell'evento              |
 | `tipo_operazione` | SMALLINT                       |    si    | —              | 1=snapshot iniziale, 2=UPDATE, 3=DELETE                       |
 | `change_type`     | CHAR(1)                        |    si    | `'A'`          | Classificazione rapida: A (add), U (update), D (delete)       |
-| `user_insert`     | TEXT                           |    no    | `CURRENT_USER` | Utente che ha generato lo snapshot                            |
+| `user_insert`     | TEXT                           |    no    | `script.fn_nome_utente_di_sessione()` | L'operatore che ha prodotto la versione, come `user_update` della madre |
+| `ruolo_sessione`  | TEXT                           |    si    | `session_user` | La porta del database: l'utente di connessione della sessione  |
 | `data_insert`     | TIMESTAMPTZ                    |    no    | `now()`        | Timestamp di creazione dello snapshot                         |
 | `tx_id`           | UUID                           |    si    | —              | Transaction ID (gestito da `trgfn_tx_id_managed`)             |
 
@@ -146,7 +146,40 @@ Le tabelle nuove nascono **già armate** dal generatore: lo scope si dichiara ne
 ([dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope)) e il
 provisioning fa il resto. Il pregresso si converte con il backfill
 ([dbops.fn_storico_backfill_scope](/dbzero/dbops/funzioni/fn_storico_backfill_scope)), e
-l'applicazione non cancella mai una versione: è un privilegio, non una convenzione.
+lo storico l'applicazione lo **legge e non lo scrive** (sezione qui sotto).
+
+### Chi scrive lo storico
+
+> ⭐ **Un archivio che chi lo produce può riscrivere non prova niente.** Le versioni
+> le scrive soltanto il trigger dello storico, e il trigger gira come il
+> **proprietario** del database. L'applicazione legge le tabelle di storico e non ha
+> nessun privilegio di scrittura: non può aggiungere una versione che non c'è stata,
+> cambiarne una vera o cancellarla. È un privilegio, non una convenzione.
+
+* Il trigger è `SECURITY DEFINER` del proprietario. Per questo all'applicazione
+  basta poter modificare la tabella madre: la versione la scrive il trigger per lei.
+* Il trigger risponde solo per una madre del proprietario, e l'applicazione non lo
+  può montare su una tabella sua (l'esecuzione della funzione le è negata): un
+  trigger che scrive come proprietario non si presta a chi non lo è.
+* Le tabelle di storico non hanno policy di scrittura e non hanno `FORCE ROW LEVEL
+  SECURITY`: il proprietario non passa dalla RLS. La RLS che c'è è quella di
+  **lettura**, sull'emittente congelato.
+* **Chi ha prodotto la versione** lo dicono due colonne. `user_insert` è
+  l'**operatore**, con la stessa regola della madre
+  ([script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione)):
+  il nome che il backend dichiara a ogni richiesta, altrimenti l'utente di
+  connessione. `ruolo_sessione` è la **porta del database** da cui è passata la
+  scrittura: l'applicazione, il migratore, un utente PostgreSQL. Nelle versioni
+  scritte prima che la colonna esistesse è vuota, e non si ricostruisce.
+* ⚠️ **Il limite, come nel resto del modello.** Lo storico si protegge da un backend
+  che **sbaglia** (un ORM che scrive nello storico, un `UPDATE` su una versione
+  vecchia), non da uno **manomesso**: il nome dell'operatore lo dichiara il backend,
+  e il database lo registra senza poterlo provare.
+* La conservazione è del proprietario: una versione non si cancella dall'applicazione.
+
+Dove è scritta la regola dei privilegi, e perché in tre posti, è in
+[Linee guida SQL §11.8](/linee-guida-sql); il controllo è
+`db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`.
 
 **Le tabelle di storico sono del proprietario.** I lavori notturni girano come il
 proprietario del database, quindi le tabelle di storico che creano nascono sue, come
@@ -176,7 +209,7 @@ operatore, privilegi, proprietario delle shadow).
   madre, non hanno il trigger e non entrano nella mappa. Una shadow orfana — una
   tabella di storico la cui madre non esiste più — non è ammessa: va cancellata, e
   con lei i suoi resti (trigger rimasti sul nome vecchio, righe di mappa,
-  `audit_sources`, `storico_set_storicizza`). Una `storicizza = true` dimenticata su
+  `audit_sources`, `storico_set_storicizza`). Una riga di registro dimenticata su
   una tabella dismessa la farebbe ri-armare a ogni `ci_apply`.
 * ⚠️ **L'ordine delle migrazioni non è un dettaglio.** Il `DROP` di una tabella legacy
   sta in `90_end`, non in `00_schema`: un changeSet di `90_end` può pretendere che
@@ -202,48 +235,90 @@ La scelta di usare JSONB per memorizzare lo stato del record, invece di replicar
 
 ---
 
-## La colonna `storicizza`
+## Il registro: quali tabelle si storicizzano
 
-Ogni tabella operativa che partecipa alla storicizzazione ha una colonna `storicizza` di tipo `BOOLEAN`. Questa colonna controlla se il singolo record deve essere storicizzato al prossimo UPDATE o DELETE.
+Una tabella si storicizza **se e solo se è nel registro**
+[config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza). Il
+registro è l'unico segno: lo legge il generatore che crea la tabella di storico, lo
+legge l'automazione che monta il trigger, e lo legge il trigger stesso. Nessuna
+colonna della riga lo cambia, e nessuna scrittura dell'applicazione lo spegne.
 
-Il comportamento dipende dalla registrazione della tabella in `config.storico_set_storicizza`:
+### La classe la decide il significato del dato
 
-### Tabelle registrate (storicizzazione permanente)
+Lo storico risponde a una domanda: *com'era prima che qualcuno lo cambiasse?* Serve
+solo dove la versione precedente non si ricostruisce da un'altra parte. Per questo la
+classe di una tabella si sceglie da **che cosa è il dato**, non da quante righe ha:
 
-Se la tabella e presente in `storico_set_storicizza`, il flag `storicizza` non viene resettato dopo l'UPDATE. Il record continua a essere storicizzato a ogni modifica successiva. Questo e il comportamento standard per le tabelle anagrafiche e di configurazione.
+| Classe | Che dato è | Esempi | Nel registro |
+| --- | --- | --- | --- |
+| **C — continuo** | un dato **deciso** da qualcuno | anagrafiche, parametri, permessi, prezzi, causali, pratiche | sì, classe `C` |
+| **E — dall'emissione** | un **documento**: la bozza è lavoro, il documento emesso è un fatto | fatture, ordini, DDT, resi, inventari, versioni di template | sì, classe `E` |
+| **nessuno** | un dato **calcolato** o **di lavoro**, un registro già append-only, un catalogo che cambia solo con una migrazione | righe e riepiloghi IVA di fattura, lavoro dei lotti, movimenti di magazzino, comuni | no |
 
-### Tabelle non registrate (storicizzazione one-shot)
+* Un dato calcolato ha già la sua storia nel processo che lo calcola (il lotto, il suo
+  stato, il `tx_id`, il giornale della pipeline): una versione a ogni ricalcolo sarebbe
+  rumore.
+* Un registro append-only (i movimenti di magazzino, gli eventi dei seriali, i
+  movimenti del titolo IVA) non cambia le sue righe: si corregge aggiungendone una.
+* Un catalogo che cambia solo con una migrazione ha la storia nel repository: il suo
+  CSV e i suoi commit.
+* Un catalogo che l'utente modifica dal **pannello di configurazione**
+  ([config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili), `pannello = true`) è
+  invece un dato deciso, anche se nasce da un seed: è nel registro, classe `C`. Una tabella
+  che entra nel pannello entra anche nel registro e nella mappa dello scope, e prende le
+  colonne di audit se non le ha. Lo presidia il pgTAP `storico/test-storico-tabelle-del-pannello-v1`.
 
-Se la tabella non e presente in `storico_set_storicizza`, dopo ogni UPDATE il trigger resetta `storicizza = FALSE`. Il record viene storicizzato una sola volta, poi richiede un'impostazione esplicita per essere storicizzato di nuovo. Utile per tabelle ad alto volume dove si vuole storicizzare solo su richiesta.
+⚠️ Finché il trigger non legge la classe, le tabelle `E` si storicizzano come le `C`,
+bozza compresa.
 
-### Controllo per-record
+### Come entra e come esce una tabella
 
-Se `storicizza = FALSE` al momento dell'UPDATE o DELETE, il trigger non genera alcuno snapshot e restituisce il record senza modifiche. Questo permette di escludere singoli record dalla storicizzazione.
+* Il registro è un **seed dichiarato**: il CSV
+  `80_data/sql/config/storico_set_storicizza.csv`, una riga per tabella con la sua
+  classe. Una tabella è storicizzata perché qualcuno l'ha scritto lì.
+* L'applicazione il registro lo **legge soltanto**: togliendo una riga spegnerebbe lo
+  storico di una tabella.
+* **Entrare**: la riga nel CSV, e la riga dello scope in
+  [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy). Al giro
+  delle automazioni nascono la tabella di storico e il trigger.
+* **Uscire**: la riga si toglie dal CSV e dal registro (un `DELETE` in avanti), e
+  così la riga dello scope. Il trigger tace da subito; al giro delle automazioni
+  viene smontato. La tabella di storico **resta**, con le versioni già scritte: lo
+  storico sopravvive alla fonte.
 
----
+### Nessuna eccezione per riga o per scrittura
 
-## Tabella di configurazione: `storico_set_storicizza`
+Un'operazione che deve riscrivere dati senza lasciare versioni (una migrazione, un
+import, una normalizzazione di massa) la fa il **proprietario**, con il trigger
+sospeso sulla tabella. L'applicazione non ha un modo di dirlo: né l'interfaccia né i
+processi del backend, che per il database sono lo stesso ruolo.
 
-Questa tabella nello schema `config` registra le tabelle operative che devono mantenere il flag `storicizza` sempre attivo (non resettato dal trigger).
+⚠️ Sospendere un trigger è DDL: tiene un lucchetto esclusivo sulla tabella per tutta
+la transazione. Va bene in una migrazione; su una tabella in uso blocca
+l'applicazione.
+
+Le madri non hanno una colonna che accenda o spenga lo storico: la classe la dice
+solo il registro.
 
 Da un punto di vista tecnico:
 
-| Colonna          | Tipo        | Nullable | Default        | Descrizione                                                       |
-| ---------------- | ----------- | :------: | -------------- | ----------------------------------------------------------------- |
-| `table_name`     | TEXT, PK    |    no    | —              | Nome della tabella operativa, qualificato con lo schema           |
-| `insert_manuale` | BOOLEAN     |    no    | true           | `true` = inserita manualmente, `false` = rilevata automaticamente |
-| `data_insert`    | TIMESTAMPTZ |    no    | `now()`        | Timestamp inserimento                                             |
-| `user_insert`    | TEXT        |    no    | `CURRENT_USER` | Utente inserimento                                                |
-
-La procedura `proc_sync_storico_set_storicizza` popola automaticamente questa tabella rilevando dal catalogo PostgreSQL tutte le tabelle con colonna `storicizza` che hanno DEFAULT `true`. I record inseriti automaticamente hanno `insert_manuale = false`.
+| Colonna       | Tipo        | Nullable | Default        | Descrizione                                             |
+| ------------- | ----------- | :------: | -------------- | ------------------------------------------------------- |
+| `table_name`  | TEXT, PK    |    no    | —              | Nome della tabella operativa, qualificato con lo schema |
+| `classe`      | TEXT        |    no    | —              | `C` continuo, `E` dall'emissione                        |
+| `data_insert` | TIMESTAMPTZ |    no    | `now()`        | Timestamp inserimento                                   |
+| `user_insert` | TEXT        |    no    | `CURRENT_USER` | Utente inserimento                                      |
 
 > Documentazione dettagliata: [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza)
+> · controllo: `db/pgtap/storico/test-storico-dal-registro-v1.sql`
 
 ---
 
 ## Trigger function: `trgfn_storico_generic`
 
-Questa e la trigger function centrale del sistema di storicizzazione. Viene eseguita `BEFORE UPDATE OR DELETE` su ogni tabella storicizzata. Gestisce la chiusura degli snapshot precedenti, la creazione di nuovi snapshot e il reset opzionale del flag `storicizza`.
+Questa e la trigger function centrale del sistema di storicizzazione. Viene eseguita `AFTER UPDATE OR DELETE`, per riga, su ogni tabella storicizzata: dopo che la riga è scritta. Gestisce la chiusura degli snapshot precedenti e la creazione di quelli nuovi.
+
+Gira `SECURITY DEFINER` del proprietario, con `search_path` fissato: è lei, e non chi modifica la madre, a scrivere la tabella di storico (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)). In testa controlla che la madre sia del proprietario, altrimenti solleva `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 
 Da un punto di vista tecnico:
 
@@ -255,15 +330,42 @@ Da un punto di vista tecnico:
 
 **Flusso di esecuzione completo:**
 
-### Fase 0 — Configurazione e controllo flag
+### Fase 0 — La tabella è nel registro?
 
-1. Verifica se la tabella e registrata in `config.storico_set_storicizza`
-    * Se presente: `v_should_reset = FALSE` (non resettare il flag)
-    * Se assente: `v_should_reset = TRUE` (resettare dopo l'UPDATE)
-2. Rileva il tipo della colonna PK nella tabella operativa (introspezione catalogo)
-3. Controlla il valore di `storicizza`:
-    * UPDATE con `NEW.storicizza = FALSE` → restituisce `NEW` senza storicizzare
-    * DELETE con `OLD.storicizza = FALSE` → restituisce `OLD` senza storicizzare
+1. Verifica che la tabella sia registrata in `config.storico_set_storicizza`. Se non
+   c'è, restituisce la riga senza scrivere niente: è il caso di una tabella appena
+   uscita dal registro, che ha ancora il trigger finché il giro delle automazioni non
+   lo smonta.
+2. **Si scrive una versione?** È l'unico punto in cui il trigger decide, coi suoi motivi
+   in fila (vedi [Niente versione se la riga non cambia](#niente-versione-se-la-riga-non-cambia)).
+   Un `UPDATE` che non cambia la riga esce qui, senza scrivere. La `DELETE` scrive sempre.
+3. Rileva il tipo della colonna PK nella tabella operativa (introspezione catalogo)
+
+### Niente versione se la riga non cambia
+
+Un `UPDATE` lascia una versione solo se la riga è cambiata. Il trigger confronta la riga
+prima (`OLD`) e dopo (`NEW`) senza le **colonne tecniche**, che il database riscrive a ogni
+salvataggio anche quando l'applicazione salva la riga identica: `data_update`,
+`user_update`, `tx_id`. L'elenco ha una sede sola,
+[`script.fn_colonne_tecniche`](/dbzero/script/funzioni/fn_colonne_tecniche). `data_insert` e
+`user_insert` non ci sono: nessun trigger le riscrive, e un loro cambio è un cambio vero. Le
+colonne generate sono nel confronto, come le altre.
+
+Se il resto è uguale, la versione aperta resta quella del cambio precedente, col suo
+`valid_from`: lo storico resta continuo. Da qui una conseguenza da sapere: `data_update` e
+`user_update` della tabella operativa dicono l'**ultimo salvataggio**, la versione aperta
+dello storico l'**ultimo cambio**. Chi chiede «chi ha modificato questa riga per ultimo?»
+sceglie quale delle due domande sta facendo.
+
+Il confronto vale perché il trigger dello storico è `AFTER` (vedi la regola 4 più sotto): la
+riga che confronta, e che fotografa, è quella salvata, finita da tutti i `BEFORE` e con le
+colonne generate calcolate.
+
+⚠️ Montato `BEFORE`, cioè nella finestra fra un migrate che porta la funzione e il giro delle
+automazioni che rimonta il trigger, o in un montaggio a mano, la funzione si comporta come
+prima: le colonne generate restano fuori dal confronto e sono vuote nella versione. Il giro
+delle automazioni chiude la finestra, e il pgTAP `storico/test-storico-dopo-la-scrittura-v1`
+segnala ogni trigger dello storico che non è `AFTER`.
 
 ### Fase 1 — Recupero ID record
 
@@ -290,9 +392,7 @@ Se nessuno snapshot era aperto (prima storicizzazione del record), inserisce un 
 
 Inserisce il nuovo stato con `valid_from = CURRENT_TIMESTAMP` e `valid_to = NULL`. Per UPDATE contiene `to_jsonb(NEW)`, per DELETE contiene `to_jsonb(OLD)`.
 
-### Fase 5 — Reset flag storicizza
-
-Se `v_should_reset = TRUE` e l'operazione e UPDATE: imposta `NEW.storicizza = FALSE`.
+Tutte e due le versioni portano `user_insert` (l'operatore) e `ruolo_sessione` (l'utente di connessione).
 
 ### Gestione errori
 
@@ -365,7 +465,7 @@ Il sistema di storicizzazione si integra con il framework di automazione DB tram
 
 ### Provisioning tabelle: `fn_run_automations_storico_provision`
 
-Questa funzione scorre tutte le tabelle nell'ambito che hanno una colonna `storicizza` e crea automaticamente la corrispondente tabella nello schema `storico`.
+Questa funzione scorre le tabelle nell'ambito registrate in `config.storico_set_storicizza` e crea la corrispondente tabella nello schema `storico`, se manca. Una tabella fuori dal registro non la riceve; una tabella di storico che esiste già resta anche quando la madre esce dal registro.
 
 Da un punto di vista tecnico:
 
@@ -378,7 +478,7 @@ Da un punto di vista tecnico:
 **Flusso:**
 
 1. Risolve l'ambito (esclude lo schema `storico`)
-2. Filtra tabelle con colonna `storicizza` (nome configurabile via override `STORICIZZA_COL`)
+2. Tiene le tabelle registrate in `config.storico_set_storicizza`
 3. Applica regole `STORICO_PROVISION` da `automation_rules_tbl`
 4. Per ogni tabella idonea: chiama `fn_ensure_storico_table`
 
@@ -401,14 +501,17 @@ Funzione idempotente che crea la tabella di storico con la struttura standard se
 * Crea indice su FK e opzionalmente indice GIN su snapshot
 * Se la tabella esiste gia: return immediato (idempotente)
 * Non crea FOREIGN KEY (scelta deliberata)
-* **Arma lo scope** (`origine_schema`, `scope_emittente_fiscale_id`, RLS se la mappa
-  dice che la madre è protetta) chiamando `fn_storico_arma_scope`
+* **Dà alla shadow la sua forma** chiamando `fn_storico_arma_scope`: lo scope
+  (`origine_schema`, `scope_emittente_fiscale_id`, RLS di lettura se la mappa dice
+  che la madre è protetta), il default di `user_insert`, la colonna `ruolo_sessione`
+  e la sola lettura per l'applicazione. È anche la convergenza delle shadow che
+  esistono già, a ogni migrazione
 * **Cede la shadow al proprietario della madre**, se chi la crea può farlo;
   altrimenti `WARN` nell'audit e nessun errore
 
 ### Provisioning trigger: `fn_run_automations_storico`
 
-Crea il trigger `BEFORE UPDATE OR DELETE` su tutte le tabelle operative che hanno una corrispondente tabella in `storico`.
+Converge nei due sensi: monta il trigger `AFTER UPDATE OR DELETE`, per riga, sulle tabelle registrate che hanno la tabella di storico, e lo **smonta** da quelle fuori dal registro. Un montaggio in un'altra forma lo rimonta.
 
 | Parametro     | Tipo    | Descrizione |
 | ------------- | ------- | ----------- |
@@ -419,22 +522,22 @@ Crea il trigger `BEFORE UPDATE OR DELETE` su tutte le tabelle operative che hann
 **Flusso:**
 
 1. Risolve l'ambito (esclude `storico`)
-2. Per ogni tabella: verifica che `storico.<tabella>` esista
-3. Risolve la colonna FK (default `<tabella>_id`, override via `STORICO_FK`)
-4. Genera il nome trigger dal template della regola, obbligatorio (nel seed: `trg_{table}_z90_storico_upd_dlt`)
-5. Verifica se sulla tabella c'è già un trigger su `script.trgfn_storico_generic`, con qualunque nome: il trigger si riconosce dalla funzione
-6. Se non esiste: crea il trigger col nome del passo 4
-⛔ **Il motore non rimuove i trigger legacy.** Quel ramo esisteva e non ha mai
-funzionato: puntava a `trg_{table}_upd_storico` / `trg_{table}_dlt_storico`, mentre i
-trigger legacy davvero creati si chiamavano `trg_<tab>_upd_dlt_storico_<tab>` (e quelli
-di oggi `trg_<tab>_z90_storico_upd_dlt`): tre forme diverse, e un
-`DROP TRIGGER IF EXISTS` non poteva agganciare le altre due. È stato rimosso — se un
-giorno serve togliere un trigger legacy, si fa a mano.
+2. Per ogni tabella fuori dal registro: toglie ogni trigger su `script.trgfn_storico_generic`, con qualunque nome, e lo scrive nell'audit (`DROP_TRIGGER_UD`; in dry run `DRYRUN_DROP_TRIGGER_UD`). La tabella di storico resta
+3. Per ogni tabella registrata: verifica che `storico.<tabella>` esista
+4. Risolve la colonna FK (default `<tabella>_id`, override via `STORICO_FK`)
+5. Genera il nome trigger dal template della regola, obbligatorio (nel seed: `trg_{table}_z90_storico_upd_dlt`)
+6. Legge i trigger della tabella su `script.trgfn_storico_generic`, con qualunque nome (il trigger si riconosce dalla funzione), e la loro forma
+7. Se nessuno è `AFTER UPDATE OR DELETE` per riga: smonta quelli in un'altra forma e crea il trigger col nome del passo 5, nello stesso blocco. Se il nome è preso da un trigger di un'altra funzione il blocco si annulla e la tabella tiene il montaggio che aveva (`WARN`, `SKIP_EXISTS`). Il trigger nuovo prende lo stato di accensione di quello che sostituisce: uno sospeso resta sospeso. Nell'audit: `REMOUNT_TRIGGER_UD`
+8. Se uno è giusto e accanto ce ne sono altri: smonta gli altri (`DROP_TRIGGER_UD`), perché due trigger dello storico scriverebbero due versioni
 
-**Naming convention del trigger:** la forma è `trg_<tabella>_z90_storico_upd_dlt`,
-e l'infisso `_z90_` garantisce che il trigger di storico venga eseguito per
-ultimo nell'ordine alfabetico PostgreSQL, dopo tutti i trigger di guard e
-validazione.
+⭐ **Il trigger si riconosce dalla funzione, mai dal nome**, sia per montarlo sia per
+smontarlo: nella storia del progetto lo stesso trigger ha avuto tre forme di nome, e un
+`DROP TRIGGER IF EXISTS` su un nome non aggancia le altre due.
+
+**Naming convention del trigger:** la forma è `trg_<tabella>_z90_storico_upd_dlt`.
+L'infisso `_z90_` dice la zona degli effetti finali. Non è il nome a far scattare lo
+storico dopo guard e derivazioni: è `AFTER`, e scatta dopo ogni `BEFORE` qualunque nome
+abbia.
 
 > ⚠️ **Non esiste nessun trigger che cominci per `trgx_`**: i trigger di
 > storicizzazione usano tutti la forma qui sopra. Chi li cercasse per quel prefisso
@@ -442,56 +545,21 @@ validazione.
 
 ---
 
-## Procedure di manutenzione
-
-### Sincronizzazione catalogo: `proc_sync_storico_set_storicizza`
-
-Scansiona il catalogo PostgreSQL per rilevare automaticamente tutte le tabelle con colonna `storicizza` il cui DEFAULT e `true`, e le registra in `config.storico_set_storicizza` con `insert_manuale = false`.
-
-> ⭐ **La sincronizzazione fa anche il contrario: POTA.** Aggiungere non basta:
-> quando una tabella viene ritirata, la sua riga resterebbe lì a puntare a niente,
-> per sempre, finché qualcuno non la nota — e una riga che punta a una tabella
-> inesistente fa fallire il lavoro notturno che la consuma.
->
-> ⚠️ Si pota **solo** ciò che la scansione ha smesso di produrre. Le righe inserite
-> a mano (`insert_manuale = true`) non si toccano: quelle non sono un risultato della
-> derivazione, sono una decisione di qualcuno.
-
-**Job wrapper:** `proc_sync_storico_set_storicizza_job` — esecuzione schedulata con advisory lock e logging via `fn_run_and_log`.
-
-### Applicazione default: `fn_apply_storicizza_defaults`
-
-Itera tutte le tabelle registrate in `config.storico_set_storicizza`, rimette il default `true` sulla colonna `storicizza` di ciascuna e restituisce il riepilogo del giro: quante applicate, saltate, fallite. Dal job, una tabella fallita rende la corsa rossa nel giornale delle esecuzioni, senza annullare le tabelle applicate.
-
-> ⭐ **Una riga guasta non ferma le altre.** Una sola riga che punta a una tabella
-> inesistente non deve interrompere il giro per tutte le altre.
->
-> ⚠️ E non è una conseguenza della potatura qui sopra: chi produce l'elenco e chi lo
-> consuma sono **due lavori distinti**. Se la sincronizzazione fallisce o è spenta, o una
-> tabella viene ritirata fra le due corse, la riga vecchia c'è ancora. Chi consuma un
-> elenco costruito da altri non può morire perché una riga non è ancora stata ripulita.
-
-**Scheduling:** ogni sabato alle 07:05 (ora del server del database) tramite pgAgent job `apply_storicizza_weekly`, cinque minuti dopo la sincronizzazione (`sync_storico_set_storicizza`, alle 07:00): lo stesso ordine della convergenza in CI.
-
-**Job wrapper:** `proc_apply_storicizza_defaults_job` — esecuzione schedulata con advisory lock e logging.
-
----
-
 ## Flusso operativo completo
 
 ```mermaid
 flowchart TD
-    A[Tabella operativa con colonna storicizza] --> B{Regola STORICO_PROVISION?}
+    A[Tabella operativa nel registro] --> B{Regola STORICO_PROVISION?}
     B -->|Si| C[fn_ensure_storico_table<br/>crea storico.tabella]
     B -->|No| D[Creazione manuale DDL]
     C --> E{Regola STORICO?}
     D --> E
-    E -->|Si| F[fn_run_automations_storico<br/>crea trigger BEFORE UPDATE/DELETE]
+    E -->|Si| F[fn_run_automations_storico<br/>crea trigger AFTER UPDATE/DELETE]
     E -->|No| G[Creazione manuale trigger]
     F --> H[Trigger attivo]
     G --> H
     H --> I[UPDATE o DELETE su record]
-    I --> J{storicizza = TRUE?}
+    I --> J{Tabella nel registro?}
     J -->|No| K[Skip - nessuno snapshot]
     J -->|Si| L[trgfn_storico_generic]
     L --> M[Chiude snapshot aperti<br/>valid_to = CURRENT_TIMESTAMP]
@@ -500,9 +568,6 @@ flowchart TD
     N -->|No| P[Continua]
     O --> P
     P --> Q[INSERT snapshot finale<br/>now a NULL]
-    Q --> R{Tabella in storico_set_storicizza?}
-    R -->|Si| S[Mantieni storicizza = TRUE]
-    R -->|No| T[Reset storicizza = FALSE]
 ```
 
 ---
@@ -513,15 +578,17 @@ flowchart TD
 
 2. **Nessuna FK esplicita**: la colonna `<entita>_id` nello storico non ha vincolo FOREIGN KEY verso la tabella operativa. Questo evita blocchi su DELETE e CASCADE indesiderati.
 
-3. **Snapshot immutabili**: i record nello storico non vengono mai aggiornati nel contenuto. L'unica modifica e la chiusura dell'intervallo di validita (`valid_to`).
+3. **Snapshot immutabili**: i record nello storico non vengono mai aggiornati nel contenuto. L'unica modifica e la chiusura dell'intervallo di validita (`valid_to`), che fa il trigger.
 
-4. **Trigger BEFORE, non AFTER**: il trigger deve essere `BEFORE UPDATE OR DELETE` perche modifica `NEW.storicizza`. L'uso di AFTER impedirebbe il reset del flag.
+3-bis. **Lo storico lo scrive solo il trigger**, come proprietario: l'applicazione lo legge e basta (vedi [Chi scrive lo storico](#chi-scrive-lo-storico)).
 
-5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): garantisce l'esecuzione per ultima nell'ordine alfabetico, dopo tutti i trigger di guard e validazione.
+4. **Trigger AFTER, non BEFORE**: il trigger è `AFTER UPDATE OR DELETE`, per riga. Una versione è la riga com'è salvata: finita da tutti i `BEFORE`, in qualunque ordine si chiamino, e con le colonne generate calcolate. Una cancellazione regge come prima, anche a cascata: le azioni delle FK accodano i trigger `AFTER` della figlia dopo quello del padre, che ha già scritto la sua versione quando la figlia ne risolve lo scope. La garanzia che ne discende: ⛔ **un trigger `AFTER` di una tabella storicizzata non riscrive la propria tabella** (la regola e il perché in [Linee guida Trigger](/linee-guida-trigger#before-e-after-che-cosa-vede-il-trigger)). Il pgTAP `storico/test-storico-dopo-la-scrittura-v1` presidia la forma del montaggio e questa regola.
 
-6. **Colonna `storicizza` obbligatoria**: la tabella operativa deve avere la colonna `storicizza BOOLEAN` per poter usare il trigger generico. Se il flag e `FALSE`, il record non viene storicizzato.
+5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): la zona degli effetti finali. Sulle tabelle storicizzate il prefisso di schema non si usa nei nomi dei trigger, perché romperebbe l'ordine delle fasi fra i `BEFORE` della tabella ([Linee guida Trigger](/linee-guida-trigger)).
 
-7. **Comportamento reset dipende dalla configurazione**: tabelle registrate in `storico_set_storicizza` mantengono `storicizza = TRUE` dopo ogni UPDATE (storicizzazione permanente). Tabelle non registrate resettano a `FALSE` (one-shot).
+6. **Il registro decide, non una colonna**: una tabella è storicizzata se è in `config.storico_set_storicizza`, e allora lo è sempre: a ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro non lascia versioni.
+
+7. **La classe la dice il significato del dato**: continuo per un dato deciso, dall'emissione per un documento, nessuno storico per un dato calcolato, di lavoro, già registro o solo di seed (vedi [Il registro](#il-registro-quali-tabelle-si-storicizzano)).
 
 8. **Idempotenza del provisioning**: sia `fn_ensure_storico_table` sia `fn_run_automations_storico` sono idempotenti — sicure da rieseguire.
 
@@ -532,10 +599,9 @@ flowchart TD
 ## Best practice
 
 * **Usare il provisioning automatico** — non creare tabelle di storico e trigger manualmente. Le regole `STORICO_PROVISION` e `STORICO` in `automation_rules_tbl` garantiscono struttura e naming coerenti
-* **Registrare le tabelle anagrafiche** in `config.storico_set_storicizza` per garantire storicizzazione permanente (soggetti, indirizzi, contratti, ruoli)
+* **Una tabella nuova di dati decisi entra nel registro** dal suo CSV, con la classe, e con la riga dello scope in `dbops.storico_scope_policy`
 * **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive
 * **Valutare l'indice GIN** per tabelle con molti record storici e necessita di query su campi specifici dello snapshot (`snapshot->>'campo'`)
-* **Eseguire `proc_sync_storico_set_storicizza` dopo il deploy** per aggiornare il registro di configurazione
 * **Non creare FK tra storico e tabella operativa** — la scelta e deliberata e non deve essere aggirata
 * **Verificare con dry-run** prima di applicare il provisioning in produzione: `SELECT dbops.fn_run_automations_storico_provision('CI', NULL, true);`
 
@@ -549,7 +615,6 @@ flowchart TD
 erDiagram
     tabella_operativa {
         bigint id PK
-        boolean storicizza
         text campo_1
         text campo_N
     }
@@ -569,11 +634,11 @@ erDiagram
 
     storico_set_storicizza {
         text table_name PK
-        boolean insert_manuale
+        text classe
     }
 
     tabella_operativa ||--o{ storico_tabella : "storicizzato in"
-    storico_set_storicizza ||--|| tabella_operativa : "configurazione reset"
+    storico_set_storicizza ||--|| tabella_operativa : "la registra, con la classe"
 ```
 
 ### Framework di automazione

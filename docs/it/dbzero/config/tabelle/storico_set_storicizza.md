@@ -3,19 +3,20 @@
 
 > 📝 **Descrizione**
 >
-> Configurazione default di storicizzazione per tabella. Le tabelle inserite hanno il flag storicizza a TRUE, le righe vengono storicizzate per UPDATE/DELETE, ed il trigger non resetta il flag a FALSE.
+> Il registro delle madri storicizzate: una madre ha lo storico se e solo se ha una riga qui. È l'unico marcatore della classe: lo leggono il provisioning della shadow (dbops.fn_run_automations_storico_provision), il montaggio del trigger (dbops.fn_run_automations_storico, che smonta il trigger dalle madri fuori registro) e il trigger script.trgfn_storico_generic, che fuori registro non scrive. È un seed dichiarato, dal CSV di 80_data: una tabella è storicizzata perché qualcuno l'ha scritto, non per un default di colonna. L'applicazione la legge soltanto.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|
 | table_name | text | NO |  |
-| insert_manuale | boolean | NO | true |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
+| classe | text | NO |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
+| CHECK | chk_storico_set_storicizza_classe |  |
 | PRIMARY KEY | storico_set_storicizza_pkey | table_name |
 
 ## 📑 Indici

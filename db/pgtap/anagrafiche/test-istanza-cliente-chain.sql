@@ -32,7 +32,7 @@
 --
 -- Scopo:
 --  - Verificare la catena parent_istanza_id su anagrafiche.istanze_utilities
---    calcolata da anagrafiche.trgfn_clienti_set_parent_istanza()
+--    calcolata da anagrafiche.fn_ricalcola_catena_istanze_pdp (dai trigger AFTER di clienti)
 --  - Integrare la logica con billing_account:
 --      * Ogni cliente ha un billing_account collegato alla stessa istanza
 --      * clienti.utility_id viene sincronizzato da billing_account.utility_id
@@ -609,6 +609,10 @@ SELECT is(
         'Cliente precedente impostato a stato CH dopo subentro'
     );
 -- 3.3) Cliente 3 ANNULLATO (stato = AN) → deve essere escluso dalla catena
+-- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-8): un cliente
+--   non nasce piu' annullato (E_CLIENTE_NASCE_ANNULLATO). Nasce pre-contrattuale
+--   (PR, senza date) e si annulla dal grafo (PR -> AN): lo stato finale e'
+--   quello di prima, l'annullato senza date.
 -- ⚠️ rev 2026-08-29: via la CTE `iva`, la colonna `iva_id` e il join su di essa.
 --   anagrafiche.clienti.iva_id non esiste piu' (changeSet 20260829-22):
 --   l'aliquota la decide la merce, non il cliente.
@@ -624,9 +628,9 @@ WITH ins_cli3 AS (
         )
     SELECT sr.soggetto_ruolo_id,
         iu3.id,
-        sc_an.id,
-        DATE '2025-09-01',
-        DATE '2025-09-01',
+        (SELECT sc.id FROM config.stati_cliente sc WHERE sc.codice_interno = 'PR'),
+        NULL::date,
+        NULL::date,
         ba3.id,
         (
             SELECT cli_3_code
@@ -634,13 +638,16 @@ WITH ins_cli3 AS (
         )
     FROM tmp_sr_1 sr,
         tmp_iu_3 iu3,
-        tmp_stato_annullato sc_an,
         tmp_ba_3 ba3
     RETURNING id,
         istanza_utility_id
 )
 SELECT * INTO TEMP TABLE tmp_cli_3
 FROM ins_cli3;
+
+UPDATE anagrafiche.clienti
+   SET stato_cliente_id = (SELECT id FROM tmp_stato_annullato)
+ WHERE id = (SELECT id FROM tmp_cli_3);
 SELECT is(
         (
             SELECT count(*)::int

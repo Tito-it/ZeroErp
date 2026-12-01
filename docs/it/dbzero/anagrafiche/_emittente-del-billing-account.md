@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -104,7 +104,7 @@ passi sul cliente.
 | Movimento | Che cosa succede |
 | --- | --- |
 | nasce il billing account, e con lui il collegamento | l'azienda di nascita; si giudicano albero, istanza e chiave del cliente, non la storia: non ce n'è |
-| si **modifica** l'azienda sul collegamento | il billing account passa all'altra azienda, solo se non ha nessun documento |
+| si **modifica** l'azienda sul collegamento | il billing account passa all'altra azienda, solo se non ha nessun documento; i suoi clienti manuali cambiano chiave, e la catena delle loro istanze fittizie si ricalcola, nella chiave che lasciano e in quella in cui entrano (`anagrafiche.trgfn_efba_ricalcola_catena_istanze`) |
 | si cancella il collegamento | rifiutato (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`), anche la riga della predefinita |
 | il collegamento passa a un altro billing account, o diventa la riga predefinita, o smette di esserlo | rifiutato (`E_BA_COLLEGAMENTO_NON_SI_SPOSTA`) |
 | si cancella il billing account | rifiutato (`E_BA_NON_SI_CANCELLA`): il cliente si chiude annullandolo (`anagrafiche.clienti`, stato «AN annulla servizio») |

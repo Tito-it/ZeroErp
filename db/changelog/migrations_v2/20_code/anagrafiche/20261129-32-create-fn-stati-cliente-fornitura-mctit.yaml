@@ -1,0 +1,137 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI STATI IN CUI UN CLIENTE E' O E' STATO UNA FORNITURA, IN UN POSTO SOLO
+#   NASCE   anagrafiche.fn_stati_cliente_fornitura()
+#   UPDATE  anagrafiche.fn_clienti_stessa_chiave: legge l'elenco da li'
+#   Brief: brief-db-catena-istanze-pdp §6 D-9 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   L'elenco AT, RS, SF, SC, CH, CM, CW, CF («e' o e' stato una fornitura»:
+#   fuori AN, PR, AG) stava scritto dentro fn_clienti_stessa_chiave. Con D-9
+#   lo legge anche la catena delle istanze su un PDP (20261129-33): seconda
+#   occorrenza, si estrae (regola del 2). Due copie dell'elenco prima o poi
+#   direbbero due cose diverse su un pre-contrattuale.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · fn_clienti_stessa_chiave: corpo, firma, ancore e COMMENT dalla
+#     revisione 20261014-10 (la sola), con l'IN letterale sostituito da
+#     = ANY (fn_stati_cliente_fornitura()). Stessi risultati. Il COMMENT
+#     perde il nome del brief e le sigle (linee-guida-sql §5d) e nomina il
+#     lettore nuovo della catena;
+#   · fn_stati_cliente_fornitura e' IMMUTABLE e PARALLEL SAFE: non legge
+#     tabelle e non solleva. Un codice interno che cambia nel catalogo
+#     config.stati_cliente cambia anche qui, in un changeSet;
+#   · fn_check_pdp_occupato resta sul periodo: risponde a «chi occupa il
+#     PDP» (la misura di ex_clienti_no_overlap_stesso_pdp), non a «chi e'
+#     un anello della catena».
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-32-create-fn-stati-cliente-fornitura-mctit.yaml
+
+  - changeSet:
+      id: 20261129-32-create-fn-stati-cliente-fornitura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nasce anagrafiche.fn_stati_cliente_fornitura, l'elenco degli stati di fornitura;
+        fn_clienti_stessa_chiave lo legge. brief-db-catena-istanze-pdp D-9.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_stati_cliente_fornitura()
+              -- Un array di config.stati_cliente.codice_interno: %TYPE[] non e'
+              -- ammesso nel RETURNS, il tipo si scrive esplicito.
+              RETURNS varchar[]
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              AS $fn$
+                  SELECT ARRAY['AT', 'RS', 'SF', 'SC', 'CH', 'CM', 'CW', 'CF']::varchar[];
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_stati_cliente_fornitura() IS
+                'I codici interni (config.stati_cliente) degli stati in cui un cliente e'' o e'' stato
+              una fornitura: attivo, in richiesta di sospensione, sospeso, chiuso in ogni sua forma. Fuori
+              l''annullato (AN), che non e'' mai stato una fornitura, il pre-contrattuale (PR), che si sta
+              preparando, e l''aggregante (AG). Lo leggono la chiave del cliente manuale
+              (anagrafiche.fn_clienti_stessa_chiave) e la catena delle istanze
+              (anagrafiche.fn_ricalcola_catena_istanze_pdp, anagrafiche.fn_ricalcola_catena_istanze_chiave).';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_clienti_stessa_chiave(
+                  p_soggetto_ruolo_id           anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  p_utility_id                  anagrafiche.clienti.utility_id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS TABLE (
+                  cliente_id             anagrafiche.clienti.id%TYPE,
+                  billing_account_id     anagrafiche.clienti.billing_account_id%TYPE,
+                  billing_account_codice anagrafiche.billing_account.codice%TYPE,
+                  istanza_utility_id     anagrafiche.clienti.istanza_utility_id%TYPE,
+                  stato_codice_interno   config.stati_cliente.codice_interno%TYPE,
+                  data_attivazione       anagrafiche.clienti.data_attivazione%TYPE,
+                  data_chiusura          anagrafiche.clienti.data_chiusura%TYPE,
+                  periodo                anagrafiche.clienti.periodo%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  -- Scopo: chi occupa la chiave soggetto + utility + azienda
+                  --   fra le istanze fittizie (C-1). Lo leggono il guard del
+                  --   doppione, l'avviso del pre-contrattuale e la catena.
+                  -- ⚠️ SECURITY DEFINER: clienti e billing_account sono in
+                  --   RLS, e un cliente fuori perimetro sarebbe invisibile.
+                  SELECT c.id,
+                         c.billing_account_id,
+                         ba.codice,
+                         c.istanza_utility_id,
+                         sc.codice_interno,
+                         c.data_attivazione,
+                         c.data_chiusura,
+                         c.periodo
+                    FROM anagrafiche.clienti c
+                    JOIN anagrafiche.istanze_utilities iu
+                      ON iu.id = c.istanza_utility_id
+                    JOIN anagrafiche.billing_account ba
+                      ON ba.id = c.billing_account_id
+                    JOIN config.stati_cliente sc
+                      ON sc.id = c.stato_cliente_id
+                   WHERE c.soggetto_ruolo_id = p_soggetto_ruolo_id
+                     AND c.utility_id = p_utility_id
+                     AND iu.fittizia
+                     AND c.periodo IS NOT NULL
+                     -- Gli stati di fornitura, dall'elenco unico.
+                     AND sc.codice_interno = ANY (anagrafiche.fn_stati_cliente_fornitura())
+                     AND script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                         = p_emittente_soggetto_ruolo_id
+                   ORDER BY c.data_attivazione DESC, c.id DESC;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_clienti_stessa_chiave(
+                  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  anagrafiche.clienti.utility_id%TYPE,
+                  anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE) IS
+                'I clienti delle istanze fittizie che occupano la chiave soggetto (ruolo CL) + utility +
+              azienda emittente: con un periodo e in uno stato di fornitura (anagrafiche.fn_stati_cliente_fornitura:
+              fuori AN, PR, AG). L''azienda si legge per l''installazione
+              (script.fn_get_ba_emittente_sr_id_installazione), mai per chi agisce. Restituisce anche il
+              periodo: la sovrapposizione la decide chi legge. Predicato unico di tre lettori: il guard
+              anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE), l''avviso del
+              pre-contrattuale (BE) e la catena delle istanze fittizie
+              (anagrafiche.fn_ricalcola_catena_istanze_chiave). SECURITY DEFINER: clienti e billing_account
+              sono in RLS. Ordine: data_attivazione e id decrescenti.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Il corpo con l'elenco letterale si ripristina rieseguendo 20261014-10.
+              DROP FUNCTION IF EXISTS anagrafiche.fn_stati_cliente_fornitura();

@@ -66,6 +66,9 @@
 #   Censimento completo e criterio: `docs/it/linee-guida-sql.md` §11.7.
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - changeSet:
       id: 20260127-09-upsert-registri-fatturazione
@@ -111,7 +114,6 @@ databaseChangeLog:
                   type: JSON
                   defaultValue: "{}"
               - column: { name: tx_id, type: STRING }
-              - column: { name: storicizza, type: BOOLEAN }
               - column: { name: data_insert, type: STRING }
               - column: { name: user_insert, type: STRING }
               - column:

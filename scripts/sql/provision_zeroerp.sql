@@ -475,12 +475,21 @@ FROM (VALUES ('dbops.audit_log'), ('dbops.error_log')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
--- ⭐ E lo schema `storico` è SENZA DELETE (brief-db-rls-storico-scope-congelato
---   §4b.2, passo 7): le shadow le scrive il trigger — INSERT della versione,
---   UPDATE che chiude la precedente — e uno snapshot non si cancella mai; la
---   retention è del proprietario. Stessa regola di fn_grant_storico_shadows e
---   dello stesso elenco `v_schemi_senza_delete` nel loop 20260205-41.
-SELECT format('REVOKE DELETE ON ALL TABLES IN SCHEMA %I FROM %I', 'storico', :'app_role')
+-- ⭐ E lo schema `storico` è in SOLA LETTURA (dal 2026-11-29, brief
+--   brief-db-storico-scrivibile-dall-app, giro 1): le shadow le scrive solo il
+--   trigger `script.trgfn_storico_generic`, SECURITY DEFINER del proprietario, e
+--   uno snapshot non si cancella mai; la retention è del proprietario. Anche i
+--   privilegi di default dello schema: la shadow di domani nasce in sola
+--   lettura. Stesso elenco `v_schemi_sola_lettura_app` nel loop 20260205-41 e
+--   forward 90_end/20261128-51; `db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`
+--   lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I FROM %I', 'storico', :'app_role')
+WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storico')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE INSERT, UPDATE, DELETE ON TABLES FROM %I',
+    :'migrator_role', 'storico', :'app_role')
 WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storico')
 \gexec
 
@@ -689,6 +698,18 @@ FROM (VALUES ('config.user_override_aree'), ('config.user_override_azioni'),
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ IL REGISTRO DELLO STORICO (dal 2026-11-30): brief
+--   brief-db-storico-scrivibile-dall-app, giro 2 (R-1, D-S-4). È l'unico
+--   marcatore della classe di storicizzazione: una madre senza riga non lascia
+--   versioni, quindi l'app che toglie una riga spegnerebbe lo storico di una
+--   tabella. Lo scrive solo il seed. Stesso elenco di `v_tabelle_sola_lettura_app`
+--   nel loop 20260205-41 e del forward 90_end/20261128-72;
+--   `db/pgtap/storico/test-storico-dal-registro-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.storico_set_storicizza')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
 --   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
 --   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,
@@ -790,7 +811,11 @@ WHERE (n.nspname, p.proname) IN (
         -- ⭐ Dal 2026-11-27 la primitiva degli override di un utente: ci si arriva solo
         --   dai tre verbi DEFINER col guard del SUPER_ADMIN. Forward 90_end/20261126-63;
         --   presidio config/test-porta-override-permessi-v1.
-        ('config', 'fn_applica_imposta_override'))
+        ('config', 'fn_applica_imposta_override'),
+        -- ⭐ Dal 2026-11-29 il trigger dello storico: scrive le shadow come proprietario,
+        --   e senza EXECUTE nessun altro ruolo lo monta. Forward 90_end/20261128-51;
+        --   presidio storico/test-storico-scritto-dal-proprietario-v1.
+        ('script', 'trgfn_storico_generic'))
   AND p.prokind = 'f'
 \gexec
 

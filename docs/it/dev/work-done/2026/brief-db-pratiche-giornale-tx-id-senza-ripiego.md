@@ -4,7 +4,7 @@
 
 **Archiviato il 2026-11-29.** Nessuno riparte da qui: il debito che resta, il `tx_id` di una riga
 aggiornata (D-2 strada B), è in
-[brief-db-tx-id-segue-ultima-modifica](../../work-in-progress/brief-db-tx-id-segue-ultima-modifica.md).
+[brief-db-tx-id-segue-ultima-modifica](brief-db-tx-id-segue-ultima-modifica.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -265,7 +265,7 @@ Nessun lettore conta su «uguale al `tx_id` della riga sorgente». Nessuna ricad
 ### 7.6 D-2 — Il `tx_id` di una riga aggiornata
 
 > ✅ **Deciso da Tid il 2026-11-29: strada B.** Il lavoro è in
-> [brief-db-tx-id-segue-ultima-modifica](../../work-in-progress/brief-db-tx-id-segue-ultima-modifica.md).
+> [brief-db-tx-id-segue-ultima-modifica](brief-db-tx-id-segue-ultima-modifica.md).
 
 **Il fatto.** Su un `UPDATE` che non scrive `tx_id`, `NEW.tx_id` è il valore vecchio, e
 `dbops.trgfn_tx_id_managed` esce subito. La riga tiene la transazione in cui è **nata**. Provato sullo scratch
@@ -307,7 +307,7 @@ snapshot, quindi lì la transazione del cambio è giusta già oggi; il giornale,
 * Nessuna ricaduta BE/FE (§7.4).
 * Il debito che resta è D-2 strada B: un lavoro sul BB `dbops.trgfn_tx_id_managed` che vale per tutte le
   tabelle tracciate. Va nel brief nuovo
-  [brief-db-tx-id-segue-ultima-modifica](../../work-in-progress/brief-db-tx-id-segue-ultima-modifica.md),
+  [brief-db-tx-id-segue-ultima-modifica](brief-db-tx-id-segue-ultima-modifica.md),
   aperto, non iniziato, con le decisioni attese (D-3, D-4).
 * La suite pgTAP di chiusura la lancia Tid: questa sessione ha provato i nove file del perimetro con
   `scripts/prova_changeset.py` (§7.3).

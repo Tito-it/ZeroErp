@@ -1056,12 +1056,14 @@ class OfferteRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositoryM
     #        nuova rev.N+1.
     #
     #        Guard di stato (EMESSA obbligatorio) gia' applicato dalla fn DB
-    #        con codice `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`.
-    def crea_revisione(self, offerta_id: int, user: str | None = None) -> int:
+    #        con codice `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`. Chi crea la
+    #        revisione lo scrive il trigger di audit dall'operatore della
+    #        sessione: nessun utente da passare (D-S-15 a).
+    def crea_revisione(self, offerta_id: int) -> int:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT vendite.fn_crea_revisione_offerta(%s, %s)",
-                [offerta_id, user],
+                "SELECT vendite.fn_crea_revisione_offerta(%s)",
+                [offerta_id],
             )
             row = cursor.fetchone()
             assert row is not None and row[0] is not None

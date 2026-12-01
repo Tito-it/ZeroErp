@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_righe`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,7 +83,9 @@ Obiettivi principali:
   che sono la maggioranza. ⚠️ Il database garantisce che il blocco appartenga
   **alla stessa fattura**: una riga agganciata all'atto di un altro documento non
   darebbe nessun errore, farebbe solo sparire il CIG dalla fattura giusta.
-* **Governance**: `meta` (JSONB, NOT NULL), `storicizza`, `tx_id`, audit `data_*`/`user_*`.
+* **Governance**: `meta` (JSONB, NOT NULL), `tx_id`, audit `data_*`/`user_*`.
+* **Storico**: nessuno. La tabella non è nel registro `config.storico_set_storicizza`: è un dato
+  calcolato.
 * **Da dove viene una riga: dalla catena, non da una colonna sua.** La riga di fattura **non
   ha una provenienza propria**, e non ha le colonne `sorgente_*`: aggrega *n* attività
   fatturabili, ognuna con la sua origine, e una provenienza sola non esiste per costruzione.

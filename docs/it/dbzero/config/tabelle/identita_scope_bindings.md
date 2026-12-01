@@ -14,7 +14,6 @@
 | parametri | jsonb | NO | '{}'::jsonb |
 | attivo | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -44,10 +43,10 @@
 | trg_identita_scope_bindings_a10_scope_policy_require_att_bf4c7c | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'scope_policy', 'attivo', 'scope_policy_id', 'id')` |
 | trg_identita_scope_bindings_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_identita_scope_bindings_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_identita_scope_bindings_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
-| trg_identita_scope_bindings_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
+| trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_identita_scope_bindings_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
+| trg_identita_scope_bindings_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

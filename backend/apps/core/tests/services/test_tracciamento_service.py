@@ -17,7 +17,6 @@ Indice test eseguiti:
 8) TestListTaskImplementations.test_list_task_implementations_ok — impl con handler
 9) TestListJobRuns.test_list_job_runs_ok — esecuzioni job paginati
 10) TestListJobRuns.test_list_job_runs_empty — nessun risultato
-11) TestListJobSummary.test_list_job_summary_ok — riepilogo job
 """
 
 from unittest import TestCase
@@ -166,26 +165,3 @@ class TestListJobRuns(TestCase):
         mock_repo.list_job_runs.return_value = ([], 0)
         result = fn_list_job_runs(limit=50, offset=0)
         self.assertEqual(result["count"], 0)
-
-
-class TestListJobSummary(TestCase):
-
-    # Scopo: Verifica riepilogo job.
-    @patch("apps.core.services.tracciamento_service.MaintenanceRepository", autospec=True)
-    def test_list_job_summary_ok(self, MockRepo):
-        from apps.core.services.tracciamento_service import fn_list_job_summary
-
-        mock_repo = MockRepo.return_value
-        mock_repo.list_job_summary.return_value = (
-            [{"jobname": "apply_storicizza_weekly", "total_runs": 10,
-              "ok_count": 9, "fail_count": 1,
-              "last_run_at": "2026-03-01T10:00:00+00:00", "in_corso": False,
-              "ultima_conclusa": {
-                  "started_at": "2026-03-01T10:00:00+00:00",
-                  "ended_at": "2026-03-01T10:00:05+00:00", "ok": True,
-              }}],
-            1,
-        )
-        result = fn_list_job_summary(limit=50, offset=0)
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["results"][0]["total_runs"], 10)

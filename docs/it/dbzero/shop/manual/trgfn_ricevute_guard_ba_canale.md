@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Trigger Function `shop.trgfn_ricevute_guard_ba_canale()`
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > Tabelle correlate:
@@ -72,7 +74,7 @@ ha canale_origine `<canale>`, atteso SHOP."
 
 Trigger creato dalla migration `20260421-02-02`:
 
-* **`trg_shop_ricevute_a10_guard_ba_canale_ins_upd`** su `shop.ricevute`
+* **`trg_ricevute_a10_guard_ba_canale_ins_upd`** su `shop.ricevute`
 
 Specifiche:
 

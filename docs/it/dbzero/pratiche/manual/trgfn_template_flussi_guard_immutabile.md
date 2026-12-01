@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_template_flussi_guard_immutabile`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,8 +47,10 @@ ritirata. Le due verità stanno nei predicati: questo guard non ripete le regole
 * Scatta `BEFORE INSERT OR UPDATE OR DELETE`, riga per riga, su `pratiche.template_flussi`, nella fase
   dei guard, dopo il trigger che risolve l'edizione di default su un inserimento.
 * ⭐ **La modifica si confronta per esclusione.** Si confronta la riga intera meno `descrizione` e le
-  colonne tecniche di audit e transazione: una colonna strutturale aggiunta domani è congelata di
-  default, e una futura colonna display va esclusa esplicitamente.
+  colonne tecniche ([script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche):
+  `data_update`, `user_update`, `tx_id`): una colonna strutturale aggiunta domani è congelata di
+  default, e una futura colonna display va esclusa esplicitamente. `data_insert` e `user_insert`
+  restano nel confronto: riscrivere l'autore di un template emesso è un cambio, e si ferma.
 * **Spostare un template d'edizione** è bloccato se è emessa l'edizione di partenza o quella di arrivo:
   uno step non entra né esce da un'edizione emessa.
 * Per cambiare un fork emesso si crea una nuova versione in bozza, la si modifica e la si pubblica,

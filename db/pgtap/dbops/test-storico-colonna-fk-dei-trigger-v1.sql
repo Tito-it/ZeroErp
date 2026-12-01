@@ -33,7 +33,7 @@
 --    3-7 : has_column del nome dell'automazione (<tabella>_id)
 --    8-12: hasnt_column del nome al singolare (se restassero ENTRAMBE, il
 --          test 2 sarebbe verde e due colonne direbbero la stessa cosa)
---   COMPORTAMENTO — config.parameters, riga costruita con storicizza = true
+--   COMPORTAMENTO — config.parameters (nel registro dello storico), riga costruita
 --   13  : UPDATE della madre: vive (moriva con E_SNAPSHOT_CLOSE_ERROR)
 --   14  : lo snapshot e' nella gemella, legato per parameters_id
 --   15  : DELETE della madre: vive
@@ -110,12 +110,11 @@ SELECT hasnt_column('storico', 'catasto_unita_immobiliari', 'catasto_unita_immob
 -- ============================================================
 -- COMPORTAMENTO — config.parameters
 -- ============================================================
--- ⚠️ Le righe si COSTRUISCONO, con storicizza = true: pescare un parametro
---   esistente farebbe dipendere il test da quanti sono storicizzati oggi (su
---   dbdev 20, sullo scratch 45 il 2026-09-25 — e nessuno dei due numeri conta).
--- ⚠️ Due righe e non una: dopo il primo UPDATE il trigger puo' riportare
---   storicizza a false (reset, se la tabella non e' in config.storico_set_storicizza),
---   e il DELETE della stessa riga non passerebbe piu' dal ramo che si prova.
+-- ⚠️ Le righe si COSTRUISCONO: pescare un parametro esistente farebbe dipendere
+--   il test dai dati della macchina. Lo storico lo decide il registro
+--   (config.parameters e' classe C), non una colonna della riga: dal 2026-11-30
+--   la colonna storicizza non c'e' piu' e il trigger non fa reset.
+-- ⚠️ Due righe e non una: l'UPDATE e il DELETE si provano su righe distinte.
 -- ⚠️ config.parameters.id non ha default: la chiave si genera larga, lontana
 --   da quelle a catalogo.
 CREATE TEMP TABLE tmp_par ON COMMIT DROP AS
@@ -124,11 +123,11 @@ SELECT (SELECT COALESCE(max(id), 0) FROM config.parameters) + 1000000 AS id_upd,
 
 -- 2026-10-25 (brief-db-parametri-senza-override): config.parameters.ammette_override
 -- e' NOT NULL senza DEFAULT, un parametro dichiara la sua famiglia.
-INSERT INTO config.parameters (id, code, default_value, description, storicizza, ammette_override, tipo_valore)
-SELECT id_upd, 'PGTAP_STORICO_FK_UPD', '1', 'pgTAP test-storico-colonna-fk-dei-trigger', true, true, 'TESTO' FROM tmp_par;
+INSERT INTO config.parameters (id, code, default_value, description, ammette_override, tipo_valore)
+SELECT id_upd, 'PGTAP_STORICO_FK_UPD', '1', 'pgTAP test-storico-colonna-fk-dei-trigger', true, 'TESTO' FROM tmp_par;
 
-INSERT INTO config.parameters (id, code, default_value, description, storicizza, ammette_override, tipo_valore)
-SELECT id_dlt, 'PGTAP_STORICO_FK_DLT', '1', 'pgTAP test-storico-colonna-fk-dei-trigger', true, true, 'TESTO' FROM tmp_par;
+INSERT INTO config.parameters (id, code, default_value, description, ammette_override, tipo_valore)
+SELECT id_dlt, 'PGTAP_STORICO_FK_DLT', '1', 'pgTAP test-storico-colonna-fk-dei-trigger', true, 'TESTO' FROM tmp_par;
 
 -- 13
 SELECT lives_ok(

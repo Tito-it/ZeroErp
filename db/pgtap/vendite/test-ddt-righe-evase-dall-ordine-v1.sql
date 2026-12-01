@@ -344,8 +344,8 @@ SELECT ok(
 -- D-5: una riga a mano sulla bolla da ordine (pippo 5 in piu').
 SELECT pg_temp.re_prova('19_ins_mano',
   format($q$INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa,
-                                           prezzo_unitario, iva_id, storicizza, meta)
-            VALUES (%s, 2, %L, 'pippo in piu''', 5, 20, %s, false, '{"test_scope":"pgtap_righe_evase"}')$q$,
+                                           prezzo_unitario, iva_id, meta)
+            VALUES (%s, 2, %L, 'pippo in piu''', 5, 20, %s, '{"test_scope":"pgtap_righe_evase"}')$q$,
          pg_temp.re_fix('a1_ddt'), (SELECT articolo_id FROM tmp_refs_re), (SELECT iva_id FROM tmp_refs_re)));
 INSERT INTO tmp_fix
 SELECT 'a1_mano', dr.id FROM vendite.ddt_righe dr
@@ -430,15 +430,15 @@ DECLARE r RECORD; v_ddt bigint; v_dr bigint;
 BEGIN
   SELECT * INTO r FROM tmp_refs_re;
   INSERT INTO vendite.ddt (data, stato_doc_ddt_id, destinatario_soggetto_ruolo_id, billing_account_id,
-                           valuta_id, emittente_fiscale_id, storicizza, meta)
+                           valuta_id, emittente_fiscale_id, meta)
   VALUES (DATE '2026-10-02', r.stato_ddt_draft_id, r.soggetto_ruolo_id, r.billing_account_id,
-          r.valuta_id, r.emittente_fiscale_id, false, '{"test_scope":"pgtap_righe_evase"}')
+          r.valuta_id, r.emittente_fiscale_id, '{"test_scope":"pgtap_righe_evase"}')
   RETURNING id INTO v_ddt;
-  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, storicizza, meta)
-  VALUES (v_ddt, 1, r.articolo_id, 'pippo standalone', 3, false, '{"test_scope":"pgtap_righe_evase"}')
+  INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione, qta_operativa, meta)
+  VALUES (v_ddt, 1, r.articolo_id, 'pippo standalone', 3, '{"test_scope":"pgtap_righe_evase"}')
   RETURNING id INTO v_dr;
-  INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa, storicizza)
-  VALUES (pg_temp.re_fix('d_orr'), v_dr, 3, false);
+  INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa)
+  VALUES (pg_temp.re_fix('d_orr'), v_dr, 3);
   INSERT INTO tmp_fix VALUES ('d1_ddt', v_ddt), ('d1_dr', v_dr);
 END $d$;
 SELECT pg_temp.re_prova('28_upd_std',
@@ -454,8 +454,8 @@ SELECT ok(
 -- ============================================================
 SELECT pg_temp.re_mk_ordine('e_bis', (SELECT articolo_id FROM tmp_refs_re), 10);
 SELECT pg_temp.re_mk_ddt('e1', 'e', 5, p_qta_ordine => 10);
-INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa, storicizza)
-VALUES (pg_temp.re_fix('e_bis_orr'), pg_temp.re_fix('e1_dr'), 1, false);
+INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa)
+VALUES (pg_temp.re_fix('e_bis_orr'), pg_temp.re_fix('e1_dr'), 1);
 SELECT is(
   (SELECT correggi_qta_evasa_blocco FROM vendite.vw_ddt_righe_dettaglio WHERE id = pg_temp.re_fix('e1_dr')),
   'LEGAMI_MULTIPLI',
@@ -523,10 +523,10 @@ SELECT ok(
 -- G — D-6: nessun legame NUOVO su una bolla gia' emessa (a1 e' emessa, test 22)
 -- ============================================================
 SELECT pg_temp.re_prova('36a_ins_ful',
-  format('INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa, storicizza) VALUES (%s, %s, 1, false)',
+  format('INSERT INTO vendite.ordini_righe_fulfillment (ordine_riga_id, ddt_riga_id, qta_evasa) VALUES (%s, %s, 1)',
          pg_temp.re_fix('a_bis_orr'), pg_temp.re_fix('a1_dr')));
 SELECT pg_temp.re_prova('36b_ins_ric',
-  format('INSERT INTO vendite.resi_righe_riconsegne (resi_riga_id, ddt_riga_id, qta, storicizza) VALUES (%s, %s, 1, false)',
+  format('INSERT INTO vendite.resi_righe_riconsegne (resi_riga_id, ddt_riga_id, qta) VALUES (%s, %s, 1)',
          pg_temp.re_fix('f_resi_riga'), pg_temp.re_fix('a1_dr')));
 SELECT ok(
   pg_temp.re_rifiuto('36a_ins_ful', 'non e'' piu'' in bozza')

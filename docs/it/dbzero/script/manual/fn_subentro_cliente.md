@@ -14,9 +14,9 @@
 > [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities)
 > [anagrafiche.pdp](/dbzero/anagrafiche/tabelle/pdp)
 > [config.stati_cliente](/dbzero/config/tabelle/stati_cliente)
-> [`anagrafiche.trgfn_clienti_set_parent_istanza`](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza)
+> [`anagrafiche.fn_ricalcola_catena_istanze_pdp`](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_pdp) — la catena dei subentri sul PDP
 > [`anagrafiche.trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp)
-> [`anagrafiche.trgfn_clienti_sync_stato_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp)
+> [`anagrafiche.fn_cliente_del_pdp`](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
 > [`script.fn_disdetta_cliente`](/dbzero/script/funzioni/fn_disdetta_cliente) — cessazione senza subentro
 
 ---
@@ -97,8 +97,11 @@ UPDATE anagrafiche.clienti
 
 I trigger in cascata si occupano automaticamente di:
 
-* Ricalcolare `periodo` → `[data_attivazione, data_chiusura)` (tramite `trgfn_clienti_set_periodo`)
-* Aggiornare lo stato del PDP → DISPONIBILE (tramite `trgfn_clienti_sync_stato_pdp`)
+* Ricalcolare `periodo` → `[data_attivazione, data_chiusura]`, la chiusura compresa (tramite `trgfn_clienti_set_periodo`)
+
+⭐ La data di chiusura è l'ultimo giorno di fornitura del cedente: chiuso il giorno prima dell'attivazione
+nuova, il cedente copre fino a quel giorno e il subentrante dal giorno dopo. Il PDP non resta mai senza cliente,
+e i due periodi non si toccano (lo stesso giorno a due clienti lo rifiuterebbe `ex_clienti_no_overlap_stesso_pdp`).
 * Storicizzare il record e aggiornare i campi audit
 
 ---
@@ -136,7 +139,7 @@ Se un qualsiasi passo fallisce, l'intera transazione viene annullata.
 * Esiste un cliente ATTIVO sul PDP, attivato il 01-01-2025
 * Si chiama `fn_subentro_cliente(pdp_id, '2026-04-01')`
 * Il cliente precedente viene chiuso con `data_chiusura = 2026-03-31`, stato `CH`
-* Il PDP torna DISPONIBILE (poi tornera ATTIVO quando si inserisce il nuovo cliente)
+* Il 31-03 il PDP è ancora del cedente; dal 01-04 è del cliente nuovo, quando lo si crea
 
 #### Caso 2 — Prima attivazione
 
@@ -160,7 +163,7 @@ Se un qualsiasi passo fallisce, l'intera transazione viene annullata.
 | ----- | ------------------------------------------------ | ---------------------------------------------- |
 | Scopo | Chiudere il cliente uscente prima di un subentro | Cessare il servizio senza subentro             |
 | Input | PDP + data attivazione nuovo                     | Cliente + data cessazione                      |
-| Dopo  | Si crea un nuovo ciclo (istanza+BA+cliente)      | Il PDP resta DISPONIBILE, nessun nuovo cliente |
+| Dopo  | Si crea un nuovo ciclo (istanza+BA+cliente)      | Il PDP è libero dal giorno dopo la cessazione  |
 | BA    | Il BA del vecchio cliente non viene toccato      | Il BA non viene toccato (policy)               |
 
 ---

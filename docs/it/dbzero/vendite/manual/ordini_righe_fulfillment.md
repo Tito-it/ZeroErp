@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini_righe_fulfillment`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -93,7 +95,7 @@ ORDER BY d.ddt_id;
 * [ ] Check `qta_evasa > 0` presente.
 * [ ] Trigger **guard_consistenza** attiva su INSERT/UPDATE.
 * [ ] FK con `RESTRICT` (policy anti‑cancellazione) confermate.
-* [ ] `storicizza = true` e trigger di storico collegato allo standard di progetto.
+* [ ] Fuori dal registro dello storico `config.storico_set_storicizza` (classe «nessuno»): niente trigger di storico.
 
 ---
 

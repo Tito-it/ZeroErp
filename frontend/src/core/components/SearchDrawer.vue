@@ -21,7 +21,7 @@ import { useDrawerTabLista } from '../composables/useDrawerTabLista'
 import { useContextStore } from '../../stores/context'
 import { useRicercaSoggettiStore } from '../stores/ricercaSoggetti'
 import { DRAWER_WIDTH, MANAGE_ICONS, RICERCA, STATUS_ICONS, TIPO_RUOLO } from '../constants'
-import { ROTTA_LISTA_PER_TIPO_RUOLO, ROTTA_LISTA_SOGGETTI, rottaListaTipoRuolo } from '../navigation'
+import { ingressoListaTipoRuolo } from '../navigation'
 import { termineCorto } from '../utils/listParams'
 import AppDrawer from './AppDrawer.vue'
 import DrawerTabLista from './DrawerTabLista.vue'
@@ -103,31 +103,38 @@ function onFilterChange() {
 }
 
 // Mappa tipo ruolo codice -> chiave ID entita' nel JSONB di dettaglio
+// ⚠️ Solo i tipi la cui lista d'arrivo apre il drawer dall'id dell'entita'
+//    (`ROTTA_LISTA_PER_TIPO_RUOLO`, il `?open=` di `ingressoListaTipoRuolo`): vettore e PSP lo ricevono dal ramo
+//    generico del DB come `entita_id` (`useSearchDetail`, T13 2026-11-30).
+//    ⛔ Nessun ripiego generico: gli altri tipi arrivano ai soggetti, e un id
+//    di un'altra tabella aprirebbe il drawer sbagliato.
 const ENTITA_ID_KEY = {
   [TIPO_RUOLO.CLIENTE]: 'cliente_id',
-  [TIPO_RUOLO.FORNITORE]: 'fornitore_id'
+  [TIPO_RUOLO.FORNITORE]: 'fornitore_id',
+  [TIPO_RUOLO.VETTORE]: 'entita_id',
+  [TIPO_RUOLO.PSP]: 'entita_id',
 }
 
-// Rotte che possono gestire il contesto senza navigazione (hanno watcher su ctx):
-// sono le liste d'arrivo di `rottaListaTipoRuolo`, tutte e sole.
-const CONTEXT_AWARE_ROUTES = new Set([
-  ROTTA_LISTA_SOGGETTI,
-  ...Object.values(ROTTA_LISTA_PER_TIPO_RUOLO),
-])
-
-// Scopo: imposta il contesto globale dall'entita' selezionata, chiude il drawer.
-// Se la pagina corrente puo' gestire il contesto, non naviga (il watcher della View
-// aprira' il drawer). Altrimenti naviga alla lista corrispondente.
+// Scopo: imposta il contesto globale dall'entita' selezionata (il chip in
+//        topbar), chiude il drawer e porta alla lista del tipo con la scheda da
+//        aprire (`ingressoListaTipoRuolo`: `?search=` e `?open=`).
+// ⭐ Naviga SEMPRE (D-BE-T13-3, 2026-11-30). Fino a quel giorno non navigava
+//    quando la pagina corrente era una lista di ruolo («la View ha un watcher
+//    sul contesto»): ma il watcher guardava `route.fullPath`, che non cambiava.
+//    Dalla lista dei vettori, un vettore cercato non apriva il drawer e un
+//    cliente cercato lasciava l'operatore sui vettori. Sulla stessa lista la
+//    query `?open=` cambia, e `useIngressoDaQuery` apre il drawer.
 function handleSetContext(row) {
   const codice = selectedTipoRuolo.value?.codice
   const entitaKey = ENTITA_ID_KEY[codice]
+  const entitaId = entitaKey ? row[entitaKey] : null
 
   context.setContext({
     tipo_ruolo_id: row.tipo_ruolo_id || selectedTipoRuolo.value?.id,
     tipo_ruolo_codice: codice,
     soggetto_id: row.soggetto_id,
     soggetto_ruolo_id: row.soggetto_ruolo_id,
-    entita_id: entitaKey ? row[entitaKey] : null,
+    entita_id: entitaId,
     label: row.ragione_sociale_completa,
     meta: {
       codice: row.soggetto_codice,
@@ -136,23 +143,18 @@ function handleSetContext(row) {
     searchTerm: searchText.value
   })
   emit('update:visible', false)
-
-  // Naviga solo se la pagina corrente non gestisce il contesto
-  const currentRoute = router.currentRoute.value.name
-  if (!CONTEXT_AWARE_ROUTES.has(currentRoute)) {
-    const routeName = rottaListaTipoRuolo(codice)
-    const query = searchText.value ? { search: searchText.value } : {}
-    router.push({ name: routeName, query })
-  }
+  router.push(ingressoListaTipoRuolo(codice, {
+    entitaId,
+    soggettoId: row.soggetto_id,
+    search: searchText.value,
+  }))
 }
 
 // Scopo: naviga alla scheda anagrafica completa del soggetto
 function handleOpenDetail() {
   const codice = selectedTipoRuolo.value?.codice
-  const routeName = rottaListaTipoRuolo(codice)
-  const query = searchText.value ? { search: searchText.value } : {}
   emit('update:visible', false)
-  router.push({ name: routeName, query })
+  router.push(ingressoListaTipoRuolo(codice, { search: searchText.value }))
 }
 
 // Scopo: all'apertura i tipi ruolo (una volta).

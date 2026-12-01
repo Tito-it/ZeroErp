@@ -1,0 +1,56 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.storico_set_storicizza: escono le righe che il CSV non nomina.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1, R-3).
+#
+# Il perche': il mirror 20261128-66 da' la classe alle righe del CSV, ma
+#   loadUpdateData non cancella (linee-guida-sql §11.2: il DELETE forward-only e'
+#   l'unica eccezione). Restano senza classe:
+#   * le madri senza storico (N, §6 del brief: fatture_righe, i satelliti
+#     calcolati della fattura, il lavoro dei lotti, i registri append-only, i
+#     cataloghi solo di seed, ...) che la sync aveva registrato perche'
+#     avevano DEFAULT true;
+#   * su un database da zero, le righe dei vecchi INSERT di 80_data che il
+#     CSV non porta.
+#   Il predicato e' «nessuna classe», non un elenco: e' esattamente l'insieme
+#   che il mirror non ha toccato, quindi non ricopia il CSV. Gira una volta,
+#   subito dopo il mirror; da qui una riga si toglie dal CSV e con un DELETE
+#   per nome, come per ogni seed.
+# Uscire dal registro: il trigger tace subito (20_code/20261128-61), l'automazione
+#   lo smonta al suo giro (20261128-63), la shadow resta con le versioni gia'
+#   scritte.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261128-67-delete-registro-storico-senza-classe-mctit.yaml
+
+  - changeSet:
+      id: 20261128-67-delete-registro-storico-senza-classe
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.storico_set_storicizza: DELETE forward-only delle righe senza classe, cioe' quelle che il CSV non
+        nomina (le madri senza storico). Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM information_schema.columns
+               WHERE table_schema = 'config' AND table_name = 'storico_set_storicizza' AND column_name = 'classe'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM config.storico_set_storicizza WHERE classe IS NULL;
+      rollback:
+        - empty: {}

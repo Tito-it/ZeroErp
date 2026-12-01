@@ -10,23 +10,20 @@ import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useNotify } from '../../core/composables/useNotify'
 import { useLookup } from '../../core/composables/useLookup'
-import { useContattoForm } from '../composables/useContattoForm'
-import { useIndirizzoSoggettoForm } from '../composables/useIndirizzoSoggettoForm'
-import { collegaIndirizzoSoggettoForm } from '../composables/collegaIndirizzoSoggettoForm'
-import { raccogliFormInline } from '../composables/raccogliFormInline'
+import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
-import { listUtilitiesPerBillingAccount } from '../api/anagrafiche'
+import { listUtilitiesPerBillingAccount, getClienteFormDefaults } from '../api/anagrafiche'
 import { lookupUtilitiesPerEmittente } from '../../core/apiCore'
-import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
+import { DRAWER_WIDTH, TIPO_RUOLO, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate } from '../../core/utils/date'
 import { statoClienteSeverity } from '../../core/utils/severity'
-import SoggettoResolver from './SoggettoResolver.vue'
-import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
+import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
+import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
+import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
-import ContattoForm from './ContattoForm.vue'
-import IndirizzoSoggettoForm from './IndirizzoSoggettoForm.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import Select from 'primevue/select'
@@ -34,18 +31,25 @@ import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Checkbox from 'primevue/checkbox'
 import Tag from 'primevue/tag'
-import Button from 'primevue/button'
 import Message from 'primevue/message'
 
 const { t } = useI18n()
 const store = useClientiStore()
 const auth = useAuthStore()
 const { execute, loading, campiErrati } = useApiHandler()
+// Un'istanza sua per i valori proposti: la lettura all'apertura non tocca il
+// `loading` e i campi errati del salvataggio. Un errore (il parametro del tipo
+// proposto mancante o sbagliato) va in toast, e il campo resta vuoto.
+const { execute: executeProposti } = useApiHandler()
 const { warn } = useNotify()
-const contatto = useContattoForm()
-const contattoErrors = ref([])
-const indirizzo = useIndirizzoSoggettoForm()
-const legameIndirizzo = collegaIndirizzoSoggettoForm(indirizzo)
+// ⭐ La nascita del ruolo (BB `useNascitaRuolo`, regola del 2, ok Tid
+//    2026-11-30): il soggetto scelto, contatto e indirizzo inline, la loro
+//    validazione e il loro pezzo di payload. Fino a quel giorno il cliente ne
+//    aveva una copia sua, rimasta fuori quando il BB e' stato estratto.
+//    In creazione si vede la sola ricerca; annullata senza scelta, il drawer
+//    si chiude (D-BE-T13-5).
+const nascita = useNascitaRuolo(TIPO_RUOLO.CLIENTE, { onAbbandono: () => emit('update:visible', false) })
+const soggettoSelezionato = nascita.soggetto
 // ⛔ `useParameterDefaults(['DEFAULT_IVA_ID'])` rimosso il 2026-08-29 (I0/D7-bis
 //    del brief brief-be-fe-iva-risolutore-e-regime-cliente): il cliente non
 //    porta piu' un codice IVA, quindi non c'e' piu' nessun default da
@@ -59,15 +63,18 @@ const legameIndirizzo = collegaIndirizzoSoggettoForm(indirizzo)
 const { id: utilityDefaultId, load: loadUtilityDefault } = useUtilityDefaultId({
   ruolo: TIPO_RUOLO.CLIENTE,
   emittenteFiscaleId: () => auth.emittenteScritturaId,
+  creazioneManuale: true,
 })
 
 // Lookup utility per creazione: le utility che GESTISCE l'azienda su cui nasce
 // il cliente (quella su cui la sessione scrive), ammesse per il ruolo CL
 // (brief-db-utility-gestite-dall-emittente R-2: il billing account su
-// un'utility non gestita il DB lo rifiuta). In edit l'endpoint BA-driven.
+// un'utility non gestita il DB lo rifiuta) e, in creazione, senza PDP: il cliente
+// creato qui nasce su un'istanza fittizia, e su un'utility col PDP il salvataggio
+// lo rifiuta. In edit l'endpoint BA-driven.
 // Lazy: load() viene chiamato in watch(visible) solo quando il drawer apre in create.
 const utilities = useLookup(
-  () => lookupUtilitiesPerEmittente(TIPO_RUOLO.CLIENTE, auth.emittenteScritturaId)
+  () => lookupUtilitiesPerEmittente(TIPO_RUOLO.CLIENTE, auth.emittenteScritturaId, { creazioneManuale: true })
 )
 
 // Opzioni statiche (label tramite i18n)
@@ -75,10 +82,10 @@ const utilities = useLookup(
 //    il 2026-08-29 (I0/D8): i due flag sono proprieta' del SOGGETTO — un ente
 //    e' o non e' una Pubblica Amministrazione, e non lo e' per il gas e non per
 //    l'acqua. Qui non resta nessun consumatore.
-const garanziaTipoOptions = computed(() => [
-  { value: 'D', label: t('anagrafiche.clienti.opt_garanzia_deposito') },
-  { value: 'F', label: t('anagrafiche.clienti.opt_garanzia_fidejussione') },
-])
+// ⛔ `garanziaTipoOptions` (D deposito, F fideiussione, scritte qui) ritirate il
+//    2026-12-01 (brief-db-tipi-di-garanzia-del-cliente §4): i tipi sono il
+//    catalogo `config.tipi_garanzia`, che l'installazione allarga dal pannello.
+//    La tendina li legge dal lookup generico (valore: `codice_interno`).
 
 const props = defineProps({
   visible: Boolean,
@@ -127,14 +134,6 @@ const utilityLoading = computed(() => isEdit.value ? utilitiesBaLoading.value : 
 const form = ref({})
 const detail = ref(null) // dati extra solo per visualizzazione
 
-// SoggettoResolver (solo creazione)
-const resolverVisible = ref(false)
-const soggettoSelezionato = ref(null)
-// Il picker degli indirizzi del ruolo si rilegge quando il soggetto e' scelto:
-// la sua natura decide ammessi e obbligatori. ⚠️ Dopo `soggettoSelezionato`:
-// `watch` valuta il getter subito (TDZ).
-indirizzo.seguiSoggettoDelRuolo(TIPO_RUOLO.CLIENTE, () => soggettoSelezionato.value?.id)
-
 // Modifiche non salvate (BB useDrawerFormPreserve): il form, il soggetto
 // scelto in creazione, e contatto e indirizzo inline (il Salva della creazione
 // li manda insieme al cliente).
@@ -143,8 +142,7 @@ indirizzo.seguiSoggettoDelRuolo(TIPO_RUOLO.CLIENTE, () => soggettoSelezionato.va
 //    un form appena salvato. In modifica i due form non si vedono e non cambiano.
 const formSalvato = computed(() => ({
   ...form.value,
-  soggetto_id: soggettoSelezionato.value?.id ?? null,
-  ...raccogliFormInline({ contatto, indirizzo }),
+  ...nascita.fotografia(),
 }))
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(formSalvato, { visibile: () => props.visible })
 
@@ -155,18 +153,17 @@ function defaultForm() {
     ba_categoria_cliente_id: null,
     modalita_pagamento_id: null, termine_pagamento_id: null,
     servizio_da_fatturare: true,
-    garanzia_tipo: 'D', garanzia_importo: 0,
+    // Il tipo proposto arriva dal backend all'apertura (`leggiProposti`,
+    // scritto dopo il controllo di versione): nessun valore scritto qui.
+    garanzia_tipo: null, garanzia_importo: 0,
     stato_cliente_id: null
   }
 }
 
 function resetForm() {
-  soggettoSelezionato.value = null
+  nascita.reset()
   detail.value = null
   form.value = defaultForm()
-  contatto.reset()
-  contattoErrors.value = []
-  indirizzo.reset()
   utilitiesBaDriven.value = []
 }
 
@@ -182,10 +179,33 @@ function populateFormFromDetail(d) {
     modalita_pagamento_id: d.modalita_pagamento_id,
     termine_pagamento_id: d.termine_pagamento_id,
     servizio_da_fatturare: d.servizio_da_fatturare ?? true,
-    garanzia_tipo: (d.garanzia_tipo || 'D').trim(),
+    // Il tipo che il cliente ha, anche nessuno: un ripiego qui mostrerebbe un
+    // tipo che il cliente non ha (fino al 2026-12-01 era `'D'`).
+    garanzia_tipo: d.garanzia_tipo ?? null,
     stato_cliente_id: d.stato_cliente_id,
     garanzia_importo: d.garanzia_importo || 0
   }
+}
+
+// Il tipo di garanzia che il cliente HA GIA', per la tendina (`voceCorrente` di
+// `LookupSelect`): la tendina propone i soli tipi in uso, e uno ritirato o
+// spento dopo la scelta resta del cliente. Senza questa voce il campo
+// apparirebbe vuoto con un valore dentro. BB `voceDalDettaglio`.
+const voceGaranziaCorrente = computed(() => voceDalDettaglio(detail.value, {
+  valore: 'garanzia_tipo',
+  valueField: 'codice_interno',
+  campi: { codice: 'garanzia_tipo_codice', descrizione: 'garanzia_tipo_descrizione' },
+}))
+
+// Scopo: i valori che il form di un cliente nuovo propone (il tipo di
+// garanzia), dal backend, che li legge dal DB come li legge il DEFAULT della
+// colonna. Il form li mostra; scritti solo se il campo e' ancora vuoto.
+// ⚠️ Li scrive il chiamante DOPO `fgFv.isCurrent(v)`, non questa funzione: una
+//    risposta arrivata dopo che il drawer si e' chiuso e riaperto in modifica
+//    finirebbe nel form di un cliente esistente senza tipo (la colonna e'
+//    nullable), e il Salva la manderebbe.
+async function leggiProposti() {
+  return executeProposti(() => getClienteFormDefaults())
 }
 
 // Scopo: estrae soggetto_ruolo_id CLIENTE dal soggetto selezionato (se ha gia il ruolo)
@@ -194,16 +214,6 @@ const previewRuoloId = computed(() => {
   const cliente = ruoli.find(r => r.codice === TIPO_RUOLO.CLIENTE)
   return cliente?.soggetto_ruolo_id || null
 })
-
-function onSoggettoSelezionato(data) {
-  soggettoSelezionato.value = data
-}
-function onSoggettoCreato(data) {
-  soggettoSelezionato.value = data
-}
-function clearSoggetto() {
-  soggettoSelezionato.value = null
-}
 
 // Versione per invalidare risposte async stantie: se il drawer si chiude
 // (o si riapre) prima che fetchDetail/loadUtilities atterrino, la risposta
@@ -223,8 +233,12 @@ const ready = ref(false)
 //    tre `LookupSelect` di questo drawer fanno fetch AL MOUNT — durante lo
 //    slide-in partivano tre richieste in piu', e l'animazione si inceppava.
 
-// Carica dati
-watch(() => props.visible, async (val) => {
+// Carica dati. ⚠️ Anche su `mode` e id: dopo la CREATE il padre riapre in
+// modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,
+// e col solo `visible` il dettaglio non si leggeva: restava il form della
+// creazione, con l'utility vuota (le opzioni della modifica vengono dal BA) e
+// garanzia e importo della creazione (fino al 2026-12-01; come `FornitoreDrawer`).
+watch([() => props.visible, () => props.mode, () => props.clienteId], async ([val]) => {
   if (!val) { fgFv.invalidate(); ready.value = false; return }
   const v = fgFv.tag()
   ready.value = false
@@ -270,13 +284,19 @@ watch(() => props.visible, async (val) => {
     populateFormFromDetail(d)
   } else {
     resetForm()
+    // ⚠️ Prima dell'utility di default (che aspetta il backend): il drawer
+    //    resta chiuso da subito e si vede la sola ricerca.
+    nascita.avvia()
     // Attendiamo utilityDefault cosi' la Utility di default e' gia' presente al
     // primo render → niente flash da null a valore.
     // utilityDefault risolve codice_interno -> id via lookup utilities-per-emittente.
-    await loadUtilityDefault()
+    const [, proposti] = await Promise.all([loadUtilityDefault(), leggiProposti()])
     if (!fgFv.isCurrent(v)) return
     if (utilityDefaultId.value) {
       form.value.utility_id = utilityDefaultId.value
+    }
+    if (proposti?.garanzia_tipo && form.value.garanzia_tipo == null) {
+      form.value.garanzia_tipo = proposti.garanzia_tipo
     }
     // La matrice degli indirizzi del ruolo CL si legge alla scelta del
     // soggetto (`seguiSoggettoDelRuolo`): prima la sezione non c'e'.
@@ -312,34 +332,22 @@ async function onSave() {
     // Salvato: la fotografia e' il form di adesso (il parent decide se chiudere o riaprire in edit).
     if (result !== null) { fissa(); emit('saved', result) }
   } else {
-    // Validazione contatto inline (Fase 5): regola unificata via composable
-    // useContattoForm.classify() — mirror della regola backend.
-    // EMPTY → skip; PARTIAL → blocca con messaggio; VALID → invia.
-    if (contatto.isFilled()) {
-      contattoErrors.value = contatto.validate()
-      if (contattoErrors.value.length > 0) {
-        warn(t('anagrafiche.clienti.contatto_campi_obbligatori'))
-        return
-      }
-    } else {
-      contattoErrors.value = []
+    // Contatto inline: EMPTY passa, PARTIAL blocca (mirror della regola
+    // backend, nel BB della nascita); qui in piu' l'avviso.
+    if (!nascita.contattoValido()) {
+      warn(t('anagrafiche.clienti.contatto_campi_obbligatori'))
+      return
     }
 
     // Create: campi editabili + soggetto + utility + indirizzo + contatto
-    const sogg = soggettoSelezionato.value
-    if (!sogg || !form.value.utility_id) return
+    if (!soggettoSelezionato.value || !form.value.utility_id) return
+    // Soggetto, e contatto e indirizzi solo se compilati: il pezzo della nascita.
     const payload = {
-      soggetto_id: sogg.id,
+      ...nascita.payload(),
       utility_id: form.value.utility_id,
       indirizzo_dettaglio_id: form.value.indirizzo_dettaglio_id || null,
       ba_categoria_cliente_id: form.value.ba_categoria_cliente_id,
       ...buildEditablePayload(),
-    }
-    if (contatto.isFilled()) {
-      payload.contatto = { ...contatto.form }
-    }
-    if (indirizzo.hasIndirizzi.value) {
-      payload.indirizzi = indirizzo.toPayloadArray()
     }
     const result = await execute(
       () => store.create(payload),
@@ -386,8 +394,10 @@ const eventoStatoDetail = computed(() => {
 <template>
   <!-- Il chrome e' di AppDrawer dal 2026-10-03
        (work-done/analisi-fe-chrome-drawer.md). -->
+  <!-- In creazione il drawer si apre dopo la scelta del soggetto: prima si
+       vede la sola ricerca (`nascita.inAttesa`, D-BE-T13-5). -->
   <AppDrawer
-    :visible="props.visible"
+    :visible="props.visible && !nascita.inAttesa.value"
     :title="t('anagrafiche.clienti.cliente')"
     :icon="NAV_ICONS.CLIENTI"
     :action="isEdit ? t('common.edit') : t('common.new')"
@@ -405,30 +415,14 @@ const eventoStatoDetail = computed(() => {
     </div>
     <template v-else>
 
-        <!-- === Soggetto === -->
-        <h4>{{ t('anagrafiche.clienti.section_soggetto') }}</h4>
-        <!-- Creazione: SoggettoResolver -->
-        <template v-if="!isEdit">
-          <div v-if="soggettoSelezionato">
-            <SoggettoMessageBanner
-              :ragione-sociale="soggettoSelezionato.ragione_sociale"
-              :id-fiscale="soggettoSelezionato.cf || soggettoSelezionato.piva"
-            />
-            <Button :label="t('resolver.change')" :icon="MANAGE_ICONS.EDIT"
-              text size="small" class="mt-1" @click="clearSoggetto" />
-          </div>
-          <div v-else>
-            <Button :label="t('resolver.open')" :icon="MANAGE_ICONS.RICERCA"
-              outlined @click="resolverVisible = true" />
-          </div>
-        </template>
-        <!-- Visualizzazione: banner soggetto -->
-        <div v-if="isEdit && detail">
-          <SoggettoMessageBanner
-            :ragione-sociale="detail.ragione_sociale_completa"
-            :id-fiscale="detail.codice_fiscale || detail.partita_iva"
-          />
-        </div>
+        <!-- === Soggetto === (BB della nascita: il soggetto scelto o il
+             pulsante della ricerca in creazione, il banner in modifica) -->
+        <NascitaSoggettoSezione
+          v-if="!isEdit || detail"
+          :nascita="nascita"
+          :soggetto-del-ruolo="isEdit ? detail : null"
+          :titolo="t('anagrafiche.clienti.section_soggetto')"
+        />
 
         <!-- Sezioni dati cliente: visibili solo dopo selezione soggetto (create) o sempre (edit) -->
         <template v-if="isEdit || soggettoSelezionato">
@@ -512,12 +506,16 @@ const eventoStatoDetail = computed(() => {
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_modalita_pagamento') }}</label>
             <LookupSelect v-model="form.modalita_pagamento_id" rel="config.modalita_pagamento"
-              :placeholder="t('anagrafiche.clienti.select_modalita')" show-clear />
+              :placeholder="t('anagrafiche.clienti.select_modalita')" show-clear
+              :invalid="campiErrati.includes('modalita_pagamento_id')" />
           </div>
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_termine_pagamento') }}</label>
+            <!-- Un valore che non esiste: `E_PADRE_INESISTENTE` col campo, dal
+                 guard dei cataloghi del cliente (come il tipo di garanzia). -->
             <LookupSelect v-model="form.termine_pagamento_id" rel="config.termini_pagamento"
-              :placeholder="t('anagrafiche.clienti.select_termine')" show-clear />
+              :placeholder="t('anagrafiche.clienti.select_termine')" show-clear
+              :invalid="campiErrati.includes('termine_pagamento_id')" />
           </div>
         </div>
 
@@ -539,8 +537,19 @@ const eventoStatoDetail = computed(() => {
         <div class="form-grid-2col">
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_garanzia_tipo') }}</label>
-            <Select v-model="form.garanzia_tipo" :options="garanziaTipoOptions"
-              option-label="label" option-value="value" />
+            <!-- Dal catalogo dei tipi di garanzia; per un cliente nuovo o un
+                 cambio i soli tipi in uso (`includi-obsoleti` spento), quello
+                 che il cliente ha resta leggibile anche se ritirato. Un tipo
+                 che non esiste e' un 400 sul campo. Svuotare toglie il tipo
+                 (solo in modifica: alla nascita il DB scrive il proposto). -->
+            <LookupSelect v-model="form.garanzia_tipo"
+              rel="config.tipi_garanzia"
+              value-field="codice_interno"
+              :includi-obsoleti="false"
+              :voce-corrente="voceGaranziaCorrente"
+              :show-clear="isEdit"
+              :placeholder="t('anagrafiche.clienti.field_garanzia_tipo')"
+              :invalid="campiErrati.includes('garanzia_tipo')" />
           </div>
           <div class="form-field">
             <label>{{ t('anagrafiche.clienti.field_garanzia_importo') }}</label>
@@ -549,32 +558,8 @@ const eventoStatoDetail = computed(() => {
           </div>
         </div>
 
-        <!-- === Contatto inline (solo creazione) === -->
-        <template v-if="!isEdit">
-          <div class="app-drawer-section">
-            <h4>{{ t('anagrafiche.soggetti.section_contatto') }}</h4>
-          </div>
-          <ContattoForm
-            :campi-errati="campiErrati"
-            :form="contatto.form"
-            :tipi-contatto="contatto.tipiContatto"
-            :unita-organizzative="contatto.unitaOrganizzative"
-            :errors="contattoErrors"
-            :show-u-o="false"
-            :disabled="false"
-          />
-        </template>
-
-        <!-- === Indirizzo inline (solo creazione) === -->
-        <template v-if="!isEdit">
-          <div class="app-drawer-section">
-            <h4>{{ t('anagrafiche.soggetti.section_indirizzo') }}</h4>
-          </div>
-          <IndirizzoSoggettoForm
-            v-bind="legameIndirizzo"
-            :campi-errati="campiErrati"
-          />
-        </template>
+        <!-- === Contatto e indirizzo inline (solo creazione, BB della nascita) === -->
+        <NascitaRecapitiSezione v-if="!isEdit" :nascita="nascita" :campi-errati="campiErrati" />
 
         </template><!-- fine v-if="isEdit || soggettoSelezionato" -->
 
@@ -593,17 +578,11 @@ const eventoStatoDetail = computed(() => {
         :entita-id-web="props.clienteId" />
     </template>
 
-    <!-- Sotto-drawer: SoggettoResolver (solo creazione) -->
-    <SoggettoResolver
-      v-if="!isEdit"
-      :visible="resolverVisible"
-      :tipo-ruolo-codice="TIPO_RUOLO.CLIENTE"
-      @update:visible="v => resolverVisible = v"
-      @soggetto-selezionato="onSoggettoSelezionato"
-      @soggetto-creato="onSoggettoCreato"
-      @annullato="resolverVisible = false"
-    />
   </AppDrawer>
+
+  <!-- La ricerca del soggetto (solo creazione), accanto al drawer: dentro non
+       si aprirebbe a drawer chiuso. -->
+  <SceltaSoggettoResolver v-if="!isEdit" :scelta="nascita" />
 </template>
 
 <style scoped>

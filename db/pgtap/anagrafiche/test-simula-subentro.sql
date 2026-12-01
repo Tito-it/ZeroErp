@@ -180,17 +180,13 @@ WITH ins_cat AS (
     categoria_catastale, classe_catastale,
     rendita_catastale, consistenza,
     tipo_accatastamento, immobile_rurale,
-    destinazione_immobile, anno_protocollo, superficie,
-    storicizza
-  )
+    destinazione_immobile, anno_protocollo, superficie)
   VALUES (
     'TST', 'TST01', 'TST01', '0001',
     'A/2', '1',
     123.45, 1,
     'U', false,
-    'AB', 2025, 80,
-    true
-  )
+    'AB', 2025, 80)
   RETURNING id
 )
 SELECT * INTO TEMP TABLE tmp_catasto_1 FROM ins_cat;
@@ -317,7 +313,7 @@ SELECT is((SELECT count(*)::int FROM tmp_cli1), 1,
 
 -- =========================================================
 -- 3) Istanza 2 + Cliente 2 (AT)
---    -> trigger clienti_set_parent_istanza: valorizza parent_istanza_id sulla istanza 2
+--    -> trigger clienti_ricalcola_catena_istanze: valorizza parent_istanza_id sulla istanza 2
 --    -> trigger iu_clone_catasto_from_parent: clona catasto e valorizza catasto_unita_immobiliare_id
 --    -> trigger sync: crea link ponte per catasto 2
 -- =========================================================

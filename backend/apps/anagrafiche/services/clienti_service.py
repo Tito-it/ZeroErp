@@ -11,12 +11,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from apps.anagrafiche.db.clienti_repository import (
-    CLIENTE_UPDATE_ALLOWED,
-    ClientiRepository,
-)
+from apps.anagrafiche.db.clienti_repository import ClientiRepository
 from apps.anagrafiche.error_codes import (
     E_ANAG_NOT_FOUND,
     E_ANAG_VALIDAZIONE,
@@ -28,21 +26,44 @@ from apps.anagrafiche.services.contatti_service import contatto_inline_per_madre
 from apps.anagrafiche.services.soggetti_service import indirizzi_per_madre
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.error_manager import ErrorManager
-from apps.core.services.payload_helpers import PayloadValidator
+from apps.core.services.payload_helpers import INTEGER_MAX, PayloadValidator
 from apps.core.services.utility_gestita import utility_gestita_tradotta
 
 
-# Contratto della PATCH del cliente, validato QUI con 400 `E_ANAG_VALIDAZIONE`
-# (2026-09-26): i campi editabili del repository piu' la categoria del BA, che
-# ha il suo canale nella stessa fn madre.
-# ⛔ Fino a quel giorno una chiave estranea veniva SCARTATA IN SILENZIO dal
-#    repository: la PATCH rispondeva «salvato» senza aver scritto il campo. Ora
-#    il repository la rifiuta con `RuntimeError` (500) — e il client non deve
-#    mai arrivarci: il rifiuto educato e' questo.
-_UPDATE_CLIENTE_KEYS: frozenset[str] = CLIENTE_UPDATE_ALLOWED | {"ba_categoria_cliente_id"}
+# ⛔ Il contratto della PATCH del cliente NON si ricopia qui (2026-12-01, T3 di
+#    brief-db-revisione-anagrafiche §33.6.1, scelta (a) di Tid). Fino a quel
+#    giorno `_UPDATE_CLIENTE_KEYS` rifiutava le chiavi estranee con 400
+#    `E_ANAG_VALIDAZIONE`, perche' la fn madre le scartava in silenzio. Da D-T3-6
+#    `anagrafiche.fn_update_cliente` le rifiuta da se' (`E_CAMPO_NON_AMMESSO`,
+#    400 col campo): il service legge solo le due chiavi che tratta,
+#    `ba_categoria_cliente_id` e `servizio_da_fatturare`, e il resto passa alla fn.
+#    A differenza della nascita (`_CREATE_KEYS_CLIENTE`, sotto): li' il service
+#    LEGGE ogni chiave e la ricompone per la madre, quindi l'elenco e' suo.
 
 # Validator stateless del dominio (solo il codice errore): condivisibile.
 _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
+
+# La LETTURA dei campi tipati del cliente, col tetto del tipo della colonna
+# (`modalita_pagamento_id` integer, `termine_pagamento_id` bigint,
+# `garanzia_importo` numeric, `garanzia_tipo` varchar(40)), per la nascita e
+# per la PATCH (2026-12-01).
+# ⚠️ Non decide quali chiavi passano (nella PATCH lo fa la fn madre): dice solo
+# come si legge quella che c'e'. `servizio_da_fatturare` ha la sua riga nei due
+# metodi (`require_bool`: un NULL non e' ammesso).
+_LETTURA_CAMPI_CLIENTE: dict[str, Callable[[dict[str, Any], str], Any]] = {
+    "modalita_pagamento_id": lambda p, k: _V.optional_int(p, k, max_val=INTEGER_MAX),
+    "termine_pagamento_id": _V.optional_int,
+    "garanzia_importo": _V.optional_decimal,
+    # Solo la FORMA: una stringa, col tetto della colonna. Il valore e' il
+    # `codice_interno` di `config.tipi_garanzia`, e la sua forma la decide il
+    # catalogo. ⛔ I valori ammessi NON si copiano qui: li giudica il DB
+    # (`anagrafiche.trgfn_clienti_guard_cataloghi`,
+    # `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` col campo). Vuoto → None.
+    # ⛔ Fino al 2026-12-01 la lettura voleva un carattere e lo portava in
+    #    maiuscolo: era la forma del `character(1)` col CHECK `IN ('D','F')`, non
+    #    del modello (D-3 di brief-db-tipi-di-garanzia-del-cliente).
+    "garanzia_tipo": lambda p, k: _V.optional_string(p, k, max_len=40),
+}
 
 # Il contratto della CREAZIONE di un cliente: le chiavi che `crea_cliente` legge.
 _CREATE_KEYS_CLIENTE: frozenset[str] = frozenset({
@@ -108,15 +129,18 @@ class ClientiService:
             out["Stato"] = desc or f"id={stato_cliente_id}"
         return out
 
-    # Scopo: Lista utility ammesse per creazione manuale.
-    def list_utilities_manuali(self) -> list[dict[str, Any]]:
-        return self._repo.list_utilities_manuali()
+    # Scopo: i valori che il form di un cliente NUOVO propone: il tipo di
+    #        garanzia proposto, dallo stesso lettore del DEFAULT di colonna. Il
+    #        form lo mostra, non lo decide: se non manda la chiave, il DB
+    #        scrive lo stesso valore.
+    def form_defaults(self) -> dict[str, Any]:
+        return {"garanzia_tipo": self._repo.get_garanzia_tipo_proposto()}
 
     # Scopo: Dettaglio completo di un cliente.
     def get_cliente(self, cliente_id: int) -> dict[str, Any]:
         return require_found(self._repo.get_cliente(cliente_id), "Cliente non trovato.")
 
-    # Scopo: Aggiorna campi editabili di un cliente (pagamento, PA, garanzia, servizio).
+    # Scopo: Aggiorna campi editabili di un cliente (pagamento, garanzia, servizio).
     #        La categoria cliente vive sul BA (pricing v5 STADIO 2), i campi
     #        editabili sul cliente: entrambe le scritture vengono fuse in una
     #        sola statement atomica dalla funzione madre anagrafiche.fn_update_cliente
@@ -124,10 +148,6 @@ class ClientiService:
     #        UPDATE separati in autocommit: il fallimento del secondo lasciava la
     #        categoria BA committata su uno stato parziale.
     def update_cliente(self, cliente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-        if isinstance(payload, dict):
-            _V.validate_allowed_keys(
-                payload, allowed=_UPDATE_CLIENTE_KEYS, message="Payload cliente non valido.",
-            )
         # Guard esistenza + scope (RLS): 404 pulito E_ANAG_NOT_FOUND se il
         # cliente non esiste o e' fuori dallo scope emittente dell'operatore.
         self.get_cliente(cliente_id)
@@ -147,7 +167,7 @@ class ClientiService:
             )
 
         # Campi editabili del cliente = payload meno la categoria BA (che ha un
-        # canale dedicato). Le chiavi sono gia' nel contratto (sopra).
+        # canale dedicato). Le chiavi le giudica la fn madre (sopra la classe).
         cliente_fields = (
             {k: v for k, v in payload.items() if k != "ba_categoria_cliente_id"}
             if isinstance(payload, dict)
@@ -157,6 +177,17 @@ class ClientiService:
         # (prima passava crudo, e `"abc"` era un errore di cast del DB).
         if "servizio_da_fatturare" in cliente_fields:
             cliente_fields["servizio_da_fatturare"] = _V.require_bool(payload, "servizio_da_fatturare")
+        # ⛔ Gli altri campi tipati, idem (2026-12-01, /verifica): fino a quel
+        #    giorno passavano crudi ai cast della fn madre, e `"abc"`, `1.5` o un
+        #    id oltre il tetto erano un `DataError` → `E_DATABASE`, il codice
+        #    TECNICO (log d'errore con stack, nessun campo da accendere) per un
+        #    valore sbagliato del client. Non e' una whitelist: una chiave che qui
+        #    non c'e' arriva alla fn com'e'. La stringa vuota non si legge: la
+        #    azzera il repository («svuotare = azzerare»).
+        for chiave, leggi in _LETTURA_CAMPI_CLIENTE.items():
+            valore = cliente_fields.get(chiave)
+            if valore is not None and not (isinstance(valore, str) and not valore.strip()):
+                cliente_fields[chiave] = leggi(cliente_fields, chiave)
 
         # Niente campi del cliente ne' categoria: 400, PRIMA della scrittura (il
         # cliente esiste, l'ha verificato `get_cliente`: non e' un 404). La
@@ -256,9 +287,13 @@ class ClientiService:
             )
 
         # Dati cliente (passati direttamente al repository)
+        # I campi tipati con la lettura della PATCH (`_LETTURA_CAMPI_CLIENTE`):
+        # fino al 2026-12-01 qui l'id senza il tetto di integer,
+        # `garanzia_importo` crudo, cioe' un `E_DATABASE` per un dato del client,
+        # e `garanzia_tipo` non stringa SCARTATO in silenzio (`optional_str`).
         cliente_data: dict[str, Any] = {}
-        for key in ["termine_pagamento_id", "modalita_pagamento_id"]:
-            val = _V.optional_int(payload, key)
+        for key, leggi in _LETTURA_CAMPI_CLIENTE.items():
+            val = leggi(payload, key)
             if val is not None:
                 cliente_data[key] = val
         # ⛔ Sei chiavi tolte il 2026-08-29 (I0/I8 del brief
@@ -272,13 +307,8 @@ class ClientiService:
         #      (D10), mai da una colonna di default (D7-bis).
         #    Le nuove sedi: `split_payment`/`cliente_pa` su `anagrafiche.soggetti`
         #    (D8), `codice_cig`/`_cup`/`_commessa` su `vendite.contratti` (D9).
-        garanzia_tipo = optional_str(payload, "garanzia_tipo")
-        if garanzia_tipo is not None:
-            cliente_data["garanzia_tipo"] = garanzia_tipo
         if "servizio_da_fatturare" in payload:
             cliente_data["servizio_da_fatturare"] = _V.require_bool(payload, "servizio_da_fatturare")
-        if "garanzia_importo" in payload and payload["garanzia_importo"] is not None:
-            cliente_data["garanzia_importo"] = payload["garanzia_importo"]
 
         # --- Validazione utility ---
         utility = self._repo.get_utility(utility_id)
@@ -289,6 +319,8 @@ class ClientiService:
         # Se creazione manuale (nasce un'istanza fittizia: ne' istanza ne' BA
         # indicati), l'utility non deve richiedere PDP. Con un BA indicato
         # l'istanza e' la sua, e il PDP lo verifica `trgfn_clienti_sync_pdp`.
+        # ⚠️ L'altra meta' della regola: la combo del drawer non propone le
+        #    utility col PDP (`utilities-per-emittente?creazione_manuale=true`).
         if istanza_utility_id is None and billing_account_id is None:
             ErrorManager.require(
                 not utility["richiede_pdp"], code=E_ANAG_VALIDAZIONE,

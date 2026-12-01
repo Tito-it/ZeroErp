@@ -3,7 +3,10 @@
 
 > 📝 **Descrizione**
 >
-> Stati tecnici dei punti di prelievo (PDP): disponibile, attivo, disattivo tecnico, dismesso.
+> Stati tecnici dei punti di prelievo: ESE in esercizio (lo stato di nascita), DTEC staccato,
+> DISM dismesso. Su un PDP DTEC o DISM non nasce ne' si attiva una fornitura
+> (anagrafiche.fn_guard_pdp_in_servizio). Se il PDP ha un cliente non lo dice lo stato: lo dice
+> il periodo dei clienti (anagrafiche.fn_check_pdp_occupato). Seed: 80_data/sql/config/stati_pdp.csv.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -20,7 +23,6 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -46,10 +48,10 @@
 | trg_stati_pdp_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
 | trg_stati_pdp_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_stati_pdp_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_stati_pdp_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_stati_pdp_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_stati_pdp_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_pdp_id')` |
-| trg_stati_pdp_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_pdp_id')` |
+| trg_stati_pdp_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_stati_pdp_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_pdp_id')` |
+| trg_stati_pdp_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('stati_pdp_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

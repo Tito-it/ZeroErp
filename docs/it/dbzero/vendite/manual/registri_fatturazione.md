@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.registri_fatturazione`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -31,7 +33,8 @@ dal 31 agosto 2026 qui non vivono più solo le fatture. Vedi la sezione in fondo
 * **Forma del numero**: `prefisso`, `suffisso`, `lunghezza_numero` — vedi la
   revisione «il registro dice anche CHE FORMA ha il numero».
 * **Stato**: `attivo`.
-* **Governance**: `meta`, `storicizza`, `tx_id`, audit.
+* **Governance**: `meta`, `tx_id`, audit.
+* **Storico**: la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

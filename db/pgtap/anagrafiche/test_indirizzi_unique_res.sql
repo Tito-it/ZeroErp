@@ -157,9 +157,7 @@ nuovo AS (
         altro,
         via_norm,
         civico_norm,
-        attivo,
-        storicizza
-    )
+        attivo)
     SELECT
         d.stradario_id,
         d.civico,
@@ -170,8 +168,7 @@ nuovo AS (
         'Indirizzo test UNIQUE RES (pgTAP)',
         d.via_norm,
         d.civico_norm,
-        TRUE,
-        FALSE
+        TRUE
     FROM dati d
     RETURNING id
 )
@@ -216,9 +213,7 @@ INSERT INTO anagrafiche.indirizzi (
     postal_code,
     geoloc,
     comune_id,
-    codice_postale_id,
-    storicizza
-)
+    codice_postale_id)
 SELECT
     g.soggetto_ruolo_id,
     t.id,
@@ -231,8 +226,7 @@ SELECT
     NULL,
     NULL,
     NULL,
-    NULL,
-    FALSE
+    NULL
 FROM tmp_ruolo_unique g
 JOIN tmp_tipo_indirizzo_res t
   ON TRUE
@@ -269,9 +263,7 @@ SELECT throws_ok(
         postal_code,
         geoloc,
         comune_id,
-        codice_postale_id,
-        storicizza
-    )
+        codice_postale_id)
     SELECT
         g.soggetto_ruolo_id,
         t.id,
@@ -284,8 +276,7 @@ SELECT throws_ok(
         NULL,
         NULL,
         NULL,
-        NULL,
-        FALSE
+        NULL
     FROM tmp_ruolo_unique g
     JOIN tmp_tipo_indirizzo_res t
       ON TRUE

@@ -12,7 +12,7 @@
 -- 10)    Fixture: 13 attivita di commessa distinte create
 -- 11-12) Quantita negativa: consentita e mantenuta
 -- 13-22) Default di colonna: approvato, fatturato, sospesa,
---        lock_in_fatturazione, storicizza, uid, tipo_doc_fiscale_id,
+--        lock_in_fatturazione, nessuna colonna storicizza (dal 2026-11-30), uid, tipo_doc_fiscale_id,
 --        valuta_id, factor_to_base; 22) nessuna colonna sorgente_*
 -- 23-24) Nota su vendite.note (ATTIVITA, era ATTIVITAFT fino al 2026-10-25) e presenza nella sua partizione
 -- 25)    Riga da commessa: competenza_mese non al primo del mese e RESPINTA
@@ -290,7 +290,6 @@ WITH ins AS (
         fatturato,
         sospesa,
         lock_in_fatturazione,
-        storicizza,
         uid,
         tipo_doc_fiscale_id,
         valuta_id,
@@ -340,11 +339,8 @@ SELECT is(
     'Default lock_in_fatturazione = false'
 );
 
-SELECT is(
-    (SELECT storicizza FROM tmp_attivita_base),
-    true,
-    'Default storicizza = true'
-);
+SELECT hasnt_column('vendite', 'attivita_fatturabili', 'storicizza',
+    'Nessuna colonna storicizza: la tabella e'' fuori dal registro dello storico (classe N)');
 
 SELECT ok(
     (SELECT uid IS NOT NULL FROM tmp_attivita_base),
@@ -777,9 +773,7 @@ WITH ins AS (
         periodo_al,
         consumo_totale,
         uom_id,
-        meta,
-        storicizza
-    )
+        meta)
     SELECT
         r.billing_account_id,
         date_trunc('month', script.fn_data_operativa())::date,
@@ -787,8 +781,7 @@ WITH ins AS (
         script.fn_data_operativa() - 1,
         100.5,
         r.uom_id,
-        jsonb_build_object('test_scope', k.test_scope),
-        false
+        jsonb_build_object('test_scope', k.test_scope)
     FROM tmp_refs_af r,
          tmp_costanti_af k
     RETURNING id
@@ -984,10 +977,6 @@ SET attivita_consumi_id = NULL
 WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_af);
 */
 DELETE FROM vendite.attivita_fatturabili
-WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_af);
-
-UPDATE vendite.attivita_consumi
-SET storicizza = false
 WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_af);
 
 DELETE FROM vendite.attivita_consumi

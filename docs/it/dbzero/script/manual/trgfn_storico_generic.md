@@ -1,113 +1,131 @@
 ## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_storico_generic()`
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimento funzioni:    
+> Approfondimento funzioni:
 >
-[script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)   
+> * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
+> * [dbops.fn_storico_risolvi_scope](/dbzero/dbops/funzioni/fn_storico_risolvi_scope) — l'emittente congelato nella versione
+> * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) — la forma della shadow in cui scrive
+> * [dbops.fn_run_automations_storico](/dbzero/dbops/funzioni/fn_run_automations_storico) — chi lo monta
+> * [script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella) — il controllo in testa
 >
-Guide:   
+> Guide:
 >
-[Linee Guida SQL](/linee-guida-sql) per convenzioni di changeSet e commenti SQL  
-
-La trigger function **`script.trgfn_storico_generic()`** centralizza la logica di storicizzazione in qualunque tabella del layer `storico`, gestendo:
-
-* Chiusura automatica degli snapshot aperti (`valid_to IS NULL`).
-* Creazione di uno snapshot iniziale con `valid_from` fisso (`1950-01-01`) se non esistevano record storici.
-* Inserimento di snapshot finale con `valid_from = CURRENT_DATE` e `valid_to = NULL` per l’operazione corrente.
-* Gestione di errori tramite `script.fn_log_and_raise_error`, mantenendo commenti interni e usando `TG_ARGV[0]` per il nome della colonna FK della tabella storica.
-* Importante tutte le tabelle devono avere una colonna `storicizza` che è utilizzatta all'interno della funzion.
+> * [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle) — il modello, e la sezione «Chi scrive lo storico»
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 02-02-26)
-* **Unificazion- logica**: evitare duplicazioni del codice di storicizzazione in diverse funzioni trigger.
-* **Flessibilità**: applicabile a qualsiasi tabella storica semplicemente specificando il parametro `TG_ARGV[0]` con il nome della colonna di riferimento.
-* **Robustezza**: gestione completa degli errori con logging, senza interrompere il flusso DML principale.
+
+È il trigger unico dello storico: alla modifica o alla cancellazione di una riga di una tabella
+storicizzata scrive la versione nella sua shadow `storico.<tabella>`. Una funzione sola per tutte le
+tabelle, che ricevono la differenza (il nome della colonna che nella shadow punta alla riga) come
+argomento del trigger.
 
 ---
 
-### Parametri e Contesto
+### Quando scatta
 
-* **Parametri (`TG_ARGV`)**:
+`AFTER UPDATE OR DELETE`, per riga: dopo che la riga è scritta. La versione è la riga com'è
+salvata, finita da tutti i `BEFORE` in qualunque ordine si chiamino, e con le colonne generate
+calcolate. Lo monta l'automazione `STORICO` su ogni tabella che ha la shadow; non si monta a mano.
+All'`INSERT` non scrive niente: la nascita di una riga non è una versione, e la prima modifica
+scrive anche lo stato di prima.
 
-  1. `TG_ARGV[0]`: nome della colonna FK nella tabella storica che punta alla PK della tabella originale (es. `'indirizzo_dettaglio_id'`).
-* **Trigger associato**: tipicamente usato con una DDL di tipo
+⚠️ Montata `BEFORE` (la finestra fra il migrate che porta la funzione e il giro delle automazioni
+che rimonta il trigger, o un montaggio a mano) la funzione si comporta come prima: le colonne
+generate restano fuori dal confronto e sono vuote nella versione. Lo segnala il pgTAP
+`storico/test-storico-dopo-la-scrittura-v1`.
 
-  ```sql
-  CREATE TRIGGER trg_storico
-    AFTER UPDATE OR DELETE ON <schema>.<tabella_origine>
-    FOR EACH ROW
-    EXECUTE FUNCTION script.trgfn_storico_generic('<colonna_fk>');
-  ```
-* **Dipendenze**:
+⚠️ Una cancellazione a cascata storicizza la figlia **dopo** il padre: le azioni delle FK accodano
+i trigger `AFTER` della figlia alla fine dell'istruzione. Lo scope della figlia si risolve
+dall'archivio del padre, che ha già la versione della cancellazione.
 
-  * Schema `storico` deve contenere la tabella con stesso nome della sorgente.
-  * Colonne `storicizza`, `valid_from`, `valid_to`, `data_insert`, `user_insert`, `snapshot`, `tipo_operazione` con struttura standard.
-  * Funzione `script.fn_log_and_raise_error` per log degli errori.
+⛔ Un altro trigger `AFTER` della madre non deve riscrivere la propria tabella: lo storico
+scriverebbe come aperta una versione intermedia
+([Linee guida Trigger](/linee-guida-trigger#before-e-after-che-cosa-vede-il-trigger)).
 
----
+### Quando non scrive: la riga non è cambiata
 
-### Flusso di Esecuzione Dettagliato
+Un `UPDATE` che non cambia la riga non lascia versioni. Il trigger confronta `OLD` e `NEW` senza le
+colonne tecniche, che il database riscrive a ogni salvataggio
+([script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche): `data_update`,
+`user_update`, `tx_id`); le colonne generate ci sono, calcolate. Se il resto è uguale esce, e la versione aperta resta quella di prima. È il primo
+controllo dopo quelli del proprietario e del registro: la sezione in cui il trigger decide se
+scrivere è una sola. La `DELETE` scrive sempre.
 
-1. **Recupero ID record**
-
-   * Se `TG_OP = 'DELETE'`, usa `OLD.id`, altrimenti `NEW.id`.
-   * In caso di errore, logga con `E_SNAPSHOT_ID_NOT_FOUND`.
-
-2. **Determinazione tipo e snapshot**
-
-   * **UPDATE** → `op_type = 2`, `snapshot_data = to_jsonb(NEW)`.
-   * **DELETE** → `op_type = 3`, `snapshot_data = to_jsonb(OLD)`.
-
-3. **Chiusura snapshot aperti**
-
-   * Esegue `UPDATE storico.<tabella>` su `valid_to = CURRENT_DATE` per i record con FK = ID e `valid_to IS NULL`.
-   * Imposta `v_snapshot_open` a `TRUE` se modificati record; altrimenti `FALSE`.
-   * Errori loggati con `E_SNAPSHOT_CLOSE_ERROR`.
-
-4. **Inserimento storico iniziale**
-
-   * Se `v_snapshot_open = FALSE`, inserisce snapshot initiale con `valid_from = '1950-01-01'` e `valid_to = CURRENT_DATE`, `tipo_operazione = 1`.
-   * Errori gestiti con `E_SNAPSHOT_INIT_INSERT_ERROR`.
-
-5. **Inserimento snapshot finale**
-
-   * Inserisce sempre un record con `valid_from = CURRENT_DATE`, `valid_to = NULL`, `tipo_operazione = op_type`.
-   * Errori gestiti con `E_SNAPSHOT_FINAL_INSERT_ERROR`.
-
-6. **Restituzione record**
-
-   * Ritorna `OLD` per `DELETE`, `NEW` per `UPDATE`.
+⚠️ Il confronto è fra le due righe in `jsonb`, e ne eredita l'uguaglianza: in una colonna `numeric`
+senza scala fissa `1.0` e `1.00` sono lo stesso valore, quindi un cambio della sola scala non lascia
+versioni. I guard che confrontano la riga allo stesso modo si comportano uguale.
 
 ---
 
-### Vantaggi Operativi
+### ⭐ Scrive come il proprietario
 
-* **Standardizzazione**: una sola funzione per tutte le tabelle storiche, semplifica manutenzione e aggiornamenti.
-* **Configurabilità**: basta specificare la colonna di riferimento nel trigger, senza ulteriori modifiche al PL/pgSQL.
-* **Resilienza**: errori intermedi non bloccano la DML, vengono loggati e notificati in modo consistente.
-* **Audit Trail completo**: garantisce sempre la chiusura e la creazione di snapshot, mantenendo la storia integrale dei dati.
+Il trigger è `SECURITY DEFINER` del proprietario, con `search_path` fissato. È lui, e non chi modifica
+la tabella madre, a scrivere la shadow: l'applicazione modifica la madre e sullo storico ha la sola
+lettura. Per questo:
+
+* **in testa** controlla che la madre sia del proprietario; altrimenti solleva
+  `E_SCRIPT_CHIAMATA_NON_VALIDA`. Un trigger che scrive coi privilegi del proprietario non si presta
+  a una tabella d'altri;
+* l'esecuzione della funzione è negata all'applicazione e a tutti gli altri ruoli: nessuno, oltre al
+  proprietario, la può montare. Scattare, scatta per chiunque modifichi la madre.
 
 ---
 
-> **“Con `trgfn_storico_generic`, Zero ERP ha una soluzione unica e versatile per versionare ogni entità storica, riducendo complessità e aumentando l’affidabilità.”**
+### Che cosa scrive
 
-### 🔒 Dall'11-09-2026: ogni versione porta origine e scope
+* **Chiude** la versione aperta della stessa riga e dello stesso schema di origine (`valid_to`).
+* Se non ce n'era una aperta, scrive la **versione iniziale**: lo stato di prima (`OLD`), con
+  `valid_from` fisso al 1950-01-01.
+* Scrive la **versione nuova**: `NEW` per una modifica, `OLD` per una cancellazione, con `valid_from`
+  adesso e `valid_to` vuoto.
 
-Il trigger scrive due dati in più in ogni versione:
+Ogni versione porta:
 
-* **`origine_schema`** = lo schema della madre. Sei tabelle di storico sono
-  condivise fra due madri omonime (`acquisti.ddt` e `vendite.ddt` scrivono
-  entrambe in `storico.ddt`): la chiusura della versione precedente filtra anche
-  su questo, così due documenti con lo stesso `id` non si chiudono più a vicenda.
-* **`scope_emittente_fiscale_id`** = l'emittente a cui la riga appartiene *nel
-  momento della fotografia*, risolto da
-  [dbops.fn_storico_risolvi_scope](/dbzero/dbops/manual/fn_storico_risolvi_scope)
-  seguendo la mappa [dbops.storico_scope_policy](/dbzero/dbops/manual/storico_scope_policy),
-  e mai più ricalcolato. Se il padre di un satellite non è più vivo (`DELETE` a
-  cascata), il resolver legge l'ultima versione del padre nel suo storico.
+* `origine_schema`, lo schema della madre: due madri omonime (`acquisti.ddt`, `vendite.ddt`)
+  scrivono nella stessa shadow, e la chiusura guarda anche questo;
+* `scope_emittente_fiscale_id`, l'emittente della riga in quel momento, risolto una volta e mai più
+  ricalcolato;
+* `user_insert`, l'**operatore**, con la stessa regola della madre: il nome che il backend dichiara,
+  altrimenti l'utente di connessione;
+* `ruolo_sessione`, l'**utente di connessione**: la porta del database da cui è passata la
+  scrittura.
 
-Le versioni scritte prima ricevono i valori dal backfill
-([dbops.fn_storico_backfill_scope](/dbzero/dbops/manual/fn_storico_backfill_scope)).
-Guida: *Storicizzazione delle tabelle*, sezione *Di chi è una versione*.
+---
+
+### Il registro decide
+
+* Scrive solo per le madri registrate in
+  [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza): lì una versione a
+  ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro esce senza scrivere: è il caso di una
+  madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
+* Nessuna colonna della riga lo spegne: le madri non hanno una colonna che accenda o spenga lo
+  storico, e il trigger non riscrive la riga.
+* Un'operazione che deve riscrivere dati senza lasciare versioni la fa il proprietario, col trigger
+  sospeso sulla tabella.
+
+---
+
+### Gli errori
+
+Un errore nella scrittura della shadow ferma la scrittura della madre: una modifica senza la sua
+versione non passa. I codici sono `E_SNAPSHOT_ID_NOT_FOUND`, `E_SNAPSHOT_CLOSE_ERROR`,
+`E_SNAPSHOT_INIT_INSERT_ERROR` ed `E_SNAPSHOT_FINAL_INSERT_ERROR`, tutti con lo schema e la tabella
+nel contesto.
+
+---
+
+### Test
+
+* `db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql` — la funzione è `SECURITY DEFINER`
+  e non eseguibile da altri; l'applicazione non scrive nessuna shadow; l'aggiornamento della madre
+  fatto dall'applicazione lascia la versione con l'operatore e la porta del database.
+* `db/pgtap/storico/test-storico-scope-congelato-v1.sql` — scope congelato, omonime, cancellazione a
+  cascata.
+
+{% include-markdown "signature-core.md" %}

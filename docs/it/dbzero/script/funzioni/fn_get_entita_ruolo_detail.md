@@ -15,7 +15,7 @@ CREATE FUNCTION fn_get_entita_ruolo_detail(p_soggetto_ruolo_id bigint, p_utility
 CREATE OR REPLACE FUNCTION script.fn_get_entita_ruolo_detail(p_soggetto_ruolo_id bigint, p_utility_id integer DEFAULT NULL::integer)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE PARALLEL SAFE
+ STABLE
 AS $function$
 DECLARE
     v_tipo_ruolo_codice  config.tipi_ruoli.codice_interno%TYPE;
@@ -26,11 +26,8 @@ DECLARE
     -- id viene escluso e reinserito come entita_id.
     -- soggetto_ruolo_id e' il filtro, non serve nell'output.
     c_exclude_cols       CONSTANT TEXT[] := ARRAY[
-        'id', 'soggetto_ruolo_id',
-        'data_insert', 'user_insert',
-        'data_update', 'user_update',
-        'tx_id', 'storicizza'
-    ];
+        'id', 'soggetto_ruolo_id'
+    ]::text[] || script.fn_colonne_audit();
     -- Frammento SQL per filtro utility_id (vuoto se non applicabile)
     v_utility_filter     TEXT := '';
 BEGIN

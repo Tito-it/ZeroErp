@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_clienti_guard_stato_date`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 >
 > * [anagrafiche.trgfn_clienti_set_periodo](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) — il periodo calcolato dalle stesse date
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la chiusura del cliente
+> * [anagrafiche.fn_stati_cliente_fornitura](/dbzero/anagrafiche/funzioni/fn_stati_cliente_fornitura) — gli stati che pretendono l'attivazione
 >
 > Guide:
 >
@@ -33,10 +34,11 @@ la data che ogni stato pretende.
 
 | Regola | Codice |
 | --- | --- |
+| un cliente non nasce annullato né aggregante (il gruppo `AN` di `config.stati_cliente.codice`): annullato non ha date, non occupa e terrebbe per sempre il posto del suo billing account | `E_CLIENTE_NASCE_ANNULLATO` |
 | lo stato cambia solo lungo il percorso di `config.transizioni_stati_cliente` (le transizioni attive) | `E_CLIENTE_STATO_TRANSIZIONE_INVALIDA` |
 | un cliente chiuso, in qualunque forma, non cambia più la data di chiusura, nemmeno quando diventa «chiuso e fatturato» | `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE` |
 | ogni stato pretende la sua data | `E_CLIENTE_STATO_SENZA_DATA` |
-| la chiusura non precede l'attivazione (l'annullato escluso: il periodo gli toglie le date) | `E_DATA_CHIUSURA` |
+| la chiusura non precede l'attivazione (l'annullato escluso: il periodo gli toglie le date); uguale è un giorno di fornitura | `E_DATA_CHIUSURA` |
 
 Le date che ogni stato pretende:
 
@@ -48,8 +50,12 @@ Le date che ogni stato pretende:
 | attivo dopo una sospensione | anche la riattivazione |
 | pre-contrattuale, annullato, aggregante | nessuna |
 
-Il percorso vale per i **cambi** di stato. Un cliente nasce in qualunque stato, purché abbia le date che lo
-stato pretende. Quando mancano più date, il rifiuto nomina la prima nell'ordine in cui la vita del cliente le
+Gli stati che pretendono l'attivazione sono gli **stati di fornitura**, quelli in cui il cliente è o è stato una
+fornitura: il guard li legge da `anagrafiche.fn_stati_cliente_fornitura`, la stessa sede della chiave del cliente
+manuale e della catena delle istanze.
+
+Il percorso vale per i **cambi** di stato. Un cliente nasce in qualunque stato tranne il gruppo annullato,
+purché abbia le date che lo stato pretende; all'annullato si arriva dal percorso. Quando mancano più date, il rifiuto nomina la prima nell'ordine in cui la vita del cliente le
 scrive.
 
 Il messaggio riconosce il cliente dal codice del suo billing account, quello che l'operatore conosce.
@@ -79,11 +85,18 @@ vincolo sul PDP e della chiave del cliente manuale.
 * `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — le date pretese da sospeso, riattivato e
   chiuso, il chiuso che non torna attivo, la data di chiusura che non cambia, il passaggio a «chiuso e
   fatturato» e il ritorno indietro rifiutato, la disdetta di un sospeso.
+* `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` (7-9, 13) — la nascita annullata o
+  aggregante rifiutata, quella pre-contrattuale ammessa; (13) nato senza date, chiede l'attivazione esattamente
+  ogni stato di fornitura.
 
 ---
 
 ### Note di migrazione
 
+* 2026-12-01 — gli stati che pretendono l'attivazione si leggono da `anagrafiche.fn_stati_cliente_fornitura`,
+  non più per elenco. Stesso comportamento.
+* 2026-11-30 — la nascita in uno stato del gruppo annullato è rifiutata. I log passano la transazione in corso,
+  non quella della riga.
 * 2026-10-14 — nasce, e raccoglie per tutti gli stati i controlli che stavano nel calcolo del periodo (l'attivo
   senza attivazione, il chiuso con la chiusura prima dell'attivazione). Prima la disdetta accettava solo un
   cliente attivo.

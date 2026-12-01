@@ -140,9 +140,9 @@ UPDATE vendite.ordini
 --   soddisfatta senza doverla costruire.
 INSERT INTO vendite.ordini_righe (ordine_id, riga_nr, articolo_id, descrizione,
                                   qta_operativa, quantita, prezzo_unitario,
-                                  iva_id, attivo, storicizza, meta)
+                                  iva_id, attivo, meta)
 SELECT (SELECT ordine_id FROM tmp_oi_ordine), 1, r.articolo_id, 'Riga di prova I9',
-       2.000000, 2.000000, 100.000000, NULL, true, false,
+       2.000000, 2.000000, 100.000000, NULL, true,
        jsonb_build_object('test_scope', 'pgtap_ordine_conferma_iva')
   FROM tmp_oi_refs r;
 

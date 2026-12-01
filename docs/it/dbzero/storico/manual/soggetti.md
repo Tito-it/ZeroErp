@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.soggetti`
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento Tabelle:
@@ -24,7 +26,7 @@ Questo permette di:
 ---
 ### 🎯 Scopo Principale
 * **Versionamento dei soggetti**
-  Ogni modifica (INSERT, UPDATE, DELETE) su `anagrafiche.soggetti` genera un record in storico con lo stato precedente, il tipo di operazione e i metadati di audit.
+  Ogni modifica che cambia un soggetto (UPDATE) e ogni cancellazione (DELETE) su `anagrafiche.soggetti` generano un record in storico, con il tipo di operazione e i metadati di audit. L'inserimento non lascia versioni, e nemmeno un salvataggio che riscrive la riga identica.
 
 * **Tracciabilità e audit**
   I campi `data_insert`, `user_insert` e `tx_id` permettono di sapere quando e da chi è stata effettuata l’operazione, e di correlare più cambiamenti in un’unica transazione.

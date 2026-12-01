@@ -2069,9 +2069,11 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
 
     # Scopo: aggiorna la CAPOFILA dopo la spezzatura: la sua quantita' scende
     #        alla quota coperta e la sua IVA diventa quella del titolo.
-    # ⚠️ `storicizza` si accende QUI e solo sulle righe spezzate (`P10`): il
-    #    rubinetto dello storico e' PER RIGA, e accenderlo su tutte darebbe
-    #    l'archivio sproporzionato che la decisione di Tid esclude.
+    # ⚠️ Nessuno storico qui: `P10` (lo storico acceso per riga sulle righe
+    #    spezzate) e' revocata da D-S-1/D-S-2 (Tid, 2026-11-27, confermato il
+    #    2026-11-29). `fatture_righe` e' un dato di lavoro del lotto: il PERCHE'
+    #    della spezzatura sta in `meta` (`origine`, `titolo_iva_id`), il QUANDO
+    #    nella storia del lotto (brief-db-storico-scrivibile-dall-app §5.7).
     # ⭐ `kit_qta` si scrive sempre (R-BE-P4): su un componente spezzato e' la
     #    quota di kit della capofila, su una copertura piena il valore di
     #    prima, su una riga sciolta `None` (era gia' NULL).
@@ -2091,7 +2093,6 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                    SET qta = %s,
                        iva_id = %s,
                        kit_qta = %s,
-                       storicizza = TRUE,
                        meta = %s::jsonb
                  WHERE id = %s
                 """,

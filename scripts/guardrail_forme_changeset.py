@@ -5,7 +5,7 @@
 # Doc: Python
 # Guardrail CI — le forme che passano la lettura e muoiono all'apply
 #
-# COSA PRESIDIA. Sedici regole scritte nella documentazione e ricadute piu'
+# COSA PRESIDIA. Diciassette regole scritte nella documentazione e ricadute piu'
 #   volte, ognuna con la sua sede. Hanno in comune che si vedono LEGGENDO il
 #   file, senza database, e che la prova a mano spesso non le prende:
 #
@@ -100,6 +100,13 @@
 #                          script.fn_mesi_del_tratto; su un istante si passa
 #                          prima da script.fn_giorno_operativo (linee-guida-sql
 #                          §11.10)
+#   log-tx-id-della-riga   una funzione di log (fn_log_and_raise_error,
+#                          fn_log_error_only, fn_raise_primo_motivo_se_presente,
+#                          fn_log) che riceve come tx_id qualcosa che non e' NULL
+#                          ne' il p_tx_id di un involucro: un NEW.tx_id o il
+#                          tx_id letto da una riga e' la scrittura precedente di
+#                          quella riga, non la transazione dell'errore
+#                          (linee-guida-sql §5, Messaggi di Errore)
 #   pgtap-pgagent-owner  un pgTAP che legge `pgagent.*` senza
 #                          `-- pgtap-runner: owner` nelle prime 80 righe: il
 #                          runner lo esegue come applicazione, che sullo schema
@@ -271,6 +278,43 @@ def log_cinque_argomenti(cs: dict, _percorso: Path) -> list[Violazione]:
             if len(argomenti) == 5 and not any("VARIADIC" in a.upper() for a in argomenti):
                 riga = testo.count("\n", 0, m.start()) + 1
                 fuori.append((f"sql, riga ~{riga}: fn_log_and_raise_error con cinque argomenti",
+                              " ".join(testo[m.start():m.start() + 150].split())))
+    return fuori
+
+
+CHIAMATA_LOG_TX_RE = re.compile(
+    r"\b(fn_log_and_raise_error|fn_log_error_only|fn_raise_primo_motivo_se_presente|fn_log)\s*\(",
+    re.IGNORECASE)
+# NULL (lo prende il log), il tx_id di un involucro che lo inoltra (p_tx_id, o
+# $5 in una funzione LANGUAGE sql come script.fn_log), o la transazione in corso
+# chiesta per nome: le forme dicono la stessa transazione.
+TX_AMMESSO_RE = re.compile(
+    r"^(NULL(\s*::\s*uuid)?|p_tx_id|\$5|(dbops\.)?fn_get_or_create_session_tx_id\(\s*\))$",
+    re.IGNORECASE)
+
+
+# Scopo: una chiamata a una funzione di log che le passa un tx_id come quinto
+#        argomento. Il tx_id di un errore e' la transazione in cui succede, e lo
+#        prende il log quando riceve NULL; un NEW.tx_id, o il tx_id letto da una
+#        riga, e' la transazione della scrittura precedente di quella riga
+#        (D-7 di brief-db-tx-id-segue-ultima-modifica). Passa NULL, o il p_tx_id
+#        di un involucro che lo inoltra.
+def log_tx_id_della_riga(cs: dict, _percorso: Path) -> list[Violazione]:
+    fuori = []
+    for _sezione, sql in gc.blocchi_sql(cs):
+        if not CHIAMATA_LOG_TX_RE.search(sql):
+            continue
+        testo = gc.spoglia(sql, prosa_dopo_is=True)
+        for m in CHIAMATA_LOG_TX_RE.finditer(testo):
+            if FUNCTION_PRIMA_RE.search(testo[max(0, m.start() - 40):m.start()]):
+                continue
+            argomenti = _argomenti(testo, m.end() - 1)
+            if len(argomenti) < 5:
+                continue
+            quinto = " ".join(argomenti[4].split())
+            if not TX_AMMESSO_RE.match(quinto):
+                riga = testo.count("\n", 0, m.start()) + 1
+                fuori.append((f"sql, riga ~{riga}: {m.group(1)} riceve il tx_id «{quinto}»",
                               " ".join(testo[m.start():m.start() + 150].split())))
     return fuori
 
@@ -714,6 +758,10 @@ REGOLE_CHANGESET: list[tuple[str, Callable[[dict, Path], list[Violazione]], tupl
     # ⚠️ Parte dal giro 6 (20261115-62), che ritira l'ultima aritmetica dei
     #   mesi viva (fn_canone_periodi, -64); i changelog mergiati la portano.
     ("mesi-intervallo", mesi_intervallo, (20261115, 62)),
+    # ⚠️ Parte dal primo changeSet dopo D-7 (Tid 2026-11-29): i guard e i verbi
+    #   vivi che passano un tx_id di riga si correggono per famiglia, quando un
+    #   cantiere li riapre, e i changelog mergiati non si toccano.
+    ("log-tx-id-della-riga", log_tx_id_della_riga, (20261128, 34)),
 ]
 
 # type-perso e id-senza-type partono da oggi: la storia ne ha centinaia.

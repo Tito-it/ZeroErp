@@ -44,6 +44,18 @@ def _mondo_due_ba(cur) -> tuple[dict, int, int]:
     # un emittente). `_mondo_cliente` chiude col superuser, che e' admin
     # globale e non puo' creare un BA (E_BA_ADMIN_GLOBALE_VIETATO).
     apri_contesto_su(cur, mondo["auth_user_id"])
+    # ⚠️ rev 2026-12-01 (brief-db-catena-istanze-pdp D-10): un'istanza FITTIZIA
+    #    ha billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY),
+    #    e quella del builder lo e'. Due utility sulla stessa istanza sono un
+    #    caso delle istanze vere: l'istanza diventa vera, col suo civico, come
+    #    nelle fixture pgTAP adeguate dallo stesso giro.
+    cur.execute(
+        "UPDATE anagrafiche.istanze_utilities "
+        "   SET fittizia = false, "
+        "       indirizzo_dettaglio_id = dbops.fn_pgtap_crea_indirizzo_dettaglio('lookup forniture') "
+        " WHERE id = %s",
+        [cli["istanza_utility_id"]],
+    )
     cur.execute(
         "SELECT u.id FROM config.utilities u WHERE u.id <> %s ORDER BY u.id LIMIT 1",
         [cli["utility_id"]],

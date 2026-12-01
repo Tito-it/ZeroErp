@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.fornitori`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -103,8 +103,8 @@ Il codice è obbligatorio e unico (`uq_fornitori_codice`). Chi scrive può passa
 ### Un fornitore non si cancella: si disattiva
 
 La cancellazione è bloccata (`trg_fornitori_a10_delete_block_dlt`): si apre solo dalla porta di manutenzione dei
-ruoli. Ogni modifica e ogni cancellazione lasciano la versione precedente nello storico, quando `storicizza` è
-acceso.
+ruoli. Ogni modifica e ogni cancellazione lasciano la versione precedente nello storico: la tabella è nel registro
+`config.storico_set_storicizza`, classe `C` (continuo).
 
 ---
 

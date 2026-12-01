@@ -22,12 +22,20 @@ DECLARE
     v_has_fields      boolean;
     v_ba_changed      boolean := false;
     v_cliente_changed boolean := false;
+    -- Le chiavi del backend (CLIENTE_UPDATE_ALLOWED): i campi
+    -- editabili del cliente.
+    c_ammesse         CONSTANT text[] := ARRAY[
+        'modalita_pagamento_id', 'termine_pagamento_id',
+        'servizio_da_fatturare',
+        'garanzia_tipo', 'garanzia_importo'];
 BEGIN
-    -- ----------------------------------------------------
+    -- 0) Il delta: un oggetto, con le sole chiavi ammesse.
+    PERFORM script.fn_guard_campi_ammessi(
+        v_fields, c_ammesse,
+        'anagrafiche', 'anagrafiche.fn_update_cliente',
+        jsonb_build_object('cliente_id', p_cliente_id));
+
     -- 1) Esistenza cliente + risoluzione del suo BA.
-    --    (La FK clienti.billing_account_id garantisce che il
-    --     BA esista; lo risolviamo per la scrittura categoria.)
-    -- ----------------------------------------------------
     SELECT c.billing_account_id
       INTO v_ba_id
       FROM anagrafiche.clienti c
@@ -44,38 +52,20 @@ BEGIN
         );
     END IF;
 
-    -- ----------------------------------------------------
-    -- 2) Categoria sul BA (solo se fornita; mai a NULL).
-    -- ----------------------------------------------------
+    -- 2) Categoria sul BA: solo se fornita (mai a NULL), e
+    --    aggiornata solo se cambia.
     IF p_ba_categoria_cliente_id IS NOT NULL THEN
         UPDATE anagrafiche.billing_account ba
            SET categoria_cliente_id = p_ba_categoria_cliente_id
-         WHERE ba.id = v_ba_id;
-        v_ba_changed := true;
+         WHERE ba.id = v_ba_id
+           AND ba.categoria_cliente_id IS DISTINCT FROM p_ba_categoria_cliente_id;
+        v_ba_changed := FOUND;
     END IF;
 
-    -- ----------------------------------------------------
-    -- 3) Campi editabili del cliente (delta whitelisted).
-    --    Aggiorniamo solo se almeno una chiave whitelisted
-    --    e' presente, per non generare UPDATE/storico a vuoto.
-    --    ⚠️ rev 2026-07-31 (D-I): via `tipo_gg_scadenza_ft` e
-    --    `nr_giorni_scadenza`. Le condizioni di pagamento hanno
-    --    un solo meccanismo — il termine di catalogo — e le due
-    --    colonne cadono con la 3a.5.
-    -- ----------------------------------------------------
-    SELECT count(*) > 0
-      INTO v_has_fields
-      FROM jsonb_object_keys(v_fields) AS k
-     WHERE k IN (
-               -- ⚠️ rev 2026-08-29 (brief IVA, I0-B / I8-B): via SEI chiavi.
-               --   `iva_id` non aveva piu' un lavoro (D7-bis); `cliente_pa` e
-               --   `split_payment` sono saliti su anagrafiche.soggetti (D8);
-               --   `codice_cig`/`codice_cup`/`codice_commessa` sono andati su
-               --   vendite.contratti (D9). Le colonne non esistono piu'.
-               'modalita_pagamento_id', 'termine_pagamento_id',
-               'servizio_da_fatturare',
-               'garanzia_tipo', 'garanzia_importo'
-           );
+    -- 3) Campi editabili del cliente: si scrive solo se il delta
+    --    ne porta almeno uno, per non generare UPDATE e storico a
+    --    vuoto.
+    v_has_fields := v_fields <> '{}'::jsonb;
 
     IF v_has_fields THEN
         UPDATE anagrafiche.clienti c
@@ -101,11 +91,18 @@ BEGIN
 
     RETURN QUERY
     SELECT p_cliente_id, v_ba_changed, v_cliente_changed;
-END;
+END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_update_cliente(p_cliente_id bigint, p_ba_categoria_cliente_id smallint, p_cliente_fields jsonb)
-IS 'Funzione madre atomica: aggiorna la categoria cliente sul billing_account e/o i campi editabili del cliente in un''unica statement (o tutto o rollback). SECURITY INVOKER: RLS e scope emittente restano applicati. Ritorna (cliente_id, categoria_aggiornata, campi_aggiornati). Cliente inesistente => E_CLIENTE_NON_TROVATO. rev 2026-07-31 (D-I): rimossi dalla whitelist e dalle assegnazioni `tipo_gg_scadenza_ft` e `nr_giorni_scadenza` — le condizioni di pagamento hanno un solo meccanismo, il termine di catalogo, e le due colonne cadono con la 3a.5. La firma non cambia: i campi editabili viaggiano nel payload jsonb. Piano: analisi-fix-transazioni Classe A #1 + piano-db-satelliti-fattura 3a.5.';
+IS 'Funzione madre atomica: aggiorna la categoria cliente sul billing account e i campi
+editabili del cliente in un''unica statement (o tutto o rollback). Il delta e'' un oggetto con le
+sole chiavi modalita_pagamento_id, termine_pagamento_id, servizio_da_fatturare, garanzia_tipo,
+garanzia_importo: un delta che non e'' un oggetto risponde E_SCRIPT_CHIAMATA_NON_VALIDA, una
+chiave diversa E_CAMPO_NON_AMMESSO (script.fn_guard_campi_ammessi, come fn_crea_cliente).
+Ritorna (cliente_id, categoria_aggiornata, campi_aggiornati): la categoria risulta aggiornata solo
+se cambia, i campi se il delta ne porta almeno uno. Cliente inesistente: E_CLIENTE_NON_TROVATO.
+SECURITY INVOKER: RLS e scope emittente restano applicati.';
 ```
 
 </div>

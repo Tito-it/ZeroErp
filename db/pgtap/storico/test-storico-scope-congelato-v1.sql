@@ -34,15 +34,16 @@
 --   STRUTTURA — le shadow vere
 --    1  : gemello «esiste»: ci sono madri col trigger di storico
 --    2  : ogni shadow di una madre col trigger ha le due colonne (dev: provisioning)
---    3  : ogni shadow di una madre PROTETTA ha la RLS accesa e le tre policy
+--    3  : ogni shadow di una madre PROTETTA ha la RLS accesa e la policy di lettura
 --    4  : gemello del 3: almeno una madre protetta con shadow
 --    5  : nessuna shadow armata se TUTTE le sue madri sono NESSUNO
 --    6  : la policy di lettura filtra su scope_emittente_fiscale_id, veste OPERATORE,
 --         fn_scope_ef_perimetro col perimetro in sottoquery — la rotta, non
 --         un'altra (rev 2026-10-18, D-3b-2: era fn_scope_ef_whitelist per riga)
---    7  : le policy di scrittura sono INSERT/UPDATE con «true»
+--    7  : nessuna shadow ha una policy di scrittura: la scrive il trigger come
+--         proprietario, che non passa dalla RLS (dal 2026-11-29, 20261128-41)
 --   COMPORTAMENTO — madri costruite
---    8  : la shadow di prova NASCE armata: RLS, tre policy, origine_schema NOT NULL
+--    8  : la shadow di prova NASCE armata: RLS, la sola policy di lettura, origine_schema NOT NULL
 --    9  : ogni versione porta origine_schema = lo schema della madre
 --   10  : la versione di A porta l'EF di A, quella di B l'EF di B
 --   11  : la versione della madre NESSUNO (acquisti) porta origine e scope NULL
@@ -58,12 +59,13 @@
 --   17  : ⛔ e non quelle di B
 --   18  : ⛔ ne' quelle senza scope (acquisti): fail-closed
 --   19  : ⛔ senza veste applicativa: niente
---   20  : ⭐ il trigger SCRIVE attraverso la RLS: l'operatore A aggiorna la sua riga,
---         la versione nuova c'e' e la precedente si chiude (policy di scrittura «true»)
+--   20  : ⭐ il trigger SCRIVE come proprietario: l'operatore A aggiorna la sua riga,
+--         la versione nuova c'e' e la precedente si chiude. Fuori dal FORCE: e' il
+--         caso reale, nessuna shadow ha FORCE e il trigger e' SECURITY DEFINER
 --   21  : gemello del 20: le versioni aperte di A restano UNA
 --   GRANT — passo 7
---   22  : ⛔ zeroerp_app non ha DELETE su nessuna shadow: uno snapshot non si
---         cancella (dev: provisioning)
+--   22  : ⛔ zeroerp_app non ha INSERT, UPDATE ne' DELETE su nessuna shadow: lo
+--         storico lo scrive solo il trigger (dal 2026-11-29; dev: provisioning)
 --   PROPRIETA' — decisione (a), §4d
 --   23  : ogni shadow ha lo STESSO proprietario della madre: l'archivio di una
 --         tabella e' di chi possiede la tabella (il generatore la cede, rev -34)
@@ -114,12 +116,10 @@ SELECT m.sch, m.tab, m.sto_oid
 
 SELECT is((SELECT count(*) FROM _protette pr
             WHERE NOT (SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = pr.sto_oid)
-               OR (SELECT count(*) FROM pg_policy pol WHERE pol.polrelid = pr.sto_oid
-                    AND pol.polname IN (left(format('rls_sto_%s_ef_whitelist', pr.tab), 63),
-                                        left(format('rls_sto_%s_trg_ins', pr.tab), 63),
-                                        left(format('rls_sto_%s_trg_upd', pr.tab), 63))) <> 3),
+               OR NOT EXISTS (SELECT 1 FROM pg_policy pol WHERE pol.polrelid = pr.sto_oid
+                               AND pol.polname = left(format('rls_sto_%s_ef_whitelist', pr.tab), 63))),
           0::bigint,
-          '3. ogni shadow di una madre protetta ha la RLS accesa e le tre policy (su dev: provisioning da superuser)');
+          '3. ogni shadow di una madre protetta ha la RLS accesa e la policy di lettura (su dev: provisioning da superuser)');
 
 SELECT cmp_ok((SELECT count(*) FROM _protette), '>', 0::bigint,
               '4. gemello del 3: almeno una madre protetta con shadow');
@@ -146,15 +146,15 @@ SELECT is((SELECT count(*) FROM _protette pr
           0::bigint,
           '6. la policy di lettura e'' FOR SELECT, veste OPERATORE, fn_scope_ef_perimetro col perimetro in sottoquery su scope_emittente_fiscale_id');
 
-SELECT is((SELECT count(*) FROM _protette pr
-             JOIN pg_policy pol ON pol.polrelid = pr.sto_oid
-                               AND pol.polname IN (left(format('rls_sto_%s_trg_ins', pr.tab), 63),
-                                                   left(format('rls_sto_%s_trg_upd', pr.tab), 63))
-            WHERE NOT (   (pol.polcmd = 'a' AND pg_get_expr(pol.polwithcheck, pol.polrelid) = 'true')
-                       OR (pol.polcmd = 'w' AND pg_get_expr(pol.polqual, pol.polrelid) = 'true'
-                                            AND pg_get_expr(pol.polwithcheck, pol.polrelid) = 'true'))),
+-- ⛔ Dal 2026-11-29 la shadow la scrive il trigger come proprietario, che non
+--   passa dalla RLS: una policy di scrittura rimasta riaprirebbe la shadow a chi
+--   ricevesse di nuovo il DML per sbaglio. Su TUTTE le shadow, non solo le protette.
+SELECT is((SELECT count(*) FROM pg_policy pol
+             JOIN pg_class c ON c.oid = pol.polrelid
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'storico' AND pol.polcmd <> 'r'),
           0::bigint,
-          '7. le policy di scrittura del trigger sono INSERT / UPDATE con «true»: la scrittura non si filtra');
+          '7. nessuna shadow ha una policy di scrittura: la scrive il trigger come proprietario (su dev: provisioning da superuser)');
 
 -- ============================================================
 -- COMPORTAMENTO — madri costruite, due aziende
@@ -165,21 +165,18 @@ UNION ALL
 SELECT 'B' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore();
 
 -- Tre madri di prova. ⚠️ Nomi con prefisso zz_pgtap: vivono solo in questa
--- transazione. La colonna `storicizza` e' il contratto del trigger.
+-- transazione. Le storicizza il registro (sotto), non una loro colonna.
 CREATE TABLE vendite.zz_pgtap_scope (
     id                   bigint PRIMARY KEY,
     emittente_fiscale_id bigint NOT NULL,
-    nota                 text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    nota                 text);
 CREATE TABLE acquisti.zz_pgtap_scope (           -- OMONIMA: stessa shadow (D2)
     id                   bigint PRIMARY KEY,
-    fornitore_nota       text,
-    storicizza           boolean NOT NULL DEFAULT true);
+    fornitore_nota       text);
 CREATE TABLE vendite.zz_pgtap_scope_riga (        -- figlia, FK a cascata (PADRE)
     id                   bigint PRIMARY KEY,
     zz_pgtap_scope_id    bigint NOT NULL REFERENCES vendite.zz_pgtap_scope (id) ON DELETE CASCADE,
-    qta                  integer,
-    storicizza           boolean NOT NULL DEFAULT true);
+    qta                  integer);
 
 INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna, padre_schema, padre_tabella, ragione) VALUES
     (900101, 'vendite',  'zz_pgtap_scope',      'EF',      'emittente_fiscale_id', NULL, NULL, NULL),
@@ -187,30 +184,29 @@ INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, 
              'Madre di prova del pgTAP, omonima di vendite.zz_pgtap_scope: e'' la shadow condivisa del §4b.2, senza asse emittente.'),
     (900103, 'vendite',  'zz_pgtap_scope_riga', 'PADRE',   'zz_pgtap_scope_id', 'vendite', 'zz_pgtap_scope', NULL);
 
--- ⚠️ Memoria CONTINUA: senza questa registrazione il trigger spegne `storicizza`
---   dopo la prima modifica («a richiesta», Fase 5 di trgfn_storico_generic) e le
---   scritture successive — il cambio di emittente, il DELETE a cascata, la
---   scrittura di A sotto RLS — non produrrebbero nessuna versione. Trovato alla
---   prima corsa: tre test rossi con «have: NULL / 0», e il meccanismo era sano.
-INSERT INTO config.storico_set_storicizza (table_name) VALUES
-    ('vendite.zz_pgtap_scope'), ('acquisti.zz_pgtap_scope'), ('vendite.zz_pgtap_scope_riga');
+-- ⚠️ La registrazione E' la storicizzazione: dal 2026-11-30 (giro 2 di
+--   brief-db-storico-scrivibile-dall-app) il trigger scrive una versione solo per
+--   le madri del registro, e fuori registro tace. Senza queste righe nessuna
+--   scrittura di prova lascerebbe versioni. Classe C: continuo.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES
+    ('vendite.zz_pgtap_scope', 'C'), ('acquisti.zz_pgtap_scope', 'C'), ('vendite.zz_pgtap_scope_riga', 'C');
 
 -- Le shadow le crea il generatore (la seconda chiamata trova la condivisa e
 -- torna); i trigger si montano a mano come farebbe l'automazione.
 SELECT dbops.fn_ensure_storico_table('vendite',  'zz_pgtap_scope',      'zz_pgtap_scope_id',      false, false);
 SELECT dbops.fn_ensure_storico_table('acquisti', 'zz_pgtap_scope',      'zz_pgtap_scope_id',      false, false);
 SELECT dbops.fn_ensure_storico_table('vendite',  'zz_pgtap_scope_riga', 'zz_pgtap_scope_riga_id', false, false);
-CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON vendite.zz_pgtap_scope
+CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON vendite.zz_pgtap_scope
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_id');
-CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON acquisti.zz_pgtap_scope
+CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON acquisti.zz_pgtap_scope
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_id');
-CREATE TRIGGER trg_zz_pgtap_scope_riga_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON vendite.zz_pgtap_scope_riga
+CREATE TRIGGER trg_zz_pgtap_scope_riga_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON vendite.zz_pgtap_scope_riga
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_riga_id');
 
 SELECT ok((SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'storico.zz_pgtap_scope'::regclass)
-          AND (SELECT count(*) FROM pg_policy WHERE polrelid = 'storico.zz_pgtap_scope'::regclass) = 3
+          AND (SELECT count(*) FROM pg_policy WHERE polrelid = 'storico.zz_pgtap_scope'::regclass) = 1
           AND (SELECT a.attnotnull FROM pg_attribute a WHERE a.attrelid = 'storico.zz_pgtap_scope'::regclass AND a.attname = 'origine_schema'),
-          '8. la shadow di prova nasce ARMATA dal generatore: RLS, tre policy, origine_schema NOT NULL');
+          '8. la shadow di prova nasce ARMATA dal generatore: RLS, la sola policy di lettura, origine_schema NOT NULL');
 
 -- Le righe: vendite A (id 1) e B (id 2), acquisti id 1 (stesso id di A!), una
 -- figlia di A e una di B. Poi un UPDATE ciascuna: e' cio' che scrive le versioni.
@@ -288,7 +284,6 @@ DECLARE
     v_ef_a bigint := (SELECT emittente_fiscale_id FROM _mondi WHERE lato = 'A');
     v_ef_b bigint := (SELECT emittente_fiscale_id FROM _mondi WHERE lato = 'B');
     v_n    bigint;
-    v_aperte_prima bigint;
 BEGIN
     PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondi WHERE lato = 'A'));
 
@@ -301,17 +296,6 @@ BEGIN
     SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope s WHERE s.origine_schema = 'acquisti';
     PERFORM set_config('pgtap.vede_null', v_n::text, true);
 
-    -- ⭐ Il trigger scrive ATTRAVERSO la RLS: A aggiorna la propria riga.
-    SELECT count(*) INTO v_aperte_prima FROM storico.zz_pgtap_scope s
-     WHERE s.origine_schema = 'vendite' AND s.zz_pgtap_scope_id = 1 AND s.valid_to IS NULL;
-    UPDATE vendite.zz_pgtap_scope SET nota = 'scritta da A' WHERE id = 1;
-    SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope s
-     WHERE s.origine_schema = 'vendite' AND s.zz_pgtap_scope_id = 1 AND s.snapshot ->> 'nota' = 'scritta da A';
-    PERFORM set_config('pgtap.scritta', v_n::text, true);
-    SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope s
-     WHERE s.origine_schema = 'vendite' AND s.zz_pgtap_scope_id = 1 AND s.valid_to IS NULL;
-    PERFORM set_config('pgtap.aperte', v_n::text, true);
-
     -- ⛔ Nessuna veste: fail-closed.
     PERFORM set_config('app.ruolo_applicativo', '', true);
     SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope;
@@ -320,6 +304,26 @@ END
 $perimetro$;
 
 ALTER TABLE storico.zz_pgtap_scope NO FORCE ROW LEVEL SECURITY;
+
+-- ⭐ Il trigger scrive COME PROPRIETARIO (SECURITY DEFINER, dal 2026-11-29): A
+--   aggiorna la propria riga. Fuori dal FORCE, che e' il caso reale: nessuna
+--   shadow ha FORCE, e la shadow non ha policy di scrittura. Fino al 2026-11-28
+--   il trigger era INVOKER e il test lo provava sotto FORCE, attraverso le due
+--   policy «true» che ora non ci sono piu'.
+DO $scrive$
+DECLARE
+    v_n bigint;
+BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondi WHERE lato = 'A'));
+    UPDATE vendite.zz_pgtap_scope SET nota = 'scritta da A' WHERE id = 1;
+    SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope s
+     WHERE s.origine_schema = 'vendite' AND s.zz_pgtap_scope_id = 1 AND s.snapshot ->> 'nota' = 'scritta da A';
+    PERFORM set_config('pgtap.scritta', v_n::text, true);
+    SELECT count(*) INTO v_n FROM storico.zz_pgtap_scope s
+     WHERE s.origine_schema = 'vendite' AND s.zz_pgtap_scope_id = 1 AND s.valid_to IS NULL;
+    PERFORM set_config('pgtap.aperte', v_n::text, true);
+END
+$scrive$;
 
 SELECT cmp_ok(current_setting('pgtap.vede_a')::bigint, '>', 0::bigint,
               '16. l''operatore A vede le versioni di A');
@@ -330,21 +334,23 @@ SELECT is(current_setting('pgtap.vede_null')::bigint, 0::bigint,
 SELECT is(current_setting('pgtap.senza_veste')::bigint, 0::bigint,
           '19. senza veste applicativa: niente');
 SELECT is(current_setting('pgtap.scritta')::bigint, 1::bigint,
-          '20. il trigger scrive attraverso la RLS: la versione di A c''e'' (policy INSERT «true»)');
+          '20. il trigger scrive come proprietario: la versione di A c''e''');
 SELECT is(current_setting('pgtap.aperte')::bigint, 1::bigint,
-          '21. e la precedente si e'' chiusa (policy UPDATE «true»): le versioni aperte di A restano una');
+          '21. e la precedente si e'' chiusa: le versioni aperte di A restano una');
 
 -- ============================================================
 -- GRANT — passo 7
 -- ============================================================
--- ⛔ Uno snapshot non si cancella: la retention è del proprietario. Il DELETE
---   lo darebbero il loop dei grant, il provisioning e i DEFAULT PRIVILEGES; lo
+-- ⛔ Lo storico lo scrive solo il trigger, come proprietario (dal 2026-11-29),
+--   e uno snapshot non si cancella: la retention è del proprietario. Il DML lo
+--   darebbero il loop dei grant, il provisioning e i DEFAULT PRIVILEGES; lo
 --   toglie fn_storico_arma_scope, shadow per shadow (dev: provisioning).
+--   has_table_privilege con piu' privilegi risponde vero se ce n'e' UNO.
 SELECT is((SELECT count(DISTINCT m.sto_oid) FROM _madri m
             WHERE m.sto_oid IS NOT NULL
-              AND has_table_privilege('zeroerp_app', m.sto_oid, 'DELETE')),
+              AND has_table_privilege('zeroerp_app', m.sto_oid, 'INSERT, UPDATE, DELETE')),
           0::bigint,
-          '22. zeroerp_app non ha DELETE su nessuna shadow: uno snapshot non si cancella (su dev: provisioning da superuser)');
+          '22. zeroerp_app non ha INSERT, UPDATE ne'' DELETE su nessuna shadow: lo scrive solo il trigger (su dev: provisioning da superuser)');
 
 -- ============================================================
 -- PROPRIETA' — decisione (a)

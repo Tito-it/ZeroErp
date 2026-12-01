@@ -1,5 +1,7 @@
 # fn_audit_summary
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+
 ### Scopo
 
 Calcola **al volo** il diff fra uno snapshot storico e il suo
@@ -61,14 +63,14 @@ script.fn_audit_summary(
 
 ### Esclusioni dal `diff`
 
-Per ridurre il rumore, sono **sempre escluse** dal diff le 5 colonne audit standard:
+Sono escluse dal diff le **colonne tecniche**, che il database riscrive a ogni salvataggio:
+`data_update`, `user_update`, `tx_id`. L'elenco si legge da
+[script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche), lo stesso che lo
+storico usa per decidere se scrivere una versione. Il momento e l'autore della versione stanno
+nelle colonne della tabella di storico (`valid_from`, `user_insert`).
 
-- `data_insert`, `data_update`
-- `user_insert`, `user_update`
-- `tx_id`
-
-Sono cambiamenti tracciati a parte dalle colonne stesse della storico
-(`valid_from`, `user_insert` snapshot-level).
+`data_insert` e `user_insert` della riga **non** sono escluse: nessun trigger le riscrive, e un loro
+cambio è un cambio vero, che il diff mostra.
 
 ## Algoritmo
 

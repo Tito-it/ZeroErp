@@ -21,8 +21,16 @@ from apps.core.db._helpers import (
     sql_order_clause,
     fetch_paged_with_total,
     row_to_dict,
-    rows_to_list,
 )
+
+
+# Chi chiede il tipo di garanzia proposto (`p_chi` di
+# `anagrafiche.fn_garanzia_tipo_proposto`): lo STESSO del DEFAULT della colonna
+# `anagrafiche.clienti.garanzia_tipo`. Il lettore lo passa come nome di funzione
+# alla cascata dei parametri, quindi da questo valore dipende un override per
+# funzione: con un nome diverso il form proporrebbe un tipo e il DB, per chi non
+# lo dice, ne scriverebbe un altro.
+CHI_GARANZIA_TIPO_PROPOSTO = "anagrafiche.clienti.garanzia_tipo"
 
 
 # Whitelist colonne ammesse per ORDER BY: chiave = `campo_sorgente` del catalogo
@@ -57,24 +65,13 @@ _RICERCA_CLIENTI = RicercaFull(
 )
 
 
-# Campi editabili sul cliente (pagamento, garanzia, servizio).
-# ATTENZIONE: questo set DEVE restare allineato alla whitelist interna della
-# funzione madre anagrafiche.fn_update_cliente (autorita' finale: ignora le
-# chiavi non whitelisted). Aggiungere un campo editabile => aggiornare ENTRAMBI.
-# ⛔ Le sei chiavi di I0/I8 sono uscite il 2026-08-29 QUI e nella fn madre
-#    (changeSet 20260829-20). L'allineamento e' il punto: se restassero solo
-#    qui, la PATCH le accetterebbe e la fn le butterebbe via — l'operatore
-#    salverebbe senza vedere errori e il valore non andrebbe da nessuna parte.
-# ⭐ Dal 2026-09-26 e' anche la base del contratto della PATCH che
-#    `ClientiService.update_cliente` valida (400 `E_ANAG_VALIDAZIONE`), e il
-#    repository RIFIUTA (`RuntimeError`) invece di scartare: fino a quel giorno
-#    una chiave estranea spariva qui in silenzio — lo stesso difetto che il
-#    commento sopra descrive per la fn, un piano piu' su.
-CLIENTE_UPDATE_ALLOWED: frozenset[str] = frozenset({
-    "modalita_pagamento_id", "termine_pagamento_id",
-    "servizio_da_fatturare",
-    "garanzia_tipo", "garanzia_importo",
-})
+# ⛔ `CLIENTE_UPDATE_ALLOWED` RITIRATA il 2026-12-01 (T3 di
+#    brief-db-revisione-anagrafiche, §33.6.1 riga 1; scelta (a) di Tid). Era la
+#    copia BE dei campi editabili del cliente, nata quando la fn madre
+#    `anagrafiche.fn_update_cliente` scartava in silenzio le chiavi estranee.
+#    Da D-T3-6 la fn le rifiuta (`E_CAMPO_NON_AMMESSO`, 400 col campo): l'elenco
+#    ha una sede sola, `c_ammesse` nella fn, come per la nascita
+#    (`fn_crea_cliente`, dal 2026-10-18).
 
 
 class ClientiRepository:
@@ -283,18 +280,6 @@ class ClientiRepository:
         params.extend([limit, offset])
         return fetch_paged_with_total(sql, params, offset=offset)
 
-    # Scopo: Lista utility ammesse per creazione manuale (richiede_pdp = false, attivo).
-    def list_utilities_manuali(self) -> list[dict[str, Any]]:
-        sql = """
-            SELECT id, codice, descrizione
-              FROM config.utilities
-             WHERE richiede_pdp = false
-             ORDER BY descrizione
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql)
-            return rows_to_list(cursor)
-
     # Scopo: Risolve la descrizione di un'utility per id (DEF-1, header
     #        filtri leggibili nell'export). Niente cache: lookup
     #        opportunistico (1-2 chiamate per richiesta export).
@@ -317,6 +302,23 @@ class ClientiRepository:
             )
             row = cursor.fetchone()
             return row[0] if row else None
+
+    # Scopo: il tipo di garanzia PROPOSTO per un cliente nuovo, dal lettore del
+    #        DEFAULT di colonna (`anagrafiche.fn_garanzia_tipo_proposto`, che
+    #        legge il parametro `GARANZIA_TIPO_PROPOSTO` con la cascata di
+    #        sessione) e con lo stesso `p_chi`: un override per funzione vale
+    #        identico per il form e per il DB. ⛔ Non dal lettore dei parametri
+    #        del backend: non passa la funzione, e il form mostrerebbe un tipo
+    #        diverso da quello che il DB scrive per chi non lo dice.
+    #        Fail-loud come la funzione (`E_CONFIG_MANCANTE`, `E_DEFAULT_ERRATO`).
+    def get_garanzia_tipo_proposto(self) -> str:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT anagrafiche.fn_garanzia_tipo_proposto(%s)",
+                [CHI_GARANZIA_TIPO_PROPOSTO],
+            )
+            # Una funzione scalare: una riga sempre, o un errore del DB.
+            return cursor.fetchone()[0]
 
     # Scopo: Dettaglio completo di un cliente con dati istanza, BA, soggetto e FK descrizioni.
     def get_cliente(self, cliente_id: int) -> dict[str, Any] | None:
@@ -352,8 +354,14 @@ class ClientiRepository:
                    --    dato che vive altrove e' la premessa dell'errore che
                    --    questo cantiere sta chiudendo.
                    cl.servizio_da_fatturare,
-                   -- Garanzia
+                   -- Garanzia: il tipo e' il `codice_interno` di
+                   -- `config.tipi_garanzia`; codice e descrizione dal catalogo,
+                   -- anche per un tipo ritirato che il cliente tiene (la tendina
+                   -- propone i soli tipi in uso, e senza queste due il campo
+                   -- apparirebbe vuoto con un valore dentro).
                    cl.garanzia_tipo,
+                   tg.codice AS garanzia_tipo_codice,
+                   tg.descrizione AS garanzia_tipo_descrizione,
                    cl.garanzia_importo,
                    -- Soggetto
                    s.id AS soggetto_id,
@@ -390,6 +398,7 @@ class ClientiRepository:
               JOIN config.stati_cliente sc ON sc.id = cl.stato_cliente_id
               LEFT JOIN config.modalita_pagamento mp ON mp.id = cl.modalita_pagamento_id
               LEFT JOIN config.termini_pagamento tp ON tp.id = cl.termine_pagamento_id
+              LEFT JOIN config.tipi_garanzia tg ON tg.codice_interno = cl.garanzia_tipo
               LEFT JOIN anagrafiche.categorie_clienti cc ON cc.id = ba.categoria_cliente_id
               -- LATERAL: chiama fn_get_evento_stato_corrente_cliente per la riga corrente
               LEFT JOIN LATERAL anagrafiche.fn_get_evento_stato_corrente_cliente(cl.id)
@@ -416,27 +425,21 @@ class ClientiRepository:
     #        Input:
     #          - ba_categoria_cliente_id: categoria da scrivere sul BA del
     #            cliente; None = categoria non toccata (colonna NOT NULL, mai a NULL).
-    #          - cliente_fields: delta dei campi editabili, SOLO chiavi di
-    #            `CLIENTE_UPDATE_ALLOWED` — una chiave fuori lista e'
-    #            `RuntimeError` (dal 2026-09-26; prima veniva scartata in
-    #            silenzio), il 400 educato lo da' il service. Le stringhe
-    #            vuote/whitespace sono normalizzate a NULL (la fn DB non
-    #            normalizza: la disciplina null-vs-empty resta lato BE).
+    #          - cliente_fields: delta dei campi editabili. Le chiavi le decide
+    #            la fn madre: una chiave che non ammette e'
+    #            `E_CAMPO_NON_AMMESSO` (400, D-T3-6), e qui non se ne tiene
+    #            una copia. Le stringhe vuote/whitespace sono normalizzate a
+    #            NULL (la fn DB non normalizza: la disciplina null-vs-empty
+    #            resta lato BE).
     #        ⚠️ Non e' il BB `execute_dynamic_update`: qui non si compone SQL,
-    #           si spedisce un delta jsonb alla fn madre. La regola della
-    #           whitelist RIGIDA pero' e' la stessa del BB.
+    #           si spedisce un delta jsonb alla fn madre, che e' la whitelist.
     def update_cliente_atomico(
         self, cliente_id: int, *,
         ba_categoria_cliente_id: int | None,
         cliente_fields: dict[str, Any],
     ) -> dict[str, bool]:
-        # Whitelist RIGIDA + normalizzazione stringa-vuota -> None prima di
-        # serializzare il delta in jsonb per la fn madre.
-        fuori = sorted(k for k in cliente_fields if k not in CLIENTE_UPDATE_ALLOWED)
-        if fuori:
-            raise RuntimeError(
-                f"update_cliente_atomico: colonne non ammesse: {', '.join(fuori)}"
-            )
+        # Normalizzazione stringa-vuota -> None prima di serializzare il delta
+        # in jsonb per la fn madre (che rifiuta da se' le chiavi estranee).
         # Empty -> NULL applicata a TUTTI i campi editabili: nessuno memorizza
         # legittimamente '' (interi, numerici, enum-char, codici opzionali), quindi
         # svuotare = azzerare. Evita una lista di colonne nullable da tenere in

@@ -3,16 +3,19 @@ import { ref, computed } from 'vue'
 // Icona del tipo ruolo: la mappa vive accanto a NAV_ICONS (censimento icone
 // §3.1d), qui si legge soltanto.
 import { resolveTipoRuoloIcon } from '../core/navigation'
+import { TIPO_RUOLO } from '../core/constants'
 
-// Mappa tipo ruolo -> severity chip PrimeVue
+// Mappa tipo ruolo -> severity chip PrimeVue. ⚠️ Chiavi = `codice_interno`
+// (`TIPO_RUOLO.*`), quello che porta `tipo_ruolo_codice`: fino al 2026-11-30
+// erano i `codice` (`CLIENTE`, `DISTRIB`, `BANK`) e il chip era sempre grigio.
 const TIPO_RUOLO_SEVERITY = {
-  CLIENTE: 'info',
-  FORNITORE: 'warn',
-  VENDITORE: 'success',
-  DISTRIB: 'secondary',
-  RESELLER: 'contrast',
-  VETTORE: 'secondary',
-  BANK: 'danger'
+  [TIPO_RUOLO.CLIENTE]: 'info',
+  [TIPO_RUOLO.FORNITORE]: 'warn',
+  [TIPO_RUOLO.VENDITORE]: 'success',
+  [TIPO_RUOLO.DISTRIBUTORE]: 'secondary',
+  [TIPO_RUOLO.RESELLER]: 'contrast',
+  [TIPO_RUOLO.VETTORE]: 'secondary',
+  [TIPO_RUOLO.BANCA]: 'danger',
 }
 
 // userScoped: true => il plugin `autoResetPlugin` include questo store nel

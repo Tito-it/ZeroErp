@@ -195,7 +195,7 @@ SELECT is(
 
 SELECT is(
     (SELECT pg_temp.esito(format(
-         'UPDATE anagrafiche.indirizzi SET storicizza = storicizza WHERE id = %s', _ind.id))
+         'UPDATE anagrafiche.indirizzi SET data_update = data_update WHERE id = %s', _ind.id))
        FROM _ind),
     'ok',
     '9) UPDATE che non tocca ruolo e istanza: passa');

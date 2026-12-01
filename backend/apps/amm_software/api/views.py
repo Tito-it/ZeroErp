@@ -381,8 +381,8 @@ class PermessiEffettiviOperatoreView(AdminAPIView):
     (brief-db-permessi-tetto-area, D-3), e senza questa lettura il pannello lo
     mostrerebbe come valido.
 
-    ⛔ Non e' `core` `users/<id>/permessi-effettivi/` (riepilogo per area,
-    senza azioni ne' tetto). Il calcolo sta a DB
+    È l'unica lettura dei permessi effettivi: il riepilogo per area di
+    `core` `users/<id>/permessi-effettivi/` è ritirato dal 2026-12-01. Il calcolo sta a DB
     (`script.fn_get_permessi_effettivi_azioni` / `..._oggetti`), la stessa
     funzione che leggono i resolver.
     """

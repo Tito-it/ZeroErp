@@ -119,10 +119,10 @@ WITH ins AS (
   INSERT INTO vendite.preventivi (
     numero, rev, billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id, data,
-    fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+    fatturazione_immediata, meta, emittente_fiscale_id)
   SELECT 'PGTAP-VGRIF', 0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
          DATE '2082-01-01', DATE '2082-12-31', r.valuta_id,
-         DATE '2082-01-01', false, false,
+         DATE '2082-01-01', false,
          jsonb_build_object('test_scope', 'pgtap_vgrif'), r.emittente_fiscale_id
   FROM tmp_rif_refs r
   RETURNING id, uid, numero)
@@ -209,7 +209,7 @@ SELECT is(
 -- ---------- si crea la revisione: la rev 0 diventa SUPERATA ----------
 CREATE TEMP TABLE tmp_rif_prev1 AS
 SELECT * FROM vendite.fn_crea_revisione_preventivo(
-  (SELECT id FROM tmp_rif_prev0), 'pgtap: revisione dopo il push');
+  (SELECT id FROM tmp_rif_prev0));
 
 -- ============================================================
 -- TEST 2 — il gemello «esiste»: il caso rotto e' stato prodotto davvero.

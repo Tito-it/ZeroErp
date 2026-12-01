@@ -83,8 +83,8 @@ SELECT ok(
 
 CREATE TEMP TABLE tmp_conti AS
 WITH ins AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
-  SELECT dbops.fn_pgtap_iban(r.bank_branch_id, v.iban), r.bank_branch_id, true, false,
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
+  SELECT dbops.fn_pgtap_iban(r.bank_branch_id, v.iban), r.bank_branch_id, true,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_refs r
     CROSS JOIN (VALUES ('INCASSO1', 1),
@@ -98,8 +98,8 @@ SELECT max(id) FILTER (WHERE iban LIKE '%INCASSO%')  AS conto_incasso_id,
 CREATE TEMP TABLE tmp_legami AS
 WITH ins AS (
   INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-  SELECT r.soggetto_ruolo_id, v.conto_id, v.uso, false, false,
+      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+  SELECT r.soggetto_ruolo_id, v.conto_id, v.uso, false,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_refs r
     CROSS JOIN (SELECT c.conto_incasso_id   AS conto_id, 'INCASSO'::varchar   AS uso FROM tmp_conti c

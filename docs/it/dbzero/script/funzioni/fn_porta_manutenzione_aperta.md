@@ -66,7 +66,19 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_porta_manutenzione_aperta(p_chiave text, p_tabella regclass, p_operazione text, p_riga_id text)
-IS 'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e'' accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore (dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse. Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe, cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc, script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only, vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa. Le porte che una funzione apre per se'' non passano di qui. Parametri obbligatori mancanti: E_GENERICO. SECURITY DEFINER, search_path pg_catalog.';
+IS 'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e''
+accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore
+(dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta
+chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse.
+Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id
+della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe,
+cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di
+manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc,
+script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only,
+vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa,
+anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update. Le porte che una funzione apre per
+se'' non passano di qui. Parametri obbligatori mancanti: E_GENERICO. SECURITY DEFINER,
+search_path pg_catalog.';
 ```
 
 </div>

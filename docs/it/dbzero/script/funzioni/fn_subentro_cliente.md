@@ -161,6 +161,15 @@ BEGIN
     RETURN v_cliente_precedente_id;
 END;
 $function$
+
+COMMENT ON FUNCTION script.fn_subentro_cliente(p_pdp_id bigint, p_data_attivazione date)
+IS 'Il subentro su un punto di prelievo: chiude il cliente aperto prima della data di attivazione
+del nuovo (data di chiusura il giorno prima, stato CH), cosi'' il nuovo cliente rispetta
+ex_clienti_no_overlap_stesso_pdp. Restituisce l''id del cliente chiuso, o NULL se non c''e''. Non
+crea l''istanza ne'' il cliente nuovi. Il cliente da chiudere e'' il piu'' recente non annullato e
+attivato strettamente prima della data: e'' una domanda diversa da quella della catena delle
+istanze (anagrafiche.fn_ricalcola_catena_istanze_pdp, gli stati di fornitura). Se cambia che cosa
+vuol dire «cliente in fornitura», si guardano tutte e due.';
 ```
 
 </div>

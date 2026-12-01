@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `dbops.trgfn_tx_id_managed`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,26 +27,48 @@
 ### 🎯 Scopo Principale
 
 Il trigger `BEFORE INSERT OR UPDATE` che dà a ogni riga di una tabella tracciata il **`tx_id`
-della transazione**: se la riga ne porta già uno lo lascia com'è, altrimenti prende quello della
-sessione, verificato nel registro, o ne fa generare uno.
+della sua ultima scrittura**, come `data_update` e `user_update`: tutte le righe scritte nella
+stessa transazione, inserite o modificate, portano lo stesso id. Se il chiamante ha scritto il
+`tx_id` lo lascia com'è, altrimenti prende quello della sessione, verificato nel registro, o ne fa
+generare uno.
 
 Lo monta l'automazione dei transaction id su ogni tabella con una colonna `tx_id` di tipo UUID; il
 nome del trigger viene dal modello della regola.
 
 ---
 
-### ⭐ Una riga che porta il suo `tx_id` esce subito
+### ⭐ Un `tx_id` scritto dal chiamante esce subito
 
-Se `NEW.tx_id` è valorizzato, la funzione esce senza leggere il parametro del bypass né toccare le
-funzioni di `script`: tutto il resto serve solo a calcolare il valore quando manca. È anche ciò che
-permette al canale di log, che scrive sempre il proprio `tx_id` e ha diritti sul solo schema
-`dbops`, di scrivere senza fallire per permessi.
+Il `tx_id` è scritto dal chiamante quando all'`INSERT` è valorizzato, o quando all'`UPDATE` è
+**diverso** da quello che la riga aveva. Allora la funzione esce senza leggere il parametro del
+bypass né toccare le funzioni di `script`: tutto il resto serve solo a calcolare il valore. È anche
+ciò che permette al canale di log, che scrive soltanto `INSERT` col proprio `tx_id` e ha diritti sul
+solo schema `dbops`, di scrivere senza fallire per permessi.
 
 La normalizzazione della stringa vuota sta prima dell'uscita, ed è un ordine vincolante.
 
 ---
 
-### Quando la riga non ha `tx_id`
+### ⭐ Un `UPDATE` che non cambia `tx_id` prende la transazione in corso
+
+Su un `UPDATE` che non scrive `tx_id`, `NEW.tx_id` porta il valore vecchio, cioè la transazione
+della scrittura precedente. La funzione non lo prende per un valore del chiamante: passa dai rami
+qui sotto e assegna l'id della transazione in corso. Un `UPDATE` che riscrive apposta lo **stesso**
+valore non si distingue da uno che non lo scrive, e prende anch'esso la transazione in corso.
+
+Due conseguenze da sapere:
+
+* ogni `UPDATE` di questo tipo legge il parametro del bypass e il registro, coi privilegi di chi
+  scrive: la funzione non è `SECURITY DEFINER`;
+* una migrazione gira senza canale di log, quindi le righe che modifica ricevono la sentinella
+  `script.uuid_nil()`: l'ultima scrittura è di una transazione non tracciata.
+
+Lo storico è `AFTER UPDATE` e fotografa la riga salvata: il trigger del `tx_id`, che è `BEFORE`,
+scatta sempre prima di lui, quindi la versione nuova porta il `tx_id` della modifica.
+
+---
+
+### Quando il chiamante non ha scritto il `tx_id`
 
 1. **Il bypass.** Si legge `tx_id_bypass_enabled` in `config.parameters`; se non accende il
    bypass, si legge sempre l'override di sessione `myapp.bypass_tx_id_check`. Con il bypass attivo nessun id si
@@ -95,6 +117,13 @@ il bypass è la deroga che salta la verifica.
   riga porta la sentinella; con il
   bypass la scrittura riesce; un `tx_id` esplicito si conserva tale e quale, anche con il GUC
   avvelenato; l'uscita anticipata sta prima della lettura dei parametri.
+* `db/pgtap/dbops/test-tx-id-ultima-scrittura-v1.sql` — in tre transazioni simulate (id registrati
+  e pubblicati a turno nel GUC, quindi verde anche in CI): un `UPDATE` che non scrive `tx_id`
+  prende la transazione in corso; una riga inserita e una aggiornata nella stessa transazione, su
+  due tabelle, portano lo stesso id; un `tx_id` diverso dal vecchio si tiene, anche col GUC
+  avvelenato; `tx_id = NULL` e lo stesso valore riscritto prendono la transazione in corso; GUC non
+  registrato e bypass danno la sentinella come all'`INSERT`; su ogni tabella con storico il trigger
+  del `tx_id` scatta prima di quello dello storico.
 * `db/pgtap/dbops/test-tx-id-bypass-parametro-assente-v1.sql` — senza la riga del parametro il
   corpo scrive `W_TXID_BYPASS_PARAMETRO_ASSENTE` (non più un codice `E_`), porta il bypass a
   spento, e una scrittura tracciata passa col bypass di sessione; il codice è registrato come
@@ -116,6 +145,9 @@ il bypass è la deroga che salta la verifica.
 * 2026-11-08 — senza la riga del parametro il bypass vale spento e l'override di sessione si
   legge: prima il bypass restava indefinito, l'override si ignorava, e si scriveva
   `E_ERRORE_PARAMETRI_TABELLA`, un codice `E_` che non fermava niente.
+* 2026-11-29 — un `UPDATE` che non cambia `tx_id` prende la transazione in corso: prima l'uscita
+  anticipata prendeva il valore vecchio per un valore del chiamante, e la riga teneva la
+  transazione in cui era nata (`20261128-33`, brief-db-tx-id-segue-ultima-modifica).
 
 ---
 

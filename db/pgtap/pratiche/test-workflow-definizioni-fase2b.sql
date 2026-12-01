@@ -22,6 +22,9 @@
 -- 4)  fn_check su BOZZA (nuova_versione preset) = false
 -- 5)  UPDATE descrizione template del fork -> ammesso (correggibile a caldo)
 -- 6)  UPDATE sequenza template del fork -> 514
+-- 6b) UPDATE dell'autore (user_insert) del template del fork -> 514: fuori dal
+--      confronto solo le colonne tecniche (blocco A1 di
+--      brief-db-storico-continuo-versioni-e-tabelle)
 -- 7)  INSERT nuovo template nel fork -> 514
 -- 8)  DELETE template del fork -> 514
 -- 9)  INSERT figlio (prereq) nel fork -> 514
@@ -58,7 +61,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(16);
+SELECT plan(17);
 
 -- =========================================================
 -- PRE-CLEANUP: pg_prove COMMITTA (nessun rollback per-file). Un run precedente
@@ -196,6 +199,16 @@ SELECT throws_like(
      WHERE definizione_id = (SELECT fork_id FROM tmp_wf2b_fork) AND codice = 'WF2B_A'$$,
   '%struttura congelata%',
   '6. UPDATE campo strutturale (sequenza) su fork pubblicato -> 514'
+);
+
+-- =========================================================
+-- 6b) UPDATE dell'autore del template del fork -> 514
+-- =========================================================
+SELECT throws_like(
+  $$UPDATE pratiche.template_flussi SET user_insert = user_insert || '_altro'
+     WHERE definizione_id = (SELECT fork_id FROM tmp_wf2b_fork) AND codice = 'WF2B_A'$$,
+  '%struttura congelata%',
+  '6b. UPDATE dell''autore (user_insert) su fork pubblicato -> 514: e'' un cambio, non una colonna tecnica'
 );
 
 -- =========================================================

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_clienti_sync_utility_from_ba`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,6 @@
 >
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — la copia di ruolo e utility dal billing account, comune ai documenti
 > * [anagrafiche.trgfn_clienti_sync_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) — la copia del PDP dall'istanza, che per nome viene prima
-> * [anagrafiche.trgfn_clienti_guard_ruolo_cliente](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_ruolo_cliente) — il controllo del ruolo, che per nome viene prima
 
 ---
 
@@ -37,8 +36,8 @@ Alla nascita del cliente la copia si fa sempre. Su una modifica si fa solo se ch
 account, ruolo o utility, e in quel caso ha già risposto il blocco della fornitura
 (`E_CLIENTE_FORNITURA_IMMUTABILE`): in pratica la copia lavora alla nascita.
 
-La utility si può non passare: la scrive la copia. Il ruolo no, perché il suo controllo viene prima della copia
-e rifiuta un ruolo mancante.
+Ruolo e utility si possono non passare: li scrive la copia. Passati diversi da quelli del billing account, la
+copia risponde `E_DOC_CLIENTE_DIVERSO_DA_BA`, col campo della colonna che dissente.
 
 ---
 

@@ -1,0 +1,195 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I DATI PRECONTRATTUALI NOMINATI DA UN CONTRATTO O DA UN'OFFERTA NON CAMBIANO
+#   NASCE   anagrafiche.fn_dati_precontrattuali_nominati_da(id)
+#   UPDATE  anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update
+#           (corpo dalla doc auto-gen; trigger invariato)
+#   COMMENT script.fn_porta_manutenzione_aperta (un chiamante in piu')
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-11 (a) (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il blocco e' nato il 2026-01-21 insieme alla copia dei dati nel contratto
+#   (vendite.contratti_utilities). Il 2026-10-12 la scheda di fornitura e'
+#   diventata una regola sola per contratto e offerta, ma il blocco era
+#   rimasto sui contratti: una riga nominata da un'offerta si modificava.
+#   Ora vale per tutti e due.
+#
+# ── LA FORMA ──────────────────────────────────────────────────────────
+#   · chi nomina la riga lo legge una funzione SECURITY DEFINER: le due
+#     tabelle dei documenti sono sotto RLS, e da invocante un contratto di
+#     un'altra azienda risulterebbe assente (linee-guida-trigger, «Un guard che
+#     decide su una riga correlata non la legge sotto la row level security di
+#     chi scrive»). Risponde il minimo: CONTRATTO, OFFERTA o NULL;
+#   · UPDATE: E_DATI_PRECONTRATTUALI_NOMINATI, con campo = la prima colonna
+#     che cambia davvero. Un salvataggio che riscrive gli stessi valori passa
+#     (prima ogni UPDATE si fermava, anche a valori uguali). Le colonne di
+#     audit e tx_id non contano: le scrivono trigger che vengono dopo;
+#   · DELETE: E_DATI_PRECONTRATTUALI_NOMINATI_DELETE, codice suo. La FK
+#     RESTRICT dei due documenti la fermerebbe comunque, con un 23503 grezzo;
+#   · la porta di manutenzione dal BB (script.fn_porta_manutenzione_aperta,
+#     GUC zeroerp.allow_dati_precontrattuali_override): solo la sessione del
+#     migratore, con la riga nel diario.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · prima il codice era E_COLONNA_NON_MODIFICABILE con 'record' nella
+#     frase: nessun ramo BE/FE lo legge su questa tabella (§33.6.1);
+#   · il trigger trg_istanze_dati_precontrattuali_a10_protect_update_upd_dlt
+#     resta com'e' (BEFORE DELETE OR UPDATE, senza OF: il cambio lo giudica
+#     il corpo sui valori);
+#   · pgTAP che lo nominano: anagrafiche/test-istanze-dati-precontrattuali,
+#     vendite/test-contratti-utilities-snapshot (guardati nello stesso giro).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-27-update-blocco-dati-precontrattuali-nominati-mctit.yaml
+
+  - changeSet:
+      id: 20261129-27-update-blocco-dati-precontrattuali-nominati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il blocco dei dati precontrattuali vale anche per le offerte, legge i documenti da
+        SECURITY DEFINER, ha un codice per l'UPDATE col campo e uno per la DELETE, e la porta di
+        manutenzione. brief-db-revisione-anagrafiche §33.4 D-T3-11.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_dati_precontrattuali_nominati_da(
+                  p_id anagrafiche.istanze_dati_precontrattuali.id%TYPE)
+              RETURNS text   -- CONTRATTO, OFFERTA o NULL: un esito, non una colonna
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path = pg_catalog, pg_temp
+              AS $fn$
+                  SELECT CASE
+                           WHEN EXISTS (SELECT 1 FROM vendite.contratti_utilities cu
+                                         WHERE cu.istanza_dati_precontrattuali_id = p_id)
+                             THEN 'CONTRATTO'
+                           WHEN EXISTS (SELECT 1 FROM vendite.offerte_commerciali_utilities ou
+                                         WHERE ou.istanza_dati_precontrattuali_id = p_id)
+                             THEN 'OFFERTA'
+                         END;
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_dati_precontrattuali_nominati_da(
+                  anagrafiche.istanze_dati_precontrattuali.id%TYPE) IS
+                'Chi nomina una riga di anagrafiche.istanze_dati_precontrattuali: CONTRATTO se una riga di
+              vendite.contratti_utilities, altrimenti OFFERTA se una di vendite.offerte_commerciali_utilities,
+              altrimenti NULL. SECURITY DEFINER: i documenti sono sotto RLS, e il blocco deve vederli anche
+              quando sono di un''altra azienda. Risponde solo il tipo, mai il documento.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_da       text;   -- CONTRATTO o OFFERTA: un esito, non una colonna
+                  v_doc      text;   -- la parola per l'operatore
+                  v_campo    text;   -- un nome di colonna letto da to_jsonb, non una colonna
+                  v_istanza  anagrafiche.istanze_utilities.codice%TYPE;
+              BEGIN
+                  v_da := anagrafiche.fn_dati_precontrattuali_nominati_da(OLD.id);
+                  IF v_da IS NULL THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  -- Un UPDATE che non cambia niente di dominio passa: il blocco
+                  -- giudica i valori, non la menzione. Audit e tx_id li scrivono
+                  -- trigger che vengono dopo.
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT n.key
+                        INTO v_campo
+                        FROM jsonb_each(to_jsonb(NEW)) n
+                        JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
+                       WHERE n.value IS DISTINCT FROM o.value
+                         AND n.key NOT IN ('data_insert', 'user_insert', 'data_update',
+                                           'user_update', 'tx_id')
+                       ORDER BY n.key
+                       LIMIT 1;
+
+                      IF v_campo IS NULL THEN
+                          RETURN NEW;
+                      END IF;
+                  END IF;
+
+                  -- La porta di manutenzione: solo la sessione del migratore,
+                  -- con la riga nel diario.
+                  IF script.fn_porta_manutenzione_aperta(
+                         'zeroerp.allow_dati_precontrattuali_override', TG_RELID, TG_OP,
+                         OLD.id::text) THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_istanza
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = OLD.istanza_utility_id;
+
+                  v_doc := CASE v_da WHEN 'CONTRATTO' THEN 'un contratto' ELSE 'un''offerta' END;
+
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                          'E_DATI_PRECONTRATTUALI_NOMINATI_DELETE',
+                          jsonb_build_object(
+                              'istanza_dati_precontrattuali_id', OLD.id,
+                              'nominati_da',                     v_da),
+                          NULL::uuid,
+                          COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'anagrafiche',
+                      'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                      'E_DATI_PRECONTRATTUALI_NOMINATI',
+                      jsonb_build_object(
+                          'campo',                           v_campo,
+                          'istanza_dati_precontrattuali_id', OLD.id,
+                          'nominati_da',                     v_da),
+                      NULL::uuid,
+                      COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update() IS
+                'BEFORE UPDATE OR DELETE su anagrafiche.istanze_dati_precontrattuali: una riga nominata da un
+              contratto o da un''offerta (anagrafiche.fn_dati_precontrattuali_nominati_da) non cambia
+              (E_DATI_PRECONTRATTUALI_NOMINATI, campo = la prima colonna che cambia) e non si cancella
+              (E_DATI_PRECONTRATTUALI_NOMINATI_DELETE). Un UPDATE che riscrive gli stessi valori passa. Porta
+              di manutenzione: zeroerp.allow_dati_precontrattuali_override, per la sola sessione del
+              migratore (script.fn_porta_manutenzione_aperta).';
+
+              COMMENT ON FUNCTION script.fn_porta_manutenzione_aperta(text, regclass, text, text) IS
+                'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e''
+              accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore
+              (dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta
+              chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse.
+              Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id
+              della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe,
+              cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di
+              manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc,
+              script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only,
+              vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa,
+              anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update. Le porte che una funzione apre per
+              se'' non passano di qui. Parametri obbligatori mancanti: E_GENERICO. SECURITY DEFINER,
+              search_path pg_catalog.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Il blocco di prima (solo contratti, E_COLONNA_NON_MODIFICABILE) si
+              -- ripristina dal corpo di 20260121; qui si toglie solo cio' che nasce.
+              DROP FUNCTION IF EXISTS anagrafiche.fn_dati_precontrattuali_nominati_da(bigint);

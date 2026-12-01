@@ -48,6 +48,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 10) test_legame_di_ruolo_su_conto_ritirato — l'altro punto che traduce (il
     traduttore del legame di RUOLO): `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` sul
     campo `conto_bancario_id`
+11) test_legame_di_ruolo_su_ruolo_spento (brief-db-revisione-anagrafiche
+    §28.6 (2), D-QBE1-4) — un vettore spento: `E_CONTO_LEGAME_RUOLO_SPENTO`
+    sul campo `soggetto_ruolo_id`; lo stesso vettore riacceso lega il conto
 """
 from __future__ import annotations
 
@@ -269,3 +272,31 @@ class ContiBancariFormaELegamiDbTests(unittest.TestCase):
         }))
         self.assertEqual(api.code, "E_CATALOGO_OBSOLETO_NUOVA_ISTANZA")
         self.assertIn("conto_bancario_id", api.fields or ())
+
+    # Il ruolo del legame dev'essere acceso (D-QBE1-4): un vettore spento
+    # rifiuta il legame nuovo col codice e il campo del DB; riacceso, lo prende.
+    # ⚠️ Il vettore si costruisce qui: il builder del ruolo non scrive la riga
+    #    della specializzazione.
+    def test_legame_di_ruolo_su_ruolo_spento(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_soggetto_ruolo("
+                "dbops.fn_pgtap_crea_soggetto_pg('Vettore spento conti forma e legami'), 'VT')",
+            )
+            ruolo = int(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO anagrafiche.vettori (soggetto_ruolo_id, descrizione, attivo)"
+                " VALUES (%s, 'Vettore spento conti forma e legami', false)",
+                [ruolo],
+            )
+        payload = {"iban": self._iban(), "bank_branch_id": self.filiale, "uso": "PAGAMENTO"}
+        api = self._rifiuto(lambda: self.svc.create_conto_ruolo(ruolo, dict(payload)))
+        self.assertEqual(api.code, "E_CONTO_LEGAME_RUOLO_SPENTO")
+        self.assertIn("soggetto_ruolo_id", api.fields or ())
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE anagrafiche.vettori SET attivo = true WHERE soggetto_ruolo_id = %s",
+                [ruolo],
+            )
+        legame = self.svc.create_conto_ruolo(ruolo, dict(payload))
+        self.assertIsNotNone(legame["id"])

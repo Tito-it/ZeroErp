@@ -74,56 +74,27 @@ SELECT plan(15);
 -- ============================================================
 -- 0) Fixture — un lotto, una fattura, e una riga per registro
 -- ============================================================
+-- rev 2026-11-29: fattura e lotto si COSTRUISCONO (dbops.fn_pgtap_crea_fattura,
+--   poi dbops.fn_pgtap_crea_lotto sullo stesso cliente), come in
+--   vendite/test-registri-log-orario-reale.sql. Prima si pescava l'ultimo
+--   billing account e il primo tipo documento con un registro: da zero non ce
+--   n'erano, e la madre del lotto moriva su p_tipo_doc_fiscale_id NULL.
+--   Dal catalogo restano solo lo stato DRAFT e la pipeline del tentativo.
 CREATE TEMP TABLE tmp_refs_ge AS
-WITH ba AS (
-  SELECT b.id, b.utility_id
-    FROM anagrafiche.billing_account b
-   ORDER BY b.data_insert DESC NULLS LAST, b.id DESC
-   LIMIT 1
-)
-SELECT script.fn_pgtap_registro_fattura() AS registro_id,
-       ba.id         AS billing_account_id,
-       ba.utility_id AS utility_id,
-       (SELECT m.tipo_doc_fiscale_id
-          FROM vendite.tipi_doc_fiscale_registri m
-          JOIN config.tipi_doc_fiscale t ON t.id = m.tipo_doc_fiscale_id
-         WHERE t.attivo IS TRUE ORDER BY m.id LIMIT 1) AS tipo_doc_fiscale_id,
-       (SELECT id FROM config.valute ORDER BY id LIMIT 1) AS valuta_id,
-       script.fn_pgtap_emittente_sr_operatore() AS emittente_soggetto_ruolo_id,
-       (SELECT id FROM config.stati_doc_fiscale
+SELECT (SELECT id FROM config.stati_doc_fiscale
          WHERE codice_interno = 'DRAFT' AND attivo IS TRUE ORDER BY id LIMIT 1) AS stato_draft_id,
        (SELECT fp.id FROM vendite.fatturazione_pipeline fp
-         WHERE fp.attivo IS TRUE ORDER BY fp.id LIMIT 1) AS pipeline_id
-  FROM ba;
+         WHERE fp.attivo IS TRUE ORDER BY fp.id LIMIT 1) AS pipeline_id;
+
+CREATE TEMP TABLE tmp_fattura_ge AS
+SELECT f.fattura_id AS id, f.billing_account_id
+  FROM dbops.fn_pgtap_crea_fattura('giornale entita') f;
 
 CREATE TEMP TABLE tmp_lotto_ge AS
-SELECT vendite.fn_create_fatturazione_lotto(
-  p_competenza_mese             => date_trunc('month', script.fn_data_operativa())::date,
-  p_tipo_doc_fiscale_id         => (SELECT tipo_doc_fiscale_id FROM tmp_refs_ge),
-  p_utility_id                  => (SELECT utility_id FROM tmp_refs_ge),
-  p_billing_account_id          => NULL,
-  p_lock_batch_id               => NULL,
-  p_meta                        => jsonb_build_object('test_scope', 'pgtap_giornale'),
-  p_emittente_soggetto_ruolo_id => (SELECT emittente_soggetto_ruolo_id FROM tmp_refs_ge)
-) AS lotto_id;
-
--- ⚠️ Padre e figlio in DUE istruzioni: le CTE che scrivono condividono la
---   stessa snapshot, e una policy che risolve il perimetro dal padre non lo
---   troverebbe.
-CREATE TEMP TABLE tmp_fattura_ge AS
-WITH ins AS (
-  INSERT INTO vendite.fatture (
-      registro_id, data, emittente_soggetto_ruolo_id, billing_account_id,
-      tipo_doc_fiscale_id, valuta_id, utility_id, stato_doc_fiscale_id,
-      totale_doc, totale_a_pagare, meta)
-  SELECT r.registro_id, script.fn_data_operativa(), r.emittente_soggetto_ruolo_id,
-         r.billing_account_id, r.tipo_doc_fiscale_id, r.valuta_id, r.utility_id,
-         r.stato_draft_id, 10.00, 10.00,
-         jsonb_build_object('test_scope', 'pgtap_giornale')
-    FROM tmp_refs_ge r
-  RETURNING id
-)
-SELECT id FROM ins;
+SELECT l.lotto_id
+  FROM dbops.fn_pgtap_crea_lotto(
+         'giornale entita', 'DRAFT',
+         (SELECT billing_account_id FROM tmp_fattura_ge)) l;
 
 -- Le tre gravita' del registro di lotto, piu' una riga SPENTA (test 12).
 INSERT INTO vendite.fatturazione_lotti_log (lotto_id, data_ora, messaggio, status, disabilitato, fase, meta)

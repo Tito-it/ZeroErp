@@ -9,7 +9,8 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-11-29 (verifica voce per voce: tolte le chiuse, corrette le stantie).
+> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui; l'unità catastale lasciata da
+> un'istanza cancellata, da D-SP-4).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -59,6 +60,15 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
+- **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
+  2026-11-30, §5.2.2 e §5.7.2; il brief è chiuso il 2026-12-01, e i giri 3-5 sono in
+  `work-in-progress/brief-db-storico-documenti-dall-emissione.md` e `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01), nessuno bloccante:
+  - **le assegnazioni esplicite `user_update = current_user`** in circa venti funzioni di `vendite` e in
+    `dbops.fn_idempotency_prenota`: testo morto (il trigger di audit riscrive la colonna), D-S-15 di Tid. Si tolgono
+    quando un cantiere riscrive quelle funzioni, non in un giro di sole pulizie. DB;
+  - **i COMMENT storici delle viste ricreate dal blocco 2b** (`20_code/*/20261129-08`, `-09`, `-11`): ripetuti
+    identici dal vivo, portano rev, id e brief; il debito è dichiarato in testa ai tre file per
+    `guardrail_comment_al_presente`. Si riscrivono al presente quando un cantiere tocca quelle viste. DB.
 - **Residui di `work-done/2026/brief-db-presidio-job-run-a-chi-tocca.md`** (ereditati il 2026-10-18 dalla chiusura),
   nessuno bloccante:
   - **errori lato client senza SQLSTATE** (§12): una connessione che cade dentro un command arriva come
@@ -399,6 +409,28 @@
   `config.stradario` e `magazzino.assets` sono nullable ma con `DEFAULT now()`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
   (2026-11-12). Da decidere: `NOT NULL DEFAULT now()` su tutte, col censimento dalla doc auto-generata. Gemella
   della voce qui sopra su `user_update`
+- **Il `tx_id` che un guard dà all'errore: 151 funzioni lo prendono dalla riga** (DB, aperta il 2026-11-29 con D-7
+  di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §5, elenco al §8). La regola decisa da Tid: il
+  `tx_id` di un errore è la transazione in cui succede, e chi chiama una funzione di log gli passa `NULL::uuid`
+  (`linee-guida-sql` §5, guida degli errori). Le funzioni vive che passano `NEW.tx_id`, `OLD.tx_id` o il `tx_id`
+  letto da una riga registrano l'errore di una modifica con la scrittura **precedente** della riga, e il passaggio
+  «Giornale di questa transazione» porta all'operazione sbagliata. Censite il 2026-11-29 su dbdev 151 funzioni in
+  nove schemi (vendite 60, anagrafiche 34, script 15, pratiche 11, catalogo 9, pagamenti 8, config 7, magazzino 5,
+  documenti 2). **Si correggono per famiglia, quando un cantiere le riapre**: il cancello
+  `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, ferma dal `20261128-34` un changeSet che
+  ne ricrea una senza correggerla. Una bonifica d'insieme, se Tid la vuole, è un brief suo
+- **I lettori applicativi del `tx_id` contano sulla nascita della riga?** (BE/FE, ereditata il 2026-11-29 dalla
+  chiusura di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §4.2 e §9). Da `20261128-33` il `tx_id` di
+  una riga è la transazione della sua **ultima** scrittura, non più quella della nascita. Richiesta al team BE/FE:
+  censisci i lettori del `tx_id` di una tabella operativa che contano su «è la transazione di nascita della riga»
+  (un filtro per `tx_id`, il deep-link `?tx_id=` dal registro degli errori al giornale trasversale, una
+  correlazione col `request_log`). File noti, l'elenco non è chiuso: `apps/core/services/idempotency_store.py`,
+  `apps/vendite/db/vendite_repository.py`, `apps/core/db/dbops_repository.py`,
+  `frontend/src/amministrazione/views/ErrorLogListView.vue`, `frontend/src/vendite/views/GiornaleListView.vue`.
+  E il ripiego di `IdempotencyStore._resolve_tx_id`: se la `SELECT dbops.fn_get_or_create_session_tx_id()`
+  fallisce scrive il `request_id` o un `uuid4()`, cioè un `tx_id` che non è della transazione né del registro;
+  proposta: togliere il ripiego e scrivere `tx_id = NULL`, come fa già `mark_failed`. Un lettore che chiede
+  qualcosa al DB riporta la richiesta al team DB
 - **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge**
   (raccolta il 2026-11-23 in una sessione su `scripts/guide_coinvolte.py`; nessun brief d'origine, la decisione
   d'insieme non è mai stata presa). Cosa c'è:
@@ -427,6 +459,13 @@
   «perché questa schermata fa così», non alle domande a parole («come cambio l'indirizzo di fatturazione?»), che
   vogliono una ricerca sul testo; e regge solo dove la guida per l'operatore c'è. (3) Se `docs/it/ai/` entra fra le
   fonti di `guide_coinvolte.py` [script]
+
+- **L'unità catastale lasciata da un'istanza cancellata** [DB] (debito residuo del giro T7b,
+  `work-done/2026/brief-db-revisione-anagrafiche-storia.md` §22.4 e §22.7; spostato qui da D-SP-4 di
+  `work-in-progress/brief-db-spegnimento-del-soggetto.md`, Tid 2026-12-01). D-T7b-7 (b) cancella l'unità che nessuna
+  istanza nomina più quando l'istanza **cambia** unità o civico; quando l'istanza si **cancella**, la sua unità resta
+  senza nessuno che la nomini (nessuna FK vi arriva da altrove, la si raggiunge solo dallo storico). Da decidere: la
+  stessa regola di D-T7b-7 (b) anche alla cancellazione, oppure un lettore delle unità senza istanza.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

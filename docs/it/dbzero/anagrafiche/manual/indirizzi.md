@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -85,12 +85,10 @@ per la creazione, e i verbi della copia per portare qui un indirizzo del soggett
 
 ### Lo storico è continuo
 
-`storicizza` nasce `true`, e la tabella è fra quelle che tengono il flag acceso
-(`config.storico_set_storicizza`): ogni modifica lascia in `storico.indirizzi` la versione nuova (la prima
+La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica lascia in `storico.indirizzi` la versione nuova (la prima
 anche quella di partenza), e ogni cancellazione la sua. Lo garantisce il database, qualunque sia la strada
-della scrittura: il pannello, le madri, i verbi di copia. Come su `anagrafiche.indirizzi_soggetti`, una
-scrittura che porta il flag a `false` non lascia traccia, e la riga resta senza storico finché qualcuno non lo
-riaccende: il flag è il modo di chi scrive di dire «questa no».
+della scrittura: il pannello, le madri, i verbi di copia. Nessuna scrittura dell'applicazione lo spegne: una riga
+non può chiedere di restare senza storico.
 
 ---
 

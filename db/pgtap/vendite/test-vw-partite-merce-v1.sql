@@ -136,9 +136,9 @@ DECLARE r RECORD; v_id bigint;
 BEGIN
   SELECT * INTO r FROM tmp_refs;
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
+    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
   VALUES (p_ddt, 900, r.articolo_id, 'Riga aggiunta a mano', p_qta, p_qta, 25, r.iva_id,
-          true, false, jsonb_build_object('test_scope','pgtap_partite'))
+          true, jsonb_build_object('test_scope','pgtap_partite'))
   RETURNING id INTO v_id;
   RETURN v_id;
 END $$ LANGUAGE plpgsql;
@@ -281,8 +281,8 @@ SELECT * FROM dbops.fn_pgtap_crea_reso('partite P4', (SELECT ddt_id FROM tmp_p4)
          'RESO_PER_RICONSEGNA');
 -- Il legame a mano verso la bolla in BOZZA di P3: e' il caso del 7 (la madre
 -- della ri-consegna farebbe una bolla sua).
-INSERT INTO vendite.resi_righe_riconsegne (resi_riga_id, ddt_riga_id, qta, storicizza)
-SELECT r.resi_riga_id, (SELECT ddt_riga_id FROM tmp_p3), 2, false
+INSERT INTO vendite.resi_righe_riconsegne (resi_riga_id, ddt_riga_id, qta)
+SELECT r.resi_riga_id, (SELECT ddt_riga_id FROM tmp_p3), 2
   FROM tmp_reso_p4 r;
 
 SELECT is(

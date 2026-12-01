@@ -17,3 +17,6 @@ fe807417fdb9c26106eccb77b0f191d927a39472:backend/apps/ui/services/lista_colonna_
 # sembra una chiave.
 09e8e1f37657c64f84d8806d56186db81d2a7af0:db/changelog/v1-congelato.json:generic-api-key:129
 09e8e1f37657c64f84d8806d56186db81d2a7af0:db/changelog/v1-congelato.json:generic-api-key:554
+# 2026-11-30: lo stesso testo «token monouso» del readme, spostato di riga
+# dall'aggiornamento doc del 29-11. ⚠️ Non citare qui la frase intera: fa scattare la regola.
+1e7a0a73a786c0b0cfc60225a5a9b545a32eb6a5:docs/it/readme.md:generic-api-key:162

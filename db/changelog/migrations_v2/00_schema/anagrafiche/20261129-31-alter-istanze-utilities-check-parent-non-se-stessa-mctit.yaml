@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN'ISTANZA NON E' LA PRECEDENTE DI SE STESSA
+#   NASCE chk_istanze_utilities_parent_non_se_stessa su anagrafiche.istanze_utilities
+#   Brief: brief-db-catena-istanze-pdp §10.1 (S35 della revisione di anagrafiche).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La FK fk_istanze_utilities_parent_istanza ammette che parent_istanza_id
+#   punti alla riga stessa. Il ricalcolo della catena (20261129-33) non lo
+#   produce mai; il vincolo presidia le altre strade che scrivono la colonna.
+#   Un parent NULL passa: il CHECK vale NULL e PostgreSQL rifiuta solo il
+#   falso (linee-guida-sql §7f), ed e' giusto cosi', la prima istanza della
+#   catena non ha precedente.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · su dbdev nessuna istanza e' padre di se stessa (letto il 2026-12-01):
+#     il vincolo si applica senza bonifica;
+#   · nessun seed di 80_data scrive istanze_utilities.parent_istanza_id.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261129-31-alter-istanze-utilities-check-parent-non-se-stessa-mctit.yaml
+
+  - changeSet:
+      id: 20261129-31-alter-istanze-utilities-check-parent-non-se-stessa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        CHECK chk_istanze_utilities_parent_non_se_stessa: parent_istanza_id non punta alla riga
+        stessa. brief-db-catena-istanze-pdp §10.1 (S35).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.istanze_utilities
+                ADD CONSTRAINT chk_istanze_utilities_parent_non_se_stessa
+                CHECK (parent_istanza_id <> id);
+
+              COMMENT ON CONSTRAINT chk_istanze_utilities_parent_non_se_stessa
+                ON anagrafiche.istanze_utilities IS
+                'Un''istanza non e'' la precedente di se stessa: parent_istanza_id, se c''e'', punta a
+              un''altra riga. La catena la scrive anagrafiche.fn_ricalcola_catena_dell_istanza.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.istanze_utilities
+                DROP CONSTRAINT IF EXISTS chk_istanze_utilities_parent_non_se_stessa;

@@ -280,10 +280,6 @@ SELECT is(
 -- ============================================================
 -- 8) Smontaggio
 -- ============================================================
-UPDATE vendite.fatture_righe SET storicizza = false
- WHERE fattura_id = (SELECT id FROM tmp_es_fatt);
-UPDATE vendite.fatture SET storicizza = false WHERE id = (SELECT id FROM tmp_es_fatt);
-UPDATE vendite.registri_fatturazione SET storicizza = false WHERE id = (SELECT id FROM tmp_es_reg);
 
 DELETE FROM vendite.fatture_riepiloghi_iva WHERE fattura_id = (SELECT id FROM tmp_es_fatt);
 DELETE FROM vendite.fatture_righe WHERE fattura_id = (SELECT id FROM tmp_es_fatt);

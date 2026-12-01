@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_storico_arma_scope_tutte`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,6 @@
 >
 > * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) — la primitiva, applicata qui a ogni madre
 > * [dbops.fn_storico_backfill_scope_tutte](/dbzero/dbops/funzioni/fn_storico_backfill_scope_tutte) — la gemella per le versioni già scritte
-> * [dbops.fn_grant_storico_shadows](/dbzero/dbops/funzioni/fn_grant_storico_shadows) — la stessa forma per i privilegi delle shadow
 >
 > Guide:
 >

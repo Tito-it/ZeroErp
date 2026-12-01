@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.user_emittente_attivo`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle:
@@ -38,8 +40,8 @@ GUC `app.current_emittente_id`, unica fonte letta dalle funzioni di scope.
 
 ### Storicizzata, e per una ragione
 
-`storicizza = true` di default: `storico.user_emittente_attivo` è il **registro append-only
-degli switch di emittente**.
+La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo):
+`storico.user_emittente_attivo` è il **registro append-only degli switch di emittente**.
 
 Non è audit generico. Sapere *quando* un utente ha cambiato emittente di lavoro è ciò che
 permette, a posteriori, di ricostruire in quale veste ha operato in un dato momento — la

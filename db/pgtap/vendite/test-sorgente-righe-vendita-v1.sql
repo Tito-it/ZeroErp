@@ -146,10 +146,10 @@ BEGIN
   SELECT * INTO r FROM _ref;
   INSERT INTO vendite.preventivi (rev, billing_account_id, istanza_utility_id, utility_id,
       validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-      fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+      fatturazione_immediata, meta, emittente_fiscale_id)
   VALUES (0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
           script.fn_data_operativa(), script.fn_data_operativa() + 30, r.valuta_id, r.prev_draft_id,
-          script.fn_data_operativa(), false, false,
+          script.fn_data_operativa(), false,
           jsonb_build_object('test_scope', 'pgtap_sorgente_righe'), r.emittente_fiscale_id)
   RETURNING id INTO v_prev;
   INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, qta_operativa, prezzo_unitario,
@@ -196,8 +196,8 @@ UPDATE catalogo.articoli SET obsoleto_dal = script.fn_data_operativa() - 1
  WHERE id = (SELECT art_rev FROM _ref);
 
 CREATE TEMP TABLE _rev AS
-SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT vendite.fn_crea_revisione_preventivo(%s, %L)',
-                            pg_temp.fix('rev_n'), 'pgtap')), 'PASSA') AS esito;
+SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT vendite.fn_crea_revisione_preventivo(%s)',
+                            pg_temp.fix('rev_n'))), 'PASSA') AS esito;
 INSERT INTO _fix
 SELECT 'rev_n1', p.id FROM vendite.preventivi p
  WHERE p.numero = (SELECT numero FROM vendite.preventivi WHERE id = pg_temp.fix('rev_n'))

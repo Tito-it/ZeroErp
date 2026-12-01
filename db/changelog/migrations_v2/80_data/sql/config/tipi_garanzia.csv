@@ -1,0 +1,3 @@
+codice_interno,codice,descrizione,ordine,attivo,data_insert,user_insert,data_update,user_update
+D,D,Deposito cauzionale,10,t,2026-12-01 00:00:00+01,SEED,2026-12-01 00:00:00+01,SEED
+F,F,Fideiussione,20,t,2026-12-01 00:00:00+01,SEED,2026-12-01 00:00:00+01,SEED

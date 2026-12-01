@@ -17,8 +17,8 @@ from apps.anagrafiche.api.views_categorie_clienti_listini import (
 from apps.anagrafiche.api.views_clienti import (
     ClientiDetailView,
     ClientiExportView,
+    ClientiFormDefaultsView,
     ClientiView,
-    UtilitiesManualLookupView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
 from apps.anagrafiche.api.views_invito_portale import (
@@ -38,6 +38,11 @@ from apps.anagrafiche.api.views_emittenti_fiscali import (
     EmittentiFiscaliUtilitiesDetailView,
     EmittentiFiscaliUtilitiesView,
     EmittentiFiscaliView,
+)
+from apps.anagrafiche.api.views_vettori import (
+    VettoriDetailView,
+    VettoriExportView,
+    VettoriView,
 )
 from apps.anagrafiche.api.views_fornitori import (
     FornitoriDetailView,
@@ -112,6 +117,8 @@ urlpatterns = [
     # con il route detail (Django scarta su tipo, ma l'ordine semantico
     # tiene insieme i route della stessa risorsa).
     path("clienti/export/", ClientiExportView.as_view(), name="anagrafiche-clienti-export"),
+    # I valori che il form di un cliente nuovo propone (il tipo di garanzia).
+    path("clienti/form-defaults/", ClientiFormDefaultsView.as_view(), name="anagrafiche-clienti-form-defaults"),
     path("clienti/<int:cliente_id>/", ClientiDetailView.as_view(), name="anagrafiche-clienti-detail"),
     path(
         "clienti/<int:cliente_id>/invita-portale/",
@@ -137,6 +144,14 @@ urlpatterns = [
         "clienti/<int:cliente_id>/disattiva-shop/",
         ClientiDisattivaShopView.as_view(),
         name="anagrafiche-clienti-disattiva-shop",
+    ),
+    # Vettori (T13, D-T13-2): la gestione accanto ai fornitori
+    path("vettori/", VettoriView.as_view(), name="anagrafiche-vettori-list"),
+    path("vettori/export/", VettoriExportView.as_view(), name="anagrafiche-vettori-export"),
+    path(
+        "vettori/<int:specializzazione_id>/",
+        VettoriDetailView.as_view(),
+        name="anagrafiche-vettori-detail",
     ),
     # Fornitori
     path("fornitori/", FornitoriView.as_view(), name="anagrafiche-fornitori-list"),
@@ -166,8 +181,6 @@ urlpatterns = [
     # Sub-resource: utilities per emittente
     path("emittenti-fiscali/<int:emittente_id>/utilities/", EmittentiFiscaliUtilitiesView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-list"),
     path("emittenti-fiscali/<int:emittente_id>/utilities/<int:record_id>/", EmittentiFiscaliUtilitiesDetailView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-detail"),
-    # Utility ammesse per creazione manuale
-    path("utilities/manual-lookup/", UtilitiesManualLookupView.as_view(), name="anagrafiche-utilities-manual-lookup"),
     # Billing account — lookup ricco per autocomplete cross-dominio
     path("billing-account/lookup/", BillingAccountLookupView.as_view(), name="anagrafiche-billing-account-lookup"),
     path("billing-account/<int:billing_account_id>/lookup/", BillingAccountLookupByIdView.as_view(), name="anagrafiche-billing-account-lookup-by-id"),

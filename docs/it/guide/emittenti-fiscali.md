@@ -338,12 +338,16 @@ ritirata»):
 * una bolla senza un documento d'origine, cioè una vendita nuova.
 
 Che cosa continua, perché discende da qualcosa nato prima: la bolla di un ordine in corso, il reso, la fattura
-(anche del periodo di un contratto in corso), la nota di credito, l'incasso, le distinte, i registri (le note di
-credito di un anno nuovo vogliono il registro dell'anno), i processi automatici, gli operatori assegnati. Il
+(anche del periodo di un contratto in corso), la nota di credito, l'incasso e i conti su cui l'azienda incassa, le
+distinte, i registri (le note di credito di un anno nuovo vogliono il registro dell'anno), i processi automatici, gli
+operatori assegnati. Il
 contratto in corso arriva alla sua scadenza e non si rinnova: allungarne la scadenza, o toglierla, è respinto
 (`E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA`); accorciarla resta possibile.
 
-L'azienda ritirata si può ancora scegliere come azienda di lavoro: serve per incassare e rettificare.
+L'azienda ritirata si può ancora scegliere come azienda di lavoro: serve per incassare e rettificare. Nella lista
+degli emittenti la colonna «Ritirato dal» mostra la data, vuota per l'azienda in uso, e il segno «Ritirata» quando
+l'azienda è ritirata oggi, alla data operativa. Una data futura è un ritiro programmato: la colonna mostra la data,
+senza il segno. Ordinando per quella colonna, la data vuota conta come la più lontana: «senza fine».
 
 Il verso opposto dello spegnimento: niente di nuovo nasce sotto un emittente spento (`E_ATTIVO_PADRE_NON_ATTIVO`).
 

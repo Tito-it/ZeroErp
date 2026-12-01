@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_utilities`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -100,8 +100,8 @@ gestisce l'utility, la sua riga `EF` della matrice non esce (`E_UTILITY_EF_GESTI
 
 * `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — i tre livelli dei parametri, la riga senza
   parametri, la riga che non si spegne e non si sposta.
-* `db/pgtap/anagrafiche/test-fn-lookup-utilities-per-ba.sql` — i parametri effettivi nel lookup di un billing
-  account.
+* `db/pgtap/anagrafiche/test-fn-lookup-utilities-per-ba.sql` — nel lookup di un billing account, la riga che
+  porta un parametro è personalizzata e l'utility senza riga non si propone.
 * `db/pgtap/config/test-utilities-tipi-ruolo-guard-uscita-ef-v1.sql` — l'utility gestita non esce dalla matrice.
 * `db/pgtap/anagrafiche/test-utility-gestita-fk-v1.sql` — billing account, listino e cambio d'azienda su un'utility gestita, e la cancellazione della riga.
 * `db/pgtap/dbops/test-automazione-guard-utility-tipo-ruolo.sql` — il guard della matrice utility-ruolo.

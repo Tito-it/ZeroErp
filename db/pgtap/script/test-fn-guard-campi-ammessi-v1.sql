@@ -175,7 +175,9 @@ SELECT is(
                 'magazzino.fn_crea_lotto', 'magazzino.fn_crea_asset',
                 'magazzino.fn_modifica_magazzino', 'magazzino.fn_modifica_ubicazione',
                 'magazzino.fn_modifica_lotto',
-                'anagrafiche.fn_crea_emittente_fiscale', 'anagrafiche.fn_crea_fornitore',
+                -- dal T13 di brief-db-revisione-anagrafiche le chiavi del fornitore, del
+                -- vettore e del PSP le controlla il loro building block, a nome della madre
+                'anagrafiche.fn_crea_emittente_fiscale', 'anagrafiche.fn_crea_specializzazione_ruolo',
                 'anagrafiche.fn_crea_cliente', 'anagrafiche.fn_crea_billing_account',
                 'anagrafiche.fn_crea_contatto', 'anagrafiche.fn_indirizzo_elemento',
                 -- dal giro 10-bis il corpo del verbo del profilo sta nella primitiva, dal

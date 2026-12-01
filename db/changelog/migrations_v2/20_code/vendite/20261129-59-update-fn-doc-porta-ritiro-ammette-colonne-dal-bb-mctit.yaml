@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_doc_porta_ritiro_ammette: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Stesso insieme: il comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261026-22-update-fn-doc-porta-ritiro-ammette-offerta-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261129-59-update-fn-doc-porta-ritiro-ammette-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-59-update-fn-doc-porta-ritiro-ammette-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_doc_porta_ritiro_ammette: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_doc_porta_ritiro_ammette(
+                  p_documento config.sorgenti.codice_interno%TYPE,
+                  p_testata_id bigint,  -- bigint: l'id della testata di uno qualunque dei documenti, chiave polimorfa
+                  p_tabella regclass,
+                  p_cambiate text[] DEFAULT NULL)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+                  -- Scopo: dire se una scrittura e' il ritiro dei legami di
+                  --   QUESTO documento dopo la conferma. Vedi l'intestazione.
+                  -- Parametri polimorfi (documento, testata): tipi nudi.
+                  SELECT p_documento IS NOT NULL
+                     AND p_testata_id IS NOT NULL
+                     AND COALESCE(current_setting('zeroerp.doc_ritira_legami', true), '')
+                         = p_documento || ':' || p_testata_id::text
+                     AND script.fn_is_proprietario_tabella(p_tabella)
+                     AND CASE
+                           -- La testata: il guard dell'annullo (provenienza).
+                           WHEN p_tabella = CASE p_documento
+                                              WHEN 'DDT_VENDITA'        THEN 'vendite.ddt'::regclass
+                                              WHEN 'ORDINE_VENDITA'     THEN 'vendite.ordini'::regclass
+                                              WHEN 'PREVENTIVO' THEN 'vendite.preventivi'::regclass
+                                              WHEN 'CONTRATTO'  THEN 'vendite.contratti'::regclass
+                                              -- rev 2026-10-26 (20261026-22, §13, O-4).
+                                              WHEN 'OFFERTA_COMMERCIALE' THEN 'vendite.offerte_commerciali'::regclass
+                                            END
+                             THEN true
+                           -- DDT: si cancellano i legami con ordini e resi.
+                           WHEN p_documento = 'DDT_VENDITA'
+                             THEN p_cambiate IS NULL
+                                  AND p_tabella IN ('vendite.ordini_righe_fulfillment'::regclass,
+                                                    'vendite.resi_righe_riconsegne'::regclass)
+                           -- ORDINE: la riga si stacca dal preventivo (D-2).
+                           WHEN p_documento = 'ORDINE_VENDITA'
+                             THEN p_cambiate IS NOT NULL
+                                  AND p_tabella = 'vendite.ordini_righe'::regclass
+                                  AND p_cambiate <@ (ARRAY['preventivo_riga_id']::text[]
+                                                        || script.fn_colonne_tecniche())
+                           ELSE false
+                         END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_doc_porta_ritiro_ammette(
+                  p_documento config.sorgenti.codice_interno%TYPE,
+                  p_testata_id bigint,
+                  p_tabella regclass,
+                  p_cambiate text[] DEFAULT NULL)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+                  -- Scopo: dire se una scrittura e' il ritiro dei legami di
+                  --   QUESTO documento dopo la conferma. Vedi l'intestazione.
+                  -- Parametri polimorfi (documento, testata): tipi nudi.
+                  SELECT p_documento IS NOT NULL
+                     AND p_testata_id IS NOT NULL
+                     AND COALESCE(current_setting('zeroerp.doc_ritira_legami', true), '')
+                         = p_documento || ':' || p_testata_id::text
+                     AND script.fn_is_proprietario_tabella(p_tabella)
+                     AND CASE
+                           -- La testata: il guard dell'annullo (provenienza).
+                           WHEN p_tabella = CASE p_documento
+                                              WHEN 'DDT_VENDITA'        THEN 'vendite.ddt'::regclass
+                                              WHEN 'ORDINE_VENDITA'     THEN 'vendite.ordini'::regclass
+                                              WHEN 'PREVENTIVO' THEN 'vendite.preventivi'::regclass
+                                              WHEN 'CONTRATTO'  THEN 'vendite.contratti'::regclass
+                                              -- rev 2026-10-26 (20261026-22, §13, O-4).
+                                              WHEN 'OFFERTA_COMMERCIALE' THEN 'vendite.offerte_commerciali'::regclass
+                                            END
+                             THEN true
+                           -- DDT: si cancellano i legami con ordini e resi.
+                           WHEN p_documento = 'DDT_VENDITA'
+                             THEN p_cambiate IS NULL
+                                  AND p_tabella IN ('vendite.ordini_righe_fulfillment'::regclass,
+                                                    'vendite.resi_righe_riconsegne'::regclass)
+                           -- ORDINE: la riga si stacca dal preventivo (D-2).
+                           WHEN p_documento = 'ORDINE_VENDITA'
+                             THEN p_cambiate IS NOT NULL
+                                  AND p_tabella = 'vendite.ordini_righe'::regclass
+                                  AND p_cambiate <@ ARRAY['preventivo_riga_id', 'data_update',
+                                                          'user_update', 'tx_id']
+                           ELSE false
+                         END;
+              $function$;

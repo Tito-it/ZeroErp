@@ -7,6 +7,9 @@
 # Vedi LICENSE.md per il testo completo della licenza.
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20251130-11-upsert-config-tipi-soggetto-dettaglio-tipi-indirizzo-table.yaml
 

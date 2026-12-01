@@ -119,6 +119,8 @@ search:
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
 - [fn_codice_normalizzato](funzioni/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
+- [fn_colonne_audit](funzioni/fn_colonne_audit.md)
+- [fn_colonne_tecniche](funzioni/fn_colonne_tecniche.md)
 - [fn_crea_utente_tecnico](funzioni/fn_crea_utente_tecnico.md) — (latest review 04-09-2026)
 - [fn_credenziale_ha_vesti](funzioni/fn_credenziale_ha_vesti.md) — (scritta il 06-10-2026)
 - [fn_credenziali](funzioni/fn_credenziali.md)
@@ -249,11 +251,13 @@ search:
 - [fn_mesi_del_tratto](funzioni/fn_mesi_del_tratto.md) — I mesi di calendario che un tratto di giorni tocca, dal mese del primo giorno a quello dell'ultimo, compresi: una riga per mese, in ordine, con il primo giorno (`mese`) e l'ultimo (`fine_mese`).
 - [fn_mesi_dopo](funzioni/fn_mesi_dopo.md) — Un giorno spostato di un certo numero di mesi di calendario, in avanti o indietro (un numero negativo va indietro).
 - [fn_natura_e_merce](funzioni/fn_natura_e_merce.md)
+- [fn_nome_utente_di_sessione](funzioni/fn_nome_utente_di_sessione.md) — Dà il **nome** di chi sta lavorando, quello che il database scrive accanto a una scrittura: `user_insert` e `user_update` delle tabelle, le colonne «chi l'ha fatto» che un trigger timbra (la conferma del regime fiscale, l'archiviazione, l'uscita di un documento dal giro di fatturazione), la versione nello storico. Tutti lo leggono da qui, invece di scrivere la regola da sé.
 - [fn_norm_testo](funzioni/fn_norm_testo.md) — (rev 2026-08-21)
 - [fn_norm_via](funzioni/fn_norm_via.md) — (rev 2026-08-21)
 - [fn_normalizza_codice_bancario](funzioni/fn_normalizza_codice_bancario.md)
 - [fn_notify_permessi_catalogo](funzioni/fn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
 - [fn_parameter_fk_surrogate_regola](funzioni/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
+- [fn_parametro_obbligatorio_di_sessione](funzioni/fn_parametro_obbligatorio_di_sessione.md) — **Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code` con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito), col contesto preso dalla sessione, come [`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione). In più, non accetta un valore che manca.
 - [fn_pgtap_emittente_operatore](funzioni/fn_pgtap_emittente_operatore.md) — Restituisce l'**emittente fiscale su cui l'operatore del contesto può scrivere**.
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)
@@ -417,7 +421,7 @@ search:
 - [trgfn_righe_natura_vendita](funzioni/trgfn_righe_natura_vendita.md) — (latest review 2026-10-13, brief-db-articoli-ammessi-per-documento A-4; `20261013-14`)
 - [trgfn_seed_primo_impianto](funzioni/trgfn_seed_primo_impianto.md) — Sulle tabelle del seed di primo impianto il CSV crea la riga, e dopo che l'installazione l'ha modificata **non la riscrive più**. Senza questo trigger un mirror `loadUpdateData` ricaricato per qualunque ritocco del CSV riporterebbe i valori di esempio sulla configurazione del cliente, password compresa.
 - [trgfn_sorgente_in_uscita](funzioni/trgfn_sorgente_in_uscita.md)
-- [trgfn_storico_generic](funzioni/trgfn_storico_generic.md) — (latest review 02-02-26) * **Unificazion- logica**: evitare duplicazioni del codice di storicizzazione in diverse funzioni trigger. * **Flessibilità**: applicabile a qualsiasi tabella storica semplicemente specificando il parametro `TG_ARGV[0]` con il nome della colonna di riferimento. * **Robustezza**: gestione completa degli errori con logging, senza interrompere il flusso DML principale.
+- [trgfn_storico_generic](funzioni/trgfn_storico_generic.md) — È il trigger unico dello storico: alla modifica o alla cancellazione di una riga di una tabella storicizzata scrive la versione nella sua shadow `storico.<tabella>`. Una funzione sola per tutte le tabelle, che ricevono la differenza (il nome della colonna che nella shadow punta alla riga) come argomento del trigger.
 - [trgfn_sync_stato_iso2](funzioni/trgfn_sync_stato_iso2.md) — * **Sincronizzazione automatica** del campo `stato_iso2` all’interno delle tabelle che lo richiedono. * **Garantire coerenza** tra il campo `stato_id` e il relativo `codice_iso2`, estraendolo dinamicamente da `config.stati`.
 - [uuid_nil](funzioni/uuid_nil.md) — * Fornire un valore UUID costante, composto interamente da zeri. * Usato come **fallback** o **default** quando non è possibile generare o recuperare un UUID valido.
 

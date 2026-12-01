@@ -90,15 +90,15 @@ SELECT id AS bank_branch FROM b;
 -- Il conto di incasso dell'azienda.
 CREATE TEMP TABLE tmp_legame AS
 WITH conto AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
-  SELECT dbops.fn_pgtap_iban(f.bank_branch, 'GUARDENTE1'), f.bank_branch, true, false,
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
+  SELECT dbops.fn_pgtap_iban(f.bank_branch, 'GUARDENTE1'), f.bank_branch, true,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_filiale f
   RETURNING id
 ), legame AS (
   INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-  SELECT m.soggetto_ruolo_id, c.id, 'INCASSO', false, false,
+      (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+  SELECT m.soggetto_ruolo_id, c.id, 'INCASSO', false,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM conto c CROSS JOIN _mondo m
   RETURNING id

@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VIA ATT E DISP DA config.stati_pdp: i PDP passano in ESE, poi le due righe cadono.
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-4 (a), §33.7 D-T3-4-bis (a)
+#   (Tid, 2026-11-30).
+#
+# Il perche': ATT e DISP dicevano se il PDP aveva un cliente, una copia del
+#   periodo dei clienti che il calendario rendeva falsa. Da 20_code/20261129-17
+#   l'occupazione si legge (anagrafiche.fn_check_pdp_occupato,
+#   anagrafiche.fn_cliente_del_pdp) e nessuno scrive piu' i due stati.
+# Due passi, in quest'ordine:
+#   1. la bonifica: ogni PDP in ATT o DISP passa in ESE. E' un dato di dominio
+#      e passa dai trigger di anagrafiche.pdp (storico compreso); lo stato non
+#      e' fra le colonne del lucchetto;
+#   2. il DELETE forward-only delle due righe (loadUpdateData non cancella,
+#      linee-guida-sql §11.2). Dopo la bonifica nessun PDP le nomina, e la FK
+#      fk_pdp_stati_pdp (senza ON DELETE) non ha niente da fermare.
+# Idempotente: su un database dove le righe non ci sono tocca zero righe.
+# Da zero le due righe nascono in 00_schema/config/20251206-01 e cadono qui,
+#   senza PDP da bonificare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261129-21-delete-stati-pdp-occupazione-mctit.yaml
+
+  - changeSet:
+      id: 20261129-21-delete-stati-pdp-occupazione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I PDP in ATT o DISP passano in ESE, poi le due righe di config.stati_pdp si tolgono.
+        brief-db-revisione-anagrafiche §33.4 D-T3-4, §33.7 D-T3-4-bis.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: SELECT count(*) FROM config.stati_pdp WHERE codice_interno = 'ESE'
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE anagrafiche.pdp p
+                 SET stato_pdp_id = (SELECT sp.id FROM config.stati_pdp sp
+                                      WHERE sp.codice_interno = 'ESE')
+               WHERE p.stato_pdp_id IN (SELECT sp.id FROM config.stati_pdp sp
+                                         WHERE sp.codice_interno IN ('ATT', 'DISP'));
+
+              DELETE FROM config.stati_pdp
+               WHERE codice_interno IN ('ATT', 'DISP');
+
+              COMMENT ON TABLE config.stati_pdp IS
+                'Stati tecnici dei punti di prelievo: ESE in esercizio (lo stato di nascita), DTEC staccato,
+              DISM dismesso. Su un PDP DTEC o DISM non nasce ne'' si attiva una fornitura
+              (anagrafiche.fn_guard_pdp_in_servizio). Se il PDP ha un cliente non lo dice lo stato: lo dice
+              il periodo dei clienti (anagrafiche.fn_check_pdp_occupato). Seed: 80_data/sql/config/stati_pdp.csv.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Le righe ATT e DISP e lo stato dei PDP non si ricostruiscono: l'occupazione
+              -- si legge dal periodo. Ripristino a mano, se serve.
+              SELECT 1;

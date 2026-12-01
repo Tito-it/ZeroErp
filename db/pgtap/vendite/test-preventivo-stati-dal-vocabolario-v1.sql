@@ -137,7 +137,7 @@ $$;
 CREATE FUNCTION pg_temp.revisione(p_id vendite.preventivi.id%TYPE)
 RETURNS text LANGUAGE sql AS $$   -- text: come pg_temp.passa
     SELECT dbops.fn_pgtap_codice_errore(format(
-        'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, %L)', p_id, 'pgtap'))
+        'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)', p_id))
 $$;
 
 -- ============================================================
@@ -275,7 +275,7 @@ SELECT is(
                  WHERE p.oid IN ('vendite.trgfn_preventivi_guard_annullamento()'::regprocedure,
                                  'vendite.trgfn_preventivi_guard_transizione()'::regprocedure,
                                  'script.fn_available_actions_preventivo(bigint)'::regprocedure,
-                                 'vendite.fn_crea_revisione_preventivo(bigint,text)'::regprocedure)
+                                 'vendite.fn_crea_revisione_preventivo(bigint)'::regprocedure)
                 UNION ALL
                 SELECT 'vendite.vw_dash_fatturazione_preventivi',
                        pg_get_viewdef('vendite.vw_dash_fatturazione_preventivi'::regclass)) x

@@ -266,7 +266,7 @@ $fx$;
 
 -- rev1 emessa, poi la revisione: rev1 diventa SUPERATA, rev2 nasce in BOZZA.
 SELECT pg_temp.stato_offerta(pg_temp.doc('rev1'), 'EMESSA');
-INSERT INTO tmp_rg2_doc VALUES ('rev2', vendite.fn_crea_revisione_offerta(pg_temp.doc('rev1'), 'pgtap'));
+INSERT INTO tmp_rg2_doc VALUES ('rev2', vendite.fn_crea_revisione_offerta(pg_temp.doc('rev1')));
 
 -- ============================================================
 -- 1..4 — B2 e B4: le gemelle hanno la stessa forma

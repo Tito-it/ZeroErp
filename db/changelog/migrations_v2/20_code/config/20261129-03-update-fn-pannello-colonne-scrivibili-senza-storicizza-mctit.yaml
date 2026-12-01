@@ -1,0 +1,142 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_pannello_colonne_scrivibili: storicizza esce dall'elenco delle colonne di sistema.
+#   Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b (§5.2.2).
+#
+# Il perche': la colonna storicizza esce da tutte le madri (90_end/20261129-14,
+#   R-2 b, Tid 2026-11-29). L'elenco c_di_sistema nominerebbe una colonna che
+#   non esiste: non cambia il risultato, ma dice a chi legge che c'e'.
+# Corpo e firma (ancorata %TYPE, STABLE, SECURITY INVOKER) dal 20260927-21,
+#   verificato uguale al vivo il 2026-11-30. Il COMMENT si riscrive al presente
+#   (linee-guida-sql §5d): via la colonna e il rimando al brief. Stessa firma:
+#   CREATE OR REPLACE, i privilegi restano. Il lettore applicativo e' il metadata
+#   del pannello: riceve lo stesso elenco di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261129-03-update-fn-pannello-colonne-scrivibili-senza-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261129-03-update-fn-pannello-colonne-scrivibili-senza-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_pannello_colonne_scrivibili: storicizza esce dalle colonne di sistema escluse, perche'
+        esce dalle madri. Brief: brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_pannello_colonne_scrivibili(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE
+              )
+              RETURNS text[]
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: dire quali colonne il pannello di configurazione scrive per una
+              --   tabella della lista (pannello = true), nell'ordine della tabella.
+              --   NULL se il pannello non gestisce la tabella.
+              DECLARE
+                  -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
+                  c_di_sistema CONSTANT text[] := ARRAY['id', 'data_insert', 'user_insert',
+                                                       'data_update', 'user_update', 'tx_id',
+                                                       'uid'];
+                  v_relid      oid;
+                  v_colonne    text[];
+              BEGIN
+                  SELECT c.oid
+                    INTO v_relid
+                    FROM config.tabelle_gestibili tg
+                    JOIN pg_catalog.pg_namespace n ON n.nspname = tg.schema_tabella
+                    JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                  AND c.relname = tg.nome_tabella
+                                                  AND c.relkind IN ('r', 'p')
+                   WHERE tg.codice_interno = p_tabella
+                     AND tg.pannello;
+
+                  IF v_relid IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT array_agg(a.attname::text ORDER BY a.attnum)
+                    INTO v_colonne
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = v_relid
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attgenerated = ''
+                     AND a.attidentity <> 'a'
+                     AND a.attname::text <> ALL (c_di_sistema);
+
+                  RETURN COALESCE(v_colonne, ARRAY[]::text[]);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_pannello_colonne_scrivibili(config.tabelle_gestibili.codice_interno%TYPE)
+              IS 'Check pura: le colonne che il pannello di configurazione scrive per una tabella di config.tabelle_gestibili con pannello = true (p_tabella = codice_interno, schema.tabella), nell''ordine della tabella. Escluse le colonne che scrive il DB per ogni riga (id, audit, tx_id, uid), le generate e le identity ALWAYS. NULL se il pannello non gestisce la tabella (fuori lista, pannello = false, inesistente): a sollevare e'' il verbo. Sede unica della regola: la chiama config.fn_pannello_scrivi (passo 2) e la legge il metadata del backend per i campi del form. STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_pannello_colonne_scrivibili(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE
+              )
+              RETURNS text[]
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: dire quali colonne il pannello di configurazione scrive per una
+              --   tabella della lista (pannello = true), nell'ordine della tabella.
+              --   NULL se il pannello non gestisce la tabella.
+              DECLARE
+                  -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
+                  c_di_sistema CONSTANT text[] := ARRAY['id', 'data_insert', 'user_insert',
+                                                       'data_update', 'user_update', 'tx_id',
+                                                       'storicizza', 'uid'];
+                  v_relid      oid;
+                  v_colonne    text[];
+              BEGIN
+                  SELECT c.oid
+                    INTO v_relid
+                    FROM config.tabelle_gestibili tg
+                    JOIN pg_catalog.pg_namespace n ON n.nspname = tg.schema_tabella
+                    JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                  AND c.relname = tg.nome_tabella
+                                                  AND c.relkind IN ('r', 'p')
+                   WHERE tg.codice_interno = p_tabella
+                     AND tg.pannello;
+
+                  IF v_relid IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT array_agg(a.attname::text ORDER BY a.attnum)
+                    INTO v_colonne
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = v_relid
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attgenerated = ''
+                     AND a.attidentity <> 'a'
+                     AND a.attname::text <> ALL (c_di_sistema);
+
+                  RETURN COALESCE(v_colonne, ARRAY[]::text[]);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_pannello_colonne_scrivibili(config.tabelle_gestibili.codice_interno%TYPE)
+              IS 'Check pura: le colonne che il pannello di configurazione scrive per una tabella di config.tabelle_gestibili con pannello = true (p_tabella = codice_interno, schema.tabella), nell''ordine della tabella. Escluse le colonne che scrive il DB per ogni riga (id, audit, tx_id, storicizza, uid), le generate e le identity ALWAYS. NULL se il pannello non gestisce la tabella (fuori lista, pannello = false, inesistente): a sollevare e'' il verbo. Sede unica della regola: la chiama config.fn_pannello_scrivi (passo 2) e la legge il metadata del backend per i campi del form. STABLE, INVOKER. Brief: brief-db-pannello-config-verbo-generico, sezione 6.';

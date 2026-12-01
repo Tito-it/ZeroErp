@@ -161,9 +161,7 @@ SELECT throws_ok(
         postal_code,
         geoloc,
         comune_id,
-        codice_postale_id,
-        storicizza
-    )
+        codice_postale_id)
     SELECT
         g.soggetto_ruolo_id,
         t.id,
@@ -176,8 +174,7 @@ SELECT throws_ok(
         NULL,
         NULL,
         NULL,
-        NULL,
-        FALSE
+        NULL
     FROM tmp_gestore_guard g
     JOIN tmp_tipo_res_guard t
       ON TRUE
@@ -218,9 +215,7 @@ INSERT INTO anagrafiche.indirizzi (
     postal_code,
     geoloc,
     comune_id,
-    codice_postale_id,
-    storicizza
-)
+    codice_postale_id)
 SELECT
     g.soggetto_ruolo_id,
     t.id,
@@ -233,8 +228,7 @@ SELECT
     NULL,
     NULL,
     NULL,
-    NULL,
-    FALSE
+    NULL
 FROM tmp_gestore_guard g
 JOIN tmp_tipo_sedeleg_guard t
   ON TRUE

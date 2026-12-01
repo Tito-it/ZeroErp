@@ -257,8 +257,8 @@ logica di navigazione.
   sistema, non «notifiche per te» (decisione #8 di Tid). Catalogo BB:
   `useQueueCountsPolling`, `usePresidiPolling`
 - Pulsante ricerca universale (Ctrl+K) e assistente AI (se abilitato)
-- Kebab utente (preferiti, lingua, tema; su mobile promuove anche le voci inline)
-  e logout
+- Kebab utente (preferiti, lingua, tema, **guida rapida**, informazioni; su
+  mobile promuove anche le voci inline) e logout
 
 ### Content Tabs
 
@@ -266,7 +266,7 @@ logica di navigazione.
 - Massimo 10 tab aperti (`TABS.MAX_OPEN` in `constants.js`). ⭐ **Oltre il limite l'operatore sceglie cosa chiudere** (Tid, 2026-11-29): `ChiudiSchedeDialog` elenca le schede aperte con le spunte, ed è spuntata la **più vecchia** (la prima in fila: le schede non si riordinano). Se ne spunta più d'una libera più posto. Il pulsante diventa **rosso** se fra le spuntate c'è una scheda con modifiche non salvate, come la X di chiusura. «Annulla» non chiude niente e lascia l'operatore dov'era. Dal 2026-09-30 a quel giorno si sostituiva l'ultima in fila con un sì/no; prima ancora l'undicesima era bloccata con un toast
 - ⛔ **Le schede le apre solo il guard del router** (`router.beforeEach`): sidebar, preferiti e widget fanno solo `router.push`. Un secondo punto che chiama `openTab` prima del push farebbe due conferme per un clic. La dialog la monta `ContentTabs`, perché il guard non ha un componente in cui aprirla: lo store custodisce la richiesta in attesa (`chiediSchedeDaChiudere`) e `ChiudiSchedeDialog` risponde. Presidio: `stores/tabs.spec.js`, `ChiudiSchedeDialog.spec.js`
 - KeepAlive per preservare lo stato dei tab
-- Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
+- Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⭐ Le **sezioni** (`Tabs`) di ciò che sta davanti — dialog, drawer o pagina — si guidano con **Alt+Maiusc+PagGiù/PagSu** (Tid, 2026-11-29; `core/utils/sezioniInterne.js`, §Scorciatoie): senza Maiusc fra le schede, con Maiusc dentro la scheda. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
 - Tab label derivata automaticamente da route meta via `resolveNavigationLabel()` (a video: `resolveTabDisplayLabel`)
 
 ### Area contenuto
@@ -1482,8 +1482,10 @@ il tasto con `conTastoDiAzione`.
 | `Esc` | Il drawer in cima | Chiude quel drawer, con la sua conferma (`useDrawerInCima`) | `AppDrawer` |
 | `Ctrl+K` | Globale (fuori dai campi di input) | Apre ricerca universale | `AppLayout` (`SHORTCUTS.SEARCH`) |
 | `Alt+PagGiù` / `Alt+PagSu` (⌥fn↓ / ⌥fn↑) | Globale, **anche nei campi**, solo a pagina libera (nessun drawer o dialog aperto) | Scheda successiva / precedente | `AppLayout` (`SHORTCUTS.NEXT_TAB`/`PREV_TAB`) |
+| `Alt+Maiusc+PagGiù` / `Alt+Maiusc+PagSu` (⌥⇧fn↓ / ⌥⇧fn↑) | Globale, **anche nei campi** e anche coperti. Agisce sul livello davanti: il dialog in cima, altrimenti il drawer in cima, altrimenti la pagina (il pannello principale; con lo split, quello di sinistra). Un livello senza sezioni non fa niente, mai quello sotto | Sezione (`Tabs`) successiva / precedente — la ereditano tutte le `Tabs`, nessuno scrive niente | `AppLayout` (`SHORTCUTS.NEXT_SECTION`/`PREV_SECTION`) → `livelloInPrimoPiano` + `cambiaSezione` |
 | `Alt+W` (⌥W) · `Alt+Shift+W` (⌥⇧W) | Globale (fuori dai campi), solo a pagina libera | Chiude la scheda (conferma se dirty) · chiude lo split | `AppLayout` (`SHORTCUTS.CLOSE_TAB`/`SPLIT_CLOSE`) |
 | `Ctrl+B`, `Ctrl+Home`, `Ctrl+.` … | Globale (fuori dai campi di input) | Sidebar, home, assistente AI — elenco completo in `SHORTCUTS` | `AppLayout` |
+| `?` (Maiusc+?) | Globale (fuori dai campi di input) | Apre/chiude la guida rapida (`GuidaRapidaDialog`) | `AppLayout` (`SHORTCUTS.GUIDA_RAPIDA`) |
 
 **Regole:**
 - `useKeyboardShortcuts` per shortcut che NON devono interferire con la digitazione
@@ -1496,6 +1498,14 @@ il tasto con `conTastoDiAzione`.
   (`core/utils/scorciatoie.js`, nomi dei tasti nei locales)
 - Sempre `e.preventDefault()` per evitare l'azione default del browser
 - ⛔ **Mai un tasto che il browser si riserva** (Ctrl+Tab, Ctrl+W, Ctrl+Shift+W, Ctrl+T, Ctrl+N, Ctrl+PagGiù/PagSu, Alt+←/→): non arriva alla pagina, o fa una cosa sua. Presidio: `useKeyboardShortcuts.spec.js`
+- ⭐ **Una scorciatoia si dice anche all'operatore** (Tid, 2026-11-29): ogni
+  voce di `SHORTCUTS` e ogni tasto di `SCORCIATOIE` entra nella guida rapida
+  (`core/guidaRapida.js`), con la sua frase in `common.guida_rapida.*`. Da lì
+  la leggono il pannello «?» e le tabelle della pagina operatori
+  [Usare ZeroErp - UI](../../uso/interfaccia.md), generate da
+  `node frontend/scripts/gen-doc-interfaccia.mjs`. Presidi:
+  `guidaRapida.spec.js` (voce mancante) e `--check` del generatore nel
+  pre-commit e in `npm run guards` (pagina non allineata)
 - ⭐ **Una scorciatoia globale si definisce una volta**, in `SHORTCUTS`: la aggancia `useKeyboardShortcuts` e la dice `nomeTasto`/`conScorciatoia` dalla **stessa** voce. Con Alt la lettera si dichiara col tasto fisico (`code: 'KeyW'`): su Mac Option+W scrive «∑»
 - Sempre cleanup in `onUnmounted`
 
@@ -1611,9 +1621,17 @@ difetto di questa regola.
 
 Quando l'utente seleziona un risultato dalla ricerca universale (SearchDrawer), il sistema:
 
-1. **Imposta il contesto** globale (`contextStore.setContext` con `searchTerm`)
-2. **Naviga** alla rotta lista corrispondente
+1. **Imposta il contesto** globale (`contextStore.setContext` con `searchTerm`): è il chip della topbar
+2. **Naviga sempre** alla lista del tipo con `ingressoListaTipoRuolo(codice, { entitaId, soggettoId, search })`
+   (`core/navigation.js`): `?search=` e `?open=<id>` della scheda da aprire
 3. **`useSearchTable`** legge automaticamente il termine da `route.query.search` o `contextStore.searchTerm`
+4. **La vista** apre il drawer da `?open=` con `useIngressoDaQuery`
+
+⚠️ Fino al 2026-11-30 (D-BE-T13-3) la vista apriva il drawer dal **contesto** con un watcher su
+`route.fullPath`, e `SearchDrawer` non navigava quando la pagina corrente era una lista di ruolo. Restando
+sulla lista l'indirizzo non cambiava e il drawer non si apriva; da una lista di ruolo, un tipo diverso non
+portava alla sua lista. La query `?open=` cambia anche sulla stessa pagina, e `useIngressoDaQuery` regge
+KeepAlive e il deep-link ripetuto. Lo stesso ingresso lo usa `useSchedaVeste` (da una veste alla sua scheda).
 
 **Nessuna configurazione necessaria nelle singole SearchTable** — `useSearchTable` centralizza
 la risoluzione del termine di ricerca iniziale. Le SearchTable si usano esattamente come prima:
@@ -1628,17 +1646,21 @@ dice in `meta.ordinamento`, da cui `paginatorProps` accende l'intestazione
 (BE25 (2) di brief-db-revisione-ui, 2026-11-22). L'opzione resta per le
 superfici fuori catalogo.
 
-**Nella View** serve solo il watcher per auto-apertura drawer da contesto:
+**Nella View** serve solo l'ingresso da `?open=` (la forma dell'id la dichiara la vista, `idNellaForma`):
 
 ```js
-import { useContextStore } from '../../stores/context'
-const ctx = useContextStore()
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 
-watch(() => route.fullPath, () => {
-  if (route.name === 'anagrafiche-clienti' && ctx.entitaId) {
-    nextTick(() => drawer.editRow({ id: ctx.entitaId }, 'id'))
-  }
-}, { immediate: true })
+useIngressoDaQuery({
+  nomeRotta: 'anagrafiche-clienti',
+  gestori: {
+    open: (grezzo) => {
+      const id = idNellaForma(grezzo, FORME_ID.INTERO)
+      if (id !== null) drawer.editRow({ id }, 'id')
+    },
+  },
+})
 ```
 
 **Compatibilita' con empty state:** le liste che partono vuote (vedi sezione "Empty state")
@@ -1648,8 +1670,9 @@ Senza questo `onMounted` condizionale, la lista resta vuota anche con search pre
 
 **Per aggiungere una nuova lista:**
 
-- Aggiungere la rotta nella mappa `TIPO_RUOLO_ROUTES` in `SearchDrawer.vue`
-- Implementare il watcher `ctx → drawer.editRow` nella View se supporta auto-apertura
+- Aggiungere la rotta in `ROTTA_LISTA_PER_TIPO_RUOLO` (`core/navigation.js`) e la chiave dell'id
+  dell'entità in `ENTITA_ID_KEY` di `SearchDrawer.vue`
+- Leggere `?open=` nella View con `useIngressoDaQuery`, come sopra
 - Se la lista usa empty state: aggiungere `onMounted` condizionale (vedi sezione "Empty state")
 - Nient'altro: `useSearchTable` fa il resto
 
@@ -3277,6 +3300,13 @@ ripiego.
 <i class="percorso-handler" :class="STATUS_ICONS.AUTOMATICO" />
 ```
 
+⭐ **Le icone di uso comune si spiegano all'operatore** (Tid, 2026-11-29): la
+guida rapida (`core/guidaRapida.js`) ne elenca il significato in parole semplici
+(`common.guida_rapida.icone.*`), letta dal pannello «?» e dalla pagina
+[Usare ZeroErp - UI](../../uso/interfaccia.md). Ci stanno solo i segni
+**trasversali** (pulsanti, liste, barra in alto, stati), un disegno per riga.
+Un'icona nuova di quel genere entra anche lì.
+
 **Icona nuova**:
 
 1. Si cerca il **significato** fra le chiavi e i loro commenti, non il disegno.
@@ -4683,7 +4713,7 @@ caso peggiore. Il test è nato da lì.
 | `useNotify` | Toast PrimeVue centralizzato — MAI importare useToast direttamente | useApiHandler |
 | `useConfirmAction` | Dialogo conferma azione distruttiva | DefinizioneEditorView |
 | `useConfirmCloseTab` | Conferma chiusura tab con modifiche non salvate | ContentTabs |
-| `useKeyboardShortcuts` | Shortcut globali da `SHORTCUTS`: Ctrl+K ricerca, Alt+PagGiù/PagSu cambia scheda, Alt+W chiude scheda | AppLayout |
+| `useKeyboardShortcuts` | Shortcut globali da `SHORTCUTS`: Ctrl+K ricerca, Alt+PagGiù/PagSu cambia scheda, Alt+Maiusc+PagGiù/PagSu cambia sezione, Alt+W chiude scheda | AppLayout |
 | `useContrattoFiltriLista` | Il contratto che una lista offre ai suoi filtri: `chiaviFiltro`, `filtriDefault` (copia **profonda** e congelata), `filtriNeutri` e `azzeraFiltri`. Lo consuma `useListaStoreCore`, e lo adottano in tre righe gli store scritti a mano | useListaStoreCore |
 | `useContrattoFiltriLocali` | Lo stesso contratto per una superficie **senza store-lista**: si dichiara `{ chiave: { rif, default } }` e tornano `segno` + `azzeraFiltri()`. Il default si **dichiara** (non si fotografa dal `ref`) e può essere una **funzione** quando si ricalcola («oggi») | DashboardBacklogView |
 | `useStoreFilterBindings` | Il legame widget ↔ `store.filters`: `bindSelect`, `bindDate`, `bindPeriodo`, `bindToggle`, `bindLookup` | FornitoriSearchTable |

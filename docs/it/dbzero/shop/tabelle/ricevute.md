@@ -20,7 +20,6 @@
 | pagamento_esito | character varying(20) | NO | 'PENDING'::character varying |
 | canale_origine | config.canale_origine | NO | 'SHOP'::config.canale_origine |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -54,14 +53,14 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_ricevute_a10_guard_ba_canale_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION shop.trgfn_ricevute_guard_ba_canale()` |
+| trg_ricevute_a10_guard_ba_canale_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION shop.trgfn_ricevute_guard_ba_canale()` |
 | trg_ricevute_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_ricevute_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_ricevute_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_ricevute_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_ricevute_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('ricevute_id')` |
-| trg_ricevute_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('ricevute_id')` |
-| trg_shop_ricevute_a10_guard_ba_canale_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION shop.trgfn_ricevute_guard_ba_canale()` |
-| trg_shop_ricevute_a10_guard_ba_canale_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION shop.trgfn_ricevute_guard_ba_canale()` |
+| trg_ricevute_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_ricevute_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('ricevute_id')` |
+| trg_ricevute_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('ricevute_id')` |
 | trg_shop_ricevute_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |
 
 ---

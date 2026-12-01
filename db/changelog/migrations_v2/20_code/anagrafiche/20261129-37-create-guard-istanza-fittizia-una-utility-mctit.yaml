@@ -1,0 +1,178 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN'ISTANZA FITTIZIA HA UNA SOLA UTILITY
+#   NASCE anagrafiche.fn_guard_istanza_fittizia_una_utility(istanza)
+#   NASCE anagrafiche.trgfn_billing_account_guard_fittizia_una_utility
+#         + trg_billing_account_z95_guard_fittizia_una_utility_ins (AFTER)
+#   NASCE anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility
+#         + trg_istanze_utilities_z55_guard_fittizia_una_utility_upd (AFTER)
+#   Codice: E_ISTANZA_FITTIZIA_PIU_UTILITY (80_data/sql/config, codici e messaggi).
+#   Brief: brief-db-catena-istanze-pdp §10.3, D-10 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La catena delle istanze fittizie si tiene per chiave soggetto + utility +
+#   azienda, e un'istanza ha un solo parent_istanza_id. Un'istanza fittizia
+#   con un billing account luce e uno gas starebbe in due catene, e i due
+#   ricalcoli si riscriverebbero il padre a vicenda.
+#   uq_billing_instance_utility (istanza, utility) ammette piu' utility per
+#   istanza: sulle istanze vere resta cosi', sulle fittizie no.
+#
+# ── QUANDO PARLA ──────────────────────────────────────────────────────
+#   · alla nascita di un billing account: la coppia (istanza, utility) non
+#     cambia dopo (E_BA_ISTANZA_IMMUTABILE), quindi basta l'INSERT;
+#   · quando un'istanza diventa fittizia.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · il guard legge anagrafiche.billing_account, che ha la RLS: SECURITY
+#     DEFINER (un billing account di un'altra azienda conta lo stesso);
+#   · tutti e due i trigger sono AFTER: sul BA la fase z95 della famiglia dei
+#     guard d'istanza (trg_billing_account_z95_guard_istanza_emittente_ins);
+#     sull'istanza z55, prima del ricalcolo z60. AFTER perche' i CHECK
+#     dell'istanza (chk_iu_pdp_not_fittizia) parlano prima, e la riga si
+#     legge finale;
+#   · su scratch e dbdev nessuna istanza fittizia ha billing account di due
+#     utility (letto il 2026-12-01): il guard entra senza bonifica.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-37-create-guard-istanza-fittizia-una-utility-mctit.yaml
+
+  - changeSet:
+      id: 20261129-37-create-guard-istanza-fittizia-una-utility
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Un'istanza fittizia ha billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY).
+        brief-db-catena-istanze-pdp D-10.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice   anagrafiche.istanze_utilities.codice%TYPE;
+                  v_fittizia anagrafiche.istanze_utilities.fittizia%TYPE;
+              BEGIN
+                  IF p_istanza_utility_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice, iu.fittizia
+                    INTO v_codice, v_fittizia
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  -- Istanza vera, o che non c'e': niente da presidiare.
+                  IF NOT COALESCE(v_fittizia, false) THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un billing account di un'altra
+                  --   azienda, invisibile sotto la RLS, conta lo stesso.
+                  IF (SELECT count(DISTINCT ba.utility_id)
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.istanza_utility_id = p_istanza_utility_id) > 1 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.fn_guard_istanza_fittizia_una_utility',
+                          'E_ISTANZA_FITTIZIA_PIU_UTILITY',
+                          jsonb_build_object(
+                              'istanza_utility_id', p_istanza_utility_id),
+                          NULL::uuid,
+                          v_codice::text);
+                  END IF;
+              END
+              $fn$;
+
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  anagrafiche.istanze_utilities.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  anagrafiche.istanze_utilities.id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  anagrafiche.istanze_utilities.id%TYPE) IS
+                'Guard: un''istanza fittizia ha billing account di una sola utility
+              (E_ISTANZA_FITTIZIA_PIU_UTILITY, col codice dell''istanza). La catena delle istanze fittizie si tiene
+              per chiave soggetto + utility + azienda, e un''istanza ha un solo padre. Un''istanza vera, o che non
+              esiste, non si giudica. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo
+              chiamano i trigger di anagrafiche.billing_account (alla nascita) e di anagrafiche.istanze_utilities
+              (quando diventa fittizia).';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_billing_account_guard_fittizia_una_utility()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              BEGIN
+                  PERFORM anagrafiche.fn_guard_istanza_fittizia_una_utility(NEW.istanza_utility_id);
+                  RETURN NULL;   -- trigger AFTER: il valore di ritorno e' ignorato
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_fittizia_una_utility() IS
+                'Trigger AFTER INSERT su anagrafiche.billing_account: delega ad
+              anagrafiche.fn_guard_istanza_fittizia_una_utility (E_ISTANZA_FITTIZIA_PIU_UTILITY). Solo INSERT: la
+              coppia (istanza, utility) del billing account non cambia (E_BA_ISTANZA_IMMUTABILE).';
+
+              DROP TRIGGER IF EXISTS trg_billing_account_z95_guard_fittizia_una_utility_ins
+                ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_z95_guard_fittizia_una_utility_ins
+                AFTER INSERT ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_fittizia_una_utility();
+
+              COMMENT ON TRIGGER trg_billing_account_z95_guard_fittizia_una_utility_ins
+                ON anagrafiche.billing_account IS
+                'Un''istanza fittizia non riceve il billing account di una seconda utility.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              BEGIN
+                  PERFORM anagrafiche.fn_guard_istanza_fittizia_una_utility(NEW.id);
+                  RETURN NULL;   -- trigger AFTER: il valore di ritorno e' ignorato
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility() IS
+                'Trigger AFTER UPDATE su anagrafiche.istanze_utilities, quando l''istanza diventa fittizia: delega
+              ad anagrafiche.fn_guard_istanza_fittizia_una_utility (E_ISTANZA_FITTIZIA_PIU_UTILITY).';
+
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z55_guard_fittizia_una_utility_upd
+                ON anagrafiche.istanze_utilities;
+              CREATE TRIGGER trg_istanze_utilities_z55_guard_fittizia_una_utility_upd
+                AFTER UPDATE ON anagrafiche.istanze_utilities
+                FOR EACH ROW
+                WHEN (NEW.fittizia AND NOT OLD.fittizia)
+                EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility();
+
+              COMMENT ON TRIGGER trg_istanze_utilities_z55_guard_fittizia_una_utility_upd
+                ON anagrafiche.istanze_utilities IS
+                'L''istanza che diventa fittizia ha billing account di una sola utility. Fase z55: prima del
+              ricalcolo della catena (z60).';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_z55_guard_fittizia_una_utility_upd
+                ON anagrafiche.istanze_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility();
+              DROP TRIGGER IF EXISTS trg_billing_account_z95_guard_fittizia_una_utility_ins
+                ON anagrafiche.billing_account;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_billing_account_guard_fittizia_una_utility();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_guard_istanza_fittizia_una_utility(bigint);

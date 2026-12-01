@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_storico_generic()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_storico_generic()
 CREATE OR REPLACE FUNCTION script.trgfn_storico_generic()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
       DECLARE
         id_col_hist     TEXT          := TG_ARGV[0];  -- Nome colonna FK nella tabella storica (es: 'indirizzo_dettaglio_id')
@@ -32,35 +34,95 @@ AS $function$
         op_type         SMALLINT;     -- 1=creazione, 2=modifica, 3=eliminazione
         v_id_value      TEXT;       -- Valore ID del record originale
         v_id_col_type  TEXT; -- Tipo della colonna ID nella tabella originale
-        v_should_reset  BOOLEAN;  -- = NOT v_skip_reset, valorizzata in BEGIN
-        v_skip_reset    BOOLEAN;
+        -- esito calcolato qui: «la madre e' nel registro», nessuna colonna ne e' il riflesso
+        v_registrata    BOOLEAN;
         -- rev 2026-09-11 (brief-db-rls-storico-scope-congelato §4b): lo scope
         -- della versione, risolto UNA volta per scrittura dalla mappa
         -- dbops.storico_scope_policy e congelato nella shadow. Due variabili
         -- perche' la versione INIZIALE fotografa OLD e quella finale NEW.
         v_scope         anagrafiche.emittenti_fiscali.id%TYPE;
         v_scope_old     anagrafiche.emittenti_fiscali.id%TYPE;
+        -- text: va nello user_insert di shadow diverse (SQL dinamico), nessuna è la sua sede
+        v_operatore     text := script.fn_nome_utente_di_sessione();
+        -- text[]: nomi di colonna (le tecniche e le generate della madre), nessuna colonna ne e' il riflesso
+        v_escluse       text[];
 
       BEGIN
-        -- 0) Controllo da tabella di configurazione
-        --
-        -- rev 2026-08-04: il confronto usa il nome QUALIFICATO
-        -- (schema.tabella). Prima si confrontava TG_TABLE_NAME, che
-        -- e' il nome NUDO, contro un registro che contiene solo nomi
-        -- qualificati: non ha mai matchato nulla, quindi l'esenzione
-        -- dal reset non ha mai funzionato per nessuna tabella e ogni
-        -- riga registrava una sola modifica nella vita. Il nome nudo
-        -- non e' comunque una chiave valida: `acquisti.ddt` e
-        -- `vendite.ddt` sono entrambi registrati e si
-        -- esenterebbero a vicenda.
-          SELECT EXISTS (
-            SELECT 1
-              FROM config.storico_set_storicizza s
-            WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
-          ) INTO v_skip_reset;
+        -- 00) Il trigger gira come il PROPRIETARIO (SECURITY DEFINER): la
+        --     shadow la scrive solo lui, l'applicazione la legge. Risponde
+        --     quindi solo per una madre del proprietario: una tabella di un
+        --     altro ruolo (l'applicazione puo' creare tabelle nello schema
+        --     django) col trigger montato scriverebbe nello storico coi
+        --     privilegi del proprietario. Dentro la DEFINER current_user e' il
+        --     proprietario: la check dice «la madre e' sua».
+        IF NOT script.fn_is_proprietario_tabella(TG_RELID) THEN
+          PERFORM script.fn_log_and_raise_error(
+            'database', TG_NAME, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+            jsonb_build_object('tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                               'proprietario_tabella', (SELECT pg_get_userbyid(c.relowner)
+                                                          FROM pg_class c WHERE c.oid = TG_RELID)),
+            NULL::uuid,
+            'script.trgfn_storico_generic',
+            format('la tabella %s.%s non è del proprietario dello storico', TG_TABLE_SCHEMA, TG_TABLE_NAME));
+        END IF;
 
-        -- Inizializziamo il flag una sola volta
-        v_should_reset := NOT v_skip_reset;
+        -- 0) La madre e' storicizzata se e solo se e' nel registro
+        --    config.storico_set_storicizza (rev 2026-11-30, giro 2 di
+        --    brief-db-storico-scrivibile-dall-app, R-1): e' l'unico marcatore,
+        --    letto anche dal provisioning della shadow e dal montaggio del
+        --    trigger. Il trigger lo rilegge perche' fra l'uscita di una
+        --    tabella dal registro e il giro delle automazioni che la smonta
+        --    resta montato: qui tace, e non scrive versioni che la classe
+        --    non vuole. Nessuna colonna della riga decide: non c'e' piu' un
+        --    flag che l'applicazione possa spegnere (D-S-4), ne' un reset
+        --    «una tantum» (D-S-3).
+        --    Il nome e' QUALIFICATO (schema.tabella): `acquisti.ddt` e
+        --    `vendite.ddt` sono due righe diverse.
+        SELECT EXISTS (
+          SELECT 1
+            FROM config.storico_set_storicizza s
+           WHERE s.table_name = TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
+        ) INTO v_registrata;
+
+        IF NOT v_registrata THEN
+          RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+        END IF;
+
+        -- 0.2) La decisione: si scrive una versione? Una sezione sola, coi suoi
+        --      motivi in fila: chi ne aggiunge uno lo mette qui, non altrove.
+        --    * Niente versione se l'UPDATE non cambia la riga. Il confronto esclude
+        --      le colonne tecniche (script.fn_colonne_tecniche()): il database le
+        --      riscrive a ogni salvataggio, anche quando l'applicazione salva la
+        --      riga identica. La versione aperta resta quella del cambio
+        --      precedente, col suo valid_from: lo storico resta continuo. Dopo,
+        --      data_update e user_update della madre dicono l'ultimo SALVATAGGIO,
+        --      la versione aperta l'ultimo CAMBIO.
+        --    * La DELETE scrive sempre.
+        --    rev 2026-11-30 (brief-db-storico-continuo-versioni-e-tabelle, giro C,
+        --      F-1 b): il trigger e' montato AFTER UPDATE OR DELETE. NEW e' la riga
+        --      com'e' salvata: finita da tutti i BEFORE, in qualunque ordine si
+        --      chiamino, e con le colonne GENERATE calcolate. Il confronto la prende
+        --      intera, generate comprese.
+        --      ⚠️ Montato BEFORE (la finestra fra il migrate e il giro delle
+        --      automazioni che lo rimonta, o un montaggio a mano) NEW ha le generate
+        --      ancora a NULL e OLD col valore salvato: sembrerebbero cambiare sempre,
+        --      e restano fuori dal confronto, come prima. Lo snapshot le porta vuote;
+        --      il presidio storico/test-storico-dopo-la-scrittura-v1 vede il montaggio.
+        IF TG_OP = 'UPDATE' THEN
+          v_escluse := script.fn_colonne_tecniche();
+          IF TG_WHEN = 'BEFORE' THEN
+            v_escluse := v_escluse
+                         || ARRAY(SELECT a.attname::text
+                                    FROM pg_attribute a
+                                   WHERE a.attrelid = TG_RELID
+                                     AND a.attnum > 0
+                                     AND NOT a.attisdropped
+                                     AND a.attgenerated <> '');
+          END IF;
+          IF (to_jsonb(OLD) - v_escluse) = (to_jsonb(NEW) - v_escluse) THEN
+            RETURN NEW;
+          END IF;
+        END IF;
 
       -- 0.1) Trova il tipo della colonna PK (id) nella tabella origine
         SELECT format_type(a.atttypid, a.atttypmod)
@@ -72,13 +134,6 @@ AS $function$
           AND c.relname = orig_table
           AND a.attname = id_col_orig
           AND NOT a.attisdropped;
-
-        --0) Se la colonna storicizza esiste e vale FALSE, non storicizzo
-        IF TG_OP = 'UPDATE' AND NOT NEW.storicizza THEN
-          RETURN NEW;
-        ELSIF TG_OP = 'DELETE' AND NOT OLD.storicizza THEN
-          RETURN OLD;
-        END IF;
 
         -- [Sezione 1] Recupero ID record originale ---------------------------------
         -- Ottiene l'ID del record dalla tabella sorgente (OLD per DELETE, NEW per UPDATE)
@@ -103,7 +158,7 @@ AS $function$
         -- Assegna il tipo di operazione (2=UPDATE, 3=DELETE)
         IF TG_OP = 'UPDATE' THEN
           op_type := 2;
-          snapshot_data := to_jsonb(NEW); -- Snapshot dello stato nuovo
+          snapshot_data := to_jsonb(NEW); -- Snapshot dello stato nuovo (in AFTER: la riga salvata)
         ELSIF TG_OP = 'DELETE' THEN
           op_type := 3;
           snapshot_data := to_jsonb(OLD); -- Snapshot dello stato vecchio
@@ -161,12 +216,12 @@ AS $function$
               -- (l'emittente non cambia), ma si risolve sulla riga giusta.
               v_scope_old := dbops.fn_storico_risolvi_scope(orig_schema, orig_table, to_jsonb(OLD));
               EXECUTE format(
-                'INSERT INTO %I.%I (%I, valid_from, valid_to, data_insert, user_insert, snapshot, tipo_operazione,
+                'INSERT INTO %I.%I (%I, valid_from, valid_to, data_insert, user_insert, ruolo_sessione, snapshot, tipo_operazione,
                                     origine_schema, scope_emittente_fiscale_id)
-                VALUES ($1::%s, $2, $3, now(), current_user, $4, 1, $5, $6)',
+                VALUES ($1::%s, $2, $3, now(), $7, session_user, $4, 1, $5, $6)',
                 hist_schema, hist_table, id_col_hist, v_id_col_type
               )
-              USING v_id_value, v_fixed_date, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old;
+              USING v_id_value, v_fixed_date, v_current_date, to_jsonb(OLD), orig_schema, v_scope_old, v_operatore;
 
             EXCEPTION WHEN OTHERS THEN
               -- Gestione errore inserimento storico iniziale
@@ -184,12 +239,12 @@ AS $function$
           BEGIN
 
           EXECUTE format(
-            'INSERT INTO %I.%I (%I, valid_from, data_insert, user_insert, snapshot, tipo_operazione,
+            'INSERT INTO %I.%I (%I, valid_from, data_insert, user_insert, ruolo_sessione, snapshot, tipo_operazione,
                                 origine_schema, scope_emittente_fiscale_id)
-              VALUES ($1::%s, $2, now(), current_user, $3, $4, $5, $6)',
+              VALUES ($1::%s, $2, now(), $7, session_user, $3, $4, $5, $6)',
             hist_schema, hist_table, id_col_hist, v_id_col_type
           )
-          USING v_id_value, v_current_date, snapshot_data, op_type, orig_schema, v_scope;
+          USING v_id_value, v_current_date, snapshot_data, op_type, orig_schema, v_scope, v_operatore;
 
           EXCEPTION WHEN OTHERS THEN
             -- Gestione errore inserimento storico finale
@@ -201,35 +256,14 @@ AS $function$
           END;
         END;
 
-        -- [Sezione 5] Reset del flag per le tabelle NON registrate.
-        -- Le registrate in config.storico_set_storicizza tengono il
-        -- flag acceso e hanno memoria continua; le altre restano
-        -- "a richiesta": una modifica registrata, poi silenzio finche'
-        -- qualcuno non riaccende il flag.
-        IF TG_OP = 'UPDATE' AND v_should_reset THEN
-          NEW.storicizza := FALSE;
-        END IF;
-
-        -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE)
+        -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE).
+        -- Montato AFTER, PostgreSQL ignora il valore: conta solo in un montaggio BEFORE.
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
       END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Funzione generica per la gestione dello storico delle modifiche.
-      Gestisce automaticamente:
-      1. Chiusura degli snapshot aperti (imposta valid_to = CURRENT_DATE)
-      2. Creazione snapshot iniziale (se necessario) con valid_from fisso a 1950-01-01
-      3. Creazione snapshot finale con valid_from = CURRENT_DATE e valid_to NULL
-      4. Logging degli errori tramite script.fn_log_and_raise_error
-      5. Importante deve essere sempre definita la colonna "storicizza"
-      6. Rev 2026-09-11 (brief-db-rls-storico-scope-congelato §4b): ogni versione porta
-         origine_schema (lo schema della madre: sei shadow sono condivise fra due madri
-         omonime, e la chiusura dello snapshot filtra anche su questo) e
-         scope_emittente_fiscale_id, risolto UNA volta alla scrittura da
-         dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy e mai piu''
-         ricalcolato. Le versioni scritte prima ricevono i valori dal backfill.
-      6. rev 2026-08-05: il registro config.storico_set_storicizza si consulta col nome QUALIFICATO (schema.tabella). Prima si usava TG_TABLE_NAME, cioe'' il nome nudo, contro un registro che contiene solo nomi qualificati: nessuna riga matchava e l''esenzione dal reset del flag non ha mai funzionato per nessuna tabella — ognuna registrava una sola modifica nella vita (misurato: esattamente 2,00 righe di storico per documento su ordini e ddt). Il nome nudo non sarebbe comunque una chiave valida, perche'' acquisti.ddt e vendite.ddt sono entrambi registrati.';
+IS 'Il trigger generico dello storico (AFTER UPDATE OR DELETE, per riga, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Montato AFTER fotografa la riga com''è salvata: finita da tutti i BEFORE, in qualunque ordine, e con le colonne generate calcolate, che entrano nella versione e nel confronto. Montato BEFORE (la finestra fra il migrate e il giro delle automazioni, che lo rimonta AFTER, o un montaggio a mano) lascia le generate fuori dal confronto e vuote nella versione. Una cancellazione a cascata scrive la versione della figlia dopo quella del padre (le azioni delle FK accodano i trigger AFTER della figlia alla fine dell''istruzione), e lo scope della figlia si risolve dall''archivio del padre. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

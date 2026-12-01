@@ -146,11 +146,11 @@ INSERT INTO vendite.preventivi (
     numero, rev,
     billing_account_id, istanza_utility_id, utility_id,
     validita_dal, validita_al, valuta_id,
-    stato_doc_preventivo_id, data, emittente_fiscale_id, storicizza, meta)
+    stato_doc_preventivo_id, data, emittente_fiscale_id, meta)
 SELECT 'PGTAP-NAT-RIC', 0,
        r.billing_account_id, r.istanza_utility_id, r.utility_id,
        DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-       r.stato_draft_id, DATE '2080-01-01', r.emittente_fiscale_id, false,
+       r.stato_draft_id, DATE '2080-01-01', r.emittente_fiscale_id,
        jsonb_build_object('test_scope','pgtap_guard_natura_ricorrente')
   FROM tmp_nat_refs r
  WHERE r.billing_account_id IS NOT NULL AND r.stato_draft_id IS NOT NULL

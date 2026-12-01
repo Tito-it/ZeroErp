@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Ultimo aggiornamento**: 20 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 
 **ERP open-source per aziende italiane, progettato con approccio DB-first e sviluppo concentrico.**
 
@@ -13,7 +13,7 @@ L'obiettivo e` ridurre la complessita` superflua mantenendo rigore su dati, rego
 
 > **Sviluppo attivo — DB, backend e frontend operativi su core, anagrafiche, catalogo, ciclo attivo completo (preventivi, offerte, contratti, ordini, DDT, resi, fatture, commesse), pratiche, documenti e presentazione configurabile. Non ancora rilasciato per produzione.**
 >
-> *Ultima revisione: **15 novembre 2026**.*
+> *Ultima revisione: **29 novembre 2026**.*
 >
 > La fotografia dettagliata, lo stato per componente e la roadmap sono mantenuti in
 > un'unica fonte: la [Mappa Concentrica](mappa-concentrica.md) (stato per anello +
@@ -151,16 +151,17 @@ datata è nel suo [changelog](dev/mappa-concentrica-changelog.md).
 
 **Fondamenta**
 
-- **Database**: operativo — `daterange` nativo, PostgreSQL 18, automazioni parametriche (audit, storicizzazione, chiusure a scadenza, anti-overlap)
+- **Database**: operativo — `daterange` nativo, automazioni parametriche (audit, storicizzazione, chiusure a scadenza, anti-overlap); la versione di PostgreSQL è quella dei workflow di CI (vedi «Stack Tecnologico»)
 - **Coda lavori generica**: operativa — job queue DB-native transazionale, senza broker: la fondazione asincrona dell'ERP
 - **Errori come contratto**: il significato di un errore è **a catalogo**, diviso in classi; status HTTP e reazione della UI si **derivano**, e l'errore porta un **bersaglio** che la UI trasforma in un gesto
 - **Test DB**: pgTAP in CI, eseguiti **come l'applicazione** — quindi con le policy RLS attive a ogni corsa; i test rossi sono un debito dichiarato, con il suo registro
+- **Una scrittura, un verbo**: le tabelle che danno l'accesso, i documenti interni di magazzino, gli override dei permessi e lo storico non si scrivono più dall'applicazione per strade laterali — ogni scrittura passa da una funzione del database col suo permesso, e lo storico l'app lo legge soltanto
 
 **Accessi e dati di base**
 
-- **Autenticazione**: completa (JWT, multi-veste, email, token monouso, reset/invito/cambio password)
+- **Autenticazione**: completa (JWT, multi-veste, email, token monouso, reset/invito/cambio password, secondo fattore); dopo il secondo fattore si sceglie **per chi** si entra, e la veste si cambia in sessione
 - **Permessi**: tre livelli — area funzionale, oggetto, azione di processo — con **RLS operatori attiva** a scope emittente fiscale
-- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only
+- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only; il privato può essere fornitore senza una sede legale inventata, ogni azienda dichiara le utility che gestisce, e l'azienda che smette o il conto chiuso **si ritirano** con una data, come gli articoli
 - **Catalogo**: articoli, unità di misura e conversioni, distinte base, note — la distinta e il fattore di conversione hanno la loro **storia**, e un articolo si **ritira** con una data invece di sparire
 - **Presentazione configurabile**: liste personalizzabili per profilo/emittente/utente e **dashboard home** a card KPI
 
@@ -179,6 +180,7 @@ datata è nel suo [changelog](dev/mappa-concentrica-changelog.md).
 **Aree aperte**
 
 - **Incassi e contabili di pagamento** — riscossioni, saldo delle rate, sistemazioni
+- **Area clienti** — portale e shop diventano una porta sola; privati e partite IVA si iscrivono da sé, con la conferma dell'email
 - **Fatturazione elettronica SDI** — invio e ricezione dell'esito
 - **Acquisti** — il ciclo passivo, simmetrico al ciclo attivo
 - **Integrazione AI v2** — contesto dinamico e nuovi strumenti, sopra la v1 operativa

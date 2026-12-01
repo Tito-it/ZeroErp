@@ -57,6 +57,18 @@ describe('useKeyboardShortcuts: quando agisce', () => {
     expect(agisce(SHORTCUTS.CLOSE_TAB, tasto({ code: 'KeyW', altKey: true }), libera)).toBe(true)
   })
 
+  // ⭐ Dal 2026-11-29 (Tid) le SEZIONI: con Maiusc, sul livello davanti
+  //    (`sezioniInterne.js`) — anche coperti e nei campi. Senza Maiusc resta
+  //    la scheda: i due gesti non si toccano.
+  it('le sezioni (Alt+Maiusc+PagGiù/PagSu) agiscono anche coperte e nei campi', () => {
+    for (const voce of [SHORTCUTS.NEXT_SECTION, SHORTCUTS.PREV_SECTION]) {
+      expect(agisce(voce, tasto({ key: voce.key, altKey: true, shiftKey: true }), coperta)).toBe(true)
+      expect(agisce(voce, tasto({ key: voce.key, altKey: true, shiftKey: true, ...nelCampo }), libera)).toBe(true)
+    }
+    expect(corrisponde(SHORTCUTS.NEXT_TAB, tasto({ key: 'PageDown', altKey: true, shiftKey: true }))).toBe(false)
+    expect(corrisponde(SHORTCUTS.NEXT_SECTION, tasto({ key: 'PageDown', altKey: true }))).toBe(false)
+  })
+
   it('le altre voci restano com\'erano: fuori dai campi, anche sotto un drawer', () => {
     expect(agisce(SHORTCUTS.SEARCH, tasto({ key: 'k', ctrlKey: true }), coperta)).toBe(true)
     expect(agisce(SHORTCUTS.SEARCH, tasto({ key: 'k', ctrlKey: true, ...nelCampo }), libera)).toBe(false)

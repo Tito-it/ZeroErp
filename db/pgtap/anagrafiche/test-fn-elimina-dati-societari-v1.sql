@@ -21,7 +21,7 @@
 --    2) EXECUTE all'applicazione, non a PUBLIC
 --    3) l'applicazione continua a non avere DELETE sulla tabella: la porta e' il verbo
 --   lo storico sempre acceso (Q-10 = A)
---    3a) storicizza: DEFAULT true e NOT NULL
+--    3a) nessuna colonna storicizza: nessun flag da spegnere
 --    3b) la tabella e' nel registro dello storico (il flag non si spegne)
 --   una societa' di capitali (i dati societari sono REQUIRED)
 --    4) la check dice perche': E_DATI_SOCIETARI_NON_ELIMINABILI, col campo della natura
@@ -65,15 +65,10 @@ SELECT ok(
     NOT has_table_privilege('zeroerp_app', 'anagrafiche.dati_societari', 'DELETE'),
     '3) l''applicazione non ha DELETE su anagrafiche.dati_societari: la porta e'' il verbo');
 
-SELECT ok(
-    EXISTS (SELECT 1
-              FROM pg_attribute a
-              JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-             WHERE a.attrelid = 'anagrafiche.dati_societari'::regclass
-               AND a.attname = 'storicizza'
-               AND a.attnotnull
-               AND pg_get_expr(d.adbin, d.adrelid) = 'true'),
-    '3a) storicizza dei dati societari: DEFAULT true e NOT NULL');
+-- rev 2026-11-30 (brief-db-storico-scrivibile-dall-app, blocco 2b): la colonna
+--   storicizza esce dalle madri; lo storico lo decide solo il registro (3b).
+SELECT hasnt_column('anagrafiche', 'dati_societari', 'storicizza',
+    '3a) i dati societari non hanno una colonna storicizza: nessun flag spegne lo storico');
 
 SELECT ok(
     EXISTS (SELECT 1 FROM config.storico_set_storicizza s

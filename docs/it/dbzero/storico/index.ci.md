@@ -23,7 +23,7 @@ search:
 - [commesse_sorgenti](manual/commesse_sorgenti.md)
 - [competenze_flussi](manual/competenze_flussi.md)
 - [comune_trasformazioni](manual/comune_trasformazioni.md)
-- [comuni](manual/comuni.md) — * **Audit Trail**: Conservare una traccia immutabile di ogni modifica e cancellazione applicata a `config.comuni`. * **Versioning dei record**: Permettere la ricostruzione dello stato storico di ogni comune in un dato momento. * **Query storiche**: Supportare interrogazioni basate su intervalli temporali grazie ai campi `valid_from` e `valid_to`. * **Classificazione operazioni**: Utilizzare `tipo_operazione_id` e `change_type` per distinguere INSERT iniziale, UPDATE e DELETE. ---
+- [comuni](manual/comuni.md)
 - [conti_bancari](manual/conti_bancari.md)
 - [dati_societari](manual/dati_societari.md) — * **Versionamento completo**   Acquisire snapshot di ogni record di `anagrafiche.dati_societari` per garantire la tracciabilità delle evoluzioni nel tempo. * **Audit e compliance**   Conservare informazioni su chi (`user_insert`) e quando (`data_insert`) è stata eseguita l’operazione, nonché su quale transazione di business (`tx_id`). * **Intervalli di validità**   Definire periodi di efficacia di ciascuno snapshot con `valid_from` (inclusivo) e `valid_to` (esclusivo), facilitando interrogazioni temporali.
 - [ddt](manual/ddt.md)
@@ -41,8 +41,8 @@ search:
 - [fornitori](manual/fornitori.md)
 - [identita_digitali](manual/identita_digitali.md)
 - [identita_scope_bindings](manual/identita_scope_bindings.md)
-- [indirizzi](manual/indirizzi.md) — * **Versionamento degli indirizzi**     Ogni operazione su `anagrafiche.indirizzi` (INSERT, UPDATE, DELETE) genera un record nello storico che ne conserva lo stato precedente o iniziale.
-- [indirizzi_dettaglio](manual/indirizzi_dettaglio.md) — * **Audit Trail**: tracciare ogni modifica ai dettagli degli indirizzi consentendo la ricostruzione dello stato storico. * **Versioning temporale**: supportare query basate su periodi di validità tramite `valid_from` e `valid_to`. * **Schema futuro‑proof**: salvare l’intero stato del record in JSONB senza richiedere aggiornamenti di schema a ogni nuova colonna.
+- [indirizzi](manual/indirizzi.md)
+- [indirizzi_dettaglio](manual/indirizzi_dettaglio.md)
 - [indirizzi_soggetti](manual/indirizzi_soggetti.md)
 - [inventari](manual/inventari.md)
 - [inventari_righe](manual/inventari_righe.md)
@@ -59,9 +59,9 @@ search:
 - [ordini](manual/ordini.md)
 - [ordini_righe](manual/ordini_righe.md)
 - [ordini_righe_fulfillment](manual/ordini_righe_fulfillment.md)
-- [parameter_overrides](manual/parameter_overrides.md) — * **Versionamento degli override**   Catturare ogni modifica ai record di `config.parameter_overrides`, consentendo di risalire allo stato precedente o iniziale di un override. * **Audit e compliance**   Archivio immutabile di tutte le operazioni, con metadati di utente e timestamp, per garantire tracciabilità e analisi storiche.
-- [parameters](manual/parameters.md) — * **Versionamento dei parametri**   Registrare ogni modifica (INSERT, UPDATE, DELETE) sui parametri definiti in `config.parameters`, abilitando rollback e analisi storica. * **Audit e compliance**   Documentare chi (`user_insert`) e quando (`data_insert`) hanno effettuato le modifiche, mantenendo un registro immutabile.
-- [pdp](manual/pdp.md) — `storico.pdp` conserva la **timeline** dei Punti di Prelievo: per ogni modifica allo stato corrente (`anagrafiche.pdp`) registra uno **snapshot JSONB**, la **tipologia di operazione** (`I`,`U`,`D`), il **tx_id** e la **finestra di validità** (`valid_from`, `valid_to`). È di fatto una **SCD Type 2** (Slowly Changing Dimension) specializzata per i PDP.
+- [parameter_overrides](manual/parameter_overrides.md) — * **Versionamento degli override**   Catturare ogni modifica che cambia un record di `config.parameter_overrides`, e ogni cancellazione, consentendo di risalire allo stato precedente o iniziale di un override. * **Audit e compliance**   Archivio immutabile di tutte le operazioni, con metadati di utente e timestamp, per garantire tracciabilità e analisi storiche.
+- [parameters](manual/parameters.md) — * **Versionamento dei parametri**   Registrare ogni modifica che cambia un parametro (UPDATE) e ogni cancellazione (DELETE) in `config.parameters`, abilitando rollback e analisi storica. L'inserimento non lascia versioni. * **Audit e compliance**   Documentare chi (`user_insert`) e quando (`data_insert`) hanno effettuato le modifiche, mantenendo un registro immutabile.
+- [pdp](manual/pdp.md) — `storico.pdp` conserva la **timeline** dei Punti di Prelievo: per ogni modifica che cambia lo stato corrente (`anagrafiche.pdp`), e per ogni cancellazione, registra uno **snapshot JSONB**, la **tipologia di operazione** (`tipo_operazione`: `1` la versione di partenza, `2` una modifica, `3` una cancellazione; l'inserimento non lascia versioni), il **tx_id** e la **finestra di validità** (`valid_from`, `valid_to`). È di fatto una **SCD Type 2** (Slowly Changing Dimension) specializzata per i PDP.
 - [pratiche](manual/pratiche.md)
 - [pratiche_sorgenti](manual/pratiche_sorgenti.md)
 - [preventivi](manual/preventivi.md)
@@ -83,12 +83,12 @@ search:
 - [risorse_umane](manual/risorse_umane.md)
 - [scope_policy](manual/scope_policy.md)
 - [sepa_mandati](manual/sepa_mandati.md)
-- [soggetti](manual/soggetti.md) — * **Versionamento dei soggetti**   Ogni modifica (INSERT, UPDATE, DELETE) su `anagrafiche.soggetti` genera un record in storico con lo stato precedente, il tipo di operazione e i metadati di audit.
+- [soggetti](manual/soggetti.md) — * **Versionamento dei soggetti**   Ogni modifica che cambia un soggetto (UPDATE) e ogni cancellazione (DELETE) su `anagrafiche.soggetti` generano un record in storico, con il tipo di operazione e i metadati di audit. L'inserimento non lascia versioni, e nemmeno un salvataggio che riscrive la riga identica.
 - [soggetti_conti_bancari](manual/soggetti_conti_bancari.md)
 - [soggetti_ruoli_conti_bancari](manual/soggetti_ruoli_conti_bancari.md)
 - [sospensioni](manual/sospensioni.md)
 - [stati_pdp](manual/stati_pdp.md)
-- [stradario](manual/stradario.md) — * **Audit Trail**: Conservare una traccia completa di ogni modifica o cancellazione effettuata su `config.stradario`. * **Versioning dei record**: Permettere la ricostruzione dello stato di una via in un dato momento, grazie ai campi `valid_from` e `valid_to`. * **Riproduzione dello schema**: Utilizzare il campo **`snapshot`** (JSONB) per salvare tutti i dettagli di `config.stradario` al momento dell’operazione, anche a fronte di evoluzioni dello schema. * **Classificazione delle operazioni**: Impiegare **`tipo_operazione_id`** (1=insert iniziale, 2=update, 3=delete) e **`change_type`** (A=Active, S=Suppressed, F=Fused, D=Divided) per distinguere rapidamente la natura del cambiamento.
+- [stradario](manual/stradario.md)
 - [stradario_trasformazioni](manual/stradario_trasformazioni.md)
 - [template_asset](manual/template_asset.md)
 - [template_documenti](manual/template_documenti.md)

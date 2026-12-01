@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.note_stili`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -66,10 +66,10 @@ Esempi di stili tipici:
   * campo testuale libero per documentare **uso previsto**, **linee guida** o **restrizioni**;
   * utile per chiarire ai configuratori quando usare uno stile e quando evitarlo.
 
-* **Soglia di storicizzazione** (`storicizza`):
+* **Storico**:
 
-  * flag booleano che indica se lo stile è **abilitato alla storicizzazione** nell’ambito del motore note;
-  * può essere usato per differenziare stili "di sistema" (magari non storicizzati) da stili legati a contenuti da mantenere nel tempo.
+  * la tabella è nel registro `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica e cancellazione di uno stile lascia una versione;
+  * nessuna colonna dello stile accende o spegne lo storico.
 
 * **Nota assente** (`note`, dal 2026-11-13, `90_end/20261112-58`):
 
@@ -128,7 +128,7 @@ Sebbene non siano definiti nel DDL riportato, è consigliabile introdurre i segu
 
 * **Uniformità di presentazione**: tutte le componenti che usano note e messaggi condividono lo stesso catalogo stili.
 * **Separa logica da presentazione**: la semantica (NORMALE, AVVISO, ECC.) viene configurata a livello di dominio; la resa grafica viene gestita da frontend/templates.
-* **Governance**: tramite `attivo`, `note` e `storicizza` è possibile governare in modo fine il ciclo di vita e l’uso degli stili.
+* **Governance**: tramite `attivo` e `note` è possibile governare in modo fine il ciclo di vita e l’uso degli stili.
 * **Estendibilità futura**: eventuali nuovi stili (es. per canali specifici, mobile vs desktop, stampe fiscali) possono essere introdotti senza impattare le tabelle che li usano.
 
 ---

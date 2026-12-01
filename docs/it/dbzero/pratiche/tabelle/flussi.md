@@ -20,7 +20,6 @@
 | note_esito | text | YES |  |
 | data_scadenza | date | YES |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -81,8 +80,8 @@
 | trg_flussi_z90_giornale_assegnazione_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_assegnazione()` |
 | trg_flussi_z90_giornale_ins | AFTER | INSERT | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_ins()` |
 | trg_flussi_z90_giornale_stato_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_stato()` |
-| trg_flussi_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
-| trg_flussi_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
+| trg_flussi_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
+| trg_flussi_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

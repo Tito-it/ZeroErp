@@ -26,6 +26,7 @@ BASE_URL="${BASE_URL:-http://127.0.0.1:8000}"
 # Login degli smoke (HTTPS come Nginx, secondo fattore, refresh, SMOKE_TOKEN): un BB.
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_auth.sh" "$@"
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_soggetto.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/_smoke_cliente.sh"   # smoke_emittente_attivo
 
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_log.sh"   # colori, contatori, log_ok/log_fail/…
 
@@ -106,7 +107,11 @@ log_ok "Token JWT ottenuto"
 # --- 1. Lookup utility ammesse ---
 echo ""
 echo "-- 1. Lookup utility ammesse per creazione manuale --"
-do_curl GET "/api/v1/anagrafiche/utilities/manual-lookup/"
+# Gestite dall'azienda su cui il cliente nasce, ammesse per CL, senza PDP
+# (`creazione_manuale`). ⛔ Fino al 2026-12-01 `utilities/manual-lookup/`,
+# ritirata: non filtrava per azienda.
+smoke_emittente_attivo
+do_curl GET "/api/v1/core/lookup/utilities-per-emittente/?ruolo=CL&creazione_manuale=true&emittente_fiscale_id=${EMITTENTE_ATTIVO_ID}"
 check "Lookup utility manuali" "200" ".data.results"
 UTIL_COUNT=$(echo "$LAST_BODY" | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('data',{}).get('results',[])))" 2>/dev/null || echo "0")
 log_info "Utility ammesse: $UTIL_COUNT"

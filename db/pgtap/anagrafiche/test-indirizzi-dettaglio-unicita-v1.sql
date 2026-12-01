@@ -297,9 +297,9 @@ SELECT lives_ok(
 INSERT INTO config.comuni (descrizione, provincia_id)
 VALUES ('PGTAP Comune senza provincia', NULL);
 
-INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id, storicizza)
+INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id)
 SELECT (SELECT c.id FROM config.comuni c WHERE c.descrizione = 'PGTAP Comune senza provincia'),
-       s.stradario_generale_id, s.codice_postale_id, false
+       s.stradario_generale_id, s.codice_postale_id
   FROM config.stradario s
  WHERE s.id = (SELECT id FROM tmp_u WHERE k = 'stradario');
 

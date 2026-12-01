@@ -30,7 +30,7 @@ AS $function$
 --   contenuto: un elenco delle AMMESSE, cosi' una colonna nuova
 --   nasce bloccata.
 DECLARE
-    c_tecniche CONSTANT text[] := ARRAY['data_update', 'user_update', 'tx_id'];
+    c_tecniche CONSTANT text[] := script.fn_colonne_tecniche();
     v_col_padre text := TG_ARGV[0];
     v_cambiate  text[];
 BEGIN
@@ -55,7 +55,7 @@ BEGIN
             v_col_padre,   to_jsonb(OLD) -> v_col_padre,
             'articolo_id', OLD.articolo_id,
             'colonne',     to_jsonb(v_cambiate)),
-        NEW.tx_id,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         VARIADIC ARRAY[]::text[]);
 
     RETURN NEW;

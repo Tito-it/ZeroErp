@@ -20,6 +20,10 @@
 --   i cataloghi di dbops scritti dal solo seed perdono i marcatori, la vista
 --   legge l'override STORICIZZA_COL; blocco b (§23.11, 20261109-31): la classe B
 --   perde data_update e user_update.
+--   Rev 2026-11-30 (brief-db-storico-scrivibile-dall-app, blocco 2b; 20261129-12,
+--   -13, -14): il marcatore STORICIZZA e' la riga del registro dello storico
+--   (config.storico_set_storicizza), non piu' la colonna, che esce dalle madri;
+--   STORICIZZA_COL esce dal vocabolario degli override. I casi 15-16 cambiano.
 --
 -- Elenco test (plan 16):
 --   1) ⭐ IL PRESIDIO: sul database nessuna riga NON_DICHIARATO ne' DEBITO_ESTINTO
@@ -38,9 +42,9 @@
 --  13) lo schema storico e' fuori: una shadow ricopia le colonne della madre
 --  14) le chiusure del giro 7-bis: i ventotto cataloghi di dbops scritti dal solo
 --      seed non hanno piu' tx_id, data_update, user_update (blocchi a e b)
---  15) ⭐ storicizza rinominata con l'override STORICIZZA_COL e' ancora il marcatore
---  16) ⛔ una colonna «storicizza» su una tabella con l'override verso un'altra
---      colonna non lo e' (si legge come la provision dello storico)
+--  15) ⛔ una colonna «storicizza» su una tabella fuori dal registro non e' un
+--      marcatore: la promessa dello storico e' la riga del registro
+--  16) ⛔ il vocabolario degli override rifiuta STORICIZZA_COL (20261129-13)
 --
 -- ⭐ I test 4 e 7 vanno letti insieme: il primo prova che il presidio vede, il
 --   secondo che non vede troppo. Provare solo il 4 lascerebbe passare una vista
@@ -95,7 +99,7 @@ CREATE SCHEMA pgtap_marcatori;
 CREATE TABLE pgtap_marcatori.t_tx       (id int PRIMARY KEY, tx_id uuid);
 CREATE TABLE pgtap_marcatori.t_tx_mano  (id int PRIMARY KEY, tx_id uuid);
 CREATE TABLE pgtap_marcatori.t_tx_spento(id int PRIMARY KEY, tx_id uuid);
-CREATE TABLE pgtap_marcatori.t_sto      (id int PRIMARY KEY, storicizza boolean NOT NULL DEFAULT true);
+CREATE TABLE pgtap_marcatori.t_sto      (id int PRIMARY KEY, nota text);
 CREATE TABLE pgtap_marcatori.t_cl       (id int PRIMARY KEY, cleanup_at timestamptz);
 CREATE TABLE pgtap_marcatori.t_nessuno  (id int PRIMARY KEY, data_update timestamptz);
 
@@ -106,6 +110,10 @@ CREATE TRIGGER trg_t_tx_spento_gen_tx_id_ins_upd
     BEFORE INSERT OR UPDATE ON pgtap_marcatori.t_tx_spento
     FOR EACH ROW EXECUTE FUNCTION dbops.trgfn_tx_id_managed();
 ALTER TABLE pgtap_marcatori.t_tx_spento DISABLE TRIGGER trg_t_tx_spento_gen_tx_id_ins_upd;
+
+-- La promessa dello storico e' la riga del registro (dal 2026-11-30): t_sto non ha
+-- colonne speciali, e' registrata.
+INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('pgtap_marcatori.t_sto', 'C');
 
 CREATE TEMP VIEW tmp_casi AS
 SELECT marcatore, nome_tabella, stato, manca, ragione
@@ -194,7 +202,7 @@ SELECT throws_ok(
 -- ============================================================
 -- 13) Lo schema storico e' fuori
 -- ============================================================
-CREATE TABLE storico.pgtap_marcatori_shadow (id int PRIMARY KEY, tx_id uuid, storicizza boolean);
+CREATE TABLE storico.pgtap_marcatori_shadow (id int PRIMARY KEY, tx_id uuid);
 
 SELECT is_empty(
     $q$SELECT 1 FROM dbops.vw_marcatori_automazione_senza_esecutore
@@ -234,24 +242,21 @@ SELECT is_empty(
     '14) I ventotto cataloghi di dbops scritti dal solo seed non hanno piu'' tx_id, data_update, user_update');
 
 -- ============================================================
--- 15-16) L'override della colonna di storicizzazione (20261108-92)
---   Due tabelle nuove dello schema di prova, fuori dall'ambito (il test 7 vi
---   ammette solo t_cl e t_sto per nome).
+-- 15-16) La colonna non e' piu' la promessa (20261129-12, -13)
+--   Una tabella nuova dello schema di prova, fuori dall'ambito e fuori dal
+--   registro, con una colonna che si chiama ancora storicizza.
 -- ============================================================
-CREATE TABLE pgtap_marcatori.t_sto_ovr     (id int PRIMARY KEY, da_storicizzare boolean NOT NULL DEFAULT true);
-CREATE TABLE pgtap_marcatori.t_sto_altrove (id int PRIMARY KEY, storicizza boolean NOT NULL DEFAULT true);
-INSERT INTO dbops.automation_overrides_cols (schema_name, table_name, col_role, col_name)
-VALUES ('pgtap_marcatori', 't_sto_ovr',     'STORICIZZA_COL', 'da_storicizzare'),
-       ('pgtap_marcatori', 't_sto_altrove', 'STORICIZZA_COL', 'flag_storico_inesistente');
-
-SELECT results_eq(
-    $q$SELECT marcatore, stato FROM tmp_casi WHERE nome_tabella = 't_sto_ovr'$q$,
-    $q$VALUES ('STORICIZZA'::text, 'NON_DICHIARATO'::text)$q$,
-    '15) La colonna di storicizzazione rinominata con l''override STORICIZZA_COL e'' il marcatore');
+CREATE TABLE pgtap_marcatori.t_sto_colonna (id int PRIMARY KEY, storicizza boolean NOT NULL DEFAULT true);
 
 SELECT is_empty(
-    $q$SELECT 1 FROM tmp_casi WHERE nome_tabella = 't_sto_altrove'$q$,
-    '16) Con l''override verso un''altra colonna, la colonna «storicizza» non e'' il marcatore (come la provision)');
+    $q$SELECT 1 FROM tmp_casi WHERE nome_tabella = 't_sto_colonna'$q$,
+    '15) Una colonna «storicizza» fuori dal registro non e'' un marcatore: la promessa dello storico e'' la riga del registro');
+
+SELECT throws_ok(
+    $q$INSERT INTO dbops.automation_overrides_cols (schema_name, table_name, col_role, col_name)
+       VALUES ('pgtap_marcatori', 't_sto_colonna', 'STORICIZZA_COL', 'storicizza')$q$,
+    '23514', NULL,
+    '16) Il vocabolario degli override rifiuta STORICIZZA_COL: nessuno lo legge piu''');
 
 SELECT * FROM finish();
 ROLLBACK;

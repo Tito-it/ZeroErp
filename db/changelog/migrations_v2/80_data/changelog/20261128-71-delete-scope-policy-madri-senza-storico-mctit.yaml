@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.storico_scope_policy: escono le righe delle madri senza storico.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: D-S-1, D-S-2, le N del §6).
+#
+# Il perche': la mappa dice da dove il trigger prende l'emittente da congelare in
+#   una versione. Le venti madri N escono dal registro (80_data/20261128-66, -67)
+#   e l'automazione smonta il loro trigger (20_code/20261128-63): nessuno scrive
+#   piu' una loro versione, e la riga di mappa non serve a niente. Lasciata, il
+#   presidio dbops.vw_storico_scope_da_dichiarare la segnala come
+#   RIGA_SENZA_MADRE («storicizzazione tolta, riga rimasta»), cioe' esattamente
+#   questo caso.
+# ⚠️ La shadow resta, con le versioni gia' scritte e la sua RLS: la policy
+#   rls_sto_<tab>_ef_whitelist legge la colonna scope_emittente_fiscale_id
+#   congelata nella versione, non la mappa. Nessuna madre registrata risale allo
+#   scope attraverso una N (padre_schema/padre_tabella, CSV del 2026-11-30).
+# Il CSV le ha gia' tolte; loadUpdateData non cancella (linee-guida-sql §11.2).
+#   Per id E per coordinate, come 20261106-62: sul solo id si scommetterebbe che
+#   nessuno abbia riusato quel numero.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261128-71-delete-scope-policy-madri-senza-storico-mctit.yaml
+
+  - changeSet:
+      id: 20261128-71-delete-scope-policy-madri-senza-storico
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.storico_scope_policy: DELETE forward-only delle righe delle venti madri senza storico (N), uscite
+        dal registro dello storico. Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: storico_scope_policy
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.storico_scope_policy m
+               WHERE (m.id, m.schema_tabella, m.nome_tabella) IN (
+                       (5, 'acquisti', 'ordini_righe_fulfillment'),
+                       (29, 'anagrafiche', 'soggetti_titoli_iva_movimenti'),
+                       (34, 'config', 'comuni'),
+                       (53, 'config', 'tipi_ruoli_nature_ammesse'),
+                       (54, 'config', 'tipi_ruolo_tipi_indirizzo'),
+                       (55, 'config', 'tipi_soggetto_dettaglio_tipi_indirizzo'),
+                       (61, 'config', 'utilities_tipi_ruolo'),
+                       (72, 'magazzino', 'eventi_assets'),
+                       (76, 'magazzino', 'movimenti'),
+                       (77, 'magazzino', 'movimenti_attesi'),
+                       (95, 'vendite', 'attivita_fatturabili'),
+                       (103, 'vendite', 'fatturazione_lotti_esiti'),
+                       (104, 'vendite', 'fatturazione_lotti_fatture'),
+                       (105, 'vendite', 'fatturazione_lotti_gruppi'),
+                       (107, 'vendite', 'fatture_atti'),
+                       (108, 'vendite', 'fatture_indirizzi'),
+                       (109, 'vendite', 'fatture_riepiloghi_iva'),
+                       (110, 'vendite', 'fatture_righe'),
+                       (114, 'vendite', 'ordini_righe_fulfillment'),
+                       (120, 'vendite', 'resi_righe_riconsegne'));
+      rollback:
+        - empty: {}

@@ -1,0 +1,179 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_pgtap_scrivi_override: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Le colonne di audit (5) dal BB; le altre restano qui. Stesso insieme: il
+#   comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261129-06-update-fn-pgtap-scrivi-override-senza-storicizza-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261129-63-update-fn-pgtap-scrivi-override-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-63-update-fn-pgtap-scrivi-override-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_scrivi_override: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_pgtap_scrivi_override(
+                  p_tabella      regclass,  -- una delle tre tabelle degli override: un nome di tabella, nessuna colonna
+                  p_auth_user_id config.user_override_aree.auth_user_id%TYPE,
+                  p_chiave       jsonb,     -- la chiave della voce ({area_id}, {azione_id}, {app_label, model_name}): colonne di tabelle diverse
+                  p_valori       jsonb)     -- le altre colonne della voce; NULL = la voce si toglie
+               RETURNS jsonb  -- la voce di prima, NULL se non c'era: un elemento dell'elenco, nessuna colonna
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: in un pgTAP, cambiare (o togliere) UN override di un utente su una
+              --   delle tre tabelle, dal verbo vero e lasciando le altre voci.
+              -- Uso:
+              --   PERFORM dbops.fn_pgtap_scrivi_override('config.user_override_aree',
+              --       v_utente, jsonb_build_object('area_id', v_area),
+              --       jsonb_build_object('livello', 'LETTURA'));
+              --   PERFORM dbops.fn_pgtap_scrivi_override('config.user_override_azioni',
+              --       v_utente, jsonb_build_object('azione_id', v_azione), NULL);  -- la toglie
+              DECLARE
+                  v_verbo  text;   -- il nome del verbo della tabella: nessuna colonna
+                  v_righe  jsonb;  -- l'elenco dell'utente com'e': nessuna colonna
+                  v_prima  jsonb;  -- la voce di prima: nessuna colonna
+                  v_elenco jsonb;  -- l'elenco da riscrivere: nessuna colonna
+                  v_ctx    jsonb;  -- il contesto di prima, {utente, ruolo}: nessuna colonna
+                  c_sistema CONSTANT text[] := ARRAY[  -- le colonne che il verbo non ammette: nomi, nessuna colonna da ancorare
+                      'id', 'auth_user_id', 'meta', 'validita', 'riservato']::text[]
+                          || script.fn_colonne_audit();
+              BEGIN
+                  v_verbo := CASE p_tabella
+                      WHEN 'config.user_override_aree'::regclass    THEN 'config.fn_imposta_override_aree'
+                      WHEN 'config.user_override_azioni'::regclass  THEN 'config.fn_imposta_override_azioni'
+                      WHEN 'config.user_override_oggetti'::regclass THEN 'config.fn_imposta_override_oggetti'
+                  END;
+                  IF v_verbo IS NULL THEN
+                      RAISE EXCEPTION 'fn_pgtap_scrivi_override: % non e'' una tabella degli override', p_tabella;
+                  END IF;
+                  IF p_auth_user_id IS NULL OR p_chiave IS NULL OR jsonb_typeof(p_chiave) <> 'object' THEN
+                      RAISE EXCEPTION 'fn_pgtap_scrivi_override: utente e chiave obbligatori';
+                  END IF;
+
+                  EXECUTE format(
+                      'SELECT COALESCE(jsonb_agg(to_jsonb(o) - $2 ORDER BY o.id), ''[]''::jsonb)
+                         FROM %s o WHERE o.auth_user_id = $1', p_tabella)
+                    INTO v_righe
+                    USING p_auth_user_id, c_sistema;
+
+                  SELECT e INTO v_prima
+                    FROM jsonb_array_elements(v_righe) AS e
+                   WHERE e @> p_chiave;
+
+                  SELECT COALESCE(jsonb_agg(e), '[]'::jsonb) INTO v_elenco
+                    FROM jsonb_array_elements(v_righe) AS e
+                   WHERE NOT e @> p_chiave;
+
+                  IF p_valori IS NOT NULL THEN
+                      v_elenco := v_elenco || jsonb_build_array(p_valori || p_chiave);
+                  END IF;
+
+                  v_ctx := dbops.fn_pgtap_entra_come_super_admin('override');
+                  BEGIN
+                      EXECUTE format('SELECT %s($1, $2)', v_verbo) USING p_auth_user_id, v_elenco;
+                  EXCEPTION WHEN OTHERS THEN
+                      PERFORM dbops.fn_pgtap_rimetti_contesto(v_ctx);
+                      RAISE;
+                  END;
+                  PERFORM dbops.fn_pgtap_rimetti_contesto(v_ctx);
+
+                  RETURN v_prima;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_pgtap_scrivi_override(
+                  p_tabella      regclass,  -- una delle tre tabelle degli override: un nome di tabella, nessuna colonna
+                  p_auth_user_id config.user_override_aree.auth_user_id%TYPE,
+                  p_chiave       jsonb,     -- la chiave della voce ({area_id}, {azione_id}, {app_label, model_name}): colonne di tabelle diverse
+                  p_valori       jsonb)     -- le altre colonne della voce; NULL = la voce si toglie
+               RETURNS jsonb  -- la voce di prima, NULL se non c'era: un elemento dell'elenco, nessuna colonna
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: in un pgTAP, cambiare (o togliere) UN override di un utente su una
+              --   delle tre tabelle, dal verbo vero e lasciando le altre voci.
+              -- Uso:
+              --   PERFORM dbops.fn_pgtap_scrivi_override('config.user_override_aree',
+              --       v_utente, jsonb_build_object('area_id', v_area),
+              --       jsonb_build_object('livello', 'LETTURA'));
+              --   PERFORM dbops.fn_pgtap_scrivi_override('config.user_override_azioni',
+              --       v_utente, jsonb_build_object('azione_id', v_azione), NULL);  -- la toglie
+              DECLARE
+                  v_verbo  text;   -- il nome del verbo della tabella: nessuna colonna
+                  v_righe  jsonb;  -- l'elenco dell'utente com'e': nessuna colonna
+                  v_prima  jsonb;  -- la voce di prima: nessuna colonna
+                  v_elenco jsonb;  -- l'elenco da riscrivere: nessuna colonna
+                  v_ctx    jsonb;  -- il contesto di prima, {utente, ruolo}: nessuna colonna
+                  c_sistema CONSTANT text[] := ARRAY[  -- le colonne che il verbo non ammette: nomi, nessuna colonna da ancorare
+                      'id', 'auth_user_id', 'meta', 'data_insert', 'user_insert', 'data_update',
+                      'user_update', 'tx_id', 'validita', 'riservato'];
+              BEGIN
+                  v_verbo := CASE p_tabella
+                      WHEN 'config.user_override_aree'::regclass    THEN 'config.fn_imposta_override_aree'
+                      WHEN 'config.user_override_azioni'::regclass  THEN 'config.fn_imposta_override_azioni'
+                      WHEN 'config.user_override_oggetti'::regclass THEN 'config.fn_imposta_override_oggetti'
+                  END;
+                  IF v_verbo IS NULL THEN
+                      RAISE EXCEPTION 'fn_pgtap_scrivi_override: % non e'' una tabella degli override', p_tabella;
+                  END IF;
+                  IF p_auth_user_id IS NULL OR p_chiave IS NULL OR jsonb_typeof(p_chiave) <> 'object' THEN
+                      RAISE EXCEPTION 'fn_pgtap_scrivi_override: utente e chiave obbligatori';
+                  END IF;
+
+                  EXECUTE format(
+                      'SELECT COALESCE(jsonb_agg(to_jsonb(o) - $2 ORDER BY o.id), ''[]''::jsonb)
+                         FROM %s o WHERE o.auth_user_id = $1', p_tabella)
+                    INTO v_righe
+                    USING p_auth_user_id, c_sistema;
+
+                  SELECT e INTO v_prima
+                    FROM jsonb_array_elements(v_righe) AS e
+                   WHERE e @> p_chiave;
+
+                  SELECT COALESCE(jsonb_agg(e), '[]'::jsonb) INTO v_elenco
+                    FROM jsonb_array_elements(v_righe) AS e
+                   WHERE NOT e @> p_chiave;
+
+                  IF p_valori IS NOT NULL THEN
+                      v_elenco := v_elenco || jsonb_build_array(p_valori || p_chiave);
+                  END IF;
+
+                  v_ctx := dbops.fn_pgtap_entra_come_super_admin('override');
+                  BEGIN
+                      EXECUTE format('SELECT %s($1, $2)', v_verbo) USING p_auth_user_id, v_elenco;
+                  EXCEPTION WHEN OTHERS THEN
+                      PERFORM dbops.fn_pgtap_rimetti_contesto(v_ctx);
+                      RAISE;
+                  END;
+                  PERFORM dbops.fn_pgtap_rimetti_contesto(v_ctx);
+
+                  RETURN v_prima;
+              END;
+              $function$;

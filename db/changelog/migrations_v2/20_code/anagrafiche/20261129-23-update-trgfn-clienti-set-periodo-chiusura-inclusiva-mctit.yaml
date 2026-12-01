@@ -1,0 +1,156 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA DI CHIUSURA DEL CLIENTE E' INCLUSIVA: il periodo la contiene
+#   UPDATE anagrafiche.trgfn_clienti_set_periodo (corpo dalla doc auto-gen)
+#   + ricalcolo del periodo dei clienti chiusi, coi trigger sospesi
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-9 (Tid, 2026-11-30);
+#   sviluppo-gestione-clienti-v2 §6.
+#
+# ── ⭐ IL MODELLO (Tid, 2026-11-30) ─────────────────────────────────────
+#   La data di chiusura e' l'ultimo giorno di fornitura: il cliente e' attivo
+#   fino alle 23:59 di quel giorno. Chiusura uguale all'attivazione = un giorno.
+#   Sullo stesso PDP l'attivazione del successivo viene sempre DOPO la
+#   chiusura del precedente: lo garantisce l'esclusione
+#   ex_clienti_no_overlap_stesso_pdp, che sullo stesso giorno vede una
+#   sovrapposizione.
+#   Il corpo calcolava [attivazione, chiusura) almeno dal 2026-08-09
+#   (20260808-09; 20261014-16 lo ha solo ripulito): escludeva il giorno di
+#   chiusura, e col subentro («cedente chiuso il giorno prima», giusto)
+#   lasciava un giorno senza cliente sul PDP. I COMMENT di data_chiusura
+#   («inclusiva») e di periodo («[data_attivazione, data_chiusura+1)») dicevano
+#   gia' il modello: sbagliato era il corpo.
+#
+# ── LA FORMA ──────────────────────────────────────────────────────────
+#   Con la chiusura: daterange(attivazione, chiusura, '[]'), che PostgreSQL
+#   rende canonico come [attivazione, chiusura + 1). Senza chiusura resta
+#   [attivazione, infinity), la forma di oggi: i clienti aperti non cambiano.
+#
+# ── IL RICALCOLO DEI CHIUSI ────────────────────────────────────────────
+#   Il periodo e' una colonna derivata: il backfill non passa dai trigger
+#   (linee-guida-trigger, «Il backfill di una colonna derivata non passa dai
+#   trigger»): guard delle date, chiave unica, storico non devono giudicare una
+#   scrittura che non e' di dominio. Si spengono per nome i trigger accesi, si
+#   riscrive il periodo, si riaccendono ciascuno nel suo modo. L'esclusione
+#   e' un vincolo, non un trigger: resta accesa, ed e' la rete (una coppia
+#   sullo stesso PDP con attivazione = chiusura del precedente fermerebbe il
+#   migrate; su dbdev non ce n'e', fatto del 2026-11-30).
+#   Idempotente: tocca solo i periodi diversi da quello giusto.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · i lettori del periodo nel DB (fn_clienti_stessa_chiave,
+#     fn_check_pdp_occupato, fn_cliente_del_pdp, l'esclusione) seguono da
+#     soli; nessuna funzione confronta data_chiusura a mano (censite il
+#     2026-11-30);
+#   · il BE legge periodo @> data (PraticheRepository.ha_ba_attivo): segue da
+#     solo (§33.6.1);
+#   · script.fn_subentro_cliente («attivazione − 1») e script.fn_disdetta_cliente
+#     (la cessazione e' l'ultimo giorno) sono giuste col periodo nuovo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-23-update-trgfn-clienti-set-periodo-chiusura-inclusiva-mctit.yaml
+
+  - changeSet:
+      id: 20261129-23-update-trgfn-clienti-set-periodo-chiusura-inclusiva
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il periodo del cliente include il giorno di chiusura; il periodo dei clienti chiusi si
+        ricalcola coi trigger sospesi. brief-db-revisione-anagrafiche §33.4 D-T3-9.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_set_periodo()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_codice_stato config.stati_cliente.codice_interno%TYPE;
+              BEGIN
+                  -- Scopo: deriva il periodo dalle due date. La chiusura e'
+                  --   l'ultimo giorno di fornitura, ed e' compresa; senza
+                  --   chiusura il periodo e' aperto.
+                  SELECT sc.codice_interno
+                    INTO v_codice_stato
+                    FROM config.stati_cliente sc
+                   WHERE sc.id = NEW.stato_cliente_id;
+
+                  -- Annullato: nessuna data, nessun periodo.
+                  IF v_codice_stato = 'AN' THEN
+                      NEW.data_attivazione := NULL;
+                      NEW.data_chiusura    := NULL;
+                      NEW.periodo          := NULL;
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.data_attivazione IS NULL THEN
+                      NEW.periodo := NULL;
+                  ELSIF NEW.data_chiusura IS NULL THEN
+                      NEW.periodo := daterange(NEW.data_attivazione, 'infinity'::date, '[)');
+                  ELSE
+                      NEW.periodo := daterange(NEW.data_attivazione, NEW.data_chiusura, '[]');
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_set_periodo() IS
+                'Trigger BEFORE INSERT OR UPDATE su anagrafiche.clienti: deriva periodo =
+              [data_attivazione, data_chiusura], la chiusura compresa (e'' l''ultimo giorno di fornitura;
+              in forma canonica [data_attivazione, data_chiusura + 1)). Senza chiusura il periodo e'' aperto,
+              senza attivazione NULL; lo stato AN azzera date e periodo. Il periodo e'' la misura di «cliente
+              attivo» del modello: ex_clienti_no_overlap_stesso_pdp, anagrafiche.fn_clienti_stessa_chiave,
+              anagrafiche.fn_check_pdp_occupato. I controlli sulle date stanno in
+              anagrafiche.trgfn_clienti_guard_stato_date.';
+
+              DO $backfill$
+              DECLARE
+                  v_nomi text[];
+                  v_modi "char"[];
+              BEGIN
+                  -- L'elenco si legge UNA volta, prima di spegnere: uno spento di
+                  -- proposito resta spento, uno ALWAYS torna ALWAYS.
+                  SELECT array_agg(t.tgname::text ORDER BY t.tgname),
+                         array_agg(t.tgenabled    ORDER BY t.tgname)
+                    INTO v_nomi, v_modi
+                    FROM pg_catalog.pg_trigger t
+                   WHERE t.tgrelid = 'anagrafiche.clienti'::regclass
+                     AND NOT t.tgisinternal
+                     AND t.tgenabled <> 'D';
+
+                  FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                      EXECUTE format('ALTER TABLE anagrafiche.clienti DISABLE TRIGGER %I', v_nomi[i]);
+                  END LOOP;
+
+                  UPDATE anagrafiche.clienti c
+                     SET periodo = daterange(c.data_attivazione, c.data_chiusura, '[]')
+                   WHERE c.data_attivazione IS NOT NULL
+                     AND c.data_chiusura IS NOT NULL
+                     AND c.periodo IS DISTINCT FROM daterange(c.data_attivazione, c.data_chiusura, '[]');
+
+                  FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                      EXECUTE format('ALTER TABLE anagrafiche.clienti ENABLE %s TRIGGER %I',
+                                     CASE v_modi[i] WHEN 'A' THEN 'ALWAYS'
+                                                    WHEN 'R' THEN 'REPLICA'
+                                                    ELSE '' END,
+                                     v_nomi[i]);
+                  END LOOP;
+              END
+              $backfill$;
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Il corpo di prima e' in 20261014-16; il periodo dei chiusi tornerebbe
+              -- [attivazione, chiusura) solo con un ricalcolo inverso, a mano.
+              SELECT 1;

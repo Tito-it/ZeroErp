@@ -25,6 +25,7 @@
 //    componente non lo decide.
 import { computed } from 'vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import { LOOKUP_REL_MAGAZZINI } from '../vocabolari'
 
 const props = defineProps({
@@ -44,15 +45,11 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const voceCorrente = computed(() => {
-  const id = props.record?.[`${props.campo}_id`]
-  if (id == null) return null
-  return {
-    id,
-    codice: props.record[`${props.campo}_codice`],
-    descrizione: props.record[`${props.campo}_descrizione`],
-  }
-})
+// BB `voceDalDettaglio`, con le chiavi dal prefisso del campo.
+const voceCorrente = computed(() => voceDalDettaglio(props.record, {
+  valore: `${props.campo}_id`,
+  campi: { codice: `${props.campo}_codice`, descrizione: `${props.campo}_descrizione` },
+}))
 </script>
 
 <template>

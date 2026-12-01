@@ -228,7 +228,7 @@ dell'azienda che oggi possono stampare per la coppia.
 
 #### Output
 
-- `200`: stessi campi della lista + `meta` (jsonb), `storicizza`,
+- `200`: stessi campi della lista + `meta` (jsonb),
   `user_insert`, `user_update`, e `versione_contesto_builder` (int|null): la
   forma dei dati che il builder del template (`context_builder_code`) produce
   **oggi**. Non è una colonna: la legge il backend dal registry dei builder.
@@ -325,7 +325,7 @@ personalizzata, l'id della versione standard da cui è partita; `null` altrove.
   - `margin_top_mm`, `margin_right_mm`, `margin_bottom_mm`, `margin_left_mm` (numeric)
   - `context_schema` (jsonb)
   - `meta` (jsonb)
-  - `storicizza`, `user_insert`, `user_update`
+  - `user_insert`, `user_update`
 - `404`: template o versione inesistente / fuori scope — codice
   `E_DOCUMENTI_NOT_FOUND`. Defense-in-depth: la versione e' ritornata solo
   se il binding `versione.template_documento_id` corrisponde al

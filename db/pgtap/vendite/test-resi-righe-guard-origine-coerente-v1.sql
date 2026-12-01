@@ -105,9 +105,9 @@ SELECT d.ddt_riga_id AS riga_ordinata, NULL::bigint AS riga_manuale
 
 WITH m AS (
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, storicizza, meta)
+    qta_operativa, quantita, prezzo_unitario, iva_id, attivo, meta)
   SELECT (SELECT ddt_id FROM tmp_doc), 900, r.articolo_id, 'Riga a mano', 4, 4, 25,
-         r.iva_id, true, false, jsonb_build_object('test_scope','pgtap_guard_origine')
+         r.iva_id, true, jsonb_build_object('test_scope','pgtap_guard_origine')
   FROM tmp_refs r RETURNING id
 )
 UPDATE tmp_righe SET riga_manuale = (SELECT id FROM m);
@@ -118,10 +118,9 @@ DO $x$ BEGIN PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ddt', (SELECT ddt_id 
 -- La testata di reso su cui si tenteranno gli inserimenti.
 CREATE TEMP TABLE tmp_reso AS
 WITH t AS (
-  INSERT INTO vendite.resi (stato_doc_reso_id, sorgente_tipo_id, sorgente_id, storicizza, meta)
+  INSERT INTO vendite.resi (stato_doc_reso_id, sorgente_tipo_id, sorgente_id, meta)
   SELECT r.stato_reso_draft_id, r.sorgente_ddt_id,
-         (SELECT ddt_id FROM tmp_doc),
-         false, jsonb_build_object('test_scope','pgtap_guard_origine')
+         (SELECT ddt_id FROM tmp_doc), jsonb_build_object('test_scope','pgtap_guard_origine')
   FROM tmp_refs r RETURNING id
 )
 SELECT id FROM t;
@@ -131,8 +130,8 @@ SELECT id FROM t;
 -- ============================================================
 SELECT throws_ok(
   format($f$INSERT INTO vendite.resi_righe (reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
-              articolo_id, descrizione, qta_operativa, tipo_reso_id, storicizza)
-            VALUES (%s, 1, %s, 999999999, '%s', 'x', 2, %s, false)$f$,
+              articolo_id, descrizione, qta_operativa, tipo_reso_id)
+            VALUES (%s, 1, %s, 999999999, '%s', 'x', 2, %s)$f$,
     (SELECT id FROM tmp_reso), (SELECT riga_ordinata FROM tmp_righe),
     (SELECT articolo_id FROM tmp_refs), (SELECT tipo_credito_id FROM tmp_refs)),
   'P0001', NULL,
@@ -140,8 +139,8 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format($f$INSERT INTO vendite.resi_righe (reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
-              articolo_id, descrizione, qta_operativa, tipo_reso_id, storicizza)
-            VALUES (%s, 2, %s, NULL, '%s', 'x', 2, %s, false)$f$,
+              articolo_id, descrizione, qta_operativa, tipo_reso_id)
+            VALUES (%s, 2, %s, NULL, '%s', 'x', 2, %s)$f$,
     (SELECT id FROM tmp_reso), (SELECT riga_ordinata FROM tmp_righe),
     (SELECT articolo_id FROM tmp_refs), (SELECT tipo_credito_id FROM tmp_refs)),
   'P0001', NULL,
@@ -149,8 +148,8 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format($f$INSERT INTO vendite.resi_righe (reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
-              articolo_id, descrizione, qta_operativa, tipo_reso_id, storicizza)
-            VALUES (%s, 3, %s, %s, '%s', 'x', 2, %s, false)$f$,
+              articolo_id, descrizione, qta_operativa, tipo_reso_id)
+            VALUES (%s, 3, %s, %s, '%s', 'x', 2, %s)$f$,
     (SELECT id FROM tmp_reso), (SELECT riga_manuale FROM tmp_righe),
     (SELECT ordine_riga_id FROM tmp_doc),
     (SELECT articolo_id FROM tmp_refs), (SELECT tipo_credito_id FROM tmp_refs)),
@@ -162,8 +161,8 @@ SELECT throws_ok(
 -- ============================================================
 SELECT lives_ok(
   format($f$INSERT INTO vendite.resi_righe (reso_id, riga_nr, ddt_riga_id, ordine_riga_id,
-              articolo_id, descrizione, qta_operativa, tipo_reso_id, storicizza)
-            VALUES (%s, 4, %s, %s, '%s', 'x', 2, %s, false)$f$,
+              articolo_id, descrizione, qta_operativa, tipo_reso_id)
+            VALUES (%s, 4, %s, %s, '%s', 'x', 2, %s)$f$,
     (SELECT id FROM tmp_reso), (SELECT riga_ordinata FROM tmp_righe),
     (SELECT ordine_riga_id FROM tmp_doc),
     (SELECT articolo_id FROM tmp_refs), (SELECT tipo_credito_id FROM tmp_refs)),

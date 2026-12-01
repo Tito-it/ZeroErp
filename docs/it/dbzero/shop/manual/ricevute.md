@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `shop.ricevute`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,7 +44,7 @@ elettronica), per tre motivi:
   (tipo_ruolo 'CL'). Match con l'identita `SHOP_CUSTOMER` per RLS.
 * `billing_account_id` → `anagrafiche.billing_account(id)` — **deve** avere
   `canale_origine = 'SHOP'`. L'invariante e' blindato lato DB dal trigger
-  `trg_shop_ricevute_a10_guard_ba_canale_ins_upd` (vedi §Trigger).
+  `trg_ricevute_a10_guard_ba_canale_ins_upd` (vedi §Trigger).
 * `ordine_shop_id` → `vendite.ordini(id)` opzionale — ordine shop di
   riferimento (con `canale_origine = 'SHOP'`). Nullable per ricevute
   estemporanee senza ordine formale.
@@ -65,7 +65,7 @@ elettronica), per tre motivi:
   `chk_shop_ricevute_pagamento_esito`: `PENDING`, `OK`, `KO`, `RIMBORSATO`.
 * **Coerenza BA→canale** (enforced DB-side dal 21-04-2026): il
   `billing_account_id` deve avere `canale_origine = 'SHOP'`. Il trigger
-  `trg_shop_ricevute_a10_guard_ba_canale_ins_upd` (vedi §Trigger) solleva
+  `trg_ricevute_a10_guard_ba_canale_ins_upd` (vedi §Trigger) solleva
   `E_SHOP_RICEVUTA_BA_CANALE_INVALIDO` (codice errore 386) su INSERT o
   UPDATE del FK con BA di canale diverso.
 * **Coerenza ordine→canale** (non enforced): se `ordine_shop_id` e'
@@ -103,7 +103,7 @@ riferimento pagamento, dati di spedizione, ecc.
 
 ### Trigger
 
-* **`trg_shop_ricevute_a10_guard_ba_canale_ins_upd`** — BEFORE INSERT e
+* **`trg_ricevute_a10_guard_ba_canale_ins_upd`** — BEFORE INSERT e
   BEFORE UPDATE OF `billing_account_id`. Esegue
   `shop.trgfn_ricevute_guard_ba_canale()` che verifica
   `billing_account.canale_origine = 'SHOP'` e solleva
@@ -114,8 +114,9 @@ riferimento pagamento, dati di spedizione, ecc.
 I trigger del framework (audit di `data_update`/`user_update`, `tx_id`,
 storicizzazione) li monta la convergenza delle automazioni: lo schema `shop`
 è nello scope di `dbops.automation_scope` dal 7 novembre 2026. Prima non lo
-era, e `storicizza` e `tx_id` erano colonne che nessuno eseguiva: nessuna
-versione in `storico.ricevute`, `tx_id` sempre vuoto.
+era: nessuna versione in `storico.ricevute`, `tx_id` sempre vuoto. La tabella
+è nel registro dello storico `config.storico_set_storicizza`, classe `E`
+(dall'emissione).
 
 * La storia si congela con l'emittente del **billing account** della
   ricevuta (modo `BA` in `dbops.storico_scope_policy`): il soggetto-ruolo

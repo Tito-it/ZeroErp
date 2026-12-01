@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -84,7 +84,13 @@ I trigger [`trgfn_audit_data_user_generic`](/dbzero/script/funzioni/trgfn_audit_
 su ogni INSERT e UPDATE. Il valore di `user_insert` / `user_update` non è
 l'utente di sistema PostgreSQL ma **l'utente applicativo JWT reale**, reso
 disponibile tramite il GUC `app.jwt_user` impostato dal middleware Django
-ad ogni request autenticata.
+ad ogni request autenticata. Senza il GUC (uno script, un comando, un lavoro
+automatico) il nome è l'**utente di connessione** (`session_user`), che non cambia
+dentro una funzione `SECURITY DEFINER`: un verbo del database chiamato senza GUC
+scrive chi si è collegato, non il proprietario delle funzioni. La regola ha una
+sede sola, [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione),
+e la usano tutti i trigger e le funzioni che registrano l'autore di una scrittura,
+compresa la versione nello storico.
 
 **`app.jwt_user` non è più solo.** Dopo il refactor multi-face auth i GUC propagati
 a ogni request autenticata sono **sei** — `app.jwt_user`, `app.current_user_id`,
@@ -126,9 +132,15 @@ tengono il `tx_id` col trigger, montato a mano o dal framework: la regola sta in
 
 ### 2.4 Storicizzazione
 
-Le tabelle operative con `storicizza = true` vengono fotografate dal trigger
-[`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) ad ogni UPDATE e DELETE. Ogni snapshot finisce in
-`storico.<nome_tabella>` con il valore completo del record prima della modifica.
+Le tabelle operative registrate in [`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza) vengono fotografate dal trigger
+[`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) a ogni UPDATE che cambia il record e a ogni DELETE. Ogni
+snapshot finisce in `storico.<nome_tabella>` con il valore completo del record prima della modifica.
+Un salvataggio che riscrive il record identico (cambiano solo `data_update`, `user_update` e
+`tx_id`) non lascia versioni: le regole sono nella guida
+[Storicizzazione delle tabelle](/guide/storicizzazione-tabelle), §«Niente versione se la riga non cambia».
+
+⚠️ Per questo «chi ha modificato per ultimo» ha due risposte: `user_update` della tabella dice
+chi ha **salvato** per ultimo, la versione aperta dello storico chi ha **cambiato** qualcosa.
 
 La storicizzazione è l'ultimo livello di difesa: anche se un record viene
 aggiornato più volte, la storia completa di ogni versione è recuperabile.
@@ -311,7 +323,7 @@ senza scrivere codice di logging:
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Campi `user_insert/update` con utente reale | [`trgfn_audit_data_user_generic`](/dbzero/script/funzioni/trgfn_audit_data_user_generic) + `JwtAuditMiddleware` | Nessuna                           |
 | `tx_id` su ogni scrittura                   | [`trgfn_tx_id_managed`](/dbzero/dbops/funzioni/trgfn_tx_id_managed)                                             | Nessuna                           |
-| Snapshot storico ad ogni modifica           | [`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) + `storicizza=true`                    | `storicizza = true` sulla tabella |
+| Snapshot storico a ogni modifica che cambia il record | [`trgfn_storico_generic`](/dbzero/script/funzioni/trgfn_storico_generic) + il registro `config.storico_set_storicizza`                    | la tabella nel registro |
 | Log di ogni request API                     | `RequestLogMiddleware`                                                                                          | Nessuna (middleware globale)      |
 | Log login/refresh JWT                       | `AuditTokenObtainPairView/RefreshView`                                                                          | Nessuna (view globale)            |
 

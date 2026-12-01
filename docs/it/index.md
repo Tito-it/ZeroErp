@@ -4,7 +4,7 @@
 
 # Zero ERP
 
-> **Ultimo aggiornamento**: 2 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 
 Benvenuto nella documentazione di **Zero ERP** — un ERP open-source (AGPL v3, con doppia licenza commerciale) per
 aziende italiane, costruito **DB-first**: le regole di dominio vivono nel
@@ -25,6 +25,8 @@ Dipende da cosa sei venuto a fare:
   [Manifesto dello sviluppo concentrico](sviluppo-concentrico.md)
 - **Voglio installarlo e farlo girare** → [Prerequisiti e installazione](installazione.md) ·
   [Liquibase: setup e workflow](liquibase-setup-workflow.md)
+- **Uso il programma tutti i giorni** → [Usare ZeroErp - UI](uso/interfaccia.md):
+  com'è fatto lo schermo, i tasti e il significato delle icone
 - **Voglio capire come funziona un'area** (fatturazione, pratiche, listini…) →
   le [Guide](#guide-come-funziona-larea-e-perche)
 - **Devo metterci le mani** → [Linee guida API](dev/api.md) ·
@@ -78,16 +80,19 @@ Il livello concettuale, diviso in due:
 
 - **Come funziona ZeroErp** — il percorso del lavoro reale:
   - *anagrafiche*: soggetti e ruoli, generazione di un cliente, indirizzi,
-    contatti, conti bancari, istanze utility
-  - *ciclo attivo*: listini, preventivi, offerte commerciali, contratti,
-    ordini, DDT, fatturazione, cruscotti, commesse
+    contatti, conti bancari, istanze utility e il loro catasto, emittenti fiscali
+    (le aziende che emettono, e le utility che ciascuna gestisce)
+  - *ciclo attivo*: il modello del documento di vendita, listini, preventivi,
+    offerte commerciali, contratti, ordini, DDT, fatturazione, cruscotti, commesse
   - *incassi*: modello contabile dei pagamenti
   - *trasversali*: pratiche e loro configurazione, documenti e stampe, mail,
-    liste configurabili, risorse umane e accessi, integrazione AI
+    liste e dashboard configurabili, risorse umane e accessi, integrazione AI
 - **Approfondimenti tecnici** — i meccanismi sotto:
   - permessi e autorizzazioni, multi-face auth, contratto GUC
   - audit e tracciabilità, storicizzazione, transaction id
   - automazioni DB, parametri, code di lavoro, job pgAgent
+  - configurazione iniziale e aggiornamenti: che cosa il software non riscrive
+    di ciò che l'installazione ha cambiato
   - sorgente polimorfa, `obsoleto_dal`, presidi e registri del debito
   - messaggi di errore e di audit, tracciamento di processi e job
 

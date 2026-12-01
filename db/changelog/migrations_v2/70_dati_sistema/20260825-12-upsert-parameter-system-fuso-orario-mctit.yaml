@@ -70,6 +70,9 @@
 #             a un migrate.
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-11-30 — via storicizza (brief-db-storico-scrivibile-dall-app, giro 2, blocco 2b):
+#   la colonna esce dalle madri (90_end/20261129-14), dal CSV e da `columns:`.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20260825-12-upsert-parameter-system-fuso-orario-mctit.yaml
 
@@ -125,7 +128,6 @@ databaseChangeLog:
                   defaultValue: "NOW()"
               - column: { name: user_update,   type: STRING }
               - column: { name: tx_id,         type: uuid }
-              - column: { name: storicizza,    type: BOOLEAN }
               # 2026-10-25 (brief-db-parametri-senza-override, D-1): la famiglia
               # del parametro; i due SYSTEM_* sono senza override (false).
               - column: { name: ammette_override, type: BOOLEAN }

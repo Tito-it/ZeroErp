@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_fattura_da_lotto`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,10 +78,12 @@ La ragione è la coerenza: riportare in bozza un lotto **intero** cancella già 
 fatture emesse. Sarebbe strano che la stessa operazione, fatta su **una** riga, lasciasse
 in archivio un documento vuoto.
 
-> ⚠️ **La cancellazione non lascia traccia del contenuto.** `vendite.fatture` non è
-> storicizzata (il flag è spento di default e nessuno lo accende): dopo l'operazione non
-> è più possibile sapere cosa diceva quel documento. Resta la riga del **ponte**, quella
-> sì storicizzata, che registra «la fattura X era in questo lotto ed è uscita».
+> ⚠️ **Che cosa resta della fattura cancellata.** `vendite.fatture` è nel registro dello
+> storico (`config.storico_set_storicizza`) con la classe `E`, «dall'emissione»: una bozza
+> di lotto è lavoro, e la sua storia è il lotto. Finché il trigger non distingue la bozza
+> dal documento emesso, le tabelle `E` si storicizzano come le `C`: la cancellazione lascia
+> la sua versione in `storico.fatture`. Il **ponte** (`vendite.fatturazione_lotti_fatture`)
+> non è nel registro: è lavoro del lotto, e non ha storico.
 
 ---
 

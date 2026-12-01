@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'IMMUTABILITA' DEL PDP IN UNA SEDE SOLA: via trgfn_pdp_a10_guard
+#   Brief: brief-db-revisione-anagrafiche §33.4 D-T3-2 (Tid, 2026-11-30).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Due presidi sullo stesso codice: trg_pdp_a10_guard_upd (scritto a mano,
+#   pdp e indirizzo_dettaglio_id, E_COLONNA_NON_MODIFICABILE senza campo) e il
+#   lucchetto generato trg_pdp_a10_lock_columns_upd (pdp,
+#   E_CODICE_NON_MODIFICABILE). Il guard veniva prima per nome, quindi il
+#   lucchetto non parlava mai; e utility_id non lo bloccava nessuno dei due.
+#   Resta il lucchetto, che il registro dbops.automation_lock_columns estende
+#   a indirizzo_dettaglio_id e utility_id (E_PDP_PUNTO_IMMUTABILE) e che porta
+#   campo e porta di manutenzione: lo monta 90_end/20261129-22.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · il guard e' montato col solo nome di oggi (20260128-02); quello di prima,
+#     trgfn_pdp_protect_cols, e' gia' ritirato (20260111-02). DROP FUNCTION
+#     senza CASCADE dopo il trigger;
+#   · il cambio del codice PDP risponde E_CODICE_NON_MODIFICABILE invece di
+#     E_COLONNA_NON_MODIFICABILE: nessun ramo BE/FE sul codice (§33.6.1);
+#   · fra questo changeSet e il montaggio del lucchetto (90_end) il civico del
+#     PDP resta senza presidio per la durata del migrate.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-18-drop-trgfn-pdp-a10-guard-mctit.yaml
+
+  - changeSet:
+      id: 20261129-18-drop-trgfn-pdp-a10-guard
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira trg_pdp_a10_guard_upd e anagrafiche.trgfn_pdp_a10_guard: l'immutabilita' del PDP sta
+        nel lucchetto generato. brief-db-revisione-anagrafiche §33.4 D-T3-2.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_pdp_a10_guard_upd ON anagrafiche.pdp;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_pdp_a10_guard();
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Il guard si ripristina rieseguendo il corpo di 20260128-02.
+              SELECT 1;

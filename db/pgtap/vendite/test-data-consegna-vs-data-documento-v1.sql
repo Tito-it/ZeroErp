@@ -432,7 +432,7 @@ SELECT pg_temp.mk_preventivo('EMESSO') AS preventivo_id;
 
 CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id
-  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _rev_n), 'pgtap') r;
+  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _rev_n)) r;
 
 SELECT is(
   (SELECT string_agg(pr.ordine || ':' || coalesce((pr.data_consegna_richiesta_cliente - pg_temp.gg(0))::text, 'NULL'),

@@ -359,14 +359,18 @@ class IndirizziSoggettoPluraleDbTests(_MondoCostruito):
 
     # Scopo: Il requisito di ogni tipo di soggetto PF che chiede indirizzi
     #        (codice obbligatorio -> codice del ripiego ammesso, o None), come lo
-    #        giudica il DB il giorno operativo: obbligatorio dalla sede
-    #        `fn_tipo_indirizzo_obbligatorio_per_natura`, il ripiego solo se la
-    #        natura lo ammette, come fa `fn_indirizzi_obbligatori_mancanti_soggetto`.
-    #        Seed: contratto. PF: la PG vorrebbe anche i dati societari, che qui
-    #        non c'entrano. In ordine: piu' obbligatori prima, poi id.
+    #        giudica il DB il giorno operativo: dalla sede del requisito della
+    #        natura, `fn_indirizzi_obbligatori_natura`, gemella di
+    #        `fn_indirizzi_obbligatori_ruolo` (la stessa che leggono i mancanti
+    #        del soggetto e la madre). Seed: contratto. PF: la PG vorrebbe anche
+    #        i dati societari, che qui non c'entrano. In ordine: piu' obbligatori
+    #        prima, poi id.
     #        ⚠️ Fino al 2026-11-27 la matrice si leggeva a mano
     #        (`attivo AND obbligatorio`), senza finestra e senza ripiego: dopo
-    #        D-T7a-4 l'atteso era sbagliato e il test rosso.
+    #        D-T7a-4 l'atteso era sbagliato e il test rosso. Fino al 2026-11-29
+    #        l'atteso ricomponeva tipo e ripiego da `_obbligatorio_per_natura` e
+    #        `_ammesso_per_natura`: era la seconda copia del requisito, ritirata
+    #        con Q-BE-4 (brief-db-revisione-anagrafiche §29.5).
     @staticmethod
     def _requisiti_pf() -> list[tuple[int, dict[str, str | None]]]:
         with connection.cursor() as cur:
@@ -375,17 +379,11 @@ class IndirizziSoggettoPluraleDbTests(_MondoCostruito):
                 SELECT tsd.id, ti.codice_interno, rp.codice_interno
                   FROM config.tipi_soggetto_dettaglio tsd
                   JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
-                  JOIN config.tipi_soggetto_dettaglio_tipi_indirizzo m
-                    ON m.tipo_soggetto_dettaglio_id = tsd.id
-                  JOIN config.tipi_indirizzi ti ON ti.id = m.tipo_indirizzo_id
-                  LEFT JOIN config.tipi_indirizzi rp
-                    ON rp.id = m.fallback_tipo_indirizzo_id
-                   AND rp.id <> m.tipo_indirizzo_id
-                   AND anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
-                           tsd.id, rp.id, script.fn_data_operativa())
+                 CROSS JOIN LATERAL anagrafiche.fn_indirizzi_obbligatori_natura(
+                           tsd.id, script.fn_data_operativa()) o
+                  JOIN config.tipi_indirizzi ti ON ti.id = o.tipo_indirizzo_id
+                  LEFT JOIN config.tipi_indirizzi rp ON rp.id = o.ripiego_tipo_indirizzo_id
                  WHERE ts.natura_soggetto::text = 'PF'
-                   AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
-                           tsd.id, m.tipo_indirizzo_id, script.fn_data_operativa())
                 """
             )
             requisiti: dict[int, dict[str, str | None]] = {}

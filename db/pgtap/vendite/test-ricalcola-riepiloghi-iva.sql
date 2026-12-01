@@ -477,36 +477,6 @@ WHERE fattura_id = (
     SELECT id
     FROM tmp_fattura_iva
   );
-UPDATE vendite.fatture_righe
-SET storicizza = false
-WHERE fattura_id = (
-    SELECT id
-    FROM tmp_fattura_iva
-  );
-UPDATE vendite.fatture
-SET storicizza = false
-WHERE id = (
-    SELECT id
-    FROM tmp_fattura_iva
-  );
-UPDATE vendite.fatturazione_lotti_fatture
-SET storicizza = false
-WHERE lotto_id = (
-    SELECT id
-    FROM tmp_lotto_iva
-  );
-UPDATE vendite.fatturazione_lotti
-SET storicizza = false
-WHERE id = (
-    SELECT id
-    FROM tmp_lotto_iva
-  );
-UPDATE vendite.registri_fatturazione
-SET storicizza = false
-WHERE id = (
-    SELECT id
-    FROM tmp_reg_iva
-  );
 DELETE FROM vendite.fatture_riepiloghi_iva
 WHERE fattura_id = (
     SELECT id

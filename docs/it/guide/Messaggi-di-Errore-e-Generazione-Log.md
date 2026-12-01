@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -256,8 +256,16 @@ Da un punto di vista tecnico:
 | `p_function_name`   | TEXT   | —       | Funzione che origina l'errore          |
 | `p_error_code`      | TEXT   | —       | Codice del messaggio                   |
 | `p_context`         | JSONB  | —       | Contesto per il debug                  |
-| `p_tx_id`           | UUID   | —       | Transazione correlata                  |
+| `p_tx_id`           | UUID   | —       | Transazione correlata: si passa `NULL`, e il log prende quella in corso (sotto) |
 | `VARIADIC p_valori` | TEXT[] | —       | Valori per i placeholder del messaggio |
+
+⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede**, e lo prende il log quando riceve
+`NULL`. Un `NEW.tx_id`, o il `tx_id` letto da una riga, è la transazione della scrittura **precedente** di
+quella riga: su una modifica, un guard che scatta prima del trigger del `tx_id` vede ancora il valore
+vecchio, e il passaggio «Giornale di questa transazione» porterebbe all'operazione sbagliata. Vale per
+tutte le funzioni di log, che hanno il `tx_id` al quinto argomento. Presidio:
+`scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet nuovi; le funzioni
+che lo passano ancora si correggono quando un lavoro le riapre.
 
 ⛔ **Un messaggio senza segnaposto non autorizza a omettere l'ultimo argomento**: si passa `VARIADIC ARRAY[]::text[]`. Con cinque argomenti la firma variadica non si risolve, la chiamata risponde «la funzione non esiste» e il guard si annulla da solo, su un ramo che spesso nessun test percorre. Ogni chiamata ha quindi almeno sei argomenti, oppure la parola `VARIADIC`. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-cinque-argomenti`.
 
@@ -661,7 +669,7 @@ c'è la risposta dell'altro.
 | «Perché questa fattura è bloccata?»                          | `vendite.fatture_log`                                             | Warning e critici del singolo documento. I critici **bloccano numerazione e invio** finché non sono disabilitati                                                                                                                                                                               |
 | «Questo lotto è fermo? e quali lotti sono fermi adesso?»     | `vendite.vw_lotti_segnalazioni_summary`                           | La **sede unica** del verdetto «fermo» (dal 19-09-2026): `fermo`, `fermo_motivo`, `fermo_da` su ogni lotto. La legge il backend per il banner e la legge il presidio `dbops.vw_lotti_fermi_da_guardare` (pre-fiscali fermi da oltre un'ora) per il digest e il pallino — una riga, tre lettori |
 | «Il lavoro che ho lanciato a che punto è?»                   | `dbops.coda_lavori`                                               | Stato, tentativi, `ultimo_errore`, backoff                                                                                                                                                                                                                                                     |
-| «Com'era questo record prima?»                               | schema `storico.*`                                                | Snapshot JSONB completo a ogni UPDATE/DELETE — non è un log eventi, è la storia del dato                                                                                                                                                                                                       |
+| «Com'era questo record prima?»                               | schema `storico.*`                                                | Snapshot JSONB completo a ogni UPDATE che cambia la riga e a ogni DELETE — non è un log eventi, è la storia del dato                                                                                                                                                                                                       |
 
 **Il filo che li lega.** `tx_id` attraversa i registri scritti nella stessa
 transazione (dal 19-09-2026 `dbops.error_log` ha l'indice su `tx_id`: dal
@@ -844,7 +852,8 @@ PERFORM script.fn_log_and_raise_error(
     'database', 'anagrafiche.trgfn_soggetti_guard_cf_piva_obbligatori',
     'E_CF_OBBLIGATORIO',
     jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
-    NEW.tx_id
+    NULL::uuid,                 -- il tx_id lo prende il log: la transazione in corso
+    VARIADIC ARRAY[]::text[]
 );
 ```
 

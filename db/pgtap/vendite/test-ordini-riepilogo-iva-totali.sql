@@ -219,8 +219,7 @@ WITH ins AS (
   INSERT INTO vendite.ordini (
     serie, numero, anno, data,
     soggetto_ruolo_id, billing_account_id,
-    stato_doc_ordine_id, valuta_id, emittente_fiscale_id,
-    storicizza, meta
+    stato_doc_ordine_id, valuta_id, emittente_fiscale_id, meta
   )
   SELECT
     'PGTAP',
@@ -232,7 +231,6 @@ WITH ins AS (
     r.stato_doc_ordine_id,
     r.valuta_id,
     anagrafiche.fn_get_emittente_fiscale_pk((SELECT c.billing_account_id FROM tmp_ordiva_cli c)),
-    false,
     jsonb_build_object('test_scope', 'pgtap_ordini_riepilogo_iva')
   FROM tmp_ordiva_refs r
   WHERE r.soggetto_ruolo_id IS NOT NULL

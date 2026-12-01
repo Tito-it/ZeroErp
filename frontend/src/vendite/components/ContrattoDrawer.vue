@@ -392,7 +392,12 @@ function toIsoDate(d) {
 // Carica dati all'apertura (il montaggio a fine animazione e' di AppDrawer).
 // Alla chiusura resta solo l'invalidation del guard di versione, per scartare
 // fetch stantii in caso di apertura/chiusura rapide.
-watch(() => props.visible, async (val) => {
+// ⚠️ Anche su `mode` e id: dopo la CREATE il padre riapre in modifica
+//    (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile, perche'
+//    la creazione emette `saved` senza chiudere. Col solo `visible` il
+//    dettaglio non si leggeva e restava il form della creazione (fino al
+//    2026-12-01; come `FornitoreDrawer` e `ClienteDrawer`).
+watch([() => props.visible, () => props.mode, () => props.contrattoId], async ([val]) => {
   if (!val) { fgFv.invalidate(); return }
   const v = fgFv.tag()
 

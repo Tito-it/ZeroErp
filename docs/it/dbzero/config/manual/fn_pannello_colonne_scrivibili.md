@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_pannello_colonne_scrivibili()`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 > **Chi la usa:** [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello · il form del pannello, lato backend
@@ -31,7 +33,7 @@ Le colonne che il database compila da solo, per ogni riga:
 
 * `id`;
 * le colonne di audit (chi e quando ha inserito o modificato);
-* `tx_id`, `storicizza`, `uid`;
+* `tx_id`, `uid`;
 * le colonne calcolate e quelle numerate in automatico senza eccezioni.
 
 ---

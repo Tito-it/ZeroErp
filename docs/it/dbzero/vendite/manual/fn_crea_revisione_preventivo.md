@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_preventivo(...)`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,7 @@
 ---
 ### 🎯 Scopo Principale
 (latest review 14-09-2026)
-`vendite.fn_crea_revisione_preventivo(p_preventivo_id, p_user)` crea una **nuova revisione**
+`vendite.fn_crea_revisione_preventivo(p_preventivo_id)` crea una **nuova revisione**
 di un preventivo vendita: copia testata, righe attive, componenti BoM e indirizzi.
 L'attivazione della revisione non e' piu' gestita qui: il flag `is_revision_attiva` e' stato
 rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendite.vw_preventivi`.
@@ -144,7 +144,8 @@ rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendit
 | Parametro | Tipo | Note |
 |-----------|------|------|
 | `p_preventivo_id` | `vendite.preventivi.id%TYPE` | ID del preventivo da revisionare. Obbligatorio, > 0. |
-| `p_user` | `vendite.preventivi.user_update%TYPE` | Utente che esegue l'operazione. |
+
+Chi crea la revisione non lo passa il chiamante: `user_insert` e `user_update` di ogni riga nuova li scrive il trigger di audit, con l'operatore della sessione (GUC `app.jwt_user`).
 
 ⚠️ La firma e la `RETURNS TABLE` sono ancorate con `%TYPE` **negli ultimi
 changeSet** (`20260914-13` e `-14`, com'erano in `20260515-04` e `20260628-21`):
@@ -183,7 +184,7 @@ ritirati con `obsoleto_dal` — fino al 14-09-2026 questa tabella li citava anco
 
 ```sql
 -- Crea revisione di un preventivo emesso
-SELECT * FROM vendite.fn_crea_revisione_preventivo(42, 'operatore1');
+SELECT * FROM vendite.fn_crea_revisione_preventivo(42);
 -- Restituisce: nuovo_preventivo_id=99, numero='PREV-2026-001', nuova_rev=2
 ```
 

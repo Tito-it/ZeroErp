@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.forme_giuridiche`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 > 👀 **Vedi anche**
 >
 Guide:
@@ -61,7 +63,6 @@ Questa tabella consente di evitare incoerenze tipiche dei campi testo (SRL / S.R
 | `tx_id`                   | uuid         | No      | Transaction id (framework audit).                         |          |            |
 | `user_insert/update`      | text         | Sì/No   | Audit utente.                                             |          |            |
 | `data_insert/update`      | timestamptz  | Sì/No   | Audit temporale.                                          |          |            |
-| `storicizza`              | boolean      | Sì      | Flag framework storico (se attivato).                     |          |            |
 
 ---
 

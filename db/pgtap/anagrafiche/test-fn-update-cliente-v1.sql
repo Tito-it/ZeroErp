@@ -18,6 +18,11 @@
 --                         prova che non resta piu' lo stato parziale.
 --   * not found         : cliente inesistente => E_CLIENTE_NON_TROVATO.
 --   * nothing to change : nessuna categoria e nessun campo => (false, false).
+--   * chiavi ammesse    : una chiave estranea => E_CAMPO_NON_AMMESSO; un delta
+--                         che non e' un oggetto => E_SCRIPT_CHIAMATA_NON_VALIDA;
+--                         la stessa categoria => categoria_aggiornata = FALSE.
+--                         (rev 2026-11-30, brief-db-revisione-anagrafiche §33.4 D-T3-6:
+--                         prima la chiave estranea si ignorava in silenzio)
 --
 -- Nota RLS: fn_update_cliente e' SECURITY INVOKER, quindi eredita le policy
 -- RLS di billing_account. L'enforcement RLS (fail-closed senza GUC, scope
@@ -58,7 +63,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   La finestra la riapre il file, e dice da se' cosa vuole.
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT plan(20);
+SELECT plan(23);
 
 -- =========================================================
 -- Fixture: soggetto PF + ruolo CL + istanza fittizia + BA + cliente
@@ -202,18 +207,18 @@ SELECT is(
 --   (changeSet 20260829-22). La PROPRIETA' provata e' la stessa — o tutto o
 --   niente — e si prova con un'altra chiave scrivibile che ha una FK:
 --   `modalita_pagamento_id`. Cambia il veicolo, non il test.
--- ⚠️ SQLSTATE esplicito 23503: qui la FK e' l'unica strada per fallire, quindi
---   si puo' essere precisi. Prima si passava NULL perche' l'errore poteva
---   arrivare da due parti (FK o guard iva-attivo) e non si sapeva quale.
+-- ⚠️ rev 2026-12-01 (brief-db-tipi-di-garanzia-del-cliente §3.8): fino a quel
+--   giorno si asseriva lo SQLSTATE 23503 della FK. Ora una modalita' che non
+--   esiste la ferma prima il guard BEFORE (trg_clienti_a10_guard_cataloghi_ins_upd)
+--   col codice E_PADRE_INESISTENTE: si asserisce il codice, e la proprieta'
+--   provata resta la stessa — o tutto o niente.
 -- =========================================================
-SELECT throws_ok(
-    $$ SELECT * FROM anagrafiche.fn_update_cliente(
-           (SELECT id FROM tmp_cliente),
-           (SELECT cat_c1 FROM k),
-           '{"modalita_pagamento_id": 999999}'::jsonb) $$,
-    '23503',
-    NULL::text,
-    'Atomicita'': una FK inesistente fa fallire l''intera chiamata');
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        $q$SELECT * FROM anagrafiche.fn_update_cliente(%s, %s::smallint, '{"modalita_pagamento_id": 999999}'::jsonb)$q$,
+        (SELECT id FROM tmp_cliente), (SELECT cat_c1 FROM k))),
+    'E_PADRE_INESISTENTE',
+    'Atomicita'': una modalita'' di pagamento inesistente fa fallire l''intera chiamata (E_PADRE_INESISTENTE)');
 
 SELECT is(
     (SELECT categoria_cliente_id FROM anagrafiche.billing_account
@@ -259,6 +264,28 @@ SELECT is(
       WHERE id = (SELECT id FROM tmp_billing_account)),
     (SELECT cat_c1 FROM k),
     'Solo categoria: categoria BA persistita = C1');
+
+-- =========================================================
+-- CHIAVI AMMESSE (D-T3-6): come fn_crea_cliente
+-- =========================================================
+SELECT throws_like(
+    format($q$SELECT * FROM anagrafiche.fn_update_cliente(%s, NULL, '{"garanzia_importo": 1, "iva_id": 3}'::jsonb)$q$,
+           (SELECT id FROM tmp_cliente)),
+    '%iva_id%',
+    'Chiave estranea: E_CAMPO_NON_AMMESSO (prima si ignorava in silenzio)');
+
+SELECT throws_like(
+    format($q$SELECT * FROM anagrafiche.fn_update_cliente(%s, NULL, '["garanzia_importo"]'::jsonb)$q$,
+           (SELECT id FROM tmp_cliente)),
+    '%anagrafiche.fn_update_cliente%',
+    'Delta che non e'' un oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA');
+
+CREATE TEMP TABLE r_samecat AS
+SELECT * FROM anagrafiche.fn_update_cliente(
+    (SELECT id FROM tmp_cliente), (SELECT cat_c1 FROM k), '{}'::jsonb);
+
+SELECT is((SELECT categoria_aggiornata FROM r_samecat), FALSE,
+          'Stessa categoria: categoria_aggiornata = FALSE (non cambia niente)');
 
 SELECT * FROM finish();
 

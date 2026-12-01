@@ -20,10 +20,9 @@ BEGIN
   -- =========================================================
   -- Scopo:
   --   Audit automatico su INSERT e UPDATE.
-  --   Usa la GUC app.jwt_user impostata dal middleware Django
-  --   per registrare l'utente reale (JWT).
-  --   Fallback a CURRENT_USER se la GUC non e` impostata
-  --   (script, cron, psql).
+  --   Chi scrive lo dice script.fn_nome_utente_di_sessione: la GUC
+  --   app.jwt_user del backend, altrimenti l'utente di connessione
+  --   (script, cron, psql, un verbo DEFINER chiamato senza GUC).
   --
   -- Regole:
   --   - INSERT: imposta user_insert + data_update/user_update
@@ -32,23 +31,17 @@ BEGIN
   -- =========================================================
 
   IF TG_OP = 'INSERT' THEN
-    NEW.user_insert := COALESCE(
-      NULLIF(current_setting('app.jwt_user', true), ''),
-      CURRENT_USER
-    );
+    NEW.user_insert := script.fn_nome_utente_di_sessione();
   END IF;
 
   NEW.data_update := CURRENT_TIMESTAMP;
-  NEW.user_update := COALESCE(
-    NULLIF(current_setting('app.jwt_user', true), ''),
-    CURRENT_USER
-  );
+  NEW.user_update := script.fn_nome_utente_di_sessione();
   RETURN NEW;
 END
 $function$
 
 COMMENT ON FUNCTION script.trgfn_audit_data_user_generic()
-IS 'Audit data/user su INSERT e UPDATE. Usa GUC app.jwt_user (JWT reale) con fallback CURRENT_USER.';
+IS 'Audit di chi e quando, su INSERT e UPDATE: all''INSERT scrive user_insert, a ogni scrittura data_update e user_update. Il nome viene da script.fn_nome_utente_di_sessione (la GUC app.jwt_user del backend, altrimenti l''utente di connessione). Lo monta l''automazione AUDIT_UPDATE (dbops.fn_run_automations_audit_update) sulle tabelle che hanno le colonne.';
 ```
 
 </div>

@@ -267,13 +267,13 @@ class CommesseServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         self._push_one_con_commesse(mock_build, mock_orch_cls, commesse_ids={7701})
 
         result = pr_run_commesse_push_one(
-            sorgente_codice="PREVENTIVO", sorgente_id=42, user="alice",
+            sorgente_codice="PREVENTIVO", sorgente_id=42,
         )
 
         # Il ponte passa SOLO le righe upsertate da questo push (T1): mai
         # righe_ids=None, che spazzerebbe ad APPROVATA le BOZZA di terzi.
         mock_repo.rendi_commessa_emittibile.assert_called_once_with(
-            commessa_id=7701, righe_ids=[77010], user="alice",
+            commessa_id=7701, righe_ids=[77010],
         )
         # ⛔ I due passi di prima non li fa piu' il backend.
         mock_repo.approva_commessa_attivita.assert_not_called()
@@ -305,7 +305,7 @@ class CommesseServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         pr_run_commesse_push_one(sorgente_codice="PREVENTIVO", sorgente_id=42)
 
         mock_repo.rendi_commessa_emittibile.assert_called_once_with(
-            commessa_id=7701, righe_ids=[], user=None,
+            commessa_id=7701, righe_ids=[],
         )
 
     # Scopo: dry-run non scrive → ponte NON attivato (nessuna approvazione,
@@ -364,7 +364,7 @@ class CommesseServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         # La commessa 2 e' stata comunque resa emittibile.
         self.assertEqual(mock_repo.rendi_commessa_emittibile.call_count, 2)
         mock_repo.rendi_commessa_emittibile.assert_called_with(
-            commessa_id=2, righe_ids=[201], user=None,
+            commessa_id=2, righe_ids=[201],
         )
 
     # Scopo (osservabilita' guard tipo_doc): un fallimento del ponte col codice
@@ -1338,11 +1338,11 @@ class CommesseApprovazioneServiceTests(TestCase):
         repo = mock_repo_cls.return_value
         repo.approva_commessa_attivita.return_value = 5
 
-        result = approva_commessa_attivita(commessa_id=42, user="op1")
+        result = approva_commessa_attivita(commessa_id=42)
 
         self.assertEqual(result, {"commessa_id": 42, "approvate": 5})
         repo.approva_commessa_attivita.assert_called_once_with(
-            commessa_id=42, righe_ids=None, user="op1",
+            commessa_id=42, righe_ids=None,
         )
 
     # Scopo: selezione righe → passthrough della lista al repo.
@@ -1357,7 +1357,7 @@ class CommesseApprovazioneServiceTests(TestCase):
 
         self.assertEqual(result["approvate"], 2)
         repo.approva_commessa_attivita.assert_called_once_with(
-            commessa_id=42, righe_ids=[10, 11], user=None,
+            commessa_id=42, righe_ids=[10, 11],
         )
 
     # Scopo: righe_ids invalido (lista vuota / tipi errati) → 400 E_COMMESSA_VALIDATION.
@@ -1414,7 +1414,7 @@ class CommesseApprovazioneServiceTests(TestCase):
         repo.approva_commessa_attivita.side_effect = [2, 1]
 
         result = approva_attivita_competenza(
-            competenza_mese=_date(2026, 7, 15), user="op1",
+            competenza_mese=_date(2026, 7, 15),
         )
 
         self.assertEqual(result, {
@@ -1425,10 +1425,10 @@ class CommesseApprovazioneServiceTests(TestCase):
         )
         self.assertEqual(repo.approva_commessa_attivita.call_count, 2)
         repo.approva_commessa_attivita.assert_any_call(
-            commessa_id=1, righe_ids=[10, 11], user="op1",
+            commessa_id=1, righe_ids=[10, 11],
         )
         repo.approva_commessa_attivita.assert_any_call(
-            commessa_id=2, righe_ids=[20], user="op1",
+            commessa_id=2, righe_ids=[20],
         )
 
     # Scopo: perimetro vuoto → esito a zero senza scritture (non è un errore).

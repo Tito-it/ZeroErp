@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN TIPO DI GARANZIA RITIRATO NON SI SCEGLIE PER IL NUOVO
+#   trg_clienti_a10_garanzia_non_ritirata_ins_upd: AFTER INSERT OR UPDATE OF
+#   garanzia_tipo su anagrafiche.clienti, il require OBSOLETO
+#   dbops.trgfn_child_requires_non_obsolete_parent sul padre
+#   config.tipi_garanzia (obsoleto_dal), per codice_interno.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.7-bis (D-4 di Tid).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   clienti non ha attivo: il block ATTIVO conta ogni cliente, e un tipo usato
+#   non si spegne. Il ritiro e' obsoleto_dal (guida uso-di-obsoleto): il tipo
+#   resta sui clienti che lo hanno, e non si sceglie per un cliente nuovo ne'
+#   per un cambio. Il guard e' per relazione: lo si monta a mano, come gli
+#   altri require OBSOLETO (pratiche, conti bancari, emittenti).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · cinque argomenti, grammatica dbops.fn_trigger_attivo_argomenti; nessuna
+#     esenzione: un cliente non nasce derivato da un documento;
+#   · su UPDATE la funzione guarda solo un cambio della FK: un cliente che ha
+#     un tipo ritirato si modifica nel resto senza rifiuti;
+#   · AFTER (come gli altri require OBSOLETO): il valore che non esiste lo
+#     ferma prima il guard BEFORE (20261201-05), poi la FK;
+#   · dopo 20261201-02, per l'elenco OF.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-06-create-trigger-clienti-garanzia-non-ritirata-mctit.yaml
+
+  - changeSet:
+      id: 20261201-06-create-trigger-clienti-garanzia-non-ritirata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Monta su anagrafiche.clienti.garanzia_tipo il require OBSOLETO verso
+        config.tipi_garanzia: un tipo ritirato non si sceglie per un cliente nuovo ne' per un
+        cambio. Brief: brief-db-tipi-di-garanzia-del-cliente §3.7-bis (D-4).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+               WHERE t.tgrelid = 'anagrafiche.clienti'::regclass
+                 AND t.tgname = 'trg_clienti_a10_garanzia_non_ritirata_ins_upd';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TRIGGER trg_clienti_a10_garanzia_non_ritirata_ins_upd
+                AFTER INSERT OR UPDATE OF garanzia_tipo
+                ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                    'config', 'tipi_garanzia', 'obsoleto_dal', 'garanzia_tipo', 'codice_interno');
+
+              COMMENT ON TRIGGER trg_clienti_a10_garanzia_non_ritirata_ins_upd ON anagrafiche.clienti IS
+                'Un tipo di garanzia ritirato (config.tipi_garanzia.obsoleto_dal raggiunta) non si sceglie per un cliente nuovo ne'' per un cambio; resta sui clienti che lo hanno.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_garanzia_non_ritirata_ins_upd ON anagrafiche.clienti;

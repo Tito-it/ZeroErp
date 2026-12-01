@@ -166,7 +166,7 @@ CREATE TEMP TABLE _off AS
 SELECT * FROM dbops.fn_pgtap_crea_offerta('terminale senza uscita manuale', 'EMESSA');
 
 CREATE TEMP TABLE _rev AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT o.offerta_id FROM _off o), 'pgtap') AS revisione_id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT o.offerta_id FROM _off o)) AS revisione_id;
 
 CREATE TEMP TABLE _prima AS
 SELECT v.stato_codice_interno::text AS stato, v.terminale

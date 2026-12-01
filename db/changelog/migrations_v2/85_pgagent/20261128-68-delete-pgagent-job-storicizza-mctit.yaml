@@ -1,0 +1,52 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pgAgent: escono i job sync_storico_set_storicizza e apply_storicizza_weekly.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1).
+#
+# Il perche': le loro procedure sono ritirate (20_code/20261128-64) perche' il
+#   registro dello storico e' un seed dichiarato e non si deriva piu' dal DEFAULT
+#   della colonna storicizza. I due processi sono ritirati in dbops.processi
+#   (CSV: attivo = false, obsoleto_dal 2026-11-30, senza job ne' convergenza CI).
+#   Un job che resta chiamerebbe una procedura che non c'e'.
+# Il DELETE di pga_job porta via step e orari (FK ON DELETE CASCADE di
+#   pgAgent). Idempotente: dove i job non ci sono tocca zero righe.
+# Senza pgAgent (CI) il changeSet si segna eseguito: non c'e' niente da
+#   togliere, come per gli altri 85_pgagent.
+# ⚠️ 20261103-61 (runOnChange) pretende i due job nella preCondition, ma con
+#   MARK_RAN: non riparte se il suo file non cambia, e se ripartisse si
+#   segnerebbe eseguito senza effetto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/85_pgagent/20261128-68-delete-pgagent-job-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261128-68-delete-pgagent-job-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pgAgent: tolti i job sync_storico_set_storicizza e apply_storicizza_weekly, con step e orari: le loro
+        procedure sono ritirate. Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      preConditions:
+        - onFail: MARK_RAN
+          onError: CONTINUE
+          sqlCheck:
+            expectedResult: 1
+            sql: |
+              SELECT COUNT(*) FROM pg_extension WHERE extname = 'pgagent'
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM pgagent.pga_job
+               WHERE jobname IN ('sync_storico_set_storicizza', 'apply_storicizza_weekly');
+      rollback:
+        - empty: {}

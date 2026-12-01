@@ -16,7 +16,6 @@
 | attivo | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
 | tx_id | uuid | YES |  |
-| storicizza | boolean | NO | true |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | NO | now() |
@@ -36,6 +35,7 @@
 | Nome | Definizione |
 |------|-------------|
 | ix_psp_attivo | `CREATE INDEX ix_psp_attivo ON anagrafiche.psp USING btree (attivo)` |
+| ix_psp_codice_trgm | `CREATE INDEX ix_psp_codice_trgm ON anagrafiche.psp USING gin (codice gin_trgm_ops)` |
 | pk_psp | `CREATE UNIQUE INDEX pk_psp ON anagrafiche.psp USING btree (id)` |
 | uq_psp_codice | `CREATE UNIQUE INDEX uq_psp_codice ON anagrafiche.psp USING btree (codice)` |
 | uq_psp_ruolo | `CREATE UNIQUE INDEX uq_psp_ruolo ON anagrafiche.psp USING btree (soggetto_ruolo_id)` |
@@ -49,16 +49,16 @@
 | trg_psp_a10_gen_codice_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_psp_gen_codice()` |
 | trg_psp_a10_guard_enti_incasso_attivi_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_psp_guard_enti_incasso_attivi()` |
 | trg_psp_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice', 'E_CODICE_NON_MODIFICABILE', 'soggetto_ruolo_id', 'E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE')` |
-| trg_psp_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
 | trg_psp_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
-| trg_psp_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_psp_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo()` |
 | trg_psp_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_psp_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_psp_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_psp_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_psp_guard_ruolo_psp_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_psp_guard_ruolo_psp()` |
 | trg_psp_guard_ruolo_psp_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_psp_guard_ruolo_psp()` |
-| trg_psp_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('psp_id')` |
-| trg_psp_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('psp_id')` |
+| trg_psp_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('psp_id')` |
+| trg_psp_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('psp_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.automation_scope`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -90,9 +90,9 @@ sua tabella ha bisogno di un comportamento che altrove dà l'automazione, il
 trigger si scrive a mano. Uno schema nuovo che deve avere le automazioni entra con una
 riga nel seed.
 
-⛔ Una tabella fuori dall'elenco non deve promettere ciò che nessuno esegue: una colonna `tx_id`,
-`storicizza` o `cleanup_at` senza il trigger montato a mano (o, per `cleanup_at`, senza il purge,
-che è solo del runner) la segnala il presidio
+⛔ Una tabella fuori dall'elenco non deve promettere ciò che nessuno esegue: una colonna `tx_id` o
+`cleanup_at`, o una riga nel registro dello storico `config.storico_set_storicizza`, senza il trigger
+montato a mano (o, per `cleanup_at`, senza il purge, che è solo del runner) la segnala il presidio
 [dbops.vw_marcatori_automazione_senza_esecutore](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore),
 che usa lo stesso filtro dei due livelli qui sotto. Il debito noto sta in
 [dbops.marcatori_automazione_debito](/dbzero/dbops/tabelle/marcatori_automazione_debito).

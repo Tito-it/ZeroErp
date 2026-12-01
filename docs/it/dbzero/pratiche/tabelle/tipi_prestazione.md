@@ -15,7 +15,6 @@
 | categoria | character varying(50) | YES |  |
 | attivo | boolean | NO | true |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -56,8 +55,8 @@
 | trg_tipi_prestazione_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_tipi_prestazione_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_tipi_prestazione_z90_bootstrap_definizione_ins | AFTER | INSERT | `EXECUTE FUNCTION pratiche.trgfn_tipi_prestazione_bootstrap_definizione()` |
-| trg_tipi_prestazione_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('tipi_prestazione_id')` |
-| trg_tipi_prestazione_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('tipi_prestazione_id')` |
+| trg_tipi_prestazione_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('tipi_prestazione_id')` |
+| trg_tipi_prestazione_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('tipi_prestazione_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

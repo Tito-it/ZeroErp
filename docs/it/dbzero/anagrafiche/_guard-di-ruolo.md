@@ -1,6 +1,6 @@
 ### 🧩 Il guard di ruolo di una specializzazione
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 
 Una **specializzazione di ruolo** è la tabella che porta i dati propri di un ruolo d'impresa (il fornitore, il
 vettore, il gestore…) e nomina, con `soggetto_ruolo_id`, la riga di `anagrafiche.soggetti_ruoli` che dice «questo
@@ -17,15 +17,17 @@ quello passato. Il controllo sta solo lì.
 | Trigger function | Tabella | Ruolo |
 | --- | --- | --- |
 | `trgfn_bank_guard_ruolo_bank_branches` | `bank_branches` | `BANK_B` |
-| `trgfn_clienti_guard_ruolo_cliente` | `clienti` | `CL` |
 | `trgfn_emittenti_fiscali_guard_ruolo_emi_fis` | `emittenti_fiscali` | `EF` |
 | `trgfn_fornitori_guard_ruolo_fornitore` | `fornitori` | `FO` |
 | `trgfn_gestori_guard_ruolo_gestore` | `gestori` | `GE` |
 | `trgfn_psp_guard_ruolo_psp` | `psp` | `PSP` |
 | `trgfn_resellers_guard_ruolo_reseller` | `resellers` | `RE` |
+| `trgfn_risorse_umane_guard_ruolo` | `risorse_umane` | `RIS_UMANA` |
 | `trgfn_vettori_guard_ruolo_vettore` | `vettori` | `VT` |
 
-Il guard dei clienti è dell'area dei clienti, ma è lo stesso corpo. Fra le specializzazioni, le filiali bancarie
+I clienti non hanno un guard della famiglia: il loro ruolo è la copia di quello del billing account
+(`script.fn_cliente_dal_billing_account`, `E_DOC_CLIENTE_DIVERSO_DA_BA`), e il billing account ha il suo controllo
+del ruolo. Fra le specializzazioni, le filiali bancarie
 sono l'unica in cui più righe condividono un ruolo: un ruolo `BANK_B` ha tutte le sue filiali (l'unicità è su ruolo,
 ABI e CAB); le altre hanno un vincolo unico sul solo `soggetto_ruolo_id`, una riga per ruolo.
 
@@ -46,6 +48,10 @@ il ruolo lo ricontrolla.
 
 * **Non crea il ruolo.** Verifica soltanto: la riga di `soggetti_ruoli` la crea chi scrive la specializzazione
   (la funzione di creazione del ruolo, o il chiamante), prima.
+* **Non dice se il ruolo è acceso.** Lo dice
+  [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato), che legge
+  le specializzazioni con una riga per ruolo (tutte quelle della tabella sopra, tranne clienti e
+  filiali bancarie).
 * **Non guarda il soggetto.** La delegata saprebbe confrontare anche il soggetto, ma il guard non glielo passa;
   che il soggetto sia attivo, o che la sua natura ammetta il ruolo, lo controllano altri trigger, su
   `soggetti_ruoli` (la natura alla nascita del ruolo).

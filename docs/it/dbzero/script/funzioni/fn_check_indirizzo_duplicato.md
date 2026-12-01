@@ -15,7 +15,7 @@ CREATE FUNCTION fn_check_indirizzo_duplicato(p_stradario_id integer, p_civico in
 CREATE OR REPLACE FUNCTION script.fn_check_indirizzo_duplicato(p_stradario_id integer DEFAULT NULL::integer, p_civico integer DEFAULT NULL::integer, p_estensione_civico character varying DEFAULT NULL::character varying, p_palazzina character varying DEFAULT NULL::character varying, p_scala character varying DEFAULT NULL::character varying, p_piano character varying DEFAULT NULL::character varying, p_interno character varying DEFAULT NULL::character varying, p_stradario_generale_id integer DEFAULT NULL::integer, p_comune_id integer DEFAULT NULL::integer, p_codice_postale_id integer DEFAULT NULL::integer)
  RETURNS TABLE(indirizzo_dettaglio_id bigint, indirizzo_normalizzato text, descrizione_comune character varying, exact_match boolean)
  LANGUAGE plpgsql
- STABLE PARALLEL SAFE
+ STABLE
 AS $function$
 DECLARE
     v_stradario_id  config.stradario.id%TYPE;

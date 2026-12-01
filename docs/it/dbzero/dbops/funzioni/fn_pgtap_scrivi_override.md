@@ -31,8 +31,8 @@ DECLARE
     v_elenco jsonb;  -- l'elenco da riscrivere: nessuna colonna
     v_ctx    jsonb;  -- il contesto di prima, {utente, ruolo}: nessuna colonna
     c_sistema CONSTANT text[] := ARRAY[  -- le colonne che il verbo non ammette: nomi, nessuna colonna da ancorare
-        'id', 'auth_user_id', 'meta', 'data_insert', 'user_insert', 'data_update',
-        'user_update', 'storicizza', 'tx_id', 'validita', 'riservato'];
+        'id', 'auth_user_id', 'meta', 'validita', 'riservato']::text[]
+            || script.fn_colonne_audit();
 BEGIN
     v_verbo := CASE p_tabella
         WHEN 'config.user_override_aree'::regclass    THEN 'config.fn_imposta_override_aree'

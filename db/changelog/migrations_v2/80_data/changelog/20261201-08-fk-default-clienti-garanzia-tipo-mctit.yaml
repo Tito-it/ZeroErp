@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TIPO DI GARANZIA DEL CLIENTE DIVENTA UN CODICE DI CATALOGO (2/2)
+#   anagrafiche.clienti.garanzia_tipo:
+#   · FK fk_clienti_tipi_garanzia verso config.tipi_garanzia(codice_interno);
+#   · DEFAULT anagrafiche.fn_garanzia_tipo_proposto(...) al posto di 'D'.
+#   Il tipo della colonna e il ritiro del CHECK: 00_schema/20261201-02.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.4, §3.5, §3.7-bis.
+#
+# -- PERCHE' IN 80_data ------------------------------------------------------
+#   La FK punta a righe di seed (20261201-07): su un database che ha gia'
+#   clienti, una FK aggiunta prima delle righe D e F fallirebbe. Forma di
+#   20261001-57 (esposizione dei componenti).
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   · FK su codice_interno, la chiave naturale (linee-guida-sql §6b); il nome
+#     della colonna non finisce in _id perche' porta un codice (§2).
+#     ON UPDATE / ON DELETE RESTRICT: codice_interno e' immutabile e una riga
+#     di catalogo non si cancella;
+#   · la FK non e' il rifiuto che l'operatore legge: prima parla il guard
+#     BEFORE (20261201-05, E_CLIENTE_GARANZIA_TIPO_INESISTENTE). Resta per
+#     le strade che il trigger non percorre;
+#   · DEFAULT: il tipo proposto e' il parametro GARANZIA_TIPO_PROPOSTO (D-1 b,
+#     Tid 2026-12-01), letto con la cascata degli override. Vale per ogni
+#     INSERT che non porta la colonna: anagrafiche.fn_crea_cliente toglie le
+#     chiavi nulle (jsonb_strip_nulls) e scrive le sole presenti, quindi
+#     «assente» e «null» alla nascita sono la stessa cosa. Precedente:
+#     vendite.fatture.natura_doc_id DEFAULT config.fn_get_natura_doc_fiscale_id.
+#     p_chi = la colonna, per il livello «function» della cascata e per il log.
+#
+# -- A ci_apply ----------------------------------------------------------------
+#   config.tipi_garanzia ha attivo: il framework monta il require ATTIVO sul
+#   cliente (differito, E_ATTIVO_PADRE_NON_ATTIVO) e il block sul catalogo,
+#   che con obsoleto_dal risponde E_ATTIVO_BLOCK_SI_RITIRA. L'indice della FK:
+#   la policy lo registra da sola (opt-in, consentito = false).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261201-08-fk-default-clienti-garanzia-tipo-mctit.yaml
+
+  - changeSet:
+      id: 20261201-08-fk-default-clienti-garanzia-tipo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.clienti.garanzia_tipo: FK verso config.tipi_garanzia(codice_interno) e DEFAULT
+        anagrafiche.fn_garanzia_tipo_proposto (parametro GARANZIA_TIPO_PROPOSTO) al posto di 'D'.
+        In 80_data perche' il catalogo nasce dal seed 20261201-07. Brief:
+        brief-db-tipi-di-garanzia-del-cliente §3.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: tipi_garanzia
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_constraint c
+                   WHERE c.conrelid = 'anagrafiche.clienti'::regclass
+                     AND c.conname = 'fk_clienti_tipi_garanzia';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.clienti
+                  ADD CONSTRAINT fk_clienti_tipi_garanzia
+                  FOREIGN KEY (garanzia_tipo)
+                  REFERENCES config.tipi_garanzia (codice_interno)
+                  ON UPDATE RESTRICT ON DELETE RESTRICT;
+
+              COMMENT ON CONSTRAINT fk_clienti_tipi_garanzia ON anagrafiche.clienti IS
+                  'Il tipo di garanzia e'' un codice_interno di config.tipi_garanzia. Il rifiuto che l''operatore legge lo dice prima il guard trg_clienti_a10_guard_cataloghi_ins_upd (E_CLIENTE_GARANZIA_TIPO_INESISTENTE).';
+
+              ALTER TABLE anagrafiche.clienti
+                  ALTER COLUMN garanzia_tipo
+                  SET DEFAULT anagrafiche.fn_garanzia_tipo_proposto('anagrafiche.clienti.garanzia_tipo');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.clienti
+                  ALTER COLUMN garanzia_tipo SET DEFAULT 'D';
+              ALTER TABLE anagrafiche.clienti
+                  DROP CONSTRAINT IF EXISTS fk_clienti_tipi_garanzia;

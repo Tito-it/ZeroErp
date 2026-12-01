@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -10,6 +10,7 @@
 > * [anagrafiche.dati_societari](/dbzero/anagrafiche/tabelle/dati_societari) — i dati camerali e il canale di fatturazione elettronica
 > * [anagrafiche.soggetti_titoli_iva](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva) — i titoli IVA del soggetto, uno per emittente
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il collegamento soggetto ↔ ruolo
+> * [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato) — per ogni ruolo, se è acceso e se si sceglie per il nuovo
 > * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — il ponte verso un account utente
 > * [anagrafiche.clienti](/dbzero/anagrafiche/tabelle/clienti) — la specializzazione del ruolo CLIENTE, una per billing account
 > * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — la specializzazione del ruolo EMITTENTE FISCALE
@@ -38,6 +39,8 @@
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
+> * [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo) — come nasce una specializzazione: il ruolo e la sua riga in un colpo solo
+> * [anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore), [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore), [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) — le madri del fornitore, del vettore e del PSP
 > * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) — l'emittente di un billing account, come soggetto-ruolo
 > * [anagrafiche.fn_get_emittente_fiscale_pk](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_pk) — lo stesso emittente, per chiave reale
 > * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — gli emittenti nel perimetro dell'utente, come soggetto-ruolo
@@ -324,7 +327,54 @@ l'identità e il ruolo: una riga dice «questo soggetto ricopre il ruolo X».
   si toglie e si mette quello giusto.
 * La riga non ha date né un suo `attivo`: il ruolo c'è o non c'è. Le date, dove servono, stanno
   nella specializzazione o nei legami.
-* Un ruolo si appoggia a un soggetto attivo: il controllo è al COMMIT.
+* Un ruolo si appoggia a un soggetto attivo: il controllo è al COMMIT. E un soggetto con ruoli non
+  si spegne.
+
+### Il ruolo acceso, e il ruolo che si sceglie per il nuovo
+
+Il ruolo non si accende e non si spegne da solo: lo fa la sua specializzazione. Un ruolo è
+**acceso** quando il suo tipo non ha una specializzazione con una riga per ruolo, oppure quando la
+sua riga c'è ed è accesa. Un ruolo vettore senza la riga del vettore non è acceso. Il gestore non ha
+interruttore: è acceso se la riga c'è. Il soggetto non conta, perché è acceso per costruzione.
+
+Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Oggi
+il ritiro ce l'ha solo l'emittente: un'azienda ritirata resta accesa (incassa, rettifica), ma non si
+propone per un rapporto nuovo.
+
+Il cliente e l'istituto di credito hanno più righe per ruolo: lo stato è del singolo cliente o della
+singola filiale, e il ruolo conta acceso come venditore, distributore e processo automatico, che
+nessun interruttore spegne. Lo stato del fornitore che blocca gli ordini non rende il ruolo spento:
+dice se si ordina.
+
+Le due risposte, ruolo per ruolo, le dà una vista sola,
+[anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato): la
+leggono i picker dei ruoli che il database vuole accesi (il vettore della bolla, il PSP del canale
+d'incasso: propongono solo i ruoli che si scelgono per il nuovo) e i controlli che ne vogliono uno
+acceso (il legame di un ruolo con un conto, vedi [Gestione dei conti bancari](/guide/gestione-conti-bancari)).
+Gli altri picker di un ruolo (il contesto della pratica, destinatario e mittente della bolla) non
+la leggono: lì il database non chiede un ruolo acceso.
+
+### Come nasce una specializzazione
+
+Fornitore, vettore e PSP nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
+un'operazione sola, il ruolo e la riga della specializzazione, col contatto e gli indirizzi del ruolo. Se il soggetto
+ha già il ruolo senza la riga, il ruolo si riusa. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
+specializzazione ha la sua madre
+([anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore),
+[anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore),
+[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp)), che dice quali campi ammette e che cosa decide
+lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
+[anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo).
+
+* La specializzazione nasce **accesa**: si spegne dopo.
+* Gli indirizzi obbligatori sono quelli del catalogo del ruolo, sulla natura del soggetto: si copiano dal primo
+  indirizzo passato, e la completezza si controlla alla conferma.
+* La natura che il ruolo non ammette, la seconda riga sullo stesso ruolo e il codice già usato si rifiutano con i
+  vincoli che ci sono già.
+
+Vettori e PSP hanno ciascuno la sua lista: i vettori fra le anagrafiche, accanto ai fornitori
+([anagrafiche.vw_vettori_dettaglio](/dbzero/anagrafiche/views/vw_vettori_dettaglio)), i PSP fra i pagamenti, accanto
+ai canali d'incasso che li usano ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)).
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il

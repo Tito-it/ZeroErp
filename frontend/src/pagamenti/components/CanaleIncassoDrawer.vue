@@ -531,6 +531,7 @@ async function onSave() {
         <SoggettoRuoloLookup
           :model-value="soggettoPspObj"
           :tipo-ruolo="TIPO_RUOLO.PSP"
+          solo-utilizzabili
           :placeholder="t('pagamenti.canali.campo_psp_placeholder')"
           :disabled="isReadonly"
           @update:model-value="onPspSelect"

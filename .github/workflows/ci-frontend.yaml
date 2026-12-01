@@ -42,12 +42,18 @@ on:
     paths:
       - frontend/**
       - scripts/check_i18n_keys.py
+      # La pagina operatori con le tabelle generate dalla guida rapida: il suo
+      # controllo (`guard:doc-interfaccia`) vive solo qui.
+      - docs/it/uso/interfaccia.md
       - .github/workflows/ci-frontend.yaml
   pull_request:
     branches: [Tito-dev, main]
     paths:
       - frontend/**
       - scripts/check_i18n_keys.py
+      # La pagina operatori con le tabelle generate dalla guida rapida: il suo
+      # controllo (`guard:doc-interfaccia`) vive solo qui.
+      - docs/it/uso/interfaccia.md
       - .github/workflows/ci-frontend.yaml
 
 jobs:

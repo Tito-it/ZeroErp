@@ -1,6 +1,12 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_istanze_dati_precontrattuali_dettaglio.md" %}
 # 🔍 View `vw_istanze_dati_precontrattuali_dettaglio`
 
+> 📝 **Descrizione**
+>
+> Dati precontrattuali di un'istanza con il dettaglio dell'istanza: utility_* e' la utility
+> della riga, pdp_utility_* quella del PDP dell'istanza. security_invoker: la tabella e' sotto
+> RLS, e la vista la legge con gli occhi di chi chiede.
+
 > 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
 > 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
@@ -12,7 +18,10 @@ CREATE OR REPLACE VIEW anagrafiche.vw_istanze_dati_precontrattuali_dettaglio
 WITH (security_invoker=on) AS
 SELECT idp.id AS istanza_dati_precontrattuali_id,
     idp.istanza_utility_id,
-    idp.utility_id AS istanza_dati_utility_id,
+    idp.utility_id,
+    ur.codice AS utility_codice,
+    ur.descrizione AS utility_descrizione,
+    ur.codice_interno AS utility_codice_interno,
     idp.classe_utenza_id,
     cu.descrizione AS classe_utenza_descrizione,
     cu.codice AS classe_utenza_codice,
@@ -23,7 +32,6 @@ SELECT idp.id AS istanza_dati_precontrattuali_id,
     idp.param_2_txt,
     idp.meta,
     idp.tx_id,
-    idp.storicizza,
     idp.data_insert,
     idp.user_insert,
     idp.data_update,
@@ -40,9 +48,9 @@ SELECT idp.id AS istanza_dati_precontrattuali_id,
     iud.stato_pdp_id,
     iud.stato_pdp_codice,
     iud.stato_pdp_descrizione,
-    iud.utility_id,
-    iud.utility_codice,
-    iud.utility_descrizione,
+    iud.pdp_utility_id,
+    iud.pdp_utility_codice,
+    iud.pdp_utility_descrizione,
     iud.parent_istanza_id,
     iud.indirizzo_dettaglio_id,
     iud.indirizzo_normalizzato,
@@ -69,9 +77,10 @@ SELECT idp.id AS istanza_dati_precontrattuali_id,
     iud.data_update AS istanza_data_update,
     iud.user_update AS istanza_user_update,
     iud.stato_pdp_codice_interno,
-    iud.utility_codice_interno
-   FROM (((anagrafiche.istanze_dati_precontrattuali idp
+    iud.pdp_utility_codice_interno
+   FROM ((((anagrafiche.istanze_dati_precontrattuali idp
      JOIN anagrafiche.vw_istanze_utilities_dettaglio iud ON ((iud.istanza_id = idp.istanza_utility_id)))
+     LEFT JOIN config.utilities ur ON ((ur.id = idp.utility_id)))
      LEFT JOIN config.classi_utenze cu ON ((cu.id = idp.classe_utenza_id)))
      LEFT JOIN config.tipi_utenze tu ON ((tu.id = cu.tipo_utenza_id)));
 ```

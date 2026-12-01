@@ -1,6 +1,6 @@
 # Provisioning ruoli DB (runtime, migratore, RLS)
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > **Destinatari**: chi prepara un database ZeroErp (sviluppo, CI, produzione) e
 > chi configura il backend che ci si collega.
@@ -204,7 +204,8 @@ schema `django` nascono con il secondo.
    le «porte»: tabelle che l'app legge ma scrive solo attraverso una funzione
    `SECURITY DEFINER` del proprietario, e funzioni riservate a quei verbi.
    Rientrano qui i registri append-only (`dbops.audit_log`, `dbops.error_log`),
-   lo schema `storico` senza `DELETE`, il ledger di magazzino, lo stato delle
+   lo schema `storico` in sola lettura (le shadow le scrive il trigger dello storico,
+   come proprietario, e il trigger è fra le funzioni riservate), il ledger di magazzino, lo stato delle
    credenziali, il pannello di configurazione, il registro degli owner.
    L'elenco vivo è nei commenti dello script, uno per porta, ognuno con il suo
    brief e il suo pgTAP.
@@ -266,8 +267,8 @@ database**. ⚠️ Serve dove i job hanno girato come `postgres` (lo sviluppo, f
 non si allinea al modello): con le procedure dei job `DEFINER` del proprietario
 le shadow nascono già sue. Riassegna al migratore la proprietà delle tabelle
 `storico.*` create dal job pgAgent come `postgres`, aggiunge le colonne dello scope, accende la RLS
-dove la tabella madre è protetta, rifà il backfill e revoca il `DELETE`
-all'applicazione. Finché non passa, il changeSet `20260911-28` (trigger di
+dove la tabella madre è protetta, rifà il backfill e lascia all'applicazione
+il solo `SELECT` (lo storico lo scrive il trigger, come proprietario). Finché non passa, il changeSet `20260911-28` (trigger di
 storico) si ferma su una `preCondition`: è voluto.
 
 ```bash

@@ -21,7 +21,9 @@
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) ScritturaClientiFornitoriDbTests.test_billing_account_e_cliente
    BA nuovo: `fatturazione_ordini` assente -> DEFAULT CONFERMATO, parent NULL.
-   Cliente: stato AT e data di attivazione di oggi dalla madre, garanzia al DEFAULT.
+   Cliente: stato AT e data di attivazione di oggi dalla madre, garanzia al DEFAULT,
+   che e' il tipo che `GET /clienti/form-defaults/` propone (stesso lettore, stesso
+   `p_chi`); il dettaglio ne porta codice e descrizione dal catalogo (2026-12-01).
 2) ScritturaClientiFornitoriDbTests.test_fornitore_nasce_ve
    stato VE dalla madre, opzionali assenti al DEFAULT, `note` scritta, codice generato.
 3) ScritturaClientiFornitoriDbTests.test_fornitore_privato_coi_soli_obbligatori_della_natura
@@ -29,19 +31,72 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    ruolo da assegnare, letto col soggetto, segna obbligatori (la fatturazione, non la sede
    legale): i guard differiti, richiusi, non rifiutano (R-4 di
    brief-db-fornitore-privato-indirizzi, 2026-11-17).
+4) ScritturaClientiFornitoriDbTests.test_update_cliente_chiave_estranea_la_rifiuta_la_madre
+   la PATCH con una chiave estranea arriva alla fn madre, che risponde
+   E_CAMPO_NON_AMMESSO e non scrive la categoria; senza l'estranea passa (2026-12-01).
 """
 from __future__ import annotations
 
 import unittest
 
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 
+from apps.core.services.db_error_fields import db_error_code
 from apps.core.tests.db_e2e import Annulla, apri_contesto_operatore, apri_operatore_costruito, richiedi_db_provvisto
 
 
 class ScritturaClientiFornitoriDbTests(unittest.TestCase):
     def setUp(self):
         richiedi_db_provvisto("dbops.fn_pgtap_crea_mondo_cliente(text,character varying)")
+
+    # Scopo: un cliente manuale nato dal service, cioe' dalla madre, nel contesto
+    #        di un operatore costruito. Si chiama dentro la transazione annullata
+    #        del test. Restituisce l'esito di `crea_cliente` e la categoria del BA.
+    @staticmethod
+    def _cliente_manuale(cur) -> tuple[dict, int]:
+        from apps.anagrafiche.services.clienti_service import ClientiService
+
+        # Il contesto dell'operatore pgTAP (con un emittente): la madre
+        # rilegge BA e cliente sotto la RLS, e il legame BA → emittente
+        # lo scrive il trigger da chi agisce.
+        # ⭐ L'operatore si COSTRUISCE (BB `apri_operatore_costruito`, 2026-11-27):
+        #    senza argomento `fn_pgtap_set_contesto_operatore` sceglieva il primo
+        #    operatore del DB, cioe' i dati della macchina, e scriveva le GUC per la
+        #    sessione.
+        apri_operatore_costruito(cur)
+        cur.execute(
+            "CREATE TEMP TABLE _mondo AS "
+            "SELECT m.* FROM dbops.fn_pgtap_crea_mondo_cliente('SCRCLI') m"
+        )
+        cur.execute(
+            "SELECT ba.categoria_cliente_id"
+            "  FROM _mondo m"
+            "  JOIN anagrafiche.billing_account ba ON ba.id = m.billing_account_id"
+        )
+        (categoria_id,) = cur.fetchone()
+        # ⚠️ L'utility del cliente MANUALE: `richiede_pdp = false`, come
+        #    pretende `crea_cliente` (e il trigger
+        #    `trgfn_clienti_sync_utility_from_ba`, E_PDP_OBBLIGATORIO).
+        cur.execute(
+            "SELECT id FROM config.utilities WHERE NOT richiede_pdp ORDER BY id LIMIT 1"
+        )
+        riga = cur.fetchone()
+        if riga is None:
+            raise unittest.SkipTest("nessuna utility senza PDP a catalogo")
+        utility_id = riga[0]
+        # Un soggetto NUOVO: «un cliente manuale per soggetto, utility e
+        # azienda» (D33) rifiuterebbe un secondo cliente sul mondo.
+        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente scrcli')")
+        soggetto_id = str(cur.fetchone()[0])
+        # La finestra differita: istanza e indirizzi del ruolo li
+        # pretendono i guard al COMMIT, che qui non arriva.
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
+        esito = ClientiService().crea_cliente({
+            "soggetto_id": soggetto_id, "utility_id": utility_id,
+            "ba_categoria_cliente_id": categoria_id, "servizio_da_fatturare": False,
+        })
+        return esito, categoria_id
 
     # 1. Un cliente manuale dal service, cioe' dalla madre: istanza fittizia,
     #    BA nuovo e cliente in un'istruzione.
@@ -50,46 +105,7 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
 
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                # Il contesto dell'operatore pgTAP (con un emittente): la madre
-                # rilegge BA e cliente sotto la RLS, e il legame BA → emittente
-                # lo scrive il trigger da chi agisce.
-                # ⭐ L'operatore si COSTRUISCE (BB `apri_operatore_costruito`, 2026-11-27):
-                #    senza argomento `fn_pgtap_set_contesto_operatore` sceglieva il primo
-                #    operatore del DB, cioe' i dati della macchina, e scriveva le GUC per la
-                #    sessione.
-                apri_operatore_costruito(cur)
-                cur.execute(
-                    "CREATE TEMP TABLE _mondo AS "
-                    "SELECT m.* FROM dbops.fn_pgtap_crea_mondo_cliente('SCRCLI') m"
-                )
-                cur.execute(
-                    "SELECT ba.categoria_cliente_id"
-                    "  FROM _mondo m"
-                    "  JOIN anagrafiche.billing_account ba ON ba.id = m.billing_account_id"
-                )
-                (categoria_id,) = cur.fetchone()
-                # ⚠️ L'utility del cliente MANUALE: `richiede_pdp = false`, come
-                #    pretende `crea_cliente` (e il trigger
-                #    `trgfn_clienti_sync_utility_from_ba`, E_PDP_OBBLIGATORIO).
-                cur.execute(
-                    "SELECT id FROM config.utilities WHERE NOT richiede_pdp ORDER BY id LIMIT 1"
-                )
-                riga = cur.fetchone()
-                if riga is None:
-                    self.skipTest("nessuna utility senza PDP a catalogo")
-                utility_id = riga[0]
-                # Un soggetto NUOVO: «un cliente manuale per soggetto, utility e
-                # azienda» (D33) rifiuterebbe un secondo cliente sul mondo.
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente scrcli')")
-                soggetto_id = str(cur.fetchone()[0])
-                # La finestra differita: istanza e indirizzi del ruolo li
-                # pretendono i guard al COMMIT, che qui non arriva.
-                cur.execute("SET CONSTRAINTS ALL DEFERRED")
-
-                esito = ClientiService().crea_cliente({
-                    "soggetto_id": soggetto_id, "utility_id": utility_id,
-                    "ba_categoria_cliente_id": categoria_id, "servizio_da_fatturare": False,
-                })
+                esito, categoria_id = self._cliente_manuale(cur)
                 cur.execute(
                     "SELECT fatturazione_ordini, parent_account_id, categoria_cliente_id,"
                     "       istanza_utility_id"
@@ -115,8 +131,23 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                 self.assertEqual(sr_id, esito["soggetto_ruolo_id"])
                 cur.execute("SELECT script.fn_data_operativa()")
                 self.assertEqual(attivazione, cur.fetchone()[0])
-                # Chiave assente -> DEFAULT 'D' della colonna, come prima.
-                self.assertEqual(garanzia_tipo, "D")
+                # Chiave assente -> il DEFAULT della colonna, che e' il tipo
+                # che il form propone: il form lo mostra, il DB lo scrive.
+                # ⛔ Fino al 2026-12-01 era la costante 'D'; ora e' il parametro
+                #    GARANZIA_TIPO_PROPOSTO, e un override lo cambia per tutti e due.
+                proposto = ClientiService().form_defaults()["garanzia_tipo"]
+                self.assertEqual(garanzia_tipo, proposto)
+                cur.execute(
+                    "SELECT codice, descrizione FROM config.tipi_garanzia WHERE codice_interno = %s",
+                    [proposto],
+                )
+                codice, descrizione = cur.fetchone()
+                dettaglio = ClientiService().get_cliente(esito["id"])
+                self.assertEqual(
+                    (dettaglio["garanzia_tipo"], dettaglio["garanzia_tipo_codice"],
+                     dettaglio["garanzia_tipo_descrizione"]),
+                    (proposto, codice, descrizione),
+                )
                 self.assertFalse(da_fatturare)
                 raise Annulla
         except Annulla:
@@ -207,6 +238,62 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                     [esito["soggetto_ruolo_id"]],
                 )
                 self.assertEqual(obbligatori, [r[0] for r in cur.fetchall()])
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 4. La PATCH del cliente: le chiavi le giudica la fn madre, non una copia
+    #    nel backend (2026-12-01, T3 di brief-db-revisione-anagrafiche §33.6.1,
+    #    scelta (a) di Tid). Una chiave estranea arriva al DB, che la rifiuta
+    #    con `E_CAMPO_NON_AMMESSO`; la categoria spedita insieme non si scrive
+    #    (una sola istruzione). I mock del service non vedono il rifiuto: qui si.
+    def test_update_cliente_chiave_estranea_la_rifiuta_la_madre(self):
+        from apps.anagrafiche.services.clienti_service import ClientiService
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                esito, categoria_id = self._cliente_manuale(cur)
+                cur.execute(
+                    "SELECT id FROM anagrafiche.categorie_clienti WHERE id <> %s"
+                    " ORDER BY id LIMIT 1",
+                    [categoria_id],
+                )
+                riga = cur.fetchone()
+                altra_categoria = riga[0] if riga else None
+                for chiave in ("campo_ignoto", "stato_cliente_id", "iva_id"):
+                    with self.subTest(chiave=chiave):
+                        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                            ClientiService().update_cliente(esito["id"], {
+                                "ba_categoria_cliente_id": altra_categoria,
+                                "modalita_pagamento_id": None, chiave: 1,
+                            })
+                        self.assertEqual(db_error_code(ctx.exception), "E_CAMPO_NON_AMMESSO")
+                # Le chiavi ammesse passano: la PATCH senza l'estranea.
+                # ⭐ Con un importo: il service lo legge come `Decimal` (2026-12-01,
+                #    /verifica), e il viaggio jsonb → `::numeric` della madre
+                #    si prova qui, non coi mock.
+                # Il tipo che il cliente ha gia': un tipo vero del catalogo,
+                # senza dipendere dalle righe del seed.
+                ClientiService().update_cliente(
+                    esito["id"], {
+                        "garanzia_tipo": ClientiService().form_defaults()["garanzia_tipo"],
+                        "garanzia_importo": "12.50",
+                    },
+                )
+                cur.execute(
+                    "SELECT garanzia_importo FROM anagrafiche.clienti WHERE id = %s",
+                    [esito["id"]],
+                )
+                self.assertEqual(str(cur.fetchone()[0]), "12.50")
+                # ⚠️ Con una categoria sola a catalogo la non-scrittura non si
+                #    distingue: si dichiara, non si fa passare a vuoto.
+                if altra_categoria is None:
+                    raise unittest.SkipTest("una sola categoria cliente a catalogo")
+                cur.execute(
+                    "SELECT categoria_cliente_id FROM anagrafiche.billing_account WHERE id = %s",
+                    [esito["billing_account_id"]],
+                )
+                self.assertEqual(cur.fetchone()[0], categoria_id)
                 raise Annulla
         except Annulla:
             pass

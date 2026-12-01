@@ -20,7 +20,7 @@
 --   6) riferimenti minimi + preventivo DRAFT creati
 --   Comportamento:
 --   7) factor=1: qta_operativa=2 -> quantita=2 (derivazione singola, no factor^2)
---   8) factor!=1 (art ...0101, uom 2, factor 6): qta_operativa=2, factor NULL
+--   8) factor!=1 (articolo costruito, unita' operativa a factor 6): qta_operativa=2, factor NULL
 --      -> quantita=12 (regressione smoke 8a: NON 72) e factor_to_base snapshot=6
 --   9) qta_operativa negativa ammessa (resi/storni) -> lives, quantita negativa
 --  10) qta_operativa=0 -> check_violation 23514
@@ -100,60 +100,59 @@ SELECT ok(
 );
 
 -- ============================================================
--- Fixture: riferimenti + preventivo DRAFT
+-- Fixture: preventivo DRAFT + due articoli, tutti COSTRUITI
 -- ============================================================
-CREATE TEMP TABLE tmp_qta_refs AS
-SELECT
-    (SELECT ba.id FROM anagrafiche.billing_account ba
-      WHERE ba.utility_id IS NOT NULL AND ba.istanza_utility_id IS NOT NULL
-      ORDER BY ba.id LIMIT 1) AS billing_account_id,
-    (SELECT ba.utility_id FROM anagrafiche.billing_account ba
-      WHERE ba.utility_id IS NOT NULL AND ba.istanza_utility_id IS NOT NULL
-      ORDER BY ba.id LIMIT 1) AS utility_id,
-    (SELECT ba.istanza_utility_id FROM anagrafiche.billing_account ba
-      WHERE ba.utility_id IS NOT NULL AND ba.istanza_utility_id IS NOT NULL
-      ORDER BY ba.id LIMIT 1) AS istanza_utility_id,
-    -- articolo factor=1: attivo, non composito, diverso da ...0101 e senza mapping factor!=1
-    (SELECT a.id FROM catalogo.articoli a
-      WHERE a.attivo IS TRUE AND a.is_composito = FALSE
-        AND a.id <> '00000000-0000-0000-0000-000000000101'::uuid
-        AND NOT EXISTS (SELECT 1 FROM catalogo.articoli_uom_operativa m
-                         WHERE m.articolo_id = a.id AND m.factor_to_base <> 1)
-      ORDER BY a.id LIMIT 1) AS articolo_f1_id,
-    -- articolo factor!=1 (seed ...0101 + uom_id 2, factor 6), se presente e attivo/valido
-    (SELECT m.articolo_id FROM catalogo.articoli_uom_operativa m
-       JOIN catalogo.articoli a ON a.id = m.articolo_id
-      WHERE m.uom_id = 2 AND m.factor_to_base = 6 AND m.attivo IS TRUE
-        AND a.attivo IS TRUE
-        AND (m.valido_dal IS NULL OR m.valido_dal <= script.fn_data_operativa())
-        AND (m.valido_al  IS NULL OR m.valido_al  >= script.fn_data_operativa())
-      LIMIT 1) AS articolo_f6_id,
-    (SELECT s.id FROM config.stati_doc_preventivi s
-      WHERE s.codice='DRAFT' AND s.attivo IS TRUE LIMIT 1) AS stato_draft_id,
-    (SELECT v.id FROM config.valute v ORDER BY v.id LIMIT 1) AS valuta_id,
-    (SELECT ef.id FROM anagrafiche.emittenti_fiscali ef WHERE ef.attivo IS TRUE
-      ORDER BY ef.id LIMIT 1) AS emittente_fiscale_id,
-    -- iva > 0: il trigger z90 ricalcola_totali chiama fn_get_aliquota_iva(iva_id)
-    (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE AND i.aliquota_iva > 0
-      ORDER BY i.id LIMIT 1) AS iva_id;
+-- rev 2026-11-29: preventivo, articoli e mappatura si costruiscono
+--   (dbops.fn_pgtap_crea_preventivo, dbops.fn_pgtap_crea_articolo e una riga
+--   di catalogo.articoli_uom_operativa). Prima si pescavano il primo billing
+--   account, il primo emittente e il seed ...0101 con l'unita' 2 a fattore 6:
+--   da zero non ce n'erano, la testata non nasceva e la 8 si saltava.
+--   Articoli di merce, come in dbops.fn_pgtap_crea_preventivo_con_righe.
+CREATE TEMP TABLE tmp_qta_prev AS
+SELECT p.preventivo_id
+  FROM dbops.fn_pgtap_crea_preventivo('qta operativa', 'DRAFT') p;
 
-INSERT INTO vendite.preventivi (
-    numero, rev,
-    billing_account_id, istanza_utility_id, utility_id,
-    validita_dal, validita_al, valuta_id,
-    stato_doc_preventivo_id, data, emittente_fiscale_id, storicizza, meta)
-SELECT 'PGTAP-QTA-PREV', 0,
-       r.billing_account_id, r.istanza_utility_id, r.utility_id,
-       DATE '2080-01-01', DATE '2080-12-31', r.valuta_id,
-       r.stato_draft_id, DATE '2080-01-01', r.emittente_fiscale_id, false,
-       jsonb_build_object('test_scope','pgtap_qta_refactor')
-  FROM tmp_qta_refs r
- WHERE r.billing_account_id IS NOT NULL AND r.stato_draft_id IS NOT NULL
-   AND r.articolo_f1_id IS NOT NULL;
+CREATE TEMP TABLE tmp_qta_art AS
+WITH nv AS (
+    SELECT n.id FROM config.nature_vendita n
+     WHERE script.fn_natura_e_merce(n.id) AND n.attivo IS TRUE
+     ORDER BY n.id LIMIT 1
+)
+SELECT dbops.fn_pgtap_crea_articolo('PGT-QTA-F1', false,
+           p_natura_vendita_id => (SELECT id FROM nv)) AS f1,
+       dbops.fn_pgtap_crea_articolo('PGT-QTA-F6', false,
+           p_natura_vendita_id => (SELECT id FROM nv)) AS f6;
+
+-- L'unita' operativa dell'articolo f6: la prima attiva diversa dalla sua base,
+-- a fattore 6 (la forma della regressione smoke 8a).
+CREATE TEMP TABLE tmp_qta_uom AS
+SELECT u.id AS uom_id
+  FROM catalogo.unita_misura u
+ WHERE u.attivo IS TRUE
+   AND u.id <> (SELECT a.uom_id FROM catalogo.articoli a
+                 WHERE a.id = (SELECT f6 FROM tmp_qta_art))
+ ORDER BY u.id LIMIT 1;
+
+INSERT INTO catalogo.articoli_uom_operativa (articolo_id, uom_id, factor_to_base)
+SELECT a.f6, u.uom_id, 6 FROM tmp_qta_art a, tmp_qta_uom u;
+
+CREATE TEMP TABLE tmp_qta_refs AS
+SELECT (SELECT preventivo_id FROM tmp_qta_prev) AS preventivo_id,
+       (SELECT f1 FROM tmp_qta_art)             AS articolo_f1_id,
+       (SELECT f6 FROM tmp_qta_art)             AS articolo_f6_id,
+       (SELECT uom_id FROM tmp_qta_uom)         AS uom_f6_id,
+       -- iva > 0: il trigger z90 ricalcola_totali chiama fn_get_aliquota_iva(iva_id)
+       (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE AND i.aliquota_iva > 0
+         ORDER BY i.id LIMIT 1) AS iva_id;
 
 SELECT ok(
-    EXISTS(SELECT 1 FROM vendite.preventivi WHERE numero='PGTAP-QTA-PREV'),
-    '6) fixture: preventivo DRAFT creato + articolo factor=1 disponibile'
+    EXISTS(SELECT 1 FROM vendite.preventivi p, tmp_qta_refs r
+            WHERE p.id = r.preventivo_id
+              AND p.stato_doc_preventivo_id
+                  = script.fn_doc_stato_iniziale_id('vendite.preventivi'::regclass))
+    AND (SELECT articolo_f1_id IS NOT NULL AND articolo_f6_id IS NOT NULL
+                AND uom_f6_id IS NOT NULL AND iva_id IS NOT NULL FROM tmp_qta_refs),
+    '6) fixture: preventivo DRAFT creato + articoli factor=1 e factor=6 disponibili'
 );
 
 -- ============================================================
@@ -164,9 +163,8 @@ CREATE TEMP TABLE tmp_qta_res (label text, quantita numeric, qta_operativa numer
 -- 7) factor=1: qta_operativa=2 -> quantita=2
 WITH ins AS (
     INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, iva_id, prezzo_unitario, qta_operativa)
-    SELECT p.id, r.articolo_f1_id, r.iva_id, 10, 2
-      FROM vendite.preventivi p, tmp_qta_refs r
-     WHERE p.numero='PGTAP-QTA-PREV'
+    SELECT r.preventivo_id, r.articolo_f1_id, r.iva_id, 10, 2
+      FROM tmp_qta_refs r
     RETURNING quantita, qta_operativa, factor_to_base
 )
 INSERT INTO tmp_qta_res SELECT 'f1', quantita, qta_operativa, factor_to_base FROM ins;
@@ -174,9 +172,8 @@ INSERT INTO tmp_qta_res SELECT 'f1', quantita, qta_operativa, factor_to_base FRO
 -- 8) factor!=1: qta_operativa=2, uom 2, factor NULL -> quantita=12, factor snapshot=6
 WITH ins AS (
     INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, iva_id, prezzo_unitario, qta_operativa, uom_operativa_id)
-    SELECT p.id, r.articolo_f6_id, r.iva_id, 10, 2, 2
-      FROM vendite.preventivi p, tmp_qta_refs r
-     WHERE p.numero='PGTAP-QTA-PREV' AND r.articolo_f6_id IS NOT NULL
+    SELECT r.preventivo_id, r.articolo_f6_id, r.iva_id, 10, 2, r.uom_f6_id
+      FROM tmp_qta_refs r
     RETURNING quantita, qta_operativa, factor_to_base
 )
 INSERT INTO tmp_qta_res SELECT 'f6', quantita, qta_operativa, factor_to_base FROM ins;
@@ -184,9 +181,8 @@ INSERT INTO tmp_qta_res SELECT 'f6', quantita, qta_operativa, factor_to_base FRO
 -- 9) qta_operativa negativa -> ammessa, quantita negativa
 WITH ins AS (
     INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, iva_id, prezzo_unitario, qta_operativa)
-    SELECT p.id, r.articolo_f1_id, r.iva_id, 10, -3
-      FROM vendite.preventivi p, tmp_qta_refs r
-     WHERE p.numero='PGTAP-QTA-PREV'
+    SELECT r.preventivo_id, r.articolo_f1_id, r.iva_id, 10, -3
+      FROM tmp_qta_refs r
     RETURNING quantita, qta_operativa, factor_to_base
 )
 INSERT INTO tmp_qta_res SELECT 'neg', quantita, qta_operativa, factor_to_base FROM ins;
@@ -197,14 +193,10 @@ SELECT is(
     '7) factor=1: qta_operativa=2 -> quantita=2 (derivazione singola)'
 );
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_qta_res WHERE label='f6')
-    THEN skip('8) mapping factor!=1 (art ...0101/uom 2) non disponibile')
-    ELSE ok(
-        (SELECT quantita = 12 AND factor_to_base = 6 FROM tmp_qta_res WHERE label='f6'),
-        '8) factor!=1: qta_operativa=2 -> quantita=12 (NON 72) e factor snapshot=6 (regressione 8a)'
-    )
-END;
+SELECT ok(
+    (SELECT quantita = 12 AND factor_to_base = 6 FROM tmp_qta_res WHERE label='f6'),
+    '8) factor!=1: qta_operativa=2 -> quantita=12 (NON 72) e factor snapshot=6 (regressione 8a)'
+);
 
 SELECT is(
     (SELECT quantita FROM tmp_qta_res WHERE label='neg'),
@@ -219,7 +211,7 @@ SELECT throws_ok(
     format(
         $$INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, prezzo_unitario, qta_operativa)
           VALUES (%s, %L::uuid, 10, 0)$$,
-        (SELECT id FROM vendite.preventivi WHERE numero='PGTAP-QTA-PREV'),
+        (SELECT preventivo_id FROM tmp_qta_refs),
         (SELECT articolo_f1_id FROM tmp_qta_refs)
     ),
     '23514', NULL,
@@ -233,7 +225,7 @@ SELECT throws_ok(
     format(
         $$INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, prezzo_unitario, qta_operativa)
           VALUES (%s, %L::uuid, 10, NULL)$$,
-        (SELECT id FROM vendite.preventivi WHERE numero='PGTAP-QTA-PREV'),
+        (SELECT preventivo_id FROM tmp_qta_refs),
         (SELECT articolo_f1_id FROM tmp_qta_refs)
     ),
     'P0001', NULL,

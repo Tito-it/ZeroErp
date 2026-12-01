@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -16,6 +16,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — azioni disponibili sullo stato corrente
+> * [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore) — come nasce il vettore che la bolla sceglie
 > * [vendite.trgfn_ddt_guard_transizione](/dbzero/vendite/funzioni/trgfn_ddt_guard_transizione) — enforcement del grafo stati
 > * [vendite.fn_genera_ddt_da_ordine](/dbzero/vendite/funzioni/fn_genera_ddt_da_ordine) — evasione delle righe ordine in un DDT
 > * [vendite.fn_genera_ddt_riconsegna](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna) / [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — la bolla di riconsegna di un reso: chi la genera, su quale reso, e l'esenzione degli articoli resi
@@ -63,7 +64,14 @@ Caratteristiche di base:
   un **destinatario** (chi riceve fisicamente la merce), oltre a **mittente** e
   **vettore** opzionali. Il vettore è un vettore vero (`anagrafiche.vettori`), acceso quando la
   bolla lo sceglie o lo cambia; spento dopo, resta sulle bolle che lo hanno già: la bolla è
-  storia, e un vettore che ne ha portate si può spegnere;
+  storia, e un vettore che ne ha portate si può spegnere. Il campo del vettore propone solo i
+  vettori che si scelgono per il nuovo (vedi
+  [Il ruolo acceso](/guide/soggetti-e-ruoli-anagrafici#il-ruolo-acceso-e-il-ruolo-che-si-sceglie-per-il-nuovo)).
+  Un vettore nasce su un soggetto esistente col ruolo e la sua riga in un colpo solo
+  ([anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore), vedi
+  [Come nasce una specializzazione](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione)).
+  I vettori si gestiscono da **Anagrafiche → Vettori**: la lista, il «Nuovo» che sceglie il soggetto
+  e chiede la descrizione, e nel menu di riga «Disattiva» e «Riattiva»;
 * raccoglie **righe** (articolo, quantità, ed eventualmente prezzo/IVA) e
   **componenti BoM** per gli articoli compositi;
 * porta i **dati di trasporto** (causale, aspetto dei beni, modalità di addebito,

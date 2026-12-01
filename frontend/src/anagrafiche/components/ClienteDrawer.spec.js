@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+// ------------------------------------------------------------
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Tid (Michele Carlo Titini)
+// Doc: JavaScript
+// Scopo: La CREAZIONE di un cliente nel `ClienteDrawer`, dopo che il drawer ha
+//        preso il BB della nascita (`useNascitaRuolo`, regola del 2, ok Tid
+//        2026-11-30): si vede la sola ricerca del soggetto e il drawer si apre
+//        dopo la scelta; annullata senza scelta, la creazione si chiude; il
+//        payload porta il soggetto e, solo se compilati, contatto e indirizzi;
+//        il contatto compilato a meta' ferma il Salva con l'avviso.
+// Note: si monta il drawer vero, con la nascita e la scelta del soggetto vere;
+//       sono finti solo i contorni — lo store, la sessione, le utility, il
+//       guscio `AppDrawer` (rende il corpo e un Salva che emette `save`), il
+//       resolver, le select che leggono un catalogo, e i due form inline
+//       (contatto e indirizzo: i loro BB hanno i loro spec).
+//
+// Indice test:
+//  1. si vede la sola ricerca; scelto il soggetto il drawer si apre
+//  2. ricerca annullata senza scelta: il drawer si chiude
+//  3. Salva: soggetto, utility, categoria; contatto e indirizzi solo se compilati
+//  4. contatto a meta': nessuna creazione, e l'avviso
+//  5. la combo delle utility chiede le sole utility senza PDP (creazione manuale)
+//  6. il tipo di garanzia proposto dal backend: la tendina del catalogo lo
+//     mostra (valore `codice_interno`, senza i tipi ritirati) e il Salva lo manda
+//  7. la lettura del proposto fallisce: il campo resta vuoto, il drawer si apre
+//  8. il proposto arriva dopo che il drawer si e' riaperto in modifica: il
+//     cliente senza tipo resta senza tipo (gara, /verifica 2026-12-01)
+//  9. il DB rifiuta termine o modalita' di pagamento: la tendina si accende
+// 10. dopo il Salva il padre riapre in modifica col drawer aperto: il dettaglio
+//     si legge e il form lo mostra (prima restava il form della creazione)
+// ------------------------------------------------------------
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, reactive, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+
+const create = vi.fn()
+const warn = vi.fn()
+const lookupUtility = vi.fn()
+const formDefaults = vi.fn()
+const systemError = vi.fn()
+const fetchDetail = vi.fn()
+vi.mock('../stores/clienti', () => ({
+  useClientiStore: () => ({
+    fetchDetail: (...a) => fetchDetail(...a), update: vi.fn(), create: (...a) => create(...a),
+  }),
+}))
+vi.mock('../../stores/auth', () => ({
+  useAuthStore: () => ({ emittenteScritturaId: 1, emittenteScritturaNome: 'Azienda Uno' }),
+}))
+vi.mock('../../core/composables/useNotify', () => ({
+  useNotify: () => ({
+    warn: (...a) => warn(...a), success: vi.fn(), error: vi.fn(), info: vi.fn(),
+    systemError: (...a) => systemError(...a), errorConAzioni: vi.fn(),
+  }),
+}))
+vi.mock('../../core/composables/useUtilityDefaultId', () => ({
+  useUtilityDefaultId: () => ({ id: ref(9), load: () => Promise.resolve() }),
+}))
+vi.mock('../../core/apiCore', async (originale) => ({
+  ...(await originale()),
+  lookupUtilitiesPerEmittente: (...a) => lookupUtility(...a),
+}))
+// La rotta della pagina (la legge «modifiche non salvate»).
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/anagrafiche/clienti', query: {}, fullPath: '/anagrafiche/clienti' }),
+}))
+vi.mock('../api/anagrafiche', async (originale) => ({
+  ...(await originale()),
+  listUtilitiesPerBillingAccount: vi.fn(),
+  getClienteFormDefaults: (...a) => formDefaults(...a),
+}))
+
+// I due form inline finti: il contatto si «compila» scrivendo nel suo form.
+const stato = {}
+vi.mock('../composables/useContattoForm', () => ({
+  useContattoForm: () => {
+    stato.contatto = {
+      form: reactive({ nominativo: '', email: '' }),
+      tipiContatto: [],
+      unitaOrganizzative: [],
+      isFilled: () => !!(stato.contatto.form.nominativo || stato.contatto.form.email),
+      validate: () => (stato.contatto.form.nominativo ? [] : ['nominativo obbligatorio']),
+      reset: () => { stato.contatto.form.nominativo = ''; stato.contatto.form.email = '' },
+    }
+    return stato.contatto
+  },
+}))
+vi.mock('../composables/useIndirizzoSoggettoForm', () => ({
+  useIndirizzoSoggettoForm: () => {
+    stato.indirizzo = {
+      hasIndirizzi: ref(false),
+      toPayloadArray: () => [{ tipo: 'SL' }],
+      seguiSoggettoDelRuolo: vi.fn(),
+      reset: () => { stato.indirizzo.hasIndirizzi.value = false },
+    }
+    return stato.indirizzo
+  },
+}))
+vi.mock('../composables/collegaIndirizzoSoggettoForm', () => ({ collegaIndirizzoSoggettoForm: () => ({}) }))
+vi.mock('../composables/raccogliFormInline', () => ({ raccogliFormInline: () => ({}) }))
+
+const { monta } = await import('../../../test/montaggio')
+const { default: ClienteDrawer } = await import('./ClienteDrawer.vue')
+
+// Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
+const AppDrawerFinto = defineComponent({
+  name: 'AppDrawerFinto',
+  props: { visible: { type: Boolean, default: false } },
+  emits: ['save', 'update:visible'],
+  setup(_, { slots, emit }) {
+    return () => h('div', [
+      slots.default?.(),
+      h('button', { class: 'salva-finto', onClick: () => emit('save') }, 'salva'),
+    ])
+  },
+})
+const ResolverFinto = defineComponent({
+  name: 'ResolverFinto',
+  props: { visible: { type: Boolean, default: false } },
+  emits: ['soggetto-selezionato', 'soggetto-creato', 'update:visible', 'annullato'],
+  render: () => null,
+})
+const LookupSelectFinta = defineComponent({
+  name: 'LookupSelectFinta',
+  props: {
+    modelValue: { type: null, default: null },
+    rel: { type: String, default: '' },
+    valueField: { type: String, default: 'id' },
+    includiObsoleti: { type: Boolean, default: true },
+    invalid: { type: Boolean, default: false },
+    voceCorrente: { type: Object, default: null },
+  },
+  emits: ['update:modelValue'],
+  render: () => null,
+})
+const Vuoto = defineComponent({ render: () => null })
+
+async function apriInCreazione() {
+  const w = monta(ClienteDrawer, { visible: false, mode: 'create' }, {
+    global: {
+      stubs: {
+        AppDrawer: AppDrawerFinto,
+        SoggettoResolver: ResolverFinto,
+        LookupSelect: LookupSelectFinta,
+        SoggettoMessageBanner: Vuoto,
+        SoggettoPreviewBadges: Vuoto,
+        ContattoForm: Vuoto,
+        IndirizzoSoggettoForm: Vuoto,
+      },
+    },
+  })
+  await w.setProps({ visible: true })
+  await flushPromises()
+  return w
+}
+
+async function scegliSoggettoECategoria(w) {
+  w.findComponent(ResolverFinto).vm.$emit('soggetto-selezionato', { id: 'u-1', ragione_sociale: 'Rossi srl' })
+  await flushPromises()
+  w.findAllComponents(LookupSelectFinta)
+    .find((s) => s.props('rel') === 'anagrafiche.categorie_clienti')
+    .vm.$emit('update:modelValue', 4)
+  await flushPromises()
+}
+
+async function salva(w) {
+  await w.find('.salva-finto').trigger('click')
+  await flushPromises()
+}
+
+describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
+  beforeEach(() => {
+    create.mockReset().mockResolvedValue({ id: 50 })
+    warn.mockReset()
+    lookupUtility.mockReset().mockResolvedValue({ data: { data: [{ id: 9, descrizione: 'Gas' }] } })
+    formDefaults.mockReset().mockResolvedValue({ data: { data: { garanzia_tipo: 'F' } } })
+    systemError.mockReset()
+    fetchDetail.mockReset()
+  })
+
+  it('si vede la sola ricerca; scelto il soggetto il drawer si apre', async () => {
+    const w = await apriInCreazione()
+    const guscio = w.findComponent(AppDrawerFinto)
+    const ricerca = w.findComponent(ResolverFinto)
+    expect(guscio.props('visible')).toBe(false)
+    expect(ricerca.props('visible')).toBe(true)
+    ricerca.vm.$emit('soggetto-selezionato', { id: 'u-1', ragione_sociale: 'Rossi srl' })
+    await flushPromises()
+    expect(guscio.props('visible')).toBe(true)
+    expect(ricerca.props('visible')).toBe(false)
+    expect(w.emitted('update:visible')).toBeUndefined()
+  })
+
+  it('ricerca annullata senza scelta: il drawer si chiude', async () => {
+    const w = await apriInCreazione()
+    const ricerca = w.findComponent(ResolverFinto)
+    ricerca.vm.$emit('annullato')
+    ricerca.vm.$emit('update:visible', false)
+    await flushPromises()
+    expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+
+  it('Salva: soggetto, utility, categoria; contatto e indirizzi solo se compilati', async () => {
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    await salva(w)
+    expect(create).toHaveBeenCalledTimes(1)
+    const senza = create.mock.calls[0][0]
+    expect(senza).toMatchObject({ soggetto_id: 'u-1', utility_id: 9, ba_categoria_cliente_id: 4 })
+    expect(senza).not.toHaveProperty('contatto')
+    expect(senza).not.toHaveProperty('indirizzi')
+
+    stato.contatto.form.nominativo = 'Ufficio'
+    stato.indirizzo.hasIndirizzi.value = true
+    await salva(w)
+    const con = create.mock.calls[1][0]
+    expect(con.contatto).toEqual({ nominativo: 'Ufficio', email: '' })
+    expect(con.indirizzi).toEqual([{ tipo: 'SL' }])
+  })
+
+  it('contatto a meta\': nessuna creazione, e l\'avviso', async () => {
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    stato.contatto.form.email = 'a@b.it'
+    await salva(w)
+    expect(create).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith('anagrafiche.clienti.contatto_campi_obbligatori')
+  })
+
+  // Il cliente creato qui nasce su un'istanza fittizia: su un'utility col PDP il
+  // salvataggio lo rifiuta, e la combo non la deve proporre.
+  it('la combo delle utility chiede le sole utility senza PDP', async () => {
+    await apriInCreazione()
+    expect(lookupUtility).toHaveBeenCalledWith('CL', 1, { creazioneManuale: true })
+  })
+
+  // ⛔ Fino al 2026-12-01 il form nasceva con 'D' scritto qui, e le opzioni
+  //    erano due voci a mano: il tipo proposto e' il parametro
+  //    GARANZIA_TIPO_PROPOSTO, letto dal backend come lo legge il DB.
+  it('il tipo di garanzia proposto: la tendina del catalogo lo mostra e il Salva lo manda', async () => {
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    expect(formDefaults).toHaveBeenCalledTimes(1)
+    const tendina = w.findAllComponents(LookupSelectFinta)
+      .find((s) => s.props('rel') === 'config.tipi_garanzia')
+    expect(tendina.props('valueField')).toBe('codice_interno')
+    expect(tendina.props('includiObsoleti')).toBe(false)
+    expect(tendina.props('modelValue')).toBe('F')
+    await salva(w)
+    expect(create.mock.calls[0][0].garanzia_tipo).toBe('F')
+  })
+
+  it('la lettura del proposto fallisce: il campo resta vuoto, il drawer si apre', async () => {
+    formDefaults.mockReset().mockRejectedValue({
+      response: { status: 500, data: { error: { code: 'E_CONFIG_MANCANTE', message: 'Configurazione mancante' } } },
+    })
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    expect(w.findComponent(AppDrawerFinto).props('visible')).toBe(true)
+    const tendina = w.findAllComponents(LookupSelectFinta)
+      .find((s) => s.props('rel') === 'config.tipi_garanzia')
+    expect(tendina.props('modelValue')).toBeNull()
+    expect(systemError).toHaveBeenCalled()
+  })
+
+  // ⛔ Fino al 2026-12-01 la risposta scriveva nel form senza guardare la
+  //    versione d'apertura: chiuso e riaperto in modifica prima che arrivasse,
+  //    il cliente senza tipo (colonna nullable) si ritrovava il proposto, e il
+  //    Salva lo mandava.
+  it('il proposto arriva dopo la riapertura in modifica: il cliente senza tipo resta senza tipo', async () => {
+    let rispondi
+    formDefaults.mockReset().mockReturnValue(new Promise((r) => { rispondi = r }))
+    fetchDetail.mockResolvedValue({ id: 7, garanzia_tipo: null, garanzia_importo: 0 })
+    const w = await apriInCreazione()
+    await w.setProps({ visible: false })
+    await w.setProps({ mode: 'edit', clienteId: 7 })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    rispondi({ data: { data: { garanzia_tipo: 'F' } } })
+    await flushPromises()
+    const tendina = w.findAllComponents(LookupSelectFinta)
+      .find((s) => s.props('rel') === 'config.tipi_garanzia')
+    expect(tendina.props('modelValue')).toBeNull()
+  })
+
+  it('il DB rifiuta termine o modalita\' di pagamento: la tendina si accende', async () => {
+    for (const campo of ['termine_pagamento_id', 'modalita_pagamento_id']) {
+      create.mockReset().mockRejectedValue({
+        response: { status: 400, data: { error: { code: 'E_PADRE_INESISTENTE', message: 'no', fields: [campo] } } },
+      })
+      const w = await apriInCreazione()
+      await scegliSoggettoECategoria(w)
+      await salva(w)
+      const rel = campo === 'termine_pagamento_id' ? 'config.termini_pagamento' : 'config.modalita_pagamento'
+      const accese = w.findAllComponents(LookupSelectFinta).filter((s) => s.props('invalid'))
+      expect(accese.map((s) => s.props('rel'))).toEqual([rel])
+    }
+  })
+
+  // ⛔ Fino al 2026-12-01 il drawer guardava il solo `visible`: la riapertura
+  //    in modifica di `useDrawerSavedListRefresh` (stesso drawer, gia' aperto)
+  //    non leggeva il dettaglio, e restava il form della creazione.
+  it('dopo il Salva il padre riapre in modifica: il dettaglio si legge e il form lo mostra', async () => {
+    fetchDetail.mockResolvedValue({
+      id: 50, garanzia_tipo: 'D', garanzia_tipo_codice: 'D',
+      garanzia_tipo_descrizione: 'Deposito', garanzia_importo: 120,
+    })
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    await salva(w)
+    expect(w.emitted('saved')).toBeTruthy()
+    await w.setProps({ mode: 'edit', clienteId: 50 })
+    await flushPromises()
+    expect(fetchDetail).toHaveBeenCalledWith(50)
+    const tendina = w.findAllComponents(LookupSelectFinta)
+      .find((s) => s.props('rel') === 'config.tipi_garanzia')
+    expect(tendina.props('modelValue')).toBe('D')
+    expect(tendina.props('voceCorrente')).toEqual({ codice_interno: 'D', codice: 'D', descrizione: 'Deposito' })
+  })
+})

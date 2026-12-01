@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Lo schema `storico` in SOLA LETTURA per l'applicazione: il forward.
+#   Brief: brief-db-storico-scrivibile-dall-app (D-S-6, D-S-8, giro 1).
+#
+# Il perche': da 20261128-42 le shadow le scrive solo il trigger, come
+#   proprietario. All'app resta il SELECT: senza INSERT e UPDATE non puo' piu'
+#   aggiungere una versione che non c'e' stata o cambiarne una vera.
+#   Il trigger stesso entra fra le funzioni riservate: senza EXECUTE l'app non
+#   lo puo' montare su una tabella sua (ha CREATE sullo schema django), e il
+#   trigger non lo chiede a chi lo fa scattare.
+#
+# Le TRE sedi della postura (linee-guida-sql §11.8), cambiate insieme:
+#   1. questo forward, che agisce subito sul database di sviluppo;
+#   2. il loop 90_end/ci_apply/20260205-41: `storico` passa da
+#      v_schemi_senza_delete a v_schemi_sola_lettura_app, il trigger in
+#      v_fn_riservate;
+#   3. scripts/sql/provision_zeroerp.sql, fase post (l'ultima parola).
+#   Shadow per shadow converge anche dbops.fn_storico_arma_scope (20261128-41),
+#   che revoca il DML a ogni shadow nuova.
+# Presidio: db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261128-51-postura-storico-sola-lettura-app-mctit.yaml
+
+  - changeSet:
+      id: 20261128-51-postura-storico-sola-lettura-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Lo schema storico in sola lettura per zeroerp_app (REVOKE INSERT, UPDATE, DELETE su tutte le
+        shadow) e script.trgfn_storico_generic riservato (REVOKE EXECUTE da PUBLIC e zeroerp_app).
+        Brief: brief-db-storico-scrivibile-dall-app (giro 1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'trgfn_storico_generic' AND p.prosecdef
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $$
+              BEGIN
+                -- Il ruolo manca su un database parziale: niente da revocare.
+                IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                  EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA storico FROM zeroerp_app';
+                  EXECUTE 'REVOKE EXECUTE ON FUNCTION script.trgfn_storico_generic() FROM PUBLIC, zeroerp_app';
+                END IF;
+              END;
+              $$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $$
+              BEGIN
+                IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                  EXECUTE 'GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA storico TO zeroerp_app';
+                  EXECUTE 'GRANT EXECUTE ON FUNCTION script.trgfn_storico_generic() TO zeroerp_app';
+                END IF;
+              END;
+              $$;

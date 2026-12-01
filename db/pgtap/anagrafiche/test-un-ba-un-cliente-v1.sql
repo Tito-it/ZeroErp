@@ -87,6 +87,20 @@ SELECT (SELECT iu.soggetto_id FROM anagrafiche.istanze_utilities iu
 
 -- Secondo BA sulla stessa istanza (utility 2), e un'istanza B del soggetto
 -- col suo BA.
+-- ⚠️ rev 2026-12-01 (brief-db-catena-istanze-pdp D-10): un'istanza FITTIZIA ha
+--   billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY), e
+--   quella del builder lo e'. Due utility sulla stessa istanza sono un caso
+--   delle istanze vere: l'istanza A diventa vera, col suo civico, e l'istanza C
+--   qui sotto nasce vera.
+UPDATE anagrafiche.istanze_utilities iu
+   SET fittizia = false,
+       indirizzo_dettaglio_id = dbops.fn_pgtap_crea_indirizzo_dettaglio('un BA un cliente A')
+  FROM t_w w
+ WHERE iu.id = w.istanza_utility_id;
+
+CREATE TEMP TABLE t_civico_c AS
+SELECT dbops.fn_pgtap_crea_indirizzo_dettaglio('un BA un cliente C') AS id;
+
 DO $fix$
 DECLARE v_ba2 bigint; v_ist bigint; v_bab bigint;
 BEGIN
@@ -125,8 +139,8 @@ BEGIN
     END IF;
 
     SET CONSTRAINTS ALL DEFERRED;
-    INSERT INTO anagrafiche.istanze_utilities (fittizia, proprietario_inquilino, soggetto_id)
-    VALUES (true, 'I', (SELECT soggetto_id FROM t_v))
+    INSERT INTO anagrafiche.istanze_utilities (fittizia, proprietario_inquilino, soggetto_id, indirizzo_dettaglio_id)
+    VALUES (false, 'I', (SELECT soggetto_id FROM t_v), (SELECT id FROM t_civico_c))
     RETURNING id INTO v_ist;
     INSERT INTO anagrafiche.billing_account
         (istanza_utility_id, soggetto_ruolo_id, utility_id, categoria_cliente_id)

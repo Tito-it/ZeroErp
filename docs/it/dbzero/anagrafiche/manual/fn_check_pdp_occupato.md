@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_pdp_occupato`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.trgfn_clienti_sync_stato_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp) — chi la chiama, per lo stato del PDP
+> * [anagrafiche.fn_cliente_del_pdp](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — quale cliente, coi diritti di chi chiede
 > * [anagrafiche.trgfn_clienti_set_periodo](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) — il periodo del cliente
 
 ---
@@ -26,38 +26,45 @@ su quel PDP il cui periodo contiene il giorno.
 ### ⭐ La misura è il periodo
 
 «Occupato» vuol dire la stessa cosa del vincolo per cui un PDP ha un solo cliente alla volta
-(`ex_clienti_no_overlap_stesso_pdp`): il periodo del cliente, dall'attivazione alla chiusura esclusa. Lo stato
-del cliente non entra: un sospeso occupa, un chiuso smette di occupare dal giorno della chiusura, un annullato e
-un cliente senza attivazione non hanno periodo e non occupano.
+(`ex_clienti_no_overlap_stesso_pdp`): il periodo del cliente, dall'attivazione alla chiusura compresa. Lo stato
+del cliente non entra: un sospeso occupa, un chiuso smette di occupare dal giorno dopo la chiusura, un annullato
+e un cliente senza attivazione non hanno periodo e non occupano. Se il PDP è occupato non lo dice il suo stato:
+si chiede qui, il giorno che serve, e un'attivazione futura vale dal suo giorno senza che nessuno scriva niente.
 
 ---
 
 ### Conta i clienti di tutte le aziende
 
 La funzione è `SECURITY DEFINER`. La tabella dei clienti è in RLS, e un operatore vede solo i clienti delle sue
-aziende; ma sullo stesso PDP, nel tempo, possono stare clienti di aziende diverse, e lo stato del PDP è uno
-solo. Letta coi diritti di chi scrive, la domanda risponderebbe «libero» per un PDP occupato dal cliente di
-un'altra azienda.
+aziende; ma sullo stesso PDP, nel tempo, possono stare clienti di aziende diverse, e il PDP è fisico. Letta
+coi diritti di chi chiede, la domanda risponderebbe «libero» per un PDP occupato dal cliente di un'altra
+azienda.
 
-Risponde solo sì o no: non dice quale cliente, né di quale azienda.
+Risponde solo sì o no: non dice quale cliente, né di quale azienda. Quale cliente lo dice
+`anagrafiche.fn_cliente_del_pdp`, coi diritti di chi chiede.
 
 ---
 
 ### Chi la chiama
 
-`anagrafiche.trgfn_clienti_sync_stato_pdp`, col giorno operativo, per portare il PDP fra disponibile e attivo.
+Chi deve sapere se un PDP è libero in un giorno: nel database nessuna funzione, dopo che lo stato del PDP ha
+smesso di copiare l'occupazione.
 
 ---
 
 ### Test
 
-Nessun pgTAP la prova direttamente; la attraversa `db/pgtap/script/test-fn-disdetta-cliente.sql`, col PDP che
-torna disponibile dopo la disdetta.
+* `db/pgtap/anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql` (9, 10) — libero prima di un'attivazione
+  futura, occupato dal suo giorno.
+* `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` (2) — occupato il giorno di chiusura.
+* `db/pgtap/script/test-fn-disdetta-cliente.sql` (T10) — occupato fino alla cessazione, libero il giorno dopo.
 
 ---
 
 ### Note di migrazione
 
+* 2026-11-30 — il periodo comprende il giorno di chiusura; lo stato del PDP non la chiama più (`ATT` e `DISP`
+  ritirati).
 * 2026-10-14 — nasce con il riallineamento dello stato del PDP sul periodo dei clienti.
 
 ---

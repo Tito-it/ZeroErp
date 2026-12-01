@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.audit_sources`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,11 +72,11 @@ La vista e il riepilogo la vedono al rilascio successivo, senza altre modifiche.
 
 La tabella **non** sta nello scope delle automazioni: è un catalogo che riempie solo il seed, e
 nessun trigger di audit, di transaction id o di storico la tocca. Per questo non porta né `tx_id`
-né `storicizza`, né `data_update` e `user_update`: sarebbero colonne che nessuno scrive, e che
-direbbero il falso a chi le legge. Restano `data_insert` e `user_insert`, che riempie il default
+né `data_update` e `user_update`, e non è nel registro dello storico `config.storico_set_storicizza`:
+sarebbero promesse che nessuno esegue, e che direbbero il falso a chi le legge. Restano `data_insert` e `user_insert`, che riempie il default
 alla nascita della riga.
 
-⛔ Una tabella che ha una di quelle colonne senza chi la esegue la segnala il presidio
+⛔ Una tabella che ha una di quelle promesse senza chi la esegue la segnala il presidio
 [dbops.vw_marcatori_automazione_senza_esecutore](/dbzero/dbops/views/vw_marcatori_automazione_senza_esecutore).
 
 ---

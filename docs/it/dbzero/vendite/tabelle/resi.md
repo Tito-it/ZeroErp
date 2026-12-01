@@ -22,7 +22,6 @@
 | valuta_id | integer | YES |  |
 | emittente_fiscale_id | bigint | NO |  |
 | meta | jsonb | NO | '{}'::jsonb |
-| storicizza | boolean | NO | true |
 | tx_id | uuid | YES |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
@@ -92,12 +91,12 @@
 | trg_resi_z10_default_magazzino_ins | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_resi_default_magazzino()` |
 | trg_resi_z10_guard_cliente_ddt_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_resi_guard_cliente_ddt()` |
 | trg_resi_z10_guard_cliente_ddt_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_resi_guard_cliente_ddt()` |
-| trg_resi_z10_guard_emittente_ba_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('Reso', 'numero', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
 | trg_resi_z10_guard_emittente_ba_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('Reso', 'numero', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
-| trg_resi_z10_guard_magazzino_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_resi_guard_magazzino()` |
+| trg_resi_z10_guard_emittente_ba_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('Reso', 'numero', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
 | trg_resi_z10_guard_magazzino_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_resi_guard_magazzino()` |
-| trg_resi_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('resi_id')` |
-| trg_resi_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('resi_id')` |
+| trg_resi_z10_guard_magazzino_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_resi_guard_magazzino()` |
+| trg_resi_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('resi_id')` |
+| trg_resi_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('resi_id')` |
 | trg_vendite_resi_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |
 
 ---

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_resellers_normalize`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 29 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,6 @@
 >
 > * [anagrafiche.trgfn_vettori_gen_codice](/dbzero/anagrafiche/funzioni/trgfn_vettori_gen_codice) — come si genera il codice di una specializzazione che ce l'ha
 > * [anagrafiche.trgfn_emittenti_fiscali_normalize](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_normalize) — la sorella degli emittenti, vuota anche lei
-> * [anagrafiche.trgfn_vettori_normalize](/dbzero/anagrafiche/funzioni/trgfn_vettori_normalize) — la sorella dei vettori, vuota anche lei
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Procedura `maintenance.proc_automations_storico_job`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,8 @@
 ### 🎯 Scopo Principale
 
 Il wrapper del processo `automations_storico`: esegue `dbops.fn_run_automations_storico` su tutto l'ambito, e così monta il trigger di
-storicizzazione dove la tabella di storico c'è già, passando dal giornale delle esecuzioni
+storicizzazione sulle tabelle del registro `config.storico_set_storicizza` che hanno già la tabella
+di storico, e lo toglie da quelle fuori dal registro, passando dal giornale delle esecuzioni
 sotto il codice del processo.
 
 La procedura non aggiunge logica: delega a `maintenance.fn_run_and_log`, che apre la riga

@@ -365,7 +365,7 @@ class PreventiviRepository(
         return cast("list[PreventivoListRow]", results), total_count
 
     # Scopo: Restituisce dettaglio singolo preventivo con tutte le decodifiche.
-    # Usa query diretta (non vista lista) per includere campi extra (meta, storicizza, audit).
+    # Usa query diretta (non vista lista) per includere campi extra (meta, audit).
     def get_preventivo(self, preventivo_id: int) -> PreventivoDetailRow | None:
         sql = """
             SELECT
@@ -439,7 +439,6 @@ class PreventiviRepository(
                        AND sdc.codice_interno = 'ATTIVO'
                        AND c.validita @> p.data
                 ) AS ba_ha_contratto_attivo,
-                p.storicizza,
                 p.meta,
                 p.data_insert::text AS data_insert,
                 p.user_insert,
@@ -704,12 +703,15 @@ class PreventiviRepository(
 
     # Scopo: Crea nuova revisione invocando la funzione DB.
     # Copia testata + righe attive + indirizzi, disattiva revisione precedente.
-    def crea_revisione(self, preventivo_id: int, user: str) -> dict[str, Any]:
+    # Chi crea la revisione lo scrive il trigger di audit dall'operatore della
+    # sessione (GUC `app.jwt_user`): nessun utente da passare
+    # (brief-db-storico-scrivibile-dall-app §5.7.3, D-S-15 a).
+    def crea_revisione(self, preventivo_id: int) -> dict[str, Any]:
         sql = """
-            SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, %s)
+            SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [preventivo_id, user])
+            cursor.execute(sql, [preventivo_id])
             result = row_to_dict(cursor)
             assert result is not None
             return result

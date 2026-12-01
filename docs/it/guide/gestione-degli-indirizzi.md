@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -27,7 +27,8 @@
 > * [anagrafiche.trgfn_indirizzi_soggetti_guard_tipo_indirizzo](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_soggetti_guard_tipo_indirizzo) — la matrice tipo/soggetto (R6)
 > * [anagrafiche.trgfn_indirizzi_guard_forma_libera](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_forma_libera) — le due forme dell'indirizzo libero (R3)
 > * [anagrafiche.fn_crea_indirizzo_soggetto](/dbzero/anagrafiche/funzioni/fn_crea_indirizzo_soggetto) e [anagrafiche.fn_crea_indirizzi_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_ruolo) — le madri che scrivono gli indirizzi, sui due layer
-> * [anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura) — quali tipi la natura chiede (R9)
+> * [anagrafiche.fn_indirizzi_obbligatori_natura](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_natura) — il requisito della natura: tipo e ripiego (R9)
+> * [anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura) — se un tipo è obbligatorio per la natura (R9)
 > * [anagrafiche.fn_create_indirizzo](/dbzero/anagrafiche/funzioni/fn_create_indirizzo) — la via e il civico, trovati o creati, con la via nuova validata (R3)
 > * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — lo stato proposto quando chi scrive non lo dice (R8)
 > * [maintenance.proc_bump_indirizzi_dettaglio](/dbzero/maintenance/funzioni/proc_bump_indirizzi_dettaglio) — rinormalizza i civici di una via, senza spostarli
@@ -364,7 +365,7 @@ I trigger di normalizzazione (`trgfn_indirizzi_dettaglio_normalize` e `trgfn_ind
 * Sul civico, le colonne del dettaglio vanno in maiuscolo senza spazi ai lati, un testo vuoto diventa NULL e l'estensione prende il prefisso `/` (`A` → `/A`)
 * `indirizzo_normalizzato`: stringa leggibile completa
 * In modalità normalizzata, i campi fallback (comune, stato...) e la posizione vengono azzerati: li dice il civico, e la riga non ne tiene una copia
-* In modalità libera, i testi vuoti diventano NULL (una località di soli spazi non è una località) e lo `stato_id` non detto diventa lo **stato proposto**: il parametro `STATO_PROPOSTO_ISO2`, letto da [`script.fn_stato_proposto_id`](/dbzero/script/funzioni/fn_stato_proposto_id). È una proposta (si può cambiare per utente, per gruppo, per azienda attiva o per sessione); se manca, o indica più di uno stato, il sistema si ferma invece di indovinare
+* In modalità libera, i testi vuoti diventano NULL (una località di soli spazi non è una località) e lo `stato_id` non detto diventa lo **stato proposto**: il parametro `STATO_PROPOSTO_ISO2`, letto da [`script.fn_stato_proposto_id`](/dbzero/script/funzioni/fn_stato_proposto_id). È una proposta (si può cambiare per utente, per gruppo, per azienda attiva o per la funzione che lo chiede); se manca, o indica più di uno stato, il sistema si ferma invece di indovinare
 
 ---
 
@@ -432,10 +433,12 @@ resta modificabile, e può perdere gli indirizzi che nessuno chiede; il form ved
 funzione del cambio di natura,
 [`fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli).
 
-Sul **soggetto** il ripiego vale solo se la natura lo ammette, come sul ruolo. Quali tipi la natura chiede lo dice
-una funzione sola,
-[`fn_tipo_indirizzo_obbligatorio_per_natura`](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura),
-gemella di quella del ruolo. La copia degli obbligatori, sui due layer, copia solo i tipi che mancano davvero: non
+Sul **soggetto** il ripiego vale solo se la natura lo ammette, come sul ruolo; ma la matrice è una sola, e una riga
+spenta o scaduta non chiede niente, nemmeno il ripiego. Il requisito della natura, tipo e ripiego, lo dà una
+funzione sola,
+[`fn_indirizzi_obbligatori_natura`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_natura), gemella di quella
+del ruolo; [`fn_tipo_indirizzo_obbligatorio_per_natura`](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_obbligatorio_per_natura)
+ci sta sopra e dice se un tipo è obbligatorio. La copia degli obbligatori, sui due layer, copia solo i tipi che mancano davvero: non
 un tipo di cui il titolare, o l'elenco che si sta salvando, ha già il ripiego.
 
 ### R10 — Un indirizzo resta del suo titolare
@@ -492,7 +495,7 @@ Per carichi massivi:
 
 1. Caricare i dati in modalità libera: l'inserimento non scrive storico
 2. Normalizzare in batch: creare i civici in `indirizzi_dettaglio`, poi aggiornare `indirizzo_dettaglio_id` sugli indirizzi
-3. Decidere se la normalizzazione va ricordata ([Storicizzazione](#storicizzazione)): di default ogni UPDATE lascia una versione; per non lasciarla le UPDATE passano `storicizza = false`, e il flag va poi riacceso, altrimenti la riga resta senza storico
+3. Ogni UPDATE della normalizzazione che cambia la riga lascia una versione ([Storicizzazione](#storicizzazione)); uno che la riscrive identica no. Una normalizzazione di massa che non deve lasciarne la fa il proprietario del database, col trigger dello storico sospeso, in una migrazione: l'applicazione non ha un modo di saltare lo storico
 
 ### Riclassificazione vie
 
@@ -507,7 +510,7 @@ Per la procedura completa: vedi [Riclassificazione vie e toponomastica](/guide/r
 
 ## Storicizzazione
 
-Ogni modifica e ogni cancellazione di un indirizzo, di un civico o di una via lascia una versione nella sua tabella `storico.*`: lo snapshot JSONB della riga, il tipo di operazione (`1` la versione di partenza, `2` modifica, `3` cancellazione) e il periodo di validità. L'inserimento non scrive storico: la prima modifica registrata salva anche la versione di partenza.
+Ogni modifica che cambia un indirizzo, un civico o una via, e ogni cancellazione, lascia una versione nella sua tabella `storico.*`: lo snapshot JSONB della riga, il tipo di operazione (`1` la versione di partenza, `2` modifica, `3` cancellazione) e il periodo di validità. L'inserimento non scrive storico: la prima modifica registrata salva anche la versione di partenza. Un salvataggio che non cambia niente (per esempio il ricalcolo della normalizzazione su un indirizzo già nella forma di oggi) non lascia versioni.
 
 La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/funzioni/trgfn_storico_generic), prima di ogni UPDATE e DELETE, su:
 
@@ -516,9 +519,9 @@ La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/
 * `anagrafiche.indirizzi_soggetti` → `storico.indirizzi_soggetti`
 * `config.stradario` → `storico.stradario`
 
-Le quattro tabelle seguono la stessa regola, la **memoria continua**: `storicizza` nasce `true`, e le tabelle sono in `config.storico_set_storicizza`, quindi il trigger non spegne il flag dopo la modifica. La garanzia sta nel database, non in chi scrive: vale per il pannello, per le madri, per i verbi di copia, per la riattivazione di un civico dentro il «trova o crea», per la fusione di due vie e per la rinormalizzazione di una via. Anche la cancellazione lascia la sua versione, perché il trigger guarda il flag **salvato** sulla riga, che resta acceso.
+Le quattro tabelle seguono la stessa regola, la **memoria continua**: sono nel registro [`config.storico_set_storicizza`](/dbzero/config/tabelle/storico_set_storicizza) con la classe `C`, e il trigger scrive una versione a ogni modifica che cambia la riga e a ogni cancellazione. La garanzia sta nel database, non in chi scrive: vale per il pannello, per le madri, per i verbi di copia, per la riattivazione di un civico dentro il «trova o crea», per la fusione di due vie e per la rinormalizzazione di una via.
 
-Una scrittura che porta il flag a `false` non lascia traccia, e la riga resta senza storico finché qualcuno non lo riaccende: è il modo di chi scrive di dire «questa no», per esempio in un carico massivo.
+Nessuna scrittura dell'applicazione spegne lo storico, nemmeno in un carico massivo: le tabelle non hanno una colonna che lo faccia, e la classe la dice solo il registro. Un'operazione che deve riscrivere senza lasciare versioni la fa il proprietario del database col trigger sospeso ([Storicizzazione delle tabelle](/guide/storicizzazione-tabelle#nessuna-eccezione-per-riga-o-per-scrittura)).
 
 ⚠️ La rinormalizzazione di una via riscrive tutti i suoi civici con un aggiornamento neutro: ognuno lascia una versione, anche quando il testo normalizzato non cambia.
 
@@ -773,7 +776,7 @@ erDiagram
 * Per letture dirette (es. visualizzazione profilo), usa le viste resolved (`vw_indirizzi_resolved_ruolo`, `vw_indirizzi_resolved_soggetto`).
 * Non creare civici duplicati: `indirizzi_dettaglio` ha il vincolo di unicità R7. Usa un pattern upsert o verifica l'esistenza prima dell'INSERT.
 * Non modificare `stradario_id` manualmente: una via rinominata si rinormalizza con `proc_bump_indirizzi_dettaglio`, due vie si fondono con `fn_admin_merge_stradario`.
-* In import massivi, carica in modalità libera e normalizza in batch dopo il caricamento, decidendo con `storicizza` se la normalizzazione va ricordata.
+* In import massivi, carica in modalità libera e normalizza in batch dopo il caricamento. Ogni riga normalizzata lascia una versione; se non deve lasciarla, la normalizzazione è una migrazione del proprietario col trigger dello storico sospeso.
 * I layer ruolo e soggetto sono **indipendenti**: un cambio di residenza (soggetto) non propaga automaticamente al layer ruolo. Se serve aggiornare entrambi, farlo esplicitamente.
 
 ---

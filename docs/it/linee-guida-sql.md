@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -296,6 +296,14 @@ diversi, e confonderli è il difetto più facile da non vedere:
 | `p_context ->> 'campo'` | il **frontend** (quale campo accendere) | il nome della colonna, mai il valore |
 | `p_context -> 'bersaglio'` | il **frontend** (dove portare l'operatore) | ⭐ **dal 2026-08-23** — array di `{tipo, id}`, **sempre**, anche con un elemento solo |
 | `VARIADIC p_valori` | **l'operatore** (la frase che legge) | ⛔ mai un nome di parametro o di colonna: la cosa che una persona riconosce |
+| `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro inoltra il suo `p_tx_id` |
+
+⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
+`fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
+argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet
+dal `20261128-34`. Le funzioni vive che passano ancora un `tx_id` di riga si correggono **per famiglia**,
+quando un cantiere le riapre: un changeSet che ricrea una di loro la corregge, altrimenti il cancello lo
+ferma.
 
 `fn_log_and_raise_error` registra **e solleva**: dopo il `PERFORM` non segue nessun `RAISE`, che
 sarebbe codice irraggiungibile e una seconda frase per lo stesso errore.
@@ -673,14 +681,24 @@ atteso.
 
 ### 5f. ⛔ Cambiare la firma di una funzione
 
-Una funzione è identificata da nome e tipi degli argomenti. Da qui tre regole.
+Una funzione è identificata da nome e tipi degli argomenti. Da qui quattro regole.
 
 * **Un parametro nuovo si aggiunge in coda, con un `DEFAULT` che riproduce il comportamento di
-  prima.** Un parametro esistente non si sposta, non si sostituisce e non si toglie, e il
-  `RETURNS TABLE` non perde colonne: backend e pgTAP chiamano **per posizione**, e uno spostamento
-  rompe ogni punto di chiamata. Quando il comportamento di prima è il difetto (un valore
+  prima.** Un parametro esistente non si sposta, non si sostituisce e non si toglie (salvo il
+  caso del punto sotto), e il `RETURNS TABLE` non perde colonne: backend e pgTAP chiamano **per
+  posizione**, e uno spostamento rompe ogni punto di chiamata. Quando il comportamento di prima è il difetto (un valore
   inventato), il parametro in coda è obbligatorio, senza default, e il costo sui chiamanti si
   dichiara.
+* **Un parametro che non decide niente si toglie, solo dalla coda e in tre passi.** Un parametro
+  che finge di decidere, per esempio un utente che il trigger di audit riscrive comunque, è un
+  contratto falso verso chi chiama, e quindi esce. Si toglie in quest'ordine:
+  1. un changeSet gli dà `DEFAULT NULL`, e le chiamate di oggi restano valide;
+  2. i chiamanti smettono di passarlo: il backend, le altre funzioni, i pgTAP;
+  3. un changeSet lo toglie con `DROP` + `CREATE`, come sotto.
+
+  Saltare il secondo passo rompe ogni chiamata per posizione. Un parametro che non sta in coda
+  non si toglie così: si sposterebbero gli argomenti che lo seguono. Il caso: `p_user` delle
+  revisioni di preventivo e offerta e dell'approvazione delle righe di commessa (2026-11/12).
 * **Cambiare la firma è un `DROP` + `CREATE`, non un `CREATE OR REPLACE`.** Aggiungere o cambiare
   un parametro crea una **seconda** funzione accanto alla vecchia, e se i parametri nuovi hanno un
   `DEFAULT` ogni chiamata esistente diventa ambigua («la funzione non è unica»). Cambiare la lista
@@ -2920,8 +2938,10 @@ stesso build**, dalla passata `ci_apply` che segue quella che l'ha applicato.
 blocco ci sono gli elenchi: `v_registri_append_only` (tabelle a cui l'app riceve
 solo `SELECT, INSERT`, e a cui `UPDATE, DELETE` vengono **revocati** a ogni
 passata), `v_tabelle_sola_lettura_app` (solo `SELECT`: scrive una porta del
-proprietario — una DEFINER, un seed, il migratore), `v_tabelle_senza_delete` e
-`v_schemi_senza_delete` (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
+proprietario — una DEFINER, un seed, il migratore), `v_schemi_sola_lettura_app`
+(lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
+che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
+(tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
 cui l'`EXECUTE` è revocato **a PUBLIC e all'app**). Il presidio sta nell'unico
 posto che avrebbe potuto annullarlo, e si dichiara come dato — non come un
 secondo file che rincorre il primo. Prima degli elenchi c'è un ramo **per tipo**:

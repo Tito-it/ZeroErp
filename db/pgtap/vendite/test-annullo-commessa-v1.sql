@@ -208,10 +208,10 @@ BEGIN
   SELECT * INTO r FROM tmp_ac_refs;
   INSERT INTO vendite.preventivi (rev, billing_account_id, istanza_utility_id, utility_id,
       validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-      fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+      fatturazione_immediata, meta, emittente_fiscale_id)
   VALUES (0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
           script.fn_data_operativa(), script.fn_data_operativa() + 30, r.valuta_id, r.prev_draft_id,
-          script.fn_data_operativa(), false, false,
+          script.fn_data_operativa(), false,
           jsonb_build_object('test_scope', 'pgtap_annullo_commessa'), r.emittente_fiscale_id)
   RETURNING id INTO v_prev;
   INSERT INTO tmp_ac_fix VALUES (p_chiave || '_prev', v_prev);

@@ -1,0 +1,175 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# COME NASCE UNA SPECIALIZZAZIONE DI RUOLO — anagrafiche.fn_crea_specializzazione_ruolo
+#   Brief: brief-db-revisione-anagrafiche §31.5.2 D-T13-3 … -6 (Tid, 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Fornitore, vettore e PSP nascono allo stesso modo: si sceglie un soggetto
+#   esistente e gli si danno, in una sola istruzione, il ruolo e la riga della
+#   specializzazione, piu' il contatto e gli indirizzi del ruolo. Con le madri
+#   di vettore e PSP le copie di questa regola diventerebbero tre: la regola
+#   del 2 la porta qui, e le tre madri ne diventano involucri (20261128-55 …
+#   -57). La copia e' di significato («come nasce una specializzazione»), non
+#   solo di testo.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · i passi della madre del fornitore, nello stesso ordine: la forma della
+#     chiamata, le chiavi ammesse (script.fn_guard_campi_ammessi), il ruolo
+#     (script.fn_get_or_create_soggetto_ruolo), la riga
+#     (script.fn_scrivi_riga_da_jsonb: assenti e null al DEFAULT), il contatto
+#     se c'e' (fn_crea_contatto), gli indirizzi (fn_crea_indirizzi_ruolo, che
+#     legge il requisito del ruolo sulla natura: la madre non lo conosce);
+#   · gli errori della chiamata e delle chiavi nominano la PORTA (p_porta) e
+#     non il building block (linee-guida-sql §5b): codici, frasi e contesti
+#     delle madri restano quelli di prima;
+#   · p_fissi: le colonne che decide la madre (lo stato del fornitore); vince
+#     sulle chiavi di p_campi;
+#   · duplicati, FK, natura del ruolo, guard del ruolo sulla tabella: escono
+#     dai vincoli e dai trigger, che il BB non ricopia;
+#   · INVOKER, VOLATILE, ROWS 1 (una riga, sempre).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-54-create-fn-crea-specializzazione-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261128-54-create-fn-crea-specializzazione-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuovo building block anagrafiche.fn_crea_specializzazione_ruolo: il ruolo e la riga della
+        specializzazione in una sola istruzione, col contatto e gli indirizzi del ruolo. Lo usano le madri di
+        fornitore, vettore e PSP. brief-db-revisione-anagrafiche §31.5.2 (D-T13-5).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "4"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('script', 'fn_guard_campi_ammessi'),
+                                                ('script', 'fn_scrivi_riga_da_jsonb'),
+                                                ('anagrafiche', 'fn_crea_contatto'),
+                                                ('anagrafiche', 'fn_crea_indirizzi_ruolo'));
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_crea_specializzazione_ruolo';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_crea_specializzazione_ruolo(
+                  p_soggetto_id  anagrafiche.soggetti.id%TYPE,
+                  p_cd_int_ruolo config.tipi_ruoli.codice_interno%TYPE,
+                  p_tabella      regclass,  -- la specializzazione: una tabella per tipo di ruolo
+                  p_campi        jsonb,
+                  p_ammesse      text[],    -- nomi di chiave jsonb, non una colonna
+                  p_fissi        jsonb,
+                  p_contatto     jsonb,
+                  p_indirizzi    jsonb,
+                  p_porta        text)      -- il nome della madre che chiama, per i messaggi
+               RETURNS TABLE(specializzazione_id bigint,  -- l'id della riga di p_tabella, che e' un parametro
+                             soggetto_ruolo_id   anagrafiche.soggetti_ruoli.id%TYPE)
+               LANGUAGE plpgsql
+               VOLATILE
+               SECURITY INVOKER
+               ROWS 1
+              AS $function$
+              DECLARE
+                  c_chi   CONSTANT text := 'anagrafiche.fn_crea_specializzazione_ruolo';
+                  v_campi jsonb := COALESCE(p_campi, '{}'::jsonb);
+                  v_sr_id anagrafiche.soggetti_ruoli.id%TYPE;
+                  v_id    bigint;  -- l'id della riga di p_tabella, che e' un parametro
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dare a un soggetto esistente un ruolo e la riga della sua
+                  --   specializzazione (p_tabella) in una sola istruzione: il
+                  --   ruolo p_cd_int_ruolo (get_or_create), la riga con le
+                  --   chiavi di p_campi (le assenti, e le null, al DEFAULT) e
+                  --   le colonne di p_fissi, il contatto del ruolo (se c'e')
+                  --   e gli indirizzi del ruolo. Ritorna (specializzazione_id,
+                  --   soggetto_ruolo_id).
+                  --
+                  -- Regole:
+                  --   - i messaggi della chiamata e delle chiavi nominano la
+                  --     porta (p_porta), non questa funzione;
+                  --   - p_fissi vince su p_campi;
+                  --   - contatto e indirizzi: le regole sono dei loro BB;
+                  --   - duplicati, FK, natura e ruolo della tabella escono dai
+                  --     vincoli e dai trigger.
+                  -- =========================================================
+                  IF p_cd_int_ruolo IS NULL OR p_tabella IS NULL OR p_ammesse IS NULL
+                     OR p_porta IS NULL OR btrim(p_porta) = ''
+                     OR (p_fissi IS NOT NULL AND jsonb_typeof(p_fissi) <> 'object') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', c_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('tipo_ruolo', p_cd_int_ruolo,
+                                             'tabella',    p_tabella::text,
+                                             'porta',      p_porta,
+                                             'tipo_fissi', jsonb_typeof(p_fissi)),
+                          NULL::uuid,
+                          c_chi,
+                          'ruolo, tabella, chiavi ammesse o porta mancanti');
+                  END IF;
+
+                  IF p_soggetto_id IS NULL OR jsonb_typeof(v_campi) <> 'object' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', p_porta, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('soggetto_id', p_soggetto_id,
+                                             'tipo_campi',  jsonb_typeof(v_campi)),
+                          NULL::uuid,
+                          p_porta,
+                          'soggetto mancante o campi che non sono un oggetto');
+                  END IF;
+
+                  PERFORM script.fn_guard_campi_ammessi(
+                      v_campi, p_ammesse,
+                      'anagrafiche', p_porta,
+                      jsonb_build_object('soggetto_id', p_soggetto_id));
+
+                  v_sr_id := script.fn_get_or_create_soggetto_ruolo(
+                                 p_soggetto_id  := p_soggetto_id,
+                                 p_cd_int_ruolo := p_cd_int_ruolo);
+
+                  v_id := (script.fn_scrivi_riga_da_jsonb(
+                               p_tabella,
+                               jsonb_strip_nulls(v_campi)
+                               || jsonb_build_object('soggetto_ruolo_id', v_sr_id)
+                               || COALESCE(p_fissi, '{}'::jsonb))
+                           ->> 'id')::bigint;
+
+                  IF p_contatto IS NOT NULL THEN
+                      PERFORM anagrafiche.fn_crea_contatto(p_soggetto_id, v_sr_id, p_contatto);
+                  END IF;
+
+                  PERFORM anagrafiche.fn_crea_indirizzi_ruolo(v_sr_id, p_indirizzi);
+
+                  RETURN QUERY SELECT v_id, v_sr_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_crea_specializzazione_ruolo(
+                  anagrafiche.soggetti.id%TYPE, config.tipi_ruoli.codice_interno%TYPE, regclass, jsonb, text[],
+                  jsonb, jsonb, jsonb, text) IS
+                'Building block delle madri delle specializzazioni di ruolo (anagrafiche.fn_crea_fornitore, fn_crea_vettore, fn_crea_psp): dà a un soggetto esistente, in una sola istruzione, il ruolo p_cd_int_ruolo (script.fn_get_or_create_soggetto_ruolo), la riga di p_tabella con le chiavi di p_campi (le assenti e le null al DEFAULT) e le colonne di p_fissi, che vincono, il contatto del ruolo (anagrafiche.fn_crea_contatto, se p_contatto non è NULL) e gli indirizzi del ruolo (anagrafiche.fn_crea_indirizzi_ruolo, che copia i tipi obbligatori del requisito del ruolo). Una chiave fuori da p_ammesse: E_CAMPO_NON_AMMESSO (script.fn_guard_campi_ammessi). Soggetto mancante o campi non oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA. Questi due errori nominano la porta p_porta, non il building block. Ruolo, tabella, chiavi ammesse o porta mancanti: E_SCRIPT_CHIAMATA_NON_VALIDA del building block. Duplicati, FK, natura del ruolo e ruolo della tabella escono dai vincoli e dai trigger. Non controlla il permesso. INVOKER. Ritorna (specializzazione_id, soggetto_ruolo_id).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_crea_specializzazione_ruolo(
+                  anagrafiche.soggetti.id%TYPE, config.tipi_ruoli.codice_interno%TYPE, regclass, jsonb, text[],
+                  jsonb, jsonb, jsonb, text);

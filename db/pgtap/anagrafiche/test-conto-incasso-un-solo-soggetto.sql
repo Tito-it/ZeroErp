@@ -108,8 +108,8 @@ SELECT ok(
 -- Il conto su cui si contende.
 CREATE TEMP TABLE tmp_conto AS
 WITH ins AS (
-  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, storicizza, meta)
-  SELECT dbops.fn_pgtap_iban(r.bank_branch_id, 'INCASSOUNICO'), r.bank_branch_id, true, false,
+  INSERT INTO anagrafiche.conti_bancari (iban, bank_branch_id, attivo, meta)
+  SELECT dbops.fn_pgtap_iban(r.bank_branch_id, 'INCASSOUNICO'), r.bank_branch_id, true,
          jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
     FROM tmp_refs r
   RETURNING id
@@ -118,8 +118,8 @@ SELECT id AS conto_id FROM ins;
 
 -- Il legame legittimo: il primo soggetto incassa su quel conto.
 INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza, meta)
-SELECT r.sr_primo, c.conto_id, 'INCASSO', false, false,
+    (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, meta)
+SELECT r.sr_primo, c.conto_id, 'INCASSO', false,
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r CROSS JOIN tmp_conto c;
 
@@ -145,8 +145,8 @@ SELECT is(
 SELECT throws_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-         VALUES (%s, %s, 'INCASSO', false, false)$sql$,
+            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+         VALUES (%s, %s, 'INCASSO', false)$sql$,
     r.sr_secondo, c.conto_id
   ),
   '23P01',
@@ -165,9 +165,9 @@ SELECT throws_ok(
 SELECT lives_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza,
+            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito,
              istanza_utility_id)
-         VALUES (%s, %s, 'INCASSO', false, false, %s)$sql$,
+         VALUES (%s, %s, 'INCASSO', false, %s)$sql$,
     r.sr_primo, c.conto_id, r.istanza_utility_id
   ),
   'Lo stesso conto INCASSO sullo STESSO soggetto, per una istanza utility, NON e'' rifiutato'
@@ -181,8 +181,8 @@ SELECT lives_ok(
 SELECT lives_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_ruoli_conti_bancari
-            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito, storicizza)
-         VALUES (%s, %s, 'PAGAMENTO', false, false)$sql$,
+            (soggetto_ruolo_id, conto_bancario_id, uso, predefinito)
+         VALUES (%s, %s, 'PAGAMENTO', false)$sql$,
     r.sr_secondo, c.conto_id
   ),
   'Lo stesso conto con uso PAGAMENTO su un altro soggetto passa: il vincolo e'' parziale'
@@ -207,9 +207,8 @@ SELECT is(
 
 -- Il legame legittimo sulla seconda porta: il primo soggetto incassa li'.
 INSERT INTO anagrafiche.soggetti_conti_bancari
-    (soggetto_id, conto_bancario_id, uso, predefinito, verificato, bloccato,
-     storicizza, meta)
-SELECT r.sogg_primo, c.conto_id, 'INCASSO', false, false, false, false,
+    (soggetto_id, conto_bancario_id, uso, predefinito, verificato, bloccato, meta)
+SELECT r.sogg_primo, c.conto_id, 'INCASSO', false, false, false,
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
   FROM tmp_refs r CROSS JOIN tmp_conto c;
 
@@ -217,8 +216,8 @@ SELECT throws_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_conti_bancari
             (soggetto_id, conto_bancario_id, uso, predefinito, verificato,
-             bloccato, storicizza)
-         VALUES (%L, %s, 'INCASSO', false, false, false, false)$sql$,
+             bloccato)
+         VALUES (%L, %s, 'INCASSO', false, false, false)$sql$,
     r.sogg_secondo, c.conto_id
   ),
   '23P01',
@@ -230,8 +229,8 @@ SELECT lives_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_conti_bancari
             (soggetto_id, conto_bancario_id, uso, predefinito, verificato,
-             bloccato, storicizza)
-         VALUES (%L, %s, 'PAGAMENTO', false, false, false, false)$sql$,
+             bloccato)
+         VALUES (%L, %s, 'PAGAMENTO', false, false, false)$sql$,
     r.sogg_secondo, c.conto_id
   ),
   'Sulla seconda porta un uso diverso passa: il vincolo e'' parziale come il gemello'
@@ -244,8 +243,8 @@ SELECT throws_ok(
   format(
     $sql$INSERT INTO anagrafiche.soggetti_conti_bancari
             (soggetto_id, conto_bancario_id, uso, predefinito, verificato,
-             bloccato, storicizza)
-         VALUES (%L, %s, 'INCASSO', false, false, false, false)$sql$,
+             bloccato)
+         VALUES (%L, %s, 'INCASSO', false, false, false)$sql$,
     r.sogg_primo, c.conto_id
   ),
   '23505',

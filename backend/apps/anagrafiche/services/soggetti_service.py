@@ -911,6 +911,7 @@ class SoggettiService:
         emittente_ids: list[int] | None = None,
         limit: int = _LOOKUP_DEFAULT_LIMIT,
         con_ruolo: bool = False,
+        solo_utilizzabili: bool = False,
     ) -> dict[str, Any]:
         function_name = "anagrafiche.soggetti_service.search_ruoli_lookup"
         cleaned_q = q.strip() if isinstance(q, str) else ""
@@ -938,6 +939,7 @@ class SoggettiService:
             emittente_ids=emittente_ids,
             limit=effective_limit,
             con_ruolo=con_ruolo,
+            solo_utilizzabili=solo_utilizzabili,
         )
         return {
             "results": results,

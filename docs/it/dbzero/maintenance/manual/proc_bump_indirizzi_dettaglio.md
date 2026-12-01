@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Procedura `maintenance.proc_bump_indirizzi_dettaglio`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,11 +67,11 @@ indirizzi su un'altra via, quando nascerà. Oggi quel verbo non c'è, e questa p
 
 ---
 
-### Lo storico registra solo le righe che lo chiedono
+### Ogni civico riscritto lascia una versione
 
-L'aggiornamento attraversa anche il trigger di storico della tabella, che però scrive solo per
-le righe con `storicizza = true`: il default di `anagrafiche.indirizzi_dettaglio` è `false`. Su
-una riga che non lo chiede, la rinormalizzazione non lascia traccia in `storico`.
+L'aggiornamento attraversa anche il trigger di storico della tabella: `anagrafiche.indirizzi_dettaglio`
+è nel registro `config.storico_set_storicizza`, classe `C` (continuo), quindi ogni civico riscritto lascia
+una versione in `storico`, anche quando il testo normalizzato non cambia.
 
 ---
 

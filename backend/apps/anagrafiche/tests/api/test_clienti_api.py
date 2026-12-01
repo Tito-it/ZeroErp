@@ -11,6 +11,8 @@ Indice test eseguiti:
  1) test_patch_cliente_ok — PATCH aggiorna campi editabili
  2) test_patch_cliente_not_found — PATCH cliente inesistente
  3) test_get_clienti_propaga_scope_emittente — GET risolve scope via PermissionResolver
+ 4) test_form_defaults_tipo_garanzia_proposto — GET form-defaults: la rotta (prima del
+    dettaglio per id) e l'envelope coi valori del service (2026-12-01)
 """
 
 import json
@@ -70,6 +72,16 @@ class TestClientiPatchApi(JwtMockedApiTest):
         # Lo scope risolto dal PermissionResolver deve arrivare al service
         kwargs = mock_svc_cls.return_value.list_clienti.call_args.kwargs
         self.assertEqual(kwargs["emittente_ids"], [11, 22])
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_form_defaults_tipo_garanzia_proposto(self, mock_svc_cls, _auth):
+        """GET /anagrafiche/clienti/form-defaults/ — i valori proposti, dal service."""
+        mock_svc_cls.return_value.form_defaults.return_value = {"garanzia_tipo": "F"}
+        resp = self.client.get("/api/v1/anagrafiche/clienti/form-defaults/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"], {"garanzia_tipo": "F"})
+        mock_svc_cls.return_value.get_cliente.assert_not_called()
 
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(_SVC)

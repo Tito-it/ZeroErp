@@ -78,9 +78,7 @@ BEGIN
     -- ── 2) LE DUE DERIVATE ────────────────────────────────
     IF NEW.archiviato AND NOT OLD.archiviato THEN
         -- Si alza la bandiera: data e nome li mette il database.
-        v_utente := COALESCE(
-            NULLIF(current_setting('app.jwt_user', true), ''),
-            CURRENT_USER);
+        v_utente := script.fn_nome_utente_di_sessione();
         NEW.archiviato_il := CURRENT_TIMESTAMP;
         NEW.archiviato_da := v_utente;
     ELSIF NOT NEW.archiviato THEN

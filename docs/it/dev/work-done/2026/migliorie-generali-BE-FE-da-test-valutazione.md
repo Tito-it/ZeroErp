@@ -788,7 +788,7 @@ applica gli ambiti `REPARTO`/`OPERATORE`), poi la lista del log con
 §9.6. L'outbox resta sotto `config` fino all'azione `invia_email`: è nel
 [piano](piano-be-fe-endpoint-senza-porta.md) §2.3 passo 5, non qui.
 Dal 2026-11-25 il residuo del piano sta in
-[brief-be-endpoint-senza-porta.md](../../work-in-progress/brief-be-endpoint-senza-porta.md).
+[brief-be-endpoint-senza-porta.md](brief-be-endpoint-senza-porta.md).
 
 ### ✅ D8 — Le view sotto `KeepAlive` — 2026-09-10
 

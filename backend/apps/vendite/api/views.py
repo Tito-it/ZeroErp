@@ -2188,11 +2188,9 @@ class ApiCommessaAttivitaApprova(DomainAPIView):
     def post(self, request: Request, commessa_id: int) -> JsonResponse:
         # Scopo: delega al service la validazione input + esistenza + approvazione.
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            user = getattr(request.user, "username", None) or None
             return approva_commessa_attivita(
                 commessa_id=commessa_id,
                 righe_ids=payload.get("righe_ids"),  # type: ignore[arg-type]
-                user=user,
             )
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
@@ -2324,11 +2322,9 @@ class ApiFatturazioneApprovaCompetenza(DomainAPIView):
     def post(self, request: Request) -> JsonResponse:
         # Scopo: parsing payload + delega al service (validazioni e transazione).
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            user = getattr(request.user, "username", None) or None
             return approva_attivita_competenza(
                 competenza_mese=optional_iso_date(payload, "competenza_mese"),  # type: ignore[arg-type]
                 commessa_ids=payload.get("commessa_ids"),  # type: ignore[arg-type]
-                user=user,
             )
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)

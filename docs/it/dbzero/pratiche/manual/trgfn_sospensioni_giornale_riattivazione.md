@@ -43,7 +43,7 @@ valorizzata.
 | `azione` | `'SOSPENSIONE_CHIUSA'` |
 | `origine` | `'SISTEMA'` |
 | `dettaglio` | `sospensione_id`, `data_inizio`, `data_fine`, `motivo`, e `livello` (`PRATICA` se la sospensione non ha flusso, altrimenti `FLUSSO`) |
-| `tx_id` | non lo passa la funzione: lo assegna il trigger di `tx_id` del giornale, ed è la transazione in cui la sospensione si chiude (la sospensione tiene quella di chi l'ha scritta prima) |
+| `tx_id` | non lo passa la funzione: lo assegna il trigger di `tx_id` del giornale, ed è la transazione in cui la sospensione si chiude. È anche quella che porta la sospensione, perché il `tx_id` di una riga è la sua ultima scrittura |
 
 Il `dettaglio` riporta **entrambe** le date, non solo quella di chiusura: la riga di
 giornale è così autosufficiente e la durata del fermo si legge senza risalire all'evento

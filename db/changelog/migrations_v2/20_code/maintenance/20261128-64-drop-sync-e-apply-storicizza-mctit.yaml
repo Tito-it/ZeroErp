@@ -1,0 +1,277 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Si ritirano la sync del registro dello storico e l'apply del DEFAULT.
+#   Brief: brief-db-storico-scrivibile-dall-app (giro 2: R-1, D-S-2).
+#
+# Il perche': config.storico_set_storicizza e' un seed dichiarato
+#   (80_data/20261128-66): non si deriva piu' dal DEFAULT della colonna
+#   storicizza, e la colonna esce dalle madri nel blocco 2b. Le quattro routine
+#   servivano solo a quella derivazione:
+#   * proc_sync_storico_set_storicizza (+ _job, processo sync_storico_set_storicizza)
+#     aggiungeva al registro le tabelle col DEFAULT true e potava le righe
+#     derivate senza bersaglio. ⛔ Lasciata viva sarebbe dannosa: senza la colonna
+#     poterebbe ogni riga «non manuale», cioe' svuoterebbe il registro;
+#   * fn_apply_storicizza_defaults (+ proc_apply_storicizza_defaults_job,
+#     processo apply_storicizza_weekly) rimetteva DEFAULT true sulle tabelle del
+#     registro: senza colonna fallirebbe su ognuna.
+# Nello stesso giro: i due processi ritirati in dbops.processi (CSV, attivo =
+#   false, obsoleto_dal 2026-11-30: la convergenza CI di 90_end/ci_apply/20260926-10
+#   chiama solo gli attivi), i due job pgAgent tolti (85_pgagent/20261128-68).
+# Fase: 20_code. Nessun changeSet successivo le pretende: gli step pgAgent le
+#   nominano nel testo e i loro job escono in 85_pgagent; la convergenza CI le
+#   chiama solo da processi attivi (linee-guida-sql §11.14).
+# Il ritiro dei wrapper prima di cio' che chiamano. La rollback le ricrea dal
+#   vivo (dbdev, 2026-11-30) con COMMENT e REVOKE di PUBLIC sulle DEFINER;
+#   l'EXECUTE a zeroerp_job lo ridà il provisioning (proc_%_job), non un
+#   changeSet (linee-guida-sql §11.6).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/maintenance/20261128-64-drop-sync-e-apply-storicizza-mctit.yaml
+
+  - changeSet:
+      id: 20261128-64-drop-sync-e-apply-storicizza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritirate maintenance.proc_sync_storico_set_storicizza(_job), fn_apply_storicizza_defaults e
+        proc_apply_storicizza_defaults_job: il registro dello storico e' un seed dichiarato, non si deriva
+        dalla colonna storicizza. Brief: brief-db-storico-scrivibile-dall-app (giro 2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP PROCEDURE IF EXISTS maintenance.proc_sync_storico_set_storicizza_job();
+              DROP PROCEDURE IF EXISTS maintenance.proc_apply_storicizza_defaults_job();
+              DROP PROCEDURE IF EXISTS maintenance.proc_sync_storico_set_storicizza();
+              DROP FUNCTION IF EXISTS maintenance.fn_apply_storicizza_defaults();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION maintenance.fn_apply_storicizza_defaults()
+               RETURNS jsonb
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: rimettere DEFAULT true sulla colonna storicizza di ogni
+              --   tabella di config.storico_set_storicizza, una riga alla volta,
+              --   e RESTITUIRE il riepilogo: chi la lancia (il job, via
+              --   maintenance.fn_run_and_log) legge _falliti e sa se la corsa e'
+              --   riuscita a meta'. Brief: brief-db-revisione-maintenance D11.
+              --
+              -- ⭐ E' il consumatore di un insieme DERIVATO, popolato e potato da
+              --   maintenance.proc_sync_storico_set_storicizza, che gira prima.
+              --   Una riga stantia puo' comunque esserci (un sync fallito o
+              --   spento, una tabella ritirata fra le due corse, una riga
+              --   manuale): morirci sopra fermerebbe il lavoro per tutte le altre.
+              DECLARE
+                  rec               record;
+                  v_applicate       integer := 0;
+                  v_saltate         integer := 0;
+                  v_saltate_manuali integer := 0;
+                  v_falliti         integer := 0;
+                  v_dettaglio       jsonb   := '[]'::jsonb;
+              BEGIN
+                  -- Ordine stabile: due corse devono essere confrontabili.
+                  FOR rec IN
+                      SELECT s.table_name,
+                             s.insert_manuale,
+                             -- ⭐ Il nome si risolve UNA volta e non si smonta
+                             --   mai: `split_part` sul punto sbaglia su un nome
+                             --   con piu' punti o su un identificatore quotato.
+                             to_regclass(s.table_name) AS rel
+                        FROM config.storico_set_storicizza s
+                       ORDER BY s.table_name
+                  LOOP
+                      IF rec.rel IS NULL THEN
+                          -- Nessun referente: si salta e si dice, non si muore.
+                          -- ⚠️ I due casi hanno due rimedi opposti: una riga
+                          --   DERIVATA la togliera' il sync da sola; una MANUALE
+                          --   il sync non la tocca mai, e va guardata.
+                          v_saltate := v_saltate + 1;
+                          IF rec.insert_manuale THEN
+                              v_saltate_manuali := v_saltate_manuali + 1;
+                              RAISE WARNING
+                                  'storicizza: % e'' una riga MANUALE che non risolve a '
+                                  'nessun oggetto: una decisione che ha perso il suo '
+                                  'bersaglio, e il sync non la potera'' — va guardata da '
+                                  'una persona', rec.table_name;
+                          ELSE
+                              RAISE WARNING
+                                  'storicizza: % non risolve a nessun oggetto, riga '
+                                  'saltata (la potera'' il prossimo sync)', rec.table_name;
+                          END IF;
+                          v_dettaglio := v_dettaglio || jsonb_build_object(
+                              'tabella', rec.table_name,
+                              'esito',   CASE WHEN rec.insert_manuale
+                                              THEN 'SALTATA_MANUALE'
+                                              ELSE 'SALTATA_DERIVATA' END);
+                          CONTINUE;
+                      END IF;
+
+                      BEGIN
+                          EXECUTE format(
+                              'ALTER TABLE %s ALTER COLUMN storicizza SET DEFAULT true',
+                              rec.rel);
+                          v_applicate := v_applicate + 1;
+                      EXCEPTION WHEN OTHERS THEN
+                          -- ⭐ Isolamento per riga: un permesso mancante o una
+                          --   colonna che non c'e' piu' riguarda QUELLA tabella,
+                          --   non le altre cento. Ma si CONTA: e' cio' che rende
+                          --   rossa la corsa.
+                          v_falliti := v_falliti + 1;
+                          RAISE WARNING 'storicizza: % non applicata: %',
+                                        rec.table_name, SQLERRM;
+                          v_dettaglio := v_dettaglio || jsonb_build_object(
+                              'tabella', rec.table_name,
+                              'esito',   'FALLITA',
+                              'errore',  left(SQLERRM, 200),
+                              'sqlstate', SQLSTATE);
+                      END;
+                  END LOOP;
+
+                  RETURN jsonb_build_object(
+                      '_applicate',       v_applicate,
+                      '_saltate',         v_saltate,
+                      '_saltate_manuali', v_saltate_manuali,
+                      '_falliti',         v_falliti,
+                      '_dettaglio',       v_dettaglio);
+              END
+              $function$;
+              COMMENT ON FUNCTION maintenance.fn_apply_storicizza_defaults()
+              IS 'Rimette DEFAULT true sulla colonna storicizza di ogni tabella di config.storico_set_storicizza, una riga alla volta in ordine di nome, e restituisce il riepilogo: _applicate, _saltate (righe che non risolvono a nessun oggetto), _saltate_manuali (quante di quelle sono manuali: decisioni che hanno perso il bersaglio), _falliti (DEFAULT che non si applicano), _dettaglio (le righe saltate o fallite, col motivo). Una riga che fallisce non ferma le altre e lascia un WARNING. Chiamata dal job via maintenance.fn_run_and_log, _falliti maggiore di zero rende la corsa rossa con E_JOB_ESITO_CON_SCARTI senza annullare le tabelle applicate. Il nome si risolve una volta con to_regclass e non si smonta mai.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE PROCEDURE maintenance.proc_sync_storico_set_storicizza()
+               LANGUAGE plpgsql
+              AS $procedure$
+              DECLARE
+                  v_aggiunte integer := 0;
+                  v_potate   integer := 0;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Tenere `config.storico_set_storicizza` allineato alla sua
+                  --   DERIVAZIONE: le tabelle ordinarie che hanno la colonna
+                  --   `storicizza` con DEFAULT true.
+                  --
+                  -- ⭐ Una sincronizzazione ha due meta'. Prima ne aveva una:
+                  --   aggiungeva e non toglieva mai, quindi una tabella ritirata
+                  --   lasciava una riga che puntava a niente — e il consumatore
+                  --   (apply_storicizza_weekly) ci moriva sopra, in silenzio.
+                  -- =========================================================
+
+                  -- ── 1. Aggiungi cio' che la derivazione produce ──────────
+                  -- ⚠️ Nome QUALIFICATO esplicitamente: `regclass::text` lo
+                  --   ometterebbe per gli schemi nel search_path del chiamante,
+                  --   e una chiave che dipende dal search_path e' una chiave che
+                  --   un giorno non ritrova la propria riga.
+                  INSERT INTO config.storico_set_storicizza (table_name, insert_manuale)
+                  SELECT n.nspname || '.' || c.relname, false
+                    FROM pg_attribute a
+                    JOIN pg_class c ON c.oid = a.attrelid AND c.relkind = 'r'
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+                   WHERE a.attname = 'storicizza'
+                     AND NOT a.attisdropped
+                     -- Si confronta il TESTO dell'espressione, senza cast:
+                     -- forma invariata dalla versione precedente.
+                     AND pg_get_expr(ad.adbin, ad.adrelid) = 'true'
+                  ON CONFLICT (table_name) DO NOTHING;
+
+                  GET DIAGNOSTICS v_aggiunte = ROW_COUNT;
+
+                  -- ── 2. La meta' che mancava: pota cio' che non ha piu' un
+                  --      referente ─────────────────────────────────────────
+                  -- ⛔ SOLO le righe derivate, e SOLO quelle la cui tabella non
+                  --   ha piu' la colonna `storicizza`: la tabella e' sparita, o
+                  --   ha ritirato la colonna. Una tabella che ha la colonna ma ha
+                  --   perso il DEFAULT non si pota: e' il caso transitorio che
+                  --   `apply_storicizza_weekly` ripara, e potarlo qui spegnerebbe
+                  --   la storicizzazione di una tabella viva.
+                  -- ⛔ `insert_manuale = true` non si tocca mai: e' una
+                  --   decisione di una persona, e se il suo bersaglio sparisce
+                  --   va detto a qualcuno, non cancellato di nascosto.
+                  DELETE FROM config.storico_set_storicizza s
+                   WHERE NOT s.insert_manuale
+                     AND NOT EXISTS (
+                         SELECT 1
+                           FROM pg_attribute a
+                          WHERE a.attrelid = to_regclass(s.table_name)
+                            AND a.attname = 'storicizza'
+                            AND NOT a.attisdropped);
+
+                  GET DIAGNOSTICS v_potate = ROW_COUNT;
+
+                  -- ℹ️ Il riepilogo e' un NOTICE per chi la lancia a mano: va al
+                  --   client, e con le impostazioni di default non arriva al log del
+                  --   server. Lanciata dal job, la traccia e' la riga di
+                  --   maintenance.job_run_log.
+                  RAISE NOTICE 'storico_set_storicizza: % aggiunte, % potate',
+                               v_aggiunte, v_potate;
+              END
+              $procedure$;
+              COMMENT ON PROCEDURE maintenance.proc_sync_storico_set_storicizza()
+              IS 'Tiene config.storico_set_storicizza allineato alla sua derivazione, le tabelle ordinarie con la colonna storicizza a DEFAULT true: aggiunge cio'' che la derivazione produce, come righe derivate (insert_manuale false), e pota le righe derivate la cui tabella non ha piu'' la colonna storicizza, perche'' e'' sparita o l''ha ritirata. Una tabella che ha la colonna ma ha perso il DEFAULT non si pota: e'' il caso transitorio che maintenance.fn_apply_storicizza_defaults ripara. Le righe manuali (insert_manuale true) non si toccano mai: se il loro bersaglio sparisce, lo segnala il consumatore. La chiave si scrive schema-qualificata in modo esplicito, perche'' regclass::text omette lo schema che sta nel search_path del chiamante. Non tocca lo schema delle tabelle. Il riepilogo (aggiunte, potate) e'' un RAISE NOTICE: va al client che l''ha lanciata e, con le impostazioni di registrazione di default, non arriva al log del server. Lanciata dal job, la traccia e'' la riga di maintenance.job_run_log; se fallisce, il verbale lo scrive fuori transazione maintenance.fn_job_run_log_failure.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE PROCEDURE maintenance.proc_apply_storicizza_defaults_job()
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'topology', 'pg_temp'
+              AS $procedure$
+                -- ⭐ Una SELECT e non una CALL: fn_run_and_log legge l'esito
+                --   e una corsa con tabelle fallite e' rossa.
+                --   Brief: brief-db-revisione-maintenance D11.
+                BEGIN
+                  PERFORM maintenance.fn_run_and_log(
+                    p_jobname  := 'apply_storicizza_weekly',
+                    p_stepname := 'run_proc_apply_storicizza',
+                    p_sql      := 'SELECT maintenance.fn_apply_storicizza_defaults();',
+                    p_lock_key := hashtext('proc_apply_storicizza_defaults')  -- evita overlap
+                  );
+                END;
+              $procedure$;
+              COMMENT ON PROCEDURE maintenance.proc_apply_storicizza_defaults_job()
+              IS 'Wrapper del processo apply_storicizza_weekly: chiama maintenance.fn_apply_storicizza_defaults con una SELECT, passando da maintenance.fn_run_and_log con lock. L''esito (applicate, saltate, fallite) va in meta.esito, e una corsa con tabelle fallite e'' rossa (E_JOB_ESITO_CON_SCARTI). La chiamano il job pgAgent del sabato, dopo il sync, e la convergenza in CI.';
+              REVOKE EXECUTE ON PROCEDURE maintenance.proc_apply_storicizza_defaults_job() FROM PUBLIC;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE PROCEDURE maintenance.proc_sync_storico_set_storicizza_job()
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'topology', 'pg_temp'
+              AS $procedure$
+                BEGIN
+                  PERFORM maintenance.fn_run_and_log(
+                    p_jobname  := 'sync_storico_set_storicizza',
+                    p_stepname := 'run_sync_storico_set_storicizza',
+                    p_sql      := 'call maintenance.proc_sync_storico_set_storicizza();',
+                    p_lock_key := hashtext('proc_sync_storico_set_storicizza')  -- evita overlap
+                  );
+                END;
+
+              $procedure$;
+              COMMENT ON PROCEDURE maintenance.proc_sync_storico_set_storicizza_job()
+              IS 'Job wrapper per chiamare proc_sync_storico_set_storicizza con logging e lock.';
+              REVOKE EXECUTE ON PROCEDURE maintenance.proc_sync_storico_set_storicizza_job() FROM PUBLIC;

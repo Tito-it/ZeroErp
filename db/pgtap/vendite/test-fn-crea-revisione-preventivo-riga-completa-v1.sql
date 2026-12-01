@@ -97,6 +97,11 @@ INSERT INTO _escluse VALUES
     ('id',                'identity: la rev N+1 ha le sue chiavi'),
     ('data_insert',       'audit: default now(), trigger'),
     ('data_update',       'audit: default now(), trigger'),
+    -- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d):
+    --   la copia non le nomina piu'. Prima scriveva COALESCE(p_user, CURRENT_USER),
+    --   che il trigger di audit buttava via.
+    ('user_insert',       'audit: le scrive il trigger di audit, dall''operatore della sessione'),
+    ('user_update',       'audit: le scrive il trigger di audit, dall''operatore della sessione'),
     ('tx_id',             'framework tx_id: trgfn_tx_id_managed'),
     ('natura_vendita_id', 'la deriva e la CONGELA dall''articolo trgfn_preventivi_righe_set_natura_vendita (BEFORE INSERT): nominarla scriverebbe un valore sovrascritto');
 -- rev 2026-11-06 (lotto R di brief-db-sorgente-documento-e-riga, 20261106-53):
@@ -246,7 +251,7 @@ END $emetti$;
 -- ============================================================
 CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id, r.nuova_rev
-  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo), 'pgtap') r;
+  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo)) r;
 
 -- La riga della rev N+1 si riconosce per `ordine`, che la revisione copia.
 -- (Fino al 20261008-35 era anche la chiave con cui la funzione rimappava i

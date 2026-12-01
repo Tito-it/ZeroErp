@@ -21,10 +21,10 @@ un'altra entità, legata via `soggetti_ruoli`).
 | --- | --- | --- |
 | `GET` | `/api/v1/anagrafiche/clienti/` | Lista paginata (search + filtri, scope emittente) |
 | `POST` | `/api/v1/anagrafiche/clienti/` | Crea cliente completo (istanza + BA + cliente) |
+| `GET` | `/api/v1/anagrafiche/clienti/form-defaults/` | I valori che il form di un cliente nuovo propone (il tipo di garanzia) |
 | `GET` | `/api/v1/anagrafiche/clienti/{id}/` | Dettaglio completo |
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
 | `GET` | `/api/v1/anagrafiche/clienti/export/?formato=csv\|xlsx` | Export lista (DEF-1) |
-| `GET` | `/api/v1/anagrafiche/utilities/manual-lookup/` | Utility ammesse per creazione manuale |
 
 > Gli endpoint di invito/accesso portale e shop
 > (`/{id}/invita-portale/`, `/{id}/invita-shop/`, `/{id}/stato-accessi/`,
@@ -72,7 +72,8 @@ Compone la catena **istanza → BA → cliente** in **una `transaction.atomic()`
 | `indirizzo_dettaglio_id`, `ba_fatturazione_ordini`, `ba_parent_account_id` | — | Dati istanza/BA opzionali |
 | `termine_pagamento_id`, `modalita_pagamento_id` | — | Parametri pagamento |
 | `servizio_da_fatturare` | — | Booleano JSON; se la chiave è presente non può essere `null` né `"true"`/`1` (400) |
-| `garanzia_tipo`, `garanzia_importo` | — | Garanzia |
+| `garanzia_tipo` | — | Il `codice_interno` di un tipo di [`config.tipi_garanzia`](/dbzero/config/manual/tipi_garanzia). Assente o `null`: il DB scrive il tipo proposto (parametro `GARANZIA_TIPO_PROPOSTO`, lo stesso di `GET /clienti/form-defaults/`) |
+| `garanzia_importo` | — | Importo della garanzia |
 | `contatto`, `indirizzi` | — | Contatto + indirizzi ruolo inline (opzionali, da drawer) |
 
 ¹ Solo se `billing_account_id` è assente (BA nuovo). Se il BA è pre-esistente la categoria
@@ -106,7 +107,10 @@ una scelta che non aveva effetto.
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; utility con PDP in creazione manuale |
+| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); utility con PDP in creazione manuale |
+| `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` | 400 | `garanzia_tipo` non è un tipo del catalogo (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id` o `modalita_pagamento_id` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |
 | `E_ANAG_NOT_FOUND` | 404 | `istanza_utility_id` pre-esistente non trovato |
 | `E_BILLING_ACCOUNT_NOT_FOUND` | 404 | `billing_account_id` pre-esistente inesistente o fuori perimetro (dal 2026-11-27, il codice del DB per lo stesso caso; prima `E_ANAG_NOT_FOUND`) |
 | `E_BA_ADMIN_GLOBALE_VIETATO` | 403 | Creazione BA senza un emittente fiscale di lavoro (super admin in «Tutti gli emittenti») con emittenti presenti: scegliere l'emittente in alto |
@@ -119,12 +123,35 @@ Risposta `200`: `{ id, istanza_utility_id, billing_account_id, soggetto_ruolo_id
 
 ---
 
+## Valori proposti — `GET /clienti/form-defaults/`
+
+I valori che il form di un cliente **nuovo** propone. Oggi una chiave:
+
+| Campo | Note |
+| --- | --- |
+| `garanzia_tipo` | Il `codice_interno` del tipo di garanzia proposto |
+
+Lo legge `anagrafiche.fn_garanzia_tipo_proposto`, la funzione del DEFAULT della colonna,
+**con lo stesso `p_chi`** (`anagrafiche.clienti.garanzia_tipo`): il parametro
+`GARANZIA_TIPO_PROPOSTO` con la cascata degli override di sessione (utente, gruppo, azienda,
+funzione). Il form mostra lo stesso tipo che il DB scrive per una creazione che non lo
+indica. ⛔ Non passa da `GET /core/parameters/defaults/`: quel lettore non conosce il
+livello «funzione», e un override per funzione darebbe due tipi diversi.
+
+| Codice | HTTP | Quando |
+| --- | --- | --- |
+| `E_CONFIG_MANCANTE` | 500 | Il parametro manca o è vuoto |
+| `E_DEFAULT_ERRATO` | 500 | Il parametro nomina un tipo che il catalogo non ha |
+
+---
+
 ## Dettaglio — `GET /clienti/{id}/`
 
 Dettaglio completo: campi cliente + BA (`ba_codice`, `ba_categoria_cliente_id`/codice/
 descrizione, `ba_fatturazione_ordini`, `ba_parent_account_id`, validità), istanza,
 soggetto (ragione sociale, CF, P.IVA), descrizioni FK (utility, stato, modalità/
-termine pagamento) e **stato-evento corrente** (`data_evento_stato`, `tipo_evento_stato`)
+termine pagamento; `garanzia_tipo_codice` e `garanzia_tipo_descrizione` dal catalogo dei
+tipi di garanzia, anche per un tipo ritirato che il cliente tiene) e **stato-evento corrente** (`data_evento_stato`, `tipo_evento_stato`)
 risolto data-driven dalla fn DB. `404 E_ANAG_NOT_FOUND` se inesistente o **fuori scope**
 emittente (identico a inesistente, fail-closed RLS).
 
@@ -145,7 +172,10 @@ lasciava la categoria BA committata su uno stato parziale.
 valore vuoto/`null` → campo azzerato dove nullable):
 `modalita_pagamento_id`, `termine_pagamento_id`, `servizio_da_fatturare`,
 `garanzia_tipo`, `garanzia_importo`, più `ba_categoria_cliente_id` (scritto sul BA;
-`null` = non toccarla). Qualsiasi altra chiave → `400 E_ANAG_VALIDAZIONE`. Le stringhe
+`null` = non toccarla). Qualsiasi altra chiave la rifiuta la funzione madre:
+`400 E_CAMPO_NON_AMMESSO`, col campo. L'elenco ha una sede sola, la funzione: il backend non
+ne tiene una copia (2026-12-01, T3 di `brief-db-revisione-anagrafiche` §33.6.1; fino a quel
+giorno rispondeva `E_ANAG_VALIDAZIONE` prima di arrivare al database). Le stringhe
 vuote sono **normalizzate a NULL** lato BE per i campi che lo ammettono.
 
 **Errori**
@@ -153,7 +183,11 @@ vuote sono **normalizzate a NULL** lato BE per i campi che lo ammettono.
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_ANAG_NOT_FOUND` | 404 | Cliente inesistente o fuori scope emittente |
-| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori dai campi editabili; `ba_categoria_cliente_id` non intero positivo; **oppure nessun campo valido da aggiornare** (il cliente esiste → validazione, non not-found)⁴ |
+| `E_ANAG_VALIDAZIONE` | 400 | `ba_categoria_cliente_id` non intero positivo; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); **oppure nessun campo da aggiornare** (il cliente esiste → validazione, non not-found)⁴ |
+| `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` | 400 | `garanzia_tipo` non è un tipo del catalogo (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id` o `modalita_pagamento_id` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |
+| `E_CAMPO_NON_AMMESSO` | 400 | Chiave fuori dai campi editabili: la rifiuta `anagrafiche.fn_update_cliente` (dal 2026-12-01; prima `E_ANAG_VALIDAZIONE` dal service) |
 
 ⁴ Contratto aggiornato il 2026-07-08 (review): il caso "niente da aggiornare" era `404
 E_ANAG_NOT_FOUND`; poiché l'esistenza è già garantita dal guard, ora è `400
@@ -163,11 +197,11 @@ Risposta `200`: `{ "updated": true }`.
 
 ---
 
-## Utility per creazione manuale — `GET /utilities/manual-lookup/`
+## Utility per creazione manuale — rotta ritirata
 
-Elenco delle utility ammesse per la creazione manuale del cliente (`richiede_pdp = false`,
-attive). Risposta: `{ "results": [ { id, codice, descrizione } ] }`. Le utility con PDP
-richiedono il **motore pratiche**, non la creazione manuale.
+⛔ `GET /utilities/manual-lookup/` è ritirata dal 2026-12-01: nessun chiamante, superata dai lookup ricchi
+(`billing-account/lookup/`, `istanze-utility/lookup/`)
+([brief-be-endpoint-senza-porta](../../../dev/work-done/2026/brief-be-endpoint-senza-porta.md) §2).
 
 ## Export — `GET /clienti/export/?formato=csv|xlsx`
 
@@ -183,6 +217,10 @@ per il pattern export condiviso.
 - **Pagamento**: unico meccanismo termine di catalogo + modalità
   (`termine_pagamento_id`, `modalita_pagamento_id`); la coppia legacy
   `tipo_gg_scadenza_ft`/`nr_giorni_scadenza` non è più nel contratto.
+- **Garanzia**: il tipo viene dal catalogo `config.tipi_garanzia` (FK su `codice_interno`;
+  l'installazione aggiunge e ritira tipi dal pannello di configurazione). Il backend legge
+  la sola forma; quali valori esistono lo dice il DB. Guida:
+  [Generazione cliente](/guide/generazione-cliente).
 - **Categoria cliente** = dimensione commerciale del pricing, vive sul BA
   (`billing_account.categoria_cliente_id`, NOT NULL). Non ha default implicito in creazione.
 - **Stati cliente** (`config.stati_cliente`): il cliente nasce ATTIVO; sospensione/

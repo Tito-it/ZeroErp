@@ -420,7 +420,7 @@ SELECT o.rev1, t.id, '{"via": "Via della Residenza 2", "citta": "Roma"}'
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', (SELECT rev1 FROM _o), 'EMESSA');
 
 ALTER TABLE _o ADD COLUMN rev2 bigint;
-UPDATE _o SET rev2 = vendite.fn_crea_revisione_offerta(rev1, 'pgtap');
+UPDATE _o SET rev2 = vendite.fn_crea_revisione_offerta(rev1);
 
 -- Scopo: gli indirizzi di un'offerta in una forma confrontabile.
 CREATE FUNCTION pg_temp.indirizzi_offerta(p_id bigint)

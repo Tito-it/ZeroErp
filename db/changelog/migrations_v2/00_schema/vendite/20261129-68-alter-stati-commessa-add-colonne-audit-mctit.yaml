@@ -1,0 +1,76 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.stati_commessa, catalogo del pannello di configurazione, prende le colonne di audit.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco B, D-S-13).
+#
+# Il perche': le 55 tabelle del pannello senza storico entrano nel registro, classe C
+#   (D-S-12, D-S-13: un catalogo che l'utente modifica dal pannello e' un dato
+#   deciso). Una versione dice anche chi e quando, e la madre lo dice con le colonne
+#   di audit: stati_commessa non le ha (letto sullo scratch il 2026-12-01). Le sette
+#   gemelle di config sono in 00_schema/config/20261129-67.
+# Le colonne nella forma di linee-guida-sql §7; il trigger di audit lo monta
+#   l'automazione AUDIT_UPDATE, che lo aggancia dove le due colonne esistono. Le righe
+#   che ci sono prendono i default: data_insert dice «da quando ha le colonne», non
+#   da quando esiste la riga, e chi l'ha scritta prima non si sa.
+# ADD COLUMN IF NOT EXISTS: idempotente, nessuna preCondition (§11.13).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261129-68-alter-stati-commessa-add-colonne-audit-mctit.yaml
+
+  - changeSet:
+      id: 20261129-68-alter-stati-commessa-add-colonne-audit
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le colonne di audit (data_insert, user_insert, data_update, user_update) su
+        vendite.stati_commessa. Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco B).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $do$
+              DECLARE
+                  t text;
+              BEGIN
+                  FOREACH t IN ARRAY ARRAY['stati_commessa']
+                  LOOP
+                      EXECUTE format(
+                          'ALTER TABLE vendite.%I
+                             ADD COLUMN IF NOT EXISTS data_insert timestamptz NOT NULL DEFAULT now(),
+                             ADD COLUMN IF NOT EXISTS user_insert text        NOT NULL DEFAULT CURRENT_USER,
+                             ADD COLUMN IF NOT EXISTS data_update timestamptz NOT NULL DEFAULT now(),
+                             ADD COLUMN IF NOT EXISTS user_update text        NOT NULL DEFAULT CURRENT_USER', t);
+                  END LOOP;
+              END
+              $do$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $do$
+              DECLARE
+                  t text;
+              BEGIN
+                  FOREACH t IN ARRAY ARRAY['stati_commessa']
+                  LOOP
+                      EXECUTE format(
+                          'ALTER TABLE vendite.%I
+                             DROP COLUMN IF EXISTS data_insert,
+                             DROP COLUMN IF EXISTS user_insert,
+                             DROP COLUMN IF EXISTS data_update,
+                             DROP COLUMN IF EXISTS user_update', t);
+                  END LOOP;
+              END
+              $do$;

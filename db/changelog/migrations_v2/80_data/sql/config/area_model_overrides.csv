@@ -4,6 +4,7 @@ anagrafiche,conto_bancario,1,f
 anagrafiche,fornitore,1,f
 anagrafiche,identita_digitali,1,t
 anagrafiche,soggetto,1,f
+anagrafiche,vettore,1,f
 catalogo,articolo,4,f
 catalogo,unita_misura,4,f
 catalogo,uom_tipi,4,f
@@ -16,6 +17,7 @@ config,user_emittenti_fiscali,9,t
 config,user_override_aree,9,t
 config,user_override_azioni,9,t
 config,user_override_oggetti,9,t
+pagamenti,psp,7,f
 pratiche,pratica,12,f
 vendite,contratto,2,f
 vendite,ddt,2,f

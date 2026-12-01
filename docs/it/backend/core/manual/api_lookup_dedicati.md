@@ -106,6 +106,7 @@ li fissano i `CHECK` della tabella), `attivo`. Ordine per descrizione.
 |---|---|---|---|
 | `emittente_fiscale_id` | int | No | PK dell'azienda (emittente fiscale): le utility che **gestisce** |
 | `ruolo` | string | No | `codice_interno` del tipo ruolo del soggetto (es. `CL`, `FO`), confrontato esatto |
+| `creazione_manuale` | bool | No | `true`: solo le utility che non chiedono il PDP (`config.utilities.richiede_pdp = false`). Assente o `false`: tutte. Non booleano: `400` |
 
 Alimenta la combo «Utility»: le utility che le aziende **gestiscono**
 ([brief-db-utility-gestite-dall-emittente](/dev/work-done/2026/brief-db-utility-gestite-dall-emittente)
@@ -119,7 +120,14 @@ riga dell'azienda in `anagrafiche.emittenti_fiscali_utilities` ed emittente acce
   lo rifiuta (`23503` sulle FK `*_utility_gestita`);
 - senza: le utility gestite da **almeno un'azienda del perimetro** di chi chiede
   (scope applicativo sulla PK dell'emittente, sopra la RLS). Lo usano i filtri di lista;
-- con `ruolo`: in più, ammesse per il ruolo del soggetto.
+- con `ruolo`: in più, ammesse per il ruolo del soggetto;
+- con `creazione_manuale=true`: in più, senza PDP. Lo passa il drawer del cliente in
+  creazione (combo e utility di default): il cliente creato a mano nasce su un'istanza
+  fittizia, e su un'utility col PDP il salvataggio lo rifiuta
+  (`ClientiService.crea_cliente`, «Utilizzare il motore pratiche»). ⛔ Fino al
+  2026-12-01 la regola la applicava solo `GET /anagrafiche/utilities/manual-lookup/`,
+  ritirata, che però non filtrava per azienda; la combo, che usava questo lookup,
+  proponeva utility col PDP rifiutate poi al salvataggio.
 
 Un `emittente_fiscale_id` fuori perimetro dà la lista vuota, come la RLS di ogni
 lookup; non numerico è un `400`.

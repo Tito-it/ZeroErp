@@ -77,8 +77,7 @@ BEGIN
         immobile_rurale,
         destinazione_immobile,
         anno_protocollo,
-        superficie,
-        storicizza
+        superficie
     )
     VALUES (
         v_src.sezione_catastale,
@@ -93,8 +92,7 @@ BEGIN
         v_src.immobile_rurale,
         v_src.destinazione_immobile,
         v_src.anno_protocollo,
-        v_src.superficie,
-        COALESCE(v_src.storicizza, true)
+        v_src.superficie
     )
     RETURNING id INTO v_new_catasto_id;
 

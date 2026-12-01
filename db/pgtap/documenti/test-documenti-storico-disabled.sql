@@ -3,7 +3,8 @@
 -- pgTAP test per Zero ERP
 -- Test: verifica disabilitazione storico per documenti_generati(_file) (Step B)
 --   - tabelle storico assenti
---   - colonna storicizza assente sulle 2 tabelle (segnale framework)
+--   - le 2 tabelle fuori dal registro dello storico (config.storico_set_storicizza:
+--     dal 2026-11-30 e' l'unico segnale; prima lo era l'assenza della colonna storicizza)
 --   - trigger storico assenti
 --   - storico ATTIVO per modelli, versioni e asset; i vocabolari non hanno
 --     storico: li scrive solo il changeSet, e l'app li legge soltanto
@@ -11,8 +12,8 @@
 -- Indice test (1..10):
 --  1) Tabella storico.documenti_generati assente
 --  2) Tabella storico.documenti_generati_file assente
---  3) Colonna storicizza assente su documenti.documenti_generati
---  4) Colonna storicizza assente su documenti.documenti_generati_file
+--  3) documenti.documenti_generati fuori dal registro dello storico
+--  4) documenti.documenti_generati_file fuori dal registro dello storico
 --  5) Nessun trigger storico su documenti.documenti_generati
 --  6) Nessun trigger storico su documenti.documenti_generati_file
 --  7) Tabella storico.template_documenti presente (storico attivo)
@@ -50,24 +51,21 @@ SELECT ok(
   'B: tabella storico.documenti_generati_file assente'
 );
 
--- 3..4) Colonna storicizza assente (segnale di disabilitazione)
+-- 3..4) Fuori dal registro dello storico (il segnale di disabilitazione: dal
+--   2026-11-30 la classe la dice solo config.storico_set_storicizza)
 SELECT ok(
   NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'documenti'
-      AND table_name = 'documenti_generati'
-      AND column_name = 'storicizza'
+    SELECT 1 FROM config.storico_set_storicizza
+    WHERE table_name = 'documenti.documenti_generati'
   ),
-  'B: colonna storicizza assente su documenti.documenti_generati'
+  'B: documenti.documenti_generati fuori dal registro dello storico'
 );
 SELECT ok(
   NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'documenti'
-      AND table_name = 'documenti_generati_file'
-      AND column_name = 'storicizza'
+    SELECT 1 FROM config.storico_set_storicizza
+    WHERE table_name = 'documenti.documenti_generati_file'
   ),
-  'B: colonna storicizza assente su documenti.documenti_generati_file'
+  'B: documenti.documenti_generati_file fuori dal registro dello storico'
 );
 
 -- 5..6) Nessun trigger storico (per nome o per funzione storico_generic)

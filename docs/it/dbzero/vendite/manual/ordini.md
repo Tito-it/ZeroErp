@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,7 +49,7 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 canale di creazione dell'ordine.
 
 * **Immutabile post-INSERT** via trigger
-  `trg_vendite_ordini_a10_canale_origine_immutable_upd` (codice errore
+  `trg_ordini_a10_canale_origine_immutable_upd` (codice errore
   `E_CANALE_ORIGINE_IMMUTABILE` id 385).
 * Usato dalla **policy RLS `rls_ordini_shop`** per filtrare gli ordini
   visibili al canale shop (solo `canale_origine = 'SHOP'`). La policy
@@ -186,7 +186,7 @@ I campi di sintesi (`imponibile_tot`, `sconto_tot`, `iva_tot`, `totale_doc`) rap
 
 * **`meta jsonb`** – estensioni dinamiche (es. note interne, parametri specifici del cliente o canale).  
 * **Audit standard** – colonne `data_insert`, `user_insert`, `data_update`, `user_update`.  
-* **`storicizza`** – abilita i trigger del framework Zero ERP per la storicizzazione automatica dei record modificati o eliminati.  
+* **Storico** – la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione): i record modificati o eliminati lasciano una versione.  
 * **Idempotenza** – l'`uid` identifica l'ordine nelle sincronizzazioni senza duplicazioni.
 
 ---

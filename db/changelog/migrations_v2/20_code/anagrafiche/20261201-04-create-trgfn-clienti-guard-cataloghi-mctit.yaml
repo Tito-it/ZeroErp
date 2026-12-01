@@ -1,0 +1,154 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I CATALOGHI DEL CLIENTE: IL VALORE CHE NON ESISTE SI DICE PRIMA DELLA FK
+#   anagrafiche.trgfn_clienti_guard_cataloghi: la funzione del guard
+#   BEFORE INSERT OR UPDATE OF garanzia_tipo, termine_pagamento_id,
+#   modalita_pagamento_id (montato da 20261201-05).
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.3, §3.7-bis, §3.9.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una FK da sola risponde 23503: il backend lo traduce in E_DATABASE, un
+#   codice tecnico senza campo (provato dal team BE, 2026-12-01, su
+#   garanzia_tipo). Lo stesso valeva per un termine o una modalita' di
+#   pagamento che non esiste (§3.8, portato nel giro da Tid il 2026-12-01).
+#   Un trigger BEFORE gira prima della FK, che e' un trigger AFTER:
+#   · garanzia_tipo -> E_CLIENTE_GARANZIA_TIPO_INESISTENTE (DATO_ERRATO, campo,
+#     il codice nel messaggio: l'operatore lo riconosce);
+#   · termine_pagamento_id, modalita_pagamento_id -> E_PADRE_INESISTENTE
+#     (DATO_ERRATO, campo; frase senza valori: un id non dice niente a chi
+#     legge), con gli stessi valori di contesto dei require ATTIVO.
+#   La FK resta: presidia le strade che il trigger non percorre.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · su UPDATE giudica solo la colonna che cambia valore: UPDATE OF scatta
+#     anche a valore uguale (linee-guida-trigger);
+#   · NULL passa: le tre colonne sono nullable, e NULL e' «nessuno»;
+#   · i tre padri sono cataloghi di config senza row level security: la
+#     lettura da invocante vede tutto, niente SECURITY DEFINER;
+#   · spento o ritirato non si giudica qui: lo dicono i require ATTIVO (dal
+#     framework) e il require obsoleto_dal della garanzia (20261201-06).
+#   Prima occorrenza di «il codice esiste, detto prima della FK» fuori dai
+#   require ATTIVO: alla seconda tabella si estrae il building block
+#   (regola del 2).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-04-create-trgfn-clienti-guard-cataloghi-mctit.yaml
+
+  - changeSet:
+      id: 20261201-04-create-trgfn-clienti-guard-cataloghi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea anagrafiche.trgfn_clienti_guard_cataloghi: un tipo di garanzia, un termine o una
+        modalita' di pagamento che non esistono si rifiutano con un codice di catalogo prima
+        della FK. Brief: brief-db-tipi-di-garanzia-del-cliente §3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'trgfn_clienti_guard_cataloghi';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il tipo di garanzia, il termine e la modalita' di
+                  --   pagamento del cliente nominano righe che esistono. Lo
+                  --   dice un codice di catalogo, prima della FK (23503).
+                  --
+                  -- Regole:
+                  --   - su UPDATE si giudica solo la colonna che cambia;
+                  --   - NULL passa (nessun tipo, nessun termine, nessuna
+                  --     modalita');
+                  --   - spento o ritirato: lo dicono i require della FK.
+                  -- =========================================================
+
+                  -- 1) Il tipo di garanzia: codice_interno di config.tipi_garanzia.
+                  IF NEW.garanzia_tipo IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.garanzia_tipo IS DISTINCT FROM OLD.garanzia_tipo)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.tipi_garanzia t
+                                      WHERE t.codice_interno = NEW.garanzia_tipo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_CLIENTE_GARANZIA_TIPO_INESISTENTE',
+                          jsonb_build_object(
+                              'campo',      'garanzia_tipo',
+                              'cliente_id', NEW.id,
+                              'valore',     NEW.garanzia_tipo),
+                          NULL::uuid,
+                          NEW.garanzia_tipo);
+                  END IF;
+
+                  -- 2) Il termine di pagamento.
+                  IF NEW.termine_pagamento_id IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.termine_pagamento_id IS DISTINCT FROM OLD.termine_pagamento_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.termini_pagamento t
+                                      WHERE t.id = NEW.termine_pagamento_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_PADRE_INESISTENTE',
+                          jsonb_build_object(
+                              'parent_table', 'config.termini_pagamento',
+                              'child_table',  'anagrafiche.clienti',
+                              'ref_col',      'id',
+                              'ref_val',      NEW.termine_pagamento_id,
+                              'campo',        'termine_pagamento_id'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3) La modalita' di pagamento.
+                  IF NEW.modalita_pagamento_id IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.modalita_pagamento_id IS DISTINCT FROM OLD.modalita_pagamento_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.modalita_pagamento m
+                                      WHERE m.id = NEW.modalita_pagamento_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_PADRE_INESISTENTE',
+                          jsonb_build_object(
+                              'parent_table', 'config.modalita_pagamento',
+                              'child_table',  'anagrafiche.clienti',
+                              'ref_col',      'id',
+                              'ref_val',      NEW.modalita_pagamento_id,
+                              'campo',        'modalita_pagamento_id'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi() IS
+                  'Guard BEFORE INSERT OR UPDATE OF garanzia_tipo, termine_pagamento_id, modalita_pagamento_id di anagrafiche.clienti (trg_clienti_a10_guard_cataloghi_ins_upd): un valore che non riferisce nessuna riga del suo catalogo si rifiuta con un codice di catalogo prima della FK, che risponderebbe 23503. Il tipo di garanzia con E_CLIENTE_GARANZIA_TIPO_INESISTENTE (il codice nel messaggio), il termine e la modalita'' di pagamento con E_PADRE_INESISTENTE; sempre col campo. Su UPDATE giudica la sola colonna che cambia; NULL passa. Spento o ritirato lo dicono i require della FK. I cataloghi sono di config, senza row level security: lettura da invocante.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_guard_cataloghi();

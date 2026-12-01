@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,7 +58,7 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 [shop.ricevute](/dbzero/shop/tabelle/ricevute).
 
 * **Immutabile post-INSERT** via trigger
-  `trg_vendite_fatture_a10_canale_origine_immutable_upd` (codice errore
+  `trg_fatture_a10_canale_origine_immutable_upd` (codice errore
   `E_CANALE_ORIGINE_IMMUTABILE` id 385).
 * Usato dalla **policy RLS `rls_fatture_ba_ownership`**: ammette solo
   `CLIENTE_PORTALE` (non `SHOP_CUSTOMER`). Lo shop customer non vede mai
@@ -129,7 +129,7 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 ### Meta, storicizzazione & idempotenza
 
 * `meta jsonb NOT NULL` → spazio per snapshot parametri di calcolo, riferimenti esterni, flags di integrazione.
-* `storicizza boolean` → abilita storicizzazione su update/delete all’interno del tuo framework (audit/rollback).
+* **Storico** → la tabella è nel registro `config.storico_set_storicizza`, classe `E` (dall'emissione): update e delete lasciano una versione.
 * **Idempotenza**: `uid` (uuid) come **identificativo applicativo** universale.
 
 ---

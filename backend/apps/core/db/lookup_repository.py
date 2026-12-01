@@ -274,8 +274,14 @@ class LookupRepository:
         auth_user_id: int | None,
         ruolo_codice_soggetto: str | None = None,
         emittente_fiscale_id: int | None = None,
+        creazione_manuale: bool = False,
     ) -> list[dict[str, Any]]:
         conditions: list[str] = ["b.gestita"]
+        # ⚠️ La creazione manuale del cliente nasce su un'istanza fittizia, e
+        #    su un'utility col PDP la rifiuta `ClientiService.crea_cliente`:
+        #    qui la combo non la propone. Le due meta' della stessa regola.
+        if creazione_manuale:
+            conditions.append("NOT u.richiede_pdp")
         params: list[Any] = [ruolo_codice_soggetto]
         add_emittente_scope_condition(
             conditions, params, auth_user_id=auth_user_id, column="ef.id",

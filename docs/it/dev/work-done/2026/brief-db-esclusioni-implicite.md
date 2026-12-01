@@ -12,7 +12,7 @@
 > **Stato:** ✅ **Chiuso e archiviato** il 2026-10-05. Ciò che resta ha una sede propria (§11):
 > Q-2 in D17 del [documento di valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md),
 > la catena delle istanze nel
-> [brief-db-catena-istanze-pdp.md](../../work-in-progress/brief-db-catena-istanze-pdp.md).
+> [brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md).
 > ✅ **DB chiuso per Q-4, Q-1, Q-3, `UPDATE OF`, v1 e Q-6** il 2026-10-04:
 > `20261004-80 → -86` applicati su dev (22:50, automazioni alle 23:19), pgTAP verdi (§10).
 > Cancello v1 in CI dalla prossima corsa. ⏳ **Q-2 rimandata** (§4): è la parte che tiene aperta D17.
@@ -383,7 +383,7 @@ Il brief si chiude il 2026-10-05. Ogni voce aperta ha una sede, e da qui non si 
 | --- | --- |
 | **Q-2** (§4), rimandata da Tid | D17 in §3 del [documento di valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md); la proposta di §4 resta qui come punto di partenza del suo brief, da `allow_lock_columns_override` e `maintenance_reset_lotto_draft` |
 | ✅ **R-1** al BE (§9): i due codici in `error_policies_generated.py` | chiusa dal team BE il 2026-10-04 (policy rigenerate + ripieghi, `63deeb194`) |
-| 🔴 **La catena delle istanze su un PDP** (§6.2): il trigger che non scatta all'annullamento, il successore che resta agganciato all'anello uscito, il calcolo che legge sotto RLS | [brief-db-catena-istanze-pdp.md](../../work-in-progress/brief-db-catena-istanze-pdp.md); D18 del documento di valutazione |
+| 🔴 **La catena delle istanze su un PDP** (§6.2): il trigger che non scatta all'annullamento, il successore che resta agganciato all'anello uscito, il calcolo che legge sotto RLS | [brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md); D18 del documento di valutazione |
 | **Dati di dev**: i componenti dei kit con la quantità vecchia (§6.3) | chiuso senza azione: restano così (Tid, 2026-10-04), nessuna correzione a mano |
 
 Il registro di DDT e resi (l'altro «da verificare» di §6.2) è risultato innocuo: niente da fare.

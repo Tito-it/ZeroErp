@@ -8,21 +8,17 @@ import { useI18n } from 'vue-i18n'
 import { useFornitoriStore } from '../stores/fornitori'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
-import { useContattoForm } from '../composables/useContattoForm'
-import { useIndirizzoSoggettoForm } from '../composables/useIndirizzoSoggettoForm'
-import { collegaIndirizzoSoggettoForm } from '../composables/collegaIndirizzoSoggettoForm'
-import { raccogliFormInline } from '../composables/raccogliFormInline'
+import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import { useCodiceField } from '../../core/composables/useCodiceField'
-import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, DATE_FORMAT } from '../../core/constants'
+import { DRAWER_WIDTH, TIPO_RUOLO, DATE_FORMAT } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { statoFornitoreSeverity } from '../../core/utils/severity'
 import { toDateString, parseIsoDate } from '../../core/utils/date'
-import { voceRegimeFiscale } from '../../core/utils/voceRegimeFiscale'
-import SoggettoResolver from './SoggettoResolver.vue'
-import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
+import { voceDalDettaglio, VOCE_REGIME_FISCALE } from '../../core/utils/voceDalDettaglio'
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
-import ContattoForm from './ContattoForm.vue'
-import IndirizzoSoggettoForm from './IndirizzoSoggettoForm.vue'
+import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
+import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
+import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import InputText from 'primevue/inputtext'
@@ -31,15 +27,17 @@ import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
 import Textarea from 'primevue/textarea'
 import Tag from 'primevue/tag'
-import Button from 'primevue/button'
 
 const { t } = useI18n()
 const store = useFornitoriStore()
 const { execute, loading, campiErrati } = useApiHandler()
-const contatto = useContattoForm()
-const contattoErrors = ref([])
-const indirizzo = useIndirizzoSoggettoForm()
-const legameIndirizzo = collegaIndirizzoSoggettoForm(indirizzo)
+// ⭐ La nascita del ruolo (soggetto scelto, contatto e indirizzo inline, il
+//    picker degli indirizzi che segue la natura del soggetto) e' del BB
+//    `useNascitaRuolo` (D-BE-T13-1, 2026-11-30), comune a vettore e PSP.
+// Annullata la ricerca aperta all'avvio senza un soggetto, la creazione si
+// chiude (D-BE-T13-5 (a)).
+const nascita = useNascitaRuolo(TIPO_RUOLO.FORNITORE, { onAbbandono: () => emit('update:visible', false) })
+const soggettoSelezionato = nascita.soggetto
 const codiceField = useCodiceField('anagrafiche', 'fornitori')
 
 const props = defineProps({
@@ -56,14 +54,6 @@ const isEdit = computed(() => props.mode === 'edit')
 const form = ref({})
 const detail = ref(null)
 
-// SoggettoResolver (solo creazione)
-const resolverVisible = ref(false)
-const soggettoSelezionato = ref(null)
-// Il picker degli indirizzi del ruolo si rilegge quando il soggetto e' scelto:
-// la sua natura decide ammessi e obbligatori. ⚠️ Dopo `soggettoSelezionato`:
-// `watch` valuta il getter subito (TDZ).
-indirizzo.seguiSoggettoDelRuolo(TIPO_RUOLO.FORNITORE, () => soggettoSelezionato.value?.id)
-
 // Modifiche non salvate (BB useDrawerFormPreserve): il form, il soggetto
 // scelto in creazione, e contatto e indirizzo inline (il Salva della creazione
 // li manda insieme al fornitore).
@@ -72,8 +62,7 @@ indirizzo.seguiSoggettoDelRuolo(TIPO_RUOLO.FORNITORE, () => soggettoSelezionato.
 //    un form appena salvato. In modifica i due form non si vedono e non cambiano.
 const formSalvato = computed(() => ({
   ...form.value,
-  soggetto_id: soggettoSelezionato.value?.id ?? null,
-  ...raccogliFormInline({ contatto, indirizzo }),
+  ...nascita.fotografia(),
 }))
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(formSalvato, { visibile: () => props.visible })
 
@@ -91,12 +80,9 @@ function defaultForm() {
 }
 
 function resetForm() {
-  soggettoSelezionato.value = null
+  nascita.reset()
   detail.value = null
   form.value = defaultForm()
-  contatto.reset()
-  contattoErrors.value = []
-  indirizzo.reset()
 }
 
 // Scopo: Popola form dai dati dettaglio (edit mode).
@@ -116,13 +102,9 @@ function populateFormFromDetail(d) {
 }
 
 // La voce del regime del fornitore come la conosce il dettaglio: un regime
-// disattivato dopo la scelta resta del fornitore. BB `voceRegimeFiscale`, lo
-// stesso del drawer emittente.
-const voceRegimeCorrente = computed(() => voceRegimeFiscale(detail.value))
-
-function onSoggettoSelezionato(data) { soggettoSelezionato.value = data }
-function onSoggettoCreato(data) { soggettoSelezionato.value = data }
-function clearSoggetto() { soggettoSelezionato.value = null }
+// disattivato dopo la scelta resta del fornitore. BB `voceDalDettaglio`, con la
+// forma del regime condivisa col drawer emittente.
+const voceRegimeCorrente = computed(() => voceDalDettaglio(detail.value, VOCE_REGIME_FISCALE))
 
 // Carica dati. ⚠️ Anche su `mode` e id: dopo la CREATE il padre riapre in
 // modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,
@@ -139,6 +121,7 @@ watch([() => props.visible, () => props.mode, () => props.fornitoreId], async ([
     // La matrice degli indirizzi del ruolo FO si legge alla scelta del
     // soggetto (`seguiSoggettoDelRuolo`): prima la sezione non c'e'.
     resetForm()
+    nascita.avvia()
   }
   fissa()
 })
@@ -176,35 +159,17 @@ async function onSave() {
     // Salvato: la fotografia e' il form di adesso (il parent decide se chiudere o riaprire in edit).
     if (result !== null) { fissa(); emit('saved', result) }
   } else {
-    // Validazione contatto inline (Fase 5): regola unificata via composable
-    // useContattoForm.classify() — mirror della regola backend.
-    // EMPTY → skip; PARTIAL → blocca con messaggio; VALID → invia.
-    // (Bug fix: prima si guardava solo nominativo, scartando email/telefono
-    // se compilati senza nominativo — ora il composable cattura il caso.)
-    if (contatto.isFilled()) {
-      contattoErrors.value = contatto.validate()
-      if (contattoErrors.value.length > 0) return
-    } else {
-      contattoErrors.value = []
-    }
-
-    const sogg = soggettoSelezionato.value
-    if (!sogg) return
+    // Contatto inline: EMPTY → niente; PARTIAL → blocca col messaggio
+    // (mirror della regola backend); VALID → va con la nascita.
+    if (!nascita.contattoValido()) return
+    if (!soggettoSelezionato.value) return
     const payload = {
-      soggetto_id: sogg.id,
+      ...nascita.payload(),
       ...buildEditablePayload(),
     }
     // Codice manuale (solo se non auto-generato e compilato)
     if (codiceField.isEditable.value && form.value.codice) {
       payload.codice = form.value.codice.trim()
-    }
-    // Contatto solo se compilato
-    if (contatto.isFilled()) {
-      payload.contatto = { ...contatto.form }
-    }
-    // Indirizzi inline (se compilati)
-    if (indirizzo.hasIndirizzi.value) {
-      payload.indirizzi = indirizzo.toPayloadArray()
     }
     const result = await execute(
       () => store.create(payload),
@@ -222,8 +187,10 @@ const canSave = computed(() => isEdit.value || !!soggettoSelezionato.value)
 <template>
   <!-- Il chrome e' di AppDrawer dal 2026-10-03
        (work-done/analisi-fe-chrome-drawer.md). -->
+  <!-- In creazione il drawer si apre dopo la scelta del soggetto: prima si
+       vede la sola ricerca (`nascita.inAttesa`, D-BE-T13-5). -->
   <AppDrawer
-    :visible="props.visible"
+    :visible="props.visible && !nascita.inAttesa.value"
     :title="t('anagrafiche.fornitori.fornitore')"
     :icon="NAV_ICONS.FORNITORI"
     :action="isEdit ? t('common.edit') : t('common.new')"
@@ -238,28 +205,13 @@ const canSave = computed(() => isEdit.value || !!soggettoSelezionato.value)
   >
     <div class="form-grid">
 
-      <!-- === Soggetto === -->
-      <h4>{{ t('anagrafiche.fornitori.section_soggetto') }}</h4>
-      <template v-if="!isEdit">
-        <div v-if="soggettoSelezionato">
-          <SoggettoMessageBanner
-            :ragione-sociale="soggettoSelezionato.ragione_sociale"
-            :id-fiscale="soggettoSelezionato.cf || soggettoSelezionato.piva"
-          />
-          <Button :label="t('resolver.change')" :icon="MANAGE_ICONS.EDIT"
-            text size="small" class="mt-1" @click="clearSoggetto" />
-        </div>
-        <div v-else>
-          <Button :label="t('resolver.open')" :icon="MANAGE_ICONS.RICERCA"
-            outlined @click="resolverVisible = true" />
-        </div>
-      </template>
-      <div v-if="isEdit && detail">
-        <SoggettoMessageBanner
-          :ragione-sociale="detail.ragione_sociale_completa"
-          :id-fiscale="detail.codice_fiscale || detail.partita_iva"
-        />
-      </div>
+      <!-- === Soggetto === (BB della nascita: resolver in creazione, banner in modifica) -->
+      <NascitaSoggettoSezione
+        v-if="!isEdit || detail"
+        :nascita="nascita"
+        :soggetto-del-ruolo="isEdit ? detail : null"
+        :titolo="t('anagrafiche.fornitori.section_soggetto')"
+      />
 
       <!-- === Codice manuale (solo create, se non auto-generato) === -->
       <div v-if="!isEdit && codiceField.isEditable.value" class="form-field">
@@ -363,32 +315,8 @@ const canSave = computed(() => isEdit.value || !!soggettoSelezionato.value)
         />
       </div>
 
-      <!-- === Contatto inline (solo creazione) === -->
-      <template v-if="!isEdit">
-        <div class="app-drawer-section">
-          <h4>{{ t('anagrafiche.soggetti.section_contatto') }}</h4>
-        </div>
-        <ContattoForm
-          :campi-errati="campiErrati"
-          :form="contatto.form"
-          :tipi-contatto="contatto.tipiContatto"
-          :unita-organizzative="contatto.unitaOrganizzative"
-          :errors="contattoErrors"
-          :show-u-o="false"
-          :disabled="false"
-        />
-      </template>
-
-      <!-- === Indirizzo inline (solo creazione) === -->
-      <template v-if="!isEdit">
-        <div class="app-drawer-section">
-          <h4>{{ t('anagrafiche.soggetti.section_indirizzo') }}</h4>
-        </div>
-        <IndirizzoSoggettoForm
-          v-bind="legameIndirizzo"
-          :campi-errati="campiErrati"
-        />
-      </template>
+      <!-- === Contatto e indirizzo inline (solo creazione, BB della nascita) === -->
+      <NascitaRecapitiSezione v-if="!isEdit" :nascita="nascita" :campi-errati="campiErrati" />
 
       </template><!-- fine v-if="isEdit || soggettoSelezionato" -->
 
@@ -405,16 +333,9 @@ const canSave = computed(() => isEdit.value || !!soggettoSelezionato.value)
       :soggetto-ruolo-id="detail.soggetto_ruolo_id"
       entita-tipo-web="fornitore"
       :entita-id-web="props.fornitoreId" />
-
-    <!-- Sotto-drawer: SoggettoResolver (solo creazione) -->
-    <SoggettoResolver
-      v-if="!isEdit"
-      :visible="resolverVisible"
-      :tipo-ruolo-codice="TIPO_RUOLO.FORNITORE"
-      @update:visible="v => resolverVisible = v"
-      @soggetto-selezionato="onSoggettoSelezionato"
-      @soggetto-creato="onSoggettoCreato"
-      @annullato="resolverVisible = false"
-    />
   </AppDrawer>
+
+  <!-- La ricerca del soggetto, accanto al drawer: dentro non si aprirebbe a
+       drawer chiuso. -->
+  <SceltaSoggettoResolver v-if="!isEdit" :scelta="nascita" />
 </template>

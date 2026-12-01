@@ -191,10 +191,10 @@ CREATE TEMP TABLE tmp_ra_d_rev0 AS SELECT preventivo_id AS id FROM tmp_ra_d;
 
 CREATE TEMP TABLE tmp_ra_a_rev1 AS
 SELECT nuovo_preventivo_id AS id
-  FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM tmp_ra_a_rev0), 'pgtap');
+  FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM tmp_ra_a_rev0));
 CREATE TEMP TABLE tmp_ra_b_rev1 AS
 SELECT nuovo_preventivo_id AS id
-  FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM tmp_ra_b_rev0), 'pgtap');
+  FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM tmp_ra_b_rev0));
 
 DO $porta$ BEGIN
   PERFORM dbops.fn_pgtap_porta_a_stato('vendite.preventivi', (SELECT id FROM tmp_ra_a_rev1), 'RIFIUTATO');

@@ -13,12 +13,38 @@ export const ROTTA_LISTA_SOGGETTI = 'anagrafiche-soggetti'
 export const ROTTA_LISTA_PER_TIPO_RUOLO = Object.freeze({
   [TIPO_RUOLO.CLIENTE]: 'anagrafiche-clienti',
   [TIPO_RUOLO.FORNITORE]: 'anagrafiche-fornitori',
+  // T13 (2026-11-30): vettore e PSP hanno la loro gestione, e la loro lista
+  // apre il drawer dalla ricerca universale come quella dei fornitori.
+  [TIPO_RUOLO.VETTORE]: 'anagrafiche-vettori',
+  [TIPO_RUOLO.PSP]: 'pagamenti-psp',
 })
 
 // Scopo: il nome della rotta della lista che apre la scheda di quel tipo
 //        ruolo; ripiego sulla lista dei soggetti.
 export function rottaListaTipoRuolo(codiceTipoRuolo) {
   return ROTTA_LISTA_PER_TIPO_RUOLO[codiceTipoRuolo] || ROTTA_LISTA_SOGGETTI
+}
+
+// Scopo: l'INGRESSO nella lista di un tipo ruolo, `{ name, query }` per
+//        `router.push`: la rotta di `rottaListaTipoRuolo`, la ricerca
+//        (`?search=`, la legge `useSearchTable`) e la scheda da aprire
+//        (`?open=`, la legge `useIngressoDaQuery` nella vista). La scheda e'
+//        l'entita' del ruolo (`entitaId`: cliente, fornitore, vettore, PSP) o,
+//        sulla lista dei soggetti, il soggetto (`soggettoId`). Senza id: la
+//        lista, filtrata, senza drawer.
+// ⭐ Regola del 2 (D-BE-T13-3, ok Tid 2026-11-30): la ricerca universale e il
+//    salto da una veste alla sua scheda. ⚠️ Fino a quel giorno la scheda si
+//    apriva dal CONTESTO globale (`ctx.entitaId`) con un watcher su
+//    `route.fullPath`: restando sulla stessa lista l'indirizzo non cambiava e
+//    il drawer non si apriva, e la ricerca non navigava da nessuna lista di
+//    ruolo, anche verso un tipo diverso.
+export function ingressoListaTipoRuolo(codiceTipoRuolo, { entitaId = null, soggettoId = null, search = '' } = {}) {
+  const name = rottaListaTipoRuolo(codiceTipoRuolo)
+  const id = name === ROTTA_LISTA_SOGGETTI ? soggettoId : entitaId
+  const query = {}
+  if (search) query.search = search
+  if (id != null && id !== '') query.open = String(id)
+  return { name, query }
 }
 
 export const NAV_ICONS = Object.freeze({
@@ -74,6 +100,9 @@ export const NAV_ICONS = Object.freeze({
   RATE_FUORI_CAPIENZA: 'pi pi-exclamation-triangle',
   ECCEDENZE: 'pi pi-money-bill',
   CANALI_INCASSO: 'pi pi-building-columns',
+  // Il prestatore dei servizi di pagamento (T13): il pagamento digitale, il QR.
+  // Glifo non usato da altre chiavi.
+  PSP: 'pi pi-qrcode',
   // Dominio MAGAZZINO (Lotto 2, 2026-09-18). ⚠️ Nessuna e' l'icona del
   // dominio (`pi-warehouse`), per la stessa ragione degli incassi.
   // L'inventario e' il CONTEGGIO a scaffale (la lista spuntata); la rettifica
@@ -146,6 +175,9 @@ export const NAV_ICONS = Object.freeze({
   // Fornitori = icona composta building+user ("azienda + persona di riferimento").
   CLIENTI: 'app-nav-icon app-nav-icon-clienti',
   FORNITORI: 'app-nav-icon app-nav-icon-fornitori',
+  // Chi trasporta: il camion (T13). Lo ripetono `TIPO_RUOLO_ICONS.VETTORE` e
+  // `MANAGE_ICONS.SPEDISCI` (chi spedisce consegna al vettore).
+  VETTORI: 'pi pi-truck',
   // Amministrazione operatori (singolo utente tecnico, distinto da
   // ANAGRAFICHE che usa pi-users per la rubrica multi-soggetto). E' anche la
   // voce di menu «Operatori» (C10: prima portava `pi-key`, che e'
@@ -191,26 +223,31 @@ export const NAV_ICONS = Object.freeze({
 // accanto a NAV_ICONS perche' dove il ruolo ha una voce di menu (clienti,
 // fornitori) ne RIPETE l'icona — chi vede il chip deve riconoscere «quella
 // li'».
-// ⚠️ Le CHIAVI sono i codici di ruolo che arrivano dal backend
-// (`tipo_ruolo_codice`: `DISTRIB`, `BANK`…), non nomi scelti qui: rinominarle
-// spegnerebbe l'icona senza errore.
+// ⚠️ Le CHIAVI sono i `codice_interno` dei tipi ruolo (`TIPO_RUOLO.*`: `CL`,
+// `VT`, `BANK_B`…), quelli che il contesto porta (`tipo_ruolo_codice`, dalla
+// ricerca universale e da una veste). ⛔ Fino al 2026-11-30 erano i `codice`
+// (`CLIENTE`, `DISTRIB`, `BANK`…), che il contesto non porta mai: il chip
+// cadeva sempre sul ripiego, senza errore (verifica di T13).
 // Ripiego (ruolo senza icona propria): `MANAGE_ICONS.SOGGETTO`, vedi
 // `resolveTipoRuoloIcon`.
 export const TIPO_RUOLO_ICONS = Object.freeze({
-  CLIENTE: NAV_ICONS.CLIENTI,
-  FORNITORE: NAV_ICONS.FORNITORI,
+  [TIPO_RUOLO.CLIENTE]: NAV_ICONS.CLIENTI,
+  [TIPO_RUOLO.FORNITORE]: NAV_ICONS.FORNITORI,
   // Chi tratta col cliente. ⛔ Non `pi-briefcase`, che e' `MANAGE_ICONS.COMMESSA`
   // (P8).
-  VENDITORE: 'pi pi-comments',
-  DISTRIB: 'pi pi-share-alt',
+  [TIPO_RUOLO.VENDITORE]: 'pi pi-comments',
+  [TIPO_RUOLO.DISTRIBUTORE]: 'pi pi-share-alt',
   // Chi rivende e promuove (T8, Tid 2026-09-27). ⛔ Non `pi-shop`, che e'
   // `MANAGE_ICONS.ACCESSO_SHOP`.
-  RESELLER: 'pi pi-megaphone',
-  // Chi trasporta: il camion, liberato dal fornitore (C16).
-  VETTORE: 'pi pi-truck',
+  [TIPO_RUOLO.RESELLER]: 'pi pi-megaphone',
+  // Chi trasporta: il camion, liberato dal fornitore (C16). Ripete la voce di
+  // menu dei vettori (T13).
+  [TIPO_RUOLO.VETTORE]: NAV_ICONS.VETTORI,
   // ⚠️ Stesso segno di `NAV_ICONS.CANALI_INCASSO` e `RECAPITO_ICONS.BIC`: il
   // concetto «banca» e' uno solo.
-  BANK: 'pi pi-building-columns',
+  [TIPO_RUOLO.BANCA]: 'pi pi-building-columns',
+  // Il prestatore dei servizi di pagamento: ripete la voce di menu dei PSP (T13).
+  [TIPO_RUOLO.PSP]: NAV_ICONS.PSP,
 })
 
 // Scopo: l'icona di un tipo di ruolo, col ripiego sul soggetto generico.
@@ -318,6 +355,7 @@ export const DOMAIN_MENUS = {
     { key: 'soggetti', icon: NAV_ICONS.ANAGRAFICHE, to: '/anagrafiche/soggetti' },
     { key: 'clienti', icon: NAV_ICONS.CLIENTI, to: '/anagrafiche/clienti' },
     { key: 'fornitori', icon: NAV_ICONS.FORNITORI, to: '/anagrafiche/fornitori' },
+    { key: 'vettori', icon: NAV_ICONS.VETTORI, to: '/anagrafiche/vettori' },
     { key: 'indirizzi', icon: NAV_ICONS.INDIRIZZO, to: '/anagrafiche/indirizzi' },
     // Presidio dei titoli IVA sfondati (I7/Q4): l'altra meta' della decisione
     // del team DB di NON bloccare il superamento sulle forzature.
@@ -386,6 +424,8 @@ export const DOMAIN_MENUS = {
     // ⚠️ Ultima voce di proposito: e' CONFIGURAZIONE, non lavoro di giornata —
     //    metterla fra le code la farebbe sembrare una coda da smaltire.
     { key: 'canali-incasso', icon: NAV_ICONS.CANALI_INCASSO, to: '/pagamenti/canali-incasso' },
+    // I PSP accanto ai canali d'incasso che li usano (D-T13-2): configurazione.
+    { key: 'psp', icon: NAV_ICONS.PSP, to: '/pagamenti/psp' },
   ],
   // ⚠️ Ogni voce dichiara la SUA area (o nessuna): il dominio non ne ha una.
   'strumenti': [

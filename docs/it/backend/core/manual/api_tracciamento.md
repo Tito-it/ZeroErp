@@ -1,6 +1,6 @@
 # API Tracciamento Processi e Job
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 
 ## Scopo
 
@@ -24,7 +24,7 @@ dalla colonna `origine`:
 | `PGAGENT` | i job del database | `maintenance.fn_run_and_log`, chiamata dai wrapper `maintenance.proc_*_job` |
 | `CRON` / `COMMAND` | i comandi del backend (timer systemd, lancio manuale) | `script.fn_job_run_start` / `script.fn_job_run_end`, attraverso il BB `registered_job` di `apps/core/services/job_run.py` |
 
-Questo documento copre 6 endpoint GET paginati in `apps/core/api/views_tracciamento.py`, orchestrati dal service `apps/core/services/tracciamento_service.py` che delega a due repository:
+Questo documento copre 5 endpoint GET paginati in `apps/core/api/views_tracciamento.py`, orchestrati dal service `apps/core/services/tracciamento_service.py` che delega a due repository:
 
 - `DbopsRepository` (`apps/core/db/dbops_repository.py`) -- audit log + task registry
 - `MaintenanceRepository` (`apps/core/db/maintenance_repository.py`) -- job run log
@@ -33,7 +33,7 @@ Architettura a strati: View -> Service (validazione) -> Repository (SQL) -> DB.
 
 ## Endpoint
 
-I 6 endpoint sono sotto `/api/v1/core/tracciamento/` e richiedono autenticazione JWT e
+I 5 endpoint sono sotto `/api/v1/core/tracciamento/` e richiedono autenticazione JWT e
 permesso sull'area funzionale `core` (`area_funzionale = "core"`).
 
 Lo stesso prefisso ospita anche la gestione delle code (conteggi, coda lavori, coda
@@ -144,18 +144,15 @@ distingue da una corsa aperta: la distingue `saltata`. Il filtro `ok` la esclude
 in entrambi i versi. Le saltate scritte prima di quel giorno restano
 `ok = true`, `saltata = false`.
 
-### Job Summary
+### Il riepilogo per corsia (`list_job_summary`, senza rotta)
 
-```http
-GET /api/v1/core/tracciamento/job-summary/
-```
+⛔ **La rotta `GET /api/v1/core/tracciamento/job-summary/` è ritirata dal
+2026-12-01**: nessun chiamante nel frontend né nei tool dell'assistente, e la
+stessa domanda ha due risposte migliori, il pannello code e il digest dei
+presidi ([brief-be-endpoint-senza-porta](../../../dev/work-done/2026/brief-be-endpoint-senza-porta.md) §2).
+Resta il metodo del repository, che serve il pannello esiti della fatturazione.
 
-| Parametro   | Tipo | Obbligatorio | Default | Note                    |
-|-------------|------|:------------:|---------|-------------------------|
-| `limit`     | int  | No           | 25      | Righe per pagina (1-200, fuori → 400)|
-| `offset`    | int  | No           | 0       | Righe da saltare (negativo → 400)|
-
-Restituisce una riga per **corsia**, la coppia `(processo_codice, jobname)` (dal
+Il metodo restituisce una riga per **corsia**, la coppia `(processo_codice, jobname)` (dal
 2026-11-22: prima una per `jobname`, e due processi con una corsia dello stesso
 nome finivano in una riga, coi conteggi sommati). Ogni riga porta
 `processo_codice`, `jobname`, `total_runs` (le corse **vere**: una saltata non è
@@ -173,8 +170,8 @@ come uno — stessa forma di `job_liveness`, vedi
 [api_gestione_code.md](api_gestione_code.md) §1. Ordine: la riga più recente
 prima (`last_run_at DESC`), poi `processo_codice` e `jobname`.
 
-L'endpoint non ha filtri. I due filtri del repository (`processo_codice`,
-`meta_month_equals`) li usa solo il pannello esiti della fatturazione
+I due filtri del metodo (`processo_codice`, `meta_month_equals`) li usa il
+pannello esiti della fatturazione
 ([api_fatturazione.md](../../vendite/manual/api_fatturazione.md)), e la chiave
 `meta` la sceglie il codice chiamante, mai il client.
 
@@ -194,7 +191,7 @@ Tutti gli endpoint restituiscono l'envelope di lista `{count, results}` (`pagina
 
 ## Regole
 
-- I 6 endpoint di questo documento sono in sola lettura (GET).
+- I 5 endpoint di questo documento sono in sola lettura (GET).
 - Il parametro `status` per audit-log e` validato server-side: solo `SUCCESS`, `FAILED`, `WARNING`.
 - Paginazione `limit`/`offset`, letta da `pagina_da_query`: `limit` default 25,
   max 200. Un valore non intero è un `400 E_VALIDATION_INPUT`
@@ -203,12 +200,11 @@ Tutti gli endpoint restituiscono l'envelope di lista `{count, results}` (`pagina
   `offset_negativo`), che prima si riportava nei limiti in silenzio.
 - ⛔ `page`/`page_size` in query sono un `400 E_VALIDATION_INPUT`
   (`page_non_ammesso_usare_limit_offset`) dal 2026-10-21: fino a quel giorno
-  erano il contratto di questi sei endpoint. Dal 2026-11-24 la
+  erano il contratto di questi endpoint. Dal 2026-11-24 la
   risposta è `{count, results}` (`pagina_con_totale`): `page` e `page_size`
   sono usciti.
 - I filtri date (`date_from`/`date_to`, `YYYY-MM-DD`) sono giorni **dell'azienda** (fuso `SYSTEM_FUSO_ORARIO`, confini calcolati dal DB col BB `predicato_giorno_operativo`, dal 2026-10-09), `date_to` incluso. Malformate → `400 E_VALIDATION_INPUT` (fino al 2026-10-09 arrivavano al DB come stringa, e il confine alto era compreso: `<= date_to + 1 giorno`).
-- Throttling `SearchBurstRateThrottle` su cinque endpoint su sei: tutti tranne
-  `job-summary`, che non ha né ricerca né filtri.
+- Throttling `SearchBurstRateThrottle` su tutti e cinque gli endpoint.
 - Nessun dato viene modificato. Le corse le scrivono i lavori stessi (vedi
   [Contesto](#contesto)), il tracciamento dei task i service di dominio (es.
   `VenditePipelineRepository`).
@@ -259,7 +255,7 @@ Il repository non serve solo questi endpoint. Gli altri metodi, e chi li usa:
 | `corsa_riuscita_dal(jobname, dal, *, processo_codice)` | c'è una corsa **riuscita** della corsia **del processo** da `dal` in poi (fallite, aperte e saltate non contano). La chiave è la coppia `(processo_codice, jobname)` dal 2026-11-22: un `jobname` non è di un processo solo, e una corsa di un altro processo direbbe «già fatto» | `e_dovuto`, sveglie calendariali |
 | `corsa_chiusa_dal(jobname, dal, *, processo_codice)` | c'è una corsa **chiusa con esito**, riuscita o fallita, della corsia del processo da `dal` in poi | `e_dovuto` con `basta_una_corsa` |
 | `job_liveness(*, processo_codice, soglia_minuti, jobnames=None)` | per ogni corsia del processo (`jobnames` restringe a quelle dette): segno di vita (`last_run_at` ISO-8601, `attivo`, `in_corso`) + `ultima_conclusa`, in un dict per `jobname`. Il processo è **obbligatorio** dal 2026-11-22: la chiave è la coppia, e per soli nomi la corsa di un altro processo avrebbe tenuto vivo un worker fermo | stato dei worker in [api_gestione_code.md](api_gestione_code.md), digest dei presidi |
-| `list_job_summary(processo_codice=…, meta_month_equals=…)` | come `job-summary` (una riga per corsia), coi due filtri facoltativi. `processo_codice` tiene le corsie del processo per **chiave** (la colonna è `NOT NULL`: ogni corsa ha il suo processo). Fino al 2026-11-22 era `jobname_prefix`, un `LIKE` che nessun indice serve e in cui `_` era un jolly | `job-summary` (senza filtri), pannello esiti della fatturazione |
+| `list_job_summary(processo_codice=…, meta_month_equals=…)` | una riga per corsia (la forma è nel paragrafo [Il riepilogo per corsia](#il-riepilogo-per-corsia-list_job_summary-senza-rotta)), coi due filtri facoltativi. `processo_codice` tiene le corsie del processo per **chiave** (la colonna è `NOT NULL`: ogni corsa ha il suo processo). Fino al 2026-11-22 era `jobname_prefix`, un `LIKE` che nessun indice serve e in cui `_` era un jolly | pannello esiti della fatturazione |
 
 ⭐ Le corse si raccontano in **una forma sola** in tutto il backend: la riga più
 recente come segno di vita, l'ultima corsa vera chiusa come `ultima_conclusa`
@@ -303,7 +299,7 @@ lavori).
   non limita. Lo usano `job_liveness`, `list_job_summary` e la lista dei
   processi.
 - ⚠️ Restano proporzionali al giornale, per definizione: i conteggi di
-  `job-summary` (tutte le corse di ogni job) e la lista di `job-runs` senza
+  `list_job_summary` (tutte le corse di ogni corsia) e la lista di `job-runs` senza
   `date_from`. Il giornale è limitato dalla ritenzione
   ([Ritenzione del giornale](#ritenzione-del-giornale)).
 - I tipi condivisi (`AuditLogRow`, `DominioTaskRow`, `TaskRegistryRow`, `TaskRegistryImplRow`, `JobRunLogRow`) sono in `apps/core/types.py` per riuso cross-dominio.
@@ -315,6 +311,9 @@ lavori).
   entrambe le origini (prima: «esecuzioni job pgAgent»); censiti i campi di
   `job-runs` e i metodi di `MaintenanceRepository` fuori da questi endpoint;
   tolta l'ipotesi `maintenance.vw_job_summary`, una vista che non esiste.
+- 2026-12-01: ritirata la rotta `job-summary` (nessun chiamante); il metodo
+  `list_job_summary` resta per il pannello esiti della fatturazione. Gli
+  endpoint sono cinque.
 
 ## Vedi anche
 

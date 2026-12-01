@@ -109,10 +109,10 @@ CREATE TEMP TABLE tmp_rc_ordine AS
 WITH ins AS (
   INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, utility_id,
                               stato_doc_ordine_id, valuta_id, data,
-                              fatturazione_trigger, emittente_fiscale_id, storicizza)
+                              fatturazione_trigger, emittente_fiscale_id)
   SELECT r.soggetto_ruolo_id, r.billing_account_id, r.utility_id,
          r.stato_vivo_id, r.valuta_id, script.fn_data_operativa(),
-         'CONFERMATO', r.emittente_fiscale_id, false
+         'CONFERMATO', r.emittente_fiscale_id
     FROM tmp_rc_refs r
   RETURNING id, uid)
 SELECT * FROM ins;

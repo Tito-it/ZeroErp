@@ -8,8 +8,8 @@
 -- Elenco test (plan 9):
 -- 1) PRATICA_CREATA porta il tx_id della transazione in cui nasce la pratica
 -- 2) STATO_CAMBIATO in una seconda transazione porta il tx_id di quella, non
---    quello con cui la pratica e' nata (la pratica tiene il suo: e' il
---    controesempio del NEW.tx_id della riga sorgente)
+--    quello con cui la pratica e' nata. Dal 20261128-33 anche la pratica
+--    aggiornata porta l'id della seconda: il presidio della via unica e' il 9
 -- 3) PRIORITA_CAMBIATA nella seconda transazione: idem
 -- 4) la sospensione registrata con un tx_id fuori registro lo tiene su di se'...
 -- 5) ...e SOSPENSIONE_REGISTRATA non lo eredita: porta l'id della transazione
@@ -114,9 +114,10 @@ UPDATE pratiche.pratiche
    SET stato_id = (SELECT stato_aperta_id FROM tmp_gtx_refs)
  WHERE id = (SELECT pratica_id FROM tmp_gtx_pratica);
 
--- Il controesempio vive qui: la pratica, aggiornata nella transazione 2, tiene
--- il tx_id con cui e' nata (il suo trigger esce subito, il valore c'e' gia').
--- Il giornale che lo copiava correlava l'evento alla transazione sbagliata.
+-- Fino al 20261128-33 la pratica aggiornata nella transazione 2 teneva il
+-- tx_id della nascita, e il giornale che lo copiava correlava l'evento alla
+-- transazione sbagliata. Ora la pratica porta la 2, e copiarlo darebbe lo
+-- stesso risultato: che il giornale non lo copi lo presidia il test 9.
 SELECT is(
   (SELECT g.tx_id FROM pratiche.giornale g
     WHERE g.pratica_id = (SELECT pratica_id FROM tmp_gtx_pratica)

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.comuni`
 
+> **Ultimo aggiornamento**: 30 novembre 2026
+
 >  👀 **Vedi anche**   
 >
 Approfondimento tabelle:   
@@ -26,7 +28,7 @@ La tabella **`config.comuni`** censisce i comuni (italiani ed esteri) all’inte
   L’associazione tra `config.stradario_generale` (prefissi e nomi delle vie) e `config.comuni` genera la tabella `config.stradario`, che contiene l’indirizzo completo con la localizzazione geografica sul comune di appartenenza.
   Utilizzata per associare i record di **`config.stradario`** al comune di appartenenza, completa il percorso di indirizzamento.
 * **Storicizzazione**
-  Il campo `storicizza` se true attiva il trigger per la storicizzazione delle informazioni sulla tabella `storico.comuni`. Il front-end dovrà sempre impostare a true il valore, solo per funzioni administrator si potrà non gestire a true.
+  La tabella non è nel registro dello storico `config.storico_set_storicizza` (classe «nessuno»): è un catalogo che cambia solo con una migrazione, e la sua storia sta nel repository. Una modifica o una cancellazione non lascia versioni; `storico.comuni` conserva quelle già scritte.
 
 * **Protezione aggiornamenti quando in uso**
   Se il comune e' gia' utilizzato in `config.stradario`, la modifica dei campi chiave e' bloccata dal guard `config.trgfn_comuni_protect_update()`.

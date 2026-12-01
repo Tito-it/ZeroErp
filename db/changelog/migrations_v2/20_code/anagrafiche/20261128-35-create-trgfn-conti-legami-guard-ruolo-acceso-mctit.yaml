@@ -1,0 +1,123 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN CONTO SI LEGA A UN RUOLO ACCESO — anagrafiche.soggetti_ruoli_conti_bancari
+#   Brief: brief-db-revisione-anagrafiche §28 (D-QBE1-4, S55c, D-T8a-6; Tid 2026-11-29).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il legame del soggetto col conto vuole un soggetto acceso (REQUIRE e BLOCK
+#   generati); quello del ruolo non guardava il ruolo. Il ruolo non ha attivo:
+#   l'acceso lo dice anagrafiche.vw_soggetti_ruoli_stato.
+#   «Acceso», non «utilizzabile»: un'azienda ritirata incassa, e il conto su cui
+#   incassa e' una conseguenza di cio' che esiste, non una radice.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · BEFORE INSERT: il ruolo del legame (soggetto_ruolo_id) e' bloccato
+#     (E_CONTO_LEGAME_IMMUTABILE), quindi conta solo la nascita;
+#   · legame del ruolo spento -> E_CONTO_LEGAME_RUOLO_SPENTO (CONFLITTO_STATO),
+#     campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo;
+#   · ruolo assente: esce, e la FK parla a fine istruzione;
+#   · il verso opposto non c'e' (deciso): un ruolo spento dopo resta sui suoi
+#     legami, come il vettore sulla bolla. Il legame non ha attivo: un BLOCK
+#     direbbe «figli presenti» per sempre, anche coi legami chiusi;
+#   · lettura da invocante: le tabelle sotto la vista non hanno row security;
+#   · fase a10 (guard), prima del lucchetto e dei require differiti.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261128-35-create-trgfn-conti-legami-guard-ruolo-acceso-mctit.yaml
+
+  - changeSet:
+      id: 20261128-35-create-trgfn-conti-legami-guard-ruolo-acceso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuovo anagrafiche.trgfn_conti_legami_guard_ruolo_acceso, BEFORE INSERT su
+        anagrafiche.soggetti_ruoli_conti_bancari: il legame nasce su un ruolo acceso
+        (E_CONTO_LEGAME_RUOLO_SPENTO). brief-db-revisione-anagrafiche §28 (D-QBE1-4).
+      preConditions:
+        - onFail: HALT
+        - viewExists:
+            schemaName: anagrafiche
+            viewName: vw_soggetti_ruoli_stato
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'trgfn_conti_legami_guard_ruolo_acceso';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_acceso      anagrafiche.vw_soggetti_ruoli_stato.acceso%TYPE;
+                  v_tipo        config.tipi_ruoli.descrizione%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il legame di un ruolo con un conto nasce su un ruolo
+                  --   acceso (anagrafiche.vw_soggetti_ruoli_stato.acceso).
+                  --   Montata BEFORE INSERT: il ruolo del legame non si cambia.
+                  -- ⭐ Acceso, non utilizzabile: l'azienda ritirata incassa.
+                  -- ⚠️ Un ruolo spento dopo resta sui suoi legami: il verso
+                  --   opposto non c'e', per scelta.
+                  -- =========================================================
+                  SELECT s.acceso, tr.descrizione
+                    INTO v_acceso, v_tipo
+                    FROM anagrafiche.vw_soggetti_ruoli_stato s
+                    JOIN config.tipi_ruoli tr ON tr.id = s.tipo_ruolo_id
+                   WHERE s.soggetto_ruolo_id = NEW.soggetto_ruolo_id;
+                  -- ruolo assente: lo rifiuta la FK, col suo messaggio
+                  IF NOT FOUND OR v_acceso THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME,
+                      'E_CONTO_LEGAME_RUOLO_SPENTO',
+                      jsonb_build_object(
+                          'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
+                          'conto_bancario_id', NEW.conto_bancario_id,
+                          'campo',             'soggetto_ruolo_id'
+                      ),
+                      NULL::uuid,
+                      VARIADIC ARRAY[v_tipo::text]
+                  );
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso() IS
+                'Guard: il legame di un ruolo con un conto (anagrafiche.soggetti_ruoli_conti_bancari) nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso -> E_CONTO_LEGAME_RUOLO_SPENTO, campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo. Acceso e non utilizzabile: un''azienda ritirata incassa, e il suo conto e'' una conseguenza. Montata BEFORE INSERT: il ruolo del legame non si cambia. Un ruolo spento dopo resta sui suoi legami (nessun verso opposto). Un ruolo assente lo rifiuta la FK. Lettura da invocante.';
+
+              DROP TRIGGER IF EXISTS trg_soggetti_ruoli_conti_bancari_a10_guard_ruolo_acceso_ins
+                ON anagrafiche.soggetti_ruoli_conti_bancari;
+              CREATE TRIGGER trg_soggetti_ruoli_conti_bancari_a10_guard_ruolo_acceso_ins
+                BEFORE INSERT
+                ON anagrafiche.soggetti_ruoli_conti_bancari
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso();
+              COMMENT ON TRIGGER trg_soggetti_ruoli_conti_bancari_a10_guard_ruolo_acceso_ins
+                ON anagrafiche.soggetti_ruoli_conti_bancari
+                IS 'Guard: il legame nasce su un ruolo acceso (E_CONTO_LEGAME_RUOLO_SPENTO).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_ruoli_conti_bancari_a10_guard_ruolo_acceso_ins ON anagrafiche.soggetti_ruoli_conti_bancari;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_conti_legami_guard_ruolo_acceso();

@@ -11,7 +11,7 @@
 -- Elenco test (plan 7):
 --   La regola
 --    1) config.tipi_nota: codice e descrizione ci sono, nessuna colonna di sistema
---       (id, audit, tx_id, storicizza, uid)
+--       (id, audit, tx_id, uid; storicizza e' uscita dalle madri il 2026-11-30)
 --    2) l'ordine e' quello della tabella (attnum)
 --    3) su OGNI riga del pannello: risponde, e non da' colonne di sistema, generate
 --       o identity ALWAYS
@@ -41,7 +41,7 @@ SELECT plan(7);
 
 CREATE TEMP TABLE _di_sistema (nome text);
 INSERT INTO _di_sistema VALUES ('id'), ('data_insert'), ('user_insert'), ('data_update'),
-                               ('user_update'), ('tx_id'), ('storicizza'), ('uid');
+                               ('user_update'), ('tx_id'), ('uid');
 
 -- ============================================================
 -- 1-3 La regola

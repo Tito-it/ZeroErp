@@ -1,0 +1,80 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TIPO DI GARANZIA DEL CLIENTE DIVENTA UN CODICE DI CATALOGO (1/2)
+#   anagrafiche.clienti.garanzia_tipo: character(1) -> varchar(40), e il
+#   CHECK IN ('D','F') esce. La FK verso config.tipi_garanzia(codice_interno)
+#   e il DEFAULT nuovo li scrive 80_data/20261201-08, dopo il seed.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.
+#
+# -- PERCHE' QUI E NON CON LA FK -------------------------------------------
+#   · la FK vuole lo stesso tipo della colonna referenziata (varchar(40));
+#     character(n) non si usa (linee-guida-sql §7e);
+#   · il cambio di tipo deve venire PRIMA dei trigger che nominano la colonna
+#     nell'elenco OF (20261201-05, -06): PostgreSQL rifiuta l'ALTER TYPE di
+#     una colonna usata in una definizione di trigger;
+#   · il CHECK esce con il tipo: il suo testo confronta con bpchar, e lo
+#     sostituiscono il guard (20261201-05, il valore che non esiste) e la FK.
+#
+# -- CHE COSA NON CAMBIA -----------------------------------------------------
+#   · USING btrim: stessa lunghezza utile, nessun valore si tronca ('D', 'F');
+#   · nessuna vista dipende dalla colonna e nessuna funzione la ancora con
+#     %TYPE (pg_depend e prosrc, 2026-12-01): niente da ricreare;
+#   · lo storico di clienti e' uno snapshot jsonb: il tipo non lo tocca;
+#   · il DEFAULT 'D' resta fino a 20261201-08 (stessa corsa del migrate).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261201-02-alter-clienti-garanzia-tipo-varchar-mctit.yaml
+
+  - changeSet:
+      id: 20261201-02-alter-clienti-garanzia-tipo-varchar
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.clienti.garanzia_tipo da character(1) a varchar(40) (il tipo di
+        config.tipi_garanzia.codice_interno), senza il CHECK IN ('D','F'). Brief:
+        brief-db-tipi-di-garanzia-del-cliente §3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.clienti'::regclass
+                 AND a.attname  = 'garanzia_tipo'
+                 AND a.atttypid = 'pg_catalog.bpchar'::regtype
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.clienti
+                  DROP CONSTRAINT IF EXISTS chk_clienti_garanzia_tipo;
+
+              ALTER TABLE anagrafiche.clienti
+                  ALTER COLUMN garanzia_tipo TYPE VARCHAR(40)
+                  USING btrim(garanzia_tipo);
+
+              COMMENT ON COLUMN anagrafiche.clienti.garanzia_tipo IS
+                  'Il tipo di garanzia del cliente: codice_interno di config.tipi_garanzia. NULL: nessun tipo. Alla nascita, se chi crea non lo dice, vale il parametro GARANZIA_TIPO_PROPOSTO.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.clienti
+                  ALTER COLUMN garanzia_tipo TYPE CHARACTER(1)
+                  USING garanzia_tipo::character(1);
+              ALTER TABLE anagrafiche.clienti
+                  ADD CONSTRAINT chk_clienti_garanzia_tipo
+                  CHECK (garanzia_tipo = ANY (ARRAY['D'::bpchar, 'F'::bpchar]));
+              COMMENT ON COLUMN anagrafiche.clienti.garanzia_tipo IS
+                  'Tipo garanzia: D=Deposito, F=Fideiussione';

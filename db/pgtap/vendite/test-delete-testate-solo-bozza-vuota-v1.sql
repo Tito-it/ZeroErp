@@ -339,7 +339,7 @@ SELECT is(dbops.fn_pgtap_codice_errore(format('DELETE FROM vendite.offerte_comme
 -- ============================================================
 -- Il verbo in un'istruzione sua: in una WHERE girerebbe per ogni riga scandita.
 CREATE TEMP TABLE _orev AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM _off WHERE k = 1), NULL) AS id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM _off WHERE k = 1)) AS id;
 
 SELECT is(
     (SELECT s.is_superato FROM vendite.offerte_commerciali o

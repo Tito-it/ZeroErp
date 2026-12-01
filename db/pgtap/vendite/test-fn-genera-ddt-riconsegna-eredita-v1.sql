@@ -241,13 +241,13 @@ WITH ins AS (
     causale_trasporto_id, aspetto_bene_id, modalita_addebito_trasporto_id,
     mittente_soggetto_ruolo_id, vettore_soggetto_ruolo_id,
     num_colli, peso_lordo, peso_netto, volume, targa, autista, tracking_code,
-    data_ora_partenza, data_ora_consegna_prev, storicizza, meta)
+    data_ora_partenza, data_ora_consegna_prev, meta)
   SELECT script.fn_data_operativa(), r.stato_ddt_draft_id, r.soggetto_ruolo_id,
          r.billing_account_id, ba.utility_id, r.valuta_id, r.emittente_fiscale_id,
          r.causale_vendita_id, r.aspetto_id, r.modalita_addebito_id,
          r.mittente_sr_id, r.vettore_sr_id,
          9, 200.75, 180.25, 5.5, 'ZZ999ZZ', 'Luigi Verdi', 'TRK-STANDALONE-0009',
-         now(), now() + interval '2 days', false,
+         now(), now() + interval '2 days',
          jsonb_build_object('test_scope','pgtap_riconsegna_eredita')
     FROM tmp_ref r
     LEFT JOIN anagrafiche.billing_account ba ON ba.id = r.billing_account_id
@@ -258,9 +258,9 @@ CREATE TEMP TABLE tmp_ddt_std_riga AS
 WITH ins AS (
   INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
     qta_operativa, factor_to_base, prezzo_unitario, sconto_percentuale, iva_id,
-    attivo, storicizza, meta)
+    attivo, meta)
   SELECT (SELECT id FROM tmp_ddt_std), 1, r.articolo_std_id, 'Riga eredita STD',
-         6, 1, 42.50, 12.5, r.iva_id, true, false,
+         6, 1, 42.50, 12.5, r.iva_id, true,
          jsonb_build_object('test_scope','pgtap_riconsegna_eredita')
     FROM tmp_ref r
   RETURNING id, articolo_id, descrizione, uom_operativa_id, factor_to_base,
@@ -419,11 +419,10 @@ SELECT is(
 CREATE TEMP TABLE tmp_ddt_iva AS
 WITH ins AS (
   INSERT INTO vendite.ddt (data, stato_doc_ddt_id, destinatario_soggetto_ruolo_id,
-    billing_account_id, valuta_id, emittente_fiscale_id, causale_trasporto_id,
-    storicizza, meta)
+    billing_account_id, valuta_id, emittente_fiscale_id, causale_trasporto_id, meta)
   SELECT script.fn_data_operativa(), r.stato_ddt_draft_id, r.soggetto_ruolo_id,
          r.billing_account_id, r.valuta_id, r.emittente_fiscale_id,
-         r.causale_vendita_id, false,
+         r.causale_vendita_id,
          jsonb_build_object('test_scope','pgtap_riconsegna_eredita')
   FROM tmp_ref r RETURNING id)
 SELECT * FROM ins;
@@ -434,9 +433,9 @@ SELECT (SELECT id FROM tmp_ddt_iva), (SELECT tipo_ind_con_id FROM tmp_ref),
 
 -- Riga CON prezzo e SENZA aliquota: e' il caso che deve rifiutare.
 INSERT INTO vendite.ddt_righe (ddt_id, riga_nr, articolo_id, descrizione,
-  qta_operativa, factor_to_base, prezzo_unitario, iva_id, attivo, storicizza, meta)
+  qta_operativa, factor_to_base, prezzo_unitario, iva_id, attivo, meta)
 SELECT (SELECT id FROM tmp_ddt_iva), 1, r.articolo_id, 'Riga con prezzo senza IVA',
-       1, 1, 10, NULL, true, false,
+       1, 1, 10, NULL, true,
        jsonb_build_object('test_scope','pgtap_riconsegna_eredita')
   FROM tmp_ref r;
 

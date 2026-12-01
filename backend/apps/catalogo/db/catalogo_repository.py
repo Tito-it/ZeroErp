@@ -183,7 +183,6 @@ ARTICOLI_DETAIL_COLUMNS: tuple[str, ...] = (
     "a.data_insert",
     "a.data_update",
     "a.tx_id",
-    "a.storicizza",
     "a.attivo",
     "a.note_target_tipo",
     "a.note_id",

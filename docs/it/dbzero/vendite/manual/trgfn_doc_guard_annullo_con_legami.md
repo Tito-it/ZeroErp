@@ -89,7 +89,7 @@ Prima parla ciò che **vieta** (la matrice degli stati, le righe di commessa gi�
 Altrimenti l'operatore conferma, e si sente dire che non poteva.
 
 `_m10_` è la fascia intermedia che le linee guida dei trigger riservano: dopo
-ogni `_a10_`, prima dei `_z90_` `BEFORE` (snapshot dello stato, storico).
+ogni `_a10_`, prima dei `_z90_` `BEFORE` (lo snapshot dello stato). Lo storico è `AFTER` e scatta dopo tutti.
 
 ---
 

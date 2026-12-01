@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.conti_bancari`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -106,7 +106,8 @@ programmato; raggiunta nel giorno operativo (`script.fn_e_obsoleto`), il conto �
 * **Si riapre** togliendo la data. Il ritiro lo scrive chi modifica il conto.
 
 La cancellazione di un conto legato è rifiutata dalle chiavi esterne dei legami. Ogni modifica e cancellazione
-lascia la versione precedente nello storico, quando `storicizza` è acceso.
+lascia la versione precedente nello storico: la tabella è nel registro `config.storico_set_storicizza`, classe `C`
+(continuo).
 
 ---
 

@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_imposta_emittente_attivo: i commenti non promettono piu' una versione
+#   dello storico per ogni conferma della scelta.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (§6, lettori di R-6).
+#
+# Il perche': il commento nel corpo e il COMMENT dicevano che l'UPDATE a valore
+#   invariato fa registrare allo storico ogni conferma esplicita. Con R-6 (Tid,
+#   2026-12-01) lo storico non scrive una versione se la riga non cambia, a parte le
+#   colonne tecniche: la conferma resta solo in data_update/user_update, e solo
+#   l'ultima. Tid, 2026-12-01: la frase descriveva un effetto collaterale, non un
+#   requisito (strada a). Lo storico della tabella serve a sapere in quale emittente
+#   un utente lavorava in un momento dato, e la versione aperta lo dice anche senza
+#   le conferme. Le singole richieste, conferme e tentativi respinti compresi, le
+#   registra dbops.request_log.emittente_attivo_id (20260804-12). Il commento BE
+#   gemello (EmittenteAttivoRepository.set_preferenza) lo corregge il team BE.
+#
+# Il corpo non cambia: solo il commento al suo interno, che sta nel sorgente della
+#   funzione, quindi CREATE OR REPLACE (stessa firma). La rollback rimette il testo di
+#   20261018-47.
+# Il COMMENT riscritto lascia qui la sua storia: BB del 2026-10-18
+#   (brief-db-processi-accensione-per-ambiente, 2b-1, lotto 9), prende il posto
+#   dell'UPSERT del backend (2b-2) ed e' la sede del verbo dei dati di sviluppo (2b-3).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261201-15-update-fn-imposta-emittente-attivo-conferma-non-versiona-mctit.yaml
+
+  - changeSet:
+      id: 20261201-15-update-fn-imposta-emittente-attivo-conferma-non-versiona
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_imposta_emittente_attivo: i commenti non promettono una versione per ogni
+        conferma (R-6). Corpo invariato. Brief: brief-db-storico-continuo-versioni-e-tabelle.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_imposta_emittente_attivo(
+                  p_auth_user_id         config.user_emittente_attivo.auth_user_id%TYPE,
+                  p_emittente_fiscale_id config.user_emittente_attivo.emittente_fiscale_id%TYPE)
+               RETURNS bigint
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_id config.user_emittente_attivo.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Impostare l'emittente attivo di un utente: crearne la
+                  --   preferenza o aggiornarla. Ritorna l'id della riga.
+                  --
+                  -- Regole:
+                  --   - argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - l'UPDATE a valore invariato aggiorna solo le colonne
+                  --     di audit: lo storico versiona i cambi di emittente,
+                  --     non le conferme (quelle stanno in dbops.request_log);
+                  --   - emittente attivo: il trigger della tabella.
+                  -- =========================================================
+                  IF p_auth_user_id IS NULL OR p_emittente_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.fn_imposta_emittente_attivo', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('auth_user_id',         p_auth_user_id,
+                                             'emittente_fiscale_id', p_emittente_fiscale_id),
+                          NULL::uuid,
+                          'config.fn_imposta_emittente_attivo',
+                          'utente o emittente mancanti');
+                  END IF;
+
+                  INSERT INTO config.user_emittente_attivo AS uea (auth_user_id, emittente_fiscale_id)
+                  VALUES (p_auth_user_id, p_emittente_fiscale_id)
+                  ON CONFLICT (auth_user_id) DO UPDATE
+                     SET emittente_fiscale_id = EXCLUDED.emittente_fiscale_id
+                  RETURNING uea.id INTO v_id;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_imposta_emittente_attivo(
+                  config.user_emittente_attivo.auth_user_id%TYPE,
+                  config.user_emittente_attivo.emittente_fiscale_id%TYPE) IS
+                  'BB: imposta l''emittente attivo di un utente (config.user_emittente_attivo): UPSERT sull''utente (uq_user_emittente_attivo_auth_user). Una conferma a valore invariato aggiorna solo le colonne di audit della riga: lo storico (storico.user_emittente_attivo) versiona i cambi di emittente, non le conferme, e la versione aperta dice in quale emittente l''utente lavora. Le singole richieste, conferme e tentativi respinti compresi, le registra dbops.request_log (emittente_attivo_id). Argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Emittente attivo: il trigger require_attivo della tabella. Non controlla lo SCOPE dell''utente sull''emittente (pre-check del backend sulla canonica script.fn_check_user_emittente_scope; regola senza guard sulla tabella, debito dichiarato) ne'' il permesso. INVOKER. Ritorna l''id. La usano il backend (EmittenteAttivoRepository.set_preferenza) e il verbo dei dati di sviluppo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_imposta_emittente_attivo(
+                  p_auth_user_id         config.user_emittente_attivo.auth_user_id%TYPE,
+                  p_emittente_fiscale_id config.user_emittente_attivo.emittente_fiscale_id%TYPE)
+               RETURNS bigint
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_id config.user_emittente_attivo.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Impostare l'emittente attivo di un utente: crearne la
+                  --   preferenza o aggiornarla. Ritorna l'id della riga.
+                  --
+                  -- Regole:
+                  --   - argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - l'UPDATE tocca la riga anche a valore invariato
+                  --     (la storia registra ogni conferma);
+                  --   - emittente attivo: il trigger della tabella.
+                  -- =========================================================
+                  IF p_auth_user_id IS NULL OR p_emittente_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', 'config.fn_imposta_emittente_attivo', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('auth_user_id',         p_auth_user_id,
+                                             'emittente_fiscale_id', p_emittente_fiscale_id),
+                          NULL::uuid,
+                          'config.fn_imposta_emittente_attivo',
+                          'utente o emittente mancanti');
+                  END IF;
+
+                  INSERT INTO config.user_emittente_attivo AS uea (auth_user_id, emittente_fiscale_id)
+                  VALUES (p_auth_user_id, p_emittente_fiscale_id)
+                  ON CONFLICT (auth_user_id) DO UPDATE
+                     SET emittente_fiscale_id = EXCLUDED.emittente_fiscale_id
+                  RETURNING uea.id INTO v_id;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_imposta_emittente_attivo(
+                  config.user_emittente_attivo.auth_user_id%TYPE,
+                  config.user_emittente_attivo.emittente_fiscale_id%TYPE) IS
+                  'BB (2026-10-18): imposta l''emittente attivo di un utente (config.user_emittente_attivo): UPSERT sull''utente (uq_user_emittente_attivo_auth_user); l''UPDATE tocca la riga anche a valore invariato, cosi'' la storia registra ogni conferma esplicita della scelta (come il backend). Argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Emittente attivo: il trigger require_attivo della tabella. Non controlla lo SCOPE dell''utente sull''emittente (pre-check del backend sulla canonica script.fn_check_user_emittente_scope; regola senza guard sulla tabella, debito dichiarato) ne'' il permesso. INVOKER. Ritorna l''id. Prende il posto di EmittenteAttivoRepository.set_preferenza (2b-2) ed e'' la sede del verbo dei dati di sviluppo (2b-3). Brief: brief-db-processi-accensione-per-ambiente (2b-1, lotto 9).';

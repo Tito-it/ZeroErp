@@ -388,4 +388,4 @@ Trasversali: `test_liste_configurabili_seed`, `test_perimetro_emittente_copertur
 
 ⚠️ Il frontend della barra del drawer non ha un test che la monti: regge sul
 pinning dei nomi lato BE e sul
-[collaudo a video](../../../dev/work-in-progress/collaudo-in-app-magazzino-inventario-e-rettifica.md).
+[collaudo a video](../../../dev/work-in-progress/collaudo-in-app-magazzino.md) (Parte I).

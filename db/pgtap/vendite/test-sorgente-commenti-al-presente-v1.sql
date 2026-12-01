@@ -67,7 +67,7 @@ INSERT INTO _fn VALUES
   ('script.fn_check_righe_offerta_in_ordine(bigint)'),
   ('vendite.fn_genera_ordine_da_offerta(bigint)'),
   ('vendite.fn_push_preventivo_a_ordine(bigint,bigint[],bigint,character varying,bigint)'),
-  ('vendite.fn_crea_revisione_preventivo(bigint,text)'),
+  ('vendite.fn_crea_revisione_preventivo(bigint)'),
   ('vendite.fn_push_offerta_a_contratto(bigint,bigint,boolean)'),
   ('vendite.fn_genera_ddt_da_ordine(bigint,jsonb,date)'),
   ('vendite.fn_genera_ddt_riconsegna(bigint,jsonb,date)'),

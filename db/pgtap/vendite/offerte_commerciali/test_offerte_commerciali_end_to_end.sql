@@ -192,9 +192,7 @@ SELECT * FROM vendite.fn_cambia_stato_offerta((SELECT id FROM tmp_e2e_ofc_b), 'E
 
 CREATE TEMP TABLE tmp_e2e_rev2_id AS
 SELECT vendite.fn_crea_revisione_offerta(
-    (SELECT id FROM tmp_e2e_ofc_b),
-    'pgtap_e2e'
-) AS new_id;
+    (SELECT id FROM tmp_e2e_ofc_b)) AS new_id;
 
 -- ============================================================
 -- 5) Flusso B: rev.2 in BOZZA con revisione_numero = 2

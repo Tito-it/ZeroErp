@@ -235,9 +235,9 @@ SELECT is(
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _m WHERE lato = 'S')); END $ctx$;
 CREATE TEMP TABLE _r11 ON COMMIT DROP AS
 WITH ins AS (
-        INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, storicizza, meta,
+        INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, meta,
                                     emittente_fiscale_id)
-        SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), false, '{}'::jsonb,
+        SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), '{}'::jsonb,
                (SELECT emittente_fiscale_id FROM _m WHERE lato = 'A')
           FROM _fix f
     RETURNING emittente_fiscale_id)
@@ -266,8 +266,8 @@ SELECT set_config('app.current_emittente_id', '', true);
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _m WHERE lato = 'A')); END $ctx$;
 CREATE TEMP TABLE _ord ON COMMIT DROP AS
 WITH ins AS (
-    INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, storicizza, meta)
-    SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), false, '{}'::jsonb FROM _fix f
+    INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, meta)
+    SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), '{}'::jsonb FROM _fix f
     RETURNING id, uid, emittente_fiscale_id)
 SELECT * FROM ins;
 -- L'ordine nasce DRAFT; la riga (DRAFT->CONFERMATO la pretende) e la conferma per
@@ -280,8 +280,8 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_
 CREATE TEMP TABLE _r13 ON COMMIT DROP AS
 WITH ins AS (
         INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, stato_doc_ddt_id, data, sorgente_tipo_id, sorgente_id,
-                                 causale_trasporto_id, storicizza, meta)
-        SELECT f.ba_sr, f.stato_ddt_draft, script.fn_data_operativa(), f.sorg_ordine, (SELECT id FROM _ord), f.causale, false, '{}'::jsonb
+                                 causale_trasporto_id, meta)
+        SELECT f.ba_sr, f.stato_ddt_draft, script.fn_data_operativa(), f.sorg_ordine, (SELECT id FROM _ord), f.causale, '{}'::jsonb
           FROM _fix f
     RETURNING emittente_fiscale_id)
 SELECT emittente_fiscale_id FROM ins;
@@ -305,8 +305,8 @@ SELECT throws_like(
 -- 15) GUC vuota -> E_EMITTENTE_NON_RISOLTO (poi il contesto si rimette)
 SELECT set_config('app.current_user_id', '', true);
 SELECT throws_like(
-    $$ INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, storicizza, meta)
-       SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), false, '{}'::jsonb FROM _fix f $$,
+    $$ INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, valuta_id, data, meta)
+       SELECT f.ba_sr, f.ba, f.valuta, script.fn_data_operativa(), '{}'::jsonb FROM _fix f $$,
     'Nessun emittente fiscale attivo%',
     '15. GUC app.current_user_id vuota, ordine senza emittente -> E_EMITTENTE_NON_RISOLTO');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _m WHERE lato = 'S')); END $ctx$;
@@ -316,8 +316,8 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_
 CREATE TEMP TABLE _r16 ON COMMIT DROP AS
 WITH ins AS (
         INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, billing_account_id, stato_doc_ddt_id, data,
-                                 causale_trasporto_id, storicizza, meta)
-        SELECT f.ba_sr, f.ba, f.stato_ddt_draft, script.fn_data_operativa(), f.causale, false, '{}'::jsonb FROM _fix f
+                                 causale_trasporto_id, meta)
+        SELECT f.ba_sr, f.ba, f.stato_ddt_draft, script.fn_data_operativa(), f.causale, '{}'::jsonb FROM _fix f
     RETURNING emittente_fiscale_id)
 SELECT emittente_fiscale_id FROM ins;
 SELECT is(
@@ -343,10 +343,10 @@ CREATE TEMP TABLE _prev ON COMMIT DROP AS
 WITH ins AS (
     INSERT INTO vendite.preventivi (numero, rev, billing_account_id, istanza_utility_id, utility_id,
                                     validita_dal, validita_al, valuta_id, data,
-                                    emittente_fiscale_id, storicizza, meta)
+                                    emittente_fiscale_id, meta)
     SELECT 'PGT-DE-' || substr(md5(clock_timestamp()::text), 1, 8), 0, f.ba, f.ba_istanza, f.ba_utility,
            script.fn_data_operativa(), script.fn_data_operativa() + 30, f.valuta, script.fn_data_operativa(),
-           (SELECT emittente_fiscale_id FROM _m WHERE lato = 'A'), false, '{}'::jsonb
+           (SELECT emittente_fiscale_id FROM _m WHERE lato = 'A'), '{}'::jsonb
       FROM _fix f
     RETURNING id)
 SELECT id FROM ins;
@@ -358,7 +358,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_
 -- ⚠️ il verbo in un'istruzione SEPARATA dalla lettura: nella stessa istruzione la
 --   riga appena scritta non e' nella snapshot e la lettura torna NULL.
 CREATE TEMP TABLE _rev ON COMMIT DROP AS
-SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM _prev), 'pgtap');
+SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM _prev));
 SELECT is(
     (SELECT p.emittente_fiscale_id FROM vendite.preventivi p
       WHERE p.id = (SELECT nuovo_preventivo_id FROM _rev)),

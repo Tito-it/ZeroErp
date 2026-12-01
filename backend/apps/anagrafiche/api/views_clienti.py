@@ -106,6 +106,32 @@ class ClientiView(DomainAPIView):
 
 
 # =================================================================
+# Cliente nuovo: i valori proposti al form
+# =================================================================
+
+class ClientiFormDefaultsView(DomainAPIView):
+    """GET dei valori che il form di un cliente nuovo propone."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        responses={200: inline_serializer(name="ClienteFormDefaultsResp", fields={
+            "data": inline_serializer(name="ClienteFormDefaults", fields={
+                "garanzia_tipo": serializers.CharField(
+                    help_text="Il `codice_interno` di `config.tipi_garanzia` proposto "
+                              "(parametro GARANZIA_TIPO_PROPOSTO), lo stesso che il DB "
+                              "scrive se la creazione non lo indica.",
+                ),
+            }),
+        })},
+    )
+    # Scopo: il tipo di garanzia proposto per un cliente nuovo, dal lettore del
+    #        DEFAULT della colonna (vedi `ClientiService.form_defaults`).
+    def get(self, request: Request) -> JsonResponse:
+        return success_response(ClientiService().form_defaults())
+
+
+# =================================================================
 # Cliente dettaglio
 # =================================================================
 
@@ -124,11 +150,16 @@ class ClientiDetailView(DomainAPIView):
         return success_response(data)
 
     @extend_schema(
+        # ⚠️ Descrive il contratto, non lo valida: le chiavi le giudica la fn
+        #    madre `anagrafiche.fn_update_cliente` (`E_CAMPO_NON_AMMESSO`). Fino al
+        #    2026-12-01 mancavano `servizio_da_fatturare` e `ba_categoria_cliente_id`.
         request=inline_serializer(name="ClienteUpdateReq", fields={
-            "modalita_pagamento_id": serializers.IntegerField(required=False),
-            "termine_pagamento_id": serializers.IntegerField(required=False),
-            "garanzia_tipo": serializers.CharField(required=False),
-            "garanzia_importo": serializers.FloatField(required=False),
+            "modalita_pagamento_id": serializers.IntegerField(required=False, allow_null=True),
+            "termine_pagamento_id": serializers.IntegerField(required=False, allow_null=True),
+            "servizio_da_fatturare": serializers.BooleanField(required=False),
+            "garanzia_tipo": serializers.CharField(required=False, allow_null=True),
+            "garanzia_importo": serializers.FloatField(required=False, allow_null=True),
+            "ba_categoria_cliente_id": serializers.IntegerField(required=False, allow_null=True),
         }),
         responses={200: inline_serializer(name="ClienteUpdateResp", fields={"data": serializers.DictField()})},
     )
@@ -141,24 +172,6 @@ class ClientiDetailView(DomainAPIView):
         svc = ClientiService()
         result = svc.update_cliente(cliente_id, corpo_oggetto(request))
         return success_response(result)
-
-
-# =================================================================
-# Lookup utility ammesse per creazione manuale
-# =================================================================
-
-class UtilitiesManualLookupView(DomainAPIView):
-    """GET utility con richiede_pdp=false per creazione manuale cliente."""
-    area_funzionale = "anagrafiche"
-
-    @extend_schema(
-        responses={200: inline_serializer(name="UtilitiesManualResp", fields={"data": serializers.DictField()})},
-    )
-    # Scopo: Lista utility ammesse per creazione manuale (richiede_pdp = false).
-    def get(self, request: Request) -> JsonResponse:
-        svc = ClientiService()
-        results = svc.list_utilities_manuali()
-        return success_response({"results": results})
 
 
 # =================================================================

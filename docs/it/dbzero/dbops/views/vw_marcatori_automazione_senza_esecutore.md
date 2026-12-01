@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Le tabelle con una colonna che promette un'automazione che nessuno esegue: tx_id senza il trigger di dbops.trgfn_tx_id_managed, storicizza senza quello di script.trgfn_storico_generic, cleanup_at senza il purge. Una tabella e' servita dai runner se e' ordinaria (partizioni comprese), il suo schema e' in dbops.fn_resolve_scope e dbops.fn_table_in_scope la ammette; per tx_id e storicizza basta anche il trigger montato a mano e abilitato; per cleanup_at no, e una tabella esclusa in dbops.automation_cleanup_exclusions resta scoperta. La colonna di storicizzazione si legge con dbops.fn_get_override_col (ruolo STORICIZZA_COL, default storicizza), come la provision dello storico; tx_id e cleanup_at col loro nome. Lo schema storico e gli schemi di sistema sono fuori: le shadow ricopiano le colonne della madre. Tre stati: NON_DICHIARATO e' un allarme, DEBITO_DICHIARATO e' il debito noto di dbops.marcatori_automazione_debito, DEBITO_ESTINTO e' una riga di registro da togliere. A catalogo in dbops.presidi; lo prova dbops/test-marcatori-automazione-senza-esecutore-v1.
+> Le tabelle con una colonna che promette un'automazione che nessuno esegue: tx_id senza il trigger di dbops.trgfn_tx_id_managed, una tabella del registro dello storico (config.storico_set_storicizza) senza quello di script.trgfn_storico_generic, cleanup_at senza il purge. Una tabella e' servita dai runner se e' ordinaria (partizioni comprese), il suo schema e' in dbops.fn_resolve_scope e dbops.fn_table_in_scope la ammette; per tx_id e storicizza basta anche il trigger montato a mano e abilitato; per cleanup_at no, e una tabella esclusa in dbops.automation_cleanup_exclusions resta scoperta. Per lo storico la promessa e' la riga del registro, come per la provision della shadow e il montaggio del trigger; tx_id e cleanup_at sono colonne, col loro nome. Lo schema storico e gli schemi di sistema sono fuori. Tre stati: NON_DICHIARATO e' un allarme, DEBITO_DICHIARATO e' il debito noto di dbops.marcatori_automazione_debito, DEBITO_ESTINTO e' una riga di registro da togliere. A catalogo in dbops.presidi; lo prova dbops/test-marcatori-automazione-senza-esecutore-v1.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -32,8 +32,16 @@ WITH ambito AS (
             t.servita_dai_runner,
             m.marcatore
            FROM ((tabelle t
-             CROSS JOIN LATERAL ( VALUES ('TX_ID'::text,'tx_id'::text), ('STORICIZZA'::text,dbops.fn_get_override_col(t.schema_tabella, t.nome_tabella, 'STORICIZZA_COL'::text, 'storicizza'::text)), ('CLEANUP_AT'::text,'cleanup_at'::text)) m(marcatore, colonna))
+             CROSS JOIN LATERAL ( VALUES ('TX_ID'::text,'tx_id'::text), ('CLEANUP_AT'::text,'cleanup_at'::text)) m(marcatore, colonna))
              JOIN pg_attribute att ON (((att.attrelid = t.oid) AND (att.attnum > 0) AND (NOT att.attisdropped) AND (att.attname = (m.colonna)::name))))
+        UNION ALL
+         SELECT t.oid,
+            t.schema_tabella,
+            t.nome_tabella,
+            t.servita_dai_runner,
+            'STORICIZZA'::text AS marcatore
+           FROM (tabelle t
+             JOIN config.storico_set_storicizza r ON ((r.table_name = ((t.schema_tabella || '.'::text) || t.nome_tabella))))
         ), esecutori AS (
          SELECT m.oid,
             m.schema_tabella,
@@ -63,7 +71,7 @@ WITH ambito AS (
             e.nome_tabella,
                 CASE
                     WHEN (e.marcatore = 'TX_ID'::text) THEN 'il trigger di dbops.trgfn_tx_id_managed: la tabella non e'' nell''ambito delle automazioni e nessuno lo ha montato a mano, quindi tx_id resta vuoto'::text
-                    WHEN (e.marcatore = 'STORICIZZA'::text) THEN 'il trigger di script.trgfn_storico_generic: la tabella non e'' nell''ambito delle automazioni e nessuno lo ha montato a mano, quindi storicizza non produce nessuna versione'::text
+                    WHEN (e.marcatore = 'STORICIZZA'::text) THEN 'il trigger di script.trgfn_storico_generic: la tabella non e'' nell''ambito delle automazioni e nessuno lo ha montato a mano, quindi la tabella del registro dello storico non lascia nessuna versione'::text
                     WHEN e.esclusa_dalla_pulizia THEN 'il purge: la tabella e'' esclusa da dbops.automation_cleanup_exclusions, quindi cleanup_at non fa scadere niente'::text
                     ELSE 'il purge: la tabella non e'' nell''ambito delle automazioni, quindi cleanup_at non fa scadere niente'::text
                 END AS manca

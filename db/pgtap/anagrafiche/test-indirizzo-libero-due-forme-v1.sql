@@ -301,7 +301,7 @@ SELECT is(script.fn_stato_proposto_id('pgTAP'), (SELECT it_id FROM _f),
 UPDATE config.stati SET catalogo_comuni_completo = true WHERE id = (SELECT fr_id FROM _f);
 
 SELECT lives_ok(
-    (SELECT format('UPDATE anagrafiche.indirizzi_soggetti SET storicizza = storicizza WHERE soggetto_id = %L::uuid AND locality = %L',
+    (SELECT format('UPDATE anagrafiche.indirizzi_soggetti SET data_update = data_update WHERE soggetto_id = %L::uuid AND locality = %L',
                    soggetto_id, 'Parigi') FROM _f),
     '24) Francia col catalogo acceso: la riga in forma estera, non toccata, passa');
 

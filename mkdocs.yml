@@ -93,6 +93,8 @@ nav:
                   - Prerequisiti: it/installazione.md
                   - Preparare ZeroERP all'uso: it/configurazione-iniziale.md
                   - Licenza: it/LICENSE-AGPL3.md
+        - Usare ZeroErp:
+                  - UI: it/uso/interfaccia.md
         - Architettura:
                   - it/architettura.md
                   - Database:
@@ -109,7 +111,7 @@ nav:
                                                 - pgAgent: it/postgresql/pgAgent.md
                                                 - pgcrypto: it/postgresql/pgcrypto.md
 
-        - DB Zero:
+        - DB:
                   - it/dbzero/index.md
                   - Schemi:
                             - Acquisti: it/dbzero/acquisti/index.md
@@ -128,7 +130,7 @@ nav:
                             - Shop: it/dbzero/shop/index.md
                             - Ui: it/dbzero/ui/index.md
                             - Vendite: it/dbzero/vendite/index.md
-        - Backend (Django):
+        - Backend:
                   - it/backend/index.md
                   - Aree:
                             - Acquisti: it/backend/acquisti/index.md
@@ -204,11 +206,6 @@ nav:
                                       - Messaggi di Errore: it/guide/Messaggi-di-Errore-e-Generazione-Log.md
                                       - Messaggi di Audit: it/guide/messaggi-audit.md
                                       - Processi e Job: it/guide/analisi-tracciamento-processi-e-job.md
-        - Tutorial:
-                  - Framework automazione DB: it/tutorial/framework-automazione-db.md
-
-        - Strumenti:
-                  - Generatore Documentazione: it/dbzero/tools/gen_db_docs.md
         - Qualità:
                   - Sicurezza e qualità statica (gli strumenti): it/dev/sicurezza-e-qualita-statica.md
                   - Qualità BE/FE (indicatori e lezioni): it/dev/qualita-be-fe-indicatori.md
@@ -219,6 +216,9 @@ nav:
                   - Trappole (cosa non fare): it/dev/trappole.md
                   - Policy ricerca e paginazione (API/DB): "it/dev/Policy-ricerca-e-paginazione(API-DB).md"
                   - Standard delle guide (come si scrive): it/dev/standard-guide.md
+                  - Lavorare sul database:
+                            - "Tutorial: una tabella nuova nel framework di automazione": it/tutorial/framework-automazione-db.md
+                            - Generatore della documentazione DB: it/dbzero/tools/gen_db_docs.md
                   - Frontend:
                             - Standard frontend: it/dev/frontend/frontend-standards.md
                             - Catalogo Building Block FE: it/dev/frontend/catalogo-building-block-frontend.md

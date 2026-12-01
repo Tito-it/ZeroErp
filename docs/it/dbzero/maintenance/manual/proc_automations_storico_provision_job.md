@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Procedura `maintenance.proc_automations_storico_provision_job`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,16 +44,16 @@ della corsa in `maintenance.job_run_log`, esegue il runner e chiude la riga con 
 
 ### ⭐ Crea le tabelle di storico, non i trigger
 
-Per ogni tabella dell'ambito, fuori dallo schema `storico`, che ha la colonna `storicizza` (il
-nome si ridefinisce con l'override `STORICIZZA_COL`), il runner chiede a
+Per ogni tabella dell'ambito, fuori dallo schema `storico`, registrata in
+`config.storico_set_storicizza`, il runner chiede a
 `dbops.fn_ensure_storico_table` la sua gemella `storico.<tabella>`: la crea se manca, la
 aggiorna se c'è. La colonna verso la madre è `<tabella>_id` (override `STORICO_FK`); l'indice
 sullo snapshot nasce solo se la regola lo chiede. La gemella nasce già armata secondo la riga
 della tabella in `dbops.storico_scope_policy`.
 
 ⛔ Il trigger che scrive nella gemella **non** lo crea questa procedura: lo monta
-`maintenance.proc_automations_storico_job`. Senza la colonna `storicizza` una tabella non
-riceve la gemella, e quindi nemmeno il trigger.
+`maintenance.proc_automations_storico_job`. Una tabella fuori dal registro non riceve la
+gemella, e quindi nemmeno il trigger.
 
 ---
 

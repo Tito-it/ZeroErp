@@ -156,8 +156,15 @@ smoke_cliente_del_giro() {
         echo "  [_smoke_cliente] il soggetto del giro non e' nato (motivo sopra)" >&2
         return 0
     fi
-    GIRO_UTILITY_ID=$(curl -s -H "Authorization: Bearer $TOKEN" \
-        "${BASE_URL}/api/v1/anagrafiche/utilities/manual-lookup/" 2>/dev/null | python3 -c "
+    # Le utility su cui un cliente si crea a mano: gestite dall'azienda su cui
+    # nasce (l'emittente attivo), ammesse per CL, senza PDP. ⛔ Fino al
+    # 2026-12-01 dalla rotta `utilities/manual-lookup/`, ritirata, che non
+    # filtrava per azienda.
+    [[ -n "${EMITTENTE_ATTIVO_ID:-}" ]] || smoke_emittente_attivo
+    GIRO_UTILITY_ID=$(curl -s -G -H "Authorization: Bearer $TOKEN" \
+        --data-urlencode "ruolo=CL" --data-urlencode "creazione_manuale=true" \
+        --data-urlencode "emittente_fiscale_id=${EMITTENTE_ATTIVO_ID}" \
+        "${BASE_URL}/api/v1/core/lookup/utilities-per-emittente/" 2>/dev/null | python3 -c "
 import sys, json
 try:
     d = json.load(sys.stdin).get('data')

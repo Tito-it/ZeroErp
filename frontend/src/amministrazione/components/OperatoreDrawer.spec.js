@@ -35,6 +35,11 @@
 //      del DB (`can_set_valido_al`), anche se l'interruttore e' libero
 //  11) salvare senza toccarla: la data non viaggia
 //  12) messa viaggia come 'YYYY-MM-DD'; tolta viaggia `null`
+//
+//   Creazione dal soggetto (D-BE-T13-5, Tid 2026-11-30):
+//  13) si vede la sola ricerca; il drawer si apre dopo la scelta, con l'email
+//      del soggetto nell'accesso
+//  14) ricerca annullata senza scelta: il drawer si chiude
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -84,6 +89,7 @@ const comeAxios = (data) => ({ data: { data } })
 // Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
+  props: { visible: { type: Boolean, default: false } },
   emits: ['save', 'update:visible'],
   setup(_, { slots, emit }) {
     return () => h('div', [
@@ -336,5 +342,60 @@ describe('OperatoreDrawer — data di fine del rapporto', () => {
     await scegliData(w2, null)
     await salva(w2)
     expect(updateOperatore.mock.calls[0][1]).toHaveProperty('valido_al', null)
+  })
+})
+
+describe('OperatoreDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
+  const ResolverFinto = defineComponent({
+    name: 'ResolverFinto',
+    props: { visible: { type: Boolean, default: false } },
+    emits: ['soggetto-selezionato', 'update:visible', 'annullato'],
+    render: () => null,
+  })
+  const AuthUserFormFinto = defineComponent({
+    name: 'AuthUserFormFinto',
+    props: { form: { type: Object, required: true } },
+    render: () => null,
+  })
+
+  async function apriInCreazione() {
+    const w = monta(OperatoreDrawer, { visible: false, mode: 'create' }, {
+      global: {
+        stubs: {
+          AppDrawer: AppDrawerFinto,
+          AppDialog: Vuoto,
+          OperatorePermessiTab: Vuoto,
+          CredenzialeAzioni: Vuoto,
+          SoggettoResolver: ResolverFinto,
+          AuthUserForm: AuthUserFormFinto,
+        },
+      },
+    })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    return w
+  }
+
+  it('si vede la sola ricerca; il drawer si apre dopo la scelta, con l\'email del soggetto', async () => {
+    const w = await apriInCreazione()
+    const guscio = w.findComponent(AppDrawerFinto)
+    const ricerca = w.findComponent(ResolverFinto)
+    expect(guscio.props('visible')).toBe(false)
+    expect(ricerca.props('visible')).toBe(true)
+    ricerca.vm.$emit('soggetto-selezionato', { id: 'u-1', ragione_sociale: 'Rossi Mario', email: 'm.rossi@example.invalid' })
+    await flushPromises()
+    expect(guscio.props('visible')).toBe(true)
+    expect(ricerca.props('visible')).toBe(false)
+    expect(w.findComponent(AuthUserFormFinto).props('form').email).toBe('m.rossi@example.invalid')
+    expect(w.emitted('update:visible')).toBeUndefined()
+  })
+
+  it('ricerca annullata senza scelta: il drawer si chiude', async () => {
+    const w = await apriInCreazione()
+    const ricerca = w.findComponent(ResolverFinto)
+    ricerca.vm.$emit('annullato')
+    ricerca.vm.$emit('update:visible', false)
+    await flushPromises()
+    expect(w.emitted('update:visible')).toEqual([[false]])
   })
 })

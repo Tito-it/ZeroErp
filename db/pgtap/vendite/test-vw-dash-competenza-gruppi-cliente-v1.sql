@@ -213,6 +213,15 @@ SELECT is(
 -- Se non esiste una seconda utility utilizzabile il padre non e' costruibile:
 -- i test 5 e 6 skippano con motivo, invece di passare per assenza di casi.
 -- ============================================================
+-- ⚠️ rev 2026-12-01 (brief-db-catena-istanze-pdp D-10): un'istanza FITTIZIA ha
+--   billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY), e
+--   quella del builder lo e'. Il padre su un'altra utility della stessa istanza
+--   e' un caso delle istanze vere: l'istanza diventa vera, col suo civico.
+UPDATE anagrafiche.istanze_utilities iu
+   SET fittizia = false,
+       indirizzo_dettaglio_id = dbops.fn_pgtap_crea_indirizzo_dettaglio('dash competenza gruppi cliente')
+ WHERE iu.id = (SELECT istanza_utility_id FROM tmp_cf_ba);
+
 CREATE TEMP TABLE tmp_cf_utility_altra AS
 SELECT u.id
   FROM config.utilities u

@@ -80,18 +80,18 @@ SELECT is(
 );
 
 -- Le dipendenze che l'ordine deve rispettare, dette una per una:
---   la shadow prima del trigger di storico; l'insieme della storicizzazione
---   prima del DEFAULT che lo consuma; il lock di colonna dopo ATTIVO (ordine
---   di 90_end/ci_apply/20250627-31).
+--   la shadow prima del trigger di storico; il lock di colonna dopo ATTIVO
+--   (ordine di 90_end/ci_apply/20250627-31). La coppia «l'insieme della
+--   storicizzazione prima del DEFAULT» e' uscita il 2026-11-30 con i due processi
+--   (brief-db-storico-scrivibile-dall-app, giro 2): il registro e' un seed.
 SELECT ok(
     (SELECT bool_and(a.ci_ordine < b.ci_ordine)
        FROM (VALUES ('automations_storico_provision', 'automations_storico'),
-                    ('sync_storico_set_storicizza',   'apply_storicizza_weekly'),
                     ('automations_attivo',            'automations_lock_columns'))
             AS d(prima, dopo)
        JOIN dbops.processi a ON a.codice = d.prima
        JOIN dbops.processi b ON b.codice = d.dopo),
-    '8) l''ordine rispetta le dipendenze: provision prima di storico, insieme prima del default, attivo prima del lock'
+    '8) l''ordine rispetta le dipendenze: provision prima di storico, attivo prima del lock'
 );
 
 SELECT * FROM finish();

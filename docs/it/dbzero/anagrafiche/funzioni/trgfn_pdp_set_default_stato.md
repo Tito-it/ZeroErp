@@ -17,47 +17,39 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_pdp_set_default_stato()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_stato_disp_id bigint;
+    v_stato_ese_id config.stati_pdp.id%TYPE;
 BEGIN
-   ------------------------------------------------------------
-   -- Funzione: anagrafiche.trgfn_pdp_set_default_stato()
-   -- Imposta di default lo stato tecnico DISP se non specificato
-  ------------------------------------------------------------
-
-    -- Se già impostato, non modificare
+    -- Lo stato di nascita, se chi scrive non lo dice: ESE.
+    -- Uno stato esplicito (DTEC, DISM) passa com'e'.
     IF NEW.stato_pdp_id IS NOT NULL THEN
         RETURN NEW;
     END IF;
 
-    -- Recupera stato tecnico DISPONIBILE
-    SELECT id
-    INTO v_stato_disp_id
-    FROM config.stati_pdp
-    WHERE codice_interno = 'DISP';
+    SELECT sp.id
+      INTO v_stato_ese_id
+      FROM config.stati_pdp sp
+     WHERE sp.codice_interno = 'ESE';
 
-    IF v_stato_disp_id IS NULL THEN
+    IF v_stato_ese_id IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
-                'database',
-                'anagrafiche.trgfn_pdp_set_default_stato',
-                'E_CODICE',
-                jsonb_build_object(
-                    'config.stati_pdp: stato DISP non trovato (codice_interno = DISP)', 
-                    v_stato_disp_id  
-                ),
-                new.tx_id,
-                'DISP',
-                'config.stati_pdp'
-            );
+            'anagrafiche',
+            'anagrafiche.trgfn_pdp_set_default_stato',
+            'E_CODICE',
+            jsonb_build_object('codice_interno', 'ESE',
+                               'tabella',        'config.stati_pdp'),
+            NULL::uuid,
+            'ESE', 'config.stati_pdp');
     END IF;
 
-    NEW.stato_pdp_id := v_stato_disp_id;
+    NEW.stato_pdp_id := v_stato_ese_id;
     RETURN NEW;
-END;
+END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_pdp_set_default_stato()
-IS 'Imposta automaticamente lo stato tecnico DISPONIBILE su anagrafiche.pdp
-    se non specificato durante  inserimento.';
+IS 'BEFORE INSERT su anagrafiche.pdp: senza stato il punto di prelievo nasce in ESE (in
+esercizio); uno stato esplicito passa com''e''. Senza la riga ESE in config.stati_pdp risponde
+E_CODICE.';
 ```
 
 </div>

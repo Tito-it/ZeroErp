@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_pdp_set_default_stato`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 30 novembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,47 +11,39 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.trgfn_clienti_sync_stato_pdp](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_stato_pdp) — chi muove lo stato dopo la nascita
+> * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — se il PDP ha un cliente, letto dal periodo
 
 ---
 
 ### 🎯 Scopo Principale
 
-`anagrafiche.trgfn_pdp_set_default_stato` dà lo stato tecnico «disponibile» (`DISP`) a un PDP che nasce senza
-stato.
+`anagrafiche.trgfn_pdp_set_default_stato` dà lo stato tecnico «in esercizio» (`ESE`) a un PDP che nasce
+senza stato.
 
 ---
 
 ### Lo stato di nascita
 
-Un PDP nasce senza clienti, e quindi disponibile. Il trigger scatta solo alla nascita: se chi scrive passa
-uno stato, lo tiene; se non lo passa, scrive `DISP`, cercato per codice interno nel catalogo degli stati.
-Dopo la nascita lo stato lo muove la scrittura dei clienti del PDP, secondo l'occupazione per periodo, e
-nessun altro trigger della tabella lo tocca.
+Il trigger scatta solo alla nascita: se chi scrive passa uno stato (`DTEC`, `DISM`), lo tiene; se non lo
+passa, scrive `ESE`, cercato per codice interno nel catalogo degli stati. Lo stato non dice se il PDP ha un
+cliente: quello si legge dal periodo dei clienti. Dopo la nascita lo stato lo cambiano i processi della rete,
+e nessun trigger della tabella lo tocca.
 
 Che lo stato sia attivo nel catalogo lo controlla al COMMIT il trigger generico del genitore attivo.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Uno stato passato non si giudica.** Un PDP può nascere `ATT` senza nessun cliente, o `DISM`: il trigger
-  non confronta lo stato con l'occupazione, e la scrittura dei clienti lo corregge solo fra `DISP` e `ATT`, e
-  solo quando un cliente del PDP si scrive.
-* **Il contesto dell'errore è malformato.** Quando manca `DISP`, il contesto porta come chiave una frase e
-  come valore un nulla.
-
----
-
 ### Codici errore
 
-* `E_CODICE` — manca lo stato `DISP` nel catalogo; nella frase il codice cercato e la tabella.
+* `E_CODICE` — manca lo stato `ESE` nel catalogo; nella frase il codice cercato e la tabella, nel contesto
+  `codice_interno` e `tabella`.
 
 ---
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-create-pdp.sql` — i PDP creati senza stato nascono `DISP`.
+* `db/pgtap/anagrafiche/test-create-pdp.sql` — i PDP creati senza stato nascono `ESE`.
+* `db/pgtap/anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql` (5) — lo stesso, sul builder dei PDP.
 
 ---
 

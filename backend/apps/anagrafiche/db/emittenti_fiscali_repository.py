@@ -50,6 +50,10 @@ _EMITTENTI_ORDER_COLS: dict[str, str] = {
     "ragione_sociale_completa": "s.ragione_sociale_completa",
     "partita_iva": "s.partita_iva",
     "attivo": "ef.attivo",
+    # Il ritiro (T12): il vuoto «mai ritirata» va come il massimo, e lo dice il
+    # catalogo (`vuoto_ordinato_come_massimo` della colonna 1169), non un
+    # `COALESCE` qui (BB `applica_vuoti_come_massimo`).
+    "obsoleto_dal": "ef.obsoleto_dal",
     "data_insert": "ef.data_insert",
 }
 
@@ -236,7 +240,7 @@ class EmittentiFiscaliRepository:
                    script.fn_e_obsoleto(ef.obsoleto_dal) AS ritirato,
                    ef.regime_fiscale_rf,
                    -- Il codice a video del regime: il catalogo lo tiene
-                   -- distinto da `codice_interno` (BB FE `voceRegimeFiscale`).
+                   -- distinto da `codice_interno` (BB FE `voceDalDettaglio`, forma `VOCE_REGIME_FISCALE`).
                    rf.codice              AS regime_fiscale_codice,
                    rf.descrizione         AS regime_fiscale_descrizione,
                    ef.regime_fiscale_confermato_il,

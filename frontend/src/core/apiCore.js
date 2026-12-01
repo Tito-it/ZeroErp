@@ -63,10 +63,12 @@ export function lookupTipiIndirizzoTipoRuolo(tipoRuoloCodice, soggettoId = null)
 // dall-emittente §10 R-2). Con `emittenteFiscaleId` (PK) quelle dell'azienda:
 // lo passano drawer e form, con l'azienda del documento. Senza, quelle gestite
 // da almeno un'azienda del perimetro: i filtri di lista. Con `ruolo` (es. CL)
-// anche ammesse per il ruolo del soggetto.
-export function lookupUtilitiesPerEmittente(ruolo, emittenteFiscaleId = null) {
+// anche ammesse per il ruolo del soggetto. Con `creazioneManuale` solo quelle
+// che non chiedono il PDP: le sole su cui un cliente si crea a mano.
+export function lookupUtilitiesPerEmittente(ruolo, emittenteFiscaleId = null, { creazioneManuale = false } = {}) {
   const params = { ruolo }
   if (emittenteFiscaleId != null) params.emittente_fiscale_id = emittenteFiscaleId
+  if (creazioneManuale) params.creazione_manuale = true
   return api.get(`${BASE}/lookup/utilities-per-emittente/`, { params })
 }
 

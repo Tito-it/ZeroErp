@@ -252,10 +252,10 @@ BEGIN
   SELECT * INTO r FROM tmp_al_refs;
   INSERT INTO vendite.preventivi (rev, billing_account_id, istanza_utility_id, utility_id,
       validita_dal, validita_al, valuta_id, stato_doc_preventivo_id, data,
-      fatturazione_immediata, storicizza, meta, emittente_fiscale_id)
+      fatturazione_immediata, meta, emittente_fiscale_id)
   VALUES (0, r.billing_account_id, r.istanza_utility_id, r.utility_id,
           script.fn_data_operativa(), script.fn_data_operativa() + 30, r.valuta_id, r.prev_draft_id,
-          script.fn_data_operativa(), false, false,
+          script.fn_data_operativa(), false,
           jsonb_build_object('test_scope', 'pgtap_annullo_legami'), r.emittente_fiscale_id)
   RETURNING id INTO v_prev;
   INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, qta_operativa, prezzo_unitario,
@@ -303,12 +303,12 @@ DECLARE r RECORD; v_ord bigint;
 BEGIN
   SELECT * INTO r FROM tmp_al_refs;
   INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, emittente_fiscale_id,
-      stato_doc_ordine_id, valuta_id, data, storicizza,
+      stato_doc_ordine_id, valuta_id, data,
       sorgente_tipo_id, sorgente_uid)
   -- la provenienza, come la scrive il verbo (giro T.5 di brief-db-sorgente-documento-e-riga:
   -- la colonna parallela documento_origine_* e' ritirata)
   VALUES (r.soggetto_ruolo_id, r.billing_account_id, r.emittente_fiscale_id, r.ord_draft_id,
-          r.valuta_id, script.fn_data_operativa(), false,
+          r.valuta_id, script.fn_data_operativa(),
           (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'OFFERTA_COMMERCIALE'),
           (SELECT o.uid FROM vendite.offerte_commerciali o WHERE o.id = p_offerta))
   RETURNING id INTO v_ord;
