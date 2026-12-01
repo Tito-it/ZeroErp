@@ -5,7 +5,7 @@
 **Riparte: Tid, col via al giro** (aperto, non iniziato). La regola è decisa (F-2 **a**, Tid, 2026-12-01): nel
 confronto fra la riga di prima e quella nuova le colonne generate restano fuori, come le colonne tecniche. Il giro
 comincia dal censimento sul corpo dei guard e da un pgTAP che mostra il rifiuto sbagliato. Nasce da F-2 di
-[brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md) (§8.1), portato
+[brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md) (§8.1), portato
 qui perché quel brief possa chiudersi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -23,7 +23,7 @@ qui perché quel brief possa chiudersi.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su «colonna generata», `attgenerated`, `GENERATED ALWAYS` in
 > `work-in-progress/`):
-> * [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md): l'origine.
+> * [brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md): l'origine.
 >   Ha estratto il BB delle colonne tecniche (`script.fn_colonne_tecniche`, blocco A1) che i guard usano, e ha portato
 >   lo storico ad `AFTER` (giro C), che risolve lo stesso difetto per lo storico. Per i guard la strada non vale: devono
 >   fermare la modifica prima che sia scritta. Si chiude prima di questo, che parte dal corpo vivo che lascia.
