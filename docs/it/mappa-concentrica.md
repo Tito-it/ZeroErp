@@ -648,7 +648,7 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
   capability, scope, liste, drawer — vale anche per lui, e **`magazzino` è
   «In corso»**: la simmetria fra i due si chiude **subito**, non in una
   «fase due», e le due date di consegna di `acquisti.ordini_righe` (a DB, senza
-  consumatore) sono sue. Analisi: `work-in-progress/analisi-simmetria-ordini-acquisto`
+  consumatore) sono sue. Analisi: `work-in-progress/analisi-simmetria-acquisti-vendite`
   e le due `analisi-db-magazzino-*`
 - **Secondo consumatore di `pratiche`** (Fase F, candidata assistenza/CRM): è ciò
   che promuove le sue astrazioni da *proposte* a *contratti* (manifesto §7)

@@ -11,7 +11,7 @@
 >
 > | Residuo | Dove vive ora |
 > | --- | --- |
-> | Preventivi **acquisti** (greenfield) | [sviluppo-preventivi-acquisti.md](../../work-in-progress/sviluppo-preventivi-acquisti.md), che resta in `work-in-progress` come specifica |
+> | Preventivi **acquisti** (greenfield) | [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md), che resta in `work-in-progress` come specifica |
 > | Validazione **E2E in-app di MOSTRA** su PREVENTIVI | [brief-design-proiezione-stato-dominio.md](brief-design-proiezione-stato-dominio.md), header «Restano» |
 > | `flusso_id` sui link **COLLEGATO** (capability dormiente → **D4**, lavoro di design) | stesso brief §«bivio» + [brief-design-guida-rollout-multidominio.md](../../work-in-progress/brief-design-guida-rollout-multidominio.md) D-B |
 > | Nota di stato del brief-padre da aggiornare | ✅ **già fatta**: la dicitura «MOSTRA implementata su PREVENTIVI» è stata rettificata nell'header del brief proiezione |
@@ -56,7 +56,7 @@ _Nessuna._ (l'ex punto 1 — revisione attiva nei cruscotti — è chiuso: vedi 
 
 
 NOta su acquisti ora non è in previsione di fare sviluppo dominio acquisti.
-### 1. [sviluppo-preventivi-acquisti.md](../../work-in-progress/sviluppo-preventivi-acquisti.md)
+### 1. [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md)
 
 **Descrizione**: specifica di sviluppo (scorporata il 2026-06-03) della direzione **acquisto** (RFQ, `acquisti.preventivi`): tabelle DB, macchina a stati, flusso verso ordine fornitore, backend e frontend. Feature greenfield interamente da avviare (la direzione vendita è completata e archiviata).
 

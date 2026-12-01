@@ -1,6 +1,28 @@
-# Analisi — simmetria del ciclo ordini fra `vendite` e `acquisti`
+# Analisi — la simmetria fra `acquisti` e `vendite`, su tutto lo schema
+
+## ⏭️ Chi riparte — aggiornato al 2026-12-02
+
+**Riparte: una sessione DB, con il riscontro dell'analisi sulla vendita di oggi** (passo 1). Dal 2026-12-02 questo
+è il documento unico degli acquisti: ha assorbito l'RFQ (§9-ter, da `sviluppo-preventivi-acquisti`, archiviato) e
+ha in testa la mappa di tutti i documenti (§0-bis). Le sezioni restano numerate come prima, perché molti brief le
+citano.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | sessione DB | Il riscontro con la vendita di oggi, capitolo per capitolo, come fu il §4.1-ter: ciò che è cambiato in `vendite` dal 2026-09-14 (provenienza, grammatica unica, stati dal vocabolario, storico, «in uscita») e se le decisioni D-1 … D-18 reggono; guide con esito | §0-bis, §4 … §9-ter | — |
+| 2 | Tid | D-18; le decisioni dell'RFQ (D-RFQ-1 … D-RFQ-3); quelle che il riscontro fa emergere | §5, §9-ter | 1 |
+| 3 | sessione DB | Dall'analisi ai brief, uno per lotto del §10 | §10 | 2 |
+| 4 | sessione DB | Il commento di `db/pgtap/dbops/test-sorgenti-struttura-v1.sql` (righe 17 e 84) cita ancora il nome vecchio di questo file: si allinea al primo changeSet che lo tocca | — | — |
+
+**Decisioni aperte di Tid:** D-18 (§5), D-RFQ-1 … D-RFQ-3 (§9-ter).
+**Da committare:** la fusione del 2026-12-02 (questo file rinominato, l'RFQ archiviato, i rimandi).
 
 > Stato: **ANALISI**. Nessuna migration, nessun backend, nessun frontend.
+>
+> 📦 **2026-12-02 — da «ordini» a «tutto lo schema»** (Tid: «un documento generale che parla della simmetria
+> completa di tutto lo schema acquisti con vendite»). Il file si chiamava `analisi-simmetria-ordini-acquisto.md`.
+> Restano **fuori**, con la ragione al §11: `listini-fornitori` (è `catalogo`, prezzi di vendita suggeriti) e le due
+> analisi `analisi-db-magazzino-*` (il carico è del magazzino; qui la ricezione come documento).
 > Le decisioni del §5 vanno chiuse **prima** di aprire il cantiere: ognuna cambia il DDL.
 >
 > Data creazione: 2026-09-01 · revisione 2026-11-11 (§4.6-bis: la provenienza, passata qui da
@@ -23,7 +45,7 @@
 >   autorevole per il DDL: gli YAML sono quasi sempre stantii)
 > * [`_dominio-acquisti.md`](/dbzero/acquisti/_dominio-acquisti) — la pagina di dominio, che
 >   dichiara già la cautela sulla simmetria
-> * [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md) — l'RFQ **a monte**
+> * [sviluppo-preventivi-acquisti.md](../work-done/2026/sviluppo-preventivi-acquisti.md) — l'RFQ **a monte**, assorbito al §9-ter il 2026-12-02
 > * [listini-fornitori.md](listini-fornitori.md) — il **prezzo** della riga
 > * [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md) — D-1 e D-7 nominano acquisti
 > * [brief-design-partita-merce-generalizzata](../work-done/2026/brief-design-partita-merce-generalizzata.md) e
@@ -51,13 +73,35 @@ inverso si scrive due volte: una contro lo schema di oggi e una dopo averlo corr
 
 ---
 
+## 0-bis. La mappa: ogni documento di vendita e il suo gemello d'acquisto
+
+Aggiunta il 2026-12-02. Le tabelle sono un **fatto datato** (doc auto-generata di quel giorno), non il
+perimetro: il perimetro lo dice il modello, e le regole del §4 (emittente, RLS, stati, numerazione,
+indirizzi, provenienza, kit) valgono per **ogni** gemello che nasce, non solo per l'ordine.
+
+| Vendite | Gemello d'acquisto | A DB al 2026-12-02 | Dove |
+| --- | --- | --- | --- |
+| preventivo (`vendite.preventivi`) | richiesta di preventivo / RFQ (`acquisti.preventivi`) | no: progettato ad aprile 2026 | §9-ter |
+| offerta commerciale (`vendite.offerte_commerciali`) | nessuno previsto: nella proposta d'aprile la risposta del fornitore vive nell'RFQ (stato RICEVUTA) | — | §9-ter |
+| contratto (`vendite.contratti`) | contratto di fornitura | no, non progettato | — |
+| ordine (`vendite.ordini`) | ordine fornitore (`acquisti.ordini`, righe, fulfillment) | sì, senza comportamento | §4 … §7, §10 |
+| DDT (`vendite.ddt`) | DDT fornitore (`acquisti.ddt`, righe, indirizzi) | sì, senza comportamento | §8 |
+| reso (`vendite.resi`) | reso al fornitore | no, progettato | §8 |
+| fattura (`vendite.fatture`) | fattura passiva | no, fuori perimetro (`contabilita`) | §11 |
+| listino (`vendite.listini`) | listino dei costi d'acquisto (`acquisti.listini`, futuro) | no; il prezzo si digita (D-8) | §9, §11 |
+| note (`vendite.note`) | `acquisti.note` (partizioni di ordini e DDT) | sì | — |
+| commessa, promo articolo | nessun gemello | — | — |
+
+---
+
 ## 1. Perimetro e metodo
 
 **Copre**: l'ordine di acquisto (testata + righe) e la sua **ricezione** (DDT fornitore,
-carico, reso al fornitore, attesa di ri-consegna).
+carico, reso al fornitore, attesa di ri-consegna); dal 2026-12-02 anche il preventivo di acquisto
+/ RFQ (§9-ter) e la mappa di tutti i documenti (§0-bis).
 
-**Non copre**, e sono cantieri loro: il preventivo di acquisto / RFQ, i listini fornitore, la
-fattura passiva, il carico a magazzino nel dettaglio del ledger. Vedi §11.
+**Non copre**, e sono cantieri loro: i listini fornitore, la fattura passiva, il carico a
+magazzino nel dettaglio del ledger. Vedi §11.
 
 ⚠️ **Regola zero applicata a questo documento.** Le misure qui dentro sono **fatti datati**,
 mai motivi. Dove si legge «zero righe» o «zero rotte» non è l'argomento: l'argomento è sempre
@@ -100,7 +144,7 @@ Esistono però quattro documenti che ci girano intorno e che **non si possono ig
 
 | Documento | Stato | Perché vincola |
 | --- | --- | --- |
-| [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md) | DA IMPLEMENTARE | È l'RFQ **a monte**. Dichiara come prerequisito «schema `acquisti` operativo: ordini, righe, ddt» e come proprio downstream l'ordine fornitore. ⇒ ciò che decidiamo qui sulla controparte e sugli stati **lo eredita** |
+| ~~sviluppo-preventivi-acquisti.md~~ → **§9-ter** (assorbito il 2026-12-02) | archiviato | È l'RFQ **a monte**. Dichiara come prerequisito «schema `acquisti` operativo: ordini, righe, ddt» e come proprio downstream l'ordine fornitore. ⇒ ciò che decidiamo qui sulla controparte e sugli stati **lo eredita** |
 | [listini-fornitori.md](listini-fornitori.md) | ANALISI | È il **prezzo** della riga d'ordine. Finché non c'è, il prezzo si digita (§9) |
 | [analisi-db-magazzino-aggancio-documento-e-produzione.md](analisi-db-magazzino-aggancio-documento-e-produzione.md) | APERTO | **D-1**: `magazzino.movimenti` ha due modi di dire «da dove viene», e il doppio «vale anche per `acquisti`, che ha lo stesso». **D-7**: «il DDT di acquisto non è una sorgente registrata». ⇒ il **carico** dipende da decisioni prese lì, non qui |
 | [sviluppo-multi-face-da-completare.md](sviluppo-multi-face-da-completare.md) | APERTO | Il `FORNITORE_PORTALE` è la veste per cui esistono già (spente) le policy RLS di acquisti — §4.1 |
@@ -187,7 +231,7 @@ solo che le sue policy **si armano** invece di restare dichiarate e spente.
 | `vw_ordini_lista` espone `data_consegna_richiesta_cliente_min` | `20260913-17` | ⏳ **sì, quando nascerà la lista** (oggi acquisti ha **zero** viste): `vw_acq_ordini_lista` porterà `min(data_consegna_richiesta)` — **senza** suffisso, perché lì la richiesta è **nostra** | stessa regola D-16 applicata alla derivata |
 | `vw_situazione_merce_ordine` con `giorni_ritardo` | `20260913-18` | ⏳ **sì, nel Lotto 3** (partita di acquisto, §8) — e il verso **si inverte**: su vendite il ritardo è *nostro* verso il cliente, su acquisti è *del fornitore* verso di noi. Stessa regola («promessa, poi richiesta»): `data_consegna_confermata_fornitore`, in ripiego `data_consegna_richiesta` | ⭐ è esattamente la «merce in arrivo **con una data**» che chiede [carico e scarico §7-bis](analisi-db-magazzino-carico-e-scarico.md) |
 | `vw_preventivi_righe_smistabili_ordine` con la data | `20260913-16` | ⛔ **no** | è lo smistamento **preventivo → ordine**, e il preventivo di acquisto (RFQ) è un cantiere che non esiste ancora |
-| `fn_push_preventivo_a_ordine` porta avanti la data + firma ancorata | `20260913-20`, `20260914-12` | ⛔ **no, non ora** — 📌 nota per [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md): il futuro push RFQ → ordine dovrà portare avanti `data_consegna_richiesta` | stesso motivo della riga sopra |
+| `fn_push_preventivo_a_ordine` porta avanti la data + firma ancorata | `20260913-20`, `20260914-12` | ⛔ **no, non ora** — 📌 nota per l'RFQ (§9-ter): il futuro push RFQ → ordine dovrà portare avanti `data_consegna_richiesta` | stesso motivo della riga sopra |
 
 ⭐ **Il criterio che esce dalla tabella**, e vale per le prossime volte: una modifica di
 vendite si riporta su acquisti **se il concetto esiste in entrambi i cicli** (le date,
@@ -1179,6 +1223,71 @@ si limita a proporre.
 
 ---
 
+## 9-ter. A monte: il preventivo d'acquisto (RFQ)
+
+Assorbito il 2026-12-02 da
+[sviluppo-preventivi-acquisti](../work-done/2026/sviluppo-preventivi-acquisti.md) (aprile 2026, mai
+avviato). Qui c'è ciò che resta vivo; il disegno d'aprile (DDL colonna per colonna, file BE/FE, codici
+d'errore) resta là come storia, e il §9-ter.4 dice perché non si riprende.
+
+### 9-ter.1 Che cos'è
+
+La richiesta di preventivo al fornitore: precede l'ordine fornitore come il preventivo di vendita precede
+l'ordine. Tabelle (da creare): testata, righe, indirizzi sul BB (D-6), note nella partizione di
+`acquisti.note`. La controparte è il fornitore (`soggetto_ruolo_id`), come sull'ordine (§4.10). L'RFQ
+**nasce** nel modello comune: la provenienza (§4.6-bis), il perimetro dell'emittente e la RLS (D-1, D-2),
+gli stati (D-3), il nostro numero (D-12).
+
+### 9-ter.2 Il flusso proposto ad aprile
+
+Proposta, non decisione: si riscontra al passo 1.
+
+| Stato | Che cosa | Si modifica |
+| --- | --- | --- |
+| BOZZA | in preparazione | sì |
+| INVIATA | inviata al fornitore | no |
+| RICEVUTA | il fornitore ha risposto: si scrivono i suoi prezzi | solo i prezzi |
+| ACCETTATA | accettata: genera l'ordine fornitore | no |
+| RIFIUTATA · SCADUTA · ANNULLATA | terminali | no |
+
+La differenza dalla vendita è RICEVUTA: la richiesta parte senza prezzi, o con prezzi indicativi, e il
+fornitore risponde con quelli veri. Da ACCETTATA nasce l'ordine (`acquisti.ordini`) con la provenienza
+dell'RFQ, e il push porta avanti la data di consegna richiesta (§4.1-ter, `fn_push_preventivo_a_ordine`).
+L'RFQ può generare pratiche (sopralluogo, verifica campioni), con lo stesso meccanismo della vendita e il
+fornitore come contesto.
+
+### 9-ter.3 Che cosa eredita già deciso
+
+* **La revisione attiva è derivata**, con le **quattro** colonne della vista (`is_abortito`,
+  `is_superata`, `has_next_revisione`, `is_attiva`), mai un flag persistito:
+  [brief-db-revisione-attiva-due-domande](../work-done/2026/brief-db-revisione-attiva-due-domande.md) (A1)
+  e `vendite.vw_preventivi`. La lista con lo storico spento filtra su `is_superata IS FALSE`.
+* **Niente colonna `storicizza`**: non esiste più, una tabella nuova entra in
+  `config.storico_set_storicizza` (D-S-2, come la riporta `brief-db-storico-continuo-versioni-e-tabelle`).
+
+### 9-ter.4 ⚠️ Che cosa del disegno d'aprile non regge
+
+* **Gli stati**: prevedeva un catalogo suo, `config.stati_doc_preventivi_acq`. D-3 ha deciso il satellite
+  per ambito sui cataloghi condivisi, e gli stati vengono ora dal vocabolario
+  (`brief-db-stati-documento-dal-vocabolario`) → D-RFQ-1.
+* **Il numero**: `serie` + `numero` + `anno` «come gli ordini d'acquisto». D-12 dice che il `numero` è
+  sempre il **nostro**, e il riferimento del fornitore (qui: il numero della sua offerta) ha una colonna
+  propria → D-RFQ-2.
+* **La provenienza**: `sorgente_tipo_id` + `sorgente_uid` nella grammatica vecchia. Già corretto
+  il 2026-11-08 (§4.6-bis).
+* **I codici d'errore** `E_PREV_ACQ_*` e i file BE/FE: si scrivono dai building block e dalla tassonomia
+  di oggi, non dall'elenco d'aprile.
+
+### 9-ter.5 Decisioni di Tid
+
+* **D-RFQ-1** — Gli stati dell'RFQ: il satellite per ambito di D-3 si estende ai preventivi, o
+  l'RFQ ha un vocabolario suo?
+* **D-RFQ-2** — Il numero dell'offerta del fornitore: colonna propria secondo D-12, e con quale nome.
+* **D-RFQ-3** — Dove sta nella sequenza del §10: dopo il motore dell'ordine (lotto 2), sullo stesso
+  motore, oppure con un lotto suo.
+
+---
+
 ## 10. L'ordine in cui conviene costruire
 
 Non è un piano — le decisioni aperte lo cambiano. È la sequenza che evita di scrivere due
@@ -1199,10 +1308,10 @@ volte.
 
 ## 11. Cosa NON è di questa analisi
 
-* **Il preventivo di acquisto / RFQ** — ha il suo documento
-  ([sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md)) e sta a monte.
+* ~~Il preventivo di acquisto / RFQ~~ — **dentro dal 2026-12-02**, al §9-ter.
 * **I listini fornitore** — [listini-fornitori.md](listini-fornitori.md). Qui se ne tocca solo
-  il bordo, al §9.
+  il bordo, al §9. Non si fonde: è `catalogo`, e tratta i **prezzi di vendita suggeriti** dal
+  fornitore, non i costi d'acquisto (il suo §5.4).
 * **La fattura passiva e la contabilità** — `contabilita` è vuoto e fuori perimetro. §8-a dice
   che cosa ne discende per la partita.
 * **Il ledger di magazzino** — le decisioni D-1 e D-7 stanno nel brief magazzino. Qui si
@@ -1232,3 +1341,4 @@ volte.
 | 2026-09-14 | ⭐ **Riscontro con le modifiche di vendite dal 02-09** (domanda di Tid: «vanno riportate anche su acquisto?»). Nove changeSet su `vendite.ordini*`, valutati uno per uno sul modello → nuovo **§4.1-ter**. ✅ Le date erano **già** su acquisti (`20260913-08`, nomi D-16). 🔴 **Buco trovato**: la RLS sui **satelliti** (`20260909-34…38`) mancava dal §4.1-bis, che armava solo le due testate → aggiunto il quarto pezzo. ⭐ Il guard di transizione **nasce** sull'helper unico, non si retrofitta. ⏳ Lista e `giorni_ritardo` arrivano coi rispettivi lotti, con la regola D-16 sulle derivate e il verso del ritardo **invertito**. ⛔ Preventivi-smistabili e `fn_push_preventivo_a_ordine` **non si riportano**: l'RFQ non esiste — nota lasciata al suo cantiere |
 | 2026-11-08 | ⭐ **§4.6-bis: la provenienza passa qui** da brief-db-sorgente-documento-e-riga (giro M.4, Tid: «tutte le tabelle acquisti speculari a vendita devono essere riallineate nelle logiche simili»). In testa la nota: prima di diventare brief l'analisi va riscontrata con la vendita di oggi |
 | 2026-11-27 | **§4.10 e D-18: il fornitore dell'ordine passa qui** da brief-db-revisione-anagrafiche (T8c, S56c, R-BE3; Tid: «prematuro, non siamo allineati con le tabelle»). Fatti letti sul catalogo: nessun controllo del ruolo né del blocco sull'ordine; le due funzioni del fornitore senza chiamanti, sull'id del fornitore e non sul ruolo |
+| 2026-12-02 | 📦 **Documento unico degli acquisti** (Tid). Rinominato da `analisi-simmetria-ordini-acquisto.md`; nuovo blocco «Chi riparte»; nuovo **§0-bis** (la mappa di tutti i documenti di vendita e dei loro gemelli d'acquisto); nuovo **§9-ter**, l'RFQ assorbito da `sviluppo-preventivi-acquisti` (archiviato in `work-done/2026/`) con le parti del disegno d'aprile che non reggono più e **D-RFQ-1 … D-RFQ-3**. Numerazione delle sezioni invariata. Il riscontro con la vendita di oggi resta il passo 1, non è fatto in questo giro |

@@ -406,7 +406,7 @@ tabella qui sotto è la fotografia dell'8-09 e per `acquisti` resta vera.
 chiusi il 14-10 (`work-done/2026/brief-db-magazzino-lotto-3-*.md`), e **25** file pgTAP; restano aperti
 `work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md` e i collaudi a video. ⛔ `acquisti` non si è
 mosso: zero test, nessun changeSet di comportamento (gli ultimi del 09-10 sono adeguamenti di
-regole generali), e `analisi-simmetria-ordini-acquisto.md` è ferma al 14-09. Intanto `vendite`
+regole generali), e `analisi-simmetria-acquisti-vendite.md` è ferma al 14-09. Intanto `vendite`
 ha preso altre decisioni — grammatica unica dei documenti, modelli di documento standard,
 emissione dell'offerta — che **valgono anche qui** e qui non sono scritte: il debito di
 `acquisti` cresce senza che nessuno lo tocchi, come la voce prevedeva.

@@ -185,7 +185,7 @@ La richiesta del BE arrivata in chat il 2026-11-21 aveva altri due punti, che qu
 * **`acquisti.ordini`.** Ha ancora `giorni_pagamento` e `fine_mese` e non ha `termine_pagamento_id`. Il modello da copiare
   è `vendite.ordini`: FK `fk_ordini_termini_pagamento`, `ON UPDATE CASCADE ON DELETE SET NULL`; il trigger che pretende un
   termine attivo lo crea `ci_apply` (§11.5), e la snapshot del termine esiste solo in fattura. Nessun lettore DB delle due
-  colonne. Il BE/FE acquisti non esiste ancora. Il tema sta anche in `analisi-simmetria-ordini-acquisto.md`.
+  colonne. Il BE/FE acquisti non esiste ancora. Il tema sta anche in `analisi-simmetria-acquisti-vendite.md`.
 
 ### 5.4 Decisioni di Tid (2026-11-21: tutte e tre come raccomandate)
 
@@ -246,7 +246,7 @@ dell'apply su dev: fase, poi numero.
 | pgTAP `ui/test-lista-fornitori-seed.sql` | Test 14: la colonna `regime_fiscale` legge `regime_fiscale_rf` |
 | doc `manual/` | `fornitori` (corretto anche `stato_operativo`, che non esiste: è `stato_fornitore_id`), `vw_fornitori_dettaglio`, `fn_crea_fornitore`, `trgfn_fornitori_guard_normalize` |
 | D-5 | Residuo «`anagrafiche.fornitori.split_payment`» tolto dal registro e dalla riga di PROJECT_CONTEXT |
-| D-3 | Riga di rimando in `analisi-simmetria-ordini-acquisto.md` |
+| D-3 | Riga di rimando in `analisi-simmetria-acquisti-vendite.md` |
 
 **La prova** (`scripts/prova_changeset.py`, scratch `zeroerp_ruoli`, 2026-11-21). I sette changeSet nell'ordine
 dell'apply, con in mezzo un file di sola prova, fuori dal repo, che fa sulla riga 34 quello che farà il mirror del CSV
@@ -731,4 +731,4 @@ codice nuovo e nessuna policy da rigenerare.
 * **Niente debito.** Il solo punto lasciato a dopo, `acquisti.ordini` sul termine lato BE/FE (§4, punto 5), è parte
   dello sviluppo del BE/FE degli acquisti, che non esiste ancora: resta qui come promemoria e non apre un brief.
 * **Archiviato** in `work-done/2026/`; i due rimandi per percorso (`brief-db-attivo-fk-senza-suffisso-id`,
-  `analisi-simmetria-ordini-acquisto`) puntano alla sede nuova.
+  `analisi-simmetria-acquisti-vendite`) puntano alla sede nuova.

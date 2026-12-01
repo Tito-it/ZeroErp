@@ -966,7 +966,7 @@ Via di Tid il 2026-10-25 («ok procedi»). Ricognizione sul codice (doc auto-gen
   solo, dentro `dbops.fn_pgtap_porta_a_stato`. Il verbo comune ne ha bisogno: è la seconda occorrenza.
 * **DDT d'acquisto.** `acquisti.ddt` usa `config.stati_doc_ddt` e ha solo il trigger della nascita:
   nessun guard di transizione, nessun verbo, nessuna capability, nessun backend, zero righe. ⚠️ La
-  decisione D-3 di [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md)
+  decisione D-3 di [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md)
   (Tid, 2026-09-02) dice che gli stati condivisi descrivono un documento **emesso da noi**, e che
   vendite e acquisti si separano con un satellite per ambito (`config.stati_doc_ddt_ambiti`, `ambito`
   nella chiave delle transizioni). Il satellite non c'è ancora.
@@ -1005,7 +1005,7 @@ Una alla volta, nel giro di domande del 2026-10-25.
   (`2e1a6aaac`, 2026-10-25), l'albero è libero.
 * ✅ **T-2. Il DDT d'acquisto** — Tid: **non si fa** in questo giro («il ddt acquisto no, non
   farlo»). Il giro porta la sola bolla di vendita; il DDT d'acquisto aspetta il satellite per ambito
-  (D-3 di analisi-simmetria-ordini-acquisto). ⚠️ È un'eccezione dichiarata alla regola del §5 «nello
+  (D-3 di analisi-simmetria-acquisti-vendite). ⚠️ È un'eccezione dichiarata alla regola del §5 «nello
   stesso giro»: i pezzi comuni nascono generici, così il DDT d'acquisto li monta senza copie.
 * ✅ **T-3. Il reso** — Tid: **A**, entra nel giro: il pezzo comune della porta sostituisce la sua
   copia (`E_RESO_STATO_SOLO_DA_VERBO`), `conferma_reso` passa sulla riga del passaggio. I documenti
@@ -1616,7 +1616,7 @@ la guida §10 segna ❌.
 | D-4 | Offerta | verbo, azione, annullo con l'avviso dei legami invece di `fn_check_offerta_annullabile` (⚠️ corretto nel §13.1: il check resta, è la metà «prima ciò che vieta»; manca l'avviso); il nome della matrice fuori serie (`stati_doc_offerte_transizioni`) | gli stati di partenza ripetuti in Python |
 | D-5 | Fattura | verbo al posto delle funzioni della pipeline e dell'`UPDATE` dello stato del lotto; azioni della pipeline sulla riga | il più lungo: tocca la pipeline di fatturazione |
 | D-6 | Versione di listino | vocabolario degli stati (oggi testo con `CHECK`), matrice in tabella (oggi nel guard e in Python), verbo | parte da zero |
-| D-7 | DDT d'acquisto | tutto | ⏸️ T-2 di Tid: aspetta il satellite per ambito (D-3 di analisi-simmetria-ordini-acquisto) |
+| D-7 | DDT d'acquisto | tutto | ⏸️ T-2 di Tid: aspetta il satellite per ambito (D-3 di analisi-simmetria-acquisti-vendite) |
 
 **I debiti DB dichiarati e ancora aperti.**
 

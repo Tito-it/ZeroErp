@@ -21,13 +21,13 @@ modello di `brief-db-sorgente-documento-e-riga` (giro R.1, 2026-11-06).
 | 9 | ✅ DB + Tid | lotto B (verbi): riscritto sul modello nel giro R.1 di `brief-db-sorgente-documento-e-riga` (`20261106-51` … `-56`), applicato da Tid, pgTAP verdi (2026-11-06). Righe d'acquisto e di fattura (lotto C), presidio per verbo (lotto D): ancora fermi (le righe d'acquisto aspettano il cantiere `acquisti`, che porta le loro tabelle al modello; le righe di fattura non hanno un verbo che ne scriva la provenienza) | §7.2, §7.3 | — |
 | 10 | ✅ team BE / FE (2026-11-11, committato, `21c2d86ae9`, PR #94) | `obsoleto_dal` ed `e_obsoleto` in `ARTICOLI_DETAIL_COLUMNS` e `_LOOKUP_ARTICOLI_COLONNE`; la data scrivibile dal drawer articolo; il ritirato segnato in lista e in testata; `righe_saltate` nella risposta e nell'avviso del «Clona». Erano già fatti la policy di `E_ARTICOLO_OBSOLETO` e la chiave i18n del motivo nel picker | §8.1 | — |
 | 10-bis | ✅ DB | Lotto D, presidio per verbo: lo copre `vendite/test-sorgente-righe-vendita-v1` del giro R.1 di `brief-db-sorgente-documento-e-riga` (casi 5, 7-12: revisione, push preventivo→ordine, ordine e contratto dall'offerta, bolla dall'ordine, riconsegna; il 6 è la revisione su un articolo ritirato). Nessun test nuovo (2026-11-11) | §7.3 | — |
-| 11 | ✅ DB | Lotto C residuo, fuori di qui (Tid, 2026-11-11). **Righe d'acquisto** → [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md) §4.6-bis, il cantiere che porta la provenienza agli acquisti: il guard si monta lì, dopo i verbi. **Righe di fattura**: superato dal modello, vedi §7.3 (G-4) | §7.3 | — |
+| 11 | ✅ DB | Lotto C residuo, fuori di qui (Tid, 2026-11-11). **Righe d'acquisto** → [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.6-bis, il cantiere che porta la provenienza agli acquisti: il guard si monta lì, dopo i verbi. **Righe di fattura**: superato dal modello, vedi §7.3 (G-4) | §7.3 | — |
 | 12 | ✅ DB | Residui già chiusi da `work-done/2026/brief-db-sorgente-documento-e-riga` (letto sul vivo il 2026-11-11): O-10 è la sua **D-3** (`preventivo_riga_id` resta accanto alla sorgente, perché è un consumo che si azzera all'annullo, non un doppione); M-1 (§9.4) e i quattro punti di §9.5 sono risolti. Non resta debito da portare | §6, §9 | — |
 | 13 | ✅ DB (2026-11-12, da committare) | Archiviazione in `work-done/`, i link ripuntati; tolta da `catalogo/manual/vw_articoli_dettaglio.md` la frase sulle due colonne «non ancora nella proiezione del backend» (§8.1, segnalazione 2) | — | 10 |
 
 **Decisioni aperte di Tid:** nessuna. Resta fuori, non chiesta: una colonna o un filtro «ritirato» nella lista 26
 (§8.1, segnalazione 1), configurazione `ui.lista_*`, da decidere se servirà.
-**Lavoro da committare:** l'archiviazione (questo brief, i link in `analisi-simmetria-ordini-acquisto.md` e
+**Lavoro da committare:** l'archiviazione (questo brief, i link in `analisi-simmetria-acquisti-vendite.md` e
 `brief-db-revisione-catalogo.md`, la pagina `catalogo/manual/vw_articoli_dettaglio.md`).
 
 ⛔ **Lotto B fermo (Tid, 2026-11-06):** non si applica finché non è deciso il modello della sorgente in
@@ -376,7 +376,7 @@ verde.
 
 > ✅ **Stato al 2026-11-11.** Fatti: `commesse_attivita`, `listini_kit` e la copia del listino (§7.2-bis). Il resto:
 >
-> * **righe d'acquisto** → passate ad [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md)
+> * **righe d'acquisto** → passate ad [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md)
 >   §4.6-bis: l'esenzione legge la provenienza, che lì nessun verbo scrive ancora;
 > * **righe di fattura**: superate dal modello. Dal G-4 di `brief-db-sorgente-documento-e-riga` (Tid, 2026-11-08)
 >   `fatture_righe` non ha colonne di provenienza: una riga aggrega n attività. Non c'è una colonna che esenti la

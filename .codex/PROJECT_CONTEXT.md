@@ -217,7 +217,9 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   della merce in viaggio, in pausa; CI da zero e pgTAP kit/seriali col runner fatti il 2026-11-29); ⏳ collaudo a video di Tid:
   `work-in-progress/collaudo-in-app-magazzino.md`, Parte II. Il difetto DB dei motivi della «Conferma» del reso
   è chiuso il 2026-10-14 (`work-done/2026/brief-db-reso-motivi-conferma-con-valori.md`), a video al §11.3/§11.7 del collaudo.
-- **`acquisti`**: le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+- **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
+  (dal 2026-12-02: la mappa di tutti i documenti, ordini, ricezione, RFQ; riparte col riscontro sulla vendita di
+  oggi). Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
@@ -237,6 +239,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 ### 🟡 Altri cantieri aperti
 
+- 📝 **Il permesso sul sotto-oggetto** («TUTTO sul cliente, BLOCCATO sui suoi indirizzi») (`work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`, aperto, non iniziato, 2026-12-02): riscrive la v3 dei permessi, dormiente da aprile e archiviata in `work-done/2026/permessi-e-autorizzazioni-v3.md`. Aspetta Tid: D-SO-1 … D-SO-3.
 - 📝 **Lo storico dei documenti parte dall'emissione** (`work-in-progress/brief-db-storico-documenti-dall-emissione.md`, aperto, non iniziato, 2026-12-01): il giro 3 di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`, chiuso il 2026-12-01. La regola è decisa (R-5: si scrive se il documento era emesso o lo diventa; le righe orfane si scrivono); il registro «tabella → stato → vocabolario» c'è già (`script.fn_doc_stato_modello`) ma copre solo `vendite`. Aspetta Tid: D-E-0, l'ok a un tema su tutte le famiglie di documenti, e D-E-1 … D-E-3.
 - 📝 **I guard che confrontano la riga vedono cambiare le colonne generate** (`work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md`, aperto, non iniziato, 2026-12-01; F-2 di `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01: lo storico è `AFTER`, nessuna versione se la riga non cambia): in un `BEFORE` la riga nuova ha le colonne generate vuote, e un guard d'immutabilità rifiuta un salvataggio identico. Decisa da Tid la cura (F-2 a): le colonne generate fuori dal confronto, con un BB che prende la tabella. Aspetta il via.
 - ⏳ **Accessi, il collaudo a video di D-5** (la veste spenta chiude solo le sue sessioni): `work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md`, da eseguire. Il brief (`work-done/2026/brief-be-accessi-credenziale-e-vesti.md`) è archiviato dal 2026-11-27.

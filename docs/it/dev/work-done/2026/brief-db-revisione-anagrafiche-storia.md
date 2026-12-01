@@ -2411,7 +2411,7 @@ dell'emittente), **T8c** i ruoli d'impresa (S12, S13, S56, S57, R-BE3). Perché 
 **Orfani**: `resellers_billing_account` è un concetto di dominio (il reseller di una fornitura nel tempo) senza guida:
 va in `soggetti-e-ruoli-anagrafici`. `vendite.fn_build_fattura_key` va nel «Vedi anche» di `fatturazione`.
 `gestori_utilities` e le due funzioni del fornitore dipendono da D-T8c-8 e D-T8c-6 (⚠️ le due funzioni ora da D-18 di
-[analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md), §25.5); `trgfn_resellers_guard_attivo` è
+[analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md), §25.5); `trgfn_resellers_guard_attivo` è
 un dettaglio interno, che si ritira se D-T8c-3 è la FK. ⚠️ Il reseller, i suoi orfani e la riga di
 `soggetti-e-ruoli-anagrafici` sul legame reseller–BA sono passati a [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27).
 
@@ -2530,7 +2530,7 @@ non è più nelle baseline dei rossi: la nota di §15.2 è superata.
 | S13 `psp` | regge: fuori da `automation_delete_block`, codice non bloccato, nessun generatore, nessun verso opposto verso gli enti d'incasso | difetto | delete block e lock del codice; **D-T8c-5**: guard su `psp.attivo` contro gli enti `PSP` attivi (la FK non si può: `enti_incasso.soggetto_ruolo_id` è polimorfica), oppure una colonna PSP dedicata con FK |
 | S56a `soggetto_ruolo_id` delle specializzazioni | regge, **più largo**: non bloccato in nessuna specializzazione | difetto | lock su tutte; il BE non lo scrive in modifica |
 | S56b `vendite.ddt.vettore_soggetto_ruolo_id` | regge: sola FK su `soggetti_ruoli` | difetto | FK verso `vettori(soggetto_ruolo_id)` (verificare prima che generi il `require_attivo`). Stesso disegno di T12 |
-| ~~S56c / R-BE3 le due funzioni del fornitore~~ → [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md) §4.10 (Tid, 2026-11-27) | regge: nessuno le chiama, e sono le sole lettrici di `config.stati_fornitore.blocca_ordini` | regola senza verbo, non codice morto | **D-T8c-6**: (a) ritirarle e la regola passa al cantiere acquisti; (b) farle chiamare dal guard degli ordini d'acquisto, correggendo il segnaposto di `E_FORNITORE_BLOCCATO` |
+| ~~S56c / R-BE3 le due funzioni del fornitore~~ → [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.10 (Tid, 2026-11-27) | regge: nessuno le chiama, e sono le sole lettrici di `config.stati_fornitore.blocca_ordini` | regola senza verbo, non codice morto | **D-T8c-6**: (a) ritirarle e la regola passa al cantiere acquisti; (b) farle chiamare dal guard degli ordini d'acquisto, correggendo il segnaposto di `E_FORNITORE_BLOCCATO` |
 | S57a il gestore unico | regge: lettura con `LIMIT 1`, due inserimenti concorrenti passano; `v_existing_id integer` | difetto | indice UNIQUE su `((1))` |
 | S57b la P.IVA del gestore | regge ristretta: dal giro 3 la cambia solo il SUPER_ADMIN | residuo | **D-T8c-7**: guard sul soggetto, oppure limite dichiarato |
 | S57c `gestori_utilities` | regge: nessun lettore; COMMENT e nomi dei vincoli di un rinomino; `utility_id integer` | tabella senza consumatore | **D-T8c-8**: ritirarla, oppure scriverne il significato |
@@ -2563,7 +2563,7 @@ codici `E_FORNITORE_*` escono da T8c con D-18; si aggiungono le colonne modifica
     spostata** (Tid, 2026-11-27): il guard degli ordini d'acquisto non esiste. `acquisti.ordini.soggetto_ruolo_id`
     ha la sola FK su `soggetti_ruoli`, nessun trigger guarda il fornitore, `acquisti` non ha verbi, e le due
     funzioni prendono `fornitori.id`, non il ruolo. Tid: «prematuro, non siamo allineati con le tabelle». Va in
-    [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md) §4.10, D-18, con il segnaposto di
+    [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.10, D-18, con il segnaposto di
     `E_FORNITORE_BLOCCATO`. In T8c le due funzioni non si toccano, e R-BE3 (il ritiro) aspetta D-18;
   * **D-T8c-7**: la P.IVA del soggetto del gestore resta giudicata solo alla scrittura del gestore; il limite si
     scrive (pagina di `gestori`, guida `risorse-umane-e-accessi` §«Soggetto gestore»), nessun guard sul soggetto;
@@ -2635,7 +2635,7 @@ entra come motivo: tutto ciò che segue è struttura (trigger, vincoli, corpi, s
   è storia», come le note e le stampe), e il «vettore acceso alla scelta» in un guard del DDT; (b) la FK e il BLOCK
   voluti, e si scrive; (c) niente FK, un guard sul tipo e sull'acceso. Prima dell'`ALTER` serve anche sapere che le
   bolle esistenti lo reggono (è il controesempio che la FK troverebbe; `NOT VALID` se no). ⚠️ È la stessa domanda
-  di D-18 (a) di [analisi-simmetria-ordini-acquisto](../../work-in-progress/analisi-simmetria-ordini-acquisto.md) §4.10 per il fornitore
+  di D-18 (a) di [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.10 per il fornitore
   dell'ordine: una decisione per i due domini, non due. Quel §4.10 scrive che la FK «dà tipo, esistenza e acceso»:
   il BLOCK manca anche lì.
 * **D-T8c-1: il generatore non si scrive a mano.** `config.sistema_codici` ha il trigger
