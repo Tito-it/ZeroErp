@@ -16,46 +16,44 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$
-  DECLARE
-    v_count INTEGER;
-    
-  BEGIN
-    
-    -- ====================================================================
-    -- Verifica che il soggetto abbia almeno:
-    --   • un contatto di default (is_default = TRUE), oppure
-    --   • un contatto con almeno un canale non nullo 
-    -- ====================================================================
-    SELECT COUNT(*) INTO v_count
-      FROM anagrafiche.contatti c
-    WHERE c.soggetto_id = NEW.id
-      AND (
-        c.is_default
-        OR c.email      IS NOT NULL
-        OR c.telefono   IS NOT NULL
-        OR c.cellulare  IS NOT NULL
-        OR c.pec        IS NOT NULL
-      );
-
-    IF v_count = 0 THEN
-      -- Logga e solleva errore usando il wrapper centralizzato
-      PERFORM script.fn_log_and_raise_error(
-        'database',
-        TG_NAME,                               -- nome del trigger
-        'E_SOGGETTO_NO_CONTATTI',              -- codice messaggio
-        jsonb_build_object('soggetto_id', NEW.id),  -- contesto JSON
-        NULL::uuid,                                    
-        VARIADIC ARRAY[]::text[]                -- argomenti variabili
-      );
-      -- fn_log_and_raise_error darà RAISE EXCEPTION internamente
+DECLARE
+    v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_soggetto_contatti';
+BEGIN
+    -- =========================================================
+    -- Scopo:
+    --   Il soggetto nasce con almeno un contatto, di qualunque
+    --   contesto (soggetto, ruolo, istanza).
+    --
+    -- Regole:
+    --   - si giudica al COMMIT della transazione che crea il soggetto
+    --     (constraint trigger differito su INSERT): il soggetto si
+    --     scrive prima dei suoi contatti;
+    --   - un contatto vale anche senza recapiti: il processo automatico
+    --     nasce con un contatto di riferimento senza canali;
+    --   - nessun contatto: E_SOGGETTO_NO_CONTATTI.
+    --   Dopo la nascita la regola la tiene
+    --   anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, dove
+    --   un contatto se ne va.
+    -- =========================================================
+    IF NOT EXISTS (SELECT 1
+                     FROM anagrafiche.contatti c
+                    WHERE c.soggetto_id = NEW.id)
+    THEN
+        PERFORM script.fn_log_and_raise_error(
+            'anagrafiche', v_chi, 'E_SOGGETTO_NO_CONTATTI',
+            jsonb_build_object('tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                               'operazione',  TG_OP,
+                               'soggetto_id', NEW.id),
+            NULL::uuid,
+            VARIADIC ARRAY[]::text[]);
     END IF;
 
-    RETURN NEW;
-  END;
-  $function$
+    RETURN NULL;  -- AFTER: ritorno ignorato
+END;
+$function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
-IS 'Trigger che verifica al commit che un soggetto abbia almeno un contatto valido;utilizza fn_log_and_raise_error per log e exception.';
+IS 'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove.';
 ```
 
 </div>

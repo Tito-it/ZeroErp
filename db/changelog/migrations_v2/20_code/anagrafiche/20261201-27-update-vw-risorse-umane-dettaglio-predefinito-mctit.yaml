@@ -1,0 +1,145 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.vw_risorse_umane_dettaglio: default_contatto_id DAL CONTATTO PREDEFINITO
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-3).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   soggetti.default_contatto_id si ritira (20261201-29): era una copia del
+#   predefinito del contesto del soggetto, e la copia che sbagliava. La
+#   vista lo legge dal contatto predefinito del contesto del soggetto (nessun
+#   ruolo, nessuna istanza, is_default), con lo stesso nome e lo stesso tipo
+#   in uscita: il contratto della vista non cambia.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · corpo dal vivo (pg_get_viewdef con search_path = pg_catalog,
+#     2026-12-02); cambia solo la colonna default_contatto_id, alla stessa
+#     posizione: CREATE OR REPLACE VIEW;
+#   · una sottoquery scalare: uq_contatti_predefinito_contesto garantisce un
+#     predefinito solo per contesto, e il filtro e' quello del suo indice;
+#   · nessuna opzione (reloptions vuote) e nessuna vista o funzione che ne
+#     dipenda (pg_depend, 2026-12-02); il COMMENT resta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-27-update-vw-risorse-umane-dettaglio-predefinito-mctit.yaml
+
+  - changeSet:
+      id: 20261201-27-update-vw-risorse-umane-dettaglio-predefinito
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.vw_risorse_umane_dettaglio: default_contatto_id dal contatto predefinito del contesto del soggetto, stesso nome.
+        Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-3).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_risorse_umane_dettaglio AS
+              SELECT ru.id AS risorsa_umana_id,
+                  ru.soggetto_id AS risorsa_umana_soggetto_id,
+                  ru.soggetto_ruolo_id,
+                  ru.qualifica_id,
+                  ru.unita_organizzativa_id,
+                  ru.valido_dal,
+                  ru.valido_al,
+                  ru.attivo AS risorsa_umana_attivo,
+                  ru.meta AS risorsa_umana_meta,
+                  ru.tx_id AS risorsa_umana_tx_id,
+                  ru.data_insert AS risorsa_umana_data_insert,
+                  ru.user_insert AS risorsa_umana_user_insert,
+                  ru.data_update AS risorsa_umana_data_update,
+                  ru.user_update AS risorsa_umana_user_update,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  ( SELECT c.id
+                         FROM anagrafiche.contatti c
+                        WHERE ((c.soggetto_id = s.id) AND (c.soggetto_ruolo_id IS NULL) AND (c.istanza_utility_id IS NULL) AND c.is_default)) AS default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.tx_id AS soggetto_tx_id,
+                  s.attivo AS soggetto_attivo,
+                  q.id AS qualifica_id_anagrafica,
+                  q.codice AS qualifica_codice,
+                  q.codice_interno AS qualifica_codice_interno,
+                  q.descrizione AS qualifica_descrizione,
+                  q.attivo AS qualifica_attivo,
+                  uo.id AS unita_organizzativa_id_anagrafica,
+                  uo.codice AS unita_organizzativa_codice,
+                  uo.codice_interno AS unita_organizzativa_codice_interno,
+                  uo.descrizione AS unita_organizzativa_descrizione,
+                  uo.parent_id AS unita_organizzativa_parent_id,
+                  uo.attivo AS unita_organizzativa_attivo
+                 FROM (((anagrafiche.risorse_umane ru
+                   JOIN anagrafiche.soggetti s ON ((s.id = ru.soggetto_id)))
+                   LEFT JOIN config.qualifiche q ON ((q.id = ru.qualifica_id)))
+                   LEFT JOIN config.unita_organizzative uo ON ((uo.id = ru.unita_organizzativa_id)));
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_risorse_umane_dettaglio AS
+              SELECT ru.id AS risorsa_umana_id,
+                  ru.soggetto_id AS risorsa_umana_soggetto_id,
+                  ru.soggetto_ruolo_id,
+                  ru.qualifica_id,
+                  ru.unita_organizzativa_id,
+                  ru.valido_dal,
+                  ru.valido_al,
+                  ru.attivo AS risorsa_umana_attivo,
+                  ru.meta AS risorsa_umana_meta,
+                  ru.tx_id AS risorsa_umana_tx_id,
+                  ru.data_insert AS risorsa_umana_data_insert,
+                  ru.user_insert AS risorsa_umana_user_insert,
+                  ru.data_update AS risorsa_umana_data_update,
+                  ru.user_update AS risorsa_umana_user_update,
+                  s.id AS soggetto_id,
+                  s.codice AS soggetto_codice,
+                  s.ragione_sociale,
+                  s.ragione_sociale_completa,
+                  s.cognome,
+                  s.nome,
+                  s.id_fiscale_univoco_cf_piva,
+                  s.partita_iva,
+                  s.codice_fiscale,
+                  s.stato_id,
+                  s.comune_id,
+                  s.titolo_cortesia_id,
+                  s.default_contatto_id,
+                  s.tipo_soggetto_dettaglio_id,
+                  s.tx_id AS soggetto_tx_id,
+                  s.attivo AS soggetto_attivo,
+                  q.id AS qualifica_id_anagrafica,
+                  q.codice AS qualifica_codice,
+                  q.codice_interno AS qualifica_codice_interno,
+                  q.descrizione AS qualifica_descrizione,
+                  q.attivo AS qualifica_attivo,
+                  uo.id AS unita_organizzativa_id_anagrafica,
+                  uo.codice AS unita_organizzativa_codice,
+                  uo.codice_interno AS unita_organizzativa_codice_interno,
+                  uo.descrizione AS unita_organizzativa_descrizione,
+                  uo.parent_id AS unita_organizzativa_parent_id,
+                  uo.attivo AS unita_organizzativa_attivo
+                 FROM (((anagrafiche.risorse_umane ru
+                   JOIN anagrafiche.soggetti s ON ((s.id = ru.soggetto_id)))
+                   LEFT JOIN config.qualifiche q ON ((q.id = ru.qualifica_id)))
+                   LEFT JOIN config.unita_organizzative uo ON ((uo.id = ru.unita_organizzativa_id)));

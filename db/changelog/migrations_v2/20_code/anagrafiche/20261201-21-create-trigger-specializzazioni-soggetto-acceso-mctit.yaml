@@ -1,0 +1,175 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN RUOLO SI ACCENDE SOLO SU UN SOGGETTO ACCESO
+#   anagrafiche.trgfn_specializzazione_guard_soggetto_acceso, montata BEFORE
+#   INSERT OR UPDATE su emittenti_fiscali, fornitori, psp, resellers, vettori.
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-1-A, R3 del §4.10).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   «Un ruolo acceso ha sempre il soggetto acceso» era presidiato solo da un
+#   lato: lo spegnimento del soggetto (20261201-20). Una specializzazione si
+#   riaccendeva su un soggetto spento senza errori, e chi legge la colonna
+#   attivo della specializzazione la vedeva accesa.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · una funzione sola, cinque montaggi (regola del 2): le tabelle hanno
+#     tutte attivo e soggetto_ruolo_id;
+#   · la risorsa umana no: ha la FK soggetto_id verso anagrafiche.soggetti, e
+#     il require generato dall'automazione ATTIVO lega gia' la riga attiva al
+#     soggetto attivo. Un secondo controllo sarebbe una copia;
+#   · il gestore non ha attivo; il cliente e l'istituto di credito tengono il
+#     soggetto acceso finche' esistono (20261201-20); la nascita di un ruolo
+#     su un soggetto spento la ferma il require generato su soggetti_ruoli,
+#     che l'eccezione «solo blocco» lascia;
+#   · UPDATE senza OF: la condizione e' sul cambio di attivo o di
+#     soggetto_ruolo_id, e sta nel corpo perche' l'INSERT non ha OLD;
+#   · BEFORE immediato, non differito: il soggetto nasce acceso, e chi lo
+#     spegne nella stessa transazione e' fermato dal guard del soggetto;
+#   · FOR SHARE OF s: si incrocia con l'UPDATE dello spegnimento; il ruolo
+#     applicativo scrive gia' anagrafiche.soggetti, il privilegio c'e';
+#   · fase z10: su ogni tabella un BEFORE senza fase
+#     (trg_<tabella>_guard_ruolo_*) riscrive NEW.soggetto_ruolo_id con
+#     script.fn_guard_soggetto_ruolo, e senza fase ordina dopo gli a10. Chi
+#     legge una colonna gira dopo chi la risolve (linee-guida-trigger).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-21-create-trigger-specializzazioni-soggetto-acceso-mctit.yaml
+
+  - changeSet:
+      id: 20261201-21-create-trigger-specializzazioni-soggetto-acceso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_specializzazione_guard_soggetto_acceso, montata su emittenti_fiscali, fornitori, psp, resellers,
+        vettori: la riga si accende solo su un soggetto acceso (E_RUOLO_SOGGETTO_SPENTO).
+        Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-1-A).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_specializzazione_guard_soggetto_acceso';
+                  v_soggetto_id anagrafiche.soggetti.id%TYPE;
+                  v_attivo      anagrafiche.soggetti.attivo%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Una specializzazione di ruolo (fornitore, azienda, vettore, PSP,
+                  --   reseller) si accende solo su un soggetto acceso: un ruolo acceso
+                  --   ha sempre il soggetto acceso.
+                  --
+                  -- Regole:
+                  --   - riga spenta, o accesa che resta accesa sullo stesso ruolo:
+                  --     niente da giudicare;
+                  --   - nasce accesa, passa ad accesa o cambia ruolo da accesa: il
+                  --     soggetto del ruolo deve essere acceso, altrimenti
+                  --     E_RUOLO_SOGGETTO_SPENTO;
+                  --   - la riga del soggetto si legge FOR SHARE: chi spegne il soggetto
+                  --     nello stesso momento aspetta, o si fa aspettare
+                  --     (anagrafiche.trgfn_soggetti_guard_ruoli_accesi);
+                  --   - il ruolo che non c'e' lo dice la FK.
+                  -- =========================================================
+                  IF NOT NEW.attivo THEN
+                      RETURN NEW;
+                  END IF;
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.attivo
+                     AND OLD.soggetto_ruolo_id IS NOT DISTINCT FROM NEW.soggetto_ruolo_id
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.id, s.attivo
+                    INTO v_soggetto_id, v_attivo
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   WHERE sr.id = NEW.soggetto_ruolo_id
+                     FOR SHARE OF s;
+
+                  IF FOUND AND NOT v_attivo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_RUOLO_SOGGETTO_SPENTO',
+                          jsonb_build_object('campo',             'attivo',
+                                             'tabella',           TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
+                                             'soggetto_id',       v_soggetto_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.emittenti_fiscali;
+              CREATE TRIGGER trg_emittenti_fiscali_z10_guard_soggetto_acceso_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.emittenti_fiscali
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();
+              COMMENT ON TRIGGER trg_emittenti_fiscali_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.emittenti_fiscali IS
+                'La riga si accende solo su un soggetto acceso (anagrafiche.trgfn_specializzazione_guard_soggetto_acceso).';
+
+              DROP TRIGGER IF EXISTS trg_fornitori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.fornitori;
+              CREATE TRIGGER trg_fornitori_z10_guard_soggetto_acceso_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.fornitori
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();
+              COMMENT ON TRIGGER trg_fornitori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.fornitori IS
+                'La riga si accende solo su un soggetto acceso (anagrafiche.trgfn_specializzazione_guard_soggetto_acceso).';
+
+              DROP TRIGGER IF EXISTS trg_psp_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.psp;
+              CREATE TRIGGER trg_psp_z10_guard_soggetto_acceso_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.psp
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();
+              COMMENT ON TRIGGER trg_psp_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.psp IS
+                'La riga si accende solo su un soggetto acceso (anagrafiche.trgfn_specializzazione_guard_soggetto_acceso).';
+
+              DROP TRIGGER IF EXISTS trg_resellers_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.resellers;
+              CREATE TRIGGER trg_resellers_z10_guard_soggetto_acceso_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.resellers
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();
+              COMMENT ON TRIGGER trg_resellers_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.resellers IS
+                'La riga si accende solo su un soggetto acceso (anagrafiche.trgfn_specializzazione_guard_soggetto_acceso).';
+
+              DROP TRIGGER IF EXISTS trg_vettori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.vettori;
+              CREATE TRIGGER trg_vettori_z10_guard_soggetto_acceso_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.vettori
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();
+              COMMENT ON TRIGGER trg_vettori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.vettori IS
+                'La riga si accende solo su un soggetto acceso (anagrafiche.trgfn_specializzazione_guard_soggetto_acceso).';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_specializzazione_guard_soggetto_acceso() IS
+                'Una specializzazione di ruolo si accende solo su un soggetto acceso: un ruolo acceso ha sempre il soggetto acceso. Montata BEFORE INSERT OR UPDATE su emittenti_fiscali, fornitori, psp, resellers e vettori: giudica la riga che nasce accesa, che passa ad accesa o che cambia ruolo da accesa, e solleva E_RUOLO_SOGGETTO_SPENTO (campo attivo). Legge la riga del soggetto FOR SHARE, cosi'' non si incrocia con chi spegne il soggetto (anagrafiche.trgfn_soggetti_guard_ruoli_accesi). La risorsa umana non la monta: la lega al soggetto il require generato dall''automazione ATTIVO sulla sua FK soggetto_id. Il ruolo senza interruttore nasce solo su un soggetto acceso per il require generato su anagrafiche.soggetti_ruoli.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.emittenti_fiscali;
+              DROP TRIGGER IF EXISTS trg_fornitori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.fornitori;
+              DROP TRIGGER IF EXISTS trg_psp_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.psp;
+              DROP TRIGGER IF EXISTS trg_resellers_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.resellers;
+              DROP TRIGGER IF EXISTS trg_vettori_z10_guard_soggetto_acceso_ins_upd ON anagrafiche.vettori;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_specializzazione_guard_soggetto_acceso();

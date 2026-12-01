@@ -1,13 +1,13 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
 > **Vedi anche** — schemi DB:
 >
 > * [anagrafiche.contatti](/dbzero/anagrafiche/tabelle/contatti) — i contatti del soggetto, col ruolo e l'istanza come contesto
-> * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — il soggetto, che punta al suo contatto predefinito
+> * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — il soggetto, che ha sempre almeno un contatto
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — i ruoli del soggetto
 > * [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities) — le istanze di servizio del soggetto
 > * [config.tipi_contatti](/dbzero/config/tabelle/tipi_contatti) — le categorie di contatto
@@ -20,7 +20,8 @@
 > * [anagrafiche.trgfn_contatti_set_default_contatto](/dbzero/anagrafiche/funzioni/trgfn_contatti_set_default_contatto) — il predefinito di ogni riga di contesto
 > * [anagrafiche.trgfn_contatti_guard_predefinito](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_predefinito) — il segno non si toglie: passa a un altro contatto
 > * [anagrafiche.trgfn_contatti_guard_contesto_soggetto](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_contesto_soggetto) — ruolo e istanza sono del soggetto del contatto
-> * [anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti) — il soggetto ha almeno un contatto, al COMMIT
+> * [anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti) — il soggetto nasce con almeno un contatto, al COMMIT
+> * [anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_soggetto_senza_contatti) — l'ultimo contatto del soggetto non se ne va, al COMMIT
 > * [script.fn_get_contatti](/dbzero/script/funzioni/fn_get_contatti) — un contatto per tipo, dal più specifico al soggetto
 > * [script.fn_get_contatto_default](/dbzero/script/funzioni/fn_get_contatto_default) — zero o un contatto: il predefinito
 >
@@ -55,7 +56,6 @@ indicare un ruolo del soggetto, una sua istanza o tutti e due come **contesto**:
 
 ```text
 soggetti (chi è)
-    │  default_contatto_id → il predefinito del contesto «soggetto»
     │
     ├── contatti senza ruolo né istanza        contesto: soggetto
     │
@@ -160,8 +160,11 @@ L'unicità la scrive l'indice `uq_contatti_predefinito_contesto`.
 * `is_default` e `default_context` li tiene il database: `default_context` è il livello del predefinito, e sugli
   altri è vuoto.
 
-Il predefinito del contesto del soggetto è anche il puntatore `anagrafiche.soggetti.default_contatto_id`, che il
-trigger scrive quando un contatto lo diventa.
+Il predefinito del soggetto è il contatto del contesto del soggetto con il segno: il soggetto non lo copia in una
+sua colonna. Le viste di dettaglio e il profilo utente lo espongono come `default_contatto_id`, letto da qui.
+
+Due contatti che nascono insieme in un contesto vuoto, in due operazioni parallele, si mettono in fila: il secondo
+trova il primo, ed entra senza segno.
 
 ### Che cosa è rifiutato
 
@@ -169,30 +172,32 @@ trigger scrive quando un contatto lo diventa.
   altro contatto.
 * Cancellare il predefinito, o spostarlo in un altro contesto, quando nel suo restano altri contatti:
   `E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE`. Prima si marca un altro contatto.
-* L'ultimo contatto di un contesto si cancella. Il database non promuove nessuno da solo.
-
-Il contatto a cui il soggetto punta non si cancella finché un altro non diventa predefinito al suo posto: la
-chiave esterna lo rifiuta al COMMIT.
+* L'ultimo contatto di un contesto si cancella, se il soggetto ha contatti altrove. Il database non promuove
+  nessuno da solo.
 
 ---
 
 ## Il soggetto ha almeno un contatto
 
-[anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti)
-controlla al COMMIT di ogni nascita e di ogni modifica del soggetto che abbia un contatto predefinito o un
-contatto con un recapito, di **qualunque** contesto. Poiché il primo contatto di ogni contesto nasce predefinito,
-in pratica chiede «almeno un contatto». Senza, il rifiuto è `E_SOGGETTO_NO_CONTATTI`.
+Un soggetto ha sempre almeno un contatto, di **qualunque** contesto: del soggetto, di un suo ruolo o di una sua
+istanza. Basta un contatto, anche senza recapiti: la regola chiede un riferimento, non che il soggetto si possa
+raggiungere (il processo automatico nasce con un contatto senza canali). Senza, il rifiuto è
+`E_SOGGETTO_NO_CONTATTI`.
 
-Il controllo è differito perché il soggetto si scrive per primo e il contatto dopo, nella stessa transazione. I
-verbi di nascita del soggetto rispettano quest'ordine da soli.
+La regola si controlla in due punti, tutti e due al COMMIT:
 
-⚠️ Due cose il controllo non copre:
+* **alla nascita del soggetto**
+  ([anagrafiche.trgfn_soggetti_guard_soggetto_contatti](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_soggetto_contatti)):
+  il soggetto si scrive per primo e il contatto dopo, nella stessa transazione. I verbi di nascita rispettano
+  quest'ordine da soli;
+* **quando un contatto se ne va**
+  ([anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_soggetto_senza_contatti)):
+  cancellato, o passato a un altro soggetto. L'ultimo contatto si sostituisce nella stessa transazione; la
+  cancellazione del soggetto porta via i suoi contatti senza giudicarli. Due operazioni parallele che tolgono
+  ciascuna l'ultimo contatto di un contesto diverso si mettono in fila, e la seconda è rifiutata.
 
-* **l'ultimo contatto cancellato**: il controllo scatta sulle scritture del soggetto, non su quelle dei contatti, e
-  il soggetto resta senza contatti fino alla sua prossima modifica, che allora è rifiutata;
-* **la disattivazione del soggetto**: i contatti la bloccano finché esistono, perché non hanno un loro `attivo`, e
-  tolti tutti è la disattivazione stessa a non passare il controllo. Oggi un soggetto con contatti non si
-  disattiva.
+Una modifica del soggetto non giudica i contatti, e i contatti non fermano lo spegnimento del soggetto: restano
+col soggetto spento, e si modificano (vedi [Soggetti e Ruoli](/guide/soggetti-e-ruoli-anagrafici)).
 
 ---
 
@@ -248,7 +253,7 @@ regola della cascata. A parità, l'id più basso.
 erDiagram
     soggetti {
         uuid id PK
-        bigint default_contatto_id FK
+        boolean attivo
     }
 
     soggetti_ruoli {
@@ -276,7 +281,6 @@ erDiagram
     soggetti ||--o{ istanze_utilities : "ha istanze"
     soggetti_ruoli |o--o{ contatti : "contesto ruolo"
     istanze_utilities |o--o{ contatti : "contesto istanza"
-    soggetti }o--o| contatti : "default_contatto_id"
 ```
 
 ### Classificazione (configurazione)

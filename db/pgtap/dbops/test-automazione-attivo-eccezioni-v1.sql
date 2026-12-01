@@ -23,7 +23,7 @@
 -- rev 2026-11-09 (brief-db-revisione-dbops, giro 14, M37): i test 1-4 guardano la
 --   prima eccezione; il 9 guarda TUTTE le righe del registro.
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 10):
 --   Il registro e il framework
 --    1) la riga di registro c'e', col suo motivo
 --    2) nessun require su profili_accesso_bindings per identita_digitale_id
@@ -39,14 +39,18 @@
 --    8) spegnere la veste di un SUPER_ADMIN (non l'ultimo) si puo', e il
 --       binding resta: il reinvito lo riaccende uguale (D-3)
 --   Il registro intero
---    9) ⭐ per OGNI riga di dbops.automazione_attivo_eccezioni nessun require
---       sulla figlia e nessun block sul padre per quella FK
+--    9) ⭐ per OGNI riga di dbops.automazione_attivo_eccezioni nessun block
+--       sul padre per quella FK, e nessun require sulla figlia se la riga
+--       non e' solo_blocco
+--   10) ⭐ ogni riga solo_blocco ha ancora il suo require sulla figlia
+--       (rev 2026-12-02, brief-db-spegnimento-del-soggetto D-SP-1-V: la
+--       prima e' anagrafiche.soggetti_ruoli.soggetto_id)
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- I trigger ATTIVO, con gli argomenti decodificati (tgargs: bytea separato da NUL).
 -- ⛔ Il nome della tabella si compone dal catalogo, NON con tgrelid::regclass::text:
@@ -108,11 +112,27 @@ SELECT is(
        FROM dbops.automazione_attivo_eccezioni e
        JOIN _trg t
          ON (t.proname = 'trgfn_child_requires_active_parent'
+             AND NOT e.solo_blocco
              AND t.rel = e.schema_figlia || '.' || e.tabella_figlia AND t.a[4] = e.colonna_fk)
          OR (t.proname = 'trgfn_prevent_deactivate_if_children'
              AND t.a[1] = e.schema_figlia AND t.a[2] = e.tabella_figlia AND t.a[3] = e.colonna_fk)),
     ARRAY[]::text[],
-    '9) nessuna eccezione del registro ha ancora un require o un block');
+    '9) nessuna eccezione del registro ha ancora un block, ne'' un require se non e'' solo_blocco');
+
+-- 10) L'eccezione «solo blocco» toglie il block e lascia il require: una riga
+--     solo_blocco senza il suo require sarebbe un'eccezione piena travestita.
+SELECT is(
+    (SELECT COALESCE(array_agg(e.schema_figlia || '.' || e.tabella_figlia || '.' || e.colonna_fk
+                               ORDER BY e.schema_figlia, e.tabella_figlia, e.colonna_fk),
+                     ARRAY[]::text[])
+       FROM dbops.automazione_attivo_eccezioni e
+      WHERE e.solo_blocco
+        AND NOT EXISTS (SELECT 1 FROM _trg t
+                         WHERE t.proname = 'trgfn_child_requires_active_parent'
+                           AND t.rel = e.schema_figlia || '.' || e.tabella_figlia
+                           AND t.a[4] = e.colonna_fk)),
+    ARRAY[]::text[],
+    '10) ogni eccezione solo_blocco ha ancora il suo require sulla figlia');
 
 -- ============================================================
 -- 5-8) Il comportamento

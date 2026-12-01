@@ -70,7 +70,13 @@ BEGIN
     s.comune_id,
     s.titolo_cortesia_id,
     s.tipo_soggetto_dettaglio_id,
-    s.default_contatto_id,
+    -- il predefinito del contesto del soggetto: nessun ruolo, nessuna istanza
+    (SELECT c.id
+       FROM anagrafiche.contatti c
+      WHERE c.soggetto_id = s.id
+        AND c.soggetto_ruolo_id IS NULL
+        AND c.istanza_utility_id IS NULL
+        AND c.is_default)           AS default_contatto_id,
     -- Tipo soggetto (risolto)
     td.tipo_soggetto_id,
     ts.descrizione               AS tipo_soggetto_descrizione,
@@ -108,7 +114,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_soggetto_dati_by_ruolo(p_soggetto_ruolo_id bigint)
-IS 'Dato un soggetto_ruolo_id, restituisce dati anagrafici soggetto + tipo ruolo + tipo soggetto + titolo cortesia + dati societari (se presenti). Tutti gli ID delle FK collegate sono inclusi.';
+IS 'Dato un soggetto_ruolo_id, restituisce dati anagrafici soggetto + tipo ruolo + tipo soggetto + titolo cortesia + dati societari (se presenti). Tutti gli ID delle FK collegate sono inclusi; default_contatto_id e'' il contatto predefinito del contesto del soggetto (nessun ruolo, nessuna istanza), letto da anagrafiche.contatti.';
 ```
 
 </div>

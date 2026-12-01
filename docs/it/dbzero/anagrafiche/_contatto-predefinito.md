@@ -1,6 +1,6 @@
 ### ⭐ Il contatto predefinito: uno per riga di contesto, sempre
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 
 Ogni contatto ha un **contesto**, e lo dice la riga stessa: il soggetto, più il ruolo e l'istanza che la riga
 indica. Il cliente e il fornitore dello stesso soggetto sono due contesti; il ruolo cliente su un'istanza è un
@@ -29,6 +29,9 @@ La regola la tengono due trigger: `anagrafiche.trgfn_contatti_set_default_contat
 * Un segno portato da un altro contesto non è una richiesta: il contatto spostato in un contesto che ha già il suo
   predefinito entra senza segno.
 * Una modifica che non tocca il segno né il contesto non sposta niente.
+* Chi entra in un contesto o chiede il segno prende prima la riga del soggetto (`FOR NO KEY UPDATE`): due contatti
+  che nascono insieme in un contesto vuoto, in due transazioni, si mettono in fila, e il secondo trova il primo
+  invece di urtare l'indice.
 
 #### Che cosa è rifiutato
 
@@ -37,14 +40,17 @@ La regola la tengono due trigger: `anagrafiche.trgfn_contatti_set_default_contat
 * **Cancellare** il predefinito, o **spostarlo** in un altro contesto, quando nel suo restano altri contatti:
   `E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE`. Prima si marca un altro contatto.
 * L'**ultimo** contatto del contesto si cancella: il contesto resta senza contatti, e quindi senza predefinito.
+  Non si cancella l'ultimo contatto del **soggetto**, di qualunque contesto (`E_SOGGETTO_NO_CONTATTI`, al COMMIT:
+  `anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti`).
 * Il database non promuove nessuno da solo: sceglierebbe per ordine di nascita.
 
 Le scritture fatte da un altro trigger non si giudicano: il segno tolto dal trigger quando un altro contatto
 diventa predefinito, e la cancellazione in cascata del soggetto.
 
-#### Il soggetto punta al suo predefinito
+#### Il predefinito del soggetto si legge dal contatto
 
-`anagrafiche.soggetti.default_contatto_id` è il predefinito del contesto del soggetto (né ruolo né istanza). Lo
-scrive lo stesso trigger quando un contatto lo diventa: anche nella nascita del contatto, prima che la riga
-esista, perché la chiave esterna verso il contatto è differita al COMMIT. La colonna si scrive e non si svuota
-mai: il trigger non la tocca quando il predefinito esce dal contesto.
+Il predefinito del soggetto è il contatto del contesto del soggetto (né ruolo né istanza) che porta il segno. Il
+soggetto non lo copia in una sua colonna: le viste di dettaglio (`anagrafiche.vw_soggetti_ruoli_dettaglio`,
+`anagrafiche.vw_risorse_umane_dettaglio`) e il profilo (`script.fn_get_soggetto_dati_by_ruolo`) lo espongono come
+`default_contatto_id`, letto da `anagrafiche.contatti`. Quando il predefinito si sposta su un ruolo, il soggetto
+resta senza predefinito del suo contesto, e le viste lo dicono.

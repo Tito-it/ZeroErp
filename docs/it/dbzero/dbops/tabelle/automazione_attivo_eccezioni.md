@@ -15,6 +15,7 @@
 | motivo | text | NO |  |
 | data_insert | timestamp with time zone | NO | now() |
 | user_insert | text | NO | CURRENT_USER |
+| solo_blocco | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
