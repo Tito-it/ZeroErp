@@ -2,12 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: la sessione DB, col passo 9** (la verifica del ritorno BE/FE, §4.1, poi l'archiviazione); Tid, quando vuole,
-su V-1 e V-2 (§3.11), che non bloccano niente. Il giro BE/FE è fatto, collaudato a video da Tid e committato
-(2026-12-01, §4.1). I due giri DB sono applicati su dbdev e sullo scratch, verificati e committati (2026-12-01, §3.9 … §3.11):
-il tipo di garanzia in `config.tipi_garanzia`, il tipo proposto dal parametro `GARANZIA_TIPO_PROPOSTO`, e il guard che
-dice col codice il valore che non esiste anche per termine e modalità di pagamento. Viene prima di T11 della revisione
-di `anagrafiche` (ordine di Tid, 2026-12-01).
+**Chiuso il 2026-12-01: nessuno riparte.** Il tipo di garanzia sta in `config.tipi_garanzia`, il tipo proposto nel
+parametro `GARANZIA_TIPO_PROPOSTO`; il guard dice col codice il valore che non esiste anche per termine, modalità e
+stato del cliente. I due giri DB e il giro BE/FE sono committati; la sessione DB ha verificato il ritorno BE/FE (§4.1,
+«La verifica della sessione DB»). V-1 è decisa (a) e la domanda generale è in
+[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+V-2 è decisa: nessun cambio (§3.11).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -21,34 +21,35 @@ di `anagrafiche` (ordine di Tid, 2026-12-01).
 | 6-b | ✅ Tid | Apply di -09 … -14 su dbdev e scratch, pgTAP verdi, doc auto-generata (2026-12-01) | §3.10 | — |
 | 6-bis | ✅ sessione DB nuova | `/verifica-db` dei due giri: correzioni nella doc, in una descrizione del CSV dei parametri e nell'intestazione di un pgTAP; nessun changeSet (2026-12-01) | §3.11 | — |
 | 6-ter | ✅ sessione DB | Il commit «DB: anagrafiche, il tipo di garanzia del cliente in un catalogo» (Tid: «fai il commit», 2026-12-01) | — | — |
-| 6-quater | Tid | V-1 (il padre che non esiste, un BB per ogni FK verso un catalogo?) e V-2 (il tipo proposto ritirato) | §3.11 | — |
+| 6-quater | ✅ Tid | V-1 (a) e la domanda generale in un brief nuovo; V-2 nessun cambio (2026-12-01) | §3.11 | — |
 | 7 | ✅ Tid | La famiglia «codice proposto da un parametro»: il building block ora (2026-12-01) | §3.10 | — |
 | 8 | ✅ team BE/FE | Policy del codice nuovo, lettura della forma, drawer dal lookup, tipo proposto, pannello, censimento (2026-12-01) | §4.1 | — |
 | 8-bis | ✅ Tid | Il collaudo a video e il commit del giro BE/FE (su `dev/backend-tid`, 2026-12-01) | §4.1 | — |
-| 9 | sessione DB | La verifica del ritorno BE/FE; l'archiviazione | §4.1 | 8-bis |
+| 9 | ✅ sessione DB | La verifica del ritorno BE/FE (2026-12-01) | §4.1 | — |
+| 10 | ✅ sessione DB | L'archiviazione in `work-done/`, col brief nuovo per V-1 (2026-12-01) | — | — |
 
-**Decisioni aperte di Tid:** V-1 (il «padre che non esiste» detto prima della FK: copia della regola del require
-ATTIVO, e un BB per tutte le FK verso un catalogo?), V-2 (il tipo proposto ritirato), §3.11. Nessuna blocca il commit.
-**Da committare:** niente. Il giro BE/FE (§4.1) è nel commit «BE/FE: anagrafiche, il tipo di garanzia dal catalogo»
-su `dev/backend-tid` (2026-12-01); i due giri DB, l'analisi e le correzioni della verifica nel commit «DB: anagrafiche,
-il tipo di garanzia del cliente in un catalogo» (2026-12-01).
+**Decisioni aperte di Tid:** nessuna. V-1 e V-2 decise il 2026-12-01 (§3.11).
+**Da committare:** l'archiviazione (questo brief spostato, i rimandi, il brief nuovo per V-1). Il giro BE/FE (§4.1) è
+nel commit «BE/FE: anagrafiche, il tipo di garanzia dal catalogo» su `dev/backend-tid` (2026-12-01); i due giri DB,
+l'analisi e le correzioni della verifica nel commit «DB: anagrafiche, il tipo di garanzia del cliente in un catalogo»
+(2026-12-01).
 Il brief è nato in `391cce1a8`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§4).
 > **Origine:** la verifica del giro BE di T3 (`b492dcebb`, PR #317), scritta in
-> [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §33.7 punto 12
+> [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §33.7 punto 12
 > come R-DB-T3-2 e spostata qui il 2026-12-01 (Tid: un tema, un brief; la revisione torna alla documentazione).
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief tratta il tipo di garanzia del cliente.
-> [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) è sul cliente ma tiene subentro e disdetta: altri
-> oggetti. [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) ne ha solo il rimando (§32).
+> [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) è sul cliente ma tiene subentro e disdetta: altri
+> oggetti. [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) ne ha solo il rimando (§32).
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.clienti anagrafiche.fn_update_cliente`,
 > 2026-12-01: nove guide e la nota `_emittente-del-billing-account`): nessuna descrive `garanzia_tipo`. La richiesta
 > colma un vuoto e non contraddice nessuna guida; la guida che la riceve è
-> [generazione-cliente](../../guide/generazione-cliente.md). Gli esiti guida per guida sono nel §3.6; il giro (§3.9)
+> [generazione-cliente](../../../guide/generazione-cliente.md). Gli esiti guida per guida sono nel §3.6; il giro (§3.9)
 > ha aggiornato `generazione-cliente` e `uso-di-obsoleto`. La verifica (§3.11) ha rilanciato lo script sugli oggetti
 > dei due giri e dato l'esito alle guide che il §3.6 non nominava.
 > **Decisioni da cui parte:** nessuna da revocare.
-> [brief-db-character-n-spazi-di-riempimento](../work-done/2026/brief-db-character-n-spazi-di-riempimento.md) decise
+> [brief-db-character-n-spazi-di-riempimento](brief-db-character-n-spazi-di-riempimento.md) decise
 > solo il tipo `character(1)` della colonna, non il CHECK contro una tabella.
 
 ## 0. Il piano da percorrere
@@ -67,8 +68,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] Apply del secondo giro su dbdev e scratch, pgTAP verdi, doc auto-generata (Tid, 2026-12-01)
 * [x] `/verifica-db` dei due giri in una sessione nuova (2026-12-01, §3.11)
 * [x] Commit «DB: anagrafiche, il tipo di garanzia del cliente in un catalogo» (2026-12-01)
-* [ ] La richiesta al team BE/FE (§4): fatta (2026-12-01, §4.1), da verificare
-* [ ] L'archiviazione in `work-done/`
+* [x] La richiesta al team BE/FE (§4): fatta (2026-12-01, §4.1) e verificata dalla sessione DB (2026-12-01)
+* [x] V-1 (a), con la domanda generale in un brief nuovo; V-2 nessun cambio (Tid, 2026-12-01, §3.11)
+* [x] L'archiviazione in `work-done/` (2026-12-01)
 
 ## 1. Il problema (verificato il 2026-12-01)
 
@@ -189,11 +191,11 @@ YAML. Le proposte vanno a Tid prima del giro (§3.7).
 
 | Guida o nota | Esito |
 | --- | --- |
-| [generazione-cliente](../../guide/generazione-cliente.md) | **guida indietro**: non nomina il tipo di garanzia. Nel giro: il catalogo nel «Vedi anche», e in «Cliente» il tipo che viene dal catalogo, il predefinito alla nascita e il rifiuto |
-| [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) | coerente; se D-4 adotta `obsoleto_dal`, il catalogo nuovo entra in «Dove è applicato» (guida indietro, nello stesso giro) |
+| [generazione-cliente](../../../guide/generazione-cliente.md) | **guida indietro**: non nomina il tipo di garanzia. Nel giro: il catalogo nel «Vedi anche», e in «Cliente» il tipo che viene dal catalogo, il predefinito alla nascita e il rifiuto |
+| [uso-di-obsoleto](../../../guide/uso-di-obsoleto.md) | coerente; se D-4 adotta `obsoleto_dal`, il catalogo nuovo entra in «Dove è applicato» (guida indietro, nello stesso giro) |
 | gestione-delle-istanze-utility, catasto-delle-istanze, soggetti-e-ruoli-anagrafici, iva-risolutore-di-riga, configurazione-liste, architettura-permessi-e-autorizzazioni, pgtap-come-si-scrive-un-test | coerenti: nominano `clienti` per altro, nessuna descrive la garanzia, e il giro non tocca ciò che descrivono |
 | nota `anagrafiche/_emittente-del-billing-account` | coerente: tratta il legame BA/azienda |
-| [automazione-db](../../guide/automazione-db.md) §4.2 (non trovata dallo script, letta per la FK nuova) | coerente: la FK verso un padre con `attivo` monta il require e il block, ed è il comportamento voluto (§3.3) |
+| [automazione-db](../../../guide/automazione-db.md) §4.2 (non trovata dallo script, letta per la FK nuova) | coerente: la FK verso un padre con `attivo` monta il require e il block, ed è il comportamento voluto (§3.3) |
 
 ### 3.7 Le decisioni per Tid
 
@@ -387,12 +389,12 @@ rifiuta. I due pgTAP nuovi costruiscono i loro casi.
 
 | Guida o nota | Esito |
 | --- | --- |
-| [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md) | **guida indietro**: non nominava il BB (l'unico nome orfano dello script). Corretta: il BB nel «Vedi anche» e accanto a `fn_get_parameter_di_sessione` |
-| [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) | **guida indietro**: lo stato proposto «si può cambiare … per sessione», livello uscito dal modello il 2026-11-09. Corretta |
-| [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), nota `anagrafiche/_indirizzo-libero-o-dettaglio` | coerenti: il tipo e lo stato proposti, letti da una sede sola; il BB non cambia ciò che descrivono |
-| [termini-di-pagamento](../../guide/termini-di-pagamento.md) | coerente: non descrive il rifiuto di un termine che non esiste |
-| [configurazione-iniziale-e-aggiornamenti](../../guide/configurazione-iniziale-e-aggiornamenti.md), [automazione-db](../../guide/automazione-db.md) | coerenti: il seed per riga è la forma che descrivono, senza un elenco delle tabelle |
-| [generazione-cliente](../../guide/generazione-cliente.md) | **guida indietro** sul secondo giro: il «Vedi anche» del guard non nominava lo stato. Corretta |
+| [configurazione-e-gestione-parametri](../../../guide/configurazione-e-gestione-parametri.md) | **guida indietro**: non nominava il BB (l'unico nome orfano dello script). Corretta: il BB nel «Vedi anche» e accanto a `fn_get_parameter_di_sessione` |
+| [gestione-degli-indirizzi](../../../guide/gestione-degli-indirizzi.md) | **guida indietro**: lo stato proposto «si può cambiare … per sessione», livello uscito dal modello il 2026-11-09. Corretta |
+| [gestione-dei-contatti](../../../guide/gestione-dei-contatti.md), nota `anagrafiche/_indirizzo-libero-o-dettaglio` | coerenti: il tipo e lo stato proposti, letti da una sede sola; il BB non cambia ciò che descrivono |
+| [termini-di-pagamento](../../../guide/termini-di-pagamento.md) | coerente: non descrive il rifiuto di un termine che non esiste |
+| [configurazione-iniziale-e-aggiornamenti](../../../guide/configurazione-iniziale-e-aggiornamenti.md), [automazione-db](../../../guide/automazione-db.md) | coerenti: il seed per riga è la forma che descrivono, senza un elenco delle tabelle |
+| [generazione-cliente](../../../guide/generazione-cliente.md) | **guida indietro** sul secondo giro: il «Vedi anche» del guard non nominava lo stato. Corretta |
 
 **Corretto** (file non applicati, nessun changeSet):
 
@@ -404,7 +406,9 @@ rifiuta. I due pgTAP nuovi costruiscono i loro casi.
 * `test-clienti-garanzia-tipo-catalogo-v1`: l'intestazione elencava i soli changeSet -01 … -08; il test prova anche
   -09, -10 e -14.
 
-**Da decidere (Tid).**
+**Da decidere (Tid).** ✅ Decise il 2026-12-01: V-1 **(a)**, e la domanda (b) in
+[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+V-2 **nessun cambio**: il fail-loud resta, come deciso nel §3.7-bis.
 
 * **V-1 — il padre che non esiste, detto prima della FK.** Il guard dei cataloghi scrive tre volte (termine,
   modalità, stato) la regola che `dbops.trgfn_child_requires_active_parent` ha già: la chiave non riferisce nessuna
@@ -453,11 +457,11 @@ Il ritorno va nel brief, punto per punto, con l'esito («fatto», «non serve pe
 ### 4.1 Il ritorno del team BE/FE (sessione BE/FE, `dev/backend-tid`, 2026-12-01; collaudato e committato)
 
 **Guide** (`scripts/guide_coinvolte.py` sui file toccati e su `config.tipi_garanzia`,
-`anagrafiche.fn_garanzia_tipo_proposto`, `anagrafiche.clienti`): [generazione-cliente](../../guide/generazione-cliente.md)
+`anagrafiche.fn_garanzia_tipo_proposto`, `anagrafiche.clienti`): [generazione-cliente](../../../guide/generazione-cliente.md)
 coerente (descrive il catalogo, il tipo proposto, il ritiro e il rifiuto; il form ora fa lo stesso, e la guida non
-descrive rotte né maschere); [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) coerente (la tendina esclude i tipi
-ritirati e tiene leggibile quello che il cliente ha); [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md)
-coerente (descrive il livello «funzione», ed è il motivo del punto 4); [termini-di-pagamento](../../guide/termini-di-pagamento.md)
+descrive rotte né maschere); [uso-di-obsoleto](../../../guide/uso-di-obsoleto.md) coerente (la tendina esclude i tipi
+ritirati e tiene leggibile quello che il cliente ha); [configurazione-e-gestione-parametri](../../../guide/configurazione-e-gestione-parametri.md)
+coerente (descrive il livello «funzione», ed è il motivo del punto 4); [termini-di-pagamento](../../../guide/termini-di-pagamento.md)
 coerente. Le altre guide dello script nominano `clienti` per altro.
 
 1. **Il codice nuovo — fatto.** `genera_error_policies` col DB allineato a git (il codice è nel CSV di `fb5f19141`):
@@ -548,3 +552,21 @@ in «Modifica» con l'utility vuota e garanzia e importo della creazione. La ria
 `ContrattoDrawer.spec.js` (rosso col watch di prima). Gli altri drawer riaperti da `useDrawerSavedListRefresh`
 (articolo, listino) si chiudono da sé dopo la creazione, e la riapertura passa da `visible`.
 
+
+**La verifica della sessione DB (2026-12-01).** Il commit BE/FE (`cd430a696`, PR #323) è nel branch DB. I punti di
+contatto col DB, contro il catalogo di dbdev:
+
+* il DEFAULT di `anagrafiche.clienti.garanzia_tipo` è `fn_garanzia_tipo_proposto('anagrafiche.clienti.garanzia_tipo')`:
+  lo stesso `p_chi` di `CHI_GARANZIA_TIPO_PROPOSTO` della rotta `form-defaults`, quindi il form propone ciò che il DB
+  scrive anche con un override per funzione (punto 4). Il parametro risponde `D`;
+* `fk_clienti_tipi_garanzia` riferisce `codice_interno`, la colonna del LEFT JOIN del dettaglio e del `value-field`
+  della tendina (punto 3); `config.tipi_garanzia` non ha RLS, quindi il JOIN non perde la descrizione per ruolo;
+* `config.tabelle_gestibili` (riga 96) ha `lookup` e `pannello` veri (punti 3 e 5);
+* la policy di `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` e la nota di `E_PADRE_INESISTENTE` in
+  `error_policies_generated.py` sono quelle del catalogo (punto 1);
+* nel FE non resta un elenco `D`/`F` scritto a mano: `garanziaTipoOptions` e `opt_garanzia_*` sono solo nei commenti che
+  ne datano il ritiro (punto 6).
+
+Le guide: gli esiti del BE (in testa a questa sezione) reggono; i drawer toccati fuori dal giro (`voceDalDettaglio`,
+la sezione indirizzi della nascita, la riapertura in modifica) non cambiano ciò che una guida descrive. **Esito:
+coerente, niente da chiedere al team BE/FE.**

@@ -253,13 +253,13 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (giro 0, 2026-11-22) e poi un giro di codice per tema. Il 2026-12-01 Tid lo ha riportato al suo perimetro: i giri
   chiusi (1-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3, coi loro passaggi BE/FE) sono nell'archivio
   `work-done/2026/brief-db-revisione-anagrafiche-storia.md`, i temi di modello nei loro brief. Restano T11, la forma
-  (col via di Tid, dopo il tipo di garanzia), il giro dei metadati e i collaudi a video di Tid (§32); i due pgTAP
+  (col via di Tid; il tipo di garanzia, che veniva prima, è chiuso), il giro dei metadati e i collaudi a video di Tid (§32); i due pgTAP
   mancanti sono fatti (2026-12-01). Chi riparte nella testata.
-- 📝 **Il tipo di garanzia del cliente in una tabella di codici** (`work-in-progress/brief-db-tipi-di-garanzia-del-cliente.md`,
-  aperto il 2026-12-01 da R-DB-T3-2 del team BE): il CHECK è diventato una FK verso `config.tipi_garanzia` con un codice
-  parlante, il default il parametro `GARANZIA_TIPO_PROPOSTO` (D-1 b). Giri DB applicati e committati (`fb5f19141`); giro
-  BE/FE fatto, collaudato e committato il 2026-12-01 (§4.1); resta la verifica della sessione DB e l'archiviazione.
-  Prima di T11.
+- 📝 **La chiave verso un catalogo che non esiste, detta prima della FK** (`work-in-progress/brief-db-padre-inesistente-prima-della-fk.md`,
+  aperto, non iniziato, 2026-12-01; V-1 di `work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md`, chiuso lo stesso
+  giorno): una FK verso un catalogo risponde `23503` (`E_DATABASE`, senza campo), e `E_PADRE_INESISTENTE` del require
+  ATTIVO, differito, non arriva mai prima. Oggi la regola è scritta a mano solo nel guard dei cataloghi del cliente.
+  Aspetta Tid: D-PI-1 … D-PI-3 e il via all'analisi.
 - 📝 **Lo spegnimento del soggetto e il contatto obbligatorio** (`work-in-progress/brief-db-spegnimento-del-soggetto.md`,
   aperto il 2026-12-01; T6 della revisione di `anagrafiche`): un soggetto non si spegne, l'ultimo
   contatto cancellato arriva al client come `E_DATABASE`, il BE aspetta un codice parlante. Analisi e decisioni il

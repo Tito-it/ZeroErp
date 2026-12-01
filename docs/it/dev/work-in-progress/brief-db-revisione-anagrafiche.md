@@ -11,8 +11,10 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   numerazione, insieme al piano della fase 8 e alla tabella di questa testata com'erano il 2026-12-01; §12-§26 erano
   già lì dal 2026-11-30;
 * R-DB-T3-2, il tipo di garanzia in una tabella di codici, è in
-  [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md): è il primo nell'ordine di Tid
-  (2026-12-01), prima di T11. I suoi due giri sono applicati, verificati e committati (2026-12-01); resta il giro BE/FE (§4 di quel brief);
+  [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md): era il primo
+  nell'ordine di Tid (2026-12-01), prima di T11. Chiuso e archiviato il 2026-12-01 (giri DB e BE/FE committati e
+  verificati); la domanda generale che ha lasciato è in
+  [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto e non iniziato;
 * T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
@@ -20,14 +22,14 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Il via a T11, dopo il giro di [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) | §17; §0 fase 8 | — |
+| 1 | Tid | Il via a T11 (il giro di [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md), che veniva prima, è chiuso dal 2026-12-01) | §17; §0 fase 8 | — |
 | 2 | sessione DB | T11, la forma: S15, S21, le pagine fuori forma del giro 6, la volatilità di `script.fn_codice_dominio` | §17; §32 | 1 |
 | 3 | ✅ Tid | I due pgTAP del §32: `test-clienti-fornitura-immutabile-v1` (nuovo) e `test-fn-lookup-utilities-per-ba` (riscritto), verdi sul runner e committati (2026-12-01) | §0 fase 8; §32 | — |
 | 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4) | §32 | — |
 | 5 | sessione DB | Il giro dei metadati, con R-BE-T3-1 | §8; §0 fase 9 | 2 |
 | 6 | sessione DB | L'archiviazione in `work-done/`, coi residui del §32 portati ai loro brief | §11; §32 | 2 … 5 |
 
-**Decisioni aperte di Tid:** il via a T11, dopo il giro del tipo di garanzia (ordine deciso il 2026-12-01). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
+**Decisioni aperte di Tid:** il via a T11 (il giro del tipo di garanzia, che veniva prima, è chiuso dal 2026-12-01). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
 **Da committare:** niente. I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
 anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01). Lo spostamento del 2026-12-01 (questo brief, l'archivio,
 i due brief nuovi, S-T5-a in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica
@@ -74,7 +76,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
     (fase 8 com'era al 2026-12-01), le sezioni in archivio (§19-§31, §33). I collaudi a video ancora aperti sono nel §32
   * [x] T10 spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (Tid, 2026-12-01)
   * [x] Il giro BE di T3 (PR #317) verificato dalla sessione DB (2026-12-01, §33.7 punto 12, in archivio)
-  * [x] R-DB-T3-2 spostata in [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md), col
+  * [x] R-DB-T3-2 spostata in [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md), col
     default deciso come flag della tabella; viene prima di T11 (Tid, 2026-12-01)
   * [x] Il brief riportato al suo perimetro: §27-§31 e §33 in archivio, T6 e R-DB-T3-2 nei loro brief, S-T5-a negli
     accessi (Tid, 2026-12-01)
@@ -877,7 +879,7 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | §31.9.2 | Il collaudo a video del giro BE/FE di T13 (`9b268af15`, PR #312) | Tid |
 | §29.4 | La baseline B-7 di Q-BE-4 (attesa: niente da allineare) | Tid, se vuole confermarla |
 | §33.7 (12) | R-BE-T3-1, il commento di `fn_update_cliente` che nomina `CLIENTE_UPDATE_ALLOWED` | questa revisione, fase 9 |
-| §33.7 (12) | R-DB-T3-2, il tipo di garanzia in una tabella di codici | ➡️ spostata il 2026-12-01 in [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) |
+| §33.7 (12) | R-DB-T3-2, il tipo di garanzia in una tabella di codici | ➡️ spostata il 2026-12-01 in [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md) |
 
 ## 33. T3 — il cliente e il PDP (2026-11-30: analisi letta sul catalogo di dbdev, decisioni per Tid)
 
