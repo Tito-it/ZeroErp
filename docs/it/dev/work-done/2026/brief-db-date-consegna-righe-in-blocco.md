@@ -322,7 +322,7 @@ per sottrazione. Corretto: i test 6 e 8 leggono il catalogo con due helper `pg_t
 ## 7. Fuori da qui
 
 * Acquisti (D-5): entra col cantiere acquisti, con lo stesso modello; la colonna
-  `acquisti.ordini.data_ora_consegna_prev` (dato del trasporto, analisi-simmetria-ordini-acquisto
+  `acquisti.ordini.data_ora_consegna_prev` (dato del trasporto, analisi-simmetria-acquisti-vendite
   ⑪) si guarda lì.
 * Una data di testata, proposta o calcolata (D-1; P-6 per quella calcolata, che è già il `min` di
   `vw_ordini_lista`).

@@ -387,7 +387,7 @@ configurazione (nessun builder: si scrivono vocabolario e matrice):
 | FE `frontend/src/locales/{it,en}.json` | `vendite.ordini.stato_info.fatturato` |
 | BE | nessun riferimento fuori dai test (`grep` di ALLOCATO e FATTURATO in `backend/apps`, file `.py`) |
 | pgTAP | `pratiche/test-proiezione-stato-sorgente` (test 19, la mappa D1 dei nove stati), `vendite/test-testata-dopo-emissione-v1:109`, `script/test-doc-lock-montaggio-v1:470`; ordinamento in `script/test-seed-stati-doc-ordini-evaso-v1` e `vendite/test-vw-situazione-merce-ordine-v1` |
-| guide e brief | `guide/gestione-ordini.md:399` («fasi logistiche/finanziarie future, ⏳ non ancora raggiunti»); `work-done/2026/brief-ordini-azioni-data-driven` §7.2 e D-2; `work-done/2026/brief-modello-documento-vendita:1649-1654` («si dichiara, non si tocca»); `work-done/2026/brief-db-proiezione-stato-dominio-rollout-offerte-ordini-contratti:88-92, 249`; `work-in-progress/analisi-simmetria-ordini-acquisto` §4.2 (③: il vocabolario condiviso «parla vendite»; FATTURATO ha un altro posto nel ciclo d'acquisto) |
+| guide e brief | `guide/gestione-ordini.md:399` («fasi logistiche/finanziarie future, ⏳ non ancora raggiunti»); `work-done/2026/brief-ordini-azioni-data-driven` §7.2 e D-2; `work-done/2026/brief-modello-documento-vendita:1649-1654` («si dichiara, non si tocca»); `work-done/2026/brief-db-proiezione-stato-dominio-rollout-offerte-ordini-contratti:88-92, 249`; `work-in-progress/analisi-simmetria-acquisti-vendite` §4.2 (③: il vocabolario condiviso «parla vendite»; FATTURATO ha un altro posto nel ciclo d'acquisto) |
 
 **La storia della decisione.** Nati col vocabolario (`2a8d6324f6`, 2025-09-12, «preparazione tabelle ordini vendita»).
 Il 2026-06-05 (`e52204a37f`, brief-ordini-azioni-data-driven) Tid ratifica **D-2**: fuori dalla matrice «finché privi di
@@ -524,7 +524,7 @@ altrimenti (contratti, fiscale, `vendite.contratti.is_abortito_snapshot`), in un
   bolla, la fatturazione è della commessa e della fattura: quattro stati d'ordine che le ripetono sarebbero una seconda
   verità, e D-2 li teneva solo «finché privi di driver». In più il vocabolario è condiviso con l'acquisto, che non ha
   guard: finché ci sono, un ordine d'acquisto li può prendere senza regola. Il giorno che servissero, il ciclo d'acquisto
-  li dichiarerà nel suo cantiere (`analisi-simmetria-ordini-acquisto` §4.2 propone già il vocabolario per ambito).
+  li dichiarerà nel suo cantiere (`analisi-simmetria-acquisti-vendite` §4.2 propone già il vocabolario per ambito).
   Alternativa: tenerli come «previsti», `attivo = false` e documentati.
 * **S-9 — `fase` sulla versione di listino.** **Proposta DB:** non aggiungerla; solo il nome dell'indice e il COMMENT.
   *Perché:* `fase` è l'asse della proiezione nelle pratiche, e la versione di listino non è una sorgente; una colonna

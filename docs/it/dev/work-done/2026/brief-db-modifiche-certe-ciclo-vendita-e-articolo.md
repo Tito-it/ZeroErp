@@ -13,7 +13,7 @@
 > prendere»*.
 >
 > ⭐ **Terza origine, aggiunta il 2026-09-01 a sera**:
-> [analisi-simmetria-ordini-acquisto.md](../../work-in-progress/analisi-simmetria-ordini-acquisto.md),
+> [analisi-simmetria-acquisti-vendite.md](../../work-in-progress/analisi-simmetria-acquisti-vendite.md),
 > scritta lo stesso giorno. Ha prodotto **tre** voci che passano lo stesso filtro
 > (§3-bis, §7, §8) e ha allargato la motivazione del Blocco B — vedi §1.
 >
@@ -216,7 +216,7 @@ utilities ed eccezioni), quindi non c'è la riga a cui la data apparterrebbe.
 >
 > ⭐ **Decisa prima di P-3**, cioè quando nessuna delle colonne esisteva: dopo sarebbero
 > state quattro colonne in esercizio, due viste e una comunicazione già partita verso
-> BE/FE. Origine: [analisi acquisti §6, D-12 e D-16](../../work-in-progress/analisi-simmetria-ordini-acquisto.md).
+> BE/FE. Origine: [analisi acquisti §6, D-12 e D-16](../../work-in-progress/analisi-simmetria-acquisti-vendite.md).
 
 ### 2.3 ⛔ Nessun CHECK fra le due date, ed è una scelta
 
@@ -1515,7 +1515,7 @@ vuoto, e nessuno se n'è accorto per mesi.
 ⇒ Il presidio **generale** della classe (tre viste in `dbops` che devono restare
 vuote — funzioni trigger montate da nessuno, policy su tabelle senza RLS attiva,
 cataloghi orfani) è proposto in
-[analisi-simmetria-ordini-acquisto §9-bis](../../work-in-progress/analisi-simmetria-ordini-acquisto.md).
+[analisi-simmetria-acquisti-vendite §9-bis](../../work-in-progress/analisi-simmetria-acquisti-vendite.md).
 ⚠️ **È un cantiere di `dbops`, non di questo brief**: qui resta l'obbligo del
 registro su `gestito_a_magazzino`, che è nostro e non si può delegare a un cantiere
 che forse non parte.
@@ -1626,7 +1626,7 @@ dominio, non perché siano indecise.
   — *(aggiunta il 2026-09-12)* M-1 → M-9, chiuse fra il 02-09 e il 04-09: sono
   loro a fare di questo brief un **prerequisito** (§1, riquadro) e a chiedere
   `requires_lotto` (§8)
-* [analisi-simmetria-ordini-acquisto.md](../../work-in-progress/analisi-simmetria-ordini-acquisto.md)
+* [analisi-simmetria-acquisti-vendite.md](../../work-in-progress/analisi-simmetria-acquisti-vendite.md)
   — terza origine (2026-09-01): il §3-bis viene dal suo §6, la convenzione del §8
   dal suo §6 «I DUE numeri», il presidio del §7 dal suo §9-bis. ⚠️ Le sue
   decisioni aperte (D-2, D-6b, D-13) non toccano questo brief; **D-8 sì**, di

@@ -46,8 +46,9 @@ l'esito del §6.1.
 >   insieme. Riscrive lo stesso trigger per la classe E. Chi parte secondo riparte dal corpo vivo del primo.
 > * `brief-db-revisione-anagrafiche` (§18): ha lasciato a questo schema le pagine `storico/manual/` nel formato
 >   vecchio (§5.3).
-> * Piani che disegnano tabelle nuove con la colonna `storicizza` (`sviluppo-preventivi-acquisti`,
->   `crm-ticketing-pratiche`, `piano-autenticazione-provider-esterni-oauth`): la colonna non esiste più (D-S-2, giro
+> * Piani che disegnano tabelle nuove con la colonna `storicizza` (`crm-ticketing-pratiche`,
+>   `piano-autenticazione-provider-esterni-oauth`; `sviluppo-preventivi-acquisti`, archiviato il 2026-12-02, non ha
+>   portato il suo DDL nell'analisi degli acquisti): la colonna non esiste più (D-S-2, giro
 >   2 del brief d'origine). Una tabella nuova entra nel registro `config.storico_set_storicizza`. Si corregge quando
 >   quei piani partono; qui è un fatto, non lavoro.
 > * `fatturazione-modello-utilities-gas-ee-idrico` §11.10: «non disabilitare la storicizzazione di
