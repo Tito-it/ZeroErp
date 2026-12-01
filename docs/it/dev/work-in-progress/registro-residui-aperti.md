@@ -9,7 +9,8 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui).
+> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui; l'unità catastale lasciata da
+> un'istanza cancellata, da D-SP-4).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -458,6 +459,13 @@
   «perché questa schermata fa così», non alle domande a parole («come cambio l'indirizzo di fatturazione?»), che
   vogliono una ricerca sul testo; e regge solo dove la guida per l'operatore c'è. (3) Se `docs/it/ai/` entra fra le
   fonti di `guide_coinvolte.py` [script]
+
+- **L'unità catastale lasciata da un'istanza cancellata** [DB] (debito residuo del giro T7b,
+  `work-done/2026/brief-db-revisione-anagrafiche-storia.md` §22.4 e §22.7; spostato qui da D-SP-4 di
+  `work-in-progress/brief-db-spegnimento-del-soggetto.md`, Tid 2026-12-01). D-T7b-7 (b) cancella l'unità che nessuna
+  istanza nomina più quando l'istanza **cambia** unità o civico; quando l'istanza si **cancella**, la sua unità resta
+  senza nessuno che la nomini (nessuna FK vi arriva da altrove, la si raggiunge solo dallo storico). Da decidere: la
+  stessa regola di D-T7b-7 (b) anche alla cancellazione, oppure un lettore delle unità senza istanza.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

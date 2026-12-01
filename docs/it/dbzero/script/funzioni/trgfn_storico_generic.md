@@ -97,22 +97,28 @@ AS $function$
         --      precedente, col suo valid_from: lo storico resta continuo. Dopo,
         --      data_update e user_update della madre dicono l'ultimo SALVATAGGIO,
         --      la versione aperta l'ultimo CAMBIO.
-        --      Il confronto vale perche' nessun BEFORE gira dopo questo trigger
-        --      (fase z90; presidio storico/test-storico-niente-before-dopo-lo-storico-v1):
-        --      NEW e' la riga com'e' alla fine.
         --    * La DELETE scrive sempre.
-        --      Fuori dal confronto anche le colonne GENERATE della madre: in un
-        --      BEFORE, NEW le ha ancora a NULL (PostgreSQL le calcola dopo), OLD col
-        --      valore salvato, e sembrerebbero cambiare sempre. Sono funzione delle
-        --      altre colonne della riga: se quelle non cambiano, non cambiano.
+        --    rev 2026-11-30 (brief-db-storico-continuo-versioni-e-tabelle, giro C,
+        --      F-1 b): il trigger e' montato AFTER UPDATE OR DELETE. NEW e' la riga
+        --      com'e' salvata: finita da tutti i BEFORE, in qualunque ordine si
+        --      chiamino, e con le colonne GENERATE calcolate. Il confronto la prende
+        --      intera, generate comprese.
+        --      ⚠️ Montato BEFORE (la finestra fra il migrate e il giro delle
+        --      automazioni che lo rimonta, o un montaggio a mano) NEW ha le generate
+        --      ancora a NULL e OLD col valore salvato: sembrerebbero cambiare sempre,
+        --      e restano fuori dal confronto, come prima. Lo snapshot le porta vuote;
+        --      il presidio storico/test-storico-dopo-la-scrittura-v1 vede il montaggio.
         IF TG_OP = 'UPDATE' THEN
-          v_escluse := script.fn_colonne_tecniche()
-                       || ARRAY(SELECT a.attname::text
-                                  FROM pg_attribute a
-                                 WHERE a.attrelid = TG_RELID
-                                   AND a.attnum > 0
-                                   AND NOT a.attisdropped
-                                   AND a.attgenerated <> '');
+          v_escluse := script.fn_colonne_tecniche();
+          IF TG_WHEN = 'BEFORE' THEN
+            v_escluse := v_escluse
+                         || ARRAY(SELECT a.attname::text
+                                    FROM pg_attribute a
+                                   WHERE a.attrelid = TG_RELID
+                                     AND a.attnum > 0
+                                     AND NOT a.attisdropped
+                                     AND a.attgenerated <> '');
+          END IF;
           IF (to_jsonb(OLD) - v_escluse) = (to_jsonb(NEW) - v_escluse) THEN
             RETURN NEW;
           END IF;
@@ -152,7 +158,7 @@ AS $function$
         -- Assegna il tipo di operazione (2=UPDATE, 3=DELETE)
         IF TG_OP = 'UPDATE' THEN
           op_type := 2;
-          snapshot_data := to_jsonb(NEW); -- Snapshot dello stato nuovo
+          snapshot_data := to_jsonb(NEW); -- Snapshot dello stato nuovo (in AFTER: la riga salvata)
         ELSIF TG_OP = 'DELETE' THEN
           op_type := 3;
           snapshot_data := to_jsonb(OLD); -- Snapshot dello stato vecchio
@@ -250,13 +256,14 @@ AS $function$
           END;
         END;
 
-        -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE)
+        -- Restituisce il record appropriato (OLD per DELETE, NEW per UPDATE).
+        -- Montato AFTER, PostgreSQL ignora il valore: conta solo in un montaggio BEFORE.
         RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
       END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. Nel confronto non entrano nemmeno le colonne generate della madre, che in un BEFORE non sono ancora calcolate e dipendono dalle altre. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Il confronto fra OLD e NEW vale perché nessun BEFORE della madre gira dopo di lui. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
+IS 'Il trigger generico dello storico (AFTER UPDATE OR DELETE, per riga, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Montato AFTER fotografa la riga com''è salvata: finita da tutti i BEFORE, in qualunque ordine, e con le colonne generate calcolate, che entrano nella versione e nel confronto. Montato BEFORE (la finestra fra il migrate e il giro delle automazioni, che lo rimonta AFTER, o un montaggio a mano) lascia le generate fuori dal confronto e vuote nella versione. Una cancellazione a cascata scrive la versione della figlia dopo quella del padre (le azioni delle FK accodano i trigger AFTER della figlia alla fine dell''istruzione), e lo scope della figlia si risolve dall''archivio del padre. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

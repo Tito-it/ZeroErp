@@ -6,7 +6,7 @@
 --       (dbops.trgfn_tx_id_managed)
 -- Brief: brief-db-tx-id-segue-ultima-modifica.md §6
 --
--- Elenco test (plan 12):
+-- Elenco test (plan 11):
 --  1) INSERT nella transazione 1: la riga porta l'id della 1
 --  2) UPDATE nella transazione 2 che non scrive tx_id: la riga porta l'id della 2
 --  3) ⭐ la proprieta' del modello: nella transazione 2 un INSERT su una tabella e
@@ -24,8 +24,12 @@
 -- 10) INSERT con tx_id esplicito: lo tiene (invariato)
 -- 11) [forma] l'uscita in testa e' quella nuova, e precede la lettura di
 --     config.parameters
--- 12) [forma] su ogni tabella con storico e tx_id, il trigger del tx_id scatta
---     prima di quello dello storico, che fotografa NEW (BEFORE UPDATE)
+--
+-- ⚠️ Il 12 di prima («il trigger del tx_id scatta prima di quello dello storico»,
+--   confrontando i nomi) e' ritirato il 2026-11-30: lo storico e' AFTER (giro C di
+--   brief-db-storico-continuo-versioni-e-tabelle) e scatta dopo ogni BEFORE in
+--   qualunque ordine si chiamino. La forma la presidia il 2 di
+--   storico/test-storico-dopo-la-scrittura-v1.
 --
 -- Scopo:
 --  - le «transazioni» del test sono id registrati in dbops.transaction_ids e
@@ -44,7 +48,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Come l'applicazione: ruolo OPERATORE, RLS attiva.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(11);
 
 -- ============================================================
 -- Fixture
@@ -227,31 +231,6 @@ SELECT ok(
          'FROM config.parameters'),
   '11) L''uscita in testa distingue l''UPDATE e precede la lettura di config.parameters'
 );
-
--- Lo storico e' BEFORE UPDATE e fotografa NEW: se scattasse prima del trigger
--- del tx_id, la versione nuova porterebbe il tx_id di ieri. I trigger dello
--- stesso momento scattano in ordine di nome, in collazione "C".
--- Un presidio che non trova tabelle e' verde per sottrazione: lo si chiede.
-CREATE TEMP TABLE tmp_tus_ordine AS
-SELECT s.tgrelid::regclass::text AS tabella,
-       (x.tgname COLLATE "C") < (s.tgname COLLATE "C") AS tx_prima
-  FROM pg_catalog.pg_trigger s
-  JOIN pg_catalog.pg_trigger x
-    ON x.tgrelid = s.tgrelid
-   AND x.tgfoid  = 'dbops.trgfn_tx_id_managed()'::regprocedure
-   AND NOT x.tgisinternal
- WHERE s.tgfoid = 'script.trgfn_storico_generic()'::regprocedure
-   AND NOT s.tgisinternal;
-
-SELECT CASE
-  WHEN (SELECT count(*) FROM tmp_tus_ordine) = 0
-    THEN skip('12) nessuna tabella con storico e tx_id: le automazioni non sono ancora passate (ci_apply)')
-  ELSE is(
-    (SELECT array_agg(tabella ORDER BY tabella) FROM tmp_tus_ordine WHERE NOT tx_prima),
-    NULL::text[],
-    '12) Su ogni tabella con storico e tx_id il trigger del tx_id scatta prima di quello dello storico'
-  )
-END;
 
 SELECT * FROM finish();
 ROLLBACK;

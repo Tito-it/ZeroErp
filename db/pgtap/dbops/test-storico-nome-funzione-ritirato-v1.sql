@@ -79,8 +79,10 @@ ALTER TABLE storico.pgtap_sto_byfn RENAME COLUMN parameters_id TO pgtap_sto_byfn
 --   sulle madri del registro config.storico_set_storicizza, e lo smonta dalle altre.
 INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES ('config.pgtap_sto_byfn', 'C');
 
+-- Montato AFTER, la forma giusta (dal 2026-11-30): un montaggio BEFORE l'automazione
+--   lo rimonterebbe, ed e' il caso di storico/test-storico-dopo-la-scrittura-v1.
 CREATE TRIGGER trg_pgtap_sto_byfn_a_mano
-BEFORE UPDATE OR DELETE ON config.pgtap_sto_byfn
+AFTER UPDATE OR DELETE ON config.pgtap_sto_byfn
 FOR EACH ROW
 EXECUTE FUNCTION script.trgfn_storico_generic('pgtap_sto_byfn_id');
 

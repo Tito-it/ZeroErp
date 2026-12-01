@@ -86,8 +86,8 @@
 | trg_billing_account_guard_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_normalize()` |
 | trg_billing_account_guard_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_normalize()` |
 | trg_billing_account_z90_link_ef_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_link_ef()` |
-| trg_billing_account_z90_storico_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('billing_account_id')` |
-| trg_billing_account_z90_storico_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('billing_account_id')` |
+| trg_billing_account_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('billing_account_id')` |
+| trg_billing_account_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('billing_account_id')` |
 | trg_billing_account_z95_guard_albero_emittente_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_albero_emittente()` |
 | trg_billing_account_z95_guard_albero_emittente_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_albero_emittente()` |
 | trg_billing_account_z95_guard_fittizia_una_utility_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_fittizia_una_utility()` |

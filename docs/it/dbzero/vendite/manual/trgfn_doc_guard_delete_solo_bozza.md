@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_guard_delete_solo_bozza`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -194,8 +194,9 @@ iniziale. Su un verbo distruttivo il default è il no.
 ### Note operative
 
 * **Fascia `_a10_`** (guard). I `BEFORE ROW` girano in **ordine alfabetico**:
-  `a10` precede `trg_*_z90_storico_upd_dlt`, quindi il rifiuto arriva prima che
-  la storicizzazione lavori.
+  `a10` precede gli effetti finali `_z90_`. Lo storico è `AFTER`
+  (`trg_*_z90_storico_upd_dlt`): scrive la versione della cancellazione solo se
+  il guard la lascia passare.
 * Il rimedio, quando rifiuta, **non è insistere**: si annulla il documento,
   oppure, se è in bozza, lo si svuota. Per il contratto precedente, se
   il collegamento è sbagliato si corregge prima sui successori.

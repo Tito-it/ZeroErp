@@ -196,11 +196,11 @@ INSERT INTO config.storico_set_storicizza (table_name, classe) VALUES
 SELECT dbops.fn_ensure_storico_table('vendite',  'zz_pgtap_scope',      'zz_pgtap_scope_id',      false, false);
 SELECT dbops.fn_ensure_storico_table('acquisti', 'zz_pgtap_scope',      'zz_pgtap_scope_id',      false, false);
 SELECT dbops.fn_ensure_storico_table('vendite',  'zz_pgtap_scope_riga', 'zz_pgtap_scope_riga_id', false, false);
-CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON vendite.zz_pgtap_scope
+CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON vendite.zz_pgtap_scope
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_id');
-CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON acquisti.zz_pgtap_scope
+CREATE TRIGGER trg_zz_pgtap_scope_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON acquisti.zz_pgtap_scope
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_id');
-CREATE TRIGGER trg_zz_pgtap_scope_riga_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON vendite.zz_pgtap_scope_riga
+CREATE TRIGGER trg_zz_pgtap_scope_riga_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON vendite.zz_pgtap_scope_riga
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_pgtap_scope_riga_id');
 
 SELECT ok((SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'storico.zz_pgtap_scope'::regclass)

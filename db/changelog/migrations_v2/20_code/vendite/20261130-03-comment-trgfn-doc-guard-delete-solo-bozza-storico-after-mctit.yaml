@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_doc_guard_delete_solo_bozza: il COMMENT non nomina piu' lo storico
+#   come un BEFORE da precedere.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (giro C, §9.4 passo 4).
+#
+# Il perche': il COMMENT chiudeva con «il rifiuto precede trg_*_z90_storico_upd_dlt»,
+#   vero finche' lo storico era un BEFORE in fase z90. Dal giro C lo storico e' AFTER
+#   (20261130-01, -02): scatta dopo ogni BEFORE, e solo se la cancellazione passa.
+#   La regola della fascia resta (_a10_ prima degli effetti finali _z90_). Solo il
+#   COMMENT: il corpo non cambia. Testo dal vivo (doc auto-generata); la rollback lo
+#   rimette.
+# Il COMMENT riscritto lascia la sua storia qui (linee-guida-sql §5d, al presente):
+#   la regola della bozza e' di Tid (2026-08-26 la bozza; 2026-11-06 la bozza vuota e
+#   il contratto, giro T.4; 2026-11-08 preventivo, offerta e commessa, giro Z.2 di
+#   brief-db-sorgente-documento-e-riga; il BE non la ripete, Tid 2026-11-08);
+#   E_DELETE_DOC_CON_RIGHE generico dal 2026-11-08; fk_contratti_parent NO ACTION dal
+#   2026-11-07.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261130-03-comment-trgfn-doc-guard-delete-solo-bozza-storico-after-mctit.yaml
+
+  - changeSet:
+      id: 20261130-03-comment-trgfn-doc-guard-delete-solo-bozza-storico-after
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_doc_guard_delete_solo_bozza: il COMMENT dice lo storico AFTER. Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (giro C).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.trgfn_doc_guard_delete_solo_bozza()
+              IS 'Un documento si cancella SOLO se e'' una bozza vuota: nello stato iniziale del suo vocabolario e senza contenuto. Montato BEFORE DELETE FOR EACH ROW, fascia _a10_, su vendite.preventivi, vendite.offerte_commerciali, vendite.contratti, vendite.ordini, vendite.ddt, vendite.resi, vendite.commesse e config.email_outbox (la bozza email non ha righe: vale la sola regola di stato). La regola sta solo qui: il BE non la ripete. ⭐ Lo stato iniziale si legge dal vocabolario della testata (script.fn_doc_stato_iniziale_id, script.fn_doc_stato_codice su TG_RELID), non da un letterale: offerta e commessa nascono in BOZZA, le altre in DRAFT. La mail, che non ha un vocabolario, ha la bozza DRAFT nel suo ramo. ⭐ «Vuota» = nessuna riga attiva (attivo IS TRUE) fra quelle che il catalogo dichiara (config.sorgenti.righe_table), lo stesso predicato del BE e delle capability (senza_righe): per l''offerta le eccezioni, che sono le sue righe; per la commessa nessuna attivita'' (non hanno attivo) e nessun documento collegato (commesse_sorgenti), che le FK NO ACTION rifiuterebbero comunque con un 23503. Una bozza con sole righe disattivate si cancella, e quelle righe seguono la testata nella cascata. ⛔ E'' la meta'' di una coppia con i guard di riga (vendite.trgfn_doc_righe_lock_fuori_bozza, vendite.trgfn_dlt_block_ordrig_ddtrig): le righe sono in ON DELETE CASCADE dalla testata, e in un BEFORE DELETE di riga innescato dalla cascata la testata risulta gia'' cancellata, quindi il guard di riga passa. La regola della cancellazione sta qui, dove la cascata parte. ⭐ SECURITY DEFINER (search_path pg_catalog, pg_temp): legge le righe, che hanno RLS, e la cascata che segue non passa dalla RLS; come una FK, vede anche cio'' che il chiamante non vede. Lo stato e l''etichetta li da'' il lettore condiviso script.fn_get_stato_testata_documento. ⚠️ IS DISTINCT FROM: se il lettore non restituisse lo stato, o il vocabolario non dichiarasse l''iniziale, il guard rifiuta; su un verbo distruttivo il default e'' il no. Lo stato si controlla prima del contenuto, perche'' i due rimedi sono diversi: fuori bozza si annulla (E_DELETE_DOC_NON_BOZZA), in bozza si toglie il contenuto o si annulla (E_DELETE_DOC_CON_RIGHE, generico per tutti i documenti). Il contratto che e'' il precedente di altri contratti (parent_contratto_id) non si cancella: lo rifiuta la FK fk_contratti_parent (NO ACTION), e il guard lo dice prima con E_DELETE_CONTRATTO_CON_SUCCESSIVI, con lo stesso predicato. Un montaggio su una tabella che la funzione non conosce e'' E_DOC_TIPO_NON_GESTITO. Fascia _a10_: i BEFORE ROW girano in ordine alfabetico, e il rifiuto precede gli effetti finali _z90_; lo storico, AFTER, scrive la versione della cancellazione solo se il guard la lascia passare.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.trgfn_doc_guard_delete_solo_bozza()
+              IS 'Un documento si cancella SOLO se e'' una bozza vuota: nello stato iniziale del suo vocabolario e senza contenuto. Montato BEFORE DELETE FOR EACH ROW, fascia _a10_, su vendite.preventivi, vendite.offerte_commerciali, vendite.contratti, vendite.ordini, vendite.ddt, vendite.resi, vendite.commesse e config.email_outbox (la bozza email non ha righe: vale la sola regola di stato). La regola e'' di Tid (2026-08-26 la bozza; 2026-11-06 la bozza vuota e il contratto, giro T.4; 2026-11-08 preventivo, offerta e commessa, giro Z.2 di brief-db-sorgente-documento-e-riga) e sta solo qui: il BE non la ripete (Tid, 2026-11-08). ⭐ Lo stato iniziale si legge dal vocabolario della testata (script.fn_doc_stato_iniziale_id, script.fn_doc_stato_codice su TG_RELID), non da un letterale: offerta e commessa nascono in BOZZA, le altre in DRAFT. La mail, che non ha un vocabolario, ha la bozza DRAFT nel suo ramo. ⭐ «Vuota» = nessuna riga attiva (attivo IS TRUE) fra quelle che il catalogo dichiara (config.sorgenti.righe_table), lo stesso predicato del BE e delle capability (senza_righe): per l''offerta le eccezioni, che sono le sue righe; per la commessa nessuna attivita'' (non hanno attivo) e nessun documento collegato (commesse_sorgenti), che le FK NO ACTION rifiuterebbero comunque con un 23503. Una bozza con sole righe disattivate si cancella, e quelle righe seguono la testata nella cascata. ⛔ E'' la meta'' di una coppia con i guard di riga (vendite.trgfn_doc_righe_lock_fuori_bozza, vendite.trgfn_dlt_block_ordrig_ddtrig): le righe sono in ON DELETE CASCADE dalla testata, e in un BEFORE DELETE di riga innescato dalla cascata la testata risulta gia'' cancellata, quindi il guard di riga passa. La regola della cancellazione sta qui, dove la cascata parte. ⭐ SECURITY DEFINER (search_path pg_catalog, pg_temp): legge le righe, che hanno RLS, e la cascata che segue non passa dalla RLS; come una FK, vede anche cio'' che il chiamante non vede. Lo stato e l''etichetta li da'' il lettore condiviso script.fn_get_stato_testata_documento. ⚠️ IS DISTINCT FROM: se il lettore non restituisse lo stato, o il vocabolario non dichiarasse l''iniziale, il guard rifiuta; su un verbo distruttivo il default e'' il no. Lo stato si controlla prima del contenuto, perche'' i due rimedi sono diversi: fuori bozza si annulla (E_DELETE_DOC_NON_BOZZA), in bozza si toglie il contenuto o si annulla (E_DELETE_DOC_CON_RIGHE, generico per tutti i documenti, Tid 2026-11-08). Il contratto che e'' il precedente di altri contratti (parent_contratto_id) non si cancella: lo rifiuta la FK fk_contratti_parent (NO ACTION dal 2026-11-07), e il guard lo dice prima con E_DELETE_CONTRATTO_CON_SUCCESSIVI, con lo stesso predicato. Un montaggio su una tabella che la funzione non conosce e'' E_DOC_TIPO_NON_GESTITO. Fascia _a10_: i BEFORE ROW girano in ordine alfabetico, e il rifiuto precede trg_*_z90_storico_upd_dlt.';

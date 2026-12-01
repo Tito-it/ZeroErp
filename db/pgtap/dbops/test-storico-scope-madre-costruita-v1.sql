@@ -30,7 +30,7 @@ SELECT plan(2);
 -- Una madre COSTRUITA col trigger di storico e nessuna riga di mappa. Il
 -- trigger non scatta mai (nessuna scrittura): basta che sia montato.
 CREATE TEMP TABLE zz_madre_prova (id bigint PRIMARY KEY) ON COMMIT DROP;
-CREATE TRIGGER trg_zz_madre_prova_z90_storico_upd_dlt BEFORE UPDATE OR DELETE ON zz_madre_prova
+CREATE TRIGGER trg_zz_madre_prova_z90_storico_upd_dlt AFTER UPDATE OR DELETE ON zz_madre_prova
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('zz_madre_prova_id');
 
 SELECT is((SELECT string_agg(v.motivo, ',') FROM dbops.vw_storico_scope_da_dichiarare v

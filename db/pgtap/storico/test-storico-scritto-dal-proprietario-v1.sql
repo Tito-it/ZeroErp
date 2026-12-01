@@ -227,7 +227,7 @@ SELECT is((SELECT s.user_insert FROM storico.catasto_unita_immobiliari s
 -- ============================================================
 CREATE TEMP TABLE catasto_unita_immobiliari (id bigint) ON COMMIT DROP;
 SELECT throws_ok(
-    $$ CREATE TRIGGER zz_pgtap_monta BEFORE UPDATE ON pg_temp.catasto_unita_immobiliari
+    $$ CREATE TRIGGER zz_pgtap_monta AFTER UPDATE ON pg_temp.catasto_unita_immobiliari
          FOR EACH ROW EXECUTE FUNCTION script.trgfn_storico_generic('catasto_unita_immobiliari_id') $$,
     '42501', NULL,
     '20. l''app non puo'' montare il trigger dello storico su una tabella sua: niente EXECUTE');

@@ -2,12 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: team DB, con `/verifica-db` in una sessione nuova**, poi il commit; in parallelo il team BE/FE con la
-richiesta del §6. Il giro è **applicato da Tid il 2026-12-01**: pgTAP verdi, doc auto-generata rigenerata (§8;
-range `20261129-49 … -88`, usati `-49 … -68`). ⚠️ L'apply è venuto prima della verifica: ogni correzione che
-`/verifica-db` trova va in un changeSet nuovo, con un numero chiesto a Tid (i segnaposti avanzati sono tolti), i file
-applicati non si toccano. Dopo, il **giro C** (§9): lo storico diventa `AFTER` (F-1 **b**, Tid, 2026-12-01); aspetta il
-via e il range. D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
+**Riparte: team DB, con push e PR quando lo chiede Tid**; poi il team BE/FE con la richiesta del §6, all'arrivo
+(`/arrivi-db`). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
+rigenerata, e **verificato** (`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun
+changeSet). Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`) e
+**verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `9c19aa38e` (giro C e le correzioni delle due
+verifiche), locali, non ancora pushati. D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
 i fatti di §3 e il motivo di D-C-0, e le sue due decisioni sono prese (Tid, 2026-12-01): **un giro DB solo, in tre
 blocchi** (A1, A2, B) con un apply (D-C-1 **b**, rivista lo stesso giorno), la differenza fra riga e storico si
 dichiara (D-C-2 **a**). Il team BE/FE riceve una richiesta sola, a DB chiuso. Nasce alla
@@ -19,19 +19,21 @@ e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 | 1 | Tid | ✅ D-C-0: questo prima; il via e il range `20261129-49 … -88` (2026-12-01) | §4 | — |
 | 2 | team DB | ✅ scritto e provato il 2026-12-01 (§8). Il giro, in tre blocchi nell'ordine dei changeSet: **A1** il BB delle colonne tecniche e il ritiro delle copie (§7.1); **A2** il salto nello storico, i trigger dopo lo storico e il loro presidio, i pgTAP rossi (§7.2-7.4); **B** le 55 tabelle del pannello. Prova per blocco, guide, nota, pagine `storico/manual/`; censimento dei lettori lato DB | §5, §7 | 1, range |
 | 3 | Tid | ✅ Apply, pgTAP verdi, doc rigenerata (2026-12-01) | §8.2 | 2 |
-| 4 | team DB | `/verifica-db` in una sessione nuova (correzioni in changeSet nuovi); commit, push e PR. ✅ Segnaposti avanzati tolti (2026-12-01) | §8 | 3 |
+| 4 | team DB | ✅ Commit (`6d9df6802`), `/verifica-db`, commit delle correzioni (`9c19aa38e`) (2026-12-01). Da fare: push e PR | §8 | 3 |
 | 5 | team BE/FE | La richiesta unica (§6), all'arrivo del giro (`/arrivi-db`): chi conta su una versione a ogni salvataggio; chi legge «ultima modifica» dalla riga e dallo storico come la stessa cosa; le 8 tabelle con le colonne di audit nuove; l'audit e le 55 tabelle nuove | §6 | 3 |
-| 6 | Tid | Giro C: il via e il range | §9 | 4 |
-| 7 | team DB | Giro C, lo storico `AFTER`: piano del §9.4 | §9 | 6 |
-| 8 | Tid | Apply del giro C, poi `db-ci-apply` (rimonta il trigger su tutte le madri); pgTAP col runner, doc rigenerata; commit | §9 | 7 |
+| 6 | Tid | ✅ Giro C: il range da `20261130-01`, D-C-5 **a**, il segnale (2026-12-01) | §9 | 4 |
+| 7 | team DB | Giro C, lo storico `AFTER`: ✅ scritto e provato (2026-12-01, §9.5) | §9 | 6 |
+| 8 | Tid | ✅ Apply del giro C, pgTAP verdi, doc rigenerata (2026-12-01) | §9.5 | 7 |
+| 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet); commit `9c19aa38e` (2026-12-01). Da fare: push e PR | §9.5 | 8 |
 | 9 | team DB | Ciò che il BE/FE rimanda al DB, se rimanda qualcosa; archiviazione | — | 5, 8 |
 
-**Decisioni aperte di Tid:** F-2 (§8.1), il falso cambio nei guard che confrontano la riga: si decide dopo il giro
-C. D-C-5 (§9.3, con proposta), il presidio sull'ordine dei `BEFORE`. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4
-(Tid, 2026-12-01).
-**Da committare:** tutto il giro (§8), applicato: 20 changeSet, i due CSV, 4 pgTAP nuovi e 3 toccati, guide, note,
-pagine `manual/` e la doc rigenerata (i segnaposti avanzati sono già tolti). ⚠️ Nell'albero lavora anche
-un'altra sessione (`anagrafiche`): si committano solo i file del giro.
+**Decisioni aperte di Tid:** nessuna. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4,
+D-C-5 **a**, F-2 **a** (Tid, 2026-12-01). F-2 è un giro a sé, nel brief nuovo
+[brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md): non tiene
+aperto questo.
+**Da committare:** niente del lavoro: committato il 2026-12-01 in `6d9df6802` e `9c19aa38e` (191 file: il giro C,
+le correzioni delle due verifiche, il brief nuovo di F-2, PROJECT_CONTEXT), locali, non ancora pushati. Questa riga,
+la testata e la riga del registro sono l'unica modifica dopo il commit.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
@@ -106,24 +108,30 @@ un'altra sessione (`anagrafiche`): si committano solo i file del giro.
 *Chiusura del giro*
 - [x] Le pagine `storico/manual/`: `stradario`, `comuni`, `indirizzi`, `indirizzi_dettaglio` riscritte; `pdp`, `soggetti`, `parameters`, `parameter_overrides` corrette (l'`INSERT` non lascia versioni); le altre rilette, nessuna frase superata (2026-12-01)
 - [x] La richiesta unica al BE/FE (§6) scritta nel brief; si manda all'apply (2026-12-01)
-- [ ] `/verifica-db` (dopo l'apply: le correzioni vanno in changeSet nuovi)
+- [x] `/verifica-db` (2026-12-01): correzioni nei pgTAP e nella doc, nessun changeSet
 - [x] Apply unico, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-01)
-- [ ] Commit, push e PR (dopo `/verifica-db`)
+- [x] Commit del giro, `6d9df6802` (2026-12-01)
+- [x] Commit delle correzioni della verifica (`9c19aa38e`, 2026-12-01)
+- [ ] Push e PR
 
 **Giro C — lo storico `AFTER`** (§9; F-1 **b**, Tid, 2026-12-01)
 - [x] La decisione: F-1 **b**, con le prove che la reggono (cancellazione, cascata, memoria; §8.1) (2026-12-01)
 - [x] Censimento dei trigger `AFTER` che riscrivono la propria tabella storicizzata: nessuno (§9.2, 2026-12-01)
-- [ ] Il via e il range (Tid); D-C-5
-- [ ] Censimento della forma `BEFORE`: funzioni e viste che la leggono o la montano, pgTAP che la asseriscono, documenti (§9.4, passo 1)
-- [ ] pgTAP rossi (§9.4, passo 2)
-- [ ] ChangeSet: l'automazione che monta e rimonta, il trigger (§9.4, passo 3)
-- [ ] La regola nuova e i documenti (§9.4, passo 4)
-- [ ] Prova sullo scratch col giro di `ci_apply` simulato; regressione dei pgTAP dello storico (§9.4, passo 5)
-- [ ] `/verifica-db`; apply e `db-ci-apply` (Tid); pgTAP col runner, doc rigenerata; commit
+- [x] Il range da `20261130-01`; D-C-5 **a** (Tid, 2026-12-01)
+- [x] Il segnale di Tid per partire con lo sviluppo (2026-12-01)
+- [x] Censimento della forma `BEFORE`: funzioni e viste che la leggono o la montano, pgTAP che la asseriscono, documenti (§9.5) (2026-12-01)
+- [x] pgTAP rossi: `storico/test-storico-dopo-la-scrittura-v1` (nuovo, 13), rosso senza su 2, 4, 5, 6, 10, 11; 3 provato col mutante (2026-12-01)
+- [x] ChangeSet: il trigger (`-01`), l'automazione che monta e rimonta (`-02`), il COMMENT del guard di cancellazione (`-03`) (2026-12-01)
+- [x] La regola nuova e i documenti; D-C-5 **a**: il presidio sull'ordine dei `BEFORE` ritirato, e il 12 di `test-tx-id-ultima-scrittura-v1` (2026-12-01)
+- [x] Prova sullo scratch col giro di `ci_apply` simulato; regressione di 43 pgTAP, nessun rosso nuovo (2026-12-01)
+- [x] Apply (Tid); pgTAP col runner verdi, doc rigenerata (2026-12-01)
+- [ ] `/verifica-db` in una sessione nuova (dopo l'apply: le correzioni vanno in changeSet nuovi)
+- [x] Commit (`9c19aa38e`, 2026-12-01)
+- [ ] Push e PR
 
 **Dopo i giri**
 - [ ] Il ritorno del BE/FE (`/arrivi-db`): ciò che rimanda al DB, se rimanda qualcosa
-- [ ] F-2 (Tid, dopo il giro C)
+- [x] F-2 **a** (Tid, 2026-12-01): il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate`
 - [ ] Archiviazione
 
 ## 1. Il problema, sul modello
@@ -460,6 +468,11 @@ Due fatti che ne discendono, e che il giro **non** chiude:
 * **F-2 — i guard che confrontano `to_jsonb(OLD)` e `to_jsonb(NEW)`** (le copie di §7.1) avrebbero lo
   stesso falso cambio su una tabella con una colonna generata. Oggi nessun pgTAP lo mostra; non è
   censito quali di quelle tabelle abbiano colonne generate. Da guardare con F-1.
+  ✅ **Deciso da Tid il 2026-12-01: (a)**, le colonne generate fuori dal confronto della riga, come le tecniche. Lo
+  storico `AFTER` del giro C non lo risolve: i guard restano `BEFORE`, perché devono fermare la modifica prima. Il
+  giro, col censimento sul corpo dei guard (una ricerca larga ne trova 12 su tabelle con colonne generate, da
+  verificare uno per uno), è in
+  [brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md).
 
 ### 8.2 Come è stato provato, e che cosa fa Tid all'apply
 
@@ -518,6 +531,14 @@ oggi non decide (regola zero): la garanzia diventa una regola scritta, col suo p
   presidio resta, come presidio della convenzione. Proposta: **(a)**: un presidio che non difende più una
   garanzia insegna a ignorarlo. I sei nomi rinominati restano: sono giusti per la convenzione.
 
+  ✅ **Deciso da Tid il 2026-12-01: (a).** Con lo storico `AFTER` il test confronterebbe i nomi dei `BEFORE` col nome
+  di un `AFTER`: resterebbe verde senza difendere niente. Il giro C lo ritira. In
+  [linee-guida-trigger](../../../linee-guida-trigger.md) §«Il nome del trigger» la regola «niente prefisso» resta, ma
+  il motivo cambia: non è più «lo storico deve essere l'ultimo `BEFORE`», è l'ordine delle fasi fra i `BEFORE` della
+  stessa tabella. Un nome col prefisso finisce in un punto casuale rispetto ai trigger generati senza prefisso
+  (audit, `tx_id`), e quell'ordine ha la sua regola, «chi legge una colonna gira dopo chi la risolve», coi suoi
+  presidi caso per caso. Il rimando al presidio si toglie. Non si apre un presidio di forma sui nomi.
+
 ### 9.4 Il piano
 
 1. **Censimento della forma `BEFORE`**, sul corpo vivo e nei file:
@@ -545,7 +566,9 @@ oggi non decide (regola zero): la garanzia diventa una regola scritta, col suo p
      calcolate), e i commenti e il COMMENT dicono `AFTER`. Il valore restituito non conta più.
 4. **La regola e i documenti**: in `linee-guida-trigger` la regola del §9.2 e il perché; `storicizzazione-tabelle`
    (la regola 4 «Trigger BEFORE, non AFTER» si capovolge, il limite delle colonne generate si toglie), la nota
-   `_tabelle-storico`, la pagina `manual/` del trigger, le pagine di storico che dicono `BEFORE`; D-C-5.
+   `_tabelle-storico`, la pagina `manual/` del trigger, le pagine di storico che dicono `BEFORE`; D-C-5 **a**: si
+   ritira `storico/test-storico-niente-before-dopo-lo-storico-v1`, e in `linee-guida-trigger` il motivo della regola
+   dei nomi si riscrive (§9.3).
 5. **Prova sullo scratch**: l'estratto con il giro di `ci_apply` simulato in coda (le automazioni rimontano);
    regressione dei pgTAP che leggono lo storico e di quelli delle automazioni.
 6. **Apply** (Tid): migrate, poi `db-ci-apply`, che rimonta il trigger su tutte le madri del registro; pgTAP col
@@ -556,6 +579,78 @@ sono piene. Si aggiunge una riga alla richiesta del §6, per chi legge lo storic
 
 Effetto sul fratello (`brief-db-storico-documenti-dall-emissione`, R-5): parte dopo questo giro, dal corpo vivo
 `AFTER`; lo stato del documento che legge è quello definitivo della riga.
+
+### 9.5 Il giro C — scritto e provato il 2026-12-01
+
+Range da `20261130-01` (Tid); usati `-01 … -03`.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/script/20261130-01` | `script.trgfn_storico_generic`: le colonne generate entrano nel confronto quando il trigger è `AFTER` (`TG_WHEN`); montato `BEFORE` resta com'era. COMMENT riscritto |
+| `20_code/dbops/20261130-02` | `dbops.fn_run_automations_storico`: monta `AFTER UPDATE OR DELETE`; un montaggio in un'altra forma lo smonta e rimonta nello stesso blocco, con lo stato di accensione; accanto a uno giusto smonta gli altri. Audit `REMOUNT_TRIGGER_UD`, `DROP_TRIGGER_UD`. `%TYPE`: le variabili nuove ancorate a `pg_trigger` (`%TYPE[]` per i nomi), `v_schemas` riancorata con `%TYPE[]`, la firma del COMMENT con `exec_mode%TYPE`; in firma `p_schemas` resta `text[]` (`%TYPE[]` lì non è sintassi), firma invariata verificata sull'estratto |
+| `20_code/vendite/20261130-03` | il COMMENT di `vendite.trgfn_doc_guard_delete_solo_bozza` («il rifiuto precede `z90_storico`»); la storia del COMMENT va nella testata (§5d) |
+
+**Il censimento della forma `BEFORE`** (passo 1, sul corpo vivo):
+
+* lettori di `pg_trigger` dello storico: `fn_storico_arma_scope_tutte`, `fn_storico_backfill_scope`,
+  `fn_storico_backfill_scope_tutte`, `vw_storico_scope_da_dichiarare`, `vw_marcatori_automazione_senza_esecutore`.
+  **Non ne dipendono**: cercano il trigger per funzione, senza guardare il tipo;
+* `dbops.fn_trigger_exists_by_function`: l'automazione dello storico non la usa più, le altre tre sì; resta;
+* COMMENT da riscrivere: `trgfn_storico_generic`, `fn_run_automations_storico`, `trgfn_doc_guard_delete_solo_bozza`
+  (`-01 … -03`);
+* pgTAP: il presidio di D-C-4 e il 12 di `dbops/test-tx-id-ultima-scrittura-v1` confrontano i nomi dei `BEFORE` col
+  nome dello storico, e con lo storico `AFTER` sarebbero verdi senza difendere niente: **ritirati** (D-C-5 **a**). Le
+  fixture che montano lo storico a mano passano ad `AFTER` dove il trigger scatta o la forma conta
+  (`scope-congelato`, `scope-madre-costruita`, `nome-funzione-ritirato`, `scritto-dal-proprietario`); resta `BEFORE`
+  quello di `test-storico-dal-registro-v1`, che rappresenta apposta un montaggio vecchio su una madre fuori registro.
+
+**Trovato provando — la funzione regge anche il montaggio `BEFORE`.** Fra il migrate e il giro delle automazioni i
+trigger sono ancora `BEFORE`, e nello stesso migrate i seed di `80_data` scrivono madri storicizzate. Una funzione che
+rifiutasse il montaggio `BEFORE` fermerebbe il migrate; una che mettesse le generate nel confronto anche lì farebbe
+una versione a ogni salvataggio di un civico. Montata `BEFORE`, quindi, si comporta come prima (generate fuori dal
+confronto, vuote nella versione); il test 2 del pgTAP nuovo segnala ogni montaggio che non è `AFTER`.
+
+**Trovato provando — la cascata.** Il dubbio era questo: le azioni delle FK (`RI_ConstraintTrigger_a_…`) vengono
+prima dello storico in ordine di nome, quindi la figlia avrebbe potuto scrivere la sua versione prima che il padre
+avesse un archivio. Con un padre mai modificato il resolver dello scope avrebbe dato `NULL`. Non succede: le azioni
+delle FK eseguono la `DELETE` sulla figlia senza far scattare subito i suoi `AFTER`, che si accodano alla fine
+dell'istruzione esterna, dopo lo storico del padre (prova sullo scratch, 2026-12-01; casi 12-13 del pgTAP nuovo).
+Con un padre **non** storicizzato lo scope della figlia è `NULL`, oggi con `BEFORE` come domani con `AFTER`: il
+padre è già cancellato e non ha archivio. Non è un effetto del giro.
+
+**pgTAP.** `storico/test-storico-dopo-la-scrittura-v1` (15, runner owner): senza i changeSet cadono il 2, 4, 5, 6,
+10, 11; con, 15/15. Il 3 (nessun `AFTER` di una madre storicizzata riscrive la propria tabella) è un presidio sulla
+forma, verde senza e con: un mutante (un `AFTER` su `config.lingue` che aggiorna `config.lingue`) lo fa cadere. Il
+12-13 (la cascata) è verde senza e con: presidio di regressione della forma `AFTER`. Il 14-15 (aggiunti dalla
+verifica, 2026-12-01) costruiscono il ramo che il `-02` dichiara: lo storico `BEFORE` con un altro nome e il nome del
+template preso da un trigger su un'altra funzione. Il `CREATE` trova il nome preso, e il blocco si annulla insieme allo
+smontaggio: la madre tiene il suo `BEFORE`, l'audit dice `SKIP_EXISTS`. Un mutante del `-02` con lo smontaggio fuori
+dal blocco fa cadere il 14 (la madre resta senza storico); col `-02` vero, 15/15 sullo scratch.
+
+**Prova e regressione** (scratch, `prova_changeset.py`, `-01 … -03` più il giro delle automazioni dello storico di
+`ci_apply` simulato in coda, YAML nello scratchpad): estratto pulito. 43 pgTAP che leggono lo storico, le automazioni,
+il `tx_id`, l'audit e il guard di cancellazione: nessun rosso nuovo. I rossi presenti c'erano già senza l'estratto,
+gli stessi del §8.2 (`test-documenti-generati-eventi` 1, `test-documenti-vocabolari-forma-v1` 1,
+`test-storico-scritto-dal-proprietario-v1` 3, da owner sullo scratch).
+
+**Guide e note** (`scripts/guide_coinvolte.py` sui file del giro: 42 fra guide e note, quasi tutte per gli oggetti
+che il COMMENT del guard di cancellazione nomina):
+
+| Guida o nota | Esito |
+| --- | --- |
+| `storicizzazione-tabelle` | **indietro**, aggiornata: regola 4 capovolta, regola 5 senza il presidio, il confronto con le generate, il montaggio e il rimontaggio, la finestra `BEFORE` |
+| `automazione-db` | **indietro**, aggiornata: la tabella delle automazioni, il trigger `AFTER`, il dry-run che rimonta |
+| `linee-guida-trigger` | **indietro**, aggiornata: il motivo della regola dei nomi (D-C-5 **a**), la fase `z90`, la regola nuova «un `AFTER` non riscrive la propria tabella» (§9.2) con la sua voce di checklist, «un `AFTER` vede la riga finita» |
+| nota `dbzero/storico/_tabelle-storico` | **indietro**, aggiornata |
+| pagine `manual/`: `trgfn_storico_generic`, `fn_run_automations_storico`, `trgfn_tx_id_managed`, `trgfn_doc_guard_annullo_con_legami`, `parameter_overrides`, `storico/indirizzi`, `indirizzi_dettaglio`, `comuni`, `stradario` | **indietro**, aggiornate |
+| pagina `manual/` di `trgfn_doc_guard_delete_solo_bozza` | **indietro**, aggiornata dalla verifica (2026-12-01): diceva ancora «`a10` precede `z90_storico`», la frase che il `-03` toglie dal COMMENT |
+| `generazione-cliente` | **indietro**, aggiornata dalla verifica (2026-12-01): la tabella dei trigger comuni diceva lo storico `BEFORE UPDATE/DELETE` |
+| `messaggi-audit`, `analisi-tracciamento-processi-e-job`, `audit-e-tracciabilita`, `gestione-degli-indirizzi` | **coerenti**: non dicono quando scatta lo storico, né la forma del montaggio |
+| le altre, trovate per gli oggetti del COMMENT del guard (fatturazione, commesse, contratti, DDT, documento di vendita, …) | **coerenti** per assenza: il giro cambia una frase sullo storico, non la regola della bozza |
+
+**All'apply** (Tid): migrate, poi `db-ci-apply`, che rimonta lo storico `AFTER` su tutte le madri del registro.
+Prima di quel giro il test 2 di `storico/test-storico-dopo-la-scrittura-v1` è rosso per costruzione. Il pgTAP
+nuovo gira col runner owner.
 
 ## Registro
 
@@ -569,3 +664,12 @@ Effetto sul fratello (`brief-db-storico-documenti-dall-emissione`, R-5): parte d
 | 2026-12-01 | Tid | Migrazione applicata, pgTAP verdi, doc auto-generata rigenerata. Restano `/verifica-db`, il commit e la richiesta al BE/FE |
 | 2026-12-01 | DB | Prove sullo scratch per F-1 (§8.1): con `AFTER` cancellazione diretta e a cascata come oggi, colonne generate piene; coda degli `AFTER` circa 17 byte a riga, tempo invariato |
 | 2026-12-01 | Tid | F-1 **b**: lo storico diventa `AFTER`, giro C di questo brief (§9). Segnaposti `-69 … -88` tolti |
+| 2026-12-01 | DB | Commit del giro (blocchi A1, A2, B, la doc rigenerata e il piano del giro C): `6d9df6802`, 192 file, senza i file dell'altra sessione |
+| 2026-12-01 | DB | `/verifica-db` sul giro: i test 8-9 del pgTAP del pannello (il salvataggio identico di un altro operatore), la nota sulla scala `numeric`, una frase della guida degli indirizzi; nessun changeSet. Da committare |
+| 2026-12-01 | Tid | Giro C: range da `20261130-01`, D-C-5 **a** (il presidio sull'ordine dei `BEFORE` si ritira). Lo sviluppo aspetta il suo segnale |
+| 2026-12-01 | Tid | Il segnale: si parte da `20261130-01` |
+| 2026-12-01 | DB | Giro C scritto e provato (§9.5): `-01 … -03`, un pgTAP nuovo (13), due presidi sull'ordine dei nomi ritirati, quattro fixture ad `AFTER`; la funzione regge il montaggio `BEFORE` della finestra; la cascata provata con un padre mai modificato; 43 pgTAP di regressione senza rossi nuovi; guide, note e pagine `manual/` |
+| 2026-12-01 | Tid | Giro C applicato, pgTAP verdi, doc auto-generata rigenerata. Restano `/verifica-db` e il commit |
+| 2026-12-01 | DB | `/verifica` sul giro C: il pgTAP nuovo prende il 14-15 (il rimontaggio annullato dal nome del template preso, provato con un mutante); `generazione-cliente` e la pagina `manual/` del guard di cancellazione dicevano lo storico `BEFORE`. Nessun changeSet. Da committare |
+| 2026-12-01 | Tid | F-2 **a**: le colonne generate fuori dal confronto della riga nei guard. Il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate` (aperto, non iniziato); qui non resta niente di F-2 |
+| 2026-12-01 | DB | Commit del giro C e delle correzioni delle due verifiche: `9c19aa38e`, 191 file, da un indice privato. Restano push e PR |

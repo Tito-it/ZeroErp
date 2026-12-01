@@ -22,7 +22,8 @@ Il rimando in testa a ogni pagina porta al documento giusto.
 
 Non ci scrive nessuno a mano. La alimenta il trigger generico
 `script.trgfn_storico_generic('<fonte>_id')`, agganciato **sulla tabella di origine** come
-`trg_<tabella>_z90_storico_upd_dlt`, in fase `_z90_`.
+`trg_<tabella>_z90_storico_upd_dlt`, `AFTER UPDATE OR DELETE` per riga: la versione è la
+riga com'è salvata, finita da tutti i `BEFORE` e con le colonne generate calcolate.
 
 ⭐ **Lo scrive solo il trigger, come proprietario.** Il trigger è `SECURITY DEFINER`:
 l'applicazione modifica la tabella di origine, e la versione la scrive il trigger per lei.
@@ -31,18 +32,18 @@ versione, cambiarne una o cancellarla. La garanzia è il privilegio, non l'abitu
 scrive. Il perché e il limite sono nella guida
 [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle), §«Chi scrive lo storico».
 
-⚠️ **`BEFORE UPDATE OR DELETE` — non `INSERT`.** È la conseguenza da tenere a mente: lo storico
+⚠️ **`UPDATE OR DELETE` — non `INSERT`.** È la conseguenza da tenere a mente: lo storico
 registra lo stato **precedente** a ogni modifica, quindi **la nascita di una riga non è
 tracciata**. La prima riga di storico compare al primo aggiornamento che cambia la riga, e
 contiene i valori originali. Una riga creata e mai più cambiata non ha storia.
 
 ⚠️ **Un salvataggio che non cambia niente non lascia versioni.** Il trigger confronta la riga
 prima e dopo senza le colonne che il database riscrive da sé a ogni salvataggio
-(`data_update`, `user_update`, `tx_id`: [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche))
-e senza le colonne generate. Se il resto è uguale, la versione aperta resta quella di prima.
+(`data_update`, `user_update`, `tx_id`: [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche)).
+Se il resto è uguale, la versione aperta resta quella di prima.
 Per questo la versione aperta dice l'**ultimo cambio** della riga, mentre `data_update` e
 `user_update` della tabella di origine dicono l'**ultimo salvataggio**: possono non
-coincidere. Le colonne generate, nello snapshot, sono vuote.
+coincidere.
 
 ⚠️ **Quali tabelle hanno lo storico lo dice il registro**
 [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza), non la riga. Una

@@ -20,7 +20,7 @@
 --   - dopo il giro delle automazioni ha la sua tabella di storico e il trigger;
 --   - un cambio lascia la versione, un salvataggio identico no.
 --
--- Elenco test (plan 7):
+-- Elenco test (plan 9):
 --   1) il presidio non gira a vuoto: il pannello ha tabelle
 --   2) ogni tabella del pannello e' nel registro dello storico, classe C
 --   3) ogni tabella del pannello ha la sua riga nella mappa dello scope
@@ -28,6 +28,15 @@
 --   5) ogni tabella del pannello ha la tabella di storico e il trigger dello storico
 --   6) config.lingue: due cambi lasciano la versione di partenza e due versioni
 --   7) config.lingue: un salvataggio identico non ne aggiunge
+--   8) config.lingue: un salvataggio identico fatto da un altro operatore cambia le
+--      colonne tecniche (user_update): il caso del 9 e' reale
+--   9) config.lingue: e non aggiunge versioni, perche' le tecniche sono fuori dal confronto
+--
+-- ⚠️ Il 7 da solo non prova l'esclusione delle colonne tecniche: dentro una transazione
+--   CURRENT_TIMESTAMP, l'operatore e il tx_id non cambiano, e il salvataggio identico
+--   lascia identiche anche le tecniche. L'8-9 le fa cambiare cambiando l'operatore
+--   (app.jwt_user, letta da script.fn_nome_utente_di_sessione), come fa una seconda
+--   richiesta del backend.
 --
 -- ⚠️ I test 2-5 sono presidi sulla regola (D-S-13): una tabella che entra nel pannello
 --   entra anche nel registro, nella mappa e, se non le ha, prende le colonne di
@@ -39,7 +48,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(7);
+SELECT plan(9);
 
 CREATE TEMP TABLE _p AS
 SELECT g.schema_tabella, g.nome_tabella, g.schema_tabella || '.' || g.nome_tabella AS fq
@@ -123,6 +132,29 @@ SELECT is(
       WHERE h.lingue_id = (SELECT id FROM _l) AND h.origine_schema = 'config'),
     '1,2,2',
     '7) config.lingue: un salvataggio identico non aggiunge versioni'
+);
+
+-- 8-9) Il salvataggio identico di un altro operatore: le tecniche cambiano, la riga no
+CREATE TEMP TABLE _u AS
+SELECT user_update AS prima FROM config.lingue WHERE id = (SELECT id FROM _l);
+
+SELECT set_config('app.jwt_user', 'pgtap_storico_altro_operatore', true);
+
+UPDATE config.lingue SET descrizione = descrizione WHERE id = (SELECT id FROM _l);
+
+SELECT is(
+    (SELECT l.user_update FROM config.lingue l WHERE l.id = (SELECT id FROM _l))
+        IS DISTINCT FROM (SELECT prima FROM _u),
+    true,
+    '8) config.lingue: il salvataggio identico di un altro operatore cambia user_update (il caso e'' reale)'
+);
+
+SELECT is(
+    (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
+       FROM storico.lingue h
+      WHERE h.lingue_id = (SELECT id FROM _l) AND h.origine_schema = 'config'),
+    '1,2,2',
+    '9) config.lingue: un salvataggio che cambia solo le colonne tecniche non aggiunge versioni'
 );
 
 SELECT * FROM finish();
