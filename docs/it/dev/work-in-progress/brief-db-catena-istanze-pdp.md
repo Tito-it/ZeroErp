@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: Tid**, col commit, push e PR; poi il team BE/FE con le richieste di §8. Nessuna decisione aperta. `20261129-47` e `-48` (V-1, V-2) applicati il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Il giro (§11: `20261129-31 … -38`, due codici, due pgTAP nuovi, quattro adeguati) è applicato il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Tutte le decisioni D-1 … D-10 sono prese il 2026-12-01, come proposte (§6). D-4 è chiusa dal giro T3 della revisione di
+**Riparte: Tid**, col commit BE delle richieste di §8 (fatte il 2026-12-01, esiti in §8.1), poi la suite intera e l'archiviazione. Nessuna decisione aperta. `20261129-47` e `-48` (V-1, V-2) applicati il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Il giro (§11: `20261129-31 … -38`, due codici, due pgTAP nuovi, quattro adeguati) è applicato il 2026-12-01, pgTAP verdi, doc auto-generata rigenerata. Tutte le decisioni D-1 … D-10 sono prese il 2026-12-01, come proposte (§6). D-4 è chiusa dal giro T3 della revisione di
 `anagrafiche`. Il brief è stato riletto sul catalogo di dbdev il 2026-12-01 (§9) e poi analizzato in modo critico lo
 stesso giorno (§10): il difetto regge, ma la forma di §3.2 e il pgTAP di §7 hanno un errore che fa fallire il changeSet, un caso
 impossibile e due buchi di perimetro, e tre punti chiedono una decisione di Tid.
@@ -19,10 +19,12 @@ impossibile e due buchi di perimetro, e tre punti chiedono una decisione di Tid.
 | 7-bis | ✅ sessione DB | V-1 (via di Tid, 2026-12-01): `20261129-47` scritto e provato; la prova di concorrenza su cluster usa-e-getta | §11.6, §11.7 | — |
 | 7-quater | ✅ sessione DB | V-2 (via di Tid, 2026-12-01): `20261129-48` scritto, provato sullo scratch e, per l'ordine, su cluster usa-e-getta | §11.8 | — |
 | 7-ter | ✅ Tid | Apply di `-47` e `-48`, pgTAP verdi, doc auto-generata rigenerata (2026-12-01); i pgTAP `anagrafiche/test-catena-istanze-v1` (35) e `anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1` (13) col runner | §11.6, §11.8 | 7-quater |
-| 8 | Tid | Commit, push e PR | — | 7-ter |
-| 9 | team BE/FE | Le richieste di §8: policy e fallback dei due codici, il censimento dei punti che cambiano il PDP di un'istanza o agganciano un secondo servizio a un'istanza fittizia | §8 | 8 |
+| 8 | ✅ Tid | Commit, push e PR (#318, mergiata) | — | — |
+| 9 | ✅ sessione BE | Le richieste di §8 (2026-12-01): policy e ripiego dei due codici, censimento, una fixture Django adeguata a D-10 | §8.1 | — |
+| 10 | Tid | Commit BE (`dev/backend-tid`) di §8.1 | — | — |
+| 11 | Tid | Suite intera alla chiusura, poi archiviazione in `work-done/` | — | 10 |
 
-**Decisioni aperte di Tid:** nessuna. V-1 (§11.6) e V-2 (§11.7) decise il 2026-12-01 ed eseguite (`-47`, `-48`). La ragione di D-8 è corretta in §11.3 (il nuovo allaccio di luce e gas non passa da lì); la decisione non cambia. **Da committare:** analisi, decisioni, giro, `/verifica-db`, `-47` e `-48` (2026-12-01).
+**Decisioni aperte di Tid:** nessuna. V-1 (§11.6) e V-2 (§11.7) decise il 2026-12-01 ed eseguite (`-47`, `-48`). La ragione di D-8 è corretta in §11.3 (il nuovo allaccio di luce e gas non passa da lì); la decisione non cambia. **Da committare:** il lavoro BE di §8.1 e questo brief (2026-12-01); il lavoro DB è nella PR #318.
 
 **Brief vicini verificati (2026-12-01):** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T3 chiuso,
 non tocca la catena; S17 e S35 sono qui; §7 del suo vaglio segna da riscrivere il `manual/` di
@@ -300,6 +302,33 @@ cominciare:
    perimetri di due catene in ordine opposto possono andare in deadlock, e PostgreSQL ne annulla una. Le scritture che
    passano dai ricalcoli (clienti, `istanze_utilities.pdp_id`/`fittizia`, il collegamento BA → azienda) vanno ripetute
    su `40P01`, se il BE non lo fa già in generale.
+
+### 8.1 Esiti BE (sessione `dev/backend-tid`, 2026-12-01)
+
+1. **Codici**: `error_policies_generated.py` rigenerato (solo le due voci nuove, entrambe `CONFLITTO_STATO`; nessuna
+   classe esistente spostata, `--check` pulito); le due frasi di ripiego, senza `%s`, in `error_messages_fallback.py`.
+2. **Chi cambia `istanze_utilities.pdp_id` su un'istanza esistente**: nessuno nel backend. Nessun `UPDATE` sulla tabella
+   e nessuna funzione DB chiamata dal BE la scrive.
+3. **Chi aggancia un billing account a un'istanza esistente**: un punto solo, `ClientiService.crea_cliente` con
+   l'istanza indicata e il BA no (il percorso «da pratiche», `p_istanza_utility_id` di `fn_crea_cliente`). Il rifiuto
+   arriva intatto: i due traduttori del percorso (`create_with_constraint_mapping`, `utility_gestita_tradotta`)
+   intercettano solo `IntegrityError`, e il guard solleva un P0001 col codice, che il middleware traduce in 409.
+   Il collegamento BA → azienda lo scrive solo `EmittentiFiscaliRepository.imposta_predefinita`, sulla riga della
+   predefinita (`billing_account_id` NULL), dove il trigger di `-38` non fa nulla.
+   **Test Django**: un solo file costruiva un secondo servizio su un'istanza fittizia,
+   `anagrafiche/tests/db/test_lookup_forniture_per_ba_db.py` (4 rossi dopo il giro). Fixture adeguata come i pgTAP di
+   §11.2: l'istanza del builder diventa vera, col suo civico; 4/4 verdi. Altri sei moduli DB su BA e istanze, verdi
+   senza modifiche.
+   **Presidio del trasporto** (nuovo, `anagrafiche/tests/db/test_istanza_fittizia_una_utility_db.py`, verde):
+   `crea_cliente` sull'istanza fittizia di un cliente manuale, con un'altra utility senza PDP e senza BA, risponde
+   `E_ISTANZA_FITTIZIA_PIU_UTILITY`, 409, col codice dell'istanza nel messaggio. Prova il percorso, non la regola (che ha
+   i suoi pgTAP): se uno dei due traduttori allarga la cattura, il codice diventa un errore generico e solo questo test
+   lo vede. Nessuna interfaccia chiama oggi questo ramo: `ClienteDrawer` crea il cliente sempre in modo manuale, su
+   un'istanza nuova.
+4. **Lettori di `parent_istanza_id`**: nessuno in BE né in FE; le due viste delle istanze non le legge l'applicazione.
+5. **`40P01`**: il BE lo fa già in generale. Da API diventa `E_DATABASE_RETRYABLE` (409, `Retry-After`, `ui_action`
+   `show_retry_dialog`: il FE propone di riprovare); nella coda lavori l'eccezione non dichiarata vale come
+   transitoria e si ritenta con backoff. Nessuna modifica.
 
 ## 9. Rilettura sul catalogo dopo il giro T3 (2026-12-01)
 
