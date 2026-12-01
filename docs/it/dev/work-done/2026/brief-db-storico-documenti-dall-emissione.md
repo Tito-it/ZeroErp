@@ -2,10 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-02
 
-**Riparte: Tid**, con push e PR del commit «DB: lo storico dei documenti parte dall'emissione». Il giro è applicato su dbdev, coi pgTAP verdi col runner e la doc
-rigenerata (Tid, 2026-12-02; §5.1). Dopo il push il team BE/FE prende la richiesta del §6 all'arrivo del giro
-(`/arrivi-db`); col suo esito il brief si archivia. Nasce alla chiusura di
-[brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md) (giro 3, §5.3 e
+**✅ Chiuso il 2026-12-02.** Riparte: nessuno. Il giro è applicato su dbdev ed è in `Tito-dev` (PR #330); il
+censimento del team BE/FE è fatto: nessun lettore applicativo dipende dalle garanzie ritirate, e non torna
+nessuna richiesta al DB (§6.1). Il residuo è una parte dello sviluppo `acquisti` (D-E-2, §4): ordini e DDT
+d'acquisto tornano in classe `E` quando il cantiere li porta nel modello del documento; lo cita
+`PROJECT_CONTEXT.md` nel cantiere `acquisti`. Nasce alla chiusura di
+[brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md) (giro 3, §5.3 e
 R-5 di §5.8), per decisione di Tid del 2026-12-01.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -16,18 +18,18 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 | 4 | team DB | ✅ L'analisi critica: la riga orfana, il ritorno in bozza delle righe, la lettura alla data (2026-12-01) | §3-ter | 3 |
 | 5 | Tid | ✅ D-E-7, D-E-8 (2026-12-01); D-E-9 (a), D-E-10 (a) (2026-12-02) | §4 | 4 |
 | 6 | team DB | ✅ Il giro: changeSet `20261201-31` … `-34`, CSV del registro, pgTAP, prova sullo scratch; guida e note senza i «non ancora» (2026-12-02) | §5.1 | 5 |
-| 7 | Tid | ✅ Apply, pgTAP col runner, doc rigenerata (2026-12-02); ✅ commit «DB: lo storico dei documenti parte dall'emissione» (sessione DB). Push e PR | — | 6 |
-| 8 | team BE/FE | La richiesta: chi legge lo storico di un documento, e che cosa riceve per una data prima dell'emissione; censimento all'arrivo del giro (`/arrivi-db`) | §6 | 7 |
-| 9 | team DB | Archiviazione in `work-done/`, dopo l'esito della richiesta | — | 7, 8 |
+| 7 | Tid | ✅ Apply, pgTAP col runner, doc rigenerata (2026-12-02); ✅ commit «DB: lo storico dei documenti parte dall'emissione» (sessione DB); ✅ push e PR #330, in `Tito-dev` | — | 6 |
+| 8 | team BE/FE | ✅ Il censimento dei lettori applicativi: nessuno dipende, nessuna richiesta al DB (2026-12-02) | §6.1 | 7 |
+| 9 | team BE/FE | ✅ Archiviazione in `work-done/`, su richiesta di Tid (2026-12-02) | — | 7, 8 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente; tutto nel commit «DB: lo storico dei documenti parte dall'emissione», da pushare.
+**Da committare:** l'esito del censimento BE/FE (§6.1) e l'archiviazione, sul branch `dev/backend-tid`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `storico`, `trgfn_storico_generic`, `storicizz` in
 > `work-in-progress/`):
-> * [brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md): il fratello,
+> * [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md): il fratello,
 >   nato insieme. Tocca lo stesso trigger (`script.trgfn_storico_generic`) per un'altra regola, «niente versione se
 >   la riga non cambia». I due giri riscrivono la stessa funzione: chi parte secondo riparte dal corpo vivo del
 >   primo, e l'ordine lo dice Tid. ⚠️ Dall'analisi critica del fratello (2026-12-01, §7.4 e §7.2): chi parte primo
@@ -69,7 +71,7 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 
 **Il giro**
 - [x] Il censimento dei lettori lato DB della garanzia che si ritira (§6, 2026-12-01)
-- [ ] La richiesta al BE/FE e il suo esito (§6)
+- [x] La richiesta al BE/FE e il suo esito (§6.1, 2026-12-02: nessun lettore dipende)
 - [x] Il via di Tid e il range dei changeSet: dal `20261201-31` (2026-12-02)
 - [x] I pgTAP rossi sui casi di R-5 e del §3-ter (`storico/test-storico-dall-emissione-v1`, 22 test, rosso senza i changeSet, 2026-12-02)
 - [x] ChangeSet e prova sullo scratch: `-31` … `-34` e il CSV simulato, 22/22; quindici pgTAP vicini invariati (§5.1, 2026-12-02)
@@ -77,8 +79,8 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 - [x] Guida e note riallineate a ciò che il giro fa, togliendo i «non ancora»; `audit-e-tracciabilita` e `gestione-degli-indirizzi` indietro sul trigger, corrette (2026-12-02)
 - [x] Apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-02)
 - [x] Commit «DB: lo storico dei documenti parte dall'emissione» (sessione DB, 2026-12-02)
-- [ ] Push e PR (Tid)
-- [ ] Archiviazione
+- [x] Push e PR (Tid, PR #330)
+- [x] Archiviazione (2026-12-02)
 
 ## 1. Il problema, sul modello
 
@@ -523,6 +525,35 @@ righe: `script.fn_get_snapshot_as_of` risponde **NULL** per una data prima dell'
 `DEFINITIVA`) o nel tempo passato in bozza; le versioni di bozza dei documenti oggi non emessi spariscono
 dall'archivio. Non è un elenco chiuso.
 
+### 6.1 L'esito del censimento applicativo (sessione BE/FE, `dev/backend-tid`, 2026-12-02)
+
+Cercati in `backend/` (compresi `backend/scripts/`) e `frontend/src/`: le due funzioni di lettura alla data, ogni
+`storico.` scritto nel codice, `valid_from` / `valid_to` / `tipo_operazione`, `fn_audit_summary`,
+`vw_audit_sources`, la ristampa e gli strumenti dell'assistente AI. Ogni lettore con il suo motivo:
+
+| Lettore | Che cosa legge | Esito |
+| --- | --- | --- |
+| `script.fn_get_snapshot_as_of`, `script.fn_get_record_id_as_of` | — | **nessun chiamante** nel BE né nel FE: il ripiego ritirato da D-E-10 non lo usa nessuno |
+| Pannello audit (`amm_software_repository.list_audit_log`, `get_audit_summary`; `AuditLogView.vue`, store `auditLog`) | Le shadow che `script.vw_audit_sources` elenca, con `fn_audit_summary` | **non ne dipende**: l'elenco lo decide il catalogo `dbops.audit_sources`, e nessuna delle tredici tabelle `E` di `vendite` vi è censita (CSV `80_data/sql/dbops/audit_sources.csv`). Il `FROM` lo costruisce da `storico_table`, senza nomi propri: se una tabella `E` entrasse nel pannello, mostrerebbe le versioni dall'emissione, che è la storia del documento come il modello la vuole. Non serve un ramo per la classe |
+| Timeline dei permessi (`core/db/permissions_audit_repository.py`) | Shadow dei permessi e delle identità (`storico.user_override_*`, `profili_accesso_*`, `identita_digitali`…) | **non ne dipende**: tabelle `C`, fuori dal giro |
+| Ristampa fedele (`documenti/services/document_generation_service.ristampa_fedele`) | Il contesto **congelato** del documento generato e la versione di template con cui nacque | **non ne dipende**: non legge lo storico. `documenti.template_documenti_versioni` resta in classe `C` (D-E-2) |
+| Contesto di stampa della fattura (`vendite/services/fattura_document_context_builder.py`) | Le colonne di snapshot della riga viva (`emittente_snapshot`, `cliente_snapshot`, satellite `fatture_indirizzi`) | **non ne dipende**: sono colonne congelate della fattura, non versioni dello storico |
+| Diario delle operazioni (`core/services/tracciamento_service.py`) | `dbops.audit_log`, il log delle operazioni | **non ne dipende**: non è una shadow |
+| Assistente AI, `vendite_tools` «storico revisioni» | Le revisioni del preventivo (righe vive, un numero più revisioni) | **non ne dipende**: «storico» qui è la catena delle revisioni, non lo storico delle versioni |
+
+Nessun confronto fra versioni di un documento, nessuna lettura alla data e nessuna vista della bozza esistono oggi
+nell'applicazione: **non torna nessuna richiesta al team DB**, e non c'è lavoro BE/FE in questo giro.
+
+⚠️ Da sapere per chi costruirà un lettore (audit di un documento, confronto fra versioni): per una tabella `E`
+la risposta NULL di `fn_get_snapshot_as_of` vuol dire «a quella data il documento non era un fatto», non
+«errore»; e la storia di un documento ha un vuoto per il tempo passato in bozza dopo un ritorno.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti script.fn_get_snapshot_as_of script.fn_get_record_id_as_of
+script.vw_audit_sources`, 2026-12-02): `storicizzazione-tabelle` **coerente** (descrive già il NULL per le `E`);
+`gestione-degli-indirizzi` **coerente** (cita le due funzioni per tabelle in classe `C`). Orfano
+`script.vw_audit_sources`: dettaglio interno del pannello, descritto dalla nota `dbops/manual/audit_sources` che la
+cita nel «Vedi anche»; nessuna guida da scrivere.
+
 ## Registro
 
 | Data | Chi | Che cosa |
@@ -536,3 +567,5 @@ dall'archivio. Non è un elenco chiuso.
 | 2026-12-02 | DB | Il giro (§5.1): changeSet `20261201-31` … `-34`, CSV del registro, pgTAP `storico/test-storico-dall-emissione-v1`; fonte «riga → testata» = FK a cascata, prima versione tipo 1. Prova sullo scratch verde (22/22, quindici vicini invariati). Guide e note senza i «non ancora»; `audit-e-tracciabilita` e `gestione-degli-indirizzi` corrette. Riparte Tid con l'apply |
 | 2026-12-02 | Tid | Apply su dbdev, pgTAP verdi col runner, doc rigenerata. Verificati sul catalogo: i quattro changeSet eseguiti, il registro con le sole tredici tabelle `E` di `vendite`, nessuna versione di ordini in bozza. Restano commit e PR, poi la richiesta al BE/FE |
 | 2026-12-02 | DB | Commit «DB: lo storico dei documenti parte dall'emissione» dei file del giro (indice privato: fuori il lavoro dell'altra sessione). Restano push e PR |
+| 2026-12-02 | BE/FE | PR #330 in `Tito-dev`. Censimento dei lettori applicativi (§6.1): le funzioni alla data non hanno chiamanti, il pannello audit non ha tabelle `E`, ristampa e stampa leggono contesti congelati. Nessuno dipende, nessuna richiesta al DB |
+| 2026-12-02 | BE/FE | Archiviato in `work-done/2026/` su richiesta di Tid; link aggiornati in `PROJECT_CONTEXT.md`, `mappa-concentrica.md`, `registro-residui-aperti.md` e nei due brief fratelli |
