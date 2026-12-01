@@ -106,9 +106,11 @@ class EmittenteAttivoRepository:
         return int(row[0]) if row and row[0] is not None else None
 
     # Scopo: Salva (o aggiorna) la preferenza. UPSERT sull'UNIQUE auth_user_id.
-    #        L'UPDATE tocca la riga anche quando il valore non cambia: è
-    #        voluto — la storicizzazione registra così ogni conferma esplicita
-    #        della scelta, non solo i cambi di valore.
+    #        Una conferma a valore invariato aggiorna solo le colonne di audit
+    #        della riga: lo storico (`storico.user_emittente_attivo`) versiona i
+    #        cambi di emittente, non le conferme. Le singole richieste,
+    #        conferme e tentativi respinti compresi, le registra
+    #        `dbops.request_log` (`emittente_attivo_id`).
     def set_preferenza(self, auth_user_id: int, emittente_fiscale_id: int) -> None:
         # Dal 2026-10-18 (2b-2, lotto 9) la madre del DB
         # `config.fn_imposta_emittente_attivo`: lo stesso UPSERT, una sede.
