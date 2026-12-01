@@ -2188,7 +2188,7 @@ decimi di secondo, letto dal `databasechangelog`).
 * ⚠️ un rosso emerso col runner, `dbops/test-storico-scope-policy-v1`, **non dipende da questo passaggio**: il trigger
   dello storico è riservato al proprietario dal giro 1 dello storico (`REVOKE` su dbdev dalle 19:33:14), e il test lo
   montava come app. Corretto e registrato in
-  [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md) §5.1.1 (2026-11-30).
+  [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md) §5.1.1 (2026-11-30).
 * Resta da sapere se `scripts/ci-local.sh --fresh --ci-apply` (la forma della CI) è stato lanciato: se no, lo dice la
   CI della PR.
 

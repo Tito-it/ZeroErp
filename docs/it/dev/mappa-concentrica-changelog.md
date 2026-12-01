@@ -216,7 +216,7 @@ del 2026-04-20 (lo shop come canale autonomo, fra le altre): portale e shop dive
 a DB la veste revocata, le regole della veste, più referenti per azienda; nel BE il login «per chi»
 dopo il secondo fattore. Il **reseller** (aperto il 27-11) aspetta D-R-0, a che cosa serve. Vedi
 [brief-db-revisione-anagrafiche.md](work-in-progress/brief-db-revisione-anagrafiche.md),
-[brief-db-storico-scrivibile-dall-app.md](work-in-progress/brief-db-storico-scrivibile-dall-app.md),
+[brief-db-storico-scrivibile-dall-app.md](work-done/2026/brief-db-storico-scrivibile-dall-app.md),
 [analisi-modello-area-clienti.md](work-in-progress/analisi-modello-area-clienti.md),
 [brief-db-accessi-area-clienti.md](work-in-progress/brief-db-accessi-area-clienti.md),
 [brief-db-reseller.md](work-in-progress/brief-db-reseller.md).

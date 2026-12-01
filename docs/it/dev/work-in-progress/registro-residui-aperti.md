@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-11-30 (i residui del giro 2 dello storico).
+> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -59,8 +59,9 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
-- **Residui di `work-in-progress/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
-  2026-11-30, §5.2.2 e §5.7.2; il brief resta aperto per i giri 3-5), nessuno bloccante:
+- **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
+  2026-11-30, §5.2.2 e §5.7.2; il brief è chiuso il 2026-12-01, e i giri 3-5 sono in
+  `work-in-progress/brief-db-storico-documenti-dall-emissione.md` e `brief-db-storico-continuo-versioni-e-tabelle.md`), nessuno bloccante:
   - **le assegnazioni esplicite `user_update = current_user`** in circa venti funzioni di `vendite` e in
     `dbops.fn_idempotency_prenota`: testo morto (il trigger di audit riscrive la colonna), D-S-15 di Tid. Si tolgono
     quando un cantiere riscrive quelle funzioni, non in un giro di sole pulizie. DB;
