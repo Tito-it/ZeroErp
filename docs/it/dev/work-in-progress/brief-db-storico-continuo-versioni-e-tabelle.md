@@ -2,12 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
-**Riparte: team DB, con push e PR quando lo chiede Tid**; poi il team BE/FE con la richiesta del §6, all'arrivo
+**Riparte: il team BE/FE** con la richiesta del §6, all'arrivo
 (`/arrivi-db`). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
 rigenerata, e **verificato** (`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun
 changeSet). Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`) e
-**verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `9c19aa38e` (giro C e le correzioni delle due
-verifiche), locali, non ancora pushati. D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
+**verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `11de105b3` (giro C e le correzioni delle due
+verifiche), nella PR #324 (mergiata il 2026-12-01). D-C-0 decisa: **questo brief prima** del fratello. Le decisioni di §2 reggono; l'analisi critica del 2026-12-01 (§7) corregge
 i fatti di §3 e il motivo di D-C-0, e le sue due decisioni sono prese (Tid, 2026-12-01): **un giro DB solo, in tre
 blocchi** (A1, A2, B) con un apply (D-C-1 **b**, rivista lo stesso giorno), la differenza fra riga e storico si
 dichiara (D-C-2 **a**). Il team BE/FE riceve una richiesta sola, a DB chiuso. Nasce alla
@@ -19,21 +19,21 @@ e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 | 1 | Tid | ✅ D-C-0: questo prima; il via e il range `20261129-49 … -88` (2026-12-01) | §4 | — |
 | 2 | team DB | ✅ scritto e provato il 2026-12-01 (§8). Il giro, in tre blocchi nell'ordine dei changeSet: **A1** il BB delle colonne tecniche e il ritiro delle copie (§7.1); **A2** il salto nello storico, i trigger dopo lo storico e il loro presidio, i pgTAP rossi (§7.2-7.4); **B** le 55 tabelle del pannello. Prova per blocco, guide, nota, pagine `storico/manual/`; censimento dei lettori lato DB | §5, §7 | 1, range |
 | 3 | Tid | ✅ Apply, pgTAP verdi, doc rigenerata (2026-12-01) | §8.2 | 2 |
-| 4 | team DB | ✅ Commit (`6d9df6802`), `/verifica-db`, commit delle correzioni (`9c19aa38e`) (2026-12-01). Da fare: push e PR | §8 | 3 |
+| 4 | team DB | ✅ Commit (`6d9df6802`), `/verifica-db`, commit delle correzioni (`11de105b3`), PR #324 (2026-12-01) | §8 | 3 |
 | 5 | team BE/FE | La richiesta unica (§6), all'arrivo del giro (`/arrivi-db`): chi conta su una versione a ogni salvataggio; chi legge «ultima modifica» dalla riga e dallo storico come la stessa cosa; le 8 tabelle con le colonne di audit nuove; l'audit e le 55 tabelle nuove | §6 | 3 |
 | 6 | Tid | ✅ Giro C: il range da `20261130-01`, D-C-5 **a**, il segnale (2026-12-01) | §9 | 4 |
 | 7 | team DB | Giro C, lo storico `AFTER`: ✅ scritto e provato (2026-12-01, §9.5) | §9 | 6 |
 | 8 | Tid | ✅ Apply del giro C, pgTAP verdi, doc rigenerata (2026-12-01) | §9.5 | 7 |
-| 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet); commit `9c19aa38e` (2026-12-01). Da fare: push e PR | §9.5 | 8 |
+| 8-bis | team DB | ✅ Verifica del giro C (2026-12-01, §9.5: nessun changeSet); commit `11de105b3`, PR #324 (2026-12-01) | §9.5 | 8 |
+| 8-ter | team DB | ✅ Il lettore trovato dal BE, `config.fn_imposta_emittente_attivo` (strada **a**, Tid): `20261201-15` scritto e provato, applicato da Tid, doc rigenerata, commit (2026-12-01) | §6 | — |
 | 9 | team DB | Ciò che il BE/FE rimanda al DB, se rimanda qualcosa; archiviazione | — | 5, 8 |
 
 **Decisioni aperte di Tid:** nessuna. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4,
 D-C-5 **a**, F-2 **a** (Tid, 2026-12-01). F-2 è un giro a sé, nel brief nuovo
 [brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md): non tiene
 aperto questo.
-**Da committare:** niente del lavoro: committato il 2026-12-01 in `6d9df6802` e `9c19aa38e` (191 file: il giro C,
-le correzioni delle due verifiche, il brief nuovo di F-2, PROJECT_CONTEXT), locali, non ancora pushati. Questa riga,
-la testata e la riga del registro sono l'unica modifica dopo il commit.
+**Da committare:** niente. Il giro A1-A2-B in `6d9df6802`, il giro C in `11de105b3` (PR #324, mergiata); `20261201-15`
+col brief e la pagina rigenerata nel commit del 2026-12-01 che chiude il lettore dell'emittente attivo.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
@@ -111,8 +111,8 @@ la testata e la riga del registro sono l'unica modifica dopo il commit.
 - [x] `/verifica-db` (2026-12-01): correzioni nei pgTAP e nella doc, nessun changeSet
 - [x] Apply unico, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-01)
 - [x] Commit del giro, `6d9df6802` (2026-12-01)
-- [x] Commit delle correzioni della verifica (`9c19aa38e`, 2026-12-01)
-- [ ] Push e PR
+- [x] Commit delle correzioni della verifica (`11de105b3`, 2026-12-01)
+- [x] Push e PR (#324, mergiata il 2026-12-01)
 
 **Giro C — lo storico `AFTER`** (§9; F-1 **b**, Tid, 2026-12-01)
 - [x] La decisione: F-1 **b**, con le prove che la reggono (cancellazione, cascata, memoria; §8.1) (2026-12-01)
@@ -126,10 +126,12 @@ la testata e la riga del registro sono l'unica modifica dopo il commit.
 - [x] Prova sullo scratch col giro di `ci_apply` simulato; regressione di 43 pgTAP, nessun rosso nuovo (2026-12-01)
 - [x] Apply (Tid); pgTAP col runner verdi, doc rigenerata (2026-12-01)
 - [ ] `/verifica-db` in una sessione nuova (dopo l'apply: le correzioni vanno in changeSet nuovi)
-- [x] Commit (`9c19aa38e`, 2026-12-01)
-- [ ] Push e PR
+- [x] Commit (`11de105b3`, 2026-12-01)
+- [x] Push e PR (#324, mergiata il 2026-12-01)
 
 **Dopo i giri**
+- [x] Il lettore trovato dal BE: `config.fn_imposta_emittente_attivo`, strada **a** (Tid, 2026-12-01); `20261201-15` scritto e provato in ROLLBACK, corpo identico al vivo (2026-12-01)
+- [x] Apply di `20261201-15` (Tid), doc rigenerata; commit (2026-12-01)
 - [ ] Il ritorno del BE/FE (`/arrivi-db`): ciò che rimanda al DB, se rimanda qualcosa
 - [x] F-2 **a** (Tid, 2026-12-01): il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate`
 - [ ] Archiviazione
@@ -289,6 +291,7 @@ dello schema si rileggono nello stesso momento.
 | | il `COMMENT` di `script.trgfn_storico_generic` («a ogni modifica e cancellazione, sempre») | si riscrive nel giro |
 | | pgTAP: `test-storico-indirizzi-continuo-v1` (rosso certo); `test-storico-scope-congelato-v1`, `test-documenti-vocabolari-forma-v1` (da verificare) | si adeguano nel giro (§7.3) |
 | | l'SQL dinamico, che la ricerca sui corpi non vede | da rileggere al giro |
+| | `config.fn_imposta_emittente_attivo`: il commento nel corpo e il `COMMENT` («l'`UPDATE` tocca la riga anche a valore invariato, così la storia registra ogni conferma»), e il commento gemello del BE (`EmittenteAttivoRepository.set_preferenza`). Trovato dal BE il 2026-12-01: il censimento sui corpi non lo vedeva, perché il corpo non legge lo storico | la frase era un effetto collaterale, non un requisito (Tid, 2026-12-01, strada **a**): lo storico della tabella dice in quale emittente l'utente lavora, e la versione aperta lo dice anche senza le conferme; le singole richieste, conferme e tentativi respinti compresi, le registra già `dbops.request_log.emittente_attivo_id` (`20260804-12`). Il DB riscrive i due commenti (`20261201-15`, corpo invariato); il BE il suo |
 | «la versione fotografa la riga com'è dopo l'`UPDATE`» (implicita: nessun trigger `BEFORE UPDATE` dopo lo storico) | `anagrafiche.bank_branches` (`trg_bank_guard_ruolo_bank_branches_ins_upd` assegna `NEW` dopo lo storico); cinque guard su `fatture`, `ordini`, `commesse`, `resi_righe_rinunce`, `ricevute` ordinati dopo lo storico, senza assegnazioni a `NEW` | non è una garanzia che si ritira: con R-6 diventa necessaria. Nomi alla loro fase e presidio di catalogo (§7.2) |
 
 ~~Richiesta al team BE/FE, da mandare all'analisi~~. **Richiesta unica al team BE/FE, a DB chiuso** (D-C-1 **b**
@@ -300,6 +303,10 @@ al DB torna tutto insieme. Copre i tre blocchi:
   storico (l'ultimo cambio) **possono rispondere in modo diverso**; chi le legge come la stessa cosa va censito;
 * **B**: le 8 tabelle che prendono le colonne di audit (elenco di §3, riletto al giro): chi le legge con tutte le
   colonne; e se l'audit applicativo deve mostrare le 55 tabelle che entrano nello storico;
+* **A2, `config.fn_imposta_emittente_attivo`** (Tid, 2026-12-01, strada **a**): il commento di
+  `EmittenteAttivoRepository.set_preferenza` («la storicizzazione registra così ogni conferma esplicita») si riscrive
+  come il `COMMENT` di `20261201-15`: la conferma a valore invariato aggiorna solo l'audit della riga; le conferme
+  stanno in `dbops.request_log`. Lo corregge il BE;
 * **A1**: nessuna richiesta. Il solo effetto visibile è che `fn_audit_summary` conta anche il cambio del solo
   `user_insert`.
 * **C** (§9, quando sarà applicato): nelle versioni nate da una modifica le colonne generate sono piene (prima
@@ -672,4 +679,8 @@ nuovo gira col runner owner.
 | 2026-12-01 | Tid | Giro C applicato, pgTAP verdi, doc auto-generata rigenerata. Restano `/verifica-db` e il commit |
 | 2026-12-01 | DB | `/verifica` sul giro C: il pgTAP nuovo prende il 14-15 (il rimontaggio annullato dal nome del template preso, provato con un mutante); `generazione-cliente` e la pagina `manual/` del guard di cancellazione dicevano lo storico `BEFORE`. Nessun changeSet. Da committare |
 | 2026-12-01 | Tid | F-2 **a**: le colonne generate fuori dal confronto della riga nei guard. Il giro va nel brief nuovo `brief-db-guard-confronto-riga-colonne-generate` (aperto, non iniziato); qui non resta niente di F-2 |
-| 2026-12-01 | DB | Commit del giro C e delle correzioni delle due verifiche: `9c19aa38e`, 191 file, da un indice privato. Restano push e PR |
+| 2026-12-01 | DB | Commit del giro C e delle correzioni delle due verifiche: `9c19aa38e`, 191 file, da un indice privato (riscritto `11de105b3` prima del push). Restano push e PR |
+| 2026-12-01 | Tid | Il BE trova un lettore che §6 non censiva: `config.fn_imposta_emittente_attivo` promette una versione a ogni conferma. Strada **a**: era un effetto collaterale; le conferme stanno in `dbops.request_log`. Primo numero libero |
+| 2026-12-01 | DB | `20261201-15`: i due commenti della funzione riscritti, corpo invariato (md5 del corpo vivo = `20261018-47`); prova in ROLLBACK pulita; guida `emittenti-fiscali` coerente (non parla delle conferme). Richiesta al BE in §6 |
+| 2026-12-01 | Tid | `20261201-15` applicato. Il giro C è già nella PR #324, mergiata |
+| 2026-12-01 | DB | Doc auto-generata rigenerata da dbdev: cambia solo la pagina della funzione. Commit di `-15`, della pagina e del brief. Resta il ritorno del BE/FE, poi l'archiviazione |

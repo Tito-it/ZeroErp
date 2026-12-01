@@ -26,8 +26,9 @@ BEGIN
     --
     -- Regole:
     --   - argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA;
-    --   - l'UPDATE tocca la riga anche a valore invariato
-    --     (la storia registra ogni conferma);
+    --   - l'UPDATE a valore invariato aggiorna solo le colonne
+    --     di audit: lo storico versiona i cambi di emittente,
+    --     non le conferme (quelle stanno in dbops.request_log);
     --   - emittente attivo: il trigger della tabella.
     -- =========================================================
     IF p_auth_user_id IS NULL OR p_emittente_fiscale_id IS NULL THEN
@@ -51,7 +52,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.fn_imposta_emittente_attivo(p_auth_user_id integer, p_emittente_fiscale_id bigint)
-IS 'BB (2026-10-18): imposta l''emittente attivo di un utente (config.user_emittente_attivo): UPSERT sull''utente (uq_user_emittente_attivo_auth_user); l''UPDATE tocca la riga anche a valore invariato, cosi'' la storia registra ogni conferma esplicita della scelta (come il backend). Argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Emittente attivo: il trigger require_attivo della tabella. Non controlla lo SCOPE dell''utente sull''emittente (pre-check del backend sulla canonica script.fn_check_user_emittente_scope; regola senza guard sulla tabella, debito dichiarato) ne'' il permesso. INVOKER. Ritorna l''id. Prende il posto di EmittenteAttivoRepository.set_preferenza (2b-2) ed e'' la sede del verbo dei dati di sviluppo (2b-3). Brief: brief-db-processi-accensione-per-ambiente (2b-1, lotto 9).';
+IS 'BB: imposta l''emittente attivo di un utente (config.user_emittente_attivo): UPSERT sull''utente (uq_user_emittente_attivo_auth_user). Una conferma a valore invariato aggiorna solo le colonne di audit della riga: lo storico (storico.user_emittente_attivo) versiona i cambi di emittente, non le conferme, e la versione aperta dice in quale emittente l''utente lavora. Le singole richieste, conferme e tentativi respinti compresi, le registra dbops.request_log (emittente_attivo_id). Argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Emittente attivo: il trigger require_attivo della tabella. Non controlla lo SCOPE dell''utente sull''emittente (pre-check del backend sulla canonica script.fn_check_user_emittente_scope; regola senza guard sulla tabella, debito dichiarato) ne'' il permesso. INVOKER. Ritorna l''id. La usano il backend (EmittenteAttivoRepository.set_preferenza) e il verbo dei dati di sviluppo.';
 ```
 
 </div>
