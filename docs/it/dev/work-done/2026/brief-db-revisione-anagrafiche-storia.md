@@ -5035,7 +5035,7 @@ stato tecnico»: un NULL con un significato, e il default trigger si ritira.
     numero erano `E_DATABASE`; in nascita un non-stringa si SCARTAVA in silenzio (`optional_str`); `"f"` era il CHECK,
     ora è `F`. I valori ammessi NON si copiano nel BE: sarebbe la terza copia dopo il CHECK e `ClienteDrawer.vue`. Test
     rossi con la lettura di prima (provato), 51 verdi, ruff e mypy puliti
-  * [x] ➡️ **Spostata il 2026-12-01** in [brief-db-tipi-di-garanzia-del-cliente](../../work-in-progress/brief-db-tipi-di-garanzia-del-cliente.md), dove riparte.
+  * [x] ➡️ **Spostata il 2026-12-01** in [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md), chiuso il 2026-12-01.
     **R-DB-T3-2, alla sessione DB** (scelta **2** di Tid, 2026-12-01): un valore fuori elenco di
     `anagrafiche.clienti.garanzia_tipo` (`"X"`) viola `chk_clienti_garanzia_tipo` (`IN ('D','F')`) senza codice: 23514 →
     `E_DATABASE`, codice tecnico, nessun campo (provato sul DB vero, 2026-12-01). Oggi l'elenco sta in due sedi: il CHECK
