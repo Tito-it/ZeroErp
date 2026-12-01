@@ -57,24 +57,13 @@ _RICERCA_CLIENTI = RicercaFull(
 )
 
 
-# Campi editabili sul cliente (pagamento, garanzia, servizio).
-# ATTENZIONE: questo set DEVE restare allineato alla whitelist interna della
-# funzione madre anagrafiche.fn_update_cliente (autorita' finale: ignora le
-# chiavi non whitelisted). Aggiungere un campo editabile => aggiornare ENTRAMBI.
-# ⛔ Le sei chiavi di I0/I8 sono uscite il 2026-08-29 QUI e nella fn madre
-#    (changeSet 20260829-20). L'allineamento e' il punto: se restassero solo
-#    qui, la PATCH le accetterebbe e la fn le butterebbe via — l'operatore
-#    salverebbe senza vedere errori e il valore non andrebbe da nessuna parte.
-# ⭐ Dal 2026-09-26 e' anche la base del contratto della PATCH che
-#    `ClientiService.update_cliente` valida (400 `E_ANAG_VALIDAZIONE`), e il
-#    repository RIFIUTA (`RuntimeError`) invece di scartare: fino a quel giorno
-#    una chiave estranea spariva qui in silenzio — lo stesso difetto che il
-#    commento sopra descrive per la fn, un piano piu' su.
-CLIENTE_UPDATE_ALLOWED: frozenset[str] = frozenset({
-    "modalita_pagamento_id", "termine_pagamento_id",
-    "servizio_da_fatturare",
-    "garanzia_tipo", "garanzia_importo",
-})
+# ⛔ `CLIENTE_UPDATE_ALLOWED` RITIRATA il 2026-12-01 (T3 di
+#    brief-db-revisione-anagrafiche, §33.6.1 riga 1; scelta (a) di Tid). Era la
+#    copia BE dei campi editabili del cliente, nata quando la fn madre
+#    `anagrafiche.fn_update_cliente` scartava in silenzio le chiavi estranee.
+#    Da D-T3-6 la fn le rifiuta (`E_CAMPO_NON_AMMESSO`, 400 col campo): l'elenco
+#    ha una sede sola, `c_ammesse` nella fn, come per la nascita
+#    (`fn_crea_cliente`, dal 2026-10-18).
 
 
 class ClientiRepository:
@@ -416,27 +405,21 @@ class ClientiRepository:
     #        Input:
     #          - ba_categoria_cliente_id: categoria da scrivere sul BA del
     #            cliente; None = categoria non toccata (colonna NOT NULL, mai a NULL).
-    #          - cliente_fields: delta dei campi editabili, SOLO chiavi di
-    #            `CLIENTE_UPDATE_ALLOWED` — una chiave fuori lista e'
-    #            `RuntimeError` (dal 2026-09-26; prima veniva scartata in
-    #            silenzio), il 400 educato lo da' il service. Le stringhe
-    #            vuote/whitespace sono normalizzate a NULL (la fn DB non
-    #            normalizza: la disciplina null-vs-empty resta lato BE).
+    #          - cliente_fields: delta dei campi editabili. Le chiavi le decide
+    #            la fn madre: una chiave che non ammette e'
+    #            `E_CAMPO_NON_AMMESSO` (400, D-T3-6), e qui non se ne tiene
+    #            una copia. Le stringhe vuote/whitespace sono normalizzate a
+    #            NULL (la fn DB non normalizza: la disciplina null-vs-empty
+    #            resta lato BE).
     #        ⚠️ Non e' il BB `execute_dynamic_update`: qui non si compone SQL,
-    #           si spedisce un delta jsonb alla fn madre. La regola della
-    #           whitelist RIGIDA pero' e' la stessa del BB.
+    #           si spedisce un delta jsonb alla fn madre, che e' la whitelist.
     def update_cliente_atomico(
         self, cliente_id: int, *,
         ba_categoria_cliente_id: int | None,
         cliente_fields: dict[str, Any],
     ) -> dict[str, bool]:
-        # Whitelist RIGIDA + normalizzazione stringa-vuota -> None prima di
-        # serializzare il delta in jsonb per la fn madre.
-        fuori = sorted(k for k in cliente_fields if k not in CLIENTE_UPDATE_ALLOWED)
-        if fuori:
-            raise RuntimeError(
-                f"update_cliente_atomico: colonne non ammesse: {', '.join(fuori)}"
-            )
+        # Normalizzazione stringa-vuota -> None prima di serializzare il delta
+        # in jsonb per la fn madre (che rifiuta da se' le chiavi estranee).
         # Empty -> NULL applicata a TUTTI i campi editabili: nessuno memorizza
         # legittimamente '' (interi, numerici, enum-char, codici opzionali), quindi
         # svuotare = azzerare. Evita una lista di colonne nullable da tenere in

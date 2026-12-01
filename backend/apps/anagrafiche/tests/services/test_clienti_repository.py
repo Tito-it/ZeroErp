@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Test unitari repository clienti — metodo update_cliente_atomico.
-#        Verifica whitelist campi, normalizzazione stringa-vuota -> NULL sui
+#        Verifica il passaggio del delta senza filtri, normalizzazione stringa-vuota -> NULL sui
 #        campi nullable e serializzazione jsonb del delta prima della chiamata
 #        alla funzione madre anagrafiche.fn_update_cliente
 #        (fix analisi-fix-transazioni Classe A, finding #1).
@@ -12,8 +12,7 @@
 """
 Indice test eseguiti:
 1) test_atomico_chiama_fn_madre           — una sola SELECT su fn_update_cliente con (id, categoria, jsonb)
-2) test_atomico_whitelist_rifiuta_ignoti  — chiave non whitelisted -> RuntimeError, nessuna SELECT (2026-09-26)
-2b) test_atomico_whitelist_rifiuta_le_sei_chiavi_migrate — idem per le sei chiavi di I0/I8
+2) test_atomico_chiave_estranea_arriva_alla_fn — la chiave estranea arriva alla fn madre, che la rifiuta (2026-12-01)
 3) test_atomico_normalizza_empty_nullable — stringa vuota su campo nullable -> None nel jsonb
 4) test_atomico_normalizza_empty_numerico  — termine_pagamento_id/garanzia_importo "" -> None (no crash ::integer/::numeric)
 5) test_atomico_ritorna_flag              — mappa la row (categoria_aggiornata, campi_aggiornati)
@@ -59,44 +58,24 @@ class UpdateClienteAtomicoTests(TestCase):
         self.assertEqual(params[1], 9)
         self.assertEqual(_payload_jsonb(cursor), {"modalita_pagamento_id": 5})
 
-    # ⛔ Dal 2026-09-26 la whitelist e' RIGIDA: fino a quel giorno la chiave
-    #    ignota veniva SCARTATA in silenzio e il salvataggio «riusciva» senza
-    #    averla scritta. Il 400 educato lo da' il service
-    #    (`ClientiService.update_cliente`); qui si prova che il repository non
-    #    spedisce niente alla fn madre.
+    # ⛔ Dal 2026-12-01 il repository non tiene una copia dei campi ammessi
+    #    (T3 di brief-db-revisione-anagrafiche §33.6.1, scelta (a) di Tid): la
+    #    chiave estranea la rifiuta la fn madre (`E_CAMPO_NON_AMMESSO`, D-T3-6;
+    #    pgTAP `test-fn-update-cliente-v1` e il test DB della PATCH in
+    #    `tests/db/test_clienti_fornitori_scrittura_db.py`). Qui si prova che il
+    #    repository la spedisce com'e', senza scartarla: lo scarto silenzioso e'
+    #    il difetto da cui la copia era nata (2026-09-26).
     @patch(CURSOR)
-    def test_atomico_whitelist_rifiuta_ignoti(self, mocked_factory):
-        """Una chiave non whitelisted e' RuntimeError, e la fn madre non si chiama."""
+    def test_atomico_chiave_estranea_arriva_alla_fn(self, mocked_factory):
+        """Una chiave che la fn non ammette arriva alla fn madre, non sparisce qui."""
         cursor = _mock_cursor(mocked_factory)
-        with self.assertRaises(RuntimeError) as ctx:
-            ClientiRepository().update_cliente_atomico(
-                1, ba_categoria_cliente_id=None,
-                cliente_fields={"modalita_pagamento_id": 5, "campo_ignoto": "x", "id": 999},
-            )
-        self.assertIn("campo_ignoto", str(ctx.exception))
-        self.assertIn("id", str(ctx.exception))
-        cursor.execute.assert_not_called()
-
-    @patch(CURSOR)
-    def test_atomico_whitelist_rifiuta_le_sei_chiavi_migrate(self, mocked_factory):
-        """Le sei chiavi di I0/I8 non arrivano alla fn madre: sono rifiutate.
-
-        ⭐ Il test guarda il lato che quello sopra non guarda: quelle chiavi
-        non sono "ignote" (un typo), sono chiavi che il FE ha spedito per mesi.
-        Se un giorno rientrassero nella whitelist senza che la colonna esista,
-        la fn le scarterebbe in silenzio e il salvataggio sembrerebbe riuscito.
-        Sedi nuove: i due flag su `anagrafiche.soggetti` (D8), i tre codici su
-        `vendite.contratti` (D9), l'IVA da nessuna parte (D7-bis).
-        """
-        cursor = _mock_cursor(mocked_factory)
-        for chiave in ("iva_id", "cliente_pa", "split_payment",
-                       "codice_cig", "codice_cup", "codice_commessa"):
-            with self.subTest(chiave=chiave), self.assertRaises(RuntimeError):
-                ClientiRepository().update_cliente_atomico(
-                    1, ba_categoria_cliente_id=None,
-                    cliente_fields={chiave: "S", "modalita_pagamento_id": 5},
-                )
-        cursor.execute.assert_not_called()
+        ClientiRepository().update_cliente_atomico(
+            1, ba_categoria_cliente_id=None,
+            cliente_fields={"modalita_pagamento_id": 5, "iva_id": 3},
+        )
+        self.assertEqual(
+            _payload_jsonb(cursor), {"modalita_pagamento_id": 5, "iva_id": 3},
+        )
 
     @patch(CURSOR)
     def test_atomico_normalizza_empty_nullable(self, mocked_factory):
@@ -105,7 +84,7 @@ class UpdateClienteAtomicoTests(TestCase):
         ⚠️ Il veicolo era `codice_cig`/`codice_cup`, colonne uscite da
         `anagrafiche.clienti` con I8. La PROPRIETA' e' la stessa e vale per
         tutti i campi editabili (`feedback_null_vs_empty`): qui la porta
-        `garanzia_tipo`, che e' l'unico campo stringa rimasto in whitelist —
+        `garanzia_tipo`, che e' l'unico campo stringa fra quelli editabili —
         quindi le due meta' stanno in due chiamate invece che in due colonne.
         """
         cursor = _mock_cursor(mocked_factory)
