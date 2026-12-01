@@ -41,6 +41,7 @@ numerazione (Tid, 2026-11-30); i loro residui aperti sono in §32.
 | 6-undecies | ✅ sessione DB (lettura, 2026-11-30) | T3: il censimento di §33.6 (le chiavi di `fn_update_cliente`, i lettori delle due viste, i codici che cambiano, chi confronta `data_chiusura` a mano, chi legge `ATT`/`DISP`, `pdp.cliente_id`) | §33.6 | — |
 | 6-duodecies | sessione DB | ✅ T3: il giro scritto e provato il 2026-11-30 (§33.8) | §33.7 | — |
 | 6-terdecies | ✅ Tid | T3: apply, pgTAP verdi, baseline allineata, doc auto-generata rigenerata (giro del §33.8 e -29 del §33.9), `/verifica-db`, commit `c252dffb4`, PR #315 mergiata (2026-12-01) | §33.8, §33.9 | — |
+| 6-terdecies-bis | sessione DB | ✅ T3, il lettore mancato: il debito RLS del PDP è estinto, `20261129-46` scritto, provato, applicato (pgTAP verde) e committato (2026-12-01) | §33.10 | — |
 | 6-quaterdecies | team BE/FE | T3: policy e fallback dei cinque codici nuovi; la copia BE della whitelist di `fn_update_cliente` (non bloccante) | §33.8, §33.6.1 | — |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
 | 7-bis | ✅ Tid | T10, i titoli IVA (S44): analisi e decisioni fatte, poi spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (2026-12-01) | §34 | — |
@@ -2704,6 +2705,25 @@ porta dalla DELETE («togliela come consigliato», 2026-12-01).
   `test-contratti-utilities-snapshot` 14 ok prima e dopo (il ramo del contratto c'era già, mancava l'asserzione). Cancelli
   statici del changeSet e dei due pgTAP verdi.
 * [x] **Tid** (2026-12-01): migrate del -29, i due pgTAP verdi, doc auto-generata rigenerata.
+
+### 33.10 Il lettore mancato: il debito RLS del PDP è estinto (2026-12-01)
+
+Trovato dalla suite pgTAP intera che Tid ha lanciato per chiudere `brief-db-storico-scrivibile-dall-app`:
+`rls/test-rls-perimetro-scoperto`, test 2, `DEBITO_ESTINTO FIGLIA_DI_TABELLA_PROTETTA anagrafiche.pdp`.
+
+Il registro del debito RLS (`dbops.rls_perimetro_debito`, riga 54, del 2026-09-10) dichiarava un buco: `pdp` era
+figlia di `clienti`, che è protetta, attraverso `pdp.cliente_id`, nullable, e non era protetta a sua volta. Il
+`20261129-16` di questo giro toglie `pdp.cliente_id` (D-T3-1): il buco non c'è più, e il presidio chiede di togliere
+la dichiarazione. Il censimento del §33.6 aveva cercato i lettori della colonna nei corpi, nelle viste e nei pgTAP, non
+nei registri del debito, che la nominano solo nel testo della `ragione`.
+
+* [x] Il via e il numero, `-46` (Tid, 2026-12-01).
+* [x] **ChangeSet** `80_data/changelog/20261129-46-delete-debito-rls-pdp`: `DELETE` della riga per id e coordinate, come
+  `20261108-08`; il rollback la rimette dal CSV. La riga esce anche da `80_data/sql/dbops/rls_perimetro_debito.csv`.
+* [x] **Prova** (`prova_changeset.py`, scratch con il T3 già applicato, 2026-12-01): `rls/test-rls-perimetro-scoperto`
+  senza il -46 7 ok e 1 not ok (il test 2), con il -46 8 ok. Guardrail del changeSet verdi.
+* [x] **Tid** (2026-12-01): migrate del -46 su dbdev; `rls/test-rls-perimetro-scoperto` verde, 8/8 (`testpgtap.sh`).
+* [x] Commit (2026-12-01).
 
 ## 34. T10 — i titoli IVA (⚠️ spostato il 2026-12-01 in un brief suo)
 
