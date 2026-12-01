@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -138,6 +138,9 @@ snapshot finisce in `storico.<nome_tabella>` con il valore completo del record p
 Un salvataggio che riscrive il record identico (cambiano solo `data_update`, `user_update` e
 `tx_id`) non lascia versioni: le regole sono nella guida
 [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle), §«Niente versione se la riga non cambia».
+I documenti di vendita e le loro righe (classe `E` del registro) lasciano versioni solo da quando
+il documento è emesso: la bozza è lavoro, e non si conserva (stessa guida, §«Un documento si
+storicizza dall'emissione»).
 
 ⚠️ Per questo «chi ha modificato per ultimo» ha due risposte: `user_update` della tabella dice
 chi ha **salvato** per ultimo, la versione aperta dello storico chi ha **cambiato** qualcosa.

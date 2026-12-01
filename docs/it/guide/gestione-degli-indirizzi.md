@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -512,7 +512,7 @@ Per la procedura completa: vedi [Riclassificazione vie e toponomastica](/guide/r
 
 Ogni modifica che cambia un indirizzo, un civico o una via, e ogni cancellazione, lascia una versione nella sua tabella `storico.*`: lo snapshot JSONB della riga, il tipo di operazione (`1` la versione di partenza, `2` modifica, `3` cancellazione) e il periodo di validità. L'inserimento non scrive storico: la prima modifica registrata salva anche la versione di partenza. Un salvataggio che non cambia niente (per esempio il ricalcolo della normalizzazione su un indirizzo già nella forma di oggi) non lascia versioni.
 
-La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/funzioni/trgfn_storico_generic), prima di ogni UPDATE e DELETE, su:
+La scrive il trigger generico [`script.trgfn_storico_generic()`](/dbzero/script/funzioni/trgfn_storico_generic), dopo ogni UPDATE e DELETE, su:
 
 * `anagrafiche.indirizzi` → `storico.indirizzi`
 * `anagrafiche.indirizzi_dettaglio` → `storico.indirizzi_dettaglio`

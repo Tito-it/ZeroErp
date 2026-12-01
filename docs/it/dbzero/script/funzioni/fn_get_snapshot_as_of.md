@@ -104,6 +104,17 @@ AS $function$
    END IF;
 
    -------------------------------
+   -- 1b) Un documento (classe E del registro dello storico) non ripiega sulla
+   --     riga di oggi: senza una versione valida alla data, a quella data il
+   --     documento non era un fatto (in bozza, o non ancora nato).
+   -------------------------------
+   IF EXISTS (SELECT 1 FROM config.storico_set_storicizza s
+               WHERE s.table_name = p_schema || '.' || p_table
+                 AND s.classe = 'E') THEN
+     RETURN NULL;
+   END IF;
+
+   -------------------------------
    -- 2) Fallback: serializzo la riga corrente
    -------------------------------
    BEGIN
@@ -141,13 +152,7 @@ AS $function$
  $function$
 
 COMMENT ON FUNCTION script.fn_get_snapshot_as_of(p_schema text, p_table text, p_id text, p_fk_col text, p_as_of timestamp with time zone)
-IS 'Restituisce il JSONB di un record al momento p_as_of: 1) dallo storico se esiste,
-    2) altrimenti serializza la riga corrente. In caso di errore nelle query, chiama
-    fn_log_and_raise_error con dettagli contestuali. ⭐ rev 2026-09-20 (20260920-05):
-    p_as_of e'' timestamptz — prima era timestamp e il corpo lo castava col TimeZone
-    della sessione chiamante, cosi'' la stessa domanda fatta dal backend (UTC) e da
-    psql (Europe/Rome) leggeva due istanti diversi. Documento
-    valutazione-modello-di-dominio-db, V-3.';
+IS 'Il JSONB di un record al momento p_as_of (timestamptz): la versione dello storico (storico.<p_table>, colonna p_fk_col) valida in quell''istante; se non c''è, la riga corrente della tabella operativa, senza la colonna id. Per una madre in classe E del registro dello storico (config.storico_set_storicizza: i documenti, storicizzati dall''emissione) il ripiego sulla riga corrente non vale: senza una versione valida alla data risponde NULL, perché a quella data il documento non era un fatto (in bozza, o non ancora nato). Una shadow o una colonna inesistenti sollevano E_QUERY_FAILED_SCHEMA_TABLE, un errore nelle query E_QUERY_FAILED (script.fn_log_and_raise_error).';
 ```
 
 </div>

@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 
 ### 🎯 A che cosa serve una tabella di `storico`
 
@@ -51,6 +51,17 @@ tabella registrata lascia una versione a ogni modifica che cambia la riga e a og
 una fuori registro non ne lascia. Una tabella di storico può quindi smettere di crescere perché la sua madre è uscita dal
 registro: le versioni scritte restano, e non ne arrivano altre. Nessuna scrittura
 dell'applicazione apre un buco nella storia di una tabella registrata.
+
+⚠️ **Un documento ha storia dall'emissione, non dalla bozza** (classe `E` del registro). La
+bozza è lavoro: lo storico di un preventivo, un ordine, un DDT, un reso o una fattura di
+vendita, e delle loro righe, parte quando il documento diventa un fatto (per la fattura,
+quando il fiscale si congela), e la prima versione vale da quel momento, non «da sempre». Una
+bozza cancellata non lascia niente; un documento tornato in bozza lascia un vuoto fra due
+versioni. La regola, caso per caso, sta nella guida
+[Storicizzazione delle tabelle](/guide/storicizzazione-tabelle), §«Un documento si storicizza
+dall'emissione». Gli ordini e i DDT d'acquisto, gli inventari, le rettifiche e i trasferimenti di magazzino
+([magazzino.inventari](/dbzero/magazzino/tabelle/inventari) e gli altri due) e le versioni di
+template restano in classe `C`.
 
 ---
 
