@@ -4,7 +4,7 @@
 > (decisioni, §4), poi team DB (`dev/db-tid`) per il catalogo, poi backend e
 > frontend per l'applicazione.
 > **Origine:** rilettura di
-> [permessi-e-autorizzazioni-v3.md](../../work-in-progress/permessi-e-autorizzazioni-v3.md), 2026-09-26.
+> [permessi-e-autorizzazioni-v3.md](permessi-e-autorizzazioni-v3.md), 2026-09-26.
 > La sua tabella «Stato attivazione» era vecchia, e il confronto con il codice
 > ha trovato il difetto di questo brief.
 > **Stato:** ✅ **D-1 → D-6 decise da Tid** (D-1 il 2026-09-26, le altre il

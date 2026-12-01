@@ -867,7 +867,7 @@ Fatti emersi:
 * **Rami irraggiungibili.** `COALESCE(ac.attivo, TRUE)` nei dieci init e preview (`attivo` è NOT NULL). Lo skip del guard
   4 con `v_data_rif IS NULL`: la colonna data delle cinque testate (`data`, e `validita_dal` per l'offerta) è NOT NULL.
   Si tolgono nello stesso giro, perché il giro apre quegli oggetti (§2.4).
-* **Il futuro consumatore.** `analisi-simmetria-ordini-acquisto` (D-9, chiusa) prevede in `acquisti` i gemelli di
+* **Il futuro consumatore.** `analisi-simmetria-acquisti-vendite` (D-9, chiusa) prevede in `acquisti` i gemelli di
   `fn_ordine_riga_componenti_init` e `_preview`. Con il BB nascono senza copiare il filtro.
 * **Fuori perimetro**, come osservazione: i cinque init sono gemelli interi, non solo nel filtro (il commento nel corpo
   lo dice: «Gemello di `fn_contratto_riga_componenti_init`»). Unirli è un altro tema. Il giro tocca solo il filtro.
@@ -2796,7 +2796,7 @@ Le proiezioni con stile e lingua erano **tre**: `catalogo.vw_note`; la query del
 comune dei documenti, con le sue JOIN.
 
 ⚠️ `acquisti` è tutto senza RLS (testate, righe, satelliti, note): non è un buco di questo giro, è il cantiere acquisti
-(`analisi-simmetria-ordini-acquisto` §4.1-bis e la riga «RLS sui cinque satelliti»).
+(`analisi-simmetria-acquisti-vendite` §4.1-bis e la riga «RLS sui cinque satelliti»).
 
 ### 20.2 Il giro
 

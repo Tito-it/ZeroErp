@@ -266,7 +266,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   [`backend/acquisti/`](backend/acquisti/index.md) invece è **vuota di
   proposito**, perché l'app Django è ancora uno scheletro senza endpoint.
   Materiale di lavoro in `dev/work-in-progress/`:
-  `analisi-simmetria-ordini-acquisto.md`, `sviluppo-preventivi-acquisti.md`.
+  `analisi-simmetria-acquisti-vendite.md`, il documento unico (ordini, ricezione, RFQ,
+  la mappa dei documenti).
 - **Anagrafiche e dati di base** — [soggetti e ruoli](guide/soggetti-e-ruoli-anagrafici.md) ·
   [emittenti fiscali](guide/emittenti-fiscali.md) · [indirizzi](guide/gestione-degli-indirizzi.md) · [contatti](guide/gestione-dei-contatti.md) ·
   [conti bancari](guide/gestione-conti-bancari.md) ·

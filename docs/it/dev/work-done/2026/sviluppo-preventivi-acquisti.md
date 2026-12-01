@@ -1,12 +1,21 @@
 # WIP — Sviluppo Preventivi acquisti (RFQ): Backend + Frontend
 
-> Stato: **DA IMPLEMENTARE**
+> Stato: **ARCHIVIATO il 2026-12-02**, mai avviato.
+>
+> 📦 **Assorbito in [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md)
+> §9-ter** (Tid, 2026-12-02: un documento unico sulla simmetria di tutto lo schema acquisti con vendite). Lì stanno
+> ciò che resta vivo (che cos'è l'RFQ, il flusso proposto, la revisione attiva derivata) e le decisioni aperte
+> D-RFQ-1 … D-RFQ-3. Qui sotto il disegno d'aprile si legge come storia:
+>
+> * ⚠️ §9.2 e §9.3: il catalogo `config.stati_doc_preventivi_acq`, `serie`/`numero`/`anno` «come ordini acq.»,
+>   la colonna `storicizza` e la provenienza nella grammatica vecchia non reggono più (§9-ter.4 dell'analisi).
+> * ⚠️ §9.6 … §9.8: file BE/FE e codici `E_PREV_ACQ_*` disegnati prima dei building block e della tassonomia di oggi.
 >
 > Data: aprile 2026 — scorporato da `sviluppo-preventivi.md` il 2026-06-03.
 >
 > **Scorporo**: la direzione **vendita** (`vendite.preventivi`) è stata
 > completata (BE+FE) e archiviata in
-> [../work-done/2026/sviluppo-preventivi.md](../work-done/2026/sviluppo-preventivi.md).
+> [../work-done/2026/sviluppo-preventivi.md](sviluppo-preventivi.md).
 > Questo documento copre la sola direzione **acquisto** (RFQ —
 > `acquisti.preventivi`), ancora da avviare (tabelle DB da creare).
 >
@@ -18,10 +27,10 @@
 >
 > Riferimenti:
 >
-> * [../work-done/2026/sviluppo-preventivi.md](../work-done/2026/sviluppo-preventivi.md) — preventivo vendita completato (pattern documentale di riferimento: stati, revisioni, note, indirizzi snapshot, integrazione pratiche)
-> * [gestione-commesse-v2.md](../work-done/2026/gestione-commesse-v2.md) — architettura commesse e pipeline
-> * [docs/it/dev/api.md](../api.md) — linee guida API
-> * [docs/it/dev/frontend/frontend-standards.md](../frontend/frontend-standards.md) — standard frontend
+> * [../work-done/2026/sviluppo-preventivi.md](sviluppo-preventivi.md) — preventivo vendita completato (pattern documentale di riferimento: stati, revisioni, note, indirizzi snapshot, integrazione pratiche)
+> * [gestione-commesse-v2.md](gestione-commesse-v2.md) — architettura commesse e pipeline
+> * [docs/it/dev/api.md](../../api.md) — linee guida API
+> * [docs/it/dev/frontend/frontend-standards.md](../../frontend/frontend-standards.md) — standard frontend
 
 ---
 
@@ -67,10 +76,10 @@ controparte via `soggetto_ruolo_id` (ruolo FORNITORE), serie/numero/anno,
 `sorgente_tipo_id` + `sorgente_uid` per tracciabilita' documento sorgente.
 
 > ⚠️ **Allineamento (2026-11-08).** La provenienza ha ora un modello solo (`brief-db-sorgente-documento-e-riga`,
-> guida [Sorgente polimorfa](../../guide/sorgente-polimorfa.md), `linee-guida-sql` §6e): il tipo, **una** chiave
+> guida [Sorgente polimorfa](../../../guide/sorgente-polimorfa.md), `linee-guida-sql` §6e): il tipo, **una** chiave
 > del documento tipizzata (`sorgente_id` o `sorgente_uid`, secondo il tipo), la riga in `sorgente_riga`, il `CHECK`
 > di forma, il BB che scrive e il guard unico. Le tabelle d'acquisto di oggi sono ancora nella grammatica precedente
-> e passano al modello col cantiere `acquisti` (`analisi-simmetria-ordini-acquisto` §4.6-bis): il preventivo
+> e passano al modello col cantiere `acquisti` (`analisi-simmetria-acquisti-vendite` §4.6-bis): il preventivo
 > d'acquisto nasce già nel modello, e il legame ordine → preventivo qui sotto si legge così.
 
 Il preventivo di acquisto (RFQ — Richiesta di Preventivo) segue lo stesso pattern.
@@ -361,7 +370,7 @@ src/acquisti/
 
 Gli elementi infrastrutturali condivisi sono già atterrati con il
 preventivo vendita e documentati lì — vedere
-[../work-done/2026/sviluppo-preventivi.md](../work-done/2026/sviluppo-preventivi.md):
+[../work-done/2026/sviluppo-preventivi.md](sviluppo-preventivi.md):
 
 - **Tabella ponte pratiche** `pratiche.pratiche_sorgenti` (unica per
   entrambe le direzioni): qui va aggiunto il `sorgente_tipo`

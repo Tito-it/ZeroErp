@@ -932,7 +932,7 @@ dove la frase è la posta in gioco.
 - Le decisioni: [analisi carico e scarico](../../work-in-progress/analisi-db-magazzino-carico-e-scarico.md)
   (M-1 → M-9, §8 lotti), [analisi aggancio §8 e §8-quater](../../work-in-progress/analisi-db-magazzino-aggancio-documento-e-produzione.md)
   (D-1 → D-9), [analisi commessa](../../work-in-progress/analisi-db-commessa-e-produzione-predisposizione.md)
-  (§7 rinviata), [analisi acquisti §8 e §10](../../work-in-progress/analisi-simmetria-ordini-acquisto.md)
+  (§7 rinviata), [analisi acquisti §8 e §10](../../work-in-progress/analisi-simmetria-acquisti-vendite.md)
   (ricezione, D-17).
 - Le forme da copiare: rinomina con trigger condizionali
   `00_schema/pagamenti/20260822-25`; policy `00_schema/vendite/20260713-17`;

@@ -3,7 +3,7 @@
 > Stato: ✅ COMPLETATO (vendita) — Backend + Frontend atterrati.
 >
 > Data: aprile 2026 — direzione **acquisto** scorporata il 2026-06-03 in
-> [../work-in-progress/sviluppo-preventivi-acquisti.md](../../work-in-progress/sviluppo-preventivi-acquisti.md).
+> [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md).
 >
 > Prerequisiti DB:
 >
@@ -35,7 +35,7 @@ fatturazione operativa. Backend + frontend **completati**.
 
 > La direzione **acquisto** (`acquisti.preventivi`, RFQ fornitore) è stata
 > scorporata in
-> [../work-in-progress/sviluppo-preventivi-acquisti.md](../../work-in-progress/sviluppo-preventivi-acquisti.md)
+> [sviluppo-preventivi-acquisti.md](sviluppo-preventivi-acquisti.md)
 > (ancora da implementare). La tabella "Due schemi" sotto resta come
 > riferimento del pattern anagrafico condiviso fra le due direzioni.
 
