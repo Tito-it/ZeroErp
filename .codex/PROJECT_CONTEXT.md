@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-01 (anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA).
+> Ultima revisione: 2026-12-01 (anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: analisi critica, D-8 … D-10).
 
 ## Identità del Progetto
 
@@ -242,7 +242,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - ⏳ **Accessi, il collaudo a video di D-5** (la veste spenta chiude solo le sue sessioni): `work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md`, da eseguire. Il brief (`work-done/2026/brief-be-accessi-credenziale-e-vesti.md`) è archiviato dal 2026-11-27.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine** (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): portale e shop non sono più due porte; la visibilità la decide il soggetto, non il canale; privati e partite IVA si iscrivono da sé con la conferma dell'email; l'email resta la chiave, protegge il secondo fattore. Revoca le decisioni 1, 3, 4 del 2026-04-20 (`work-done/2026/pr-b-shop-b2c-cambio-modello.md`). Decise D-M4, D-M5, D-M7, D-M8 (2026-11-25) e D-M9 (2026-11-28). Il brief DB unico, `work-in-progress/brief-db-accessi-area-clienti.md`: giri 1, 2, 3b, 3c, 3 e 4 applicati e committati (giri 3 e 4 in `9be82d42c`, 2026-11-28). Lato BE/FE il piano unico dei giri 3 e 4 (§5.5.7): B1-B4 fatti il 2026-11-28 (`utilizzabile` in «Altri accessi», la scheda con l'elenco dei referenti, l'invito di un secondo referente, la disattivazione per veste; PR #279); poi B5, il login «per chi» dopo il secondo fattore; poi, col via di Tid, l'iscrizione da sé e la veste cliente.
 - 📝 **La catena delle istanze su un PDP** (`work-in-progress/brief-db-catena-istanze-pdp.md`, D18 del registro DB):
-  proposta da analizzare, cinque decisioni di Tid.
+  D-1 … D-7 decise il 2026-12-01; l'analisi critica dello stesso giorno (§10) corregge la forma (tre trigger, `AN` terminale,
+  il trigger su `istanze_utilities`) e apre D-8 (`NULL → X` sul PDP), D-9 (il `PR` è un anello?), D-10 (istanza fittizia
+  con più utility), decise il 2026-12-01 come proposte; via al giro lo stesso giorno (range `20261129-31 … -45`). Giro (`-31 … -38`, §11) applicato il 2026-12-01: pgTAP verdi, doc rigenerata. `/verifica-db` fatta il 2026-12-01 (§11.6); V-1 e V-2 eseguite col `-47` e il `-48` (§11.6, §11.8), applicati il 2026-12-01 con pgTAP verdi e doc rigenerata; concorrenza provata su cluster usa-e-getta (§11.7). Restano il commit e la richiesta al BE (§8).
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`):
   deciso, si parte da OFFERTA.
 - **PrimeVue 5** (`work-in-progress/piano-migrazione-primevue-5.md`): leggere prima il §1-bis, il

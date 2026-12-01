@@ -1,6 +1,6 @@
 # Guida — Gestione delle Istanze Utility
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -29,6 +29,9 @@
 > * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — l'azienda di ogni billing account
 > * [anagrafiche.fn_clienti_stessa_chiave](/dbzero/anagrafiche/funzioni/fn_clienti_stessa_chiave) — chi occupa la fornitura soggetto + servizio + azienda
 > * [anagrafiche.fn_guard_cliente_chiave_unica](/dbzero/anagrafiche/funzioni/fn_guard_cliente_chiave_unica) — un cliente manuale per soggetto, servizio e azienda
+> * [anagrafiche.fn_ricalcola_catena_istanze_chiave](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_istanze_chiave) — la catena delle istanze fittizie, ricalcolata intera per chiave
+> * [anagrafiche.trgfn_efba_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) — il billing account che cambia azienda sposta la catena
+> * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha un solo servizio
 > * [anagrafiche.trgfn_clienti_guard_stato_date](/dbzero/anagrafiche/manual/trgfn_clienti_guard_stato_date) — gli stati del cliente e le loro date
 >
 > **Vedi anche** — guide correlate:
@@ -404,7 +407,11 @@ nuovo in qualunque ordine.
 
 Quando la catena nuova si attiva, la sua istanza viene collegata da sola alla precedente
 (`parent_istanza_id`): il predecessore è l'ultimo cliente con lo stesso soggetto, servizio e
-azienda.
+azienda. La catena si ricalcola intera anche quando un cliente si annulla, quando il billing account
+cambia azienda e quando un'istanza esce dalle fittizie. Per questo un'istanza senza punto di
+fornitura ha **un solo servizio**: un secondo billing account di un'altra utility sulla stessa
+istanza è rifiutato (`E_ISTANZA_FITTIZIA_PIU_UTILITY`), e il secondo servizio nasce su un'istanza
+nuova, come fa già la creazione manuale.
 
 Per avvisare l'operatore mentre prepara un pre-contrattuale, il database offre la lettura
 [anagrafiche.fn_clienti_stessa_chiave](/dbzero/anagrafiche/funzioni/fn_clienti_stessa_chiave):

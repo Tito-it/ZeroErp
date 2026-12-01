@@ -1,6 +1,6 @@
 # Guida — Il catasto delle istanze
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -15,7 +15,7 @@
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
-> * [anagrafiche.trgfn_clienti_set_parent_istanza](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_parent_istanza) — scrive la catena `parent_istanza_id`
+> * [anagrafiche.fn_ricalcola_catena_dell_istanza](/dbzero/anagrafiche/funzioni/fn_ricalcola_catena_dell_istanza) — scrive la catena `parent_istanza_id`
 > * [anagrafiche.trgfn_iu_clone_catasto_from_parent](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent) — fa scattare il clone
 > * [script.fn_clone_catasto_from_parent_by_istanza](/dbzero/script/funzioni/fn_clone_catasto_from_parent_by_istanza) — il clone
 > * [script.fn_get_catasto_source_by_istanza](/dbzero/script/funzioni/fn_get_catasto_source_by_istanza) — l'unità da copiare
@@ -110,12 +110,12 @@ cliente uscente, poi l'applicazione crea l'istanza nuova, col PDP e il civico, e
 database fa il resto da sé.
 
 ```text
-scrittura del cliente nuovo (INSERT, o UPDATE di pdp_id o data_attivazione, con la data di attivazione)
+scrittura del cliente nuovo (INSERT, o UPDATE di stato, data di attivazione o PDP)
   │
   ▼
-trgfn_clienti_set_parent_istanza          BEFORE, su clienti
-  → trova il cliente precedente sullo stesso PDP
-  → UPDATE istanze_utilities: parent_istanza_id = istanza del precedente
+trgfn_clienti_ricalcola_catena_istanze    AFTER, su clienti
+  → ricalcola la catena intera del PDP, come proprietario (vede anche le altre aziende)
+  → UPDATE istanze_utilities: parent_istanza_id dove cambia
   │
   ▼
 trgfn_iu_clone_catasto_from_parent        AFTER, su istanze_utilities, quando nasce il legame con la
@@ -131,8 +131,8 @@ trgfn_iu_sync_catasto_unita_indirizzo     AFTER, su istanze_utilities, all'INSER
   → INSERT idempotente della coppia (copia, civico dell'istanza) nella ponte
 ```
 
-La catena la scrive anche il ramo delle istanze fittizie, senza PDP: lì la precedente è l'ultimo cliente con la
-stessa chiave soggetto, utility e azienda. Il clone scatta allo stesso modo, se la fittizia ha un civico.
+La catena si ricalcola anche sulle istanze fittizie, senza PDP: lì il perimetro è la chiave soggetto, utility e
+azienda. Il clone scatta allo stesso modo, se la fittizia ha un civico.
 
 ### Le regole del clone
 

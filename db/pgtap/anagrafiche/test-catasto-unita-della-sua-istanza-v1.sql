@@ -143,8 +143,8 @@ SELECT is(
 
 -- Un'istanza D che nasce con la precedente B, quando B non ha ancora
 -- l'unita': niente da clonare. Poi B ne riceve una, e la precedente di D
--- si riscrive uguale (e' cio' che fa il ramo delle fittizie di
--- trgfn_clienti_set_parent_istanza).
+-- si riscrive uguale (una riscrittura che il ricalcolo della catena,
+-- anagrafiche.fn_ricalcola_catena_dell_istanza, non fa: si costruisce qui).
 CREATE TEMP TABLE _d AS
 WITH n AS (
     INSERT INTO anagrafiche.istanze_utilities (fittizia, codice, soggetto_id, indirizzo_dettaglio_id, parent_istanza_id)

@@ -32,7 +32,7 @@
 --
 -- Scopo:
 --  - Verificare la catena parent_istanza_id su anagrafiche.istanze_utilities
---    calcolata da anagrafiche.trgfn_clienti_set_parent_istanza()
+--    calcolata da anagrafiche.fn_ricalcola_catena_istanze_pdp (dai trigger AFTER di clienti)
 --  - Integrare la logica con billing_account:
 --      * Ogni cliente ha un billing_account collegato alla stessa istanza
 --      * clienti.utility_id viene sincronizzato da billing_account.utility_id

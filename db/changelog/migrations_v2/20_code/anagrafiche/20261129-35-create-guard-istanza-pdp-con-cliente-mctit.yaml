@@ -1,0 +1,166 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN'ISTANZA CHE HA UN CLIENTE NON CAMBIA PUNTO DI PRELIEVO
+#   NASCE anagrafiche.fn_guard_istanza_pdp_con_cliente(istanza, pdp prima, pdp dopo)
+#   NASCE anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente
+#         + trg_istanze_utilities_a05_guard_pdp_con_cliente_upd
+#   Codice: E_ISTANZA_PDP_CON_CLIENTE (80_data/sql/config, codici e messaggi).
+#   Brief: brief-db-catena-istanze-pdp §3.3, §10.3, D-2 (a), D-8 (Tid, 2026-12-01).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   clienti.pdp_id e' una copia di istanze_utilities.pdp_id, scritta solo
+#   quando si scrive il cliente (trgfn_clienti_sync_pdp): un'istanza che
+#   cambiava PDP lasciava il cliente, l'esclusione per periodo e la catena sul
+#   PDP vecchio. Un PDP e' un luogo fisico: un'istanza che cambia luogo e'
+#   un'altra istanza, come in un subentro (D-2 a).
+#
+# ── QUANDO PARLA (D-8) ────────────────────────────────────────────────
+#   · X -> Y e X -> NULL, con almeno un cliente sull'istanza: rifiuto;
+#   · NULL -> X passa: e' il primo PDP di un'istanza vera nata senza. La
+#     copia sul cliente la riallinea il trigger di 20261129-36, e lo stesso
+#     UPDATE passa da trgfn_clienti_sync_utility_from_ba: il PDP deve essere
+#     della utility del cliente (E_PDP_UTILITY_MISMATCH). Con un cliente il
+#     caso esiste solo per le utility che non chiedono il PDP: per quelle che
+#     lo chiedono il cliente non nasce senza (E_PDP_OBBLIGATORIO), quindi il
+#     nuovo allaccio di luce o gas porta il PDP gia' alla nascita del cliente;
+#   · un'istanza senza clienti cambia PDP liberamente.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · fase a05: e' un'immutabilita', parla prima del guard z20 del PDP fuori
+#     servizio (linee-guida-trigger, «fra due guard parla il minore»);
+#   · UPDATE senza OF, con la WHEN sul valore: pdp_id lo scrive anche
+#     trgfn_istanze_utilities_normalize (oggi non lo tocca), e il guard
+#     giudica il cambio, non la menzione;
+#   · il guard legge anagrafiche.clienti, che ha la RLS: SECURITY DEFINER, i
+#     valori del PDP entrano come parametri (la riga che cambia non si
+#     rilegge in un BEFORE);
+#   · scrittori di istanze_utilities.pdp_id censiti il 2026-12-01: nel
+#     database nessuna funzione lo cambia su un'istanza esistente; nei pgTAP
+#     nessun test cambia il PDP di un'istanza con un cliente; nessun seed di
+#     80_data scrive istanze. Il backend e' una richiesta al team (brief §8).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261129-35-create-guard-istanza-pdp-con-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261129-35-create-guard-istanza-pdp-con-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Un'istanza con un cliente non cambia ne' perde il punto di prelievo
+        (E_ISTANZA_PDP_CON_CLIENTE); il primo PDP resta ammesso. brief-db-catena-istanze-pdp D-2 (a), D-8.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE,
+                  p_pdp_id_prima       anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  p_pdp_id_dopo        anagrafiche.istanze_utilities.pdp_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice anagrafiche.istanze_utilities.codice%TYPE;
+              BEGIN
+                  -- Nessun cambio, o il primo PDP: niente da giudicare.
+                  IF p_pdp_id_prima IS NULL
+                     OR p_pdp_id_prima IS NOT DISTINCT FROM p_pdp_id_dopo THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un cliente di un'altra azienda,
+                  --   invisibile sotto la RLS, tiene l'istanza sul suo PDP
+                  --   come uno visibile.
+                  IF NOT EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.clienti c
+                          WHERE c.istanza_utility_id = p_istanza_utility_id) THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_codice
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'anagrafiche',
+                      'anagrafiche.fn_guard_istanza_pdp_con_cliente',
+                      'E_ISTANZA_PDP_CON_CLIENTE',
+                      jsonb_build_object(
+                          'campo',              'pdp_id',
+                          'istanza_utility_id', p_istanza_utility_id,
+                          'pdp_id_prima',       p_pdp_id_prima,
+                          'pdp_id_dopo',        p_pdp_id_dopo),
+                      NULL::uuid,
+                      COALESCE(v_codice::text, '#' || p_istanza_utility_id::text));
+              END
+              $fn$;
+
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  anagrafiche.istanze_utilities.id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  anagrafiche.istanze_utilities.id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  anagrafiche.istanze_utilities.id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  anagrafiche.istanze_utilities.pdp_id%TYPE) IS
+                'Guard: un''istanza che ha almeno un cliente non cambia punto di prelievo e non lo perde
+              (E_ISTANZA_PDP_CON_CLIENTE, campo pdp_id). Il primo PDP di un''istanza che non ne aveva passa,
+              come ogni cambio su un''istanza senza clienti. I due valori del PDP entrano come parametri.
+              SECURITY DEFINER: il cliente di un''altra azienda conta anche se chi scrive non lo vede. Lo
+              chiama il trigger a05 di anagrafiche.istanze_utilities.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $fn$
+              BEGIN
+                  PERFORM anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                      NEW.id, OLD.pdp_id, NEW.pdp_id);
+                  RETURN NEW;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente() IS
+                'BEFORE UPDATE su anagrafiche.istanze_utilities, quando pdp_id cambia: delega ad
+              anagrafiche.fn_guard_istanza_pdp_con_cliente (E_ISTANZA_PDP_CON_CLIENTE).';
+
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_a05_guard_pdp_con_cliente_upd
+                ON anagrafiche.istanze_utilities;
+              CREATE TRIGGER trg_istanze_utilities_a05_guard_pdp_con_cliente_upd
+                BEFORE UPDATE ON anagrafiche.istanze_utilities
+                FOR EACH ROW
+                WHEN (OLD.pdp_id IS DISTINCT FROM NEW.pdp_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente();
+
+              COMMENT ON TRIGGER trg_istanze_utilities_a05_guard_pdp_con_cliente_upd
+                ON anagrafiche.istanze_utilities IS
+                'Un''istanza con un cliente non cambia ne'' perde il punto di prelievo. Fase a05:
+              l''immutabilita'' parla prima del guard del PDP fuori servizio.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_a05_guard_pdp_con_cliente_upd
+                ON anagrafiche.istanze_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_guard_istanza_pdp_con_cliente(bigint, bigint, bigint);

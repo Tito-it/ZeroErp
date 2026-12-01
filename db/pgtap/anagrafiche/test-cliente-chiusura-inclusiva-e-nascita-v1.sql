@@ -7,7 +7,7 @@
 -- Brief: brief-db-revisione-anagrafiche §33.4 D-T3-9, D-T3-8, D-T3-5
 -- (Tid, 2026-11-30); sviluppo-gestione-clienti-v2 §6.
 --
--- Indice test (12):
+-- Indice test (13):
 --   1) subentro: il cedente e' chiuso il giorno prima dell'attivazione nuova
 --   2) il giorno di chiusura del cedente il PDP e' occupato (S1: era libero)
 --   3) ... ed e' il cedente il cliente di quel giorno
@@ -20,6 +20,8 @@
 --  10) il trigger del ruolo cliente non c'e' piu' (D-T3-5)
 --  11) un cliente senza ruolo prende quello del suo BA (la copia)
 --  12) un ruolo diverso da quello del BA -> E_DOC_CLIENTE_DIVERSO_DA_BA
+--  13) nato senza date, chiede l'attivazione esattamente ogni stato di fornitura
+--      (anagrafiche.fn_stati_cliente_fornitura; brief-db-catena-istanze-pdp V-1)
 --
 -- Fixture: come anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql. I
 -- builder dei soggetti si chiamano prima della fase differita.
@@ -30,7 +32,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 CREATE TEMP TABLE _cfg AS
 SELECT script.fn_data_operativa()                                         AS oggi,
@@ -213,6 +215,34 @@ SELECT throws_like(
         FROM _f f, _cfg c WHERE f.k = 'RU2'$$,
     '%non corrisponde al billing account%',
     '12) un ruolo diverso da quello del BA si ferma (E_DOC_CLIENTE_DIVERSO_DA_BA)');
+
+-- ============================================================
+-- 13. Lo stato che pretende l'attivazione (rev 2026-12-01, V-1)
+--   Ogni stato del catalogo, fatto nascere senza date sulla fornitura ANN
+--   (7 e 8 non l'hanno occupata). Chi nascerebbe solleva apposta: la riga
+--   si annulla e la fornitura resta libera per lo stato dopo.
+--   L'elenco atteso e' scritto qui: e' il contratto, non una copia da
+--   allineare (un fn_stati_cliente_fornitura svuotato non passa a vuoto).
+-- ============================================================
+CREATE FUNCTION pg_temp.nasce_senza_date(p_stato_id integer) RETURNS text
+LANGUAGE plpgsql AS $f$
+BEGIN
+    INSERT INTO anagrafiche.clienti
+          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id)
+    SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, p_stato_id
+      FROM _f f WHERE f.k = 'ANN';
+    RAISE EXCEPTION 'NASCE';
+EXCEPTION WHEN OTHERS THEN
+    RETURN SQLERRM;
+END
+$f$;
+
+SELECT is(
+    (SELECT string_agg(sc.codice_interno, ',' ORDER BY sc.codice_interno COLLATE "C")
+       FROM config.stati_cliente sc
+      WHERE pg_temp.nasce_senza_date(sc.id) LIKE '%deve avere la data di attivazione%'),
+    'AT,CF,CH,CM,CW,RS,SC,SF',
+    '13) nato senza date, chiede l''attivazione esattamente ogni stato di fornitura');
 
 SELECT * FROM finish();
 ROLLBACK;

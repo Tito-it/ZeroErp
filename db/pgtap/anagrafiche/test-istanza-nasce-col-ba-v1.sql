@@ -184,6 +184,16 @@ SELECT lives_ok(
 -- ============================================================
 -- 7) Secondo BA della stessa istanza (utility 2), stesso operatore -> vive
 -- ============================================================
+-- ⚠️ rev 2026-12-01 (brief-db-catena-istanze-pdp D-10): un'istanza FITTIZIA ha
+--   billing account di una sola utility (E_ISTANZA_FITTIZIA_PIU_UTILITY), e
+--   quella del builder lo e'. Due utility sulla stessa istanza sono un caso
+--   delle istanze vere: l'istanza diventa vera, col suo civico, prima del caso.
+UPDATE anagrafiche.istanze_utilities iu
+   SET fittizia = false,
+       indirizzo_dettaglio_id = dbops.fn_pgtap_crea_indirizzo_dettaglio('istanza nasce col BA')
+  FROM t_w w
+ WHERE iu.id = w.istanza_utility_id;
+
 SELECT lives_ok(
     $sql$
     DO $c$

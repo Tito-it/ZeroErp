@@ -100,7 +100,9 @@ BEGIN
 
     -- 3. La data che lo stato pretende. Una per volta, nell'ordine
     --    in cui la vita del cliente le scrive.
-    IF v_a IN ('AT', 'RS', 'SF', 'SC', 'CH', 'CM', 'CW', 'CF')
+    -- Ogni stato di fornitura (e' o e' stato una fornitura) ha
+    -- un'attivazione: l'elenco e' quello unico.
+    IF v_a = ANY (anagrafiche.fn_stati_cliente_fornitura())
        AND NEW.data_attivazione IS NULL THEN
         v_campo := 'data_attivazione';
         v_data_nome := 'attivazione';
