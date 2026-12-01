@@ -44,6 +44,8 @@ AS $function$
         v_scope_old     anagrafiche.emittenti_fiscali.id%TYPE;
         -- text: va nello user_insert di shadow diverse (SQL dinamico), nessuna è la sua sede
         v_operatore     text := script.fn_nome_utente_di_sessione();
+        -- text[]: nomi di colonna (le tecniche e le generate della madre), nessuna colonna ne e' il riflesso
+        v_escluse       text[];
 
       BEGIN
         -- 00) Il trigger gira come il PROPRIETARIO (SECURITY DEFINER): la
@@ -84,6 +86,36 @@ AS $function$
 
         IF NOT v_registrata THEN
           RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+        END IF;
+
+        -- 0.2) La decisione: si scrive una versione? Una sezione sola, coi suoi
+        --      motivi in fila: chi ne aggiunge uno lo mette qui, non altrove.
+        --    * Niente versione se l'UPDATE non cambia la riga. Il confronto esclude
+        --      le colonne tecniche (script.fn_colonne_tecniche()): il database le
+        --      riscrive a ogni salvataggio, anche quando l'applicazione salva la
+        --      riga identica. La versione aperta resta quella del cambio
+        --      precedente, col suo valid_from: lo storico resta continuo. Dopo,
+        --      data_update e user_update della madre dicono l'ultimo SALVATAGGIO,
+        --      la versione aperta l'ultimo CAMBIO.
+        --      Il confronto vale perche' nessun BEFORE gira dopo questo trigger
+        --      (fase z90; presidio storico/test-storico-niente-before-dopo-lo-storico-v1):
+        --      NEW e' la riga com'e' alla fine.
+        --    * La DELETE scrive sempre.
+        --      Fuori dal confronto anche le colonne GENERATE della madre: in un
+        --      BEFORE, NEW le ha ancora a NULL (PostgreSQL le calcola dopo), OLD col
+        --      valore salvato, e sembrerebbero cambiare sempre. Sono funzione delle
+        --      altre colonne della riga: se quelle non cambiano, non cambiano.
+        IF TG_OP = 'UPDATE' THEN
+          v_escluse := script.fn_colonne_tecniche()
+                       || ARRAY(SELECT a.attname::text
+                                  FROM pg_attribute a
+                                 WHERE a.attrelid = TG_RELID
+                                   AND a.attnum > 0
+                                   AND NOT a.attisdropped
+                                   AND a.attgenerated <> '');
+          IF (to_jsonb(OLD) - v_escluse) = (to_jsonb(NEW) - v_escluse) THEN
+            RETURN NEW;
+          END IF;
         END IF;
 
       -- 0.1) Trova il tipo della colonna PK (id) nella tabella origine
@@ -224,7 +256,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.trgfn_storico_generic()
-IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro: lì il trigger scrive una versione a ogni modifica e cancellazione, sempre; fuori dal registro esce senza scrivere. Nessuna colonna della riga lo spegne. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
+IS 'Il trigger generico dello storico (BEFORE UPDATE OR DELETE, fase z90, montato dall''automazione STORICO, dbops.fn_run_automations_storico, sulle madri registrate in config.storico_set_storicizza). Una madre è storicizzata se e solo se è nel registro; fuori dal registro il trigger esce senza scrivere, e nessuna colonna della riga lo spegne. Nel registro scrive una versione a ogni cancellazione e a ogni modifica che cambia la riga: un UPDATE che cambia solo le colonne tecniche di script.fn_colonne_tecniche (data_update, user_update, tx_id), cioè un salvataggio della riga identica, non ne lascia. Nel confronto non entrano nemmeno le colonne generate della madre, che in un BEFORE non sono ancora calcolate e dipendono dalle altre. La versione aperta dice quindi l''ultimo cambio della riga, mentre data_update e user_update della madre dicono l''ultimo salvataggio. Il confronto fra OLD e NEW vale perché nessun BEFORE della madre gira dopo di lui. Chiude la versione aperta (valid_to) e scrive la nuova nella shadow storico.<tabella>; alla prima modifica scrive anche la versione iniziale, lo stato di prima, con valid_from fisso al 1950-01-01. Ogni versione porta origine_schema (lo schema della madre: una shadow può essere condivisa da due madri omonime, e la chiusura filtra anche su questo), scope_emittente_fiscale_id (risolto una volta da dbops.fn_storico_risolvi_scope secondo dbops.storico_scope_policy, e mai più ricalcolato), user_insert (l''operatore, da script.fn_nome_utente_di_sessione) e ruolo_sessione (l''utente di connessione). SECURITY DEFINER del proprietario: la shadow la scrive solo lui, l''applicazione la legge soltanto; risponde solo per una madre del proprietario (script.fn_is_proprietario_tabella), altrimenti E_SCRIPT_CHIAMATA_NON_VALIDA. L''EXECUTE è revocato a PUBLIC e all''applicazione: nessun altro ruolo può montarlo. Un''operazione che riscrive dati senza lasciare versioni la fa il proprietario col trigger sospeso. Gli errori di scrittura nella shadow escono con E_SNAPSHOT_ID_NOT_FOUND, E_SNAPSHOT_CLOSE_ERROR, E_SNAPSHOT_INIT_INSERT_ERROR ed E_SNAPSHOT_FINAL_INSERT_ERROR, e fermano la scrittura della madre.';
 ```
 
 </div>

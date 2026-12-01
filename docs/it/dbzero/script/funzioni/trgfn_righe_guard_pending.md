@@ -41,11 +41,8 @@ DECLARE
     v_allow         CONSTANT text[] := ARRAY[
         'stato_approvazione_prezzo',
         'pratica_approvazione_prezzo_id',
-        'meta',
-        'data_update',
-        'user_update',
-        'tx_id'
-    ];
+        'meta'
+    ]::text[] || script.fn_colonne_tecniche();
     v_old_struct    jsonb;
     v_new_struct    jsonb;
     v_campi_mod     text[];

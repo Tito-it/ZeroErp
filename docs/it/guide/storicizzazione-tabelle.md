@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -14,6 +14,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger generico BEFORE UPDATE/DELETE
+> * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che il database riscrive a ogni salvataggio, fuori dal confronto
 > * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
 > * [script.fn_get_record_id_as_of](/dbzero/script/funzioni/fn_get_record_id_as_of) — l'ID del record storico a una data
@@ -41,7 +42,7 @@ come funziona il provisioning automatico delle tabelle e dei trigger nello schem
 
 In un ERP che gestisce anagrafiche, contratti, fatture e documenti fiscali, poter ricostruire lo stato di un record a una data specifica e un requisito fondamentale. La storicizzazione in Zero ERP risponde a questa esigenza con un modello unificato basato su snapshot JSONB.
 
-Ogni volta che un record di una tabella storicizzata viene modificato o cancellato, il trigger di storico cattura l'intero stato del record come oggetto JSONB e lo inserisce nella tabella corrispondente nello schema `storico`. Il risultato e una catena di snapshot con intervalli di validita (`valid_from` / `valid_to`) che permette di navigare la storia completa di qualsiasi entita.
+Ogni volta che un record di una tabella storicizzata cambia o viene cancellato, il trigger di storico cattura l'intero stato del record come oggetto JSONB e lo inserisce nella tabella corrispondente nello schema `storico`. Un salvataggio che riscrive il record identico non lascia versioni: una versione dice che qualcosa è cambiato. Il risultato e una catena di snapshot con intervalli di validita (`valid_from` / `valid_to`) che permette di navigare la storia completa di qualsiasi entita.
 
 Il modello e completamente automatizzato: il framework di automazione DB crea sia le tabelle di storico sia i trigger necessari, senza intervento manuale.
 
@@ -261,6 +262,11 @@ classe di una tabella si sceglie da **che cosa è il dato**, non da quante righe
   movimenti del titolo IVA) non cambia le sue righe: si corregge aggiungendone una.
 * Un catalogo che cambia solo con una migrazione ha la storia nel repository: il suo
   CSV e i suoi commit.
+* Un catalogo che l'utente modifica dal **pannello di configurazione**
+  ([config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili), `pannello = true`) è
+  invece un dato deciso, anche se nasce da un seed: è nel registro, classe `C`. Una tabella
+  che entra nel pannello entra anche nel registro e nella mappa dello scope, e prende le
+  colonne di audit se non le ha. Lo presidia il pgTAP `storico/test-storico-tabelle-del-pannello-v1`.
 
 ⚠️ Finché il trigger non legge la classe, le tabelle `E` si storicizzano come le `C`,
 bozza compresa.
@@ -330,7 +336,36 @@ Da un punto di vista tecnico:
    c'è, restituisce la riga senza scrivere niente: è il caso di una tabella appena
    uscita dal registro, che ha ancora il trigger finché il giro delle automazioni non
    lo smonta.
-2. Rileva il tipo della colonna PK nella tabella operativa (introspezione catalogo)
+2. **Si scrive una versione?** È l'unico punto in cui il trigger decide, coi suoi motivi
+   in fila (vedi [Niente versione se la riga non cambia](#niente-versione-se-la-riga-non-cambia)).
+   Un `UPDATE` che non cambia la riga esce qui, senza scrivere. La `DELETE` scrive sempre.
+3. Rileva il tipo della colonna PK nella tabella operativa (introspezione catalogo)
+
+### Niente versione se la riga non cambia
+
+Un `UPDATE` lascia una versione solo se la riga è cambiata. Il trigger confronta la riga
+prima (`OLD`) e dopo (`NEW`) senza due gruppi di colonne:
+
+* le **colonne tecniche**, che il database riscrive a ogni salvataggio anche quando
+  l'applicazione salva la riga identica: `data_update`, `user_update`, `tx_id`. L'elenco ha
+  una sede sola, [`script.fn_colonne_tecniche`](/dbzero/script/funzioni/fn_colonne_tecniche).
+  `data_insert` e `user_insert` non ci sono: nessun trigger le riscrive, e un loro cambio è
+  un cambio vero;
+* le **colonne generate** della tabella: dipendono dalle altre colonne della riga, e nel
+  momento del confronto non sono ancora calcolate.
+
+Se il resto è uguale, la versione aperta resta quella del cambio precedente, col suo
+`valid_from`: lo storico resta continuo. Da qui una conseguenza da sapere: `data_update` e
+`user_update` della tabella operativa dicono l'**ultimo salvataggio**, la versione aperta
+dello storico l'**ultimo cambio**. Chi chiede «chi ha modificato questa riga per ultimo?»
+sceglie quale delle due domande sta facendo.
+
+Il confronto vale perché il trigger dello storico è l'ultimo `BEFORE` della tabella (vedi la
+regola 5 più sotto): la riga che confronta è quella che verrà salvata.
+
+⚠️ **Limite noto**: nello snapshot le colonne generate sono vuote, per la stessa ragione per
+cui restano fuori dal confronto (in un `BEFORE` non sono ancora calcolate). Si ricavano
+dalle altre colonne della versione.
 
 ### Fase 1 — Recupero ID record
 
@@ -548,9 +583,9 @@ flowchart TD
 
 4. **Trigger BEFORE, non AFTER**: il trigger è `BEFORE UPDATE OR DELETE`, nella fase `z90`: fotografa la riga dopo che guard e derivazioni l'hanno giudicata e completata.
 
-5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): garantisce l'esecuzione per ultima nell'ordine alfabetico, dopo tutti i trigger di guard e validazione.
+5. **Infisso `_z90_`** (forma `trg_<tabella>_z90_storico_upd_dlt`): garantisce l'esecuzione per ultima nell'ordine alfabetico, dopo tutti i trigger di guard e validazione, **purché** ogni trigger della tabella cominci con `trg_<tabella>_`. Un nome con un altro prefisso (lo schema, un'altra parola) viene dopo lo storico qualunque sia la sua fase: per questo sulle tabelle storicizzate il prefisso di schema non si usa ([Linee guida Trigger](/linee-guida-trigger)). Lo presidia il pgTAP `storico/test-storico-niente-before-dopo-lo-storico-v1`.
 
-6. **Il registro decide, non una colonna**: una tabella è storicizzata se è in `config.storico_set_storicizza`, e allora lo è sempre, a ogni modifica e cancellazione. Fuori dal registro non lascia versioni.
+6. **Il registro decide, non una colonna**: una tabella è storicizzata se è in `config.storico_set_storicizza`, e allora lo è sempre: a ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro non lascia versioni.
 
 7. **La classe la dice il significato del dato**: continuo per un dato deciso, dall'emissione per un documento, nessuno storico per un dato calcolato, di lavoro, già registro o solo di seed (vedi [Il registro](#il-registro-quali-tabelle-si-storicizzano)).
 

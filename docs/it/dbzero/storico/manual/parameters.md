@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.parameters`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,7 +21,7 @@ La tabella **`storico.parameters`** conserva gli **snapshot** delle modifiche su
 ---
 ### 🎯 Scopo Principale
 * **Versionamento dei parametri**
-  Registrare ogni modifica (INSERT, UPDATE, DELETE) sui parametri definiti in `config.parameters`, abilitando rollback e analisi storica.
+  Registrare ogni modifica che cambia un parametro (UPDATE) e ogni cancellazione (DELETE) in `config.parameters`, abilitando rollback e analisi storica. L'inserimento non lascia versioni.
 * **Audit e compliance**
   Documentare chi (`user_insert`) e quando (`data_insert`) hanno effettuato le modifiche, mantenendo un registro immutabile.
 

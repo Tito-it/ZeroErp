@@ -23,9 +23,9 @@ DECLARE
     --   silenzio.
     v_ammesse   text[] := ARRAY[
         'stato', 'motivo', 'data_esecuzione', 'user_esecuzione',
-        'fondo_source_id', 'meta',
+        'fondo_source_id', 'meta']::text[]
         -- tecniche: le scrivono i trigger di audit e di tx_id
-        'data_update', 'user_update', 'tx_id'];
+        || script.fn_colonne_tecniche();
     v_varco     boolean;
 BEGIN
     -- =========================================================

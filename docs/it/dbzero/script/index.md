@@ -119,6 +119,8 @@ search:
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
 - [fn_codice_normalizzato](funzioni/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
+- [fn_colonne_audit](funzioni/fn_colonne_audit.md)
+- [fn_colonne_tecniche](funzioni/fn_colonne_tecniche.md)
 - [fn_crea_utente_tecnico](funzioni/fn_crea_utente_tecnico.md) — (latest review 04-09-2026)
 - [fn_credenziale_ha_vesti](funzioni/fn_credenziale_ha_vesti.md) — (scritta il 06-10-2026)
 - [fn_credenziali](funzioni/fn_credenziali.md)
@@ -255,6 +257,7 @@ search:
 - [fn_normalizza_codice_bancario](funzioni/fn_normalizza_codice_bancario.md)
 - [fn_notify_permessi_catalogo](funzioni/fn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
 - [fn_parameter_fk_surrogate_regola](funzioni/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
+- [fn_parametro_obbligatorio_di_sessione](funzioni/fn_parametro_obbligatorio_di_sessione.md) — **Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code` con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito), col contesto preso dalla sessione, come [`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione). In più, non accetta un valore che manca.
 - [fn_pgtap_emittente_operatore](funzioni/fn_pgtap_emittente_operatore.md) — Restituisce l'**emittente fiscale su cui l'operatore del contesto può scrivere**.
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)

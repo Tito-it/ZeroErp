@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.parameter_overrides`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,7 +21,7 @@ La tabella **`storico.parameter_overrides`** memorizza gli snapshot delle modifi
 ---
 ### 🎯 Scopo Principale
 * **Versionamento degli override**
-  Catturare ogni modifica ai record di `config.parameter_overrides`, consentendo di risalire allo stato precedente o iniziale di un override.
+  Catturare ogni modifica che cambia un record di `config.parameter_overrides`, e ogni cancellazione, consentendo di risalire allo stato precedente o iniziale di un override.
 * **Audit e compliance**
   Archivio immutabile di tutte le operazioni, con metadati di utente e timestamp, per garantire tracciabilità e analisi storiche.
 

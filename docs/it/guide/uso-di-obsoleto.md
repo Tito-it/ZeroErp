@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -252,18 +252,18 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 
 ## Dove è applicato
 
-**La colonna** è su quattordici tabelle, in sei schemi:
+**La colonna** è su quindici tabelle, in sei schemi:
 
 | Schema      | Cataloghi con `obsoleto_dal`                                                           |
 | ----------- | -------------------------------------------------------------------------------------- |
 | `pratiche`  | `tipi_prestazione`, `template_flussi`                                                  |
 | `catalogo`  | `articoli`                                                                             |
-| `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita` |
+| `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita`, `tipi_garanzia` |
 | `dbops`     | `processi`, `presidi`                                                                  |
 | `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`                             |
 | `anagrafiche` | `conti_bancari`, `emittenti_fiscali`: non cataloghi ma entità, il conto che la banca ha chiuso e l'azienda che smette |
 
-**Il guard generico** è agganciato su sedici relazioni:
+**Il guard generico** è agganciato su diciassette relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -278,6 +278,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `vendite.listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.ddt` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | `sorgente_tipo_id`: la bolla derivata da un documento |
 | `magazzino.magazzini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
+| `anagrafiche.clienti` | `garanzia_tipo` | `config.tipi_garanzia` (`codice_interno`) | — |
 
 **Il guard a due passi** serve le righe che nominano il padre attraverso un **ponte**:
 [`dbops.trgfn_child_requires_non_obsolete_via_ponte`](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte),

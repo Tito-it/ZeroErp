@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_lookup_utilities_per_ba`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -91,9 +91,10 @@ Una utility gestita senza parametri resta nell'elenco, coi valori di sistema.
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-fn-lookup-utilities-per-ba.sql` — i parametri obbligatori, la riga
-  personalizzata, l'utility ammessa per cliente ed emittente, la risoluzione per codice interno anche quando il
-  codice visibile del tipo di ruolo cambia.
+* `db/pgtap/anagrafiche/test-fn-lookup-utilities-per-ba.sql` — i parametri obbligatori; sul billing account
+  di un'azienda costruita, le utility proposte sono esattamente quelle ammesse per emittente e cliente, la riga
+  personalizzata è solo quella che porta un parametro, la risoluzione per codice interno regge anche quando il
+  codice visibile del tipo di ruolo cambia, e un'utility che l'azienda smette di gestire non si propone più.
 * `db/pgtap/anagrafiche/test-fn-lookup-utilities-per-ba-legge-il-ba-v1.sql` — l'id che non è un billing account
   e il ruolo che non è il suo sono rifiutati; col ruolo del billing account la funzione risponde.
 * `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — il lookup mostra i parametri effettivi, mai vuoti.

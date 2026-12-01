@@ -8,7 +8,7 @@
 -- ChangeSet: 20261123-38, -39, -40, -41; 20261129-14 (la colonna esce)
 -- Brief: brief-db-revisione-anagrafiche §18 (Q7 riaperta, strada (b), giro 1)
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 17):
 --  1-3)  ⭐ le tre tabelle non hanno la colonna storicizza: nessun flag spegne
 --        lo storico (rev 2026-11-30, blocco 2b di brief-db-storico-scrivibile-dall-app;
 --        prima: DEFAULT true)
@@ -16,24 +16,31 @@
 --        registro, e solo lui, a dire che si storicizzano
 --  -- la via (config.stradario) --
 --  5)    fixture: la via nuova c'e'
+--  5b)   ⭐ un salvataggio che non cambia niente non lascia versioni (R-6)
 --  6)    ⭐ due modifiche lasciano la versione di partenza e due versioni
+--  6b)   ⭐ un altro salvataggio identico non ne aggiunge
 --  7)    ⭐ la cancellazione lascia la sua versione
 --  -- il civico (anagrafiche.indirizzi_dettaglio) --
 --  8)    fixture: il civico fabbricato dal building block del dominio c'e'
 --  9)    ⭐ due modifiche: partenza e due versioni
+--  9b)   ⭐ un salvataggio identico non ne aggiunge
 --  10)   ⭐ la cancellazione dopo le modifiche lascia la sua versione
 --  -- l'indirizzo di ruolo (anagrafiche.indirizzi) --
 --  11)   fixture: il ruolo ha un indirizzo (dal builder o dalla madre)
 --  12)   ⭐ due modifiche: partenza e due versioni
+--  12b)  ⭐ un salvataggio identico non ne aggiunge
 --  13)   ⭐ una scrittura che prova a spegnere lo storico (SET storicizza = false)
 --        e' rifiutata: la colonna non c'e' (D-S-4: l'eccezione la concede solo
 --        il proprietario, col trigger sospeso)
 --  Ritirati col blocco 2b: «nasce acceso» e «dopo le modifiche il flag e'
 --  ancora acceso» (via, civico, indirizzo): non c'e' piu' un flag.
 --
--- ⚠️ Le modifiche sono UPDATE che riscrivono una colonna col suo valore: lo
---   storico registra ogni UPDATE, non solo quelli che cambiano un valore, e
---   cosi' il test non dipende dai guard di forma dell'indirizzo.
+-- ⚠️ Le modifiche cambiano davvero un valore: lo storico non scrive una
+--   versione per un UPDATE che riscrive la riga identica (R-6, blocco A2 di
+--   brief-db-storico-continuo-versioni-e-tabelle; prima questo test usava
+--   proprio quegli UPDATE). Si cambiano colonne che i guard di forma
+--   dell'indirizzo lasciano passare: meta della via, piano del civico (nella
+--   chiave, con un valore che non collide), sublocality dell'indirizzo.
 -- ⚠️ La cancellazione dell'indirizzo di ruolo non si prova: se il tipo e'
 --   obbligatorio per il ruolo, il guard degli obbligatori la rifiuta, e la
 --   fixture non sceglie il tipo. Il meccanismo e' lo stesso trigger provato
@@ -50,7 +57,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- dei differiti.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(17);
 
 -- ============================================================
 -- 1-4. La struttura: nessuna colonna, il registro
@@ -174,7 +181,18 @@ SELECT ok((SELECT via_id IS NOT NULL FROM _f),
     '5) fixture: la via nuova c''e''');
 
 UPDATE config.stradario SET meta = meta WHERE id = (SELECT via_id FROM _f);
-UPDATE config.stradario SET meta = meta WHERE id = (SELECT via_id FROM _f);
+
+SELECT is(
+    (SELECT count(*)::integer
+       FROM storico.stradario h JOIN _f ON _f.via_id = h.stradario_id
+      WHERE h.origine_schema = 'config'),
+    0,
+    '5b) un salvataggio che non cambia niente non lascia versioni, nemmeno quella di partenza');
+
+UPDATE config.stradario SET meta = COALESCE(meta, '{}'::jsonb) || '{"pgtap": 1}'::jsonb
+ WHERE id = (SELECT via_id FROM _f);
+UPDATE config.stradario SET meta = meta || '{"pgtap": 2}'::jsonb
+ WHERE id = (SELECT via_id FROM _f);
 
 SELECT is(
     (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
@@ -182,6 +200,15 @@ SELECT is(
       WHERE h.origine_schema = 'config'),
     '1,2,2',
     '6) due modifiche della via: la versione di partenza e due versioni');
+
+UPDATE config.stradario SET meta = meta WHERE id = (SELECT via_id FROM _f);
+
+SELECT is(
+    (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
+       FROM storico.stradario h JOIN _f ON _f.via_id = h.stradario_id
+      WHERE h.origine_schema = 'config'),
+    '1,2,2',
+    '6b) un altro salvataggio identico della via non aggiunge versioni');
 
 DELETE FROM config.stradario WHERE id = (SELECT via_id FROM _f);
 
@@ -198,8 +225,8 @@ SELECT is(
 SELECT ok((SELECT civico_id IS NOT NULL FROM _f),
     '8) fixture: il civico fabbricato dal building block c''e''');
 
-UPDATE anagrafiche.indirizzi_dettaglio SET civico = civico WHERE id = (SELECT civico_id FROM _f);
-UPDATE anagrafiche.indirizzi_dettaglio SET civico = civico WHERE id = (SELECT civico_id FROM _f);
+UPDATE anagrafiche.indirizzi_dettaglio SET piano = '91' WHERE id = (SELECT civico_id FROM _f);
+UPDATE anagrafiche.indirizzi_dettaglio SET piano = '92' WHERE id = (SELECT civico_id FROM _f);
 
 SELECT is(
     (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
@@ -207,6 +234,15 @@ SELECT is(
       WHERE h.origine_schema = 'anagrafiche'),
     '1,2,2',
     '9) due modifiche del civico: la versione di partenza e due versioni');
+
+UPDATE anagrafiche.indirizzi_dettaglio SET civico = civico WHERE id = (SELECT civico_id FROM _f);
+
+SELECT is(
+    (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
+       FROM storico.indirizzi_dettaglio h JOIN _f ON _f.civico_id = h.indirizzi_dettaglio_id
+      WHERE h.origine_schema = 'anagrafiche'),
+    '1,2,2',
+    '9b) un salvataggio identico del civico non aggiunge versioni');
 
 DELETE FROM anagrafiche.indirizzi_dettaglio WHERE id = (SELECT civico_id FROM _f);
 
@@ -223,8 +259,8 @@ SELECT is(
 SELECT ok((SELECT indirizzo_id IS NOT NULL FROM _f),
     '11) fixture: il ruolo cliente ha un indirizzo');
 
-UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = tipo_indirizzo_id WHERE id = (SELECT indirizzo_id FROM _f);
-UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = tipo_indirizzo_id WHERE id = (SELECT indirizzo_id FROM _f);
+UPDATE anagrafiche.indirizzi SET sublocality = 'PGTAP 1' WHERE id = (SELECT indirizzo_id FROM _f);
+UPDATE anagrafiche.indirizzi SET sublocality = 'PGTAP 2' WHERE id = (SELECT indirizzo_id FROM _f);
 
 SELECT is(
     (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
@@ -232,6 +268,15 @@ SELECT is(
       WHERE h.origine_schema = 'anagrafiche'),
     '1,2,2',
     '12) due modifiche dell''indirizzo di ruolo: la versione di partenza e due versioni');
+
+UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = tipo_indirizzo_id WHERE id = (SELECT indirizzo_id FROM _f);
+
+SELECT is(
+    (SELECT string_agg(h.tipo_operazione::text, ',' ORDER BY h.id)
+       FROM storico.indirizzi h JOIN _f ON _f.indirizzo_id = h.indirizzi_id
+      WHERE h.origine_schema = 'anagrafiche'),
+    '1,2,2',
+    '12b) un salvataggio identico dell''indirizzo non aggiunge versioni');
 
 SELECT throws_ok(
     format('UPDATE anagrafiche.indirizzi SET storicizza = false WHERE id = %s', (SELECT indirizzo_id FROM _f)),

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_canale_origine_immutable()`
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > Approfondimento funzioni:
@@ -66,10 +68,10 @@ Trigger creati dalla migration `20260420-04`:
 
 * `trg_billing_account_a10_canale_origine_immutable_upd` su
   `anagrafiche.billing_account`
-* `trg_vendite_ordini_a10_canale_origine_immutable_upd` su
+* `trg_ordini_a10_canale_origine_immutable_upd` su
   `vendite.ordini` (schema prefisso per evitare collisione con
   `acquisti.ordini`)
-* `trg_vendite_fatture_a10_canale_origine_immutable_upd` su
+* `trg_fatture_a10_canale_origine_immutable_upd` su
   `vendite.fatture`
 
 Tutti:

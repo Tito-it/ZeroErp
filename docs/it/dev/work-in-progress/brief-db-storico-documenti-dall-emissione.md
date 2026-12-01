@@ -19,7 +19,7 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 | 7 | team DB | Archiviazione in `work-done/` | — | 6 |
 
 **Decisioni aperte di Tid:** D-E-0 … D-E-3.
-**Da committare:** questo brief, nato il 2026-12-01.
+**Da committare:** il rimando all'analisi critica del fratello (Brief vicini, 2026-12-01).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
@@ -28,7 +28,10 @@ R-5 di §5.8), per decisione di Tid del 2026-12-01.
 > * [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md): il fratello,
 >   nato insieme. Tocca lo stesso trigger (`script.trgfn_storico_generic`) per un'altra regola, «niente versione se
 >   la riga non cambia». I due giri riscrivono la stessa funzione: chi parte secondo riparte dal corpo vivo del
->   primo, e l'ordine lo dice Tid.
+>   primo, e l'ordine lo dice Tid. ⚠️ Dall'analisi critica del fratello (2026-12-01, §7.4 e §7.2): chi parte primo
+>   scrive **una sola sezione di decisione** «si scrive una versione?», dopo i controlli del proprietario e del
+>   registro e prima dello scope, e R-5 vi aggiunge un motivo. La regola di R-5 vale solo se nessun `BEFORE UPDATE`
+>   modifica `NEW` dopo lo storico: il presidio lo porta il blocco A2 del giro del fratello. ⚠️ Superato il 2026-12-01: il fratello ha un giro C che porta lo storico ad `AFTER` (F-1 **b**, Tid); questo brief parte dopo quel giro, dal corpo vivo `AFTER`.
 > * `integrazione-ai-sviluppo-v2`: un campo `ai_initiated` nelle tabelle `storico.*`, sviluppo futuro. Stesse
 >   tabelle, altro tema.
 > * Nessun altro brief aperto parla dello storico dei documenti.

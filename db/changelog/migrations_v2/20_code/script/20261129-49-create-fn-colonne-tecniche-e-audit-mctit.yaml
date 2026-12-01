@@ -1,0 +1,101 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_colonne_tecniche() e script.fn_colonne_audit(): le colonne che il database
+#   scrive da se', da una sede sola.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': i due elenchi sono scritti a mano in quindici funzioni, e il trigger dello
+#   storico (blocco A2) sarebbe la sedicesima. Regola del 2: si estraggono qui, e le
+#   copie si ritirano nello stesso giro (20261129-50 ... -64).
+# Due significati, due funzioni:
+#   * le TECNICHE (data_update, user_update, tx_id): il database le riscrive a ogni
+#     UPDATE (trigger di audit e di tx_id). Chi confronta OLD e NEW per decidere se la
+#     riga e' cambiata le esclude;
+#   * le colonne di AUDIT: le tecniche piu' data_insert e user_insert. Il database le
+#     scrive, l'utente mai: chi elenca le colonne che un'interfaccia o un verbo
+#     possono scrivere le esclude.
+#   data_insert e user_insert NON sono tecniche: sull'UPDATE nessun trigger le
+#   riscrive, quindi un loro cambio e' un cambio vero (e un confronto che le
+#   esclude lo nasconde). La seconda funzione e' costruita dalla prima: l'elenco
+#   delle tecniche sta in un posto solo.
+# BEGIN ATOMIC per fn_colonne_audit: la dipendenza da fn_colonne_tecniche sta in
+#   pg_depend, e un DROP della prima e' rifiutato. IMMUTABLE: l'elenco e' un
+#   contratto del codice, non un dato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261129-49-create-fn-colonne-tecniche-e-audit-mctit.yaml
+
+  - changeSet:
+      id: 20261129-49-create-fn-colonne-tecniche-e-audit
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nascono script.fn_colonne_tecniche() (data_update, user_update, tx_id) e
+        script.fn_colonne_audit() (le tecniche piu' data_insert e user_insert).
+        Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname IN ('fn_colonne_tecniche', 'fn_colonne_audit')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_colonne_tecniche()
+              -- text[]: un elenco di nomi di colonna, nessuna colonna ne e' il riflesso
+              RETURNS text[]
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              AS $function$
+                  -- Scopo: le colonne che il database riscrive a ogni UPDATE
+                  --   (script.trgfn_audit_data_user_generic, dbops.trgfn_tx_id_managed).
+                  SELECT ARRAY['data_update', 'user_update', 'tx_id']::text[];
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_colonne_tecniche()
+              IS 'BB: le colonne tecniche, che il database riscrive a ogni UPDATE: data_update e user_update (trigger di audit), tx_id (trigger del tx_id). Chi confronta OLD e NEW per decidere se una riga è cambiata le esclude: un salvataggio che riscrive la riga identica le cambia comunque. Lo leggono lo storico, i guard che lasciano passare un UPDATE che non cambia niente, il diff dell''audit. data_insert e user_insert non ci sono: sull''UPDATE nessun trigger le riscrive, e un loro cambio è un cambio vero. Le colonne che l''utente non scrive mai sono script.fn_colonne_audit. IMMUTABLE, non legge tabelle, non solleva.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_colonne_audit()
+              -- text[]: un elenco di nomi di colonna, nessuna colonna ne e' il riflesso
+              RETURNS text[]
+              LANGUAGE sql
+              IMMUTABLE PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT script.fn_colonne_tecniche() || ARRAY['data_insert', 'user_insert']::text[];
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_colonne_audit()
+              IS 'BB: le colonne di audit, che il database scrive e l''utente mai: le tecniche di script.fn_colonne_tecniche più data_insert e user_insert. Chi elenca le colonne che un''interfaccia, un verbo o un seed possono scrivere le esclude, e vi aggiunge le proprie (id, meta, ...). Non serve a decidere se una riga è cambiata: per quello le colonne sono le tecniche. IMMUTABLE, non legge tabelle, non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_colonne_audit();
+              DROP FUNCTION IF EXISTS script.fn_colonne_tecniche();

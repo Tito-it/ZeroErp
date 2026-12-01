@@ -45,8 +45,8 @@ AS $function$
              WHEN p_documento = 'ORDINE_VENDITA'
                THEN p_cambiate IS NOT NULL
                     AND p_tabella = 'vendite.ordini_righe'::regclass
-                    AND p_cambiate <@ ARRAY['preventivo_riga_id', 'data_update',
-                                            'user_update', 'tx_id']
+                    AND p_cambiate <@ (ARRAY['preventivo_riga_id']::text[]
+                                          || script.fn_colonne_tecniche())
              ELSE false
            END;
 $function$

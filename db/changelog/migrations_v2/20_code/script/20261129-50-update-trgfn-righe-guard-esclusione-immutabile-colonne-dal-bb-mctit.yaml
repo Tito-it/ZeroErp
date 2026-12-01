@@ -1,0 +1,142 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.trgfn_righe_guard_esclusione_immutabile: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Stesso insieme (le tre tecniche): il comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261004-46-create-trgfn-righe-guard-esclusione-immutabile-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ⚠️ Le chiamate che sollevano passano NULL::uuid invece del tx_id della riga (1): linee-guida-sql
+#   §5, cancello log-tx-id-della-riga. Il tx_id dell'errore e' la transazione in cui succede.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261129-50-update-trgfn-righe-guard-esclusione-immutabile-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-50-update-trgfn-righe-guard-esclusione-immutabile-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.trgfn_righe_guard_esclusione_immutabile: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.trgfn_righe_guard_esclusione_immutabile()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: rifiutare l'UPDATE di una riga ESCLUSIONE di contratto o
+              --   di offerta. Un'esclusione si crea (Escludi) e si cancella
+              --   (Ripristina articolo, DELETE): non si modifica.
+              -- Uso:   BEFORE UPDATE FOR EACH ROW
+              --        WHEN (OLD.tipo_eccezione = 'ESCLUSIONE'), fascia _a05_,
+              --        su vendite.contratti_righe e
+              --        vendite.offerte_commerciali_eccezioni.
+              -- TG_ARGV[0]: colonna del documento padre ('contratto_id',
+              --   'offerta_id'), solo per il contesto dell'errore.
+              -- Ammesse: le sole colonne tecniche, che i trigger della stessa
+              --   riga riscrivono. Tutto il resto, `attivo` e le FK comprese, e'
+              --   contenuto: un elenco delle AMMESSE, cosi' una colonna nuova
+              --   nasce bloccata.
+              DECLARE
+                  c_tecniche CONSTANT text[] := script.fn_colonne_tecniche();
+                  v_col_padre text := TG_ARGV[0];
+                  v_cambiate  text[];
+              BEGIN
+                  SELECT array_agg(n.key ORDER BY n.key)
+                    INTO v_cambiate
+                    FROM jsonb_each(to_jsonb(NEW) - c_tecniche) AS n
+                    LEFT JOIN jsonb_each(to_jsonb(OLD) - c_tecniche) AS o
+                           ON o.key = n.key
+                   WHERE o.value IS DISTINCT FROM n.value;
+
+                  -- Un UPDATE che non cambia niente (o solo le tecniche) passa.
+                  IF v_cambiate IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'vendite',
+                      TG_NAME::text,
+                      'E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE',
+                      jsonb_build_object(
+                          'riga_id',     OLD.id,
+                          v_col_padre,   to_jsonb(OLD) -> v_col_padre,
+                          'articolo_id', OLD.articolo_id,
+                          'colonne',     to_jsonb(v_cambiate)),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      VARIADIC ARRAY[]::text[]);
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.trgfn_righe_guard_esclusione_immutabile()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: rifiutare l'UPDATE di una riga ESCLUSIONE di contratto o
+              --   di offerta. Un'esclusione si crea (Escludi) e si cancella
+              --   (Ripristina articolo, DELETE): non si modifica.
+              -- Uso:   BEFORE UPDATE FOR EACH ROW
+              --        WHEN (OLD.tipo_eccezione = 'ESCLUSIONE'), fascia _a05_,
+              --        su vendite.contratti_righe e
+              --        vendite.offerte_commerciali_eccezioni.
+              -- TG_ARGV[0]: colonna del documento padre ('contratto_id',
+              --   'offerta_id'), solo per il contesto dell'errore.
+              -- Ammesse: le sole colonne tecniche, che i trigger della stessa
+              --   riga riscrivono. Tutto il resto, `attivo` e le FK comprese, e'
+              --   contenuto: un elenco delle AMMESSE, cosi' una colonna nuova
+              --   nasce bloccata.
+              DECLARE
+                  c_tecniche CONSTANT text[] := ARRAY['data_update', 'user_update', 'tx_id'];
+                  v_col_padre text := TG_ARGV[0];
+                  v_cambiate  text[];
+              BEGIN
+                  SELECT array_agg(n.key ORDER BY n.key)
+                    INTO v_cambiate
+                    FROM jsonb_each(to_jsonb(NEW) - c_tecniche) AS n
+                    LEFT JOIN jsonb_each(to_jsonb(OLD) - c_tecniche) AS o
+                           ON o.key = n.key
+                   WHERE o.value IS DISTINCT FROM n.value;
+
+                  -- Un UPDATE che non cambia niente (o solo le tecniche) passa.
+                  IF v_cambiate IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'vendite',
+                      TG_NAME::text,
+                      'E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE',
+                      jsonb_build_object(
+                          'riga_id',     OLD.id,
+                          v_col_padre,   to_jsonb(OLD) -> v_col_padre,
+                          'articolo_id', OLD.articolo_id,
+                          'colonne',     to_jsonb(v_cambiate)),
+                      NEW.tx_id,
+                      VARIADIC ARRAY[]::text[]);
+
+                  RETURN NEW;
+              END;
+              $function$;

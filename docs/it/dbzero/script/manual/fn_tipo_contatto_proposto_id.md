@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_tipo_contatto_proposto_id()`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,9 +16,10 @@
 `config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice
 interno** del tipo (in dotazione `PRINCIPALE`).
 
-È una **proposta**: il parametro passa per la cascata degli override, letta con
-[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione).
-Valgono gli override per utente, per gruppo, per azienda attiva, per sessione e per chi chiede
+È una **proposta**: il parametro passa per la cascata degli override di
+[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione), letta con
+[`script.fn_parametro_obbligatorio_di_sessione`](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione).
+Valgono gli override per utente, per gruppo, per azienda attiva e per chi chiede
 (`p_chi`, il nome della funzione che la chiama). Così un'azienda può proporre `REFERENTE` per i
 soggetti che crea, o una sola porta può proporre un tipo diverso dalle altre.
 
@@ -38,7 +39,7 @@ Ognuna passa il proprio nome come `p_chi`: un override «per funzione» vale sol
 
 | Caso | Esito |
 | --- | --- |
-| parametro assente o vuoto | `E_CONFIG_MANCANTE` |
+| parametro assente o vuoto | `E_CONFIG_MANCANTE`, da [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) |
 | il codice non indica nessun tipo | `E_DEFAULT_ERRATO` |
 
 Mai un ripiego sul «primo tipo per id» né su un codice scritto nel corpo. Il codice interno è

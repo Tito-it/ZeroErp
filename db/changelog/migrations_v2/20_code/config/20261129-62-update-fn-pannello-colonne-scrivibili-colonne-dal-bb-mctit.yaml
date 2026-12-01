@@ -1,0 +1,133 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_pannello_colonne_scrivibili: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Le colonne di audit (5) dal BB; id e uid restano qui. Stesso insieme: il
+#   comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261129-03-update-fn-pannello-colonne-scrivibili-senza-storicizza-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261129-62-update-fn-pannello-colonne-scrivibili-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-62-update-fn-pannello-colonne-scrivibili-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_pannello_colonne_scrivibili: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_pannello_colonne_scrivibili(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE
+              )
+              RETURNS text[]
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: dire quali colonne il pannello di configurazione scrive per una
+              --   tabella della lista (pannello = true), nell'ordine della tabella.
+              --   NULL se il pannello non gestisce la tabella.
+              DECLARE
+                  -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
+                  c_di_sistema CONSTANT text[] := ARRAY['id', 'uid']::text[] || script.fn_colonne_audit();
+                  v_relid      oid;
+                  v_colonne    text[];
+              BEGIN
+                  SELECT c.oid
+                    INTO v_relid
+                    FROM config.tabelle_gestibili tg
+                    JOIN pg_catalog.pg_namespace n ON n.nspname = tg.schema_tabella
+                    JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                  AND c.relname = tg.nome_tabella
+                                                  AND c.relkind IN ('r', 'p')
+                   WHERE tg.codice_interno = p_tabella
+                     AND tg.pannello;
+
+                  IF v_relid IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT array_agg(a.attname::text ORDER BY a.attnum)
+                    INTO v_colonne
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = v_relid
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attgenerated = ''
+                     AND a.attidentity <> 'a'
+                     AND a.attname::text <> ALL (c_di_sistema);
+
+                  RETURN COALESCE(v_colonne, ARRAY[]::text[]);
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_pannello_colonne_scrivibili(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE
+              )
+              RETURNS text[]
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: dire quali colonne il pannello di configurazione scrive per una
+              --   tabella della lista (pannello = true), nell'ordine della tabella.
+              --   NULL se il pannello non gestisce la tabella.
+              DECLARE
+                  -- Le colonne che scrive il DB per ogni riga: il pannello non le tocca.
+                  c_di_sistema CONSTANT text[] := ARRAY['id', 'data_insert', 'user_insert',
+                                                       'data_update', 'user_update', 'tx_id',
+                                                       'uid'];
+                  v_relid      oid;
+                  v_colonne    text[];
+              BEGIN
+                  SELECT c.oid
+                    INTO v_relid
+                    FROM config.tabelle_gestibili tg
+                    JOIN pg_catalog.pg_namespace n ON n.nspname = tg.schema_tabella
+                    JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                  AND c.relname = tg.nome_tabella
+                                                  AND c.relkind IN ('r', 'p')
+                   WHERE tg.codice_interno = p_tabella
+                     AND tg.pannello;
+
+                  IF v_relid IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT array_agg(a.attname::text ORDER BY a.attnum)
+                    INTO v_colonne
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = v_relid
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                     AND a.attgenerated = ''
+                     AND a.attidentity <> 'a'
+                     AND a.attname::text <> ALL (c_di_sistema);
+
+                  RETURN COALESCE(v_colonne, ARRAY[]::text[]);
+              END;
+              $function$;

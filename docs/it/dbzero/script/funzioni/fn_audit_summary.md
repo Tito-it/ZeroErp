@@ -26,12 +26,9 @@ DECLARE
     v_prev            jsonb;
     v_diff            jsonb;
     v_summary         text;
-    -- Colonne audit standard da escludere dal diff: rumore.
-    v_audit_cols      text[] := ARRAY[
-        'data_insert','user_insert',
-        'data_update','user_update',
-        'tx_id'
-    ];
+    -- Le colonne tecniche, che cambiano a ogni salvataggio: fuori dal diff.
+    --   data_insert e user_insert restano: un loro cambio e' un cambio vero.
+    v_audit_cols      text[] := script.fn_colonne_tecniche();
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -195,7 +192,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_audit_summary(p_audit_source_code text, p_storico_id bigint)
-IS 'Diff lazy on-read fra uno snapshot storico e il suo precedente sulla stessa riga originale (Fase 5 P1 2026-04-29). Dispatch dinamico via dbops.audit_sources (storico_table + storico_pk_col). Ritorna jsonb {summary: "<N> modifiche", diff: [{field,old,new},...]}. Esclude le 5 colonne audit standard. NULL-safe via IS DISTINCT FROM. LANGUAGE plpgsql STABLE - nessuna scrittura, nessun trigger, nessuna colonna aggiuntiva sulle storico.*';
+IS 'Il diff fra una versione dello storico e la precedente della stessa riga, calcolato in lettura. La tabella di storico e la sua colonna di riga si leggono da dbops.audit_sources (storico_table, storico_pk_col), per codice. Restituisce jsonb {summary: "<N> modifiche", diff: [{field, old, new}, ...]}. Fuori dal confronto le colonne tecniche di script.fn_colonne_tecniche, che cambiano a ogni salvataggio; data_insert e user_insert ci sono, perché un loro cambio è un cambio vero. Il confronto è NULL-safe (IS DISTINCT FROM). STABLE: non scrive niente.';
 ```
 
 </div>

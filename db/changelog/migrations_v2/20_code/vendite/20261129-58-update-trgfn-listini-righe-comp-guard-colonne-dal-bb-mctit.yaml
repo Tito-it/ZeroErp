@@ -1,0 +1,132 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_listini_righe_comp_guard_immutabilita_v5: l'elenco delle colonne che il database scrive da se' passa al BB.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A1, D-C-3).
+#
+# Il perche': regola del 2, la copia si ritira nel giro in cui nasce il BB
+#   (script.fn_colonne_tecniche / script.fn_colonne_audit, 20261129-49).
+# Stesso insieme: il comportamento non cambia.
+#   Corpo dall'ultimo changeSet che la scrive (20261115-69-update-trgfn-listini-righe-comp-guard-dalla-check-mctit.yaml),
+#   verificato uguale al vivo (doc auto-generata); i %TYPE restano quelli di quel file.
+# ⚠️ Le chiamate che sollevano passano NULL::uuid invece del tx_id della riga (1): linee-guida-sql
+#   §5, cancello log-tx-id-della-riga. Il tx_id dell'errore e' la transazione in cui succede.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261129-58-update-trgfn-listini-righe-comp-guard-colonne-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261129-58-update-trgfn-listini-righe-comp-guard-colonne-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_listini_righe_comp_guard_immutabilita_v5: l'elenco delle colonne che il database scrive da se' si legge dal BB
+        (script.fn_colonne_tecniche / script.fn_colonne_audit). Brief:
+        brief-db-storico-continuo-versioni-e-tabelle (blocco A1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: BEFORE INS/UPD/DEL su listini_righe_componenti: i prezzi dei
+              --   componenti si scrivono solo in bozza, come le righe
+              --   (script.fn_check_listino_riga_scrivibile, la stessa che dice la
+              --   superficie della versione). Eccezione: la porta della chiusura del
+              --   legame (GUC zeroerp.legame_distinta_chiudi = id del legame, col
+              --   proprietario della tabella) accorcia la sola valido_al.
+              --   Il periodo si legge da valido_dal/valido_al: validita e' STORED
+              --   generated, non visibile nei BEFORE trigger.
+              DECLARE
+                  v_porta    text := COALESCE(current_setting('zeroerp.legame_distinta_chiudi', true), '');
+                  -- Nomi di colonna della tabella: la chiusura del legame cambia la
+                  --   sola valido_al; validita e' generata, le altre tre le scrivono
+                  --   i trigger generati.
+                  v_chiusura text[] := ARRAY['valido_al', 'validita']::text[] || script.fn_colonne_tecniche();
+              BEGIN
+                  -- La porta della chiusura del legame: solo la fine, solo piu'
+                  -- corta, solo per il legame della riga, solo dal verbo.
+                  IF TG_OP = 'UPDATE'
+                     AND v_porta = OLD.articolo_componente_id::text
+                     AND script.fn_is_proprietario_tabella(TG_RELID)
+                     AND (to_jsonb(NEW) - v_chiusura) = (to_jsonb(OLD) - v_chiusura)
+                     AND NEW.valido_al IS NOT NULL
+                     AND NEW.valido_al < COALESCE(OLD.valido_al, 'infinity'::date)
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', TG_NAME::text,
+                      script.fn_check_listino_riga_scrivibile(
+                          CASE WHEN TG_OP = 'INSERT' THEN NEW.listino_versione_id ELSE OLD.listino_versione_id END,
+                          CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
+                          TG_OP),
+                      NULL,
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe_componenti'));
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: BEFORE INS/UPD/DEL su listini_righe_componenti: i prezzi dei
+              --   componenti si scrivono solo in bozza, come le righe
+              --   (script.fn_check_listino_riga_scrivibile, la stessa che dice la
+              --   superficie della versione). Eccezione: la porta della chiusura del
+              --   legame (GUC zeroerp.legame_distinta_chiudi = id del legame, col
+              --   proprietario della tabella) accorcia la sola valido_al.
+              --   Il periodo si legge da valido_dal/valido_al: validita e' STORED
+              --   generated, non visibile nei BEFORE trigger.
+              DECLARE
+                  v_porta    text := COALESCE(current_setting('zeroerp.legame_distinta_chiudi', true), '');
+                  -- Nomi di colonna della tabella: la chiusura del legame cambia la
+                  --   sola valido_al; validita e' generata, le altre tre le scrivono
+                  --   i trigger generati.
+                  v_chiusura text[] := ARRAY['valido_al', 'validita', 'data_update', 'user_update', 'tx_id'];
+              BEGIN
+                  -- La porta della chiusura del legame: solo la fine, solo piu'
+                  -- corta, solo per il legame della riga, solo dal verbo.
+                  IF TG_OP = 'UPDATE'
+                     AND v_porta = OLD.articolo_componente_id::text
+                     AND script.fn_is_proprietario_tabella(TG_RELID)
+                     AND (to_jsonb(NEW) - v_chiusura) = (to_jsonb(OLD) - v_chiusura)
+                     AND NEW.valido_al IS NOT NULL
+                     AND NEW.valido_al < COALESCE(OLD.valido_al, 'infinity'::date)
+                  THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', TG_NAME::text,
+                      script.fn_check_listino_riga_scrivibile(
+                          CASE WHEN TG_OP = 'INSERT' THEN NEW.listino_versione_id ELSE OLD.listino_versione_id END,
+                          CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
+                          TG_OP),
+                      NULL,
+                      CASE WHEN TG_OP = 'INSERT' THEN NEW.tx_id ELSE OLD.tx_id END,
+                      jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe_componenti'));
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;

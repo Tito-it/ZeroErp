@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PARAMETRO OBBLIGATORIO, LETTO CON IL CONTESTO DELLA SESSIONE
+#   script.fn_parametro_obbligatorio_di_sessione(p_code, p_chi): il valore di
+#   un parametro con la cascata degli override (script.fn_get_parameter_di_
+#   sessione), che non puo' mancare: assente o vuoto E_CONFIG_MANCANTE.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.10 (ok di Tid, 2026-12-01).
+#
+# -- PERCHE' (regola del 2) ---------------------------------------------------
+#   La famiglia «codice proposto da un parametro» aveva tre membri scritti
+#   sul posto, con la stessa lettura e lo stesso rifiuto:
+#   script.fn_stato_proposto_id, script.fn_tipo_contatto_proposto_id,
+#   anagrafiche.fn_garanzia_tipo_proposto. Le tre passano da qui nello stesso
+#   giro (20261201-12, -13, -14). Ciascuna tiene la sua parte: che cosa
+#   indica il codice (uno stato per ISO2, l'id di un tipo, un codice di
+#   catalogo) e il suo E_DEFAULT_ERRATO.
+#   Non sono copie gli altri due chiamanti di fn_get_parameter_di_sessione
+#   (anagrafiche.fn_scrivi_dati_societari, vendite.fn_listini_in_scadenza_
+#   senza_successore): non pretendono il valore (catalogo di dbdev,
+#   2026-12-01).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · STABLE, come fn_get_parameter_di_sessione che chiama;
+#   · «vuoto» e' btrim(valore) = '': la regola delle tre funzioni di prima;
+#   · il rifiuto porta p_chi nel contesto e nel log: chi ha chiesto il
+#     parametro, che e' cio' che serve a chi ripara la configurazione;
+#   · EXECUTE all'app: la chiamano trigger, DEFAULT e porte che girano come
+#     applicazione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261201-11-create-fn-parametro-obbligatorio-di-sessione-mctit.yaml
+
+  - changeSet:
+      id: 20261201-11-create-fn-parametro-obbligatorio-di-sessione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea script.fn_parametro_obbligatorio_di_sessione: il valore di un parametro con la
+        cascata degli override col contesto della sessione, che non puo' mancare
+        (E_CONFIG_MANCANTE). Building block delle tre funzioni del codice proposto. Brief:
+        brief-db-tipi-di-garanzia-del-cliente §3.10.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_parametro_obbligatorio_di_sessione';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_parametro_obbligatorio_di_sessione(
+                  p_code config.parameters.code%TYPE,
+                  p_chi  text DEFAULT NULL)
+               RETURNS config.parameters.default_value%TYPE
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_valore  config.parameters.default_value%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il valore di p_code con la cascata degli override col
+                  --   contesto della SESSIONE (fn_get_parameter_di_sessione),
+                  --   quando il chiamante non puo' farne a meno. p_chi: chi
+                  --   lo chiede, per il livello «function» e per il log.
+                  --
+                  -- Regole:
+                  --   - assente o vuoto (anche solo spazi): E_CONFIG_MANCANTE,
+                  --     mai un ripiego;
+                  --   - che cosa il valore indica lo giudica il chiamante.
+                  -- =========================================================
+                  v_valore := script.fn_get_parameter_di_sessione(p_code, p_chi);
+
+                  -- Assente (fn_get_parameter_full ferma gia' la riga mancante) o vuoto.
+                  IF v_valore IS NULL OR btrim(v_valore) = '' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'script.fn_parametro_obbligatorio_di_sessione', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('code', p_code,
+                                             'valore', v_valore,
+                                             'chi', p_chi),
+                          NULL::uuid,
+                          p_code);
+                  END IF;
+
+                  RETURN v_valore;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_parametro_obbligatorio_di_sessione(character varying, text) IS
+                  'BB: il valore di un parametro che il chiamante non puo'' fare a meno di avere, con la cascata degli override di script.fn_get_parameter_di_sessione (utente, gruppi, emittente attivo, funzione p_chi, default). Assente o vuoto, anche di soli spazi: E_CONFIG_MANCANTE col codice del parametro, e p_chi nel contesto; mai un ripiego. Che cosa il valore indica lo giudica il chiamante. Lettori: script.fn_stato_proposto_id, script.fn_tipo_contatto_proposto_id, anagrafiche.fn_garanzia_tipo_proposto.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_parametro_obbligatorio_di_sessione(character varying, text) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_parametro_obbligatorio_di_sessione(character varying, text);

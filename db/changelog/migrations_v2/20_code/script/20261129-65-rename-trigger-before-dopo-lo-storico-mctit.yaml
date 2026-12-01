@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Sei trigger BEFORE che girano dopo lo storico tornano alla loro fase.
+#   Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A2, D-C-4, §7.2).
+#
+# Il perche': PostgreSQL esegue i BEFORE della stessa riga in ordine alfabetico di
+#   nome, e la fase nel nome lo governa solo se tutti i nomi della tabella cominciano
+#   allo stesso modo. trg_vendite_fatture_a10_... viene dopo trg_fatture_z90_storico_...
+#   perche' «v» viene dopo «f», non per la fase. Lo storico (blocco A2) confronta OLD
+#   e NEW per decidere se scrivere una versione: un BEFORE dopo di lui che cambia NEW
+#   cambia la riga senza versione. Su anagrafiche.bank_branches succede gia':
+#   trg_bank_guard_ruolo_bank_branches_ins_upd riassegna NEW.soggetto_ruolo_id.
+# Le sei rinomine (il nome di un trigger e' unico per tabella, lo schema non serve):
+#   shop.ricevute             trg_shop_ricevute_a10_guard_ba_canale_ins_upd
+#                          -> trg_ricevute_a10_guard_ba_canale_ins_upd
+#   anagrafiche.bank_branches trg_bank_guard_ruolo_bank_branches_ins_upd
+#                          -> trg_bank_branches_a20_guard_ruolo_ins_upd
+#       a20 e non a10: risolve soggetto_ruolo_id (una derivazione), e resta dopo
+#       trg_bank_branches_a12_guard_unica_per_paese_ins_upd come oggi: l'ordine fra
+#       i due e' scritto in 20261127-22 e non cambia.
+#   vendite.resi_righe_rinunce trg_resi_rinunce_a10_guard_ins_upd
+#                          -> trg_resi_righe_rinunce_a10_guard_ins_upd
+#   vendite.fatture           trg_vendite_fatture_a10_canale_origine_immutable_upd
+#                          -> trg_fatture_a10_canale_origine_immutable_upd
+#   vendite.ordini            trg_vendite_ordini_a10_canale_origine_immutable_upd
+#                          -> trg_ordini_a10_canale_origine_immutable_upd
+#   vendite.commesse          trg_vendite_commesse_a10_guard_chiave_immutabile_upd
+#                          -> trg_commesse_a10_guard_chiave_immutabile_upd
+# Da zero: i sei nascono tutti in 20_code con un numero minore (20251205-02,
+#   20260420-04, 20260421-02, 20260726-04, 20260801-03) e nessun changeSet successivo
+#   li ricrea col nome vecchio. Non sono trigger generati (§11.5): sono scritti a mano.
+#   Presidio: db/pgtap/storico/test-storico-niente-before-dopo-lo-storico-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261129-65-rename-trigger-before-dopo-lo-storico-mctit.yaml
+
+  - changeSet:
+      id: 20261129-65-rename-trigger-before-dopo-lo-storico
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Sei trigger BEFORE scritti a mano, ordinati dopo lo storico per un prefisso nel nome,
+        tornano alla loro fase. Brief: brief-db-storico-continuo-versioni-e-tabelle (blocco A2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TRIGGER trg_shop_ricevute_a10_guard_ba_canale_ins_upd ON shop.ricevute
+                RENAME TO trg_ricevute_a10_guard_ba_canale_ins_upd;
+              ALTER TRIGGER trg_bank_guard_ruolo_bank_branches_ins_upd ON anagrafiche.bank_branches
+                RENAME TO trg_bank_branches_a20_guard_ruolo_ins_upd;
+              ALTER TRIGGER trg_resi_rinunce_a10_guard_ins_upd ON vendite.resi_righe_rinunce
+                RENAME TO trg_resi_righe_rinunce_a10_guard_ins_upd;
+              ALTER TRIGGER trg_vendite_fatture_a10_canale_origine_immutable_upd ON vendite.fatture
+                RENAME TO trg_fatture_a10_canale_origine_immutable_upd;
+              ALTER TRIGGER trg_vendite_ordini_a10_canale_origine_immutable_upd ON vendite.ordini
+                RENAME TO trg_ordini_a10_canale_origine_immutable_upd;
+              ALTER TRIGGER trg_vendite_commesse_a10_guard_chiave_immutabile_upd ON vendite.commesse
+                RENAME TO trg_commesse_a10_guard_chiave_immutabile_upd;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TRIGGER trg_ricevute_a10_guard_ba_canale_ins_upd ON shop.ricevute
+                RENAME TO trg_shop_ricevute_a10_guard_ba_canale_ins_upd;
+              ALTER TRIGGER trg_bank_branches_a20_guard_ruolo_ins_upd ON anagrafiche.bank_branches
+                RENAME TO trg_bank_guard_ruolo_bank_branches_ins_upd;
+              ALTER TRIGGER trg_resi_righe_rinunce_a10_guard_ins_upd ON vendite.resi_righe_rinunce
+                RENAME TO trg_resi_rinunce_a10_guard_ins_upd;
+              ALTER TRIGGER trg_fatture_a10_canale_origine_immutable_upd ON vendite.fatture
+                RENAME TO trg_vendite_fatture_a10_canale_origine_immutable_upd;
+              ALTER TRIGGER trg_ordini_a10_canale_origine_immutable_upd ON vendite.ordini
+                RENAME TO trg_vendite_ordini_a10_canale_origine_immutable_upd;
+              ALTER TRIGGER trg_commesse_a10_guard_chiave_immutabile_upd ON vendite.commesse
+                RENAME TO trg_vendite_commesse_a10_guard_chiave_immutabile_upd;

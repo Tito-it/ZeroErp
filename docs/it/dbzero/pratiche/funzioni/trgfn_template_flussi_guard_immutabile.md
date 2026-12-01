@@ -41,7 +41,7 @@ BEGIN
           'codice',             OLD.codice,
           'definizione_id',     OLD.definizione_id
         ),
-        OLD.tx_id,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         OLD.definizione_id::text
       );
     END IF;
@@ -60,7 +60,7 @@ BEGIN
           'codice',         NEW.codice,
           'definizione_id', NEW.definizione_id
         ),
-        NEW.tx_id,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         NEW.definizione_id::text
       );
     END IF;
@@ -74,13 +74,9 @@ BEGIN
     -- re-parent) e' emessa e cambia qualcosa oltre alla descrizione
     -- (+ audit tecnici esclusi dal confronto).
     IF (v_old_bloccata OR v_new_bloccata)
-       AND (to_jsonb(NEW) - 'descrizione' - 'tx_id'
-                          - 'data_insert' - 'user_insert'
-                          - 'data_update' - 'user_update')
+       AND (to_jsonb(NEW) - 'descrizione' - script.fn_colonne_tecniche())
            IS DISTINCT FROM
-           (to_jsonb(OLD) - 'descrizione' - 'tx_id'
-                          - 'data_insert' - 'user_insert'
-                          - 'data_update' - 'user_update')
+           (to_jsonb(OLD) - 'descrizione' - script.fn_colonne_tecniche())
     THEN
       v_def_report := CASE WHEN v_old_bloccata
                            THEN OLD.definizione_id
@@ -96,7 +92,7 @@ BEGIN
           'codice',             NEW.codice,
           'definizione_id',     v_def_report
         ),
-        NEW.tx_id,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         v_def_report::text
       );
     END IF;

@@ -1,0 +1,163 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEI CATALOGHI DEL CLIENTE GIUDICA ANCHE LO STATO
+#   anagrafiche.trgfn_clienti_guard_cataloghi: un quarto blocco, lo stato del
+#   cliente (config.stati_cliente). Il trigger si rimonta con la colonna
+#   nell'elenco OF in 20261201-10.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.10.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   anagrafiche.fn_crea_cliente accetta stato_cliente_id da chi chiama. Uno
+#   stato che non esiste, alla nascita, usciva come violazione di
+#   fk_stati_cliente_config (23503 -> E_DATABASE, senza campo): provato sullo
+#   scratch il 2026-12-01. trgfn_clienti_guard_stato_date non lo vede: legge lo
+#   stato, e uno stato assente lascia NULL ogni sua regola. In modifica lo
+#   diceva la matrice delle transizioni (E_CLIENTE_STATO_TRANSIZIONE_INVALIDA),
+#   come «passaggio non ammesso»: da qui, con trg_clienti_a10_guard_cataloghi
+#   che ordina prima di trg_clienti_a10_guard_stato_date, parla il codice che
+#   dice il vero, E_PADRE_INESISTENTE col campo stato_cliente_id.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   Corpo = il vivo (pg_get_functiondef su dbdev, 2026-12-01, uguale al
+#   20261201-04) piu' il blocco 4. Firma invariata: CREATE OR REPLACE, nessun
+#   privilegio da ridire; nessuna proprieta' fuori dal corpo (VOLATILE, nessun
+#   SET). stato_cliente_id e' NOT NULL (catalogo di dbdev, 2026-12-01): il
+#   NULL lo rifiuta la colonna, e il guard lo lascia passare come per le altre
+#   tre colonne.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-09-update-trgfn-clienti-guard-cataloghi-stato-mctit.yaml
+
+  - changeSet:
+      id: 20261201-09-update-trgfn-clienti-guard-cataloghi-stato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_clienti_guard_cataloghi giudica anche lo stato del cliente: uno stato
+        che non esiste si rifiuta con E_PADRE_INESISTENTE e il campo, prima della FK. Brief:
+        brief-db-tipi-di-garanzia-del-cliente §3.10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il tipo di garanzia, il termine e la modalita' di
+                  --   pagamento e lo stato del cliente nominano righe che
+                  --   esistono. Lo dice un codice di catalogo, prima della
+                  --   FK (23503).
+                  --
+                  -- Regole:
+                  --   - su UPDATE si giudica solo la colonna che cambia;
+                  --   - NULL passa (nessun tipo, nessun termine, nessuna
+                  --     modalita', nessuno stato);
+                  --   - spento o ritirato: lo dicono i require della FK;
+                  --     il percorso fra gli stati lo dice
+                  --     trgfn_clienti_guard_stato_date.
+                  -- =========================================================
+
+                  -- 1) Il tipo di garanzia: codice_interno di config.tipi_garanzia.
+                  IF NEW.garanzia_tipo IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.garanzia_tipo IS DISTINCT FROM OLD.garanzia_tipo)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.tipi_garanzia t
+                                      WHERE t.codice_interno = NEW.garanzia_tipo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_CLIENTE_GARANZIA_TIPO_INESISTENTE',
+                          jsonb_build_object(
+                              'campo',      'garanzia_tipo',
+                              'cliente_id', NEW.id,
+                              'valore',     NEW.garanzia_tipo),
+                          NULL::uuid,
+                          NEW.garanzia_tipo);
+                  END IF;
+
+                  -- 2) Il termine di pagamento.
+                  IF NEW.termine_pagamento_id IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.termine_pagamento_id IS DISTINCT FROM OLD.termine_pagamento_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.termini_pagamento t
+                                      WHERE t.id = NEW.termine_pagamento_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_PADRE_INESISTENTE',
+                          jsonb_build_object(
+                              'parent_table', 'config.termini_pagamento',
+                              'child_table',  'anagrafiche.clienti',
+                              'ref_col',      'id',
+                              'ref_val',      NEW.termine_pagamento_id,
+                              'campo',        'termine_pagamento_id'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3) La modalita' di pagamento.
+                  IF NEW.modalita_pagamento_id IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.modalita_pagamento_id IS DISTINCT FROM OLD.modalita_pagamento_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.modalita_pagamento m
+                                      WHERE m.id = NEW.modalita_pagamento_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_PADRE_INESISTENTE',
+                          jsonb_build_object(
+                              'parent_table', 'config.modalita_pagamento',
+                              'child_table',  'anagrafiche.clienti',
+                              'ref_col',      'id',
+                              'ref_val',      NEW.modalita_pagamento_id,
+                              'campo',        'modalita_pagamento_id'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 4) Lo stato del cliente.
+                  IF NEW.stato_cliente_id IS NOT NULL
+                     AND (TG_OP = 'INSERT' OR NEW.stato_cliente_id IS DISTINCT FROM OLD.stato_cliente_id)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM config.stati_cliente s
+                                      WHERE s.id = NEW.stato_cliente_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_clienti_guard_cataloghi',
+                          'E_PADRE_INESISTENTE',
+                          jsonb_build_object(
+                              'parent_table', 'config.stati_cliente',
+                              'child_table',  'anagrafiche.clienti',
+                              'ref_col',      'id',
+                              'ref_val',      NEW.stato_cliente_id,
+                              'campo',        'stato_cliente_id'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi() IS
+                  'Guard BEFORE INSERT OR UPDATE OF garanzia_tipo, termine_pagamento_id, modalita_pagamento_id, stato_cliente_id di anagrafiche.clienti (trg_clienti_a10_guard_cataloghi_ins_upd): un valore che non riferisce nessuna riga del suo catalogo si rifiuta con un codice di catalogo prima della FK, che risponderebbe 23503. Il tipo di garanzia con E_CLIENTE_GARANZIA_TIPO_INESISTENTE (il codice nel messaggio); il termine e la modalita'' di pagamento e lo stato con E_PADRE_INESISTENTE; sempre col campo. Su UPDATE giudica la sola colonna che cambia; NULL passa. Spento o ritirato lo dicono i require della FK, il percorso fra gli stati trgfn_clienti_guard_stato_date. I cataloghi sono di config, senza row level security: lettura da invocante.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1; -- forward-only: il corpo di prima e' in 20261201-04

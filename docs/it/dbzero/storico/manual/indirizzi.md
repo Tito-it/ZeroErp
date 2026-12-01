@@ -1,78 +1,42 @@
 ## 📘 Documentazione Concettuale – Tabella `storico.indirizzi`
 
-> 👀 **Vedi anche**  
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
-Approfondimento Tabelle:   
+> 👀 **Vedi anche**
 >
-[anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi)  
->
-Approfondimento funzioni e trigger:   
-> [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic)  
-> [dbops.trgfn_tx_id_managed](/dbzero/dbops/funzioni/trgfn_tx_id_managed)   
+> * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — la madre: il significato delle colonne dello snapshot sta lì
+> * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — il trigger che scrive le versioni
+> * [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle) — il meccanismo, uno per tutte le tabelle di storico
+
+La tabella **`storico.indirizzi`** conserva le versioni di gli indirizzi dei ruoli di `anagrafiche.indirizzi`: com'era una riga prima
+di ogni cambio o cancellazione, con l'intervallo in cui è stata quella corrente.
 
 ---
 
-La tabella **`storico.indirizzi`** conserva lo **storico delle variazioni** della tabella `anagrafiche.indirizzi`.  
-Ogni record è uno **snapshot** (copia completa in formato JSONB) dello stato dell'indirizzo al momento di una determinata operazione (inserimento, aggiornamento, eliminazione).
+### Come si popola
 
-Il suo utilizzo è cruciale per:
-- tracciare le modifiche agli indirizzi nel tempo,
-- supportare analisi retrospettive,
-- garantire la tracciabilità ai fini di audit e ricostruzione storica.
+La scrive il trigger generico [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic),
+`BEFORE UPDATE OR DELETE` sulla madre, montato dall'automazione `STORICO`. Il meccanismo è uno per
+tutte le tabelle di storico, e sta in un posto solo: la nota in testa a questa pagina e la guida
+[Storicizzazione delle tabelle](/guide/storicizzazione-tabelle). In breve:
 
----
-### 🎯 Scopo Principale
-* **Versionamento degli indirizzi**  
-  Ogni operazione su `anagrafiche.indirizzi` (INSERT, UPDATE, DELETE) genera un record nello storico che ne conserva lo stato precedente o iniziale.
+* una versione nasce a ogni modifica che **cambia** la riga e a ogni cancellazione; un salvataggio
+  che riscrive la riga identica non ne lascia;
+* `tipo_operazione`: `1` la versione di partenza (lo stato di prima, scritto al primo cambio, con
+  `valid_from` al 1950-01-01), `2` una modifica, `3` una cancellazione. L'inserimento non lascia
+  versioni;
+* `valid_from` e `valid_to` sono istanti (`timestamptz`), non date;
+* un errore nello scrivere la versione **ferma** la modifica della madre: lo storico non perde
+  versioni in silenzio;
+* `user_insert` è l'operatore, `ruolo_sessione` la porta del database da cui è passata la scrittura.
 
-* **Audit e trasparenza**  
-  Mantiene informazioni su chi ha effettuato la modifica (`user_insert`) e quando (`data_insert`).
+### Che cosa ha di suo
 
-* **Snapshot in formato JSONB**  
-  L’intero record viene memorizzato nel campo `snapshot` per una ricostruzione fedele dello stato originale.
-
----
-
-### Collegamenti con Altre Tabelle
-
-* **`anagrafiche.indirizzi`**  
-  - Il campo `indirizzi_id` riferisce la chiave primaria di `anagrafiche.indirizzi` (nome allineato all'automazione da `20260925-26`: prima era `indirizzo_id`, e il trigger di storico non lo trovava).  
-  - ⚠️ FK **logica**, senza vincolo: le FK dello schema `storico` le ha tolte `20250827-02`, così uno snapshot sopravvive alla cancellazione della madre.  
-
----
-
-### Campi Rilevanti
-
-* **`valid_from`** – Data e ora di inizio validità (inclusiva).  
-* **`valid_to`** – Data e ora di fine validità (esclusiva), può essere `NULL` se il record è attualmente valido.  
-* **`snapshot`** – Contiene lo stato completo dell’indirizzo (in formato JSONB).  
-* **`tipo_operazione`** – Indica la tipologia di evento:  
-  - `1 = inserimento`  
-  - `2 = aggiornamento`  
-  - `3 = eliminazione`  
-* **`change_type`** – Classifica il tipo di cambiamento:  
-  - `A = Active`  
-  - `S = Suppressed`  
-  - `F = Fused`  
-  - `D = Divided`  
-* **`tx_id`** – Identificativo di transazione, generato dal trigger `dbops.trgfn_tx_id_managed`.
-
----
-
-### Vantaggi Operativi
-
-* **Ricostruzione temporale**  
-  Permette di risalire allo stato di un indirizzo in una qualsiasi data passata, utile per audit, fatturazioni retroattive o analisi storiche.
-
-* **Riduzione della ridondanza**  
-  Lo snapshot JSONB contiene tutte le informazioni necessarie, senza dover duplicare intere tabelle storiche parallele.
-
-* **Supporto a data analytics**  
-  La combinazione di `valid_from` e `valid_to` permette di creare viste temporali e ricostruzioni a intervalli specifici.
-
-* **Integrazione con processi di sincronizzazione**  
-  Il campo `change_type` consente di distinguere il tipo di modifica, utile per sistemi di replica o data warehouse.
-
----
-
-> **“`storico.indirizzi` è la scatola nera degli indirizzi: cattura ogni cambiamento per garantire memoria storica, auditabilità e coerenza temporale nel tempo.”**
+* `anagrafiche.indirizzi` è nel registro dello storico, classe `C` (continuo).
+* La prima versione (`tipo_operazione = 1`) **non** è l'inserimento: è lo stato che l'indirizzo
+  aveva prima del suo primo cambio. Un indirizzo creato e mai cambiato non ha versioni.
+* `change_type` vale sempre `A`, il suo default: nessuno lo scrive. Il tipo di evento è
+  `tipo_operazione`.
+* Il civico a cui l'indirizzo punta ha la sua storia in
+  [storico.indirizzi_dettaglio](/dbzero/storico/tabelle/indirizzi_dettaglio). Il modello degli
+  indirizzi è nella guida [Gestione degli indirizzi](/guide/gestione-degli-indirizzi).

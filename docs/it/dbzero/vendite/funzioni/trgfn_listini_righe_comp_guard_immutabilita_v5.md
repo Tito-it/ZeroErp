@@ -29,7 +29,7 @@ DECLARE
     -- Nomi di colonna della tabella: la chiusura del legame cambia la
     --   sola valido_al; validita e' generata, le altre tre le scrivono
     --   i trigger generati.
-    v_chiusura text[] := ARRAY['valido_al', 'validita', 'data_update', 'user_update', 'tx_id'];
+    v_chiusura text[] := ARRAY['valido_al', 'validita']::text[] || script.fn_colonne_tecniche();
 BEGIN
     -- La porta della chiusura del legame: solo la fine, solo piu'
     -- corta, solo per il legame della riga, solo dal verbo.
@@ -50,7 +50,7 @@ BEGIN
             CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.id END,
             TG_OP),
         NULL,
-        CASE WHEN TG_OP = 'INSERT' THEN NEW.tx_id ELSE OLD.tx_id END,
+        NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
         jsonb_build_object('operazione', TG_OP, 'tabella', 'listini_righe_componenti'));
 
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;

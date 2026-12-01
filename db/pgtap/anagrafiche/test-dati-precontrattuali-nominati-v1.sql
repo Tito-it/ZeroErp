@@ -10,7 +10,7 @@
 -- Il ramo del contratto sta in vendite/test-contratti-utilities-snapshot, che ha
 -- gia' il contratto nato dalla madre.
 --
--- Indice test (13):
+-- Indice test (14):
 --   1) la vista delle istanze espone la utility del PDP come pdp_utility_id  (D-T3-10)
 --   2) ... e non piu' come utility_id
 --   3) la vista dei precontrattuali: utility_id e' la utility della riga
@@ -18,6 +18,8 @@
 --   5) l'offerta che nomina la riga: fn_dati_precontrattuali_nominati_da = OFFERTA
 --   6) l'UPDATE di una riga nominata da un'offerta -> E_DATI_PRECONTRATTUALI_NOMINATI
 --   7) un UPDATE che riscrive gli stessi valori passa
+--   7b) riscrivere l'autore (user_insert) e' un cambio: si ferma (blocco A1 di
+--       brief-db-storico-continuo-versioni-e-tabelle: le colonne escluse sono le tecniche)
 --   8) la DELETE -> E_DATI_PRECONTRATTUALI_NOMINATI_DELETE
 --   9) una riga che nessuno nomina si modifica
 --  10) chi nomina la riga lo legge una funzione SECURITY DEFINER col search_path fissato
@@ -34,7 +36,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- 1-4. Le viste
@@ -96,6 +98,13 @@ SELECT lives_ok(
          SET param_1_num = param_1_num, param_2_txt = param_2_txt
        WHERE id = (SELECT id FROM _idp WHERE k = 'NOMINATA')$$,
     '7) un UPDATE che riscrive gli stessi valori passa: il blocco giudica i valori');
+
+SELECT throws_like(
+    $$UPDATE anagrafiche.istanze_dati_precontrattuali
+         SET user_insert = user_insert || '_altro'
+       WHERE id = (SELECT id FROM _idp WHERE k = 'NOMINATA')$$,
+    '%sono nominati da un''offerta: non si modificano%',
+    '7b) riscrivere l''autore di una riga nominata e'' un cambio: si ferma (fuori dal confronto solo le colonne tecniche)');
 
 SELECT throws_like(
     $$DELETE FROM anagrafiche.istanze_dati_precontrattuali

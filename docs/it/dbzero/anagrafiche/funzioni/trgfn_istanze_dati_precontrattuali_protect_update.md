@@ -36,8 +36,7 @@ BEGIN
           FROM jsonb_each(to_jsonb(NEW)) n
           JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
          WHERE n.value IS DISTINCT FROM o.value
-           AND n.key NOT IN ('data_insert', 'user_insert', 'data_update',
-                             'user_update', 'tx_id')
+           AND NOT (n.key = ANY (script.fn_colonne_tecniche()))
          ORDER BY n.key
          LIMIT 1;
 

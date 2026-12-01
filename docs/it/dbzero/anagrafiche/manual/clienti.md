@@ -13,6 +13,7 @@
 > * [config.stati_cliente](/dbzero/config/tabelle/stati_cliente) — gli stati del cliente
 > * [config.transizioni_stati_cliente](/dbzero/config/tabelle/transizioni_stati_cliente) — il percorso ammesso fra gli stati
 > * [config.termini_pagamento](/dbzero/config/tabelle/termini_pagamento) — le condizioni di pagamento
+> * [config.tipi_garanzia](/dbzero/config/manual/tipi_garanzia) — i tipi di garanzia del cliente
 >
 > Approfondimento viste:
 >
@@ -28,6 +29,8 @@
 > * [anagrafiche.fn_guard_cliente_chiave_unica](/dbzero/anagrafiche/funzioni/fn_guard_cliente_chiave_unica) — la chiave unica del cliente manuale
 > * [anagrafiche.trgfn_clienti_guard_stato_date](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) — stati e date
 > * [anagrafiche.trgfn_clienti_set_periodo](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) — il periodo del cliente
+> * [anagrafiche.trgfn_clienti_guard_cataloghi](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_cataloghi) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono
+> * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
 > * [anagrafiche.trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) — ruolo e utility copiati dal billing account, e il PDP
 >
 > Guide:
@@ -114,6 +117,11 @@ Ogni modifica e ogni cancellazione lasciano la versione precedente nello storico
 Le condizioni di pagamento hanno un solo meccanismo, il termine di catalogo (`termine_pagamento_id`). La colonna
 può restare vuota: la risoluzione scende al termine predefinito, una rata alla data della fattura.
 
+Il tipo di garanzia (`garanzia_tipo`) è un codice del catalogo [config.tipi_garanzia](/dbzero/config/manual/tipi_garanzia).
+Se chi crea il cliente non lo dice, vale il tipo proposto dal parametro `GARANZIA_TIPO_PROPOSTO`, con i suoi
+override per azienda, gruppo o utente; un tipo ritirato non si sceglie per un cliente nuovo né per un cambio, e
+resta sui clienti che lo hanno. La colonna può restare vuota: nessun tipo.
+
 ---
 
 ### Chi vede i clienti
@@ -145,6 +153,9 @@ passano da funzioni `SECURITY DEFINER`.
   (`E_CLIENTE_STATO_TRANSIZIONE_INVALIDA`, `E_CLIENTE_STATO_SENZA_DATA`, `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`,
   `E_DATA_CHIUSURA`), la fornitura (`E_DOC_CLIENTE_DIVERSO_DA_BA`, `E_PDP_OBBLIGATORIO`,
   `E_PDP_UTILITY_MISMATCH`), la chiave del cliente manuale (`E_CLIENTE_STESSA_CHIAVE`).
+* `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` — il tipo di garanzia non è nel catalogo; `E_PADRE_INESISTENTE` — il termine
+  o la modalità di pagamento, o lo stato, non esistono. Li dice `trg_clienti_a10_guard_cataloghi_ins_upd`, col campo, prima della
+  chiave esterna. Un tipo di garanzia ritirato o spento: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, `E_ATTIVO_PADRE_NON_ATTIVO`.
 
 ---
 
@@ -152,6 +163,8 @@ passano da funzioni `SECURITY DEFINER`.
 
 * `db/pgtap/anagrafiche/test-un-ba-un-cliente-v1.sql` — un cliente per billing account, più clienti sulla
   stessa istanza.
+* `db/pgtap/anagrafiche/test-clienti-fornitura-immutabile-v1.sql` — billing account, istanza, ruolo e utility del
+  cliente non cambiano (`E_CLIENTE_FORNITURA_IMMUTABILE`); riscriverli coi valori che hanno passa.
 * `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — la chiave del cliente manuale, stati e
   date, la catena delle istanze fittizie.
 * `db/pgtap/anagrafiche/test-clienti-sync-utility-pdp-policy.sql` — utility dal billing account e PDP
@@ -161,6 +174,9 @@ passano da funzioni `SECURITY DEFINER`.
 * `db/pgtap/script/test-fn-disdetta-cliente.sql` — la chiusura, il periodo e il PDP libero dal giorno dopo.
 * `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` — il subentro senza giorni vuoti, la
   chiusura nel giorno dell'attivazione, lo stato di nascita.
+* `db/pgtap/anagrafiche/test-clienti-garanzia-tipo-catalogo-v1.sql` — il tipo di garanzia dal catalogo: il tipo
+  proposto e i suoi override, il ritiro e lo spegnimento; il valore che non esiste, per la garanzia, per termine e
+  modalità di pagamento e per lo stato, col codice e il campo prima della chiave esterna.
 
 ---
 

@@ -68,7 +68,6 @@ INSERT INTO _registro_colonne VALUES
     ('anagrafiche.catasto_unita_immobiliari.destinazione_immobile'),
     -- flag e codici a un carattere
     ('anagrafiche.catasto_unita_immobiliari.tipo_accatastamento'),
-    ('anagrafiche.clienti.garanzia_tipo'),
     ('anagrafiche.istanze_utilities.proprietario_inquilino'),
     ('anagrafiche.soggetti.cliente_pa'),
     ('anagrafiche.soggetti.sesso'),
