@@ -1,0 +1,76 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SEED DEI TIPI DI GARANZIA
+#   config.tipi_garanzia, dal CSV ../sql/config/tipi_garanzia.csv:
+#   D deposito cauzionale, F fideiussione (i due valori del CHECK di prima).
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.4, §3.7-bis.
+#
+# -- LA SPECIE ---------------------------------------------------------------
+#   Primo impianto, per riga (D-5, Tid 2026-12-01): la riga
+#   dbops.automazione_seed_primo_impianto (id 8) monta
+#   script.trgfn_seed_primo_impianto. Il CSV crea le righe e le aggiorna
+#   finche' l'installazione non le modifica dal pannello; una riga toccata non
+#   riceve piu' niente dal CSV. Il runner, quando crea il trigger, segna come
+#   nate dal seed le righe con user_insert SEED. La chiave, codice_interno, e'
+#   ferma per conto suo (lucchetto di colonna automatico). obsoleto_dal non e'
+#   nel CSV: il ritiro e' dell'installazione.
+#
+# -- LA CHIAVE DEL CARICAMENTO --------------------------------------------------
+#   codice_interno, UNIQUE: il CSV non porta l'id (identity). Nessun codice
+#   del database confronta con 'D' o 'F'.
+#
+# ⚠️ Prima di 20261201-08 (la FK e il DEFAULT), che lo presuppone: in 80_data
+#   l'ordine e' quello dei nomi dei file.
+# ⚠️ Nessuna FK verso anagrafiche.*: non e' un seed di macchina.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261201-07-seed-tipi-garanzia-mctit.yaml
+
+  - changeSet:
+      id: 20261201-07-seed-tipi-garanzia
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed config.tipi_garanzia: D deposito cauzionale, F fideiussione. Primo impianto per riga,
+        chiave codice_interno. Brief: brief-db-tipi-di-garanzia-del-cliente §3.4.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: tipi_garanzia
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/tipi_garanzia.csv
+            tableName: tipi_garanzia
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "codice_interno"
+            columns:
+              - column: { name: codice_interno, type: STRING }
+              - column: { name: codice, type: STRING }
+              - column: { name: descrizione, type: STRING }
+              - column: { name: ordine, type: NUMERIC }
+              - column: { name: attivo, type: BOOLEAN }
+              - column: { name: data_insert, type: STRING }
+              - column: { name: user_insert, type: STRING }
+              - column: { name: data_update, type: STRING }
+              - column: { name: user_update, type: STRING }
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DELETE FROM config.tipi_garanzia
+               WHERE codice_interno IN ('D', 'F');

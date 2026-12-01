@@ -47,6 +47,7 @@ config.profili_accesso_bindings,C
 config.scope_policy,C
 config.stati_pdp,C
 config.stradario,C
+config.tipi_garanzia,C
 config.user_emittente_attivo,C
 config.user_emittenti_fiscali,C
 config.user_override_aree,C

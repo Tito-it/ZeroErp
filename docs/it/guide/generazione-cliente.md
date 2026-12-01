@@ -18,6 +18,7 @@
 > * [config.utilities](/dbzero/config/tabelle/utilities) — il tipo di servizio (GAS, ENERGIA, …)
 > * [config.stati_cliente](/dbzero/config/tabelle/stati_cliente) — gli stati del cliente (AT, CH, AN, …)
 > * [config.stati_pdp](/dbzero/config/tabelle/stati_pdp) — gli stati tecnici del PDP
+> * [config.tipi_garanzia](/dbzero/config/manual/tipi_garanzia) — i tipi di garanzia del cliente (deposito, fideiussione, …)
 > * [anagrafiche.fn_cliente_del_pdp](/dbzero/anagrafiche/funzioni/fn_cliente_del_pdp) — il cliente del PDP in un giorno
 >
 > **Vedi anche** — funzioni DB:
@@ -25,6 +26,8 @@
 > * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — fa di un soggetto un cliente: ruolo, billing account, cliente
 > * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account e, se serve, l'istanza fittizia
 > * [anagrafiche.fn_update_cliente](/dbzero/anagrafiche/funzioni/fn_update_cliente) — la modifica del cliente
+> * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
+> * [anagrafiche.trgfn_clienti_guard_cataloghi](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_cataloghi) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — un cliente occupa il PDP in un giorno?
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
@@ -128,6 +131,8 @@ E la specializzazione commerciale del **billing account**: un cliente per billin
 * le date commerciali (da quando a quando)
 
 Ruolo e utility del cliente sono **copie** di quelle del suo billing account, e non si cambiano dopo la nascita: billing account, istanza, ruolo e utility di un cliente sono la sua fornitura (`E_CLIENTE_FORNITURA_IMMUTABILE`).
+
+Il cliente porta anche le sue condizioni commerciali: il termine e la modalità di pagamento, e la **garanzia** che presta, col tipo e l'importo. Il tipo di garanzia viene dal catalogo dei [tipi di garanzia](/dbzero/config/manual/tipi_garanzia) (in dotazione deposito cauzionale e fideiussione; un tipo nuovo si aggiunge dalla configurazione). Se chi crea il cliente non lo dice, vale il tipo **proposto** dal parametro `GARANZIA_TIPO_PROPOSTO`, che un'azienda, un gruppo o un utente possono cambiare per sé. Un tipo che non si usa più si ritira con una data: resta sui clienti che lo hanno e non si sceglie per i nuovi.
 
 ### PDP (Punto Di Prelievo)
 
@@ -331,6 +336,7 @@ Per gli esempi dettagliati e le casistiche: [Guida Gestione Istanze Utility – 
 * Ruolo e utility su `clienti` sono quelli del billing account: li copia il trigger, e un valore diverso viene rifiutato (`E_DOC_CLIENTE_DIVERSO_DA_BA`)
 * Se il cliente ha un PDP, la utility del PDP e quella del billing account (`E_PDP_UTILITY_MISMATCH`); se la utility richiede il PDP, il PDP c'e (`E_PDP_OBBLIGATORIO`)
 * Un cliente non puo esistere senza istanza e senza billing account
+* Tipo di garanzia, termine e modalita di pagamento e stato nominano voci che esistono nei loro cataloghi: un valore che non c'e si rifiuta col nome del campo (`E_CLIENTE_GARANZIA_TIPO_INESISTENTE` per la garanzia, `E_PADRE_INESISTENTE` per termine, modalita e stato)
 
 ---
 

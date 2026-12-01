@@ -151,6 +151,7 @@ search:
 - [tipi_documenti](tabelle/tipi_documenti.md)
 - [tipi_evento_assets](tabelle/tipi_evento_assets.md)
 - [tipi_fondi_fattura](tabelle/tipi_fondi_fattura.md)
+- [tipi_garanzia](tabelle/tipi_garanzia.md)
 - [tipi_indirizzi](tabelle/tipi_indirizzi.md)
 - [tipi_nota](tabelle/tipi_nota.md)
 - [tipi_prestazione](tabelle/tipi_prestazione.md)

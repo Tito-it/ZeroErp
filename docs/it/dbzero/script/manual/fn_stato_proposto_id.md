@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_stato_proposto_id()`
 
+> **Ultimo aggiornamento**: 1 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 [config.stati](/dbzero/config/manual/stati)
@@ -22,9 +24,11 @@ indicato dal parametro `STATO_PROPOSTO_ISO2` (un codice ISO2, oggi `IT`).
 degli override, quindi un utente che lavora con clienti tedeschi può avere `DE`.
 
 Il parametro si legge con
-[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione),
-che ricava il contesto dalla sessione: valgono gli override per utente, per gruppo, per
-azienda attiva, per sessione e per chi chiede (il nome del trigger o della funzione che la
+[`script.fn_parametro_obbligatorio_di_sessione`](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione),
+che applica la cascata di
+[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione)
+col contesto preso dalla sessione: valgono gli override per utente, per gruppo, per
+azienda attiva e per chi chiede (il nome del trigger o della funzione che la
 chiama). Fino al 18-10-2026 (R-BE-13) utente, gruppi e azienda arrivavano vuoti, e i loro
 override non scattavano.
 
@@ -46,7 +50,7 @@ Il form del backend la usa (attraverso il parametro) per preselezionare la tendi
 
 | Caso | Esito |
 | --- | --- |
-| parametro assente o vuoto | `E_CONFIG_MANCANTE` |
+| parametro assente o vuoto | `E_CONFIG_MANCANTE`, da [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) |
 | il codice non indica nessuno stato | `E_DEFAULT_ERRATO` |
 | il codice indica più stati (righe storiche ISTAT) | `E_STATO_ISO2_AMBIGUO` (da `fn_stato_id_da_iso2`) |
 

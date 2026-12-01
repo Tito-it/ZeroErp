@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -15,6 +15,7 @@
 >
 > * [script.fn_get_parameter_full](/dbzero/script/funzioni/fn_get_parameter_full) — la lettura di un parametro con la cascata degli override
 > * [script.fn_get_parameter_di_sessione](/dbzero/script/funzioni/fn_get_parameter_di_sessione) — la stessa cascata, con utente, gruppi ed emittente presi dal contesto della sessione
+> * [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) — la stessa lettura, per un valore che non può mancare: assente o vuoto è `E_CONFIG_MANCANTE`
 > * [script.fn_intero_positivo_da_testo](/dbzero/script/funzioni/fn_intero_positivo_da_testo) — la regola «intero positivo» del valore di un parametro di sistema
 > * [script.fn_list_parameters_for_user](/dbzero/script/funzioni/fn_list_parameters_for_user) — la lista per la UI admin: default, override di ogni livello, valore risolto, famiglia
 > * [config.trgfn_parameters_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameters_fk_surrogate_dispatch) · [config.trgfn_parameter_overrides_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameter_overrides_fk_surrogate_dispatch) — il controllo sul *valore* scritto nel default e in un override
@@ -105,7 +106,11 @@ Il database fa rispettare la famiglia in due versi:
 Un valore che il database **propone** a chi compila (per esempio socio unico e liquidazione dei
 dati societari) è di norma un parametro con override: ogni azienda propone il suo. Chi lo legge
 dentro il database, senza ricevere utente ed emittente dal chiamante, usa
-`script.fn_get_parameter_di_sessione`.
+`script.fn_get_parameter_di_sessione`. Quando il valore non può mancare (il codice che il
+database scrive al posto di chi non lo dice: lo stato, il tipo di contatto, il tipo di garanzia
+proposti), si legge con `script.fn_parametro_obbligatorio_di_sessione`: la stessa cascata, e un
+valore assente o vuoto è `E_CONFIG_MANCANTE` col nome del parametro, mai un ripiego. Che cosa il
+codice indica lo controlla chi lo legge.
 
 Un parametro senza override che deve essere un **intero positivo** (le soglie, i tentativi e le
 attese del login) si valida con `script.fn_intero_positivo_da_testo`: dal testo all'intero,

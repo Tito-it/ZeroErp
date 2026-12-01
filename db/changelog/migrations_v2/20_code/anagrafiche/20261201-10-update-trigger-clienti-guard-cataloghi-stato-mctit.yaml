@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEI CATALOGHI, RIMONTATO CON LO STATO NELL'ELENCO OF
+#   trg_clienti_a10_guard_cataloghi_ins_upd: BEFORE INSERT OR UPDATE OF
+#   garanzia_tipo, termine_pagamento_id, modalita_pagamento_id,
+#   stato_cliente_id. La funzione giudica lo stato da 20261201-09.
+#   Brief: brief-db-tipi-di-garanzia-del-cliente §3.10.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Estendere il corpo non basta: con l'elenco OF di prima un UPDATE del solo
+#   stato non farebbe scattare il guard (linee-guida-trigger, «Una colonna
+#   nuova entra anche nell'elenco OF»).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · si rimonta per funzione: il montaggio ha un nome solo, nato in
+#     20261201-05 e mai rinominato, e si toglie con IF EXISTS;
+#   · UPDATE OF resta giusto: nessun trigger BEFORE di clienti scrive
+#     stato_cliente_id (prosrc dei trigger della tabella, 2026-12-01);
+#   · nella stessa fase a10, prima di trg_clienti_a10_guard_stato_date
+#     (l'alfabeto): uno stato che non esiste lo dice questo guard, non la
+#     matrice delle transizioni.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-10-update-trigger-clienti-guard-cataloghi-stato-mctit.yaml
+
+  - changeSet:
+      id: 20261201-10-update-trigger-clienti-guard-cataloghi-stato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Rimonta trg_clienti_a10_guard_cataloghi_ins_upd con stato_cliente_id nell'elenco OF.
+        Brief: brief-db-tipi-di-garanzia-del-cliente §3.10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_guard_cataloghi_ins_upd ON anagrafiche.clienti;
+
+              CREATE TRIGGER trg_clienti_a10_guard_cataloghi_ins_upd
+                BEFORE INSERT OR UPDATE OF garanzia_tipo, termine_pagamento_id, modalita_pagamento_id, stato_cliente_id
+                ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi();
+
+              COMMENT ON TRIGGER trg_clienti_a10_guard_cataloghi_ins_upd ON anagrafiche.clienti IS
+                'Un tipo di garanzia, un termine o una modalita'' di pagamento, uno stato che non esistono si rifiutano con un codice di catalogo e il campo, prima della FK.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_guard_cataloghi_ins_upd ON anagrafiche.clienti;
+              CREATE TRIGGER trg_clienti_a10_guard_cataloghi_ins_upd
+                BEFORE INSERT OR UPDATE OF garanzia_tipo, termine_pagamento_id, modalita_pagamento_id
+                ON anagrafiche.clienti
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_clienti_guard_cataloghi();

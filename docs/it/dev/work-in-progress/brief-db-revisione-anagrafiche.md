@@ -12,7 +12,7 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   già lì dal 2026-11-30;
 * R-DB-T3-2, il tipo di garanzia in una tabella di codici, è in
   [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md): è il primo nell'ordine di Tid
-  (2026-12-01), prima di T11;
+  (2026-12-01), prima di T11. I suoi due giri sono applicati, verificati e committati (2026-12-01); resta il giro BE/FE (§4 di quel brief);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto e non iniziato;
 * T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
