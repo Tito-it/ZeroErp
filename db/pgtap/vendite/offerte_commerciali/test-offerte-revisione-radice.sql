@@ -158,7 +158,7 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', r.id, 'EMESSA
   FROM tmp_rr_rev1 r;
 
 CREATE TEMP TABLE tmp_rr_rev2 AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM tmp_rr_rev1), 'pgtap') AS id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM tmp_rr_rev1)) AS id;
 
 SELECT is(
     (SELECT oc.revisione_radice_id FROM vendite.offerte_commerciali oc
@@ -175,7 +175,7 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.offerte_commerciali', r.id, 'EMESSA
   FROM tmp_rr_rev2 r;
 
 CREATE TEMP TABLE tmp_rr_rev3 AS
-SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM tmp_rr_rev2), 'pgtap') AS id;
+SELECT vendite.fn_crea_revisione_offerta((SELECT id FROM tmp_rr_rev2)) AS id;
 
 SELECT is(
     (SELECT oc.revisione_radice_id FROM vendite.offerte_commerciali oc

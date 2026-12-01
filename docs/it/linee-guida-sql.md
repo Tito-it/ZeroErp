@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 1 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -681,14 +681,24 @@ atteso.
 
 ### 5f. ⛔ Cambiare la firma di una funzione
 
-Una funzione è identificata da nome e tipi degli argomenti. Da qui tre regole.
+Una funzione è identificata da nome e tipi degli argomenti. Da qui quattro regole.
 
 * **Un parametro nuovo si aggiunge in coda, con un `DEFAULT` che riproduce il comportamento di
-  prima.** Un parametro esistente non si sposta, non si sostituisce e non si toglie, e il
-  `RETURNS TABLE` non perde colonne: backend e pgTAP chiamano **per posizione**, e uno spostamento
-  rompe ogni punto di chiamata. Quando il comportamento di prima è il difetto (un valore
+  prima.** Un parametro esistente non si sposta, non si sostituisce e non si toglie (salvo il
+  caso del punto sotto), e il `RETURNS TABLE` non perde colonne: backend e pgTAP chiamano **per
+  posizione**, e uno spostamento rompe ogni punto di chiamata. Quando il comportamento di prima è il difetto (un valore
   inventato), il parametro in coda è obbligatorio, senza default, e il costo sui chiamanti si
   dichiara.
+* **Un parametro che non decide niente si toglie, solo dalla coda e in tre passi.** Un parametro
+  che finge di decidere, per esempio un utente che il trigger di audit riscrive comunque, è un
+  contratto falso verso chi chiama, e quindi esce. Si toglie in quest'ordine:
+  1. un changeSet gli dà `DEFAULT NULL`, e le chiamate di oggi restano valide;
+  2. i chiamanti smettono di passarlo: il backend, le altre funzioni, i pgTAP;
+  3. un changeSet lo toglie con `DROP` + `CREATE`, come sotto.
+
+  Saltare il secondo passo rompe ogni chiamata per posizione. Un parametro che non sta in coda
+  non si toglie così: si sposterebbero gli argomenti che lo seguono. Il caso: `p_user` delle
+  revisioni di preventivo e offerta e dell'approvazione delle righe di commessa (2026-11/12).
 * **Cambiare la firma è un `DROP` + `CREATE`, non un `CREATE OR REPLACE`.** Aggiungere o cambiare
   un parametro crea una **seconda** funzione accanto alla vecchia, e se i parametri nuovi hanno un
   `DEFAULT` ogni chiamata esistente diventa ambigua («la funzione non è unica»). Cambiare la lista

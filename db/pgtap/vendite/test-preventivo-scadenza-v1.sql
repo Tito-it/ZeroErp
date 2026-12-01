@@ -239,7 +239,7 @@ SELECT is(
 
 -- 14) La revisione da SCADUTO
 CREATE TEMP TABLE t_rev AS
-SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM t_prev WHERE caso = 'ieri'), 'pgtap');
+SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM t_prev WHERE caso = 'ieri'));
 
 SELECT is(
     -- ⚠️ ::text esplicito: format() di un boolean rende `t`, non `true`.
@@ -252,7 +252,7 @@ SELECT is(
 
 -- 15) La revisione da ACCETTATO resta esclusa
 SELECT throws_like(
-    format('SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, ''pgtap'')',
+    format('SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)',
            (SELECT id FROM t_prev WHERE caso = 'oggi')),
     '%Ammessa solo da un preventivo emesso o scaduto%',
     'la revisione da ACCETTATO resta rifiutata (E_PREV_REVISIONE_STATO_NON_AMMESSO)'

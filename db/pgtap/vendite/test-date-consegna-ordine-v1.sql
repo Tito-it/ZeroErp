@@ -345,7 +345,7 @@ END $x$;
 -- dal contesto (trigger BEFORE INSERT su preventivi), che e' quello del mondo.
 CREATE TEMP TABLE _rev AS
 SELECT r.nuovo_preventivo_id, r.nuova_rev
-  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo_rev), 'pgtap') r;
+  FROM vendite.fn_crea_revisione_preventivo((SELECT preventivo_id FROM _preventivo_rev)) r;
 
 -- La riga della rev N+1 si riconosce per `ordine`, che la revisione copia:
 -- e' la stessa chiave con cui la funzione rimappa i componenti.

@@ -115,7 +115,7 @@ search:
 - [fn_applica_cancellazione_fondo_fattura](funzioni/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
 - [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 15-08-2026)
 - [fn_applica_fondi_lotto](funzioni/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
-- [fn_approva_commessa_attivita](funzioni/fn_approva_commessa_attivita.md) — (rev 2026-06-07) `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids, p_user)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
+- [fn_approva_commessa_attivita](funzioni/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_articolo_erogazioni](funzioni/fn_articolo_erogazioni.md)
 - [fn_articolo_quota_fissa_a_canone](funzioni/fn_articolo_quota_fissa_a_canone.md)
 - [fn_assegna_numero_documento](funzioni/fn_assegna_numero_documento.md) — (rev 2026-08-31, sera)
@@ -131,7 +131,7 @@ search:
 - [fn_cambia_stato_lotto](funzioni/fn_cambia_stato_lotto.md) — **Il verbo dei pulsanti del lotto.** La fattura non ha pulsanti suoi: lo stato lo guida il lotto di fatturazione. Questo è il verbo dei passaggi che l'operatore chiede a mano sul lotto: riportarlo in bozza e annullarlo mentre è in bozza.
 - [fn_cambia_stato_offerta](funzioni/fn_cambia_stato_offerta.md)
 - [fn_cambia_stato_ordine](funzioni/fn_cambia_stato_ordine.md)
-- [fn_cambia_stato_preventivo](funzioni/fn_cambia_stato_preventivo.md) — (latest review 03-04-2026) `vendite.fn_cambia_stato_preventivo(p_preventivo_id, p_nuovo_stato, p_user)` esegue la **transizione di stato** di un preventivo vendita, validando la transizione tramite la matrice configurabile `config.transizioni_stati_preventivi`.
+- [fn_cambia_stato_preventivo](funzioni/fn_cambia_stato_preventivo.md) — `vendite.fn_cambia_stato_preventivo(p_preventivo_id, p_stato)` è il **verbo** di ogni cambio di stato manuale di un preventivo. Porta il preventivo nello stato chiesto e ritorna lo stato di prima e quello nuovo.
 - [fn_cancel_lotto_task_run](funzioni/fn_cancel_lotto_task_run.md) — Chiude un task run impostando `task_stato = ANNULLATO`.
 - [fn_cancella_fondo_fattura](funzioni/fn_cancella_fondo_fattura.md) — Il verbo del gesto **«cancella il fondo»**: cancella un atto di fondo fattura che non è ancora diventato un fatto, oppure **rifiuta, dicendo perché**. È la funzione che chiama l'endpoint `DELETE /api/v1/vendite/fondi-fattura/{id}/`, dal kebab dell'elenco «Fondi da decidere».
 - [fn_canone_periodi](funzioni/fn_canone_periodi.md)
@@ -170,8 +170,8 @@ search:
 - [fn_contratto_sovrapposto](funzioni/fn_contratto_sovrapposto.md) — `vendite.fn_contratto_sovrapposto(...)` risponde a una sola domanda, **senza modificare nulla**: *«per questo cliente/utility e in questo periodo esiste già un contratto attivo?»*. È il **rilevamento** del meccanismo generico di successione contratti (il "chiudi il vecchio e apri il nuovo").
 - [fn_coppie_fattura_scoperte](funzioni/fn_coppie_fattura_scoperte.md) — (18-10-2026 — R-BE-14, decisioni D-14a … D-14d di Tid, `brief-db-processi-accensione-per-ambiente` §6.14)
 - [fn_crea_famiglia_documento](funzioni/fn_crea_famiglia_documento.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
-- [fn_crea_revisione_offerta](funzioni/fn_crea_revisione_offerta.md) — (rev 2026-05-25; ultima revisione 2026-11-30)
-- [fn_crea_revisione_preventivo](funzioni/fn_crea_revisione_preventivo.md) — (latest review 14-09-2026) `vendite.fn_crea_revisione_preventivo(p_preventivo_id, p_user)` crea una **nuova revisione** di un preventivo vendita: copia testata, righe attive, componenti BoM e indirizzi. L'attivazione della revisione non e' piu' gestita qui: il flag `is_revision_attiva` e' stato rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendite.vw_preventivi`.
+- [fn_crea_revisione_offerta](funzioni/fn_crea_revisione_offerta.md) — (rev 2026-05-25; ultima revisione 2026-12-01)
+- [fn_crea_revisione_preventivo](funzioni/fn_crea_revisione_preventivo.md) — (latest review 14-09-2026) `vendite.fn_crea_revisione_preventivo(p_preventivo_id)` crea una **nuova revisione** di un preventivo vendita: copia testata, righe attive, componenti BoM e indirizzi. L'attivazione della revisione non e' piu' gestita qui: il flag `is_revision_attiva` e' stato rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendite.vw_preventivi`.
 - [fn_create_contratto](funzioni/fn_create_contratto.md) — (latest review 12-10-2026)
 - [fn_create_fatturazione_lotto](funzioni/fn_create_fatturazione_lotto.md) — (latest review 12-11-2026) La funzione **`vendite.fn_create_fatturazione_lotto()`** crea un lotto di fatturazione con parametri coerenti (competenza, utility, tipo documento, BA). Lo stato non lo sceglie: il lotto nasce nello stato iniziale del vocabolario [`config.stati_doc_fiscale`](/dbzero/config/manual/stati_doc_fiscale), che mette il trigger della nascita.
 - [fn_ddt_causale_magazzino](funzioni/fn_ddt_causale_magazzino.md)

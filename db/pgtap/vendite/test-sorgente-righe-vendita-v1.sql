@@ -196,8 +196,8 @@ UPDATE catalogo.articoli SET obsoleto_dal = script.fn_data_operativa() - 1
  WHERE id = (SELECT art_rev FROM _ref);
 
 CREATE TEMP TABLE _rev AS
-SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT vendite.fn_crea_revisione_preventivo(%s, %L)',
-                            pg_temp.fix('rev_n'), 'pgtap')), 'PASSA') AS esito;
+SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT vendite.fn_crea_revisione_preventivo(%s)',
+                            pg_temp.fix('rev_n'))), 'PASSA') AS esito;
 INSERT INTO _fix
 SELECT 'rev_n1', p.id FROM vendite.preventivi p
  WHERE p.numero = (SELECT numero FROM vendite.preventivi WHERE id = pg_temp.fix('rev_n'))

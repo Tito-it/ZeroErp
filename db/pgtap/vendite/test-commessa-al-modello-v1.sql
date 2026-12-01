@@ -137,7 +137,7 @@ SELECT throws_like(
 );
 
 -- 7) Il ponte della push non chiede l'azione del passaggio manuale (C-2)
-SELECT vendite.fn_rendi_commessa_emittibile((SELECT commessa_id FROM t_c), NULL, NULL);
+SELECT vendite.fn_rendi_commessa_emittibile((SELECT commessa_id FROM t_c), NULL);
 
 SELECT is(pg_temp.stato((SELECT commessa_id FROM t_c)), 'PRONTA_FATTURAZIONE'::varchar,
     'il ponte della push, senza l''azione: la commessa e'' pronta');
@@ -156,7 +156,7 @@ SELECT is(pg_temp.azioni((SELECT commessa_id FROM t_a)), 'annulla rendi_pronta',
 
 -- 10) «Rendi pronta» dal verbo. Le righe si approvano prima (la condizione
 --     del passaggio, nel guard).
-SELECT vendite.fn_approva_commessa_attivita((SELECT commessa_id FROM t_a), NULL, NULL);
+SELECT vendite.fn_approva_commessa_attivita((SELECT commessa_id FROM t_a), NULL);
 SELECT * FROM vendite.fn_cambia_stato_commessa((SELECT commessa_id FROM t_a), 'PRONTA_FATTURAZIONE');
 
 SELECT is(pg_temp.stato((SELECT commessa_id FROM t_a)), 'PRONTA_FATTURAZIONE'::varchar,
@@ -201,7 +201,7 @@ SELECT throws_like(
 
 -- 16) La fixture: ad APERTA per «rendi pronta» e «riapri»
 CREATE TEMP TABLE t_e AS SELECT * FROM dbops.fn_pgtap_crea_commessa('commessa al modello E', NULL, NULL, true);
-SELECT vendite.fn_approva_commessa_attivita((SELECT commessa_id FROM t_e), NULL, NULL);
+SELECT vendite.fn_approva_commessa_attivita((SELECT commessa_id FROM t_e), NULL);
 CREATE TEMP TABLE t_e_stato AS
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.commesse', (SELECT commessa_id FROM t_e), 'APERTA') AS stato;
 

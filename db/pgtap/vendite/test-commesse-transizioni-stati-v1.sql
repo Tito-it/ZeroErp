@@ -258,14 +258,14 @@ SELECT throws_ok(
 
 SELECT is(
   (SELECT vendite.fn_approva_commessa_attivita(
-     (SELECT commessa_id FROM tmp_commessa_tsc), NULL, 'pgtap')),
+     (SELECT commessa_id FROM tmp_commessa_tsc), NULL)),
   1,
   'fn_approva_commessa_attivita approva la riga BOZZA (ritorna 1)'
 );
 
 SELECT is(
   (SELECT vendite.fn_approva_commessa_attivita(
-     (SELECT commessa_id FROM tmp_commessa_tsc), NULL, 'pgtap')),
+     (SELECT commessa_id FROM tmp_commessa_tsc), NULL)),
   0,
   'fn_approva_commessa_attivita idempotente (seconda chiamata ritorna 0)'
 );

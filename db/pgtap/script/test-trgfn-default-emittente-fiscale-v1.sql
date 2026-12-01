@@ -358,7 +358,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_
 -- ⚠️ il verbo in un'istruzione SEPARATA dalla lettura: nella stessa istruzione la
 --   riga appena scritta non e' nella snapshot e la lettura torna NULL.
 CREATE TEMP TABLE _rev ON COMMIT DROP AS
-SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM _prev), 'pgtap');
+SELECT * FROM vendite.fn_crea_revisione_preventivo((SELECT id FROM _prev));
 SELECT is(
     (SELECT p.emittente_fiscale_id FROM vendite.preventivi p
       WHERE p.id = (SELECT nuovo_preventivo_id FROM _rev)),

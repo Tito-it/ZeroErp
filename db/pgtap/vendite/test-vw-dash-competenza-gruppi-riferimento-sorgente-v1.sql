@@ -209,7 +209,7 @@ SELECT is(
 -- ---------- si crea la revisione: la rev 0 diventa SUPERATA ----------
 CREATE TEMP TABLE tmp_rif_prev1 AS
 SELECT * FROM vendite.fn_crea_revisione_preventivo(
-  (SELECT id FROM tmp_rif_prev0), 'pgtap: revisione dopo il push');
+  (SELECT id FROM tmp_rif_prev0));
 
 -- ============================================================
 -- TEST 2 — il gemello «esiste»: il caso rotto e' stato prodotto davvero.

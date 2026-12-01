@@ -16,6 +16,8 @@
 --   stato ora passa dal verbo sotto la porta, e l'emissione (DRAFT -> EMESSO,
 --   sulla strada verso ACCETTATO) chiede almeno una riga attiva: senza righe
 --   la fixture si fermava su E_PREV_NESSUNA_RIGA_ATTIVA. L'attesa non cambia.
+-- rev 2026-12-01 (brief-db-storico-scrivibile-dall-app §5.7.5, passo 9d):
+--   p_user esce dalla firma; il test 11 prova chi scrive la revisione.
 -- pgTAP test per Zero ERP
 -- Test: vendite.fn_crea_revisione_preventivo
 -- ------------------------------------------------------------
@@ -31,6 +33,8 @@
 -- 9) Revisione da ACCETTATO vietata (rev 03-05-2026: ACCETTATO chiude
 --    la negoziazione, non rivisitabile - regola di dominio)
 -- 10) anti-regressione: rename codice stati -> revisione risolta per codice_interno
+-- 11) chi crea la revisione e' l'operatore della sessione (app.jwt_user), su
+--     testata, righe e indirizzi: non lo passa il chiamante
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -49,7 +53,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(10);
+SELECT plan(11);
 
 -- ⭐ rev 2026-10-24 (Q-4): app.current_user_id e' quella del contesto aperto
 --   qui sopra, l'operatore della cui azienda sono i preventivi del mondo:
@@ -175,11 +179,13 @@ SELECT ok(
 -- ============================================================
 -- 4) Revisione da EMESSO: nuova rev in DRAFT
 -- ============================================================
+-- L'operatore della sessione, con un nome che nessun altro scrive: il test 11
+-- lo cerca sulle righe della revisione.
+SELECT set_config('app.jwt_user', 'revisione.operatore@pgtap.zero', true);
+
 CREATE TEMP TABLE tmp_rv_result AS
 SELECT * FROM vendite.fn_crea_revisione_preventivo(
-  (SELECT id FROM tmp_rv_prev),
-  'pgtap'
-);
+  (SELECT id FROM tmp_rv_prev));
 
 SELECT ok(
   (SELECT nuova_rev = 1
@@ -235,7 +241,7 @@ SELECT p.id, p.uid, p.numero
 
 SELECT throws_ok(
   format(
-    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, ''pgtap'')',
+    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)',
     (SELECT id FROM tmp_rv_prev_draft)
   ),
   NULL, NULL,
@@ -262,7 +268,7 @@ SELECT p.id, p.uid, p.numero
 
 SELECT throws_ok(
   format(
-    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, ''pgtap'')',
+    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)',
     (SELECT id FROM tmp_rv_prev_accettato)
   ),
   'P0001', NULL,
@@ -305,10 +311,33 @@ UPDATE config.stati_doc_preventivi
 
 SELECT lives_ok(
   format(
-    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s, ''pgtap'')',
+    'SELECT * FROM vendite.fn_crea_revisione_preventivo(%s)',
     (SELECT id FROM tmp_rv_prev_antireg)
   ),
   '10. anti-regressione: rename codice stati -> revisione risolta per codice_interno'
+);
+
+-- ============================================================
+-- 11) Chi crea la revisione: l'operatore della sessione. La funzione non
+--     riceve piu' p_user e non scrive le colonne di audit: le scrive il
+--     trigger di audit, su ogni riga nuova. Testata, righe e indirizzi del
+--     test 4 portano il nome messo in app.jwt_user prima della chiamata.
+-- ============================================================
+SELECT is(
+  (SELECT count(*) FILTER (WHERE x.user_insert IS DISTINCT FROM 'revisione.operatore@pgtap.zero'
+                              OR x.user_update IS DISTINCT FROM 'revisione.operatore@pgtap.zero')
+          || '/' || count(*)
+     FROM (SELECT p.user_insert, p.user_update FROM vendite.preventivi p
+            WHERE p.id = (SELECT nuovo_preventivo_id FROM tmp_rv_result)
+           UNION ALL
+           SELECT r.user_insert, r.user_update FROM vendite.preventivi_righe r
+            WHERE r.preventivo_id = (SELECT nuovo_preventivo_id FROM tmp_rv_result)
+           UNION ALL
+           SELECT i.user_insert, i.user_update FROM vendite.preventivi_indirizzi i
+            WHERE i.preventivo_id = (SELECT nuovo_preventivo_id FROM tmp_rv_result)) x),
+  '0/' || (1 + 2 + (SELECT count(*) FROM vendite.preventivi_indirizzi
+                     WHERE preventivo_id = (SELECT id FROM tmp_rv_prev))),
+  '11. La revisione (testata, 2 righe, indirizzi) porta l''operatore della sessione in user_insert e user_update'
 );
 
 -- ============================================================

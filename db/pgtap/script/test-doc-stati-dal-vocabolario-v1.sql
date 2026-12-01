@@ -193,7 +193,7 @@ SELECT throws_like(
 
 -- 11) R-1: l'offerta che non c'e'. Un id che nessuna sequenza raggiunge.
 SELECT throws_like(
-    $$SELECT vendite.fn_crea_revisione_offerta(9000000000000000000, NULL)$$,
+    $$SELECT vendite.fn_crea_revisione_offerta(9000000000000000000)$$,
     'Offerta 9000000000000000000 non trovata.%',
     'fn_crea_revisione_offerta: un''offerta che non c''e'' -> E_OFFERTA_NON_TROVATA (404), non E_PARAMETRO_INVALIDO'
 );
