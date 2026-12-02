@@ -16,7 +16,8 @@
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) ContattoPredefinitoDbTests.test_soggetto_il_segno_passa_al_nuovo
    il secondo contatto nasce senza segno; reso predefinito, il primo lo perde
-   e `soggetti.default_contatto_id` lo segue; rifarlo e' una riscrittura uguale;
+   (il puntatore `soggetti.default_contatto_id` non c'e' piu' dal 2026-12-02,
+   D-SP-3 di brief-db-spegnimento-del-soggetto); rifarlo e' una riscrittura uguale;
    il predefinito con un altro accanto non si cancella
    (E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE).
 2) ContattoPredefinitoDbTests.test_ruolo_contesto_suo_e_ownership
@@ -73,8 +74,6 @@ class ContattoPredefinitoDbTests(unittest.TestCase):
 
                 self.assertEqual(svc.rendi_predefinito_contatto(soggetto_id, secondo), {"is_default": True})
                 self.assertEqual(self._predefiniti(cur, [primo, secondo]), {primo: False, secondo: True})
-                cur.execute("SELECT default_contatto_id FROM anagrafiche.soggetti WHERE id = %s::uuid", [soggetto_id])
-                self.assertEqual(cur.fetchone()[0], secondo)
 
                 # Rifarlo sul predefinito e' una riscrittura uguale, non un rifiuto.
                 svc.rendi_predefinito_contatto(soggetto_id, secondo)

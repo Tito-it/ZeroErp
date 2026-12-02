@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1319, di cui 136 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1321, di cui 136 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1843,6 +1843,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_RUOLO_NATURA_NON_AMMESSA": "DATO_ERRATO",
     "E_RUOLO_NATURA_TIPO_DET_NULL": "DATO_ERRATO",
     "E_RUOLO_RICHIEDE_PIVA": "DATO_ERRATO",
+    # anagrafiche.trgfn_specializzazione_guard_soggetto_acceso (BEFORE INSERT OR UPDATE di emittenti_fiscali, fornitori, psp, resellers, vettori): la riga nasce accesa, passa ad accesa o cambia ruolo da accesa, e il soggetto del ruolo e' spento. Un ruolo acceso ha sempre il soggetto acceso. CONFLITTO_STATO. · CAMPO: attivo. · VALORI: nessuno. Brief: brief-db-spegnimento-del-soggetto (D-SP-1-A).
+    "E_RUOLO_SOGGETTO_SPENTO": "CONFLITTO_STATO",
     "E_SCADENZE_BASE_NON_PRONTA": "CONFLITTO_STATO",
     "E_SCADENZE_FATTURA_BLOCCATA": "CONFLITTO_STATO",
     "E_SCADENZE_LOTTO_PARZIALE": "NON_ESEGUIBILE",
@@ -1909,9 +1911,12 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SOGGETTO_CREAZIONE_NATURA_ERRATA": "TECNICO",
     # anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile: cambio o svuotamento di codice_fiscale / partita_iva gia' scritti, o cambio di stato_id (dal 2026-11-24, D-T5-3 a, brief-db-revisione-anagrafiche §20 (T5), Tid 2026-11-23), da chi non e' SUPER_ADMIN. Campo = la colonna. La stessa regola spegne i tre campi nel form (dbops.lock_columns_conditional).
     "E_SOGGETTO_ID_FISCALE_IMMUTABILE": "CONFLITTO_STATO",
+    # Un soggetto ha sempre almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Lo sollevano due guard al COMMIT: anagrafiche.trgfn_soggetti_guard_soggetto_contatti, sulla nascita del soggetto, e anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va (cancellato, o passato a un altro soggetto); la cascata della cancellazione del soggetto non si giudica. Nessun campo: la regola e' sulle righe; il soggetto e' nel contesto (soggetto_id). Brief: brief-db-spegnimento-del-soggetto (D-SP-2).
     "E_SOGGETTO_NO_CONTATTI": "DATO_ERRATO",
     "E_SOGGETTO_NOT_FOUND": "NON_TROVATO",
     "E_SOGGETTO_NULL": "DATO_ERRATO",
+    # anagrafiche.trgfn_soggetti_guard_ruoli_accesi (BEFORE UPDATE di anagrafiche.soggetti, da acceso a spento): il soggetto ha ruoli accesi secondo anagrafiche.vw_soggetti_ruoli_stato. I ruoli senza interruttore (cliente, istituto di credito, venditore, distributore, processo automatico, gestore) sono accesi finche' esistono. CONFLITTO_STATO: lo spegnimento dipende dai ruoli. · CAMPO: attivo. · VALORI: quanti ruoli accesi, e i loro tipi. Brief: brief-db-spegnimento-del-soggetto (D-SP-1).
+    "E_SOGGETTO_RUOLI_ACCESI": "CONFLITTO_STATO",
     # Un verbo ha ricevuto un soggetto_ruolo_id che non esiste (o che l'operatore non vede). Primo uso: anagrafiche.fn_crea_indirizzi_ruolo, che legge dal ruolo il tipo per la matrice degli indirizzi obbligatori. Brief: brief-db-processi-accensione-per-ambiente (2b-1, lotto 2).
     "E_SOGGETTO_RUOLO_NON_TROVATO": "NON_TROVATO",
     # Lock di colonna (dbops.automation_lock_columns) su anagrafiche.soggetti_ruoli.soggetto_id - D-17d di Tid (2026-10-19, brief-db-processi-accensione-per-ambiente §6.17.1): un ruolo e' il ruolo di un soggetto (uq_soggetto_ruolo) e non passa a un altro; quello creato sul soggetto sbagliato si ritira e si ricrea. Chiude la porta dal lato del ruolo della regola «l'istanza e' del soggetto del ruolo» (indirizzi, contatti, conti del ruolo, billing account), come E_ISTANZA_SOGGETTO_IMMUTABILE la chiude dal lato dell'istanza. CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna, come nella famiglia.

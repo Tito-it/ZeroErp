@@ -25,7 +25,7 @@ resta com'è finché questo giro non decide la forma generale.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `23503`, `E_PADRE_INESISTENTE`,
 > `child_requires_active_parent` in `work-in-progress/`):
-> * [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md): un `23503` al COMMIT, ma della FK del
+> * [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md): un `23503` al COMMIT, ma della FK del
 >   puntatore al contatto predefinito, non di una chiave scritta verso un catalogo. Altro oggetto.
 > * [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§«b»): il titolo
 >   **spento** che si ferma solo al COMMIT, perché il require ATTIVO è differito. È il gemello di questo sul momento

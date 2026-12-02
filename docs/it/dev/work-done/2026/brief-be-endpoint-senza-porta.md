@@ -97,6 +97,13 @@ passo 12) e `manual-lookup` (`smoke-test-clienti.sh`, passo 1, e la libreria `_s
 cliente del giro per diverse smoke). La regola da tenere: i chiamanti di una rotta si cercano anche in
 `backend/scripts/tests/`.
 
+⚠️ **Aggiunta del 2026-12-02: la ricerca non li aveva trovati tutti.** Sei smoke chiamavano ancora
+`core/users/{id}/permessi-effettivi/`, e il giro degli smoke del 2026-12-02 li ha dati rossi tutti insieme (404 in
+HTML): `smoke-test-core.sh` (passi 3 e 4, che provavano la rotta: usciti) e cinque preflight copiati
+(`smoke-test-catalogo`, `-catalogo-crud`, `-catalogo-phase3`, `-billing-account`, `-listini-v5`), passati al BB nuovo
+`smoke_richiedi_area` di `_smoke_auth.sh`, che legge `permessi_area` da `/me/` (regola del 2, ok Tid). Il nome
+della rotta sta nelle smoke per intero: `grep -rn 'permessi-effettivi' backend/scripts/tests/` li trova tutti e sei.
+
 **`job-summary`.** Tolti rotta, view `ApiJobSummary`, funzione di servizio `fn_list_job_summary` e i due test che le
 provavano. ⭐ Resta `MaintenanceRepository.list_job_summary`: lo usa il pannello esiti della fatturazione. La doc
 (`api_tracciamento.md`) tiene la forma delle righe sotto il metodo, senza rotta. Lo smoke del tracciamento, al passo
