@@ -1980,7 +1980,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #    `E_FATTURA_RIGA_CAPOFILA_INCOERENTE` rifiuta, e il giro dev'essere
     #    ripetibile senza moltiplicare le righe.
     # ⚠️ Si escludono le RETTIFICHE: la loro IVA viene dal documento che
-    #    correggono (`N-1`) e non si ri-risolve.
+    #    correggono (`N-1`) e non si ri-risolve. Il loro plafond non si
+    #    consuma: torna al titolo con `restituisci_plafond_nota_credito`.
     # ⭐ Porta le colonne kit (R-BE-P1, brief-db-bom-flag-quantita-e-kit-in-
     #    fattura §11): i componenti di un kit si consumano come un gruppo
     #    (D-5), e la parte di un componente le copia dalla capofila.
@@ -2127,6 +2128,31 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 """,
                 [titolo_iva_id, fattura_id, list(fattura_riga_ids),
                  list(imponibili), data_movimento],
+            )
+            return rows_to_list(cursor)
+
+    # Scopo: Wrapper su `anagrafiche.fn_restituisci_plafond_nota_credito`: la
+    #        nota di credito restituisce ai titoli il plafond che le righe
+    #        rettificate avevano consumato (P4).
+    # ⭐ Il backend non sceglie niente: titolo, importo e tetti li decide la
+    #    madre, che legge il titolo dal movimento FATTURA della riga
+    #    rettificata e prende il lucchetto (D15-bis). E' idempotente: una
+    #    ripresa del passo rilegge i movimenti gia' scritti.
+    # ⚠️ Ritorna una riga per riga di rettifica con plafond a monte, non una
+    #    per riga della nota: una rettifica di una riga che non ha consumato,
+    #    o una riga «dal segno», non c'e'. `restituito` e' <= 0, zero quando
+    #    non c'e' niente da rendere (e allora `movimento_id` e' NULL).
+    def restituisci_plafond_nota_credito(
+        self, *, fattura_id: int, data_movimento: date | None,
+    ) -> list[dict[str, Any]]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT fattura_riga_id, riga_rettificata_id, titolo_iva_id,
+                       restituito, movimento_id
+                  FROM anagrafiche.fn_restituisci_plafond_nota_credito(%s, %s)
+                """,
+                [fattura_id, data_movimento],
             )
             return rows_to_list(cursor)
 
@@ -3142,7 +3168,16 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                     f.id,
                     f.billing_account_id,
                     anagrafiche.fn_get_emittente_fiscale_pk(f.billing_account_id),
-                    f.data
+                    f.data,
+                    -- ⭐ «E' una nota di credito» col building block che usa
+                    --   anche la madre della restituzione, non con un
+                    --   letterale qui: le due letture non possono divergere.
+                    --   `natura_doc_id` e' NOT NULL; il COALESCE copre un
+                    --   vocabolario senza il codice, che non e' una NC.
+                    COALESCE(
+                        f.natura_doc_id
+                            = config.fn_get_natura_doc_fiscale_id('NOTA_CREDITO'),
+                        false)
                 FROM vendite.fatture f
                 WHERE f.id = ANY(%s)
                 """,
@@ -3154,6 +3189,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 "billing_account_id": int(r[1]),
                 "emittente_fiscale_id": None if r[2] is None else int(r[2]),
                 "data_riferimento": r[3],
+                "is_nota_credito": bool(r[4]),
             }
             for r in rows
         }

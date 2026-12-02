@@ -231,12 +231,13 @@ class PipelineStepExecutor:
         # stato VIVO al momento della scrittura. Con l'ordine invertito la
         # spezzatura delle righe verrebbe RIFIUTATA — non in silenzio, ma con un
         # errore che parla d'altro, in un punto dove nessuno lo cerca.
-        # ⚠️ Finche' `consuma_plafond_lotto` non e' nel seed della pipeline
-        # questa riga non fa nulla: il predecessore assente e' una
-        # configurazione valida (puo' vivere in uno step precedente). Sta qui
-        # PRIMA del seed apposta — cosi' il giorno che la configurazione arriva,
-        # se arriva girata si ferma prima di scrivere invece di scoprirsi a
-        # documenti gia' numerati.
+        # ⭐ Il seed lo mette in testa allo step DEFINITIVA, su entrambe le
+        #    pipeline (massiva e giornaliera): questa riga e' il presidio contro
+        #    una configurazione che lo giri dopo `numera_fatture`, che si ferma
+        #    prima di scrivere invece di scoprirsi a documenti gia' numerati.
+        # ⚠️ Una pipeline senza il passo resta valida (il predecessore assente
+        #    puo' vivere in uno step precedente): la riga scatta solo quando
+        #    il passo c'e', nello stesso step.
         "numera_fatture": ("consuma_plafond_lotto",),
     }
 
@@ -1647,9 +1648,9 @@ class PipelineStepExecutor:
             #    lavorato affatto.
             logging.getLogger(__name__).info(
                 "pipeline.consuma_plafond_lotto lotto_id=%s fatture=%s "
-                "righe_spezzate=%s movimenti=%s",
+                "righe_spezzate=%s movimenti=%s restituzioni=%s",
                 lotto_id, esito["fatture"], esito["righe_spezzate"],
-                esito["movimenti"],
+                esito["movimenti"], esito["restituzioni"],
             )
 
         self._run_validated_task(

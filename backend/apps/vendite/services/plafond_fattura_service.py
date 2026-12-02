@@ -26,9 +26,16 @@
 #        righe positive consumano, le negative restituiscono, e la madre lo
 #        fa per tutte le righe di un titolo in una chiamata.
 #
+#        ⭐ LA NOTA DI CREDITO RESTITUISCE (P4, dal 2026-12-02): le sue righe
+#        di rettifica rendono al titolo il plafond che la riga rettificata
+#        aveva consumato, entro i due tetti (riga e fattura). Lo fa la madre
+#        `fn_restituisci_plafond_nota_credito`, nello stesso giro e nello
+#        stesso ordine fiscale del consumo.
+#
 #        Brief: docs/it/dev/work-in-progress/
 #               brief-be-fe-iva-fase-3-consumatori-risolutore.md (`F3-b2`),
-#               brief-db-bom-flag-quantita-e-kit-in-fattura.md §11, §13
+#               brief-db-bom-flag-quantita-e-kit-in-fattura.md §11, §13,
+#               brief-db-titoli-iva-restituzione-plafond.md §6
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -76,11 +83,13 @@ class PlafondFatturaService:
         )
         fattura_ids = self.repository.list_fatture_by_lotto_ordinate(lotto_id)
         if not fattura_ids:
-            return {"fatture": 0, "righe_spezzate": 0, "movimenti": 0}
+            return {"fatture": 0, "righe_spezzate": 0, "movimenti": 0,
+                    "restituzioni": 0}
 
         ctx_map = self.repository.batch_get_fattura_iva_context(fattura_ids)
         spezzate = 0
         movimenti = 0
+        restituzioni = 0
         # ⛔ UNA transazione per TUTTO il lotto, e non per fattura come fanno i
         #    task vicini (`_run_per_fattura_task` isola gli errori per
         #    documento). Qui l'isolamento sarebbe il difetto: un giro che si
@@ -90,14 +99,44 @@ class PlafondFatturaService:
         #    riprendere. Meglio non consumare niente che consumare a meta'.
         with transaction.atomic():
             for fattura_id in fattura_ids:
-                esito = self._consuma_fattura(fattura_id, ctx_map.get(fattura_id) or {})
+                ctx = ctx_map.get(fattura_id) or {}
+                # ⭐ La nota restituisce NEL SUO POSTO dell'ordine fiscale, non
+                #    in un giro a parte prima o dopo le fatture: il plafond che
+                #    rende e' capienza per le fatture che la seguono, non per
+                #    quelle che la precedono. Prima del consumo delle sue righe
+                #    «dal segno», che restano alla madre del consumo
+                #    (D-T10-3-bis: non restituiscono).
+                if ctx.get("is_nota_credito"):
+                    restituzioni += self._restituisci_nota(fattura_id, ctx)
+                esito = self._consuma_fattura(fattura_id, ctx)
                 spezzate += esito["righe_spezzate"]
                 movimenti += esito["movimenti"]
         return {
             "fatture": len(fattura_ids),
             "righe_spezzate": spezzate,
             "movimenti": movimenti,
+            "restituzioni": restituzioni,
         }
+
+    # Scopo: la restituzione del plafond di UNA nota di credito (P4).
+    # Risultato: quanti movimenti di restituzione ha la nota, scritti ora o
+    #            riletti da un giro precedente (la madre e' idempotente).
+    #
+    # ⭐ Qui non si decide niente: titolo, importo e tetti li decide la madre,
+    #    che li legge dal registro sotto lucchetto. Il backend le passa la nota
+    #    e la sua data, come al consumo.
+    # ⚠️ La data e' quella della NOTA (D-T10-3), anche col titolo scaduto: il
+    #    plafond e' della dichiarazione sotto cui era stata fatta l'operazione
+    #    rettificata, e la madre non applica la finestra di validita'.
+    # ⛔ Nessun guard sulla data qui: una nota senza data la rifiuta la madre
+    #    (`E_TITOLO_IVA_RESTITUZIONE_NON_INVOCABILE`), e una copia Python della
+    #    stessa regola sarebbe la seconda sede che diverge.
+    def _restituisci_nota(self, fattura_id: int, ctx: dict[str, Any]) -> int:
+        esiti = self.repository.restituisci_plafond_nota_credito(
+            fattura_id=fattura_id,
+            data_movimento=ctx.get("data_riferimento"),
+        )
+        return sum(1 for e in esiti if e.get("movimento_id"))
 
     # Scopo: il giro di UNA fattura: risolve ogni gruppo, consuma una volta
     #        per titolo, scrive le righe.

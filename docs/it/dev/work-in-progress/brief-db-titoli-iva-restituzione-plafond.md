@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-02
 
-**Riparte: team BE/FE**, col push del giro DB (§6). Il giro è applicato su dbdev (`20261201-35 … -52`, 2026-12-02),
-pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid` il 2026-12-02; il push lo fa Tid.
+**Riparte: Tid**, col commit del giro BE/FE (§6.1, su `dev/backend-tid`). Il giro DB è applicato su dbdev
+(`20261201-35 … -52`) e mergiato (PR #334). Il collaudo a video ha un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md)
+(2026-12-02), che resta in `work-in-progress/` anche dopo l'archiviazione di questo brief.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -18,11 +19,13 @@ pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid` il 2026-12
 | 6-quater | ✅ Tid | Apply di `-48 … -51`, pgTAP verdi (2026-12-02) | §5.4 | — |
 | 6-quinquies | ✅ sessione DB | Doc auto-generata rigenerata dopo l'apply; il cancello delle forme ferma `-51` (tx_id della riga al log): `-52` lo corregge, scelto da Tid; prova sullo scratch (2026-12-02) | §5.4 | — |
 | 6-sexies | ✅ Tid, sessione DB | Apply di `-52`, pgTAP verdi, doc rigenerata (Tid); il commit (sessione DB) (2026-12-02) | §5.4 | — |
-| 7 | team BE/FE | Il censimento dei lettori, la chiamata della madre nuova dal passo `consuma_plafond_lotto`, i codici, il campo dell'ambito; collaudo | §6 | il push di Tid |
-| 8 | sessione DB | D-T10-3-bis e D-T10-12 al tema vendite; l'archiviazione in `work-done/` | §4, §8 | 7 |
+| 7 | ✅ team BE/FE | Il censimento dei lettori, la chiamata della madre nuova dal passo `consuma_plafond_lotto`, i codici, il campo dell'ambito (2026-12-02) | §6.1 | — |
+| 7-bis | Tid | Il commit del giro BE/FE | §6.1 | — |
+| 7-ter | ✅ sessione BE/FE | Il collaudo spostato in un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02); si esegue da lì | §6 punto 7 | — |
+| 8 | sessione DB | D-T10-3-bis e D-T10-12 al tema vendite, col testo pronto del §8.1; l'archiviazione in `work-done/` | §8, §8.1 | 7-bis |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente: il giro è committato su `dev/db-tid` il 2026-12-02; il push lo fa Tid.
+**Da committare:** il giro BE/FE (§6.1), su `dev/backend-tid`. Il giro DB è committato e mergiato.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§6).
 > **Origine:** T10 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
@@ -52,7 +55,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   dominio in più (§3); scrittori e pgTAP censiti (§5) (2026-12-02)
 * [x] Il giro (§5.1): pgTAP rossi, changeSet, CSV dei codici, pgTAP adeguati, doc, guida; prova sullo scratch (2026-12-02)
 * [x] D-T10-13, il tetto per fattura, uscito dai casi del pgTAP e deciso da Tid (2026-12-02, §4-bis)
-* [ ] La richiesta al team BE/FE (§6), col push del giro
+* [x] La richiesta al team BE/FE (§6), col push del giro (mergiata con la PR #334, 2026-12-02)
 * [x] Apply `-35 … -47`, `db-ci-apply`, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-12-02)
 * [x] `/verifica-db` in una sessione nuova (2026-12-02, §5.3): tre casi pgTAP in più, V-1 e V-2 a Tid
 * [x] V-1 e V-2 accettate da Tid, il primo numero libero (2026-12-02)
@@ -60,8 +63,10 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] Apply di `-48 … -51`, pgTAP verdi (Tid, 2026-12-02); doc auto-generata rigenerata dopo l'apply (2026-12-02)
 * [x] `-52`: il tx_id della riga fuori dal log dell'accumulatore, provato sullo scratch (2026-12-02, §5.4)
 * [x] Apply di `-52`, pgTAP verdi, doc rigenerata (Tid, 2026-12-02); commit (2026-12-02)
-* [ ] Il giro BE/FE (§6) e il collaudo
-* [ ] D-T10-3-bis e D-T10-12 portate al tema vendite; l'archiviazione (§8)
+* [x] Il giro BE/FE (§6.1): la chiamata, i codici, il campo dell'ambito, il censimento (2026-12-02)
+* [x] Il collaudo a video spostato nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02): si spunta lì
+* [x] Il testo della segnalazione al tema vendite, pronto nel §8.1 (2026-12-02)
+* [ ] D-T10-3-bis e D-T10-12 copiate nel registro dei residui e in PROJECT_CONTEXT (§8.1); l'archiviazione (§8)
 
 Via di Tid all'analisi il 2026-12-01. S44 sono sette segnalazioni in una riga (§7 di [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md)). Il catalogo è quello di
 dbdev del 2026-12-01: nessun changeSet sui titoli IVA dopo l'ultima rigenerazione della doc auto-generata.
@@ -371,9 +376,47 @@ concorrenti fuori dalle madri), e ha un effetto che il BE vede: §6 punto 4.
    | `E_TITOLO_IVA_RESTITUZIONE_OLTRE_CONSUMO` | TECNICO | — | una restituzione scritta a mano oltre i tetti |
    | `E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO` | CONFLITTO_STATO | — | la fattura va consumata su un titolo spento dopo la risoluzione: riaccendere il titolo o riportare la fattura in bozza e ricalcolare l'IVA |
    | `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` | CONFLITTO_STATO | `imponibile_utilizzato` | il plafond usato scritto a mano |
-7. **Collaudo.** Una fattura sotto dichiarazione d'intento con merce e sconto, emessa; una NC su una sua riga, emessa: il
-   plafond usato scende della parte giusta (mai oltre il consumo netto della fattura). Una seconda NC sulla stessa riga
-   non restituisce oltre.
+7. **Collaudo.** ➡️ Spostato il 2026-12-02 nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md): una fattura sotto dichiarazione
+   d'intento con merce e sconto, due note di credito sulla stessa riga (la seconda morsa dal tetto della fattura), i
+   titoli eccedenti, il registro, il campo dell'ambito, il titolo spento.
+
+### 6.1 Il giro BE/FE fatto (`dev/backend-tid`, 2026-12-02)
+
+Guide verificate (`scripts/guide_coinvolte.py` sui file toccati e sulla madre): [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md)
+**coerente** (descrive la restituzione «nel passo del lotto che consuma il plafond, prima della numerazione», ed è ciò
+che il codice ora fa); [fatturazione](../../guide/fatturazione.md) e Messaggi-di-Errore **coerenti**; le altre ci
+arrivano da oggetti di contorno. **Indietro** la pagina BE `docs/it/backend/anagrafiche/manual/api_titoli_iva_soggetto.md`:
+aggiornata nello stesso giro (la restituzione, il presidio di `imponibile_utilizzato`, il campo `ambito`).
+
+| Punto | Che cosa | Dove |
+| --- | --- | --- |
+| 2 | Per ogni nota di credito del lotto, **nel suo posto dell'ordine fiscale** (data, numero, id) e prima del consumo delle sue righe «dal segno», il servizio chiama la madre con la data della nota. Il contesto IVA del lotto porta `is_nota_credito`, letto con `config.fn_get_natura_doc_fiscale_id('NOTA_CREDITO')`, lo stesso building block della madre. Il diario del task conta le `restituzioni` (i movimenti) | `plafond_fattura_service.py`, `pipeline_repository.py` (`restituisci_plafond_nota_credito`, `batch_get_fattura_iva_context`), `pipeline_step_executor.py` |
+| 3 | Già chiuso: l'API scrive solo forzature (Q3). Corretto il commento che nominava una sola madre | `titoli_iva_repository.py` |
+| 4 | Nessun cambio: il serializer non porta `imponibile_utilizzato` | — |
+| 5 | Il drawer accende il campo `ambito` (prima nessun rifiuto d'ambito accendeva un campo: `valido_al` non era legato) | `TitoloIvaDrawer.vue` |
+| 6 | Policy rigenerate dal catalogo (cinque voci, nessun'altra differenza); cinque ripieghi senza `%s` | `error_policies_generated.py`, `error_messages_fallback.py` |
+
+**Scelte.** Nessun `tx_id`: il passo non ne ha uno, e il consumo non lo passa (la madre ha `DEFAULT NULL`). Nessun guard
+Python sulla data della nota: la madre la rifiuta già con `RESTITUZIONE_NON_INVOCABILE`, e una copia sarebbe una
+seconda sede. La restituzione sta nel posto della nota e non in un giro a parte: il plafond che rende è capienza per le
+fatture che la seguono.
+
+**Censimento dei lettori** (punto 1) di `soggetti_titoli_iva_movimenti` e `imponibile_utilizzato`:
+
+| Lettore | Esito |
+| --- | --- |
+| `TitoliIvaRepository.list_movimenti` e il registro nel `TitoloIvaDrawer` | Non ne dipende: legge ogni tipo dalla vista; l'etichetta e il colore di `NOTA_CREDITO` c'erano già (`mov_nota_credito`). La colonna documento mostra `#<id>` della nota, come per una fattura |
+| `list_titoli_sfondati` e `TitoliIvaSfondatiView` | Non ne dipende: confronta `imponibile_utilizzato` col plafond; dopo una nota il numero scende, e un titolo può uscire dalla lista. È il significato giusto |
+| `get_titolo`, `list_titoli_soggetto` (residuo `plafond - imponibile_utilizzato`) | Non ne dipende: legge la colonna, che resta la somma |
+| `IvaResolverService` / `fn_resolve_iva_riga` (la capienza dell'anteprima) | Non ne dipende: la capienza la legge il DB; la nota la libera, ed è l'effetto voluto |
+| `count_movimenti` (il guard di eliminazione del titolo, Q6) | Non ne dipende: conta tutti i tipi |
+| `smoke-titoli-iva-annullo-movimento.py`, `smoke-consuma-plafond-lotto.py` | Non ne dipendono: costruiscono forzature e consumi, non note |
+
+**Prove.** `test_plafond_fattura_service` 40/40 (cinque casi nuovi: la nota chiama la madre con la sua data, la fattura
+no, l'ordine fiscale, il conteggio dei soli movimenti, le righe «dal segno» restano al consumo); `test_error_policies_classi`
+verde (ogni codice vivo ha un ripiego); presidio autospec verde; `TitoloIvaDrawer.spec` 2/2; ruff e mypy puliti. Il binding
+delle due SQL nuove è provato su dbdev in una transazione annullata (`EXPLAIN` della madre, contesto eseguito): i test
+mockano il repository e non lo vedono. ⚠️ Il collaudo del giro intero (fattura e nota emesse) è nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md).
 
 ## 7. Perché un brief suo (domanda di Tid, 2026-12-01; ✅ deciso: brief suo)
 
@@ -401,5 +444,52 @@ che è un altro punto.
 
 ## 8. Alla chiusura
 
-Il brief va in `work-done/` quando il giro DB e il giro BE/FE sono committati e collaudati. D-T10-3-bis deve essere
+Il brief va in `work-done/` quando il giro DB e il giro BE/FE sono committati. D-T10-3-bis deve essere
 arrivata al tema vendite, in un brief o come voce del registro dei residui. Le guide del §3 devono essere allineate.
+Il collaudo non lo trattiene: vive nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02), come i collaudi di magazzino, e
+all'archiviazione il rimando qui va corretto in `../../work-in-progress/`.
+
+### 8.1 La segnalazione al tema vendite (D-T10-3-bis, D-T10-12) — testo pronto, 2026-12-02
+
+> Scritta dalla sessione BE/FE su richiesta di Tid, per la riga 8. Alla chiusura la sessione DB la copia **così com'è**
+> nel [registro dei residui](registro-residui-aperti.md) (voce sotto) e aggiunge in `.codex/PROJECT_CONTEXT.md`
+> § «Aperto — Media priorità» la riga d'indice qui in fondo, con il percorso `work-done/2026/…` di questo brief.
+
+**Voce per il registro dei residui:**
+
+- **Residui di `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`** (ereditati il <data di chiusura> dalla
+  chiusura, §4 D-T10-3-bis e §4-bis D-T10-12). Tutti e due stanno sullo stesso bordo: **la nota di credito, per un
+  cliente con dichiarazione d'intento, su operazioni che il titolo aveva coperto**. Il giro dei titoli IVA li ha lasciati
+  fuori apposta, perché la risposta è una regola di vendite e non del registro del plafond. Decide Tid, poi team DB:
+  - **la nota di credito «dal segno» esce ad aliquota ordinaria** (D-T10-3-bis). `vendite.fn_lotto_natura_dal_segno` fa
+    nota di credito un gruppo di attività a somma negativa, per esempio lo storno di un canone anticipato quando il
+    contratto cessa a metà periodo. Le righe di quella nota sono righe normali, **senza** `riga_rettificata_id`. Nel
+    passo `consuma_plafond_lotto` passano quindi dal risolutore come quelle di una fattura. Sotto un titolo con tetto, la
+    madre del consumo le copre per **zero**, perché nella nota non c'è un positivo da nettare, e le righe vanno
+    all'**ordinaria**. Ne escono due effetti:
+    1. la nota storna ad aliquota piena un'operazione che la fattura aveva emesso non imponibile, quindi l'IVA della nota
+       non è quella dell'operazione che corregge;
+    2. il plafond che la fattura stornata aveva consumato **non torna** al titolo.
+
+    Il giro non restituisce, perché senza una riga rettificata si dovrebbe scegliere da quale fattura togliere, ed è
+    proprio ciò che la decisione C ha escluso. Una strada da valutare è già nel modello: la nota dal segno **cita** le
+    fatture che storna. Dallo storno si risale al pezzo addebitato, alla sua riga di fattura e alla fattura
+    (`fn_popola_fatture_rettifiche`, `DatiFattureCollegate`). Se lo storno di un pezzo già fatturato diventasse una
+    **rettifica di riga**, prenderebbe l'IVA della riga (N-1) e restituirebbe il plafond dalla madre che c'è già, entro
+    i due tetti. La domanda per vendite è se lo storno di un pezzo fatturato sia, nel modello, una rettifica di riga;
+  - **la rettifica di uno sconto non muove il plafond** (D-T10-12). Una riga negativa della fattura, uno sconto, ha un
+    movimento `FATTURA` negativo: restituisce dentro il netto della fattura (decisione C). La nota che la rettifica ha
+    una riga **positiva**: toglie lo sconto, e l'operazione coperta torna più grande. Un movimento `NOTA_CREDITO` però
+    è solo negativo, e il tetto di D-T10-2 su un consumo minore o uguale a zero è zero, quindi il plafond non si muove.
+    Quando la stessa nota rettifica anche la merce (il reso di tutta la fattura), il tetto per fattura (D-T10-13) dà
+    comunque il numero giusto. Quando invece la rettifica positiva dello sconto **non** è compensata da rettifiche
+    della merce nella stessa nota, sul titolo restano operazioni non imponibili senza il plafond che consumano. La
+    domanda per vendite è se quella riga debba **consumare** come una fattura (un movimento `FATTURA` su una nota di
+    credito, oggi rifiutato dal guard del registro) o se una nota di credito non debba poter togliere uno sconto da
+    sola.
+
+**Riga d'indice per PROJECT_CONTEXT:**
+
+- **La nota di credito su operazioni coperte da una dichiarazione d'intento** (`work-in-progress/registro-residui-aperti.md`,
+  da `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md` D-T10-3-bis, D-T10-12): la nota dal segno esce
+  all'ordinaria e non restituisce; la rettifica di uno sconto non riconsuma. Decide Tid, poi team DB.

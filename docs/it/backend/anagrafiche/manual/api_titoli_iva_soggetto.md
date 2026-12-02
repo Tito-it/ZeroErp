@@ -23,6 +23,14 @@ anagrafiche.soggetti_titoli_iva              il titolo (validità, plafond, iva_
 ⭐ **`imponibile_utilizzato` è un accumulatore**: non lo scrive nessuno a mano —
 è la somma del registro, riportata da un trigger. È la ragione per cui l'annullo
 di un movimento è un **contro-movimento** e non una cancellazione (vedi sotto).
+Dal 2026-12-02 lo presidia anche il DB: un `UPDATE` che lo porta a un valore
+diverso dalla somma riceve `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` (campo
+`imponibile_utilizzato`). Il serializer non lo porta, quindi da qui non succede.
+
+⚠️ **I rifiuti dell'ambito accendono `ambito`** (dal 2026-12-02): «un titolo per
+tutte le merci non ha voci» e la sovrapposizione con un altro titolo, anche quando
+nasce cambiando una data. Prima la sovrapposizione accendeva `valido_al`. Codici e
+frasi invariati; il drawer accende il campo `ambito` del titolo.
 
 ⚠️ **Tutte queste tabelle hanno la RLS.** Senza il contesto operatore un
 conteggio torna **zero** e sembra un dato: «non c'è niente» e «non vedo niente»
@@ -238,6 +246,8 @@ e l'errore un'altra.
   precondizioni, lette **sia** dalla vista **sia** dalla madre)
 - `anagrafiche.fn_consuma_plafond_titolo_iva_righe` (il consumo sotto lock, sul
   netto della fattura, chiamato dalla fatturazione — non da questi endpoint)
+- `anagrafiche.fn_restituisci_plafond_nota_credito` (la restituzione della nota
+  di credito, entro i due tetti; anche lei chiamata dalla fatturazione)
 - `config.tipi_titolo_iva` (`ha_plafond`), `config.iva`
 
 ## Note di migrazione
@@ -258,3 +268,13 @@ e l'errore un'altra.
   fatture, e quando il plafond copre solo una quota la riga **si spezza in due**
   (`vendite.fatture_righe.riga_capofila_id`).
   Smoke: `backend/scripts/tests/smoke-consuma-plafond-lotto.py`.
+- ✅ **Dal 2026-12-02 la nota di credito restituisce** (P4,
+  [brief-db-titoli-iva-restituzione-plafond](../../../dev/work-in-progress/brief-db-titoli-iva-restituzione-plafond.md)):
+  lo stesso task `consuma_plafond_lotto` chiama
+  `fn_restituisci_plafond_nota_credito` per ogni nota di credito del lotto, nel
+  suo posto dell'ordine fiscale. Nel registro compaiono i movimenti
+  `NOTA_CREDITO` (negativi), e dopo una nota il plafond usato **scende**: un
+  titolo può uscire dalla lista degli sfondati. La nota nata dal segno, senza una
+  riga rettificata, non restituisce. Il motivo `NON_FORZATURA` dell'annullo
+  («si corregge dal documento, con una nota di credito») descrive ora una strada
+  che esiste.

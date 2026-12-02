@@ -654,11 +654,13 @@ class TitoliIvaRepository:
             return int(row[0])
 
     # Scopo: Registra una FORZATURA manuale.
-    # ⛔ SOLO forzature, ed e' la decisione Q3: gli altri due tipi (FATTURA,
-    #    NOTA_CREDITO) li scrive la pipeline con I4, passando da
-    #    `fn_consuma_plafond_titolo_iva_righe`, che e' anche l'unica a prendere
-    #    il lock di D15-bis. Un endpoint che accettasse FATTURA consumerebbe plafond
-    #    SENZA una fattura.
+    # ⛔ SOLO forzature, ed e' la decisione Q3: gli altri due tipi li scrive la
+    #    pipeline col passo `consuma_plafond_lotto`, passando dalle due madri
+    #    che prendono il lock di D15-bis: `fn_consuma_plafond_titolo_iva_righe`
+    #    (FATTURA) e `fn_restituisci_plafond_nota_credito` (NOTA_CREDITO). Un
+    #    endpoint che accettasse FATTURA consumerebbe plafond SENZA una fattura;
+    #    dal 2026-12-02 lo fermerebbe anche il guard del registro
+    #    (`E_TITOLO_IVA_MOVIMENTO_INCOERENTE`), ma la porta resta chiusa qui.
     # ⚠️ `fattura_id`/`fattura_riga_id` restano NULL: lo impone
     #    `chk_stiva_movimenti_documento`, ed e' cio' che rende una forzatura
     #    riconoscibile come tale nel registro.
