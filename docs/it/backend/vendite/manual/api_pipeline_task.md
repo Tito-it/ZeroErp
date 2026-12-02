@@ -153,8 +153,10 @@ base delle rate è `totale_a_pagare`, che nasce dal ricalcolo),
 `popola_fatture_rettifiche → numera_fatture` e `numera_fatture →
 consuma_plafond_lotto` (il consumo del plafond spezza le righe, e dopo la
 numerazione il documento è oltre la soglia di congelamento: la scrittura verrebbe
-rifiutata). ⚠️ Finché `consuma_plafond_lotto` non è nel seed della pipeline la
-terza non scatta (predecessore assente = configurazione valida).
+rifiutata). Il seed mette `consuma_plafond_lotto` in testa allo step DEFINITIVA
+di entrambe le pipeline (massiva e giornaliera), quindi la terza è attiva. ⚠️ Una
+pipeline senza il passo resta valida (predecessore assente = configurazione
+valida): la dipendenza scatta solo quando il passo c'è, nello stesso step.
 
 ### E dentro un task, l'ordine delle FATTURE (2026-08-21)
 

@@ -699,8 +699,10 @@ operativo può prenderle al posto di una persona.
   building block. ⛔ Il presidio a
   un numero solo non sa distinguerli: finché resta così, misura la crescita del
   frontend più del debito
-- **Collaudi in-app aperti**: **due copioni** scritti e da eseguire — il giro
+- **Collaudi in-app aperti**: **tre copioni** scritti e da eseguire — il giro
   incassi ([ultimo giro](dev/work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md)),
+  la [restituzione del plafond IVA](dev/work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md)
+  (la nota di credito che rende il plafond al titolo, 2026-12-02),
   il [magazzino](dev/work-in-progress/collaudo-in-app-magazzino.md)
   (il FE del magazzino non è mai stato aperto in-app: inventario e rettifica, poi bolla e reso dei Lotti 3 e
   3-bis, §4 del [piano](dev/work-in-progress/piano-be-fe-magazzino-lotto-3.md)) —

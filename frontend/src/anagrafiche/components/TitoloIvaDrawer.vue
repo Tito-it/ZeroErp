@@ -627,8 +627,12 @@ const fotoForzatura = useFotografiaDialog(() => ({ ...forzatura.value }), { visi
       </div>
       <div class="form-field">
         <label>{{ t('anagrafiche.titoli_iva.field_ambito') }}</label>
+        <!-- ⚠️ Il campo acceso dai rifiuti dell'ambito (D-T10-7, 2026-12-02):
+             «TUTTO non ha voci» e la sovrapposizione, anche quando nasce
+             cambiando una data, puntano qui e non piu' a `valido_al`. -->
         <Select v-model="form.ambito" :options="ambitoOptions"
           option-label="label" option-value="value"
+          :invalid="campiErrati.includes('ambito')"
           :disabled="isReadonly" />
       </div>
     </div>

@@ -10,7 +10,7 @@ asgiref==3.13.0
     #   django
 ast-serialize==0.13.1
     # via mypy
-django==6.1.3
+django==6.1.4
     # via
     #   -c ../requirements.txt
     #   django-stubs
