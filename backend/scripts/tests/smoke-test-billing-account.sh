@@ -103,35 +103,8 @@ log_ok "JWT ottenuto per '$USERNAME' (user_id=${USER_ID:-?})"
 # --- 1. Preflight permessi area anagrafiche ---
 echo ""
 echo "-- 1. Preflight permessi area anagrafiche --"
-do_curl GET "/api/v1/core/users/${USER_ID}/permessi-effettivi/"
-check "Permessi effettivi utente corrente" "200"
-
-ANAG_LEVEL=$(echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    areas = json.load(sys.stdin)['data']['aree']
-    for area in areas:
-        if area.get('schema_db') == 'anagrafiche':
-            print(area.get('livello', ''))
-            break
-    else:
-        print('')
-except Exception:
-    print('')
-" 2>/dev/null)
-
-if [[ -z "$ANAG_LEVEL" ]]; then
-    echo -e "${RED}ERRORE:${NC} area funzionale 'anagrafiche' non trovata nei permessi effettivi dell'utente."
-    exit 2
-fi
-
-if [[ "$ANAG_LEVEL" != "LETTURA" && "$ANAG_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} utente '$USERNAME' senza permesso read su 'anagrafiche' (livello=$ANAG_LEVEL)."
-    echo "Per questo smoke serve almeno LETTURA sull'area anagrafiche."
-    exit 2
-fi
-
-log_ok "Permessi anagrafiche validi per lookup BA (livello=$ANAG_LEVEL)"
+smoke_richiedi_area anagrafiche LETTURA
+log_ok "Permessi anagrafiche validi per lookup BA (livello=$SMOKE_LIVELLO_AREA)"
 
 # --- 2. Lookup BA q vuota (400 atteso) ---
 echo ""

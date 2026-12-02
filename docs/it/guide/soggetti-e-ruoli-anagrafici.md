@@ -579,6 +579,8 @@ non entra in niente di nuovo e resta leggibile.
   ruolo nuovo non nasce su di lui: si riaccende prima il soggetto, poi il ruolo.
 * Spegnere o riaccendere il soggetto riallinea le credenziali delle vesti dei suoi ruoli (vedi
   [Risorse umane e accessi](/guide/risorse-umane-e-accessi)).
+* **L'interfaccia non spegne il soggetto**: il drawer del soggetto non ha il comando, e nessun
+  endpoint scrive `attivo`. Si spengono i ruoli, ciascuno dalla sua scheda.
 
 ⚠️ **Il limite, voluto.** Il cliente, l'istituto di credito, il venditore, il distributore, il
 processo automatico e il gestore non hanno un interruttore: restano accesi finché esistono, e un

@@ -11,10 +11,14 @@
 //        Dal 2026-10-10 anche il regime fiscale (brief-db-dati-fiscali-e-
 //        societari-del-soggetto, A): cliente PA e split payment si mostrano
 //        solo dove la natura li ammette, letti dal lookup.
+//        Dal 2026-12-02 la matrice degli indirizzi della natura: si rilegge
+//        anche dopo un reset che rimette lo stesso tipo (la sezione indirizzi
+//        del soggetto nuovo restava vuota dalla seconda creazione).
 // Note: si mocka il lookup dei tipi: qui si prova il form, non l'API.
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 
 vi.mock('../../core/composables/useLookup', async () => {
   const { ref } = await import('vue')
@@ -33,9 +37,16 @@ vi.mock('../../core/composables/useLookup', async () => {
   }
 })
 
+// La matrice degli indirizzi: una riga col tipo letto, per vedere QUALE
+// lettura e' arrivata in fondo.
+const { lookupTipiIndirizzoNatura } = vi.hoisted(() => ({
+  lookupTipiIndirizzoNatura: vi.fn(async (id) => ({
+    data: { data: { results: [{ codice_interno: `DA_TIPO_${id}` }] } },
+  })),
+}))
 vi.mock('../../core/apiCore', () => ({
   lookupTipiSoggettoDettaglio: vi.fn(),
-  lookupTipiIndirizzoNatura: async () => ({ data: { data: { results: [] } } }),
+  lookupTipiIndirizzoNatura,
 }))
 
 const { useSoggettoForm } = await import('./useSoggettoForm')
@@ -130,5 +141,52 @@ describe('useSoggettoForm — regime fiscale dalla natura', () => {
   it('senza tipo: nessuno dei due', () => {
     const s = useSoggettoForm()
     expect([s.showClientePa.value, s.showSplitPayment.value]).toEqual([false, false])
+  })
+})
+
+describe('useSoggettoForm — matrice degli indirizzi della natura', () => {
+  it('reset e stesso tipo di default: la matrice si rilegge', async () => {
+    const s = useSoggettoForm()
+    s.form.tipo_soggetto_dettaglio_id = PR
+    await flushPromises()
+    expect(s.matriceIndirizzi.value).toEqual([{ codice_interno: 'DA_TIPO_1' }])
+    // Come il drawer all'apertura: reset, poi lo stesso tipo di default.
+    s.reset()
+    s.form.tipo_soggetto_dettaglio_id = PR
+    await flushPromises()
+    expect(s.matriceIndirizzi.value).toEqual([{ codice_interno: 'DA_TIPO_1' }])
+  })
+
+  it('tipo forzato: la matrice si legge alla nascita', async () => {
+    const s = useSoggettoForm({ tipoForzato: SP })
+    await flushPromises()
+    expect(s.matriceIndirizzi.value).toEqual([{ codice_interno: 'DA_TIPO_4' }])
+  })
+
+  it('la lettura di un tipo lasciato non sovrascrive quella del tipo scelto dopo', async () => {
+    let sbloccaPrima
+    lookupTipiIndirizzoNatura.mockImplementationOnce(
+      (id) => new Promise((ok) => { sbloccaPrima = () => ok({ data: { data: { results: [{ codice_interno: `DA_TIPO_${id}` }] } } }) }),
+    )
+    const s = useSoggettoForm()
+    s.form.tipo_soggetto_dettaglio_id = PR
+    s.form.tipo_soggetto_dettaglio_id = SP
+    await flushPromises()
+    sbloccaPrima()
+    await flushPromises()
+    expect(s.matriceIndirizzi.value).toEqual([{ codice_interno: 'DA_TIPO_4' }])
+  })
+
+  it('la lettura in volo prima del reset non arriva dopo', async () => {
+    let sblocca
+    lookupTipiIndirizzoNatura.mockImplementationOnce(
+      (id) => new Promise((ok) => { sblocca = () => ok({ data: { data: { results: [{ codice_interno: `DA_TIPO_${id}` }] } } }) }),
+    )
+    const s = useSoggettoForm()
+    s.form.tipo_soggetto_dettaglio_id = PR
+    s.reset()
+    sblocca()
+    await flushPromises()
+    expect(s.matriceIndirizzi.value).toEqual([])
   })
 })

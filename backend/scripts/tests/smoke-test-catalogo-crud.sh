@@ -106,35 +106,8 @@ log_ok "JWT ottenuto per '$USERNAME' (user_id=${USER_ID:-?})"
 # --- 1. Preflight permessi area catalogo ---
 echo ""
 echo "-- 1. Preflight permessi area catalogo --"
-do_curl GET "/api/v1/core/users/${USER_ID}/permessi-effettivi/"
-check "Permessi effettivi utente corrente" "200"
-
-CATALOGO_LEVEL=$(echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    areas = json.load(sys.stdin)['data']['aree']
-    for area in areas:
-        if area.get('schema_db') == 'catalogo':
-            print(area.get('livello', ''))
-            break
-    else:
-        print('')
-except Exception:
-    print('')
-" 2>/dev/null)
-
-if [[ -z "$CATALOGO_LEVEL" ]]; then
-    echo -e "${RED}ERRORE:${NC} area funzionale 'catalogo' non trovata nei permessi effettivi dell'utente."
-    exit 2
-fi
-
-if [[ "$CATALOGO_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} utente '$USERNAME' senza permesso write su 'catalogo' (livello=$CATALOGO_LEVEL)."
-    echo "Per questo smoke serve livello TUTTO sull'area catalogo."
-    exit 2
-fi
-
-log_ok "Permessi catalogo validi per CRUD (livello=$CATALOGO_LEVEL)"
+smoke_richiedi_area catalogo TUTTO
+log_ok "Permessi catalogo validi per CRUD (livello=$SMOKE_LIVELLO_AREA)"
 
 TEST_SUFFIX=$(date +%Y%m%d%H%M%S)
 ART_CODE="SMK-CAT-${TEST_SUFFIX}"

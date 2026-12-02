@@ -94,5 +94,11 @@ Si precisano dopo D-SO-1 … D-SO-3; qui c'è solo la mappa.
 * **BE**: `model_permission` su **tutte** le rotte che leggono o scrivono il sotto-oggetto;
   `GET /api/v1/amm-software/lookup/model-overrides/` con il padre; `permessi-effettivi` dell'operatore
   con il padre, se D-SO-1(a).
+  ⚠️ Rilevato il 2026-12-02 (verifica di brief-db-spegnimento-del-soggetto): le tre rotte dei contatti del
+  ruolo (`RuoloContattiView`, `RuoloContattiDetailView`, `RuoloContattoPredefinitoView`, in
+  `anagrafiche/api/views_contatti_ruolo.py`) dichiarano la sola `area_funzionale`, senza `model_permission`:
+  oggi le decide il livello dell'area `anagrafiche`, e un'eccezione d'oggetto non conta. Le rotte del
+  contatto del soggetto dichiarano `("anagrafiche", "soggetto")`. Quale oggetto dichiarare lo dice D-SO-2:
+  non si scrive prima.
 * **FE**: il drawer figlio passa da `useInjectReadonly` a `useReadonlyMode(area, oggetto)`; la matrice
   mostra il figlio sotto il padre.

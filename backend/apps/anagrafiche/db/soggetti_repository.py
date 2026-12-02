@@ -156,6 +156,21 @@ SOGGETTO_UPDATE_COLS: frozenset[str] = frozenset({
 })
 # Alias frontend → colonna DB accettati da `update_soggetto`.
 SOGGETTO_UPDATE_ALIAS: dict[str, str] = {"comune_nascita_id": "comune_id"}
+# La riga di un contatto nella lista del RUOLO (alias `c` = contatti, `tc` =
+# tipi_contatti): `utility_codice` e' la utility dell'istanza del contatto, dai
+# dati precontrattuali o dal billing account.
+_COLONNE_CONTATTO_RUOLO = """
+    c.id, c.nominativo, c.email, c.telefono, c.cellulare,
+    c.pec, c.note, c.tipo_contatto_id,
+    tc.descrizione AS tipo_contatto_descrizione,
+    c.unita_organizzativa_id, c.istanza_utility_id, c.is_default,
+    (SELECT u.codice FROM config.utilities u
+      WHERE u.id = COALESCE(
+        (SELECT idp.utility_id FROM anagrafiche.istanze_dati_precontrattuali idp
+          WHERE idp.istanza_utility_id = c.istanza_utility_id LIMIT 1),
+        (SELECT ba.utility_id FROM anagrafiche.billing_account ba
+          WHERE ba.istanza_utility_id = c.istanza_utility_id LIMIT 1)
+      )) AS utility_codice"""
 CONTATTO_UPDATE_COLS: frozenset[str] = frozenset({
     "nominativo", "email", "telefono", "cellulare", "pec",
     "tipo_contatto_id", "unita_organizzativa_id", "note",
@@ -699,8 +714,9 @@ class SoggettiRepository:
     # Scopo: Rende un contatto il predefinito del suo contesto (soggetto, ruolo,
     #        istanza), con l'ownership del soggetto o del ruolo. Scrive SOLO
     #        `is_default = true`: il segno al predefinito di prima lo toglie
-    #        `trgfn_contatti_set_default_contatto`, insieme al puntatore
-    #        `soggetti.default_contatto_id`. A `false` non si scrive mai: il
+    #        `trgfn_contatti_set_default_contatto` (il puntatore
+    #        `soggetti.default_contatto_id` e' ritirato dal 2026-12-02, D-SP-3
+    #        di brief-db-spegnimento-del-soggetto). A `false` non si scrive mai: il
     #        segno non si toglie, passa a un altro contatto
     #        (`E_CONTATTO_PREDEFINITO_OBBLIGATORIO`, D-T7b-2,
     #        brief-db-revisione-anagrafiche §22). Su un contatto che lo e'
@@ -724,14 +740,69 @@ class SoggettiRepository:
             cursor.execute(sql, values)
             return cursor.rowcount > 0
 
-    # Scopo: Elimina un contatto del soggetto (senza ruolo) con ownership check.
-    def delete_contatto(self, contatto_id: int, soggetto_id: str) -> bool:
-        sql = """
-            DELETE FROM anagrafiche.contatti
-             WHERE id = %s AND soggetto_id = %s::uuid AND soggetto_ruolo_id IS NULL
-        """
+    # Scopo: I contatti che la lista del RUOLO puo' mostrare, livello per
+    #        livello e in quest'ordine, ognuno con la sua `fonte`: 'istanza'
+    #        (del ruolo per l'istanza chiesta; nessuno senza istanza), 'ruolo'
+    #        (del ruolo senza istanza), 'soggetto' (del soggetto, senza ruolo).
+    #        Quale vince per tipo lo decide `SoggettiService.get_contatti_ruolo`.
+    # ⚠️ Fino al 2026-12-02 queste letture stavano nella view
+    #    `RuoloContattiView.get`.
+    def list_contatti_livelli_ruolo(
+        self, soggetto_ruolo_id: int, soggetto_id: str, istanza_utility_id: int | None,
+    ) -> list[dict[str, Any]]:
+        livelli: list[tuple[str, str, list[Any]]] = []
+        if istanza_utility_id is not None:
+            livelli.append((
+                "istanza",
+                "c.soggetto_ruolo_id = %s AND c.istanza_utility_id = %s",
+                [soggetto_ruolo_id, istanza_utility_id],
+            ))
+        livelli.append((
+            "ruolo",
+            "c.soggetto_ruolo_id = %s AND c.istanza_utility_id IS NULL",
+            [soggetto_ruolo_id],
+        ))
+        livelli.append((
+            "soggetto",
+            "c.soggetto_id = %s::uuid AND c.soggetto_ruolo_id IS NULL",
+            [soggetto_id],
+        ))
+        righe: list[dict[str, Any]] = []
         with connection.cursor() as cursor:
-            cursor.execute(sql, [contatto_id, soggetto_id])
+            for fonte, where, params in livelli:
+                sql = f"""
+                    SELECT {_COLONNE_CONTATTO_RUOLO}, %s AS fonte
+                      FROM anagrafiche.contatti c
+                      LEFT JOIN config.tipi_contatti tc ON tc.id = c.tipo_contatto_id
+                     WHERE {where}
+                     ORDER BY c.id
+                """  # noqa: S608 — colonne costanti di modulo, WHERE letterali del metodo, valori come parametri
+                cursor.execute(sql, [fonte, *params])
+                righe.extend(rows_to_list(cursor))
+        return righe
+
+    # Scopo: Elimina un contatto con l'ownership del soggetto (i soli contatti
+    #        del soggetto, senza ruolo) o del ruolo (anche per un'istanza).
+    #        L'ultimo contatto del soggetto, di qualunque contesto, lo rifiuta
+    #        il DB al COMMIT (`E_SOGGETTO_NO_CONTATTI`, D-SP-2 di
+    #        brief-db-spegnimento-del-soggetto).
+    # ⚠️ Fino al 2026-12-02 il contatto del ruolo lo cancellava la view
+    #    `RuoloContattiDetailView.delete` con un suo SQL.
+    def delete_contatto(
+        self, contatto_id: int, *,
+        soggetto_id: str | None = None, soggetto_ruolo_id: int | None = None,
+    ) -> bool:
+        if (soggetto_id is None) == (soggetto_ruolo_id is None):
+            raise ValueError("delete_contatto: ownership di soggetto o di ruolo, una sola")
+        if soggetto_id is not None:
+            where = "soggetto_id = %s::uuid AND soggetto_ruolo_id IS NULL"
+            owner: Any = soggetto_id
+        else:
+            where = "soggetto_ruolo_id = %s"
+            owner = soggetto_ruolo_id
+        sql = f"DELETE FROM anagrafiche.contatti WHERE id = %s AND {where}"  # noqa: S608 — WHERE letterale del metodo, valori come parametri
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [contatto_id, owner])
             return cursor.rowcount > 0
 
     # =================================================================

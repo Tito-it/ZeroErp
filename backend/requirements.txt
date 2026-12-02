@@ -28,7 +28,7 @@ cffi==2.1.1
     # via
     #   cryptography
     #   weasyprint
-cryptography==50.0.2
+cryptography==51.0.0
     # via -r ../requirements.in
 cssselect2==0.10.1
     # via weasyprint
