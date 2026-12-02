@@ -26,9 +26,13 @@ DECLARE
     v_prev            jsonb;
     v_diff            jsonb;
     v_summary         text;
-    -- Le colonne tecniche, che cambiano a ogni salvataggio: fuori dal diff.
+    -- Le colonne fuori dal confronto della madre (script.fn_colonne_fuori_confronto):
+    --   le tecniche, che cambiano a ogni salvataggio, e le generate, vuote nelle
+    --   versioni scritte da un trigger BEFORE e calcolate in quelle AFTER.
     --   data_insert e user_insert restano: un loro cambio e' un cambio vero.
-    v_audit_cols      text[] := script.fn_colonne_tecniche();
+    v_audit_cols      text[];
+    -- text: lo schema della madre, dalla versione (origine_schema di shadow diverse)
+    v_origine_schema  text;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -119,18 +123,19 @@ BEGIN
         ranked AS (
             SELECT s.id,
                    s.snapshot,
+                   s.origine_schema,
                    LAG(s.snapshot)
                        OVER (ORDER BY s.valid_from, s.id) AS prev
               FROM %2$I.%3$I s
               JOIN target t ON s.%1$I = t.row_id
         )
-        SELECT snapshot, prev FROM ranked WHERE id = $1
+        SELECT snapshot, prev, origine_schema FROM ranked WHERE id = $1
         $sql$,
         v_storico_pk_col,
         v_storico_schema,
         v_storico_name
     )
-    INTO v_snapshot, v_prev
+    INTO v_snapshot, v_prev, v_origine_schema
     USING p_storico_id;
 
     IF v_snapshot IS NULL THEN
@@ -147,6 +152,12 @@ BEGIN
             p_storico_id::text
         );
     END IF;
+
+    -- La madre: lo schema dalla versione (origine_schema, NOT NULL in ogni
+    -- shadow), il nome dalla shadow, che ha il nome della madre. Una madre che
+    -- non c'e' piu' da' le sole tecniche.
+    v_audit_cols := script.fn_colonne_fuori_confronto(
+                        to_regclass(format('%I.%I', v_origine_schema, v_storico_name)));
 
     -- Calcolo diff. NULL-safe via IS DISTINCT FROM.
     -- Itera sull'UNION dei keys di v_snapshot e v_prev: cosi'
@@ -192,7 +203,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_audit_summary(p_audit_source_code text, p_storico_id bigint)
-IS 'Il diff fra una versione dello storico e la precedente della stessa riga, calcolato in lettura. La tabella di storico e la sua colonna di riga si leggono da dbops.audit_sources (storico_table, storico_pk_col), per codice. Restituisce jsonb {summary: "<N> modifiche", diff: [{field, old, new}, ...]}. Fuori dal confronto le colonne tecniche di script.fn_colonne_tecniche, che cambiano a ogni salvataggio; data_insert e user_insert ci sono, perché un loro cambio è un cambio vero. Il confronto è NULL-safe (IS DISTINCT FROM). STABLE: non scrive niente.';
+IS 'Il diff fra una versione dello storico e la precedente della stessa riga, calcolato in lettura. La tabella di storico e la sua colonna di riga si leggono da dbops.audit_sources (storico_table, storico_pk_col), per codice. Restituisce jsonb {summary: "<N> modifiche", diff: [{field, old, new}, ...]}. Fuori dal confronto le colonne di script.fn_colonne_fuori_confronto per la madre (lo schema dalla versione, origine_schema, il nome dalla tabella di storico): le tecniche, che cambiano a ogni salvataggio, e le generate, vuote nelle versioni scritte da un trigger BEFORE e calcolate in quelle AFTER; una generata deriva dalle altre colonne, che il diff mostra. Una madre che non esiste più dà le sole tecniche. data_insert e user_insert ci sono, perché un loro cambio è un cambio vero. Il confronto è NULL-safe (IS DISTINCT FROM). STABLE: non scrive niente.';
 ```
 
 </div>

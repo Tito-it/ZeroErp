@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -265,6 +265,15 @@ proposito. Un dato di dominio, invece, passa dai trigger.
   tabella resta in un `AFTER`. Lo presidia sulla forma
   `storico/test-storico-dopo-la-scrittura-v1`, che legge il corpo della funzione del trigger
   (non le funzioni che chiama).
+* ⛔ **Un `BEFORE` che confronta la riga di prima con quella nuova toglie le colonne fuori dal
+  confronto.** In un `BEFORE UPDATE` la riga nuova porta le colonne **generate** ancora vuote, e
+  la riga di prima col valore salvato: confrontate intere sembrano cambiare sempre, e un
+  salvataggio identico viene rifiutato. Una generata è funzione delle altre colonne della riga,
+  quindi lasciarla fuori non nasconde nessun cambio vero; lo stesso vale per le tecniche, che il
+  database riscrive a ogni salvataggio. L'elenco ha una sede sola,
+  `script.fn_colonne_fuori_confronto(TG_RELID)`: un guard non scrive `validita` a mano fra le
+  colonne libere, e non cerca le generate da sé. Vale anche sulla tabella che oggi non ne ha: la
+  prima generata aggiunta lo romperebbe. Lo presidia `script/test-colonne-fuori-confronto-v1`.
 * ⭐ **Un `AFTER` vede la riga finita.** Il `WHEN` e il corpo di un `AFTER` vedono la riga com'è
   salvata: dopo tutti i `BEFORE`, in qualunque ordine si chiamino, e con le colonne generate
   calcolate. Le azioni a cascata delle FK accodano i trigger `AFTER` delle righe figlie dopo quelli
@@ -391,6 +400,7 @@ seguono i template del framework, non la regola delle fasi qui sopra
 * [ ] `UPDATE OF colonna` solo se nessun altro trigger `BEFORE` scrive quella colonna; per reagire a un cambio di valore, `WHEN (OLD.x IS DISTINCT FROM NEW.x)`.
 * [ ] Una colonna nuova giudicata da un guard esistente è anche nel suo elenco `OF`.
 * [ ] Un guard `BEFORE ROW` non rilegge per id la riga che sta cambiando: i valori entrano come parametri.
+* [ ] Un `BEFORE` che confronta `OLD` e `NEW` toglie `script.fn_colonne_fuori_confronto(TG_RELID)`: tecniche e generate.
 * [ ] Il pgTAP prova `INSERT` e `UPDATE`, l'`UPDATE` in un'istruzione sola, e asserisce la frase quando conta chi parla per primo.
 * [ ] Un `BEFORE` che legge una colonna risolta da un altro trigger ha una fase che lo fa girare dopo.
 * [ ] Un `AFTER` su una tabella storicizzata non aggiorna la propria tabella: un valore della riga si scrive in un `BEFORE`.

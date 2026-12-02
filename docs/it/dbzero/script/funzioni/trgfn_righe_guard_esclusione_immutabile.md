@@ -25,19 +25,20 @@ AS $function$
 --        vendite.offerte_commerciali_eccezioni.
 -- TG_ARGV[0]: colonna del documento padre ('contratto_id',
 --   'offerta_id'), solo per il contesto dell'errore.
--- Ammesse: le sole colonne tecniche, che i trigger della stessa
---   riga riscrivono. Tutto il resto, `attivo` e le FK comprese, e'
+-- Ammesse: le sole colonne fuori dal confronto: le tecniche, che i
+--   trigger della stessa riga riscrivono, e le generate, vuote in NEW
+--   (script.fn_colonne_fuori_confronto). Tutto il resto, `attivo` e le FK comprese, e'
 --   contenuto: un elenco delle AMMESSE, cosi' una colonna nuova
 --   nasce bloccata.
 DECLARE
-    c_tecniche CONSTANT text[] := script.fn_colonne_tecniche();
+    c_fuori CONSTANT text[] := script.fn_colonne_fuori_confronto(TG_RELID);
     v_col_padre text := TG_ARGV[0];
     v_cambiate  text[];
 BEGIN
     SELECT array_agg(n.key ORDER BY n.key)
       INTO v_cambiate
-      FROM jsonb_each(to_jsonb(NEW) - c_tecniche) AS n
-      LEFT JOIN jsonb_each(to_jsonb(OLD) - c_tecniche) AS o
+      FROM jsonb_each(to_jsonb(NEW) - c_fuori) AS n
+      LEFT JOIN jsonb_each(to_jsonb(OLD) - c_fuori) AS o
              ON o.key = n.key
      WHERE o.value IS DISTINCT FROM n.value;
 
@@ -63,7 +64,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_righe_guard_esclusione_immutabile()
-IS 'Guard: una riga ESCLUSIONE di vendite.contratti_righe o di vendite.offerte_commerciali_eccezioni non si modifica (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE, CONFLITTO_STATO, nessun valore). Si crea (Escludi) e si cancella (Ripristina articolo). Ammesse le sole colonne tecniche data_update, user_update, tx_id: elenco delle AMMESSE, una colonna nuova nasce bloccata; attivo e le FK sono vietate. TG_ARGV[0] = colonna del padre (contratto_id | offerta_id), solo per il contesto (riga_id, padre, articolo_id, colonne cambiate). Trigger _a05_ BEFORE UPDATE WHEN (OLD.tipo_eccezione = ''ESCLUSIONE''): parla prima dei guard _a10_ e dei CHECK. Prende il posto di vendite.trgfn_contratti_righe_guard_esclusione_immutabile (solo contratto, ritirata nello stesso giro). Nasce il 2026-10-04, brief-db-righe-esclusione-solo-non-si-vende (R3); la regola e'' di brief-db-contratto-esclusione-non-modificabile (decisione di Tid).';
+IS 'Guard: una riga ESCLUSIONE di vendite.contratti_righe o di vendite.offerte_commerciali_eccezioni non si modifica (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE, CONFLITTO_STATO, nessun valore). Si crea (Escludi) e si cancella (Ripristina articolo). Un UPDATE passa solo se cambia le sole colonne fuori dal confronto, script.fn_colonne_fuori_confronto: le tecniche (data_update, user_update, tx_id) e le generate della tabella, vuote nella riga nuova di un BEFORE. È un elenco delle AMMESSE: una colonna nuova nasce bloccata; attivo e le FK sono vietate. TG_ARGV[0] = colonna del padre (contratto_id | offerta_id), solo per il contesto (riga_id, padre, articolo_id, colonne cambiate). Trigger _a05_ BEFORE UPDATE WHEN (OLD.tipo_eccezione = ''ESCLUSIONE''): parla prima dei guard _a10_ e dei CHECK. Una sola funzione per le due tabelle.';
 ```
 
 </div>

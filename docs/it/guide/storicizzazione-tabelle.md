@@ -20,6 +20,7 @@
 > * [dbops.fn_storico_appartenenze](/dbzero/dbops/funzioni/fn_storico_appartenenze) — classe `E`: chi appartiene a chi, dalle FK a cascata
 > * [dbops.fn_storico_segui_testata](/dbzero/dbops/funzioni/fn_storico_segui_testata) — classe `E`: le righe aprono e chiudono la versione con la testata
 > * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che il database riscrive a ogni salvataggio, fuori dal confronto
+> * [script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto) — le tecniche più le generate di una tabella, fuori dal confronto quando il trigger è montato `BEFORE`
 > * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — lo snapshot JSONB a una data
 > * [script.fn_get_record_id_as_of](/dbzero/script/funzioni/fn_get_record_id_as_of) — l'ID del record storico a una data
@@ -411,7 +412,10 @@ colonne generate calcolate.
 
 ⚠️ Montato `BEFORE`, cioè nella finestra fra un migrate che porta la funzione e il giro delle
 automazioni che rimonta il trigger, o in un montaggio a mano, la funzione si comporta come
-prima: le colonne generate restano fuori dal confronto e sono vuote nella versione. Il giro
+prima: le colonne generate restano fuori dal confronto e sono vuote nella versione. Le colonne
+fuori dal confronto sono allora quelle di
+[`script.fn_colonne_fuori_confronto`](/dbzero/script/funzioni/fn_colonne_fuori_confronto), le
+stesse dei guard `BEFORE` che confrontano la riga. Il giro
 delle automazioni chiude la finestra, e il pgTAP `storico/test-storico-dopo-la-scrittura-v1`
 segnala ogni trigger dello storico che non è `AFTER`.
 

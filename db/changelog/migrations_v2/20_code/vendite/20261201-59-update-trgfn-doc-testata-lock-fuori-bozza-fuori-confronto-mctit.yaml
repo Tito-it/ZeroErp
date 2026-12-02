@@ -1,0 +1,321 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_doc_testata_lock_fuori_bozza: le colonne cambiate si contano fuori dal BB; il log prende la transazione in corso.
+#   Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a, Tid 2026-12-01; §3-bis).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una colonna GENERATA la calcola il database dopo i trigger BEFORE: in un
+#   BEFORE UPDATE la riga nuova la porta vuota, quella di prima col valore
+#   salvato. Un confronto fra le due righe la vede cambiare sempre. F-2 a: la
+#   generata e' funzione delle altre colonne della riga, quindi lasciarla fuori
+#   dal confronto non nasconde nessun cambio vero. L'elenco delle colonne fuori
+#   dal confronto ha una sede sola, script.fn_colonne_fuori_confronto(TG_RELID)
+#   (20261201-53): le tecniche piu' le generate della tabella. Regola del 2: le
+#   copie si ritirano nello stesso giro (20261201-54 ... -65).
+#
+# -- CHE COSA CAMBIA ------------------------------------------------------
+#   * le colonne cambiate si contano fuori dal BB. La decisione della
+#     testata guarda solo le colonne nominate nel montaggio, e nessuno ne
+#     nomina una generata: oggi l'esito non cambia (brief §3-bis, D), e
+#     l'elenco delle cambiate ha una regola sola in tutta la famiglia;
+#   * il log del rifiuto prende NULL::uuid, la transazione in corso, al posto
+#     del tx_id della riga (la sua scrittura precedente): la funzione si
+#     ricrea, e si corregge (linee-guida-sql §5, Tid 2026-11-29).
+#   Il resto del corpo e le proprieta' sono quelli vivi (pg_get_functiondef sullo
+#   scratch, 2026-12-02). Il ritorno va al corpo vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261201-59-update-trgfn-doc-testata-lock-fuori-bozza-fuori-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261201-59-update-trgfn-doc-testata-lock-fuori-bozza-fuori-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_doc_testata_lock_fuori_bozza: le colonne cambiate si contano fuori dal BB; il log prende la transazione in corso. Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                -- La regola del montaggio, letta dalla grammatica condivisa
+                -- (script.fn_doc_lock_regola): [0] tipo documento, [1] stato
+                -- bozza, [2..] terne (colonna, codice errore, stati in cui resta aperta fuori bozza; vuoto = bloccata).
+                v_regola       jsonb;
+                v_documento    text;
+
+                v_old          jsonb;
+                v_new          jsonb;
+                v_cambiate     text[];
+                v_colonna      text;
+                v_codice       text;
+                v_stato        text;
+                v_etichetta    text;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Una colonna della testata si sceglie solo finche' il
+                --   documento e' in bozza: fuori, e' stampata su un foglio
+                --   consegnato o ha gia' prodotto un fatto (merce uscita o
+                --   rientrata, un cliente a cui si fattura). Decide lo stato
+                --   VECCHIO: l'UPDATE che esce dalla bozza scegliendo la
+                --   colonna e' legittimo.
+                --
+                -- Building block, montato BEFORE UPDATE con:
+                --   [0] tipo documento (lettore
+                --       script.fn_get_stato_testata_documento);
+                --   [1] codice_interno dello stato bozza;
+                --   [2..] terne (colonna, codice errore, stati in cui resta aperta fuori bozza; vuoto = bloccata).
+                -- Gemello di testata di vendite.trgfn_doc_righe_lock_fuori_bozza.
+                -- ⭐ La grammatica degli argomenti e la decisione non stanno
+                --    qui (rev 2026-10-10): script.fn_doc_lock_regola legge il
+                --    montaggio, script.fn_doc_lock_colonna_bloccata decide. Le
+                --    stesse due le usa il lettore del montaggio
+                --    (script.fn_doc_lock_montaggi).
+                -- ⛔ Stato letto dal lettore SECURITY DEFINER: le testate
+                --    hanno RLS.
+                -- =========================================================
+
+                -- ── Argomenti ed evento: errore di MONTAGGIO, non di dato ─
+                v_regola := script.fn_doc_lock_regola('TESTATA', TG_ARGV);
+
+                IF TG_OP <> 'UPDATE' OR v_regola ->> 'errore' IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, 'E_DOC_RIGHE_LOCK_MONTAGGIO',
+                    jsonb_build_object('trigger', TG_NAME,
+                                       'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'evento',  TG_OP,
+                                       'tg_argv', TG_ARGV),
+                    NULL::uuid,
+                    TG_NAME::text,
+                    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                    COALESCE(v_regola ->> 'errore', 'si monta BEFORE UPDATE'));
+                END IF;
+
+                v_documento := v_regola ->> 'documento';
+                v_old       := to_jsonb(OLD);
+                v_new       := to_jsonb(NEW);
+
+                -- Una colonna che la testata non ha e' un refuso del
+                -- montaggio: il lock non scatterebbe mai, e nessuno se ne
+                -- accorgerebbe.
+                SELECT e ->> 'colonna'
+                  INTO v_colonna
+                  FROM jsonb_array_elements(v_regola -> 'colonne') AS e
+                 WHERE NOT (v_new ? (e ->> 'colonna'))
+                 LIMIT 1;
+
+                IF v_colonna IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, 'E_DOC_RIGHE_LOCK_MONTAGGIO',
+                    jsonb_build_object('trigger', TG_NAME,
+                                       'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'colonna', v_colonna),
+                    NULL::uuid,
+                    TG_NAME::text,
+                    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                    format('la colonna %s non esiste sulla testata', v_colonna));
+                END IF;
+
+                -- ── Le colonne che cambiano ──────────────────────────────
+                -- Fuori dal confronto le tecniche e le generate (vuote in NEW,
+                -- in un BEFORE): script.fn_colonne_fuori_confronto.
+                v_cambiate := ARRAY(SELECT n.key
+                                      FROM jsonb_each(v_new - script.fn_colonne_fuori_confronto(TG_RELID)) AS n
+                                     WHERE n.value IS DISTINCT FROM (v_old -> n.key));
+
+                -- Nessuna colonna nominata cambia: niente da guardare, e lo
+                -- stato non si legge. Con lo stato NULL la decisione ferma
+                -- ogni colonna nominata che cambia.
+                IF script.fn_doc_lock_colonna_bloccata(v_regola, NULL, v_cambiate) IS NULL THEN
+                  RETURN NEW;
+                END IF;
+
+                -- ── Lo stato VECCHIO ─────────────────────────────────────
+                -- Dentro il BEFORE ROW il lettore vede la versione che
+                -- l'UPDATE sta sostituendo.
+                SELECT t.stato, t.etichetta
+                  INTO v_stato, v_etichetta
+                  FROM script.fn_get_stato_testata_documento(v_documento, (v_old ->> 'id')::bigint) AS t;
+
+                -- La prima colonna, nell'ordine del montaggio, che in questo
+                -- stato non si cambia. Decide la funzione che usa anche la
+                -- capability.
+                v_colonna := script.fn_doc_lock_colonna_bloccata(v_regola, v_stato, v_cambiate);
+
+                IF v_colonna IS NOT NULL THEN
+                  SELECT e ->> 'codice'
+                    INTO v_codice
+                    FROM jsonb_array_elements(v_regola -> 'colonne') AS e
+                   WHERE e ->> 'colonna' = v_colonna
+                   LIMIT 1;
+
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, v_codice,
+                    jsonb_build_object('table',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'id',         v_old ->> 'id',
+                                       'documento',  v_documento,
+                                       'etichetta',  v_etichetta,
+                                       'stato',      v_stato,
+                                       'colonna',    v_colonna,
+                                       'valore_da',  v_old -> v_colonna,
+                                       'valore_a',   v_new -> v_colonna),
+                    NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                    COALESCE(v_stato, 'NULL'));
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                -- La regola del montaggio, letta dalla grammatica condivisa
+                -- (script.fn_doc_lock_regola): [0] tipo documento, [1] stato
+                -- bozza, [2..] terne (colonna, codice errore, stati in cui resta aperta fuori bozza; vuoto = bloccata).
+                v_regola       jsonb;
+                v_documento    text;
+
+                v_old          jsonb;
+                v_new          jsonb;
+                v_cambiate     text[];
+                v_colonna      text;
+                v_codice       text;
+                v_stato        text;
+                v_etichetta    text;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Una colonna della testata si sceglie solo finche' il
+                --   documento e' in bozza: fuori, e' stampata su un foglio
+                --   consegnato o ha gia' prodotto un fatto (merce uscita o
+                --   rientrata, un cliente a cui si fattura). Decide lo stato
+                --   VECCHIO: l'UPDATE che esce dalla bozza scegliendo la
+                --   colonna e' legittimo.
+                --
+                -- Building block, montato BEFORE UPDATE con:
+                --   [0] tipo documento (lettore
+                --       script.fn_get_stato_testata_documento);
+                --   [1] codice_interno dello stato bozza;
+                --   [2..] terne (colonna, codice errore, stati in cui resta aperta fuori bozza; vuoto = bloccata).
+                -- Gemello di testata di vendite.trgfn_doc_righe_lock_fuori_bozza.
+                -- ⭐ La grammatica degli argomenti e la decisione non stanno
+                --    qui (rev 2026-10-10): script.fn_doc_lock_regola legge il
+                --    montaggio, script.fn_doc_lock_colonna_bloccata decide. Le
+                --    stesse due le usa il lettore del montaggio
+                --    (script.fn_doc_lock_montaggi).
+                -- ⛔ Stato letto dal lettore SECURITY DEFINER: le testate
+                --    hanno RLS.
+                -- =========================================================
+
+                -- ── Argomenti ed evento: errore di MONTAGGIO, non di dato ─
+                v_regola := script.fn_doc_lock_regola('TESTATA', TG_ARGV);
+
+                IF TG_OP <> 'UPDATE' OR v_regola ->> 'errore' IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, 'E_DOC_RIGHE_LOCK_MONTAGGIO',
+                    jsonb_build_object('trigger', TG_NAME,
+                                       'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'evento',  TG_OP,
+                                       'tg_argv', TG_ARGV),
+                    NULL::uuid,
+                    TG_NAME::text,
+                    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                    COALESCE(v_regola ->> 'errore', 'si monta BEFORE UPDATE'));
+                END IF;
+
+                v_documento := v_regola ->> 'documento';
+                v_old       := to_jsonb(OLD);
+                v_new       := to_jsonb(NEW);
+
+                -- Una colonna che la testata non ha e' un refuso del
+                -- montaggio: il lock non scatterebbe mai, e nessuno se ne
+                -- accorgerebbe.
+                SELECT e ->> 'colonna'
+                  INTO v_colonna
+                  FROM jsonb_array_elements(v_regola -> 'colonne') AS e
+                 WHERE NOT (v_new ? (e ->> 'colonna'))
+                 LIMIT 1;
+
+                IF v_colonna IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, 'E_DOC_RIGHE_LOCK_MONTAGGIO',
+                    jsonb_build_object('trigger', TG_NAME,
+                                       'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'colonna', v_colonna),
+                    NULL::uuid,
+                    TG_NAME::text,
+                    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                    format('la colonna %s non esiste sulla testata', v_colonna));
+                END IF;
+
+                -- ── Le colonne che cambiano ──────────────────────────────
+                v_cambiate := ARRAY(SELECT n.key
+                                      FROM jsonb_each(v_new) AS n
+                                     WHERE n.value IS DISTINCT FROM (v_old -> n.key));
+
+                -- Nessuna colonna nominata cambia: niente da guardare, e lo
+                -- stato non si legge. Con lo stato NULL la decisione ferma
+                -- ogni colonna nominata che cambia.
+                IF script.fn_doc_lock_colonna_bloccata(v_regola, NULL, v_cambiate) IS NULL THEN
+                  RETURN NEW;
+                END IF;
+
+                -- ── Lo stato VECCHIO ─────────────────────────────────────
+                -- Dentro il BEFORE ROW il lettore vede la versione che
+                -- l'UPDATE sta sostituendo.
+                SELECT t.stato, t.etichetta
+                  INTO v_stato, v_etichetta
+                  FROM script.fn_get_stato_testata_documento(v_documento, (v_old ->> 'id')::bigint) AS t;
+
+                -- La prima colonna, nell'ordine del montaggio, che in questo
+                -- stato non si cambia. Decide la funzione che usa anche la
+                -- capability.
+                v_colonna := script.fn_doc_lock_colonna_bloccata(v_regola, v_stato, v_cambiate);
+
+                IF v_colonna IS NOT NULL THEN
+                  SELECT e ->> 'codice'
+                    INTO v_codice
+                    FROM jsonb_array_elements(v_regola -> 'colonne') AS e
+                   WHERE e ->> 'colonna' = v_colonna
+                   LIMIT 1;
+
+                  PERFORM script.fn_log_and_raise_error(
+                    'vendite', TG_NAME::text, v_codice,
+                    jsonb_build_object('table',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                       'id',         v_old ->> 'id',
+                                       'documento',  v_documento,
+                                       'etichetta',  v_etichetta,
+                                       'stato',      v_stato,
+                                       'colonna',    v_colonna,
+                                       'valore_da',  v_old -> v_colonna,
+                                       'valore_a',   v_new -> v_colonna),
+                    (v_new ->> 'tx_id')::uuid,
+                    COALESCE(v_stato, 'NULL'));
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;

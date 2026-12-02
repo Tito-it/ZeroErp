@@ -1,0 +1,199 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update: la prima colonna cambiata si cerca fuori dal BB.
+#   Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a, Tid 2026-12-01; §3-bis).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una colonna GENERATA la calcola il database dopo i trigger BEFORE: in un
+#   BEFORE UPDATE la riga nuova la porta vuota, quella di prima col valore
+#   salvato. Un confronto fra le due righe la vede cambiare sempre. F-2 a: la
+#   generata e' funzione delle altre colonne della riga, quindi lasciarla fuori
+#   dal confronto non nasconde nessun cambio vero. L'elenco delle colonne fuori
+#   dal confronto ha una sede sola, script.fn_colonne_fuori_confronto(TG_RELID)
+#   (20261201-53): le tecniche piu' le generate della tabella. Regola del 2: le
+#   copie si ritirano nello stesso giro (20261201-54 ... -65).
+#
+# -- CHE COSA CAMBIA ------------------------------------------------------
+#   * la prima colonna cambiata si cerca fuori dal BB al posto delle sole
+#     tecniche: una generata, vuota in NEW, fermava un salvataggio identico.
+#   Il resto del corpo e le proprieta' sono quelli vivi (pg_get_functiondef sullo
+#   scratch, 2026-12-02). Il ritorno va al corpo vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-63-update-trgfn-istanze-dati-precontrattuali-fuori-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261201-63-update-trgfn-istanze-dati-precontrattuali-fuori-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update: la prima colonna cambiata si cerca fuori dal BB. Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_da       text;   -- CONTRATTO o OFFERTA: un esito, non una colonna
+                  v_doc      text;   -- la parola per l'operatore
+                  v_campo    text;   -- un nome di colonna letto da to_jsonb, non una colonna
+                  v_istanza  anagrafiche.istanze_utilities.codice%TYPE;
+              BEGIN
+                  v_da := anagrafiche.fn_dati_precontrattuali_nominati_da(OLD.id);
+                  IF v_da IS NULL THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  -- Un UPDATE che non cambia niente di dominio passa: il blocco
+                  -- giudica i valori, non la menzione. Audit e tx_id li scrivono
+                  -- trigger che vengono dopo; le generate sono vuote in NEW. Fuori
+                  -- dal confronto le une e le altre (script.fn_colonne_fuori_confronto).
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT n.key
+                        INTO v_campo
+                        FROM jsonb_each(to_jsonb(NEW)) n
+                        JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
+                       WHERE n.value IS DISTINCT FROM o.value
+                         AND NOT (n.key = ANY (script.fn_colonne_fuori_confronto(TG_RELID)))
+                       ORDER BY n.key
+                       LIMIT 1;
+
+                      IF v_campo IS NULL THEN
+                          RETURN NEW;
+                      END IF;
+
+                      -- La porta di manutenzione, solo per l'UPDATE: la DELETE la
+                      -- ferma comunque la FK RESTRICT del documento.
+                      IF script.fn_porta_manutenzione_aperta(
+                             'zeroerp.allow_dati_precontrattuali_override', TG_RELID, TG_OP,
+                             OLD.id::text) THEN
+                          RETURN NEW;
+                      END IF;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_istanza
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = OLD.istanza_utility_id;
+
+                  v_doc := CASE v_da WHEN 'CONTRATTO' THEN 'un contratto' ELSE 'un''offerta' END;
+
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                          'E_DATI_PRECONTRATTUALI_NOMINATI_DELETE',
+                          jsonb_build_object(
+                              'istanza_dati_precontrattuali_id', OLD.id,
+                              'nominati_da',                     v_da),
+                          NULL::uuid,
+                          COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'anagrafiche',
+                      'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                      'E_DATI_PRECONTRATTUALI_NOMINATI',
+                      jsonb_build_object(
+                          'campo',                           v_campo,
+                          'istanza_dati_precontrattuali_id', OLD.id,
+                          'nominati_da',                     v_da),
+                      NULL::uuid,
+                      COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+
+                  RETURN NEW;
+              END
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_da       text;   -- CONTRATTO o OFFERTA: un esito, non una colonna
+                  v_doc      text;   -- la parola per l'operatore
+                  v_campo    text;   -- un nome di colonna letto da to_jsonb, non una colonna
+                  v_istanza  anagrafiche.istanze_utilities.codice%TYPE;
+              BEGIN
+                  v_da := anagrafiche.fn_dati_precontrattuali_nominati_da(OLD.id);
+                  IF v_da IS NULL THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  -- Un UPDATE che non cambia niente di dominio passa: il blocco
+                  -- giudica i valori, non la menzione. Audit e tx_id li scrivono
+                  -- trigger che vengono dopo.
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT n.key
+                        INTO v_campo
+                        FROM jsonb_each(to_jsonb(NEW)) n
+                        JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
+                       WHERE n.value IS DISTINCT FROM o.value
+                         AND NOT (n.key = ANY (script.fn_colonne_tecniche()))
+                       ORDER BY n.key
+                       LIMIT 1;
+
+                      IF v_campo IS NULL THEN
+                          RETURN NEW;
+                      END IF;
+
+                      -- La porta di manutenzione, solo per l'UPDATE: la DELETE la
+                      -- ferma comunque la FK RESTRICT del documento.
+                      IF script.fn_porta_manutenzione_aperta(
+                             'zeroerp.allow_dati_precontrattuali_override', TG_RELID, TG_OP,
+                             OLD.id::text) THEN
+                          RETURN NEW;
+                      END IF;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_istanza
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = OLD.istanza_utility_id;
+
+                  v_doc := CASE v_da WHEN 'CONTRATTO' THEN 'un contratto' ELSE 'un''offerta' END;
+
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                          'E_DATI_PRECONTRATTUALI_NOMINATI_DELETE',
+                          jsonb_build_object(
+                              'istanza_dati_precontrattuali_id', OLD.id,
+                              'nominati_da',                     v_da),
+                          NULL::uuid,
+                          COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'anagrafiche',
+                      'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update',
+                      'E_DATI_PRECONTRATTUALI_NOMINATI',
+                      jsonb_build_object(
+                          'campo',                           v_campo,
+                          'istanza_dati_precontrattuali_id', OLD.id,
+                          'nominati_da',                     v_da),
+                      NULL::uuid,
+                      COALESCE(v_istanza::text, '#' || OLD.istanza_utility_id::text), v_doc);
+
+                  RETURN NEW;
+              END
+              $function$;
