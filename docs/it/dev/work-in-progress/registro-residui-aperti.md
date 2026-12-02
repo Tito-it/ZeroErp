@@ -9,8 +9,9 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui; l'unità catastale lasciata da
-> un'istanza cancellata, da D-SP-4).
+> Ultima revisione: 2026-12-02 (i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
+> D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
+> lasciata da un'istanza cancellata, da D-SP-4).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -92,6 +93,36 @@
     modifica il guard li rifiuta;
   - **`SGT-0000121` con `cliente_pa = 'S'`** (§8.1): un privato, il caso della segnalazione. Il guard lo rifiuterà
     alla prossima modifica dei flag o della natura. Da riportare a `N` a mano (Tid).
+- **Residui di `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`** (ereditati il 2026-12-02 dalla
+  chiusura, §4 D-T10-3-bis e §4-bis D-T10-12). Tutti e due stanno sullo stesso bordo: **la nota di credito, per un
+  cliente con dichiarazione d'intento, su operazioni che il titolo aveva coperto**. Il giro dei titoli IVA li ha lasciati
+  fuori apposta, perché la risposta è una regola di vendite e non del registro del plafond. Decide Tid, poi team DB:
+  - **la nota di credito «dal segno» esce ad aliquota ordinaria** (D-T10-3-bis). `vendite.fn_lotto_natura_dal_segno` fa
+    nota di credito un gruppo di attività a somma negativa, per esempio lo storno di un canone anticipato quando il
+    contratto cessa a metà periodo. Le righe di quella nota sono righe normali, **senza** `riga_rettificata_id`. Nel
+    passo `consuma_plafond_lotto` passano quindi dal risolutore come quelle di una fattura. Sotto un titolo con tetto, la
+    madre del consumo le copre per **zero**, perché nella nota non c'è un positivo da nettare, e le righe vanno
+    all'**ordinaria**. Ne escono due effetti:
+    1. la nota storna ad aliquota piena un'operazione che la fattura aveva emesso non imponibile, quindi l'IVA della nota
+       non è quella dell'operazione che corregge;
+    2. il plafond che la fattura stornata aveva consumato **non torna** al titolo.
+
+    Il giro non restituisce, perché senza una riga rettificata si dovrebbe scegliere da quale fattura togliere, ed è
+    proprio ciò che la decisione C ha escluso. Una strada da valutare è già nel modello: la nota dal segno **cita** le
+    fatture che storna. Dallo storno si risale al pezzo addebitato, alla sua riga di fattura e alla fattura
+    (`fn_popola_fatture_rettifiche`, `DatiFattureCollegate`). Se lo storno di un pezzo già fatturato diventasse una
+    **rettifica di riga**, prenderebbe l'IVA della riga (N-1) e restituirebbe il plafond dalla madre che c'è già, entro
+    i due tetti. La domanda per vendite è se lo storno di un pezzo fatturato sia, nel modello, una rettifica di riga;
+  - **la rettifica di uno sconto non muove il plafond** (D-T10-12). Una riga negativa della fattura, uno sconto, ha un
+    movimento `FATTURA` negativo: restituisce dentro il netto della fattura (decisione C). La nota che la rettifica ha
+    una riga **positiva**: toglie lo sconto, e l'operazione coperta torna più grande. Un movimento `NOTA_CREDITO` però
+    è solo negativo, e il tetto di D-T10-2 su un consumo minore o uguale a zero è zero, quindi il plafond non si muove.
+    Quando la stessa nota rettifica anche la merce (il reso di tutta la fattura), il tetto per fattura (D-T10-13) dà
+    comunque il numero giusto. Quando invece la rettifica positiva dello sconto **non** è compensata da rettifiche
+    della merce nella stessa nota, sul titolo restano operazioni non imponibili senza il plafond che consumano. La
+    domanda per vendite è se quella riga debba **consumare** come una fattura (un movimento `FATTURA` su una nota di
+    credito, oggi rifiutato dal guard del registro) o se una nota di credito non debba poter togliere uno sconto da
+    sola.
 - **La commessa vuota lasciata dal push batch** (DB + BE, ereditata il 2026-10-13 dalla chiusura di
   `work-done/2026/brief-db-annullo-a-valle-riapre-a-monte.md` §10.8): nel push batch (`pr_run_commesse_push`,
   best-effort per riga) la commessa nasce prima che il batch delle righe le accetti; se una riga e'

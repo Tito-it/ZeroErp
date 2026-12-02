@@ -17,7 +17,7 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
-* T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
+* T10 è in [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
   [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -74,7 +74,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 * **Fase 8 — I giri di codice dei temi che restano qui** (uno per tema, nell'ordine deciso in fase 6)
   * [x] Giri 2-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3: chiusi lato DB e lato BE/FE; le voci una per una nell'archivio
     (fase 8 com'era al 2026-12-01), le sezioni in archivio (§19-§31, §33). I collaudi a video ancora aperti sono nel §32
-  * [x] T10 spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (Tid, 2026-12-01)
+  * [x] T10 spostato in [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (Tid, 2026-12-01)
   * [x] Il giro BE di T3 (PR #317) verificato dalla sessione DB (2026-12-01, §33.7 punto 12, in archivio)
   * [x] R-DB-T3-2 spostata in [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md), col
     default deciso come flag della tabella; viene prima di T11 (Tid, 2026-12-01)
@@ -732,7 +732,7 @@ Due regole valgono per tutti i giri:
 | **T7** Indirizzi e contatti | S3 ✔︎, S8, S10, S11, S16 (seconda metà), S19, S46, S47, S48, S49, S50 | S3: un indirizzo libero esce una volta per ogni via del comune. S48: un requisito nuovo blocca la prossima scrittura di chi esiste già | Qui. ⚠️ 2026-11-23: la porta di S50 (`zeroerp.maintenance_indirizzi_dettaglio`) è la **porta 14** di `brief-db-porte-aperte-dalla-sola-guc`: ~~la regola si decide lì (D-C), e D-D propone di applicarla qui, in T7~~ ⚠️ decise da Tid il 2026-11-23: D-C **b**, D-D **a**, la porta la chiude il giro 1 di quel brief, non T7. T7 non tocca `trgfn_indirizzi_dettaglio_protect_update` |
 | **T8** Ruoli d'impresa, conti, emittente | S12 ✔︎, S13, S15 (parte), S18, S53, S54, S55, S56, S57; il ritiro di `fn_check_fornitore_attivo` e `fn_guard_fornitore_attivo` (R-BE3); «un predefinito non si blocca» al DB (R-BE4) | S12: `resellers.codice` è NOT NULL e nessuno lo genera. S53: un emittente con fatture si spegne | Qui, salvo S53, che tocca tutte le tabelle di documento che puntano a `soggetti_ruoli`: ~~da decidere se è un tema proprio~~ → lo è, T12 (§17.1) |
 | **T9** Gli accessi | S5, S6, S22 (⚠️ tutta, §17.1), S59-S67, R-BE6 | S59: una credenziale rimasta senza vesti resta accesa per sempre. S61: l'ultimo SUPER_ADMIN si sposta senza passare da un guard | **Brief DB nuovo sugli accessi**, che porti anche **R-4** di [piano-be-fe-accessi-credenziale-e-vesti](../work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md) (la veste revocata), che aspetta un brief DB mai scritto. S67 (lo shop nasce acceso o spento) è la stessa materia di R-4 |
-| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1). ⚠️ 2026-12-01: in un brief suo, [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34) |
+| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1). ⚠️ 2026-12-01: in un brief suo, [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§34) |
 | **T11** La forma | S15 (i quattro `*_normalize` vuoti), S21 (fasce, `%TYPE`, `CODICE_NON_MODIFICABILE`), ~~S22 (i nomi `_v2`)~~ → in T9 (§17.1) | — | Qui, per ultimo |
 | fuori DB | S23 (`scripts/gen_db_docs.py` non mostra i vincoli `EXCLUDE` fra i vincoli) | — | Una correzione dello strumento della doc, quando Tid lo dice |
 
@@ -757,7 +757,7 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
   proposto, con T12 dopo T8: T2 (giro 2), T5, T7, T4, T8, T12, T3, T10, T11.
 * **T10, i titoli IVA: qui**, come giro di questa revisione e non col cantiere delle note di credito. ⚠️ Revocato da
   Tid il 2026-12-01 per il solo T10: dopo l'analisi va in
-  [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34).
+  [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§34).
 * **S4: la chiave è la coppia** CF e P.IVA, come l'indice unico `uq_soggetto_idstato_id_fiscale_univoco`. Il giro T5
   allinea il pre-controllo «già presente» di `fn_crea_soggetto_pf` e `fn_crea_soggetto_pg` all'indice. Argomento sul
   modello: i membri di un gruppo IVA hanno la stessa P.IVA e CF diversi.
@@ -888,7 +888,7 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 ## 34. T10 — i titoli IVA (⚠️ spostato il 2026-12-01 in un brief suo)
 
 > Analisi, decisioni D-T10-1 … -8 e -3-bis (prese da Tid il 2026-12-01, tutte come proposte) e piano del giro stanno in
-> [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), con la numerazione §1-§7 al
+> [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md), con la numerazione §1-§7 al
 > posto di §34.1-§34.7. Tid lo ha deciso il 2026-12-01 («apri il brief nuovo e sposta il §34»), e la decisione revoca il
 > «qui» del §17.1 per il solo T10. T10 completa P4, una decisione di modello, e ha un giro BE/FE suo: questa revisione non
 > lo aspetta per chiudersi.

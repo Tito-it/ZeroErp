@@ -1,6 +1,6 @@
 # Brief DB — Revisione dello schema `anagrafiche`: archivio dei giri chiusi
 
-> **Ultima revisione: 2026-12-01** (aggiunti §27-§31 e §33, la fase 8 del piano e la tabella di «Chi riparte» com'erano
+> **Ultima revisione: 2026-12-02** (il rimando di T10 punta al brief dei titoli IVA, archiviato; il 2026-12-01: aggiunti §27-§31 e §33, la fase 8 del piano e la tabella di «Chi riparte» com'erano
 > quel giorno; Tid). Archivio dei giri chiusi del brief di revisione dello schema `anagrafiche`,
 > aperto il 2026-11-22. Il documento vivo, con chi riparte, il piano a spunta, il censimento (§1-§11), il vaglio
 > per temi (§17) e i residui ancora aperti dei giri chiusi (§32), è
@@ -317,7 +317,7 @@ numerazione originale: §27-§31 e §33 sono qui sotto, gli altri nel documento 
   * [x] T10: analisi sul catalogo, esito di ogni parte di S44, cosa esiste già, storia delle decisioni (P4, decisione C,
     lista sfondati), guide verificate, proposte D-T10-1 … -8 (2026-12-01, §34)
   * [x] T10: D-T10-1 … -8 e -3-bis decise da Tid, tutte come proposte; D-T10-4 strada (a) (2026-12-01, §34.4)
-  * [x] T10: spostato in [brief-db-titoli-iva-restituzione-plafond](../../work-in-progress/brief-db-titoli-iva-restituzione-plafond.md)
+  * [x] T10: spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md)
     (Tid, 2026-12-01, §34); il resto del suo piano sta lì
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -348,7 +348,7 @@ numerazione originale: §27-§31 e §33 sono qui sotto, gli altri nel documento 
 | 6-quindecies | sessione DB | T3: R-BE-T3-1, il commento di `fn_update_cliente` che nomina `CLIENTE_UPDATE_ALLOWED` (ritirata): passa al giro dei metadati, fase 9 (Tid, 2026-12-01) | §33.7 (12); §0 fase 9 | 8 |
 | 6-sexdecies | sessione DB | T3: R-DB-T3-2, il tipo di garanzia del cliente in una tabella di codici con FK, un codice per il rifiuto e il default come flag della tabella (scelta 2 di Tid; il default deciso il 2026-12-01). Primo nell'ordine | §33.7 (12) | il via di Tid |
 | 7 | sessione DB | Il brief nuovo di T6 (con l'ultimo contatto del soggetto, §22.7); S1 in `sviluppo-gestione-clienti-v2` | §0 fase 6; §17.1 | — |
-| 7-bis | ✅ Tid | T10, i titoli IVA (S44): analisi e decisioni fatte, poi spostato in [brief-db-titoli-iva-restituzione-plafond](../../work-in-progress/brief-db-titoli-iva-restituzione-plafond.md) (2026-12-01) | §34 | — |
+| 7-bis | ✅ Tid | T10, i titoli IVA (S44): analisi e decisioni fatte, poi spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (2026-12-01) | §34 | — |
 | 7-ter | sessione DB | T11, la forma | §17; §0 fase 8 | il via di Tid |
 | 8 | sessione DB | Il giro dei metadati, per ciò che i giri di codice non hanno già riscritto | §8 | 2-bis |
 | 9 | sessione DB | L'archiviazione in `work-done/`, col debito dei temi spostati nei loro brief | §11 | 2 … 8 |
