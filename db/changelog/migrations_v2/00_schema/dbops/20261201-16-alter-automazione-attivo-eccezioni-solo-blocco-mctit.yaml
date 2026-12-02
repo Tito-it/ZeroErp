@@ -1,0 +1,54 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ECCEZIONE «SOLO BLOCCO» DELL'AUTOMAZIONE ATTIVO
+#   dbops.automazione_attivo_eccezioni.solo_blocco: un'eccezione toglie il
+#   block sul padre e lascia il require sul figlio.
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-1-V).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Un'eccezione toglie insieme i due trigger generati: il padre si spegne
+#   con le figlie, e la figlia si scrive sotto un padre spento. Per il ruolo
+#   di un soggetto serve solo la prima meta': il soggetto si spegne quando i
+#   suoi ruoli sono spenti (lo dice un guard del soggetto), ma un ruolo nasce
+#   solo su un soggetto acceso, e quel controllo resta quello generato.
+#   Riscriverlo a mano sarebbe una copia del building block.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · boolean NOT NULL DEFAULT false: le righe di oggi restano eccezioni
+#     piene, senza toccare il CSV per loro;
+#   · la leggono dbops.fn_attivo_fk_esclusa (-17), dbops.fn_ritira_attivo_eccezioni
+#     (-18) e dbops.fn_run_automations_attivo (-19).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/dbops/20261201-16-alter-automazione-attivo-eccezioni-solo-blocco-mctit.yaml
+
+  - changeSet:
+      id: 20261201-16-alter-automazione-attivo-eccezioni-solo-blocco
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.automazione_attivo_eccezioni.solo_blocco: l'eccezione toglie il block sul padre e lascia il
+        require sul figlio. Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-1-V).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.automazione_attivo_eccezioni
+                ADD COLUMN IF NOT EXISTS solo_blocco boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN dbops.automazione_attivo_eccezioni.solo_blocco IS
+                'true: la FK perde solo il block sul padre (il padre si spegne anche con figlie), e il require sul figlio resta (la figlia si scrive solo sotto un padre acceso). false: la FK perde tutti e due i trigger. Lo leggono dbops.fn_attivo_fk_esclusa, dbops.fn_ritira_attivo_eccezioni e dbops.fn_run_automations_attivo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: ALTER TABLE dbops.automazione_attivo_eccezioni DROP COLUMN IF EXISTS solo_blocco;

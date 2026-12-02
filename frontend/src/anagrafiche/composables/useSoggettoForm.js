@@ -4,6 +4,7 @@
 
 import { reactive, ref, computed, watch } from 'vue'
 import { useLookup } from '../../core/composables/useLookup'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { lookupTipiSoggettoDettaglio, lookupTipiIndirizzoNatura } from '../../core/apiCore'
 
 // Il sesso che il form PROPONE a video a un privato in creazione: una proposta
@@ -104,18 +105,30 @@ export function useSoggettoForm(options = {}) {
     () => matriceIndirizzi.value.filter(m => m.obbligatorio && m.ammesso)
   )
 
+  // ⚠️ `flush: 'sync'`, come il sesso sopra: il drawer fa `reset()` (che
+  //    svuota la matrice) e poi rimette lo STESSO tipo di default. Col flush
+  //    differito il tipo risultava invariato, la matrice non si rileggeva e
+  //    dalla seconda creazione la sezione indirizzi restava vuota (fino al
+  //    2026-12-02, «Crea nuovo» del `SoggettoResolver`).
+  // ⚠️ `immediate`: un tipo forzato c'e' dalla nascita e non cambia mai.
+  // ⚠️ BB `useFetchVersion`: la risposta di un tipo lasciato (o del reset) non
+  //    sovrascrive la matrice del tipo scelto dopo.
+  const versioneMatrice = useFetchVersion()
   watch(() => form.tipo_soggetto_dettaglio_id, async (id) => {
+    const v = versioneMatrice.tag()
     if (!id) {
       matriceIndirizzi.value = []
       return
     }
+    let righe
     try {
       const res = await lookupTipiIndirizzoNatura(id)
-      matriceIndirizzi.value = res.data.data.results
+      righe = res.data.data.results
     } catch {
-      matriceIndirizzi.value = []
+      righe = []
     }
-  })
+    if (versioneMatrice.isCurrent(v)) matriceIndirizzi.value = righe
+  }, { flush: 'sync', immediate: true })
 
   // Scopo: Validazione campi in base al tipo corrente.
   function validate() {
@@ -150,6 +163,8 @@ export function useSoggettoForm(options = {}) {
     form.partita_iva = ''
     form.split_payment = 'N'
     form.cliente_pa = 'N'
+    // La lettura in volo del tipo di prima non arriva dopo il reset.
+    versioneMatrice.invalidate()
     matriceIndirizzi.value = []
   }
 

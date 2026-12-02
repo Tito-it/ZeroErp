@@ -1557,15 +1557,18 @@ coerente con la filosofia di Zero ERP.
   dominio.
 - **Permessi sotto-oggetti:** i model sono flat. La gerarchia padre/figlio (es.
   "TUTTO su cliente, BLOCCATO sugli indirizzi del cliente") e' un'evoluzione
-  prevista, con UX ad albero, non ancora disponibile.
+  prevista, non ancora disponibile; se arriva, si innesta sulla matrice del
+  pannello per area, non su una schermata ad albero (scartata il 2026-09-05).
+  Le decisioni aperte stanno in `work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
   azioni di processo.
 - **Audit trail permessi:** log storico delle modifiche ai profili e agli override.
 - **Dashboard permessi operatore:** la vista riepilogativa "cosa puo' fare questo
-  utente" e' coperta dall'endpoint dei permessi effettivi (§13); l'UX admin
-  gerarchica arrivera' con i sotto-oggetti.
+  utente" e' coperta dall'endpoint dei permessi effettivi (§13) e dal pannello
+  per area dell'operatore; il padre/figlio nella matrice arrivera' con i
+  sotto-oggetti.
 
 ---
 

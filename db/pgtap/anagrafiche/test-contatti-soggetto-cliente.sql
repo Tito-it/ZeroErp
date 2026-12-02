@@ -226,12 +226,16 @@ SELECT ok(
 -- 7) Verifica che il default_contatto_id del soggetto,
 --    se presente, NON coincida con il contatto di ruolo
 -- =========================================================
+-- ⭐ Rev 2026-12-02 (brief-db-spegnimento-del-soggetto D-SP-3): la colonna
+--   anagrafiche.soggetti.default_contatto_id e' ritirata; il predefinito del
+--   soggetto lo da' la vista di dettaglio, letto dal contatto del contesto
+--   del soggetto.
 SELECT ok(
     (
-        SELECT default_contatto_id IS NULL
-           OR default_contatto_id::bigint <> (SELECT id::bigint FROM tmp_contatto_ruolo_default)
-        FROM anagrafiche.soggetti
-        WHERE id = (SELECT id FROM tmp_soggetto_test)
+        SELECT v.default_contatto_id IS NULL
+           OR v.default_contatto_id::bigint <> (SELECT id::bigint FROM tmp_contatto_ruolo_default)
+        FROM anagrafiche.vw_soggetti_ruoli_dettaglio v
+        WHERE v.soggetto_ruolo_id = (SELECT soggetto_ruolo_id FROM tmp_soggetto_ruolo_test)
     ),
     'default_contatto_id (se presente) e'' diverso dal contatto di ruolo'
 );

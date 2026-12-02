@@ -925,7 +925,7 @@ questo documento insegue.
 leggendo il catalogo, senza una regola nuova da mantenere.
 
 > 🔴 **⚠️ Dipendenza dichiarata il 2026-09-02 (D-17 dell'[analisi
-> acquisti](analisi-simmetria-ordini-acquisto.md)).** `config.stati_doc_ordini` è
+> acquisti](analisi-simmetria-acquisti-vendite.md)).** `config.stati_doc_ordini` è
 > **condivisa** fra vendite e acquisti e **non ha un discriminante di ciclo**. Le
 > righe non si mescolano — le distingue la tabella di provenienza — ma **la soglia
 > sì**: «da quale stato un ordine di vendita impegna merce» e «da quale stato un
@@ -944,7 +944,7 @@ Le fonti, nell'ordine in cui esisteranno:
    `acquisti.ordini_righe_fulfillment`, che **esiste già**;
 2. **DDT fornitore ricevuti e non ancora caricati** — la merce è in casa ma non è
    entrata in giacenza (§8 dell'[analisi
-   acquisti](analisi-simmetria-ordini-acquisto.md));
+   acquisti](analisi-simmetria-acquisti-vendite.md));
 3. **versamenti attesi da ODL**, il giorno in cui la produzione esiste.
 
 ⭐⭐ **E qui le due cose che stiamo facendo si incontrano**: «in arrivo» senza una
@@ -1022,7 +1022,7 @@ difetto che questi documenti contestano tre volte: il doppio modello del §2,
 
 | # | Cosa | Perché non si può rimandare |
 | --- | --- | --- |
-| 1 | **il ciclo degli stati**, oggi `planned → picked → fulfilled → cancelled` | ⛔ **`picked` è un concetto di sola uscita** (preso dallo scaffale). In entrata l'equivalente è «arrivato, non ancora caricato» — il `RICEVUTO → VERIFICATO → CARICATO` che l'[analisi acquisto](analisi-simmetria-ordini-acquisto.md) ha già nominato. È il primo punto in cui il generico perde pezzi |
+| 1 | **il ciclo degli stati**, oggi `planned → picked → fulfilled → cancelled` | ⛔ **`picked` è un concetto di sola uscita** (preso dallo scaffale). In entrata l'equivalente è «arrivato, non ancora caricato» — il `RICEVUTO → VERIFICATO → CARICATO` che l'[analisi acquisto](analisi-simmetria-acquisti-vendite.md) ha già nominato. È il primo punto in cui il generico perde pezzi |
 | 2 | **`uq_mag_reservations_docref`** | stessa specie dell'indice della §6: dice *una riga per riga di documento*, ed è falso con due magazzini, due tranche o due date |
 | 3 | **`chk_mag_res_qta_pos`** (`qta > 0`) | ✅ **cade**: con la decisione A della §4 anche gli attesi sono firmati, e un CHECK che impone il positivo impedirebbe il verso di entrata. ~~⭐ Ne discende la formula unica `sum(movimenti.qta) + sum(movimenti_attesi.qta)`~~ — *ritirata il 04-09 (vedi §4): la formula è in «La formula di disponibile»* |
 | 4 | **`data_prevista`** | resta, ma solo per le righe **senza documento**: dove c'è un documento la data è la sua, o le due divergono |
@@ -2167,7 +2167,7 @@ prova niente: la prova l'ha fatta la decisione.
 > | **3** | scarico da DDT di vendita (passo 3): aggancio a `EMESSO`, con **`magazzino_id` sul DDT** (D di disegno da prendere), filtro degli articoli non gestiti e conversione UoM; utility di storno (M-8); posting del **trasferimento** — ✅ la D è presa (D-L2-g, 17-09): `magazzino.trasferimenti` è il trasferimento **interno** (prende `ubicazione_id_da`/`_a` sulle righe e il CHECK allargato), quello con trasporto è il DDT con causale `TRASFERIMENTO`; apertura/rilascio del **blocco manuale**, come verbi con `fn_guard_azione` | [brief-db-magazzino-lotto-3-scarico-da-ddt](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md) — ✅ **lato DB applicato e verde** (28-09): undici D di Tid, changeSet `20260928-60 → -83`, pgTAP verdi col runner; restano le richieste a BE/FE (brief §6) e la CI da zero. ⚠️ Il **carico da reso cliente** esce in un **3-bis** subito dopo (D-L3-i) |
 > | **3-bis** | carico da **reso cliente** (`CARICO_RESO_VEN`, sorgente `RESO_VENDITA_RIGA`): il reso impara il magazzino di rientro e i suoi prelievi — seconda occorrenza del satellite dei prelievi, regola del 2 (D-L3-i) | [brief-db-magazzino-lotto-3-bis-carico-da-reso](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md) — ✅ **lato DB applicato e verde** (29-09): otto D di Tid, changeSet `20260928-84 → -98` e `20260929-01 → -04`; il rientro **punta al prelievo d'origine** (non è la seconda occorrenza dei prelievi, che resta il Lotto 4); restano le richieste a BE/FE e la CI da zero |
 > | **eventi asset** | `ASSET_INSTALL`/`ASSET_RIENTRO`, `is_installazione_asset`, `assets.stato_id`: il pezzo lascia il magazzino e cambia stato — un documento in più (D-L2-l) | — |
-> | **4** | ricezione acquisti = Lotto 3 dell'[analisi acquisti §10](analisi-simmetria-ordini-acquisto.md) | — |
+> | **4** | ricezione acquisti = Lotto 3 dell'[analisi acquisti §10](analisi-simmetria-acquisti-vendite.md) | — |
 > | **5** | produzione (passo 5) — serve **D-5** e la §7 dell'analisi commessa | — |
 
 ⚠️ **E una nota sul passo 5**, per non lasciare in piedi una rassicurazione
@@ -2228,7 +2228,7 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
 | Documento | Che cosa gli resta | Perché non è di qui |
 | --- | --- | --- |
 | [analisi aggancio documento e produzione](analisi-db-magazzino-aggancio-documento-e-produzione.md) | **D-1 → D-9**: come un movimento dichiara la propria origine, il guard della sorgente polimorfa, l'ODL sorgente-o-anello | è la scelta su *come si nomina l'origine*, che questo documento **presuppone**. ⚠️ La D-4 in particolare vive lì e la sua risposta sta qui in §6: le due si leggono insieme |
-| [analisi simmetria ordini acquisto](analisi-simmetria-ordini-acquisto.md) | la **ricezione come documento**: le quattro destinazioni di una riga ricevuta, i resi al fornitore, le code, la rinuncia, la porta del ramo credito (D-14) | è il ciclo di un **documento di acquisto**. Il carico è il suo effetto sul magazzino, e l'effetto è di qui |
+| [analisi simmetria ordini acquisto](analisi-simmetria-acquisti-vendite.md) | la **ricezione come documento**: le quattro destinazioni di una riga ricevuta, i resi al fornitore, le code, la rinuncia, la porta del ramo credito (D-14) | è il ciclo di un **documento di acquisto**. Il carico è il suo effetto sul magazzino, e l'effetto è di qui |
 | [analisi commessa e produzione](analisi-db-commessa-e-produzione-predisposizione.md) | l'ODL come oggetto, la distinta, il consuntivo, le dimensioni del ciclo di vendita | i prelievi e i versamenti di produzione sono **movimenti**, e stanno qui; l'ordine di lavoro che li ordina sta lì |
 | [brief modifiche certe](../work-done/2026/brief-db-modifiche-certe-ciclo-vendita-e-articolo.md) — ✅ chiuso il 14-09 | `articoli.gestito_a_magazzino` (a DB dal 13-09). ⚠️ Il suo **registro di prontezza** invece **è passato QUI** il 14-09 (§8, riquadro): il brief lo aveva dichiarato e non scritto | è una colonna di `catalogo`, e serve a decidere **se** un articolo movimenta, non **come**. Il presidio che dice «qualcuno l'ha marcata» vive dove nasce chi la legge |
 

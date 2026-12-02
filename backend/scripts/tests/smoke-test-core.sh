@@ -7,8 +7,7 @@
 #  0) Autenticazione JWT + estrazione user_id
 #  1) Token refresh
 #  2) Profilo utente corrente (/me/) — blocchi utente, soggetto, emittente
-#  3) Permessi effettivi (utente corrente) — dettaglio aree
-#  4) Permessi effettivi utente inesistente (400)
+#  3) 4) ritirati il 2026-12-02 con la rotta dei permessi effettivi (vedi sotto)
 #  5) Audit permessi (utente corrente)
 #  6) Audit permessi con filtro tabella
 #  7) Audit permessi tabella invalida (400)
@@ -163,44 +162,12 @@ except Exception as e:
     print(f'  --- errore parsing: {e}')
 " 2>/dev/null
 
-# ================================================================
-# PERMESSI EFFETTIVI
-# ================================================================
-echo ""
-echo "-- 3. Permessi effettivi (utente corrente) --"
-
-do_curl GET "/api/v1/core/users/${USER_ID}/permessi-effettivi/"
-check "GET permessi effettivi user $USER_ID" 200 ".data.ruolo_sistema"
-log_info "ruolo_sistema: $EXTRACTED"
-
-# Estrai dettagli aree
-echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    d = json.load(sys.stdin)
-    aree = d['data']['aree']
-    emittenti = d['data'].get('emittenti_ids', [])
-    uo = d['data'].get('unita_organizzativa_id')
-    print(f'  --- aree funzionali: {len(aree)}')
-    for a in aree:
-        livello = a.get('livello','?')
-        codice = a.get('codice','?')
-        azioni = len(a.get('azioni_consentite',[]))
-        print(f'      {codice}: livello={livello}, azioni={azioni}')
-    print(f'  --- emittenti_ids: {emittenti}')
-    print(f'  --- unita_organizzativa_id: {uo}')
-except Exception as e:
-    print(f'  --- errore parsing: {e}')
-" 2>/dev/null
-
-# --- 4. Permessi effettivi utente inesistente ---
-echo ""
-echo "-- 4. Permessi utente inesistente --"
-
-# Un utente che non esiste e' un 404 col suo codice (E_AMM_UTENTE_NOT_FOUND):
-# fino al 2026-10-12 lo smoke si aspettava un 400 generico.
-do_curl GET "/api/v1/core/users/999999/permessi-effettivi/"
-smoke_check_codice "GET permessi user 999999 → 404" 404 E_AMM_UTENTE_NOT_FOUND || true
+# ⚠️ I passi 3 e 4 (i permessi effettivi dell'utente corrente e di un utente
+#    inesistente) sono usciti il 2026-12-02: provavano `core/users/{id}/
+#    permessi-effettivi/`, ritirata il 2026-12-01 (brief-be-endpoint-senza-porta).
+#    Il lettore che resta, per l'amministrazione, e' `amm-software/operatori/
+#    {id}/permessi-effettivi/`; i livelli d'area di chi e' collegato li da'
+#    `/me/` (`permessi_area`), e gli smoke li leggono col BB `smoke_richiedi_area`.
 
 # ================================================================
 # PERMESSI AUDIT

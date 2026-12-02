@@ -42,12 +42,13 @@ l'esito del §6.1.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `storico`, `trgfn_storico_generic`, `storicizz` in
 > `work-in-progress/`):
-> * [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md): il fratello, nato
+> * [brief-db-storico-documenti-dall-emissione](brief-db-storico-documenti-dall-emissione.md): il fratello, nato
 >   insieme. Riscrive lo stesso trigger per la classe E. Chi parte secondo riparte dal corpo vivo del primo.
 > * `brief-db-revisione-anagrafiche` (§18): ha lasciato a questo schema le pagine `storico/manual/` nel formato
 >   vecchio (§5.3).
-> * Piani che disegnano tabelle nuove con la colonna `storicizza` (`sviluppo-preventivi-acquisti`,
->   `crm-ticketing-pratiche`, `piano-autenticazione-provider-esterni-oauth`): la colonna non esiste più (D-S-2, giro
+> * Piani che disegnano tabelle nuove con la colonna `storicizza` (`crm-ticketing-pratiche`,
+>   `piano-autenticazione-provider-esterni-oauth`; `sviluppo-preventivi-acquisti`, archiviato il 2026-12-02, non ha
+>   portato il suo DDL nell'analisi degli acquisti): la colonna non esiste più (D-S-2, giro
 >   2 del brief d'origine). Una tabella nuova entra nel registro `config.storico_set_storicizza`. Si corregge quando
 >   quei piani partono; qui è un fatto, non lavoro.
 > * `fatturazione-modello-utilities-gas-ee-idrico` §11.10: «non disabilitare la storicizzazione di
@@ -203,7 +204,7 @@ Tutte prese il 2026-12-01: D-C-0 (questo prima, col via), D-C-1 **b** (rivista),
   non scrivono `NEW`), con la sola rinomina di `bank_branches`.
 
 * **D-C-0 — Il via, e l'ordine.** Questo brief e
-  [brief-db-storico-documenti-dall-emissione](../../work-in-progress/brief-db-storico-documenti-dall-emissione.md) riscrivono la stessa
+  [brief-db-storico-documenti-dall-emissione](brief-db-storico-documenti-dall-emissione.md) riscrivono la stessa
   funzione. Proposta: **questo prima**. ~~Non ha decisioni di modello aperte, e il giro A è piccolo.~~ ⚠️ Motivo
   superato dall'analisi critica (§7): il giro A ha due decisioni (D-C-1, D-C-2) e non è piccolo (§7.1). Il motivo, sul
   modello: R-6 cambia **quando nasce una versione per ogni classe**, E compresa. Il blocco A2 scrive la sezione di

@@ -744,10 +744,49 @@ class SoggettiService:
     # Scopo: Elimina contatto con ownership check.
     def delete_contatto(self, soggetto_id: str, contatto_id: int) -> dict[str, Any]:
         self._require_soggetto_exists(soggetto_id)
-        deleted = self._repo.delete_contatto(contatto_id, soggetto_id)
+        deleted = self._repo.delete_contatto(contatto_id, soggetto_id=soggetto_id)
         ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND,
                              message="Contatto non trovato.")
         return {"deleted": True}
+
+    # Scopo: Elimina un contatto del RUOLO (anche per un'istanza), con
+    #        ownership check sul ruolo. Gemello di `delete_contatto`; l'ultimo
+    #        contatto del soggetto lo rifiuta il DB (`E_SOGGETTO_NO_CONTATTI`).
+    #        Fino al 2026-12-02 stava nella view `RuoloContattiDetailView.delete`.
+    def delete_contatto_ruolo(self, soggetto_ruolo_id: int, contatto_id: int) -> dict[str, Any]:
+        deleted = self._repo.delete_contatto(contatto_id, soggetto_ruolo_id=soggetto_ruolo_id)
+        ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND,
+                             message="Contatto non trovato o non appartiene al ruolo.")
+        return {"deleted": True}
+
+    # Scopo: La lista dei contatti del RUOLO, a cascata per tipo: per ogni tipo
+    #        vince il livello piu' vicino (istanza, poi ruolo, poi soggetto). I
+    #        contatti di istanza e ruolo sono modificabili da qui
+    #        (`contatti_ruolo`), quelli del soggetto si vedono soltanto
+    #        (`contatti_soggetto`). Ruolo inesistente = 404.
+    #        Fino al 2026-12-02 stava nella view `RuoloContattiView.get`.
+    def get_contatti_ruolo(
+        self, soggetto_ruolo_id: int, istanza_utility_id: int | None,
+    ) -> dict[str, list[dict[str, Any]]]:
+        from django.db import connection
+
+        from apps.anagrafiche.db._helpers import resolve_soggetto_id
+
+        with connection.cursor() as cursor:
+            soggetto_id = resolve_soggetto_id(cursor, soggetto_ruolo_id)
+        tipi_coperti: set[int] = set()
+        editabili: list[dict[str, Any]] = []
+        del_soggetto: list[dict[str, Any]] = []
+        # I livelli arrivano in ordine, e in un livello un tipo c'e' una volta
+        # sola (gli indici `uq_contatti_*_tipo`): il primo di un tipo vince.
+        for c in self._repo.list_contatti_livelli_ruolo(
+            soggetto_ruolo_id, soggetto_id, istanza_utility_id,
+        ):
+            if c["tipo_contatto_id"] in tipi_coperti:
+                continue
+            tipi_coperti.add(c["tipo_contatto_id"])
+            (del_soggetto if c["fonte"] == "soggetto" else editabili).append(c)
+        return {"contatti_ruolo": editabili, "contatti_soggetto": del_soggetto}
 
     # =================================================================
     # Indirizzi soggetto

@@ -14,6 +14,8 @@
 # l'id: una riga vale ovunque.
 # Prima riga: config.profili_accesso_bindings.identita_digitale_id — porta e
 # profili si sganciano (decisione Tid, 2026-09-25).
+# Colonna solo_blocco (20261201-16): true toglie solo il block sul padre e
+#   lascia il require sul figlio (brief-db-spegnimento-del-soggetto D-SP-1-V).
 # ⚠️ Ritirare una riga: loadUpdateData non cancella -> DELETE forward-only
 #   (linee-guida §11.2), e i trigger li rigenera il giro successivo
 #   dell'automazione.
@@ -52,3 +54,4 @@ databaseChangeLog:
               - column: { name: tabella_figlia, type: STRING }
               - column: { name: colonna_fk,     type: STRING }
               - column: { name: motivo,         type: STRING }
+              - column: { name: solo_blocco,    type: BOOLEAN }

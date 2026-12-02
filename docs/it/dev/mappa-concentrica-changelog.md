@@ -487,7 +487,7 @@ il limite dell'area lo dice il DB (`limitata_da_area`, da `script.fn_area_consen
 FE lo calcola solo in anteprima («sola regola DB», Tid). La documentazione della v3 dava ancora il
 tetto d'area per aperto: è chiuso dal 04-10, e ora lo dice. Nello stesso giro le Utilities
 dell'emittente salvano anche una configurazione nuova e hanno i decimali del CHECK DB. Vedi
-[permessi-e-autorizzazioni-v3.md](work-in-progress/permessi-e-autorizzazioni-v3.md),
+[permessi-e-autorizzazioni-v3.md](work-done/2026/permessi-e-autorizzazioni-v3.md),
 [brief-db-permessi-tetto-area.md](work-done/2026/brief-db-permessi-tetto-area.md).
 
 **Trasversale — La catena di verifica: il documento vivo si separa dal suo archivio.** Il 27-10 la

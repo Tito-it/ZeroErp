@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-01 (lo storico continuo chiuso e archiviato; mail dei documenti stampati: analisi aperta, brief degli endpoint senza porta chiuso; anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
+> Ultima revisione: 2026-12-02 (storico dei documenti: decise D-E-7 … D-E-10; lo storico continuo chiuso e archiviato; mail dei documenti stampati: analisi aperta, brief degli endpoint senza porta chiuso; anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
 
 ## Identità del Progetto
 
@@ -217,11 +217,13 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   della merce in viaggio, in pausa; CI da zero e pgTAP kit/seriali col runner fatti il 2026-11-29); ⏳ collaudo a video di Tid:
   `work-in-progress/collaudo-in-app-magazzino.md`, Parte II. Il difetto DB dei motivi della «Conferma» del reso
   è chiuso il 2026-10-14 (`work-done/2026/brief-db-reso-motivi-conferma-con-valori.md`), a video al §11.3/§11.7 del collaudo.
-- **`acquisti`**: le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+- **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
+  (dal 2026-12-02: la mappa di tutti i documenti, ordini, ricezione, RFQ; riparte col riscontro sulla vendita di
+  oggi). Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
-  documento, non dal ruolo) è da progettare: `work-done/2026/brief-db-fornitore-privato-indirizzi.md` §7.
+  documento, non dal ruolo) è da progettare: `work-done/2026/brief-db-fornitore-privato-indirizzi.md` §7. Ordini e DDT d'acquisto entrano nel modello del documento (`script.fn_doc_stato_modello`, con la matrice) e allora tornano in classe `E` nel registro dello storico: `work-done/2026/brief-db-storico-documenti-dall-emissione.md` §4, D-E-2 (parte dello sviluppo `acquisti`).
 
 ⭐ **I domini nuovi nascono con il permesso applicato dal DB**
 (`work-done/2026/brief-db-permesso-nel-verbo-di-scrittura.md`, D-1 → D-5 di Tid). Il modello è
@@ -237,7 +239,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 ### 🟡 Altri cantieri aperti
 
-- 📝 **Lo storico dei documenti parte dall'emissione** (`work-in-progress/brief-db-storico-documenti-dall-emissione.md`, aperto, non iniziato, 2026-12-01): il giro 3 di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`, chiuso il 2026-12-01. La regola è decisa (R-5: si scrive se il documento era emesso o lo diventa; le righe orfane si scrivono); il registro «tabella → stato → vocabolario» c'è già (`script.fn_doc_stato_modello`) ma copre solo `vendite`. Aspetta Tid: D-E-0, l'ok a un tema su tutte le famiglie di documenti, e D-E-1 … D-E-3.
+- 📝 **Il permesso sul sotto-oggetto** («TUTTO sul cliente, BLOCCATO sui suoi indirizzi») (`work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`, aperto, non iniziato, 2026-12-02): riscrive la v3 dei permessi, dormiente da aprile e archiviata in `work-done/2026/permessi-e-autorizzazioni-v3.md`. Aspetta Tid: D-SO-1 … D-SO-3.
 - 📝 **I guard che confrontano la riga vedono cambiare le colonne generate** (`work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md`, aperto, non iniziato, 2026-12-01; F-2 di `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01: lo storico è `AFTER`, nessuna versione se la riga non cambia): in un `BEFORE` la riga nuova ha le colonne generate vuote, e un guard d'immutabilità rifiuta un salvataggio identico. Decisa da Tid la cura (F-2 a): le colonne generate fuori dal confronto, con un BB che prende la tabella. Aspetta il via.
 - ⏳ **Accessi, il collaudo a video di D-5** (la veste spenta chiude solo le sue sessioni): `work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md`, da eseguire. Il brief (`work-done/2026/brief-be-accessi-credenziale-e-vesti.md`) è archiviato dal 2026-11-27.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine** (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): portale e shop non sono più due porte; la visibilità la decide il soggetto, non il canale; privati e partite IVA si iscrivono da sé con la conferma dell'email; l'email resta la chiave, protegge il secondo fattore. Revoca le decisioni 1, 3, 4 del 2026-04-20 (`work-done/2026/pr-b-shop-b2c-cambio-modello.md`). Decise D-M4, D-M5, D-M7, D-M8 (2026-11-25) e D-M9 (2026-11-28). Il brief DB unico, `work-in-progress/brief-db-accessi-area-clienti.md`: giri 1, 2, 3b, 3c, 3 e 4 applicati e committati (giri 3 e 4 in `9be82d42c`, 2026-11-28). Lato BE/FE il piano unico dei giri 3 e 4 (§5.5.7): B1-B4 fatti il 2026-11-28 (`utilizzabile` in «Altri accessi», la scheda con l'elenco dei referenti, l'invito di un secondo referente, la disattivazione per veste; PR #279); poi B5, il login «per chi» dopo il secondo fattore; poi, col via di Tid, l'iscrizione da sé e la veste cliente.
@@ -259,10 +261,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   giorno): una FK verso un catalogo risponde `23503` (`E_DATABASE`, senza campo), e `E_PADRE_INESISTENTE` del require
   ATTIVO, differito, non arriva mai prima. Oggi la regola è scritta a mano solo nel guard dei cataloghi del cliente.
   Aspetta Tid: D-PI-1 … D-PI-3 e il via all'analisi.
-- 📝 **Lo spegnimento del soggetto e il contatto obbligatorio** (`work-in-progress/brief-db-spegnimento-del-soggetto.md`,
-  aperto il 2026-12-01; T6 della revisione di `anagrafiche`): un soggetto non si spegne, l'ultimo
-  contatto cancellato arriva al client come `E_DATABASE`, il BE aspetta un codice parlante. Analisi e decisioni il
-  2026-12-01 (§4.7: D-SP-1 c, che revoca in parte Q-5 del 2026-10-10; D-SP-2 … -4); aspetta il via al giro e il range.
 - 📝 **I titoli IVA: la nota di credito restituisce il plafond** (`work-in-progress/brief-db-titoli-iva-restituzione-plafond.md`, aperto il 2026-12-01 da T10 della revisione di `anagrafiche`): la NC non restituisce il plafond che P4 ha deciso; il registro non controlla che il titolo sia del cliente e dell'emittente della fattura; `imponibile_utilizzato` si scrive a mano. Decisioni D-T10-1 … -8 prese da Tid come proposte; aspetta il via al giro e la richiesta al BE.
 - 📝 **La mail del documento stampato** (`work-in-progress/analisi-email-documenti-stampati.md`, aperta il 2026-12-01): dalla stampa si spedisce il PDF alla controparte (ruolo del soggetto), coi destinatari dai suoi contatti; lo storico per documento e per controparte; l'azione `consulta_email_tutte` per chi vede tutte le mail, sempre dentro il perimetro emittente; `invia_email` apre l'outbox all'operatore (ha assorbito il §1 di `work-done/2026/brief-be-endpoint-senza-porta.md`, chiuso il 2026-12-01 coi tre ritiri fatti). Decise D-0 … D-10 (2026-12-01; D-6: destinatari e copie liberi, lo storico resta della controparte del documento; la mail spedita si conserva intera, R-6). Riparte la sessione DB col giro 1.
 - 📝 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto, non iniziato, 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Prima decisione di Tid, D-R-0: a che cosa serve oggi il reseller e chi scrive il legame.

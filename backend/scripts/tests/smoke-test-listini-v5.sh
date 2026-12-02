@@ -158,35 +158,12 @@ log_ok "JWT ottenuto per '$USERNAME' (user_id=${USER_ID:-?})"
 # --- 1. Preflight permessi ---
 echo ""
 echo "-- 1. Preflight permessi --"
-do_curl GET "/api/v1/core/users/${USER_ID}/permessi-effettivi/"
-check "Permessi effettivi utente corrente" "200"
-
-read -r VENDITE_LEVEL ANAG_LEVEL CATALOGO_LEVEL < <(echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    areas = json.load(sys.stdin)['data']['aree']
-    w = {'vendite': '', 'anagrafiche': '', 'catalogo': ''}
-    for a in areas:
-        if a.get('schema_db') in w:
-            w[a['schema_db']] = a.get('livello', '')
-    print(w['vendite'], w['anagrafiche'], w['catalogo'])
-except Exception:
-    print('', '', '')
-" 2>/dev/null)
-
-if [[ "$VENDITE_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} utente '$USERNAME' serve TUTTO su 'vendite' (attuale=$VENDITE_LEVEL)."
-    exit 2
-fi
-if [[ "$ANAG_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} utente '$USERNAME' serve TUTTO su 'anagrafiche' (attuale=$ANAG_LEVEL)."
-    exit 2
-fi
-if [[ "$CATALOGO_LEVEL" != "LETTURA" && "$CATALOGO_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} serve almeno LETTURA su 'catalogo' (attuale=$CATALOGO_LEVEL)."
-    exit 2
-fi
-log_ok "Permessi OK (vendite=$VENDITE_LEVEL anagrafiche=$ANAG_LEVEL catalogo=$CATALOGO_LEVEL)"
+smoke_richiedi_area vendite TUTTO
+V_LIV="$SMOKE_LIVELLO_AREA"
+smoke_richiedi_area anagrafiche TUTTO
+A_LIV="$SMOKE_LIVELLO_AREA"
+smoke_richiedi_area catalogo LETTURA
+log_ok "Permessi OK (vendite=$V_LIV anagrafiche=$A_LIV catalogo=$SMOKE_LIVELLO_AREA)"
 
 # --- 1.5. Cleanup residui SMK-V5-* ---
 # Smoke bash non idempotente: residui da run falliti possono far fallire

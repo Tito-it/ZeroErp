@@ -16,7 +16,7 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   verificati); la domanda generale che ha lasciato è in
   [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
-  [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto e non iniziato;
+  [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
 * T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
   [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md).
 
@@ -61,7 +61,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
     (Tid, 2026-11-23)
   * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
   * [x] S1 scritta in `sviluppo-gestione-clienti-v2` §6 (2026-11-30, col giro T3)
-  * [x] Il brief nuovo di T6: [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto il
+  * [x] Il brief nuovo di T6: [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), aperto il
     2026-12-01, non iniziato
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
   * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
@@ -592,7 +592,7 @@ anagrafiche.pdp` nei repository di istanze utility, billing account e pagamenti)
 backend, né il frontend, né il DB, né i pgTAP. In `backend/` c'è solo un commento in
 `portale/services/invito_portale_service.py`, il cui codice fa un controllo suo (`E_FORNITORE_NON_TROVATO`)
 senza chiamarle. `E_FORNITORE_NON_ATTIVO` vive solo nei cataloghi errori. Candidate al ritiro. ⚠️ Il 2026-11-27 la
-questione passa a [analisi-simmetria-ordini-acquisto](analisi-simmetria-ordini-acquisto.md) §4.10 (D-18): la regola
+questione passa a [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §4.10 (D-18): la regola
 «il fornitore bloccato non riceve ordini» si decide col cantiere acquisti.
 
 **R-BE4 — «Un conto predefinito non si blocca».** Nel BE sta **solo** in
@@ -865,8 +865,8 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | --- | --- | --- |
 | §18.4 | Le pagine delle tre ombre di `storico` (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`, `stradario.md`) sono nel formato vecchio e dicono cose non vere sullo storico (per esempio «il trigger logga l'eccezione senza bloccare»: la solleva) | la revisione dello schema `storico` |
 | §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7 |
-| §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
-| §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
+| §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
+| §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | ✅ riscritto il 2026-12-01 sul mondo di `dbops.fn_pgtap_crea_mondo_cliente` (casi 3-7); verde sul runner (Tid) |
 | §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | T11 |

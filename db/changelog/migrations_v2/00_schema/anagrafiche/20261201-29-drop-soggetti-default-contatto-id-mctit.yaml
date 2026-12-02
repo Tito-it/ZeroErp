@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRA soggetti.default_contatto_id, CON LA SUA FK
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-3).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il puntatore aveva due scopi, passati ad altri nel 2025: il contatto
+#   obbligatorio (oggi i guard sulla nascita del soggetto e sull'ultimo
+#   contatto, 20261201-23 e -24) e la scelta del contatto da usare
+#   (is_default). Restava una copia del predefinito del contesto del
+#   soggetto, ed era la copia che sbagliava: non si svuotava (la FK differita
+#   rifiutava al COMMIT la cancellazione del contatto puntato, E_DATABASE),
+#   restava stantia quando il predefinito si spostava su un ruolo, e a ogni
+#   cambio riscriveva il soggetto. Il predefinito si legge da contatti.
+#
+# -- I LETTORI, CENSITI (pg_depend, corpi vivi, pgTAP, 80_data; 2026-12-02) ----
+#   · anagrafiche.vw_soggetti_ruoli_dettaglio, vw_risorse_umane_dettaglio:
+#     riscritte in 20261201-26 e -27, stesso nome in uscita;
+#   · script.fn_get_soggetto_dati_by_ruolo: riscritta in 20261201-28;
+#   · anagrafiche.trgfn_contatti_set_default_contatto, l'unico scrittore:
+#     riscritta in 20261201-25;
+#   · pgTAP: anagrafiche/test-contatti-soggetto-cliente, riscritto nel giro;
+#   · 80_data: 20261125-44 la nomina in un commento, non la legge;
+#   · nessun registro di dbops o di ui la nomina; la riga DA_DECIDERE di
+#     dbops.fk_index_policy la toglie la scoperta, a FK sparita (§6.3 della
+#     guida automazione-db);
+#   · lo storico del soggetto e' una fotografia jsonb: le versioni di ieri
+#     tengono la chiave, le nuove no.
+#   La preCondition ferma il changeSet se una vista la legge ancora.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · 00_schema con numero piu' alto delle riscritture di 20_code: da zero
+#     00_schema e 20_code girano mescolati per numero (§11.14);
+#   · nessuna fase successiva la pretende: il DROP sta qui;
+#   · il rollback la ricrea e la riempie dal predefinito del contesto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261201-29-drop-soggetti-default-contatto-id-mctit.yaml
+
+  - changeSet:
+      id: 20261201-29-drop-soggetti-default-contatto-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Si ritirano anagrafiche.soggetti.default_contatto_id e fk_contatti_anagrafiche: il predefinito del soggetto
+        si legge da anagrafiche.contatti. Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # nessun lettore vivo della colonna, oltre a chi questa corsa riscrive
+            expectedResult: 0
+            sql: >
+              SELECT count(*)
+                FROM pg_catalog.pg_depend d
+                JOIN pg_catalog.pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+               WHERE d.refobjid = 'anagrafiche.soggetti'::regclass
+                 AND a.attname = 'default_contatto_id'
+                 AND d.classid = 'pg_catalog.pg_rewrite'::regclass
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti DROP CONSTRAINT IF EXISTS fk_contatti_anagrafiche;
+              ALTER TABLE anagrafiche.soggetti DROP COLUMN IF EXISTS default_contatto_id;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti ADD COLUMN IF NOT EXISTS default_contatto_id bigint;
+              UPDATE anagrafiche.soggetti s
+                 SET default_contatto_id = c.id
+                FROM anagrafiche.contatti c
+               WHERE c.soggetto_id = s.id
+                 AND c.soggetto_ruolo_id IS NULL
+                 AND c.istanza_utility_id IS NULL
+                 AND c.is_default;
+              ALTER TABLE anagrafiche.soggetti
+                ADD CONSTRAINT fk_contatti_anagrafiche FOREIGN KEY (default_contatto_id)
+                REFERENCES anagrafiche.contatti(id) ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;

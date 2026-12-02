@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -34,6 +34,12 @@
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello su un'area, che il lotto chiede sulla riga senza azione
 > * [script.fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — la regola del permesso, la stessa per DB e backend
 > * [vendite.trgfn_doc_guard_annullo_con_legami](/dbzero/vendite/funzioni/trgfn_doc_guard_annullo_con_legami) — l'annullo di un documento con legami si conferma
+> * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) e [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — fuori dalla bozza righe e colonne della testata sono ferme
+> * [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola) e [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la grammatica del montaggio e la decisione, comuni ai due blocchi
+> * [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio: che cosa è fermo su una tabella, in quali stati
+> * [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la stessa decisione, chiesta prima di scrivere
+> * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — di quale testata è una riga, senza passare dalla RLS
+> * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — lo stato e l'etichetta di una testata, e se c'è ancora
 >
 > **Vedi anche** — guide correlate:
 >
@@ -72,6 +78,7 @@ Il modello vale **anche per gli acquisti** (ordine e DDT d'acquisto): §9.
 | 4 | **Il permesso sta sul passaggio** | La riga della matrice dice quale azione chiede quel passaggio; un'azione per documento, sui passaggi pesanti (§6) |
 | 5 | **Si emette solo da «Emetti»** | Numero e PDF nascono insieme, nella stessa operazione (§7) |
 | 6 | **Un annullo che riapre altro si conferma** | Chi annulla vede che cosa si riapre e conferma (§8) |
+| 7 | **Fuori dalla bozza il documento è fermo** | Righe e colonne della testata si cambiano solo in bozza, salvo quelle che il documento apre in uno stato (§7) |
 
 Non tutti i documenti seguono già tutte le regole: dove è arrivato ciascuno lo dice il §10.
 
@@ -282,6 +289,58 @@ stampa e dettaglio: parte dai genitori diretti del documento (al posto della com
 righe fatturate) e ne risale la catena, senza mai ripassare dalla commessa né dalla revisione di un'offerta
 (una fattura non cita le revisioni superate). Quali tipi si citano lo dice
 il registro delle sorgenti, colonna `citato_in_fattura` ([`config.sorgenti`](/dbzero/config/tabelle/sorgenti)).
+
+### Fuori dalla bozza il documento è fermo
+
+Finché il documento è in bozza è una proposta, e si cambia. Fuori dalla bozza è un fatto (una spedizione,
+un impegno col cliente, un prezzo in uso): una correzione passa da un documento di rettifica o dall'annullo,
+non da una riga che cambia. Lo garantisce il database, con due blocchi montati sulle tabelle del documento:
+
+* **le righe**, e le tabelle che ne dipendono (componenti, prelievi, rientri, indirizzi, fornitura):
+  [`vendite.trgfn_doc_righe_lock_fuori_bozza`](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza)
+  ferma l'inserimento, la modifica e la cancellazione;
+* **le colonne della testata** che il montaggio nomina (il cliente, l'emittente, la causale, il magazzino…):
+  [`vendite.trgfn_doc_testata_lock_fuori_bozza`](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza)
+  ne ferma il cambio. Le colonne che il montaggio non nomina restano libere.
+
+**Il montaggio è il registro.** Che cosa è fermo, e in quali stati si riapre, lo dicono gli argomenti del
+trigger su ciascuna tabella: il tipo di documento, la colonna che porta al padre, le colonne che si possono
+cambiare anche fuori bozza e gli stati in cui lo si può fare, il codice d'errore. Non c'è una tabella a parte.
+Le colonne aperte fuori bozza sono un elenco di quelle ammesse, non di quelle vietate: una colonna nuova nasce
+ferma. Alcune colonne della testata sono ferme sempre, bozza compresa (l'emittente e la utility di preventivo,
+offerta e contratto). Quale stato è la bozza non lo dice il montaggio: lo dice il vocabolario, con lo stato
+iniziale (§3).
+
+**Una grammatica e una decisione, per chi scrive e per chi chiede prima.** Gli argomenti li legge
+[`script.fn_doc_lock_regola`](/dbzero/script/funzioni/fn_doc_lock_regola), la decisione «questa colonna, in
+questo stato, è ferma?» la prende [`script.fn_doc_lock_colonna_bloccata`](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata).
+Le usano i due trigger e anche chi deve sapere **prima** di scrivere se una modifica passerà:
+[`script.fn_doc_lock_montaggi`](/dbzero/script/funzioni/fn_doc_lock_montaggi) restituisce i montaggi accesi
+su una tabella, con la regola già letta, e
+[`script.fn_doc_colonna_modificabile`](/dbzero/script/funzioni/fn_doc_colonna_modificabile) risponde per una
+colonna e uno stato. Così il pulsante che il backend spegne e il rifiuto del database non possono dare due
+risposte diverse.
+
+**Dalla riga alla testata.** Il blocco delle righe deve sapere in che stato è il documento a cui la riga
+appartiene. Due lettori rispondono:
+
+* [`script.fn_get_testata_id_di_riga`](/dbzero/script/funzioni/fn_get_testata_id_di_riga): di quale testata è
+  una riga. Serve alle tabelle **nipoti** (i componenti di una riga, i rientri di una riga di reso), che
+  puntano alla riga e non alla testata. Risponde da un elenco chiuso di tipi di documento; un tipo nuovo entra
+  col primo blocco che lo usa;
+* [`script.fn_get_stato_testata_documento`](/dbzero/script/funzioni/fn_get_stato_testata_documento): lo stato
+  della testata, l'etichetta da mostrare all'operatore («DDT 123») e se la testata è nata nella transazione in
+  corso. Nessuna riga in risposta vuol dire che la testata non c'è più.
+
+Tutti e due leggono **come proprietario** (`SECURITY DEFINER`), non come l'utente. Testate e righe hanno la
+sicurezza per riga (RLS), e un controllo che leggesse con gli occhi dell'utente non distinguerebbe «la testata
+non c'è più» da «non la vedo». Il primo caso è normale: quando si cancella una testata, le righe si cancellano
+a cascata e la trovano già sparita; il blocco allora lascia passare, perché la regola l'ha già applicata il
+controllo della testata. Il secondo caso, se scambiato per il primo, aprirebbe il blocco proprio a chi sta fuori
+dal suo perimetro.
+
+Un documento che **nasce già fuori bozza** riceve le righe che i trigger scrivono alla sua nascita, nella
+stessa transazione: è la sola eccezione, e il blocco la riconosce da `nata_in_transazione`.
 
 ---
 

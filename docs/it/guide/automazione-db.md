@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -132,7 +132,7 @@ Le **regole** (`dbops.automation_rules_tbl`, seminata dal CSV `80_data/sql/dbops
 Non tutte le tabelle seguono le convenzioni standard. Le tabelle di override permettono di gestire i casi speciali:
 
 * `automation_overrides_cols` — nomi colonna non standard (es. `attivo_flag` invece di `attivo`, FK storico diverse)
-* `automazione_attivo_eccezioni` — le **FK** che la regola ATTIVO non lega: per una riga (schema, tabella **figlia**, colonna FK) il motore non genera né il block sul padre né il require sul figlio, e ritira quelli già generati. Ogni riga porta il suo **motivo**, obbligatorio: un'eccezione senza perché è un buco nel framework. È **per FK, non per tabella**: le altre coppie della stessa figlia restano legate. Dettaglio in §4.2, «Le eccezioni».
+* `automazione_attivo_eccezioni` — le **FK** che la regola ATTIVO non lega: per una riga (schema, tabella **figlia**, colonna FK) il motore non genera né il block sul padre né il require sul figlio, e ritira quelli già generati; con `solo_blocco` toglie solo il block, e il require resta. Ogni riga porta il suo **motivo**, obbligatorio: un'eccezione senza perché è un buco nel framework. È **per FK, non per tabella**: le altre coppie della stessa figlia restano legate. Dettaglio in §4.2, «Le eccezioni».
   ⚠️ Per ritirare configurazione senza toccare il guard, invece, resta `obsoleto_dal` (vedi [Mandare in pensione una voce di catalogo](/guide/uso-di-obsoleto)).
 * `automation_cleanup_exclusions` — tabelle da escludere dal cleanup: per una tabella esclusa nessuno scrive la scadenza (né il giro né il trigger alla nascita) e nessuno cancella righe
 * `automation_lock_columns` — colonne extra da bloccare per singola tabella
@@ -344,8 +344,10 @@ Il suffisso finale è un hash corto della FK, aggiunto di norma solo quando il n
 | `catalogo.unita_misura_conversioni.uom_from_id` e `.uom_to_id` | la conversione generale è storia allo stesso modo: un'unità che ha avuto una conversione non si spegnerebbe mai |
 | `vendite.ddt.vettore_soggetto_ruolo_id` | la bolla è **storia**: nomina il vettore che ha portato la merce. Senza `attivo` sulla bolla il block conterebbe ogni bolla, e un vettore che ne ha portata una non si spegnerebbe mai. Che il vettore sia acceso quando la bolla lo sceglie lo dice un guard del documento |
 | `vendite.event_log.emittente_soggetto_ruolo_id` | il registro degli eventi è **storia**, append-only: nomina l'azienda in cui l'evento è successo. Col block un'azienda che ha registrato un evento non si spegnerebbe più; col require l'evento di una correzione su un'azienda spenta non si scriverebbe |
+| `anagrafiche.contatti`, `.dati_societari`, `.indirizzi_soggetti`, `.soggetti_conti_bancari` · `soggetto_id` | sono **parti** del soggetto, non entità che dipendono da lui, come le righe di composizione di `ui`: senza `attivo` il block conterebbe ogni riga, e un soggetto che ha sempre un contatto e gli indirizzi della sua natura non si spegnerebbe mai. Il soggetto spento le tiene, e restano modificabili |
+| `anagrafiche.soggetti_ruoli.soggetto_id` · **solo blocco** | il ruolo non ha `attivo`, e un ruolo nominato da un documento non si cancella: col block il soggetto non si spegnerebbe mai. Lo spegnimento lo ferma il ruolo **acceso**, con un guard del soggetto che legge `anagrafiche.vw_soggetti_ruoli_stato`; il require resta, perché un ruolo nasce solo su un soggetto acceso |
 
-**Chi si lega lo dice una funzione sola.** [`dbops.fn_attivo_fk_esclusa`](/dbzero/dbops/funzioni/fn_attivo_fk_esclusa) risponde per il motore, che non genera le FK escluse, e per il ritiro, che ne toglie i trigger già generati: esclusa è una FK fra le eccezioni, o una FK che una partizione eredita dalla sua radice. Il ritiro non tocca le copie che PostgreSQL fa sulle partizioni del trigger della radice: le governa la radice. Ogni altra FK del perimetro si lega, qualunque sia il nome della colonna: un legame dimenticato non esiste, al più un'eccezione da scrivere. Lo presidia `db/pgtap/dbops/test-automazione-attivo-senza-filtro-nome-v1.sql`, che guarda tutte le FK del perimetro e prova la regola su tabelle costruite dal test.
+**Chi si lega lo dice una funzione sola.** [`dbops.fn_attivo_fk_esclusa`](/dbzero/dbops/funzioni/fn_attivo_fk_esclusa) risponde per il motore, che non genera le FK escluse, e per il ritiro, che ne toglie i trigger già generati: esclusa è una FK fra le eccezioni, o una FK che una partizione eredita dalla sua radice. Un'eccezione `solo_blocco` risponde `ECCEZIONE_SOLO_BLOCCO`: il motore genera il require e non il block, il ritiro toglie il block e lascia il require. Il ritiro non tocca le copie che PostgreSQL fa sulle partizioni del trigger della radice: le governa la radice. Ogni altra FK del perimetro si lega, qualunque sia il nome della colonna: un legame dimenticato non esiste, al più un'eccezione da scrivere. Lo presidia `db/pgtap/dbops/test-automazione-attivo-senza-filtro-nome-v1.sql`, che guarda tutte le FK del perimetro e prova la regola su tabelle costruite dal test.
 
 | Figlia · FK | Perché |
 | --- | --- |

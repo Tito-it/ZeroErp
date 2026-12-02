@@ -16,6 +16,7 @@
 #   ...
 #   smoke_login                       # -> TOKEN (e AUTH_STATUS/AUTH_BODY)
 #   smoke_login -D "${TMPFILE}.hdr"   # salva gli header (cookie del refresh)
+#   smoke_richiedi_area catalogo LETTURA   # -> SMOKE_LIVELLO_AREA, o uscita 2
 # Credenziali (le legge l'include, dagli argomenti dello smoke):
 #   USERNAME = SMOKE_USER: l'utente `dev.smoke`, dedicato agli smoke e
 #              creato dal provisioning di sviluppo (`manage.py
@@ -186,4 +187,43 @@ smoke_login() {
   # shellcheck disable=SC2034  # la legge lo smoke che include questa libreria
   SMOKE_LOGIN_FONTE="login"
   return 0
+}
+
+# Scopo: Il preflight dei permessi di uno smoke: «l'utente ha almeno <minimo>
+#        sull'area <schema_db>?» (regola del 2, ok Tid 2026-12-02: il blocco
+#        era copiato in cinque smoke). Legge `GET /api/v1/core/me/`, la fonte
+#        del frontend, con la sua regola (`getLivelloArea` di stores/auth.js):
+#        SUPER_ADMIN = TUTTO, area assente da `permessi_area` = BLOCCATO.
+#        Imposta SMOKE_LIVELLO_AREA; se il livello non basta, o `/me/` non
+#        risponde, lo dice ed esce con 2 (l'uscita «precondizione» degli smoke).
+# Uso: smoke_richiedi_area <schema_db> <LETTURA|TUTTO>, dopo `smoke_login`.
+# Note: ⚠️ Fino al 2026-12-01 i cinque smoke leggevano
+#       `core/users/{id}/permessi-effettivi/`, ritirata quel giorno
+#       (brief-be-endpoint-senza-porta): il ritiro non li aveva trovati, e il
+#       giro degli smoke li ha dati tutti rossi. ⛔ Come `smoke_login`, si
+#       chiama diretto, mai dentro `$(...)`.
+smoke_richiedi_area() {
+  local schema="$1" minimo="$2"
+  SMOKE_LIVELLO_AREA="$(curl -s -H "Authorization: Bearer ${TOKEN:-none}" "${BASE_URL}/api/v1/core/me/" 2>/dev/null \
+    | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)["data"]
+except Exception:
+    sys.exit(0)
+if d.get("is_super_admin") is True:
+    print("TUTTO")
+else:
+    print((d.get("permessi_area") or {}).get(sys.argv[1]) or "BLOCCATO")
+' "$schema" 2>/dev/null || true)"
+  if [[ -z "$SMOKE_LIVELLO_AREA" ]]; then
+    echo -e "${_SMOKE_AUTH_ROSSO}ERRORE: GET /api/v1/core/me/ non ha dato il profilo di '${USERNAME}'${_SMOKE_AUTH_NC}"
+    exit 2
+  fi
+  if [[ "$SMOKE_LIVELLO_AREA" == "TUTTO" || ("$minimo" == "LETTURA" && "$SMOKE_LIVELLO_AREA" == "LETTURA") ]]; then
+    return 0
+  fi
+  echo -e "${_SMOKE_AUTH_ROSSO}ERRORE: '${USERNAME}' ha ${SMOKE_LIVELLO_AREA} sull'area '${schema}', serve ${minimo}${_SMOKE_AUTH_NC}"
+  echo "Concedere il livello all'utente degli smoke, oppure lanciare lo smoke con un utente abilitato."
+  exit 2
 }

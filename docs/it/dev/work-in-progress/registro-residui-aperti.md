@@ -62,7 +62,7 @@
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
   2026-11-30, §5.2.2 e §5.7.2; il brief è chiuso il 2026-12-01, e i giri 3-5 sono in
-  `work-in-progress/brief-db-storico-documenti-dall-emissione.md` e `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01), nessuno bloccante:
+  `work-done/2026/brief-db-storico-documenti-dall-emissione.md`, chiuso il 2026-12-02, e `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01), nessuno bloccante:
   - **le assegnazioni esplicite `user_update = current_user`** in circa venti funzioni di `vendite` e in
     `dbops.fn_idempotency_prenota`: testo morto (il trigger di audit riscrive la colonna), D-S-15 di Tid. Si tolgono
     quando un cantiere riscrive quelle funzioni, non in un giro di sole pulizie. DB;
@@ -462,7 +462,7 @@
 
 - **L'unità catastale lasciata da un'istanza cancellata** [DB] (debito residuo del giro T7b,
   `work-done/2026/brief-db-revisione-anagrafiche-storia.md` §22.4 e §22.7; spostato qui da D-SP-4 di
-  `work-in-progress/brief-db-spegnimento-del-soggetto.md`, Tid 2026-12-01). D-T7b-7 (b) cancella l'unità che nessuna
+  `work-done/2026/brief-db-spegnimento-del-soggetto.md`, Tid 2026-12-01). D-T7b-7 (b) cancella l'unità che nessuna
   istanza nomina più quando l'istanza **cambia** unità o civico; quando l'istanza si **cancella**, la sua unità resta
   senza nessuno che la nomini (nessuna FK vi arriva da altrove, la si raggiunge solo dallo storico). Da decidere: la
   stessa regola di D-T7b-7 (b) anche alla cancellazione, oppure un lettore delle unità senza istanza.

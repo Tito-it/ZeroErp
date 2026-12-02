@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -41,7 +41,7 @@
 > * [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — in quale lista degli accessi cade una credenziale
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — allinea `auth_user.is_active` alle vesti della credenziale
 > * [anagrafiche.fn_sync_auth_user_expired](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_expired) — il riallineamento periodico, per le date che arrivano
-> * [anagrafiche.trgfn_identita_digitali_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_sync_auth_user_active) · [anagrafiche.trgfn_risorse_umane_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_sync_auth_user_active) — chi chiama la sincronizzazione
+> * [anagrafiche.trgfn_identita_digitali_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_sync_auth_user_active) · [anagrafiche.trgfn_risorse_umane_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_sync_auth_user_active) · [anagrafiche.trgfn_soggetti_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_soggetti_sync_auth_user_active) — chi chiama la sincronizzazione
 > * [anagrafiche.trgfn_identita_digitali_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_coerenza) — coerenza della veste e vincolo di persona fisica pura
 > * [anagrafiche.trgfn_identita_digitali_guard_natura_credenziale](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_natura_credenziale) — una credenziale è di una persona o di una macchina, non di tutte e due
 > * [anagrafiche.trgfn_risorse_umane_guard_identita_attiva](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_guard_identita_attiva) — «una risorsa con veste operatore accesa non si disattiva»
@@ -248,7 +248,7 @@ Il secondo livello decide **se l'utente puo entrare**. Una veste non utilizzabil
 
 Sulla veste la sync guarda la credenziale che la veste ha **dopo** la scrittura e, quando la veste se ne va o cambia credenziale, anche quella di **prima**: una credenziale rimasta senza vesti utilizzabili si spegne. Sul rapporto guarda ogni credenziale con una veste `OPERATORE` sul ruolo del rapporto, e sul ruolo di prima se e cambiato ([trgfn_risorse_umane_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_sync_auth_user_active)).
 
-Lo spegnimento del soggetto non chiama la sync, ma non si raggiunge: un soggetto con dei ruoli non si spegne, e una veste ha sempre un ruolo.
+Sul soggetto la sync scatta quando si spegne o si riaccende, e guarda ogni credenziale con una veste su un suo ruolo ([trgfn_soggetti_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_soggetti_sync_auth_user_active)). Il soggetto si spegne solo coi ruoli spenti, ma la veste di un ruolo spento può essere ancora accesa (un fornitore spento col suo accesso al portale): la credenziale si spegne col soggetto.
 
 **Le date che arrivano.** I trigger reagiscono alle scritture: una data di fine che passa, o una data di inizio che arriva, non scrive niente e non fa partire nessun trigger. Se ne occupa la funzione [`anagrafiche.fn_sync_auth_user_expired`](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_expired), eseguita dal job pgAgent `sync_auth_user_expired_daily` **ogni ora, al minuto 10** (il nome dice «daily», ma il job e orario: la funzione e idempotente, e una scadenza si riallinea entro l'ora). Riallinea le credenziali **nei due versi**, con la stessa regola della sync: spegne quelle che non hanno piu nessuna veste utilizzabile (veste scaduta, rapporto scaduto, o nessuna veste) e **accende** quelle che ne hanno una diventata valida (data di inizio arrivata). Una credenziale senza nessuna veste e spenta: senza una veste non c'e una porta da cui entrare. Al posto del job si puo usare il management command Django `sync_auth_user_active`, che offre la stessa funzionalita — con un `--dry-run` per il solo report, senza modifiche — ed e la via da preferire quando si vuole far girare il controllo a mano.
 
@@ -869,7 +869,8 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | Funzione / Trigger                                    | Quando scatta                                                                   | Cosa fa                                                                                       |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `fn_sync_auth_user_is_active`                         | Chiamata dai trigger sotto e dal riallineamento periodico                       | Calcola lo stato atteso con un **OR sulle vesti** e aggiorna `auth_user.is_active` se diverso |
-| `trg_risorse_umane_z90_sync_auth_user_active_upd`     | AFTER UPDATE di `attivo`, `valido_dal`, `valido_al` su `risorse_umane`, se cambiano | Reagisce a un cambio del rapporto                                                         |
+| `trg_risorse_umane_z90_sync_auth_user_active_upd`     | AFTER UPDATE di `attivo`, `valido_dal`, `valido_al`, `soggetto_ruolo_id` su `risorse_umane`, se cambiano; gemelli su INSERT e DELETE | Reagisce a un cambio del rapporto                                                         |
+| `trg_soggetti_z90_sync_auth_user_active_upd`          | AFTER UPDATE di `attivo` su `soggetti`, se cambia                               | Reagisce allo spegnimento o alla riaccensione del soggetto                                    |
 | `trg_identita_digitali_z90_sync_auth_user_active_upd` | AFTER UPDATE di `attivo`, `valido_dal`, `valido_al`, `ruolo_applicativo`, `auth_user_id` su `identita_digitali` | Reagisce a un cambio della veste                                  |
 | `trg_identita_digitali_z90_sync_auth_user_active_ins` | AFTER INSERT su `identita_digitali`                                             | Reagisce alla creazione di una veste                                                          |
 | `fn_sync_auth_user_expired`                           | Job pgAgent `sync_auth_user_expired_daily`, ogni ora al minuto 10, o management command `sync_auth_user_active` | Riallinea le credenziali che hanno vesti alla data di oggi: spegne le scadute, accende chi diventa valido |

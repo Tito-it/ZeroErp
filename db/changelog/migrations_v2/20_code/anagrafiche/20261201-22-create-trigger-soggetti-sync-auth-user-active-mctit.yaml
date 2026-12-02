@@ -1,0 +1,105 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SOGGETTO SPENTO SPEGNE LE CREDENZIALI DELLE SUE VESTI
+#   anagrafiche.trgfn_soggetti_sync_auth_user_active, montata come
+#   trg_soggetti_z90_sync_auth_user_active_upd (AFTER UPDATE, attivo cambiato).
+#   Brief: brief-db-spegnimento-del-soggetto §5.1 (D-SP-1), il caso S5 di
+#   brief-db-accessi-area-clienti.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   script.fn_veste_utilizzabile chiede il soggetto attivo, ma nessun trigger
+#   di anagrafiche.soggetti chiamava la sincronizzazione: il caso era
+#   dichiarato irraggiungibile (nota _sincronizzazione-accesso, «Il soggetto
+#   spento»). Ora il soggetto si spegne coi ruoli spenti, e la veste di un
+#   ruolo spento (un fornitore del portale) puo' essere ancora accesa: la
+#   credenziale si spegne col soggetto, e si riaccende con lui se la veste e'
+#   ancora utilizzabile.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · gemella di anagrafiche.trgfn_risorse_umane_sync_auth_user_active: una
+#     credenziale per volta, a anagrafiche.fn_sync_auth_user_is_active, che
+#     scrive solo se cambia;
+#   · AFTER, WHEN (OLD.attivo IS DISTINCT FROM NEW.attivo): vede la riga
+#     finita, e lo spegnimento rifiutato non ci arriva;
+#   · fase z90, dopo lo storico nell'alfabeto («storico» < «sync»); scrive
+#     solo django.auth_user, non anagrafiche.soggetti (linee-guida-trigger,
+#     «Un AFTER di una tabella storicizzata non riscrive la propria tabella»);
+#   · nessuna tabella letta e' sotto row level security: INVOKER, come la
+#     gemella.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-22-create-trigger-soggetti-sync-auth-user-active-mctit.yaml
+
+  - changeSet:
+      id: 20261201-22-create-trigger-soggetti-sync-auth-user-active
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_sync_auth_user_active e trg_soggetti_z90_sync_auth_user_active_upd: il soggetto che
+        si spegne o si riaccende riallinea le credenziali delle vesti. Brief: brief-db-spegnimento-del-soggetto §5.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: dopo lo spegnimento o la riaccensione del soggetto,
+                  --   allinea auth_user.is_active di ogni credenziale con una veste
+                  --   su un ruolo del soggetto: «il soggetto e' attivo» e' una
+                  --   condizione di script.fn_veste_utilizzabile.
+                  -- =========================================================
+                  FOR v_auth_user_id IN
+                      SELECT DISTINCT idg.auth_user_id
+                        FROM anagrafiche.identita_digitali idg
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY idg.auth_user_id
+                  LOOP
+                      PERFORM anagrafiche.fn_sync_auth_user_is_active(v_auth_user_id);
+                  END LOOP;
+
+                  RETURN NULL;  -- AFTER: ritorno ignorato
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_z90_sync_auth_user_active_upd ON anagrafiche.soggetti;
+
+              CREATE TRIGGER trg_soggetti_z90_sync_auth_user_active_upd
+                AFTER UPDATE ON anagrafiche.soggetti
+                FOR EACH ROW
+                WHEN (OLD.attivo IS DISTINCT FROM NEW.attivo)
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active() IS
+                'Dopo lo spegnimento o la riaccensione di un soggetto, riallinea con anagrafiche.fn_sync_auth_user_is_active ogni credenziale che ha una veste su un ruolo del soggetto: il soggetto attivo e'' una condizione di script.fn_veste_utilizzabile. Non scrive anagrafiche.soggetti.';
+
+              COMMENT ON TRIGGER trg_soggetti_z90_sync_auth_user_active_upd ON anagrafiche.soggetti IS
+                'Il soggetto che si spegne o si riaccende riallinea le credenziali delle vesti dei suoi ruoli (anagrafiche.trgfn_soggetti_sync_auth_user_active).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_z90_sync_auth_user_active_upd ON anagrafiche.soggetti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_soggetti_sync_auth_user_active();

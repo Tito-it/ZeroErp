@@ -15,7 +15,7 @@ from apps.anagrafiche.error_codes import E_ANAG_NOT_FOUND
 def resolve_soggetto_id(cursor, soggetto_ruolo_id: int) -> str:
     """Risolve soggetto_id dal ruolo. Solleva E_ANAG_NOT_FOUND se non trovato.
 
-    Usato da views contatti_ruolo e indirizzi_ruolo per evitare duplicazione.
+    Usato dai service e dalle view di contatti e indirizzi del ruolo.
     """
     cursor.execute(
         "SELECT soggetto_id FROM anagrafiche.soggetti_ruoli WHERE id = %s",

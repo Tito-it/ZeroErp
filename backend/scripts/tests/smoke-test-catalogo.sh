@@ -101,36 +101,8 @@ log_ok "JWT ottenuto per '$USERNAME' (user_id=${USER_ID:-?})"
 # --- 1. Preflight permessi area catalogo ---
 echo ""
 echo "-- 1. Preflight permessi area catalogo --"
-do_curl GET "/api/v1/core/users/${USER_ID}/permessi-effettivi/"
-check "Permessi effettivi utente corrente" "200"
-
-CATALOGO_LEVEL=$(echo "$LAST_BODY" | python3 -c "
-import sys, json
-try:
-    areas = json.load(sys.stdin)['data']['aree']
-    for area in areas:
-        if area.get('schema_db') == 'catalogo':
-            print(area.get('livello', ''))
-            break
-    else:
-        print('')
-except Exception:
-    print('')
-" 2>/dev/null)
-
-if [[ -z "$CATALOGO_LEVEL" ]]; then
-    echo -e "${RED}ERRORE:${NC} area funzionale 'catalogo' non trovata nei permessi effettivi dell'utente."
-    echo "Verificare seed config.aree_funzionali o il profilo permessi."
-    exit 2
-fi
-
-if [[ "$CATALOGO_LEVEL" != "LETTURA" && "$CATALOGO_LEVEL" != "TUTTO" ]]; then
-    echo -e "${RED}ERRORE:${NC} utente '$USERNAME' senza accesso read all'area 'catalogo' (livello=$CATALOGO_LEVEL)."
-    echo "Concedere almeno LETTURA sull'area catalogo oppure eseguire lo smoke test con un utente abilitato."
-    exit 2
-fi
-
-log_ok "Permessi catalogo validi (livello=$CATALOGO_LEVEL)"
+smoke_richiedi_area catalogo LETTURA
+log_ok "Permessi catalogo validi (livello=$SMOKE_LIVELLO_AREA)"
 
 # --- 2. Lista articoli ---
 echo ""

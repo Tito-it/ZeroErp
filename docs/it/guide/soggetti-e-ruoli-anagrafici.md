@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -35,6 +35,8 @@
 > * [anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto) — i motivi che impediscono un cambio di natura
 > * [anagrafiche.fn_nature_proponibili_soggetto](/dbzero/anagrafiche/funzioni/fn_nature_proponibili_soggetto) — le nature proponibili per un soggetto, con i motivi delle escluse
 > * [anagrafiche.trgfn_soggetti_guard_cambio_natura](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cambio_natura) — il guard che rifiuta il cambio di natura col primo motivo
+> * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — il soggetto si spegne solo coi ruoli spenti
+> * [anagrafiche.trgfn_specializzazione_guard_soggetto_acceso](/dbzero/anagrafiche/funzioni/trgfn_specializzazione_guard_soggetto_acceso) — una specializzazione si accende solo su un soggetto acceso
 > * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato) — quando codice fiscale e partita IVA non si cambiano più
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
@@ -327,15 +329,17 @@ l'identità e il ruolo: una riga dice «questo soggetto ricopre il ruolo X».
   si toglie e si mette quello giusto.
 * La riga non ha date né un suo `attivo`: il ruolo c'è o non c'è. Le date, dove servono, stanno
   nella specializzazione o nei legami.
-* Un ruolo si appoggia a un soggetto attivo: il controllo è al COMMIT. E un soggetto con ruoli non
-  si spegne.
+* Un ruolo nasce solo su un soggetto attivo: il controllo è al COMMIT. E un soggetto con un ruolo
+  **acceso** non si spegne (vedi [Lo spegnimento del soggetto](#lo-spegnimento-del-soggetto)).
 
 ### Il ruolo acceso, e il ruolo che si sceglie per il nuovo
 
 Il ruolo non si accende e non si spegne da solo: lo fa la sua specializzazione. Un ruolo è
 **acceso** quando il suo tipo non ha una specializzazione con una riga per ruolo, oppure quando la
 sua riga c'è ed è accesa. Un ruolo vettore senza la riga del vettore non è acceso. Il gestore non ha
-interruttore: è acceso se la riga c'è. Il soggetto non conta, perché è acceso per costruzione.
+interruttore: è acceso se la riga c'è. Il soggetto non conta: un ruolo acceso ha sempre il soggetto
+acceso, perché il soggetto non si spegne coi ruoli accesi e una specializzazione non si accende su un
+soggetto spento.
 
 Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Oggi
 il ritiro ce l'ha solo l'emittente: un'azienda ritirata resta accesa (incassa, rettifica), ma non si
@@ -548,17 +552,41 @@ momento e l'ordine di ciascuno, è nella sezione dei trigger di ogni scheda
 * la natura che pretende i dati societari li trova (`E_DATI_SOCIETARI_REQUIRED_MANCANTI`);
 * il soggetto ha almeno un contatto, e gli indirizzi obbligatori suoi e dei suoi ruoli;
 * dopo un cambio di natura o di paese, la forma giuridica è ancora ammessa e del paese giusto;
-* ruoli, dati societari e titoli IVA si appoggiano a un soggetto attivo.
+* ruoli e titoli IVA attivi si appoggiano a un soggetto attivo.
 
 Ne segue l'**ordine** delle scritture: il soggetto si scrive per primo, perché le righe figlie
 lo riferiscono e i loro controlli lo leggono subito; dati societari, contatti, indirizzi e ruoli
 vengono dopo, nella stessa transazione, e ciò che è obbligatorio deve esserci al COMMIT. I verbi
 di creazione rispettano questo ordine da soli.
 
-Un soggetto **non si disattiva** finché ha figli: ruoli, dati societari, contatti, indirizzi,
-istanze, legami dei conti, titoli IVA, pratiche, risorse umane. Solo titoli IVA e risorse umane
-hanno un loro `attivo`, e per loro contano le righe attive; le altre figlie contano finché
-esistono. Poiché ogni soggetto ha almeno un contatto, oggi nessun soggetto arriva a spegnersi.
+### Lo spegnimento del soggetto
+
+Il soggetto è un censimento di pochi dati anagrafici: il «non più» di un rapporto si dice sul
+**ruolo** (il fornitore spento, il cliente con il suo stato e la sua data di fine attività), non
+sul soggetto. Il soggetto si spegne (`attivo = false`) quando non ha più niente di acceso: spento,
+non entra in niente di nuovo e resta leggibile.
+
+* **Lo fermano i ruoli accesi**, di qualunque tipo, come li dice
+  [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato)
+  (`E_SOGGETTO_RUOLI_ACCESI`, con quanti e quali). Il ruolo con un interruttore (fornitore, azienda,
+  reseller, vettore, PSP, risorsa umana) si spegne prima.
+* **Lo fermano anche** le risorse umane attive e, finché esistono, le istanze e le pratiche, anche
+  cessate o chiuse.
+* **Non lo fermano le sue parti**: contatti, dati societari, indirizzi, legami dei conti. Restano
+  col soggetto spento e restano modificabili: si corregge il telefono di un ex fornitore.
+* **I titoli IVA attivi lo fermano**, e un titolo IVA non si accende su un soggetto spento.
+* **Una specializzazione non si accende su un soggetto spento** (`E_RUOLO_SOGGETTO_SPENTO`), e un
+  ruolo nuovo non nasce su di lui: si riaccende prima il soggetto, poi il ruolo.
+* Spegnere o riaccendere il soggetto riallinea le credenziali delle vesti dei suoi ruoli (vedi
+  [Risorse umane e accessi](/guide/risorse-umane-e-accessi)).
+* **L'interfaccia non spegne il soggetto**: il drawer del soggetto non ha il comando, e nessun
+  endpoint scrive `attivo`. Si spengono i ruoli, ciascuno dalla sua scheda.
+
+⚠️ **Il limite, voluto.** Il cliente, l'istituto di credito, il venditore, il distributore, il
+processo automatico e il gestore non hanno un interruttore: restano accesi finché esistono, e un
+ruolo nominato da un documento non si cancella. Il soggetto che ha avuto uno di questi ruoli, o
+un'istanza o una pratica, non si spegne mai: un ex cliente resta un soggetto acceso col cliente
+chiuso, un agente nominato da un ordine resta acceso.
 
 ---
 

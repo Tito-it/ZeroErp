@@ -2,7 +2,24 @@
 
 > Documento di pianificazione per l'evoluzione del sistema permessi oltre il livello model piatto.
 > Data creazione: 2026-04-22
-> Stato: **IN PIANIFICAZIONE — dormiente** (nessun lavoro dal 2026-04-22)
+> Stato: **ARCHIVIATO il 2026-12-02** — dormiente dal 2026-04-22, mai avviato.
+>
+> 📦 **Archiviato il 2026-12-02, riscritto come brief corto:**
+> [brief-db-be-fe-permessi-sotto-oggetti](../../work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md).
+> Quello che restava vivo è passato lì: il bisogno (il permesso sul sotto-oggetto), la scelta
+> fra le opzioni A e B, i candidati `indirizzo` e `contatto`, il pattern delle porte (che ora
+> comprende anche il verbo DB, guida §7.4). Il resto è storia e si legge come tale:
+>
+> * ⚠️ «Pattern di evoluzione» (tre passi): incompleto, perché manca la porta del verbo DB
+>   (`script.fn_guard_livello`), arrivata dopo. La regola aggiornata sta nella guida §4.3 e nel
+>   brief nuovo §2.
+> * ⚠️ «Proposta UX v3» (albero, `PermessiOggettiTree.vue`): scartata il 2026-09-05.
+> * ⚠️ Nomi del 2026-04: `IndirizziPanel` oggi è `IndirizziSoggettoDrawer`; `ContattiPanel` esiste
+>   come `ContattiSoggettoDrawer`; la tab «Override Oggetti» di `OperatorePermessiDrawer` oggi è
+>   `OperatorePermessiTab` con `MatriceOverride`.
+> * ⚠️ FE-4 (un'interfaccia admin per modificare `area_model_overrides`) contraddice la guida §4.3:
+>   il catalogo è in sola lettura per l'app. Non è passato nel brief nuovo.
+>
 > Prerequisito: v2 completata (in work-done/2026/permessi-e-autorizzazioni-v2.md)
 > Guida architetturale: `docs/it/guide/architettura-permessi-e-autorizzazioni.md`
 >
@@ -14,9 +31,9 @@
 > - il modello **piatto** su cui la v3 costruisce è **allineato dal
 >   2026-09-28**: catalogo, BE, FE e pannello DB dicono la stessa cosa su ogni
 >   oggetto personalizzabile, e un test lo presidia
->   ([brief-db-be-fe-catalogo-oggetti-permessi.md](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md), chiuso);
+>   ([brief-db-be-fe-catalogo-oggetti-permessi.md](brief-db-be-fe-catalogo-oggetti-permessi.md), chiuso);
 > - ✅ **il tetto d'area, da cui la gerarchia padre/figlio dipende, è CHIUSO
->   dal 2026-10-04** ([brief-db-permessi-tetto-area.md](../work-done/2026/brief-db-permessi-tetto-area.md)):
+>   dal 2026-10-04** ([brief-db-permessi-tetto-area.md](brief-db-permessi-tetto-area.md)):
 >   un permesso specifico (oggetto, azione di processo) **può solo restringere**
 >   quello della sua area — `script.fn_livello_con_tetto_area` per gli oggetti,
 >   `script.fn_area_consente_azione` per le azioni. La gerarchia ha quindi una
@@ -67,7 +84,7 @@ Aggiungere un sotto-oggetto al sistema permessi richiede tre passi coordinati:
 Aggiungere una riga al catalogo `config.area_model_overrides` per il sotto-model
 (es. `('anagrafiche', 'indirizzo')` sull'area `anagrafiche`): una riga nel CSV
 `80_data/sql/config/area_model_overrides.csv` (D-3 del
-[brief del catalogo](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md)), mai un `INSERT` in una migration.
+[brief del catalogo](brief-db-be-fe-catalogo-oggetti-permessi.md)), mai un `INSERT` in una migration.
 ⚠️ **L'ordine è BE e FE prima, catalogo dopo**: un oggetto a catalogo che il BE
 non chiede ancora nasconde i pulsanti e lascia aperta l'API. Nell'attesa
 l'oggetto sta in `_IN_ATTESA_DI_CATALOGO`
@@ -207,7 +224,7 @@ Piu' flessibile, supporta N:M. Un indirizzo puo' essere figlio sia di soggetto c
 > `backend/apps/core/tests/test_catalogo_oggetti_rotte.py` fallisce se BE o FE
 > non li applicano tutti, o ne applicano uno fuori catalogo. L'elenco sta lì, e
 > qui non si ricopia: due copie divergerebbero al primo aggiornamento. Come ci
-> si è arrivati: [brief del catalogo](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md).
+> si è arrivati: [brief del catalogo](brief-db-be-fe-catalogo-oggetti-permessi.md).
 
 Candidati per la v3 **non ancora** a catalogo né applicati (sotto-oggetti veri):
 - `anagrafiche.indirizzo` — figlio di soggetto/cliente/fornitore
@@ -238,7 +255,7 @@ cliente, e il permesso è `cliente` — D-5 del brief del catalogo.)
              per area di `core` è ritirato dal 2026-12-01). La matrice FE lo
              ricava dagli override. Da riaprire solo se la gerarchia lo richiede
 - [x] BE-3 — ~~Registrare `model_permission` sulle view mancanti~~ — spostato nel
-             [brief del catalogo](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md) §3.2, chiuso il 2026-09-28
+             [brief del catalogo](brief-db-be-fe-catalogo-oggetti-permessi.md) §3.2, chiuso il 2026-09-28
 
 ### Frontend
 
@@ -257,9 +274,9 @@ cliente, e il permesso è `cliente` — D-5 del brief del catalogo.)
 
 - v2 completata ✅
 - ✅ **Modello piatto allineato** il 2026-09-28:
-  [brief-db-be-fe-catalogo-oggetti-permessi.md](../work-done/2026/brief-db-be-fe-catalogo-oggetti-permessi.md)
+  [brief-db-be-fe-catalogo-oggetti-permessi.md](brief-db-be-fe-catalogo-oggetti-permessi.md)
 - ✅ **Tetto d'area** — chiuso il 2026-10-04
-  ([brief-db-permessi-tetto-area.md](../work-done/2026/brief-db-permessi-tetto-area.md)):
+  ([brief-db-permessi-tetto-area.md](brief-db-permessi-tetto-area.md)):
   un permesso specifico può solo restringere quello della sua area. È la
   semantica che la gerarchia padre/figlio estende un livello più in giù
 - I tre passi (DB/BE/FE) per ogni sotto-oggetto restano applicabili dominio per
