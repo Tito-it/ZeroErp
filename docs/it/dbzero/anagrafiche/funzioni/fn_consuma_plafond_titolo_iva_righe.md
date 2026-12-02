@@ -33,8 +33,11 @@ AS $function$
 --   restituiscono; la fattura non consuma piu' della capienza e non
 --   restituisce piu' di quanto essa stessa consuma.
 -- ⚠️ Non e' il risolutore: quello e' STABLE e non consuma (D14).
--- ⚠️ Non fa la restituzione della nota di credito (P4): quella nomina
---   il documento rettificato, qui si nettizza la fattura stessa.
+-- ⚠️ Non fa la restituzione della nota di credito (P4): la fa
+--   anagrafiche.fn_restituisci_plafond_nota_credito, che nomina il
+--   documento rettificato; qui si nettizza la fattura stessa.
+-- ⭐ Un titolo SPENTO si rifiuta subito, dopo il lucchetto (D-T10-5,
+--   brief-db-titoli-iva-restituzione-plafond).
 DECLARE
     v_titolo      record;
     v_ha_plafond  config.tipi_titolo_iva.ha_plafond%TYPE;
@@ -270,7 +273,7 @@ BEGIN
     --    consumerebbero la stessa capienza e il plafond andrebbe
     --    sotto zero senza che nessun errore lo dica.
     SELECT t.id, t.plafond, t.imponibile_utilizzato, t.validita,
-           t.tipo_titolo_iva_id
+           t.tipo_titolo_iva_id, t.attivo
       INTO v_titolo
       FROM anagrafiche.soggetti_titoli_iva t
      WHERE t.id = p_titolo_iva_id
@@ -293,6 +296,23 @@ BEGIN
       INTO v_ha_plafond, v_tipo_descr
       FROM config.tipi_titolo_iva tt
      WHERE tt.id = v_titolo.tipo_titolo_iva_id;
+
+    -- ── Un titolo SPENTO non si consuma (D-T10-5), e si dice qui, con un
+    --    codice suo: il presidio differito del registro
+    --    (trgfn_child_requires_active_parent) parlerebbe solo al COMMIT,
+    --    lontano dal titolo. La strada e' lecita — il titolo si spegne dopo
+    --    che il risolutore l'ha scelto — quindi CONFLITTO_STATO.
+    -- ⚠️ Prima della validita': il rimedio e' diverso (riaccendere il
+    --    titolo o ricalcolare l'IVA del documento, non cambiare la data).
+    IF v_titolo.attivo IS NOT TRUE THEN
+        PERFORM script.fn_log_and_raise_error(
+            'anagrafiche', 'fn_consuma_plafond_titolo_iva_righe',
+            'E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO',
+            jsonb_build_object('titolo_iva_id', p_titolo_iva_id,
+                               'fattura_id', p_fattura_id),
+            p_tx_id,
+            COALESCE(v_tipo_descr, ''));
+    END IF;
 
     -- ── Un consumo fuori dalla validita' del titolo e' un errore
     --    di chi ha risolto, non dell'operatore: il risolutore
@@ -522,7 +542,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_consuma_plafond_titolo_iva_righe(p_titolo_iva_id bigint, p_fattura_id bigint, p_fattura_riga_ids bigint[], p_imponibili numeric[], p_data_movimento date, p_tx_id uuid)
-IS 'Consumo del plafond di un titolo IVA con tetto per le righe di UNA fattura che il chiamante attribuisce a quel titolo, sul loro valore NETTO (brief-db-bom-flag-quantita-e-kit-in-fattura §13, decisione C di Tid del 2026-10-04; §11, D-5): le righe positive consumano, le negative restituiscono, e la fattura non consuma piu'' della capienza ne'' restituisce piu'' di quanto essa stessa consuma. ⭐ I GRUPPI li fa lei: stessa kit_key = un gruppo (un kit si spezza come un''unita'' sola, D-5), una riga senza kit_key = un gruppo da sola, nell''ordine della prima riga (riga_nr, poi id), che e'' l''ordine di stampa. L''imponibile si legge dalla riga (imponibile_riga); p_imponibili resta nella firma, che non si riordina, come contratto di coerenza: deve dire lo stesso, o la chiamata si ferma (il chiamante ha ragionato su una riga che e'' cambiata). ⭐ LA QUOTA DI OGNI GRUPPO: i gruppi a netto negativo si coprono, in ordine, fino a quanto valgono i positivi (N- = min(negativi, positivi)); i positivi, in ordine, fino a min(positivi, capienza + N-): il primo per intero, poi uno spezzato, poi gli altri all''ordinaria; un gruppo a netto zero e'' coperto per intero (frazione 1). Il negativo che avanza resta all''ordinaria: restituire plafond consumato da un altro documento e'' della nota di credito (P4). ⭐ DENTRO IL GRUPPO una frazione sola: ogni riga round(imponibile * f, scala del suo imponibile), il resto dei centesimi alla riga di valore assoluto piu'' grande dello stesso segno del gruppo (a pari merito l''ultima), poi alle successive entro il loro margine: ogni quota resta fra zero e il suo imponibile, col suo segno, e la somma e'' esatta. ⭐ IL REGISTRO: un movimento FATTURA per riga con quota diversa da zero, COL SEGNO della riga (chk_stiva_movimenti_segno ammette FATTURA <> 0 da 20261004-02), prima tutti i positivi e poi i negativi, perche'' l''accumulatore rifiuta il conto sotto zero a ogni riga scritta. Ritorna per ogni riga imponibile, quota coperta, quota ordinaria (che sommano all''imponibile), la frazione del suo gruppo (con cui il chiamante divide quantita'' e kit_qta), il residuo del titolo dopo il consumo netto e il movimento. ⭐ E'' la SEDE delle regole di consumo: guard (righe della fattura, capofila, non rettifiche, kit interi), lock sul titolo (D15-bis), validita'', titolo senza tetto (copre tutto, non scrive), idempotenza (se una riga ha gia'' un movimento si rilegge il registro: quota = movimento, zero dove non c''e''; netto zero = frazione 1) e capienza GREATEST(plafond - utilizzato, 0). ⛔ Chi sceglie il titolo e'' il chiamante: il BE risolve ogni gruppo con vendite.fn_resolve_iva_riga(p_consumo => true), giudicando un kit sull''articolo PADRE (D-5.1), e passa qui tutte le righe di quel titolo in una chiamata. ⛔ La forma a una riga (fn_consuma_plafond_titolo_iva) e'' ritirata da 20261004-05, e con lei la riga NULL. ⛔ Non e'' il risolutore (STABLE, non consuma) e non fa la restituzione della nota di credito (P4).';
+IS 'Consumo del plafond di un titolo IVA con tetto per le righe di UNA fattura che il chiamante attribuisce a quel titolo, sul loro valore NETTO: le righe positive consumano, le negative restituiscono, e la fattura non consuma piu'' della capienza ne'' restituisce piu'' di quanto essa stessa consuma. ⭐ I GRUPPI li fa lei: stessa kit_key = un gruppo (un kit si spezza come un''unita'' sola, D-5), una riga senza kit_key = un gruppo da sola, nell''ordine della prima riga (riga_nr, poi id), che e'' l''ordine di stampa. L''imponibile si legge dalla riga (imponibile_riga); p_imponibili resta nella firma, che non si riordina, come contratto di coerenza: deve dire lo stesso, o la chiamata si ferma (il chiamante ha ragionato su una riga che e'' cambiata). ⭐ LA QUOTA DI OGNI GRUPPO: i gruppi a netto negativo si coprono, in ordine, fino a quanto valgono i positivi (N- = min(negativi, positivi)); i positivi, in ordine, fino a min(positivi, capienza + N-): il primo per intero, poi uno spezzato, poi gli altri all''ordinaria; un gruppo a netto zero e'' coperto per intero (frazione 1). Il negativo che avanza resta all''ordinaria: restituire plafond consumato da un altro documento e'' della nota di credito (P4). ⭐ DENTRO IL GRUPPO una frazione sola: ogni riga round(imponibile * f, scala del suo imponibile), il resto dei centesimi alla riga di valore assoluto piu'' grande dello stesso segno del gruppo (a pari merito l''ultima), poi alle successive entro il loro margine: ogni quota resta fra zero e il suo imponibile, col suo segno, e la somma e'' esatta. ⭐ IL REGISTRO: un movimento FATTURA per riga con quota diversa da zero, COL SEGNO della riga (chk_stiva_movimenti_segno ammette FATTURA <> 0), prima tutti i positivi e poi i negativi, perche'' l''accumulatore rifiuta il conto sotto zero a ogni riga scritta. Ritorna per ogni riga imponibile, quota coperta, quota ordinaria (che sommano all''imponibile), la frazione del suo gruppo (con cui il chiamante divide quantita'' e kit_qta), il residuo del titolo dopo il consumo netto e il movimento. ⭐ E'' la SEDE delle regole di consumo: guard (righe della fattura, capofila, non rettifiche, kit interi), lock sul titolo (D15-bis), titolo spento rifiutato subito dopo il lock (E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO), validita'', titolo senza tetto (copre tutto, non scrive), idempotenza (se una riga ha gia'' un movimento si rilegge il registro: quota = movimento, zero dove non c''e''; netto zero = frazione 1) e capienza GREATEST(plafond - utilizzato, 0). ⛔ Chi sceglie il titolo e'' il chiamante: il BE risolve ogni gruppo con vendite.fn_resolve_iva_riga(p_consumo => true), giudicando un kit sull''articolo PADRE, e passa qui tutte le righe di quel titolo in una chiamata. ⛔ Un movimento di fattura nomina sempre la sua riga. ⛔ Non e'' il risolutore (STABLE, non consuma) e non fa la restituzione della nota di credito (P4): quella e'' anagrafiche.fn_restituisci_plafond_nota_credito.';
 ```
 
 </div>

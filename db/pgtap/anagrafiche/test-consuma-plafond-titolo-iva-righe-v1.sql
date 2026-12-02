@@ -55,6 +55,13 @@
 --   societa' di capitali) sarebbe rifiutata, e i rifiuti attesi dal guard di
 --   coerenza (P0001) passerebbero per il motivo sbagliato.
 
+-- ⭐ rev 2026-12-02 (brief-db-titoli-iva-restituzione-plafond, D-T10-10): una
+--   riga consuma un titolo solo, lo dice il guard del registro (20261201-36).
+--   Il test 6 riconsumava il kit K, gia' consumato sotto t_kit, sotto t_tutto:
+--   ora consuma K2, un kit gemello nella stessa fattura. I test 7 e 8 passano K
+--   su titoli che non scrivono movimenti (capienza zero, nessun tetto), e il
+--   guard non li vede.
+
 BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
@@ -138,6 +145,10 @@ UNION ALL SELECT 'K', 3, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 3, (
 UNION ALL SELECT 'T', 1, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 4, (SELECT c1 FROM tmp_cpr_refs), 1, 10, 'T')
 UNION ALL SELECT 'T', 2, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 5, (SELECT c2 FROM tmp_cpr_refs), 1, 10, 'T')
 UNION ALL SELECT 'T', 3, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 6, (SELECT c3 FROM tmp_cpr_refs), 1, 10, 'T')
+-- f1: il kit K2, gemello di K, per il test 6 (una riga consuma un titolo solo)
+UNION ALL SELECT 'K2', 1, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 7, (SELECT c1 FROM tmp_cpr_refs), 2, 100, 'K2')
+UNION ALL SELECT 'K2', 2, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 8, (SELECT c2 FROM tmp_cpr_refs), 6, 10, 'K2')
+UNION ALL SELECT 'K2', 3, pg_temp.fx_cpr_riga((SELECT f1 FROM tmp_cpr_fatt), 9, (SELECT c3 FROM tmp_cpr_refs), 8, 30, 'K2')
 -- f2: la riga dell'altra fattura (guard 16)
 UNION ALL SELECT 'X', 1, pg_temp.fx_cpr_riga((SELECT f2 FROM tmp_cpr_fatt), 1, (SELECT c1 FROM tmp_cpr_refs), 1, 10)
 -- f3: merce 1000 e sconto -100, sciolte
@@ -276,7 +287,7 @@ SELECT is(
 
 SELECT ok(
     (SELECT bool_and(c.frazione = 1 AND c.quota_coperta = c.imponibile AND c.quota_ordinaria = 0)
-       FROM pg_temp.fx_cpr_consuma((SELECT t_tutto FROM tmp_cpr_tit), (SELECT f1 FROM tmp_cpr_fatt), ARRAY['K'], 2042) c),
+       FROM pg_temp.fx_cpr_consuma((SELECT t_tutto FROM tmp_cpr_tit), (SELECT f1 FROM tmp_cpr_fatt), ARRAY['K2'], 2042) c),
     '6) plafond che basta: frazione 1, ogni riga coperta per intero');
 
 -- ⚠️ La capienza zero si ottiene CONSUMANDO: il titolo del test 5 e' esaurito

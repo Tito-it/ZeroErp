@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,19 +8,18 @@
 >
 > * [anagrafiche.soggetti_titoli_iva](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva) — i titoli su cui è montata
 > * [config.tipi_titolo_iva](/dbzero/config/tabelle/tipi_titolo_iva) — il tipo, che dice se il titolo ha un tetto
-> * [anagrafiche.soggetti_titoli_iva_ambiti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_ambiti) — le righe di ambito che conta
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.fn_check_titolo_iva_ambito](/dbzero/anagrafiche/funzioni/fn_check_titolo_iva_ambito) — le regole dell'ambito, comprese le righe su un titolo totale
+> * [anagrafiche.fn_check_titolo_iva_ambito](/dbzero/anagrafiche/funzioni/fn_check_titolo_iva_ambito) — le regole dell'ambito, comprese le righe su un titolo totale, che non stanno qui
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_ambito) — chi rifiuta un titolo riportato a «tutto» con le righe di ambito
 
 ---
 
 ### 🎯 Scopo Principale
 
-`anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza` tiene le due regole del titolo IVA che un controllo di
-colonna non può scrivere, perché guardano fuori dalla riga: il plafond c'è se e solo se il tipo ne prevede uno, e
-un titolo che vale per tutto non ha righe di ambito.
+`anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza` tiene la regola del titolo IVA che un controllo di colonna
+non può scrivere, perché guarda fuori dalla riga: il plafond c'è se e solo se il tipo ne prevede uno.
 
 ---
 
@@ -34,19 +33,19 @@ valore. Il guard rifiuta i due errori:
 * **tipo senza tetto, plafond presente** (`E_TITOLO_IVA_PLAFOND_NON_AMMESSO`): un numero che nessuno consuma, e che
   chi lo legge scambia per un limite. È il verso che si dimentica.
 
-Scatta alla nascita del titolo e quando cambiano il tipo, il plafond o l'ambito. Se il tipo non esiste tace: lo
-dice la chiave esterna, che ha la sua voce.
+Scatta alla nascita del titolo e quando cambiano il tipo o il plafond. Se il tipo non esiste tace: lo dice la
+chiave esterna, che ha la sua voce. I due rifiuti indicano il campo `plafond`.
+
+Gira coi permessi di chi scrive: legge solo il catalogo dei tipi, che non ha la RLS.
 
 ---
 
-### Un titolo riportato a «tutto» con le righe di ambito
+### ⛔ La regola dell'ambito non sta qui
 
-Il caso «vale per tutto e ha un elenco di voci» si crea in due modi. Aggiungere una riga di ambito a un titolo
-totale lo ferma il guard sulle righe. Riportare a `TUTTO` un titolo che le righe le ha già lo ferma questo, in
-aggiornamento, con `E_TITOLO_IVA_AMBITO_NON_AMMESSO`: le righe esistono già, e nessuno le tocca.
-
-Conta le righe coi permessi di chi scrive, ed è sufficiente: le righe di ambito sono visibili alle stesse
-condizioni del loro titolo, quindi chi scrive il titolo le vede tutte.
+«Un titolo che vale per tutto non ha righe di ambito» ha una sede sola: `anagrafiche.fn_check_titolo_iva_ambito`,
+che la porta come primo motivo. La leggono i due guard dell'ambito: quello sulle righe, quando si aggiunge una voce
+a un titolo totale, e quello sul titolo, dopo la scrittura, quando un titolo che ha già le righe viene riportato a
+`TUTTO`. Per questo il cambio di ambito non sveglia questo guard.
 
 ---
 
@@ -59,20 +58,10 @@ momento in cui scattano, non l'ordine dei nomi, che conta solo fra trigger dello
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **La regola «tutto non ha righe di ambito» è scritta due volte.** Questo guard la conta da sé; la stessa regola è
-  il primo motivo di `anagrafiche.fn_check_titolo_iva_ambito`, che il guard sul titolo chiama dopo la scrittura
-  quando cambia l'ambito. Sul cambio di ambito parla sempre questo, che viene prima; ma le due copie possono
-  divergere senza che nessun test se ne accorga.
-
----
-
 ### Codici errore
 
 * `E_TITOLO_IVA_PLAFOND_MANCANTE` — tipo con tetto, plafond assente.
 * `E_TITOLO_IVA_PLAFOND_NON_AMMESSO` — tipo senza tetto, plafond presente.
-* `E_TITOLO_IVA_AMBITO_NON_AMMESSO` — titolo riportato a «tutto» con righe di ambito.
 
 ---
 
@@ -80,6 +69,16 @@ momento in cui scattano, non l'ordine dei nomi, che conta solo fra trigger dello
 
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva.sql` — il plafond mancante, quello di troppo, il titolo ben formato
   che si registra.
+* `db/pgtap/anagrafiche/test-titoli-iva-restituzione-plafond-v1.sql` — il titolo riportato a «tutto» con un ambito,
+  che ora rifiuta il guard d'ambito del titolo, con lo stesso codice.
+
+---
+
+### Note di migrazione
+
+* 2026-12-02 — esce la regola «un titolo per tutto non ha righe di ambito», che era scritta anche in
+  `anagrafiche.fn_check_titolo_iva_ambito`: sulla stessa scrittura si controllava due volte. Il trigger smette di
+  scattare sul cambio di ambito.
 
 ---
 

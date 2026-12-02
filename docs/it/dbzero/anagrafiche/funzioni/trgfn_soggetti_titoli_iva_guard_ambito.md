@@ -32,15 +32,16 @@ BEGIN
     -- ⭐ La coda sta in un posto solo (20260908-17): quale motivo si solleva,
     --   come si spacchettano i valori e come si compone il contesto li decide
     --   l'helper. Qui resta la TESTA — quale check chiamare, su cosa.
-    -- ⚠️ `NEW.tx_id`: trigger `_z90_` **AFTER**, i BEFORE sono gia' passati.
-    -- ⚠️ Anche qui l'ordine di fusione si inverte e `campo` vince: nessuna
-    --   check del database mette `campo` dentro `dettaglio` (misurato
-    --   2026-09-08), quindi e' una regola che si unifica senza cambiare nulla.
+    -- ⭐ Nessun campo fisso (D-T10-7, brief-db-titoli-iva-restituzione-plafond):
+    --   ogni motivo porta il suo nel dettaglio, e l'helper usa quello. Prima
+    --   qui c'era 'valido_al' per ogni motivo, e il frontend accendeva la data
+    --   anche su un elenco di voci di troppo.
+    -- ⚠️ tx_id NULL: e' la transazione in corso a parlare (linee-guida-sql §5).
     PERFORM script.fn_raise_primo_motivo_se_presente(
         'anagrafiche', 'trgfn_soggetti_titoli_iva_guard_ambito',
         v_motivi,
-        'valido_al',
-        NEW.tx_id);
+        NULL,
+        NULL::uuid);
 
     -- ⭐ Ora raggiungibile: l'helper tace se non c'e' nessun motivo.
     RETURN NULL;
@@ -48,7 +49,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito()
-IS 'La stessa regola dell''ambito, applicata quando a cambiare e'' il TITOLO invece delle sue righe. ⭐ Non e'' un doppione del guard sulle figlie: due titoli diventano sovrapposti anche allargando valido_al, riattivando un titolo spento o cambiandone il tipo — e in nessuno di quei casi la tabella figlia viene toccata, quindi quel guard non scatta. Chiama la stessa anagrafiche.fn_check_titolo_iva_ambito: la regola e'' scritta in un posto solo. ⚠️ AFTER UPDATE, perche'' la fn_check legge la riga com''e'' DOPO la modifica. I7 di brief-db-be-iva-risolutore-e-regime-cliente.';
+IS 'La stessa regola dell''ambito, applicata quando a cambiare e'' il TITOLO invece delle sue righe. ⭐ Non e'' un doppione del guard sulle figlie: due titoli diventano sovrapposti anche allargando valido_al, riattivando un titolo spento o cambiandone il tipo — e in nessuno di quei casi la tabella figlia viene toccata, quindi quel guard non scatta. Chiama la stessa anagrafiche.fn_check_titolo_iva_ambito: la regola e'' scritta in un posto solo. ⚠️ AFTER UPDATE, perche'' la fn_check legge la riga com''e'' DOPO la modifica. Il campo acceso e'' quello del motivo (ambito), non piu'' valido_al fisso.';
 ```
 
 </div>

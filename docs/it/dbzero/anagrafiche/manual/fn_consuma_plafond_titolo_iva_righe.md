@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_consuma_plafond_titolo_iva_righe`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,8 @@
 >
 > * [vendite.fn_resolve_iva_riga](/dbzero/vendite/funzioni/fn_resolve_iva_riga) — dice quale titolo vale su una riga, non quanto copre
 > * [anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_movimenti_accumulatore) — chi riporta il consumato alla somma
+> * [anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_documento](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_movimenti_guard_documento) — il guard del registro, che confronta ogni movimento col suo documento
+> * [anagrafiche.fn_restituisci_plafond_nota_credito](/dbzero/anagrafiche/funzioni/fn_restituisci_plafond_nota_credito) — la gemella che restituisce il plafond con la nota di credito
 
 ---
 
@@ -80,21 +82,26 @@ movimento scritto.
   nella validità del titolo (`E_TITOLO_IVA_CONSUMO_FUORI_VALIDITA`).
 * **Il lock**: la riga del titolo si blocca per tutta l'operazione, così due fatture che diventano definitive
   insieme si mettono in fila, e la seconda legge il residuo già aggiornato dalla prima.
+* **Un titolo spento** si rifiuta subito dopo il lock, prima di calcolare e di scrivere
+  (`E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO`). Il caso nasce sul primo consumo: il risolutore ha scelto il titolo in
+  bozza, poi qualcuno l'ha spento (con movimenti non si potrebbe più). Si dice prima della validità, perché il
+  rimedio è diverso: riaccendere il titolo o ricalcolare l'IVA della fattura, non cambiare la data.
 * **Un titolo senza tetto** copre tutto e non scrive niente.
 * **Idempotenza**: se una delle righe ha già un movimento su questo titolo per questa fattura, la funzione rilegge
   il registro invece di scrivere. La quota di ogni riga è il suo movimento, zero dove non c'è.
 
-Non è il risolutore, che non consuma, e non fa la restituzione della nota di credito.
+Non è il risolutore, che non consuma, e non fa la restituzione della nota di credito: quella la fa
+`anagrafiche.fn_restituisci_plafond_nota_credito`, che nomina il documento rettificato.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Il titolo lo confronta il registro
 
-* **Il titolo non si confronta con la fattura.** La funzione non verifica che il titolo sia del cliente e
-  dell'emittente della fattura: un titolo di un altro soggetto consumerebbe il suo plafond per una fattura non
-  sua. Lo garantisce chi chiama, che il titolo l'ha avuto dal risolutore.
-* **Un titolo spento** non si ferma qui: il consumo si scrive, e lo rifiuta alla conferma dell'operazione il
-  controllo del padre attivo sul registro (`E_ATTIVO_PADRE_NON_ATTIVO`).
+La funzione non verifica da sé che il titolo sia del cliente e dell'emittente della fattura: lo fa il guard del
+registro (`anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_documento`) su ogni movimento che scrive, insieme
+alle altre regole di coerenza col documento, fra cui «una riga consuma un titolo solo». Passando da qui quei
+rifiuti non si presentano, perché chi chiama il titolo l'ha avuto dal risolutore; valgono per chi scrive il
+registro direttamente.
 
 ---
 
@@ -103,6 +110,7 @@ Non è il risolutore, che non consuma, e non fa la restituzione della nota di cr
 * `E_TITOLO_IVA_CONSUMO_NON_INVOCABILE` — una chiamata rotta: titolo o fattura non indicati o inesistenti, righe
   assenti, ripetute, di un'altra fattura, non capofila o rettifiche, un kit a metà, importi diversi da quelli delle
   righe, data assente.
+* `E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO` — il titolo è spento.
 * `E_TITOLO_IVA_CONSUMO_FUORI_VALIDITA` — la data del consumo è fuori dalla validità del titolo.
 
 ---
@@ -111,7 +119,10 @@ Non è il risolutore, che non consuma, e non fa la restituzione della nota di cr
 
 * `db/pgtap/anagrafiche/test-consuma-plafond-titolo-iva-righe-v1.sql` — la frazione unica di un kit, il resto dei
   centesimi, la capienza piena e quella esaurita, il titolo senza tetto, lo sconto e il componente negativo, il kit
-  a netto zero, la riga negativa senza positivi, l'ordine di stampa, l'idempotenza, i rifiuti della chiamata.
+  a netto zero, la riga negativa senza positivi, l'ordine di stampa, l'idempotenza, i rifiuti della chiamata. Il
+  consumo su un secondo titolo usa un kit gemello, perché una riga consuma un titolo solo.
+* `db/pgtap/anagrafiche/test-titoli-iva-restituzione-plafond-v1.sql` — il titolo spento, rifiutato subito col suo
+  codice.
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva.sql` — il consumo entro la capienza, quello oltre che si spezza,
   la stessa fattura che non consuma due volte, il consumo fuori validità.
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva-due-emittenti.sql` — il consumo su un titolo non tocca quello dello
@@ -125,6 +136,10 @@ Non è il risolutore, che non consuma, e non fa la restituzione della nota di cr
 * 2026-10-04 — il consumo passa al netto della fattura, e prende il posto della forma a una riga
   `fn_consuma_plafond_titolo_iva`, ritirata: chiamata per ogni componente non poteva dare una frazione unica,
   perché il residuo cambiava a ogni chiamata. Con lei esce il movimento di fattura senza riga.
+* 2026-12-02 — il titolo spento si rifiuta subito, col suo codice: prima lo fermava solo il controllo del padre
+  attivo sul registro, alla conferma dell'operazione, lontano dal titolo. Lo stesso giorno il confronto del titolo
+  col cliente e l'emittente della fattura passa al guard del registro, e nasce la restituzione della nota di
+  credito.
 
 ---
 

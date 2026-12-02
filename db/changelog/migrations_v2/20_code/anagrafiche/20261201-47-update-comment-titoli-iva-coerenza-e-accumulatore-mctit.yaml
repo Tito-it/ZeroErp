@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE COMMENT DEI TITOLI IVA RIPORTATI AL VERO
+#   anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza e
+#   anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore.
+#   Brief: brief-db-titoli-iva-restituzione-plafond §5.2.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   · guard_coerenza (20261201-41) diceva che il nome del trigger lo fa
+#     parlare prima dei require ATTIVO. Su soggetti_titoli_iva i require sono
+#     CONSTRAINT TRIGGER AFTER differiti: parlano al COMMIT, e l'ordine dei nomi
+#     con loro non conta. La frase veniva dal testo vivo ed e' stata ripresa
+#     senza verificarla (pg_trigger, 2026-12-02);
+#   · l'accumulatore citava fn_consuma_plafond_titolo_iva, la forma a una riga
+#     ritirata il 2026-10-04, e presentava la lista dei titoli sfondati come cosa
+#     da fare: la fa il BE. Ora dice anche chi impedisce la scrittura a mano
+#     (20261201-38/-39) e i tetti della nota di credito (20261201-35).
+#   Solo COMMENT: corpi invariati. Il rollback e' il testo vivo del 2026-12-02.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-47-update-comment-titoli-iva-coerenza-e-accumulatore-mctit.yaml
+
+  - changeSet:
+      id: 20261201-47-update-comment-titoli-iva-coerenza-e-accumulatore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di trgfn_soggetti_titoli_iva_guard_coerenza (l'ordine rispetto ai require ATTIVO,
+        che sono differiti) e dell'accumulatore (la madre del consumo vigente, il guard del plafond
+        usato, la lista dei titoli sfondati). Brief: brief-db-titoli-iva-restituzione-plafond §5.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza() IS
+                  'La regola di anagrafiche.soggetti_titoli_iva che un CHECK di colonna non puo'' scrivere, perche'' guarda fuori dalla riga: IL PLAFOND ESISTE SE E SOLO SE IL TIPO NE PREVEDE UNO. Legge config.tipi_titolo_iva.ha_plafond, e vale sui DUE versi — un tetto assente dove serve lascia la primitiva di consumo senza capienza da confrontare, un tetto presente dove non serve e'' un numero che nessuno consuma e che chi legge scambia per un limite (E_TITOLO_IVA_PLAFOND_MANCANTE / E_TITOLO_IVA_PLAFOND_NON_AMMESSO). ⚠️ «Un titolo che vale per TUTTO non ha righe di ambito» non sta qui: ha una sede sola, anagrafiche.fn_check_titolo_iva_ambito, letta dal guard AFTER del titolo e da quello delle righe. SECURITY INVOKER: legge solo un catalogo di config senza row level security. Scatta BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, plafond. I controlli sui padri attivi della tabella (*_require_attivo_*) sono CONSTRAINT TRIGGER AFTER differiti: parlano al COMMIT, e l''ordine dei nomi con questo guard non conta.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore() IS
+                  'Riporta anagrafiche.soggetti_titoli_iva.imponibile_utilizzato alla SOMMA del registro dei movimenti dopo ogni scrittura sul registro. ⭐ Il valore e'' memorizzato ma non puo'' mentire: nessuno lo scrive a mano (lo vieta trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd, che lascia passare solo la somma), e una correzione e'' una FORZATURA, cioe'' una riga con motivo, autore e data. ⚠️ RICALCOLA dalla somma invece di sommare un delta: un accumulatore incrementale va fuori sincrono al primo UPDATE dell''importo, al primo DELETE, al primo movimento spostato — il ricalcolo non ha casi. 🔴 E ricalcola DUE titoli quando un UPDATE sposta un movimento: il titolo abbandonato non resta con la somma di prima. ⛔ Il conto sotto zero si rifiuta QUI con E_TITOLO_IVA_UTILIZZATO_NEGATIVO e non con un CHECK sulla colonna: la colonna la scrive questo trigger, quindi un 23514 sarebbe un errore muto sollevato dentro un trigger su una tabella diversa da quella che l''operatore stava toccando. ⛔ Il TETTO invece non si controlla qui, ed e'' una decisione: sulle fatture il caso non si presenta (la spezzatura la calcola anagrafiche.fn_consuma_plafond_titolo_iva_righe, sotto un lock sul titolo; le note di credito restituiscono entro i tetti di anagrafiche.fn_restituisci_plafond_nota_credito), e sulle forzature un superamento e'' un''informazione sul mondo — impedire di scriverlo impedirebbe di accorgersene. Il titolo sfondato lo mostra la lista dei titoli sfondati del backend.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza() IS
+                  'La regola di anagrafiche.soggetti_titoli_iva che un CHECK di colonna non puo'' scrivere, perche'' guarda fuori dalla riga: IL PLAFOND ESISTE SE E SOLO SE IL TIPO NE PREVEDE UNO. Legge config.tipi_titolo_iva.ha_plafond, e vale sui DUE versi — un tetto assente dove serve lascia la primitiva di consumo senza capienza da confrontare, un tetto presente dove non serve e'' un numero che nessuno consuma e che chi legge scambia per un limite (E_TITOLO_IVA_PLAFOND_MANCANTE / E_TITOLO_IVA_PLAFOND_NON_AMMESSO). ⚠️ «Un titolo che vale per TUTTO non ha righe di ambito» non sta qui: ha una sede sola, anagrafiche.fn_check_titolo_iva_ambito, letta dal guard AFTER del titolo e da quello delle righe. SECURITY INVOKER: legge solo un catalogo di config senza row level security. ⚠️ Il nome del trigger sceglie l''ORDINE: i BEFORE ROW scattano in ordine alfabetico, e le FK verso config.iva e config.tipi_titolo_iva fanno nascere dalle automazioni dei guard *_require_attivo_*; `guard_coerenza` viene prima, quindi il messaggio che l''operatore legge e'' quello di dominio.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore() IS
+                  'Riporta anagrafiche.soggetti_titoli_iva.imponibile_utilizzato alla SOMMA del registro dei movimenti dopo ogni scrittura sul registro. ⭐ E'' cio'' che rende vera la promessa di D5: il valore e'' memorizzato come chiede P3, ma non puo'' mentire perche'' nessuno lo scrive a mano — una forzatura e'' una RIGA con motivo, autore e data, invece di un numero sovrascritto sopra a un altro. ⚠️ RICALCOLA dalla somma invece di sommare un delta: un accumulatore incrementale va fuori sincrono al primo UPDATE dell''importo, al primo DELETE, al primo movimento spostato — il ricalcolo non ha casi. 🔴 E ricalcola DUE titoli quando un UPDATE sposta un movimento: con OLD e NEW letti distrattamente il titolo abbandonato resterebbe con la somma di prima, cioe'' un plafond consumato da un movimento che non e'' piu'' suo. ⛔ Il conto sotto zero si rifiuta QUI con E_TITOLO_IVA_UTILIZZATO_NEGATIVO e non con un CHECK sulla colonna: la colonna la scrive questo trigger, quindi un 23514 sarebbe un errore muto sollevato dentro un trigger su una tabella diversa da quella che l''operatore stava toccando. ⛔ Il TETTO invece non si controlla qui, ed e'' una decisione: sulle fatture il caso non si presenta (la spezzatura di P2 la calcola fn_consuma_plafond_titolo_iva, che e'' anche l''unica a prendere il lock), e sulle forzature un superamento e'' un''informazione sul mondo — impedire di scriverlo impedirebbe di accorgersene. Il presidio giusto per quel caso e'' una lista di titoli sfondati che qualcuno guarda, e non fa parte di I7. I7 di brief-db-be-iva-risolutore-e-regime-cliente.';

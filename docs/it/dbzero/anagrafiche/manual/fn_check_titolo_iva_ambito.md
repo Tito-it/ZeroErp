@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_titolo_iva_ambito`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,8 @@ La regola serve da due parti: quando si scrive una riga di ambito, e quando camb
 si riattiva, si cambia tipo, titolare o emittente) senza che le righe di ambito siano toccate. Un controllo scritto
 solo sulle righe sarebbe cieco nel secondo caso, che è il più comune: prolungare un titolo è un gesto normale.
 
-I due guard la chiamano invece di riscriverla: la regola sta in un posto solo, e i due non possono divergere.
+I due guard la chiamano invece di riscriverla: la regola sta in un posto solo, e i due non possono divergere. È la
+sede unica anche della regola «un titolo per tutto non ha righe di ambito»: nessun altro controllo la ripete.
 
 ---
 
@@ -42,6 +43,10 @@ I due guard la chiamano invece di riscriverla: la regola sta in un posto solo, e
    verso lo stesso emittente, dello stesso tipo, in un periodo che si tocca, che copre lo stesso oggetto allo
    stesso livello. Si guarda solo se il titolo è attivo e ristretto. Il rifiuto nomina il tipo del titolo e la
    merce, e fra più conflitti sceglie sempre lo stesso.
+
+Ogni motivo porta nel suo dettaglio il campo da indicare a chi scrive, `ambito`, e i due guard usano quello. Per il
+pareggio il campo è `ambito` anche quando a crearlo è una data del titolo allargata: il punto che si corregge è la
+riga d'ambito.
 
 ---
 
@@ -76,6 +81,16 @@ Un titolo che non esiste dà un elenco vuoto: la funzione elenca motivi, non giu
 
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva.sql` — la riga su un titolo totale, il pareggio sullo stesso
   articolo, i livelli diversi che passano, il periodo del titolo allargato che crea il pareggio.
+* `db/pgtap/anagrafiche/test-titoli-iva-restituzione-plafond-v1.sql` — il titolo riportato a «tutto» con un ambito,
+  rifiutato col primo motivo; il campo `ambito` acceso dalla sovrapposizione nata da una data.
+
+---
+
+### Note di migrazione
+
+* 2026-12-02 — ogni motivo porta il campo `ambito` nel dettaglio, e i guard smettono di passarne uno fisso (quello
+  del titolo indicava `valido_al`). Lo stesso giorno la regola «un titolo per tutto non ha righe di ambito» esce dal
+  guard di coerenza del titolo, e resta solo qui.
 
 ---
 
