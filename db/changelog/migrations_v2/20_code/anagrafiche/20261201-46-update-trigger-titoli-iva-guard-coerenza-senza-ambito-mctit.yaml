@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DI COERENZA DEL TITOLO NON SCATTA PIU' SU AMBITO
+#   trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd: BEFORE INSERT OR
+#   UPDATE OF tipo_titolo_iva_id, plafond (non piu' ambito).
+#   Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-7).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Da 20261201-41 la funzione giudica solo il plafond contro il tipo: la
+#   regola dell'ambito sta in anagrafiche.fn_check_titolo_iva_ambito. Con
+#   ambito nell'elenco OF il guard scattava su una colonna che non giudica
+#   (linee-guida-trigger, «UPDATE o UPDATE OF colonna»).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · si rimonta per funzione, non per nome: il trigger nasce in un solo
+#     changeSet (20260829-28) con questo nome, e i changelog non ne hanno
+#     altri montaggi (2026-12-02);
+#   · stesso nome e stessa fase a10. I require ATTIVO della tabella sono
+#     CONSTRAINT TRIGGER AFTER differiti: l'ordine dei nomi con loro non conta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-46-update-trigger-titoli-iva-guard-coerenza-senza-ambito-mctit.yaml
+
+  - changeSet:
+      id: 20261201-46-update-trigger-titoli-iva-guard-coerenza-senza-ambito
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Rimonta trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd senza ambito nell'elenco OF: la
+        funzione giudica solo il plafond. Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-7).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd
+                  ON anagrafiche.soggetti_titoli_iva;
+
+              CREATE TRIGGER trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd
+                BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, plafond
+                ON anagrafiche.soggetti_titoli_iva
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza();
+
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd
+                  ON anagrafiche.soggetti_titoli_iva IS
+                'Il plafond esiste se e solo se il tipo di titolo ne prevede uno.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd
+                  ON anagrafiche.soggetti_titoli_iva;
+
+              CREATE TRIGGER trg_soggetti_titoli_iva_a10_guard_coerenza_ins_upd
+                BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, plafond, ambito
+                ON anagrafiche.soggetti_titoli_iva
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza();

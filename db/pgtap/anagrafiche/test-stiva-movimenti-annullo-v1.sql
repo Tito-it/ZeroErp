@@ -194,12 +194,28 @@ SELECT f.fattura_id AS id
            'annullo titolo', 'DRAFT',
            (SELECT c.billing_account_id FROM tmp_cli c WHERE c.n = 2)) f;
 
+-- ⭐ rev 2026-12-02 (brief-db-titoli-iva-restituzione-plafond, D-T10-9): un
+--   movimento di documento nomina la sua riga, lo dice il guard del registro
+--   (20261201-36). La riga si costruisce, sulla fattura del cliente del titolo 2.
+CREATE TEMP TABLE tmp_fatt_riga AS
+WITH ins AS (
+  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+         qta, prezzo_unitario, iva_id, competenza_dal, competenza_al)
+  SELECT (SELECT id FROM tmp_fatt), 1, dbops.fn_pgtap_crea_articolo('PGTAP-STIVA-ANN'),
+         'Riga annullo', (SELECT u.id FROM catalogo.unita_misura u WHERE u.attivo IS TRUE ORDER BY u.id LIMIT 1),
+         1, 100, r.iva_id, script.fn_data_operativa(), script.fn_data_operativa()
+    FROM tmp_ref r
+  RETURNING id)
+SELECT id FROM ins;
+
 CREATE TEMP TABLE tmp_mov_fatt AS
 WITH ins AS (
   INSERT INTO anagrafiche.soggetti_titoli_iva_movimenti (
-      titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id, meta)
+      titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id,
+      fattura_riga_id, meta)
   SELECT (SELECT id FROM tmp_titoli WHERE n = 2), 'FATTURA', 100,
          script.fn_data_operativa() - 3, (SELECT id FROM tmp_fatt),
+         (SELECT id FROM tmp_fatt_riga),
          jsonb_build_object('test_scope','pgtap_stiva_annullo')
   RETURNING id)
 SELECT * FROM ins;

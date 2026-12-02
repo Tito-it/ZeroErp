@@ -1,6 +1,6 @@
 # Guida — Il risolutore IVA di riga
 
-> **Ultimo aggiornamento**: 4 ottobre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori backend/frontend, DBA.
 >
@@ -10,6 +10,18 @@
 > * [vendite.fn_resolve_iva_riga_it](/dbzero/vendite/funzioni/fn_resolve_iva_riga_it) — la regola italiana
 > * [vendite.fn_get_tipo_utenza_fornitura](/dbzero/vendite/funzioni/fn_get_tipo_utenza_fornitura) — l'uso della fornitura, secondo gradino dello stadio A
 > * [anagrafiche.fn_consuma_plafond_titolo_iva_righe](/dbzero/anagrafiche/funzioni/fn_consuma_plafond_titolo_iva_righe) — chi consuma il tetto, sul netto della fattura (il risolutore **non** lo fa)
+> * [anagrafiche.fn_restituisci_plafond_nota_credito](/dbzero/anagrafiche/funzioni/fn_restituisci_plafond_nota_credito) — chi restituisce il tetto all'emissione della nota di credito
+> * [anagrafiche.fn_plafond_restituibile](/dbzero/anagrafiche/funzioni/fn_plafond_restituibile) — quanto una riga rettificata può ancora restituire: i due tetti, in un posto solo
+> * [anagrafiche.fn_annulla_movimento_titolo_iva](/dbzero/anagrafiche/funzioni/fn_annulla_movimento_titolo_iva) — l'annullo di una forzatura, con un contro-movimento
+> * [script.fn_check_annullo_movimento_titolo_iva](/dbzero/script/funzioni/fn_check_annullo_movimento_titolo_iva) — quando una forzatura si può annullare
+> * [anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_movimenti_accumulatore) — il plafond usato riportato alla somma del registro
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_utilizzato) — il plafond usato non si scrive a mano
+> * [anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_documento](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_movimenti_guard_documento) — ogni movimento di fattura o di nota di credito coerente col suo documento, e i tetti della restituzione
+> * [anagrafiche.fn_check_titolo_iva_ambito](/dbzero/anagrafiche/funzioni/fn_check_titolo_iva_ambito) — l'ambito di un titolo che sta in piedi
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_coerenza) — il plafond c'è se e solo se il tipo lo prevede
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_ambito) — le regole dell'ambito quando cambia il titolo
+> * [anagrafiche.trgfn_soggetti_titoli_iva_ambiti_guard](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_ambiti_guard) — le regole dell'ambito quando cambia una sua riga
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — un reso che diventa una riga di rettifica, e quindi una nota di credito
 >
 > **Vedi anche** — tabelle:
 >
@@ -173,6 +185,7 @@ Il lavoro è diviso in due, e conviene tenerlo a mente:
 | --- | --- | --- |
 | il **risolutore**, nella domanda di **consumo** | quale titolo vale su questa riga, e quali sono i due trattamenti? | due righe, **prima il titolo e poi l'ordinario**, senza guardare quanto plafond resta. L'ordine è parte del contratto |
 | la **madre del consumo** ([fn_consuma_plafond_titolo_iva_righe](/dbzero/anagrafiche/funzioni/fn_consuma_plafond_titolo_iva_righe)) | quanto copre il titolo, riga per riga? | la quota coperta di ogni riga, sul **netto** della fattura, e il movimento nel registro |
+| la **madre della restituzione** ([fn_restituisci_plafond_nota_credito](/dbzero/anagrafiche/funzioni/fn_restituisci_plafond_nota_credito)) | quanto plafond torna con questa nota di credito? | per ogni riga di rettifica, quanto restituisce al titolo della riga rettificata, e il movimento nel registro |
 
 > ⚠️ La parte ordinaria può uscire con `origine = 'ASSENTE'`, ed è corretto: il
 > titolo copre un pezzo, e sul resto nessuno sa dire l'aliquota. Sarà il cancello
@@ -197,10 +210,44 @@ sconto va al titolo per intero. Nel registro: +600 e −100, cioè 500 consumati
   per intero, poi una spezzata, poi le altre all'ordinaria.
 * Una riga negativa si copre fino a quanto valgono le positive della stessa
   fattura. Restituire plafond consumato da un **altro** documento è il mestiere
-  della nota di credito.
+  della nota di credito (qui sotto).
 * Per questo il risolutore, nel consumo, non guarda il residuo: una riga negativa
   più in basso può restituire capienza a quelle prima, e solo chi vede tutta la
   fattura lo sa.
+
+### ⭐ La nota di credito restituisce il plafond
+
+Una riga di rettifica copia l'IVA della riga che rettifica: se quella era coperta
+dalla dichiarazione d'intento, anche la rettifica esce non imponibile, e il plafond
+che la riga aveva consumato torna al titolo. Lo fa la **madre della restituzione**,
+chiamata all'emissione della nota di credito, nel passo del lotto che consuma il
+plafond, prima della numerazione.
+
+* Il plafond torna allo **stesso titolo** che la riga rettificata aveva consumato,
+  **anche se nel frattempo è scaduto**: è il plafond di quella dichiarazione, non di
+  quella in vigore oggi.
+* I tetti sono **due**, e vale il più stretto: le note che rettificano una riga non
+  restituiscono più di quanto quella riga aveva consumato, e le restituzioni verso
+  una fattura non superano quanto la fattura ha consumato **al netto**.
+* Esempio: una fattura con merce 1000 e sconto −100, tutto sotto un titolo con
+  capienza sufficiente, ha consumato 900. Una nota di credito sull'intera riga da
+  1000 restituisce **900**, non 1000: lo sconto aveva già reso gli altri 100.
+* La rettifica di una riga che non aveva consumato — uno sconto — non restituisce
+  niente. La parte di una rettifica oltre i tetti non ha plafond da rendere.
+* La nota di credito che nasce **dal segno** di un'attività, senza una riga
+  rettificata, non restituisce: non nomina un consumo da cui togliere.
+
+> ⛔ Le regole dei movimenti di fattura e di nota di credito stanno sul **registro**,
+> non solo nelle due madri: il titolo deve essere del cliente e dell'emittente del
+> documento, il movimento nomina la sua riga, una riga consuma un titolo solo, e
+> una restituzione oltre i tetti è rifiutata. Valgono per chiunque scriva il
+> registro. I due tetti si calcolano in un posto solo, lo stesso per la madre che
+> restituisce e per il registro che rifiuta: quello che la madre scrive è
+> esattamente quello che il registro accetta. E il plafond usato del titolo non si
+> scrive a mano: è la somma del registro, e si corregge con una forzatura. Ogni
+> scrittura sul registro, anche una forzatura o un annullo, prende il titolo prima
+> di ricalcolarne la somma: due scritture contemporanee sullo stesso titolo si
+> mettono in fila, e nessuna delle due lascia una somma vecchia.
 
 ### ⭐ Un kit si spezza come un'unità sola
 

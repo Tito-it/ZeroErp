@@ -1,0 +1,52 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL REGISTRO E IL PLAFOND USATO DICONO CHI LI SCRIVE
+#   COMMENT di anagrafiche.soggetti_titoli_iva_movimenti e della colonna
+#   anagrafiche.soggetti_titoli_iva.imponibile_utilizzato.
+#   Brief: brief-db-titoli-iva-restituzione-plafond §5 (documentazione).
+#
+#   Il registro: chi scrive i movimenti di documento (le due madri) e le
+#   regole del guard (20261201-36/-37). La colonna: nessuno la scrive a mano
+#   (20261201-38/-39). Il resto dei due testi e' quello vivo di dbdev del
+#   2026-12-02, che e' anche il rollback.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-45-update-comment-titoli-iva-registro-e-utilizzato-mctit.yaml
+
+  - changeSet:
+      id: 20261201-45-update-comment-titoli-iva-registro-e-utilizzato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT del registro dei titoli IVA (chi scrive i movimenti di documento, il guard) e di
+        imponibile_utilizzato (nessuno la scrive a mano). Brief: brief-db-titoli-iva-restituzione-plafond.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il REGISTRO del consumo di plafond di un titolo IVA. Ogni riga di fattura consumata, ogni nota di credito e ogni forzatura manuale e'' una riga; ⭐ Un movimento FATTURA porta il SEGNO della sua riga: il plafond si consuma sul NETTO della fattura, e una riga negativa (uno sconto, un componente di kit negativo) restituisce capienza. Resta FATTURA perche'' il tipo dice quale documento l''ha prodotto, non il verso; anagrafiche.soggetti_titoli_iva.imponibile_utilizzato e'' la loro somma, mantenuta dal trigger dell''accumulatore. ⭐ Perche'' un registro e non una colonna: P3 chiede un valore MEMORIZZATO — serve a poterlo ridurre a mano quando esistono fatturazioni fuori dal sistema — ma un numero memorizzato E forzabile diverge in silenzio da cio'' che rappresenta, e su un plafond quel numero e'' precisamente quello che l''Agenzia delle Entrate verifica. Col registro la forzatura ha un motivo, un autore e una data; il consumo e'' algebrico senza casi speciali per la nota di credito (P4); e la riconciliazione col fatturato e'' una query, non un''indagine. Non e'' un pattern nuovo: vendite.resi_righe_riconsegne e le rettifiche di vw_partite_merce fanno gia'' cosi''. ⚠️ Una FORZATURA non nomina nessuna fattura, ed e'' il suo senso: registra cio'' che il sistema NON ha fatturato. Senza il CHECK diventerebbe la scorciatoia per scrivere un consumo di fattura saltando anagrafiche.fn_consuma_plafond_titolo_iva_righe, che e'' l''unica a prendere il lock e a calcolare la spezzatura. ⭐ Chi scrive i movimenti di documento: FATTURA anagrafiche.fn_consuma_plafond_titolo_iva_righe, NOTA_CREDITO anagrafiche.fn_restituisci_plafond_nota_credito (P4: sullo stesso titolo della riga rettificata, entro il suo consumo). Il guard trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins vale per ogni strada: un movimento di documento nomina la sua riga, e'' sul titolo del cliente e dell''emittente del documento, FATTURA su una riga capofila non di rettifica di un documento che non e'' una nota di credito, NOTA_CREDITO su una riga di rettifica di una nota di credito; una riga consuma un titolo solo; le restituzioni di una riga non superano il suo consumo. ⭐ La UNIQUE parziale e'' la rete sotto al lock di D15-bis: il lock serializza due transizioni a DEFINITIVA in corsa, questa ferma la ripetizione a distanza di tempo. Sulle forzature non si applica, perche'' due correzioni identiche nello stesso giorno possono essere due fatti distinti. ⚠️ data_movimento e'' NOT NULL SENZA default: nessun now(), la data la porta chi scrive. Stesso vincolo di firma di D14 sul risolutore, e per la stessa ragione — il lotto puo'' girare il giorno dopo. ⛔ Nessun ON DELETE CASCADE verso il titolo, al contrario degli AMBITI: un ambito e'' una clausola, un movimento e'' un fatto contabile.';
+
+              COMMENT ON COLUMN anagrafiche.soggetti_titoli_iva.imponibile_utilizzato IS
+                  'Somma del registro dei movimenti, mantenuta dal trigger dell''accumulatore. Nessuno la scrive a mano: trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd rifiuta un valore diverso dalla somma (E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE); il plafond usato si corregge con una FORZATURA. ⛔ Nessun CHECK >= 0: la colonna la scrive un trigger che gira dentro una scrittura su UN''ALTRA tabella, e un 23514 li'' sarebbe un errore muto lontano dal gesto dell''operatore. Il conto sotto zero lo rifiuta il trigger, con un codice registrato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il REGISTRO del consumo di plafond di un titolo IVA (D5 di brief-db-be-iva-risolutore-e-regime-cliente, approvata da Tid il 2026-08-27). Ogni riga di fattura consumata, ogni nota di credito e ogni forzatura manuale e'' una riga; ⭐ dal 2026-10-04 (decisione C, brief-db-bom-flag-quantita-e-kit-in-fattura §13) un movimento FATTURA porta il SEGNO della sua riga: il plafond si consuma sul NETTO della fattura, e una riga negativa (uno sconto, un componente di kit negativo) restituisce capienza. Resta FATTURA perche'' il tipo dice quale documento l''ha prodotto, non il verso; anagrafiche.soggetti_titoli_iva.imponibile_utilizzato e'' la loro somma, mantenuta dal trigger dell''accumulatore. ⭐ Perche'' un registro e non una colonna: P3 chiede un valore MEMORIZZATO — serve a poterlo ridurre a mano quando esistono fatturazioni fuori dal sistema — ma un numero memorizzato E forzabile diverge in silenzio da cio'' che rappresenta, e su un plafond quel numero e'' precisamente quello che l''Agenzia delle Entrate verifica. Col registro la forzatura ha un motivo, un autore e una data; il consumo e'' algebrico senza casi speciali per la nota di credito (P4); e la riconciliazione col fatturato e'' una query, non un''indagine. Non e'' un pattern nuovo: vendite.resi_righe_riconsegne e le rettifiche di vw_partite_merce fanno gia'' cosi''. ⚠️ Una FORZATURA non nomina nessuna fattura, ed e'' il suo senso: registra cio'' che il sistema NON ha fatturato. Senza il CHECK diventerebbe la scorciatoia per scrivere un consumo di fattura saltando anagrafiche.fn_consuma_plafond_titolo_iva_righe, che e'' l''unica a prendere il lock e a calcolare la spezzatura. ⭐ La UNIQUE parziale e'' la rete sotto al lock di D15-bis: il lock serializza due transizioni a DEFINITIVA in corsa, questa ferma la ripetizione a distanza di tempo. Sulle forzature non si applica, perche'' due correzioni identiche nello stesso giorno possono essere due fatti distinti. ⚠️ data_movimento e'' NOT NULL SENZA default: nessun now(), la data la porta chi scrive. Stesso vincolo di firma di D14 sul risolutore, e per la stessa ragione — il lotto puo'' girare il giorno dopo. ⛔ Nessun ON DELETE CASCADE verso il titolo, al contrario degli AMBITI: un ambito e'' una clausola, un movimento e'' un fatto contabile. rev 2026-08-29.';
+
+              COMMENT ON COLUMN anagrafiche.soggetti_titoli_iva.imponibile_utilizzato IS
+                  'Somma del registro dei movimenti, mantenuta dal trigger dell''accumulatore. ⛔ Nessun CHECK >= 0: la colonna la scrive un trigger che gira dentro una scrittura su UN''ALTRA tabella, e un 23514 li'' sarebbe un errore muto lontano dal gesto dell''operatore. Il conto sotto zero lo rifiuta il trigger, con un codice registrato.';

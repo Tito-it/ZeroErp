@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEI MOVIMENTI DI DOCUMENTO, MONTATO
+#   trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins: BEFORE INSERT
+#   su anagrafiche.soggetti_titoli_iva_movimenti, WHEN (NEW.fattura_id IS
+#   NOT NULL), funzione anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_documento
+#   (20261201-36).
+#   Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-4).
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · solo INSERT: il registro e' a sole aggiunte
+#     (trg_stiva_movimenti_a10_append_only_upd_dlt);
+#   · WHEN su fattura_id: una FORZATURA senza documento non entra nemmeno.
+#     Una FORZATURA che nomina una fattura entra, e la funzione la lascia al
+#     CHECK chk_stiva_movimenti_documento, che dice la cosa giusta: il guard
+#     parla solo sui movimenti di documento;
+#   · a10, fra i guard; il nome comincia col nome intero della tabella, come
+#     i trigger generati (linee-guida-trigger: un nome accorciato ordina in un
+#     punto qualsiasi). Non legge colonne scritte da altri BEFORE: l'ordine
+#     rispetto a gen_tx_id e audit non conta, e gli errori portano tx_id NULL.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-37-create-trigger-titoli-iva-movimenti-guard-documento-mctit.yaml
+
+  - changeSet:
+      id: 20261201-37-create-trigger-titoli-iva-movimenti-guard-documento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Monta trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins sul registro dei titoli IVA:
+        un movimento di documento incoerente col documento si rifiuta all'INSERT.
+        Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-4).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+                JOIN pg_catalog.pg_proc p      ON p.oid = t.tgfoid
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE t.tgrelid = 'anagrafiche.soggetti_titoli_iva_movimenti'::regclass
+                 AND n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_titoli_iva_movimenti_guard_documento';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TRIGGER trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins
+                BEFORE INSERT
+                ON anagrafiche.soggetti_titoli_iva_movimenti
+                FOR EACH ROW
+                WHEN (NEW.fattura_id IS NOT NULL)
+                EXECUTE FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_documento();
+
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins
+                  ON anagrafiche.soggetti_titoli_iva_movimenti IS
+                'Un movimento FATTURA o NOTA_CREDITO incoerente col documento che nomina (riga, cliente, emittente, tipo di documento e di riga, un titolo per riga, tetto della restituzione) si rifiuta all''INSERT. Le forzature non nominano documenti e non passano di qui.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_movimenti_a10_guard_documento_ins
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;

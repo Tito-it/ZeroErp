@@ -1,24 +1,28 @@
 # Brief DB — I titoli IVA: la nota di credito restituisce il plafond, il registro coerente col documento
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-01
+## ⏭️ Chi riparte — aggiornato al 2026-12-02
 
-**Riparte: Tid**, con il via al giro (§5). Le decisioni D-T10-1 … -8 e -3-bis sono prese, tutte come proposte (§4,
-2026-12-01). Prima del giro, o insieme, la richiesta al team BE/FE (§6).
+**Riparte: team BE/FE**, col push del giro DB (§6). Il giro è applicato su dbdev (`20261201-35 … -52`, 2026-12-02),
+pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid` il 2026-12-02; il push lo fa Tid.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Analisi sul catalogo di dbdev, storia delle decisioni, guide verificate, proposte (2026-12-01) | §1-§3 | — |
 | 2 | ✅ Tid | D-T10-1 … -8 e -3-bis, tutte come proposte; D-T10-4 strada (a) (2026-12-01) | §4 | — |
-| 3 | Tid | Il via al giro; il range dei changeSet da `scripts/prossimo_changeset.py` | §5 | 2 |
-| 4 | team BE/FE | Il censimento dei lettori e la chiamata della madre nuova dal passo `consuma_plafond_lotto` | §6 | 2 |
-| 5 | sessione DB | Il giro: pgTAP rossi, changeSet, CSV, pgTAP adeguati, doc; prova sullo scratch | §5 | 3 |
-| 6 | Tid | Apply, pgTAP, baseline, doc auto-generata; `/verifica-db`; commit | — | 5 |
-| 7 | team BE/FE | La chiamata, i codici, il campo dell'ambito; collaudo | §6 | 6 |
-| 8 | sessione DB | D-T10-3-bis al tema vendite; l'archiviazione in `work-done/` | §4, §8 | 7 |
+| 3 | ✅ Tid | Il via al giro; range `20261201-35 … -46`; D-T10-9 … -13 (2026-12-02) | §4-bis, §5 | — |
+| 4 | ✅ sessione DB | Il giro: pgTAP rossi, changeSet, CSV, pgTAP adeguati, doc; prova sullo scratch (2026-12-02) | §5.1 | — |
+| 5 | ✅ Tid | Apply di `-35 … -46` (11:53) e di `-47` (12:06), `db-ci-apply` (PUBLIC chiuso sulle due DEFINER), pgTAP verdi, doc auto-generata rigenerata (2026-12-02) | §5.1, §5.2 | — |
+| 6 | ✅ sessione DB | `/verifica-db` in una sessione nuova: pgTAP nuovo a 27 casi, due rilievi (2026-12-02) | §5.3 | — |
+| 6-bis | ✅ Tid | V-1 e V-2 accettate, il primo numero libero (2026-12-02) | §5.3 | — |
+| 6-ter | ✅ sessione DB | V-1 e V-2: `20261201-48 … -51`, pgTAP a 30 casi, guida e pagine `manual/`; prova sullo scratch (2026-12-02) | §5.4 | — |
+| 6-quater | ✅ Tid | Apply di `-48 … -51`, pgTAP verdi (2026-12-02) | §5.4 | — |
+| 6-quinquies | ✅ sessione DB | Doc auto-generata rigenerata dopo l'apply; il cancello delle forme ferma `-51` (tx_id della riga al log): `-52` lo corregge, scelto da Tid; prova sullo scratch (2026-12-02) | §5.4 | — |
+| 6-sexies | ✅ Tid, sessione DB | Apply di `-52`, pgTAP verdi, doc rigenerata (Tid); il commit (sessione DB) (2026-12-02) | §5.4 | — |
+| 7 | team BE/FE | Il censimento dei lettori, la chiamata della madre nuova dal passo `consuma_plafond_lotto`, i codici, il campo dell'ambito; collaudo | §6 | il push di Tid |
+| 8 | sessione DB | D-T10-3-bis e D-T10-12 al tema vendite; l'archiviazione in `work-done/` | §4, §8 | 7 |
 
-**Decisioni aperte di Tid:** nessuna (D-T10-1 … -8 e -3-bis prese il 2026-12-01). Manca il via.
-**Da committare:** questo brief, nato il 2026-12-01, e il rimando in
-[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §34.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente: il giro è committato su `dev/db-tid` il 2026-12-02; il push lo fa Tid.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§6).
 > **Origine:** T10 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
@@ -43,13 +47,21 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] Analisi, esito di ogni parte di S44, cosa esiste già, storia delle decisioni, guide verificate, proposte (2026-12-01, §1-§4)
 * [x] D-T10-1 … -8 e -3-bis decise da Tid, tutte come proposte; D-T10-4 strada (a) (2026-12-01, §4)
 * [x] Il brief aperto, spostato dalla revisione di `anagrafiche` (2026-12-01, §7)
-* [ ] La richiesta al team BE/FE: il censimento dei lettori, prima del giro (§6)
-* [ ] Il via di Tid e il range dei changeSet
-* [ ] Il giro (§5): pgTAP rossi, changeSet, CSV dei codici, pgTAP adeguati, doc, guida; prova sullo scratch
-* [ ] Apply, pgTAP, baseline, doc auto-generata (Tid); `/verifica-db`; commit
+* [x] Il via di Tid e il range dei changeSet `20261201-35 … -46`, occupato subito; D-T10-9 … -12 (2026-12-02, §4-bis)
+* [x] Analisi ripresa sul catalogo del 2026-12-02: nessun changeSet sugli oggetti dopo il 2026-12-01; una nota di
+  dominio in più (§3); scrittori e pgTAP censiti (§5) (2026-12-02)
+* [x] Il giro (§5.1): pgTAP rossi, changeSet, CSV dei codici, pgTAP adeguati, doc, guida; prova sullo scratch (2026-12-02)
+* [x] D-T10-13, il tetto per fattura, uscito dai casi del pgTAP e deciso da Tid (2026-12-02, §4-bis)
+* [ ] La richiesta al team BE/FE (§6), col push del giro
+* [x] Apply `-35 … -47`, `db-ci-apply`, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-12-02)
+* [x] `/verifica-db` in una sessione nuova (2026-12-02, §5.3): tre casi pgTAP in più, V-1 e V-2 a Tid
+* [x] V-1 e V-2 accettate da Tid, il primo numero libero (2026-12-02)
+* [x] V-1 e V-2 scritte: `20261201-48 … -51`, pgTAP, guida, pagine `manual/`; prova sullo scratch (2026-12-02, §5.4)
+* [x] Apply di `-48 … -51`, pgTAP verdi (Tid, 2026-12-02); doc auto-generata rigenerata dopo l'apply (2026-12-02)
+* [x] `-52`: il tx_id della riga fuori dal log dell'accumulatore, provato sullo scratch (2026-12-02, §5.4)
+* [x] Apply di `-52`, pgTAP verdi, doc rigenerata (Tid, 2026-12-02); commit (2026-12-02)
 * [ ] Il giro BE/FE (§6) e il collaudo
-* [ ] D-T10-3-bis portata al tema vendite; l'archiviazione (§8)
-
+* [ ] D-T10-3-bis e D-T10-12 portate al tema vendite; l'archiviazione (§8)
 
 Via di Tid all'analisi il 2026-12-01. S44 sono sette segnalazioni in una riga (§7 di [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md)). Il catalogo è quello di
 dbdev del 2026-12-01: nessun changeSet sui titoli IVA dopo l'ultima rigenerazione della doc auto-generata.
@@ -97,9 +109,13 @@ dbdev del 2026-12-01: nessun changeSet sui titoli IVA dopo l'ultima rigenerazion
 
 | Guida o nota | Esito |
 | --- | --- |
-| [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) §4 | **Guida indietro**, in un modo preciso: dice «restituire plafond consumato da un altro documento è il mestiere della nota di credito», come se succedesse. Col giro diventa vera. Si aggiorna nello stesso giro: chi restituisce, il tetto per riga, il titolo scaduto |
+| [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) §4 | ✅ **Aggiornata nello stesso giro** (2026-12-02: la nota di credito restituisce, i due tetti, il titolo scaduto, la NC dal segno, le regole del registro; gli orfani nel «Vedi anche»). Era: **guida indietro**, in un modo preciso: dice «restituire plafond consumato da un altro documento è il mestiere della nota di credito», come se succedesse. Col giro diventa vera. Si aggiorna nello stesso giro: chi restituisce, il tetto per riga, il titolo scaduto |
 | [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«I titoli IVA ammessi dalla natura» | **Coerente**: parla dell'ammissione per natura, che il giro non tocca |
 | [fatturazione](../../guide/fatturazione.md) | **Coerente**: nomina `fatture_righe` e rimanda al risolutore per il plafond |
+| [_titolo-iva-per-natura](../../dbzero/anagrafiche/_titolo-iva-per-natura.md) (nota di dominio, trovata dal rilancio del 2026-12-02) | **Coerente**: dice che un titolo con movimenti non si spegne, e si chiude con `valido_al`. È ciò su cui conta D-T10-3 (la restituzione va anche su un titolo scaduto, mai su uno spento) |
+| `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`, `gestione-dei-pagamenti`, `integrazione-ai` (2026-12-02) | **Coerenti**: nominano `vendite.fatture` per altri temi (porte, permessi, incassi, strumenti dell'assistente), non il plafond |
+| [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) §«il codice del primo motivo» (trovata da `/verifica-db` sui file del giro, 2026-12-02) | **Coerente**: D-T10-7 cambia il `campo` che i motivi portano, non come si chiama `script.fn_raise_primo_motivo_se_presente`; la guida non descrive la precedenza fra il campo del chiamante e quello del motivo |
+| Le altre 30 che lo stesso rilancio trova (`pgtap-come-si-scrive-un-test`, `emittenti-fiscali`, `generazione-cliente`, …) | **Coerenti**: ci arrivano da oggetti di contorno (`clienti`, `emittenti_fiscali`, `billing_account`, `fn_log_and_raise_error`, le fixture pgTAP), che il giro legge e non cambia |
 
 **Orfani** (8): `fn_annulla_movimento_titolo_iva`, `fn_check_titolo_iva_ambito`, i tre guard del titolo,
 l'accumulatore, `script.fn_check_annullo_movimento_titolo_iva`, `vendite.fn_accredita_riga_reso`. Sono dettagli interni
@@ -123,7 +139,22 @@ la segnalazione va al tema vendite. Lo sviluppo **non** parte: aspetta il via di
 | D-T10-7 | **La regola dell'ambito in una sede, e il suo campo** (S44 f, g) | La regola «TUTTO non ha ambiti» esce da `trgfn_soggetti_titoli_iva_guard_coerenza` e resta in `fn_check_titolo_iva_ambito`, che già la porta come primo motivo. Ogni motivo di quella check porta il suo `campo` nel `dettaglio` (`ambito` per il primo; per la sovrapposizione `ambito`, perché è la riga d'ambito il punto che si corregge). I due guard non passano più un campo fisso. ⚠️ Il codice e la frase restano quelli di oggi, cambia solo il campo acceso: da annunciare al BE |
 | D-T10-8 | **Gli orfani** | Nell'header «Vedi anche» di [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md), non una guida nuova |
 
-## 5. Il giro, se le proposte passano
+## 4-bis. Le decisioni del 2026-12-02 — ✅ prese da Tid con il via al giro
+
+Riprendendo l'analisi per scrivere il giro, sono uscite quattro conseguenze di D-T10-1, -2 e -4 che il §5 non nominava.
+Due sono regole nuove sul registro.
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-T10-9 | Un movimento `FATTURA` o `NOTA_CREDITO` deve nominare la sua riga? Senza riga il controllo «riga non di rettifica» (D-T10-4) e il tetto per riga (D-T10-2) tacerebbero. Per `FATTURA` lo dice già la decisione C (la forma «riga NULL» è ritirata con `fn_consuma_plafond_titolo_iva`) | **Sì**: il guard del registro rifiuta un movimento di documento senza riga |
+| D-T10-10 | Una riga di fattura può consumare due titoli? L'unico del registro contiene il titolo e lo ammette; il risolutore dà un titolo per riga | **No**: il guard rifiuta un secondo movimento `FATTURA` sulla stessa riga verso un altro titolo. La restituzione sa così da quale titolo togliere, senza scegliere per id |
+| D-T10-11 | I codici. Il §5 ne contava tre, ne servono cinque | Tutti `E_TITOLO_IVA_*`: `RESTITUZIONE_NON_INVOCABILE` (TECNICO, ogni madre ha il suo), `RESTITUZIONE_OLTRE_CONSUMO` (TECNICO: dalla madre non succede, solo da una scrittura a mano), `MOVIMENTO_INCOERENTE` (TECNICO, il rifiuto di D-T10-4, come `ANNULLO_INCOERENTE`), `CONSUMO_TITOLO_SPENTO` (CONFLITTO_STATO: il titolo è stato spento dopo la risoluzione, una strada lecita), `UTILIZZATO_NON_MODIFICABILE` (CONFLITTO_STATO, come `MOVIMENTO_IMMUTABILE`) |
+| D-T10-12 | La NC che rettifica una riga **negativa** della fattura (uno sconto, con movimento `FATTURA` < 0) ha una rettifica positiva: toglie lo sconto e riconsumerebbe plafond. `NOTA_CREDITO` vuole un importo < 0, e il tetto di D-T10-2 su un consumo ≤ 0 è zero | **Non muove il plafond**, e va al tema vendite insieme a D-T10-3-bis: è lo stesso bordo, l'IVA della NC su operazioni coperte |
+| D-T10-13 | **Il tetto per fattura.** Uscito costruendo i casi del pgTAP: una fattura con merce +1000 e sconto −100 consuma 900 (decisione C). Una NC sull'intera riga da 1000, col solo tetto per riga, restituisce 1000. Il registro di quella fattura va a −100: se il titolo ha altre fatture, passa in silenzio e regala capienza | **Due tetti** (Tid, 2026-12-02): per riga (D-T10-2) e per fattura rettificata, cioè le restituzioni verso le righe di una fattura non superano il suo consumo netto su quel titolo. È la frase della decisione C letta dalla nota. In una NC con più righe il tetto della fattura si consuma nell'ordine delle righe della NC. Nella madre e nel guard del registro, con lo stesso codice `RESTITUZIONE_OLTRE_CONSUMO`. Completa D-T10-2, non la revoca |
+
+## 5. Il giro
+
+> ⚠️ La lista qui sotto è il piano scritto il 2026-12-01. Il giro fatto, con quello che è cambiato, è nel §5.1.
 
 1. **pgTAP rossi**, ognuno costruisce il caso:
    * una NC che rettifica una capofila coperta non restituisce niente (D-T10-1);
@@ -147,15 +178,202 @@ la segnalazione va al tema vendite. Lo sviluppo **non** parte: aspetta il via di
 4. **Documentazione**: COMMENT del registro e della colonna; pagine `manual/` della madre nuova, dell'accumulatore
    (D-T10 d dichiarata) e dei due guard; guida del risolutore §4 e il suo «Vedi anche».
 
-## 6. La richiesta al team BE/FE (da aprire con le decisioni, prima del giro)
+### 5.1 Il giro fatto — scritto e provato sullo scratch il 2026-12-02
 
-* **Censisci i lettori** di `soggetti_titoli_iva_movimenti` e di `imponibile_utilizzato` che contano su «una NC non
-  muove il plafond». La lista dei titoli sfondati e il registro nel drawer cambieranno numeri dopo una NC.
-* Nel passo `consuma_plafond_lotto`: per ogni NC del lotto, la chiamata della madre della restituzione (D-T10-1).
-  Va prima della numerazione, come il consumo.
-* Il campo acceso dal rifiuto dell'ambito cambia (D-T10-7): da `valido_al` ad `ambito`.
-* Policy e fallback dei tre codici nuovi.
-* Q3 resta al BE (D-T10-4 a): il `POST` di un movimento `FATTURA` resta rifiutato dall'API.
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261201-35` | la madre `anagrafiche.fn_restituisci_plafond_nota_credito` (D-T10-1, -2, -3, -12, -13) |
+| `20261201-36`, `-37` | il guard del registro `trgfn_soggetti_titoli_iva_movimenti_guard_documento`, BEFORE INSERT `WHEN fattura_id` (D-T10-2, -4, -9, -10, -13) |
+| `20261201-38`, `-39` | il guard `trgfn_soggetti_titoli_iva_guard_utilizzato`, BEFORE INSERT OR UPDATE OF `imponibile_utilizzato` (D-T10-6) |
+| `20261201-40` | la madre del consumo rifiuta subito il titolo spento (D-T10-5) |
+| `20261201-41`, `-46` | `guard_coerenza` senza la regola dell'ambito; il suo trigger senza `ambito` nell'`OF` (D-T10-7) |
+| `20261201-42` | `fn_check_titolo_iva_ambito`: `campo` = `ambito` nel dettaglio di ogni motivo (D-T10-7) |
+| `20261201-43`, `-44` | i due guard d'ambito senza campo fisso, `tx_id` NULL (D-T10-7) |
+| `20261201-45` | COMMENT del registro e di `imponibile_utilizzato` |
+
+In `80_data`: i cinque codici di D-T10-11 in `codici_errore.csv` e `messaggi_errore.csv` (id 1586 … 1590).
+
+**Che cosa è cambiato rispetto al piano del §5.** Il guard del registro lascia passare le `FORZATURA`: una forzatura
+che nomina una fattura la ferma `chk_stiva_movimenti_documento`, che dice la cosa giusta (il caso 17 di
+`test-soggetti-titoli-iva` asseriva il CHECK, e resta). Il trigger di `guard_coerenza` si rimonta (`-46`, il numero
+tenuto di riserva). I rifiuti nuovi portano `tx_id` NULL (regola del 2026-11-29), e i guard d'ambito ricreati anche.
+
+**pgTAP.** Nuovo `anagrafiche/test-titoli-iva-restituzione-plafond-v1` (24; 27 dal `/verifica-db`, §5.3). Adeguati: `test-consuma-plafond-titolo-iva-righe-v1`
+(il caso 6 consuma un kit gemello: una riga consuma un titolo solo), `test-soggetti-titoli-iva` (il FATTURA ha la sua
+riga; il caso 14, una NC scritta a mano sulla fattura, diventa una forzatura negativa: la NC vera è nel test nuovo),
+`test-stiva-movimenti-annullo-v1` e `vendite/test-reset-fattura-plafond-consumato-v1` (il FATTURA ha la sua riga),
+`test-soggetti-titoli-iva-due-emittenti` (ricostruito: il cliente titolare ha un billing account per emittente e ogni
+titolo si consuma con una fattura del suo emittente; nuovo il caso «titolo di un altro emittente», che da operatore non
+si costruisce).
+
+**La prova** (`scripts/prova_changeset.py`, da owner, coi due CSV simulati in uno YAML e il loop dei grant di
+`ci_apply/20260205-41` in coda):
+
+* il test nuovo: 24/24 col giro. Con la sola madre cadono esattamente i casi 8-15, 18-20, 22 e 24, cioè i guard e le
+  correzioni; i casi 21 e 23 sono regressioni, verdi prima e dopo;
+* i 14 pgTAP che toccano gli stessi oggetti: verdi come prima. `test-soggetti-titoli-iva-due-emittenti` senza il giro
+  ha 2 rossi (il caso nuovo, e il 4, la cui capienza l'ha consumata la fattura sbagliata): è il difetto chiuso;
+* i presidi di catalogo (`test-definer-senza-public`, `test-security-definer-search-path`, `test-comment-al-presente`,
+  `test-corpo-funzione-senza-commenti`, `test-riferimenti-morti`, `test-rubinetto-primo-motivo`,
+  `test-catalogo-messaggi-errore-completo`, `test-tx-id-ultima-scrittura`): verdi;
+* ⚠️ rossi già presenti prima del giro, identici con e senza, e della prova da owner: 2 in
+  `test-soggetti-titoli-iva-tipo-soggetto-v1`, 1 in `test-reset-fattura-plafond-consumato-v1` (il caso 9, «42501
+  dall'app»). L'esito come applicazione arriva dopo l'apply;
+* cancelli statici sui 12 file: tutti verdi (`guardrail_comment_al_presente` dopo aver tolto dai COMMENT nuovi i
+  rimandi a brief, date e id ereditati dai testi vivi).
+
+✅ **Esito su dbdev (Tid, 2026-12-02):** applicato alle 11:53, pgTAP verdi, doc auto-generata rigenerata;
+`db-ci-apply` fatto (le due DEFINER hanno `EXECUTE` solo per `zeroerp_app` e il proprietario, letto da `pg_proc`).
+
+⚠️ **Dopo il migrate, `db-ci-apply`.** Le due funzioni nuove `SECURITY DEFINER` nascono con `EXECUTE` a PUBLIC: le chiude
+il loop dei grant di `ci_apply` (§11.8), non un `REVOKE` nel changeSet. Fino ad allora `test-definer-senza-public-v1` è
+rosso su dbdev.
+
+### 5.2 Due COMMENT indietro, da un changeSet nuovo (2026-12-02)
+
+Uscito dalla scrittura delle pagine `manual/`, dopo l'apply (i changeSet applicati non si toccano):
+
+* il COMMENT di `trgfn_soggetti_titoli_iva_guard_coerenza` (`-41`) dice ancora che il nome del trigger lo fa scattare
+  prima dei require ATTIVO. Su `soggetti_titoli_iva` i require sono `CONSTRAINT TRIGGER AFTER` differiti: l'ordine dei
+  nomi con loro non conta. La frase era nel testo vivo e l'ho ripresa senza verificarla. L'intestazione di `-46`, fuori
+  dal changeSet, è già corretta; la pagina `manual/` era già giusta;
+* il COMMENT dell'accumulatore cita ancora `fn_consuma_plafond_titolo_iva`, la forma ritirata il 2026-10-04, e presenta
+  la lista dei titoli sfondati come cosa da fare (la fa il BE dal 2026-08-29). La pagina `manual/` è aggiornata.
+
+✅ Scritto il 2026-12-02 col primo numero libero (Tid): `20261201-47`, un `COMMENT ON FUNCTION` per ciascuna, rollback
+ai testi vivi. Cancelli statici verdi; estratto provato sullo scratch in `ROLLBACK`. Applicato da Tid il 2026-12-02.
+
+### 5.3 La verifica (`/verifica-db`, sessione nuova, 2026-12-02)
+
+Guardati: la meccanica dei tredici changeSet (numeri, `id`, `logicalFilePath`, nessun changelog pushato modificato), i
+corpi riscritti contro la doc auto-generata di HEAD (nessuna regressione: cambiano solo le righe del giro), i due CSV,
+i trigger delle due tabelle, i join del guard del registro (tutte colonne `NOT NULL` con FK: il ritorno anticipato
+scatta solo se documento o titolo non esistono, e lì parla la FK), il pgTAP nuovo e le guide (§3).
+
+**Corretto nel pgTAP nuovo** (`test-titoli-iva-restituzione-plafond-v1`, 24 → 27, verde sullo scratch):
+
+* il **tetto per riga** (D-T10-2) non legava in nessun caso: nei casi 6 e 8 lega quello della fattura. Nuovi il 26 (la
+  madre restituisce il residuo della riga con la fattura ancora capiente) e il 27 (lo stesso tetto nel guard, da una
+  scrittura a mano);
+* il ramo «FATTURA su una parte di riga spezzata» del guard non aveva un caso: nuovo il 25;
+* i casi 9-15 asserivano solo il codice, lo stesso per tutti: passavano anche se a rifiutare era un motivo diverso da
+  quello costruito. Ora asseriscono anche il motivo nella frase.
+
+**Da decidere (Tid)** — entrambi su changeSet applicati, quindi con un changeSet nuovo. ✅ Accettati da Tid il
+2026-12-02, col primo numero libero: il giro è nel §5.4.
+
+* **V-1, i due tetti scritti due volte.** La madre (`-35`) e il guard del registro (`-36`) calcolano ciascuno il
+  restituibile con le stesse quattro letture (consumo e già restituito della riga, consumo netto e già restituito della
+  fattura), e lo chiudono con due formule diverse che oggi danno lo stesso numero (casi 6, 8, 26, 27). È la stessa regola
+  in due sedi (regola del 2; §12: guard e chi agisce leggono la stessa check). Proposta: un building block
+  `anagrafiche.fn_plafond_restituibile(titolo, riga rettificata)` che ritorna il restituibile (≥ 0); la madre scrive
+  `GREATEST(imponibile, -restituibile)`, il guard rifiuta `imponibile + restituibile < 0`. Da decidere anche i diritti
+  del building block: oggi la madre legge da invocante (policy di chi chiama), il guard da proprietario.
+* **V-2, l'accumulatore senza lucchetto, che il guard del plafond usato ora fa vedere con il codice sbagliato.**
+  `trgfn_soggetti_titoli_iva_movimenti_accumulatore` calcola la somma e poi fa l'`UPDATE` del titolo senza aver preso
+  il titolo. Uno scrittore che non passa dalle madri (una forzatura, scritta dal BE con un `INSERT`) e corre accanto a un
+  consumo o a un'altra forzatura sullo stesso titolo calcola la somma senza le righe dell'altro, aspetta il lucchetto
+  della riga e poi scrive una somma vecchia: prima del giro passava in silenzio (il plafond usato smetteva di essere la
+  somma del registro). Da `-38/-39` il guard rilegge la somma con una fotografia nuova, la trova diversa e rifiuta con
+  `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE`, «non si scrive a mano», a un operatore che ha solo registrato una
+  forzatura. La scrittura sbagliata si ferma, ma con la frase sbagliata. Proposta: l'accumulatore prende `FOR UPDATE`
+  il titolo prima di sommare, lo stesso lucchetto delle madri (D15-bis). ⚠️ Non provato: la corsa vuole due sessioni,
+  e un pgTAP ne ha una; è una lettura del codice.
+
+### 5.4 V-1 e V-2: il giro (2026-12-02)
+
+Via di Tid il 2026-12-02 («V-1 e V-2 accettate, primo progressivo libero»).
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261201-48` | il building block `anagrafiche.fn_plafond_restituibile(titolo, riga rettificata)`: le quattro parti e il restituibile, `STABLE`, `SECURITY INVOKER` (V-1) |
+| `20261201-49` | la madre della restituzione scrive `GREATEST(imponibile, -restituibile)`; le sue quattro letture escono (V-1) |
+| `20261201-50` | il guard del registro rifiuta `imponibile + restituibile < 0`; le sue quattro letture escono, il contesto del rifiuto resta (V-1) |
+| `20261201-51` | l'accumulatore prende il titolo `FOR UPDATE` prima di sommare, i titoli in ordine di id (V-2) |
+
+Corpi presi dal vivo (`pg_get_functiondef`, identici a `-35`, `-36` e alla doc dell'accumulatore), proprietà vive
+lette da `pg_proc` e invariate; i `rollback` tornano ai corpi vivi. `%TYPE` anche nelle firme di `COMMENT ON
+FUNCTION` e `DROP FUNCTION`, e nel `DECLARE` dell'accumulatore (`titolo_iva_id%TYPE[]`, che il corpo vivo diceva
+impossibile). Il building block è `INVOKER`: chiamato dalla madre legge con la policy dell'operatore, dal guard da
+proprietario, come le letture che sostituisce.
+
+**pgTAP** `test-titoli-iva-restituzione-plafond-v1`, 27 → 30: il 28 prova il building block sui casi costruiti (riga,
+fattura, sconto; i numeri, non la loro grafia: una funzione SQL non riporta lo zero alla scala dichiarata), il 29 che
+madre e guard lo chiamano e non hanno una somma loro (corpo senza commenti), il 30 che l'accumulatore prende il titolo
+prima della somma. ⚠️ Il 30 è un presidio di forma: la corsa vuole due sessioni.
+
+**La prova** (`scripts/prova_changeset.py`, i quattro in ordine, da owner sullo scratch):
+
+* il pgTAP nuovo: con l'estratto 30/30; senza si ferma al 28, perché il building block non c'è ancora;
+* i vicini (`test-consuma-plafond-titolo-iva-righe-v1`, `test-soggetti-titoli-iva`,
+  `test-soggetti-titoli-iva-due-emittenti`, `test-stiva-movimenti-annullo-v1`,
+  `vendite/test-cleanup-fattura-copertura-figlie-v1`): identici prima e dopo, verdi.
+  `vendite/test-reset-fattura-plafond-consumato-v1`: 1 rosso identico prima e dopo, il caso 9 già noto della prova da
+  owner;
+* i presidi di catalogo (`test-definer-senza-public`, `test-security-definer-search-path`, `test-comment-al-presente`,
+  `test-corpo-funzione-senza-commenti`, `test-riferimenti-morti`, `test-rubinetto-primo-motivo`,
+  `test-tx-id-ultima-scrittura`, `test-presidi-codici-corpo-leggibile`, `test-audit-log-perimetro-scrittori`): verdi;
+* le precondizioni di `-49` e `-50` (il building block esiste) risultano false lette prima dell'estratto: nell'ordine
+  del migrate `-48` gira prima. Cancelli statici verdi.
+
+**Guide.** `scripts/guide_coinvolte.py` sugli oggetti del giro trova solo
+[iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md): **guida indietro**, aggiornata nello stesso giro (il
+building block nel «Vedi anche», i tetti in una sede, il lucchetto di ogni scrittura). Pagine `manual/` della madre,
+del guard e dell'accumulatore aggiornate; nuova quella del building block.
+
+✅ **Esito su dbdev (Tid, 2026-12-02):** applicato, pgTAP verdi. La doc auto-generata in albero era delle 12:07,
+prima dell'apply delle 12:30: l'ha rigenerata la sessione DB (`scripts/gen_db_docs.py`), e cambia solo le pagine del
+giro più quella nuova di `fn_plafond_restituibile`; `check_i18n_keys` pulito.
+
+**`-52`, uscito dal cancello prima del commit.** `guardrail_forme_changeset` (regola `log-tx-id-della-riga`) ferma
+`-51`: l'accumulatore passa a `fn_log_and_raise_error` il tx_id della riga, che era nel corpo vivo e che `-51`, riscrivendo
+il corpo, ha riportato. La regola corregge i corpi vivi quando un cantiere li riapre. `-51` era già applicato, e Tid ha
+scelto un changeSet nuovo: `20261201-52` passa `NULL::uuid` e toglie `v_tx_id`; `-51` dichiara l'eccezione in testa,
+fuori dal changeSet (il checksum non cambia). Prova sullo scratch: estratto pulito, `test-titoli-iva-restituzione-plafond-v1`
+30/30, `test-soggetti-titoli-iva` 23/23, i presidi `test-tx-id-ultima-scrittura`, `test-comment-al-presente`,
+`test-riferimenti-morti` identici prima e dopo; i sei guardrail dei changeSet verdi sui diciotto file del giro.
+
+**Garanzie.** Nessuna ritirata. Il lucchetto ne aggiunge una (il plafond usato resta la somma anche con scritture
+concorrenti fuori dalle madri), e ha un effetto che il BE vede: §6 punto 4.
+
+## 6. La richiesta al team BE/FE (col push del giro)
+
+> Il giro DB è in §5.1. Il percorso: la pipeline di fatturazione emette la nota di credito; il passo
+> `consuma_plafond_lotto` (`plafond_fattura_service`) consuma il plafond delle fatture prima della numerazione.
+
+1. **Censisci i lettori** di `anagrafiche.soggetti_titoli_iva_movimenti` e di `soggetti_titoli_iva.imponibile_utilizzato`
+   che contano su «una nota di credito non muove il plafond». Noti: la lista dei titoli sfondati (`TitoliIvaSfondatiView`)
+   e il registro nel drawer del titolo: dopo una NC cambieranno numeri. L'elenco non è chiuso: si cerca ogni lettore.
+2. **La chiamata.** Nel passo `consuma_plafond_lotto`, per ogni nota di credito del lotto:
+   `SELECT * FROM anagrafiche.fn_restituisci_plafond_nota_credito(<nc_id>, <data della nota>, <tx_id>)`, prima della
+   numerazione, come il consumo. È idempotente: una ripresa del passo rilegge. Non sceglie il titolo: lo legge dal
+   movimento della riga rettificata. Ritorna una riga per riga di rettifica con plafond a monte (importo restituito,
+   zero se niente, e il movimento).
+3. **Il guard del registro.** Un movimento `FATTURA` o `NOTA_CREDITO` deve nominare la sua riga, stare sul titolo del
+   cliente e dell'emittente del documento, e una riga consuma un titolo solo. Se il BE scrive movimenti di documento
+   fuori dalle due madri (non dovrebbe: Q3), quelle scritture ora si fermano. Q3 resta al BE: l'API rifiuta il `POST` di
+   un movimento di documento.
+4. **`imponibile_utilizzato` non si scrive.** Il serializer del titolo non lo porta già oggi; un `UPDATE` che lo nomini con
+   un valore diverso dalla somma riceve `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` (campo `imponibile_utilizzato`). Un
+   `UPDATE` di tutta la riga con lo stesso valore passa.
+   Da `20261201-51` ogni scrittura sul registro prende il titolo prima di ricalcolarne la somma: una forzatura o un
+   annullo sullo stesso titolo di un lotto che sta consumando **aspetta** che il lotto chiuda, invece di scrivere una
+   somma vecchia (che ora il guard rifiuterebbe con `UTILIZZATO_NON_MODIFICABILE`). Nessun codice nuovo.
+5. **Il campo dell'ambito.** Il rifiuto della sovrapposizione nata cambiando una data accende `ambito` e non più
+   `valido_al`. Codici e frasi invariati. Il cambio di ambito con righe presenti ora lo rifiuta il guard AFTER, stesso
+   codice e stesso campo.
+6. **I cinque codici nuovi**, policy e fallback (`error_policies_generated.py` si rigenera dal catalogo):
+
+   | Codice | Classe | Campo | Quando |
+   | --- | --- | --- | --- |
+   | `E_TITOLO_IVA_RESTITUZIONE_NON_INVOCABILE` | TECNICO | — | la madre senza nota, senza data o su un documento che non è una NC |
+   | `E_TITOLO_IVA_MOVIMENTO_INCOERENTE` | TECNICO | — | un movimento di documento scritto a mano e incoerente |
+   | `E_TITOLO_IVA_RESTITUZIONE_OLTRE_CONSUMO` | TECNICO | — | una restituzione scritta a mano oltre i tetti |
+   | `E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO` | CONFLITTO_STATO | — | la fattura va consumata su un titolo spento dopo la risoluzione: riaccendere il titolo o riportare la fattura in bozza e ricalcolare l'IVA |
+   | `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` | CONFLITTO_STATO | `imponibile_utilizzato` | il plafond usato scritto a mano |
+7. **Collaudo.** Una fattura sotto dichiarazione d'intento con merce e sconto, emessa; una NC su una sua riga, emessa: il
+   plafond usato scende della parte giusta (mai oltre il consumo netto della fattura). Una seconda NC sulla stessa riga
+   non restituisce oltre.
 
 ## 7. Perché un brief suo (domanda di Tid, 2026-12-01; ✅ deciso: brief suo)
 

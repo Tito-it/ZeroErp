@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_titoli_iva`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,9 @@
 >
 > * [vendite.fn_resolve_iva_riga](/dbzero/vendite/funzioni/fn_resolve_iva_riga) — il risolutore, che sceglie il titolo di una riga
 > * [anagrafiche.fn_consuma_plafond_titolo_iva_righe](/dbzero/anagrafiche/funzioni/fn_consuma_plafond_titolo_iva_righe) — chi consuma il tetto
-> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_coerenza) — plafond e ambito coerenti col tipo
+> * [anagrafiche.fn_restituisci_plafond_nota_credito](/dbzero/anagrafiche/funzioni/fn_restituisci_plafond_nota_credito) — chi restituisce il tetto con la nota di credito
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_utilizzato) — il plafond usato è la somma del registro
+> * [anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_coerenza) — il plafond coerente col tipo
 > * [anagrafiche.fn_check_titolo_iva_ambito](/dbzero/anagrafiche/funzioni/fn_check_titolo_iva_ambito) — l'ambito che sta in piedi
 > * [anagrafiche.trgfn_soggetti_titoli_iva_guard_tipo_soggetto](/dbzero/anagrafiche/funzioni/trgfn_soggetti_titoli_iva_guard_tipo_soggetto) — il titolo ammesso dalla natura
 > * [anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto) — la natura che cambia sotto un titolo
@@ -101,6 +103,11 @@ l'accumulatore: ogni fattura ne consuma un pezzo, ogni nota di credito ne restit
 riga col suo motivo, e una forzatura sbagliata si annulla con un'altra riga. Si memorizza l'usato e non il residuo
 perché l'usato si confronta col fatturato; il residuo è aritmetica.
 
+⛔ **Nessuno lo scrive a mano.** Un valore diverso dalla somma del registro, o diverso da zero alla nascita del
+titolo, lo rifiuta `anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato`
+(`E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE`); l'accumulatore passa, perché scrive proprio la somma. Il plafond
+usato si corregge con una forzatura.
+
 ---
 
 ### ⛔ Un titolo con righe figlie non si spegne: si chiude
@@ -122,7 +129,10 @@ dell'inizio.
 * `vendite.fn_resolve_iva_riga`, il risolutore IVA di riga: dopo aver stabilito l'aliquota della merce guarda se il
   soggetto ha un titolo che la sostituisce **su quella riga**. Dice quale titolo vale, non consuma.
 * `anagrafiche.fn_consuma_plafond_titolo_iva_righe`, che consuma il tetto quando una fattura diventa definitiva,
-  sotto un lock sulla riga del titolo.
+  sotto un lock sulla riga del titolo, e rifiuta un titolo spento.
+* `anagrafiche.fn_restituisci_plafond_nota_credito`, che restituisce il tetto all'emissione di una nota di credito,
+  sullo stesso titolo del consumo anche se scaduto.
+* Il guard dei movimenti di documento, che confronta il titolo col cliente e l'emittente del documento.
 * `script.fn_check_annullo_movimento_titolo_iva` e `anagrafiche.vw_stiva_movimenti_dettaglio`, per l'annullo delle
   forzature.
 * I controlli della natura ammessa: il guard sul titolo, il cambio di natura del soggetto, il ritiro di una riga
@@ -155,10 +165,13 @@ privilegiati che rispondono solo un numero o un sì, mai i dati di un titolo.
 
 I codici che i trigger della tabella sollevano su una scrittura del titolo:
 
-* `E_TITOLO_IVA_PLAFOND_MANCANTE`, `E_TITOLO_IVA_PLAFOND_NON_AMMESSO`, `E_TITOLO_IVA_AMBITO_NON_AMMESSO` —
-  plafond e ambito incoerenti col tipo (`anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza`).
-* `E_TITOLO_IVA_AMBITO_SOVRAPPOSTO` — un pareggio di ambito creato cambiando il titolo
-  (`anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito`).
+* `E_TITOLO_IVA_PLAFOND_MANCANTE`, `E_TITOLO_IVA_PLAFOND_NON_AMMESSO` — plafond incoerente col tipo
+  (`anagrafiche.trgfn_soggetti_titoli_iva_guard_coerenza`).
+* `E_TITOLO_IVA_AMBITO_NON_AMMESSO`, `E_TITOLO_IVA_AMBITO_SOVRAPPOSTO` — un titolo riportato a «tutto» con le righe
+  di ambito, o un pareggio creato cambiando il titolo (`anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito`). Il
+  campo indicato è `ambito`.
+* `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` — il plafond usato scritto a mano
+  (`anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato`).
 * `E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO`, `E_DATO_FISCALE_SENZA_TIPO_SOGGETTO` — la natura del titolare
   (`anagrafiche.trgfn_soggetti_titoli_iva_guard_tipo_soggetto`).
 * `E_ATTIVO_BLOCK_CHILDREN_EXIST` — la disattivazione di un titolo con righe figlie.
@@ -173,8 +186,11 @@ vincolo.
 
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva.sql` — i tipi e il loro tetto, plafond mancante o di troppo, la
   sovrapposizione dei titoli totali (e il periodo che non si sovrappone, che passa), l'ambito su un titolo totale,
-  il pareggio e i livelli diversi che passano, il periodo allargato che fa scattare il guard, l'accumulatore e la
-  nota di credito che restituisce.
+  il pareggio e i livelli diversi che passano, il periodo allargato che fa scattare il guard, l'accumulatore e il
+  movimento negativo che riduce il plafond usato.
+* `db/pgtap/anagrafiche/test-titoli-iva-restituzione-plafond-v1.sql` — la nota di credito che restituisce, il
+  plafond usato scritto a mano rifiutato, il titolo riportato a «tutto» con un ambito, il campo `ambito` acceso
+  dalla sovrapposizione nata da una data.
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva-due-emittenti.sql` — lo stesso soggetto verso due emittenti ha due
   plafond, e il consumo dell'uno non tocca l'altro.
 * `db/pgtap/anagrafiche/test-soggetti-titoli-iva-tipo-soggetto-v1.sql` — la natura ammessa, sulle tre strade.
@@ -188,6 +204,9 @@ vincolo.
 * 2026-10-10 — nasce la regola della natura ammessa.
 * 2026-11-14 — il controllo della natura che cambia passa ai motivi di `anagrafiche.fn_check_cambio_natura_soggetto`,
   che rifiuta anche per i titoli presentati ad altri emittenti.
+* 2026-12-02 — il plafond usato non si scrive più a mano. La regola «un titolo per tutto non ha righe di ambito»
+  esce dal guard di coerenza e resta solo in `anagrafiche.fn_check_titolo_iva_ambito`; i rifiuti dell'ambito
+  indicano il campo `ambito` invece di `valido_al`.
 
 ---
 
