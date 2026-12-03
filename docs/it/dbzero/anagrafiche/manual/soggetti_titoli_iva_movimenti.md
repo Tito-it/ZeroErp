@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_titoli_iva_movimenti`
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -120,7 +120,8 @@ Ne seguono tre cose:
 * **un titolo con movimenti non si spegne e non si cancella**: la disattivazione è rifiutata
   (`E_ATTIVO_BLOCK_CHILDREN_EXIST`) e la cancellazione la ferma la chiave esterna. Per farlo finire si chiude la sua
   data di fine;
-* **una fattura che ha consumato plafond non si disfa**: le porte che riportano una fattura a bozza, annullano un
+* **un documento che ha mosso il plafond non si disfa**, la fattura che l'ha consumato come la nota di credito che
+  l'ha restituito: le porte che riportano una fattura a bozza, annullano un
   lotto o la eliminano la fermano con `E_FATTURE_PLAFOND_CONSUMATO` (`script.fn_check_fatture_con_plafond_consumato`).
 
 ---

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_cleanup_fatture_by_ids`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,7 +48,7 @@ chiave esterna:
 | Caso | Codice | Perché non si cancella |
 | --- | --- | --- |
 | su una riga è già registrato un **accredito** | `E_FATTURE_RIGHE_RETTIFICATE` | il legame è il tetto dell'accredito e il riferimento della nota di credito |
-| la fattura ha già **consumato plafond** (dal 2026-10-04) | `E_FATTURE_PLAFOND_CONSUMATO` | il movimento del plafond è un fatto contabile: il registro non si cancella, e la fattura va portata avanti |
+| la fattura ha già **mosso il plafond**: l'ha consumato, o da nota di credito l'ha restituito (dal 2026-10-04; la restituzione dal 2026-12-02) | `E_FATTURE_PLAFOND_CONSUMATO` | il movimento del plafond è un fatto contabile: il registro non si cancella, e la fattura va portata avanti |
 
 Le tre porte di reset si fermano già prima, nelle loro funzioni di controllo, con gli
 stessi motivi: questi due controlli sono la difesa della porta che nessuno ha ancora

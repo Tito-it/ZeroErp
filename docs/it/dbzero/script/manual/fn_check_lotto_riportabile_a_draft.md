@@ -1,6 +1,8 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_riportabile_a_draft`
+
+> **Ultimo aggiornamento**: 3 dicembre 2026
+
 ### 🎯 Scopo Principale
-(latest review 04-08-2026)
 Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione.
 Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]`
 quando il ritorno è lecito.
@@ -29,7 +31,7 @@ tre: su un lotto `DEFINITIVA` il pulsante c'era e falliva.
 | 2 | `FATTURE_NON_PRE_FISCALI` | `E_LOTTO_FATTURE_NON_PRE_FISCALI` (799) | Almeno una fattura oltre il pre-fiscale |
 | 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` (801) | Almeno una fattura ha già un numero |
 | 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` (981) | su una riga è già registrato un accredito |
-| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | almeno una fattura ha già consumato il plafond di un titolo IVA |
+| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | almeno un documento ha già mosso il plafond di un titolo IVA (una fattura lo consuma, una nota di credito lo restituisce) |
 
 ⭐ **Il motivo del plafond consumato** (dal 2026-10-04, decisione di Tid): il plafond di
 una dichiarazione d'intento si consuma all'emissione, **prima** della numerazione. Una
