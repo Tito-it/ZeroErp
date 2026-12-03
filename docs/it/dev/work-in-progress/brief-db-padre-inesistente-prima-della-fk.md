@@ -27,7 +27,7 @@ resta com'è finché questo giro non decide la forma generale.
 > `child_requires_active_parent` in `work-in-progress/`):
 > * [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md): un `23503` al COMMIT, ma della FK del
 >   puntatore al contatto predefinito, non di una chiave scritta verso un catalogo. Altro oggetto.
-> * [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§«b»): il titolo
+> * [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§«b»): il titolo
 >   **spento** che si ferma solo al COMMIT, perché il require ATTIVO è differito. È il gemello di questo sul momento
 >   (`BEFORE` contro differito), per un'altra regola (spento, non inesistente): l'analisi lo legge, e se le due cure
 >   sono la stessa forma lo dice a Tid.

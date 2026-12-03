@@ -5,7 +5,7 @@
 > **Cos'è.** Il copione della validazione a video della restituzione del plafond: si tiene
 > aperto accanto all'applicazione e si spunta, dall'alto in basso. Non è il piano: il
 > *perché* sta in
-> [brief-db-titoli-iva-restituzione-plafond.md](brief-db-titoli-iva-restituzione-plafond.md)
+> [brief-db-titoli-iva-restituzione-plafond.md](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md)
 > (decisioni D-T10-1 … D-T10-13, §4 e §4-bis; giro DB §5; giro BE/FE §6.1) e nella guida
 > [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md), §«La nota di credito
 > restituisce il plafond».

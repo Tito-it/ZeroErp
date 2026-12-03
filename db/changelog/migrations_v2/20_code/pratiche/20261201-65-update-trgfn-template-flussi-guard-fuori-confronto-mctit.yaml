@@ -1,0 +1,228 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pratiche.trgfn_template_flussi_guard_immutabile: il confronto della riga esclude descrizione e il BB delle colonne fuori dal confronto.
+#   Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a, Tid 2026-12-01; §3-bis).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una colonna GENERATA la calcola il database dopo i trigger BEFORE: in un
+#   BEFORE UPDATE la riga nuova la porta vuota, quella di prima col valore
+#   salvato. Un confronto fra le due righe la vede cambiare sempre. F-2 a: la
+#   generata e' funzione delle altre colonne della riga, quindi lasciarla fuori
+#   dal confronto non nasconde nessun cambio vero. L'elenco delle colonne fuori
+#   dal confronto ha una sede sola, script.fn_colonne_fuori_confronto(TG_RELID)
+#   (20261201-53): le tecniche piu' le generate della tabella. Regola del 2: le
+#   copie si ritirano nello stesso giro (20261201-54 ... -65).
+#
+# -- CHE COSA CAMBIA ------------------------------------------------------
+#   * il confronto della riga esclude descrizione e il BB al posto delle
+#     sole tecniche: una generata, vuota in NEW, fermava un cambio della
+#     sola descrizione.
+#   Il resto del corpo e le proprieta' sono quelli vivi (pg_get_functiondef sullo
+#   scratch, 2026-12-02). Il ritorno va al corpo vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261201-65-update-trgfn-template-flussi-guard-fuori-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261201-65-update-trgfn-template-flussi-guard-fuori-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pratiche.trgfn_template_flussi_guard_immutabile: il confronto della riga esclude descrizione e il BB delle colonne fuori dal confronto. Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_guard_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: immutabilita' strutturale «Leggera» dei template (strategia C).
+              --   INSERT/UPDATE vietati su edizione forkata emessa (pubblicata o
+              --   ritirata); DELETE vietato solo su pubblicata (in uso). RITIRATA:
+              --   non editabile ma cancellabile. descrizione sempre correggibile.
+              --   Preset e BOZZA liberi.
+              DECLARE
+                v_old_bloccata boolean;
+                v_new_bloccata boolean;
+                v_def_report   pratiche.workflow_definizioni.id%TYPE;
+              BEGIN
+                IF TG_OP = 'DELETE' THEN
+                  -- Cancellazione: vietata solo su edizione PUBBLICATA (in uso).
+                  -- Una RITIRATA-emittente resta cancellabile (housekeeping).
+                  IF pratiche.fn_check_definizione_congelata(OLD.definizione_id) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',        'DELETE',
+                        'tabella',           'template_flussi',
+                        'template_flusso_id', OLD.id,
+                        'codice',             OLD.codice,
+                        'definizione_id',     OLD.definizione_id
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      OLD.definizione_id::text
+                    );
+                  END IF;
+                  RETURN OLD;
+
+                ELSIF TG_OP = 'INSERT' THEN
+                  -- Inserimento: vietato su edizione emessa (pubblicata o ritirata).
+                  IF pratiche.fn_check_definizione_struttura_bloccata(NEW.definizione_id) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',     'INSERT',
+                        'tabella',        'template_flussi',
+                        'codice',         NEW.codice,
+                        'definizione_id', NEW.definizione_id
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      NEW.definizione_id::text
+                    );
+                  END IF;
+                  RETURN NEW;
+
+                ELSE  -- UPDATE
+                  v_old_bloccata := pratiche.fn_check_definizione_struttura_bloccata(OLD.definizione_id);
+                  v_new_bloccata := pratiche.fn_check_definizione_struttura_bloccata(NEW.definizione_id);
+
+                  -- Blocca se una delle due edizioni (origine/destinazione del
+                  -- re-parent) e' emessa e cambia qualcosa oltre alla descrizione
+                  -- (+ tecniche e generate escluse dal confronto:
+                  -- script.fn_colonne_fuori_confronto).
+                  IF (v_old_bloccata OR v_new_bloccata)
+                     AND (to_jsonb(NEW) - 'descrizione' - script.fn_colonne_fuori_confronto(TG_RELID))
+                         IS DISTINCT FROM
+                         (to_jsonb(OLD) - 'descrizione' - script.fn_colonne_fuori_confronto(TG_RELID))
+                  THEN
+                    v_def_report := CASE WHEN v_old_bloccata
+                                         THEN OLD.definizione_id
+                                         ELSE NEW.definizione_id END;
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',        'UPDATE',
+                        'tabella',           'template_flussi',
+                        'template_flusso_id', NEW.id,
+                        'codice',             NEW.codice,
+                        'definizione_id',     v_def_report
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      v_def_report::text
+                    );
+                  END IF;
+                  RETURN NEW;
+                END IF;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_guard_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: immutabilita' strutturale «Leggera» dei template (strategia C).
+              --   INSERT/UPDATE vietati su edizione forkata emessa (pubblicata o
+              --   ritirata); DELETE vietato solo su pubblicata (in uso). RITIRATA:
+              --   non editabile ma cancellabile. descrizione sempre correggibile.
+              --   Preset e BOZZA liberi.
+              DECLARE
+                v_old_bloccata boolean;
+                v_new_bloccata boolean;
+                v_def_report   pratiche.workflow_definizioni.id%TYPE;
+              BEGIN
+                IF TG_OP = 'DELETE' THEN
+                  -- Cancellazione: vietata solo su edizione PUBBLICATA (in uso).
+                  -- Una RITIRATA-emittente resta cancellabile (housekeeping).
+                  IF pratiche.fn_check_definizione_congelata(OLD.definizione_id) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',        'DELETE',
+                        'tabella',           'template_flussi',
+                        'template_flusso_id', OLD.id,
+                        'codice',             OLD.codice,
+                        'definizione_id',     OLD.definizione_id
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      OLD.definizione_id::text
+                    );
+                  END IF;
+                  RETURN OLD;
+
+                ELSIF TG_OP = 'INSERT' THEN
+                  -- Inserimento: vietato su edizione emessa (pubblicata o ritirata).
+                  IF pratiche.fn_check_definizione_struttura_bloccata(NEW.definizione_id) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',     'INSERT',
+                        'tabella',        'template_flussi',
+                        'codice',         NEW.codice,
+                        'definizione_id', NEW.definizione_id
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      NEW.definizione_id::text
+                    );
+                  END IF;
+                  RETURN NEW;
+
+                ELSE  -- UPDATE
+                  v_old_bloccata := pratiche.fn_check_definizione_struttura_bloccata(OLD.definizione_id);
+                  v_new_bloccata := pratiche.fn_check_definizione_struttura_bloccata(NEW.definizione_id);
+
+                  -- Blocca se una delle due edizioni (origine/destinazione del
+                  -- re-parent) e' emessa e cambia qualcosa oltre alla descrizione
+                  -- (+ audit tecnici esclusi dal confronto).
+                  IF (v_old_bloccata OR v_new_bloccata)
+                     AND (to_jsonb(NEW) - 'descrizione' - script.fn_colonne_tecniche())
+                         IS DISTINCT FROM
+                         (to_jsonb(OLD) - 'descrizione' - script.fn_colonne_tecniche())
+                  THEN
+                    v_def_report := CASE WHEN v_old_bloccata
+                                         THEN OLD.definizione_id
+                                         ELSE NEW.definizione_id END;
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_template_flussi_guard_immutabile',
+                      'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                      jsonb_build_object(
+                        'operazione',        'UPDATE',
+                        'tabella',           'template_flussi',
+                        'template_flusso_id', NEW.id,
+                        'codice',             NEW.codice,
+                        'definizione_id',     v_def_report
+                      ),
+                      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
+                      v_def_report::text
+                    );
+                  END IF;
+                  RETURN NEW;
+                END IF;
+              END;
+              $function$;

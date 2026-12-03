@@ -116,18 +116,15 @@ AS $function$
         --      ⚠️ Montato BEFORE (la finestra fra il migrate e il giro delle
         --      automazioni che lo rimonta, o un montaggio a mano) NEW ha le generate
         --      ancora a NULL e OLD col valore salvato: sembrerebbero cambiare sempre,
-        --      e restano fuori dal confronto, come prima. Lo snapshot le porta vuote;
+        --      e restano fuori dal confronto, come nei guard BEFORE
+        --      (script.fn_colonne_fuori_confronto, rev 2026-12-02,
+        --      brief-db-guard-confronto-riga-colonne-generate). Lo snapshot le porta vuote;
         --      il presidio storico/test-storico-dopo-la-scrittura-v1 vede il montaggio.
         IF TG_OP = 'UPDATE' THEN
-          v_escluse := script.fn_colonne_tecniche();
           IF TG_WHEN = 'BEFORE' THEN
-            v_escluse := v_escluse
-                         || ARRAY(SELECT a.attname::text
-                                    FROM pg_attribute a
-                                   WHERE a.attrelid = TG_RELID
-                                     AND a.attnum > 0
-                                     AND NOT a.attisdropped
-                                     AND a.attgenerated <> '');
+            v_escluse := script.fn_colonne_fuori_confronto(TG_RELID);
+          ELSE
+            v_escluse := script.fn_colonne_tecniche();
           END IF;
           IF (to_jsonb(OLD) - v_escluse) = (to_jsonb(NEW) - v_escluse) THEN
             RETURN NEW;

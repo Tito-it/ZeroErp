@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-02
 
-**Riparte: Tid**, col commit del giro BE/FE (§6.1, su `dev/backend-tid`). Il giro DB è applicato su dbdev
-(`20261201-35 … -52`) e mergiato (PR #334). Il collaudo a video ha un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md)
-(2026-12-02), che resta in `work-in-progress/` anche dopo l'archiviazione di questo brief.
+**Riparte: nessuno.** ✅ **Chiuso e archiviato il 2026-12-02**, suite pgTAP intera verde alla chiusura (Tid): giro DB applicato su dbdev (`20261201-35 … -52`) e mergiato (PR #334), giro BE/FE in `47ae1a6b8` (PR #335).
+D-T10-3-bis e D-T10-12 sono nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md), con la riga
+d'indice in PROJECT_CONTEXT. Il collaudo a video ha un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md)
+(2026-12-02), che resta in `work-in-progress/`.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -20,28 +21,29 @@
 | 6-quinquies | ✅ sessione DB | Doc auto-generata rigenerata dopo l'apply; il cancello delle forme ferma `-51` (tx_id della riga al log): `-52` lo corregge, scelto da Tid; prova sullo scratch (2026-12-02) | §5.4 | — |
 | 6-sexies | ✅ Tid, sessione DB | Apply di `-52`, pgTAP verdi, doc rigenerata (Tid); il commit (sessione DB) (2026-12-02) | §5.4 | — |
 | 7 | ✅ team BE/FE | Il censimento dei lettori, la chiamata della madre nuova dal passo `consuma_plafond_lotto`, i codici, il campo dell'ambito (2026-12-02) | §6.1 | — |
-| 7-bis | Tid | Il commit del giro BE/FE | §6.1 | — |
-| 7-ter | ✅ sessione BE/FE | Il collaudo spostato in un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02); si esegue da lì | §6 punto 7 | — |
-| 8 | sessione DB | D-T10-3-bis e D-T10-12 al tema vendite, col testo pronto del §8.1; l'archiviazione in `work-done/` | §8, §8.1 | 7-bis |
+| 7-bis | ✅ Tid | Il commit del giro BE/FE: `47ae1a6b8`, mergiato con la PR #335 (2026-12-02) | §6.1 | — |
+| 7-ter | ✅ sessione BE/FE | Il collaudo spostato in un copione suo, [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02); si esegue da lì | §6 punto 7 | — |
+| 8 | ✅ sessione DB | D-T10-3-bis e D-T10-12 al tema vendite: il testo del §8.1 copiato nel registro dei residui, la riga d'indice in PROJECT_CONTEXT; guide del §3 allineate; l'archiviazione in `work-done/` coi rimandi corretti (2026-12-02) | §8, §8.1 | — |
+| 9 | ✅ Tid, sessione DB | La suite pgTAP intera della chiusura, verde (Tid; la Django gira in CI); il commit dell'archiviazione su `dev/db-tid` (sessione DB) (2026-12-02) | — | — |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** il giro BE/FE (§6.1), su `dev/backend-tid`. Il giro DB è committato e mergiato.
+**Da committare:** niente. Il giro DB, il giro BE/FE e l'archiviazione sono committati.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§6).
-> **Origine:** T10 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
+> **Origine:** T10 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
 > era stato tenuto il 2026-11-23 (§17.1). Analisi e decisioni sono state scritte lì il 2026-12-01 e spostate qui lo stesso
 > giorno, così come erano (Tid: «apri il brief nuovo e sposta il §34»). Le ragioni stanno nel §7.
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief ha per tema i titoli IVA o il plafond.
-> [registro-residui-aperti](registro-residui-aperti.md) ha D-4 (`COOPERATIVA` senza righe di matrice): è l'ammissione per
-> natura, non il registro, e resta lì. [brief-db-storico-scrivibile-dall-app](../work-done/2026/brief-db-storico-scrivibile-dall-app.md)
+> [registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md) ha D-4 (`COOPERATIVA` senza righe di matrice): è l'ammissione per
+> natura, non il registro, e resta lì. [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md)
 > tocca il registro solo per lo storno dell'annullo (T-1), già fatto: questo giro non cambia l'annullo.
 > **Guide verificate:** §3.
 > **Decisioni da cui parte:** P3, P4, D5 e D10-bis di
-> [brief-db-be-iva-risolutore-e-regime-cliente](../work-done/2026/brief-db-be-iva-risolutore-e-regime-cliente.md)
+> [brief-db-be-iva-risolutore-e-regime-cliente](brief-db-be-iva-risolutore-e-regime-cliente.md)
 > (2026-08-27); la decisione C di
-> [brief-db-bom-flag-quantita-e-kit-in-fattura](../work-done/2026/brief-db-bom-flag-quantita-e-kit-in-fattura.md) §13
-> (2026-10-04); Q3 e T4 di [brief-be-fe-titoli-iva-soggetto](../work-done/2026/brief-be-fe-titoli-iva-soggetto.md)
-> (2026-08-29); N-1 di [brief-be-fe-iva-fase-3-consumatori-risolutore](../work-done/2026/brief-be-fe-iva-fase-3-consumatori-risolutore.md).
+> [brief-db-bom-flag-quantita-e-kit-in-fattura](brief-db-bom-flag-quantita-e-kit-in-fattura.md) §13
+> (2026-10-04); Q3 e T4 di [brief-be-fe-titoli-iva-soggetto](brief-be-fe-titoli-iva-soggetto.md)
+> (2026-08-29); N-1 di [brief-be-fe-iva-fase-3-consumatori-risolutore](brief-be-fe-iva-fase-3-consumatori-risolutore.md).
 
 ## 0. Il piano da percorrere
 
@@ -64,11 +66,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * [x] `-52`: il tx_id della riga fuori dal log dell'accumulatore, provato sullo scratch (2026-12-02, §5.4)
 * [x] Apply di `-52`, pgTAP verdi, doc rigenerata (Tid, 2026-12-02); commit (2026-12-02)
 * [x] Il giro BE/FE (§6.1): la chiamata, i codici, il campo dell'ambito, il censimento (2026-12-02)
-* [x] Il collaudo a video spostato nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02): si spunta lì
+* [x] Il collaudo a video spostato nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02): si spunta lì
 * [x] Il testo della segnalazione al tema vendite, pronto nel §8.1 (2026-12-02)
-* [ ] D-T10-3-bis e D-T10-12 copiate nel registro dei residui e in PROJECT_CONTEXT (§8.1); l'archiviazione (§8)
+* [x] D-T10-3-bis e D-T10-12 copiate nel registro dei residui e in PROJECT_CONTEXT (§8.1); l'archiviazione (§8) (2026-12-02)
+* [x] La suite pgTAP intera della chiusura, verde (Tid, 2026-12-02); il commit dell'archiviazione (2026-12-02)
 
-Via di Tid all'analisi il 2026-12-01. S44 sono sette segnalazioni in una riga (§7 di [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md)). Il catalogo è quello di
+Via di Tid all'analisi il 2026-12-01. S44 sono sette segnalazioni in una riga (§7 di [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md)). Il catalogo è quello di
 dbdev del 2026-12-01: nessun changeSet sui titoli IVA dopo l'ultima rigenerazione della doc auto-generata.
 
 ## 1. Che cosa diventa ciascuna parte di S44
@@ -114,12 +117,12 @@ dbdev del 2026-12-01: nessun changeSet sui titoli IVA dopo l'ultima rigenerazion
 
 | Guida o nota | Esito |
 | --- | --- |
-| [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) §4 | ✅ **Aggiornata nello stesso giro** (2026-12-02: la nota di credito restituisce, i due tetti, il titolo scaduto, la NC dal segno, le regole del registro; gli orfani nel «Vedi anche»). Era: **guida indietro**, in un modo preciso: dice «restituire plafond consumato da un altro documento è il mestiere della nota di credito», come se succedesse. Col giro diventa vera. Si aggiorna nello stesso giro: chi restituisce, il tetto per riga, il titolo scaduto |
-| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«I titoli IVA ammessi dalla natura» | **Coerente**: parla dell'ammissione per natura, che il giro non tocca |
-| [fatturazione](../../guide/fatturazione.md) | **Coerente**: nomina `fatture_righe` e rimanda al risolutore per il plafond |
-| [_titolo-iva-per-natura](../../dbzero/anagrafiche/_titolo-iva-per-natura.md) (nota di dominio, trovata dal rilancio del 2026-12-02) | **Coerente**: dice che un titolo con movimenti non si spegne, e si chiude con `valido_al`. È ciò su cui conta D-T10-3 (la restituzione va anche su un titolo scaduto, mai su uno spento) |
+| [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md) §4 | ✅ **Aggiornata nello stesso giro** (2026-12-02: la nota di credito restituisce, i due tetti, il titolo scaduto, la NC dal segno, le regole del registro; gli orfani nel «Vedi anche»). Era: **guida indietro**, in un modo preciso: dice «restituire plafond consumato da un altro documento è il mestiere della nota di credito», come se succedesse. Col giro diventa vera. Si aggiorna nello stesso giro: chi restituisce, il tetto per riga, il titolo scaduto |
+| [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md) §«I titoli IVA ammessi dalla natura» | **Coerente**: parla dell'ammissione per natura, che il giro non tocca |
+| [fatturazione](../../../guide/fatturazione.md) | **Coerente**: nomina `fatture_righe` e rimanda al risolutore per il plafond |
+| [_titolo-iva-per-natura](../../../dbzero/anagrafiche/_titolo-iva-per-natura.md) (nota di dominio, trovata dal rilancio del 2026-12-02) | **Coerente**: dice che un titolo con movimenti non si spegne, e si chiude con `valido_al`. È ciò su cui conta D-T10-3 (la restituzione va anche su un titolo scaduto, mai su uno spento) |
 | `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`, `gestione-dei-pagamenti`, `integrazione-ai` (2026-12-02) | **Coerenti**: nominano `vendite.fatture` per altri temi (porte, permessi, incassi, strumenti dell'assistente), non il plafond |
-| [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) §«il codice del primo motivo» (trovata da `/verifica-db` sui file del giro, 2026-12-02) | **Coerente**: D-T10-7 cambia il `campo` che i motivi portano, non come si chiama `script.fn_raise_primo_motivo_se_presente`; la guida non descrive la precedenza fra il campo del chiamante e quello del motivo |
+| [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) §«il codice del primo motivo» (trovata da `/verifica-db` sui file del giro, 2026-12-02) | **Coerente**: D-T10-7 cambia il `campo` che i motivi portano, non come si chiama `script.fn_raise_primo_motivo_se_presente`; la guida non descrive la precedenza fra il campo del chiamante e quello del motivo |
 | Le altre 30 che lo stesso rilancio trova (`pgtap-come-si-scrive-un-test`, `emittenti-fiscali`, `generazione-cliente`, …) | **Coerenti**: ci arrivano da oggetti di contorno (`clienti`, `emittenti_fiscali`, `billing_account`, `fn_log_and_raise_error`, le fixture pgTAP), che il giro legge e non cambia |
 
 **Orfani** (8): `fn_annulla_movimento_titolo_iva`, `fn_check_titolo_iva_ambito`, i tre guard del titolo,
@@ -142,7 +145,7 @@ la segnalazione va al tema vendite. Lo sviluppo **non** parte: aspetta il via di
 | D-T10-5 | **Il titolo spento nella madre** (S44 b) | La madre del consumo rifiuta **subito**, dopo il lucchetto, un titolo con `attivo = false`, con un codice suo: `E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO`. `E_TITOLO_IVA_CONSUMO_FUORI_VALIDITA` dice «la data non cade nella finestra», e il rimedio è diverso. Il presidio differito resta: è l'automazione, e copre le forzature |
 | D-T10-6 | **`imponibile_utilizzato` scritto a mano** (S44 e) | Un guard BEFORE UPDATE su `soggetti_titoli_iva`: la colonna, se cambia, deve valere la somma del registro. Così passa l'accumulatore, che scrive proprio quella somma, e si ferma qualunque altra scrittura. La regola è il significato della colonna (D5), non «chi scrive». ~~Il lucchetto di colonna~~: fermerebbe anche l'accumulatore. Codice `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE`, col rimedio «si scrive una forzatura» |
 | D-T10-7 | **La regola dell'ambito in una sede, e il suo campo** (S44 f, g) | La regola «TUTTO non ha ambiti» esce da `trgfn_soggetti_titoli_iva_guard_coerenza` e resta in `fn_check_titolo_iva_ambito`, che già la porta come primo motivo. Ogni motivo di quella check porta il suo `campo` nel `dettaglio` (`ambito` per il primo; per la sovrapposizione `ambito`, perché è la riga d'ambito il punto che si corregge). I due guard non passano più un campo fisso. ⚠️ Il codice e la frase restano quelli di oggi, cambia solo il campo acceso: da annunciare al BE |
-| D-T10-8 | **Gli orfani** | Nell'header «Vedi anche» di [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md), non una guida nuova |
+| D-T10-8 | **Gli orfani** | Nell'header «Vedi anche» di [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md), non una guida nuova |
 
 ## 4-bis. Le decisioni del 2026-12-02 — ✅ prese da Tid con il via al giro
 
@@ -322,7 +325,7 @@ prima della somma. ⚠️ Il 30 è un presidio di forma: la corsa vuole due sess
   del migrate `-48` gira prima. Cancelli statici verdi.
 
 **Guide.** `scripts/guide_coinvolte.py` sugli oggetti del giro trova solo
-[iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md): **guida indietro**, aggiornata nello stesso giro (il
+[iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md): **guida indietro**, aggiornata nello stesso giro (il
 building block nel «Vedi anche», i tetti in una sede, il lucchetto di ogni scrittura). Pagine `manual/` della madre,
 del guard e dell'accumulatore aggiornate; nuova quella del building block.
 
@@ -376,15 +379,15 @@ concorrenti fuori dalle madri), e ha un effetto che il BE vede: §6 punto 4.
    | `E_TITOLO_IVA_RESTITUZIONE_OLTRE_CONSUMO` | TECNICO | — | una restituzione scritta a mano oltre i tetti |
    | `E_TITOLO_IVA_CONSUMO_TITOLO_SPENTO` | CONFLITTO_STATO | — | la fattura va consumata su un titolo spento dopo la risoluzione: riaccendere il titolo o riportare la fattura in bozza e ricalcolare l'IVA |
    | `E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE` | CONFLITTO_STATO | `imponibile_utilizzato` | il plafond usato scritto a mano |
-7. **Collaudo.** ➡️ Spostato il 2026-12-02 nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md): una fattura sotto dichiarazione
+7. **Collaudo.** ➡️ Spostato il 2026-12-02 nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md): una fattura sotto dichiarazione
    d'intento con merce e sconto, due note di credito sulla stessa riga (la seconda morsa dal tetto della fattura), i
    titoli eccedenti, il registro, il campo dell'ambito, il titolo spento.
 
 ### 6.1 Il giro BE/FE fatto (`dev/backend-tid`, 2026-12-02)
 
-Guide verificate (`scripts/guide_coinvolte.py` sui file toccati e sulla madre): [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md)
+Guide verificate (`scripts/guide_coinvolte.py` sui file toccati e sulla madre): [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md)
 **coerente** (descrive la restituzione «nel passo del lotto che consuma il plafond, prima della numerazione», ed è ciò
-che il codice ora fa); [fatturazione](../../guide/fatturazione.md) e Messaggi-di-Errore **coerenti**; le altre ci
+che il codice ora fa); [fatturazione](../../../guide/fatturazione.md) e Messaggi-di-Errore **coerenti**; le altre ci
 arrivano da oggetti di contorno. **Indietro** la pagina BE `docs/it/backend/anagrafiche/manual/api_titoli_iva_soggetto.md`:
 aggiornata nello stesso giro (la restituzione, il presidio di `imponibile_utilizzato`, il campo `ambito`).
 
@@ -416,7 +419,7 @@ fatture che la seguono.
 no, l'ordine fiscale, il conteggio dei soli movimenti, le righe «dal segno» restano al consumo); `test_error_policies_classi`
 verde (ogni codice vivo ha un ripiego); presidio autospec verde; `TitoloIvaDrawer.spec` 2/2; ruff e mypy puliti. Il binding
 delle due SQL nuove è provato su dbdev in una transazione annullata (`EXPLAIN` della madre, contesto eseguito): i test
-mockano il repository e non lo vedono. ⚠️ Il collaudo del giro intero (fattura e nota emesse) è nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md).
+mockano il repository e non lo vedono. ⚠️ Il collaudo del giro intero (fattura e nota emesse) è nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md).
 
 ## 7. Perché un brief suo (domanda di Tid, 2026-12-01; ✅ deciso: brief suo)
 
@@ -446,14 +449,18 @@ che è un altro punto.
 
 Il brief va in `work-done/` quando il giro DB e il giro BE/FE sono committati. D-T10-3-bis deve essere
 arrivata al tema vendite, in un brief o come voce del registro dei residui. Le guide del §3 devono essere allineate.
-Il collaudo non lo trattiene: vive nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02), come i collaudi di magazzino, e
+Il collaudo non lo trattiene: vive nel copione [collaudo-in-app-titoli-iva-restituzione-plafond](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md) (2026-12-02), come i collaudi di magazzino, e
 all'archiviazione il rimando qui va corretto in `../../work-in-progress/`.
 
 ### 8.1 La segnalazione al tema vendite (D-T10-3-bis, D-T10-12) — testo pronto, 2026-12-02
 
 > Scritta dalla sessione BE/FE su richiesta di Tid, per la riga 8. Alla chiusura la sessione DB la copia **così com'è**
-> nel [registro dei residui](registro-residui-aperti.md) (voce sotto) e aggiunge in `.codex/PROJECT_CONTEXT.md`
+> nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (voce sotto) e aggiunge in `.codex/PROJECT_CONTEXT.md`
 > § «Aperto — Media priorità» la riga d'indice qui in fondo, con il percorso `work-done/2026/…` di questo brief.
+>
+> ✅ **Copiata il 2026-12-02** (sessione DB). La voce è nel registro così com'è, con la data. La riga d'indice no: il
+> registro vuole in PROJECT_CONTEXT **lo stesso titolo** della voce («Residui di `work-done/…`») seguito dai titoli delle
+> sue voci, come le righe dei residui degli altri brief. È entrata in quella forma; il testo qui sotto resta com'era.
 
 **Voce per il registro dei residui:**
 

@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_colonne_fuori_confronto(tabella): le colonne di una tabella che
+#   restano fuori quando si confronta la riga di prima con quella nuova.
+#   Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a, Tid 2026-12-01).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una colonna GENERATA la calcola il database dopo i trigger BEFORE: in un
+#   BEFORE UPDATE la riga nuova la porta vuota, quella di prima col valore
+#   salvato. Un guard BEFORE che confronta le due righe la vede cambiare sempre,
+#   anche quando l'utente salva la riga identica, e rifiuta un salvataggio che
+#   deve passare. F-2 a: la generata e' funzione delle altre colonne della riga;
+#   se nessuna di quelle cambia non cambia nemmeno lei, quindi lasciarla fuori
+#   dal confronto non nasconde nessun cambio vero. E' l'argomento delle colonne
+#   tecniche.
+#   La sezione BEFORE dello storico calcolava gia' le generate sul posto
+#   (20261130-01); con i guard e' la seconda occorrenza: regola del 2. Le copie
+#   si ritirano nello stesso giro (20261201-54 ... -65).
+#
+# -- LA FORMA -------------------------------------------------------------
+#   * le tecniche (script.fn_colonne_tecniche) piu' le generate di QUELLA
+#     tabella: e' una domanda sulla tabella, non una costante. STABLE (legge il
+#     catalogo), non IMMUTABLE come le tecniche;
+#   * il parametro e' l'oid della tabella, ancorato a pg_class.oid: il chiamante
+#     tipico e' un trigger, che passa TG_RELID;
+#   * BEGIN ATOMIC: la dipendenza da fn_colonne_tecniche sta in pg_depend;
+#   * una tabella che non esiste (o un oid che non e' una tabella) da' le sole
+#     tecniche: la funzione non solleva, come le altre due del gruppo.
+#   * text[] nudo: un elenco di nomi di colonna di tabelle diverse, da togliere
+#     a un jsonb (to_jsonb(NEW) - elenco), nessuna colonna ne e' il riflesso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261201-53-create-fn-colonne-fuori-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261201-53-create-fn-colonne-fuori-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nasce script.fn_colonne_fuori_confronto(tabella): le tecniche piu' le colonne generate della
+        tabella, fuori dal confronto fra la riga di prima e quella nuova.
+        Brief: brief-db-guard-confronto-riga-colonne-generate (F-2 a).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_colonne_fuori_confronto'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_colonne_fuori_confronto(
+                  p_tabella pg_catalog.pg_class.oid%TYPE)
+              -- text[]: un elenco di nomi di colonna di tabelle diverse, nessuna colonna ne e' il riflesso
+              RETURNS text[]
+              LANGUAGE sql
+              STABLE PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT script.fn_colonne_tecniche()
+                         || ARRAY(SELECT a.attname::text
+                                    FROM pg_catalog.pg_attribute a
+                                   WHERE a.attrelid = p_tabella
+                                     AND a.attnum > 0
+                                     AND NOT a.attisdropped
+                                     AND a.attgenerated <> ''
+                                   ORDER BY a.attnum);
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_colonne_fuori_confronto(pg_catalog.pg_class.oid%TYPE)
+              IS 'BB: le colonne di una tabella che restano fuori quando si confronta la riga di prima con quella nuova per decidere se è cambiata: le tecniche (script.fn_colonne_tecniche), che il database riscrive a ogni salvataggio, più le colonne generate della tabella. In un trigger BEFORE la riga nuova porta le generate ancora vuote, e sembrerebbero cambiare sempre; sono funzione delle altre colonne della riga, quindi lasciarle fuori non nasconde nessun cambio vero. La leggono i guard che confrontano la riga (si passa TG_RELID) e la sezione BEFORE dello storico. Una tabella che non esiste dà le sole tecniche. STABLE (legge il catalogo), SECURITY INVOKER, non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_colonne_fuori_confronto(pg_catalog.pg_class.oid%TYPE);

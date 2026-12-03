@@ -154,8 +154,10 @@ BEGIN
   -- NULL, e fuori bozza non c'e' eccezione.
   IF TG_OP = 'UPDATE' THEN
     v_vecchia  := to_jsonb(OLD);
+    -- Fuori dal confronto le tecniche e le generate (vuote in NEW,
+    -- in un BEFORE): script.fn_colonne_fuori_confronto.
     v_cambiate := ARRAY(SELECT n.key
-                          FROM jsonb_each(v_riga) AS n
+                          FROM jsonb_each(v_riga - script.fn_colonne_fuori_confronto(TG_RELID)) AS n
                          WHERE n.value IS DISTINCT FROM (v_vecchia -> n.key)
                          ORDER BY n.key);
   END IF;
@@ -237,7 +239,7 @@ BEGIN
                                       'stati_ammessi',   v_regola -> 'stati_ammessi')
               ELSE '{}'::jsonb
          END,
-      (v_riga ->> 'tx_id')::uuid,
+      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
       v_etichetta,
       v_stato,
       v_verbo);

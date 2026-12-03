@@ -24,9 +24,11 @@ DECLARE
     v_stato  config.stati_doc_listino_versioni.codice_interno%TYPE;
     v_iniziale config.stati_doc_listino_versioni.iniziale%TYPE;
     -- Nomi di colonna della tabella: nessuna colonna di cui
-    -- siano il riflesso.
-    v_libere text[] := script.fn_colonne_tecniche()
-                        || ARRAY['validita', 'stato_doc_listino_versione_id']::text[];
+    -- siano il riflesso. Libere le colonne fuori dal confronto (le
+    -- tecniche e le generate, validita compresa:
+    -- script.fn_colonne_fuori_confronto) e lo stato, che cambia dal verbo.
+    v_libere text[] := script.fn_colonne_fuori_confronto(TG_RELID)
+                        || ARRAY['stato_doc_listino_versione_id']::text[];
     v_campo  text;
 BEGIN
     SELECT s.codice_interno, s.iniziale INTO v_stato, v_iniziale
@@ -101,7 +103,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()
-IS 'Guard di una versione di listino, stato per stato (BEFORE UPDATE e BEFORE DELETE): in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni, tutto si cambia e si cancella; ATTIVA si cambia solo valido_al (la chiusura programmata, e quella delle precedenti all''attivazione di una nuova), e solo dalla porta dei verbi vendite.fn_programma_chiusura_versione_listino e vendite.fn_attiva_versione_listino (GUC transazionale zeroerp.listino_versione_fine = id della versione, e il proprietario della tabella, script.fn_is_proprietario_tabella; senza: E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO); CHIUSA niente. Se si cancella lo dice script.fn_check_versione_listino_eliminabile, la stessa regola del verbo vendite.fn_elimina_versione_listino e del pulsante (vendite.vw_listini_versioni_azioni), e il ramo DELETE ne solleva il primo motivo (fuori dalla bozza E_LISTINO_VERSIONE_NON_ELIMINABILE; una bozza citata da un documento E_LISTINO_VERSIONE_CITATA); un altro campo cambiato fuori dalla bozza: E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE, col primo campo nell''ordine delle colonne. Lo stato non e'' un campo di questa regola (guard di transizione, porta); le colonne d''audit e la generata validita non contano.';
+IS 'Guard di una versione di listino, stato per stato (BEFORE UPDATE e BEFORE DELETE): in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni, tutto si cambia e si cancella; ATTIVA si cambia solo valido_al (la chiusura programmata, e quella delle precedenti all''attivazione di una nuova), e solo dalla porta dei verbi vendite.fn_programma_chiusura_versione_listino e vendite.fn_attiva_versione_listino (GUC transazionale zeroerp.listino_versione_fine = id della versione, e il proprietario della tabella, script.fn_is_proprietario_tabella; senza: E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO); CHIUSA niente. Se si cancella lo dice script.fn_check_versione_listino_eliminabile, la stessa regola del verbo vendite.fn_elimina_versione_listino e del pulsante (vendite.vw_listini_versioni_azioni), e il ramo DELETE ne solleva il primo motivo (fuori dalla bozza E_LISTINO_VERSIONE_NON_ELIMINABILE; una bozza citata da un documento E_LISTINO_VERSIONE_CITATA); un altro campo cambiato fuori dalla bozza: E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE, col primo campo nell''ordine delle colonne. Lo stato non e'' un campo di questa regola (guard di transizione, porta); le colonne fuori dal confronto non contano (script.fn_colonne_fuori_confronto: le tecniche e le generate, validita compresa).';
 ```
 
 </div>

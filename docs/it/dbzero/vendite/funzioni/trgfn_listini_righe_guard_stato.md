@@ -24,9 +24,10 @@ AS $function$
 --   script.fn_check_listino_riga_rettificabile. Qui si solleva soltanto
 --   il primo motivo.
 DECLARE
-    -- Nomi di colonna della tabella: la rettifica cambia prezzo e meta,
-    --   le altre tre le scrivono i trigger generati.
-    v_rettifica text[] := ARRAY['prezzo', 'meta']::text[] || script.fn_colonne_tecniche();
+    -- Nomi di colonna della tabella: la rettifica cambia prezzo e meta;
+    --   fuori dal confronto anche le tecniche e le generate
+    --   (script.fn_colonne_fuori_confronto).
+    v_rettifica text[] := ARRAY['prezzo', 'meta']::text[] || script.fn_colonne_fuori_confronto(TG_RELID);
 BEGIN
     -- La porta della rettifica: per QUESTA riga, dal proprietario della
     -- tabella (il verbo e' SECURITY DEFINER), e solo prezzo e meta.

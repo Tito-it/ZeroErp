@@ -97,8 +97,10 @@ BEGIN
   END IF;
 
   -- ── Le colonne che cambiano ──────────────────────────────
+  -- Fuori dal confronto le tecniche e le generate (vuote in NEW,
+  -- in un BEFORE): script.fn_colonne_fuori_confronto.
   v_cambiate := ARRAY(SELECT n.key
-                        FROM jsonb_each(v_new) AS n
+                        FROM jsonb_each(v_new - script.fn_colonne_fuori_confronto(TG_RELID)) AS n
                        WHERE n.value IS DISTINCT FROM (v_old -> n.key));
 
   -- Nessuna colonna nominata cambia: niente da guardare, e lo
@@ -137,7 +139,7 @@ BEGIN
                          'colonna',    v_colonna,
                          'valore_da',  v_old -> v_colonna,
                          'valore_a',   v_new -> v_colonna),
-      (v_new ->> 'tx_id')::uuid,
+      NULL::uuid,  -- la transazione in corso, non l'ultima scrittura della riga
       COALESCE(v_stato, 'NULL'));
   END IF;
 

@@ -1,5 +1,7 @@
 # API titoli_iva_soggetto (Django)
 
+> **Ultimo aggiornamento**: 2 dicembre 2026
+
 ## Scopo
 
 Esporre via HTTP il **registro dei titoli IVA di un soggetto** — le condizioni
@@ -269,7 +271,7 @@ e l'errore un'altra.
   (`vendite.fatture_righe.riga_capofila_id`).
   Smoke: `backend/scripts/tests/smoke-consuma-plafond-lotto.py`.
 - ✅ **Dal 2026-12-02 la nota di credito restituisce** (P4,
-  [brief-db-titoli-iva-restituzione-plafond](../../../dev/work-in-progress/brief-db-titoli-iva-restituzione-plafond.md)):
+  [brief-db-titoli-iva-restituzione-plafond](../../../dev/work-done/2026/brief-db-titoli-iva-restituzione-plafond.md)):
   lo stesso task `consuma_plafond_lotto` chiama
   `fn_restituisci_plafond_nota_credito` per ogni nota di credito del lotto, nel
   suo posto dell'ordine fiscale. Nel registro compaiono i movimenti

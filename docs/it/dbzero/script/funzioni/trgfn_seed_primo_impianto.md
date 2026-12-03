@@ -37,6 +37,8 @@ DECLARE
     -- sottoinsieme degli elenchi calcolato qui
     v_cambiate_inst text[];
     v_cambiate_sw   text[];
+    -- text[] nudo: le colonne fuori dal confronto, dal BB
+    v_fuori         text[];
     -- forma COLONNA: le colonne derivate, dal quarto argomento validato
     v_derivate  dbops.automazione_seed_primo_impianto.colonne_derivate%TYPE;
     -- forma FIGLIA: il padre e l'id del padre letti dagli argomenti
@@ -160,6 +162,9 @@ BEGIN
 
     -- ── UPDATE: quali colonne sono cambiate ────────────────
     v_new := to_jsonb(NEW);
+    -- Fuori dal confronto le tecniche e le generate (vuote in NEW, in
+    -- un BEFORE): script.fn_colonne_fuori_confronto, in tutte e due le forme.
+    v_fuori := script.fn_colonne_fuori_confronto(TG_RELID);
 
     IF v_arg.forma = 'COLONNA' THEN
         v_inst := v_arg.colonne_installazione;
@@ -172,7 +177,6 @@ BEGIN
          WHERE a.attrelid = TG_RELID
            AND a.attnum > 0
            AND NOT a.attisdropped
-           AND a.attgenerated = ''
            AND NOT (a.attname::text = ANY (v_arg.colonne_libere));
         v_sw := ARRAY[]::text[];
     END IF;
@@ -180,12 +184,14 @@ BEGIN
     SELECT COALESCE(array_agg(k ORDER BY k), ARRAY[]::text[])
       INTO v_cambiate_inst
       FROM unnest(v_inst) AS k
-     WHERE (v_new -> k) IS DISTINCT FROM (v_old -> k);
+     WHERE k <> ALL (v_fuori)
+       AND (v_new -> k) IS DISTINCT FROM (v_old -> k);
 
     SELECT COALESCE(array_agg(k ORDER BY k), ARRAY[]::text[])
       INTO v_cambiate_sw
       FROM unnest(v_sw) AS k
-     WHERE (v_new -> k) IS DISTINCT FROM (v_old -> k);
+     WHERE k <> ALL (v_fuori)
+       AND (v_new -> k) IS DISTINCT FROM (v_old -> k);
 
     -- ── UPDATE dell'installazione ──────────────────────────
     IF NOT v_software THEN

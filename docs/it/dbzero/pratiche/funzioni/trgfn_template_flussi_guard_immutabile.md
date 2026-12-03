@@ -72,11 +72,12 @@ BEGIN
 
     -- Blocca se una delle due edizioni (origine/destinazione del
     -- re-parent) e' emessa e cambia qualcosa oltre alla descrizione
-    -- (+ audit tecnici esclusi dal confronto).
+    -- (+ tecniche e generate escluse dal confronto:
+    -- script.fn_colonne_fuori_confronto).
     IF (v_old_bloccata OR v_new_bloccata)
-       AND (to_jsonb(NEW) - 'descrizione' - script.fn_colonne_tecniche())
+       AND (to_jsonb(NEW) - 'descrizione' - script.fn_colonne_fuori_confronto(TG_RELID))
            IS DISTINCT FROM
-           (to_jsonb(OLD) - 'descrizione' - script.fn_colonne_tecniche())
+           (to_jsonb(OLD) - 'descrizione' - script.fn_colonne_fuori_confronto(TG_RELID))
     THEN
       v_def_report := CASE WHEN v_old_bloccata
                            THEN OLD.definizione_id
