@@ -3779,7 +3779,7 @@
         "stato_non_pre_fiscale": "The batch is beyond the pre-fiscal stage: it cannot return to processing.",
         "fatture_non_pre_fiscali": "The batch contains invoices beyond the pre-fiscal stage: they cannot be deleted.",
         "fatture_numerate": "The batch contains already numbered invoices: deleting them would leave a gap in the fiscal numbering.",
-        "plafond_consumato": "The batch contains invoices that have already used the allowance of a declaration of intent: they cannot be undone. Move the batch forward: finalising it does not use the allowance twice.",
+        "plafond_consumato": "The batch contains documents that have already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): they cannot be undone. Move the batch forward: finalising it does not move the allowance twice.",
         "lotto_non_pre_fiscale": "The batch is beyond the pre-fiscal stage: nothing can be removed from it any more, neither invoices nor documents.",
         "documento_senza_esito": "This document is not part of this run: reload the batch.",
         "documento_gia_uscito": "This document has already been removed from this run.",
@@ -3787,7 +3787,7 @@
         "fattura_non_collegata": "The invoice does not belong to this batch.",
         "fattura_non_pre_fiscale": "The invoice is beyond the pre-fiscal stage: it cannot be deleted.",
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
-        "fattura_plafond_consumato": "The invoice has already used the allowance of a declaration of intent: it cannot be deleted. Move the batch forward: finalising it does not use the allowance twice.",
+        "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
         "righe_rettificate": "This batch contains rows that rectify another invoice: the credit is already recorded and cannot be undone from here."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
