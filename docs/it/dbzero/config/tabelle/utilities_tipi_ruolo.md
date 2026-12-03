@@ -40,11 +40,13 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_utilities_tipi_ruolo_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('RIGA')` |
 | trg_utilities_tipi_ruolo_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('RIGA')` |
 | trg_utilities_tipi_ruolo_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('RIGA')` |
-| trg_utilities_tipi_ruolo_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('RIGA')` |
-| trg_utilities_tipi_ruolo_a10_date_validita_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
+| trg_utilities_tipi_ruolo_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_utilities_tipi_ruolo_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_utilities_tipi_ruolo_a10_date_validita_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
+| trg_utilities_tipi_ruolo_a10_date_validita_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
 | trg_utilities_tipi_ruolo_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('tipo_ruolo_id', 'E_CODICE_NON_MODIFICABILE', 'utility_id', 'E_CODICE_NON_MODIFICABILE')` |
 | trg_utilities_tipi_ruolo_a12_guard_uscita_ef_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION config.trgfn_utilities_tipi_ruolo_guard_uscita_ef()` |
 | trg_utilities_tipi_ruolo_a12_guard_uscita_ef_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION config.trgfn_utilities_tipi_ruolo_guard_uscita_ef()` |

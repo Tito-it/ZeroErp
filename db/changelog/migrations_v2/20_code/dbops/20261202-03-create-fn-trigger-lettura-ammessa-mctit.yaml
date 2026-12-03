@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_trigger_lettura_ammessa: la domanda che ogni lettura «con gli occhi
+#   del proprietario» fa prima di leggere — il trigger che la chiama e' uno di
+#   quelli per cui la lettura esiste, e la sua tabella e' del proprietario.
+#
+# ── ⭐ PERCHE' ADESSO (regola del 2) ──────────────────────────────────
+#   La stessa coppia di controlli e' scritta tre volte, identica salvo la
+#   funzione ammessa e la frase: dbops.fn_trigger_padre_stato,
+#   dbops.fn_trigger_padre_stato_via_ponte, dbops.fn_trigger_figlie_presenti.
+#   La lettura nuova dell'automazione PADRI_ESISTENTI
+#   (dbops.fn_trigger_padri_mancanti, 20261202-08) sarebbe la quarta. Si
+#   estrae qui e le tre copie si ritirano nello stesso giro (20261202-05,
+#   -06, -07). Brief: brief-db-padre-inesistente-prima-della-fk, D-PI-4.
+#
+# ── LA REGOLA (linee-guida-trigger, «Un guard che decide su una riga
+#    correlata…») ──────────────────────────────────────────────────────
+#   Una lettura SECURITY DEFINER che esegue SQL dinamico non riceve nomi di
+#   tabelle o colonne: riceve il trigger, e legge gli argomenti dal montaggio.
+#   Lo fa solo se:
+#   1. (tabella, nome) e' un trigger montato con una delle funzioni ammesse;
+#   2. chi esegue (dentro la DEFINER: il proprietario) ha il ruolo del
+#      proprietario della tabella. Gli argomenti li ha scritti chi possiede la
+#      tabella: solo cosi' si possono eseguire con gli occhi del proprietario.
+#   Altrimenti E_DBOPS_CHIAMATA_NON_VALIDA, con le stesse frasi di prima.
+#
+# ── ⚠️ SECURITY INVOKER, di proposito ────────────────────────────────
+#   pg_has_role(current_user, …) deve vedere il current_user della DEFINER che
+#   la chiama (il proprietario). Una DEFINER propria lo sostituirebbe col suo,
+#   e il controllo passerebbe a chiunque. Chiamata da fuori, risponde con gli
+#   occhi di chi la chiama: per l'applicazione la tabella non e' sua, e solleva.
+#   Legge solo il catalogo: niente search_path proprio, nomi qualificati.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261202-03-create-fn-trigger-lettura-ammessa-mctit.yaml
+
+  - changeSet:
+      id: 20261202-03-create-fn-trigger-lettura-ammessa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_trigger_lettura_ammessa(chi, tabella, trigger, funzioni, che_cosa): il
+        trigger e' montato con una delle funzioni ammesse e la sua tabella e' del
+        proprietario, oppure E_DBOPS_CHIAMATA_NON_VALIDA. Restituisce la funzione e gli
+        argomenti del montaggio. Estratta dalle tre letture dei guard ATTIVO.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_trigger_lettura_ammessa(
+                  p_chi      dbops.error_log.function_name%TYPE,
+                  p_tabella  pg_catalog.pg_trigger.tgrelid%TYPE,
+                  p_trigger  pg_catalog.pg_trigger.tgname%TYPE,
+                  -- array: %TYPE non compone con [] (elementi: 'schema.funzione' delle funzioni trigger ammesse)
+                  p_funzioni text[],
+                  -- un pezzo della frase per chi indaga («un trigger require ATTIVO»): nessuna colonna
+                  p_che_cosa text
+              )
+              RETURNS TABLE(
+                  funzione pg_catalog.pg_proc.proname%TYPE,
+                  tgargs   pg_catalog.pg_trigger.tgargs%TYPE
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_funzione     pg_catalog.pg_proc.proname%TYPE;
+                  v_schema_fn    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tgargs       pg_catalog.pg_trigger.tgargs%TYPE;
+                  v_proprietario pg_catalog.pg_class.relowner%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il controllo che una lettura «con gli occhi del
+                  --   proprietario» fa prima di leggere: il trigger e' uno di
+                  --   quelli per cui la lettura esiste, e la sua tabella e' del
+                  --   proprietario. Restituisce la funzione e gli argomenti del
+                  --   montaggio.
+                  --
+                  -- Uso (dalla lettura SECURITY DEFINER):
+                  --   SELECT * INTO v_m FROM dbops.fn_trigger_lettura_ammessa(
+                  --       v_chi, p_tabella, p_trigger,
+                  --       ARRAY['dbops.trgfn_…'], 'un trigger …');
+                  --
+                  -- Solleva E_DBOPS_CHIAMATA_NON_VALIDA (a nome di p_chi):
+                  --   - il trigger non c'e' o non e' montato con una delle
+                  --     funzioni ammesse;
+                  --   - chi esegue non ha il ruolo del proprietario della tabella.
+                  -- =========================================================
+
+                  SELECT p.proname, n.nspname, t.tgargs, c.relowner
+                    INTO v_funzione, v_schema_fn, v_tgargs, v_proprietario
+                    FROM pg_catalog.pg_trigger t
+                    JOIN pg_catalog.pg_proc p      ON p.oid = t.tgfoid
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                    JOIN pg_catalog.pg_class c     ON c.oid = t.tgrelid
+                   WHERE t.tgrelid = p_tabella
+                     AND t.tgname  = p_trigger;
+
+                  IF v_funzione IS NULL
+                     OR NOT (v_schema_fn || '.' || v_funzione) = ANY (COALESCE(p_funzioni, ARRAY[]::text[])) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('campo', 'p_trigger',
+                                             'tabella', p_tabella::text, 'trigger', p_trigger),
+                          NULL::uuid,
+                          p_chi, format('%s su %s non e'' %s', p_trigger, p_tabella, p_che_cosa));
+                  END IF;
+
+                  -- Gli argomenti li ha scritti chi possiede la tabella: solo cosi'
+                  -- si possono eseguire con gli occhi del proprietario.
+                  IF NOT pg_catalog.pg_has_role(current_user, v_proprietario, 'USAGE') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('campo', 'p_tabella', 'tabella', p_tabella::text,
+                                             'proprietario', pg_catalog.pg_get_userbyid(v_proprietario)),
+                          NULL::uuid,
+                          p_chi, format('la tabella %s non e'' del proprietario del database', p_tabella));
+                  END IF;
+
+                  RETURN QUERY SELECT v_funzione, v_tgargs;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_trigger_lettura_ammessa(dbops.error_log.function_name%TYPE, pg_catalog.pg_trigger.tgrelid%TYPE, pg_catalog.pg_trigger.tgname%TYPE, text[], text) IS
+                  'Il controllo che una lettura con gli occhi del proprietario (una funzione SECURITY DEFINER chiamata da un trigger) fa prima di leggere: il trigger (tabella e nome) e'' montato con una delle funzioni ammesse (p_funzioni, nella forma schema.funzione), e chi esegue ha il ruolo del proprietario della tabella, perche'' gli argomenti del montaggio li ha scritti chi possiede la tabella. Restituisce la funzione e gli argomenti (tgargs) del montaggio. Altrimenti solleva E_DBOPS_CHIAMATA_NON_VALIDA a nome di p_chi; p_che_cosa completa la frase («un trigger require ATTIVO»). SECURITY INVOKER di proposito: deve vedere il current_user della DEFINER che la chiama; chiamata dall''applicazione, la tabella non e'' sua e solleva. La usano dbops.fn_trigger_padre_stato, dbops.fn_trigger_padre_stato_via_ponte, dbops.fn_trigger_figlie_presenti e dbops.fn_trigger_padri_mancanti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_trigger_lettura_ammessa(dbops.error_log.function_name%TYPE, pg_catalog.pg_trigger.tgrelid%TYPE, pg_catalog.pg_trigger.tgname%TYPE, text[], text);

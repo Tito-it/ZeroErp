@@ -27,14 +27,17 @@
 --    senza, il guard della forma (BEFORE INSERT) parlerebbe al posto dei rifiuti
 --    che questi test attendono. Il guard ha il suo file:
 --    test-documenti-versione-contesto-v1.sql.
--- ⚠️ La coerenza e' un trigger BEFORE: parla prima delle FK. Il 4 indica come
---    azienda un id fuori scala, e il codice atteso e' quello della coerenza, non
---    quello della FK: la regola confronta l'azienda della stampa con quella del
---    modello, e un'azienda diversa non va pescata fra quelle che ci sono.
--- ⚠️ sorgente_riga da NULL a un valore non si costruisce qui: guard_sorgente
---    (a10_guard_sorgente) parla prima dello snapshot (a10_protect_snapshot), e
---    rifiuta una riga che non e' del documento. Lo snapshot confronta
---    sorgente_riga con lo stesso IS DISTINCT FROM di generato_da_user_id (11, 12).
+-- ⚠️ La coerenza e' un trigger BEFORE (a10). Il 4 indica come azienda una che
+--    ESISTE, costruita dalla fixture (dbops.fn_pgtap_crea_emittente), non pescata:
+--    con un id fuori scala parlerebbe prima la a09 PADRI_ESISTENTI (dal
+--    2026-12-03, brief-db-padre-inesistente-prima-della-fk), e la coerenza non
+--    sarebbe provata.
+-- ⚠️ Lo snapshot e' in fase a05 (20261203-06, brief-db-padre-inesistente-prima-della-fk
+--    Q-PI-6): l'immutabilita' parla prima della a09 PADRI_ESISTENTI e dei guard a10.
+--    Per questo l'8 puo' cambiare template_versione_id verso un id che non esiste, e
+--    attendere lo stesso il rifiuto dello snapshot. sorgente_riga da NULL a un valore
+--    non ha un test suo: lo snapshot la confronta con lo stesso IS DISTINCT FROM di
+--    generato_da_user_id (11, 12).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -180,7 +183,7 @@ SELECT is(
 );
 
 -- ============================================================
--- 4) Un'azienda diversa da quella del modello (id fuori scala: vedi testata)
+-- 4) Un'azienda diversa da quella del modello (costruita: vedi testata)
 -- ============================================================
 SELECT is(
   dbops.fn_pgtap_codice_errore($$INSERT INTO documenti.documenti_generati (
@@ -198,7 +201,7 @@ SELECT is(
       'Doc bad em', 'doc-bad-em.pdf',
       '{"x": 2, "_meta": {"context_version": 1}}'::jsonb,
       repeat('a', 64), repeat('b', 64), repeat('c', 64),
-      2147483647$$),
+      (SELECT e.emittente_fiscale_id FROM dbops.fn_pgtap_crea_emittente() e)$$),
   'E_DOCUMENTI_GENERATO_COERENZA',
   '4) un''azienda diversa da quella del modello: E_DOCUMENTI_GENERATO_COERENZA'
 );

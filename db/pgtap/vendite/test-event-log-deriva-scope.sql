@@ -20,7 +20,8 @@
 --   2. il chiamante NON puo' imporre un perimetro suo: il trigger sovrascrive
 --   3. `auth_user_id` e' l'utente della sessione — «chi», come numero
 --   4. `cleanup_at` = `event_time` + il TTL letto da dbops.automation_rules_tbl
---   5. entity_type fuori vocabolario -> rifiutato, e la frase NOMINA il tipo
+--   5. entity_type fuori vocabolario -> rifiutato prima della FK: E_PADRE_INESISTENTE,
+--      campo entity_type (dal 2026-12-03, PADRI_ESISTENTI)
 --   6. entita' inesistente           -> rifiutato, con una frase DIVERSA
 --   7. ⭐ nessun lucchetto `require_attivo` su event_log — il diario non puo'
 --      smettere di scrivere perche' un padre e' stato disattivato
@@ -37,7 +38,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(7);
+SELECT plan(8);
 
 -- ============================================================
 -- Fixture — una scelta sola, proiettata da temp table
@@ -46,6 +47,20 @@ CREATE TEMP TABLE _rif AS
 SELECT
     script.fn_pgtap_emittente_sr_operatore()                        AS sr_atteso,
     current_setting('app.current_user_id', true)::bigint            AS uid_atteso,
+    -- Un perimetro e un utente ALTRI ma esistenti, per i test 2 e 3: un valore
+    --   finto (-9, -1) lo rifiuterebbe prima, in fase a09, l'automazione
+    --   PADRI_ESISTENTI (la chiave che il padre non ha), e il trigger di
+    --   derivazione non arriverebbe a sovrascriverlo. NULL se non ce n'e' uno.
+    (SELECT e.soggetto_ruolo_id
+       FROM anagrafiche.emittenti_fiscali e
+      WHERE e.soggetto_ruolo_id <> script.fn_pgtap_emittente_sr_operatore()
+      ORDER BY e.soggetto_ruolo_id
+      LIMIT 1)                                                      AS sr_altro,
+    (SELECT u.id
+       FROM django.auth_user u
+      WHERE u.id IS DISTINCT FROM current_setting('app.current_user_id', true)::bigint
+      ORDER BY u.id
+      LIMIT 1)                                                      AS uid_altro,
     (SELECT r.ttl_days FROM dbops.fn_cleanup_at_regola('vendite', 'event_log') r WHERE r.motivo_salto IS NULL) AS ttl_days,
     (SELECT c.id
        FROM vendite.commesse c
@@ -56,15 +71,15 @@ SELECT
 -- ⚠️ Il verbo in un'istruzione SEPARATA dall'asserzione: la snapshot di
 --   statement legge PRIMA delle scritture.
 -- ⚠️ INSERT diretto e non fn_log_event, apposta: serve passare un
---   `emittente_soggetto_ruolo_id` FINTO per il test 2, e la funzione non
+--   `emittente_soggetto_ruolo_id` ALTRO per il test 2, e la funzione non
 --   espone quel parametro (ed e' il punto).
 CREATE TEMP TABLE _ev AS
 WITH ins AS (
     INSERT INTO vendite.event_log
         (entity_type, entity_id, event_code, emittente_soggetto_ruolo_id, auth_user_id)
     SELECT 'COMMESSA', r.commessa_id, 'PGTAP_DERIVA',
-           -9,      -- perimetro finto: il trigger deve sovrascriverlo
-           -1       -- identita' finta: idem
+           r.sr_altro,   -- perimetro di un altro emittente: il trigger deve sovrascriverlo
+           r.uid_altro   -- identita' di un altro utente: idem
       FROM _rif r
      WHERE r.commessa_id IS NOT NULL
     RETURNING id, emittente_soggetto_ruolo_id, auth_user_id, event_time, cleanup_at
@@ -86,13 +101,15 @@ SELECT CASE
     )
 END;
 
--- 2) ⭐ E il chiamante non puo' imporne un altro: il -9 e' sparito.
+-- 2) ⭐ E il chiamante non puo' imporne un altro: il perimetro altro e' sparito.
 SELECT CASE
     WHEN (SELECT commessa_id FROM _rif) IS NULL
       THEN skip('fixture non costruibile', 1)
+    WHEN (SELECT sr_altro FROM _rif) IS NULL
+      THEN skip('un emittente solo: nessun perimetro altro da imporre', 1)
     ELSE isnt(
         (SELECT emittente_soggetto_ruolo_id FROM _ev),
-        -9::bigint,
+        (SELECT sr_altro FROM _rif),
         'il perimetro passato dal chiamante viene SOVRASCRITTO: e'' un fatto del DB'
     )
 END;
@@ -124,12 +141,21 @@ SELECT CASE
     )
 END;
 
--- 5) Tipo fuori vocabolario: la frase nomina il TIPO PASSATO.
---    ⚠️ Il pattern non attraversa il segnaposto: si aggancia alla coda fissa.
-SELECT throws_like(
-    'SELECT vendite.fn_log_event(''PIPPO'', 1, ''PGTAP_IGNOTO'')',
-    '%non sa dove collocare%',
-    'entity_type fuori vocabolario: rifiutato, e la frase nomina il tipo passato'
+-- 5) Tipo che il catalogo non ha: lo dice il trigger dell'automazione
+--    PADRI_ESISTENTI (fase a09, la FK fk_event_log_tipo_entita), col codice comune
+--    E_PADRE_INESISTENTE e il campo entity_type (Tid, 2026-12-03).
+SELECT is(
+    dbops.fn_pgtap_codice_errore('SELECT vendite.fn_log_event(''PIPPO'', 1, ''PGTAP_IGNOTO'')'),
+    'E_PADRE_INESISTENTE',
+    'entity_type fuori vocabolario: rifiutato prima della FK (E_PADRE_INESISTENTE)'
+);
+
+-- 5-bis) Tipo che il catalogo ha ma che il giornale non sa collocare (TASK_RUN,
+--    modo NULL): la FK non lo vede, lo rifiuta la derivazione con la sua frase.
+SELECT is(
+    dbops.fn_pgtap_codice_errore('SELECT vendite.fn_log_event(''TASK_RUN'', 1, ''PGTAP_IGNOTO'')'),
+    'E_EVENT_LOG_ENTITY_TYPE_IGNOTO',
+    'entity_type a catalogo ma non giornalabile: rifiutato dalla derivazione (E_EVENT_LOG_ENTITY_TYPE_IGNOTO)'
 );
 
 -- 6) Entita' inesistente: frase DIVERSA, perche' il rimedio e' diverso.

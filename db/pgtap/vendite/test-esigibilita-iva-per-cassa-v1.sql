@@ -48,7 +48,7 @@
 -- 17) ⭐ D-8: con lo snapshot, la riga segue il regime CONGELATO, non quello vivo
 -- 18) la parte documento: regime vivo, e il regime passato prevale
 -- 19) il risolutore IVA risponde come la riga (stessa regola)
--- 20) la FK rifiuta un regime fuori catalogo (23503)
+-- 20) un regime fuori catalogo e' rifiutato prima della FK (E_PADRE_INESISTENTE)
 -- 21) il regime e' obbligatorio (23502)
 -- 22-33) la conferma la scrive il database (sezione 10, 20261002-40/-41/-42):
 -- 22) la INSERT non conferma, e il presidio mostra l'emittente
@@ -265,13 +265,15 @@ SELECT is(
 -- ============================================================
 -- 20-25) Il regime dell'emittente e la sua conferma
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
   format('UPDATE anagrafiche.emittenti_fiscali SET regime_fiscale_rf = %L WHERE id = %s',
-         'RF99', (SELECT emittente_fiscale_id FROM tmp_ec)),
-  '23503',
-  NULL,
-  '20) la FK rifiuta un regime fuori dal catalogo'
-);
+         'RF99', (SELECT emittente_fiscale_id FROM tmp_ec))),
+    'E_PADRE_INESISTENTE',
+    '20) la FK rifiuta un regime fuori dal catalogo (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT throws_ok(
   format('UPDATE anagrafiche.emittenti_fiscali SET regime_fiscale_rf = NULL WHERE id = %s',

@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -14,6 +14,7 @@
 > * [dbops.automation_overrides_cols](/dbzero/dbops/tabelle/automation_overrides_cols) — le colonne non standard
 > * [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns) — le colonne extra per LOCK_COLUMNS
 > * [dbops.automazione_codice_eccezioni](/dbzero/dbops/tabelle/automazione_codice_eccezioni) — le colonne `codice` escluse da CODICE_MAIUSCOLO
+> * [dbops.automazione_padri_eccezioni](/dbzero/dbops/tabelle/automazione_padri_eccezioni) — le tabelle escluse da PADRI_ESISTENTI
 > * [dbops.automation_cleanup_exclusions](/dbzero/dbops/tabelle/automation_cleanup_exclusions) — le esclusioni del cleanup
 > * [dbops.automation_delete_block](/dbzero/dbops/tabelle/automation_delete_block) — la configurazione di DELETE_BLOCK
 > * [dbops.automazione_overlap](/dbzero/dbops/tabelle/automazione_overlap) — la configurazione di OVERLAP
@@ -28,6 +29,10 @@
 >
 > * [dbops.fn_lock_columns_divergenze](/dbzero/dbops/funzioni/fn_lock_columns_divergenze) — i lock di colonna vivi confrontati con il registro
 > * [dbops.fn_apply_cleanup_at](/dbzero/dbops/funzioni/fn_apply_cleanup_at) — il motore della regola CLEANUP
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — la chiave che il padre non ha, detta prima della FK
+> * [dbops.fn_trigger_padri_mancanti](/dbzero/dbops/funzioni/fn_trigger_padri_mancanti) — la sua lettura, fuori dalla row security
+> * [dbops.fn_trigger_lettura_ammessa](/dbzero/dbops/funzioni/fn_trigger_lettura_ammessa) — il controllo comune alle letture dei guard: il trigger è del BB, la tabella del proprietario
+> * [dbops.fn_padre_trovato](/dbzero/dbops/funzioni/fn_padre_trovato) — la riga padre esiste? (e il suo stato), con gli occhi di chi esegue
 > * [dbops.fn_apply_automazione_overlap](/dbzero/dbops/funzioni/fn_apply_automazione_overlap) — crea i vincoli EXCLUDE di OVERLAP
 > * [dbops.fn_delete_block_divergenze](/dbzero/dbops/funzioni/fn_delete_block_divergenze) — i blocchi DELETE vivi confrontati con il registro
 > * [dbops.fn_apply_delete_block_trigger](/dbzero/dbops/funzioni/fn_apply_delete_block_trigger) — monta il blocco DELETE, con la sua porta di manutenzione
@@ -158,6 +163,7 @@ I **runner** sono funzioni SQL che leggono rules e ambito, risolvono le tabelle 
 | [fn_run_automations_guard_utility](/dbzero/dbops/funzioni/fn_run_automations_guard_utility) | GUARD utility/tipo ruolo (converge: crea, rigenera, toglie) |
 | [fn_run_automations_cleanup](/dbzero/dbops/funzioni/fn_run_automations_cleanup)             | CLEANUP                                            |
 | [fn_run_automations_seed_primo_impianto](/dbzero/dbops/funzioni/fn_run_automations_seed_primo_impianto) | SEED_PRIMO_IMPIANTO (converge: crea, rigenera, toglie) |
+| [fn_run_automations_padri_esistenti](/dbzero/dbops/funzioni/fn_run_automations_padri_esistenti) | PADRI_ESISTENTI (converge: crea, rigenera, toglie) |
 
 Tutti i runner accettano gli stessi tre parametri — modo di esecuzione, schemi (NULL = l'ambito), `p_dry_run`:
 
@@ -211,6 +217,7 @@ Sono regole per casi specifici. Non tutte le tabelle le richiedono.
 | **GUARD utility/tipo_ruolo** | Verifica coerenza tra utility e tipo ruolo del soggetto       | Tabelle con colonne `utility_id` + `soggetto_ruolo_id` |
 | **DATE_VALIDITA**            | Impedisce che `valido_al` preceda `valido_dal`, con un errore che l'operatore capisce | Ogni tabella con `valido_dal` + `valido_al`: basta la presenza delle due colonne |
 | **CODICE_MAIUSCOLO**         | Salva il `codice` in maiuscolo e senza spazi ai bordi: l'unicità non distingue le maiuscole | Ogni tabella con la colonna `codice`, tranne le eccezioni dichiarate |
+| **PADRI_ESISTENTI**          | Rifiuta una chiave che il padre non ha con `E_PADRE_INESISTENTE` e il campo, prima della FK | Ogni tabella con una FK monocolonna non differibile, tranne le eccezioni dichiarate |
 
 ---
 
@@ -328,7 +335,7 @@ Il suffisso finale è un hash corto della FK, aggiunto di norma solo quando il n
 
 **Effetto:** se `OLD.attivo = true` e `NEW.attivo = false` e il padre ha figli attivi → operazione **bloccata con errore**; un figlio attivo che punta a un padre spento → **rifiutato** al commit.
 
-**I rifiuti, e a chi parlano.** Il block solleva `E_ATTIVO_BLOCK_SI_RITIRA` quando il padre ha il ritiro (`obsoleto_dal`): una voce che altre righe nominano non si spegne, si ritira con una data. Senza ritiro solleva `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` (figli da spegnere) o `E_ATTIVO_BLOCK_CHILDREN_EXIST` (figli da togliere, se la figlia non ha `attivo`); il require `E_ATTIVO_PADRE_NON_ATTIVO`, e `E_PADRE_INESISTENTE` quando la chiave non riferisce nessuna riga (succede solo su un require montato a mano su una chiave polimorfa). Sono codici per l'operatore, e la frase non nomina tabelle: a un operatore `anagrafiche.risorse_umane` non dice niente, e su un portale o uno shop è un'informazione sulla struttura del database. Quale riga è in causa lo dice il **bersaglio** (tipo e id), che il require mette sul padre spento quando il catalogo dei tipi ne dichiara la tabella (`script.fn_bersaglio_di_riga`); padre, figlia, colonna e valore restano nel contesto del registro errori, per chi ripara il dato. Un trigger montato male parla a chi l'ha montato: `E_ATTIVO_BLOCK_ARGS` e `E_ATTIVO_BLOCK_FKCOL_NOT_FOUND` per il block, `E_TRIGGER_ARGOMENTI_INVALIDI` per il require.
+**I rifiuti, e a chi parlano.** Il block solleva `E_ATTIVO_BLOCK_SI_RITIRA` quando il padre ha il ritiro (`obsoleto_dal`): una voce che altre righe nominano non si spegne, si ritira con una data. Senza ritiro solleva `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` (figli da spegnere) o `E_ATTIVO_BLOCK_CHILDREN_EXIST` (figli da togliere, se la figlia non ha `attivo`); il require `E_ATTIVO_PADRE_NON_ATTIVO`, e `E_PADRE_INESISTENTE` quando la chiave non riferisce nessuna riga (dal require succede solo su un montaggio a mano su una chiave polimorfa: dove c'è una FK, la chiave inesistente la dice prima PADRI_ESISTENTI, §4.10). Sono codici per l'operatore, e la frase non nomina tabelle: a un operatore `anagrafiche.risorse_umane` non dice niente, e su un portale o uno shop è un'informazione sulla struttura del database. Quale riga è in causa lo dice il **bersaglio** (tipo e id), che il require mette sul padre spento quando il catalogo dei tipi ne dichiara la tabella (`script.fn_bersaglio_di_riga`); padre, figlia, colonna e valore restano nel contesto del registro errori, per chi ripara il dato. Un trigger montato male parla a chi l'ha montato: `E_ATTIVO_BLOCK_ARGS` e `E_ATTIVO_BLOCK_FKCOL_NOT_FOUND` per il block, `E_TRIGGER_ARGOMENTI_INVALIDI` per il require.
 
 **⭐ Padre e figli si guardano con gli occhi del proprietario.** Che un padre sia spento, o ancora usato, non dipende da chi guarda: le due funzioni trigger leggono il padre ([`dbops.fn_trigger_padre_stato`](/dbzero/dbops/funzioni/fn_trigger_padre_stato)) e cercano i figli ([`dbops.fn_trigger_figlie_presenti`](/dbzero/dbops/funzioni/fn_trigger_figlie_presenti)) fuori dalla row level security. Un catalogo visibile a tutti non si spegne se lo usa un'altra azienda, e un require differito si chiude allo stesso modo qualunque sia il contesto al commit. Le due letture rispondono solo per trigger montati su tabelle del proprietario del database: gli argomenti li hanno scritti le migrazioni.
 
@@ -665,6 +672,95 @@ non si ricopia nel backend né nel frontend.
   [config.vw_email_template_seed](/dbzero/config/views/vw_email_template_seed) e le liste admin
   di `ui`; una tabella iscritta in un giro nuovo la espone allo stesso modo.
 
+### 4.10 PADRI_ESISTENTI (la chiave che il padre non ha, detta prima della FK)
+
+Una riga che scrive in una colonna FK una chiave che il padre non ha viola la FK: `23503`, che il
+client riceve come `E_DATABASE`, un codice tecnico senza campo. La maschera non sa quale campo
+accendere, e chi usa il programma legge un errore di sistema per un dato scritto male. Questa
+automazione monta su **ogni** tabella con una FK un trigger che lo dice prima, con
+`E_PADRE_INESISTENTE` (classe `DATO_ERRATO`) e il `campo` della colonna FK.
+
+**Come funziona:**
+
+* la regola è **per esclusione**: vale per ogni tabella dell'ambito che ha almeno una FK di una
+  sola colonna e non differibile, e una tabella nuova nasce presidiata. Le tabelle su cui il
+  trigger non può girare stanno in `dbops.automazione_padri_eccezioni`, col motivo obbligatorio:
+  la prima è `dbops.error_log`, che scrive anche un ruolo che non vede `dbops`;
+* **un trigger per tabella**, non uno per FK: le FK le legge il catalogo a ogni scrittura, e una FK
+  aggiunta domani è coperta senza rigenerare niente. All'`UPDATE` si giudica solo la chiave che
+  cambia; una chiave `NULL` non chiede niente;
+* la colonna del padre è quella che la FK riferisce, anche una `UNIQUE` che non è la chiave
+  primaria (il tipo di garanzia del cliente punta al `codice_interno` del catalogo);
+* il padre si legge **fuori dalla row security**, come fa la FK: un padre di un'altra azienda che
+  la FK accetta non diventa «inesistente» per chi scrive. Ne segue, **per scelta**, che in scrittura
+  un id che non esiste e un id di un'altra azienda hanno due risposte diverse: dove un guard rifiuta il
+  secondo (le testate dei documenti), chi scrive un id a mano capisce
+  dalla risposta se quell'id esiste presso un'altra azienda. Nessun dato compare nella risposta. Le
+  aziende di un'installazione sono di uno stesso gruppo, e saperlo non è ritenuto un problema (Tid,
+  2026-12-03). Le letture per id (il lookup dell'emittente di un billing account) restano a risposta
+  unica;
+* fase **`a09`**: dopo la forma del valore (`a01`) e l'immutabilità (`a05`), che parlano prima;
+  prima di ogni guard di valore (`a10`), che leggendo un padre che non c'è risponderebbe con un
+  codice suo. Giudica la chiave che ha scritto **chi chiama**: una chiave scritta da un trigger del
+  database la prende il database da un catalogo, e se non esistesse sarebbe un suo difetto, per
+  cui lì il `23503` è la risposta giusta;
+* **tace**, e lascia parlare la FK, dove un controllo riga per riga direbbe altro da lei:
+  * sulla FK differibile, perché il padre può arrivare più avanti nella transazione;
+  * sulla FK verso la **propria tabella** (o verso la radice della partizionata): la FK giudica a
+    fine istruzione, e in un `INSERT` di più righe accetta una riga che punta a una riga più
+    avanti nell'elenco. Sugli alberi (le unità organizzative, le ubicazioni) una chiave
+    inesistente risponde quindi `23503`, senza campo, a meno che un guard della tabella parli
+    prima: sul padre del billing account risponde `E_PARENT_NON_RAGGIUNGIBILE`, lo stesso codice
+    del padre fuori perimetro;
+  * sul padre che il proprietario non può leggere (lo schema `django`, i cui privilegi li decide
+    il provisioning) e su quello che legge **solo in parte**, perché è sotto row security anche
+    per lui (`FORCE ROW LEVEL SECURITY`): un «non trovato» sarebbe falso, e la FK legge senza RLS.
+    I require di ATTIVO, invece, su quel padre si fermano con un errore, perché la loro lettura è
+    una garanzia che la FK non dà;
+  * sulle FK di più colonne;
+* vede le righe che l'istruzione in corso ha già scritto (un `INSERT` di più righe, un CTE che
+  scrive il padre e poi la figlia). ⚠️ Non vede quelle che la stessa istruzione scriverà **dopo**
+  su un'altra tabella: un CTE che scrive la figlia prima del padre si rifiuta, mentre la FK lo
+  accetterebbe. Chi scrive padre e figlia in un'istruzione sola scrive il padre prima;
+* converge nei due sensi: crea dove manca, toglie dove una tabella entra fra le eccezioni o perde
+  le FK. Gira a **ogni migrate** (una rete in `90_end`, che si ferma se resta un'azione) e nel giro
+  notturno del lock;
+* spento e ritirato restano ai require di ATTIVO (§4.2): qui si tratta solo il padre che **non
+  esiste**.
+
+⚠️ **Il nome.** Il trigger si chiama `trg_<tabella>_a09_padri_esistenti_ins_upd`, e la fase decide
+solo se i trigger della tabella cominciano allo stesso modo. Su quattro tabelle i trigger scritti a
+mano portano un prefisso accorciato (`trg_oce_comp_…`, `trg_emittenti_fiscali_ba_…`,
+`trg_resi_accrediti_…`, `trg_resi_riconsegne_…`), e lì i loro guard `a10` vengono prima: è il
+caso «il prefisso rompe la fase» delle [linee guida dei trigger](/linee-guida-trigger). Lo presidia
+`dbops/test-padri-esistenti-v1`, con le quattro tabelle in un elenco che può solo calare.
+
+⚠️ **La regola sta nel registro, ma non nel suo CSV.** Su un database da zero il CSV del registro si
+carica prima del vincolo sui tipi di regola, che la rifiuterebbe: la riga la scrive un changeSet di
+`90_end`, dopo aver allargato il vincolo. Il pgTAP di presidio la pretende accesa.
+
+**Per il backend:**
+
+* dove prima arrivava `E_DATABASE` per una chiave sbagliata (un id che non esiste in una `PATCH`),
+  arriva `E_PADRE_INESISTENTE` col `campo`: la maschera accende il campo giusto;
+* su una testata di documento di vendita un billing account che non esiste non risponde più
+  `E_BILLING_ACCOUNT_NOT_FOUND` (404) dal guard dell'emittente, ma `E_PADRE_INESISTENTE` (400,
+  `campo` = `billing_account_id`), perché il trigger parla prima;
+* le traduzioni del `23503` per nome di FK non servono più dove la FK è di una colonna e non
+  differibile;
+* `E_PADRI_ESISTENTI` (classe `TECNICO`) nasce solo dal motore, in un migrate o nel job notturno.
+
+**Componenti:**
+
+* Regola: `PADRI_ESISTENTI` in `dbops.automation_rules_tbl` (interruttore e template del nome)
+* Perimetro: `dbops.fn_padri_esistenti_perimetro()` — dovuto, vivo, azione
+* Runner: `dbops.fn_run_automations_padri_esistenti()`
+* Trigger function: `script.trgfn_padri_esistenti()`
+* Lettura: `dbops.fn_trigger_padri_mancanti()`, con i due building block comuni alle letture dei
+  guard: `dbops.fn_trigger_lettura_ammessa()` (il trigger è del BB, la tabella del proprietario) e
+  `dbops.fn_padre_trovato()` (la riga padre esiste, e il suo stato)
+* Eccezioni: `dbops.automazione_padri_eccezioni`
+
 ### Le porte di manutenzione
 
 Le porte di manutenzione dei trigger del framework (`zeroerp.allow_lock_columns_override` del
@@ -999,7 +1095,7 @@ Dove pgAgent c'è, i job di `85_pgagent` rieseguono le stesse procedure:
 | Quando              | Job                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | ogni giorno, 21:00  | `automations_audit_update`, `automations_storico_provision`, `automations_storico`, `automations_tx_id`, `automations_attivo`, `automations_overlap` |
-| ogni giorno, 21:10  | `automations_lock_columns` (con DATE_VALIDITA, CODICE_MAIUSCOLO e SEED_PRIMO_IMPIANTO), `automations_delete_block`, `automations_guard_utility` |
+| ogni giorno, 21:10  | `automations_lock_columns` (con DATE_VALIDITA, CODICE_MAIUSCOLO, SEED_PRIMO_IMPIANTO e PADRI_ESISTENTI), `automations_delete_block`, `automations_guard_utility` |
 | domenica, 23:00     | `automations_cleanup_weekly`, `automations_apply_fk_indexes_policy`                                                   |
 
 * Ogni passo è avvolto nel cancello [maintenance.fn_sveglia_accesa](/dbzero/maintenance/funzioni/fn_sveglia_accesa): un processo **spento** non si sveglia, e non lascia righe nel giornale. La convergenza del rilascio invece gira sempre: spegnere ferma la sveglia, non l'aggiornamento.

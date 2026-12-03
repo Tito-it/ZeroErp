@@ -18,7 +18,7 @@
 --    5) e nasce «non a magazzino» e senza lead time (il NULL e' un'informazione)
 --    6) ⛔ lead_time_giorni negativo -> rifiutato dal CHECK (23514)
 --    7) ⭐ gemello positivo: 0 passa — 0 non e' «non si applica»
---    8) ⛔ un modo inesistente -> rifiutato dalla FK (23503)
+--    8) ⛔ un modo inesistente -> rifiutato prima della FK (E_PADRE_INESISTENTE)
 --   IL FRAMEWORK ATTIVO — cio' che nessun changeSet scrive
 --    9) il require sul figlio e' montato: cercato per FUNZIONE e ARGOMENTI, non per nome
 --   10) ⛔ un articolo non puo' puntare a un modo SPENTO
@@ -153,12 +153,15 @@ SELECT lives_ok(
 UPDATE catalogo.articoli SET lead_time_giorni = 15, gestito_a_magazzino = true
  WHERE id = (SELECT articolo_id FROM _articolo);
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$UPDATE catalogo.articoli SET modo_approvvigionamento_id = -1
-       WHERE id = (SELECT articolo_id FROM _articolo)$$,
-    '23503', NULL,
-    '8) un modo inesistente: rifiutato dalla FK fk_articoli_modi_approvvigionamento'
-);
+       WHERE id = (SELECT articolo_id FROM _articolo)$$),
+    'E_PADRE_INESISTENTE',
+    '8) un modo inesistente: rifiutato dalla FK fk_articoli_modi_approvvigionamento (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- IL FRAMEWORK ATTIVO

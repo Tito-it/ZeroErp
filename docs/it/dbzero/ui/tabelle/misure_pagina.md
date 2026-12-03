@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il catalogo delle misure «righe per pagina» ammesse e dei loro default, uno per uso (ui.uso_misura_pagina). Le citano ui.lista_preset.pagina_dimensione (FK e guard) e le preferenze di lista (guard di forma); il resolver delle liste non risponde mai una misura che non sta qui. L'applicazione lo legge con ui.fn_get_misure_pagina e non lo scrive: le righe le porta il CSV del seed.
+> Il catalogo delle misure «righe per pagina» ammesse e dei loro default, uno per uso (ui.uso_misura_pagina). Le citano ui.lista_preset.pagina_dimensione (con la FK) e le preferenze di lista (guard di forma); il resolver delle liste non risponde mai una misura che non sta qui. L'applicazione lo legge con ui.fn_get_misure_pagina e non lo scrive: le righe le porta il CSV del seed.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

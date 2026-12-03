@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `ui.trgfn_ui_lista_preset_guard_ordinamento`
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,6 @@
 > Approfondimento funzioni:
 >
 > * [ui.fn_ordinamento_lista](/dbzero/ui/funzioni/fn_ordinamento_lista) — l'ordinamento risolto per l'utente
-> * [ui.trgfn_ui_lista_preset_guard_pagina_dimensione](/dbzero/ui/funzioni/trgfn_ui_lista_preset_guard_pagina_dimensione) — l'altro guard del preset, sulla misura
 >
 > Guide:
 >

@@ -1,0 +1,176 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_padre_trovato: la riga padre con quella chiave esiste? E, se
+#   richiesto, che cosa dice la sua colonna di stato. Letta con gli occhi di
+#   chi esegue: dentro una lettura SECURITY DEFINER, il proprietario.
+#
+# ── ⭐ PERCHE' ADESSO (regola del 2, D-PI-4) ──────────────────────────
+#   La lettura del padre di dbops.fn_trigger_padre_stato (il tipo della
+#   colonna referenziata, la colonna di stato, il controllo della row
+#   security, l'EXECUTE) serve identica alla lettura nuova dell'automazione
+#   PADRI_ESISTENTI (dbops.fn_trigger_padri_mancanti, 20261202-08), che chiede
+#   la sola esistenza. Si estrae qui; fn_trigger_padre_stato la usa da
+#   20261202-05. La lettura via ponte resta sua: legge attraverso una tabella
+#   di mezzo, ed e' un'altra domanda.
+#
+# ── LA FORMA ──────────────────────────────────────────────────────────
+#   - p_stato_col NULL: solo l'esistenza, valore NULL. Nessun DEFAULT: NULL e'
+#     un valore legittimo, e dimenticarlo deve non compilare;
+#   - configurato = false, col motivo in dettaglio, se la tabella o una
+#     colonna non esistono: il codice lo sceglie il chiamante;
+#   - ⛔ il padre sotto row security anche per chi esegue: solleva
+#     E_DBOPS_CHIAMATA_NON_VALIDA a nome di p_chi, come prima in
+#     fn_trigger_padre_stato. Una lettura parziale direbbe «non esiste» per una
+#     riga che c'e'.
+#   - ⚠️ SECURITY INVOKER di proposito: risponde con gli occhi di chi la chiama
+#     (dentro la DEFINER, il proprietario); chiamata dall'applicazione su una
+#     tabella con la RLS, solleva. Riceve nomi di colonna, ma non esegue niente
+#     che chi chiama non potrebbe eseguire da se'.
+#   - ⚠️ VOLATILE, di proposito: la lettura prende una fotografia nuova, e vede
+#     le righe che l'istruzione in corso ha gia' scritto (un INSERT di piu'
+#     righe dove la seconda nomina la prima, un CTE che scrive il padre e poi
+#     la figlia). Una STABLE leggerebbe la fotografia di inizio istruzione e
+#     direbbe «non esiste» dove la FK, che giudica a fine istruzione, accetta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261202-04-create-fn-padre-trovato-mctit.yaml
+
+  - changeSet:
+      id: 20261202-04-create-fn-padre-trovato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_padre_trovato(chi, padre, ref_col, valore, stato_col): se la riga padre con
+        quella chiave esiste e, con stato_col, il valore della colonna di stato. Estratta da
+        dbops.fn_trigger_padre_stato per servire anche dbops.fn_trigger_padri_mancanti.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_padre_trovato(
+                  p_chi       dbops.error_log.function_name%TYPE,
+                  p_padre     pg_catalog.pg_class.oid%TYPE,
+                  p_ref_col   pg_catalog.pg_attribute.attname%TYPE,
+                  -- la chiave del padre come la scrive la figlia: testo, il tipo lo da' la colonna
+                  p_valore    text,
+                  p_stato_col pg_catalog.pg_attribute.attname%TYPE
+              )
+              RETURNS TABLE(
+                  -- quattro esiti calcolati qui: nessuna colonna ne e' il riflesso
+                  configurato boolean,
+                  trovato     boolean,
+                  valore      jsonb,
+                  dettaglio   text
+              )
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  -- il tipo della colonna referenziata, stampato per il cast: testo
+                  v_tipo_ref  text;
+                  -- esiti della lettura dinamica: nessuna colonna ne e' il riflesso
+                  v_trovato   boolean;
+                  v_valore    jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga padre con quella chiave esiste? Con p_stato_col,
+                  --   anche il valore della colonna di stato (attivo,
+                  --   obsoleto_dal). Con gli occhi di chi esegue.
+                  --
+                  -- configurato = false (con dettaglio): la tabella, la colonna
+                  --   referenziata o quella di stato non esistono.
+                  -- Solleva E_DBOPS_CHIAMATA_NON_VALIDA (a nome di p_chi) se il
+                  --   padre e' sotto row security anche per chi esegue.
+                  -- =========================================================
+
+                  SELECT n.nspname, c.relname
+                    INTO v_schema, v_tabella
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                   WHERE c.oid = p_padre
+                     AND c.relkind IN ('r', 'p');
+
+                  IF v_tabella IS NULL THEN
+                      RETURN QUERY SELECT false, NULL::boolean, NULL::jsonb,
+                          format('la tabella padre %s non esiste', p_padre);
+                      RETURN;
+                  END IF;
+
+                  -- Dentro una DEFINER risponde per il proprietario: vero solo se
+                  -- la lettura sarebbe filtrata anche per lui.
+                  IF pg_catalog.row_security_active(p_padre) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('campo', 'p_padre',
+                                             'padre', v_schema || '.' || v_tabella),
+                          NULL::uuid,
+                          p_chi, format('il padre %I.%I e'' sotto row security anche per il proprietario: la lettura sarebbe parziale',
+                                        v_schema, v_tabella));
+                  END IF;
+
+                  SELECT a.atttypid::regtype::text
+                    INTO v_tipo_ref
+                    FROM pg_catalog.pg_attribute a
+                   WHERE a.attrelid = p_padre
+                     AND a.attname  = p_ref_col
+                     AND a.attnum   > 0
+                     AND NOT a.attisdropped;
+
+                  IF v_tipo_ref IS NULL THEN
+                      RETURN QUERY SELECT false, NULL::boolean, NULL::jsonb,
+                          format('la colonna referenziata %s.%s.%s non esiste',
+                                 v_schema, v_tabella, p_ref_col);
+                      RETURN;
+                  END IF;
+
+                  IF p_stato_col IS NULL THEN
+                      -- Zero righe: v_trovato resta NULL. Non FOUND: EXECUTE non lo aggiorna.
+                      EXECUTE format('SELECT true FROM %I.%I WHERE %I = ($1)::%s LIMIT 1',
+                                     v_schema, v_tabella, p_ref_col, v_tipo_ref)
+                         INTO v_trovato
+                        USING p_valore;
+                  ELSE
+                      IF NOT EXISTS (SELECT 1
+                                       FROM pg_catalog.pg_attribute a
+                                      WHERE a.attrelid = p_padre
+                                        AND a.attname  = p_stato_col
+                                        AND a.attnum   > 0
+                                        AND NOT a.attisdropped) THEN
+                          RETURN QUERY SELECT false, NULL::boolean, NULL::jsonb,
+                              format('la colonna di stato %s.%s.%s non esiste',
+                                     v_schema, v_tabella, p_stato_col);
+                          RETURN;
+                      END IF;
+
+                      EXECUTE format('SELECT true, to_jsonb(%I) FROM %I.%I WHERE %I = ($1)::%s',
+                                     p_stato_col, v_schema, v_tabella, p_ref_col, v_tipo_ref)
+                         INTO v_trovato, v_valore
+                        USING p_valore;
+                  END IF;
+
+                  RETURN QUERY SELECT true, COALESCE(v_trovato, false), v_valore, NULL::text;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_padre_trovato(dbops.error_log.function_name%TYPE, pg_catalog.pg_class.oid%TYPE, pg_catalog.pg_attribute.attname%TYPE, text, pg_catalog.pg_attribute.attname%TYPE) IS
+                  'Se la riga del padre (p_padre) con p_ref_col = p_valore esiste, e con p_stato_col anche il valore della sua colonna di stato (jsonb; NULL se p_stato_col e'' NULL). Il valore arriva come testo e si converte nel tipo della colonna referenziata. configurato = false, col motivo in dettaglio, se la tabella, la colonna referenziata o quella di stato non esistono: il codice lo sceglie il chiamante. Solleva E_DBOPS_CHIAMATA_NON_VALIDA a nome di p_chi se il padre e'' sotto row security anche per chi esegue, perche'' una lettura parziale direbbe che non esiste una riga che c''e''. VOLATILE: vede le righe gia'' scritte dall''istruzione in corso, come la FK che giudica a fine istruzione. SECURITY INVOKER: risponde con gli occhi di chi la chiama; la chiamano le letture SECURITY DEFINER dei guard (dbops.fn_trigger_padre_stato, dbops.fn_trigger_padri_mancanti), dove chi esegue e'' il proprietario.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_padre_trovato(dbops.error_log.function_name%TYPE, pg_catalog.pg_class.oid%TYPE, pg_catalog.pg_attribute.attname%TYPE, text, pg_catalog.pg_attribute.attname%TYPE);

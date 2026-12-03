@@ -398,13 +398,15 @@ SELECT is(
 -- ⛔ Nessuna guardia propria: l'id inesistente lo ferma la FK, come in
 --   fn_accoda_email_sistema. Lo spento NON si rifiuta (test 12): la scelta di
 --   un account acceso e' di fn_resolve_email_account.
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($$SELECT config.fn_chiudi_email_sistema(%s, 'SENT', NULL, now(), 2147483647)$$,
-           current_setting('pgtap.email_rilancio')),
-    '23503',
-    NULL,
-    '14. un account inesistente lo ferma la FK del log'
-);
+           current_setting('pgtap.email_rilancio'))),
+    'E_PADRE_INESISTENTE',
+    '14. un account inesistente lo ferma la FK del log (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT * FROM finish();
 

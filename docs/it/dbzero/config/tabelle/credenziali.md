@@ -41,6 +41,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_credenziali_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_credenziali_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_credenziali_a10_guard_ultimo_super_admin_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION config.trgfn_credenziali_guard_ultimo_super_admin()` |
 | trg_credenziali_a10_guard_ultimo_super_admin_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION config.trgfn_credenziali_guard_ultimo_super_admin()` |
 | trg_credenziali_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

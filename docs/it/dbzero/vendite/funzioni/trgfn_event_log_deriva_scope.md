@@ -56,10 +56,14 @@ BEGIN
     --   non tre modifiche coordinate (CHECK + questo CASE + il modo in
     --   fn_resolve_emittente_sr_id). Configurazione e trigger non
     --   possono piu' dissentire, perche' sono lo stesso dato.
-    -- ⚠️ NULL qui significa DUE cose, e vanno entrambe rifiutate allo
-    --   stesso modo: il tipo non esiste a catalogo, oppure esiste ma NON
-    --   e' giornalabile (modo NULL, come TASK_RUN — puntabile da un
-    --   errore, senza un padrone da cui derivare il perimetro).
+    -- ⚠️ NULL qui significa che il tipo e' nel catalogo ma il giornale
+    --   non sa collocarlo: NON e' giornalabile (modo NULL, come
+    --   TASK_RUN — puntabile da un errore, senza un padrone da cui
+    --   derivare il perimetro), oppure e' obsoleto. Il tipo che il
+    --   catalogo NON HA lo dice prima, sulla FK fk_event_log_tipo_entita,
+    --   il trigger dell'automazione PADRI_ESISTENTI (fase a09):
+    --   E_PADRE_INESISTENTE col campo entity_type. Se quella regola e'
+    --   spenta, il tipo assente arriva qui e riceve la stessa frase.
     SELECT te.modo_risoluzione_emittente
       INTO v_modo
       FROM config.tipi_entita te
@@ -142,7 +146,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_event_log_deriva_scope()
-IS 'BEFORE INSERT su vendite.event_log: deriva il perimetro dall''entita'' (script.fn_resolve_emittente_sr_id) e scrive auth_user_id dalla GUC. ⭐ LA REGOLA: il diario rifiuta una riga SOLO quando non riesce a dire di chi e''. Un emittente disattivato o un documento annullato si registrano lo stesso. Due rifiuti, due codici, perche'' il rimedio e'' diverso: E_EVENT_LOG_ENTITY_TYPE_IGNOTO (tipo fuori vocabolario) ed E_EVENT_LOG_SCOPE_NON_RISOLTO (entita'' inesistente). ⚠️ Rev 2026-08-22 (20260822-47): il primo ramo mancava e ci si affidava al CHECK sulla colonna — ma i BEFORE ROW girano PRIMA dei CHECK, e l''errore usciva come E_PARAMETRO_INVALIDO «il modo di risoluzione «» non esiste», che nomina un concetto interno al database invece del dato passato. ⭐ Rev 2026-09-18 (Passo D, analisi-osservabilita-log.md): cleanup_at non si calcola piu'' qui — lo scrive dbops.trgfn_cleanup_at_alla_nascita (trigger _m50_, dopo questo), lo stesso BB dei quattro registri di fatturazione e push; vendite.fn_event_log_ttl_days e'' ritirata.';
+IS 'BEFORE INSERT su vendite.event_log: deriva il perimetro dall''entita'' (script.fn_resolve_emittente_sr_id) e scrive auth_user_id dalla GUC. ⭐ LA REGOLA: il diario rifiuta una riga SOLO quando non riesce a dire di chi e''. Un emittente disattivato o un documento annullato si registrano lo stesso. Due rifiuti, due codici, perche'' il rimedio e'' diverso: E_EVENT_LOG_ENTITY_TYPE_IGNOTO (il tipo e'' nel catalogo config.tipi_entita ma non e'' giornalabile, o e'' obsoleto) ed E_EVENT_LOG_SCOPE_NON_RISOLTO (l''entita'' non esiste). Il tipo che il catalogo non ha lo rifiuta prima, sulla FK fk_event_log_tipo_entita, il trigger dell''automazione PADRI_ESISTENTI (E_PADRE_INESISTENTE, campo entity_type). I BEFORE ROW girano prima dei CHECK e delle FK: il tipo si giudica qui, non dal vincolo. La scadenza (cleanup_at) non la scrive questo trigger ma dbops.trgfn_cleanup_at_alla_nascita, che gira dopo.';
 ```
 
 </div>

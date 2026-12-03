@@ -38,7 +38,7 @@
 --   10) riga col lotto proprio: passa
 --   11) riga col lotto di B: E_RIFERIMENTO_DI_ALTRO_EMITTENTE, campo lotto_id
 --   12) riga col seriale di B: E_RIFERIMENTO_DI_ALTRO_EMITTENTE
---   13) riga con un lotto che non esiste: lo stesso codice (no-leak)
+--   13) riga con un lotto che non esiste: E_PADRE_INESISTENTE (la a09; Q-PI-4 (a))
 --   14) modifica della riga (verbo) verso il lotto di B, con la quantita': E_RIFERIMENTO_DI_ALTRO_EMITTENTE
 --   15) modifica della riga (verbo) che non tocca il riferimento: passa
 --   la forma
@@ -197,8 +197,11 @@ SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT dbops.fn_pgtap_crea_riga_inventario(i.inv, a.lotti, 3,
             jsonb_build_object('lotto_id', (SELECT max(l.id) + 1000000 FROM magazzino.lotti l)))
         FROM _inv i, _art a$$),
-    'E_RIFERIMENTO_DI_ALTRO_EMITTENTE',
-    '13. riga con un lotto che non esiste: lo stesso codice del lotto altrui (no-leak)');
+    -- Dal 2026-12-03 la chiave che non esiste la dice la a09 PADRI_ESISTENTI, che legge
+    -- il padre fuori dalla RLS come la FK: inesistente e altrui non sono piu' una
+    -- risposta sola, per scelta (Q-PI-4 (a), brief-db-padre-inesistente-prima-della-fk).
+    'E_PADRE_INESISTENTE',
+    '13. riga con un lotto che non esiste: E_PADRE_INESISTENTE, prima del guard del riferimento');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT magazzino.fn_modifica_riga_documento_interno('INVENTARIO', i.inv, r.id,

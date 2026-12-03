@@ -4,8 +4,8 @@
 --
 -- Elenco test (plan 8):
 -- 1) un codice SENZA classe non puo' nascere            (NOT NULL, 23502)
--- 2) una classe inventata non passa                     (FK, 23503)
--- 3) un messaggio per un codice senza padre non passa   (FK, 23503)
+-- 2) una classe inventata non passa                     (E_PADRE_INESISTENTE)
+-- 3) un messaggio per un codice senza padre non passa   (E_PADRE_INESISTENTE)
 -- 4) lo stesso messaggio passa se il padre esiste
 -- 5) un codice RITIRATO risolve ancora il suo messaggio
 -- 6) `note` con un a capo non passa                     (CHECK, 23514)
@@ -75,26 +75,30 @@ SELECT throws_ok(
 --    Il vocabolario e' una tabella, non un CHECK: la FK e' cio' che lo rende
 --    un vocabolario e non un suggerimento.
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$INSERT INTO config.codici_errore (codice, classe)
-      VALUES ('TEST_CE_CLASSEFINTA', 'CLASSE_CHE_NON_ESISTE')$$,
-    '23503',
-    NULL,
-    '2. Una classe fuori vocabolario non passa (FK verso config.classi_errore)'
-);
+      VALUES ('TEST_CE_CLASSEFINTA', 'CLASSE_CHE_NON_ESISTE')$$),
+    'E_PADRE_INESISTENTE',
+    '2. Una classe fuori vocabolario non passa (FK verso config.classi_errore) (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 3) Una frase per un codice senza identita' non passa
 --    E' l'anello che chiude la catena: senza, `codici_errore` sarebbe un
 --    elenco parallelo che ci si puo' dimenticare di aggiornare.
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$INSERT INTO config.messaggi_errore (id, codice, lingua, messaggio)
-      VALUES (9949, 'TEST_CE_SENZA_PADRE', 'it', 'Frase orfana.')$$,
-    '23503',
-    NULL,
-    '3. Un messaggio per un codice SENZA riga in codici_errore non passa (FK)'
-);
+      VALUES (9949, 'TEST_CE_SENZA_PADRE', 'it', 'Frase orfana.')$$),
+    'E_PADRE_INESISTENTE',
+    '3. Un messaggio per un codice SENZA riga in codici_errore non passa (FK) (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 4) …e lo stesso messaggio passa se il padre c'e'

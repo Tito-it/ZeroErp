@@ -43,7 +43,7 @@ BEGIN
     END IF;
 
     IF p_rule_type IN ('TX_ID', 'AUDIT_UPDATE', 'STORICO', 'LOCK_COLUMNS',
-                       'DATE_VALIDITA', 'CODICE_MAIUSCOLO')
+                       'DATE_VALIDITA', 'CODICE_MAIUSCOLO', 'PADRI_ESISTENTI')
        AND NULLIF(btrim(p_name_template), '') IS NULL THEN
         RETURN false;
     END IF;
@@ -102,7 +102,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_regola_automazione_valida(p_rule_type text, p_exec_mode text, p_name_template text, p_params jsonb)
-IS 'true se una regola di dbops.automation_rules_tbl e'' ben formata; la legge il CHECK chk_automation_rules_tbl_regola_valida. params e'' un oggetto JSON; le regole che montano un trigger (TX_ID, AUDIT_UPDATE, STORICO, LOCK_COLUMNS, DATE_VALIDITA, CODICE_MAIUSCOLO) dichiarano name_template; ATTIVO dichiara un oggetto JSON con block e require, ciascuno col segnaposto dell''hash della FK ({fkhash6} o {fkhash6_if_long}); CLEANUP_AT e CLEANUP_PURGE hanno exec_mode AUTO, perche'' la scadenza la scrive anche il trigger alla nascita; CLEANUP_AT ha ttl_days intero >= 1, apply_on_update booleano, base_ts_column testo e nessun''altra chiave; CLEANUP_PURGE batch_limit intero >= 1 e nessun''altra chiave (la scadenza sta sempre in cleanup_at: una chiave che nessuno legge non entra). Una regola malformata non entra nel registro, cosi'' i runner non la convertono alla cieca.';
+IS 'true se una regola di dbops.automation_rules_tbl e'' ben formata; la legge il CHECK chk_automation_rules_tbl_regola_valida. params e'' un oggetto JSON; le regole che montano un trigger (TX_ID, AUDIT_UPDATE, STORICO, LOCK_COLUMNS, DATE_VALIDITA, CODICE_MAIUSCOLO, PADRI_ESISTENTI) dichiarano name_template; ATTIVO dichiara un oggetto JSON con block e require, ciascuno col segnaposto dell''hash della FK ({fkhash6} o {fkhash6_if_long}); CLEANUP_AT e CLEANUP_PURGE hanno exec_mode AUTO, perche'' la scadenza la scrive anche il trigger alla nascita; CLEANUP_AT ha ttl_days intero >= 1, apply_on_update booleano, base_ts_column testo e nessun''altra chiave; CLEANUP_PURGE batch_limit intero >= 1 e nessun''altra chiave (la scadenza sta sempre in cleanup_at: una chiave che nessuno legge non entra). Una regola malformata non entra nel registro, cosi'' i runner non la convertono alla cieca.';
 ```
 
 </div>

@@ -71,9 +71,9 @@ Il controllo impedisce di appendere un billing account sotto quello di un'altra 
 soggetto di ciascuno dei due si legge **dall'istanza** del billing account, e si procede in tre gradini:
 
 * **il padre non si raggiunge** → `E_PARENT_NON_RAGGIUNGIBILE`. La lettura passa dalla RLS di chi scrive
-  (la funzione non è privilegiata): il padre esiste, ma sta fuori dal perimetro di chi scrive. Un padre che
-  **non esiste** non arriva fin qui: lo rifiuta prima, in fase `a09`, il trigger dell'automazione
-  PADRI_ESISTENTI, con `E_PADRE_INESISTENTE` sul campo `parent_account_id`
+  (la funzione non è privilegiata): il padre sta fuori dal perimetro di chi scrive, o non esiste, e la
+  risposta è una sola. Il trigger dell'automazione PADRI_ESISTENTI, che dice prima della FK la chiave
+  inesistente, qui tace: `parent_account_id` punta alla stessa tabella
   ([automazione-db](/guide/automazione-db) §4.10);
 * **manca il codice fiscale da una delle due parti** → il codice non vale come prova, e si confronta il
   soggetto: due billing account dello stesso soggetto senza codice fiscale passano, di soggetti diversi no
@@ -97,8 +97,8 @@ intestata al padre, e il distacco o il cambio le farebbe uscire con un'altra int
 
 * `E_PARENT_SELF` — il padre è il billing account stesso.
 * `E_VALORE_MANCANTE` — con un padre manca `valido_dal`, o c'è `valido_al` senza `valido_dal`.
-* `E_PARENT_NON_RAGGIUNGIBILE` — il padre esiste ma non è visibile a chi scrive (quello che non esiste lo
-  rifiuta prima la `a09`, con `E_PADRE_INESISTENTE`).
+* `E_PARENT_NON_RAGGIUNGIBILE` — il padre non è visibile a chi scrive, perché sta fuori dal suo perimetro o
+  perché non esiste.
 * `E_PARENT_SOGGETTO_DIVERSO` — manca un codice fiscale e i soggetti sono diversi.
 * `E_ID_FISCALI_DIVERSI` — i due codici fiscali sono diversi.
 * `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE` — da `anagrafiche.fn_check_ba_padre`.

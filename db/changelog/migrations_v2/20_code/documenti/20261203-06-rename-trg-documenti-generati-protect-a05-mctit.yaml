@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'IMMUTABILITA' DELLA STAMPA E DEI SUOI FILE PRENDE LA SUA FASE: a05
+#   trg_documenti_generati_a10_protect_snapshot_upd → trg_documenti_generati_a05_protect_snapshot_upd
+#   trg_documenti_generati_file_a10_protect_file_upd → trg_documenti_generati_file_a05_protect_file_upd
+#   Brief: brief-db-padre-inesistente-prima-della-fk §5.9, Q-PI-6 (b) (Tid 2026-12-03).
+#
+# ── ⭐ PERCHE' a05 ───────────────────────────────────────────────────
+#   «Fra due rifiuti possibili, parla prima l'immutabilita'» (linee-guida-
+#   trigger, la fase). I due guard stavano in a10, e la a09 PADRI_ESISTENTI
+#   li precedeva: cambiare template_versione_id o documento_generato_id
+#   verso un id che non esiste rispondeva «la riga a cui si collega non
+#   esiste», e l'operatore correggeva il valore di una cosa che non si
+#   cambia. In a05 parlano prima della a09 e dei guard a10 (la sorgente
+#   della stampa, il formato del file).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · stessi eventi (BEFORE UPDATE, senza OF) e stesse funzioni;
+#   · si tolgono con IF EXISTS il nome di oggi e il nuovo: sono gli unici
+#     montaggi delle due funzioni dalla nascita (20260501-05);
+#   · DROP + CREATE perde il COMMENT del trigger: si riscrive qui, col testo
+#     di 20261116-14.
+#   · Gli altri guard d'immutabilita' in a10 (LOCK_COLUMNS, protect_*) sono
+#     il cantiere generale di Q-PI-6, fuori da qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261203-06-rename-trg-documenti-generati-protect-a05-mctit.yaml
+
+  - changeSet:
+      id: 20261203-06-rename-trg-documenti-generati-protect-a05
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I guard d'immutabilita' della stampa e dei suoi file prendono la fase a05: parlano prima della a09
+        PADRI_ESISTENTI e dei guard a10. brief-db-padre-inesistente-prima-della-fk §5.9 (Q-PI-6 b).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: documenti
+            tableName: documenti_generati
+        - tableExists:
+            schemaName: documenti
+            tableName: documenti_generati_file
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_documenti_generati_a10_protect_snapshot_upd ON documenti.documenti_generati;
+              DROP TRIGGER IF EXISTS trg_documenti_generati_a05_protect_snapshot_upd ON documenti.documenti_generati;
+
+              CREATE TRIGGER trg_documenti_generati_a05_protect_snapshot_upd
+                BEFORE UPDATE ON documenti.documenti_generati
+                FOR EACH ROW EXECUTE FUNCTION documenti.trgfn_documenti_generati_protect_snapshot();
+
+              COMMENT ON TRIGGER trg_documenti_generati_a05_protect_snapshot_upd ON documenti.documenti_generati IS
+                  'Dopo la nascita la stampa non cambia: resta libero solo meta (documenti.trgfn_documenti_generati_protect_snapshot). Fase a05: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+
+              DROP TRIGGER IF EXISTS trg_documenti_generati_file_a10_protect_file_upd ON documenti.documenti_generati_file;
+              DROP TRIGGER IF EXISTS trg_documenti_generati_file_a05_protect_file_upd ON documenti.documenti_generati_file;
+
+              CREATE TRIGGER trg_documenti_generati_file_a05_protect_file_upd
+                BEFORE UPDATE ON documenti.documenti_generati_file
+                FOR EACH ROW EXECUTE FUNCTION documenti.trgfn_documenti_generati_file_protect_file();
+
+              COMMENT ON TRIGGER trg_documenti_generati_file_a05_protect_file_upd ON documenti.documenti_generati_file IS
+                  'I dati di salvataggio di un file della stampa non cambiano: restano liberi meta e ordinamento. Fase a05: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_documenti_generati_a05_protect_snapshot_upd ON documenti.documenti_generati;
+              CREATE TRIGGER trg_documenti_generati_a10_protect_snapshot_upd
+                BEFORE UPDATE ON documenti.documenti_generati
+                FOR EACH ROW EXECUTE FUNCTION documenti.trgfn_documenti_generati_protect_snapshot();
+              COMMENT ON TRIGGER trg_documenti_generati_a10_protect_snapshot_upd ON documenti.documenti_generati IS
+                  'Dopo la nascita la stampa non cambia: resta libero solo meta (documenti.trgfn_documenti_generati_protect_snapshot).';
+              DROP TRIGGER IF EXISTS trg_documenti_generati_file_a05_protect_file_upd ON documenti.documenti_generati_file;
+              CREATE TRIGGER trg_documenti_generati_file_a10_protect_file_upd
+                BEFORE UPDATE ON documenti.documenti_generati_file
+                FOR EACH ROW EXECUTE FUNCTION documenti.trgfn_documenti_generati_file_protect_file();
+              COMMENT ON TRIGGER trg_documenti_generati_file_a10_protect_file_upd ON documenti.documenti_generati_file IS
+                  'I dati di salvataggio di un file della stampa non cambiano: restano liberi meta e ordinamento.';

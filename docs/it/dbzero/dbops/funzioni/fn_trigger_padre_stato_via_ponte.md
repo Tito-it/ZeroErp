@@ -19,10 +19,6 @@ CREATE OR REPLACE FUNCTION dbops.fn_trigger_padre_stato_via_ponte(p_tabella oid,
 AS $function$
 DECLARE
     v_chi          CONSTANT dbops.error_log.function_name%TYPE := 'dbops.fn_trigger_padre_stato_via_ponte';
-    v_funzione     pg_catalog.pg_proc.proname%TYPE;
-    v_schema_fn    pg_catalog.pg_namespace.nspname%TYPE;
-    v_tgargs       pg_catalog.pg_trigger.tgargs%TYPE;
-    v_proprietario pg_catalog.pg_class.relowner%TYPE;
     v_g            record;  -- riga di dbops.fn_trigger_ponte_argomenti
     v_ponte        pg_catalog.pg_class.oid%TYPE;
     v_padre        pg_catalog.pg_class.oid%TYPE;
@@ -33,6 +29,7 @@ DECLARE
     v_trovato      boolean;
     v_padre_ref    text;
     v_valore       jsonb;
+    v_m            record;  -- riga di dbops.fn_trigger_lettura_ammessa
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -43,39 +40,14 @@ BEGIN
     --   SELECT * FROM dbops.fn_trigger_padre_stato_via_ponte(TG_RELID, TG_NAME, v_fk);
     -- =========================================================
 
-    SELECT p.proname, n.nspname, t.tgargs, c.relowner
-      INTO v_funzione, v_schema_fn, v_tgargs, v_proprietario
-      FROM pg_catalog.pg_trigger t
-      JOIN pg_catalog.pg_proc p      ON p.oid = t.tgfoid
-      JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-      JOIN pg_catalog.pg_class c     ON c.oid = t.tgrelid
-     WHERE t.tgrelid = p_tabella
-       AND t.tgname  = p_trigger;
-
-    IF v_funzione IS NULL
-       OR v_schema_fn <> 'dbops'
-       OR v_funzione <> 'trgfn_child_requires_non_obsolete_via_ponte' THEN
-        PERFORM script.fn_log_and_raise_error(
-            'database', v_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
-            jsonb_build_object('campo', 'p_trigger',
-                               'tabella', p_tabella::text, 'trigger', p_trigger),
-            NULL::uuid,
-            v_chi, format('%s su %s non e'' un guard del ritiro a due passi', p_trigger, p_tabella));
-    END IF;
-
-    -- Gli argomenti li ha scritti chi possiede la tabella: solo cosi'
-    -- si possono eseguire con gli occhi del proprietario.
-    IF NOT pg_catalog.pg_has_role(current_user, v_proprietario, 'USAGE') THEN
-        PERFORM script.fn_log_and_raise_error(
-            'database', v_chi, 'E_DBOPS_CHIAMATA_NON_VALIDA',
-            jsonb_build_object('campo', 'p_tabella', 'tabella', p_tabella::text,
-                               'proprietario', pg_catalog.pg_get_userbyid(v_proprietario)),
-            NULL::uuid,
-            v_chi, format('la tabella %s non e'' del proprietario del database', p_tabella));
-    END IF;
+    SELECT * INTO v_m
+      FROM dbops.fn_trigger_lettura_ammessa(
+               v_chi, p_tabella, p_trigger,
+               ARRAY['dbops.trgfn_child_requires_non_obsolete_via_ponte'],
+               'un guard del ritiro a due passi');
 
     SELECT * INTO v_g
-      FROM dbops.fn_trigger_ponte_argomenti(dbops.fn_trigger_argomenti(v_tgargs));
+      FROM dbops.fn_trigger_ponte_argomenti(dbops.fn_trigger_argomenti(v_m.tgargs));
 
     IF NOT v_g.valido THEN
         RETURN QUERY SELECT false, NULL::boolean, NULL::text, NULL::jsonb, v_g.dettaglio;
@@ -169,7 +141,7 @@ END
 $function$
 
 COMMENT ON FUNCTION dbops.fn_trigger_padre_stato_via_ponte(p_tabella oid, p_trigger name, p_valore text)
-IS 'Lo stato di ritiro del padre che il ponte nomina, per un guard del ritiro a due passi (dbops.trgfn_child_requires_non_obsolete_via_ponte), letto fuori dalla row security: configurato, trovato (la riga del ponte esiste), padre_ref (la chiave del padre come la scrive il ponte), valore (jsonb: la colonna di stato che il montaggio dichiara) e dettaglio. Riceve il trigger (tabella e nome) e la chiave del ponte come la scrive la figlia; gli argomenti li legge dal montaggio con dbops.fn_trigger_ponte_argomenti, mai dal chiamante. configurato = false, col motivo in dettaglio, se il montaggio nomina una tabella o una colonna che non esiste o se la chiave del ponte non ha un indice unico su lei sola. Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non e'' del BB, se la sua tabella non e'' del proprietario di questa funzione, o se ponte o padre sono sotto row security anche per il proprietario. ⚠️ DEFINER del PROPRIETARIO, non di un superuser, come dbops.fn_trigger_padre_stato.';
+IS 'Lo stato di ritiro del padre che il ponte nomina, per un guard del ritiro a due passi (dbops.trgfn_child_requires_non_obsolete_via_ponte), letto fuori dalla row security: configurato, trovato (la riga del ponte esiste), padre_ref (la chiave del padre come la scrive il ponte), valore (jsonb: la colonna di stato che il montaggio dichiara) e dettaglio. Riceve il trigger (tabella e nome) e la chiave del ponte come la scrive la figlia; gli argomenti li legge dal montaggio con dbops.fn_trigger_ponte_argomenti, mai dal chiamante. configurato = false, col motivo in dettaglio, se il montaggio nomina una tabella o una colonna che non esiste o se la chiave del ponte non ha un indice unico su lei sola. Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non e'' del BB o se la sua tabella non e'' del proprietario di questa funzione (dbops.fn_trigger_lettura_ammessa), o se ponte o padre sono sotto row security anche per il proprietario. ⚠️ DEFINER del PROPRIETARIO, non di un superuser, come dbops.fn_trigger_padre_stato.';
 ```
 
 </div>

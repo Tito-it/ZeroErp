@@ -42,6 +42,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_sospensioni_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_sospensioni_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_sospensioni_a10_guard_coerenza_flusso_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_guard_coerenza_flusso()` |
 | trg_sospensioni_a10_guard_coerenza_flusso_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_guard_coerenza_flusso()` |
 | trg_sospensioni_a10_guard_data_non_futura_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION pratiche.trgfn_sospensioni_guard_data_non_futura()` |

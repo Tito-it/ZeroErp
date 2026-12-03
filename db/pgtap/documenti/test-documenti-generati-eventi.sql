@@ -7,8 +7,8 @@
 --   - CHECK esito (OK/KO/WARN)
 --   - CHECK messaggio non-vuoto / detail jsonb object
 --   - un evento non si modifica e non si cancella (i due codici)
---   - FK documento_generato_id (asserita dal CATALOGO: da quando la tabella e'
---     in RLS il perimetro rifiuta prima della foreign key — vedi test 12 e 16)
+--   - FK documento_generato_id (asserita dal CATALOGO: la chiave inesistente la
+--     dice prima la a09 PADRI_ESISTENTI — vedi test 12 e 16)
 --   - storico OFF (no provisioning automatico)
 --   - default audit popolati su INSERT minimo
 -- ------------------------------------------------------------
@@ -28,7 +28,7 @@
 -- 13) Storico OFF: storico.documenti_generati_eventi NON esiste
 -- 14) Default audit: data_insert e user_insert popolati su INSERT minimo
 -- 15) CHECK evento_tipo: RISTAMPA_FEDELE ammesso, con esito WARN
--- 16) RLS: un documento fuori perimetro e' rifiutato PRIMA della FK -> 42501
+-- 16) un documento che non esiste: E_PADRE_INESISTENTE, prima della RLS e della FK
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -292,6 +292,13 @@ SELECT is(
 -- ⇒ La copertura si spezza in due: qui la FK si asserisce dove e' **scritta**
 --   (il catalogo, che non dipende dal ruolo di chi guarda), e il comportamento
 --   che l'applicazione vede davvero diventa il test 16.
+--
+-- ⭐ Dal 2026-12-03 (brief-db-padre-inesistente-prima-della-fk) a un id
+--   inesistente non risponde piu' il perimetro: la a09 PADRI_ESISTENTI (BEFORE)
+--   legge il padre fuori dalla RLS, come la FK, e parla prima della WITH CHECK.
+--   Inesistente e fuori perimetro hanno due risposte diverse per scelta
+--   (Q-PI-4 (a)). Il documento di un'altra azienda, che esiste, resta al
+--   perimetro: lo prova rls/test-rls-documenti-satelliti.
 -- ============================================================
 SELECT is(
   (SELECT c.confrelid::regclass::text
@@ -356,30 +363,25 @@ SELECT is(
 );
 
 -- ============================================================
--- 16) RLS: un documento fuori perimetro e' rifiutato PRIMA della FK
+-- 16) Un documento che non esiste: E_PADRE_INESISTENTE
 --
--- ⭐ E' la meta' comportamentale di cio' che il test 12 asseriva prima della
---   slice 20260910-31..34: l'INSERT viene rifiutato, ma il codice che
---   l'applicazione legge e' quello del PERIMETRO, non quello della foreign key.
---   Scriverlo qui e' il modo di non perdere la copertura fingendo che il
---   comportamento non sia cambiato.
+-- ⭐ Fino al 2026-12-03 qui si asseriva 42501: la WITH CHECK risaliva a un
+--   documento che non esiste e il perimetro parlava prima della FK. Ora parla
+--   prima la a09 PADRI_ESISTENTI, che legge il padre fuori dalla RLS come la FK
+--   (brief-db-padre-inesistente-prima-della-fk; Q-PI-4 (a): inesistente e
+--   fuori perimetro sono due risposte, per scelta). Il documento di un'altra
+--   azienda resta al perimetro: rls/test-rls-documenti-satelliti.
 --
--- ⚠️ Lo SQLSTATE e' esplicito: `throws_ok` senza discriminante accetterebbe
---   QUALUNQUE errore — compreso il 23503 di prima, cioe' proprio la cosa che
---   questo test deve distinguere.
---
--- ⛔ E il verso positivo che lo tiene onesto e' gia' nel file: i test 2, 3 e 4
---   inseriscono sul documento del setup e PASSANO. Senza di loro un `42501` su
---   tutto sarebbe indistinguibile da una policy rotta che chiude ogni cosa.
+-- ⛔ Il verso positivo che lo tiene onesto e' gia' nel file: i test 2, 3 e 4
+--   inseriscono sul documento del setup e PASSANO.
 -- ============================================================
-SELECT throws_ok(
-  $$INSERT INTO documenti.documenti_generati_eventi (
+SELECT is(
+  dbops.fn_pgtap_codice_errore($$INSERT INTO documenti.documenti_generati_eventi (
       documento_generato_id, evento_tipo, esito
     )
-    VALUES (999999999, 'GENERATO', 'OK')$$,
-  '42501',
-  NULL,
-  'RLS: un documento fuori perimetro e'' rifiutato prima della FK -> 42501'
+    VALUES ((SELECT COALESCE(max(d.id), 0) + 1000000 FROM documenti.documenti_generati d), 'GENERATO', 'OK')$$),
+  'E_PADRE_INESISTENTE',
+  '16) un documento che non esiste: E_PADRE_INESISTENTE, prima della RLS e della FK'
 );
 
 SELECT * FROM finish();

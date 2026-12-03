@@ -134,7 +134,11 @@ SELECT is(
 );
 
 -- 1.2: classe_utenza_id inesistente → FK violation
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO anagrafiche.istanze_dati_precontrattuali (
         istanza_utility_id,
@@ -153,11 +157,9 @@ SELECT throws_ok(
         jsonb_build_object('test_scope', 'pgtap_istanze_dati_precontrattuali')
     FROM tmp_istanza_utility iu,
          tmp_costanti_idp k;
-    $$,
-    '23503',
-    NULL,
-    'FK violation su classe_utenza_id inesistente'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su classe_utenza_id inesistente (E_PADRE_INESISTENTE, prima della FK)');
 
 -- 1.3: istanza_utility_id -> anagrafiche.istanze_utilities: FK, dal CATALOGO
 -- ⛔ Non per INSERT, per la stessa ragione dell'1.1: un'istanza inesistente

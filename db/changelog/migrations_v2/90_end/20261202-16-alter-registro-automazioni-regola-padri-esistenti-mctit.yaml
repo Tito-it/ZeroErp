@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Registro delle automazioni: il tipo di regola PADRI_ESISTENTI e la sua
+#   regola accesa su tutto l'ambito (D-PI-2 a, Tid 2026-12-03).
+#
+# ── ⚠️ PERCHE' LA RIGA NASCE QUI E NON NEL CSV ───────────────────────
+#   Su un database da zero il CSV del registro (80_data
+#   20250919-02, automation_rules_tbl.csv) si carica PRIMA di 90_end, e il
+#   CHECK chk_automation_rules_tbl_rule_type nasce DOPO, in 90_end
+#   20261109-75, con l'elenco dei tipi di allora: una riga PADRI_ESISTENTI
+#   nel CSV lo farebbe fallire (il vincolo si valida sulle righe che ci sono).
+#   Quel changeSet non si tocca (checksum). Quindi, in quest'ordine:
+#   1. si rimette il CHECK dei tipi con PADRI_ESISTENTI;
+#   2. si rimette il CHECK della forma (dbops.fn_regola_automazione_valida,
+#      aggiornata da 20_code 20261202-12): una IMMUTABLE cambiata non
+#      rivaluta il vincolo, si ricontrolla rimettendolo (come 20261109-93);
+#   3. si scrive la regola, se non c'e'.
+#   La regola sta quindi in una sede che non e' il CSV: lo dicono la nota della
+#   riga e il pgTAP di presidio (dbops/test-padri-esistenti-v1), che la
+#   pretende accesa.
+#
+# ── L'ID ─────────────────────────────────────────────────────────────
+#   Il CSV scrive id espliciti, che non fanno avanzare l'identity: su un
+#   database da zero la sequenza e' indietro rispetto alle righe. Si porta al
+#   massimo prima dell'INSERT, e la riga prende il primo id libero dopo tutte
+#   quelle del CSV: un id scritto a mano domani nel CSV non la tocca (su un
+#   database vivo e' gia' piu' avanti; su uno da zero il CSV gira prima).
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261202-16-alter-registro-automazioni-regola-padri-esistenti-mctit.yaml
+
+  - changeSet:
+      id: 20261202-16-alter-registro-automazioni-regola-padri-esistenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Registro delle automazioni: PADRI_ESISTENTI fra i tipi di regola, CHECK della forma
+        ricontrollato, e la regola PADRI_ESISTENTI accesa su tutto l'ambito (fase a09).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 2
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'dbops.automation_rules_tbl'::regclass
+                 AND conname IN ('chk_automation_rules_tbl_rule_type',
+                                 'chk_automation_rules_tbl_regola_valida')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.automation_rules_tbl
+                  DROP CONSTRAINT chk_automation_rules_tbl_rule_type,
+                  ADD CONSTRAINT chk_automation_rules_tbl_rule_type
+                      CHECK (rule_type IN ('TX_ID', 'AUDIT_UPDATE', 'ATTIVO', 'STORICO_PROVISION', 'STORICO',
+                                           'LOCK_COLUMNS', 'CLEANUP_AT', 'CLEANUP_PURGE', 'DATE_VALIDITA',
+                                           'CODICE_MAIUSCOLO', 'PADRI_ESISTENTI')),
+                  DROP CONSTRAINT chk_automation_rules_tbl_regola_valida,
+                  ADD CONSTRAINT chk_automation_rules_tbl_regola_valida
+                      CHECK (dbops.fn_regola_automazione_valida(rule_type, exec_mode, name_template, params));
+
+              COMMENT ON CONSTRAINT chk_automation_rules_tbl_rule_type ON dbops.automation_rules_tbl IS
+                  'I tipi di regola che un runner sa eseguire, nella forma canonica (maiuscolo, senza spazi): un tipo sconosciuto non lo eseguirebbe nessuno, in silenzio.';
+              COMMENT ON CONSTRAINT chk_automation_rules_tbl_regola_valida ON dbops.automation_rules_tbl IS
+                  'La regola e'' ben formata secondo dbops.fn_regola_automazione_valida: nome del trigger dichiarato, parametri del cleanup del tipo giusto e nessun altro, scadenza in AUTO.';
+
+              SELECT pg_catalog.setval(
+                         pg_catalog.pg_get_serial_sequence('dbops.automation_rules_tbl', 'id'),
+                         GREATEST((SELECT max(r.id) FROM dbops.automation_rules_tbl r),
+                                  (SELECT s.last_value
+                                     FROM dbops.automation_rules_tbl_id_seq s)));
+
+              INSERT INTO dbops.automation_rules_tbl
+                  (enabled, rule_type, target_schema, target_table, exec_mode, name_template, params, priority, note)
+              SELECT true, 'PADRI_ESISTENTI', '*all', '*all', 'AUTO',
+                     'trg_{table}_a09_padri_esistenti_ins_upd', '{}'::jsonb, 100,
+                     'chiave inesistente: trigger BEFORE INSERT OR UPDATE (script.trgfn_padri_esistenti) su ogni tabella dell''ambito con una FK monocolonna non differibile, tranne le eccezioni di dbops.automazione_padri_eccezioni. Una chiave che il padre non ha si rifiuta con E_PADRE_INESISTENTE e il campo, prima della FK. Fase a09: dopo forma e immutabilita'', prima dei guard di valore. Regola per esclusione. ⚠️ La riga nasce in 90_end e non nel CSV: il CHECK dei tipi nasce dopo il caricamento del CSV, su un database da zero, e la rifiuterebbe.'
+               WHERE NOT EXISTS (SELECT 1 FROM dbops.automation_rules_tbl r
+                                  WHERE r.rule_type = 'PADRI_ESISTENTI');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DELETE FROM dbops.automation_rules_tbl WHERE rule_type = 'PADRI_ESISTENTI';
+              ALTER TABLE dbops.automation_rules_tbl
+                  DROP CONSTRAINT chk_automation_rules_tbl_rule_type,
+                  ADD CONSTRAINT chk_automation_rules_tbl_rule_type
+                      CHECK (rule_type IN ('TX_ID', 'AUDIT_UPDATE', 'ATTIVO', 'STORICO_PROVISION', 'STORICO',
+                                           'LOCK_COLUMNS', 'CLEANUP_AT', 'CLEANUP_PURGE', 'DATE_VALIDITA',
+                                           'CODICE_MAIUSCOLO'));
