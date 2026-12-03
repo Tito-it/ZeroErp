@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-03
 
-**Riparte: Tid, con D-VC-7 e D-VC-8 (§5.11.5)**, che cambiano il §5.10.2 prima del via; poi la sessione DB con la
-costruzione del giro «la veste cliente per azienda» (§5.10.2, corretto dal §5.11.1). D-VC-1 … D-VC-6 decise come
-proposto (Tid, 2026-12-03); A1, A3, A4 accettati (§5.11.1). Prima della costruzione: le sezioni di linee-guida-sql e
-linee-guida-trigger che il giro tocca, i numeri da `scripts/prossimo_changeset.py`. Poi l'iscrizione (D-P1 … D-P12).
+**Riparte: Tid, col via alla costruzione del giro** (D-VC-7 b e D-VC-8 sì, 2026-12-03: il §5.10.2 è completo); poi
+la sessione DB con la costruzione del giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12). D-VC-1 … D-VC-6 decise come
+proposto (Tid, 2026-12-03); A1, A3, A4 accettati (§5.11.1); D-VC-9 (a) ed E-2 … E-7 come proposto (§5.12). Prima della costruzione: le sezioni di linee-guida-sql e
+linee-guida-trigger che il giro tocca, i numeri da `scripts/prossimo_changeset.py`. Poi l'iscrizione: D-P1 … D-P12 tutte decise, prima del suo via la riscrittura di «Che cosa si costruisce» (C1) e il via di Tid.
 
 I giri chiusi (1, 2, 3b, 3c, 3, 4 e i passaggi BE/FE fino a B5, 2026-11-25 … 2026-11-28) sono nell'archivio
 [brief-db-accessi-area-clienti-storia](../work-done/2026/brief-db-accessi-area-clienti-storia.md), con la
@@ -19,17 +19,18 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 4 | ~~Tid~~ | ~~Il via all'analisi del giro «la veste cliente per azienda»~~: 2026-12-03 | — | — |
 | 5 | ~~sessione DB~~ | ~~L'analisi del giro, con le garanzie ritirate e la richiesta al BE/FE~~: 2026-12-03 | §5.10 | — |
 | 6 | Tid | ~~D-VC-1 … D-VC-6~~ (come proposto, 2026-12-03); il via alla costruzione | §5.10.6 | — |
-| 6-bis | Tid | D-VC-7, D-VC-8 (il giro); D-P10, D-P11 (l'iscrizione) | §5.11.5 | — |
-| 7 | sessione DB | La costruzione del giro (§5.10.2 corretto da §5.11.1), poi quella dell'iscrizione (§5.6.5 corretto da §5.8 e §5.11.2, riscritto prima: C1) | §5.10, §5.11, §5.6.5, §5.8 | 6, 6-bis |
+| 6-bis | Tid | ~~D-VC-7, D-VC-8 (il giro)~~: (b) e sì, 2026-12-03; ~~D-P10, D-P11 (l'iscrizione)~~: come proposto, 2026-12-03 | §5.11.5 | — |
+| 6-ter | ~~Tid~~ | ~~D-VC-9 e le proposte E-2 … E-7~~: (a) e come proposto, 2026-12-03 | §5.12 | — |
+| 7 | sessione DB | La costruzione del giro (§5.10.2 corretto da §5.11.1 e §5.12), poi quella dell'iscrizione (§5.6.5 corretto da §5.8, §5.11.2 ed E-7, riscritto prima: C1) | §5.10, §5.11, §5.12, §5.6.5, §5.8 | 6, 6-bis |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
 
-**Decisioni aperte di Tid:** D-VC-7, D-VC-8, D-P10, D-P11 (§5.11.5); il via alla costruzione del giro «la veste
+**Decisioni aperte di Tid:** il via alla costruzione del giro «la veste
 cliente per azienda»; il giro di S-T5-a (§5.7); D-M6, che aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
 **Da committare:** la separazione dell'archivio, questo documento riorganizzato con §5.8 e §5.9, D-VA-1, l'analisi
 di P-1 … P-7 e le decisioni D-P1 … D-P9 (§5.8.1-§5.8.4), l'analisi del giro «la veste cliente per azienda» e le decisioni D-VC-1 … D-VC-6 (§5.10), il rimando
-nell'analisi del modello (§3.2), l'analisi critica prima del via con D-P12 (§5.11) e la riga di `PROJECT_CONTEXT`
+nell'analisi del modello (§3.2), l'analisi critica prima del via con D-P12 (§5.11), la seconda analisi critica con D-VC-9 ed E-2 … E-7 (§5.12), D-VC-7, D-VC-8, D-P10, D-P11 (§5.11.5) e la riga di `PROJECT_CONTEXT`
 (2026-12-03, solo doc); con loro le decisioni
 D-IS-3 … D-IS-6 del 2026-12-03, già scritte nel brief prima dello spostamento.
 
@@ -53,14 +54,16 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] L'analisi del giro, le garanzie ritirate, le guide, la richiesta al BE/FE (§5.10) — 2026-12-03
   - [x] D-VC-1 … D-VC-6, come proposto (Tid, §5.10.6) — 2026-12-03
   - [x] L'analisi critica prima del via (§5.11.1): A1, A3, A4 accettati (Tid) — 2026-12-03
-  - [ ] D-VC-7, D-VC-8 (Tid, §5.11.5)
+  - [x] D-VC-7 (b), D-VC-8 sì (Tid, §5.11.5) — 2026-12-03
+  - [x] La seconda analisi critica, sul catalogo (§5.12) — 2026-12-03
+  - [x] D-VC-9 (a), E-2 … E-7 come proposto (Tid, §5.12) — 2026-12-03
   - [ ] Il via alla costruzione (Tid)
   - [ ] Costruzione, prova sullo scratch, apply (Tid), pgTAP col runner, doc auto-generata, guide del §5.10.4
   - [ ] La richiesta al team BE/FE (§5.10.5)
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», corretto da §5.8 e §5.11.2)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
     `anagrafiche.iscrizioni` (Tid) — 2026-12-03
-  - [ ] D-P10, D-P11 (Tid, §5.11.5)
+  - [x] D-P10, D-P11 come proposto (Tid, §5.11.5) — 2026-12-03
   - [ ] «Che cosa si costruisce» riscritta per intero, i paragrafi superati del §5.6 nell'archivio (C1)
   - [ ] Il via di Tid
   - [ ] Costruzione, prova sullo scratch, apply (Tid), pgTAP col runner, doc auto-generata
@@ -523,11 +526,11 @@ Oltre a quelle del §5.9.5: 15 guide e 2 note sugli oggetti nuovi del punto.
 | # | Domanda | Proposta |
 | --- | --- | --- |
 | D-P1 | Il soggetto nato da un'iscrizione: come si ferma l'estraneo che conferma la sua email col codice di un altro? | **Un segno «da verificare»** sul soggetto nato da un'iscrizione; R-2 si aggancia da sé solo a un soggetto verificato, altrimenti `RICHIESTA`; la verifica è un verbo dell'operatore; il codice sbagliato lo corregge il super admin, come oggi ✅ **Tid, 2026-12-03: come proposto.** |
-| D-P2 | R-2 sulla porta di X, per un soggetto verificato che di X non è cliente | **Nasce il cliente sotto X** con l'utility aperta scelta (`fn_crea_cliente` col soggetto esistente e l'azienda), e la veste su X. Un contatto scritto dall'operatore di Y vale anche su X ✅ **Tid, 2026-12-03: come proposto.** |
+| D-P2 | R-2 sulla porta di X, per un soggetto verificato che di X non è cliente | **Nasce il cliente sotto X** con l'utility aperta scelta (`fn_crea_cliente` col soggetto esistente e l'azienda), e la veste su X. Un contatto scritto dall'operatore di Y vale anche su X ✅ **Tid, 2026-12-03: come proposto.** ⚠️ *Ristretta da D-P11 (§5.11.5): vale per il privato; per la partita IVA diventa `RICHIESTA` all'operatore di X.* |
 | D-P3 | Il giro della porta e quello della veste cliente unica: due giri o uno? | **Uno**, «la veste cliente per azienda»: l'azienda sulla veste, la fusione in `CLIENTE`, il ritiro dei rami shop delle policy; le policy della controparte si riscrivono una volta. Restano dopo l'iscrizione il ritiro di `activate-shop` e la chiusura dell'`INSERT` dell'app. Rivede l'ordine della storia §5.3.6 ✅ **Tid, 2026-12-03: come proposto.** |
 | D-P4 | I token: una sede o due? | **Una**, `token_monouso`, con la credenziale o la domanda d'iscrizione; un verbo del DB che consuma il token, per invito e conferma (chiude D-3c-1 a); D-QBE3 **(b)** ✅ **Tid, 2026-12-03: come proposto.** |
 | D-P5 | Quanto resta una domanda d'iscrizione? | Fuori dallo storico (dato di lavoro); in attesa fino alla scadenza del token; confermata o rifiutata N giorni, col parametro della pulizia dei token; in richiesta finché l'operatore decide ✅ **Tid, 2026-12-03: come proposto.** |
-| D-P6 | Lo stato del cliente con partita IVA iscritto da sé | **Revoca D-IS-6**: nasce `AT`, e «da verificare» è il segno di D-P1. La fattura non si emette per una partita IVA da verificare (sede da costruire); al BE la domanda su chi legge `abilita_fattura` ✅ **Tid, 2026-12-03: come proposto.** |
+| D-P6 | Lo stato del cliente con partita IVA iscritto da sé | **Revoca D-IS-6**: nasce `AT`, e «da verificare» è il segno di D-P1. La fattura non si emette per una partita IVA da verificare (sede da costruire); al BE la domanda su chi legge `abilita_fattura` ✅ **Tid, 2026-12-03: come proposto.** ⚠️ *Estesa da D-P10 (§5.11.5): la fattura si ferma per ogni soggetto da verificare, privato o partita IVA.* |
 | D-P7 | La domanda in attesa e il verbo anonimo | Una domanda per porta, email e identificativo dichiarato, la nuova sostituisce la vecchia; `fn_registra_iscrizione` anonimo come i verbi del login, col freno per provenienza riusato da quelli ✅ **Tid, 2026-12-03: come proposto.** |
 | D-P8 | La finestra di correzione dell'identificativo (proposta di Tid, §5.8.4) | **Sì**, chiusa dal primo documento fiscale emesso di qualunque ruolo del soggetto; corregge l'operatore col livello `TUTTO`, dopo resta il SUPER_ADMIN. Revoca in parte la regola dell'identificativo (2026-11-09, D-T5-3 a) ✅ **Tid, 2026-12-03: come proposto.** |
 
@@ -692,8 +695,13 @@ di file e di policy dicono il perimetro del lavoro, non decidono niente.
 #### 5.10.2 La proposta
 
 ⚠️ **Corretta dal §5.11.1** (2026-12-03): `fn_crea_veste_portale` col guard già in questo giro (A1), il ritiro anche
-su `profili_accesso_bindings` (A3), la forma della porta (A4); i punti 2 e 8 aspettano D-VC-8, e `activate-shop`
-D-VC-7.
+su `profili_accesso_bindings` (A3), la forma della porta (A4). ⚠️ **E da D-VC-7 (b) e D-VC-8 sì** (Tid, 2026-12-03): al punto 2 la veste `CLIENTE`
+chiede un conto del soggetto con la sua azienda, con un controllo differito alla fine della transazione (nella madre
+della veste, E-3); al punto 8 un soggetto-ruolo senza conti **non** prende l'azienda predefinita, la sua veste si
+cancella (dati di sviluppo), e il conto spostato nella finestra di correzione è un limite scritto nella guida;
+`activate-shop` è spento dall'apply fino all'iscrizione. ⚠️ **E dal §5.12** (Tid, 2026-12-03): le vesti `CLIENTE` sotto la RLS dello scope emittente (D-VC-9 a, GR-8);
+`script.fn_vesti_della_porta` (E-2); la madre della veste e il verbo dell'invito col guard (E-3, al posto della sola
+`fn_crea_veste_portale` col guard di A1); i token delle vesti fuse (E-4, GR-7); il fornitore sulla porta (E-6).
 
 1. **Il tipo `CLIENTE`** (D-M4). `ALTER TYPE … ADD VALUE 'CLIENTE'` in un changeSet a sé (un valore aggiunto non si
    usa nella transazione che lo aggiunge); le vesti `CLIENTE_PORTALE` e `SHOP_CUSTOMER` portate a `CLIENTE`; i due
@@ -749,6 +757,8 @@ D-VC-7.
 | GR-4 | il segno della revoca | «una veste revocata blocca la coppia in ogni azienda» | `trgfn_identita_digitali_guard_revoca`, `fn_togli_revoca_veste`: **si adeguano**. `fn_stato_veste`: **non ne dipende**, legge il segno sulla riga |
 | GR-5 | `fn_guard_gestione_veste` | «gestisce la veste chi ha `TUTTO` sul cliente, di qualunque azienda» (si restringe) | `fn_revoca_veste`, `fn_togli_revoca_veste`, `fn_segna_invito_inviato`: **si adeguano**; `fn_crea_veste_portale` lo chiama da questo giro (A1, §5.11.1) |
 | GR-6 | `config.profili_accesso_bindings.ruolo_applicativo` (§5.11.1, A3) | «un binding accetta ogni valore dell'enum» | il `CHECK` dei ritirati; i binding 9001 e 9003 passano a `CLIENTE_STANDARD`; il guard di coerenza dei bindings e `_ultimo-super-admin` (solo profili `SUPER_ADMIN`): **non ne dipendono** |
+| GR-7 | `config.token_monouso.meta` (§5.12, E-4) | «il token dell'invito punta a una veste che esiste, del tipo scritto nel token» | `fn_stato_veste` (l'invito pendente) e `fn_accendi_veste` (il filtro dei tipi che passa il BE): **si adeguano** col changeSet di D-VC-4, che porta i token delle vesti fuse sulla superstite e il tipo a `CLIENTE`, oppure li segna usati. `config.fn_cleanup_token_scaduti`: **non ne dipende**, guarda la scadenza |
+| GR-8 | `anagrafiche.identita_digitali` sotto RLS (§5.12, D-VC-9 a) | «chi legge le vesti le vede tutte» | **da censire in costruzione, uno per uno**, i lettori che girano col ruolo dell'app e con i diritti di chi chiama (le funzioni `INVOKER` e le funzioni di trigger: l'elenco di partenza è quello di `pg_proc` del §5.12). Il caso che il censimento deve chiudere: la sincronizzazione della credenziale (`trgfn_identita_digitali_sync_auth_user_active`, `fn_sync_auth_user_is_active`) fa l'«OR fra le vesti»; se l'operatore di X spegne una veste e il trigger vede solo le vesti di X, la credenziale si spegne anche per Y. Le regole che decidono su **tutte** le vesti (la sincronizzazione, l'unicità, il segno della revoca, `fn_veste_utilizzabile`, `fn_categoria_accesso`) non dipendono dalla visibilità: leggono dalla madre `SECURITY DEFINER` o la policy non li tocca. Le letture per l'operatore (`vw_accessi_altri`, la scheda accessi del cliente) **si adeguano**. `dbops.storico_scope_policy` dichiara il modo per `identita_digitali` |
 
 Lato BE/FE il censimento lo fa il team (§5.10.5): le richieste nominano la proprietà, non solo i file.
 
@@ -779,9 +789,17 @@ login dei clienti si ferma). L'elenco qui sotto è il punto di partenza, non il 
   vesti `CLIENTE` dell'azienda della porta.
 - **Censite chi conta su «il cliente vede il suo soggetto in tutte le aziende»** (liste, schede, conteggi del
   portale).
-- **L'invito** passa l'azienda (quella attiva dell'operatore) a `fn_crea_veste_portale`.
+- **L'invito** passa l'azienda (quella dell'operatore) al verbo dell'invito (E-3).
+- **Il login per porta** chiama `script.fn_vesti_della_porta` e non filtra le vesti da sé (E-2); il fornitore riceve
+  le sue vesti su ogni porta, limite di D-VC-2 (E-6).
+- **Chi passa un tipo di veste a una funzione del DB** (E-5): `fn_accendi_veste`, `fn_has_identita_attiva`,
+  `fn_veste_di_riferimento`, `fn_get_profili_accesso_applicabili` ricevono `CLIENTE`; i token `ATTIVAZIONE_PORTALE_CROSS`
+  e `ATTIVAZIONE_SHOP_CROSS` e chi legge `meta.ruolo_applicativo` (E-4).
+- **Le vesti sotto RLS** (D-VC-9 a): censite chi conta su «l'operatore vede le vesti di tutte le aziende» (la lista
+  «Altri accessi», la scheda accessi del cliente, i conteggi).
 - **La lista «Altri accessi»**: la veste porta l'azienda.
-- Il ritiro di `activate-shop` resta al passo dopo l'iscrizione.
+- **`activate-shop` spento dall'apply** (D-VC-7 b): la pagina sparisce o risponde «registrazione chiusa» fino
+  all'iscrizione; il ritiro del codice resta al passo dopo l'iscrizione.
 
 #### 5.10.6 Decisioni per Tid
 
@@ -790,7 +808,7 @@ login dei clienti si ferma). L'elenco qui sotto è il punto di partenza, non il 
 | D-VC-1 | Il tipo unico: aggiungere `CLIENTE` e ritirare i due vecchi come `DISABILITATO`, oppure rinominare `CLIENTE_PORTALE` | **Aggiungere e ritirare**: chi manda un nome vecchio riceve un codice che dice perché; un preset solo, `CLIENTE_STANDARD` ✅ **Tid, 2026-12-03: come proposto.** |
 | D-VC-2 | Il fornitore (D-M8): la sua veste prende l'azienda adesso? | **No, non in questo giro**: `acquisti` non porta l'azienda e ha la RLS spenta, quindi un'azienda sulla veste del fornitore non avrebbe niente con cui confrontarsi. Entra come ricaduta nel §4.1 di `analisi-simmetria-acquisti-vendite`, con l'azienda dei documenti d'acquisto ✅ **Tid, 2026-12-03: come proposto.** |
 | D-VC-3 | Il perimetro del cliente: «i conti del soggetto con l'azienda della veste», una regola per tutte le policy | **Sì**, col risolutore della riga verso il conto e il ritiro dei modi cliente e shop del risolutore di oggi ✅ **Tid, 2026-12-03: come proposto.** |
-| D-VC-4 | Le vesti di oggi: una per azienda dei conti del soggetto, l'azienda predefinita senza conti; nella fusione vince la revoca, poi l'accensione | **Sì** ✅ **Tid, 2026-12-03: come proposto.** |
+| D-VC-4 | Le vesti di oggi: una per azienda dei conti del soggetto, l'azienda predefinita senza conti; nella fusione vince la revoca, poi l'accensione | **Sì** ✅ **Tid, 2026-12-03: come proposto.** ⚠️ *Corretta da D-VC-8 (§5.11.5): senza conti la veste non prende l'azienda predefinita, si cancella.* |
 | D-VC-5 | Il permesso di gestire una veste cliente chiede anche l'azienda nel perimetro dell'operatore | **Sì**, col guard che prende la veste ✅ **Tid, 2026-12-03: come proposto.** |
 | D-VC-6 | La ricevuta in questo giro | **Solo la policy** (sul perimetro dei conti, veste `CLIENTE`); il legame col conto del canale shop resta finché D-M6 non decide ✅ **Tid, 2026-12-03: come proposto.** |
 
@@ -811,10 +829,10 @@ precedente), quindi il subentrante non vede le fatture del cedente.
 | # | Problema | Proposta | Stato |
 | --- | --- | --- | --- |
 | A1 | **D-VC-5 chiude la revoca, non la creazione.** Il guard per azienda lo chiamano revoca, togli-revoca e segna-invito; `fn_crea_veste_portale` resta INVOKER e senza guard, e l'`INSERT` dell'app su `identita_digitali` resta aperto fino a dopo l'iscrizione (D-3c-3 b, storia §5.3.6). Dopo il giro l'operatore di X non revoca una veste su Y, ma può crearla, anche accesa: il limite di D-3c-3 diventa trasversale alle aziende | `fn_crea_veste_portale` passa `SECURITY DEFINER` **in questo giro**, col guard che prende la veste (per `CLIENTE`: `TUTTO` sul cliente e l'azienda nel perimetro dell'operatore). L'`INSERT` diretto dell'app resta, dichiarato, fino al passo 3, con la frase del limite riscritta: «anche su un'azienda fuori dal perimetro» | ✅ accettato |
-| A2 | **`activate-shop` si rompe nel mezzo.** D-VC-1 ritira `SHOP_CUSTOMER`, che `activate-shop` crea oggi: dall'apply riceve `E_RUOLO_APPLICATIVO_RITIRATO`. E se si adeguasse, la veste prenderebbe l'azienda della porta mentre il conto nato senza operatore va sul gestore globale (`is_default`): perimetro vuoto | **D-VC-7** | domanda |
+| A2 | **`activate-shop` si rompe nel mezzo.** D-VC-1 ritira `SHOP_CUSTOMER`, che `activate-shop` crea oggi: dall'apply riceve `E_RUOLO_APPLICATIVO_RITIRATO`. E se si adeguasse, la veste prenderebbe l'azienda della porta mentre il conto nato senza operatore va sul gestore globale (`is_default`): perimetro vuoto | **D-VC-7** | ✅ (b), Tid 2026-12-03 |
 | A3 | **Il ritiro copre una colonna su due.** L'enum lo usano `identita_digitali.ruolo_applicativo` e `config.profili_accesso_bindings.ruolo_applicativo`; il `CHECK` dei ritirati c'è solo sulla prima (sui bindings c'è solo `chk_profili_accesso_bindings_xor`). Dopo D-VC-1 un binding su `CLIENTE_PORTALE` si inserisce ancora | Il `CHECK` dei ritirati anche su `profili_accesso_bindings`, coi binding 9001 e 9003 portati al preset `CLIENTE_STANDARD`. Entra come **GR-6**: «i bindings accettano ogni valore dell'enum» | ✅ accettato |
 | A4 | **La tabella delle porte non ha una forma.** «Un indirizzo, unico senza maiuscole» non basta: D-IS-1-bis ammette «un dominio o un percorso» | Da fissare in costruzione, prima del changeSet: la **forma canonica** (host, host più percorso; porta, `www.`, barra finale) e chi la normalizza (la funzione del DB, una sede sola); chi scrive le righe (un verbo col guard: livello e area); RLS e grant; la classe di storico; i due registri della tabella nuova | ✅ accettato |
-| A5 | **Una veste su un'azienda di cui il soggetto non è cliente.** Il §5.10.2 punto 2 toglie il controllo «il soggetto ha un conto con l'azienda» perché nell'iscrizione conto e veste nascono nella stessa transazione: è il caso di un controllo **differito**, non un motivo per toglierlo. Senza, una veste che non vede niente è un dato muto (l'invito sbagliato, D-VC-4 con l'azienda predefinita, il conto spostato nella finestra di correzione) | **D-VC-8** | domanda |
+| A5 | **Una veste su un'azienda di cui il soggetto non è cliente.** Il §5.10.2 punto 2 toglie il controllo «il soggetto ha un conto con l'azienda» perché nell'iscrizione conto e veste nascono nella stessa transazione: è il caso di un controllo **differito**, non un motivo per toglierlo. Senza, una veste che non vede niente è un dato muto (l'invito sbagliato, D-VC-4 con l'azienda predefinita, il conto spostato nella finestra di correzione) | **D-VC-8** | ✅ sì, Tid 2026-12-03 |
 
 #### 5.11.2 Le decisioni dell'iscrizione (§5.8)
 
@@ -828,12 +846,12 @@ dati, non che siano di chi scrive. Due fatti per la costruzione:
   `PROJECT_CONTEXT`, «La coerenza tra codice fiscale e sesso ha una sede sola, e parziale»): il modulo dell'iscrizione
   ci si appoggia, quindi entra fra le cose da costruire, prima;
 - il danno che resta: un privato «da verificare» riceve una fattura o una ricevuta prima della verifica (D-P6 ferma
-  solo la partita IVA), e la finestra di D-P8 si chiude sul soggetto dell'estraneo. → **D-P10**.
+  solo la partita IVA), e la finestra di D-P8 si chiude sul soggetto dell'estraneo. → **D-P10**, decisa come proposto (2026-12-03).
 
 **B2 — D-P2 contro il §5.9.2.** D-VA-1 si regge su «X e Y sono soggetti giuridici distinti, ciascuno risponde dei dati
 dei suoi clienti»; D-P2 usa un contatto scritto dall'operatore di Y per aprire, senza operatore, un rapporto con X. E
 un contatto non è un potere di firma: l'impiegato dell'amministrazione di Rossi Srl, la cui email è fra i contatti,
-aprirebbe un conto di Rossi con X. → **D-P11**.
+aprirebbe un conto di Rossi con X. → **D-P11**, decisa come proposto (2026-12-03).
 
 **B3 — verifica e correzione: chi le fa, ora che le vesti sono per azienda.** Il soggetto è uno per l'installazione;
 D-P1 (la verifica) e D-P8 (la correzione dell'identificativo) agiscono su di lui senza dire di quale operatore. I due
@@ -884,18 +902,73 @@ Sugli oggetti nuovi del punto (`profili_accesso_bindings`, `fn_crea_veste_portal
 
 | # | Domanda | Proposta |
 | --- | --- | --- |
-| D-VC-7 | `activate-shop` fra l'apply del giro e l'iscrizione: (a) si adegua nel giro (veste `CLIENTE` e conto sull'azienda della porta, senza operatore); (b) si dichiara spento fino all'iscrizione | **(b)**: non siamo in produzione, e (a) costruirebbe adesso, in piccolo, la nascita del cliente senza operatore che l'iscrizione progetta per intero. Il BE toglie la pagina o risponde «registrazione chiusa» |
-| D-VC-8 | La veste `CLIENTE` chiede che il soggetto abbia un conto con l'azienda della veste? | **Sì, con un controllo differito** alla fine della transazione (l'iscrizione crea conto e veste insieme). D-VC-4 cambia di conseguenza: un soggetto-ruolo senza conti non riceve una veste sull'azienda predefinita; la sua veste di oggi si cancella (dati di sviluppo). Il conto spostato nella finestra di correzione lascia la veste vecchia senza conti: il controllo guarda la nascita della veste, non il dopo; il caso si scrive come limite nella guida |
-| D-P10 | La fattura di un **privato** da verificare | **Si ferma come quella della partita IVA**: la stessa sede di D-P6, senza distinzione di natura. La ricevuta dello shop segue la risposta al punto 1 di D-P8. Altrimenti il limite si dichiara: il codice occupato da un estraneo, dopo la prima fattura, lo libera solo il SUPER_ADMIN |
-| D-P11 | R-2 sulla porta di X per un soggetto cliente solo di Y | **Il privato** si aggancia da sé, come in D-P2 (contatto e titolare coincidono); **la partita IVA** diventa `RICHIESTA` all'operatore di X: un contatto non prova il potere di aprire un rapporto per la società |
+| D-VC-7 | `activate-shop` fra l'apply del giro e l'iscrizione: (a) si adegua nel giro (veste `CLIENTE` e conto sull'azienda della porta, senza operatore); (b) si dichiara spento fino all'iscrizione | **(b)**: non siamo in produzione, e (a) costruirebbe adesso, in piccolo, la nascita del cliente senza operatore che l'iscrizione progetta per intero. Il BE toglie la pagina o risponde «registrazione chiusa» ✅ **Tid, 2026-12-03: (b).** |
+| D-VC-8 | La veste `CLIENTE` chiede che il soggetto abbia un conto con l'azienda della veste? | **Sì, con un controllo differito** alla fine della transazione (l'iscrizione crea conto e veste insieme). D-VC-4 cambia di conseguenza: un soggetto-ruolo senza conti non riceve una veste sull'azienda predefinita; la sua veste di oggi si cancella (dati di sviluppo). Il conto spostato nella finestra di correzione lascia la veste vecchia senza conti: il controllo guarda la nascita della veste, non il dopo; il caso si scrive come limite nella guida ✅ **Tid, 2026-12-03: sì.** |
+| D-P10 | La fattura di un **privato** da verificare | **Si ferma come quella della partita IVA**: la stessa sede di D-P6, senza distinzione di natura. La ricevuta dello shop segue la risposta al punto 1 di D-P8. Altrimenti il limite si dichiara: il codice occupato da un estraneo, dopo la prima fattura, lo libera solo il SUPER_ADMIN ✅ **Tid, 2026-12-03: come proposto.** |
+| D-P11 | R-2 sulla porta di X per un soggetto cliente solo di Y | **Il privato** si aggancia da sé, come in D-P2 (contatto e titolare coincidono); **la partita IVA** diventa `RICHIESTA` all'operatore di X: un contatto non prova il potere di aprire un rapporto per la società ✅ **Tid, 2026-12-03: come proposto.** |
 | D-P12 | Chi verifica e chi corregge l'identificativo | **(c)**: la verifica un operatore con il soggetto in una delle sue aziende; la correzione nella finestra chi ha `TUTTO` e tutte le aziende del soggetto, altrimenti il SUPER_ADMIN ✅ **Tid, 2026-12-03: (c).** |
+
+### 5.12 La seconda analisi critica prima del via (2026-12-03)
+
+Rilettura del §5.10 corretto dal §5.11, fatta sul catalogo di dbdev e non sul testo del brief: i lettori di
+`identita_digitali` (`pg_proc.prosrc`), le sue FK entranti, trigger e indici, le 34 policy della controparte
+(`pg_policies`), `vw_accessi_altri`, `fn_stato_veste`, `fn_accendi_veste`, `fn_veste_di_riferimento`,
+`fn_has_identita_attiva`, `fn_get_profili_accesso_applicabili`, la forma di `config.token_monouso`, il registro
+`dbops.storico_scope_policy`, le tabelle col conto e la RLS spenta. `scripts/guide_coinvolte.py` sugli oggetti nuovi
+della rilettura (`vw_accessi_altri`, `fn_stato_veste`, `fn_accendi_veste`, `token_monouso`, `fn_crea_veste_portale`):
+le tre guide già nei §5.10.4 e §5.11.4, esiti alla fine.
+
+**Verificato e coerente.** Le 34 policy sono 22 del cliente, 10 dello shop e 2 del fornitore, come scritto, e ogni
+riga del cliente arriva a un conto (le note solo per `FATTURA` e `ORDINE_VENDITA`: le altre famiglie oggi il cliente
+non le vede, `ELSE false`). Le vesti esterne non portano profili personali (`E_PROFILO_PERSONALE_SOLO_OPERATORE`),
+quindi i permessi del cliente vengono solo dal preset per tipo: la fusione in `CLIENTE_STANDARD` non li mescola fra
+aziende. La credenziale la toccano solo verbi del SUPER_ADMIN (`fn_blocca_credenziale`, `fn_sblocca_credenziale`,
+`fn_elimina_credenziale`, il secondo fattore) o della persona stessa: «una credenziale per persona, più vesti» regge
+senza un'azienda. Il cambio di tipo di una veste revocata e la sua cancellazione passano al proprietario della
+tabella (`trgfn_identita_digitali_guard_revoca`): il changeSet di D-VC-4 li può fare.
+
+| # | Problema | Proposta | Stato |
+| --- | --- | --- | --- |
+| E-1 | **D-VC-5 chiude il gesto, non la lettura.** `identita_digitali` non ha la RLS, e il registro dello storico lo dice («nessun perimetro da congelare; quando entrerà in RLS il modo andrà dichiarato»). `vw_accessi_altri` è una riga per credenziale con le vesti di **tutte** le aziende, e lo stato della credenziale è il migliore fra tutte (Mario acceso su Y è «attivo» anche per X). La scheda accessi del cliente legge la tabella. Dopo il giro l'operatore di X non revoca la veste su Y, ma la vede, col suo stato e la scadenza dell'invito: contro il motivo di D-VA-1, «ciascuno risponde dei dati dei suoi clienti» | **D-VC-9** | ✅ (a), Tid 2026-12-03 |
+| E-2 | **La regola «quali vesti apre questa porta» finirebbe nel BE.** Il §5.10.5 chiede al BE di offrire al login le vesti `CLIENTE` dell'azienda della porta, ma il DB non ha una funzione che le dica: `fn_has_identita_attiva` e `fn_veste_di_riferimento` vanno per credenziale e tipo, senza azienda. La tabella delle porte, in questo giro, avrebbe come solo lettore il BE | Un building block del DB, `script.fn_vesti_della_porta(auth_user_id, indirizzo)`: risolve l'azienda dalla porta (A4) e rende le vesti utilizzabili di quell'azienda. Il login «per chi» e il controllo della veste scelta lo chiamano; il BE non filtra da sé. `fn_has_identita_attiva(…, 'CLIENTE')` resta «ha una veste cliente da qualche parte» e lo si scrive | ✅ accettato, Tid 2026-12-03 |
+| E-3 | **A1 senza una madre.** A1 mette il guard dell'operatore dentro `fn_crea_veste_portale`. Ma una veste nasce anche **senza operatore**: la conferma dell'iscrizione (anonima, D-IS-3) e `fn_provisiona_dati_di_sviluppo`. Col guard nell'unica funzione, il giro dell'iscrizione dovrebbe riscriverla subito dopo: due giri sulla stessa funzione, a pochi giorni | Nello stesso giro, la forma di D-QBE3 (b) per la credenziale: una **madre** della veste, senza `EXECUTE` per l'app e senza guard (controlla gli argomenti; D-VC-8 sta nel suo trigger), e il **verbo dell'invito** `SECURITY DEFINER` che chiama il guard e poi la madre. La conferma dell'iscrizione e i dati di sviluppo chiameranno la madre | ✅ accettato, Tid 2026-12-03 |
+| E-4 | **Una garanzia ritirata non censita: il token dell'invito punta alla veste nel JSON.** `token_monouso.meta` porta `identita_id` e `ruolo_applicativo` (tipi `ATTIVAZIONE_PORTALE_CROSS`, `ATTIVAZIONE_SHOP_CROSS`), senza FK. Lo leggono `fn_stato_veste` (l'invito pendente) e il BE, che passa il tipo a `fn_accendi_veste(…, p_vesti)`. Con D-VC-4 una veste fusa scompare e il suo token pendente punta al nulla; con D-VC-1 un token che dice `SHOP_CUSTOMER`, passato come filtro, fa rendere `false` a `fn_accendi_veste`: l'invito non si accetta più | **GR-7** nel §5.10.3: «il token dell'invito punta a una veste che esiste, del tipo scritto nel token». Il changeSet di D-VC-4 porta i token della veste fusa sulla superstite e il tipo a `CLIENTE`, oppure li segna usati (dati di sviluppo; si sceglie in costruzione). Alla richiesta BE/FE: i due tipi di token e chi legge `meta.ruolo_applicativo`. Il legame nel JSON lo chiude D-P4, nel giro dell'iscrizione: `identita_id` diventa una colonna con la FK | ✅ accettato, Tid 2026-12-03 |
+| E-5 | **Il censimento dei tipi conta chi li scrive, non chi li riceve.** Le dieci funzioni del §5.10.1 nominano i tipi nel corpo; `fn_accendi_veste`, `fn_has_identita_attiva`, `fn_veste_di_riferimento`, `fn_get_profili_accesso_applicabili` li ricevono dal chiamante, che è il BE | Lato DB non cambiano. La richiesta al BE/FE (§5.10.5) nomina le quattro funzioni: ogni chiamata che passa un tipo di veste del cliente passa `CLIENTE` | ✅ accettato, Tid 2026-12-03 |
+| E-6 | **Il fornitore sulla porta di un'azienda.** D-VC-2 lascia la veste del fornitore senza azienda, mentre la porta diventa per azienda: il giro non dice quali vesti del fornitore la porta offre | `fn_vesti_della_porta` (E-2) rende anche le vesti `FORNITORE_PORTALE`, senza filtro d'azienda, come limite dichiarato di D-VC-2 fino al §4.1 di `analisi-simmetria-acquisti-vendite` | ✅ accettato, Tid 2026-12-03 |
+| E-7 | **D-P12 parla delle «aziende» di un operatore, che il modello non ammette.** `config.user_emittenti_fiscali` ha `UNIQUE (auth_user_id)`: un operatore lavora per un'azienda sola, il SUPER_ADMIN passa da `fn_is_super_admin`. D-P12 (c) resta giusta, ma il guard va scritto sul modello vero | Il testo di D-P12 nella costruzione: la verifica la fa un operatore la cui azienda ha un conto del soggetto; la correzione nella finestra la fa l'operatore col `TUTTO` solo se **tutti** i conti del soggetto sono della sua azienda, altrimenti il SUPER_ADMIN. Il controllo d'azienda è quello canonico dello scope emittente, come in D-VC-5 | ✅ accettato, Tid 2026-12-03 |
+
+**Fuori dal giro, segnalato a Tid.** Le tabelle col conto che l'app legge con la RLS spenta sono tre:
+`emittenti_fiscali_billing_account` e `resellers_billing_account` (legami), e `pagamenti.sepa_mandati`, che porta
+`iban_snapshot` e `intestatario_snapshot`. Il perimetro del cliente per azienda (D-VC-3) vale sulle tabelle con la RLS:
+quella dei mandati, oggi, la leggerebbe qualunque sessione dell'app, di cliente o di operatore di qualunque azienda. È
+già un «pezzo di modello orfano» in `brief-incassi-riconciliazione-rate-promemoria` §3.5: non entra in questo giro.
+
+**D-VC-9 (Tid):** chi vede le vesti `CLIENTE` di un'azienda?
+
+| Strada | Che cosa è | Contro |
+| --- | --- | --- |
+| **(a) La RLS dello scope emittente sulle vesti `CLIENTE`** | l'operatore vede le vesti della sua azienda; `OPERATORE` e `API_CLIENT` restano visibili come oggi; il SUPER_ADMIN tutto. `vw_accessi_altri` mostra solo le vesti visibili, e lo stato della credenziale si calcola su quelle; la riga del registro dello storico dichiara il modo, sulla colonna dell'azienda | una tabella in più nella RLS, e la vista per credenziale che cambia forma per chi non è SUPER_ADMIN |
+| **(b) Limite dichiarato** | la lettura resta aperta, solo il gesto è per azienda | X vede gli accessi che Y ha concesso ai suoi clienti |
+
+**Proposta: (a).** Il motivo, sul modello: con D-VA-1 la veste è un accesso concesso da un'azienda, cioè un dato
+dell'azienda come il conto, e il conto è già nel perimetro dell'operatore. La riga del registro dello storico è stata
+scritta proprio per questo momento. ✅ **Tid, 2026-12-03: (a).** Le garanzie che ritira sono la GR-8 del §5.10.3.
+
+✅ **Tid, 2026-12-03: E-2 … E-7 come proposto.** Entrano nel §5.10.2 (la nota in testa) e, per E-7, nella costruzione
+dell'iscrizione (D-P12); E-5 nella richiesta al BE/FE.
+
+**Le guide** (`scripts/guide_coinvolte.py`, 2026-12-03): `risorse-umane-e-accessi` (**indietro al giro**, già
+dichiarata; in più con E-1 la lista «Altri accessi» per azienda, con E-4 l'invito pendente), `architettura-multi-face-auth`
+(contraddetta, già dichiarata; con E-2 il login per porta passa da una funzione del DB),
+`architettura-permessi-e-autorizzazioni` (**indietro al giro**, già dichiarata; con E-1 la veste entra nello scope
+emittente).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 
 ⚠️ Prende il posto della lista «Giri 3-6» del 2026-11-25: S64 (giro 3) e l'indice per credenziale e soggetto (giro 4)
 sono chiusi e nell'archivio; l'iscrizione aspettava l'emittente, deciso il 2026-11-28 (§5.6.4).
 
-1. **La veste cliente per azienda** (D-VA-1 a, D-P3; analizzato e deciso, §5.10, corretto dal §5.11.1): l'azienda sulla veste, con indici e segno della revoca per
+1. **La veste cliente per azienda** (D-VA-1 a, D-P3; analizzato e deciso, §5.10, corretto dai §5.11.1 e §5.12): l'azienda sulla veste, le vesti sotto la RLS dello scope emittente, con indici e segno della revoca per
    credenziale, soggetto e azienda; la fusione in `CLIENTE` (D-M4); il ritiro dei rami shop delle policy, con la
    sezione «Garanzie ritirate»; le policy della controparte riscritte una volta. La ricevuta aspetta D-M6. Prima di
    aprire l'iscrizione.
