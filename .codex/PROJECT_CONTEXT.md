@@ -253,9 +253,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Revisione dello schema `anagrafiche`** (`work-in-progress/brief-db-revisione-anagrafiche.md`): la documentazione
   (giro 0, 2026-11-22) e poi un giro di codice per tema. Il 2026-12-01 Tid lo ha riportato al suo perimetro: i giri
   chiusi (1-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3, coi loro passaggi BE/FE) sono nell'archivio
-  `work-done/2026/brief-db-revisione-anagrafiche-storia.md`, i temi di modello nei loro brief. T11, la forma: `20261203-01 … -04`
-  applicati, verdi e con la doc rigenerata il 2026-12-03 (§35), da committare. Poi il giro dei metadati; i collaudi a video di
-  Tid (§32). Chi riparte nella testata.
+  `work-done/2026/brief-db-revisione-anagrafiche-storia.md`, i temi di modello nei loro brief. T11, la forma: chiuso e
+  committato (`bffb41617`, PR #340). Il giro dei metadati è analizzato sulla doc auto-generata (§36, 2026-12-03): aspetta
+  Tid con D-MD-1 … D-MD-4 e il range, poi la sessione DB su `dev/db-tid`; i collaudi a video di Tid (§32). Chi riparte nella testata.
 - 📝 **La chiave verso un catalogo che non esiste, detta prima della FK** (`work-in-progress/brief-db-padre-inesistente-prima-della-fk.md`,
   aperto 2026-12-01; V-1 di `work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md`, chiuso lo stesso
   giorno): una FK verso un catalogo risponde `23503` (`E_DATABASE`, senza campo), e `E_PADRE_INESISTENTE` del require
