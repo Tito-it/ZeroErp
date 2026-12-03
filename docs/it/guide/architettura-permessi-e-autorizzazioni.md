@@ -1555,11 +1555,14 @@ coerente con la filosofia di Zero ERP.
   generati, pratiche e billing account. Per **portale e shop** le policy sono
   scritte ma **non ancora attive**: si accendono insieme alle rispettive API di
   dominio.
-- **Permessi sotto-oggetti:** i model sono flat. La gerarchia padre/figlio (es.
-  "TUTTO su cliente, BLOCCATO sugli indirizzi del cliente") e' un'evoluzione
-  prevista, non ancora disponibile; se arriva, si innesta sulla matrice del
-  pannello per area, non su una schermata ad albero (scartata il 2026-09-05).
-  Le decisioni aperte stanno in `work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`.
+- **Permessi sotto-oggetti:** oggi indirizzi e contatti non sono a catalogo e
+  valgono come la loro area. L'evoluzione prevista li porta a catalogo come
+  oggetti con un permesso proprio (es. "TUTTO su cliente, BLOCCATO sugli
+  indirizzi"), che vale da qualunque scheda li si apra e resta sotto il tetto
+  della sua area. Il padre non limita il figlio: serve a mostrarlo raggruppato
+  sotto di lui nella matrice del pannello per area, non su una schermata ad
+  albero (scartata il 2026-09-05). Un figlio puo' avere piu' padri.
+  Le decisioni ancora aperte stanno in `work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
