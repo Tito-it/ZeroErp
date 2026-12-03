@@ -13,7 +13,7 @@
 >   `ProfileActivateShopView` controlla solo il ruolo `CLIENTE_PORTALE`, quindi
 >   una veste shop spenta dall'admin si riaccende da sé. Il brief DB sugli
 >   accessi lo ha deciso Tid il 2026-11-23 (T9 di
->   [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md)
+>   [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)
 >   §17.1, con S64 e S67), ma non è ancora scritto;
 > - **il collaudo a video di D-5** (§4.3-bis): nessun documento di collaudo in
 >   `work-done/`.

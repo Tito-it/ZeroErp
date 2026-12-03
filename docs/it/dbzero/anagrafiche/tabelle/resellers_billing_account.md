@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associazione billing_account -&gt; reseller (ruolo), con validita' temporale.
+> Quale reseller porta un billing account, e in quale periodo: valido_dal e valido_al compresi (chk_resellers_ba_validita), riassunti nella colonna generata validita. Il reseller si nomina col suo ruolo.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

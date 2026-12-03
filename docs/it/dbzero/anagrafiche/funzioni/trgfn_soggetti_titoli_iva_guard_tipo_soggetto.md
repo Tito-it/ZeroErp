@@ -19,15 +19,16 @@ AS $function$
 -- =========================================================
 -- Scopo: un titolo IVA vigente e' ammesso dalla natura del titolare.
 --   Vigente: anagrafiche.fn_titolo_iva_vigente (attivo e valido almeno
---   fino a oggi, D-5). Ammesso: anagrafiche.fn_titolo_iva_ammesso
+--   fino a oggi). Ammesso: anagrafiche.fn_titolo_iva_ammesso
 --   (matrice config.tipi_titolo_iva_tipi_soggetto_dettaglio; nessuna
---   riga = non ammesso, D-1).
+--   riga = non ammesso).
 -- Aggancio: BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, soggetto_id,
 --   attivo, valido_al — le colonne che possono rendere vigente un titolo
 --   non ammesso. imponibile_utilizzato (movimenti) resta fuori.
--- Il cambio di natura del SOGGETTO lo giudica un altro guard, su
---   anagrafiche.soggetti (trgfn_soggetti_guard_titoli_iva_ammessi).
--- Brief: brief-db-dati-fiscali-e-societari-del-soggetto (Parte D).
+-- Il cambio di natura del SOGGETTO lo giudica
+--   anagrafiche.fn_check_cambio_natura_soggetto, dal guard
+--   anagrafiche.trgfn_soggetti_guard_cambio_natura su anagrafiche.soggetti,
+--   coi titoli non ammessi di anagrafiche.fn_titoli_iva_non_ammessi.
 -- =========================================================
 DECLARE
     v_natura_id   anagrafiche.soggetti.tipo_soggetto_dettaglio_id%TYPE;
@@ -56,7 +57,7 @@ BEGIN
             jsonb_build_object('campo',              'tipo_soggetto_dettaglio_id',
                                'soggetto_id',        NEW.soggetto_id,
                                'tipo_titolo_iva_id', NEW.tipo_titolo_iva_id),
-            NEW.tx_id,
+            NULL::uuid,
             -- frase chiusa: il VARIADIC si passa vuoto ma ESPLICITO
             VARIADIC ARRAY[]::text[]);
     END IF;
@@ -77,7 +78,7 @@ BEGIN
                            'soggetto_id',                NEW.soggetto_id,
                            'tipo_titolo_iva_id',         NEW.tipo_titolo_iva_id,
                            'tipo_soggetto_dettaglio_id', v_natura_id),
-        NEW.tx_id,
+        NULL::uuid,
         COALESCE(v_titolo, NEW.tipo_titolo_iva_id::text),
         v_natura);
 
@@ -86,7 +87,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_tipo_soggetto()
-IS 'Guard BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, soggetto_id, attivo, valido_al su anagrafiche.soggetti_titoli_iva: un titolo VIGENTE (anagrafiche.fn_titolo_iva_vigente) deve essere ammesso dalla natura del soggetto (anagrafiche.fn_titolo_iva_ammesso, matrice config.tipi_titolo_iva_tipi_soggetto_dettaglio: nessuna riga = non ammesso). Tipo non ammesso: E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO, campo tipo_titolo_iva_id. Soggetto senza natura: E_DATO_FISCALE_SENZA_TIPO_SOGGETTO. Un titolo chiuso o scaduto non si giudica. imponibile_utilizzato fuori dall''aggancio: un movimento di plafond non inciampa in una regola di anagrafica. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (Parte D).';
+IS 'Guard BEFORE INSERT OR UPDATE OF tipo_titolo_iva_id, soggetto_id, attivo, valido_al su anagrafiche.soggetti_titoli_iva: un titolo VIGENTE (anagrafiche.fn_titolo_iva_vigente) e'' ammesso dalla natura del soggetto (anagrafiche.fn_titolo_iva_ammesso, matrice config.tipi_titolo_iva_tipi_soggetto_dettaglio: nessuna riga = non ammesso). Tipo non ammesso: E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO, campo tipo_titolo_iva_id. Soggetto senza natura: E_DATO_FISCALE_SENZA_TIPO_SOGGETTO. Un titolo chiuso o scaduto non si giudica. imponibile_utilizzato non fa scattare il guard: un movimento di plafond non inciampa in una regola di anagrafica.';
 ```
 
 </div>

@@ -1,0 +1,465 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DELL'AREA C DI anagrafiche, AL PRESENTE
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; D-MD-1, D-MD-2).
+#
+# Area C: clienti, billing_account, istanze_utilities, istanze_dati_precontrattuali,
+#   pdp, categorie_clienti, categorie_clienti_listini, emittenti_fiscali_billing_account,
+#   e le funzioni e i trigger che le servono.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1 (nome di
+#     brief, rev, id di changeSet): funzioni, trigger, vincoli, policy, colonne;
+#   - i COMMENT falsi, letti sul catalogo di dbdev il 2026-12-03: la tabella
+#     billing_account (M3), clienti.pdp_id (M2), emittenti_fiscali_billing_account.
+#     emittente_soggetto_ruolo_id (M20) e la gemella di categorie_clienti_listini, il
+#     trigger che rifiuta il PDP mancante in fn_crea_cliente (M10), la «storia» di
+#     fn_guard_albero_ba_emittente (M9), le funzioni nominate dalle tre policy di
+#     clienti e da quella di categorie_clienti_listini, che non sono quelle delle
+#     espressioni;
+#   - le colonne senza COMMENT delle tabelle dell'area (D-MD-2), e le due funzioni
+#     che generano i codici;
+#   - le cronache e le sigle di cantiere nei COMMENT di colonna delle stesse tabelle.
+# Nessuno di questi oggetti ha un COMMENT scritto in una fase tardiva (§36.2): la
+#   riscrittura sta in 20_code.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano),
+#   letti dal catalogo di dbdev il 2026-12-03.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-07-comment-anagrafiche-area-c-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-07-comment-anagrafiche-area-c-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche, area C (clienti, billing account, istanze, PDP, categorie clienti, collegamento all'azienda): i COMMENT al presente; nessun comportamento cambia. Brief: brief-db-revisione-anagrafiche (§36, giro dei metadati).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 101
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.istanze_utilities')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.emittenti_fiscali_billing_account')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'istanza_utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'parent_account_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'codice' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'valido_dal' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'valido_al' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'validita' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'canale_origine' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'fatturazione_ordini' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'valuta_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'categoria_cliente_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.billing_account'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'billing_account_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'istanza_utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'pdp_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'periodo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'termine_pagamento_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'servizio_da_fatturare' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'codice_cliente_importato' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.clienti'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti'::regclass AND attname = 'codice_interno' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti'::regclass AND attname = 'partecipa_promo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'emittente_soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'validita' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.categorie_clienti_listini'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali_billing_account'::regclass AND attname = 'emittente_soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'istanza_utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'utility_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'tx_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_dati_precontrattuali'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'codice' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.istanze_utilities'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.pdp'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'fk_clienti_ba_cliente' AND conrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'fk_emittenti_fiscali_billing_account_emittente' AND conrelid = to_regclass('anagrafiche.emittenti_fiscali_billing_account')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'fk_idp_billing_account_coppia' AND conrelid = to_regclass('anagrafiche.istanze_dati_precontrattuali')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'uq_billing_account_id_cliente' AND conrelid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'uq_billing_account_id_coppia' AND conrelid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'uq_clienti_billing_account' AND conrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_clienti_ef_whitelist' AND polrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_clienti_self_ownership' AND polrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_clienti_shop' AND polrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_istanze_dati_precontrattuali_ef_whitelist' AND polrelid = to_regclass('anagrafiche.istanze_dati_precontrattuali')) + (SELECT count(*) FROM pg_policy WHERE polname = 'rls_categorie_clienti_listini_ef_whitelist' AND polrelid = to_regclass('anagrafiche.categorie_clienti_listini')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_billing_account_a20_guard_soggetto_coerenza_istanza_ins_upd' AND tgrelid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_billing_account_z95_guard_istanza_emittente_ins' AND tgrelid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_clienti_a10_guard_stato_date_ins_upd' AND tgrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_clienti_z90_guard_chiave_unica_ins_upd' AND tgrelid = to_regclass('anagrafiche.clienti')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt' AND tgrelid = to_regclass('anagrafiche.emittenti_fiscali_billing_account')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt' AND tgrelid = to_regclass('anagrafiche.emittenti_fiscali_billing_account')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_istanze_utilities_z90_guard_clienti_chiave_upd' AND tgrelid = to_regclass('anagrafiche.istanze_utilities')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_check_ba_coppia_emittente_omogenea(bigint,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_crea_cliente(uuid,integer,jsonb,jsonb,jsonb,jsonb,bigint,bigint,jsonb,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_guard_albero_ba_emittente(bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_guard_ba_cambio_emittente(bigint,bigint,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_guard_cliente_chiave_unica(bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_guard_clienti_chiave_unica_di(bigint,bigint)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_istanza_di_altro_soggetto(bigint,uuid)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_ruolo_di_altro_soggetto(bigint,uuid)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_billing_account_gen_codice()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_istanze_utilities_gen_codice()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_billing_account_guard_albero_emittente()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_billing_account_guard_istanza_emittente()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_categorie_clienti_listini_guard_listino()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_clienti_guard_chiave_unica()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_clienti_sync_utility_from_ba()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_guard_istanza_del_ruolo()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_istanze_utilities_require_utility_dichiarata()'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.billing_account IS
+                  'Il billing account: il conto su cui si fattura un cliente per una utility. Uno per coppia (istanza, utility) (uq_billing_instance_utility), sul ruolo CLIENTE del soggetto dell''istanza (anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza). Istanza, ruolo e utility non cambiano dopo la nascita (E_BA_ISTANZA_IMMUTABILE); il codice, se chi scrive non lo da'', lo genera il database, e non cambia. L''azienda che lo fattura la dice anagrafiche.emittenti_fiscali_billing_account, scritta alla nascita da anagrafiche.trgfn_billing_account_link_ef; i billing account di un''istanza sono di un''azienda sola. Un billing account puo'' avere un padre: l''albero ha un livello e un''azienda sola (anagrafiche.fn_check_ba_padre, anagrafiche.fn_guard_albero_ba_emittente). Nasce da anagrafiche.fn_crea_billing_account e non si cancella. Il suo cliente e'' la riga di anagrafiche.clienti, una sola (uq_clienti_billing_account).';
+              COMMENT ON TABLE anagrafiche.clienti IS
+                  'Il cliente: la fornitura di una utility a un soggetto, sul suo billing account. Un billing account ha un cliente solo (uq_clienti_billing_account); ruolo, istanza e utility sono quelli del billing account (fk_clienti_ba_cliente, fk_clienti_billing_account, anagrafiche.trgfn_clienti_sync_utility_from_ba) e non cambiano (E_CLIENTE_FORNITURA_IMMUTABILE). Porta lo stato e le date della fornitura (anagrafiche.trgfn_clienti_guard_stato_date), il PDP col periodo in cui lo occupa (ex_clienti_no_overlap_stesso_pdp), le condizioni di pagamento e la garanzia. Nasce da anagrafiche.fn_crea_cliente e si modifica con anagrafiche.fn_update_cliente.';
+              COMMENT ON TABLE anagrafiche.istanze_utilities IS
+                  'L''istanza: il punto in cui un soggetto attiva le utility, su un indirizzo (indirizzo_dettaglio_id) oppure fittizia, senza indirizzo. Ha un billing account per ogni utility attivata e nasce insieme al primo (E_ISTANZA_SENZA_BA al COMMIT); i suoi billing account sono di un''azienda sola. Codice e soggetto non cambiano dopo la nascita. Il PDP e l''unita'' catastale dell''istanza stanno sul suo indirizzo (fk_iu_pdp_id_addr); la catena delle istanze (parent_istanza_id) la scrive anagrafiche.fn_ricalcola_catena_dell_istanza.';
+              COMMENT ON TABLE anagrafiche.emittenti_fiscali_billing_account IS
+                  'L''azienda (emittente fiscale) che fattura un billing account: una riga per billing account (uq_emittenti_fiscali_ba), piu'' la riga predefinita, senza billing account e una sola (uq_emittenti_fiscali_ba_default), che risponde per chi un billing account non ce l''ha. La riga di un billing account nasce con lui (anagrafiche.trgfn_billing_account_link_ef), non si cancella e non passa a un altro billing account; l''azienda si cambia finche'' il billing account non ha documenti (anagrafiche.trgfn_efba_guard_storia_emittente). La utility della riga e'' quella del billing account, e l''azienda la gestisce (fk_emittenti_fiscali_ba_utility_gestita). L''albero di un billing account e la sua istanza restano di un''azienda sola.';
+              COMMENT ON COLUMN anagrafiche.billing_account.id IS
+                  'Chiave del billing account.';
+              COMMENT ON COLUMN anagrafiche.billing_account.istanza_utility_id IS
+                  'L''istanza del billing account. Con utility_id e'' la coppia di cui il billing account e'' l''unico (uq_billing_instance_utility). Non cambia (E_BA_ISTANZA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.billing_account.soggetto_ruolo_id IS
+                  'Il ruolo CLIENTE del soggetto dell''istanza (anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza: E_BA_SOGGETTO_INCOERENTE_ISTANZA, E_SOGGETTI_RUOLI). Non cambia (E_BA_ISTANZA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.billing_account.utility_id IS
+                  'La utility del billing account. Non cambia (E_BA_ISTANZA_IMMUTABILE); il cliente e i documenti la copiano da qui.';
+              COMMENT ON COLUMN anagrafiche.billing_account.parent_account_id IS
+                  'Il billing account padre, se c''e''. L''albero ha un livello solo, e un cliente un solo padre per azienda (anagrafiche.fn_check_ba_padre); padre e figli sono della stessa azienda (anagrafiche.fn_guard_albero_ba_emittente).';
+              COMMENT ON COLUMN anagrafiche.billing_account.codice IS
+                  'Il codice del billing account, unico (uq_billing_account_codice). Se chi scrive non lo da'' lo genera anagrafiche.trgfn_billing_account_gen_codice; non cambia (E_CODICE_NON_MODIFICABILE).';
+              COMMENT ON COLUMN anagrafiche.billing_account.valido_dal IS
+                  'Inizio della validita'' del billing account, compreso. Di default il giorno operativo (script.fn_data_operativa).';
+              COMMENT ON COLUMN anagrafiche.billing_account.valido_al IS
+                  'Fine della validita'' del billing account, compresa; NULL = aperta. Non precede valido_dal (chk_billing_account_validita).';
+              COMMENT ON COLUMN anagrafiche.billing_account.validita IS
+                  'Il periodo di validita'' come intervallo [valido_dal, valido_al], estremi compresi; un estremo NULL e'' infinito. Colonna generata da valido_dal e valido_al.';
+              COMMENT ON COLUMN anagrafiche.billing_account.canale_origine IS
+                  'Il canale da cui e'' nato il billing account (config.canale_origine: ADMIN, PORTALE, SHOP; ADMIN di default). La veste SHOP_CUSTOMER vede solo i billing account nati dallo shop (rls_billing_account_shop). Non cambia dopo la nascita (script.trgfn_canale_origine_immutable).';
+              COMMENT ON COLUMN anagrafiche.billing_account.fatturazione_ordini IS
+                  'Quando si fattura un ordine del billing account che non lo dice da se'': CONFERMATO alla conferma dell''ordine, SPEDITO alla spedizione del DDT, CONSEGNATO alla consegna (CONFERMATO di default). L''ordine lo prende in fatturazione_trigger (vendite.trgfn_ordini_normalize).';
+              COMMENT ON COLUMN anagrafiche.billing_account.valuta_id IS
+                  'La valuta del billing account (config.valute). NULL = quella dell''azienda, poi quella del gestore (vendite.fn_get_valuta_id).';
+              COMMENT ON COLUMN anagrafiche.billing_account.categoria_cliente_id IS
+                  'La categoria commerciale del billing account (anagrafiche.categorie_clienti). Nella risoluzione del prezzo (vendite.fn_resolve_prezzo_listino_v2) dice se il cliente partecipa alle promozioni (STADIO 0) e sceglie il listino per categoria (STADIO 2, anagrafiche.categorie_clienti_listini); sceglie anche i parametri per categoria.';
+              COMMENT ON COLUMN anagrafiche.billing_account.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.billing_account.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.billing_account.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.billing_account.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.clienti.id IS
+                  'Chiave del cliente.';
+              COMMENT ON COLUMN anagrafiche.clienti.billing_account_id IS
+                  'Il billing account del cliente, un cliente per billing account (uq_clienti_billing_account). Da lui vengono ruolo, istanza e utility. Non cambia (E_CLIENTE_FORNITURA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.clienti.soggetto_ruolo_id IS
+                  'Il ruolo CLIENTE: e'' quello del billing account. Se manca lo scrive anagrafiche.trgfn_clienti_sync_utility_from_ba, se e'' diverso lo rifiuta (E_DOC_CLIENTE_DIVERSO_DA_BA); la rete e'' fk_clienti_ba_cliente. Non cambia (E_CLIENTE_FORNITURA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.clienti.istanza_utility_id IS
+                  'L''istanza del cliente: quella del suo billing account (fk_clienti_billing_account). Non cambia (E_CLIENTE_FORNITURA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.clienti.utility_id IS
+                  'La utility del cliente: e'' quella del billing account. Se manca la scrive anagrafiche.trgfn_clienti_sync_utility_from_ba, se e'' diversa la rifiuta (E_DOC_CLIENTE_DIVERSO_DA_BA); la rete e'' fk_clienti_ba_cliente. Non cambia (E_CLIENTE_FORNITURA_IMMUTABILE).';
+              COMMENT ON COLUMN anagrafiche.clienti.pdp_id IS
+                  'Il PDP della fornitura (anagrafiche.pdp), della stessa utility del cliente (E_PDP_UTILITY_MISMATCH) e obbligatorio se la utility lo richiede (config.utilities.richiede_pdp, E_PDP_OBBLIGATORIO). Lo copia dall''istanza anagrafiche.trgfn_clienti_sync_pdp. Due clienti non occupano lo stesso PDP in periodi sovrapposti (ex_clienti_no_overlap_stesso_pdp).';
+              COMMENT ON COLUMN anagrafiche.clienti.periodo IS
+                  'Il periodo in cui il cliente occupa il suo PDP: dalla data di attivazione alla data di chiusura, compresa; aperto senza chiusura; NULL senza attivazione e nello stato annullato. Lo scrive anagrafiche.trgfn_clienti_set_periodo, lo legge l''esclusione ex_clienti_no_overlap_stesso_pdp.';
+              COMMENT ON COLUMN anagrafiche.clienti.termine_pagamento_id IS
+                  'Le condizioni di pagamento del cliente (config.termini_pagamento). NULL = la risoluzione scende al termine predefinito TP_1RATA: una rata alla data della fattura.';
+              COMMENT ON COLUMN anagrafiche.clienti.servizio_da_fatturare IS
+                  'Se il servizio del cliente va fatturato; true di default. Si scrive con anagrafiche.fn_crea_cliente e anagrafiche.fn_update_cliente.';
+              COMMENT ON COLUMN anagrafiche.clienti.codice_cliente_importato IS
+                  'Il codice del cliente nel sistema da cui e'' stato importato, per ritrovarlo (indice ix_clienti_cd_importato). Facoltativo e non unico.';
+              COMMENT ON COLUMN anagrafiche.clienti.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.clienti.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.clienti.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.clienti.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti.codice_interno IS
+                  'Il codice con cui il database e il backend riconoscono la categoria (per esempio STANDARD, la categoria proposta): unico, non vuoto e immutabile (trg_categorie_clienti_a10_lock_columns_upd, E_CODICE_NON_MODIFICABILE). Il codice che l''utente vede e cambia e'' codice.';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti.partecipa_promo IS
+                  'Se i billing account della categoria ricevono le promozioni: lo STADIO 0 della risoluzione del prezzo (vendite.fn_resolve_prezzo_listino_v2_esito).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.emittente_soggetto_ruolo_id IS
+                  'L''azienda del listino per categoria: anagrafiche.emittenti_fiscali(soggetto_ruolo_id) (fk_categ_cli_listini_emittente), che gestisce la utility della riga (fk_categorie_clienti_listini_utility_gestita).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.validita IS
+                  'Il periodo di validita'' come intervallo [valido_dal, valido_al], estremi compresi; un estremo NULL e'' infinito. Colonna generata da valido_dal e valido_al.';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id IS
+                  'L''azienda: anagrafiche.emittenti_fiscali(soggetto_ruolo_id) (fk_emittenti_fiscali_billing_account_emittente), che gestisce la utility della riga (fk_emittenti_fiscali_ba_utility_gestita). Sulla riga di un billing account cambia solo finche'' il billing account non ha documenti (E_BA_EMITTENTE_CON_STORIA).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.id IS
+                  'Chiave della riga.';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.istanza_utility_id IS
+                  'L''istanza. Con utility_id e'' la coppia di un billing account (fk_idp_billing_account_coppia): una riga per coppia (uq_istanze_dati_precontrattuali_id_utility_id).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.utility_id IS
+                  'La utility della coppia (istanza, utility).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.tx_id IS
+                  'La transazione applicativa dell''ultima scrittura (dbops.trgfn_tx_id_managed).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.id IS
+                  'Chiave dell''istanza.';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.codice IS
+                  'Il codice dell''istanza, unico (uq_istanze_utilities_codice). Se chi scrive non lo da'' lo genera anagrafiche.trgfn_istanze_utilities_gen_codice; non cambia (E_CODICE_NON_MODIFICABILE).';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.pdp.id IS
+                  'Chiave del PDP.';
+              COMMENT ON COLUMN anagrafiche.pdp.meta IS
+                  'Estensioni della riga, in JSON; mai NULL (oggetto vuoto di default).';
+              COMMENT ON COLUMN anagrafiche.pdp.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.pdp.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.pdp.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.pdp.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON CONSTRAINT fk_clienti_ba_cliente ON anagrafiche.clienti IS
+                  'Il ruolo CLIENTE e la utility del cliente sono quelli del suo billing account: la FK punta a uq_billing_account_id_cliente (id, soggetto_ruolo_id, utility_id). L''istanza la lega fk_clienti_billing_account. Gemelle sui documenti: fk_ordini_ba_cliente, fk_ddt_ba_cliente, fk_resi_ba_cliente.';
+              COMMENT ON CONSTRAINT fk_emittenti_fiscali_billing_account_emittente ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'L''azienda del collegamento e'' un emittente fiscale: la FK punta a anagrafiche.emittenti_fiscali(soggetto_ruolo_id) e non a un ruolo qualunque, cosi'' un billing account non si collega a un cliente o a un fornitore. Da questa FK l''automazione dello spegnimento (dbops.fn_run_automations_attivo, che trova le figlie in pg_constraint) genera il trigger di anagrafiche.emittenti_fiscali che ferma lo spegnimento di un''azienda che ha collegamenti.';
+              COMMENT ON CONSTRAINT fk_idp_billing_account_coppia ON anagrafiche.istanze_dati_precontrattuali IS
+                  'I dati precontrattuali di una coppia (istanza, utility) esistono solo col billing account di quella coppia: istanza e billing account nascono insieme, per coppia.';
+              COMMENT ON CONSTRAINT uq_billing_account_id_cliente ON anagrafiche.billing_account IS
+                  'Destinazione delle FK composte (billing_account_id, ruolo del cliente, utility_id) di vendite.ordini, vendite.ddt, vendite.resi e anagrafiche.clienti: il cliente e la utility di un documento sono quelli del suo billing account. Implicato dalla PK, non aggiunge un vincolo sui dati del billing account. Gemello di uq_billing_account_id_coppia.';
+              COMMENT ON CONSTRAINT uq_billing_account_id_coppia ON anagrafiche.billing_account IS
+                  'Destinazione delle FK composte (billing_account_id, istanza_utility_id, utility_id) di vendite.preventivi, vendite.offerte_commerciali e vendite.contratti: il billing account di un documento e'' quello della sua coppia (istanza, utility). Implicato dalla PK, non aggiunge un vincolo sui dati del billing account.';
+              COMMENT ON CONSTRAINT uq_clienti_billing_account ON anagrafiche.clienti IS
+                  'Un billing account ha un solo cliente; un''istanza ha tanti clienti quanti billing account, uno per utility.';
+              COMMENT ON POLICY rls_clienti_ef_whitelist ON anagrafiche.clienti IS
+                  'Veste OPERATORE: il cliente si vede e si scrive se l''azienda del suo billing account (script.fn_get_ba_emittente_sr_id) e'' nel perimetro emittente dell''operatore. Vale anche per la nascita: il billing account del cliente esiste gia'', e una policy di sola INSERT lascerebbe creare clienti fuori perimetro.';
+              COMMENT ON POLICY rls_clienti_self_ownership ON anagrafiche.clienti IS
+                  'Veste CLIENTE_PORTALE, in sola lettura: il cliente si vede se la controparte del suo billing account (script.fn_resolve_controparte_sr_id, modo billing_account) e'' nel perimetro dell''identita'' (script.fn_get_identita_sr_perimetro, script.fn_scope_sr_perimetro).';
+              COMMENT ON POLICY rls_clienti_shop ON anagrafiche.clienti IS
+                  'Veste SHOP_CUSTOMER, in sola lettura: come rls_clienti_self_ownership, con la controparte risolta nel modo billing_account_shop, che risponde solo per i billing account nati dallo shop (canale_origine = SHOP).';
+              COMMENT ON POLICY rls_istanze_dati_precontrattuali_ef_whitelist ON anagrafiche.istanze_dati_precontrattuali IS
+                  'Veste OPERATORE: la riga si vede e si scrive se l''azienda del billing account della sua coppia (istanza, utility) (script.fn_get_ba_id_da_coppia, script.fn_get_ba_emittente_sr_id) e'' nel perimetro emittente dell''operatore.';
+              COMMENT ON POLICY rls_categorie_clienti_listini_ef_whitelist ON anagrafiche.categorie_clienti_listini IS
+                  'Veste OPERATORE: la riga si vede e si scrive se l''azienda del suo listino (script.fn_resolve_emittente_fiscale_id, modo listino) e'' nel perimetro emittente dell''operatore: chi aggancia un listino a una categoria ha il perimetro di chi scrive il listino.';
+              COMMENT ON TRIGGER trg_billing_account_a20_guard_soggetto_coerenza_istanza_ins_upd ON anagrafiche.billing_account IS
+                  'Il ruolo del billing account e'' il ruolo CLIENTE del soggetto dell''istanza (anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza). Fascia a20: dopo trg_billing_account_a10_lock_columns_upd, perche'' su UPDATE del ruolo o dell''istanza parli prima l''immutabilita''.';
+              COMMENT ON TRIGGER trg_billing_account_z95_guard_istanza_emittente_ins ON anagrafiche.billing_account IS
+                  'I billing account di un''istanza sono di un''azienda sola (E_ISTANZA_EMITTENTI_DIVERSI). Dopo trg_billing_account_z90_link_ef_ins, che crea il collegamento all''azienda.';
+              COMMENT ON TRIGGER trg_clienti_a10_guard_stato_date_ins_upd ON anagrafiche.clienti IS
+                  'Il grafo degli stati del cliente, la data di chiusura ferma da chiuso, la data che ogni stato pretende (anagrafiche.trgfn_clienti_guard_stato_date).';
+              COMMENT ON TRIGGER trg_clienti_z90_guard_chiave_unica_ins_upd ON anagrafiche.clienti IS
+                  'Al COMMIT: un cliente manuale per soggetto, utility e azienda nello stesso periodo (E_CLIENTE_STESSA_CHIAVE). Fratelli: trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt, trg_istanze_utilities_z90_guard_clienti_chiave_upd.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Al COMMIT: cambiare l''azienda di un billing account, o la predefinita, non crea un doppione di cliente manuale (E_CLIENTE_STESSA_CHIAVE).';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'I billing account di un''istanza sono di un''azienda sola (E_ISTANZA_EMITTENTI_DIVERSI): presidia la nascita, il cambio e la cancellazione del collegamento all''azienda, e lo spostamento della riga predefinita. Gemello di trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt.';
+              COMMENT ON TRIGGER trg_istanze_utilities_z90_guard_clienti_chiave_upd ON anagrafiche.istanze_utilities IS
+                  'Al COMMIT: un''istanza che diventa fittizia non porta un doppione di cliente manuale (E_CLIENTE_STESSA_CHIAVE).';
+              COMMENT ON FUNCTION anagrafiche.fn_check_ba_coppia_emittente_omogenea(bigint,bigint) IS
+                  'Check pura (boolean, non solleva): la coppia figlio e padre di billing account e'' della STESSA azienda? L''azienda e'' quella risolta da anagrafiche.fn_get_emittente_fiscale_id, la stessa funzione di vendite.fn_build_fattura_key: «albero omogeneo» e «la fattura esce da un''azienda sola» sono la stessa affermazione. Padre NULL: true (nessun albero). Azienda non risolta: false. Puo'' propagare E_EMITTENTE_DEFAULT_MISSING, che e'' un difetto di configurazione e non un verdetto di dominio.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_cliente(uuid,integer,jsonb,jsonb,jsonb,jsonb,bigint,bigint,jsonb,bigint) IS
+                  'Fa di un soggetto un cliente in una sola istruzione: il ruolo CL (script.fn_get_or_create_soggetto_ruolo), il billing account (nuovo per p_utility_id da anagrafiche.fn_crea_billing_account, coi campi p_billing_account, l''istanza p_istanza_utility_id o una fittizia coi campi p_istanza, il collegamento a p_emittente_soggetto_ruolo_id; oppure quello esistente p_billing_account_id, con l''istanza letta dal billing account se non indicata), la riga di anagrafiche.clienti, il contatto del ruolo (anagrafiche.fn_crea_contatto, se p_contatto non e'' NULL) e gli indirizzi del ruolo (anagrafiche.fn_crea_indirizzi_ruolo). p_campi: termine_pagamento_id, modalita_pagamento_id, servizio_da_fatturare, garanzia_tipo, garanzia_importo, stato_cliente_id, data_attivazione, data_sospensione, data_chiusura; le assenti e le null al DEFAULT; una chiave estranea: E_CAMPO_NON_AMMESSO. Senza stato il cliente nasce AT, con la data operativa come attivazione; con uno stato indicato le date sono di chi chiama e le pretende anagrafiche.trgfn_clienti_guard_stato_date. La riga si rilegge a istruzione finita per billing_account_id (sotto la RLS). Un billing account esistente insieme ai campi di un billing account o di un''istanza nuovi o a un''azienda, oppure ne'' billing account ne'' utility: E_SCRIPT_CHIAMATA_NON_VALIDA. Il resto lo dicono guard e vincoli (FK composte della fornitura, uq_clienti_billing_account, amministratore globale sul billing account); una utility che richiede il PDP, senza PDP, la rifiuta anagrafiche.trgfn_clienti_sync_utility_from_ba (E_PDP_OBBLIGATORIO). Non controlla il permesso: lo fa il backend. SECURITY INVOKER. Ritorna (cliente_id, billing_account_id, istanza_utility_id, soggetto_ruolo_id).';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_albero_ba_emittente(bigint) IS
+                  'Guard fail-fast: il billing account indicato e'' della stessa azienda del PADRE e di TUTTI i FIGLI (anagrafiche.fn_check_ba_coppia_emittente_omogenea). Solleva E_ALBERO_EMITTENTE_MISTO nominando i due billing account e le due aziende. SECURITY DEFINER perche'' legge anagrafiche.billing_account, che ha la RLS: da INVOKER un padre o un figlio di un''altra azienda sarebbe invisibile, e il guard tacerebbe proprio nel caso da fermare. Nessuna eccezione e nessuna GUC di override. Risponde a una domanda diversa da quella della storia: il cambio d''azienda di un billing account che ha documenti lo ferma anagrafiche.trgfn_efba_guard_storia_emittente, e i due controlli si sommano.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_ba_cambio_emittente(bigint,bigint,bigint) IS
+                  'Guard fail-fast: un billing account che ha documenti non cambia azienda. Solleva il codice del PRIMO motivo di script.fn_check_ba_cambio_emittente (E_BA_EMITTENTE_CON_STORIA), coi suoi valori. La regola sta solo nella check, la stessa da cui la lista dei collegamenti nel drawer dell''azienda prende il motivo per spegnere il cestino: pulsante e rifiuto non possono divergere, e l''ordine dei motivi e'' il contratto. Il motivo: un documento resta dell''azienda che lo ha emesso, e spostare il billing account lascerebbe quei documenti senza il loro cliente. Finche'' non ci sono documenti l''azienda si cambia, perche'' un billing account nasce sull''azienda di chi lo crea e puo'' nascere sbagliato; la check non da'' motivi se l''azienda non cambia davvero. SECURITY DEFINER, come la check, che conta i documenti sotto la RLS. Nessuna GUC di override. Non guarda i figli: li controlla anagrafiche.fn_guard_albero_ba_emittente.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_cliente_chiave_unica(bigint) IS
+                  'Guard fail-fast: fra le istanze fittizie un cliente non si sovrappone nel periodo a un altro con lo stesso soggetto, utility e azienda. Il predicato di chi occupa la chiave e'' anagrafiche.fn_clienti_stessa_chiave. Solleva E_CLIENTE_STESSA_CHIAVE col codice del billing account del cliente esistente. Cliente inesistente o fuori dalla chiave: niente da presidiare. Lo chiamano al COMMIT i constraint trigger su clienti, sul collegamento del billing account all''azienda e su istanze_utilities.fittizia. SECURITY DEFINER: clienti e billing_account hanno la RLS.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_clienti_chiave_unica_di(bigint,bigint) IS
+                  'Applica anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE) ai clienti di un billing account o di un''istanza. La chiamano i constraint trigger sul collegamento del billing account all''azienda (cambia l''azienda, quindi la chiave dei suoi clienti) e su istanze_utilities.fittizia (l''istanza entra o esce dalla regola). Due NULL: nessun controllo, non «tutti». SECURITY DEFINER: clienti ha la RLS.';
+              COMMENT ON FUNCTION anagrafiche.fn_istanza_di_altro_soggetto(bigint,uuid) IS
+                  'Building block: il soggetto dell''istanza (istanze_utilities.soggetto_id) quando NON e'' p_soggetto_id; NULL quando e'' lo stesso, o quando non c''e'' niente da confrontare (istanza NULL o che non esiste, soggetto NULL: l''istanza che manca la rifiuta la FK). Un predicato: il rifiuto lo solleva il chiamante, col suo codice e il suo campo. Lettori: anagrafiche.trgfn_guard_istanza_del_ruolo (indirizzi, soggetti_ruoli_conti_bancari), anagrafiche.trgfn_contatti_guard_contesto_soggetto, anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza, pratiche.trgfn_pratiche_guard_contesto.';
+              COMMENT ON FUNCTION anagrafiche.fn_ruolo_di_altro_soggetto(bigint,uuid) IS
+                  'Building block: il soggetto del ruolo (soggetti_ruoli.soggetto_id) quando NON e'' p_soggetto_id; NULL quando e'' lo stesso, o quando non c''e'' niente da confrontare (ruolo NULL o che non esiste, soggetto NULL: il ruolo che manca lo rifiuta la FK). Un predicato: il rifiuto lo solleva il chiamante, col suo codice e il suo campo. Gemello di anagrafiche.fn_istanza_di_altro_soggetto. Lettori: anagrafiche.trgfn_contatti_guard_contesto_soggetto, pratiche.trgfn_pratiche_guard_contesto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_gen_codice() IS
+                  'Trigger BEFORE INSERT OR UPDATE su anagrafiche.billing_account: se il codice manca o e'' vuoto lo genera script.fn_generate_codice(''billing_account''). Un codice dato da chi scrive resta il suo.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_gen_codice() IS
+                  'Trigger BEFORE INSERT OR UPDATE su anagrafiche.istanze_utilities: se il codice manca o e'' vuoto lo genera script.fn_generate_codice(''istanze_utilities''). Un codice dato da chi scrive resta il suo.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_albero_emittente() IS
+                  'Trigger AFTER INSERT OR UPDATE OF parent_account_id su anagrafiche.billing_account: delega a anagrafiche.fn_guard_albero_ba_emittente la verifica che l''albero non attraversi due aziende. AFTER e non BEFORE perche'' l''azienda del billing account nuovo nasce dal collegamento creato da trg_billing_account_z90_link_ef_ins, che e'' AFTER INSERT: un guard BEFORE leggerebbe l''azienda predefinita al posto di quella vera.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_istanza_emittente() IS
+                  'Trigger AFTER INSERT su anagrafiche.billing_account: delega ad anagrafiche.fn_guard_istanza_ba_emittente la verifica che il billing account nuovo sia della stessa azienda degli altri billing account della sua istanza (E_ISTANZA_EMITTENTI_DIVERSI). AFTER e z95 perche'' l''azienda del billing account nasce dal collegamento creato da trg_billing_account_z90_link_ef_ins, AFTER INSERT. Solo INSERT: la coppia (istanza, utility) del billing account non cambia (E_BA_ISTANZA_IMMUTABILE), e l''azienda cambia solo dal collegamento (anagrafiche.trgfn_efba_guard_istanza_emittente).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza() IS
+                  'Guard del ruolo del billing account: (1) il soggetto del ruolo e'' quello dell''istanza (E_BA_SOGGETTO_INCOERENTE_ISTANZA), col confronto del building block anagrafiche.fn_istanza_di_altro_soggetto, comune ai guard di indirizzi, contatti, conti del ruolo e pratiche; (2) il ruolo e'' di tipo CLIENTE (script.fn_guard_soggetto_ruolo, E_SOGGETTI_RUOLI), cosi'' un billing account non nasce sul ruolo FORNITORE del soggetto giusto. Il trigger sta in fascia a20, dopo il lock di colonna, che su UPDATE del ruolo o dell''istanza parla per primo.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_categorie_clienti_listini_guard_listino() IS
+                  'Guard BEFORE INSERT, e BEFORE UPDATE quando cambiano listino_id, utility_id o emittente_soggetto_ruolo_id, su anagrafiche.categorie_clienti_listini: il listino della riga e'' della sua utility e della sua azienda. Predicato: script.fn_check_listino_documento, lo stesso di contratti e offerte, con l''emittente fiscale tradotto dal ruolo (uq_emittenti_fiscali_ruolo). Codici della matrice, scelti dalla reason del primo motivo: E_CATEGORIA_LISTINO_UTILITY_DIVERSA, E_CATEGORIA_LISTINO_EMITTENTE_DIVERSO (DATO_ERRATO, campo listino_id, frasi chiuse; un listino illeggibile sotto la RLS e'' di un''altra azienda). Una reason senza codice della matrice fallisce forte. Ferma dove nasce lo sbaglio che altrimenti arriverebbe al push in commessa come E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica() IS
+                  'Constraint trigger function (AFTER INSERT OR UPDATE DEFERRABLE INITIALLY DEFERRED su anagrafiche.clienti): al COMMIT delega ad anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE). Al COMMIT perche'' chiudere il cliente vecchio e attivare il nuovo nella stessa operazione resta libero nell''ordine.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba() IS
+                  'La fornitura e il PDP del cliente: (1) ruolo e utility sono copie del billing account, scritte se mancano e rifiutate se dissentono dal building block script.fn_cliente_dal_billing_account (E_DOC_CLIENTE_DIVERSO_DA_BA), su INSERT e quando cambia una delle tre colonne (su UPDATE parla prima il lock E_CLIENTE_FORNITURA_IMMUTABILE); (2) se la utility lo richiede (config.utilities.richiede_pdp) il PDP e'' obbligatorio (E_PDP_OBBLIGATORIO); (3) il PDP e'' della stessa utility (E_PDP_UTILITY_MISMATCH). Un billing account o una utility che non si trovano: E_CODICE.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_guard_istanza_del_ruolo() IS
+                  'Guard, un corpo per anagrafiche.indirizzi e anagrafiche.soggetti_ruoli_conti_bancari: l''istanza della riga (istanza_utility_id) e'' del soggetto del suo ruolo (soggetto_ruolo_id). BEFORE INSERT OR UPDATE, per ogni scrittore (madri e UPDATE del backend). Esce senza istanza, e in UPDATE se ruolo e istanza non cambiano. Rifiuto E_ISTANZA_ALTRO_SOGGETTO (DATO_ERRATO), contesto campo = istanza_utility_id e la tabella; nella frase il codice dell''istanza. Il confronto dal building block anagrafiche.fn_istanza_di_altro_soggetto. L''altra porta (il soggetto dell''istanza o del ruolo che cambia) la chiudono i lock E_ISTANZA_SOGGETTO_IMMUTABILE ed E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave() IS
+                  'Constraint trigger function (AFTER UPDATE DEFERRABLE INITIALLY DEFERRED su anagrafiche.istanze_utilities, quando fittizia cambia): i clienti dell''istanza entrano o escono dalla regola del cliente manuale; delega ad anagrafiche.fn_guard_clienti_chiave_unica_di (E_CLIENTE_STESSA_CHIAVE).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_require_utility_dichiarata() IS
+                  'Constraint trigger function (DEFERRABLE INITIALLY DEFERRED, AFTER INSERT su anagrafiche.istanze_utilities): al COMMIT l''istanza appena nata ha almeno un billing account, perche'' istanza e billing account nascono insieme. Delega ad anagrafiche.fn_guard_istanza_ha_ba (E_ISTANZA_SENZA_BA), lo stesso guard del constraint trigger sulla cancellazione del billing account. La utility dell''istanza la dichiara il billing account di quella utility: dati precontrattuali e clienti non bastano.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.billing_account IS
+                  'Storico dei codici cliente definitivi per utility';
+              COMMENT ON TABLE anagrafiche.clienti IS
+                  'Tabella anagrafica generale clienti per tutte le utilities';
+              COMMENT ON TABLE anagrafiche.istanze_utilities IS
+                  'Istanza di attivazione di una utility per un soggetto';
+              COMMENT ON TABLE anagrafiche.emittenti_fiscali_billing_account IS
+                  'Associazione billing_account -> emittente fiscale (ruolo). Prevede un default globale.';
+              COMMENT ON COLUMN anagrafiche.billing_account.id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.istanza_utility_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.soggetto_ruolo_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.utility_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.parent_account_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.codice IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.valido_dal IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.valido_al IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.validita IS
+                  'Range calcolato da valido_dal/valido_al. GENERATED ALWAYS STORED. rev 2026-05-14.';
+              COMMENT ON COLUMN anagrafiche.billing_account.canale_origine IS
+                  'Canale di creazione del BA. Immutabile post-INSERT (trigger 20260420-04). Default ADMIN su righe pre-refactor.';
+              COMMENT ON COLUMN anagrafiche.billing_account.fatturazione_ordini IS
+                  'Default per fatturazione_trigger su ordini: CONFERMATO = fattura alla conferma ordine, SPEDITO = fattura alla spedizione DDT, CONSEGNATO = fattura alla consegna DDT.';
+              COMMENT ON COLUMN anagrafiche.billing_account.valuta_id IS
+                  'Valuta override per BA. Se NULL, fallback su emittente fiscale -> gestore.';
+              COMMENT ON COLUMN anagrafiche.billing_account.categoria_cliente_id IS
+                  'FK -> anagrafiche.categorie_clienti.id. Pricing v5 STADIO 2.';
+              COMMENT ON COLUMN anagrafiche.billing_account.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.billing_account.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.billing_account_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.soggetto_ruolo_id IS
+                  'FK al ruolo cliente originario';
+              COMMENT ON COLUMN anagrafiche.clienti.istanza_utility_id IS
+                  'FK all''istanza di attivazione da cui è nato il cliente';
+              COMMENT ON COLUMN anagrafiche.clienti.utility_id IS
+                  'FK alla utility di riferimento (denormalizzata): deve coincidere con billing_account.utility_id.';
+              COMMENT ON COLUMN anagrafiche.clienti.pdp_id IS
+                  'FK denormalizzata → config.pdp.id (punto di prelievo collegato all''istanza_utility_id)';
+              COMMENT ON COLUMN anagrafiche.clienti.periodo IS
+                  'Intervallo normalizzato [data_attivazione, data_chiusura+1) usato per vincoli NO OVERLAP su pdp_id';
+              COMMENT ON COLUMN anagrafiche.clienti.termine_pagamento_id IS
+                  'Condizioni di pagamento del cliente: UNICO meccanismo dal 2026-07-31 (D-I). La coppia legacy tipo_gg_scadenza_ft + nr_giorni_scadenza e'' stata eliminata — chi ha condizioni particolari usa un termine dedicato in config.termini_pagamento. Resta NULLABLE (D-J): la catena di risoluzione scende al default TP_1RATA, quindi un cliente senza termine produce una rata alla data fattura, non zero rate.';
+              COMMENT ON COLUMN anagrafiche.clienti.servizio_da_fatturare IS
+                  'Indica se il cliente è attivo per fatturazione';
+              COMMENT ON COLUMN anagrafiche.clienti.codice_cliente_importato IS
+                  'Codice cliente importato (ex cd_cliente_importato).';
+              COMMENT ON COLUMN anagrafiche.clienti.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.clienti.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.categorie_clienti.codice_interno IS
+                  'Codice interno immutabile (lock automatico via dbops.fn_run_automations_lock_columns) per la logica applicativa (es. default categoria STANDARD). rev 2026-06-29 (analisi-hardcoded-codice §4b).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti.partecipa_promo IS
+                  'Se TRUE i BA di questa categoria ricevono le promo overlay (STADIO 0 resolver).';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.emittente_soggetto_ruolo_id IS
+                  'FK -> anagrafiche.soggetti_ruoli.id. Emittente fiscale del contesto di pricing.';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.validita IS
+                  'Range calcolato da valido_dal/valido_al. GENERATED ALWAYS STORED. rev 2026-05-14.';
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.categorie_clienti_listini.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id IS
+                  'FK → anagrafiche.soggetti_ruoli.id (emittente fiscale).';
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.istanza_utility_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.utility_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.tx_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_dati_precontrattuali.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.codice IS
+                  'Codice identificativo univoco della istanza (es. ISTA-YYYYMMDD-001)';
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.istanze_utilities.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.meta IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.pdp.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT fk_clienti_ba_cliente ON anagrafiche.clienti IS
+                  'Il ruolo CLIENTE e la utility del cliente sono quelli del suo billing account: fino al 2026-10-09 il ruolo era controllato solo nel tipo (trgfn_clienti_guard_ruolo_cliente), e un cliente poteva avere il BA di un soggetto e il ruolo di un altro. L''istanza e'' legata da fk_clienti_billing_account. Gemelli: fk_ordini_ba_cliente, fk_ddt_ba_cliente, fk_resi_ba_cliente. Brief: brief-db-esecutivi-ba-coppia (D-7, punto 4).';
+              COMMENT ON CONSTRAINT fk_emittenti_fiscali_billing_account_emittente ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Il bersaglio e'' anagrafiche.emittenti_fiscali(soggetto_ruolo_id), non soggetti_ruoli(id): la colonna si chiama emittente_* e da qui in poi lo E'', invece di prometterlo. Prima del 2026-08-19 puntava a soggetti_ruoli e nessun guard impediva di mappare un billing account a un cliente o a un fornitore — i due guard della tabella parlano di omogeneita'' dell''albero e di unicita'' del default, non dell''identita'' del bersaglio. SECONDO EFFETTO, ed e'' il motivo per cui il cambio e'' stato fatto ora: dbops.fn_run_automations_attivo scopre le figlie da pg_constraint, e con la FK verso soggetti_ruoli — che non ha la colonna `attivo` — la coppia era INVISIBILE. Ora il padre e'' emittenti_fiscali, che `attivo` ce l''ha e porta gia'' quindici trigger prevent_deactivate_if_children: il sedicesimo lo genera l''automazione da se''. Riferimento: brief-db-note-credito-prerequisiti-be-fe P-6/5c (D-P6-1).';
+              COMMENT ON CONSTRAINT fk_idp_billing_account_coppia ON anagrafiche.istanze_dati_precontrattuali IS
+                  'I dati precontrattuali di una coppia (istanza, utility) esistono solo col billing account di quella coppia (regola di Tid del 2026-10-08, D-2: istanza e billing account nascono insieme, per coppia). Fino al 2026-10-08 la riga precontrattuale bastava a dichiarare la utility dell''istanza senza BA. Brief: brief-db-istanza-nasce-col-ba (R-1).';
+              COMMENT ON CONSTRAINT uq_billing_account_id_cliente ON anagrafiche.billing_account IS
+                  'Destinazione delle FK composte (billing_account_id, <ruolo del cliente>, utility_id) di vendite.ordini, vendite.ddt, vendite.resi e anagrafiche.clienti: il cliente e la utility di un documento sono quelli del SUO billing account. Implicato dalla PK, non aggiunge un vincolo sui dati del billing account. Gemello di uq_billing_account_id_coppia (la coppia istanza/utility dei precontrattuali). Brief: brief-db-esecutivi-ba-coppia.';
+              COMMENT ON CONSTRAINT uq_billing_account_id_coppia ON anagrafiche.billing_account IS
+                  'Destinazione delle FK composte (billing_account_id, istanza_utility_id, utility_id) di vendite.preventivi, vendite.offerte_commerciali e vendite.contratti: il billing account di un documento e'' quello della SUA coppia (istanza, utility). Implicato dalla PK, non aggiunge un vincolo sui dati del billing account. Brief: brief-db-istanza-nasce-col-ba (R-2).';
+              COMMENT ON CONSTRAINT uq_clienti_billing_account ON anagrafiche.clienti IS
+                  'Un billing account ha un solo cliente; un''istanza ha tanti clienti quanti BA (decisione di Tid del 2026-10-08, D-6). Fino a quel giorno il vincolo era uq_clienti_istanza_utility, un cliente per istanza. Brief: brief-db-istanza-nasce-col-ba (R-8).';
+              COMMENT ON POLICY rls_clienti_ef_whitelist ON anagrafiche.clienti IS
+                  'Perimetro emittente della scheda cliente: risale da billing_account_id (NOT NULL) con la STESSA funzione che protegge anagrafiche.billing_account, cosi'' le due non possono divergere. ⛔ La policy gate-only FOR INSERT della testata non e'' rispecchiata di proposito: esiste perche'' il mapping efba nasce da un trigger AFTER INSERT, e qui il billing account esiste gia'' — copiarla lascerebbe creare schede fuori perimetro. Slice 20260910-38..42.';
+              COMMENT ON POLICY rls_clienti_self_ownership ON anagrafiche.clienti IS
+                  'Veste CLIENTE_PORTALE sulla scheda cliente: rispecchia rls_billing_account_self_ownership sulla chiave billing_account_id. FOR SELECT come la testata — il portale legge e non scrive. Slice 20260910-38..42.';
+              COMMENT ON POLICY rls_clienti_shop ON anagrafiche.clienti IS
+                  'Veste SHOP_CUSTOMER sulla scheda cliente. ⛔ Usa fn_scope_shop_via_ba e non fn_scope_ba_ownership: la testata pretende ANCHE canale_origine = SHOP, e quella colonna sta sul billing account — con la sola proprieta'' questo satellite sarebbe piu'' permissivo del proprio documento. Slice 20260910-38..42.';
+              COMMENT ON POLICY rls_istanze_dati_precontrattuali_ef_whitelist ON anagrafiche.istanze_dati_precontrattuali IS
+                  'Veste OPERATORE: la riga si vede e si scrive se l''operatore vede il billing account della sua coppia (istanza, utility). I dati precontrattuali sono di un cliente di un''azienda (FK fk_idp_billing_account_coppia). Brief: brief-db-istanza-nasce-col-ba (§6.13).';
+              COMMENT ON POLICY rls_categorie_clienti_listini_ef_whitelist ON anagrafiche.categorie_clienti_listini IS
+                  'Perimetro emittente per l''aggancio categoria cliente - listino: risale da listino_id con fn_scope_ef_whitelist_via_listino, gia'' in servizio. ⚠️ Sta in anagrafiche ma e'' un satellite di vendite.listini: armare il listino e lasciare aperto chi lo aggancia sposterebbe solo il punto da cui si legge. Slice 20260910-21..24.';
+              COMMENT ON TRIGGER trg_billing_account_a20_guard_soggetto_coerenza_istanza_ins_upd ON anagrafiche.billing_account IS
+                  'Guard del ruolo del BA: soggetto uguale a quello dell''istanza, ruolo di tipo CLIENTE. Fascia _a20_ dal 2026-10-09 (era _a10_): dopo trg_billing_account_a10_lock_columns_upd, perche'' su UPDATE del ruolo o dell''istanza parli l''immutabilita''. Brief: brief-db-esecutivi-ba-coppia (D-7).';
+              COMMENT ON TRIGGER trg_billing_account_z95_guard_istanza_emittente_ins ON anagrafiche.billing_account IS
+                  'Un''istanza ha billing account di un solo emittente (E_ISTANZA_EMITTENTI_DIVERSI). Dopo trg_billing_account_z90_link_ef_ins, che crea il collegamento all''emittente. Brief: brief-db-istanza-nasce-col-ba (R-7).';
+              COMMENT ON TRIGGER trg_clienti_a10_guard_stato_date_ins_upd ON anagrafiche.clienti IS
+                  'Grafo degli stati, data di chiusura ferma da chiuso, data pretesa da ogni stato (anagrafiche.trgfn_clienti_guard_stato_date). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON TRIGGER trg_clienti_z90_guard_chiave_unica_ins_upd ON anagrafiche.clienti IS
+                  'Al COMMIT: un cliente manuale per soggetto, utility e azienda nello stesso periodo (E_CLIENTE_STESSA_CHIAVE). Fratelli: trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt, trg_istanze_utilities_z90_guard_clienti_chiave_upd. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Al COMMIT: cambiare l''azienda di un BA, o la predefinita, non crea un doppione di cliente manuale (E_CLIENTE_STESSA_CHIAVE). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Un''istanza ha billing account di un solo emittente (E_ISTANZA_EMITTENTI_DIVERSI): presidia creazione, cambio e cancellazione del collegamento BA -> emittente e lo spostamento del gestore globale. Gemello di trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt. Brief: brief-db-istanza-nasce-col-ba (R-7).';
+              COMMENT ON TRIGGER trg_istanze_utilities_z90_guard_clienti_chiave_upd ON anagrafiche.istanze_utilities IS
+                  'Al COMMIT: un''istanza che diventa fittizia non porta un doppione di cliente manuale (E_CLIENTE_STESSA_CHIAVE). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON FUNCTION anagrafiche.fn_check_ba_coppia_emittente_omogenea(bigint,bigint) IS
+                  'Pure check (boolean, no raise): la coppia figlio/padre di billing_account appartiene allo STESSO emittente fiscale? L''emittente e'' quello RISOLTO da anagrafiche.fn_get_emittente_fiscale_id (mapping specifico oppure gestore globale) — la stessa funzione usata da vendite.fn_build_fattura_key, cosi'' «albero omogeneo» e «la fattura esce da un solo emittente» sono la stessa affermazione. Padre NULL -> true (nessun albero). Emittente non risolto -> false (fail-closed). Puo'' propagare E_EMITTENTE_DEFAULT_MISSING: e'' un difetto di configurazione, non un verdetto di dominio. Brief P-1 §3.5/§11.2.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_cliente(uuid,integer,jsonb,jsonb,jsonb,jsonb,bigint,bigint,jsonb,bigint) IS
+                  'Madre (2026-10-18): fa di un soggetto un cliente in una sola istruzione: il ruolo CL (script.fn_get_or_create_soggetto_ruolo), il billing account (nuovo per p_utility_id da anagrafiche.fn_crea_billing_account, coi campi p_billing_account, l''istanza p_istanza_utility_id o una fittizia coi campi p_istanza, il legame a p_emittente_soggetto_ruolo_id; oppure quello esistente p_billing_account_id, con l''istanza letta dal BA se non indicata), la riga di anagrafiche.clienti, il contatto del ruolo (anagrafiche.fn_crea_contatto, se p_contatto non e'' NULL) e gli indirizzi del ruolo (anagrafiche.fn_crea_indirizzi_ruolo). p_campi: termine_pagamento_id, modalita_pagamento_id, servizio_da_fatturare, garanzia_tipo, garanzia_importo, stato_cliente_id, data_attivazione, data_sospensione, data_chiusura; le assenti e le null al DEFAULT; chiave estranea: E_CAMPO_NON_AMMESSO. Senza stato il cliente nasce AT con la data operativa come attivazione (la regola del backend); con uno stato indicato le date sono di chi chiama e le pretende trgfn_clienti_guard_stato_date (il modello non dice ancora in quali stati un cliente puo'' nascere: D32). La riga si rilegge a istruzione finita per billing_account_id (sotto la RLS). BA esistente insieme ai campi di un BA o di un''istanza nuovi o a un emittente, o ne'' BA ne'' utility: E_SCRIPT_CHIAMATA_NON_VALIDA. Il resto lo dicono guard e vincoli (FK composte della fornitura, uq_clienti_billing_account, amministratore globale sul BA). Non controlla il permesso (backend); una utility che richiede il PDP, senza PDP, la rifiuta trgfn_clienti_sync_pdp. INVOKER. Ritorna (cliente_id, billing_account_id, istanza_utility_id, soggetto_ruolo_id). Prende il posto di ClientiService._execute_creazione (2b-2) e dell''INSERT di dbops.fn_pgtap_crea_cliente. Brief: brief-db-processi-accensione-per-ambiente (2b-1, lotto 5).';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_albero_ba_emittente(bigint) IS
+                  'Guard fail-fast: verifica che il billing account indicato sia omogeneo per emittente con il PADRE e con TUTTI i FIGLI. Solleva E_ALBERO_EMITTENTE_MISTO nominando i due BA e i due emittenti. SECURITY DEFINER perche'' legge anagrafiche.billing_account, che ha la RLS: da SECURITY INVOKER un padre o un figlio di un altro emittente sarebbe invisibile e il guard direbbe «a posto» proprio nel caso da bloccare (brief §11.1). Nessuna eccezione per il pregresso e nessuna GUC di override: un invariante con l''interruttore non e'' un invariante. Brief P-1 §3.5. ⚠️ rev 2026-08-26: il corpo parla di «cambiare l''emittente di un BA» come di un movimento normale, e fino al 20260826-49 lo era. Ora quel movimento e'' ammesso solo finche'' il billing account non ha STORIA (fatture o commesse): lo presidia anagrafiche.trgfn_efba_guard_storia_emittente. ⭐ Questo guard NON cambia e resta indispensabile: risponde a un''altra domanda — l''omogeneita'' dell''albero — e i due cancelli si sommano invece di sovrapporsi. Brief: brief-db-billing-account-cambio-emittente.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_ba_cambio_emittente(bigint,bigint,bigint) IS
+                  'Guard fail-fast: un billing account che ha gia'' CONGELATO il proprio emittente da qualche parte non lo cambia piu''. Solleva il codice del PRIMO motivo restituito da script.fn_check_ba_cambio_emittente, coi suoi valori. ⭐ rev 2026-08-27 (§12.5.2): il predicato NON sta piu'' qui — la madre CHIAMA la check invece di riscriverla, ed e'' la stessa funzione da cui la lista dei mapping nel drawer dell''emittente prende il motivo per spegnere il cestino di riga. La differenza vale la riga: un test che confrontasse i due esiti proverebbe che OGGI coincidono, cosi'' si prova che NON POSSONO divergere, perche'' la regola sta scritta in un posto solo. Il presidio da scrivere non e'' «gli esiti coincidono», e'' «la madre non contiene piu'' il predicato» — asserzione strutturale su pg_get_functiondef. ⚠️ L''ORDINE dell''array e'' il contratto: si solleva il primo motivo, e un ordine diverso farebbe dire al tooltip del pulsante una cosa e all''errore del rifiuto un''altra, cioe'' il difetto di partenza spostato di un passo. ⭐ Perche'' esiste, nelle parole di Tid: «non puo'' scomparire un cliente che ha gia'' delle fatture con un emittente perche'' e'' andato ad un altro». La fattura NON segue il cliente — congela il proprio emittente — quindi spostare il billing account non riscrive la storia: LA ORFANA. ⭐ Forma «b» (decisione D-1): libero finche'' non c''e'' storia, vietato dopo, perche'' un billing account nasce gia'' agganciato all''emittente di chi lo crea e puo'' nascere sbagliato. La condizione «l''emittente cambia davvero» vive nella check ed e'' cio'' che tiene aperta la manutenzione ordinaria. ⚠️ SECURITY DEFINER: la check lo e'' per contare la storia sotto RLS, e questa lo resta per simmetria e perche'' il contesto dell''errore ne dipende. ⛔ Nessuna GUC di override e nessuna eccezione per il pregresso. ⚠️ Nessun controllo sui figli, ed e'' deliberato: quel caso lo respinge gia'' anagrafiche.fn_guard_albero_ba_emittente con un errore piu'' preciso. Piano: brief-db-motivo-rimozione-mapping-ba, N2.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_cliente_chiave_unica(bigint) IS
+                  'Guard fail-fast (C-1, C-2, C-3 di Tid del 2026-10-13): fra le istanze fittizie un cliente non si sovrappone nel periodo a un altro con lo stesso soggetto, utility e azienda emittente. Il predicato di chi occupa la chiave e'' anagrafiche.fn_clienti_stessa_chiave. Solleva E_CLIENTE_STESSA_CHIAVE col codice del billing account del cliente esistente. Cliente inesistente o fuori dalla chiave: niente da presidiare. Lo chiamano al COMMIT i constraint trigger su clienti, sul collegamento BA -> azienda e su istanze_utilities.fittizia. SECURITY DEFINER: clienti e billing_account sono in RLS. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON FUNCTION anagrafiche.fn_guard_clienti_chiave_unica_di(bigint,bigint) IS
+                  'Applica anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE) ai clienti di un billing account o di un''istanza. La chiamano i constraint trigger sul collegamento BA -> azienda (cambia l''azienda del BA, quindi la chiave dei suoi clienti) e su istanze_utilities.fittizia (l''istanza entra o esce dalla regola). Due NULL: nessun controllo, non «tutti». SECURITY DEFINER: clienti in RLS. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON FUNCTION anagrafiche.fn_istanza_di_altro_soggetto(bigint,uuid) IS
+                  'BB (2026-10-19): il soggetto dell''istanza (istanze_utilities.soggetto_id) quando NON e'' p_soggetto_id; NULL quando e'' lo stesso, o quando non c''e'' niente da confrontare (istanza NULL o che non esiste, soggetto NULL: l''istanza che manca la rifiuta la FK). Un predicato: il rifiuto lo solleva il chiamante, col suo codice e il suo campo. Lettori: anagrafiche.trgfn_guard_istanza_del_ruolo (indirizzi, soggetti_ruoli_conti_bancari), anagrafiche.trgfn_contatti_guard_contesto_soggetto, anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza, pratiche.trgfn_pratiche_guard_contesto. Regola del 2: il confronto era scritto nel guard del BA e nella regola 4 delle pratiche. R-BE-15, D-17b di Tid, brief-db-processi-accensione-per-ambiente §6.17.1.';
+              COMMENT ON FUNCTION anagrafiche.fn_ruolo_di_altro_soggetto(bigint,uuid) IS
+                  'BB (2026-10-19): il soggetto del ruolo (soggetti_ruoli.soggetto_id) quando NON e'' p_soggetto_id; NULL quando e'' lo stesso, o quando non c''e'' niente da confrontare (ruolo NULL o che non esiste, soggetto NULL: il ruolo che manca lo rifiuta la FK). Un predicato: il rifiuto lo solleva il chiamante, col suo codice e il suo campo. Gemello di anagrafiche.fn_istanza_di_altro_soggetto. Lettori: anagrafiche.trgfn_contatti_guard_contesto_soggetto, pratiche.trgfn_pratiche_guard_contesto. Regola del 2: il confronto era scritto nella regola 3 delle pratiche. R-BE-15, D-17a e D-17b di Tid, brief-db-processi-accensione-per-ambiente §6.17.1.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_gen_codice() IS
+                  NULL;
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_gen_codice() IS
+                  NULL;
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_albero_emittente() IS
+                  'Trigger AFTER INSERT OR UPDATE OF parent_account_id su anagrafiche.billing_account: delega a fn_guard_albero_ba_emittente la verifica che l''albero non attraversi due emittenti. AFTER e non BEFORE perche'' l''emittente del BA nuovo nasce dal mapping creato da trg_billing_account_z90_link_ef_ins, che e'' AFTER INSERT: un guard BEFORE leggerebbe il gestore globale al posto dell''emittente reale. Brief P-1.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_istanza_emittente() IS
+                  'Trigger AFTER INSERT su anagrafiche.billing_account: delega ad anagrafiche.fn_guard_istanza_ba_emittente la verifica che il BA nuovo risolva allo stesso emittente degli altri BA della sua istanza (E_ISTANZA_EMITTENTI_DIVERSI). AFTER e z95 perche'' l''emittente del BA nasce dal collegamento creato da trg_billing_account_z90_link_ef_ins, AFTER INSERT. Solo INSERT: la coppia (istanza, utility) del BA e'' bloccata (E_BA_ISTANZA_IMMUTABILE) e l''emittente cambia solo dal collegamento (trgfn_efba_guard_istanza_emittente). Brief: brief-db-istanza-nasce-col-ba (R-7).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza() IS
+                  'Guard del ruolo del billing account: (1) soggetti_ruoli.soggetto_id = istanze_utilities.soggetto_id, E_BA_SOGGETTO_INCOERENTE_ISTANZA — rev 2026-10-19 (D-17b, brief-db-processi-accensione-per-ambiente §6.17.1): il confronto dal BB anagrafiche.fn_istanza_di_altro_soggetto, comune ai guard di indirizzi, contatti, conti del ruolo e pratiche (regola del 2); codice, contesto e frase invariati; (2) rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-7): il ruolo e'' di tipo CLIENTE, dal BB script.fn_guard_soggetto_ruolo(NULL, sr, ''CL''), E_SOGGETTI_RUOLI — prima un BA poteva nascere sul ruolo FORNITORE del soggetto giusto, perche'' si confrontava il soggetto e non il tipo. Trigger in fascia _a20_ (dal 20261009-69): dopo il lock di colonna, che su UPDATE del ruolo o dell''istanza deve parlare per primo.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_categorie_clienti_listini_guard_listino() IS
+                  'Guard BEFORE INSERT, e BEFORE UPDATE quando cambiano listino_id, utility_id o emittente_soggetto_ruolo_id, su anagrafiche.categorie_clienti_listini (brief-db-coerenza-listino-della-riga-di-commessa §7.4, opzione B di Tid del 2026-10-16): il listino della riga e'' della sua utility e del suo emittente. Predicato: script.fn_check_listino_documento, lo stesso di contratti e offerte (F-2 del 2026-10-08), con l''emittente fiscale tradotto dal ruolo (uq_emittenti_fiscali_ruolo). Codici della matrice, scelti dalla reason del primo motivo: E_CATEGORIA_LISTINO_UTILITY_DIVERSA, E_CATEGORIA_LISTINO_EMITTENTE_DIVERSO (DATO_ERRATO, campo listino_id, frasi chiuse; un listino illeggibile sotto RLS e'' di un''altra azienda). Una reason senza codice della matrice fallisce forte. Ferma dove nasce lo sbaglio che altrimenti arriverebbe al push in commessa come E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_guard_chiave_unica() IS
+                  'Constraint trigger function (AFTER INSERT OR UPDATE DEFERRABLE INITIALLY DEFERRED su anagrafiche.clienti): al COMMIT delega ad anagrafiche.fn_guard_cliente_chiave_unica (E_CLIENTE_STESSA_CHIAVE). Al COMMIT perche'' chiudere il cliente vecchio e attivare il nuovo nella stessa operazione resta libero nell''ordine. Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba() IS
+                  'Fornitura e PDP del cliente: (1) ruolo e utility sono copie del billing account, scritte se mancano e rifiutate se dissentono dal BB script.fn_cliente_dal_billing_account (E_DOC_CLIENTE_DIVERSO_DA_BA), su INSERT e quando cambia una delle tre colonne (su UPDATE parla prima il lock E_CLIENTE_FORNITURA_IMMUTABILE); (2) policy richiede_pdp della utility (E_PDP_OBBLIGATORIO); (3) PDP della stessa utility (E_PDP_UTILITY_MISMATCH). rev 2026-10-10 (brief-db-esecutivi-ba-coppia §10.2 domanda 2, regola del 2): la copia passa al BB, anche per il ruolo; esce il ramo E_BILLING_ACCOUNT_UTILITY_NULL (billing_account.utility_id e'' NOT NULL); E_CLIENTE_UTILITY_MISMATCH_BA non e'' piu'' sollevato qui (resta a catalogo per fn_get_or_create_commessa).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_guard_istanza_del_ruolo() IS
+                  'Guard (2026-10-19), un corpo per anagrafiche.indirizzi e anagrafiche.soggetti_ruoli_conti_bancari: l''istanza della riga (istanza_utility_id) e'' del soggetto del suo ruolo (soggetto_ruolo_id). BEFORE INSERT OR UPDATE in fascia a10, per ogni scrittore (madri e UPDATE del backend). Esce senza istanza, e in UPDATE se ruolo e istanza non cambiano. Rifiuto E_ISTANZA_ALTRO_SOGGETTO (DATO_ERRATO), contesto campo = istanza_utility_id e la tabella; nella frase il codice dell''istanza. Il confronto dal BB anagrafiche.fn_istanza_di_altro_soggetto. L''altra porta (il soggetto dell''istanza o del ruolo che cambia) la chiudono i lock E_ISTANZA_SOGGETTO_IMMUTABILE ed E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE. R-BE-15, D-17a e D-17c di Tid, brief-db-processi-accensione-per-ambiente §6.17.1.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave() IS
+                  'Constraint trigger function (AFTER UPDATE DEFERRABLE INITIALLY DEFERRED su anagrafiche.istanze_utilities, quando fittizia cambia): i clienti dell''istanza entrano o escono dalla regola del cliente manuale; delega ad anagrafiche.fn_guard_clienti_chiave_unica_di (E_CLIENTE_STESSA_CHIAVE). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_require_utility_dichiarata() IS
+                  'Constraint trigger function (DEFERRABLE INITIALLY DEFERRED, AFTER INSERT su anagrafiche.istanze_utilities): al COMMIT l''istanza appena nata deve avere almeno un billing account. Delega ad anagrafiche.fn_guard_istanza_ha_ba (E_ISTANZA_SENZA_BA), lo stesso guard del constraint trigger sulla cancellazione del BA. ⚠️ rev 2026-10-08: fino a quel giorno bastava uno fra tre satelliti (billing_account, istanze_dati_precontrattuali, clienti) e con la sola riga precontrattuale l''istanza nasceva senza BA. Regola di Tid: istanza e BA nascono insieme, sempre. Il nome resta: la utility e'' dichiarata dal billing account di quella utility. Brief: brief-db-istanza-nasce-col-ba (R-1).';

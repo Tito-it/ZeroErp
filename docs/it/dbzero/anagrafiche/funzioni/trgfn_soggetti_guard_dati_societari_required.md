@@ -96,16 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_dati_societari_required()
-IS '
-Constraint trigger function (DEFERRABLE) su anagrafiche.soggetti che verifica,
-a fine transazione, che per i soggetti il cui tipo_soggetto_dettaglio ha
-dati_societari_policy = ''REQUIRED'' esista una riga in anagrafiche.dati_societari.
-
-In caso di violazione utilizza script.fn_log_and_raise_error con codice
-E_DATI_SOCIETARI_REQUIRED_MANCANTI.
-Rev 20261009-21 (brief-db-sesso-senza-default): la variabile della policy segue la colonna
-(%TYPE), come codice_interno, non il tipo, che e'' passato al generico config.presenza_policy_enum.
-';
+IS 'Constraint trigger function (DEFERRABLE) su anagrafiche.soggetti: a fine transazione un soggetto la cui natura ha dati_societari_policy = REQUIRED ha la sua riga in anagrafiche.dati_societari, altrimenti E_DATI_SOCIETARI_REQUIRED_MANCANTI. Al COMMIT perche'' soggetto e dati societari nascono in due istruzioni.';
 ```
 
 </div>

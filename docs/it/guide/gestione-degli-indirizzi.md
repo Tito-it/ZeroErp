@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -73,7 +73,7 @@ Il sistema sa come mettere insieme i due livelli: quando un processo ha bisogno 
 
 E il livello più basso: il singolo numero civico su una via. La tabella `anagrafiche.indirizzi_dettaglio` contiene il riferimento allo stradario, il civico, l'eventuale estensione (A, B...), la palazzina, la scala, il piano, l'interno e la geolocalizzazione puntuale.
 
-Il campo `indirizzo_normalizzato` viene calcolato automaticamente dal trigger di normalizzazione e produce una stringa leggibile tipo `VIA ROMA, 1/B, Pal.A, Int.3`: la via in maiuscolo, il civico con la sua estensione (`SNC` se manca), poi palazzina, scala, piano e interno quando ci sono. La regola sta in [`fn_build_indirizzo_normalizzato`](/dbzero/anagrafiche/funzioni/fn_build_indirizzo_normalizzato). Questo è il dato che appare nelle viste e nei documenti.
+Il campo `indirizzo_normalizzato` lo scrive il trigger di normalizzazione a ogni scrittura della riga, e produce una stringa leggibile tipo `VIA ROMA, 1/B, Pal.A, Scala 2, P3, Int.3`: la via in maiuscolo, il civico con la sua estensione (`SNC` se manca), poi palazzina, scala, piano e interno quando ci sono. La regola, per la stringa e per le singole colonne (maiuscolo, vuoto a NULL, `/` davanti all'estensione, `via_norm`, `civico_norm`), sta in un posto solo, [`fn_build_indirizzo_normalizzato`](/dbzero/anagrafiche/funzioni/fn_build_indirizzo_normalizzato): la stessa stringa la usa il controllo dei doppioni, che la cerca dentro quelle salvate. Questo è il dato che appare nelle viste e nei documenti.
 
 Ogni indirizzo fisico è **una riga sola**, condivisa da tutti i soggetti, i punti di fornitura e i magazzini che lo usano: non possono esistere due righe con la stessa combinazione (stradario, civico, estensione, palazzina, scala, piano, interno), nemmeno quando il civico manca ([R7](#r7-unicita-del-civico)).
 

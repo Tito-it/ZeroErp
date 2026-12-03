@@ -27,7 +27,7 @@ Smoke Python e suite Django lanciati da Tid il 2026-11-27: verdi.
 > dopo la riverifica sul codice: L-0, L-1, L-2, L-3, L-4, L-6, D-3 e D-5 lato codice sono chiusi; restano R-4 (cioè
 > D-4 e A-6) e il collaudo a video di D-5. Il **perché** di ogni sigla sta nel piano e
 > nell'[analisi](analisi-accessi-credenziale-e-vesti.md): qui solo cosa resta.
-> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §17.1 (Tid,
+> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1 (Tid,
 > 2026-11-23) manda il tema T9, gli accessi, in un brief DB nuovo «con R-4 del piano accessi», insieme a S64
 > (`fn_stato_veste`: `ATTIVO` vuol dire «accesa» o «utilizzabile») e S67 (la veste dello shop nasce accesa o spenta),
 > che è la stessa materia di R-4. Al 2026-11-25 quel brief non è ancora scritto.

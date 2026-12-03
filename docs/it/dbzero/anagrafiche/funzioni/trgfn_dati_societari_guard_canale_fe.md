@@ -74,7 +74,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_dati_societari_guard_canale_fe()
-IS 'Guard BEFORE INSERT OR UPDATE OF destinatario_fe, pec_fatturazione, codice_sdi su anagrafiche.dati_societari: codice SDI di 6-7 caratteri maiuscoli o cifre; canale C con il codice, canale P con la PEC. Un codice per campo; i CHECK del 20261010-37 fanno da rete. Brief: brief-db-character-n-spazi-di-riempimento D-6.';
+IS 'Guard BEFORE INSERT OR UPDATE OF destinatario_fe, pec_fatturazione, codice_sdi su anagrafiche.dati_societari: codice SDI di 6 o 7 caratteri fra maiuscole e cifre; canale C con il codice, canale P con la PEC. Un codice d''errore per campo; i CHECK chk_dati_societari_codice_sdi_forma e chk_dati_societari_canale_fe_coerente fanno da rete.';
 ```
 
 </div>

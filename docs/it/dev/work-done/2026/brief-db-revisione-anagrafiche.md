@@ -1,27 +1,32 @@
 # Brief DB — Revisione dello schema `anagrafiche`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-03
+## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid, con D-MD-1 … D-MD-4 e il range dei changeSet del giro dei metadati** (§36.3); poi la sessione DB su
-`dev/db-tid`. T11 è chiuso e committato (`bffb41617`, PR #340). Il giro dei metadati (fase 9, con R-BE-T3-1) è
+**✅ Chiuso il 2026-12-04, archiviato in `work-done/2026/`: non riparte nessuno.** Il giro dei metadati
+(`20261203-07 … -18`) e il giro a parte della formula di `indirizzo_normalizzato` (`-19`, `-20`) sono applicati da Tid,
+coi pgTAP verdi e la doc rigenerata (2026-12-04, §36.6, §37). I residui sono nel registro
+[registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md) (§32, §11); i temi di modello nei loro
+brief. Quello che segue è la testata com'era al giro dei metadati. Via di Tid e
+D-MD-1 … D-MD-4 decise come proposte, 2026-12-03, §36.3. La lettura sul catalogo è fatta (§36.5). Il range è
+`20261203-07 … -18`, occupato con dodici file scheletro (2026-12-03, §36.6); `-19` e `-20` li usa il giro a parte della formula di `indirizzo_normalizzato` (§37); l'altra sessione DB parte da `-21` (Tid). T11 è chiuso e committato (`bffb41617`, PR #340). Il giro dei metadati (fase 9, con R-BE-T3-1) è
 analizzato sulla doc auto-generata il 2026-12-03 (§36): resta la lettura sul catalogo di ciò che la doc non porta. Il 2026-12-01 Tid ha riportato questo brief al suo
 perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano il giro
 dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono fatti, verdi e committati il 2026-12-01). Tutto il resto è altrove:
 
 * i giri chiusi §27-§31 e §33 (T12, Q-BE-1, Q-BE-4, il giro BE/FE di §30, T13, T3) sono in
-  [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md), con la stessa
+  [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md), con la stessa
   numerazione, insieme al piano della fase 8 e alla tabella di questa testata com'erano il 2026-12-01; §12-§26 erano
   già lì dal 2026-11-30;
 * R-DB-T3-2, il tipo di garanzia in una tabella di codici, è in
-  [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md): era il primo
+  [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md): era il primo
   nell'ordine di Tid (2026-12-01), prima di T11. Chiuso e archiviato il 2026-12-01 (giri DB e BE/FE committati e
   verificati); la domanda generale che ha lasciato è in
-  [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md), analizzata e decisa da Tid
+  [brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md), analizzata e decisa da Tid
   il 2026-12-03 (D-PI-1 … D-PI-5), in attesa del via al giro: è indipendente da T11 (§35, «Coordinamento»);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
-  [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
-* T10 è in [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
-  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md).
+  [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
+* T10 è in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
+  [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -30,24 +35,23 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
 | 2-bis | ✅ Tid | T11: apply, pgTAP verdi sul runner, doc auto-generata rigenerata (2026-12-03) | §35.3 | 2 |
 | 2-ter | ✅ Tid | Il commit di T11: `bffb41617`, PR #340 (2026-12-03) | §35.3 | — |
 | 4-bis | ✅ sessione BE | Il giro dei metadati analizzato sulla doc auto-generata (2026-12-03) | §36 | — |
-| 4-ter | Tid | D-MD-1 … D-MD-4; il range dei changeSet del giro | §36.3 | — |
+| 4-ter | ✅ Tid | D-MD-1 … D-MD-4 decise come proposte; il via e il range `20261203-07 …` (2026-12-03) | §36.3 | — |
+| 4-quater | ✅ sessione DB | La lettura sul catalogo di colonne, trigger, vincoli, policy e voci M (2026-12-03) | §36.5 | — |
 | 3 | ✅ Tid | I due pgTAP del §32: `test-clienti-fornitura-immutabile-v1` (nuovo) e `test-fn-lookup-utilities-per-ba` (riscritto), verdi sul runner e committati (2026-12-01) | §0 fase 8; §32 | — |
-| 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4) | §32 | — |
-| 5 | sessione DB (`dev/db-tid`) | Il giro dei metadati, con R-BE-T3-1: prima la lettura sul catalogo (§36.4) | §36; §0 fase 9 | 4-ter |
-| 6 | sessione DB | L'archiviazione in `work-done/`, coi residui del §32 portati ai loro brief | §11; §32 | 2 … 5 |
+| 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4): portati nel registro dei residui (2026-12-04) | §32 | — |
+| 5 | ✅ sessione DB (`dev/db-tid`) | Il giro dei metadati, con R-BE-T3-1: `20261203-07 … -18`, scritti e provati sullo scratch (2026-12-04) | §36.6 | 4-ter |
+| 5-bis | ✅ Tid | Il giro dei metadati: apply di `-07 … -20`, pgTAP verdi, doc rigenerata (2026-12-04) | §36.6; §37 | 5 |
+| 6 | ✅ sessione DB | L'archiviazione in `work-done/` e il commit, coi residui del §32 e del §11 nel registro (2026-12-04) | §11; §32 | 2 … 5 |
 
-**Decisioni aperte di Tid:** D-MD-1 … D-MD-4 (§36.3) e il range dei changeSet del giro dei metadati. D-T11-1 e D-T11-2 decise come proposte (2026-12-03, §35.2). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
-**Da committare:** il §36 e questa testata (2026-12-03, scritti dal server backend su `dev/backend-tid`, file identico a quello di `dev/db-tid`). T11 è in `bffb41617` (PR #340). I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
-anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01). Lo spostamento del 2026-12-01 (questo brief, l'archivio,
-i due brief nuovi, S-T5-a in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica
-del giro BE di T3 e le decisioni di Tid su R-DB-T3-2 e R-BE-T3-1, è in `391cce1a8`. Il giro BE di T3 è in `b492dcebb`
-(PR #317).
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente. Il giro dei metadati, il giro a parte della formula, la doc e l'archiviazione sono nello
+stesso commit (2026-12-04).
 
 ## 0. Il piano da percorrere
 
 Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettaglio sta nella sezione indicata.
 
-Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md): il piano com'era al 2026-11-30 in testa, e la fase 8 com'era al 2026-12-01 subito dopo.
+Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md): il piano com'era al 2026-11-30 in testa, e la fase 8 com'era al 2026-12-01 subito dopo.
 
 * **Fase 1 — Il censimento in sola lettura** (§3-§9)
   * [x] La forma delle 195 pagine, il contenuto falso e stantio per area, gli oggetti senza pagina, le guide, le
@@ -66,13 +70,13 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
   * [x] Per ogni tema: qui, nel brief vicino o in un brief nuovo; l'ordine dei giri (Tid, 2026-11-23, §17.1)
   * [x] S4: la chiave è la coppia CF e P.IVA. S53: tema proprio (T12). S64 e S67 vanno nel brief degli accessi (T9)
     (Tid, 2026-11-23)
-  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), aperto il 2026-11-25
+  * [x] Il brief nuovo di T9: [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md), aperto il 2026-11-25
   * [x] S1 scritta in `sviluppo-gestione-clienti-v2` §6 (2026-11-30, col giro T3)
-  * [x] Il brief nuovo di T6: [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), aperto il
+  * [x] Il brief nuovo di T6: [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), aperto il
     2026-12-01, non iniziato
 * **Fase 7 — Le ricadute sul backend** (team BE/FE)
   * [x] R-BE6: le due scritture del portale su credenziale e veste (§16.3). La veste è chiusa (accessi 3c); la
-    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.6
+    credenziale, con Q-BE-3, è passata a [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.6.6
     (Tid, 2026-11-29)
   * [x] `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`, riga 90: nomina
     `trgfn_emittenti_fiscali_guard_attivo`, che non esiste (§15.2)
@@ -81,9 +85,9 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 * **Fase 8 — I giri di codice dei temi che restano qui** (uno per tema, nell'ordine deciso in fase 6)
   * [x] Giri 2-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3: chiusi lato DB e lato BE/FE; le voci una per una nell'archivio
     (fase 8 com'era al 2026-12-01), le sezioni in archivio (§19-§31, §33). I collaudi a video ancora aperti sono nel §32
-  * [x] T10 spostato in [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (Tid, 2026-12-01)
+  * [x] T10 spostato in [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (Tid, 2026-12-01)
   * [x] Il giro BE di T3 (PR #317) verificato dalla sessione DB (2026-12-01, §33.7 punto 12, in archivio)
-  * [x] R-DB-T3-2 spostata in [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md), col
+  * [x] R-DB-T3-2 spostata in [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md), col
     default deciso come flag della tabella; viene prima di T11 (Tid, 2026-12-01)
   * [x] Il brief riportato al suo perimetro: §27-§31 e §33 in archivio, T6 e R-DB-T3-2 nei loro brief, S-T5-a negli
     accessi (Tid, 2026-12-01)
@@ -101,8 +105,9 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
   * [x] Tid: i due pgTAP sul runner, verdi (2026-12-01); commit «DB: anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01)
 * **Fase 9 — Il giro dei metadati** (§8, §36)
   * [x] Che cosa resta, letto sulla doc auto-generata; le decisioni per Tid (2026-12-03, §36)
-  * [ ] Tid: D-MD-1 … D-MD-4, il range dei changeSet
-  * [ ] La lettura sul catalogo di colonne, trigger, vincoli e policy (§36.4)
+  * [x] Tid: D-MD-1 … D-MD-4 decise come proposte; il via e il range: «inizia, parti con primo disponibile»,
+    `20261203-07 …` (Tid, 2026-12-03, §36.3)
+  * [x] La lettura sul catalogo di colonne, trigger, vincoli e policy (2026-12-03, §36.5)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
   * [ ] R-BE-T3-1: nel corpo di `anagrafiche.fn_update_cliente`, il commento sopra `c_ammesse` che nomina
     `CLIENTE_UPDATE_ALLOWED`, ritirata dal BE (Tid, 2026-12-01; §33.7 punto 12)
@@ -112,17 +117,17 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-22. **A chi:** Tid e team DB.
 > **Origine:** revisione della documentazione dello schema `anagrafiche` chiesta da Tid: cercare le parti stantie e
 > quelle che non descrivono lo sviluppo di oggi. Metodo dei brief di revisione di `catalogo`, `dbops`, `documenti`,
-> `maintenance` e `ui` ([brief-db-revisione-ui](../work-done/2026/brief-db-revisione-ui.md)).
+> `maintenance` e `ui` ([brief-db-revisione-ui](brief-db-revisione-ui.md)).
 > **Brief vicini verificati:**
-> [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
+> [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
-> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
+> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
-> [analisi-critiche-modello-clienti-utilities-catasto-v2](analisi-critiche-modello-clienti-utilities-catasto-v2.md)
+> [analisi-critiche-modello-clienti-utilities-catasto-v2](../../work-in-progress/analisi-critiche-modello-clienti-utilities-catasto-v2.md)
 > parla dell'orchestratore Django del cliente, che la guida `generazione-cliente` dà ancora per «previsto» (§6).
-> [piano-be-fe-accessi-credenziale-e-vesti](../work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md) e
-> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) sono lavoro BE/FE sugli accessi: non
-> toccano le pagine `manual/`. Nel [registro dei residui](registro-residui-aperti.md) tre voci hanno per oggetto
+> [piano-be-fe-accessi-credenziale-e-vesti](piano-be-fe-accessi-credenziale-e-vesti.md) e
+> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) sono lavoro BE/FE sugli accessi: non
+> toccano le pagine `manual/`. Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) tre voci hanno per oggetto
 > tabelle di `anagrafiche` (i residui di `brief-db-dati-fiscali-e-societari-del-soggetto`, «La coerenza tra codice
 > fiscale e sesso», «Le FK verso `django.auth_user`»): nessuna riguarda la documentazione, e nessuna segnalazione di
 > §7 le ripete. Nessun brief aperto ha per tema la documentazione di `anagrafiche`.
@@ -488,7 +493,7 @@ vanno provate con un caso costruito prima di scriverne la correzione.
 | S23 | Lo strumento della doc | `scripts/gen_db_docs.py` non mostra i vincoli `EXCLUDE` fra i vincoli della scheda (`ex_clienti_no_overlap_stesso_pdp`, `ex_categ_cli_listini_no_overlap`): compaiono solo fra gli indici |
 
 I rami irraggiungibili di `trgfn_clienti_set_parent_istanza` non sono qui: sono il §2.1 di
-[brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md).
+[brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md).
 
 ## 8. I metadati
 
@@ -605,7 +610,7 @@ anagrafiche.pdp` nei repository di istanze utility, billing account e pagamenti)
 backend, né il frontend, né il DB, né i pgTAP. In `backend/` c'è solo un commento in
 `portale/services/invito_portale_service.py`, il cui codice fa un controllo suo (`E_FORNITORE_NON_TROVATO`)
 senza chiamarle. `E_FORNITORE_NON_ATTIVO` vive solo nei cataloghi errori. Candidate al ritiro. ⚠️ Il 2026-11-27 la
-questione passa a [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §4.10 (D-18): la regola
+questione passa a [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.10 (D-18): la regola
 «il fornitore bloccato non riceve ordini» si decide col cantiere acquisti.
 
 **R-BE4 — «Un conto predefinito non si blocca».** Nel BE sta **solo** in
@@ -692,29 +697,29 @@ questa revisione (schema `config`), si corregge col giro di codice.
   quel brief la porta scritta, col rimando a questo.
 * Il brief va in `work-done/` quando i giri sono applicati e le domande R-BE hanno risposta.
 * I residui dei giri chiusi (§32) hanno ciascuno un esito: chiuso, oppure portato nel brief del suo tema.
-* **Debito da portare nel registro dei residui** (con la riga in PROJECT_CONTEXT): «`anagrafiche` sul verbo, per tutte
-  le specializzazioni insieme». Fornitori, vettori, PSP e le altre specializzazioni oggi sono scrivibili dall'app;
+* ✅ (2026-12-04, nel registro e in PROJECT_CONTEXT) **Debito da portare nel registro dei residui** (con la riga in
+  PROJECT_CONTEXT): «`anagrafiche` sul verbo, per tutte le specializzazioni insieme». Fornitori, vettori, PSP e le altre specializzazioni oggi sono scrivibili dall'app;
   T13 non le porta al modello «una scrittura = un verbo» (D-T13-11 a, Tid, 2026-11-29, §31.5.2).
 
 ## 12. Giro 0a — l'area C, 2026-11-22 (scritto, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §12, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §12, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 13. Giro 0b — l'area A, 2026-11-22 (scritto, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §13, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §13, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 14. Giro 0c — l'area B, 2026-11-22 (scritto, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §14, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §14, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 15. Giro 0d — l'area D, 2026-11-22 (scritto, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §15, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §15, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 16. Giro 0e — l'area E, 2026-11-22 (scritto, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §16, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §16, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 17. Il vaglio per temi — proposta del 2026-11-23
 
@@ -738,14 +743,14 @@ Due regole valgono per tutti i giri:
 | --- | --- | --- | --- |
 | **T1** Lo storico degli indirizzi | S9 | Nessuna modifica fatta dall'app lascia traccia | Qui. **Deciso** (Q7), è il giro 1 (§18) |
 | **T2** I permessi delle viste e delle funzioni | S21 (il DML), S37 (`security_invoker`), S40, S51, S58, S68 | `fn_soggetto_primo_documento` e `fn_titoli_iva_non_ammessi_conta` sono `SECURITY DEFINER` con EXECUTE a `PUBLIC` | Qui, giro 2. Il `REVOKE` del DML sulle viste va nel loop dei grant, non in un changeSet a parte (`linee-guida-sql.md` §11.8) |
-| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) |
+| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) |
 | **T4** L'azienda del billing account | S2 ✔︎, S24, S25, S26, S27, S28, S29, S31 ✔︎, S32, S33 | S2: due definizioni di «storia» fanno scegliere i BA sbagliati da controllare | Qui. S27 monta su `vendite.fatture` il guard che ordini, DDT, commesse e resi hanno già: poggia su un pezzo comune già fatto, quindi il fermo allentato del 2026-10-25 lo ammette |
 | **T5** Il soggetto: natura, identificativo, ruoli | S4, S20, S30, S38 ✔︎, S41, S42, S43, S52 | S38: passando dalla natura vuota si aggirano i due divieti definitivi del cambio di natura | Qui. Bloccare `soggetti_ruoli.tipo_ruolo_id` (S30) chiude anche S52 e metà di S49 |
 | **T6** Lo spegnimento del soggetto e il contatto obbligatorio | S39, S45 | Un soggetto non si spegne: delle nove figlie che bloccano, sette non hanno `attivo` | **Brief nuovo**: è una decisione di modello («che cosa vuol dire spegnere un soggetto»), non una correzione |
 | **T7** Indirizzi e contatti | S3 ✔︎, S8, S10, S11, S16 (seconda metà), S19, S46, S47, S48, S49, S50 | S3: un indirizzo libero esce una volta per ogni via del comune. S48: un requisito nuovo blocca la prossima scrittura di chi esiste già | Qui. ⚠️ 2026-11-23: la porta di S50 (`zeroerp.maintenance_indirizzi_dettaglio`) è la **porta 14** di `brief-db-porte-aperte-dalla-sola-guc`: ~~la regola si decide lì (D-C), e D-D propone di applicarla qui, in T7~~ ⚠️ decise da Tid il 2026-11-23: D-C **b**, D-D **a**, la porta la chiude il giro 1 di quel brief, non T7. T7 non tocca `trgfn_indirizzi_dettaglio_protect_update` |
 | **T8** Ruoli d'impresa, conti, emittente | S12 ✔︎, S13, S15 (parte), S18, S53, S54, S55, S56, S57; il ritiro di `fn_check_fornitore_attivo` e `fn_guard_fornitore_attivo` (R-BE3); «un predefinito non si blocca» al DB (R-BE4) | S12: `resellers.codice` è NOT NULL e nessuno lo genera. S53: un emittente con fatture si spegne | Qui, salvo S53, che tocca tutte le tabelle di documento che puntano a `soggetti_ruoli`: ~~da decidere se è un tema proprio~~ → lo è, T12 (§17.1) |
-| **T9** Gli accessi | S5, S6, S22 (⚠️ tutta, §17.1), S59-S67, R-BE6 | S59: una credenziale rimasta senza vesti resta accesa per sempre. S61: l'ultimo SUPER_ADMIN si sposta senza passare da un guard | **Brief DB nuovo sugli accessi**, che porti anche **R-4** di [piano-be-fe-accessi-credenziale-e-vesti](../work-done/2026/piano-be-fe-accessi-credenziale-e-vesti.md) (la veste revocata), che aspetta un brief DB mai scritto. S67 (lo shop nasce acceso o spento) è la stessa materia di R-4 |
-| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1). ⚠️ 2026-12-01: in un brief suo, [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§34) |
+| **T9** Gli accessi | S5, S6, S22 (⚠️ tutta, §17.1), S59-S67, R-BE6 | S59: una credenziale rimasta senza vesti resta accesa per sempre. S61: l'ultimo SUPER_ADMIN si sposta senza passare da un guard | **Brief DB nuovo sugli accessi**, che porti anche **R-4** di [piano-be-fe-accessi-credenziale-e-vesti](piano-be-fe-accessi-credenziale-e-vesti.md) (la veste revocata), che aspetta un brief DB mai scritto. S67 (lo shop nasce acceso o spento) è la stessa materia di R-4 |
+| **T10** I titoli IVA | S44 | Nessuna funzione scrive i movimenti `NOTA_CREDITO`, e niente impedisce di restituire più di quanto la fattura aveva consumato | Qui, oppure col cantiere che porterà le note di credito: ~~da decidere~~ → qui (§17.1). ⚠️ 2026-12-01: in un brief suo, [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34) |
 | **T11** La forma | S15 (i quattro `*_normalize` vuoti), S21 (fasce, `%TYPE`, `CODICE_NON_MODIFICABILE`), ~~S22 (i nomi `_v2`)~~ → in T9 (§17.1) | — | Qui, per ultimo |
 | fuori DB | S23 (`scripts/gen_db_docs.py` non mostra i vincoli `EXCLUDE` fra i vincoli) | — | Una correzione dello strumento della doc, quando Tid lo dice |
 
@@ -765,12 +770,12 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
 ### 17.1 Decise da Tid — 2026-11-23
 
 * **Le proposte della tabella, tutte accettate**: T2, T4, T5, T7, T8, T11 qui; T3 qui, con S1 in
-  [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md); T6 in un brief nuovo; T9 in un brief DB nuovo sugli
+  [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md); T6 in un brief nuovo; T9 in un brief DB nuovo sugli
   accessi, con R-4 del piano accessi (la veste **non** si tratta qui); S23 fuori DB, quando lo dice Tid. L'ordine è quello
   proposto, con T12 dopo T8: T2 (giro 2), T5, T7, T4, T8, T12, T3, T10, T11.
 * **T10, i titoli IVA: qui**, come giro di questa revisione e non col cantiere delle note di credito. ⚠️ Revocato da
   Tid il 2026-12-01 per il solo T10: dopo l'analisi va in
-  [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§34).
+  [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§34).
 * **S4: la chiave è la coppia** CF e P.IVA, come l'indice unico `uq_soggetto_idstato_id_fiscale_univoco`. Il giro T5
   allinea il pre-controllo «già presente» di `fn_crea_soggetto_pf` e `fn_crea_soggetto_pg` all'indice. Argomento sul
   modello: i membri di un gruppo IVA hanno la stessa P.IVA e CF diversi.
@@ -787,12 +792,12 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
   ⚠️ **T12 prende anche D-T8a-6** (Tid, 2026-11-27, §25.10): `soggetti_ruoli` non ha `attivo`, e «il legame del
   ruolo vuole un ruolo acceso» si decide insieme a che cosa vuol dire un ruolo acceso.
   ⚠️ **T12 prende anche Q-DB-1 e D-U-14** di
-  [brief-db-utility-gestite-dall-emittente](../work-done/2026/brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
+  [brief-db-utility-gestite-dall-emittente](brief-db-utility-gestite-dall-emittente.md) §12.1 (Tid, 2026-11-28).
   Un'azienda che gestisce utility non si spegne, e il rifiuto `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dà un rimedio
   sbagliato («spegnere le righe»): la riga non si spegne, ha un `attivo` fisso a `true`. D-U-14 propone di togliere
   quella colonna, così il rifiuto diventa `…_CHILDREN_EXIST`, il cui rimedio è «togliere le righe».
   ⭐ **La proposta di Tid (2026-11-28): un'azienda che ha lavorato non si spegne, si ritira con una data**, come
-  le voci di catalogo con `obsoleto_dal` (guida [uso-di-obsoleto](../../guide/uso-di-obsoleto.md)). Da quella data
+  le voci di catalogo con `obsoleto_dal` (guida [uso-di-obsoleto](../../../guide/uso-di-obsoleto.md)). Da quella data
   non nasce niente di nuovo, e quello che c'è resta valido, congelato a quella data. Completa la regola di sopra, non
   la revoca. Con qualcosa associato non si spegne. `attivo` resta per l'azienda vuota creata per errore. Fatti
   (catalogo dello scratch, 2026-11-28):
@@ -810,98 +815,100 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
     fatturazione dell'ultimo periodo dei contratti in corso, i job e le distinte.
   * **D-T12-3 — `attivo` dell'azienda**: resta per la sola azienda vuota (proposta), o si ritira anche lui.
   * **D-U-14** (sopra): la colonna `attivo` della riga delle utility si toglie (proposta).
-  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](../work-done/2026/brief-db-block-attivo-e-validita.md) (il block
+  ⚠️ Vicino da leggere nel giro: [brief-db-block-attivo-e-validita](brief-db-block-attivo-e-validita.md) (il block
   e la validità delle figlie, lo stesso trigger; chiuso il 2026-11-28: il block conta anche le figlie scadute).
 
 ## 18. Giro 1 — Q7, lo storico continuo di indirizzi, civici e vie (2026-11-23, applicato, pgTAP verdi, committato)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §18, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §18, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 19. Giro 2 — T2, i permessi delle viste e delle funzioni (2026-11-23, analisi letta sul catalogo)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §19, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §19, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 20. Giro 3 — T5, il soggetto: natura, identificativo, ruoli (2026-11-23, decise da Tid; applicato, pgTAP verdi, committato il 2026-11-24)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §20, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §20, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 21. Giro 4 — T7a, gli indirizzi (2026-11-24: decisioni prese, applicato, pgTAP verdi)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §21, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §21, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 22. Giro 5 — T7b, i contatti e il catasto (2026-11-25: decisioni prese, scritto e provato sullo scratch)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §22, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §22, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 23. Giro 5-bis — il titolo IVA che chiede la partita IVA (2026-11-26: ⚠️ RITIRATO da Tid lo stesso giorno, §23.4)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §23, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §23, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 24. Giro 6 — T4, l'azienda del billing account (2026-11-26: decisioni prese, applicato, pgTAP verdi, committato; il passaggio al BE fatto, §26.1)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §24, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §24, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 25. T8 — ruoli d'impresa, conti, emittente (2026-11-26: analisi letta sul catalogo; 2026-11-27: tre giri, decisi, applicati, committati)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §25, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §25, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 26. Il ritorno del team BE/FE (2026-11-27)
 
-> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §26, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-11-30 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §26, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 27. T12 — lo spegnimento e il ritiro dell'emittente (2026-11-29: analisi letta sul catalogo, decisioni per Tid)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §27, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §27, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 28. Q-BE-1 con D-T12-6, «il ruolo acceso», e la colonna «Ritirato dal» (2026-11-29: decise da Tid come proposte; scritto e provato sullo scratch, §28.5)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §28, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §28, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 29. Q-BE-4 — il requisito degli indirizzi della natura, gemello di quello del ruolo (2026-11-29: decise come proposte, scritto e provato sullo scratch, §29.4)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §29, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §29, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 30. Il giro BE/FE di §28.6 e §29.5 (2026-11-29: fatto e provato su `dev/backend-tid`, da committare)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §30, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §30, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 31. T13 — la gestione dei vettori e dei PSP (2026-11-29: D-T13-0 … -11 decise da Tid; il giro DB applicato, pgTAP verdi, doc rigenerata, §31.6; poi il team BE/FE, §31.7)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §31, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §31, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 32. Residui dei giri chiusi (raccolti il 2026-11-30; più quelli di T3 e dei collaudi, 2026-12-01)
 
-Le sezioni §12-§16, §18-§31 e §33 sono in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md). Qui restano le voci che, in quelle
+Le sezioni §12-§16, §18-§31 e §33 sono in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md). Qui restano le voci che, in quelle
 sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rimando al paragrafo d'origine. Il 2026-12-01 (Tid) i residui che hanno un tema proprio sono andati al loro brief: la tabella dice dove.
 
 | Da | Che cosa | A chi |
 | --- | --- | --- |
-| §18.4 | Le pagine delle tre ombre di `storico` (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`, `stradario.md`) sono nel formato vecchio e dicono cose non vere sullo storico (per esempio «il trigger logga l'eccezione senza bloccare»: la solleva) | la revisione dello schema `storico` |
-| §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7 |
-| §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
-| §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
+| §18.4 | Le pagine delle tre ombre di `storico` (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`, `stradario.md`) sono nel formato vecchio e dicono cose non vere sullo storico (per esempio «il trigger logga l'eccezione senza bloccare»: la solleva) | la revisione dello schema `storico`: ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.7 |
+| §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
+| §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md) §2 |
 | §24.8 | Le pagine fuori forma del giro 6 (§24.7) | ✅ T11, riscritte nella cornice il 2026-12-03 (§35.3) |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | ✅ riscritto il 2026-12-01 sul mondo di `dbops.fn_pgtap_crea_mondo_cliente` (casi 3-7); verde sul runner (Tid) |
 | §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | ⚠️ La nota era sbagliata: la funzione non chiama niente, ed era D-T3-7 a sbagliare. ✅ T11, `-04` (§35.1 punto 5) |
 | §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | ✅ 2026-12-01: il lucchetto in `test-clienti-fornitura-immutabile-v1` (nuovo); il guard era già provato dal caso 19 di `test-fn-crea-cliente-v1` (2026-10-18). Verde sul runner (Tid) |
 | §33.8 | `DTEC` e `DISM` non li scrive nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di D-T3-3-bis presidia uno stato che si scrive a mano | parte dello sviluppo utility che porterà i processi della rete: nessun brief aperto lo copre, resta qui e va nell'archivio marcato così |
-| §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 |
-| §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole |
-| §27.8.3 | Il collaudo a video del ritiro dell'emittente (T12) | Tid |
-| §30.3 | Il collaudo a video del giro BE/FE di §30 (`f698949ec`) | Tid |
-| §31.9.2 | Il collaudo a video del giro BE/FE di T13 (`9b268af15`, PR #312) | Tid |
-| §29.4 | La baseline B-7 di Q-BE-4 (attesa: niente da allineare) | Tid, se vuole confermarla |
-| §33.7 (12) | R-BE-T3-1, il commento di `fn_update_cliente` che nomina `CLIENTE_UPDATE_ALLOWED` | questa revisione, fase 9 |
-| §33.7 (12) | R-DB-T3-2, il tipo di garanzia in una tabella di codici | ➡️ spostata il 2026-12-01 in [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md) |
+| §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) §6 |
+| §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §27.8.3 | Il collaudo a video del ritiro dell'emittente (T12) | Tid; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §30.3 | Il collaudo a video del giro BE/FE di §30 (`f698949ec`) | Tid; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §31.9.2 | Il collaudo a video del giro BE/FE di T13 (`9b268af15`, PR #312) | Tid; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §29.4 | La baseline B-7 di Q-BE-4 (attesa: niente da allineare) | Tid, se vuole confermarla; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §33.7 (12) | R-BE-T3-1, il commento di `fn_update_cliente` che nomina `CLIENTE_UPDATE_ALLOWED` | ✅ fase 9, `20261203-16` (§36.6) |
+| §36.6 (`-10`) | L'indice unico della sigla dell'emittente si chiama `"uq:codice"`, coi due punti: da rinominare in un giro di forma | ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §36.6 (`-18`) | La riga `sync_auth_user_expired_daily` di `80_data/sql/dbops/processi.csv` dice «disattiva gli utenti Django la cui identita e scaduta» (il job riallinea nei due versi), e quella ritirata `sync_auth_user_active` porta il nome di un brief: il seed di `dbops`, fuori da `anagrafiche` | ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
+| §33.7 (12) | R-DB-T3-2, il tipo di garanzia in una tabella di codici | ➡️ spostata il 2026-12-01 in [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) |
 
 ## 33. T3 — il cliente e il PDP (2026-11-30: analisi letta sul catalogo di dbdev, decisioni per Tid)
 
-> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](../work-done/2026/brief-db-revisione-anagrafiche-storia.md) §33, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
+> Spostata il 2026-12-01 in [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §33, con la stessa numerazione e il testo com'era. I residui ancora aperti sono in §32.
 
 ## 34. T10 — i titoli IVA (⚠️ spostato il 2026-12-01 in un brief suo)
 
 > Analisi, decisioni D-T10-1 … -8 e -3-bis (prese da Tid il 2026-12-01, tutte come proposte) e piano del giro stanno in
-> [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md), con la numerazione §1-§7 al
+> [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md), con la numerazione §1-§7 al
 > posto di §34.1-§34.7. Tid lo ha deciso il 2026-12-01 («apri il brief nuovo e sposta il §34»), e la decisione revoca il
 > «qui» del §17.1 per il solo T10. T10 completa P4, una decisione di modello, e ha un giro BE/FE suo: questa revisione non
 > lo aspetta per chiudersi.
@@ -921,7 +928,7 @@ costruire si lancia `scripts/guide_coinvolte.py` sugli oggetti e si legge ciò c
 | §32, la volatilità | `script.fn_codice_dominio(text, text)` è `IMMUTABLE`, `PARALLEL UNSAFE`. ⚠️ Riletta nell'analisi (§35.1): `IMMUTABLE` è giusto, sbagliato è `PARALLEL UNSAFE` | L'etichetta di parallelismo (§35.1) |
 | §32, le pagine del giro 6 | `script/manual/fn_check_user_can_create_ba.md`, `script/manual/fn_get_ba_emittente_sr_id.md`, `vendite/manual/famiglie_documento.md` esistono | Le tre pagine nella cornice |
 
-**Coordinamento con [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md)**
+**Coordinamento con [brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md)**
 (decise il 2026-12-03): **i due giri sono indipendenti**, nessuno dei due aspetta l'altro. Quel giro monta, dal
 registro delle automazioni, un trigger in fase `a09` su ogni tabella con FK monocolonna. T11 non lo tocca (è un
 trigger generato: `linee-guida-sql.md` §11.5), e quel giro non tocca i trigger di T11:
@@ -945,10 +952,10 @@ e chiedeva a Tid di deciderlo: era sbagliata, scritta prima di leggere il corpo 
 dominio, ma quasi tutte nominano solo le tabelle (`billing_account`, `emittenti_fiscali`, `config.messaggi_errore`…),
 che il giro non cambia. Quelle che nominano gli oggetti toccati:
 
-* [generazione-cliente](../../guide/generazione-cliente.md): **guida indietro** dopo il giro. Righe 39 e 471, il guard
+* [generazione-cliente](../../../guide/generazione-cliente.md): **guida indietro** dopo il giro. Righe 39 e 471, il guard
   del padre col nome del trigger e la sua fase; riga 457, `trgfn_istanze_utilities_normalize` («Nessuna azione»), che
   si ritira. Si aggiorna nello stesso giro;
-* [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) (riga 364,
+* [Messaggi-di-Errore-e-Generazione-Log](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) (riga 364,
   `fn_codice_dominio`): **coerente**, descrive che cosa fa, non come è marcata;
 * le altre 19 guide e la nota `_emittente-del-billing-account`: **coerenti**, il giro non cambia niente di ciò che
   descrivono.
@@ -995,7 +1002,7 @@ Orfani: `trgfn_emittenti_fiscali_normalize`, `trgfn_resellers_normalize` (si rit
 
 **Un fatto per il giro dei metadati e per l'altro brief.** Il ramo `IF NOT FOUND` del guard del padre solleva
 `E_PARENT_NON_RAGGIUNGIBILE` con la nota «parent inesistente oppure fuori dal perimetro RLS». Col trigger `a09` di
-[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md) un padre inesistente si
+[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md) un padre inesistente si
 ferma prima, con `E_PADRE_INESISTENTE`. Quel ramo resta per il padre fuori perimetro, e la nota del corpo e del
 codice d'errore va riletta a quel giro chiuso. T11 non la cambia.
 ✅ Preso dalla `/verifica-db` di quel giro (2026-12-03, §5.8 dell'altro brief): la nota del codice e la scheda
@@ -1150,6 +1157,11 @@ vince»).
   log col rifiuto. Proposta: **«padre fuori dal perimetro RLS di chi scrive»**, nello stesso changeSet del corpo; il
   pgTAP del guard e quello di `cf-confrontabile` si rileggono per un'asserzione sul testo.
 
+**Decise da Tid il 2026-12-03, tutte e quattro come proposte**: D-MD-1 sì (i 95 COMMENT con le marche, §36.5, e
+`anagrafiche` nel presidio); D-MD-2 funzioni, tabella e viste senza COMMENT, e le colonne delle sole tabelle che il
+giro riapre; D-MD-3 sì, i dieci corpi in questo giro; D-MD-4 il `detail` diventa «padre fuori dal perimetro RLS di chi
+scrive».
+
 ### 36.4 Come riparte
 
 Il giro si fa su `dev/db-tid`, dal server DB: serve il catalogo per colonne, trigger, vincoli e policy, e per i corpi
@@ -1157,3 +1169,247 @@ Il giro si fa su `dev/db-tid`, dal server DB: serve il catalogo per colonne, tri
 Tid. Ordine proposto: (1) la lettura del catalogo che completa §36.1-§36.2; (2) i changeSet dei COMMENT per area (C, A,
 B, D, E, come il giro 0), poi quelli dei corpi, poi il CSV di M32; (3) `anagrafiche` nella lista del presidio, che
 deve passare sul catalogo provato; (4) le schede `manual/` che riportano gli stessi fatti, cercate per nome.
+
+### 36.5 La lettura sul catalogo (2026-12-03, sessione DB su `dev/db-tid`, dbdev)
+
+Il via di Tid: «inizia, parti con primo disponibile», range `20261203-07 …` (2026-12-03). La lettura completa
+§36.1-§36.2 su ciò che la doc non porta. I numeri sono di oggetti del catalogo di dbdev, a questa data.
+
+**Le quattro marche del presidio** (`dbops/test-comment-al-presente-v1`: brief, `rev`, id di changeSet, hash) sui
+COMMENT di `anagrafiche`, con lo schema di trigger e policy preso dalla tabella come fa il presidio:
+
+| Tipo | COMMENT | Con le marche |
+| --- | --- | --- |
+| funzioni | 232 | 41 |
+| colonne di tabella | 366 | 17 |
+| vincoli | 50 | 15 |
+| policy | 12 | 8 |
+| trigger | 81 | 8 |
+| viste | 15 | 3 |
+| tabelle | 33 | 2 |
+| indici | 8 | 1 |
+| tipi, colonne di vista | 8 | 0 |
+
+Sono 95 oggetti: il lavoro che D-MD-1 chiede perché il presidio passi. Le 41 funzioni sono un sottoinsieme delle 50 di
+§36.2 (là c'erano anche date e «§», che il presidio non conta). Le date, i «§» e «Tid» senza le quattro marche si
+leggono a mano, oggetto per oggetto, al changeSet della sua area.
+
+Fuori dalle funzioni, gli oggetti con le marche:
+
+* **colonne:** `billing_account.canale_origine` (id di changeSet), le quattro `validita` (`billing_account`,
+  `categorie_clienti_listini`, `resellers_billing_account`, `risorse_umane`: «rev 2026-05-14»),
+  `categorie_clienti.codice_interno`, `dati_societari.codice_sdi`, `.destinatario_fe`, `.forma_giuridica_id`,
+  `.pec_fatturazione`, `emittenti_fiscali.regime_fiscale_confermato_il`, `.regime_fiscale_rf`,
+  `identita_digitali.tecnica`, `soggetti.cliente_pa`, `.sesso`, `.split_payment`,
+  `soggetti_titoli_iva_movimenti.annulla_movimento_id`;
+* **vincoli:** `chk_dati_societari_rea_coppia`, `chk_emittenti_fiscali_codice_forma`,
+  `chk_emittenti_fiscali_utilities_soglie_coppia`, `chk_identita_digitali_ruolo_non_ritirato`,
+  `chk_indirizzi_dettaglio_civico_positivo`, `chk_indirizzi_dettaglio_dettaglio_leggibile`,
+  `chk_indirizzi_free_requirements`, `chk_indirizzi_soggetti_free_requirements`, `fk_clienti_ba_cliente`,
+  `fk_emittenti_fiscali_billing_account_emittente`, `fk_idp_billing_account_coppia`, `uq_billing_account_id_cliente`,
+  `uq_billing_account_id_coppia`, `uq_clienti_billing_account`, `uq_gestori_soggetto_ruolo`;
+* **policy:** `rls_categorie_clienti_listini_ef_whitelist`, `rls_clienti_ef_whitelist`, `rls_clienti_self_ownership`,
+  `rls_clienti_shop`, `rls_istanze_dati_precontrattuali_ef_whitelist`, e le tre `rls_soggetti_titoli_iva*_ef_whitelist`;
+* **trigger:** `trg_billing_account_a20_guard_soggetto_coerenza_istanza_ins_upd`,
+  `trg_billing_account_z95_guard_istanza_emittente_ins`, `trg_clienti_a10_guard_stato_date_ins_upd`,
+  `trg_clienti_z90_guard_chiave_unica_ins_upd`, `trg_emittenti_fiscali_a05_guard_codice_forma_ins_upd`,
+  `trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt`,
+  `trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt`, `trg_istanze_utilities_z90_guard_clienti_chiave_upd`;
+* **tabelle, viste, indici:** `soggetti_titoli_iva`, `soggetti_titoli_iva_ambiti`; `vw_accessi_sistema`,
+  `vw_dati_societari`, `vw_stiva_movimenti_dettaglio`; `uq_indirizzi_dettaglio_norm_v2`.
+
+**Senza COMMENT:** le sei `trgfn_*_gen_codice`, la tabella `risorse_umane` e le sei viste di §36.2 (confermate);
+155 colonne di tabella su 521; 330 trigger su 411.
+
+**Le voci M di colonna e di tabella**, lette sul catalogo:
+
+| Voce | Esito |
+| --- | --- |
+| M1 | Resta: `clienti.data_chiusura` «inclusiva», `clienti.periodo` «`data_chiusura+1`». ⚠️ Corretto al giro (2026-12-03): sul corpo di `trgfn_clienti_set_periodo` la chiusura è compresa (`[]`), quindi i due COMMENT dicono il vero; `periodo` si riscrive per dire chi lo scrive e quando è NULL (`-07`) |
+| M2 | Resta: `clienti.pdp_id` «→ `config.pdp.id`» |
+| M3 | Resta: la tabella `billing_account` «Storico dei codici cliente definitivi per utility» |
+| M4 | Resta: la tabella `identita_digitali` («una sola attiva») e `auth_user_id` («mapping 1:1») |
+| M5 | ✅ Chiusa: il COMMENT di `emittenti_fiscali` è stato riscritto |
+| M6 | Resta per `resellers` («Ruolo RES»); ✅ chiusa per `vettori` |
+| M7 | Resta: `soggetti_titoli_iva_ambiti` porta anche il nome di un brief, si riscrive intero |
+| M8 | Il COMMENT della tabella `pdp` è riscritto; resta il nome del vincolo `pdp_extra_info_not_null`. Rinominarlo è DDL, non metadato: con D-MD |
+| M20 | Resta: «FK → `anagrafiche.soggetti_ruoli.id`» |
+| M21 | Il COMMENT è riscritto nel merito; porta «rev 2026-10-10» e il nome di un brief: si riscrive col presidio. ⚠️ Falso allarme anche nel merito (2026-12-03): `script.fn_cliente_dal_billing_account` scrive anche il ruolo che manca, nessun guard prima lo rifiuta NULL |
+| M24 | Resta: «SECURITY INVOKER: i tipi presenti sono quelli che chi chiama vede» |
+| M25 | ✅ Chiusa: `contatti.default_context` e `is_default` sono riscritti |
+| M26 | ✅ Chiusa: `vettori.soggetto_ruolo_id` e `fornitori.rating` sono riscritti |
+| M28 | Il fatto ora è vero: `trgfn_identita_digitali_guard_coerenza` e `config.trgfn_profili_accesso_bindings_guard_coerenza` lo fermano (`E_SUPER_ADMIN_SU_VESTE_TECNICA`). Il COMMENT resta da riscrivere: porta il nome di un brief e non nomina i guard |
+| M29 | Resta: il COMMENT di `maintenance.proc_sync_auth_user_expired_job` («disattiva», più una cronaca) e il `jobdesc` («Disattiva … una volta per giorno aziendale»). Fuori schema, come M18 |
+| M30 | ✅ Chiusa: `fn_crea_operatore_v2` non c'è più; il COMMENT di `fn_crea_operatore` non porta marche |
+| M32 | Resta: la `note` di `E_PROFILO_ULTIMO_SUPER_ADMIN` dà una sede sola, mentre sul catalogo ci sono cinque guard dell'ultimo SUPER_ADMIN, e porta «post-cutover»; `E_RISORSA_UMANA_SOGGETTO_MISMATCH` ha `note` vuota (la colonna `causa` di §8.1 è `note`). Lo solleva solo `trgfn_risorse_umane_guard_ruolo` |
+
+Fasi tardive: i sette changeSet di §36.2 restano il vincolo sull'ordine. Ogni changeSet del giro che riscrive un
+oggetto toccato da uno di loro va in una fase pari o successiva.
+
+### 36.6 Il piano del giro (range `20261203-07 … -18`, Tid 2026-12-03)
+
+Range occupato per intero il 2026-12-03 con un file scheletro per numero (`databaseChangeLog: []`); `-19` e `-20`
+restano liberi, l'altra sessione DB parte da `-21` (Tid). Lo scheletro avanzato a giro chiuso si toglie.
+
+* [x] `-07` area C: 101 COMMENT, scritti e provati sullo scratch (2026-12-03). Le marche di funzioni, trigger, vincoli,
+  policy e colonne dell'area; M2, M3, M9, M10, M20; le colonne senza COMMENT delle otto tabelle e le due
+  `trgfn_*_gen_codice`. Trovati al giro, falsi senza marche: le policy `rls_clienti_self_ownership`, `rls_clienti_shop`
+  e `rls_categorie_clienti_listini_ef_whitelist` nominavano funzioni che le espressioni non usano
+  (`fn_scope_ba_ownership`, `fn_scope_shop_via_ba`, `fn_scope_ef_whitelist_via_listino`);
+  `categorie_clienti_listini.emittente_soggetto_ruolo_id` dava la FK verso `soggetti_ruoli`, gemella di M20;
+  il COMMENT di `fk_emittenti_fiscali_billing_account_emittente` era cronaca: resta il fatto (l'automazione ne genera
+  `trg_emittenti_fiscali_a10_emittenti_fiscali_billing_acco_b98811`, che ferma lo spegnimento dell'azienda con
+  collegamenti; ⚠️ un primo controllo per nome di trigger non lo trovava, il nome è troncato: si cerca negli argomenti).
+  «STADIO 0/1/2» resta: è il vocabolario della guida `gestione-listini`, non una sigla di cantiere. Guide
+  (`guide_coinvolte.py` sul file: `generazione-cliente`, `gestione-delle-istanze-utility`, `emittenti-fiscali` e le
+  altre): coerenti, il giro non cambia comportamento; nessuna guida né scheda `manual/` riporta i fatti corretti
+  (cercati per testo). Ogni nome citato nei testi esiste sul catalogo (124 nomi)
+* [x] `-08` area A: 95 COMMENT, scritti e provati sullo scratch (2026-12-03). Le marche e, oltre il presidio, le sigle
+  di decisione e di cantiere (D10, P4, B-6, D-T10-2 …) che §5d esclude lo stesso; M7 (un titolo con righe di ambito
+  non si spegne: lo ferma il trigger delle figlie, come uno con movimenti); M15-bis per
+  `fn_consuma_plafond_titolo_iva_righe` (usa l'imponibile dichiarato, dopo aver preteso che sia `imponibile_riga`:
+  `E_TITOLO_IVA_CONSUMO_NON_INVOCABILE`); per `trgfn_soggetti_titoli_iva_guard_coerenza` M15-bis è chiusa (il COMMENT
+  non dice più «il nome sceglie l'ordine»); le colonne senza COMMENT delle sei tabelle (17 su `soggetti`). Fuori:
+  `dati_societari.forma_giuridica_id` (va nel `-12`, fase tardiva). Il controllo dei nomi trova un solo assente,
+  `vendite.contratto`, che è il codice di un oggetto di permesso e non un oggetto del database
+* [x] `-09` area B: 85 COMMENT, scritti e provati sullo scratch (2026-12-03). Le marche e le sigle (D-T7a-1, B-5 …);
+  M17 e M17-bis (i lettori e i chiamanti, cercati in `prosrc` **e** in `pg_depend`: le funzioni `BEGIN ATOMIC` hanno
+  `prosrc` vuoto); M24 (`indirizzi_soggetti` non ha RLS); il terzo motivo di `fn_crea_indirizzo_ruolo` (la natura);
+  `fn_crea_operatore_v2` in `fn_crea_indirizzi_operatore` (è `fn_applica_crea_operatore`); `storicizza`, che le
+  tabelle degli indirizzi non hanno più; le cinque viste degli indirizzi e le colonne delle sei tabelle. Trovati al
+  giro:
+  * ⚠️ **Correzione del §4.3**: `indirizzi_dettaglio.indirizzo_normalizzato` **è** una colonna generata
+    (`attgenerated = s`), la pagina di `vw_indirizzi_dettaglio` diceva il vero. `trgfn_indirizzi_dettaglio_normalize` le
+    assegna un valore che PostgreSQL ignora. La guida `gestione-degli-indirizzi` diceva «la calcola il trigger»
+    (guida indietro, corretta nello stesso giro, righe della normalizzazione).
+  * ⚠️ **Segnalazione nuova, un comportamento** (via di Tid il 2026-12-03: giro a parte, §37): le due formule di `indirizzo_normalizzato` non coincidono.
+    `fn_build_indirizzo_normalizzato` scrive il piano `, Piano 14`, l'espressione della colonna generata `, P14`, e
+    sulla riga vale la seconda. `script.fn_check_indirizzo_duplicato` cerca con `LIKE` la stringa di `fn_build`
+    dentro quella salvata, quindi **un indirizzo col piano non trova mai il suo doppione**. Provato in sola lettura su
+    dbdev il 2026-12-03: la riga 19242 (`…, Scala B, P14, Int.7`) passata con i suoi valori non torna; la riga 53967,
+    senza piano, torna con `exact_match` vero. Il COMMENT di `fn_build` lo dice com'è; il giro dei metadati non cambia
+    comportamento. Proposta: una formula sola (l'espressione della colonna legge la stessa regola, o `fn_build` si
+    allinea), e il corpo del normalize smette di assegnare la colonna generata. È un giro di codice, col suo pgTAP
+    rosso prima.
+  * `trgfn_indirizzi_sync_geoloc`, che il §4.3 dava fra le pagine che reggono, non esiste più; nessun oggetto del
+    database calcola `civic_geoloc`, `street_geoloc` o `geoloc` (il normalize porta `geoloc` a NULL col dettaglio).
+  Guide (`guide_coinvolte.py` sul file): `gestione-degli-indirizzi` indietro sulla colonna generata, corretta;
+  `riclassificazione-vie`, `gestione-dei-contatti`, `catasto-delle-istanze` e le schede `manual/` di
+  `proc_bump_indirizzi_dettaglio` e `proc_bump_toponomastica` coerenti (descrivono l'effetto della riscrittura, vero
+  anche con la colonna generata). Ogni nome citato nei testi esiste sul catalogo (123 nomi)
+* [x] `-10` area D: 41 COMMENT, scritti e provati sullo scratch (2026-12-03). Le marche (il vincolo della sigla
+  dell'emittente, i due EXCLUDE dei conti d'incasso, le soglie del minimo, `fn_crea_emittente_fiscale`, il guard della
+  conferma del regime, `resellers_billing_account.validita`, `regime_fiscale_confermato_il`); M6 (`resellers`: il ruolo è
+  `RE`); M14 per tutta la famiglia: i sette guard di ruolo e i loro sette trigger, che verificano soltanto. Quattro
+  COMMENT di trigger dicevano «se non esiste lo genera», uno nominava `script.fn_check_ins_soggetto_ruolo`, che non
+  esiste; quello della banca nominava `anagrafiche.bank`. I tre `trgfn_*_gen_codice` (fornitori, vettori, PSP) e le
+  colonne di audit di `psp`, `gestori` ed `emittenti_fiscali_utilities`. Fuori: `regime_fiscale_rf` (va nel `-12`); il
+  guard `trgfn_identita_digitali_guard_conto_azienda`, dell'altra sessione (`-27`). Il controllo dei nomi passa anche
+  sui 274 COMMENT dell'area che il giro non riscrive: nessun altro nome morto. Fatto di forma, segnalato e non toccato:
+  l'indice unico della sigla dell'emittente si chiama `"uq:codice"`, coi due punti (da rinominare in un giro di forma).
+  Guide: `soggetti-e-ruoli-anagrafici`, `emittenti-fiscali`, `gestione-conti-bancari` e la nota `_guard-di-ruolo`
+  coerenti (la nota dice già «non crea il ruolo»)
+* [x] `-11` area E: 33 COMMENT, scritti e provati sullo scratch (2026-12-04). La tabella `risorse_umane`, che non
+  aveva COMMENT, con le sue colonne (la `validita` con «rev») e il trigger del guard di ruolo; la vista
+  `vw_risorse_umane_dettaglio`, che non lo aveva; le marche di `vw_accessi_sistema`, `fn_crea_auth_user` (nominava
+  anche `fn_crea_operatore_v2`, che non esiste), `fn_notify_cambio_reparto`, `fn_sync_auth_user_is_active`,
+  `trgfn_identita_digitali_guard_natura_credenziale`; il COMMENT della procedura del job
+  `maintenance.proc_sync_auth_user_expired_job` (M29: «disattiva», più la cronaca), qui e non nel `-18`, perché
+  `85_pgagent` senza pgAgent si segna eseguita senza girare. **Le vesti** (Tid, 2026-12-04: «completa tutte le
+  modifiche»): la tabella `identita_digitali` (M4: «una sola attiva»), `soggetto_ruolo_id`, `auth_user_id` («mapping
+  1:1»), `attivo`, `valido_dal` (il default è il giorno operativo), `valido_al`, `tecnica` (le marche; M28: il divieto
+  del SUPER_ADMIN lo dicono i due guard), i due indici dell'operatore (nominavano l'indice ritirato) e
+  `fn_crea_veste_portale`, scritti come sono oggi: il COMMENT dice che i tipi `CLIENTE_PORTALE` e `SHOP_CUSTOMER`
+  sono ritirati e che oggi il BB crea solo la veste del fornitore. Il giro «la veste cliente per azienda»
+  ([brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) §5.13, lotti D ed E) li riscrive dopo, col suo
+  numero, partendo dal testo vivo; restano suoi le colonne e i vincoli dell'azienda e della revoca,
+  `fn_guard_gestione_veste`, `fn_provisiona_dati_di_sviluppo`, `vw_accessi_altri`. **La passata larga su tutto lo
+  schema** (date, «§», «Tid», sigle, «cutover», «legacy») trova, oltre all'area E, i due di `-12` e due trigger
+  dell'area C con la sigla «P-1»: `trg_billing_account_z95_guard_albero_emittente_ins_upd` e
+  `trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt`, riscritti qui; il secondo dava una ragione falsa
+  (il `default_guard` `a10` è differito e gira dopo il `z95`). Le altre righe del filtro sono codici (`RF01`) e fasce
+  (`a10`, `z95`). Ogni nome citato esiste sul catalogo (53). Guide: `risorse-umane-e-accessi` e le note
+  `_sincronizzazione-accesso`, `_ultimo-super-admin`, `_emittente-del-billing-account`, `_contatto-predefinito`
+  coerenti
+* [x] `-12` in `90_end`: `emittenti_fiscali.regime_fiscale_rf` e `dati_societari.forma_giuridica_id`, scritti da
+  `80_data/20261001-17` e `90_end/20261011-03`. 2 COMMENT, scritti e provati sullo scratch (2026-12-04): tolte le
+  sigle di decisione, la data del NOT NULL e il nome del brief; aggiunti i nomi di chi congela e rilegge il regime in
+  fattura (`vendite.fn_snapshot_intestazione_fattura`, `vendite.fn_regime_fiscale_fattura`) e della funzione che dice
+  la forma ammessa. Le altre cinque fasi tardive di §36.2 scrivono COMMENT che il giro non riscrive (i `-07 … -11`
+  li citano soltanto). Guide: `emittenti-fiscali`, `soggetti-e-ruoli-anagrafici` e le note `_dati-societari`,
+  `_cambio-di-natura` coerenti
+* [x] `-13` i sei guard di ruolo, i commenti nel corpo (M14-bis, D-MD-3), 2026-12-04. `script.fn_guard_soggetto_ruolo`
+  ritorna l'id che riceve: l'assegnazione lascia il valore scritto, e il commento «sostituisco con l'ID vero (nuovo o
+  esistente)» era falso. Cambia solo il commento (controllato togliendo i commenti dai due corpi). Fuori
+  `trgfn_psp_guard_ruolo_psp`, il cui commento era già vero. pgTAP `test-emittenti-fiscali` 15/15 prima e dopo
+* [x] `-14` `trgfn_soggetti_titoli_iva_guard_tipo_soggetto`, il commento nel corpo (M22), 2026-12-04: il cambio di
+  natura lo giudica `fn_check_cambio_natura_soggetto`; tolte le sigle e il brief. Riaprendo il corpo, la regola
+  `log-tx-id-della-riga` del guardrail chiede la correzione: i due log ricevevano `NEW.tx_id`, ora `NULL::uuid`.
+  pgTAP `test-soggetti-titoli-iva-tipo-soggetto-v1` 19 ok / 2 not ok, uguale prima e dopo (i due rossi sono di
+  perimetro da owner)
+* [x] `-15` `fn_sync_auth_user_is_active`, `fn_applica_crea_operatore`: la cronaca nei corpi (M31, e con lei le
+  altre revisioni: il riuso, il consenso, il sesso senza default), 2026-12-04. Funzioni prese dagli ultimi YAML
+  (`20261007-08`, `20261126-09`), corpi verificati uguali al vivo, per tenere i `%TYPE` della firma che
+  `pg_get_functiondef` perde. Il codice non cambia. `trgfn_identita_digitali_guard_coerenza` fuori: il `-23` dell'altra sessione ne ha riscritto il corpo e su un
+  database nuovo viene dopo; la cronaca che il corpo porta ancora («rev 2026-09-04», «2026-08-18», un brief) la
+  riscrive quel giro. pgTAP
+  `test-fn-crea-operatore` 12/12, `test-fn-sync-auth-user-is-active-or` 5 ok / 1 not ok, uguale prima e dopo
+* [x] `-16` `fn_update_cliente`, il commento sopra `c_ammesse` (R-BE-T3-1), 2026-12-04: la lista delle chiavi sta qui
+  sola. Funzione dallo YAML `20261129-25`. pgTAP `test-fn-update-cliente-v1` 23/23
+* [x] `-17` `trgfn_billing_account_guard_normalize`, il `detail` (D-MD-4), 2026-12-04: «padre fuori dal perimetro RLS
+  di chi scrive»; nessun pgTAP ne asserisce il testo. Con lui i commenti del corpo al presente e, per il guardrail,
+  il `tx_id` di `fn_raise_primo_motivo_se_presente` (`NULL::uuid` al posto di `NEW.tx_id`). pgTAP
+  `test-billing-account-guard-parent` 7/7, `test-billing-account-guard-cf-confrontabile-v1` 6 ok / 1 not ok, uguale
+  prima e dopo
+* [x] `-18` in `85_pgagent`: il `jobdesc` di `sync_auth_user_expired_daily` (M29), 2026-12-04: riallinea nei due
+  versi, ogni ora; «una volta per giorno aziendale» è la regola di `chiusura_scadenze_daily`
+* [x] Senza progressivo (2026-12-04): M32 nel CSV `codici_errore` (la nota di `E_PROFILO_ULTIMO_SUPER_ADMIN` nomina le
+  sei sedi e toglie «post-cutover»; `E_RISORSA_UMANA_SOGGETTO_MISMATCH` ha la sua nota; 5 campi su ogni riga);
+  `anagrafiche` nel presidio `dbops/test-comment-al-presente-v1`, anche nei controlli 7 e 8 (trigger e policy); le
+  schede `manual/`: `fn_build_indirizzo_normalizzato` (il piano `P`, la formula unica, il pgTAP nuovo), i guard di
+  ruolo di gestori, reseller e vettori (citavano il commento falso del corpo e «RES»), `fn_crea_auth_user` (chi la
+  chiama), `fn_crea_veste_portale` (i tipi ritirati). Guida `processi-pgagent-funzionali` indietro sul job della
+  sincronizzazione («daily 06:00», «disattiva le risorse umane»): corretta
+* [x] Prova sullo scratch (2026-12-04): `-11 … -18` insieme, eseguiti per intero in `ROLLBACK`, catalogo identico
+  dopo; il presidio passa da 5 ok / 3 not ok a 8/8
+* [x] Tid: apply di `-11 … -18`, pgTAP verdi (il presidio, i test dei corpi riscritti), doc rigenerata (2026-12-04);
+  commit e archiviazione dalla sessione DB (2026-12-04)
+
+## 37. Giro a parte — una formula sola per `indirizzo_normalizzato` (2026-12-03, sessione DB)
+
+Il via di Tid: «vai con il giro a parte e poi area D» (2026-12-03), sulla segnalazione nata al `-09` (§36.6). Numeri
+`20261203-19` e `-20`: il cuscinetto fra il range del giro dei metadati (`-07 … -18`) e quello dell'altra sessione
+(da `-21`), libero e senza corsa con lei.
+
+**Il difetto.** `indirizzi_dettaglio.indirizzo_normalizzato` era una colonna generata (piano `, P3`), mentre
+`fn_build_indirizzo_normalizzato` componeva la stessa stringa col piano `, Piano 3`. Il normalize assegnava la seconda,
+e PostgreSQL la ignorava. `script.fn_check_indirizzo_duplicato` cerca con `LIKE` la stringa di `fn_build` dentro quella
+salvata, quindi un indirizzo col piano non trovava il suo doppione (provato su dbdev, §36.6).
+
+**La scelta, sul modello.** Due strade per una formula sola: (1) una funzione `IMMUTABLE` letta dall'espressione della
+colonna e da `fn_build`; (2) la colonna torna normale e la scrive il normalize con `fn_build`, come già `via_norm` e
+`civico_norm`. Scelta la (2): è il modello che il COMMENT di `fn_build` («sede unica») e la guida
+`gestione-degli-indirizzi` già dichiaravano, e la (1) ha una trappola, perché un `CREATE OR REPLACE` futuro della
+funzione non riscriverebbe le righe salvate. Il piano resta `P3`, la forma che le righe hanno: nessuna riga si
+riscrive. ⚠️ Fatto datato, non motivo: su dbdev, a `via_norm` uguale, la stringa salvata coincide con quella di
+`fn_build` corretta in tutte le righe; 151 righe su 290 hanno invece una `via_norm` vecchia (vie di prova rinominate
+senza `proc_bump_indirizzi_dettaglio`), con l'una e l'altra formula.
+
+### 37.1 Piano a spunta
+
+* [x] `guide_coinvolte.py` sugli oggetti toccati: `gestione-degli-indirizzi` coerente con la scelta (la riga della
+  normalizzazione dice di nuovo il vero: «lo scrive il trigger»; il paragrafo della stringa nomina la sede unica e il
+  controllo dei doppioni); `riclassificazione-vie`, `_indirizzo-libero-o-dettaglio`, le schede `manual/` dei due bump
+  coerenti (2026-12-03)
+* [x] pgTAP `anagrafiche/test-indirizzo-normalizzato-formula-unica-v1`, 5 asserzioni: sullo scratch senza la
+  correzione 2 ok / 3 not ok (1, 2, 4: le due stringhe, il doppione col piano, la stringa dopo il cambio di piano),
+  con la correzione 5 ok (2026-12-03)
+* [x] `00_schema/anagrafiche/20261203-19`: `DROP EXPRESSION` e il COMMENT della colonna. All'indietro il solo COMMENT:
+  ridare l'espressione vuol dire ricreare la colonna con le viste che la leggono, e la colonna normale resta coerente
+  (2026-12-03)
+* [x] `20_code/anagrafiche/20261203-20`: `fn_build` scrive il piano `P`, corpo da `20261025-23` verificato uguale al
+  vivo; i COMMENT di `fn_build` e del normalize (2026-12-03)
+* [x] Prova sullo scratch, insieme al `-09` che gira prima: estratto verde, catalogo identico dopo il ROLLBACK
+  (2026-12-03)
+* [x] Tid: apply, pgTAP verdi (il nuovo e `test-fn-get-or-create-indirizzo-dettaglio`, `test-indirizzi-dettaglio-unicita-v1`,
+  `test-storico-dopo-la-scrittura-v1`, che leggono la colonna), doc rigenerata (2026-12-04); commit col giro dei metadati

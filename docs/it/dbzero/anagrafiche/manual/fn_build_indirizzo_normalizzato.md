@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_build_indirizzo_normalizzato`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,9 +51,11 @@ esistere e ne creerebbe una seconda: un'estensione `a` scritta oggi non trovereb
 * **Il civico normalizzato** (`o_civico_norm`) è il numero seguito dall'estensione; senza numero è `SNC`. Il
   civico zero o negativo non è un modo di dire «senza numero»: lo rifiuta il guard della chiave.
 * **L'indirizzo normalizzato** (`o_indirizzo_normalizzato`) mette in fila, separati da virgola e spazio, la via,
-  il civico e, quando ci sono, palazzina, scala, piano e interno coi loro prefissi `Pal.`, `Scala `, `Piano `,
-  `Int.`: per esempio `VIA ROMA, 12/A, Pal.B, Scala C, Piano 2, Int.3`. È la stringa su cui lavora la ricerca
-  per testo.
+  il civico e, quando ci sono, palazzina, scala, piano e interno coi loro prefissi `Pal.`, `Scala `, `P`,
+  `Int.`: per esempio `VIA ROMA, 12/A, Pal.B, Scala C, P2, Int.3`. Il normalize la salva sulla riga
+  (`indirizzi_dettaglio.indirizzo_normalizzato`), e `script.fn_check_indirizzo_duplicato` cerca la stessa stringa
+  dentro quella salvata: la formula è una sola, ed è questa. È anche la stringa su cui lavora la ricerca per
+  testo.
 
 ---
 
@@ -80,6 +82,8 @@ La funzione non solleva errori e non scrive niente.
 
 * `db/pgtap/anagrafiche/test-indirizzi-dettaglio-unicita-v1.sql` — la stessa chiave scritta maiuscola, con spazi
   o col `/` che trova la stessa riga, il testo vuoto uguale a nessun valore, la via che non si risolve.
+* `db/pgtap/anagrafiche/test-indirizzo-normalizzato-formula-unica-v1.sql` — la stringa sulla riga è quella di
+  questa funzione, col piano e dopo un cambio del piano, e il controllo dei doppioni trova l'indirizzo col piano.
 
 ---
 
@@ -87,6 +91,10 @@ La funzione non solleva errori e non scrive niente.
 
 * 2026-10-25 — il testo vuoto del dettaglio diventa nessun valore, e `SNC` vale solo per il civico senza
   numero: prima lo zero era un secondo modo di dirlo.
+* 2026-12-03 — il piano si scrive `P2` e non `Piano 2`: `indirizzo_normalizzato` era una colonna generata con una
+  formula sua (col piano `P`), e il controllo dei doppioni, che cerca la stringa di questa funzione, non trovava un
+  indirizzo col piano. La colonna ora la scrive il normalize con questa funzione, e le righe salvate restano
+  com'erano.
 
 ---
 

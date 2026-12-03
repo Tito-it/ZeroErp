@@ -68,7 +68,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_tipo_indirizzo_soggetto(p_soggetto_id uuid, p_tipo_indirizzo_id integer)
-IS 'I motivi per cui il tipo di indirizzo non si puo'' scrivere sul soggetto salvato: legge la natura e i tipi che il soggetto ha gia'' e li passa a anagrafiche.fn_check_tipo_indirizzo_soggetto_su_contesto, col giorno di script.fn_data_operativa() (quello del guard della tabella). Array ordinato di motivi, [] se ammesso: il tipo gia'' presente (E_INDIRIZZO_SOGGETTO_TIPO_GIA_PRESENTE), poi il tipo che la natura non ammette (E_TIPO_INDIRIZZO_TIPO_SOGGETTO_NON_PERMESSO). Soggetto mancante E_SCRIPT_CHIAMATA_NON_VALIDA, inesistente E_SOGGETTO_NOT_FOUND. SECURITY INVOKER: i tipi presenti sono quelli che chi chiama vede. La chiama anagrafiche.fn_crea_indirizzo_soggetto, che solleva il primo motivo prima di scrivere.';
+IS 'I motivi per cui il tipo di indirizzo non si puo'' scrivere sul soggetto salvato: legge la natura e i tipi che il soggetto ha gia'' e li passa a anagrafiche.fn_check_tipo_indirizzo_soggetto_su_contesto, col giorno di script.fn_data_operativa() (quello del guard della tabella). Array ordinato di motivi, [] se ammesso: il tipo gia'' presente (E_INDIRIZZO_SOGGETTO_TIPO_GIA_PRESENTE), poi il tipo che la natura non ammette (E_TIPO_INDIRIZZO_TIPO_SOGGETTO_NON_PERMESSO). Soggetto mancante E_SCRIPT_CHIAMATA_NON_VALIDA, inesistente E_SOGGETTO_NOT_FOUND. SECURITY INVOKER; anagrafiche.indirizzi_soggetti non ha RLS, quindi i tipi presenti sono tutti quelli del soggetto. La chiama anagrafiche.fn_crea_indirizzo_soggetto, che solleva il primo motivo prima di scrivere.';
 ```
 
 </div>

@@ -31,7 +31,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_titolo_iva_vigente_su_natura_esiste(p_tipo_titolo_iva_id bigint, p_tipo_soggetto_dettaglio_id bigint)
-IS 'Esiste un titolo IVA VIGENTE del tipo dato su un soggetto della natura data? Lo chiama il guard del ritiro di una riga di config.tipi_titolo_iva_tipi_soggetto_dettaglio (D-6): una riga non si ritira finche'' ci sono titoli vigenti che la usano. SECURITY DEFINER per la RLS per emittente di soggetti_titoli_iva; risponde solo si''/no. Vigente: anagrafiche.fn_titolo_iva_vigente. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (Parte D).';
+IS 'Esiste un titolo IVA VIGENTE del tipo dato su un soggetto della natura data? Lo chiama il guard del ritiro di una riga di config.tipi_titolo_iva_tipi_soggetto_dettaglio: una riga non si ritira finche'' ci sono titoli vigenti che la usano. SECURITY DEFINER per la RLS per azienda di soggetti_titoli_iva; risponde solo si'' o no. Vigente: anagrafiche.fn_titolo_iva_vigente.';
 ```
 
 </div>

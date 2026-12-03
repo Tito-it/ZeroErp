@@ -1,0 +1,199 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DELL'AREA E DI anagrafiche, AL PRESENTE
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; D-MD-1, D-MD-2).
+#
+# Area E: gli accessi dell'operatore (risorse_umane, la sincronizzazione della
+#   credenziale, la credenziale Django, la natura della credenziale, le viste).
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1, e quelli
+#     con date o sigle che il presidio non conta;
+#   - i COMMENT falsi, letti sul catalogo e sui corpi di dbdev il 2026-12-04:
+#     fn_crea_auth_user nominava fn_crea_operatore_v2, che non esiste;
+#   - i COMMENT che mancano: la tabella risorse_umane e le sue colonne, la vista
+#     vw_risorse_umane_dettaglio (D-MD-2);
+#   - il COMMENT della procedura del job della sincronizzazione
+#     (maintenance.proc_sync_auth_user_expired_job, M29): diceva «disattiva» e
+#     raccontava come il job e' arrivato al giornale; qui e non in 85_pgagent,
+#     che senza pgAgent si segna eseguito senza girare;
+#   - la passata larga su tutto lo schema (date, «§», sigle): restano due trigger
+#     dell'albero dell'azienda del billing account, area C, con la sigla di
+#     cantiere; quello dei collegamenti dava una ragione falsa (il default_guard
+#     a10 e' differito, gira dopo).
+# Le vesti (identita_digitali: la tabella, le colonne che dicevano il falso, i
+#   due indici dell'operatore che nominavano l'indice ritirato) e
+#   fn_crea_veste_portale si scrivono come sono oggi: il giro «la veste cliente
+#   per azienda» (brief-db-accessi-area-clienti, lotti D ed E) le riscrive dopo,
+#   con un numero che viene dopo, partendo da questo testo. Fuori da qui, perche'
+#   le scrive quel giro: le colonne e i vincoli dell'azienda della veste e della
+#   revoca, fn_guard_gestione_veste, fn_provisiona_dati_di_sviluppo, vw_accessi_altri.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano),
+#   letti dal catalogo di dbdev il 2026-12-04.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-11-comment-anagrafiche-area-e-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-11-comment-anagrafiche-area-e-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche, area E (accessi): i COMMENT al presente, e i due trigger dell'albero dell'azienda rimasti con una sigla; nessun comportamento cambia. Brief: brief-db-revisione-anagrafiche (§36, giro dei metadati).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 33
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.risorse_umane')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'soggetto_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'qualifica_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'unita_organizzativa_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'valido_dal' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'valido_al' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'attivo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'meta' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'validita' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.risorse_umane'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_risorse_umane_a10_guard_ruolo_ins_upd' AND tgrelid = to_regclass('anagrafiche.risorse_umane')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.vw_risorse_umane_dettaglio')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.vw_accessi_sistema')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_crea_auth_user(text,text,text,text,text)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_notify_cambio_reparto(bigint,integer,integer)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_sync_auth_user_is_active(integer)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_billing_account_z95_guard_albero_emittente_ins_upd' AND tgrelid = to_regclass('anagrafiche.billing_account')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt' AND tgrelid = to_regclass('anagrafiche.emittenti_fiscali_billing_account')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('maintenance.proc_sync_auth_user_expired_job()')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.identita_digitali')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'auth_user_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'attivo' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'valido_dal' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'valido_al' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.identita_digitali'::regclass AND attname = 'tecnica' AND NOT attisdropped) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.uq_identita_digitali_auth_user_ruolo_attivo')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.uq_identita_digitali_sr_ruolo_attivo')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_crea_veste_portale(integer,bigint,config.ruolo_applicativo,boolean)'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.risorse_umane IS
+                  'Il rapporto di lavoro di una persona con l''azienda: una riga per ruolo RIS_UMANA (uq_risorse_umane_soggetto_ruolo), con qualifica, reparto e date. La crea anagrafiche.fn_crea_risorsa_umana, passo interno della creazione dell''operatore. Il rapporto decide se la veste OPERATORE di una persona e'' utilizzabile (script.fn_veste_utilizzabile): acceso e nelle sue date; per questo i trigger z90 riallineano la credenziale a ogni cambio (anagrafiche.trgfn_risorse_umane_sync_auth_user_active). Non si spegne finche'' c''e'' una veste OPERATORE accesa sul suo ruolo (anagrafiche.trgfn_risorse_umane_guard_identita_attiva) o finche'' lo nominano commesse, pratiche, flussi o competenze attivi; non si riduce se e'' l''ultimo SUPER_ADMIN senza scadenza (anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin). Il cambio di reparto manda la notifica cambio_reparto (anagrafiche.fn_notify_cambio_reparto). Si cancella solo con la GUC zeroerp.maintenance_ruoli_delete; ogni modifica va in storico.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.soggetto_id IS
+                  'Il soggetto della persona: lo stesso del ruolo soggetto_ruolo_id (anagrafiche.trgfn_risorse_umane_guard_ruolo, E_RISORSA_UMANA_SOGGETTO_MISMATCH).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.qualifica_id IS
+                  'La qualifica del rapporto (config.qualifiche), attiva alla fine della transazione.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.unita_organizzativa_id IS
+                  'Il reparto (config.unita_organizzative), attivo alla fine della transazione. NULL: nessun reparto. Il cambio manda la notifica cambio_reparto, con cui il backend rinnova la cache dei permessi.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.valido_dal IS
+                  'Il primo giorno del rapporto. Prima di questo giorno la veste OPERATORE della persona non e'' utilizzabile.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.valido_al IS
+                  'L''ultimo giorno del rapporto, compreso. NULL: aperto. Passato questo giorno la veste OPERATORE non e'' utilizzabile, e la credenziale la spegne il riallineamento orario (anagrafiche.fn_sync_auth_user_expired).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.attivo IS
+                  'Il rapporto e'' acceso. Spento, la veste OPERATORE della persona non e'' utilizzabile. Si spegne solo dopo la veste (E_RISORSA_UMANA_IDENTITA_ATTIVA).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.meta IS
+                  'Dati liberi del rapporto, in JSON; vuoto per default.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.validita IS
+                  'L''intervallo [valido_dal, valido_al], estremi compresi, calcolato dalle due date (colonna generata); valido_al NULL vale aperto.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON TRIGGER trg_risorse_umane_a10_guard_ruolo_ins_upd ON anagrafiche.risorse_umane IS
+                  'Il ruolo della riga e'' un ruolo RIS_UMANA dello stesso soggetto della riga (anagrafiche.trgfn_risorse_umane_guard_ruolo).';
+              COMMENT ON VIEW anagrafiche.vw_risorse_umane_dettaglio IS
+                  'Una riga per rapporto di lavoro (anagrafiche.risorse_umane), col soggetto della persona, il suo contatto predefinito di soggetto (default_contatto_id), la qualifica e il reparto; le colonne del rapporto portano il prefisso risorsa_umana_ dove il nome si ripete. Non e'' security_invoker: le tabelle che legge non hanno la RLS.';
+              COMMENT ON VIEW anagrafiche.vw_accessi_sistema IS
+                  'Il tab «Di sistema» dell''area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe'' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu'' uno), emittente da config.user_emittenti_fiscali (al piu'' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_auth_user(text,text,text,text,text) IS
+                  'Building block: crea la credenziale Django (django.auth_user) e ne ritorna l''id. Username, email e hash della password obbligatori (E_ADMIN_VALIDAZIONE); nome e cognome facoltativi. Username gia'' usato: E_ADMIN_USERNAME_DUPLICATO; email che ha gia'' una credenziale, senza distinguere maiuscole e minuscole: E_ADMIN_EMAIL_DUPLICATA (la regola e'' script.fn_get_auth_user_id_for_email; senza il guard la collisione arriverebbe dall''indice unico come 23505 anonimo). La credenziale nasce con is_active true, non staff e non superuser: la allinea alle vesti la sincronizzazione (anagrafiche.fn_sync_auth_user_is_active) quando nasce la veste. Non crea il soggetto ne'' la veste. La chiamano la primitiva anagrafiche.fn_applica_crea_operatore, quando l''email non ha ancora una credenziale, e anagrafiche.fn_provisiona_dati_di_sviluppo. EXECUTE solo al proprietario.';
+              COMMENT ON FUNCTION anagrafiche.fn_notify_cambio_reparto(bigint,integer,integer) IS
+                  'Emette NOTIFY cambio_reparto con payload JSON (risorsa_umana_id, old_uo_id, new_uo_id, auth_user_id): il backend lo ascolta e rinnova la cache dei permessi. auth_user_id e'' la credenziale della veste OPERATORE del rapporto (script.fn_get_auth_user_id_for_risorsa_umana), NULL se non c''e''. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiama il trigger z90 di anagrafiche.risorse_umane (anagrafiche.trgfn_risorse_umane_notify_cambio_reparto).';
+              COMMENT ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) IS
+                  'Allinea django.auth_user.is_active della credenziale alle sue vesti: accesa se almeno una veste e'' utilizzabile (script.fn_veste_utilizzabile: accesa, nelle sue date, soggetto attivo; per l''operatore umano anche il rapporto), spenta altrimenti. Scrive solo se lo stato cambia, e ritorna true quando ha scritto. Credenziale inesistente, o schema django assente: false, senza scrivere. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiamano i trigger di sincronizzazione di identita_digitali, risorse_umane e soggetti, e anagrafiche.fn_sync_auth_user_expired per le date che arrivano.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale() IS
+                  'Guard a10 su anagrafiche.identita_digitali (BEFORE INSERT / UPDATE OF auth_user_id, ruolo_applicativo, tecnica): tutte le vesti di una credenziale, anche spente, hanno la stessa natura, persona o macchina (script.fn_veste_di_sistema). Altrimenti E_CREDENZIALE_PERSONA_E_SISTEMA. Una credenziale e'' una password per tutte le porte, e le sue azioni (blocco, secondo fattore) sono di tutte le sue vesti: su una credenziale mista bloccare la persona fermerebbe il processo. Rende univoca la categoria script.fn_categoria_accesso. Le righe gia'' scritte, e la gara fra due transazioni concorrenti, le segnala il presidio dbops.vw_credenziali_da_sanare.';
+              COMMENT ON TRIGGER trg_billing_account_z95_guard_albero_emittente_ins_upd ON anagrafiche.billing_account IS
+                  'Il billing account nuovo, o col padre cambiato, e'' della stessa azienda del padre e dei figli (anagrafiche.trgfn_billing_account_guard_albero_emittente, E_ALBERO_EMITTENTE_MISTO). Fascia z95 perche'' scatta dopo trg_billing_account_z90_link_ef_ins: i trigger AFTER INSERT girano in ordine di nome, e prima del collegamento il billing account nuovo non ha la sua azienda.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'Quando il collegamento di un billing account nasce o cambia, padre e figli restano sulla stessa azienda (anagrafiche.trgfn_efba_guard_albero_emittente, E_ALBERO_EMITTENTE_MISTO). Al DELETE non controlla niente.';
+              COMMENT ON PROCEDURE maintenance.proc_sync_auth_user_expired_job() IS
+                  'La procedura del job pgAgent sync_auth_user_expired_daily: esegue anagrafiche.fn_sync_auth_user_expired, che riallinea django.auth_user.is_active alle vesti utilizzabili oggi nei due versi, passando dal giornale (maintenance.fn_run_and_log): ogni corsa lascia la sua riga, e i presidi dei processi la vedono.';
+              COMMENT ON TABLE anagrafiche.identita_digitali IS
+                  'Le vesti: il legame fra una credenziale (django.auth_user) e un ruolo anagrafico (anagrafiche.soggetti_ruoli), col tipo di veste (ruolo_applicativo) che decide namespace API, scope dei dati e profilo. Una credenziale ha piu'' vesti. Accese al piu'': una OPERATORE o API_CLIENT per credenziale e una per ruolo anagrafico (uq_identita_digitali_auth_user_ruolo_attivo, uq_identita_digitali_sr_ruolo_attivo); una per credenziale, ruolo, tipo e azienda per le altre (uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo). La credenziale e'' accesa se almeno una sua veste e'' utilizzabile oggi (anagrafiche.fn_sync_auth_user_is_active, script.fn_veste_utilizzabile). Il tipo di ruolo che ogni veste vuole lo dice anagrafiche.trgfn_identita_digitali_guard_coerenza; la natura della credenziale, persona o macchina, anagrafiche.trgfn_identita_digitali_guard_natura_credenziale; la revoca dell''amministratore, anagrafiche.trgfn_identita_digitali_guard_revoca.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.soggetto_ruolo_id IS
+                  'Il ruolo anagrafico della veste. Il tipo di ruolo lo vuole il tipo di veste (anagrafiche.trgfn_identita_digitali_guard_coerenza): RIS_UMANA o PROC_AUTO per l''operatore, un ruolo cliente per CLIENTE, un ruolo fornitore per FORNITORE_PORTALE.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.auth_user_id IS
+                  'La credenziale (django.auth_user) della veste. Una credenziale ha piu'' vesti, tutte della stessa natura, persona o macchina (anagrafiche.trgfn_identita_digitali_guard_natura_credenziale).';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.attivo IS
+                  'La veste e'' accesa. Spenta, non apre la porta e tiene il suo tipo. La credenziale si spegne solo quando non le resta nessuna veste utilizzabile (anagrafiche.fn_sync_auth_user_is_active). Una veste revocata e'' spenta (chk_identita_digitali_revoca_coerente).';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.valido_dal IS
+                  'Il primo giorno della veste; per default il giorno operativo (script.fn_data_operativa).';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.valido_al IS
+                  'L''ultimo giorno della veste, compreso. NULL: aperta.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.tecnica IS
+                  'true = veste di un PROCESSO automatico (utente tecnico), non di una persona. Non e'' una convenzione di nome: un prefisso salta in silenzio al primo utente creato senza, e non si verifica con una vista. Serve perche'' per la RLS un processo e'' indistinguibile da una persona: ogni policy rls_*_ef_whitelist pretende ruolo_applicativo = OPERATORE, quindi anche la veste tecnica e'' OPERATORE, e solo su quel tipo puo'' essere tecnica. Presidiato nei due sensi da dbops.vw_processi_dominio_senza_identita: una veste col flag senza processo nel registro, e un processo DOMINIO senza veste col flag. Una veste tecnica non ha il profilo SUPER_ADMIN, che salterebbe lo scope: lo rifiutano anagrafiche.trgfn_identita_digitali_guard_coerenza e config.trgfn_profili_accesso_bindings_guard_coerenza (E_SUPER_ADMIN_SU_VESTE_TECNICA).';
+              COMMENT ON INDEX anagrafiche.uq_identita_digitali_auth_user_ruolo_attivo IS
+                  'Una veste OPERATORE (o API_CLIENT) accesa per credenziale: un operatore e'' una persona sola. Gli altri tipi ne sono fuori, e li regola uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo. Le vesti spente non contano.';
+              COMMENT ON INDEX anagrafiche.uq_identita_digitali_sr_ruolo_attivo IS
+                  'Una veste OPERATORE (o API_CLIENT) accesa per ruolo anagrafico: una persona ha un solo accesso da operatore. Gli altri tipi ne sono fuori, e li regola uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo. Le vesti spente non contano.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_veste_portale(integer,bigint,config.ruolo_applicativo,boolean) IS
+                  'Building block: crea la veste esterna di una credenziale su un ruolo (una riga di anagrafiche.identita_digitali), spenta o accesa (p_attivo obbligatorio: l''invito la crea spenta). Accetta i tipi CLIENTE_PORTALE, FORNITORE_PORTALE e SHOP_CUSTOMER; un argomento NULL o un altro tipo: E_SCRIPT_CHIAMATA_NON_VALIDA. CLIENTE_PORTALE e SHOP_CUSTOMER sono tipi ritirati, e li rifiuta il guard di coerenza (E_RUOLO_APPLICATIVO_RITIRATO): oggi crea solo la veste FORNITORE_PORTALE, e la veste CLIENTE, con la sua azienda, non la crea. Coerenza, natura della credenziale e unicita'' le dicono i guard della tabella. Scrive con script.fn_scrivi_riga_da_jsonb. Non controlla il permesso ne'' il flusso dell''invito (backend). INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.risorse_umane IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.soggetto_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.qualifica_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.unita_organizzativa_id IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.valido_dal IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.valido_al IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.attivo IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.meta IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.validita IS
+                  'Range calcolato da valido_dal/valido_al. GENERATED ALWAYS STORED. rev 2026-05-14.';
+              COMMENT ON COLUMN anagrafiche.risorse_umane.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.risorse_umane.user_update IS
+                  NULL;
+              COMMENT ON TRIGGER trg_risorse_umane_a10_guard_ruolo_ins_upd ON anagrafiche.risorse_umane IS
+                  'Guard ruolo: richiede tipo_ruolo RIS_UMANA.';
+              COMMENT ON VIEW anagrafiche.vw_risorse_umane_dettaglio IS
+                  NULL;
+              COMMENT ON VIEW anagrafiche.vw_accessi_sistema IS
+                  'Il tab «Di sistema» dell''area Accessi, sola lettura (A-6): una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe'' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu'' uno), emittente da config.user_emittenti_fiscali (al piu'' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Brief: brief-db-be-fe-area-accessi (R-DB-A2-bis).';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_auth_user(text,text,text,text,text) IS
+                  'Building block: crea auth_user (Django) con guard unicita'' username/email. Obbligatori: p_username, p_email, p_password_hash (DEFAULT NULL, guard nel body). Ritorna auth_user.id. ⭐ Rev 20260925-41: l''email duplicata si riconosce SENZA distinguere maiuscole e minuscole (D-9 di brief-db-blocco-login-per-credenziale), chiedendo a script.fn_get_auth_user_id_for_email, la sede unica della regola; il codice resta E_ADMIN_EMAIL_DUPLICATA (senza il guard la collisione arriverebbe dall''indice unico come 23505 anonimo). Chiamata dalla madre fn_crea_operatore_v2 solo quando l''email non ha ancora una credenziale (altrimenti la riusa, D-6).';
+              COMMENT ON FUNCTION anagrafiche.fn_notify_cambio_reparto(bigint,integer,integer) IS
+                  'Emette NOTIFY cambio_reparto con payload JSON (risorsa_umana_id, old_uo_id, new_uo_id, auth_user_id). Usata dal trigger z90 su risorse_umane per invalidazione cache permessi via LISTEN/NOTIFY. L''auth_user si risolve da identita_digitali con script.fn_get_auth_user_id_for_risorsa_umana (dal 12-09-2026: la vista risorse_umane_auth_user e'' stata ritirata).';
+              COMMENT ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) IS
+                  'Sincronizza django.auth_user.is_active via OR sulle N identita digitali dello stesso auth_user (modello SSO multi-veste post 20-04-2026). is_active=true se almeno una identita e'' utilizzabile (attiva, finestra valida, soggetto attivo). Return true se ha modificato auth_user. Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): spenta si legge solo da attivo, il controllo su DISABILITATO e'' caduto con il tipo (chk_identita_digitali_ruolo_non_ritirato). Rev 2026-10-07 (brief-db-veste-utilizzabile): «utilizzabile» si legge da script.fn_veste_utilizzabile, che per l''operatore umano guarda anche il rapporto: la fine del rapporto scritta dal drawer spegne la credenziale se non resta un''altra veste utilizzabile.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale() IS
+                  'Guard a10 su anagrafiche.identita_digitali (BEFORE INSERT / UPDATE OF auth_user_id, ruolo_applicativo, tecnica): tutte le vesti di una credenziale, anche spente, hanno la stessa natura, persona o macchina (script.fn_veste_di_sistema). Altrimenti E_CREDENZIALE_PERSONA_E_SISTEMA. Una credenziale e'' una password per tutte le porte, e le sue azioni (blocco, secondo fattore) sono di tutte le sue vesti: su una credenziale mista bloccare la persona fermerebbe il processo. Rende univoca la categoria script.fn_categoria_accesso. Le righe gia'' scritte, e la gara fra due transazioni concorrenti, le segnala il presidio dbops.vw_credenziali_da_sanare. Brief: brief-db-be-fe-area-accessi (R-DB-A1).';
+              COMMENT ON TRIGGER trg_billing_account_z95_guard_albero_emittente_ins_upd ON anagrafiche.billing_account IS
+                  'P-1 movimento 1. Fascia z95 (non a10) perche'' deve scattare DOPO z90_link_ef: i trigger di pari timing girano in ordine alfabetico di nome, e prima di link_ef il BA nuovo non ha ancora il suo emittente.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account IS
+                  'P-1 movimenti 2/3/4. Fascia z95: scatta dopo il default_guard singleton (a10), cosi'' su uno spostamento del gestore globale il conteggio e'' gia'' stato validato quando si verificano gli alberi.';
+              COMMENT ON PROCEDURE maintenance.proc_sync_auth_user_expired_job() IS
+                  'Wrapper del job sync_auth_user_expired_daily: disattiva le utenze scadute PASSANDO dal giornale. ⛔ Quel job girava dal principio con una SELECT diretta, quindi non ha MAI scritto una riga di corsa — non falliva, semplicemente non esisteva per chi guarda i presidi. L''ha trovato dbops.vw_processi_programmazione confrontando quello che pgAgent sa con quello che il giornale dice.';
+              COMMENT ON TABLE anagrafiche.identita_digitali IS
+                  'Bridge generico soggetto_ruolo <-> auth_user per il modello multi-face auth. Un soggetto_ruolo puo avere piu identita nel tempo (una sola attiva); ogni auth_user e legato a una sola identita. Il ruolo_applicativo determina namespace API, scope dati e profilo capability.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.soggetto_ruolo_id IS
+                  'FK al ruolo del soggetto che si logga. Un soggetto_ruolo puo avere piu identita nel tempo.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.auth_user_id IS
+                  'FK a django.auth_user. Mapping 1:1 (vedi UNIQUE).';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.attivo IS
+                  'Soft flag. Se false, l''identita non puo essere usata per il login (concorre alla sync di auth_user.is_active).';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.valido_dal IS
+                  'Inizio validita (input utente/API). Default oggi.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.valido_al IS
+                  'Fine validita (input utente/API). NULL = aperto.';
+              COMMENT ON COLUMN anagrafiche.identita_digitali.tecnica IS
+                  'true = identita'' di un PROCESSO automatico (utente tecnico), non di una persona. ⛔ Non e'' una convenzione di nome: un prefisso salta in silenzio al primo utente creato senza, e non si puo'' verificare con una vista. Serve perche'' per la RLS un processo e'' indistinguibile da una persona — ogni policy pretende ruolo_applicativo = OPERATORE in AND, quindi anche l''identita'' tecnica DEVE essere OPERATORE. Presidiato in doppio senso da dbops.vw_processi_dominio_senza_identita: un''identita'' col flag senza processo nel registro, e un processo DOMINIO senza identita'' col flag, sono entrambe righe rosse. ⛔ Un''identita'' tecnica non ha MAI il profilo SUPER_ADMIN: bypasserebbe lo scope prima della whitelist. Brief: brief-db-processi-automatici-identita-e-perimetro §4.3.';
+              COMMENT ON INDEX anagrafiche.uq_identita_digitali_auth_user_ruolo_attivo IS
+                  'Una veste OPERATORE (o API_CLIENT) accesa per credenziale: un operatore e'' una persona sola. I tipi dei portali ne sono fuori, e li regola uq_identita_digitali_credenziale_sr_ruolo_attivo. Le vesti spente non contano.';
+              COMMENT ON INDEX anagrafiche.uq_identita_digitali_sr_ruolo_attivo IS
+                  'Una veste OPERATORE (o API_CLIENT) accesa per ruolo anagrafico: una persona ha un solo accesso da operatore. I tipi dei portali ne sono fuori, e li regola uq_identita_digitali_credenziale_sr_ruolo_attivo. Le vesti spente non contano.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_veste_portale(integer,bigint,config.ruolo_applicativo,boolean) IS
+                  'BB (2026-10-18): crea la veste esterna di una credenziale su un ruolo, cioe'' la riga di anagrafiche.identita_digitali con ruolo_applicativo CLIENTE_PORTALE, FORNITORE_PORTALE o SHOP_CUSTOMER, spenta o accesa (p_attivo obbligatorio: l''invito la crea spenta, lo shop accesa). Ritorna l''id. Un argomento NULL o un''altra veste: E_SCRIPT_CHIAMATA_NON_VALIDA (la veste OPERATORE nasce dalle sue madri, anagrafiche.fn_crea_operatore_v2 e script.fn_crea_utente_tecnico, che portano perimetro e risorsa umana). Coerenza veste/ruolo, natura della credenziale e unicita'' le dicono i guard della tabella. Scrive con script.fn_scrivi_riga_da_jsonb. Non controlla il permesso ne'' il flusso dell''invito (backend). INVOKER. Prende il posto di PortaleRepository.create_identita_portale (2b-2) e degli INSERT delle vesti esterne nei pgTAP. Brief: brief-db-processi-accensione-per-ambiente (2b-1, lotto 6).';

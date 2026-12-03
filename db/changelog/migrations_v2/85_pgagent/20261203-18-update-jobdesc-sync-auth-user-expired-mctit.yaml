@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pgAgent: LA DESCRIZIONE DI sync_auth_user_expired_daily DICE CHE COSA FA
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; M29).
+#
+#   Il jobdesc diceva «Disattiva gli auth_user delle risorse umane con la
+#   finestra temporale scaduta: ogni ora al minuto 10, una volta per giorno
+#   aziendale». anagrafiche.fn_sync_auth_user_expired riallinea nei due versi
+#   (spegne e accende) ogni credenziale che ha delle vesti, non solo quelle
+#   delle risorse umane, e lavora a ogni sveglia: la funzione e' idempotente,
+#   e una scadenza si riallinea entro l'ora. «Una volta per giorno aziendale»
+#   e' la regola di chiusura_scadenze_daily, non di questo job.
+#   Il COMMENT della procedura del job (maintenance.proc_sync_auth_user_expired_job)
+#   sta in 20_code/anagrafiche/20261203-11: questa fase, senza pgAgent, si segna
+#   eseguita senza girare.
+#   Rollback: la descrizione di prima, letta su dbdev il 2026-12-04.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/85_pgagent/20261203-18-update-jobdesc-sync-auth-user-expired-mctit.yaml
+
+  - changeSet:
+      id: 20261203-18-update-jobdesc-sync-auth-user-expired
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pgAgent: il jobdesc di sync_auth_user_expired_daily dice che cosa fa (riallinea nei due versi, ogni ora).
+        Brief: brief-db-revisione-anagrafiche §36 (M29).
+      preConditions:
+        - onFail: MARK_RAN
+          onError: CONTINUE
+          and:
+            - sqlCheck:
+                expectedResult: 1
+                sql: |
+                  SELECT COUNT(*) FROM pg_extension WHERE extname = 'pgagent'
+            - sqlCheck:
+                expectedResult: 1
+                sql: |
+                  SELECT COUNT(*) FROM pgagent.pga_job
+                   WHERE jobname = 'sync_auth_user_expired_daily'
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE pgagent.pga_job
+                 SET jobdesc = 'Riallinea django.auth_user.is_active alle vesti utilizzabili oggi, nei due versi: '
+                            || 'spegne le credenziali senza piu'' una veste utilizzabile e accende quelle che ne '
+                            || 'hanno una diventata valida (anagrafiche.fn_sync_auth_user_expired, dal giornale). '
+                            || 'Ogni ora al minuto 10: la funzione e'' idempotente.'
+               WHERE jobname = 'sync_auth_user_expired_daily';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              UPDATE pgagent.pga_job
+                 SET jobdesc = 'Disattiva gli auth_user delle risorse umane con la finestra temporale scaduta: '
+                            || 'ogni ora al minuto 10, una volta per giorno aziendale.'
+               WHERE jobname = 'sync_auth_user_expired_daily';

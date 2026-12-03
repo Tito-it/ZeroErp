@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-02 (i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
+> Ultima revisione: 2026-12-04 (anagrafiche: la revisione chiusa e archiviata, i residui qui); il 2026-12-02 (i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
 
@@ -61,6 +61,24 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
+- **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
+  chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
+  - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre
+    specializzazioni oggi sono scrivibili dall'app; T13 non le porta al modello «una scrittura = un verbo» (D-T13-11 a,
+    Tid, 2026-11-29, storia §31.5.2). DB + BE;
+  - **le pagine delle tre ombre di `storico`** (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`,
+    `stradario.md`): nel formato vecchio, e dicono cose non vere sullo storico (per esempio «il trigger logga
+    l'eccezione senza bloccare»: la solleva). Con la revisione dello schema `storico` (storia §18.4). Doc;
+  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome:
+    da rinominare in un giro di forma (§36.6). DB;
+  - **la descrizione di `sync_auth_user_expired_daily` nel seed `80_data/sql/dbops/processi.csv`**: dice «disattiva
+    gli utenti Django la cui identita e scaduta», mentre il job riallinea nei due versi; la riga ritirata
+    `sync_auth_user_active` porta il nome di un brief (§36.6). DB;
+  - **i collaudi a video** dei giri BE/FE chiusi: il ritiro dell'emittente (T12, storia §27.8.3), il giro di §30
+    (`f698949ec`, storia §30.3), T13 (`9b268af15`, PR #312, storia §31.9.2); e, se Tid vuole confermarla, la
+    baseline B-7 di Q-BE-4 (attesa: niente da allineare, storia §29.4). Di Tid;
+  - **i 466 conti di prova sulla filiale 6** «Banca Zero - Filiale Test pgTAP» su dbdev, con IBAN sintetici che non
+    portano i codici della filiale: la filiale non potrà cambiare codici (storia §25.11). Di Tid, a mano, se vuole.
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
   2026-11-30, §5.2.2 e §5.7.2; il brief è chiuso il 2026-12-01, e i giri 3-5 sono in
   `work-done/2026/brief-db-storico-documenti-dall-emissione.md`, chiuso il 2026-12-02, e `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01), nessuno bloccante:

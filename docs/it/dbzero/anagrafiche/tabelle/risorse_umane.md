@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/risorse_umane.md" %}
 # 📚 Tabella `risorse_umane`
 
+> 📝 **Descrizione**
+>
+> Il rapporto di lavoro di una persona con l'azienda: una riga per ruolo RIS_UMANA (uq_risorse_umane_soggetto_ruolo), con qualifica, reparto e date. La crea anagrafiche.fn_crea_risorsa_umana, passo interno della creazione dell'operatore. Il rapporto decide se la veste OPERATORE di una persona e' utilizzabile (script.fn_veste_utilizzabile): acceso e nelle sue date; per questo i trigger z90 riallineano la credenziale a ogni cambio (anagrafiche.trgfn_risorse_umane_sync_auth_user_active). Non si spegne finche' c'e' una veste OPERATORE accesa sul suo ruolo (anagrafiche.trgfn_risorse_umane_guard_identita_attiva) o finche' lo nominano commesse, pratiche, flussi o competenze attivi; non si riduce se e' l'ultimo SUPER_ADMIN senza scadenza (anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin). Il cambio di reparto manda la notifica cambio_reparto (anagrafiche.fn_notify_cambio_reparto). Si cancella solo con la GUC zeroerp.maintenance_ruoli_delete; ogni modifica va in storico.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

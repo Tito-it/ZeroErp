@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_veste_portale`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,6 +37,10 @@ shop) e il provisioning dei dati di sviluppo. Nessun'altra funzione del database
 Le vesti ammesse sono `CLIENTE_PORTALE`, `FORNITORE_PORTALE` e `SHOP_CUSTOMER`. La veste OPERATORE nasce dalle sue
 madri (`anagrafiche.fn_crea_operatore` per una persona, `script.fn_crea_utente_tecnico` per un utente tecnico),
 che portano anche il rapporto e il perimetro; ogni altra veste si rifiuta con `E_SCRIPT_CHIAMATA_NON_VALIDA`.
+
+⚠️ `CLIENTE_PORTALE` e `SHOP_CUSTOMER` sono tipi ritirati: la veste del cliente è `CLIENTE`, con la sua azienda, e il
+guard di coerenza rifiuta i due tipi vecchi (`E_RUOLO_APPLICATIVO_RITIRATO`). Oggi questo building block crea solo la
+veste `FORNITORE_PORTALE`; la veste `CLIENTE` non la crea.
 
 ---
 

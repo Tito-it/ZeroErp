@@ -355,7 +355,7 @@ $sveglia$;
 
 ## `sync_auth_user_expired_daily`
 
-Disattiva gli auth_user delle risorse umane con la finestra temporale scaduta: ogni ora al minuto 10, una volta per giorno aziendale.
+Riallinea django.auth_user.is_active alle vesti utilizzabili oggi, nei due versi: spegne le credenziali senza piu' una veste utilizzabile e accende quelle che ne hanno una diventata valida (anagrafiche.fn_sync_auth_user_expired, dal giornale). Ogni ora al minuto 10: la funzione e' idempotente.
 
 | Step | Acceso | Tipo | Database | Chiama |
 | --- | --- | --- | --- | --- |

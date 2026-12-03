@@ -64,7 +64,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_indirizzi_operatore(p_soggetto_id uuid, p_residenza jsonb, p_domicilio_fiscale jsonb)
-IS 'Scrive i due indirizzi di un operatore: la residenza (RES) e il domicilio fiscale (DOMFISC), che se non e'' dato e'' la residenza. Ogni indirizzo e'' un oggetto nella forma di anagrafiche.fn_crea_indirizzo_soggetto (libero, dettaglio gia'' risolto, via da risolvere), senza il tipo: il tipo lo dice il parametro, e un oggetto che porta tipo_indirizzo_id o tipo_indirizzo_codice_interno, o che non e'' un oggetto, e'' E_SCRIPT_CHIAMATA_NON_VALIDA. Senza residenza non scrive niente, anche se il domicilio fiscale c''e''. La chiamano anagrafiche.fn_crea_operatore_v2 e anagrafiche.fn_crea_primo_amministratore. INVOKER.';
+IS 'Scrive i due indirizzi di un operatore: la residenza (RES) e il domicilio fiscale (DOMFISC), che se non e'' dato e'' la residenza. Ogni indirizzo e'' un oggetto nella forma di anagrafiche.fn_crea_indirizzo_soggetto (libero, dettaglio gia'' risolto, via da risolvere), senza il tipo: il tipo lo dice il parametro, e un oggetto che porta tipo_indirizzo_id o tipo_indirizzo_codice_interno, o che non e'' un oggetto, e'' E_SCRIPT_CHIAMATA_NON_VALIDA. Senza residenza non scrive niente, anche se il domicilio fiscale c''e''. La chiamano anagrafiche.fn_applica_crea_operatore e anagrafiche.fn_crea_primo_amministratore. INVOKER.';
 ```
 
 </div>

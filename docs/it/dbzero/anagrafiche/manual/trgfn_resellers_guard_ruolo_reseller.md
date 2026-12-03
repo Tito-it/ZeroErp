@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_resellers_guard_ruolo_reseller`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,8 +25,7 @@
 
 ### Che cosa ha di proprio il reseller
 
-Il codice del ruolo è `RE`. Il commento della tabella dice «RES», che in `config.tipi_ruoli` non c'è: vale il
-codice del guard.
+Il codice del ruolo è `RE`, lo stesso che il COMMENT della tabella nomina.
 
 Il guard presidia solo la tabella dei reseller. Il legame con i billing account,
 `anagrafiche.resellers_billing_account`, nomina il ruolo del reseller direttamente, e su quella tabella nessun

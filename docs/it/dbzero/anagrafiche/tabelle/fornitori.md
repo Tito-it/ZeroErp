@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Master FORNITORE (1:1 con soggetti_ruoli): configurazione fiscale, operativa e qualità.
+> Il fornitore: la specializzazione del ruolo FO di un soggetto, una per ruolo (uq_fornitori_soggetto_ruolo_id). Porta il codice (unico; se manca lo genera il database), lo stato operativo (stato_fornitore_id, config.stati_fornitore), la base commerciale (valuta, modalita' e termine di pagamento), la ritenuta d'acconto, il regime fiscale e la qualifica (rating, scadenza). Split payment e instradamento FE sono del soggetto. Nasce da anagrafiche.fn_crea_fornitore.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

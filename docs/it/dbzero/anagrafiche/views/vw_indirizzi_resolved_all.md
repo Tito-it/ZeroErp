@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_indirizzi_resolved_all.md" %}
 # 🔍 View `vw_indirizzi_resolved_all`
 
+> 📝 **Descrizione**
+>
+> Tutte le righe di anagrafiche.vw_indirizzi_resolved_base, dei ruoli e dei soggetti, con le stesse colonne.
+
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
 <div data-search-exclude markdown>

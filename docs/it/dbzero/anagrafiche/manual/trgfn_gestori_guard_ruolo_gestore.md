@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_gestori_guard_ruolo_gestore`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,8 +30,7 @@ Sulla stessa riga scatta prima `anagrafiche.trgfn_gestori_guard`, che controlla 
 mancante o inesistente risponde con `E_GESTORE_SOGGETTO_RUOLO_MANCANTE`, e a questo guard arriva solo un ruolo che
 esiste, per dire se è del tipo giusto.
 
-Il commento nel corpo parla di una riga «nuova o esistente» di `soggetti_ruoli`: il guard non crea niente e non
-scrive niente, il ruolo `GE` va creato prima.
+Il guard non crea niente e non scrive niente: il ruolo `GE` va creato prima.
 
 ---
 

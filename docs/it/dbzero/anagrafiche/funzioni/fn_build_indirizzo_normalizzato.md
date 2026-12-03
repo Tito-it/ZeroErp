@@ -20,11 +20,13 @@ AS $function$
 BEGIN
   -- =========================================================
   -- Scopo:
-  --   Centralizza TUTTA la logica di normalizzazione indirizzi.
-  --   Riceve i campi raw, ritorna tutti i campi calcolati.
-  --   Unica source of truth: il trigger, il BB
+  --   Sede unica della normalizzazione di un indirizzo fisico.
+  --   Riceve i campi raw, ritorna tutti i campi calcolati. La
+  --   chiamano il normalize (che li salva sulla riga, stringa
+  --   compresa), il guard della chiave, il BB
   --   fn_get_or_create_indirizzo_dettaglio e
-  --   fn_check_indirizzo_duplicato la chiamano.
+  --   fn_check_indirizzo_duplicato, che cerca la stringa dentro
+  --   quella salvata: per questo la formula e' una sola.
   --
   -- OUT params:
   --   o_estensione_civico:      normalizzata (UPPER+BTRIM, vuoto -> NULL, prefisso '/')
@@ -34,11 +36,11 @@ BEGIN
   --   o_interno:                normalizzato (UPPER+BTRIM, vuoto -> NULL)
   --   o_via_norm:               UPPER(tipo_toponimo + nome_strada)
   --   o_civico_norm:            civico + estensione oppure 'SNC' (civico NULL)
-  --   o_indirizzo_normalizzato: stringa completa
+  --   o_indirizzo_normalizzato: stringa completa (Pal., Scala, P, Int.)
   --
   -- ⚠️ Via non risolta in vw_indirizzo_completo: TUTTI gli OUT
   --   restano NULL, anche le colonne strutturali. Chi cerca con
-  --   questi valori deve fermarsi su o_via_norm NULL (D4).
+  --   questi valori deve fermarsi su o_via_norm NULL.
   -- =========================================================
 
   -- Guard
@@ -85,14 +87,14 @@ BEGIN
     || ', ' || o_civico_norm
     || CASE WHEN o_palazzina IS NOT NULL THEN ', Pal.'   || o_palazzina ELSE '' END
     || CASE WHEN o_scala     IS NOT NULL THEN ', Scala ' || o_scala     ELSE '' END
-    || CASE WHEN o_piano     IS NOT NULL THEN ', Piano ' || o_piano     ELSE '' END
+    || CASE WHEN o_piano     IS NOT NULL THEN ', P'     || o_piano     ELSE '' END
     || CASE WHEN o_interno   IS NOT NULL THEN ', Int.'   || o_interno   ELSE '' END
   ));
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_build_indirizzo_normalizzato(p_stradario_id integer, p_civico integer, p_estensione character varying, p_palazzina character varying, p_scala character varying, p_piano character varying, p_interno character varying, OUT o_estensione_civico character varying, OUT o_palazzina character varying, OUT o_scala character varying, OUT o_piano character varying, OUT o_interno character varying, OUT o_via_norm text, OUT o_civico_norm text, OUT o_indirizzo_normalizzato text)
-IS 'Centralizza TUTTA la logica di normalizzazione indirizzi. Ritorna record con colonne strutturali normalizzate (UPPER+BTRIM, vuoto -> NULL, prefisso / sull''estensione) + via_norm + civico_norm (SNC = civico NULL) + indirizzo_normalizzato. Via non risolta in script.vw_indirizzo_completo: tutti gli OUT NULL. Usata dal trigger trgfn_indirizzi_dettaglio_normalize, dal BB fn_get_or_create_indirizzo_dettaglio (lookup coi valori come li salva il trigger) e da script.fn_check_indirizzo_duplicato. Rev 2026-10-25 (20261025-23, brief-db-unicita-civico-indirizzi-dettaglio D2-a e D3-a): vuoto -> NULL, ritirato il ramo civico = 0 vale SNC.';
+IS 'Sede unica della normalizzazione di un indirizzo fisico: dai valori grezzi ritorna le colonne di dettaglio normalizzate (maiuscolo, spazi tolti, vuoto a NULL, prefisso / sull''estensione), via_norm, civico_norm (SNC senza numero) e la stringa completa o_indirizzo_normalizzato (via, civico, Pal., Scala, P, Int., separati da virgole). Via non risolta in script.vw_indirizzo_completo: tutti gli OUT NULL. La usano il normalize anagrafiche.trgfn_indirizzi_dettaglio_normalize, che salva tutto sulla riga (indirizzo_normalizzato compreso), il guard anagrafiche.trgfn_indirizzi_dettaglio_guard_chiave, il building block anagrafiche.fn_get_or_create_indirizzo_dettaglio (che cerca coi valori come li salva il trigger) e script.fn_check_indirizzo_duplicato, che cerca questa stringa dentro quella salvata.';
 ```
 
 </div>

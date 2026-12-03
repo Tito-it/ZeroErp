@@ -26,7 +26,7 @@ impossibile e due buchi di perimetro, e tre punti chiedono una decisione di Tid.
 
 **Decisioni aperte di Tid:** nessuna. V-1 (§11.6) e V-2 (§11.7) decise il 2026-12-01 ed eseguite (`-47`, `-48`). La ragione di D-8 è corretta in §11.3 (il nuovo allaccio di luce e gas non passa da lì); la decisione non cambia. **Da committare:** l'archiviazione (2026-12-01).
 
-**Brief vicini verificati (2026-12-01):** [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (T3 chiuso,
+**Brief vicini verificati (2026-12-01):** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T3 chiuso,
 non tocca la catena; S17 e S35 sono qui; §7 del suo vaglio segna da riscrivere il `manual/` di
 `trgfn_clienti_set_parent_istanza`, che questo giro ritira); [brief-db-storico-scrivibile-dall-app](brief-db-storico-scrivibile-dall-app.md)
 (`istanze_utilities` non ha il trigger dello storico: nessun intreccio). Nessun altro brief aperto scrive la catena.
@@ -85,7 +85,7 @@ mai. Li raggiunge solo un INSERT, e lo stesso vale per il pgTAP
 > sono irraggiungibili **anche in INSERT**: la `WHEN` di un trigger `BEFORE` si valuta subito prima della sua
 > funzione, quindi dopo `trgfn_clienti_set_periodo`, che al cliente annullato toglie le date. Ricavato dalla
 > semantica dei trigger, non provato con un caso: il pgTAP di questo brief deve costruirlo. Fonte:
-> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §12.2.
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §12.2.
 
 Lo stesso buco c'è su `pdp_id`. Sul cliente è una **copia** della colonna dell'istanza, che
 `trgfn_clienti_sync_pdp` (`BEFORE`) riscrive a ogni INSERT/UPDATE: chi aggiorna un cliente non la
@@ -212,11 +212,11 @@ stato del PDP, quindi propongo di non metterla qui: Tid decide se aprirle un bri
 > ⚠️ **Superato (revisione di `anagrafiche`, giro 0a, 2026-11-22).** `trgfn_clienti_sync_stato_pdp` non segue più
 > `AT`/`CH`: ricalcola lo stato dall'**occupazione per periodo** (`anagrafiche.fn_check_pdp_occupato`), anche sul
 > PDP lasciato. Lo stato non si aggiorna col calendario: si ricalcola solo quando si scrive un cliente. Da rileggere
-> sul corpo prima di decidere D-4. Fonte: [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §4.1 e
+> sul corpo prima di decidere D-4. Fonte: [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §4.1 e
 > §12.2.
 
 > ⚠️ **Dal giro T3 della revisione di `anagrafiche` (2026-11-30, §33.1 di
-> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md)).** Due segnalazioni sono di questo brief:
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)).** Due segnalazioni sono di questo brief:
 > S17, il `pdp_id` dell'istanza che cambia dopo la nascita del cliente, è D-2 qui sotto, letta di nuovo sul catalogo
 > e ancora vera; S35, **`parent_istanza_id` può puntare alla riga stessa**: nessun `CHECK` lo impedisce, e la FK
 > `fk_istanze_utilities_parent_istanza` lo ammette. Va nel ricalcolo di §3.1 (un anello non è mai padre di sé stesso)

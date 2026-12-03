@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-03 (area clienti: il brief degli accessi separato dal suo archivio, D-VA-1 (a), D-P1 … D-P9 decise, giro «la veste cliente per azienda» analizzato e deciso (D-VC-1 … D-VC-6); chiave verso un catalogo inesistente: giro scritto e provato sullo scratch, aspetta /verifica-db; titoli IVA: la restituzione del plafond chiusa e archiviata, D-T10-3-bis e D-T10-12 nei residui, il collaudo resta da eseguire; storico dei documenti: decise D-E-7 … D-E-10; lo storico continuo chiuso e archiviato; mail dei documenti stampati: analisi aperta, brief degli endpoint senza porta chiuso; anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
+> Ultima revisione: 2026-12-04 (anagrafiche: la revisione chiusa e archiviata in `work-done/2026/brief-db-revisione-anagrafiche.md`, i residui nel registro); il 2026-12-03: (area clienti: il brief degli accessi separato dal suo archivio, D-VA-1 (a), D-P1 … D-P9 decise, giro «la veste cliente per azienda» analizzato e deciso (D-VC-1 … D-VC-6); chiave verso un catalogo inesistente: giro scritto e provato sullo scratch, aspetta /verifica-db; titoli IVA: la restituzione del plafond chiusa e archiviata, D-T10-3-bis e D-T10-12 nei residui, il collaudo resta da eseguire; storico dei documenti: decise D-E-7 … D-E-10; lo storico continuo chiuso e archiviato; mail dei documenti stampati: analisi aperta, brief degli endpoint senza porta chiuso; anagrafiche: il giro T3 committato, PR #315; T10 nel brief dei titoli IVA; catena delle istanze: chiusa e archiviata in `work-done/2026/brief-db-catena-istanze-pdp.md`, DB in PR #318, BE in `ec32618dc`).
 
 ## Identità del Progetto
 
@@ -250,12 +250,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Il collaudo a video della partenza delle liste dal preset** (`work-in-progress/brief-be-collaudo-partenza-liste-dal-preset.md`): il residuo di
   `work-done/2026/brief-db-revisione-ui.md`, chiuso il 2026-11-23 (BE29 e il residuo di BE25 (2)). Aperto, non
   iniziato: il copione lo scrive il team BE/FE, poi il collaudo di Tid.
-- 📝 **Revisione dello schema `anagrafiche`** (`work-in-progress/brief-db-revisione-anagrafiche.md`): la documentazione
-  (giro 0, 2026-11-22) e poi un giro di codice per tema. Il 2026-12-01 Tid lo ha riportato al suo perimetro: i giri
-  chiusi (1-6, T8, T12, Q-BE-1, Q-BE-4, T13, T3, coi loro passaggi BE/FE) sono nell'archivio
-  `work-done/2026/brief-db-revisione-anagrafiche-storia.md`, i temi di modello nei loro brief. T11, la forma: chiuso e
-  committato (`bffb41617`, PR #340). Il giro dei metadati è analizzato sulla doc auto-generata (§36, 2026-12-03): aspetta
-  Tid con D-MD-1 … D-MD-4 e il range, poi la sessione DB su `dev/db-tid`; i collaudi a video di Tid (§32). Chi riparte nella testata.
 - 📝 **La chiave verso un catalogo che non esiste, detta prima della FK** (`work-in-progress/brief-db-padre-inesistente-prima-della-fk.md`,
   aperto 2026-12-01; V-1 di `work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md`, chiuso lo stesso
   giorno): una FK verso un catalogo risponde `23503` (`E_DATABASE`, senza campo), e `E_PADRE_INESISTENTE` del require
@@ -331,6 +325,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **La documentazione d'uso: decisa dominio per dominio, mai come insieme, e l'assistente AI non la legge** [Tid, poi BE + doc]
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
+- **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; l'indice `"uq:codice"`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Diagrammi di stato; Preview di fatturazione del contratto
 
 ### Note operative

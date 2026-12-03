@@ -66,7 +66,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato()
-IS 'Guard BEFORE INSERT OR UPDATE OF imponibile_utilizzato di anagrafiche.soggetti_titoli_iva (trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd): il valore, se cambia, deve essere la somma del registro dei movimenti del titolo (D5; alla nascita zero). Passa l''accumulatore (trgfn_soggetti_titoli_iva_movimenti_accumulatore), che scrive proprio quella somma; ogni altra scrittura si rifiuta con E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE (CONFLITTO_STATO, campo imponibile_utilizzato): il plafond usato si corregge con una forzatura. La regola e'' il significato della colonna, non chi scrive: un lucchetto di colonna fermerebbe anche l''accumulatore. Su UPDATE un valore invariato passa senza leggere il registro. SECURITY DEFINER con search_path fissato: la somma si legge senza la row level security di chi scrive.';
+IS 'Guard BEFORE INSERT OR UPDATE OF imponibile_utilizzato di anagrafiche.soggetti_titoli_iva (trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd): il valore, se cambia, e'' la somma del registro dei movimenti del titolo (alla nascita zero). Passa l''accumulatore (anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore), che scrive proprio quella somma; ogni altra scrittura si rifiuta con E_TITOLO_IVA_UTILIZZATO_NON_MODIFICABILE (CONFLITTO_STATO, campo imponibile_utilizzato): il plafond usato si corregge con una forzatura. La regola e'' il significato della colonna, non chi scrive: un lucchetto di colonna fermerebbe anche l''accumulatore. Su UPDATE un valore invariato passa senza leggere il registro. SECURITY DEFINER con search_path fissato: la somma si legge senza la RLS di chi scrive.';
 ```
 
 </div>

@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE COMMENT DI anagrafiche AL PRESENTE, DOPO LA FASE TARDIVA
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; D-MD-1).
+#
+# Le due colonne hanno il COMMENT scritto da una fase tardiva: regime_fiscale_rf
+#   da 80_data/changelog/20261001-17, forma_giuridica_id da 90_end/20261011-03.
+#   Su un database nuovo 80_data e 90_end girano dopo 20_code: un COMMENT al
+#   presente scritto nei changeSet d'area (20_code) verrebbe ricoperto dal testo
+#   vecchio (linee-guida-sql §5d). Per questo stanno qui, in 90_end, con un
+#   numero che viene dopo quelli che li scrivevano.
+# Che cosa si toglie: le sigle di decisione (D-1, D-8, D-9, C-2), la data
+#   del NOT NULL e il nome del brief. I fatti restano, verificati sul catalogo e
+#   sui corpi di dbdev il 2026-12-04.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima, letti dal catalogo
+#   di dbdev il 2026-12-04.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261203-12-comment-anagrafiche-dopo-la-fase-tardiva-mctit.yaml
+
+  - changeSet:
+      id: 20261203-12-comment-anagrafiche-dopo-la-fase-tardiva
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche: i COMMENT al presente di emittenti_fiscali.regime_fiscale_rf e dati_societari.forma_giuridica_id, in 90_end perche' le fasi tardive li riscrivono; nessun comportamento cambia. Brief: brief-db-revisione-anagrafiche (§36, giro dei metadati).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 2
+            sql: >
+              SELECT (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali'::regclass AND attname = 'regime_fiscale_rf' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.dati_societari'::regclass AND attname = 'forma_giuridica_id' AND NOT attisdropped)
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.regime_fiscale_rf IS
+                  'Il regime fiscale dell''emittente: codice RegimeFiscale del tracciato FatturaPA, FK su config.regimi_fiscali(codice_interno). NOT NULL DEFAULT ''RF01'': un default e'' un regime che nessuno ha dichiarato, e lo mostra il presidio dbops.vw_emittenti_regime_non_confermato finche'' regime_fiscale_confermato_il e'' NULL. Decide l''esigibilita'' IVA delle righe (config.regimi_fiscali.iva_per_cassa, letto da script.fn_esigibilita_iva) ed e'' congelato nello snapshot dell''intestazione della fattura (vendite.fn_snapshot_intestazione_fattura), da cui lo rileggono le righe e le annotazioni in stampa (vendite.fn_regime_fiscale_fattura).';
+              COMMENT ON COLUMN anagrafiche.dati_societari.forma_giuridica_id IS
+                  'La forma giuridica del soggetto. NOT NULL: se ci sono i dati societari c''e'' la forma, perche'' REA e capitale dipendono da lei (rea_policy, capitale_sociale_policy). Deve essere dello Stato del soggetto e ammessa dalla sua natura (anagrafiche.fn_forma_giuridica_ammessa): lo presidia anagrafiche.trgfn_dati_societari_guard_forma_giuridica alla scrittura, e al cambio di natura o di Stato del soggetto il guard al COMMIT anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura. La forma resta attiva alla fine della transazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.regime_fiscale_rf IS
+                  'Il regime fiscale dell''emittente: codice RegimeFiscale del tracciato FatturaPA, FK su config.regimi_fiscali(codice_interno) (D-9). NOT NULL DEFAULT ''RF01'' (D-1): un default e'' un regime che nessuno ha dichiarato, e lo mostra il presidio dbops.vw_emittenti_regime_non_confermato finche'' regime_fiscale_confermato_il e'' NULL. Decide l''esigibilita'' IVA delle righe (config.regimi_fiscali.iva_per_cassa, letto da script.fn_esigibilita_iva) ed e'' congelato nello snapshot dell''intestazione della fattura, da cui le righe lo rileggono (D-8). Brief: brief-db-esigibilita-iva-per-cassa-emittente.';
+              COMMENT ON COLUMN anagrafiche.dati_societari.forma_giuridica_id IS
+                  'Forma giuridica del soggetto. NOT NULL dal 2026-10-11 (C-2): se ci sono i dati societari c''e'' la forma, perche'' REA e capitale dipendono da lei (rea_policy, capitale_sociale_policy). Deve essere dello Stato del soggetto e ammessa dalla sua natura (config.forme_giuridiche_tipi_soggetto_dettaglio): lo presidia trgfn_dati_societari_guard_forma_giuridica, e al cambio di natura il guard al COMMIT trgfn_soggetti_guard_forma_giuridica_natura. Brief: brief-db-dati-fiscali-e-societari-del-soggetto.';

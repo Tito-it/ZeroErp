@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Istanza di attivazione di una utility per un soggetto
+> L'istanza: il punto in cui un soggetto attiva le utility, su un indirizzo (indirizzo_dettaglio_id) oppure fittizia, senza indirizzo. Ha un billing account per ogni utility attivata e nasce insieme al primo (E_ISTANZA_SENZA_BA al COMMIT); i suoi billing account sono di un'azienda sola. Codice e soggetto non cambiano dopo la nascita. Il PDP e l'unita' catastale dell'istanza stanno sul suo indirizzo (fk_iu_pdp_id_addr); la catena delle istanze (parent_istanza_id) la scrive anagrafiche.fn_ricalcola_catena_dell_istanza.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

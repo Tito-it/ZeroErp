@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associa a un soggetto/ruolo un indirizzo di un certo tipo, normalizzato o libero, con supporto internazionale
+> Gli indirizzi di un ruolo (soggetti_ruoli), sul ruolo stesso o su una sua istanza (istanza_utility_id): uno per tipo sulla chiave (ruolo, istanza), con gli indici uq_indirizzi_ruolo_tipo_no_istanza e uq_indirizzi_ruolo_istanza_tipo. L'indirizzo e' normalizzato (indirizzo_dettaglio_id, una riga dello stradario) oppure libero (indirizzo_libero con stato, comune e CAP o localita'), mai tutti e due (chk_indirizzi_xor_norm_libero). Il tipo lo ammettono il tipo di ruolo e la natura del soggetto; i tipi obbligatori del ruolo li tengono i guard differiti. Il ruolo titolare non cambia. Gli indirizzi del soggetto, fuori dai ruoli, stanno in anagrafiche.indirizzi_soggetti.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

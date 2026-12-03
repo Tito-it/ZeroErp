@@ -6,7 +6,7 @@
 sono fatti e in `dev/db-tid` (`41aa67777`, PR #288 e #289). Alla chiusura Tid ha lanciato su dbdev la suite pgTAP
 intera e `ui/test-fn-preset-di-base-v1`: verdi (2026-11-29). Il debito che resta non è di questo brief: Q-DB-1 e
 D-U-14 (la colonna `attivo` della riga, il rimedio di `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`) sono in T12 di
-[brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md); la riga di `reseller` del
+[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); la riga di `reseller` del
 registro del guard (C3) è in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md).
 ⚠️ Il resto di questo paragrafo è del 2026-11-29, prima della chiusura. Ripartiva la sessione DB con
 l'archiviazione; i seguiti BE/FE erano fatti: §12.5 già coperto, §12.8 fatto, §12.9 costruito col BB
@@ -17,14 +17,14 @@ sono migrate su dbdev (verificato dalla sessione DB sul catalogo, 2026-11-28) e 
 è applicato su dbdev, coi pgTAP verdi e la doc auto-generata rigenerata (2026-11-28). Sul ramo del BE, al
 2026-11-28, i seguiti non sono ancora partiti: `override_attivo` è ancora proiettata nel repository della matrice e
 nel drawer. Alla fine l'archiviazione, della sessione DB. Le decisioni del 2026-11-28 sono in §12.0. Q-DB-1 è
-passata a T12 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato
+passata a T12 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); Q-DB-3 è chiusa. Il lato
 BE/FE di §10 è fatto e su `origin` (commit `4a868905e` e `503480ffd`, entrati in `Tito-dev` con la PR #276). Le
 decisioni sono in §6 (D-U-0 … D-U-13) e in §12.0.
 ⚠️ Il resto di questo paragrafo è del 2026-11-27. L'analisi è fatta (§4), e Tid ha
 deciso il 2026-11-27: **sì, l'elenco per azienda serve, e sta nella stessa tabella** `emittenti_fiscali_utilities`
 (la riga accesa = l'utility è attiva per l'azienda; i parametri restano facoltativi). È un **cambio di modello**:
 revoca la politica ibrida C del 2026-04-08 (§2). Nasce il 2026-11-27 dalla decisione D-T8c-8 di
-[brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (§25.5).
+[brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (§25.5).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -65,7 +65,7 @@ rimandi al brief corretti nei documenti che lo citano. Il lavoro BE/FE di §13 �
 > ⚠️ **S18d e S54b sono già fatti** (verificato sul catalogo dello scratch, 2026-11-27): `utility_id` è `integer`
 > (`20261127-13`), `fn_parametri_importo_utility` rifiuta un ruolo che non è un emittente (`20261126-87`). Nessun
 > ordine da concordare: i giri di questo brief partono dai corpi attuali.
-> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md): T8a S18d (`emittenti_fiscali_utilities.utility_id`
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md): T8a S18d (`emittenti_fiscali_utilities.utility_id`
 > `bigint` contro `config.utilities.id` `integer`, §25.2) e T8b S54b (`fn_parametri_importo_utility` con un ruolo che
 > non è `EF`, §25.3) toccano la **stessa tabella**: si fanno lì, e se questo brief porta a cambiarla l'ordine si
 > concorda. Il [registro dei residui](../../work-in-progress/registro-residui-aperti.md), voce B-8 di `brief-db-modelli-documento-standard`:
@@ -851,7 +851,7 @@ Se D-BE-1 è «no», R-4 lato figli resta sul ripiego generico e il limite si sc
 ### 12.0 Le decisioni di Tid (2026-11-28)
 
 * **Q-DB-1 e D-U-14 passano a T12**, lo spegnimento dell'emittente, in
-  [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §17.1, insieme alla proposta di Tid: un'azienda
+  [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, insieme alla proposta di Tid: un'azienda
   che ha lavorato non si spegne, si ritira con una data (`obsoleto_dal`). Qui restano come storia (§12.1).
 * **D-U-15 — (a)**: `override_attivo` si ritira dalla lista 86 (§12.2).
 * **Q-DB-3**: chiusa senza risposta da costruire (§12.3); resta la verifica al BE di §12.5.

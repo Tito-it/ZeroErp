@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_vettori_guard_ruolo_vettore`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,8 +31,7 @@ non è un vettore (`VT`). Senza, nulla vieterebbe di agganciarla al ruolo client
 
 Il guard scrive in `soggetto_ruolo_id` il valore che la funzione delegata restituisce, ma quel valore è quello
 passato: il guard o lascia passare la riga com'è, o la rifiuta. Non ricava il ruolo `VT` dal soggetto, e chi scrive
-un vettore deve passare il ruolo giusto. Il commento nel corpo, che parla di «sostituire con l'id vero», descrive
-più di quello che succede.
+un vettore deve passare il ruolo giusto.
 
 ---
 
