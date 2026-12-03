@@ -176,10 +176,12 @@ SELECT ok(
 -- ============================================================
 -- Il frammento e' la frase del messaggio: P0001 da solo passerebbe per
 -- qualunque errore di dominio, e un 23503 non avrebbe questa frase.
+-- ⭐ rev 2026-12-03: la frase dice «mosso il plafond» (una nota di credito lo
+--   restituisce); il frammento e' la parte che non dipende dal verbo.
 SELECT throws_like(
     format('SELECT * FROM vendite.fn_elimina_fattura_da_lotto(%s, %s)',
            (SELECT id FROM tmp_rpc_lotto), (SELECT fa FROM tmp_rpc_fatt)),
-    '%consumato il plafond%',
+    '%il plafond di una dichiarazione d''intento%',
     '8) la madre «elimina fattura» solleva E_FATTURE_PLAFOND_CONSUMATO invece di esplodere sulla FK');
 
 -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): la pulizia

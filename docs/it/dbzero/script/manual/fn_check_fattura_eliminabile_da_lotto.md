@@ -1,6 +1,8 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fattura_eliminabile_da_lotto`
+
+> **Ultimo aggiornamento**: 3 dicembre 2026
+
 ### 🎯 Scopo Principale
-(latest review 04-08-2026)
 Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura**
 (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura
 si può togliere.
@@ -20,7 +22,7 @@ fallire la chiamata.
 | 3 | `FATTURA_NON_PRE_FISCALE` | `E_FATTURA_GIA_FISCALE` (833) | la fattura non è in `DRAFT` né `EMESSA` |
 | 4 | `FATTURA_NUMERATA` | `E_FATTURA_GIA_NUMERATA` (834) | la fattura ha già un numero |
 | 5 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` (981) | su una riga è già registrato un accredito ([fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche)) |
-| 6 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | la fattura ha già consumato il plafond di un titolo IVA |
+| 6 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | il documento ha già mosso il plafond di un titolo IVA (una fattura lo consuma, una nota di credito lo restituisce) |
 
 ⭐ **Il motivo del plafond consumato** (dal 2026-10-04, decisione di Tid): il plafond di
 una dichiarazione d'intento si consuma all'emissione, **prima** della numerazione. Una
