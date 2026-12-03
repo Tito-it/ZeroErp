@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -27,7 +27,7 @@
 > * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account e, se serve, l'istanza fittizia
 > * [anagrafiche.fn_update_cliente](/dbzero/anagrafiche/funzioni/fn_update_cliente) — la modifica del cliente
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
-> * [anagrafiche.trgfn_clienti_guard_cataloghi](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_cataloghi) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono (l'automazione della chiave inesistente)
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — un cliente occupa il PDP in un giorno?
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
 > * [script.fn_subentro_cliente](/dbzero/script/funzioni/fn_subentro_cliente) — chiude il cliente precedente sul punto di prelievo
@@ -336,7 +336,7 @@ Per gli esempi dettagliati e le casistiche: [Guida Gestione Istanze Utility – 
 * Ruolo e utility su `clienti` sono quelli del billing account: li copia il trigger, e un valore diverso viene rifiutato (`E_DOC_CLIENTE_DIVERSO_DA_BA`)
 * Se il cliente ha un PDP, la utility del PDP e quella del billing account (`E_PDP_UTILITY_MISMATCH`); se la utility richiede il PDP, il PDP c'e (`E_PDP_OBBLIGATORIO`)
 * Un cliente non puo esistere senza istanza e senza billing account
-* Tipo di garanzia, termine e modalita di pagamento e stato nominano voci che esistono nei loro cataloghi: un valore che non c'e si rifiuta col nome del campo (`E_CLIENTE_GARANZIA_TIPO_INESISTENTE` per la garanzia, `E_PADRE_INESISTENTE` per termine, modalita e stato)
+* Tipo di garanzia, termine e modalita di pagamento e stato nominano voci che esistono nei loro cataloghi: un valore che non c'e si rifiuta col nome del campo e con `E_PADRE_INESISTENTE`, prima della chiave esterna. Lo dice il trigger che il framework monta su ogni tabella con una chiave esterna ([Automazione DB §4.10](/guide/automazione-db)), anche per la garanzia, che punta al codice del catalogo
 
 ---
 
@@ -454,7 +454,6 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | --- | --- | --- |
 | [`trgfn_istanze_utilities_gen_codice`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_gen_codice) | BEFORE INSERT, UPDATE OF `codice` | Genera il codice automatico dell'istanza |
 | `script.trgfn_lock_columns` | BEFORE UPDATE OF `codice`, `soggetto_id` | Codice e soggetto non cambiano (`E_CODICE_NON_MODIFICABILE`, `E_ISTANZA_SOGGETTO_IMMUTABILE`) |
-| [`trgfn_istanze_utilities_normalize`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_normalize) | BEFORE INSERT/UPDATE | Nessuna azione: restituisce la riga com'è |
 | [`trgfn_iu_sync_catasto_unita_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo) | AFTER INSERT, UPDATE che cambia catasto o indirizzo | Mantiene il legame catasto ↔ indirizzo: al cambio toglie la coppia di prima e cancella l'unità che nessuno nomina più |
 | [`trgfn_iu_clone_catasto_from_parent`](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent) | AFTER INSERT con la parent, UPDATE che cambia `parent_istanza_id` | Clona il catasto della parent, se l'istanza non ne ha |
 | [`trgfn_istanze_utilities_require_utility_dichiarata`](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_require_utility_dichiarata) | AFTER INSERT, alla conferma | L'istanza ha almeno un billing account (`E_ISTANZA_SENZA_BA`) |
@@ -468,7 +467,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`script.trgfn_prevent_modification_generic`](/dbzero/script/funzioni/trgfn_prevent_modification_generic) (`trg_billing_account_a05_block_delete_dlt`) | BEFORE DELETE | Il BA non si cancella: il cliente si annulla (`E_BA_NON_SI_CANCELLA`) |
 | [`trgfn_billing_account_guard_admin_globale`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) | BEFORE INSERT | Rifiuta la creazione a chi non ha un emittente su cui scrivere |
 | [`trgfn_billing_account_guard_soggetto_coerenza_istanza`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_soggetto_coerenza_istanza) | BEFORE INSERT, UPDATE OF istanza o ruolo | Il ruolo è del soggetto dell'istanza, ed è un ruolo cliente |
-| [`trgfn_billing_account_guard_normalize`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) | BEFORE INSERT/UPDATE | Il padre: non sé stesso, raggiungibile, dello stesso cliente; un livello solo e un padre per cliente e azienda ([`fn_check_ba_padre`](/dbzero/anagrafiche/funzioni/fn_check_ba_padre): `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`); non si stacca né si cambia con attività da fatturare (`E_DISSOCIAZIONE_PARENT_CON_ATTIVITA`) |
+| [`trgfn_billing_account_guard_normalize`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) (`trg_billing_account_z10_guard_normalize_ins_upd`) | BEFORE INSERT/UPDATE, dopo gli altri BEFORE | Il padre: non sé stesso, raggiungibile, dello stesso cliente; un livello solo e un padre per cliente e azienda ([`fn_check_ba_padre`](/dbzero/anagrafiche/funzioni/fn_check_ba_padre): `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`); non si stacca né si cambia con attività da fatturare (`E_DISSOCIAZIONE_PARENT_CON_ATTIVITA`) |
 | [`trgfn_billing_account_link_ef`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) | AFTER INSERT | Collega il BA all'emittente dell'operatore corrente o, senza, al predefinito; senza nessun emittente il BA non nasce (`E_EMITTENTE_DEFAULT_MISSING`) |
 | [`trgfn_billing_account_guard_albero_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_emittente) | AFTER INSERT, UPDATE OF `parent_account_id` | Padre e figli sullo stesso emittente |
 | [`trgfn_billing_account_guard_istanza_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_istanza_emittente) | AFTER INSERT | I BA di un'istanza sono di un solo emittente (`E_ISTANZA_EMITTENTI_DIVERSI`) |

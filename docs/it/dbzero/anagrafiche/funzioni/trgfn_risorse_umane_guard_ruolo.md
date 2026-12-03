@@ -17,15 +17,11 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_soggetto_id uuid;
+    v_soggetto_id anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
 BEGIN
-    -- FUNCTION: 
-    --   Ogni volta che inserisco/aggiorno in fornitori, gestisco la
-    --   verifica della riga corrispondente in soggetti_ruoli.
-    --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
-
-    -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (esistente),
-    -- delegando completamente alla funzione generica:
+    -- Il ruolo della risorsa umana e' un RIS_UMANA (lo verifica
+    -- script.fn_guard_soggetto_ruolo, che restituisce l'id del ruolo),
+    -- ed e' dello stesso soggetto della riga.
     NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
                             p_soggetto_id       := NULL,
                             p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
@@ -58,7 +54,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo()
-IS 'Verifica che soggetto_ruolo_id sia di tipo RIS_UMANA.';
+IS 'Guard BEFORE INSERT OR UPDATE di anagrafiche.risorse_umane: soggetto_ruolo_id e'' un ruolo RIS_UMANA (script.fn_guard_soggetto_ruolo) dello stesso soggetto della riga (E_RISORSA_UMANA_SOGGETTO_MISMATCH).';
 ```
 
 </div>
