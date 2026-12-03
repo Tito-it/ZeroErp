@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-03
 
-**Riparte: la sessione DB, col giro dei metadati** (fase 9, con R-BE-T3-1), dopo il commit di T11. T11, la forma, è
-chiuso: `20261203-01 … -04` applicati da Tid, pgTAP verdi sul runner e doc rigenerata il 2026-12-03 (§35.3). Il 2026-12-01 Tid ha riportato questo brief al suo
-perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano il commit di T11, il giro
+**Riparte: Tid, con D-MD-1 … D-MD-4 e il range dei changeSet del giro dei metadati** (§36.3); poi la sessione DB su
+`dev/db-tid`. T11 è chiuso e committato (`bffb41617`, PR #340). Il giro dei metadati (fase 9, con R-BE-T3-1) è
+analizzato sulla doc auto-generata il 2026-12-03 (§36): resta la lettura sul catalogo di ciò che la doc non porta. Il 2026-12-01 Tid ha riportato questo brief al suo
+perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano il giro
 dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono fatti, verdi e committati il 2026-12-01). Tutto il resto è altrove:
 
 * i giri chiusi §27-§31 e §33 (T12, Q-BE-1, Q-BE-4, il giro BE/FE di §30, T13, T3) sono in
@@ -27,15 +28,16 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
 | 1 | ✅ Tid | Il via a T11, range `20261203-01 …`; D-T11-1 e D-T11-2 decise come proposte (2026-12-03) | §35.2 | — |
 | 2 | ✅ sessione DB | T11, la forma: `20261203-01 … -04` scritti e provati sullo scratch, documentazione fatta (2026-12-03) | §35.3 | 1 |
 | 2-bis | ✅ Tid | T11: apply, pgTAP verdi sul runner, doc auto-generata rigenerata (2026-12-03) | §35.3 | 2 |
-| 2-ter | sessione DB | Il commit di T11, quando lo chiede Tid | §35.3 | 2-bis |
+| 2-ter | ✅ Tid | Il commit di T11: `bffb41617`, PR #340 (2026-12-03) | §35.3 | — |
+| 4-bis | ✅ sessione BE | Il giro dei metadati analizzato sulla doc auto-generata (2026-12-03) | §36 | — |
+| 4-ter | Tid | D-MD-1 … D-MD-4; il range dei changeSet del giro | §36.3 | — |
 | 3 | ✅ Tid | I due pgTAP del §32: `test-clienti-fornitura-immutabile-v1` (nuovo) e `test-fn-lookup-utilities-per-ba` (riscritto), verdi sul runner e committati (2026-12-01) | §0 fase 8; §32 | — |
 | 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4) | §32 | — |
-| 5 | sessione DB | Il giro dei metadati, con R-BE-T3-1 | §8; §0 fase 9 | 2-ter |
+| 5 | sessione DB (`dev/db-tid`) | Il giro dei metadati, con R-BE-T3-1: prima la lettura sul catalogo (§36.4) | §36; §0 fase 9 | 4-ter |
 | 6 | sessione DB | L'archiviazione in `work-done/`, coi residui del §32 portati ai loro brief | §11; §32 | 2 … 5 |
 
-**Decisioni aperte di Tid:** nessuna. D-T11-1 e D-T11-2 decise come proposte (2026-12-03, §35.2). Il via a T11 è dato (Tid, 2026-12-03, range
-`20261203-01 …`). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
-**Da committare:** T11 (2026-12-03, applicato e verde): i quattro changeSet `20261203-01 … -04`, il pgTAP del presidio, le schede `manual/` (tre cancellate, nove riscritte o corrette), la guida `generazione-cliente`, la doc BE degli emittenti, la doc auto-generata rigenerata, il §35 e questa testata. Nell'albero ci sono anche file di altre sessioni: il commit prende solo questi. I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
+**Decisioni aperte di Tid:** D-MD-1 … D-MD-4 (§36.3) e il range dei changeSet del giro dei metadati. D-T11-1 e D-T11-2 decise come proposte (2026-12-03, §35.2). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
+**Da committare:** il §36 e questa testata (2026-12-03, scritti dal server backend su `dev/backend-tid`, file identico a quello di `dev/db-tid`). T11 è in `bffb41617` (PR #340). I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
 anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01). Lo spostamento del 2026-12-01 (questo brief, l'archivio,
 i due brief nuovi, S-T5-a in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica
 del giro BE di T3 e le decisioni di Tid su R-DB-T3-2 e R-BE-T3-1, è in `391cce1a8`. Il giro BE di T3 è in `b492dcebb`
@@ -97,7 +99,10 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
     soft-pass; provato sullo scratch, 7 su 7 verdi, e rosso sul caso 7 con un lookup che ignora «gestita»
     (2026-12-01, §32)
   * [x] Tid: i due pgTAP sul runner, verdi (2026-12-01); commit «DB: anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01)
-* **Fase 9 — Il giro dei metadati** (§8)
+* **Fase 9 — Il giro dei metadati** (§8, §36)
+  * [x] Che cosa resta, letto sulla doc auto-generata; le decisioni per Tid (2026-12-03, §36)
+  * [ ] Tid: D-MD-1 … D-MD-4, il range dei changeSet
+  * [ ] La lettura sul catalogo di colonne, trigger, vincoli e policy (§36.4)
   * [ ] I COMMENT, i commenti nei corpi e le note di seed che i giri di codice non hanno già riscritto
   * [ ] R-BE-T3-1: nel corpo di `anagrafiche.fn_update_cliente`, il commento sopra `c_ammesse` che nomina
     `CLIENTE_UPDATE_ALLOWED`, ritirata dal BE (Tid, 2026-12-01; §33.7 punto 12)
@@ -1048,4 +1053,107 @@ dal perimetro RLS»), che vuole un changeSet: è materia del giro dei metadati (
   Riletto su dbdev lo stesso giorno: i quattro id in `databasechangelog`, `script.fn_codice_dominio` `PARALLEL SAFE`,
   `trg_billing_account_z10_guard_normalize_ins_upd` montato, le tre `*_normalize` assenti; la doc di `dbzero` non
   nomina più le tre schede ritirate
-* [ ] Commit
+* [x] Commit: `bffb41617` «DB: anagrafiche, T11 la forma della revisione», in `Tito-dev` con la PR #340 (2026-12-03)
+
+## 36. Fase 9 — il giro dei metadati: che cosa resta (2026-12-03, letto sulla doc auto-generata)
+
+Lettura fatta dalla sessione sul server backend (`dev/backend-tid`), senza accesso al catalogo, sulla doc auto-generata
+rigenerata il 2026-12-03 dopo T11. La doc porta i COMMENT di tabelle, viste e funzioni (e il corpo delle funzioni), ma
+**non** quelli di colonna, trigger, vincolo e policy: quelli si leggono sul catalogo all'avvio del giro, su `dev/db-tid`.
+I numeri sono di oggetti, non di dati, e valgono a questa data.
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti di cui il giro riscrive il corpo: `fn_update_cliente`,
+`trgfn_billing_account_guard_normalize`, i guard di ruolo, `trgfn_soggetti_titoli_iva_guard_tipo_soggetto`,
+`fn_sync_auth_user_is_active`, `trgfn_identita_digitali_guard_coerenza`, `fn_applica_crea_operatore`):
+`generazione-cliente`, `risorse-umane-e-accessi`, `architettura-multi-face-auth`, `gestione-conti-bancari` e le note
+`_sincronizzazione-accesso`, `_titolo-iva-per-natura`. Tutte **coerenti**: il giro cambia testi di COMMENT e commenti nei
+corpi, non il comportamento, e nessuna guida riporta uno dei fatti stantii qui sotto (cercati per testo). Orfani:
+`fn_applica_crea_operatore` e `trgfn_gestori_guard_ruolo_gestore`, dettagli interni, non concetti del dominio.
+
+### 36.1 Le voci di §8 e §8.1, una per una
+
+Chiuse dai giri di codice, senza lavoro qui (lette sulla doc): M9 per `fn_guard_ba_gestore_globale_storia` (la funzione
+non esiste più) e per `trgfn_efba_guard_albero_emittente` («TRE movimenti» non c'è più); M9-bis; M12 (le due funzioni
+ritirate da T11); M13; M15 per `trgfn_soggetti_titoli_iva_movimenti_accumulatore`; M16 per
+`trgfn_soggetti_guard_sesso_policy`; M19; M27; M29 per `fn_sync_auth_user_expired`.
+
+Restano:
+
+| Voce | Dove | Che cosa | Sede |
+| --- | --- | --- | --- |
+| M9 | `fn_guard_albero_ba_emittente` | «STORIA (fatture o commesse)», più cronaca e nomi di brief | COMMENT |
+| M10 | `fn_crea_cliente` | «una utility che richiede il PDP, senza PDP, la rifiuta `trgfn_clienti_sync_pdp`»: da rileggere sul corpo chi la rifiuta; in più «Madre (2026-10-18)», «2b-2», il brief | COMMENT |
+| M14, M14-bis | `trgfn_bank_guard_ruolo_bank_branches` | Il COMMENT nomina `anagrafiche.bank` | COMMENT |
+| M14-bis | i sei guard di ruolo (bank, gestori, emittenti, fornitori, reseller, vettori) | «Sostituisco `NEW.soggetto_ruolo_id` con l'ID vero (nuovo o esistente)»: il guard verifica soltanto | corpo |
+| M22 | `trgfn_soggetti_titoli_iva_guard_tipo_soggetto` | Il corpo nomina come vivo `trgfn_soggetti_guard_titoli_iva_ammessi` | corpo |
+| M31 | `trgfn_identita_digitali_guard_coerenza`, `fn_sync_auth_user_is_active`, `fn_applica_crea_operatore` | I commenti nei corpi raccontano il ritiro di `DISABILITATO` con «rev 2026-10-02, R-DB-1»; il fatto resta, la cronaca no | corpo |
+| R-BE-T3-1 | `fn_update_cliente` | Il commento sopra `c_ammesse` nomina `CLIENTE_UPDATE_ALLOWED`, ritirata dal BE | corpo |
+| §35.1 | `trgfn_billing_account_guard_normalize` | Il `detail` «parent inesistente oppure fuori dal perimetro RLS di chi scrive»: col trigger `a09` il padre inesistente si ferma prima. ⚠️ È testo di un payload d'errore, non un commento: cambia ciò che il log riceve | corpo |
+| M1, M2, M4-M8, M20, M21, M24-M26, M28 | colonne e tabelle (§8, §8.1) | Da rileggere sul catalogo: la doc non porta i COMMENT di colonna, e quelli di tabella citati non hanno più marcatori (M3-M8 da riverificare nel testo) | COMMENT |
+| M29 | `maintenance.proc_sync_auth_user_expired_job`, il `jobdesc` del job | Da rileggere sul catalogo | COMMENT; `jobdesc` |
+| M30 | `fn_crea_operatore_v2` | La funzione non c'è più col nome (è `fn_crea_operatore`, con `fn_applica_crea_operatore`): da rileggere sul catalogo | COMMENT, corpo |
+| M32 | `config.codici_errore` | La nota di `E_PROFILO_ULTIMO_SUPER_ADMIN`; la `causa` vuota di `E_RISORSA_UMANA_SOGGETTO_MISMATCH` | seed (CSV) |
+
+### 36.2 Il debito di §5d, oltre le voci M
+
+Cercati nei COMMENT della doc i marcatori di §5d (nome di brief, `rev`, id di changeSet, data, «§», «Tid», sigle di
+decisione). Il conteggio è largo: qualche riga può essere un falso positivo («giro» in `fn_get_emittente_fiscale_id`), e
+si rilegge una per una al giro.
+
+* **Funzioni con marcatori: 50.** `fn_annulla_movimento_titolo_iva`, `fn_build_indirizzo_normalizzato`,
+  `fn_check_ba_coppia_emittente_omogenea`, `fn_check_titolo_iva_ambito`, `fn_consuma_plafond_titolo_iva_righe`,
+  `fn_crea_auth_user`, `fn_crea_cliente`, `fn_crea_emittente_fiscale`, `fn_crea_veste_portale`,
+  `fn_forma_giuridica_ammessa`, `fn_get_emittente_fiscale_id`, `fn_get_or_create_indirizzo_dettaglio`,
+  `fn_guard_albero_ba_emittente`, `fn_guard_ba_cambio_emittente`, `fn_guard_cliente_chiave_unica`,
+  `fn_guard_clienti_chiave_unica_di`, `fn_guard_indirizzi_obbligatori_ruolo`, `fn_guard_indirizzi_obbligatori_soggetto`,
+  `fn_indirizzi_con_obbligatori`, `fn_istanza_di_altro_soggetto`, `fn_plafond_restituibile`,
+  `fn_provisiona_dati_di_sviluppo`, `fn_restituisci_plafond_nota_credito`, `fn_ruolo_di_altro_soggetto`,
+  `fn_scrivi_dati_societari_alla_nascita`, `fn_sync_auth_user_is_active`, `fn_titolo_iva_ammesso`,
+  `fn_titolo_iva_vigente`, `fn_titolo_iva_vigente_su_natura_esiste`, `trgfn_billing_account_guard_albero_emittente`,
+  `trgfn_billing_account_guard_istanza_emittente`, `trgfn_billing_account_guard_soggetto_coerenza_istanza`,
+  `trgfn_categorie_clienti_listini_guard_listino`, `trgfn_clienti_guard_chiave_unica`,
+  `trgfn_clienti_sync_utility_from_ba`, `trgfn_contatti_guard_contesto_soggetto`, `trgfn_dati_societari_guard_canale_fe`,
+  `trgfn_emittenti_fiscali_guard_regime_conferma`, `trgfn_guard_istanza_del_ruolo`,
+  `trgfn_identita_digitali_guard_natura_credenziale`, `trgfn_indirizzi_base_normalize`,
+  `trgfn_indirizzi_guard_forma_libera`, `trgfn_istanze_utilities_guard_clienti_chiave`,
+  `trgfn_istanze_utilities_require_utility_dichiarata`, `trgfn_soggetti_guard_dati_societari_required`,
+  `trgfn_soggetti_guard_sesso_policy`, `trgfn_soggetti_titoli_iva_ambiti_guard`,
+  `trgfn_soggetti_titoli_iva_guard_tipo_soggetto`, `trgfn_soggetti_titoli_iva_movimenti_guard_documento`,
+  `trgfn_stiva_movimenti_guard_annullo`.
+* **Tabelle:** `soggetti_titoli_iva`, `soggetti_titoli_iva_ambiti`. **Viste:** `vw_accessi_sistema`,
+  `vw_dati_societari`, `vw_stiva_movimenti_dettaglio`.
+* **Senza COMMENT:** le sei `trgfn_*_gen_codice` (billing account, fornitori, istanze, PSP, soggetti, vettori); la
+  tabella `risorse_umane`; sei viste: `vw_indirizzi_dettaglio`, le quattro `vw_indirizzi_resolved_*`,
+  `vw_risorse_umane_dettaglio`.
+* **Da leggere sul catalogo:** colonne, trigger, vincoli e policy dello schema (la doc non li porta).
+
+Fasi tardive: sette changeSet di `80_data` e `90_end` scrivono un `COMMENT ON` su oggetti di `anagrafiche`
+(`20261001-17`, `20261201-08`, `20261011-03`, `20261125-45`, `20261125-46`, `20261127-47`, `20261129-14`). Una
+riscrittura di quegli oggetti va in un changeSet di fase pari o successiva (§5d, «Un COMMENT scritto in una fase tardiva
+vince»).
+
+### 36.3 Le decisioni del giro (per Tid)
+
+* **D-MD-1 — `anagrafiche` entra nel presidio `dbops/test-comment-al-presente-v1`.** §5d: uno schema entra nella lista
+  quando la sua famiglia è riscritta, e questo giro è la riscrittura della famiglia. Il giro allora non si chiude sulle
+  sole voci M: si chiude quando **nessun** COMMENT dello schema (tabelle, colonne, viste, funzioni, trigger, vincoli,
+  policy) porta le quattro marche del presidio. Proposta: **sì**. Senza, il giro corregge una lista e il debito nuovo
+  rientra senza che nessun test lo veda.
+* **D-MD-2 — Gli oggetti senza COMMENT** (sei funzioni, una tabella, sei viste, più le colonne che il catalogo darà):
+  si scrivono in questo giro? Proposta: **sì per funzioni, tabelle e viste**; per le colonne, quelle delle tabelle già
+  riaperte dal giro (le voci M e le tabelle coi marcatori), non le 166 tutte insieme (§5d: «per famiglia, non con una
+  riscrittura di massa»).
+* **D-MD-3 — I commenti nei corpi** (M14-bis, M22, M31, R-BE-T3-1) vogliono un `CREATE OR REPLACE` per ciascuna delle
+  dieci funzioni, col corpo preso dal catalogo e cambiato solo nei commenti. Proposta: **sì, in questo giro**: nessun
+  altro giro le riapre.
+* **D-MD-4 — Il `detail` del guard del padre del billing account** (§35.1): non è un commento, è il testo che arriva nel
+  log col rifiuto. Proposta: **«padre fuori dal perimetro RLS di chi scrive»**, nello stesso changeSet del corpo; il
+  pgTAP del guard e quello di `cf-confrontabile` si rileggono per un'asserzione sul testo.
+
+### 36.4 Come riparte
+
+Il giro si fa su `dev/db-tid`, dal server DB: serve il catalogo per colonne, trigger, vincoli e policy, e per i corpi
+(`pg_get_functiondef`) se un changeSet successivo alla rigenerazione ha toccato l'oggetto. Il range dei changeSet lo dà
+Tid. Ordine proposto: (1) la lettura del catalogo che completa §36.1-§36.2; (2) i changeSet dei COMMENT per area (C, A,
+B, D, E, come il giro 0), poi quelli dei corpi, poi il CSV di M32; (3) `anagrafiche` nella lista del presidio, che
+deve passare sul catalogo provato; (4) le schede `manual/` che riportano gli stessi fatti, cercate per nome.
