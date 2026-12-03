@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_risorse_umane_guard_ruolo`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,15 +46,9 @@ coincidono: la copia non può divergere dall'originale.
 Prima di ogni inserimento e di ogni modifica del rapporto, qualunque colonna cambi: anche una modifica che non
 tocca il ruolo lo ricontrolla.
 
-Non crea il ruolo: lo crea chi scrive il rapporto, prima.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Il ruolo che cambia tipo.** Come per tutte le specializzazioni, il guard scatta sul rapporto e non su
-  `soggetti_ruoli`: un ruolo `RIS_UMANA` portato a un altro tipo lascia il rapporto su un ruolo che non è più una
-  risorsa umana, finché la riga non si riscrive e il guard la rifiuta.
+Non crea il ruolo: lo crea chi scrive il rapporto, prima. Il ruolo non cambia tipo né soggetto dopo la nascita
+(il lucchetto di `anagrafiche.soggetti_ruoli`, `E_SOGGETTO_RUOLO_TIPO_IMMUTABILE`), quindi ciò che il guard
+verifica alla scrittura del rapporto resta vero anche dopo.
 
 ---
 

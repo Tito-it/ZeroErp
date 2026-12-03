@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL RUOLO DELLA RISORSA UMANA ANCORA LA SUA VARIABILE: %TYPE
+#   anagrafiche.trgfn_risorse_umane_guard_ruolo
+#   Brief: brief-db-revisione-anagrafiche §35.1 punto 3 (S21, T11; via di Tid 2026-12-03).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   v_soggetto_id era uuid nudo, e riceve anagrafiche.soggetti_ruoli.soggetto_id:
+#   si ancora a quella colonna (linee-guida-sql §5g). Nello stesso CREATE il
+#   commento in testa al corpo, ricopiato dal guard dei fornitori («ogni volta
+#   che inserisco/aggiorno in fornitori»), e il COMMENT, che taceva il secondo
+#   controllo, dicono al presente che cosa fa il guard.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · corpo preso da pg_get_functiondef di dbdev (2026-12-03): la logica non
+#     cambia, cambiano la dichiarazione e i commenti;
+#   · il montaggio (trg_risorse_umane_a10_guard_ruolo_ins_upd) non si tocca:
+#     CREATE OR REPLACE tiene la stessa funzione;
+#   · SECURITY INVOKER, nessun SET, proprietario zeroerp_owner: come oggi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-03-update-trgfn-risorse-umane-guard-ruolo-type-mctit.yaml
+
+  - changeSet:
+      id: 20261203-03-update-trgfn-risorse-umane-guard-ruolo-type
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_risorse_umane_guard_ruolo: la variabile del soggetto ancorata con %TYPE, commento del corpo
+        e COMMENT al presente. brief-db-revisione-anagrafiche §35.1 (S21, T11).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: risorse_umane
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_soggetto_id anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
+              BEGIN
+                  -- Il ruolo della risorsa umana e' un RIS_UMANA (lo verifica
+                  -- script.fn_guard_soggetto_ruolo, che restituisce l'id del ruolo),
+                  -- ed e' dello stesso soggetto della riga.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'RIS_UMANA'
+                                          );
+
+                  SELECT sr.soggetto_id
+                    INTO v_soggetto_id
+                    FROM anagrafiche.soggetti_ruoli sr
+                   WHERE sr.id = NEW.soggetto_ruolo_id;
+
+                  IF v_soggetto_id IS DISTINCT FROM NEW.soggetto_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_RISORSA_UMANA_SOGGETTO_MISMATCH',
+                          jsonb_build_object(
+                              'campo', 'soggetto_ruolo_id',
+                              'table', TG_TABLE_NAME,
+                              'soggetto_id', NEW.soggetto_id,
+                              'soggetto_id_ruolo', v_soggetto_id
+                          ),
+                          NULL::uuid,
+                          NEW.soggetto_ruolo_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo() IS
+                'Guard BEFORE INSERT OR UPDATE di anagrafiche.risorse_umane: soggetto_ruolo_id e'' un ruolo RIS_UMANA (script.fn_guard_soggetto_ruolo) dello stesso soggetto della riga (E_RISORSA_UMANA_SOGGETTO_MISMATCH).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_soggetto_id uuid;
+              BEGIN
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'RIS_UMANA'
+                                          );
+
+                  SELECT sr.soggetto_id
+                    INTO v_soggetto_id
+                    FROM anagrafiche.soggetti_ruoli sr
+                   WHERE sr.id = NEW.soggetto_ruolo_id;
+
+                  IF v_soggetto_id IS DISTINCT FROM NEW.soggetto_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_RISORSA_UMANA_SOGGETTO_MISMATCH',
+                          jsonb_build_object(
+                              'campo', 'soggetto_ruolo_id',
+                              'table', TG_TABLE_NAME,
+                              'soggetto_id', NEW.soggetto_id,
+                              'soggetto_id_ruolo', v_soggetto_id
+                          ),
+                          NULL::uuid,
+                          NEW.soggetto_ruolo_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_risorse_umane_guard_ruolo() IS
+                'Verifica che soggetto_ruolo_id sia di tipo RIS_UMANA.';

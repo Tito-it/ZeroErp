@@ -11,7 +11,7 @@
 --
 -- Test: guard dissociazione parent_account_id su billing_account
 -- Funzione: anagrafiche.trgfn_billing_account_guard_normalize()
--- Trigger:  trg_billing_account_guard_normalize_ins_upd
+-- Trigger:  trg_billing_account_z10_guard_normalize_ins_upd
 --
 -- Scenario:
 --   1) Precondizioni: riferimenti config presenti

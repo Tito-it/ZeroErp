@@ -1,78 +1,81 @@
-# fn_check_user_can_create_ba
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_user_can_create_ba`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — le aziende a cui un utente appartiene
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — le aziende accese, contate per il primo impianto
+>
+> Approfondimento funzioni:
+>
+> * [anagrafiche.trgfn_billing_account_guard_admin_globale](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) — il guard che la chiama e solleva
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — l'azienda di lavoro in sessione è nel perimetro dell'utente
+> * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il collegamento del billing account a un'azienda, alla nascita
+>
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali) — le aziende, chi lavora per chi
 
-### Scopo
+---
 
-Pure check (boolean, no raise) usato dal trigger guard `BEFORE INSERT` su `anagrafiche.billing_account` per applicare la regola del refactor 2026‑04‑08: **gli admin globali non possono creare billing account quando esistono emittenti fiscali nel sistema**.
+### 🎯 Scopo Principale
 
-Convenzione `fn_check_*`: nessun raise, solo `boolean`. Il sollevamento dell'errore è delegato al trigger guard chiamante ([`trgfn_billing_account_guard_admin_globale`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale)).
+`script.fn_check_user_can_create_ba` dice se un utente può creare un billing account: chi lavora per
+un'azienda sì, un amministratore globale no, finché nel sistema c'è almeno un'azienda accesa.
 
-## Schema
+È un check: risponde vero o falso e non solleva. Il rifiuto lo dà il guard che la chiama alla nascita del
+billing account, `anagrafiche.trgfn_billing_account_guard_admin_globale`.
 
-`script` (cross‑dominio).
+---
 
-## Firma
+### Chi può creare un billing account
 
-```sql
-script.fn_check_user_can_create_ba(
-    p_auth_user_id integer
-) RETURNS boolean
-```
+L'utente può, in uno di tre casi, nell'ordine:
 
-## Parametri
+* **lavora dentro un'azienda**: in sessione c'è un'azienda di lavoro, e quell'azienda è nel suo perimetro.
+  Un'azienda scritta in sessione ma fuori dal perimetro dell'utente non gli dà il diritto;
+* **appartiene a un'azienda**: ha una riga in `config.user_emittenti_fiscali`, come un operatore o
+  l'amministratore di un'azienda;
+* **non c'è nessuna azienda accesa**: è il primo impianto, e nessuno ha ancora un'azienda a cui appartenere.
 
-| Parametro        | Tipo      | Obbligatorio | Descrizione                                      |
-| ---------------- | --------- | :----------: | ------------------------------------------------ |
-| `p_auth_user_id` | `integer` |      Si      | ID utente Django (`django.auth_user.id`).        |
+Negli altri casi, cioè un amministratore globale in un sistema con aziende accese, la risposta è no: un billing
+account si crea dentro un'azienda.
 
-## Regole di valutazione
+Un utente non indicato (nullo, o un identificativo non positivo) riceve no.
 
-| Caso                                                                            | Ritorno |
-| ------------------------------------------------------------------------------- | :-----: |
-| Utente con un'azienda di lavoro in sessione (`app.current_emittente_id`) nel suo perimetro | `true`  |
-| Utente con riga in `config.user_emittenti_fiscali` (operatore o admin di EF)    | `true`  |
-| Utente senza riga, **nessun emittente attivo** nel sistema                      | `true` (vedi sotto) |
-| Utente senza riga, esistono emittenti attivi (admin globale)                    | `false` |
-| `p_auth_user_id` NULL o `<= 0`                                                  | `false` (no raise — pure check) |
+---
 
-### ⚠️ Il caso «nessun emittente attivo» non fa nascere un BA da solo
+### ⚠️ «Sì» al primo impianto non fa nascere il billing account da solo
 
-`true` qui vuol dire soltanto che questo guard non rifiuta. Il billing account nasce sempre collegato a
-un'azienda (`anagrafiche.trgfn_billing_account_link_ef`): in un'installazione con emittenti tutti spenti il
-collegamento va all'azienda predefinita; in un'installazione **senza nessun emittente** non c'è un'azienda a
-cui collegarlo, e la nascita è rifiutata dal trigger del collegamento con `E_EMITTENTE_DEFAULT_MISSING`. Un
-cliente fattura sempre per un'azienda: l'installazione «gestore = emittente» senza emittenti non crea billing
-account.
+Il sì del terzo caso dice soltanto che questo controllo non rifiuta. Il billing account nasce sempre collegato a
+un'azienda (`anagrafiche.trgfn_billing_account_link_ef`): con le aziende tutte spente il collegamento va
+all'azienda predefinita, e senza nessuna azienda la nascita la rifiuta il collegamento, con
+`E_EMITTENTE_DEFAULT_MISSING`. Un cliente fattura sempre per un'azienda.
 
-## Caratteristiche
+---
 
-* **STABLE**: solo lettura.
-* **No raise**: in caso di parametro invalido ritorna `false` invece di sollevare. Il guard chiamante decide se questo debba bloccare l'INSERT (e di norma sì, perché un BA inserito senza utente identificato è anomalo, ma il guard ha già la logica di "fail‑open in seed" tramite check sul GUC).
-* **Coerente con `fn_resolve_emittente_for_user`**: entrambe valutano "esiste riga in user_emittenti_fiscali?" senza filtri ulteriori su `ef.attivo` (per costruzione l'EF associato è sempre attivo, vedi note sull'altra funzione).
+### Test
 
-## Dipendenze
+* `db/pgtap/script/test-fn-check-user-can-create-ba.sql` — l'utente che appartiene a un'azienda, il no
+  dell'amministratore globale con aziende accese, e l'utente non indicato.
+* `db/pgtap/script/test-emittente-attivo-impersonazione-scope.sql` — caso 10: l'azienda di lavoro in sessione dà
+  il sì all'amministratore globale.
 
-* `config.user_emittenti_fiscali` — esistenza dell'associazione
-* `anagrafiche.emittenti_fiscali` — conteggio EF attivi (caso "0 emittenti")
+Il primo impianto, senza nessuna azienda accesa, non ha un caso.
+* `db/pgtap/anagrafiche/test-billing-account-auto-link-ef.sql` — la nascita del billing account, col guard e il
+  collegamento all'azienda.
 
-## Chi la chiama
+---
 
-* [`anagrafiche.trgfn_billing_account_guard_admin_globale`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) — guard `BEFORE INSERT` su `billing_account`
+### Note di migrazione
 
-## Esempio
+* 2026-08-04 — il primo caso, l'azienda di lavoro in sessione verificata sul perimetro, si aggiunge ai due di
+  prima.
+* 2026-04-08 — nasce la regola: l'amministratore globale non crea billing account quando ci sono aziende.
 
-```sql
--- Operatore con emittente assegnato
-SELECT script.fn_check_user_can_create_ba(42);
--- true
+---
 
--- Admin globale, sistema con emittenti
-SELECT script.fn_check_user_can_create_ba(1);
--- false  (vietato)
-
--- Installazione senza emittenti attivi (qualunque utente attivo)
-SELECT script.fn_check_user_can_create_ba(1);
--- true   (il guard non rifiuta; senza nessun emittente il BA lo rifiuta
---         il trigger del collegamento, E_EMITTENTE_DEFAULT_MISSING)
-```
+{% include-markdown "signature-core.md" %}

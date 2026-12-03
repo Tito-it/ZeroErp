@@ -1,0 +1,121 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRANO LE TRE NORMALIZZAZIONI VUOTE DI ISTANZE, EMITTENTI E RESELLER
+#   anagrafiche.trgfn_istanze_utilities_normalize
+#   anagrafiche.trgfn_emittenti_fiscali_normalize
+#   anagrafiche.trgfn_resellers_normalize
+#   Brief: brief-db-revisione-anagrafiche §35.1 punto 1 (S15, T11; via di Tid 2026-12-03).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il corpo delle tre e' «BEGIN RETURN NEW; END»: scattano a ogni
+#   scrittura della loro tabella senza effetti. I codici li generano i
+#   trigger gen_codice e li porta in maiuscolo script.trgfn_codice_maiuscolo;
+#   gli altri campi non hanno una normalizzazione. Il COMMENT delle tre
+#   («generazione codice demandata al sistema_codici») e quello del trigger
+#   delle istanze («pulisce i campi e imposta i default») dicevano cose
+#   che il corpo non fa. Stessa forma del ritiro di
+#   trgfn_vettori_normalize (20261128-53).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · trigger e funzione insieme: ogni funzione e' montata solo dal suo
+#     trigger, e nessun'altra funzione la nomina (prosrc, 2026-12-03);
+#   · si tolgono anche i nomi storici dei trigger (rinominati da
+#     20251119-01): un database che non avesse fatto la rinomina li
+#     terrebbe montati (linee-guida-trigger, «Un trigger si rimonta per
+#     funzione, non per nome»);
+#   · nessuna garanzia ritirata: il corpo non cambiava la riga;
+#   · nessun changeSet di 80_data o 90_end e nessun pgTAP li pretende, quindi
+#     il ritiro sta in 20_code (linee-guida-sql §11.14).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-01-drop-trgfn-normalize-vuote-mctit.yaml
+
+  - changeSet:
+      id: 20261203-01-drop-trgfn-normalize-vuote
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira i trigger e le funzioni di normalizzazione di istanze_utilities, emittenti_fiscali e resellers: il
+        corpo restituiva la riga com'era. brief-db-revisione-anagrafiche §35.1 (S15, T11).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: istanze_utilities
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: emittenti_fiscali
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: resellers
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_normalize_ins_upd ON anagrafiche.istanze_utilities;
+              DROP TRIGGER IF EXISTS trg_istanze_utilities_ins_upd_clean_fields ON anagrafiche.istanze_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_istanze_utilities_normalize();
+
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_normalize_ins_upd ON anagrafiche.emittenti_fiscali;
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_ins_upd_norm ON anagrafiche.emittenti_fiscali;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_emittenti_fiscali_normalize();
+
+              DROP TRIGGER IF EXISTS trg_resellers_normalize_ins_upd ON anagrafiche.resellers;
+              DROP TRIGGER IF EXISTS trg_resellers_ins_upd_norm ON anagrafiche.resellers;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_resellers_normalize();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_istanze_utilities_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                RETURN NEW;
+              END;
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_istanze_utilities_normalize() IS
+                'Normalizzazione di anagrafiche.istanze_utilities: oggi non cambia niente.';
+              CREATE TRIGGER trg_istanze_utilities_normalize_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.istanze_utilities
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_istanze_utilities_normalize();
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                RETURN NEW;
+              END;
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_normalize() IS
+                'Normalizzazione di anagrafiche.emittenti_fiscali: oggi non cambia niente.';
+              CREATE TRIGGER trg_emittenti_fiscali_normalize_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.emittenti_fiscali
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_normalize();
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_resellers_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                RETURN NEW;
+              END;
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_resellers_normalize() IS
+                'Normalizzazione di anagrafiche.resellers: oggi non cambia niente.';
+              CREATE TRIGGER trg_resellers_normalize_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.resellers
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_resellers_normalize();

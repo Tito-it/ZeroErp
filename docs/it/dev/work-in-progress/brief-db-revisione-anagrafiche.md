@@ -1,9 +1,10 @@
 # Brief DB — Revisione dello schema `anagrafiche`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-01
+## ⏭️ Chi riparte — aggiornato al 2026-12-03
 
-**Riparte: la sessione DB, con T11, la forma, quando Tid dà il via.** Il 2026-12-01 Tid ha riportato questo brief al suo
-perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano T11, il giro
+**Riparte: la sessione DB, col giro dei metadati** (fase 9, con R-BE-T3-1), dopo il commit di T11. T11, la forma, è
+chiuso: `20261203-01 … -04` applicati da Tid, pgTAP verdi sul runner e doc rigenerata il 2026-12-03 (§35.3). Il 2026-12-01 Tid ha riportato questo brief al suo
+perimetro, la revisione della documentazione e dei metadati di `anagrafiche` («ok procedi»). Qui restano il commit di T11, il giro
 dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono fatti, verdi e committati il 2026-12-01). Tutto il resto è altrove:
 
 * i giri chiusi §27-§31 e §33 (T12, Q-BE-1, Q-BE-4, il giro BE/FE di §30, T13, T3) sono in
@@ -14,7 +15,8 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md): era il primo
   nell'ordine di Tid (2026-12-01), prima di T11. Chiuso e archiviato il 2026-12-01 (giri DB e BE/FE committati e
   verificati); la domanda generale che ha lasciato è in
-  [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
+  [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md), analizzata e decisa da Tid
+  il 2026-12-03 (D-PI-1 … D-PI-5), in attesa del via al giro: è indipendente da T11 (§35, «Coordinamento»);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
 * T10 è in [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md), T9 e S-T5-a in
@@ -22,15 +24,18 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Il via a T11 (il giro di [brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md), che veniva prima, è chiuso dal 2026-12-01) | §17; §0 fase 8 | — |
-| 2 | sessione DB | T11, la forma: S15, S21, le pagine fuori forma del giro 6, la volatilità di `script.fn_codice_dominio` | §17; §32 | 1 |
+| 1 | ✅ Tid | Il via a T11, range `20261203-01 …`; D-T11-1 e D-T11-2 decise come proposte (2026-12-03) | §35.2 | — |
+| 2 | ✅ sessione DB | T11, la forma: `20261203-01 … -04` scritti e provati sullo scratch, documentazione fatta (2026-12-03) | §35.3 | 1 |
+| 2-bis | ✅ Tid | T11: apply, pgTAP verdi sul runner, doc auto-generata rigenerata (2026-12-03) | §35.3 | 2 |
+| 2-ter | sessione DB | Il commit di T11, quando lo chiede Tid | §35.3 | 2-bis |
 | 3 | ✅ Tid | I due pgTAP del §32: `test-clienti-fornitura-immutabile-v1` (nuovo) e `test-fn-lookup-utilities-per-ba` (riscritto), verdi sul runner e committati (2026-12-01) | §0 fase 8; §32 | — |
 | 4 | Tid | I collaudi a video dei giri BE/FE chiusi (§27.8.3, §30.3, §31.9.2) e, se vuole, la baseline B-7 di Q-BE-4 (§29.4) | §32 | — |
-| 5 | sessione DB | Il giro dei metadati, con R-BE-T3-1 | §8; §0 fase 9 | 2 |
+| 5 | sessione DB | Il giro dei metadati, con R-BE-T3-1 | §8; §0 fase 9 | 2-ter |
 | 6 | sessione DB | L'archiviazione in `work-done/`, coi residui del §32 portati ai loro brief | §11; §32 | 2 … 5 |
 
-**Decisioni aperte di Tid:** il via a T11 (il giro del tipo di garanzia, che veniva prima, è chiuso dal 2026-12-01). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
-**Da committare:** niente. I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
+**Decisioni aperte di Tid:** nessuna. D-T11-1 e D-T11-2 decise come proposte (2026-12-03, §35.2). Il via a T11 è dato (Tid, 2026-12-03, range
+`20261203-01 …`). Le decisioni dei giri chiusi sono nelle loro sezioni, in archivio.
+**Da committare:** T11 (2026-12-03, applicato e verde): i quattro changeSet `20261203-01 … -04`, il pgTAP del presidio, le schede `manual/` (tre cancellate, nove riscritte o corrette), la guida `generazione-cliente`, la doc BE degli emittenti, la doc auto-generata rigenerata, il §35 e questa testata. Nell'albero ci sono anche file di altre sessioni: il commit prende solo questi. I due pgTAP del §32, con le schede `manual/` che li elencano, sono nel commit «DB:
 anagrafiche, i due pgTAP del §32 della revisione» (2026-12-01). Lo spostamento del 2026-12-01 (questo brief, l'archivio,
 i due brief nuovi, S-T5-a in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7), con la verifica
 del giro BE di T3 e le decisioni di Tid su R-DB-T3-2 e R-BE-T3-1, è in `391cce1a8`. Il giro BE di T3 è in `b492dcebb`
@@ -80,7 +85,10 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
     default deciso come flag della tabella; viene prima di T11 (Tid, 2026-12-01)
   * [x] Il brief riportato al suo perimetro: §27-§31 e §33 in archivio, T6 e R-DB-T3-2 nei loro brief, S-T5-a negli
     accessi (Tid, 2026-12-01)
-  * [ ] T11, la forma (§17; nel §32 le voci che porta): il via di Tid
+  * [x] T11: che cosa resta, riletto sul catalogo di dbdev (2026-12-03, §35)
+  * [x] T11: il via di Tid, range `20261203-01 …`; l'analisi (2026-12-03, §35.1)
+  * [x] T11, la forma: il giro scritto e provato sullo scratch (2026-12-03, §35.3)
+  * [x] T11: apply, pgTAP verdi sul runner, doc rigenerata (Tid, 2026-12-03)
   * [x] pgTAP: il lucchetto del cliente, `test-clienti-fornitura-immutabile-v1` nuovo (plan 6); provato sullo
     scratch, verde, e rosso sui casi 1-5 senza il trigger del lucchetto (2026-12-01, §32)
   * [x] pgTAP: `fn_guard_campi_ammessi` su `fn_crea_cliente`: **era già provato** dal 2026-10-18 (caso 19 di
@@ -867,9 +875,9 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | §20.6 | **S-T5-a**: `E_CREDENZIALE_ALTRA_PERSONA` confronta `id_fiscale_univoco_cf_piva` col codice fiscale (oggi in `anagrafiche.fn_applica_crea_operatore`, dove il corpo di `fn_crea_operatore_v2` è passato) | ➡️ spostata il 2026-12-01 in [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.7 |
 | §22.7 | Il debito residuo dei contatti (l'unità che resta senza nessuno che la nomini; i due predefiniti nati insieme che urtano l'indice) | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
 | §22.7 | Il contatto obbligatorio, `soggetti.default_contatto_id`, l'ultimo contatto cancellato, e la richiesta del BE di un codice parlante | ➡️ spostato il 2026-12-01 in [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md) §2 |
-| §24.8 | Le pagine fuori forma del giro 6 (§24.7) | T11 |
+| §24.8 | Le pagine fuori forma del giro 6 (§24.7) | ✅ T11, riscritte nella cornice il 2026-12-03 (§35.3) |
 | §24.8 | I casi 4-7 di `test-fn-lookup-utilities-per-ba` dipendono dai dati della macchina | ✅ riscritto il 2026-12-01 sul mondo di `dbops.fn_pgtap_crea_mondo_cliente` (casi 3-7); verde sul runner (Tid) |
-| §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | T11 |
+| §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | ⚠️ La nota era sbagliata: la funzione non chiama niente, ed era D-T3-7 a sbagliare. ✅ T11, `-04` (§35.1 punto 5) |
 | §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | ✅ 2026-12-01: il lucchetto in `test-clienti-fornitura-immutabile-v1` (nuovo); il guard era già provato dal caso 19 di `test-fn-crea-cliente-v1` (2026-10-18). Verde sul runner (Tid) |
 | §33.8 | `DTEC` e `DISM` non li scrive nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di D-T3-3-bis presidia uno stato che si scrive a mano | parte dello sviluppo utility che porterà i processi della rete: nessun brief aperto lo copre, resta qui e va nell'archivio marcato così |
 | §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 |
@@ -892,3 +900,152 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 > posto di §34.1-§34.7. Tid lo ha deciso il 2026-12-01 («apri il brief nuovo e sposta il §34»), e la decisione revoca il
 > «qui» del §17.1 per il solo T10. T10 completa P4, una decisione di modello, e ha un giro BE/FE suo: questa revisione non
 > lo aspetta per chiudersi.
+
+## 35. T11 — che cosa resta, riletto sul catalogo (2026-12-03)
+
+Lettura della **struttura** (corpi, nomi dei trigger, seed degli errori) sul catalogo di dbdev, il 2026-12-03, per
+sapere che cosa delle voci di T11 i giri successivi hanno già chiuso. Non è ancora l'analisi del giro: prima di
+costruire si lancia `scripts/guide_coinvolte.py` sugli oggetti e si legge ciò che restituisce.
+
+| Voce | Oggi | Resta a T11 |
+| --- | --- | --- |
+| S15, i `*_normalize` vuoti | `trgfn_istanze_utilities_normalize`, `trgfn_emittenti_fiscali_normalize`, `trgfn_resellers_normalize` sono ancora `RETURN NEW`, coi loro trigger `trg_<tabella>_normalize_ins_upd`. `trgfn_vettori_normalize` non c'è più (T13) | Tre funzioni e tre trigger da ritirare, con le pagine `manual/` |
+| S21, i trigger senza fascia | Su `soggetti` e `dati_societari` i tre nomi citati non esistono più: hanno la fascia (`a05`, `def_`). Su `billing_account` resta `trg_billing_account_guard_normalize_ins_upd`; `audit_data_user` e `gen_tx_id` sono dell'automazione (`linee-guida-sql.md` §11.5), non si toccano | Un trigger da rinominare |
+| S21, `%TYPE` | `trgfn_gestori_guard` e `trgfn_soggetti_valida_cf_piva_dispatch` sono a posto. `trgfn_risorse_umane_guard_ruolo` dichiara ancora `v_soggetto_id uuid` | Una funzione |
+| S21, `CODICE_NON_MODIFICABILE` | La riga è ancora in `config.messaggi_errore`; nessun corpo di funzione la solleva. ⚠️ Riletta nell'analisi (§35.1): **è già ritirata** | Niente (§35.1) |
+| §32, la volatilità | `script.fn_codice_dominio(text, text)` è `IMMUTABLE`, `PARALLEL UNSAFE`. ⚠️ Riletta nell'analisi (§35.1): `IMMUTABLE` è giusto, sbagliato è `PARALLEL UNSAFE` | L'etichetta di parallelismo (§35.1) |
+| §32, le pagine del giro 6 | `script/manual/fn_check_user_can_create_ba.md`, `script/manual/fn_get_ba_emittente_sr_id.md`, `vendite/manual/famiglie_documento.md` esistono | Le tre pagine nella cornice |
+
+**Coordinamento con [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md)**
+(decise il 2026-12-03): **i due giri sono indipendenti**, nessuno dei due aspetta l'altro. Quel giro monta, dal
+registro delle automazioni, un trigger in fase `a09` su ogni tabella con FK monocolonna. T11 non lo tocca (è un
+trigger generato: `linee-guida-sql.md` §11.5), e quel giro non tocca i trigger di T11:
+
+* i tre `*_normalize` sono `RETURN NEW`, non scrivono nessuna colonna: il loro ritiro non cambia niente per `a09`;
+* `trg_billing_account_guard_normalize_ins_upd` non assegna nessuna colonna di `NEW`: legge `parent_account_id` e le
+  date e rifiuta (corpo letto sul catalogo, 2026-12-03). È un guard di valore, quindi la sua fascia è `a10` o
+  successiva, dopo `a09` in qualunque ordine partano i giri. Anche col nome di oggi scatta dopo `a09` (`guard` segue
+  `a09` nell'ordine alfabetico).
+
+Il giro di quel brief è già in costruzione in un'altra sessione (Tid, 2026-12-03). Ne seguono due cose pratiche per T11:
+il range dei changeSet lo dà Tid, separato da quello dell'altro giro; e all'avvio di T11 la lettura dei trigger delle
+tabelle toccate si rifà sul catalogo, perché i trigger `a09` potrebbero esserci già.
+
+⚠️ La prima stesura di questo paragrafo (2026-12-03) diceva che la fascia dipendeva da quale giro partisse per primo,
+e chiedeva a Tid di deciderlo: era sbagliata, scritta prima di leggere il corpo del trigger.
+
+### 35.1 L'analisi del giro (2026-12-03, col via di Tid: «inizia, parti con 20261203-01»)
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti del giro). Lo script ne restituisce 21 e una nota di
+dominio, ma quasi tutte nominano solo le tabelle (`billing_account`, `emittenti_fiscali`, `config.messaggi_errore`…),
+che il giro non cambia. Quelle che nominano gli oggetti toccati:
+
+* [generazione-cliente](../../guide/generazione-cliente.md): **guida indietro** dopo il giro. Righe 39 e 471, il guard
+  del padre col nome del trigger e la sua fase; riga 457, `trgfn_istanze_utilities_normalize` («Nessuna azione»), che
+  si ritira. Si aggiorna nello stesso giro;
+* [Messaggi-di-Errore-e-Generazione-Log](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) (riga 364,
+  `fn_codice_dominio`): **coerente**, descrive che cosa fa, non come è marcata;
+* le altre 19 guide e la nota `_emittente-del-billing-account`: **coerenti**, il giro non cambia niente di ciò che
+  descrivono.
+
+Orfani: `trgfn_emittenti_fiscali_normalize`, `trgfn_resellers_normalize` (si ritirano) e
+`trgfn_risorse_umane_guard_ruolo` (un dettaglio interno del guard del ruolo, non un concetto del dominio).
+
+**Le voci, una per una.**
+
+1. **S15, i tre `*_normalize`.** Il corpo è `BEGIN RETURN NEW; END`, e nessun'altra funzione li nomina (`prosrc`,
+   2026-12-03): il presidio dei riferimenti morti non vede niente da ritirare con loro. Nessun pgTAP e nessun
+   changeSet di `80_data` o `90_end` li richiede. Nessuna garanzia ritirata: il corpo non cambiava la riga. La forma è
+   quella del ritiro di `trgfn_vettori_normalize` (`20261128-53`, D-T13-7): trigger e funzione insieme, coi nomi
+   storici dei trigger (`trg_emittenti_fiscali_ins_upd_norm`, `trg_resellers_ins_upd_norm`,
+   `trg_istanze_utilities_ins_upd_clean_fields`, rinominati da `20251119-01`) tolti con `IF EXISTS`
+   (linee-guida-trigger, «Un trigger si rimonta per funzione, non per nome»).
+2. **S21, il trigger del padre del billing account.** La fase si sceglie da chi scrive le colonne che il guard
+   legge. Il corpo legge `NEW.tx_id` (lo passa a `fn_raise_primo_motivo_se_presente`, §2.3-bis) e `NEW.codice` (nei
+   payload). Li scrivono `trg_billing_account_gen_tx_id_ins_upd` (generato) e `…_a10_gen_codice_…`,
+   `…_a15_codice_maiuscolo_…`. Oggi, senza fase, il guard ordina dopo tutti e tre. **Una fase `a10` lo farebbe
+   girare prima di `gen_tx_id`**, e il rifiuto del padre partirebbe col `tx_id` vuoto: la fase che lascia il
+   comportamento identico è **`z10`**, prima degli `AFTER` `z90`/`z95`. Il trigger nasce `BEFORE INSERT OR UPDATE`
+   senza `OF`, come oggi; si tolgono con `IF EXISTS` il nome di oggi e quello storico
+   (`trg_billing_account_ins_upd_guard_normalize`). Il nome della funzione: D-T11-2.
+3. **S21, `%TYPE` in `trgfn_risorse_umane_guard_ruolo`.** `v_soggetto_id uuid` riceve
+   `anagrafiche.soggetti_ruoli.soggetto_id`: si ancora a quella colonna. Il commento in testa al corpo dice
+   «Ogni volta che inserisco/aggiorno in fornitori», ricopiato dal guard dei fornitori: con il `CREATE OR REPLACE` si
+   riscrive al presente, che è lavoro della fase 9 fatto nello stesso giro.
+4. **S21, `CODICE_NON_MODIFICABILE`: chiusa, non c'è niente da fare.** In `config.codici_errore` ha
+   `obsoleto_dal = 2026-08-05` (sostituito da `E_CODICE_NON_MODIFICABILE`), e la riga di `config.messaggi_errore`
+   resta come per **tutti** i codici ritirati (136 su 136, 2026-12-03, struttura del seed): serve a leggere i log
+   vecchi. La segnalazione del 2026-11-22 l'aveva letta come un residuo; è il modello.
+5. **La volatilità di `script.fn_codice_dominio`: la nota del §32 era sbagliata.** Il corpo è un `CASE` su due
+   parametri, non chiama nessuna funzione e non solleva: `IMMUTABLE` è giusto. È nata `IMMUTABLE PARALLEL SAFE`
+   (`20261112-25`). Il `PARALLEL UNSAFE` le è arrivato da `20261129-28` (D-T3-7, Tid 2026-11-30, «(a), tutte e
+   sei»), che l'ha messa fra le sei funzioni che chiamano i rubinetti dell'errore: **era un falso positivo**. Il
+   corpo nomina `fn_log_and_raise_error` solo in un commento, e il censimento e il presidio
+   `script/test-parallel-safe-non-solleva-v1` cercano il nome nel testo del corpo, commenti compresi. Riletto oggi
+   togliendo i commenti, delle sei solo questa non chiama nessun rubinetto. Le altre funzioni del catalogo che li
+   nominano solo nei commenti sono già `UNSAFE` per conto loro, e non c'è niente da correggere. La correzione: D-T11-1.
+6. **Le tre pagine del giro 6** (`script/manual/fn_check_user_can_create_ba.md`,
+   `script/manual/fn_get_ba_emittente_sr_id.md`, `vendite/manual/famiglie_documento.md`): nella cornice di
+   `standard-guide.md`, senza changeSet.
+
+**Un fatto per il giro dei metadati e per l'altro brief.** Il ramo `IF NOT FOUND` del guard del padre solleva
+`E_PARENT_NON_RAGGIUNGIBILE` con la nota «parent inesistente oppure fuori dal perimetro RLS». Col trigger `a09` di
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md) un padre inesistente si
+ferma prima, con `E_PADRE_INESISTENTE`. Quel ramo resta per il padre fuori perimetro, e la nota del corpo e del
+codice d'errore va riletta a quel giro chiuso. T11 non la cambia.
+✅ Preso dalla `/verifica-db` di quel giro (2026-12-03, §5.8 dell'altro brief): la nota del codice e la scheda
+`manual` del guard sono riscritte, e il test 6 di `test-billing-account-guard-cf-confrontabile-v1`, rosso con la `a09`,
+asserisce ora `E_PADRE_INESISTENTE`. Resta il campo `detail` nel corpo del guard («parent inesistente oppure fuori
+dal perimetro RLS»), che vuole un changeSet: è materia del giro dei metadati (fase 9).
+
+### 35.2 Le decisioni del giro
+
+* ⚠️ *D-T11-2 della prima stesura (il ritiro di `CODICE_NON_MODIFICABILE`) è caduta: §35.1 punto 4.*
+* **D-T11-1 — `script.fn_codice_dominio` torna `PARALLEL SAFE`**, e il presidio cerca i rubinetti nel corpo **senza
+  i commenti**. Corregge D-T3-7 per una funzione sola, su un fatto: la lista delle sei era sbagliata, e la decisione
+  sulle altre cinque resta. Proposta: **sì**, nello stesso changeSet l'`ALTER FUNCTION … PARALLEL SAFE`, e il pgTAP
+  riscritto con la ragione in testa. La sola etichetta senza il presidio corretto farebbe rosso il test.
+  ✅ **Decisa da Tid il 2026-12-03: sì.**
+* **D-T11-2 — il nome della funzione del guard del padre.** (a) Si rinomina solo il trigger:
+  `trg_billing_account_z10_guard_normalize_ins_upd`, stessa descrizione della funzione come vuole la convenzione;
+  «normalize» resta nel nome, e non è vero (la sezione «NORMALIZE» del corpo è vuota). (b) Si rinominano trigger e
+  funzione, `…_z10_guard_padre_ins_upd` e `trgfn_billing_account_guard_padre`, con i commenti del corpo al presente.
+  Costo di (b): un pgTAP che nomina la funzione come letterale (`dbops/test-punti-canale-campo-v1`), le note di
+  quattro codici in `codici_errore.csv`, le intestazioni di cinque pgTAP, la guida e la scheda `manual/`.
+  Proposta: **(a)**. S21 chiedeva la fase, e (b) è un rinomino che si porta dietro tredici file per una parola.
+  ✅ **Decisa da Tid il 2026-12-03: (a), solo il trigger.**
+
+### 35.3 Il piano del giro (range `20261203-01 …`, Tid 2026-12-03)
+
+* [x] `-01` ritiro dei tre `*_normalize`, trigger e funzioni, coi nomi storici dei trigger (2026-12-03)
+* [x] `-02` il trigger del padre del billing account in `z10`, col nome storico (D-T11-2 a) (2026-12-03)
+* [x] `-03` `trgfn_risorse_umane_guard_ruolo` con `%TYPE`, commento del corpo e COMMENT al presente (2026-12-03)
+* [x] `-04` `script.fn_codice_dominio` `PARALLEL SAFE`; `script/test-parallel-safe-non-solleva-v1` cerca i rubinetti
+  senza i commenti (D-T11-1) (2026-12-03)
+* [x] La documentazione (2026-12-03):
+  * cancellate le schede `manual/` dei tre ritiri, come per i vettori;
+  * le schede di `billing_account`, `istanze_utilities`, `resellers` e del guard del padre, senza le voci chiuse;
+  * la scheda del guard della risorsa umana: anche la voce «il ruolo che cambia tipo» era chiusa, dal lucchetto di
+    `soggetti_ruoli` (`E_SOGGETTO_RUOLO_TIPO_IMMUTABILE`, giro T5);
+  * la guida `generazione-cliente` e la doc BE `api_emittenti_fiscali` (la riga della normalizzazione);
+  * le tre pagine del giro 6 riscritte nella cornice. `famiglie_documento` era ferma al modello di agosto: la tabella
+    dei documenti non sta più sulla famiglia ma sulla sorgente (dal 2026-10-20), e le famiglie sono sei. Riscritta al
+    presente dal catalogo, la storia nelle note di migrazione;
+  * l'intestazione di `test-billing-account-guard-parent` col nome nuovo del trigger.
+
+  Le sei verifiche di `standard-guide` passano su ogni pagina toccata.
+* [x] Prova sullo scratch, `-01 … -04` insieme (2026-12-03): estratto eseguito e catalogo identico dopo il
+  `ROLLBACK`. Pari prima e dopo:
+  * `test-parallel-safe-non-solleva-v1` (1/1), `test-billing-account-guard-parent` (7/7),
+    `test-billing-account-albero-un-livello-v1` (6/6), `test-rubinetto-primo-motivo-v1` (7/7);
+  * `test-punti-canale-campo-v1` (18/18), `test-risorse-umane` (8/8), `test-fn-crea-risorsa-umana` (9/9),
+    `test-emittenti-fiscali` (15/15), `test-istanza-nasce-col-ba-v1` (13/13);
+  * `test-billing-account-guard-cf-confrontabile-v1` 6/7 prima e dopo: il caso 5 è rosso da owner per costruzione,
+    perché salta la RLS, e il test lo dichiara («verde come app»).
+
+  Pre-commit verde sui 16 file del giro.
+* [x] Tid: apply di `20261203-01 … -04`, i pgTAP verdi sul runner, la doc auto-generata rigenerata (2026-12-03).
+  Riletto su dbdev lo stesso giorno: i quattro id in `databasechangelog`, `script.fn_codice_dominio` `PARALLEL SAFE`,
+  `trg_billing_account_z10_guard_normalize_ins_upd` montato, le tre `*_normalize` assenti; la doc di `dbzero` non
+  nomina più le tre schede ritirate
+* [ ] Commit
