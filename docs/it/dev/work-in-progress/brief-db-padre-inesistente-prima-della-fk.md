@@ -609,3 +609,9 @@ sua frase; il Guard 1 non è una copia, perché resta al componente non attivo e
 auto-generata rigenerata. Il commit porta il giro intero; la richiesta di §5.7 (col quarto punto ritirato) passa al team
 BE/FE.
 
+**Dopo il commit (Tid, 2026-12-03): `config/test-user-emittenti-fiscali-immutable` 1 rosso solo su `zeroerp_ruoli`.**
+La fixture pescava due emittenti attivi e, con uno solo (lo scratch), l'`UPDATE` scriveva `-1`: la `a09` lo rifiuta prima
+del lucchetto di colonna `a10_lock_emittente_upd`. È il gruppo D, e insieme il caso di Q-PI-6: LOCK_COLUMNS sta in `a10`,
+e quando il cantiere dell'immutabilità lo porterà in `a05` il lucchetto parlerà prima anche su una chiave che non esiste.
+Il secondo emittente ora si costruisce (`dbops.fn_pgtap_crea_emittente`). Verde sullo scratch e su dbdev.
+

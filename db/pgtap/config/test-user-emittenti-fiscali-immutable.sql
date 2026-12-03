@@ -51,9 +51,14 @@ WHERE ef.attivo = true
 ORDER BY ef.id
 LIMIT 2;
 
--- Servono almeno 2 emittenti attivi per testare l'UPDATE su un id diverso.
--- Se ce n'e' uno solo riusiamo lo stesso (l'UPDATE allora avviene su stesso
--- valore e il trigger lock_columns NON solleva: quel test diventa skip soft).
+-- Il secondo emittente, verso cui l'UPDATE prova a spostare la riga, si COSTRUISCE
+-- (dbops.fn_pgtap_crea_emittente). Fino al 2026-12-03 si pescava, e con un emittente
+-- solo (lo scratch) l'UPDATE scriveva -1: dal giro PADRI_ESISTENTI la chiave che non
+-- esiste la rifiuta la a09 prima del lucchetto a10, e il test 1 diventava rosso
+-- (brief-db-padre-inesistente-prima-della-fk §5.9).
+CREATE TEMP TABLE tmp_imm_altro AS
+SELECT e.emittente_fiscale_id AS emittente_pk
+  FROM dbops.fn_pgtap_crea_emittente() e;
 
 -- 🔴 RIFERIMENTO MORTO, corretto il 2026-08-18.
 --   Questa query filtrava su `rau.ruolo_sistema <> 'DISABILITATO'`. La colonna
@@ -92,18 +97,7 @@ SELECT dbops.fn_pgtap_sposta_scope_operatore(
 -- ============================================================
 SELECT throws_like(
     $$ UPDATE config.user_emittenti_fiscali
-          SET emittente_fiscale_id = (
-              SELECT coalesce(
-                  (SELECT emittente_pk FROM tmp_imm_ctx
-                    WHERE emittente_pk <> (
-                        SELECT emittente_fiscale_id
-                          FROM config.user_emittenti_fiscali
-                         WHERE auth_user_id = (SELECT user_id FROM tmp_imm_user)
-                    )
-                    LIMIT 1),
-                  -1::bigint
-              )
-          )
+          SET emittente_fiscale_id = (SELECT emittente_pk FROM tmp_imm_altro)
         WHERE auth_user_id = (SELECT user_id FROM tmp_imm_user) $$,
     -- rev 2026-09-26: la frase del codice DEDICATO (E_EMITTENTE_NON_MODIFICABILE).
     --   Prima era '%emittente%', che passava anche col messaggio generico di
