@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_risorse_umane_dettaglio.md" %}
 # 🔍 View `vw_risorse_umane_dettaglio`
 
+> 📝 **Descrizione**
+>
+> Una riga per rapporto di lavoro (anagrafiche.risorse_umane), col soggetto della persona, il suo contatto predefinito di soggetto (default_contatto_id), la qualifica e il reparto; le colonne del rapporto portano il prefisso risorsa_umana_ dove il nome si ripete. Non e' security_invoker: le tabelle che legge non hanno la RLS.
+
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
 <div data-search-exclude markdown>

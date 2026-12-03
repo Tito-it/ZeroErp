@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il tab «Di sistema» dell'area Accessi, sola lettura (A-6): una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu' uno), emittente da config.user_emittenti_fiscali (al piu' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Brief: brief-db-be-fe-area-accessi (R-DB-A2-bis).
+> Il tab «Di sistema» dell'area Accessi, sola lettura: una riga per credenziale di categoria SISTEMA (script.fn_categoria_accesso), cioe' gli utenti tecnici dei processi automatici e le credenziali API_CLIENT. tipo = PROCESSO (una veste con tecnica; vince se ci sono entrambe) o API_CLIENT. Processo collegato da dbops.processi_identita (al piu' uno), emittente da config.user_emittenti_fiscali (al piu' uno), blocco da config.credenziali. Niente secondo fattore: su una macchina non ha senso. Il FE apre il drawer del processo da processo_id. Le credenziali vengono da script.fn_credenziali (una vista non nomina django.*). security_invoker.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 

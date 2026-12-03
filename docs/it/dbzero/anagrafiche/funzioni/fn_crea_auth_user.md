@@ -124,7 +124,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_auth_user(p_username text, p_email text, p_password_hash text, p_first_name text, p_last_name text)
-IS 'Building block: crea auth_user (Django) con guard unicita'' username/email. Obbligatori: p_username, p_email, p_password_hash (DEFAULT NULL, guard nel body). Ritorna auth_user.id. ⭐ Rev 20260925-41: l''email duplicata si riconosce SENZA distinguere maiuscole e minuscole (D-9 di brief-db-blocco-login-per-credenziale), chiedendo a script.fn_get_auth_user_id_for_email, la sede unica della regola; il codice resta E_ADMIN_EMAIL_DUPLICATA (senza il guard la collisione arriverebbe dall''indice unico come 23505 anonimo). Chiamata dalla madre fn_crea_operatore_v2 solo quando l''email non ha ancora una credenziale (altrimenti la riusa, D-6).';
+IS 'Building block: crea la credenziale Django (django.auth_user) e ne ritorna l''id. Username, email e hash della password obbligatori (E_ADMIN_VALIDAZIONE); nome e cognome facoltativi. Username gia'' usato: E_ADMIN_USERNAME_DUPLICATO; email che ha gia'' una credenziale, senza distinguere maiuscole e minuscole: E_ADMIN_EMAIL_DUPLICATA (la regola e'' script.fn_get_auth_user_id_for_email; senza il guard la collisione arriverebbe dall''indice unico come 23505 anonimo). La credenziale nasce con is_active true, non staff e non superuser: la allinea alle vesti la sincronizzazione (anagrafiche.fn_sync_auth_user_is_active) quando nasce la veste. Non crea il soggetto ne'' la veste. La chiamano la primitiva anagrafiche.fn_applica_crea_operatore, quando l''email non ha ancora una credenziale, e anagrafiche.fn_provisiona_dati_di_sviluppo. EXECUTE solo al proprietario.';
 ```
 
 </div>

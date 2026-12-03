@@ -47,7 +47,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_ambiti_guard()
-IS 'Guard sulle righe di anagrafiche.soggetti_titoli_iva_ambiti. ⭐ Non contiene il predicato: CHIAMA anagrafiche.fn_check_titolo_iva_ambito e solleva il codice del PRIMO motivo. Il presidio da scrivere non e'' «gli esiti coincidono» ma «il guard non contiene piu'' il predicato» (linee-guida-sql §12.5.2). ⚠️ L''ordine dell''array e'' il contratto: se divergesse, il codice sollevato e il motivo mostrato direbbero cose diverse. ⚠️ AFTER e non BEFORE: la riga nuova deve essere gia'' visibile perche'' la fn_check la conti — un BEFORE valuterebbe il titolo senza di essa e lascerebbe passare proprio la riga che crea il conflitto. Il campo acceso e'' quello del motivo, non uno scritto nel guard.';
+IS 'Guard sulle righe di anagrafiche.soggetti_titoli_iva_ambiti. Non contiene il predicato: chiama anagrafiche.fn_check_titolo_iva_ambito e solleva il codice del primo motivo. L''ordine dell''array e'' il contratto: se divergesse, il codice sollevato e il motivo mostrato direbbero cose diverse. AFTER e non BEFORE: la riga nuova deve essere gia'' visibile perche'' la check la conti, e un BEFORE lascerebbe passare proprio la riga che crea il conflitto. Il campo acceso e'' quello del motivo.';
 ```
 
 </div>

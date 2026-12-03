@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Bridge generico soggetto_ruolo &lt;-&gt; auth_user per il modello multi-face auth. Un soggetto_ruolo puo avere piu identita nel tempo (una sola attiva); ogni auth_user e legato a una sola identita. Il ruolo_applicativo determina namespace API, scope dati e profilo capability.
+> Le vesti: il legame fra una credenziale (django.auth_user) e un ruolo anagrafico (anagrafiche.soggetti_ruoli), col tipo di veste (ruolo_applicativo) che decide namespace API, scope dei dati e profilo. Una credenziale ha piu' vesti. Accese al piu': una OPERATORE o API_CLIENT per credenziale e una per ruolo anagrafico (uq_identita_digitali_auth_user_ruolo_attivo, uq_identita_digitali_sr_ruolo_attivo); una per credenziale, ruolo, tipo e azienda per le altre (uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo). La credenziale e' accesa se almeno una sua veste e' utilizzabile oggi (anagrafiche.fn_sync_auth_user_is_active, script.fn_veste_utilizzabile). Il tipo di ruolo che ogni veste vuole lo dice anagrafiche.trgfn_identita_digitali_guard_coerenza; la natura della credenziale, persona o macchina, anagrafiche.trgfn_identita_digitali_guard_natura_credenziale; la revoca dell'amministratore, anagrafiche.trgfn_identita_digitali_guard_revoca.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

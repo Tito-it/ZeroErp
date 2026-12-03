@@ -77,7 +77,7 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25; riorganizzato il 2026-12-03. **A chi:** Tid; il team BE/FE
 > per le richieste dei giri.
-> **Origine:** T9 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
+> **Origine:** T9 di [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
 > [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md); il modello dei
 > giri sta in [analisi-modello-area-clienti](analisi-modello-area-clienti.md). Un brief solo per decisione di Tid
 > (2026-11-25).
@@ -272,7 +272,7 @@ della richiesta (host ammessi) e passarlo ai verbi; le pagine di iscrizione e di
 
 #### 5.6.6 Q-BE-3 — la credenziale dell'invito del portale (arrivata dal brief anagrafiche, 2026-11-29)
 
-> Spostata qui da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §26.3 (Tid, 2026-11-29), con la
+> Spostata qui da [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §26.3 (Tid, 2026-11-29), con la
 > fase 7 R-BE6 di quel brief. Il motivo: la nascita della credenziale del cliente si progetta in questo brief, col
 > giro dell'iscrizione (D-IS-3: «soggetto, cliente, credenziale e veste nascono alla conferma»). Una credenziale che
 > nasce dall'invito dell'amministratore e una che nasce dalla conferma di un'iscrizione sono la stessa nascita, e

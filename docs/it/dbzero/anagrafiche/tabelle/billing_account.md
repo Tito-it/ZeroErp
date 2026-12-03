@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Storico dei codici cliente definitivi per utility
+> Il billing account: il conto su cui si fattura un cliente per una utility. Uno per coppia (istanza, utility) (uq_billing_instance_utility), sul ruolo CLIENTE del soggetto dell'istanza (anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza). Istanza, ruolo e utility non cambiano dopo la nascita (E_BA_ISTANZA_IMMUTABILE); il codice, se chi scrive non lo da', lo genera il database, e non cambia. L'azienda che lo fattura la dice anagrafiche.emittenti_fiscali_billing_account, scritta alla nascita da anagrafiche.trgfn_billing_account_link_ef; i billing account di un'istanza sono di un'azienda sola. Un billing account puo' avere un padre: l'albero ha un livello e un'azienda sola (anagrafiche.fn_check_ba_padre, anagrafiche.fn_guard_albero_ba_emittente). Nasce da anagrafiche.fn_crea_billing_account e non si cancella. Il suo cliente e' la riga di anagrafiche.clienti, una sola (uq_clienti_billing_account).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

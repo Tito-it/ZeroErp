@@ -25,7 +25,7 @@ Il giro `20261201-16` … `-29` è applicato, `db-ci-apply` fatto, pgTAP verdi, 
 riga della guida (§7.3), l'archiviazione, PROJECT_CONTEXT e i rimandi dei brief vicini.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§2).
-> **Origine:** T6 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §17 (S39, S45), più il debito
+> **Origine:** T6 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17 (S39, S45), più il debito
 > del giro T7b ([brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md)
 > §22.7). Aperto il 2026-12-01 (Tid: la revisione torna alla documentazione, i temi di modello ai loro brief).
 > **Brief vicini verificati** (2026-12-01): [brief-db-accessi-area-clienti](../../work-in-progress/brief-db-accessi-area-clienti.md) spegne la

@@ -127,7 +127,7 @@
   - [ ] In quale giro (Tid)
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25. **A chi:** Tid; il team BE/FE per il §4.
-> **Origine:** T9 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
+> **Origine:** T9 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1 e R-4 di
 > [brief-be-accessi-credenziale-e-vesti](brief-be-accessi-credenziale-e-vesti.md); il modello dei giri successivi
 > sta in [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md). Un brief solo per decisione di Tid
 > (2026-11-25).
@@ -420,7 +420,7 @@ che nominano tutto:
 
 ## 5. I giri successivi
 
-Il tema T9 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (§17.1) porta qui, oltre a R-4,
+Il tema T9 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (§17.1) porta qui, oltre a R-4,
 le segnalazioni S5, S6, S22, S59-S67 e R-BE6; il modello dei giri 3-6 sta in
 [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §5.1 e §8. Ogni giro si dettaglia qui quando parte.
 

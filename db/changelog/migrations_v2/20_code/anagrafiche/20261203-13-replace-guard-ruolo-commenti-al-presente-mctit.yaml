@@ -1,0 +1,314 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SEI GUARD DI RUOLO: IL COMMENTO NEL CORPO DICE CHE VERIFICANO SOLTANTO
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; M14-bis, D-MD-3).
+#
+#   Il commento in testa ai corpi diceva «sostituisco NEW.soggetto_ruolo_id con
+#   l'ID vero (nuovo o esistente)». script.fn_guard_soggetto_ruolo verifica il
+#   tipo del ruolo e ritorna l'id che riceve: niente si crea e niente si
+#   sostituisce. Si riscrive solo il commento; il codice e' identico, carattere
+#   per carattere (controllato togliendo i commenti dai due corpi). Corpi letti
+#   dal catalogo di dbdev il 2026-12-04; nessuna firma ne' opzione cambia.
+#     anagrafiche.trgfn_bank_guard_ruolo_bank_branches
+#     anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis
+#     anagrafiche.trgfn_fornitori_guard_ruolo_fornitore
+#     anagrafiche.trgfn_gestori_guard_ruolo_gestore
+#     anagrafiche.trgfn_resellers_guard_ruolo_reseller
+#     anagrafiche.trgfn_vettori_guard_ruolo_vettore
+#   Fuori: anagrafiche.trgfn_psp_guard_ruolo_psp, il cui commento e' gia' vero.
+#   I COMMENT ON FUNCTION li ha riscritti 20261203-10 e restano.
+#   Rollback: i corpi di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-13-replace-guard-ruolo-commenti-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-13-replace-guard-ruolo-commenti-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche: i sei guard di ruolo hanno nel corpo un commento al presente (verificano soltanto, il ruolo non
+        lo creano); il codice non cambia. Brief: brief-db-revisione-anagrafiche §36 (M14-bis).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # i sei corpi portano ancora il commento di prima
+            expectedResult: 6
+            sql: >
+              SELECT count(*)
+                FROM pg_catalog.pg_proc
+               WHERE pronamespace = 'anagrafiche'::regnamespace
+                 AND proname IN ('trgfn_bank_guard_ruolo_bank_branches', 'trgfn_emittenti_fiscali_guard_ruolo_emi_fis', 'trgfn_fornitori_guard_ruolo_fornitore', 'trgfn_gestori_guard_ruolo_gestore', 'trgfn_resellers_guard_ruolo_reseller', 'trgfn_vettori_guard_ruolo_vettore')
+                 AND prosrc LIKE '%Sostituisco NEW.soggetto_ruolo_id%'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_bank_guard_ruolo_bank_branches()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.bank_branches: soggetto_ruolo_id
+                  --   e' un ruolo BANK_B (la filiale di banca). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'BANK_B'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.emittenti_fiscali: soggetto_ruolo_id
+                  --   e' un ruolo EF (l'emittente fiscale). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'EF'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_fornitori_guard_ruolo_fornitore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.fornitori: soggetto_ruolo_id
+                  --   e' un ruolo FO (il fornitore). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'FO'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.gestori: soggetto_ruolo_id
+                  --   e' un ruolo GE (il gestore). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'GE'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_resellers_guard_ruolo_reseller()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.resellers: soggetto_ruolo_id
+                  --   e' un ruolo RE (il reseller). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'RE'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_vettori_guard_ruolo_vettore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo:
+                  --   BEFORE INSERT OR UPDATE su anagrafiche.vettori: soggetto_ruolo_id
+                  --   e' un ruolo VT (il vettore). Lo verifica
+                  --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+                  --   positivo o e' di un altro tipo).
+                  --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+                  --   l'id che riceve, quindi il valore scritto resta quello.
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'VT'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_bank_guard_ruolo_bank_branches()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in bank_branches, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (nuovo o esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'BANK_B'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in emittenti_fiscali, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'EF'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_fornitori_guard_ruolo_fornitore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in fornitori, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'FO'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in gestori, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (nuovo o esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'GE'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_resellers_guard_ruolo_reseller()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in resellers, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'RE'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_vettori_guard_ruolo_vettore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- FUNCTION: 
+                  --   Ogni volta che inserisco/aggiorno in vettori, gestisco la
+                  --   verifica della riga corrispondente in soggetti_ruoli.
+                  --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
+
+                  -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (esistente),
+                  -- delegando completamente alla funzione generica:
+                  NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
+                                          p_soggetto_id       := NULL,
+                                          p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
+                                          p_cd_int_ruolo      := 'VT'
+                                          );
+                  RETURN NEW;
+              END;
+
+              $function$;

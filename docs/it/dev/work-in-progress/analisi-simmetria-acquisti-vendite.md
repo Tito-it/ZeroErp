@@ -441,7 +441,7 @@ rompe lo specchio esattamente dove si copierebbe il codice.
 
 ### 4.10 Il fornitore dell'ordine: chi è, se è acceso, se è bloccato (passato qui il 2026-11-27)
 
-Passato da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §25 (T8c, S56c e R-BE3): Tid,
+Passato da [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §25 (T8c, S56c e R-BE3): Tid,
 2026-11-27, «prematuro, non siamo allineati con le tabelle». Letto sul catalogo dello scratch lo stesso giorno.
 
 * `acquisti.ordini.soggetto_ruolo_id` è il fornitore, con la sola FK `fk_ordini_ao_fornitore_ruolo` verso

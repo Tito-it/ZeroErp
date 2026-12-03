@@ -27,7 +27,7 @@
 > porte 8 e 9 (D10-D11 sul fondo, D20-b la registrazione tardiva con `fn_posta_riga_tardiva`). Non cambia la D-A, che
 > non tocca **cosa** fanno quelle funzioni ma **come girano**; i giri delle porte 8 e 9 rileggono quelle decisioni
 > prima di scrivere il verbo, e le portano nei pgTAP.
-> [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) §19 (giro 2, T2): ha trovato la seconda famiglia
+> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §19 (giro 2, T2): ha trovato la seconda famiglia
 > (§5) e l'ha portata qui il 2026-11-23, con la decisione di Tid; lì resta l'analisi sul catalogo di `anagrafiche`.
 >
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sui quindici trigger, 2026-11-23):

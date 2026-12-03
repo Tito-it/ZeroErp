@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Contatti generici e specifici (soggetto/ruolo/servizio)
+> I contatti di un soggetto (nominativo, email, telefono, cellulare, PEC) in uno di tre contesti: il soggetto, un suo ruolo (soggetto_ruolo_id), un'istanza di quel ruolo (istanza_utility_id, col ruolo: chk_contatti_istanza_con_ruolo). Ruolo e istanza sono del soggetto del contatto. Uno per tipo di contatto in ogni contesto (uq_contatti_soggetto_tipo, uq_contatti_ruolo_tipo_no_istanza, uq_contatti_ruolo_istanza_tipo), e un predefinito per contesto (is_default, uq_contatti_predefinito_contesto). Un soggetto ha sempre almeno un contatto. Si scrive con anagrafiche.fn_crea_contatto.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

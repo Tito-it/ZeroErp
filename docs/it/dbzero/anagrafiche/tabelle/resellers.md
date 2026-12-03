@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Ruolo RES (rivenditori/reseller). Metadati generici, FK 1:1 al soggetto_ruolo.
+> Il reseller (rivenditore): la specializzazione del ruolo RE di un soggetto, una per ruolo (uq_resellers_ruolo), con codice unico (uq_resellers_codice), descrizione e attivo. I billing account che porta stanno in anagrafiche.resellers_billing_account; un reseller con collegamenti non si spegne (E_RESELLER_DISATTIVAZIONE_BLOCCATA).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

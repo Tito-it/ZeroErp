@@ -1,6 +1,6 @@
 # Guida — Processi pgAgent funzionali
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > Destinatari: sviluppatori database, backend, analisti funzionali
 >
@@ -41,7 +41,7 @@ corretta.
 
 | Job | Schedule | Scopo | Dominio | Migration |
 |---|---|---|---|---|
-| `sync_auth_user_expired_daily` | daily 06:00 | Disattiva `auth_user` per risorse umane con finestra temporale scaduta | anagrafiche | `85_pgagent/20260302-04-...` |
+| `sync_auth_user_expired_daily` | ogni ora, al minuto 10 | Riallinea `auth_user.is_active` alle vesti utilizzabili oggi, nei due versi: spegne e accende | anagrafiche | `85_pgagent/20260302-04-...` |
 | `chiusura_scadenze_daily` | ogni ora, al minuto 5 | 🔴 **Non chiude niente da sé: ACCODA.** Mette in coda un lavoro per ogni azienda, una volta per giorno aziendale, che poi viene eseguito con l'identità di quell'azienda. Vedi [fn_accoda_chiusura_scadenze](/dbzero/dbops/funzioni/fn_accoda_chiusura_scadenze) | vendite (per azienda) | `85_pgagent/20260905-25-...` |
 
 ---
@@ -50,13 +50,13 @@ corretta.
 
 ### `sync_auth_user_expired_daily`
 
-* **Scopo**: sincronizzare `django.auth_user.is_active = false` per risorse umane con finestra `valido_dal/valido_al` scaduta (decommissionamento automatico).
+* **Scopo**: riallineare `django.auth_user.is_active` alle date che arrivano senza che nessuno scriva. Una credenziale è accesa se ha almeno una veste utilizzabile oggi ([script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile): veste accesa e nelle sue date, soggetto attivo, per l'operatore anche il rapporto). Il job spegne le credenziali che non ne hanno più nessuna e accende quelle che ne hanno una diventata valida oggi, per tutte le vesti, non solo per gli operatori.
 * **Che cosa esegue**: lo step chiama la procedura `maintenance.proc_sync_auth_user_expired_job()`, che esegue `anagrafiche.fn_sync_auth_user_expired()` e ne registra la corsa nel giornale.
-* **Schedule**: tutti i giorni alle `06:00`.
+* **Schedule**: **ogni ora, al minuto 10**, anche se il nome dice «daily»: la funzione è idempotente, e una scadenza si riallinea entro l'ora. Non ha la regola «una volta per giorno aziendale» di `chiusura_scadenze_daily`: lavora a ogni sveglia, e il giorno lo dice `script.fn_data_operativa()`.
 * **Classe job**: `Routine Maintenance`.
-* **Idempotenza**: la funzione processa tutti gli `auth_user` con finestra scaduta; rieseguirla non produce effetti se gia' applicata.
+* **Idempotenza**: la funzione scrive solo le credenziali il cui `is_active` non dice più la regola, e ritorna quante ne ha riallineate; rieseguirla non cambia niente.
 * **Migration**: [85_pgagent/20260302-04-create-pgagent-job-sync-auth-user-expired-daily-mctit.yaml](/migrations_v2/85_pgagent/20260302-04-create-pgagent-job-sync-auth-user-expired-daily-mctit.yaml).
-* **Tabelle coinvolte**: `anagrafiche.risorse_umane`, `anagrafiche.identita_digitali`, `django.auth_user`.
+* **Tabelle coinvolte**: `anagrafiche.identita_digitali`, `anagrafiche.risorse_umane`, `anagrafiche.soggetti`, `django.auth_user`.
 
 ### `chiusura_scadenze_daily` (framework parametrico)
 

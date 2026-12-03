@@ -851,7 +851,7 @@ Lato frontend soltanto. Il BE non cambia.
 * **Prove:** vitest intero **203 file, 1296 test, verdi**; lint, guard, classi morte e build
   verdi. Il controllo i18n segnalava una chiave emessa dal DB e assente dai locales
   (`anagrafiche.soggetti.cambio_natura_blocco.verso_nessuna`), che non nasceva da questo giro: è la
-  voce 3 di §20.7 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md), e su
+  voce 3 di §20.7 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md), e su
   richiesta di Tid è aggiunta in `it.json` ed `en.json` (2026-11-24). Con l'ok di Tid è tolta la chiave
   ritirata `senza_natura_con_titoli_iva`, che non citava più nessuno. Ora il controllo i18n è pulito.
   ⚠️ Nello stesso momento un'altra mano ha alzato in `frontend/package.json` chart.js, oxlint ed

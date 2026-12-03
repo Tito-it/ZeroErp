@@ -77,7 +77,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_notify_cambio_reparto(p_risorsa_umana_id bigint, p_old_uo_id integer, p_new_uo_id integer)
-IS 'Emette NOTIFY cambio_reparto con payload JSON (risorsa_umana_id, old_uo_id, new_uo_id, auth_user_id). Usata dal trigger z90 su risorse_umane per invalidazione cache permessi via LISTEN/NOTIFY. L''auth_user si risolve da identita_digitali con script.fn_get_auth_user_id_for_risorsa_umana (dal 12-09-2026: la vista risorse_umane_auth_user e'' stata ritirata).';
+IS 'Emette NOTIFY cambio_reparto con payload JSON (risorsa_umana_id, old_uo_id, new_uo_id, auth_user_id): il backend lo ascolta e rinnova la cache dei permessi. auth_user_id e'' la credenziale della veste OPERATORE del rapporto (script.fn_get_auth_user_id_for_risorsa_umana), NULL se non c''e''. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiama il trigger z90 di anagrafiche.risorse_umane (anagrafiche.trgfn_risorse_umane_notify_cambio_reparto).';
 ```
 
 </div>

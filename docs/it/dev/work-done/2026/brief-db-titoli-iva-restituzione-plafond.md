@@ -30,7 +30,7 @@ d'indice in PROJECT_CONTEXT. Il collaudo a video ha un copione suo, [collaudo-in
 **Da committare:** niente. Il giro DB, il giro BE/FE e l'archiviazione sono committati.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB, team BE/FE (§6).
-> **Origine:** T10 di [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
+> **Origine:** T10 di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (S44, vaglio del §17), dove
 > era stato tenuto il 2026-11-23 (§17.1). Analisi e decisioni sono state scritte lì il 2026-12-01 e spostate qui lo stesso
 > giorno, così come erano (Tid: «apri il brief nuovo e sposta il §34»). Le ragioni stanno nel §7.
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief ha per tema i titoli IVA o il plafond.

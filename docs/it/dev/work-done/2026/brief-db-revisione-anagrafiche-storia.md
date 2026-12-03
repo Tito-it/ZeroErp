@@ -4,7 +4,7 @@
 > quel giorno; Tid). Archivio dei giri chiusi del brief di revisione dello schema `anagrafiche`,
 > aperto il 2026-11-22. Il documento vivo, con chi riparte, il piano a spunta, il censimento (§1-§11), il vaglio
 > per temi (§17) e i residui ancora aperti dei giri chiusi (§32), è
-> [brief-db-revisione-anagrafiche.md](../../work-in-progress/brief-db-revisione-anagrafiche.md).
+> [brief-db-revisione-anagrafiche.md](brief-db-revisione-anagrafiche.md).
 > Qui, con la **numerazione originale**, perché le testate dei changeSet e degli altri documenti citano i paragrafi:
 > il giro 0 della documentazione (§12-§16), i giri di codice 1-6 col 5-bis ritirato (§18-§24), T8 (§25), il ritorno
 > del team BE/FE del 2026-11-27 (§26), e il piano a spunta com'era il giorno dello spostamento. Dal 2026-12-01 anche
@@ -5059,7 +5059,7 @@ stato tecnico»: un NULL con un significato, e il default trigger si ritira.
     Ricaduta **BE/FE**, dopo l'apply: il drawer legge le opzioni dalla tabella (`lookupCodici`, whitelist delle
     tabelle di codici) e ritira `garanziaTipoOptions` e le due chiavi i18n `opt_garanzia_*`; policy e ripiego del codice
     nuovo. Il BE non cambia: legge già la sola forma. Chi cambia per primo: il DB; il FE resta valido nell'attesa
-  * [x] ➡️ nella fase 9 del [documento vivo](../../work-in-progress/brief-db-revisione-anagrafiche.md) (2026-12-01).
+  * [x] ➡️ nella fase 9 del [documento vivo](brief-db-revisione-anagrafiche.md) (2026-12-01).
     **R-BE-T3-1, alla sessione DB**: il corpo di `anagrafiche.fn_update_cliente` dice «Le chiavi del backend
     (CLIENTE_UPDATE_ALLOWED)» sopra `c_ammesse`: il nome è ritirato, e l'elenco ora sta solo lì. Non bloccante: si
     corregge col prossimo changeSet che tocca la funzione (il -25 è applicato e non si tocca). **Spostata** (Tid,

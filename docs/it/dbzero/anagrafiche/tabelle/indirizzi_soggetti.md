@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Indirizzi associati direttamente ai soggetti (non ai ruoli).
+> Gli indirizzi di un soggetto, fuori dai suoi ruoli: uno per tipo (uq_indirizzi_soggetti_soggetto_tipo). Normalizzato (indirizzo_dettaglio_id) oppure libero, mai tutti e due (chk_indirizzi_soggetti_xor_norm_libero). Il tipo lo ammette la natura del soggetto; i tipi obbligatori della natura li tengono i guard differiti. Il soggetto titolare non cambia. Gemella di anagrafiche.indirizzi, gli indirizzi dei ruoli.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

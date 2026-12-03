@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Vista dati societari con decodifiche forma giuridica e provincia, include identificativi tecnici. destinatario_fe e' il canale FE (P = PEC, C = codice SDI), codice_sdi il codice (rev 20261010-38).
+> I dati societari con le decodifiche di forma giuridica e provincia del REA, e gli identificativi tecnici. destinatario_fe e' il canale della fattura elettronica (P = PEC, C = codice SDI), codice_sdi il codice.
 
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 

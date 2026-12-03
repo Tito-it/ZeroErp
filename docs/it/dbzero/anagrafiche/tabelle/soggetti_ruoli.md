@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Relazione tra soggetti e ruoli assegnati
+> I ruoli di un soggetto: uno per tipo (uq_soggetto_ruolo), con il tipo da config.tipi_ruoli (cliente, fornitore, emittente fiscale, gestore, vettore, reseller, banca...). Soggetto e tipo non cambiano dopo la nascita (E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE, E_SOGGETTO_RUOLO_TIPO_IMMUTABILE). Le tabelle di dominio nominano la controparte col ruolo, non col soggetto; ogni ruolo d'impresa ha la sua specializzazione (anagrafiche.fornitori, anagrafiche.emittenti_fiscali, anagrafiche.vettori...).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

@@ -3,7 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-11-28
 
 **Riparte: Tid**, con le decisioni D-R-0 … D-R-5 (§4). Il brief è **aperto, non iniziato**: nessuno sviluppo, nessun
-range di changeSet. Nasce dal T8c di [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (§25.4), da
+range di changeSet. Nasce dal T8c di [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) (§25.4), da
 cui Tid ha tolto le voci del reseller il 2026-11-27.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -22,7 +22,7 @@ cui Tid ha tolto le voci del reseller il 2026-11-27.
 > **Origine:** le segnalazioni S12 e S57d/S57e del censimento di `anagrafiche` (giro 0d, 2026-11-22), le voci S12a-S12d
 > e S57e di T8c, e il COMMENT stantio della tabella `resellers` (M6 di §8.1 di quel brief).
 > **Brief vicini verificati:**
-> [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §25.4: da lì vengono le voci; lì restano PSP,
+> [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §25.4: da lì vengono le voci; lì restano PSP,
 > vettori, fornitori, gestore e il guard di ruolo doppio (compreso quello di `resellers`, §25.1).
 > [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) riga 164: se `resellers_billing_account`
 > debba avere un perimetro per emittente è una domanda di modello aperta, «decisione di Tid, fuori da questo

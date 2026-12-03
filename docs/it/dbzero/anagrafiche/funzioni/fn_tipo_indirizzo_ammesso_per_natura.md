@@ -25,7 +25,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(p_tipo_soggetto_dettaglio_id bigint, p_tipo_indirizzo_id integer, p_oggi date)
-IS 'La natura di dettaglio ammette il tipo di indirizzo, secondo config.tipi_soggetto_dettaglio_tipi_indirizzo: vero se la natura e'' NULL o non ha nessuna riga di matrice (fallback permissivo: indirizzi liberi), altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Il giorno lo passa il chiamante. Sede unica del predicato: la leggono anagrafiche.trgfn_indirizzi_soggetti_guard_tipo_indirizzo (quando si scrive un indirizzo) e anagrafiche.fn_check_cambio_natura_soggetto (quando cambia la natura).';
+IS 'La natura di dettaglio ammette il tipo di indirizzo, secondo config.tipi_soggetto_dettaglio_tipi_indirizzo: vero se la natura e'' NULL o non ha nessuna riga di matrice (la matrice non vincola), altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Il giorno lo passa il chiamante. Sede unica del predicato del layer SOGGETTO: lo leggono i guard anagrafiche.trgfn_indirizzi_soggetti_guard_tipo_indirizzo e trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo, le check anagrafiche.fn_check_tipo_indirizzo_soggetto_su_contesto e fn_check_tipo_indirizzo_ruolo_su_contesto, i requisiti anagrafiche.fn_indirizzi_obbligatori_natura e fn_indirizzi_obbligatori_ruolo, la madre plurale anagrafiche.fn_crea_indirizzi_soggetto e il cambio di natura anagrafiche.fn_check_cambio_natura_soggetto. Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo.';
 ```
 
 </div>

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Dati societari estesi per i soggetti di tipo aziendali
+> I dati societari di un soggetto: forma giuridica, REA, capitale, socio unico, liquidazione, canale e recapito della fattura elettronica, data di costituzione. Una riga per soggetto (uq_ds_soggetto), che non passa a un altro (E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE). Se esistono, se sono obbligatori e quali campi pretendono lo dicono la natura (dati_societari_policy) e la forma giuridica (rea_policy, capitale_sociale_policy). L'applicazione li scrive col verbo anagrafiche.fn_scrivi_dati_societari.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

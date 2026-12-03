@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associazione billing_account -&gt; emittente fiscale (ruolo). Prevede un default globale.
+> L'azienda (emittente fiscale) che fattura un billing account: una riga per billing account (uq_emittenti_fiscali_ba), piu' la riga predefinita, senza billing account e una sola (uq_emittenti_fiscali_ba_default), che risponde per chi un billing account non ce l'ha. La riga di un billing account nasce con lui (anagrafiche.trgfn_billing_account_link_ef), non si cancella e non passa a un altro billing account; l'azienda si cambia finche' il billing account non ha documenti (anagrafiche.trgfn_efba_guard_storia_emittente). La utility della riga e' quella del billing account, e l'azienda la gestisce (fk_emittenti_fiscali_ba_utility_gestita). L'albero di un billing account e la sua istanza restano di un'azienda sola.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

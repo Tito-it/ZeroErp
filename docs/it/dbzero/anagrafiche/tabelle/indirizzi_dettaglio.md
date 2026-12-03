@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Dettaglio degli indirizzi, collegate allo stradario
+> L'indirizzo fisico sullo stradario: la via (stradario_id), il civico e il dettaglio (estensione, palazzina, scala, piano, interno). Una riga per indirizzo fisico, sui valori come li salva il normalize (uq_indirizzi_dettaglio_norm_v2): la condividono gli indirizzi dei soggetti e dei ruoli, le istanze, i PDP, i magazzini e il catasto. La trova o la crea anagrafiche.fn_get_or_create_indirizzo_dettaglio. La via non si cambia a mano: la sposta solo la fusione delle vie. Si spegne con attivo, e lo spegnimento lo fermano le righe che la usano.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

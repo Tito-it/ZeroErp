@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Tabella anagrafica generale clienti per tutte le utilities
+> Il cliente: la fornitura di una utility a un soggetto, sul suo billing account. Un billing account ha un cliente solo (uq_clienti_billing_account); ruolo, istanza e utility sono quelli del billing account (fk_clienti_ba_cliente, fk_clienti_billing_account, anagrafiche.trgfn_clienti_sync_utility_from_ba) e non cambiano (E_CLIENTE_FORNITURA_IMMUTABILE). Porta lo stato e le date della fornitura (anagrafiche.trgfn_clienti_guard_stato_date), il PDP col periodo in cui lo occupa (ex_clienti_no_overlap_stesso_pdp), le condizioni di pagamento e la garanzia. Nasce da anagrafiche.fn_crea_cliente e si modifica con anagrafiche.fn_update_cliente.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

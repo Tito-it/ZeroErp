@@ -18,7 +18,7 @@ obsoleto»), e i casi del §1 si risolvono col ritiro del padre. Nessun changeSe
 brief del reseller (D-R-4).
 
 > **Brief vicini verificati:** [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) D-R-4 (la stessa domanda per il legame
-> reseller–BA: si decide qui, e il reseller ne prende l'esito); [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md)
+> reseller–BA: si decide qui, e il reseller ne prende l'esito); [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)
 > §25.7 D-T8c-9 (il vettore del DDT, risolto con un'eccezione: «la bolla è storia») e §25.10 D-T8a-12; in
 > `work-done/` [brief-db-revisione-catalogo](brief-db-revisione-catalogo.md) Q31 e Q35 (§4.1).
 > **Guide verificate** (`scripts/guide_coinvolte.py`, 2026-11-28): esiti in §4.2.
@@ -128,7 +128,7 @@ un padre che per il modello «non esiste più». La strada «per tutte le coppie
   casi del §1 non sono un difetto del BB, ma padri a cui manca il **ritiro**:
   * il **conto bancario** chiuso è proprio la semantica di `obsoleto_dal`: esiste ancora (i pagamenti e i legami
     storici lo nominano), ma non si propone e non entra in un legame nuovo. Il giro va dove sta il tema dei conti
-    (T8a, ora in [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md)) o in un brief nuovo, con le
+    (T8a, ora in [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)) o in un brief nuovo, con le
     sue decisioni: la colonna, il guard sul legame nuovo, il picker;
   * il **soggetto** con un conto storico: un soggetto con dei ruoli non si spegne comunque (guida risorse umane), e
     un soggetto che non lavora più si chiude coi suoi ruoli, non con `attivo`. Niente da costruire qui;

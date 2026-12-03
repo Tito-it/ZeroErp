@@ -62,7 +62,7 @@ prese il 2026-11-25 sono al §2 e al §7.
 >   da §3.3 e §3.4 di questa analisi, da marcare al primo giro che li riprende;
 > - [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md): R-4 resta valida; A-6 si chiude
 >   per ritiro del pulsante (§8);
-> - [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, T9: S67 è superata da questa analisi
+> - [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1, T9: S67 è superata da questa analisi
 >   (§8); S64 no;
 > - [piano-autenticazione-provider-esterni-oauth](piano-autenticazione-provider-esterni-oauth.md): l'accesso con
 >   Google, Microsoft, Apple. Le sue Q-8 (registrazione autonoma via provider) e Q-9 (il secondo fattore dopo il
@@ -296,7 +296,7 @@ dei tentativi, che sono della credenziale; la porta dei fornitori; la porta degl
 - [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md): **R-4 resta**, e vale per la
   veste cliente unica e per l'iscrizione. **A-6 si chiude per ritiro**: il pulsante che riaccendeva lo shop non
   esisterà più. Le decisioni D-R1, D-R2, D-R4, D-R5 restano; D-R3 e D-R6 sono assorbite dal §3.3.
-- [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, T9: S67 chiusa da questa analisi
+- [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1, T9: S67 chiusa da questa analisi
   (§4). Il brief DB degli accessi (T9) e il brief DB del modello sono **un brief solo** (Tid, 2026-11-25), con R-4
   come primo giro.
 - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6: rimanda qui per il modello.
