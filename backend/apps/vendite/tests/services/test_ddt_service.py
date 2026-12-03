@@ -65,7 +65,6 @@ DdtPushCommessaTests
 21) test_push_ok_delega_e_mappa_report        — pr_run_commesse_push_one + report
 
 DdtDbErrorsTests
-22) test_integrity_error_fk_mappato          — E_VENDITE_FK
 23) test_integrity_error_fallback            — E_VENDITE_VALIDATION
 24) test_database_error_trigger_code_estratto — E_STATO_DDT_TRANSIZIONE_NON_VALIDA
 24b) test_vincoli_della_coppia_col_campo       — fk_ddt_ba_cliente, chk_ddt_ba_utility_insieme → campo billing_account_id
@@ -671,15 +670,6 @@ class DdtPushCommessaTests(SimpleTestCase):
 
 class DdtDbErrorsTests(SimpleTestCase):
     """Traduzione errori DB di _db_errors (gemello OrdiniDbErrorsTests)."""
-
-    def test_integrity_error_fk_mappato(self) -> None:
-        with self.assertRaises(ServiceError) as cm:
-            with _db_errors("test"):
-                raise IntegrityError(
-                    'insert or update on table "ddt" violates foreign key '
-                    'constraint "fk_ddt_v_billing_account"',
-                )
-        self.assertEqual(cm.exception.code, "E_VENDITE_FK")
 
     def test_integrity_error_fallback(self) -> None:
         with self.assertRaises(ServiceError) as cm:

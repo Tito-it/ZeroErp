@@ -34,7 +34,6 @@ from apps.core.services.payload_helpers import (
 E_CONFIG_VALIDATION = "E_CONFIG_VALIDATION"
 E_CONFIG_MATRICE_NOT_FOUND = "E_CONFIG_MATRICE_NOT_FOUND"
 E_CONFIG_MATRICE_DUPLICATA = "E_CONFIG_MATRICE_DUPLICATA"
-E_CONFIG_MATRICE_FK = "E_CONFIG_MATRICE_FK"
 
 # Mapping vincoli DB -> codici errore applicativi. Nomi completi
 # (review V6-B1): il match e' word-boundary.
@@ -44,19 +43,9 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
         "Esiste gia' una riga matrice per questa coppia tipo ruolo/tipo indirizzo.",
     ),
 }
-# Il terzo elemento e' il campo del form (presidio C2, §3-ter): la voce composta
-# «tipo ruolo O tipo indirizzo» resta a due, non ha UN campo.
-_FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_tipi_ruolo_tipi_indirizzo_tipo_ruolo": (
-        E_CONFIG_MATRICE_FK,
-        "Tipo ruolo o tipo indirizzo inesistente.",
-    ),
-    "fk_tipi_ruolo_tipi_indirizzo_fallback_tipo": (
-        E_CONFIG_MATRICE_FK,
-        "Tipo indirizzo fallback inesistente.",
-        "fallback_tipo_indirizzo_id",
-    ),
-}
+# ⭐ Le FK di una colonna non hanno voci (2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk): la chiave che il padre non ha
+#    la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo.
 
 # Whitelist order_by ammessi dal service (gate prima del repository), DERIVATA
 # dalla whitelist del repository (`_ORDER_COLS`), unica fonte di verita' —
@@ -226,7 +215,6 @@ class TipiRuoloTipiIndirizzoService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_CONFIG_VALIDATION,
                 fallback_message="Violazione vincolo DB su matrice indirizzi/ruoli.",
                 context={
@@ -278,7 +266,6 @@ class TipiRuoloTipiIndirizzoService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_CONFIG_VALIDATION,
                 fallback_message="Violazione vincolo DB su matrice indirizzi/ruoli.",
                 context={"record_id": record_id},

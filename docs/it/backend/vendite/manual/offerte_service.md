@@ -174,7 +174,8 @@ Errori sono `ServiceError` con `code` semantico:
 - `E_VENDITE_NOT_FOUND` — offerta/eccezione/utility non trovata; mismatch
   ownership URL
 - `E_VENDITE_DUPLICATO` — UNIQUE violations
-- `E_VENDITE_FK` — FK violations
+- `E_PADRE_INESISTENTE` — riferimento che non esiste, col campo: lo dice il DB prima della FK (dal 2026-12-03)
+- `E_VENDITE_FK` — il BA che esiste ma non e' della coppia (FK composta)
 - `E_OFFERTA_*` — codici sollevati dai trigger DB, propagati come `code`
   originale via regex `_DB_ERROR_CODE_RE` sul MESSAGE del trigger
 

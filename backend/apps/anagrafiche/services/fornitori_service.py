@@ -22,7 +22,6 @@ from apps.anagrafiche.error_codes import (
 )
 from apps.anagrafiche.services._validators import (
     extract_optional_fields,
-    regime_nel_catalogo,
     require_found,
 )
 from apps.anagrafiche.services.specializzazioni_service import (
@@ -62,10 +61,10 @@ _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
 
 # Il regime fiscale del fornitore (brief-db-fornitore-doppioni-del-soggetto,
 # 2026-11-21): `regime_fiscale_rf`, FK su `config.regimi_fiscali.codice_interno`,
-# nullable (un fornitore privato non ha regime). Il codice fuori catalogo e' un
-# 400 sul campo (BB `regime_nel_catalogo`); il vuoto e' NULL, come ogni campo
-# facoltativo. Fino al 2026-11-21 era `regime_fiscale`, testo libero.
-_FK_REGIME = "fk_fornitori_regimi_fiscali"
+# nullable (un fornitore privato non ha regime). Il codice fuori catalogo lo
+# rifiuta il DB prima della FK (`E_PADRE_INESISTENTE`, 400 sul campo, dal
+# 2026-12-03); il vuoto e' NULL, come ogni campo facoltativo. Fino al
+# 2026-11-21 era `regime_fiscale`, testo libero.
 
 
 class FornitoriService:
@@ -122,8 +121,7 @@ class FornitoriService:
         self.get_fornitore(fornitore_id)
         # Un PATCH vuoto e' un 400, non il 404 che dava il rowcount (2026-10-14).
         _V.require_campi_da_aggiornare(payload)
-        with regime_nel_catalogo(_FK_REGIME):
-            updated = self._repo.update_fornitore(fornitore_id, payload)
+        updated = self._repo.update_fornitore(fornitore_id, payload)
         ErrorManager.require(updated, code=E_ANAG_NOT_FOUND, message="Fornitore non trovato.")
         return {"updated": True}
 
@@ -148,10 +146,7 @@ class FornitoriService:
         # ⭐ La nascita e' quella di ogni specializzazione (BB
         #    `nasci_specializzazione`, D-BE-T13-1, 2026-11-30): soggetto,
         #    contatto e indirizzi del ruolo, madre del DB, vincoli tradotti.
-        # ⚠️ `SPEC_FORNITORE` non ha ripiego d'integrita': la FK del regime non
-        #    mappata deve arrivare com'e' a `regime_nel_catalogo`.
-        with regime_nel_catalogo(_FK_REGIME):
-            return nasci_specializzazione(SPEC_FORNITORE, payload, fornitore_data)
+        return nasci_specializzazione(SPEC_FORNITORE, payload, fornitore_data)
 
     # Scopo: Estrae i campi opzionali del fornitore dal payload via extract_optional_fields.
     def _extract_fornitore_data(self, payload: dict[str, Any]) -> dict[str, Any]:

@@ -175,8 +175,9 @@ VINCOLI_CONTATTO: Final[dict[str, str | tuple[str, str]]] = {
 
 # Scopo: crea un contatto (del soggetto, del ruolo o del ruolo per istanza)
 #        con la regola del contatto valido. I rifiuti del verbo del DB
-#        (`E_CONTATTO_TIPO_DUPLICATO`, `E_TIPO_CONTATTO_NON_TROVATO`, col campo)
-#        risalgono com'e': li traduce il middleware dalla loro policy.
+#        (`E_CONTATTO_TIPO_DUPLICATO` col campo) e il tipo che il catalogo non
+#        ha (`E_PADRE_INESISTENTE` col campo, detto dal DB prima della FK, dal
+#        2026-12-03) risalgono com'e': li traduce il middleware dalla policy.
 # ⭐ Regola del 2 (2026-10-09): stava in tre punti — `SoggettiService.
 #    create_contatto`, la view `RuoloContattiView.post` e il VALID di
 #    `crea_contatto_inline_se_valido` — e nessuno dei tre la scriveva intera.

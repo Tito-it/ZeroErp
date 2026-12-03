@@ -569,7 +569,8 @@ Liste: `pagina_con_totale` (`count`, `results`; [api.md §Paginazione](../../../
 | `E_PERMESSO_NEGATO` / 403 | 403 | conferma o annullo di un confermato senza `emetti_ordine` (la catena dalla riga del passaggio, poi il verbo) |
 | `E_DOC_PASSAGGIO_DI_PROCESSO` | varia | `cambia-stato` verso un passaggio che fa il sistema (l'evasione) |
 | `E_CONFIG_MANCANTE` | 500 | il vocabolario non ha uno stato di emissione (errore di cablaggio, non di dati) |
-| `E_VENDITE_DUPLICATO` / `E_VENDITE_FK` | 409 / 400 | violazione UNIQUE/FK (via `map_integrity_error`) |
+| `E_VENDITE_DUPLICATO` | 409 | violazione UNIQUE (via `map_integrity_error`) |
+| `E_PADRE_INESISTENTE` | 400 | riferimento che non esiste (articolo, cliente, BA), col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_VENDITE_FK`) |
 | `E_ORDINE_*` | varia | altri codici sollevati dai trigger DB (estratti via regex) |
 | `E_UI_EXPORT_FORMAT_INVALID` / `E_UI_EXPORT_LIMIT_EXCEEDED` | 400 / 422 | export |
 | `E_DOCUMENTI_NOT_FOUND` / `E_DOCUMENTI_VALIDATION` / `E_DOCUMENTI_RENDER_FAILED` | 404 / 400 / 500 | stampa: ordine o template/versione non risolti, input invalido, render fallito (`TECNICO`) |

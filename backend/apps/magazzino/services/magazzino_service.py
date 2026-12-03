@@ -130,18 +130,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple] = {
     for vincolo in (INVENTARI.guard_riga_uniq,)
     if vincolo
 }
-_FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_mag_inventari_magazzino": (E_VALIDAZIONE, "Magazzino non valido.", "magazzino_id"),
-    "fk_mag_rettifiche_magazzino": (E_VALIDAZIONE, "Magazzino non valido.", "magazzino_id"),
-    "fk_mag_inventario_righe_articolo": (E_VALIDAZIONE, "Articolo non valido.", "articolo_id"),
-    "fk_mag_rettifiche_righe_articolo": (E_VALIDAZIONE, "Articolo non valido.", "articolo_id"),
-    "fk_mag_inventari_righe_ubicazione": (E_VALIDAZIONE, "Ubicazione non valida.", "ubicazione_id"),
-    "fk_mag_rettifiche_righe_ubicazione": (E_VALIDAZIONE, "Ubicazione non valida.", "ubicazione_id"),
-    "fk_mag_inventari_righe_lotto": (E_VALIDAZIONE, "Lotto non valido.", "lotto_id"),
-    "fk_mag_rettifiche_righe_lotto": (E_VALIDAZIONE, "Lotto non valido.", "lotto_id"),
-    "fk_mag_inventari_righe_asset": (E_VALIDAZIONE, "Seriale non valido.", "asset_id"),
-    "fk_mag_rettifiche_righe_asset": (E_VALIDAZIONE, "Seriale non valido.", "asset_id"),
-}
 _CHECK_CONSTRAINTS: dict[str, tuple] = {
     "chk_mag_inventario_righe_qta_contata_non_neg": (
         E_VALIDAZIONE, "La quantita' contata non puo' essere negativa.", "qta_contata",
@@ -173,7 +161,6 @@ _db_errors = make_db_errors_translator(
     fallback_code=E_VALIDAZIONE,
     fallback_message="Violazione di vincolo sul documento di magazzino.",
     unique_constraints=_UNIQUE_CONSTRAINTS,
-    fk_constraints=_FK_CONSTRAINTS,
     check_constraints=_CHECK_CONSTRAINTS,
 )
 

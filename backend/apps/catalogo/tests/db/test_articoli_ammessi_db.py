@@ -47,7 +47,6 @@ from django.db import DatabaseError, connection, transaction
 from apps.catalogo.db.catalogo_repository import CatalogoRepository
 from apps.catalogo.services.catalogo_service import fn_get_articolo, fn_update_articolo
 from apps.core.services.db_error_fields import db_error_code
-from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
     Annulla,
     apri_super_admin_costruito,
@@ -205,7 +204,8 @@ class ArticoliAmmessiDbTests(unittest.TestCase):
 
     # 8. R-BE-1: la correzione viaggia nel PATCH, e le due scritture sono UNA
     #    transazione. Un UPDATE che il DB rifiuta (un'aliquota che non esiste:
-    #    la FK, DOPO il verbo) annulla anche la correzione; un PATCH buono le
+    #    `E_PADRE_INESISTENTE` della `a09`, prima della FK e DOPO il verbo, dal
+    #    2026-12-03) annulla anche la correzione; un PATCH buono le
     #    scrive tutte e due. Fino al 2026-10-18 erano due chiamate, e la prima
     #    restava scritta.
     def test_correzione_e_patch_in_una_transazione(self):
@@ -215,11 +215,12 @@ class ArticoliAmmessiDbTests(unittest.TestCase):
                 prima = self._lotto_e_descrizione(cur, articolo_id)
                 self.assertFalse(prima[0])
 
-                with self.assertRaises(ServiceError):
+                with self.assertRaises(DatabaseError) as ctx:
                     fn_update_articolo(articolo_id, {
                         "iva_id": 2_000_000_000,
                         "correzione_struttura": {"requires_lotto": True},
                     })
+                self.assertEqual(db_error_code(ctx.exception), "E_PADRE_INESISTENTE")
                 self.assertEqual(self._lotto_e_descrizione(cur, articolo_id), prima)
 
                 dettaglio = fn_update_articolo(articolo_id, {

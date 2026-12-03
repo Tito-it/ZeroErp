@@ -124,22 +124,23 @@ solo in stampa, tardi.
 | `E_NOTA_NOT_FOUND` | 404 | nota inesistente, o appartenente a un altro documento (dettaglio, PATCH, DELETE) |
 | `E_NOTA_RIGA_INCOERENTE` | 400 | `target_riga_id` di una riga che non appartiene al documento |
 | `E_NOTA_CHECK_VIOLATION` | 400 | vincolo `chk_note_*` o di partizione violato a DB: ripiego per ciò che la validazione del service non ha già fermato |
-| `E_NOTA_FK` | 400 | riferimento inesistente (stile, lingua, riga) |
+| `E_PADRE_INESISTENTE` | 400 | riferimento inesistente (stile, lingua, tipo, riga), col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_NOTA_FK`) |
 
-`E_NOTA_CHECK_VIOLATION` ed `E_NOTA_FK` nascono dalla traduzione degli
-`IntegrityError` di PostgreSQL. Solo i vincoli **ereditati dalla parent
-table** (`chk_note_*`, `fk_vendite_note_id_stile`, `fk_vendite_note_id_lingua`)
-valgono identici per tutte le partizioni; i vincoli di coerenza, testo, testata
-e riga sono **locali** a ogni partizione, con nomi propri che non seguono un
-prefisso solo (`offnote`, `ordini_note`, `ordnote`…). La mappa del service li
-copre tutti da una tabella per partizione (`_VINCOLI_PARTIZIONE`): coerenza e
-testo → `E_NOTA_CHECK_VIOLATION`, testata → `E_NOTA_PARENT_NOT_FOUND`, riga →
-`E_NOTA_FK`. Fino al 2026-10-07 copriva solo preventivo e contratto, e per
-offerta, ordine, DDT e fattura i vincoli locali cadevano sul ripiego
-`E_NOTA_VALIDATION` (F-7, chiuso). Presidio:
+`E_NOTA_CHECK_VIOLATION` nasce dalla traduzione degli `IntegrityError` di
+PostgreSQL. Solo i vincoli **ereditati dalla parent table** (`chk_note_*`)
+valgono identici per tutte le partizioni; i vincoli di coerenza e testo sono
+**locali** a ogni partizione, con nomi propri che non seguono un prefisso solo
+(`offnote`, `ordini_note`, `ordnote`…). La mappa del service li copre tutti da
+una tabella per partizione (`_VINCOLI_PARTIZIONE`). Fino al 2026-10-07 copriva
+solo preventivo e contratto, e per offerta, ordine, DDT e fattura i vincoli
+locali cadevano sul ripiego `E_NOTA_VALIDATION` (F-7, chiuso). Le FK (testata,
+riga, tipo, stile, lingua) non hanno voci dal 2026-12-03: la chiave che il
+padre non ha la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo
+(brief-db-padre-inesistente-prima-della-fk). Presidio:
 `core/tests/db/test_note_vincoli_mappati_db.py` legge i vincoli veri delle
-partizioni da `pg_constraint` e fallisce, nei due versi, su un vincolo non
-mappato o su una voce che non nomina niente.
+partizioni da `pg_constraint` e fallisce, nei due versi, su un CHECK non
+mappato o su una voce che non nomina niente, e su una FK che il DB non copre
+prima della FK.
 
 ## 7. Permessi
 

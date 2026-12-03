@@ -60,7 +60,10 @@ class Specializzazione:
     - `campi_testo`: i campi della riga che la creazione ammette, tutti testo
       (`codice`, `descrizione`), per le specializzazioni semplici;
     - `ripiego_integrita`: il messaggio di ripiego di un'integrita' violata e
-      non mappata (`None`: si rilancia, come fa il fornitore per il regime).
+      non mappata (`None`: si rilancia). Le tre specializzazioni ce l'hanno;
+      al fornitore mancava per far arrivare la FK del regime a
+      `regime_nel_catalogo`, ritirato il 2026-12-03 (Q-BE-2 di
+      brief-db-padre-inesistente-prima-della-fk).
     """
 
     sorgente: SorgenteSpecializzazione
@@ -83,6 +86,7 @@ SPEC_FORNITORE = Specializzazione(
         "uq_fornitori_soggetto_ruolo_id": "Esiste gia' un fornitore per questo soggetto.",
         "uq_fornitori_codice": ("Esiste gia' un fornitore con questo codice.", "codice"),
     },
+    ripiego_integrita="Esiste gia' un fornitore con questi dati.",
 )
 SPEC_VETTORE = Specializzazione(
     sorgente=SORGENTE_VETTORE,

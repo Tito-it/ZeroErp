@@ -83,28 +83,14 @@ _PAYLOAD = PayloadValidator(validation_code=E_VALIDAZIONE, function_name=_FN)
 
 # Traduzione degli errori del database in errori parlanti. ⚠️ I guard di
 # `pagamenti` sollevano gia' codici registrati con la loro frase: il traduttore
-# li fa passare INTATTI e serve per le violazioni di vincolo (FK), dove il
-# database parla il linguaggio dei nomi di vincolo e non quello di chi legge.
-_FK_CONSTRAINTS: dict[str, tuple[str, str]] = {
-    "fk_vendite_contabili_centro": (E_VALIDAZIONE, "Centro di riscossione non valido."),
-    "fk_vendite_contabili_ente": (E_VALIDAZIONE, "Canale di incasso non valido."),
-    "fk_vendite_contabili_righe_contabile": (
-        E_VALIDAZIONE,
-        "Distinta contabile non valida.",
-    ),
-    "fk_vendite_contabili_righe_fattura": (E_VALIDAZIONE, "Fattura non valida."),
-    "fk_vendite_contabili_righe_billing_account": (
-        E_VALIDAZIONE,
-        "Cliente (billing account) non valido.",
-    ),
-    "fk_vendite_contabili_righe_scadenza": (E_VALIDAZIONE, "Rata non valida."),
-}
+# li fa passare INTATTI, e cosi' la chiave che il padre non ha
+# (`E_PADRE_INESISTENTE` col campo, detta dal DB prima della FK, dal
+# 2026-12-03). Resta il ripiego per un vincolo senza codice.
 
 _db_errors = make_db_errors_translator(
     fn_prefix=_FN,
     fallback_code=E_VALIDAZIONE,
     fallback_message="Violazione di vincolo sulla distinta contabile.",
-    fk_constraints=_FK_CONSTRAINTS,
 )
 
 # ⭐ Vocabolario chiuso: gli stati che una PERSONA puo' chiedere sulla testata.

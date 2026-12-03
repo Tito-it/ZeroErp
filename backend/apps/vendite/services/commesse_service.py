@@ -523,15 +523,8 @@ _TESTATA_KEYS: frozenset[str] = frozenset({
 })
 _DESCRIZIONE_MAX = 255  # varchar(255) a DB: anticipato col tetto del BB (400 col campo).
 _V_TESTATA = PayloadValidator(validation_code="E_COMMESSA_VALIDATION", log_to_db=True)
-# Il vincolo DB che nomina il responsabile: tradotto col campo, cosi' l'input
-# si accende (`campiErrati`) invece di un «FK violata» anonimo.
-_TESTATA_FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_commesse_risorse_umane": (
-        "E_VENDITE_FK",
-        "Responsabile non valido.",
-        "responsabile_risorsa_umana_id",
-    ),
-}
+# Il responsabile che non esiste lo rifiuta il DB prima della FK
+# (`E_PADRE_INESISTENTE` col campo, dal 2026-12-03): nessuna mappa qui.
 
 
 # Scopo: Aggiorna la testata leggibile della commessa — `descrizione` e
@@ -567,7 +560,6 @@ def aggiorna_commessa_testata(commessa_id: int, payload: dict[str, Any]) -> dict
         context={"op": "aggiorna_commessa_testata", "commessa_id": commessa_id},
         fallback_code="E_COMMESSA_VALIDATION",
         fallback_message="Testata commessa non aggiornata: dati non validi.",
-        fk_constraints=_TESTATA_FK_CONSTRAINTS,
     ):
         toccata = repo.update_commessa_testata(commessa_id, dati)
     # Zero righe = commessa inesistente O fuori scope (RLS): stesso 404, come

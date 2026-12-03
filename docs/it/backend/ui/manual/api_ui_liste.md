@@ -686,7 +686,7 @@ derivano dalla classe in `apps/core/services/error_policies.py`.
 | `E_UI_CONFIGURAZIONE_FORMA` | 400 | default `DATO_ERRATO` | Guard DB sulla preferenza (forma della configurazione) |
 | `E_UI_GENERIC_FAILED` | 400 | `show_error_banner` | Service (DatabaseError non riconosciuto) |
 | `E_UI_CHIAMATA_NON_VALIDA` | 500 | `show_error_banner` | Service (`get_lista_config_per_video`: contesto di sessione ≠ utente della chiamata) |
-| `E_UI_MISURA_PAGINA_NON_AMMESSA` | 400 | default `DATO_ERRATO` | Guard DB su preset e preferenza (misura fuori catalogo) |
+| `E_UI_MISURA_PAGINA_NON_AMMESSA` | 400 | default `DATO_ERRATO` | Guard DB sulla preferenza (misura fuori catalogo); sul preset, dal 2026-12-03, `E_PADRE_INESISTENTE` |
 | `E_UI_MISURA_PAGINA_DEFAULT_MANCANTE` | 500 | default `TECNICO` | fn DB (`ui.fn_misura_pagina_default`: il catalogo non ha il default) |
 
 ## Note di migrazione

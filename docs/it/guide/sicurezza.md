@@ -1,6 +1,6 @@
 # Guida — Sicurezza di ZeroErp
 
-> **Ultimo aggiornamento**: 25 ottobre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > **Destinatari**: chiunque voglia capire come ZeroErp protegge i dati e il codice, senza
 > bisogno di essere uno sviluppatore. Chi deve configurare o usare gli strumenti legge il
@@ -49,7 +49,8 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
 
 2. **Chi sei.** Per entrare servono credenziali, e chi entra lo fa da una **porta**: quella degli
    operatori, quella del portale clienti e fornitori, quella del negozio online. La persona è una
-   sola, con una sola password, anche se ha più ruoli.
+   sola, con una sola password, anche se ha più ruoli. Chi sulla stessa porta lavora per più
+   soggetti (per esempio il referente di due clienti) sceglie al login per chi entrare.
    * **Password robuste**: maiuscole, minuscole, cifre e simboli. Quando un amministratore lo
      chiede, il cambio della password è obbligatorio al primo accesso utile. Chi viene invitato la
      sceglie da sé: nessuno gli manda una password provvisoria.
@@ -66,11 +67,18 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    * **La sessione** dura poco e si rinnova da sola finché si lavora; il «biglietto» che la rinnova
      sta in un cookie che il codice della pagina non può leggere. All'uscita il biglietto viene
      annullato.
+   * **Togliere l'accesso a qualcuno** ha effetto subito. Quando un amministratore spegne l'accesso
+     di una persona a una porta, le sessioni aperte da quella porta si chiudono nello stesso
+     momento, e gli inviti ancora in sospeso non valgono più. L'accesso tolto così **resta
+     revocato**: si riapre solo con un nuovo invito dell'amministratore, non da sé.
 
 3. **Cosa puoi fare.** Ogni funzione di ZeroErp appartiene a un'**area** (vendite, anagrafiche,
    configurazione, …). Per ogni area un utente può avere accesso completo, sola lettura, oppure
-   nessun accesso. Una funzione che non dichiara la propria area è **negata per principio**: nel
-   dubbio, il sistema dice no.
+   nessun accesso. Dentro un'area si può restringere ancora, su un singolo tipo di dato o su una
+   singola operazione: il livello dell'area fa da **tetto**, e un permesso più specifico può solo
+   togliere, mai aggiungere. Chi ha l'area in sola lettura non scrive, qualunque cosa dica il
+   permesso su un singolo dato. Senza un permesso assegnato, l'accesso è negato. Una funzione
+   che non dichiara la propria area è **negata per principio**: nel dubbio, il sistema dice no.
 
 4. **Cosa puoi vedere.** Anche dentro un'area, non tutti vedono tutto: un operatore vede i documenti
    delle aziende del gruppo che gli sono assegnate, un reparto le proprie mail, un cliente del
@@ -80,7 +88,15 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    potrebbero scavalcare questa regola non sono usabili dal sito.
 
 5. **Nessuna modifica per sbaglio.** Una schermata che si limita a *mostrare* dati non ha il
-   permesso tecnico di modificarli.
+   permesso tecnico di modificarli. E nelle parti del sistema costruite col modello più recente
+   (il magazzino, il pannello di configurazione, la gestione degli accessi e altre) il permesso di
+   scrivere lo controlla **anche il database**: ogni modifica passa da un'operazione del database
+   che, come primo gesto, verifica che chi la chiede abbia il permesso, con la stessa regola del
+   programma. Se il programma lasciasse passare per errore una richiesta non autorizzata, il
+   database la rifiuterebbe comunque. Le parti nuove nascono così; quelle più vecchie ci arrivano
+   una alla volta, quando un lavoro le riapre. Il limite è dichiarato: questo cancello protegge da
+   un programma **che sbaglia**, non da uno **manomesso**, perché chi agisce glielo dice il
+   programma stesso.
 
 6. **La traccia.** Il sistema registra chi ha fatto cosa, quando e da quale sessione. Gli accessi
    bloccati e i permessi negati finiscono in un registro dedicato alla sicurezza.
@@ -99,7 +115,7 @@ unita al resto (la *CI*).
 
 | Controllo | Che cosa cerca, in parole semplici |
 | --- | --- |
-| **Analisi del codice** | errori di programmazione e costruzioni pericolose: per esempio un'interrogazione al database composta in modo che un utente malintenzionato potrebbe manipolarla, o un errore che viene ignorato in silenzio. Vale per il server e per la pagina |
+| **Analisi del codice** | errori di programmazione e costruzioni pericolose: per esempio un'interrogazione al database composta in modo che un utente malintenzionato potrebbe manipolarla, o un errore che viene ignorato in silenzio. Vale per il server, per la pagina e per gli script di installazione; sul server c'è in più un controllo che i dati passati fra una parte e l'altra del programma siano del tipo atteso |
 | **Ricerca di segreti** | password, chiavi o token finiti per sbaglio nel codice. Un segreto pubblicato va considerato perso: questo controllo lo ferma prima |
 | **Componenti di terze parti** | le librerie esterne che ZeroErp usa, sul server e nella pagina, vengono confrontate con gli elenchi pubblici di vulnerabilità note |
 | **Pacchetto finale** | il pacchetto pronto da installare viene analizzato allo stesso modo |

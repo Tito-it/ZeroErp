@@ -72,8 +72,13 @@ PARAM_DEFAULT_STILE = "NOTE_DEFAULT_STILE"
 PARAM_DEFAULT_LINGUA = "NOTE_DEFAULT_LINGUA"
 
 # Vincoli LOCALI di ogni partizione di `vendite.note`: stesso significato su
-# ogni partizione (coerenza anchor/riga, testo non vuoto, FK testata e riga),
-# nomi diversi. ⚠️ I nomi NON seguono un prefisso solo (`offnote`, ma
+# ogni partizione (coerenza anchor/riga, testo non vuoto), nomi diversi.
+# ⭐ Le FK (testata, riga, tipo target, stile, lingua) non hanno voci dal
+#    2026-12-03 (D-BE-1 di brief-db-padre-inesistente-prima-della-fk): sono
+#    tutte di una colonna, e la chiave che il padre non ha la rifiuta il DB
+#    prima della FK, `E_PADRE_INESISTENTE` col campo. Il documento che non
+#    esiste lo dice prima ancora `_ensure_parent_exists`
+#    (`E_NOTA_PARENT_NOT_FOUND`). ⚠️ I nomi NON seguono un prefisso solo (`offnote`, ma
 # `ordini_note` per l'anchor e `ordnote` per il testo): si copiano dalla doc
 # auto-gen `dbzero/vendite/tabelle/note_*.md`, mai per analogia. `testo` None =
 # la partizione non ha un CHECK locale sul testo (vale `chk_note_testo_non_vuoto`
@@ -83,54 +88,35 @@ PARAM_DEFAULT_LINGUA = "NOTE_DEFAULT_LINGUA"
 # ordine, DDT e fattura cadevano su `E_NOTA_VALIDATION`).
 
 
-# Scopo: i nomi dei vincoli locali di UNA partizione e le frasi delle sue FK.
+# Scopo: i nomi dei vincoli locali di UNA partizione.
 #        Tipizzata e non un `dict`: una chiave sbagliata o un None dove serve
 #        un nome falliscono all'import, invece di diventare la voce `"None"`.
 class _VincoliPartizione(NamedTuple):
     anchor: str
     testo: str | None
-    fk_testata: str
-    fk_riga: str
-    msg_testata: str
-    msg_riga: str
 
 
 _VINCOLI_PARTIZIONE: tuple[_VincoliPartizione, ...] = (
     _VincoliPartizione(
         "chk_prevnote_anchor", "chk_prevnote_testo_non_vuoto",
-        "fk_prevnote_testata", "fk_prevnote_riga",
-        "Preventivo di riferimento non trovato.", "Riga preventivo non trovata.",
     ),
     _VincoliPartizione(
         "chk_contnote_anchor", "chk_contnote_testo_non_vuoto",
-        "fk_contnote_testata", "fk_contnote_riga",
-        "Contratto di riferimento non trovato.", "Riga contratto non trovata.",
     ),
     _VincoliPartizione(
         "chk_offnote_anchor", None,
-        "fk_offnote_testata", "fk_offnote_riga",
-        "Offerta di riferimento non trovata.", "Riga offerta non trovata.",
     ),
     _VincoliPartizione(
         "chk_ordini_note_anchor", "chk_ordnote_testo_non_vuoto",
-        "fk_ordini_note_testata", "fk_ordini_note_riga",
-        "Ordine di riferimento non trovato.", "Riga ordine non trovata.",
     ),
     _VincoliPartizione(
         "chk_ddt_note_anchor", "chk_ddtnote_testo_non_vuoto",
-        "fk_ddt_note_testata", "fk_ddt_note_riga",
-        "DDT di riferimento non trovato.", "Riga DDT non trovata.",
     ),
     _VincoliPartizione(
         "chk_fatture_note_anchor", "chk_fatnote_testo_non_vuoto",
-        "fk_fatture_note_testata", "fk_fatture_note_riga",
-        "Fattura di riferimento non trovata.", "Riga fattura non trovata.",
     ),
     _VincoliPartizione(
         "chk_ven_note_att_anchor", None,
-        "fk_ven_note_att_testata", "fk_ven_note_att_riga",
-        "Attivita' fatturabile di riferimento non trovata.",
-        "Riga attivita' fatturabile non trovata.",
     ),
 )
 
@@ -163,34 +149,9 @@ _CHECK_CONSTRAINTS: dict[str, tuple] = {
     ),
 }
 
-# FK comuni: il tipo target, lo stile e la lingua. Le FK locali a ogni
-# partizione si derivano da `_VINCOLI_PARTIZIONE` (sotto).
-# ⭐ Il tipo target e' dal 2026-10-25 una FK verso `config.tipi_entita` (prima
-#    il CHECK `chk_note_target_tipo`, lotto 3 di brief-db-grammatica-unica-
-#    documenti). Un codice senza partizione non ci arriva: lo rifiuta prima il
-#    routing (23514 senza nome di vincolo, `E_NOTA_VALIDATION`). La voce resta
-#    perche' il vincolo c'e' su ogni partizione, e una voce mancante e' un
-#    vincolo che parla col messaggio generico.
-_FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_vendite_note_target_tipo": (
-        "E_NOTA_FK",
-        "Tipo target nota non ammesso.",
-    ),
-    "fk_vendite_note_id_stile": (
-        "E_NOTA_FK",
-        "Stile nota non valido.",
-        "id_stile",
-    ),
-    "fk_vendite_note_id_lingua": (
-        "E_NOTA_FK",
-        "Lingua nota non valida.",
-        "id_lingua",
-    ),
-}
 
-# Scopo: i vincoli locali di ogni partizione nelle due mappe, con UNA frase
-#        per significato; le frasi delle FK nominano il documento, e stanno
-#        intere in `_VINCOLI_PARTIZIONE` (il genere cambia col documento).
+# Scopo: i vincoli locali di ogni partizione nella mappa, con UNA frase per
+#        significato.
 for _p in _VINCOLI_PARTIZIONE:
     _CHECK_CONSTRAINTS[_p.anchor] = (
         "E_NOTA_CHECK_VIOLATION",
@@ -202,30 +163,19 @@ for _p in _VINCOLI_PARTIZIONE:
             "Il testo della nota non puo' essere vuoto.",
             "testo",
         )
-    _FK_CONSTRAINTS[_p.fk_testata] = ("E_NOTA_PARENT_NOT_FOUND", _p.msg_testata)
-    _FK_CONSTRAINTS[_p.fk_riga] = ("E_NOTA_FK", _p.msg_riga)
 del _p
 
 # ⭐ I vincoli di `catalogo.note` (dal 2026-11-11, giro 4 di
 #    brief-db-revisione-catalogo: le note di catalogo hanno la forma di quelle
 #    degli altri schemi, e passano da questo service). I `chk_note_*` comuni
 #    hanno lo stesso nome e lo stesso significato delle note di vendita, e
-#    sono gia' sopra; qui il CHECK proprio della sede e le FK, coi nomi della
-#    doc auto-gen `dbzero/catalogo/tabelle/note*.md`.
+#    sono gia' sopra; qui il CHECK proprio della sede, col nome della doc
+#    auto-gen `dbzero/catalogo/tabelle/note*.md`.
 _CHECK_CONSTRAINTS["chk_note_catalogo_ancora_documento"] = (
     "E_NOTA_CHECK_VIOLATION",
     "Una nota di catalogo annota l'articolo o il legame interi, non una riga.",
     "anchor_tipo",
 )
-_FK_CONSTRAINTS.update({
-    "fk_cat_note_target_tipo": ("E_NOTA_FK", "Tipo target nota non ammesso."),
-    "fk_cat_note_id_stile": ("E_NOTA_FK", "Stile nota non valido.", "id_stile"),
-    "fk_cat_note_id_lingua": ("E_NOTA_FK", "Lingua nota non valida.", "id_lingua"),
-    "fk_cat_note_articoli_target": ("E_NOTA_PARENT_NOT_FOUND", "Articolo di riferimento non trovato."),
-    "fk_cat_note_articoli_componenti_target": (
-        "E_NOTA_PARENT_NOT_FOUND", "Legame di distinta di riferimento non trovato.",
-    ),
-})
 
 
 class PartitionedNoteService:
@@ -383,7 +333,6 @@ class PartitionedNoteService:
         except IntegrityError as exc:
             map_integrity_error(
                 exc,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code="E_NOTA_VALIDATION",
                 fallback_message="Errore creazione nota.",
@@ -416,7 +365,6 @@ class PartitionedNoteService:
         except IntegrityError as exc:
             map_integrity_error(
                 exc,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code="E_NOTA_VALIDATION",
                 fallback_message="Errore aggiornamento nota.",

@@ -17,7 +17,6 @@ Indice test eseguiti:
  6) test_create_matrice_missing_utility_id — payload incompleto -> VALIDATION
  7) test_create_matrice_unknown_key — chiave extra -> VALIDATION
  8) test_create_matrice_duplicate_unique — IntegrityError UNIQUE -> DUPLICATA
- 9) test_create_matrice_fk_violation — IntegrityError FK -> FK
 10) test_update_matrice_attivo_ok — update solo attivo OK
 11) test_update_matrice_fk_forbidden — payload con utility_id -> VALIDATION
 12) test_update_matrice_no_attivo — payload vuoto -> VALIDATION
@@ -135,18 +134,6 @@ class TestCreateMatrice(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             svc.create_matrice({"utility_id": 10, "tipo_ruolo_id": 5})
         self.assertEqual(ctx.exception.code, "E_CONFIG_MATRICE_DUPLICATA")
-
-    @patch(_REPO_PATH, autospec=True)
-    def test_create_matrice_fk_violation(self, mock_repo_cls):
-        """IntegrityError FK -> ServiceError FK."""
-        mock_repo_cls.return_value.create_matrice.side_effect = IntegrityError(
-            "insert or update on table \"utilities_tipi_ruolo\" violates "
-            "foreign key constraint \"fk_utilities_tipi_ruolo_utility\""
-        )
-        svc = UtilitiesTipiRuoloService()
-        with self.assertRaises(ServiceError) as ctx:
-            svc.create_matrice({"utility_id": 99999, "tipo_ruolo_id": 5})
-        self.assertEqual(ctx.exception.code, "E_CONFIG_MATRICE_FK")
 
 
 class TestUpdateMatrice(TestCase):

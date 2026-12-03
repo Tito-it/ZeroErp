@@ -156,39 +156,53 @@ class RegimeFiscaleConfermaDbTests(unittest.TestCase):
         })
         self.assertEqual(("RF01", False, None), self._stato(risultato["id"]))
 
-    # 6. Un codice fuori catalogo e' la FK: il service lo da' come 400 sul
-    #    campo, non come 500. Savepoint: la FK abortisce la sola sotto-transazione.
+    # Scopo: il rifiuto di una chiamata come lo riceve il client (la strada del
+    #        middleware), dentro un savepoint che abortisce da solo.
+    def _rifiuto(self, chiamata):
+        from apps.core.services.error_translator import ErrorTranslator
+
+        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+            chiamata()
+        errore = ErrorTranslator.to_api_error(ctx.exception)
+        return errore, ErrorTranslator.get_http_status(errore)
+
+    # 6. Un codice fuori catalogo lo rifiuta il DB prima della FK
+    #    (`E_PADRE_INESISTENTE` col campo, fase `a09`, dal 2026-12-03): 400 sul
+    #    campo, non 500. Il service non lo traduce (D-BE-1 di
+    #    brief-db-padre-inesistente-prima-della-fk): arriva al client dal
+    #    middleware.
     def test_regime_fuori_catalogo_400_sul_campo(self):
         from apps.anagrafiche.services.emittenti_fiscali_service import (
             EmittentiFiscaliService,
         )
-        from apps.core.services.service_errors import ServiceError
 
         emittente_id = self._emittente()
-        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-            EmittentiFiscaliService().update_emittente(
+        errore, status = self._rifiuto(
+            lambda: EmittentiFiscaliService().update_emittente(
                 emittente_id, {"regime_fiscale_rf": "RF99"},
-            )
-        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
-        self.assertEqual("regime_fiscale_rf", ctx.exception.context.get("field"))
+            ),
+        )
+        self.assertEqual("E_PADRE_INESISTENTE", errore.code)
+        self.assertEqual(400, status)
+        self.assertEqual(("regime_fiscale_rf",), errore.fields)
 
-    # 7. Lo stesso in creazione, dove la FK attraversa `create_with_constraint_
-    #    mapping`: deve RILANCIARLA (nessuna UNIQUE in causa) e non mascherarla
-    #    da duplicato, e la traduzione esterna deve darla come 400 sul campo.
+    # 7. Lo stesso in creazione, dove la riga attraversa `create_with_constraint_
+    #    mapping`: non deve mascherarlo da duplicato.
     def test_create_regime_fuori_catalogo_400_sul_campo(self):
         from apps.anagrafiche.services.emittenti_fiscali_service import (
             EmittentiFiscaliService,
         )
-        from apps.core.services.service_errors import ServiceError
 
         soggetto_id = self._soggetto_pg("Emittente e2e regime FK")
-        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-            EmittentiFiscaliService().crea_emittente({
+        errore, status = self._rifiuto(
+            lambda: EmittentiFiscaliService().crea_emittente({
                 "soggetto_id": soggetto_id, "codice": self._codice(),
                 "regime_fiscale_rf": "RF99",
-            })
-        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
-        self.assertEqual("regime_fiscale_rf", ctx.exception.context.get("field"))
+            }),
+        )
+        self.assertEqual("E_PADRE_INESISTENTE", errore.code)
+        self.assertEqual(400, status)
+        self.assertEqual(("regime_fiscale_rf",), errore.fields)
 
     # 8. ⛔ Le colonne di conferma non si scrivono da fuori: il guard
     #    `trgfn_emittenti_fiscali_guard_regime_conferma` rifiuta, non

@@ -29,7 +29,7 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    (409, e resta BOZZA); cambiata la forma in bozza, si pubblica (D-C4).
 3) VersioneContestoDbTests.test_vocabolari_della_versione
    i codici dei tre vocabolari si salvano; un valore che il vocabolario non
-   ha e' un 400 E_DOCUMENTI_VALIDATION col campo, per ciascuna delle tre FK.
+   ha e' un 400 E_PADRE_INESISTENTE col campo, per ciascuna delle tre FK.
 4) VersioneContestoDbTests.test_pubblicazione_che_si_sovrappone
    una seconda bozza pubblicata dallo stesso giorno della prima e' un 409
    E_DOCUMENTI_VERSIONE_OVERLAP dal verbo (non piu' il 23P01 tradotto dal
@@ -178,10 +178,12 @@ class VersioneContestoDbTests(unittest.TestCase):
             pass
 
     # 3. Formato del sorgente, formato e orientamento della pagina: il
-    #    giudice e' la FK sul vocabolario (R-BE-V1), e il suo NOME e' quello
-    #    della mappa del service — su un nome sbagliato il rifiuto cadrebbe
-    #    nel ripiego senza campo, e nessun mock se ne accorgerebbe. I valori
-    #    accettati sono i codici fuori dal default della colonna.
+    #    giudice e' il vocabolario a tabella (R-BE-V1). Dal 2026-12-03 il valore
+    #    che non c'e' lo rifiuta il DB prima della FK (`E_PADRE_INESISTENTE`
+    #    col campo, D-BE-1 di brief-db-padre-inesistente-prima-della-fk): il
+    #    service non ha piu' una mappa, e su ciascuna delle tre colonne il
+    #    campo deve arrivare lo stesso. I valori accettati sono i codici fuori
+    #    dal default della colonna.
     def test_vocabolari_della_versione(self):
         from apps.documenti.services.template_versioni_admin_service import (
             TemplateVersioniAdminService,
@@ -215,7 +217,9 @@ class VersioneContestoDbTests(unittest.TestCase):
                                 user, tid, vid, {c: v},
                             )
                         )
-                        self.assertEqual(api.code, "E_DOCUMENTI_VALIDATION")
+                        # Il valore fuori vocabolario lo rifiuta il DB prima
+                        # della FK (`a09`, dal 2026-12-03), col campo.
+                        self.assertEqual(api.code, "E_PADRE_INESISTENTE")
                         self.assertEqual(ErrorTranslator.get_http_status(api), 400)
                         self.assertEqual(tuple(api.fields or ()), (campo,))
                 raise Annulla

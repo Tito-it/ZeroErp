@@ -104,16 +104,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "asset_tipo_id_fkey": (
-        E_VALIDATION,
-        "asset_tipo_id non valido (FK su documenti.tipi_asset_documento).",
-    ),
-    "emittente_fiscale_id_fkey": (
-        E_VALIDATION,
-        "emittente_fiscale_id non valido (FK su anagrafiche.emittenti_fiscali).",
-    ),
-}
 
 
 class TemplateAssetAdminService:
@@ -214,7 +204,6 @@ class TemplateAssetAdminService:
                     map_integrity_error(
                         exc,
                         unique_constraints=_UNIQUE_CONSTRAINTS,
-                        fk_constraints=_FK_CONSTRAINTS,
                         fallback_code=E_VALIDATION,
                         fallback_message="Violazione vincolo DB su asset documento.",
                         context={

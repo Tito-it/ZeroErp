@@ -41,6 +41,7 @@ from apps.core.services.testata_guard import testata_o_not_found
 from apps.core.services.payload_helpers import (
     PayloadValidator,
     map_integrity_error,
+    translate_db_errors,
 )
 from apps.ui.db.ui_admin_repository import UiAdminRepository
 
@@ -113,37 +114,24 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_lista_preset_lista_definizione": (
-        E_PRESET_VALIDATION,
-        "lista_id non valido (FK su ui.lista_definizione).",
-    ),
-    "fk_lista_preset_profili_accesso": (
-        E_PRESET_VALIDATION,
-        "profilo_accesso_id non valido (FK su config.profili_accesso).",
-    ),
-    "fk_lista_preset_emittenti_fiscali": (
-        E_PRESET_VALIDATION,
-        "emittente_fiscale_id non valido (FK su anagrafiche.emittenti_fiscali).",
-    ),
-}
 
 # Le FK della composizione (`ui.lista_preset_colonna`) che un replace puo'
 # incontrare. La composita (colonna, lista) e' del giro 2b di
 # brief-db-revisione-ui (U14): una colonna di un'altra lista non entra nel
 # preset. Il campo e' `colonne`, la chiave del corpo.
+# ⭐ La colonna che non esiste non ha voce (2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk): la rifiuta il DB prima della
+#    FK, `E_PADRE_INESISTENTE` sulla colonna `colonna_id`, che
+#    `_CAMPI_COMPOSIZIONE` porta sulla chiave del corpo (D-BE-2).
 _FK_COMPOSIZIONE: dict[str, tuple[str, ...]] = {
-    "fk_lista_preset_colonna_lista_colonna": (
-        E_PRESET_VALIDATION,
-        "Una colonna della composizione non esiste.",
-        "colonne",
-    ),
     "fk_ui_lista_preset_colonna_colonna_della_lista": (
         E_PRESET_VALIDATION,
         "Una colonna della composizione non e' della lista del preset.",
         "colonne",
     ),
 }
+
+_CAMPI_COMPOSIZIONE: dict[str, str] = {"colonna_id": "colonne"}
 
 _CHECK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     "chk_ui_lista_preset_ambito_refs": (
@@ -213,7 +201,6 @@ class ListaPresetAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code=E_PRESET_VALIDATION,
                 fallback_message="Violazione vincolo DB su preset lista.",
@@ -342,23 +329,23 @@ class ListaPresetAdminService:
                 )
             seen_colonne.add(row["colonna_id"])
 
-        try:
+        # La colonna che non esiste la dice il DB (`E_PADRE_INESISTENTE`, un
+        # `P0001`, non un `IntegrityError`): per questo il traduttore e'
+        # `translate_db_errors`, che porta il campo `colonna_id` sulla chiave
+        # `colonne`. La colonna di un'altra lista e' la FK composita (giro 2b
+        # di brief-db-revisione-ui, U14): `lista_id` della riga lo scrive il DB
+        # dal preset (`ui.trgfn_preset_riga_contenitore`), il BE non lo passa.
+        # La PK preset+colonna resta al ripiego (la duplicazione e' gia'
+        # bloccata da seen_colonne).
+        with translate_db_errors(
+            context={"preset_id": preset_id},
+            fk_constraints=_FK_COMPOSIZIONE,
+            fallback_code=E_PRESET_VALIDATION,
+            fallback_message="Violazione vincolo DB su composizione preset.",
+            campi_payload=_CAMPI_COMPOSIZIONE,
+        ):
             inserted = self._repo.replace_preset_colonne(
                 preset_id, normalized
-            )
-        except IntegrityError as exc:
-            # Le FK verso ui.lista_colonna: la colonna non esiste, oppure
-            # (FK composita del giro 2b di brief-db-revisione-ui, U14) e' di
-            # un'altra lista. `lista_id` della riga lo scrive il DB dal preset
-            # (`ui.trgfn_preset_riga_contenitore`): il BE non lo passa. La PK
-            # preset+colonna resta al ripiego (la duplicazione e' gia' bloccata
-            # da seen_colonne).
-            map_integrity_error(
-                exc,
-                fk_constraints=_FK_COMPOSIZIONE,
-                fallback_code=E_PRESET_VALIDATION,
-                fallback_message="Violazione vincolo DB su composizione preset.",
-                context={"preset_id": preset_id},
             )
         return {"preset_id": preset_id, "inserted": inserted}
 
@@ -413,8 +400,9 @@ class ListaPresetAdminService:
 
         # pagina_dimensione: qui solo la FORMA (un intero). Quali misure sono
         # ammesse lo dice il catalogo `ui.misure_pagina`, e lo fa rispettare
-        # il DB (guard + FK: `E_UI_MISURA_PAGINA_NON_AMMESSA`, 400 dal
-        # middleware). ⛔ Nessun tetto qui: era una seconda regola, diversa dal
+        # il DB prima della FK (`E_PADRE_INESISTENTE` sul campo
+        # `pagina_dimensione`, 400 dal middleware; dal 2026-12-03, Q-PI-1 (a)
+        # di brief-db-padre-inesistente-prima-della-fk). ⛔ Nessun tetto qui: era una seconda regola, diversa dal
         # catalogo (ammetteva 37, che il paginatore non offre).
         pag_dim = self._v.optional_positive_int(payload, "pagina_dimensione")
         if pag_dim is not None:

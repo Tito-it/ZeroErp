@@ -80,7 +80,6 @@ logger = logging.getLogger(__name__)
 # nella traduzione errori DB. I codici trigger E_ORDINE_* sono estratti via regex.
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
-E_VENDITE_FK = "E_VENDITE_FK"
 
 # Mappe vincolo DB -> (codice, messaggio) per map_integrity_error (frammento
 # nome vincolo). Minime: i casi non mappati cadono su E_VENDITE_VALIDATION.
@@ -99,9 +98,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
     ),
 }
 _FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_ordrig_articolo": (E_VENDITE_FK, "Articolo non valido."),
-    "fk_ordini_v_billing_account": (E_VENDITE_FK, "Cliente (billing account) non valido."),
-    "fk_ordini_v_cliente_ruolo": (E_VENDITE_FK, "Cliente non valido."),
     # Rete sotto il BB `fn_cliente_dal_billing_account` (che risponde prima,
     # col suo codice): ruolo o utility diversi da quelli del BA.
     "fk_ordini_ba_cliente": FK_CLIENTE_DIVERSO_DA_BA,

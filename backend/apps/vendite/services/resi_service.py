@@ -68,7 +68,6 @@ _PAYLOAD = PayloadValidator(validation_code="E_RESO_VALIDAZIONE")
 # E_STATO_RESO_* dei guard DB sono estratti dal testo del RAISE).
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
-E_VENDITE_FK = "E_VENDITE_FK"
 
 # Mappe vincolo DB -> (codice, messaggio) per map_integrity_error (frammento
 # nome vincolo). `vendite.resi`/`resi_righe` non hanno UNIQUE di dominio
@@ -82,20 +81,9 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
     ),
 }
 _FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_resi_billing_account": (E_VENDITE_FK, "Cliente (billing account) non valido."),
     # Rete sotto l'eredita' dal DDT (`trgfn_resi_normalize` e il guard D-6
     # `trgfn_resi_guard_cliente_ddt`, che rispondono prima col loro codice).
     "fk_resi_ba_cliente": FK_CLIENTE_DIVERSO_DA_BA,
-    "fk_resi_destinatario_ruolo": (E_VENDITE_FK, "Destinatario non valido."),
-    "fk_resi_emittente_fiscale": (E_VENDITE_FK, "Emittente fiscale non valido."),
-    "fk_resi_sorgente_tipo": (E_VENDITE_FK, "Sorgente reso non valida."),
-    "fk_resi_stato": (E_VENDITE_FK, "Stato reso non valido."),
-    "fk_resi_righe_articolo": (E_VENDITE_FK, "Articolo non valido."),
-    "fk_resi_righe_ddt_riga": (E_VENDITE_FK, "Riga DDT sorgente non valida."),
-    "fk_resi_righe_ordine_riga": (E_VENDITE_FK, "Riga ordine non valida."),
-    "fk_resi_righe_testata": (E_VENDITE_FK, "Reso non valido."),
-    "fk_resi_righe_tipo_reso": (E_VENDITE_FK, "Tipo reso non valido."),
-    "fk_resi_righe_uom_operativa": (E_VENDITE_FK, "Unita' di misura non valida."),
 }
 # «BA e utility tutti e due o nessuno»: le eredita entrambe dal DDT.
 _CHECK_CONSTRAINTS: dict[str, tuple[str, ...]] = {

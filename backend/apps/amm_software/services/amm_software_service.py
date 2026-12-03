@@ -528,18 +528,16 @@ class AmmSoftwareService:
         #    `operatori/{id}/`.
         self.get_operatore(auth_user_id)
         items = _voci_override(items, _voce_area)
-        # Cio' che solo il DB sa giudicare — un `livello` fuori dall'enum, un
-        # `area_id` inesistente, la stessa area due volte — e' un 400, non il
-        # 500 di un errore DB nudo (come `put_override_oggetti`).
+        # Cio' che solo il DB sa giudicare — un `livello` fuori dall'enum, la
+        # stessa area due volte — e' un 400, non il 500 di un errore DB nudo
+        # (come `put_override_oggetti`). Un `area_id` inesistente lo dice il DB
+        # prima della FK (`E_PADRE_INESISTENTE` col campo, fase `a09`).
         with translate_db_errors(
             context={"op": "amm_software.put_override_aree"},
             fallback_code=E_AMM_VALIDAZIONE,
             fallback_message="Override aree non salvati.",
             unique_constraints={
                 "uq_user_override_aree_user_area": (E_AMM_VALIDAZIONE, "La stessa area compare due volte."),
-            },
-            fk_constraints={
-                "fk_user_override_aree_area": (E_AMM_VALIDAZIONE, "Area inesistente."),
             },
         ):
             self._repo.put_override_aree(auth_user_id, items)
@@ -556,9 +554,6 @@ class AmmSoftwareService:
             fallback_message="Override azioni non salvati.",
             unique_constraints={
                 "uq_user_override_azioni_user_azione": (E_AMM_VALIDAZIONE, "La stessa azione compare due volte."),
-            },
-            fk_constraints={
-                "fk_user_override_azioni_azione": (E_AMM_VALIDAZIONE, "Azione inesistente."),
             },
         ):
             self._repo.put_override_azioni(auth_user_id, items)
@@ -869,7 +864,8 @@ class AmmSoftwareService:
             payload or {}, "richiede_secondo_fattore",
         )
         # Come gli override dell'operatore: cio' che solo il DB giudica (enum
-        # del livello, FK, la stessa voce due volte) e' un 400, non un 500.
+        # del livello, la chiave che il catalogo non ha, la stessa voce due
+        # volte) e' un 400, non un 500.
         with translate_db_errors(
             context={"op": "amm_software.put_profilo_reparto"},
             fallback_code=E_AMM_VALIDAZIONE,
@@ -882,10 +878,9 @@ class AmmSoftwareService:
                     E_AMM_VALIDAZIONE, "La stessa azione compare due volte.", "azioni",
                 ),
             },
-            fk_constraints={
-                "fk_profili_accesso_aree_area": (E_AMM_VALIDAZIONE, "Area inesistente.", "aree"),
-                "fk_profili_accesso_azioni_azione": (E_AMM_VALIDAZIONE, "Azione inesistente.", "azioni"),
-            },
+            # La colonna FK e' una voce di una lista del corpo: il campo che il
+            # DB nomina diventa la chiave che il form accende (D-BE-2).
+            campi_payload={"area_id": "aree", "azione_id": "azioni"},
         ):
             self._repo.put_profilo_reparto(
                 uo_id, aree, azioni, richiede_secondo_fattore=richiede_secondo_fattore,
