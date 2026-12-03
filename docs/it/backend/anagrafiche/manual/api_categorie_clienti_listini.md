@@ -169,12 +169,8 @@ con cache modulo-level via `useGlobalLookup('anag.categorie_listini_tipi_variazi
 
 | Vincolo | Tipo | Effetto UI |
 |---|---|---|
-| `fk_categ_cli_listini_categoria` | FK | `E_ANAG_FK` — "Categoria cliente inesistente." |
-| `fk_categ_cli_listini_utility` | FK | `E_ANAG_FK` — "Utility inesistente." |
+| FK di una colonna (categoria, utility, emittente, classe utenza, listino) | FK | `E_PADRE_INESISTENTE`, col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_ANAG_FK` dal service) |
 | `fk_categorie_clienti_listini_utility_gestita` | FK (differita) | `E_UTILITY_NON_GESTITA` — "L'azienda non gestisce questa utility.", campo `utility_id` (dal 2026-11-29) |
-| `fk_categ_cli_listini_emittente` | FK | `E_ANAG_FK` — "Emittente inesistente." |
-| `fk_categ_cli_listini_classe_utenza` | FK | `E_ANAG_FK` — "Classe utenza inesistente." |
-| `fk_categ_cli_listini_listino` | FK | `E_ANAG_FK` — "Listino inesistente." |
 | `chk_categ_cli_listini_tipo_variazione` | CHECK | `E_ANAG_VALIDAZIONE` — enum invalido. Anticipato lato service. |
 | `chk_categ_cli_listini_variazione_coerente` | CHECK | `E_ANAG_VALIDAZIONE` — coppia tipo/valore incoerente. Anticipato lato service. |
 | guard comune delle date (`trg_categorie_clienti_listini_a10_date_validita_ins_upd`) | TRIGGER | `E_DATA_AL_MINORE_DAL` (400, campo `valido_al`) — `valido_al < valido_dal`. Il service non lo anticipa (dal 2026-09-23). |

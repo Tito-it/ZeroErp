@@ -7,15 +7,17 @@
 #        FK `fk_fatturazione_lotti_stato_lotto`), e il backend non ne tiene una
 #        copia (brief-modello-documento-vendita §15.8 punto 2). Un valore fuori
 #        vocabolario lo rifiuta il DB, e il rifiuto arriva con un codice.
-# Note: ⭐ Il rifiuto e' del GUARD (BEFORE UPDATE, matrice
-#       `config.transizioni_stati_lotto_job`), non della FK: il guard gira prima
-#       e un codice fuori vocabolario non e' in nessuna riga della matrice. E'
-#       quello che questo test fissa: il backend non deve tradurre un 23503 che
-#       non arriva. Transazione annullata.
+# Note: ⭐ Il codice fuori vocabolario lo rifiuta il DB prima della FK
+#       (`E_PADRE_INESISTENTE` col campo, fase `a09`, dal 2026-12-03,
+#       brief-db-padre-inesistente-prima-della-fk), prima anche del guard della
+#       matrice `config.transizioni_stati_lotto_job`, che resta allo stato del
+#       vocabolario non raggiungibile. E' quello che questo test fissa: il
+#       backend non deve tradurre un 23503 che non arriva. Transazione
+#       annullata.
 # ------------------------------------------------------------
 """
 Indice test eseguiti:
-1) test_stato_fuori_vocabolario_ha_il_codice — rifiuta il guard, col codice E_LOTTO_PARAMETRO_NON_COERENTE
+1) test_stato_fuori_vocabolario_ha_il_codice — rifiuta il DB prima della FK, col codice E_PADRE_INESISTENTE
 2) test_stato_del_vocabolario_si_scrive — il verso buono: uno stato del vocabolario passa
 """
 from __future__ import annotations
@@ -54,7 +56,7 @@ class LottoJobStatoDbTests(unittest.TestCase):
         # del test.
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
             VenditePipelineRepository().set_lotto_job_stato(self.lotto_id, "NON_ESISTE", "nota")
-        self.assertEqual(db_error_code(ctx.exception), "E_LOTTO_PARAMETRO_NON_COERENTE")
+        self.assertEqual(db_error_code(ctx.exception), "E_PADRE_INESISTENTE")
 
     def test_stato_del_vocabolario_si_scrive(self) -> None:
         # Uno stato del vocabolario diverso da quello attuale e raggiungibile

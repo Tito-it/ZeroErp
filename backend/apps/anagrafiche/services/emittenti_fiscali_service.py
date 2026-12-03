@@ -26,7 +26,6 @@ from apps.anagrafiche.services._validators import (
     create_with_constraint_mapping,
     extract_optional_fields,
     require_found,
-    regime_nel_catalogo,
     require_str,
 )
 from apps.core.services.error_manager import ErrorManager
@@ -64,9 +63,10 @@ _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
 
 # Il regime fiscale dell'emittente (brief-db-esigibilita-iva-per-cassa-emittente,
 # 2026-10-01): NOT NULL con default RF01 e FK al catalogo `config.regimi_fiscali`.
-# Il codice fuori catalogo lo traduce il BB `regime_nel_catalogo` (_validators).
+# Il codice fuori catalogo lo rifiuta il DB prima della FK (`E_PADRE_INESISTENTE`
+# sul campo `regime_fiscale_rf`, dal 2026-12-03, D-BE-1 di
+# brief-db-padre-inesistente-prima-della-fk).
 _CAMPO_REGIME = CAMPO_REGIME_FISCALE
-_FK_REGIME = "fk_emittenti_fiscali_regimi_fiscali"
 
 
 # Scopo: Dice se il payload DICHIARA il regime fiscale, e ne rifiuta il vuoto.
@@ -179,14 +179,13 @@ class EmittentiFiscaliService:
         #    regime dichiarato in un'istruzione, `fn_crea_emittente_fiscale`.
         #    Restano qui il pre-check della partita IVA (sopra) e la traduzione
         #    dei vincoli per nome.
-        with regime_nel_catalogo(_FK_REGIME):
-            emittente_id, soggetto_ruolo_id = create_with_constraint_mapping(
-                lambda: self._repo.crea_emittente_fiscale(soggetto_id, codice, emittente_data),
-                {
-                    "uq_emittenti_fiscali_ruolo": "Esiste gia' un emittente fiscale per questo soggetto.",
-                    "uq:codice": "Esiste gia' un emittente fiscale con questo codice.",
-                },
-            )
+        emittente_id, soggetto_ruolo_id = create_with_constraint_mapping(
+            lambda: self._repo.crea_emittente_fiscale(soggetto_id, codice, emittente_data),
+            {
+                "uq_emittenti_fiscali_ruolo": "Esiste gia' un emittente fiscale per questo soggetto.",
+                "uq:codice": "Esiste gia' un emittente fiscale con questo codice.",
+            },
+        )
 
         return {
             "id": emittente_id,
@@ -234,8 +233,7 @@ class EmittentiFiscaliService:
         # sia ammessa (il gestore globale, D-T12-4 (2)) lo dice il DB.
         if "obsoleto_dal" in valori:
             valori["obsoleto_dal"] = _V.optional_date(valori, "obsoleto_dal")
-        with regime_nel_catalogo(_FK_REGIME):
-            updated = self._repo.update_emittente(emittente_id, valori)
+        updated = self._repo.update_emittente(emittente_id, valori)
         ErrorManager.require(
             updated,
             code=E_ANAG_NOT_FOUND,

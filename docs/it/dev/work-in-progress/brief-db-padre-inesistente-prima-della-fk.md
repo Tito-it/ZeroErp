@@ -1,8 +1,9 @@
 # Brief DB — La chiave verso un catalogo che non esiste, detta prima della FK
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-03
+## ⏭️ Chi riparte — aggiornato al 2026-12-03 (sera)
 
-**Riparte: il team BE/FE con la richiesta di §5.7** (passo 7). Il giro è applicato su dbdev, la suite intera è verde, la
+**Riparte: il team DB con le richieste di §6.7** (due codici `obsoleto_dal`, la domanda per FK di Q-BE-1). Il censimento BE/FE è fatto
+(§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
 doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
 da aprire, col via di Tid.
 Nasce da V-1 di
@@ -21,13 +22,16 @@ si ritira in questo giro (20261202-14).
 | 6-bis | sessione DB | ✅ 2026-12-03 Q-PI-3 (a) e il padre sotto `FORCE`: `20261203-05`, pgTAP, guida §4.10, i rossi della suite intera corretti; prova sullo scratch | §5.9 | 6 |
 | 6-ter | Tid | ✅ 2026-12-03 Q-PI-6 (b); apply di `20261203-05` e `-06`, suite intera verde, doc rigenerata | §5.9 | 6-bis |
 | 6-quater | sessione DB | ✅ 2026-12-03 Q-PI-6 (b): `20261203-06`, i due guard d'immutabilità di `documenti` in `a05`; prova sullo scratch | §5.9 | 6-ter |
-| 7 | team BE/FE | La richiesta di §5.7 | §5.7 | 6 |
+| 7 | team BE/FE | ✅ 2026-12-03 il censimento (§6) e l'allineamento BE/FE (§6.7), committato il 2026-12-03 | §6 | 6 |
+| 7-bis | Tid | ✅ 2026-12-03 D-BE-1 (a), D-BE-2 (a), Q-BE-1 (a), Q-BE-2 (a, fatto); commit del giro BE | §6.6, §6.7 | 7 |
+| 7-ter | team DB | `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; la domanda «la `a09` copre questa FK?» per FK (Q-BE-1 (a)) | §6.7 | 7-bis |
+| 7-quater | team BE/FE | Dopo 7-ter: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono la domanda del DB | §6.7 | 7-ter |
 | 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
 
-**Decisioni aperte di Tid:** nessuna; resta il via al brief del cantiere generale di Q-PI-6. Q-PI-1 e Q-PI-2 decise il
+**Decisioni aperte di Tid:** nessuna (D-BE-1, D-BE-2, Q-BE-1, Q-BE-2 decise il 2026-12-03, §6.6-§6.7). Resta il via al brief del cantiere generale di Q-PI-6. Q-PI-1 e Q-PI-2 decise il
 2026-12-03 (§5.6), Q-PI-3 e Q-PI-4 lo stesso giorno (§5.8), Q-PI-6 (b) lo stesso giorno (§5.9).
 **Committato** il 2026-12-03: il giro (§5.1, con `20261203-05` e `-06`), i pgTAP, le guide, la doc rigenerata e questo
-brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid).
+brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committato** il 2026-12-03 anche il giro BE/FE di §6.7, su `dev/backend-tid`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid, team DB; il team BE/FE al passo 7.
 >
@@ -73,7 +77,9 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid).
 - [ ] Il brief del cantiere generale di Q-PI-6, l'immutabilità in `a05` (col via di Tid)
 - [x] Apply su dbdev, pgTAP verdi col runner, doc rigenerata (Tid, 2026-12-03; un rosso corretto, §5.3)
 - [x] Il commit (2026-12-03, su richiesta di Tid)
-- [ ] La richiesta al team BE/FE e il suo ritorno
+- [x] La richiesta al team BE/FE: censimento e allineamento (2026-12-03, §6; committato)
+- [x] Q-BE-1 (a), Q-BE-2 (a) (Tid, 2026-12-03); Q-BE-2 fatto
+- [ ] Il giro DB di §6.7 (due codici `obsoleto_dal`, la domanda per FK) e il suo ritorno nel BE
 - [ ] L'archiviazione in `work-done/`
 
 ## 1. Il problema, sul modello
@@ -609,3 +615,177 @@ sua frase; il Guard 1 non è una copia, perché resta al componente non attivo e
 auto-generata rigenerata. Il commit porta il giro intero; la richiesta di §5.7 (col quarto punto ritirato) passa al team
 BE/FE.
 
+
+## 6. Il ritorno BE/FE (passo 7): il censimento (sessione BE, `dev/backend-tid`, 2026-12-03)
+
+Fatto all'arrivo del giro, prima di cominciare (AGENTS.md, «Una garanzia ritirata si censisce…»). **Nessun lettore
+chiede qualcosa al DB**: tutto ciò che segue è lavoro BE/FE. Il catalogo letto è quello di dbdev, il 2026-12-03.
+
+### 6.1 Il trasporto: `E_PADRE_INESISTENTE` arriva al client con codice e campo
+
+La `a09` solleva `P0001` (codice in `CONSTRAINT`, colonna in `COLUMN`), che Django consegna come `InternalError` e non
+come `IntegrityError`. Sono stati letti tutti i punti che intercettano `DatabaseError` attorno a una scrittura (pratiche,
+catalogo, commesse, listini, contratti, amm_software, core): **nessuno copre il codice o perde il campo**. Tutti passano
+da `diagnostica_db` (`ErrorManager.raise_from_database_error`, `translate_db_errors`, oppure il `raise` fino al
+middleware). Gli helper che decidono per SQLSTATE (`rifiuto_integrita`, `utility_gestita`, la conversione UoM)
+intercettano solo `IntegrityError`: il `P0001` li attraversa intatto. Il frontend non instrada su nessuno dei codici
+toccati (`E_VENDITE_FK`, `E_ANAG_FK`, `E_NOTA_*`, `E_DATABASE`): legge `fields` in modo generico.
+
+⚠️ Il caso opposto si apre sui test che chiamano il **service** e non l'API: lì il `P0001` esce come `InternalError`
+nudo, non come `ServiceError`, perché a tradurlo è il middleware (cinque ERROR di §6.4).
+
+### 6.2 Le mappe «nome della FK → messaggio» dei service
+
+Il codice non di test cita 160 nomi `fk_*` in 33 file. Ognuno è stato classificato sul catalogo (`pg_constraint`:
+colonne, differibile, autoriferimento, `a09` montata sulla figlia).
+
+* **Ramo irraggiungibile**: una voce della mappa per la **scrittura della figlia** su una FK di una colonna, non
+  differibile, non autoriferita, con la `a09` montata. Prima traduceva il `23503`; ora parla prima la `a09`. Sono le
+  mappe di: `ui` (preset, colonna, permesso di colonna), `pagamenti` (enti d'incasso, distinte, sistemazioni),
+  `pratiche`, `magazzino` (anagrafiche, inventari, rettifiche), `documenti` (versioni di template), `catalogo` (tipo
+  UoM, conversioni), `config` (utility e tipi di ruolo, tipi di ruolo e tipi d'indirizzo), `anagrafiche` (conti
+  bancari, regime di fornitore ed emittente, categorie e listini), `vendite` (famiglie, resi, commesse, promo, DDT,
+  listini, offerte, registri, contratti, ordini, note partizionate), `amm_software` (override, profilo del reparto).
+* **Ramo vivo, resta**:
+  * le cancellazioni del padre: `lista_definizione_admin_service.delete_definizione` e
+    `lista_colonna_admin_service.delete_colonna`. Il `23503` lì è del padre ancora nominato, e la `a09` non lo vede;
+  * le FK di più colonne: le `*_ba_coppia`, `fk_ddt/ordini/resi_ba_cliente`, le sette `*_utility_gestita` (BB
+    `utility_gestita`), `fk_ui_lista_preset_colonna_colonna_della_lista`, `fk_listrighe_comp_articoli_comp_temporal`,
+    `fk_user_override_oggetti_catalogo`;
+  * gli autoriferimenti, su cui la `a09` tace (Q-PI-3 (a)): `fk_contratti_parent`, `fk_mag_ubicazioni_parent`.
+* **Nomi che il catalogo non ha**: `fk_listini_utility` (listini), `fk_vendite_contabili_centro` e
+  `fk_vendite_contabili_ente` (distinte). Erano già morti prima del giro.
+* ⚠️ **Tre campi che la `a09` non sa dire.** La mappa accendeva una chiave del payload diversa dalla colonna, perché la
+  colonna FK è un elemento di una lista: `colonne` (preset, `fk_lista_preset_colonna_lista_colonna` → `colonna_id`),
+  `aree` e `azioni` (profilo del reparto, `fk_profili_accesso_aree_area` → `area_id`,
+  `fk_profili_accesso_azioni_azione` → `azione_id`). Oggi il client riceve il campo `area_id`, che nella maschera non
+  c'è, e l'input non si accende più. È la sola regressione visibile del giro. Gli altri campi dichiarati coincidono
+  con la colonna.
+
+### 6.3 Codici ritirati, codice nuovo, preset
+
+* `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, `E_TIPO_CONTATTO_NON_TROVATO`: restano nei ripieghi
+  (`error_messages_fallback.py`), nelle policy generate e nei commenti di `clienti_service` e `contatti_service`. Restano
+  anche in `api_clienti.md` (righe 111 e 187) e nella riga `crea_contatto_validato` del catalogo BB.
+* `E_PADRI_ESISTENTI` (`TECNICO`): manca nelle policy generate e nei ripieghi.
+* Il preset delle liste (Q-PI-1 (a)): `test_misure_pagina_db`, il commento in `lista_preset_admin_service`,
+  `api_ui_admin_personalizzazioni.md`, `api_ui_liste.md` e la riga `E_UI_MISURA_PAGINA_NON_AMMESSA` del catalogo BB
+  (con l'indice).
+* `E_BILLING_ACCOUNT_NOT_FOUND`: i lettori nel BE sono tutti **letture** (default del form, pricing, parametri, lookup
+  dell'emittente, BA preesistente del cliente). Nessuno legge il codice sulla scrittura di una testata: coerente, niente
+  da cambiare.
+* `E_EVENT_LOG_ENTITY_TYPE_IGNOTO`: coerente, come diceva §5.7.
+
+### 6.4 I test sul DB vero (`ZEROERP_TEST_DB_E2E=1`, moduli `tests/db`, 2026-12-03): 12 rossi, tutti della `a09`
+
+| Test | Atteso → arriva |
+| --- | --- |
+| `ui/test_misure_pagina_db` (preset) | `E_UI_MISURA_PAGINA_NON_AMMESSA` → `E_PADRE_INESISTENTE` |
+| `vendite/test_commessa_testata_db` (responsabile inesistente) | `E_VENDITE_FK` → `E_PADRE_INESISTENTE` |
+| `vendite/test_listino_kit_periodicita_db` | il campo in `context.field` → arriva in `fields` |
+| `vendite/test_lotto_job_stato_db` | `E_LOTTO_PARAMETRO_NON_COERENTE` → `E_PADRE_INESISTENTE`: come il gruppo C di §5.9; il guard della matrice resta per lo stato del vocabolario non raggiungibile, quindi non è una copia |
+| `documenti/test_versione_contesto_db` (3 sottotest) | `E_DOCUMENTI_VALIDATION` → `E_PADRE_INESISTENTE` |
+| `anagrafiche/test_regime_fiscale_conferma_db` (2), `test_regime_fiscale_spento_db` (2), `catalogo/test_articoli_ammessi_db` (1) | `ServiceError` atteso dal service → arriva un `InternalError` nudo (§6.1): via API è un 400 col campo |
+
+I test con un `IntegrityError` finto (`make_integrity_error("23503", vincolo=…)`) sulle voci di §6.2 sono verdi, ma
+provano un ramo che non si raggiunge più: vanno insieme alle voci.
+
+### 6.5 Le guide
+
+`automazione-db` §4.10 dice già che le traduzioni del `23503` per nome di FK non servono più: coerente. Nessuna guida
+nomina `E_VENDITE_FK`, `E_ANAG_FK`, `E_NOTA_*`. Le pagine `manual` di `backend/` toccate sono quelle di §6.3.
+
+### 6.6 Le decisioni per Tid
+
+* **D-BE-1, le voci irraggiungibili delle mappe.** (a) Si ritirano nello stesso giro, coi loro test finti. Il messaggio
+  di dominio («Magazzino non valido.») cede il posto alla frase comune col campo, come D-PI-3 e Q-PI-1 (a). (b)
+  Restano. Proposta: **(a)**. È codice che non si esegue, e i test verdi su quel ramo dicono il falso. Vanno via anche i
+  tre nomi che il catalogo non ha.
+* **D-BE-2, i tre campi di una lista** (`colonne`, `aree`, `azioni`). (a) Il BB `translate_db_errors` (e
+  `map_integrity_error`) accetta una mappa «colonna del DB → chiave del payload», applicata ai `fields` che arrivano
+  dal DB; la usano i due service. (b) Si accetta la perdita: il messaggio arriva, l'input non si accende. Proposta:
+  **(a)**. È una modifica di un BB condiviso (regola del 2): la dichiaro qui e aspetto l'ok.
+* Il resto (§6.3, §6.4) è allineamento senza scelte: si fa nello stesso giro.
+
+> ✅ **Deciso (Tid, 2026-12-03): D-BE-1 (a), D-BE-2 (a).**
+
+### 6.7 L'allineamento BE/FE (fatto e committato il 2026-12-03, sessione BE)
+
+* **D-BE-2, il BB.** `campi_nel_payload` e il parametro `campi_payload` di `map_integrity_error`,
+  `translate_db_errors` e `make_db_errors_translator` (`core/services/payload_helpers.py`). Lo usano il
+  profilo del reparto (`area_id` → `aree`, `azione_id` → `azioni`) e la composizione del preset
+  (`colonna_id` → `colonne`). La composizione passa da `map_integrity_error` a `translate_db_errors`, perché
+  il `P0001` non è un `IntegrityError`. Catalogo BB e indice aggiornati.
+* **D-BE-1, il ritiro.** 114 voci `fk_*` e 6 voci `*_fkey` sono tolte da 30 service, insieme alle mappe
+  rimaste vuote, alle costanti locali senza uso (`E_VENDITE_FK` in cinque service, `E_CONFIG_MATRICE_FK` in
+  due) e ai commenti che le descrivevano. Ritirati anche il BB `regime_nel_catalogo` (fornitori, emittenti
+  fiscali), il ramo del tipo UoM di `_raise_uom_write_error` e le FK delle note partizionate (la testata, la
+  riga e le tre comuni). Restano: le cancellazioni del padre, le FK di più colonne (le coppie del BA, le
+  `*_utility_gestita`, la composita del preset, la temporale delle distinte, quella degli override), e gli
+  autoriferimenti (`fk_contratti_parent`, `fk_mag_ubicazioni_parent`).
+* **Codici.** Policy rigenerate dal catalogo (`genera_error_policies`: `E_PADRI_ESISTENTI` nuovo, i due
+  ritirati in `CODICI_RITIRATI`). Nel ripiego entra `E_PADRI_ESISTENTI` senza `%s`, e i due ritirati
+  escono. Commenti di `clienti_service` e `contatti_service` al presente.
+* **Test.**
+  * 15 test finti sui rami ritirati, tolti con le loro voci d'indice.
+  * I 12 rossi di §6.4, allineati al codice e al campo che arrivano adesso.
+  * I presidi `test_note_vincoli_mappati_db` e `test_conti_bancari_vincoli_mappati_db` pretendono una voce
+    solo per le FK che la `a09` non copre. Il primo ha anche il test 3: ogni FK delle note la copre la
+    `a09`.
+  * Nuovi: `TestCampiNelPayload` (4) e, sul DB vero, `test_profilo_reparto_campo_della_lista_db` (2) e
+    `test_preset_colonna_inesistente_db` (1).
+  * Esito, 2026-12-03: i test delle 11 app toccate sono verdi (6781). I moduli `tests/db`, con
+    `ZEROERP_TEST_DB_E2E=1`, sono verdi (1317). mypy a cricchetto: nessun rilievo nuovo. ruff e indice BB
+    sono verdi.
+* **Doc.** Le pagine `manual` di §6.3, più quelle che descrivevano le traduzioni ritirate: categorie e
+  listini, conti bancari (2), matrici di `config` (2), note, promo, DDT, ordini, contratti, offerte e il suo
+  service, listini, stato della commessa, amm-software (area inesistente e profilo del reparto). Più la riga
+  del preset in `frontend-standards`.
+* **Guide.** Nessuna nomina le traduzioni del BE toccate (ricerca sui codici e sui BB, 2026-12-03):
+  coerenti. Lo script le trova per gli oggetti che i file nominano, non per ciò che cambia.
+* **Frontend.** Niente da cambiare: legge `fields` in modo generico, e i tre campi di D-BE-2 tornano quelli
+  di prima.
+
+**Richieste al team DB (nate dal ritiro, da fare in `dev/db-tid`):**
+
+* `E_NOTA_FK` ed `E_CONFIG_MATRICE_FK` non li solleva più nessuno: nessuna funzione DB (`prosrc`) e nessun
+  punto del BE (2026-12-03). Vanno `obsoleto_dal` in `codici_errore.csv`. Dopo il loro giro, il BE rigenera
+  le policy e toglie le due righe del ripiego e quelle di `error_ui_overrides`.
+
+**Domande aperte per Tid:**
+
+* **Q-BE-1, il predicato «FK coperta dalla `a09`» scritto due volte**, nei due presidi di sopra. È la
+  seconda copia di una regola che sta nel DB (`dbops.fn_trigger_padri_mancanti`), e il DB non la espone FK
+  per FK (`fn_padri_esistenti_perimetro` risponde per tabella). (a) Il DB espone la domanda per FK (una
+  funzione o una vista), e i due presidi la leggono: nessuna copia nel BE. (b) Un BB dei test in
+  `core/tests/db_e2e`, regola del 2. Proposta: **(a)**, perché la regola resta in una sede sola, quella
+  che la applica.
+* **Q-BE-2, il ripiego d'integrità del fornitore.** `SPEC_FORNITORE` non ha `ripiego_integrita` per far
+  arrivare la FK del regime a `regime_nel_catalogo`, ora ritirato. Le altre due specializzazioni ce l'hanno.
+  (a) Gli si dà un ripiego come a vettore e PSP; (b) resta `None`, e un'integrità non mappata del
+  fornitore arriva nuda al middleware. Proposta: **(a)**, per simmetria.
+
+> ✅ **Deciso (Tid, 2026-12-03): Q-BE-1 (a), Q-BE-2 (a).**
+>
+> * **Q-BE-2, fatto lo stesso giorno.** `SPEC_FORNITORE` ha il ripiego «Esiste gia' un fornitore con questi
+>   dati.». Test: `test_fornitori_service` 7c (l'unicità non mappata è `E_ANAG_DUPLICATO` col ripiego, prima
+>   «rilanciata») e `test_specializzazioni_service` 8 (le tre specializzazioni hanno il ripiego). Il 10c
+>   (`fk_fornitori_valute` «rilanciata») è tolto: è una FK di una colonna, e la dice il DB. I test di
+>   `anagrafiche` sono verdi (725).
+> * **Q-BE-1 (a), richiesta al team DB.** Esporre la domanda «questa FK la copre la `a09`?» FK per FK (una
+>   funzione o una vista in `dbops`), leggendo la regola dalla sua sede (`dbops.fn_trigger_padri_mancanti`: di
+>   una colonna, non differibile, non verso la propria tabella né verso la radice della partizionata, padre non
+>   sotto `FORCE` row security, tabella nel perimetro e non in eccezione). Dopo
+>   il giro DB, il BE fa leggere quella risposta ai due presidi (`test_note_vincoli_mappati_db`,
+>   `test_conti_bancari_vincoli_mappati_db`) e ne toglie il predicato ricopiato. Fino ad allora la copia resta
+>   nei due test, dichiarata qui.
+>   * **Il pgTAP della funzione** copre anche il padre sotto `FORCE` row security e la FK verso la radice della
+>     partizionata: sono i due casi che la copia nei presidi BE aveva perso (corretta nella verifica del
+>     2026-12-03). Dal BE non si possono provare: il ruolo applicativo non crea tabelle, e oggi il catalogo non
+>     ha una FK di quella forma sulle tabelle dei presidi. Il caso lo costruisce il pgTAP, che gira da owner.
+>
+> ⚠️ Fatto datato (2026-12-03, sera): dopo una migrate su dbdev delle 19:04, tre test di
+> `anagrafiche/tests/db` (`test_creazioni_dalle_madri_db` 1, `test_provisioning_sviluppo_db` 2) danno
+> «Il ruolo applicativo CLIENTE_PORTALE non e' piu' un tipo di veste». Il pomeriggio erano verdi, e questo
+> giro non tocca vesti né provisioning. Sono da attribuire al lato DB (su `origin/dev/db-tid` c'è la PR #343,
+> non ancora nel branch BE): non indagati qui.

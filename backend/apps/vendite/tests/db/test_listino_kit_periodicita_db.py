@@ -151,12 +151,14 @@ class ListinoKitPeriodicitaDbTests(unittest.TestCase):
         ))
         self.assertEqual(errore.code, "E_LISTINO_KIT_NON_COMPOSITO")
 
-    # 5. Un codice fuori vocabolario e' la FK, tradotta sul campo.
+    # 5. Un codice fuori vocabolario lo rifiuta il DB prima della FK
+    #    (`E_PADRE_INESISTENTE` col campo, dal 2026-12-03).
     def test_fuori_vocabolario_e_un_errore_sul_campo(self) -> None:
         errore = self._rifiuto(lambda: fn_save_kit_periodicita(
             self.listino_id, self.v2, self.kit, {"periodicita": "OGNI_TANTO"},
         ))
-        self.assertEqual(errore.context.get("field"), "periodicita")
+        self.assertEqual(errore.code, "E_PADRE_INESISTENTE")
+        self.assertIn("periodicita", errore.fields or ())
 
     # 6. Fuori dalla bozza il kit non si scrive: parla il guard del DB. V1 e'
     #    ATTIVA, e dal giro 6f-ter ha il suo codice (prima il guard del kit la

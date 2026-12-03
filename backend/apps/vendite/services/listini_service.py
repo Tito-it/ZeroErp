@@ -61,7 +61,6 @@ _RIGA_UPDATE_ALLOWED_KEYS: frozenset[str] = frozenset(RIGA_UPDATE_COLUMNS.keys()
 # evitare stringhe magic nelle mappe `map_integrity_error`.
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
-E_VENDITE_FK = "E_VENDITE_FK"
 E_VENDITE_LISTINO_VERSIONE_OVERLAP = "E_VENDITE_LISTINO_VERSIONE_OVERLAP"
 E_VENDITE_LISTINO_RIGA_COMP_OVERLAP = "E_VENDITE_LISTINO_RIGA_COMP_OVERLAP"
 E_LISTINO_RIGA_COMP_BOM_INCOERENTE = "E_LISTINO_RIGA_COMP_BOM_INCOERENTE"
@@ -456,7 +455,8 @@ def _get_riga_or_raise(
 # Scopo: Traduce i vincoli DB del sottodominio listini in errori applicativi
 #        parlanti via il building block `map_integrity_error` (catalogo BB
 #        backend §Services). Codici differenziati per categoria di constraint:
-#        UNIQUE → E_VENDITE_DUPLICATO (409), FK → E_VENDITE_FK (400),
+#        UNIQUE → E_VENDITE_DUPLICATO (409), FK dell'utility non gestita →
+#        E_UTILITY_NON_GESTITA (la chiave inesistente la dice prima il DB),
 #        CHECK → E_VENDITE_VALIDATION (400), overlap versioni →
 #        E_VENDITE_LISTINO_VERSIONE_OVERLAP (409, pattern simmetrico a
 #        E_VENDITE_PROMO_OVERLAP / E_CONTRATTO_OVERLAP_ESISTENTE), temporal FK
@@ -510,34 +510,13 @@ def _translate_integrity_error(exc: IntegrityError, *, function_name: str, entit
             ),
         },
         fk_constraints={
-            "fk_listini_utility": (
-                E_VENDITE_FK,
-                "Utility non valida: utility_id non corrisponde a nessuna utility in config.utilities.",
-            ),
             # L'utility che l'azienda del listino non gestisce (D-BE-1, BB
-            # `utility_gestita`). La word boundary di `vincolo_violato` tiene
-            # distinti i due nomi: `fk_listini_utility` non matcha questo.
+            # `utility_gestita`).
             **voci_utility_non_gestita("fk_listini_utility_gestita"),
-            # Nome generato da PostgreSQL (pattern <table>_<col>_fkey) dalla
-            # migration 20260413-05 che usa ADD COLUMN ... REFERENCES senza
-            # CONSTRAINT esplicito. Se la migration viene rinominata, aggiornare.
-            "listini_tipologia_id_fkey": (
-                E_VENDITE_FK,
-                "Tipologia listino non valida.",
-            ),
-            # La periodicita' della riga (G-0-bis): fuori vocabolario e' un
-            # dato del form, col campo, come su contratto e offerta.
-            "fk_listini_righe_periodicita": (
-                E_VENDITE_FK,
-                "Periodicità inesistente.",
-                "periodicita",
-            ),
-            # La periodicita' del kit sul listino (D-2-bis (B)): stesso campo.
-            "fk_listini_kit_periodicita": (
-                E_VENDITE_FK,
-                "Periodicità inesistente.",
-                "periodicita",
-            ),
+            # ⭐ Le FK di una colonna non hanno voci (dal 2026-12-03): la chiave
+            #    che il padre non ha (tipologia, periodicita' di riga e di kit)
+            #    la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col
+            #    campo (brief-db-padre-inesistente-prima-della-fk).
             # Temporal FK PG18 (migration 20260514-12) — sostituisce il guard
             # trigger di coerenza BoM (guard 6 rimosso con migration 20260514-13).
             "fk_listrighe_comp_articoli_comp_temporal": (

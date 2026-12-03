@@ -182,7 +182,7 @@ di edit di una singola riga).
 | `E_CONFIG_VALIDATION` | 400 | Payload non valido (chiavi sconosciute, FK negative, bool non valido, tentativo modifica FK) |
 | `E_CONFIG_MATRICE_NOT_FOUND` | 404 | Riga matrice inesistente (get/patch) |
 | `E_CONFIG_MATRICE_DUPLICATA` | 409 | Coppia gia' presente (UNIQUE) |
-| `E_CONFIG_MATRICE_FK` | 400 | `tipo_ruolo_id`, `tipo_indirizzo_id` o `fallback_tipo_indirizzo_id` non esistente. Messaggio distingue la FK violata (mapping per nome vincolo DB via `map_integrity_error`). |
+| `E_PADRE_INESISTENTE` | 400 | `tipo_ruolo_id`, `tipo_indirizzo_id` o `fallback_tipo_indirizzo_id` non esistente, col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_CONFIG_MATRICE_FK`, tradotto dal service). |
 
 Codici registrati in `apps.core.services.error_policies.ErrorPolicyRegistry`.
 

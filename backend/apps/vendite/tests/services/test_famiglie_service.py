@@ -146,24 +146,6 @@ class FamiglieValidazioneTests(TestCase):
 
 
 class FamiglieVincoliTests(TestCase):
-    # 4. ⭐ La famiglia e' quella di una SORGENTE: un codice che in
-    #    `config.sorgenti` non c'e' viola `fk_famiglie_documento_sorgenti`, e si
-    #    dice che cosa manca accendendo `codice_interno`. Il ramo e' vivo sulle
-    #    famiglie create spente, dove il guard dei riferimenti non guarda
-    #    (provato su dbdev il 2026-10-20).
-    @patch.object(_REPO, "crea_famiglia", side_effect=IntegrityError(
-        'insert or update on table "famiglie_documento" violates foreign key '
-        'constraint "fk_famiglie_documento_sorgenti"',
-    ))
-    def test_sorgente_inesistente_accende_codice_interno(self, _crea):
-        with self.assertRaises(ServiceError) as ctx:
-            FamiglieDocumentoService().crea_famiglia(
-                {**_CREATE_MINIMO, "attivo": False},
-            )
-        self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
-        self.assertEqual(ctx.exception.context.get("field"), "codice_interno")
-        self.assertIn("sorgente", ctx.exception.message)
-
     # 6. L'altro UNIQUE passa dalla mappa generica e accende `codice_interno`.
     @patch.object(_REPO, "crea_famiglia",
                   side_effect=_integrity("uq_famiglie_documento_codice_interno"))

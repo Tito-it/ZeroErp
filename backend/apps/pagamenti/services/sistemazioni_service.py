@@ -46,15 +46,6 @@ _db_errors = make_db_errors_translator(
     fn_prefix=_FN,
     fallback_code=E_VALIDAZIONE,
     fallback_message="Violazione di vincolo su una sistemazione.",
-    fk_constraints={
-        "fk_sistemazioni_fattura_origine": (E_VALIDAZIONE, "Documento di origine non valido."),
-        "fk_sistemazioni_fattura_destinazione": (
-            E_VALIDAZIONE,
-            "Documento di destinazione non valido.",
-        ),
-        "fk_sistemazioni_cliente": (E_VALIDAZIONE, "Cliente non valido."),
-        "fk_sistemazioni_contabile": (E_VALIDAZIONE, "Distinta contabile non valida."),
-    },
 )
 
 # ⭐ Le tre destinazioni, a vocabolario chiuso. Non sono tre modi di scrivere la

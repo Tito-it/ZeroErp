@@ -1548,6 +1548,33 @@ def vincolo_violato(exc: Exception, nomi: Iterable[str]) -> str | None:
     return None
 
 
+# Scopo: ⭐ IL CAMPO DEL DB NEL NOME DEL PAYLOAD (2026-12-03, D-BE-2 di
+#        brief-db-padre-inesistente-prima-della-fk, ok Tid). Il database nomina
+#        la COLONNA da correggere (canale `COLUMN`, o `column_name` di un NOT
+#        NULL); il form accende una CHIAVE del corpo. Quasi sempre sono la
+#        stessa parola. Non lo sono quando la colonna e' un elemento di una
+#        lista del corpo: `area_id` di una riga del profilo arriva dal corpo
+#        come voce di `aree`. Il chiamante che lo sa passa la mappa
+#        `{colonna: chiave}`; un campo che la mappa non nomina passa com'e'.
+#        Senza, l'errore arriva col campo `area_id`, che la maschera non ha, e
+#        l'input resta spento.
+#        ⚠️ Si traduce il NOME, non il codice: il codice resta quello del DB.
+def campi_nel_payload(
+    campi: Iterable[str] | None,
+    campi_payload: Mapping[str, str] | None,
+) -> tuple[str, ...] | None:
+    if not campi:
+        return None
+    if not campi_payload:
+        return tuple(campi)
+    tradotti: list[str] = []
+    for campo in campi:
+        chiave = campi_payload.get(campo, campo)
+        if chiave not in tradotti:
+            tradotti.append(chiave)
+    return tuple(tradotti)
+
+
 # Scopo: Traduce IntegrityError DB in ServiceError con codice parlante
 #        del dominio. Le mappe associano frammento di vincolo DB (UNIQUE
 #        UNIQUE, FK o CHECK) a una coppia (error_code, message). Il match e' case-insensitive
@@ -1571,6 +1598,11 @@ def vincolo_violato(exc: Exception, nomi: Iterable[str]) -> str | None:
 #        `validate_enum_param`): il chiamante che vuole la violazione nel diario
 #        (`dbops.error_log`) lo dice, col nome della sua funzione. I default sono
 #        quelli di `ErrorManager.raise_error`: chi non li passa non cambia.
+#
+#        `campi_payload` (2026-12-03): la mappa «colonna del DB → chiave del
+#        payload» applicata ai campi che il DB nomina da se' (BB
+#        `campi_nel_payload`). Le voci delle mappe dichiarano gia' la chiave del
+#        payload, e la mappa non le tocca.
 #
 #        Esempio d'uso:
 #
@@ -1603,6 +1635,7 @@ def map_integrity_error(
     context: dict[str, Any] | None = None,
     function_name: str = "django_service",
     log_to_db: bool = False,
+    campi_payload: Mapping[str, str] | None = None,
 ) -> NoReturn:
     ctx = context or {}
 
@@ -1657,7 +1690,7 @@ def map_integrity_error(
         message=fallback_message,
         detail=str(exc),
         context=ctx,
-        fields=diagnostica_db(exc).fields,
+        fields=campi_nel_payload(diagnostica_db(exc).fields, campi_payload),
         function_name=function_name,
         log_to_db=log_to_db,
         cause=exc,
@@ -1693,6 +1726,7 @@ def translate_db_errors(
     unique_constraints: dict[str, tuple] | None = None,
     fk_constraints: dict[str, tuple] | None = None,
     check_constraints: dict[str, tuple] | None = None,
+    campi_payload: Mapping[str, str] | None = None,
 ) -> Iterator[None]:
     try:
         yield
@@ -1705,6 +1739,7 @@ def translate_db_errors(
             fallback_code=fallback_code,
             fallback_message=fallback_message,
             context=context,
+            campi_payload=campi_payload,
         )
     except DatabaseError as exc:
         exc_text = str(exc)
@@ -1741,7 +1776,7 @@ def translate_db_errors(
             or fallback_message,
             detail=exc_text,
             context=context,
-            fields=diag_dominio.fields,
+            fields=campi_nel_payload(diag_dominio.fields, campi_payload),
             targets=diag_dominio.bersagli or None,
         )
 
@@ -1758,6 +1793,7 @@ def make_db_errors_translator(
     unique_constraints: dict[str, tuple] | None = None,
     fk_constraints: dict[str, tuple] | None = None,
     check_constraints: dict[str, tuple] | None = None,
+    campi_payload: Mapping[str, str] | None = None,
 ) -> Any:
     @contextmanager
     # Scopo: Traduttore errori DB del dominio per l'operazione `op`.
@@ -1769,6 +1805,7 @@ def make_db_errors_translator(
             unique_constraints=unique_constraints,
             fk_constraints=fk_constraints,
             check_constraints=check_constraints,
+            campi_payload=campi_payload,
         ):
             yield
 

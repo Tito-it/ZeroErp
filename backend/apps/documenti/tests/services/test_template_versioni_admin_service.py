@@ -52,7 +52,6 @@ from datetime import date
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from django.db import IntegrityError
 from django.test import SimpleTestCase
 
 
@@ -325,30 +324,6 @@ class TemplateVersioniAdminServiceUpdateTests(SimpleTestCase):
         }
         svc.update_versione(_make_user(), 1, 11, dict(payload))
         self.assertEqual(repo.update_versione.call_args.args[1], payload)
-
-    # 21. La FK di ciascun vocabolario, violata, e' un 400 sul suo campo: il
-    #     form accende l'input giusto. Fino al 2026-10-04 la mappa nominava i
-    #     tre CHECK, ritirati dal DB: la violazione sarebbe caduta nel
-    #     ripiego senza campo.
-    def test_update_fk_vocabolario_mappata_sul_campo(self) -> None:
-        casi = {
-            "fk_template_documenti_versioni_formati_template": "formato_template",
-            "fk_template_documenti_versioni_formati_pagina": "page_format",
-            "fk_template_documenti_versioni_orientamenti_pagina": "page_orientation",
-        }
-        for vincolo, campo in casi.items():
-            with self.subTest(vincolo=vincolo):
-                svc, repo, _ = _service_with_mocks(
-                    reader_methods={"get_versione": dict(_BOZZA_VERSIONE)},
-                )
-                repo.update_versione.side_effect = IntegrityError(
-                    'insert or update on table "template_documenti_versioni" '
-                    f'violates foreign key constraint "{vincolo}"'
-                )
-                with self.assertRaises(ServiceError) as ctx:
-                    svc.update_versione(_make_user(), 1, 11, {campo: "X"})
-                self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
-                self.assertEqual(ctx.exception.context.get("field"), campo)
 
 
 class TemplateVersioniAdminServiceDeleteTests(SimpleTestCase):

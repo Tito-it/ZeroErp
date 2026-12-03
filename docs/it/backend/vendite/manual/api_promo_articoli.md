@@ -75,8 +75,7 @@ nuova.
 | Vincolo | Tipo | Effetto UI |
 |---|---|---|
 | `uq_promo_articoli_codice` | UNIQUE | `E_VENDITE_DUPLICATO` — "Esiste gia' una promo con questo codice." |
-| `fk_promo_articoli_articolo` | FK | `E_VENDITE_FK` — "Articolo inesistente." |
-| `fk_promo_articoli_uom` | FK | `E_VENDITE_FK` — "Unita' di misura inesistente." |
+| `fk_promo_articoli_articolo`, `fk_promo_articoli_uom` | FK | `E_PADRE_INESISTENTE` col campo, detto dal DB prima della FK (dal 2026-12-03; prima `E_VENDITE_FK` dal service) |
 | `chk_promo_articoli_tipo_variazione` | CHECK | `E_VENDITE_VALIDATION` — enum ammesso solo `{PERCENTUALE, VALORE_FISSO, PREZZO_FISSO}` (anticipato service). |
 | guard comune delle date (`trg_promo_articoli_a10_date_validita_ins_upd`) | TRIGGER | `E_DATA_AL_MINORE_DAL` (400, campo `valido_al`) — `valido_al < valido_dal`. Il service non lo anticipa (dal 2026-09-23). |
 | `chk_promo_articoli_valore` | CHECK | `E_VENDITE_VALIDATION` — `PERCENTUALE`/`VALORE_FISSO` richiedono `valore > 0`; `PREZZO_FISSO` richiede `>= 0` (anticipato service). |

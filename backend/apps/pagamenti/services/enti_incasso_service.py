@@ -54,18 +54,6 @@ _db_errors = make_db_errors_translator(
     unique_constraints={
         "uq_enti_incasso_codice": (E_VALIDAZIONE, "Codice canale gia' usato."),
     },
-    fk_constraints={
-        "fk_enti_incasso_centro_riscossione": (
-            E_VALIDAZIONE,
-            "Centro di riscossione non valido.",
-        ),
-        "fk_enti_incasso_conto_incasso": (
-            E_VALIDAZIONE,
-            "Conto di incasso non valido.",
-        ),
-        "fk_enti_incasso_soggetto_ruolo": (E_VALIDAZIONE, "Soggetto non valido."),
-        "fk_enti_incasso_bank_branch": (E_VALIDAZIONE, "Filiale non valida."),
-    },
 )
 
 # ⭐ I quattro tipi di canale, a vocabolario chiuso (`CHECK` a database).

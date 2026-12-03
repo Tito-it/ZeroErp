@@ -200,7 +200,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CHIUDE_LOTTO_SINGLETON": "Un solo stato puo' avere il flag chiude_lotto attivo.",
     "E_CLIENTE_DATA_CHIUSURA_IMMUTABILE": "Il cliente e' chiuso: la data di chiusura non si cambia piu'.",
     "E_CLIENTE_FORNITURA_IMMUTABILE": "Un cliente appartiene per sempre alla sua fornitura: per un'altra fornitura si crea un cliente nuovo, per un nuovo intestatario si usa il subentro.",
-    "E_CLIENTE_GARANZIA_TIPO_INESISTENTE": "Il tipo di garanzia indicato non esiste.",
     "E_CLIENTE_NASCE_ANNULLATO": "Un cliente non puo' nascere annullato: lo si crea nello stato vero del rapporto e, se non parte, lo si annulla dopo.",
     "E_CLIENTE_NON_ATTIVO": "Il cliente non e' in stato attivo.",
     "E_CLIENTE_NON_TROVATO": "Cliente non trovato.",
@@ -1129,6 +1128,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_OUTBOX": "Errore gestione bozza email.",
     "E_OVERRIDE_MOTIVO_OBBLIGATORIO": "Indicare il motivo dell'eccezione ai permessi.",
     "E_PADRE_INESISTENTE": "La riga a cui si collega non esiste.",
+    # Dal 2026-12-03 (brief-db-padre-inesistente-prima-della-fk): lo solleva solo
+    # il motore della `a09` (`dbops.fn_run_automations_padri_esistenti`), in un
+    # migrate o nel job notturno. Senza i `%s` del catalogo (tabella, errore).
+    "E_PADRI_ESISTENTI": "Automazione della chiave inesistente fallita.",
     "E_PAGAMENTI_CHIAMATA_NON_VALIDA": "Chiamata non valida al modulo pagamenti: e' un difetto del programma, non un dato da correggere.",
     "E_PAGAMENTI_VALIDATION": "Parametri non validi.",
     "E_PANNELLO_CAMPO_NON_AMMESSO": "Un campo non si puo' salvare da qui.",
@@ -1548,7 +1551,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_TOTP_RECOVERY_NON_VALIDO": "Codice di recupero non valido o gia' usato.",
     "E_TOTP_SFIDA_NON_VALIDA": "La verifica e' scaduta: accedere di nuovo con la password.",
     "E_TRIGGER_ARGOMENTI_INVALIDI": "Trigger montato con argomenti non validi.",
-    "E_TIPO_CONTATTO_NON_TROVATO": "Il tipo di contatto indicato non esiste: sceglierlo dall'elenco.",
     "E_TIPO_FONDO_NOT_FOUND": "Tipo fondo non trovato.",
     "E_TIPO_INDIRIZZO": "Tipo indirizzo non ammesso per questo documento.",
     "E_TIPO_INDIRIZZO_NON_PERMESSO": "Il ruolo non prevede questo tipo di indirizzo. Scegliere un altro tipo, oppure aggiungerlo ai tipi di indirizzo ammessi per il ruolo.",

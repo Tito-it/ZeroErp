@@ -73,21 +73,12 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple] = {
 # ⭐ La famiglia e' quella di una SORGENTE (G-5, 2026-10-20): il suo
 #    `codice_interno` e' il `codice_interno` di `config.sorgenti`, e la FK lo
 #    pretende. Il drawer sceglie da `list_sorgenti_numerabili`, quindi qui arriva
-#    solo un client che scrive il codice a mano: gli si dice che cosa manca, non
-#    «violazione vincolo».
-# ⚠️ Su una famiglia ATTIVA rifiuta prima il guard dei riferimenti
-#    (`E_FAMIGLIA_DOCUMENTO_RIFERIMENTO_INESISTENTE`, la sorgente non dichiara
-#    una tabella: 400 sul campo `codice_interno`, dal 2026-10-23); su una creata
-#    SPENTA il guard non guarda, e risponde la FK — stesso campo, stesso 400.
-#    Provato su dbdev il 2026-10-20: i due rami sono vivi.
-_FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_famiglie_documento_sorgenti": (
-        E_VENDITE_VALIDATION,
-        "Il codice interno della famiglia deve essere quello di una sorgente "
-        "di documento esistente (config.sorgenti).",
-        "codice_interno",
-    ),
-}
+#    solo un client che scrive il codice a mano. Un codice che la tabella delle
+#    sorgenti non ha lo rifiuta il DB prima della FK (`E_PADRE_INESISTENTE`, 400
+#    sul campo `codice_interno`, dal 2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk). Una sorgente che c'e' ma non
+#    dichiara una tabella la rifiuta il guard dei riferimenti, su una famiglia
+#    ATTIVA (`E_FAMIGLIA_DOCUMENTO_RIFERIMENTO_INESISTENTE`, stesso campo).
 
 # I campi che la madre pretende: senza uno di questi non si crea niente.
 # ⚠️ `colonna_serie` NON e' qui — la sua assenza e' un'informazione («questa
@@ -255,7 +246,6 @@ class FamiglieDocumentoService:
         map_integrity_error(
             exc,
             unique_constraints=_UNIQUE_CONSTRAINTS,
-            fk_constraints=_FK_CONSTRAINTS,
             fallback_code=E_VENDITE_VALIDATION,
             fallback_message="Violazione vincolo DB sulla famiglia di documento.",
             context={"codice_interno": dati.get("codice_interno")},

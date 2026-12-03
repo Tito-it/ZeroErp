@@ -15,7 +15,7 @@ Indice test eseguiti:
  4) test_get_detail_not_found — GET dettaglio inesistente -> 404
  5) test_post_create_ok — POST crea riga matrice
  6) test_post_create_duplicate — POST duplicato -> 409 E_CONFIG_MATRICE_DUPLICATA
- 7) test_post_create_fk_invalid — POST FK inesistente -> 400 E_CONFIG_MATRICE_FK
+ 7) test_post_create_fk_invalid — POST FK inesistente -> 400 E_PADRE_INESISTENTE col campo (dal 2026-12-03 lo dice il DB prima della FK; prima E_CONFIG_MATRICE_FK)
  8) test_post_create_missing_fields — POST senza utility_id -> 400 E_CONFIG_VALIDATION
  9) test_patch_update_attivo_ok — PATCH attivo OK
 10) test_patch_update_fk_forbidden — PATCH tentativo modifica FK -> 400
@@ -162,10 +162,12 @@ class TestUtilitiesTipiRuoloPost(JwtMockedApiTest):
     @patch(_PERM, return_value=True)
     @patch(_SVC)
     def test_post_create_fk_invalid(self, mock_svc_cls, _perm, _auth):
-        """POST FK inesistente → 400 E_CONFIG_MATRICE_FK."""
+        """POST FK inesistente → 400 E_PADRE_INESISTENTE col campo (dal 2026-12-03
+        lo dice il DB prima della FK; il service non traduce piu' il 23503)."""
         mock_svc_cls.return_value.create_matrice.side_effect = ServiceError(
-            code="E_CONFIG_MATRICE_FK",
-            message="Utility o tipo ruolo inesistente.",
+            code="E_PADRE_INESISTENTE",
+            message="La riga a cui si collega non esiste.",
+            fields=("utility_id",),
         )
         resp = self.client.post(
             _BASE,
@@ -174,7 +176,8 @@ class TestUtilitiesTipiRuoloPost(JwtMockedApiTest):
         )
         self.assertIn(resp.status_code, (400, 422))
         body = resp.json()
-        self.assertEqual(body["error"]["code"], "E_CONFIG_MATRICE_FK")
+        self.assertEqual(body["error"]["code"], "E_PADRE_INESISTENTE")
+        self.assertEqual(body["error"]["fields"], ["utility_id"])
 
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(_PERM, return_value=True)

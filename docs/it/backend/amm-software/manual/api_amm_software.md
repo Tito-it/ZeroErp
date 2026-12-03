@@ -773,7 +773,9 @@ SUPER_ADMIN anche al DB. Invalida la cache permessi.
 (2026-10-20: prima una voce malformata era un 500). Al verbo arrivano le cinque
 chiavi della tabella, sempre (una a `null` scrive NULL: `valido_dal` `null` = senza
 inizio); le altre chiavi della voce, come quelle che il GET restituisce, non gli
-arrivano. La stessa area due volte o un'area inesistente: 400 `E_AMM_VALIDAZIONE`.
+arrivano. La stessa area due volte: 400 `E_AMM_VALIDAZIONE`. Un'area inesistente:
+400 `E_PADRE_INESISTENTE` col campo `area_id`, detto dal DB prima della FK (dal
+2026-12-03; prima `E_AMM_VALIDAZIONE`).
 
 **Dal 2026-11-27** (giro 10-quater, brief-db-porte-aperte-dalla-sola-guc §15.7) la
 tabella `config.user_override_aree` è in sola lettura per l'applicazione: prima il
@@ -1366,6 +1368,10 @@ replace). Invalida la cache permessi di **tutti gli operatori** del reparto.
   prima una lista assente diventava vuota e svuotava il profilo con un 200, e una
   chiave mancante era un 500).
 - `uo_id` inesistente → 400 `E_AMM_VALIDAZIONE` («Reparto inesistente»).
+- Un'area o un'azione che il catalogo non ha → 400 `E_PADRE_INESISTENTE`, detto
+  dal DB prima della FK, col campo `aree` o `azioni`: la chiave della lista del
+  corpo, non la colonna (`area_id`, `azione_id`) che il DB nomina (dal
+  2026-12-03, BB `campi_nel_payload`).
 - Il profilo (tipo `REPARTO`, codice `REPARTO_<codice_interno>`) si scrive con
   `config.fn_scrivi_profilo_accesso` e si lega al reparto con
   `config.fn_lega_profilo_reparto`; `attivo` del profilo segue il reparto. Tutti e

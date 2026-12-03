@@ -25,7 +25,6 @@ from apps.anagrafiche.error_codes import (
     E_ANAG_CONTO_NOT_FOUND,
     E_ANAG_CONTO_SOGGETTO_NOT_FOUND,
     E_ANAG_DUPLICATO,
-    E_ANAG_FK,
     E_ANAG_NOT_FOUND,
     E_ANAG_VALIDAZIONE,
 )
@@ -65,6 +64,9 @@ _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
 # auto-gen `dbzero/anagrafiche/tabelle/{conti_bancari,soggetti{,_ruoli}_conti_bancari}.md`;
 # le unicita' del legame RUOLO sono indici parziali (con e senza istanza), non
 # vincoli, e il nome che PostgreSQL riporta e' quello dell'indice.
+# ⭐ Le FK di una colonna non hanno voci (2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk): la chiave che il padre non ha
+#    la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo.
 # Terzo elemento = il campo del payload, solo dove la violazione ne ha UNO.
 # ⭐ Predefinito per periodo e predefinito non bloccato (giro T8a, D-T8a-7 a e
 #    D-T8a-2): li dice il guard `a12` del DB col suo codice; EXCLUDE e CHECK
@@ -109,10 +111,6 @@ _VINCOLI_LEGAME_SOGGETTO: dict[str, dict[str, tuple]] = {
             E_ANAG_VALIDAZIONE, _MSG_VALIDITA, "valido_al",
         ),
     },
-    "fk_constraints": {
-        "fk_soggetti_conti_bancari_conti_bancari": (E_ANAG_FK, _MSG_CONTO_FK),
-        "fk_soggetti_conti_bancari_soggetti": (E_ANAG_FK, "Soggetto non trovato."),
-    },
 }
 
 _VINCOLI_LEGAME_RUOLO: dict[str, dict[str, tuple]] = {
@@ -140,15 +138,6 @@ _VINCOLI_LEGAME_RUOLO: dict[str, dict[str, tuple]] = {
         ),
         "chk_soggetti_ruoli_conti_bancari_validita": (
             E_ANAG_VALIDAZIONE, _MSG_VALIDITA, "valido_al",
-        ),
-    },
-    "fk_constraints": {
-        "fk_soggetti_ruoli_conti_bancari_conti_bancari": (E_ANAG_FK, _MSG_CONTO_FK),
-        "fk_soggetti_ruoli_conti_bancari_soggetti_ruoli": (
-            E_ANAG_FK, "Ruolo del soggetto non trovato.",
-        ),
-        "fk_src_bancari_istanze_utilities": (
-            E_ANAG_FK, "Istanza utility non trovata.", "istanza_utility_id",
         ),
     },
 }
@@ -185,11 +174,6 @@ _VINCOLI_CONTO: dict[str, dict[str, tuple]] = {
             "iban",
         ),
     },
-    "fk_constraints": {
-        "fk_conti_bancari_bank_branches": (
-            E_ANAG_FK, "Filiale bancaria non trovata.", "bank_branch_id",
-        ),
-    },
 }
 
 
@@ -200,19 +184,22 @@ _db_errors_legame_soggetto = make_db_errors_translator(
     fn_prefix="anagrafiche.conto_soggetto",
     fallback_code=E_ANAG_VALIDAZIONE,
     fallback_message="Associazione conto bancario non valida.",
-    **_VINCOLI_LEGAME_SOGGETTO,
+    unique_constraints=_VINCOLI_LEGAME_SOGGETTO["unique_constraints"],
+    check_constraints=_VINCOLI_LEGAME_SOGGETTO["check_constraints"],
 )
 _db_errors_legame_ruolo = make_db_errors_translator(
     fn_prefix="anagrafiche.conto_ruolo",
     fallback_code=E_ANAG_VALIDAZIONE,
     fallback_message="Associazione conto bancario non valida.",
-    **_VINCOLI_LEGAME_RUOLO,
+    unique_constraints=_VINCOLI_LEGAME_RUOLO["unique_constraints"],
+    check_constraints=_VINCOLI_LEGAME_RUOLO["check_constraints"],
 )
 _db_errors_conto = make_db_errors_translator(
     fn_prefix="anagrafiche.conto_bancario",
     fallback_code=E_ANAG_VALIDAZIONE,
     fallback_message="Conto bancario non valido.",
-    **_VINCOLI_CONTO,
+    unique_constraints=_VINCOLI_CONTO["unique_constraints"],
+    check_constraints=_VINCOLI_CONTO["check_constraints"],
 )
 
 

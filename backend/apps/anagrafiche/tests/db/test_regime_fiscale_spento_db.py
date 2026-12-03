@@ -51,7 +51,6 @@ import unittest
 
 from django.db import DatabaseError, connection, transaction
 
-from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
     apri_contesto_operatore,
     apri_transazione_annullata,
@@ -182,8 +181,8 @@ class RegimeFiscaleSpentoDbTests(unittest.TestCase):
         self.assertEqual(409, status)
         self.assertEqual((_CAMPO,), errore.fields)
 
-    # 1. PATCH del drawer: passa da `regime_nel_catalogo`, che deve
-    #    rilanciare l'errore (non e' la FK) e non tradurlo in «fuori catalogo».
+    # 1. PATCH del drawer: il regime spento non e' un regime fuori catalogo, e
+    #    non deve uscire come tale.
     def test_patch_fornitore_regime_spento_409_sul_campo(self):
         fornitore_id = self._fornitore()
         self._assert_rifiuto_sul_campo(
@@ -230,28 +229,30 @@ class RegimeFiscaleSpentoDbTests(unittest.TestCase):
         self._fornitori().update_fornitore(fornitore_id, {_CAMPO: _ACCESO})
         self.assertEqual(_ACCESO, self._regime_di("fornitori", fornitore_id))
 
-    # 6. Il codice fuori catalogo e' la FK `fk_fornitori_regimi_fiscali`, che il
-    #    service nomina per testo (BB `regime_nel_catalogo`): solo il DB vero
-    #    prova che il nome esca da libpq com'e' scritto. Gemello del caso 6 di
-    #    `test_regime_fiscale_conferma_db` per l'emittente. Savepoint: la FK
-    #    abortisce la sola sotto-transazione.
+    # 6. Il codice fuori catalogo lo rifiuta il DB prima della FK
+    #    (`E_PADRE_INESISTENTE` col campo, fase `a09`, dal 2026-12-03): il
+    #    service non lo traduce piu' (`regime_nel_catalogo` ritirato, D-BE-1 di
+    #    brief-db-padre-inesistente-prima-della-fk), e la strada che si prova e'
+    #    quella del middleware. Gemello del caso 6 di
+    #    `test_regime_fiscale_conferma_db` per l'emittente.
     def test_patch_fornitore_regime_fuori_catalogo_400_sul_campo(self):
         fornitore_id = self._fornitore()
-        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-            self._fornitori().update_fornitore(fornitore_id, {_CAMPO: _FUORI_CATALOGO})
-        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
-        self.assertEqual(_CAMPO, ctx.exception.context.get("field"))
+        errore, status = self._rifiuto(
+            lambda: self._fornitori().update_fornitore(fornitore_id, {_CAMPO: _FUORI_CATALOGO}),
+        )
+        self.assertEqual("E_PADRE_INESISTENTE", errore.code)
+        self.assertEqual(400, status)
+        self.assertEqual((_CAMPO,), errore.fields)
         self.assertEqual(_ACCESO, self._regime_di("fornitori", fornitore_id))
 
-    # 7. Lo stesso in creazione, dove la FK attraversa la madre e
-    #    `create_with_constraint_mapping`, che deve rilanciarla e non mascherarla.
+    # 7. Lo stesso in creazione, dove la riga nasce dalla madre del DB.
     def test_crea_fornitore_regime_fuori_catalogo_400_sul_campo(self):
         payload = self._payload_fornitore("Fornitore e2e regime fuori catalogo")
         payload[_CAMPO] = _FUORI_CATALOGO
-        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-            self._fornitori().crea_fornitore(payload)
-        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
-        self.assertEqual(_CAMPO, ctx.exception.context.get("field"))
+        errore, status = self._rifiuto(lambda: self._fornitori().crea_fornitore(payload))
+        self.assertEqual("E_PADRE_INESISTENTE", errore.code)
+        self.assertEqual(400, status)
+        self.assertEqual((_CAMPO,), errore.fields)
 
     # 8. I due dettagli portano `regime_fiscale_codice`, il codice A VIDEO del
     #    catalogo, che la combo dei drawer mostra (BB FE `voceDalDettaglio`, forma `VOCE_REGIME_FISCALE`).

@@ -158,7 +158,8 @@ Regole:
   il require sul figlio (`trg_commesse_a10_risorse_umane_require_attivo_ins_upd`,
   nato da `ci_apply`) risponde `409` `E_ATTIVO_PADRE_NON_ATTIVO` con la colonna
   nel campo (`fields: ["responsabile_risorsa_umana_id"]`). Una persona che non
-  esiste è la FK: `400` `E_VENDITE_FK` col campo. Il service non legge la
+  esiste la rifiuta il DB prima della FK: `400` `E_PADRE_INESISTENTE` col
+  campo (dal 2026-12-03; prima `E_VENDITE_FK`). Il service non legge la
   persona prima dell'`UPDATE`: fino al 2026-11-07 lo faceva, perché il require
   rispondeva `E_ATTIVO_REQUIRE` (`TECNICO`, 500); ritirato con
   `brief-db-revisione-dbops` BE3. Prova sul DB vero:

@@ -120,22 +120,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
 }
 
 
-# Mapping FK -> codice + messaggio. Il match avviene sul nome del vincolo
-# generato da Postgres (es. `template_documenti_tipo_documento_output_id_fkey`).
-_FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "tipo_documento_output_id_fkey": (
-        E_VALIDATION,
-        "tipo_documento_output_id non valido (FK su documenti.tipi_documento_output).",
-    ),
-    "sorgente_tipo_id_fkey": (
-        E_VALIDATION,
-        "sorgente_tipo_id non valido (FK su config.sorgenti).",
-    ),
-    "emittente_fiscale_id_fkey": (
-        E_VALIDATION,
-        "emittente_fiscale_id non valido (FK su anagrafiche.emittenti_fiscali).",
-    ),
-}
 
 
 class TemplateAdminService:
@@ -302,7 +286,6 @@ class TemplateAdminService:
                 "codice_interno": codice_interno,
             },
             unique_constraints=_UNIQUE_CONSTRAINTS,
-            fk_constraints=_FK_CONSTRAINTS,
             fallback_code=E_VALIDATION,
             fallback_message="Violazione vincolo DB su template documento.",
         ):
@@ -329,7 +312,6 @@ class TemplateAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_VALIDATION,
                 fallback_message="Violazione vincolo DB su template documento.",
                 context={

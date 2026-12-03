@@ -137,12 +137,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_lista_colonna_lista_definizione": (
-        E_COLONNA_VALIDATION,
-        "lista_id non valido (FK su ui.lista_definizione).",
-    ),
-}
 
 # I CHECK del giro 4 di brief-db-revisione-ui, ognuno sul campo che lo
 # risolve. `chk_ui_lista_colonna_azione_non_esportabile` e' ritirato: lo dicono
@@ -265,7 +259,6 @@ class ListaColonnaAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code=E_COLONNA_VALIDATION,
                 fallback_message="Violazione vincolo DB su colonna lista.",

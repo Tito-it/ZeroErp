@@ -37,7 +37,6 @@ from apps.anagrafiche.db.categorie_clienti_listini_repository import (
     CategorieClientiListiniRepository,
 )
 from apps.anagrafiche.error_codes import (
-    E_ANAG_FK,
     E_ANAG_MATRICE_OVERLAP,
     E_ANAG_NOT_FOUND,
     E_ANAG_VALIDAZIONE,
@@ -142,35 +141,11 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
     ),
 }
 
-# ⭐ Il terzo elemento e' il CAMPO del form (chiave del payload, `_CREATE_KEYS`):
-#    arriva al client in `error.fields` e accende il picker della FK violata
-#    (presidio C2, brief-be-presidio-ui-action-e-canale-campi §3-ter).
+# ⭐ Le FK di una colonna non hanno voci (2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk): la chiave che il padre non ha
+#    la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo, e il
+#    picker si accende lo stesso. Resta la FK composta dell'utility gestita.
 _FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_categ_cli_listini_categoria": (
-        E_ANAG_FK,
-        "Categoria cliente inesistente.",
-        "categoria_cliente_id",
-    ),
-    "fk_categ_cli_listini_utility": (
-        E_ANAG_FK,
-        "Utility inesistente.",
-        "utility_id",
-    ),
-    "fk_categ_cli_listini_emittente": (
-        E_ANAG_FK,
-        "Emittente (soggetto_ruolo) inesistente.",
-        "emittente_soggetto_ruolo_id",
-    ),
-    "fk_categ_cli_listini_classe_utenza": (
-        E_ANAG_FK,
-        "Classe utenza inesistente.",
-        "classe_utenza_id",
-    ),
-    "fk_categ_cli_listini_listino": (
-        E_ANAG_FK,
-        "Listino inesistente.",
-        "listino_id",
-    ),
     # L'utility che l'azienda della riga non gestisce (D-BE-1, BB
     # `utility_gestita`). Scatta solo in creazione: le dimensioni sono immutabili.
     **voci_utility_non_gestita("fk_categorie_clienti_listini_utility_gestita"),
