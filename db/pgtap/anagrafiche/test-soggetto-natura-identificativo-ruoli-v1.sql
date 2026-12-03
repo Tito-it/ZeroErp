@@ -44,7 +44,8 @@
 --   S43-2 e S43-3, il formato
 --   21) ⭐ un soggetto con un CF non piu' accettato resta modificabile negli altri campi
 --   22) ... e cambiarne il CF lo rigiudica: E_CF_NON_VALIDO
---   23) ⭐ una natura inesistente la dice la FK (23503), non un errore tecnico del validatore
+--   23) ⭐ una natura inesistente la dice E_PADRE_INESISTENTE (campo tipo_soggetto_dettaglio_id),
+--       prima della FK e non un errore tecnico del validatore (dal 2026-12-03, PADRI_ESISTENTI)
 --   S43-8
 --   24) ragione_sociale_completa con il solo cognome
 --   D-T5-1 (S38), la natura
@@ -372,8 +373,9 @@ SELECT is(
 SELECT ok(
     pg_temp.rifiuto(format($$INSERT INTO anagrafiche.soggetti (cognome, nome, codice_fiscale, tipo_soggetto_dettaglio_id)
                              VALUES ('pgTAP T5', 'natura inesistente', %L, %s)$$,
-                           dbops.fn_pgtap_cf_libero(), (SELECT pr_senza_formato FROM _ref) + 1)) LIKE '23503 %',
-    '23) una natura inesistente la dice la FK (23503), non il validatore');
+                           dbops.fn_pgtap_cf_libero(), (SELECT pr_senza_formato FROM _ref) + 1))
+        = 'E_PADRE_INESISTENTE / tipo_soggetto_dettaglio_id',
+    '23) una natura inesistente la dice E_PADRE_INESISTENTE sul campo, prima della FK, non il validatore');
 
 -- ============================================================
 -- S43-8: il nome per le liste

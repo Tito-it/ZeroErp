@@ -36,10 +36,12 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_transizioni_stati_lotto_job_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_transizioni_stati_lotto_job_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_transizioni_stati_lotto_job_a10_stati_lotto_job_requ_935dc6 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_lotto_job', 'attivo', 'stato_da_id', 'id')` |
 | trg_transizioni_stati_lotto_job_a10_stati_lotto_job_requ_935dc6 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_lotto_job', 'attivo', 'stato_da_id', 'id')` |
-| trg_transizioni_stati_lotto_job_a10_stati_lotto_job_requ_ed7354 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_lotto_job', 'attivo', 'stato_a_id', 'id')` |
 | trg_transizioni_stati_lotto_job_a10_stati_lotto_job_requ_ed7354 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_lotto_job', 'attivo', 'stato_a_id', 'id')` |
+| trg_transizioni_stati_lotto_job_a10_stati_lotto_job_requ_ed7354 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_lotto_job', 'attivo', 'stato_a_id', 'id')` |
 | trg_transizioni_stati_lotto_job_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_transizioni_stati_lotto_job_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 

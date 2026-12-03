@@ -619,7 +619,11 @@ SELECT throws_ok(
 --   il trigger lo legge alla data per l'articolo, e un articolo che non c'e' non
 --   ne ha (E_UOM_MISSING). Il soggetto e' la FK: la riga porta il fattore, come
 --   quella copiata dall'attivita' di commessa.
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO vendite.attivita_fatturabili (
         articolo_id,
@@ -651,11 +655,9 @@ SELECT throws_ok(
         r.tipo_doc_fiscale_id,
         r.valuta_id
     FROM tmp_refs_af r;
-    $$,
-    '23503',
-    NULL,
-    'FK violation su articolo_id'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su articolo_id (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 6) La provenienza e' la riga di commessa; unicita' 1:1 su commessa_attivita_id
@@ -843,7 +845,11 @@ SELECT is(
 -- ============================================================
 -- 8) FK tipo_doc_fiscale_id inesistente
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO vendite.attivita_fatturabili (
         articolo_id,
@@ -873,16 +879,18 @@ SELECT throws_ok(
         999999999::bigint,
         r.valuta_id
     FROM tmp_refs_af r;
-    $$,
-    '23503',
-    NULL,
-    'FK violation su tipo_doc_fiscale_id'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su tipo_doc_fiscale_id (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 9) FK valuta_id inesistente
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO vendite.attivita_fatturabili (
         articolo_id,
@@ -912,11 +920,9 @@ SELECT throws_ok(
         r.tipo_doc_fiscale_id,
         999999::integer
     FROM tmp_refs_af r;
-    $$,
-    '23503',
-    NULL,
-    'FK violation su valuta_id'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su valuta_id (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 10) FK lotto_attivita_id — ASSERZIONE RITIRATA (rev 2026-08-18)
@@ -929,7 +935,11 @@ SELECT throws_ok(
 -- ============================================================
 -- 11) FK attivita_consumi_id inesistente
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO vendite.attivita_fatturabili (
         articolo_id,
@@ -961,11 +971,9 @@ SELECT throws_ok(
         r.valuta_id,
         999999999::bigint
     FROM tmp_refs_af r;
-    $$,
-    '23503',
-    NULL,
-    'FK violation su attivita_consumi_id'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su attivita_consumi_id (E_PADRE_INESISTENTE, prima della FK)');
 
 -- Cleanup
 DELETE FROM vendite.note

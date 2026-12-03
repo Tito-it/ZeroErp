@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Convergenza PADRI_ESISTENTI: a ogni migrate, ogni tabella dell'ambito con
+#   una FK monocolonna non differibile (tranne le eccezioni) ha il trigger che
+#   rifiuta una chiave che il padre non ha, e nessuna eccezione lo ha piu'.
+#
+# ── ⭐ PERCHE' runAlways, e perche' in 90_end ────────────────────────
+#   Stessa forma di CODICE_MAIUSCOLO (20261104-08) e DATE_VALIDITA
+#   (20260923-47): la regola e' «la tabella ha una FK ⇒ il trigger c'e'», e una
+#   rete che gira a ogni migrate la rende vera anche per le tabelle nate dopo
+#   questo changeSet, senza aspettare il job notturno. 90_end e' incluso DOPO
+#   tutto l'autogen: le tabelle e le FK ci sono tutte, anche su un database da
+#   zero. Viene dopo 20261202-16, che scrive la regola nel registro.
+#   A regime non fa DDL: il perimetro non ha azioni.
+#
+# ── ⚠️ I SEED GIRANO PRIMA ────────────────────────────────────────────
+#   Su un database da zero 80_data viene prima di qui: i seed si scrivono
+#   SENZA il trigger. Non cambia niente: il trigger dice prima cio' che la FK
+#   direbbe comunque, e un seed con una chiave che non esiste si fermava gia'
+#   sulla FK.
+#
+# ── ⛔ IL CONTROLLO IN CODA ───────────────────────────────────────────
+#   Dopo il giro, il perimetro non deve avere azioni. Se ne resta una — la
+#   regola PADRI_ESISTENTI spenta o tolta, una DDL fallita — il migrate si
+#   FERMA e dice quali.
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261202-17-converge-padri-esistenti-mctit.yaml
+
+  - changeSet:
+      id: 20261202-17-converge-padri-esistenti
+      author: mctit
+      runAlways: true
+      # Una rete che converge: il corpo puo' cambiare senza che il checksum
+      # debba invalidare i database dove ha gia' girato.
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Converge l'automazione PADRI_ESISTENTI a ogni migrate: monta
+        script.trgfn_padri_esistenti dove e' dovuto e manca, lo toglie dove non e' piu'
+        dovuto, e si ferma se al termine il perimetro ha ancora un'azione.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops' AND p.proname = 'fn_run_automations_padri_esistenti';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $convergenza$
+              DECLARE
+                  v_aperte text;
+              BEGIN
+                  PERFORM dbops.fn_run_automations_padri_esistenti('AUTO', NULL, false);
+
+                  SELECT string_agg(d.schema_name || '.' || d.table_name || ' (' || d.azione || ')',
+                                    ', ' ORDER BY d.schema_name, d.table_name)
+                    INTO v_aperte
+                    FROM dbops.fn_padri_esistenti_perimetro(NULL) AS d
+                   WHERE d.azione IS NOT NULL;
+
+                  IF v_aperte IS NOT NULL THEN
+                      RAISE EXCEPTION
+                        'PADRI_ESISTENTI: tabelle col trigger della chiave inesistente ancora da allineare: %. '
+                        'Controllare la regola PADRI_ESISTENTI in dbops.automation_rules_tbl (abilitata, exec_mode AUTO).',
+                        v_aperte;
+                  END IF;
+              END
+              $convergenza$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- No-op dichiarato: la rete non ha uno stato «prima» da ripristinare.
+              -- Per togliere il trigger da una tabella si aggiunge un'eccezione in
+              -- dbops.automazione_padri_eccezioni; il giro dopo lo toglie.
+              SELECT 1;

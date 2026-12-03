@@ -59,7 +59,7 @@
 --   16) ⭐ tutto VALORIZZATO: totale 365
 --   17) lista: il padre di KV ha importo_riga NULL, e i componenti portano
 --       esposizione e importo
---   18) un modo fuori catalogo e' respinto dalla FK (23503)
+--   18) un modo fuori catalogo e' respinto prima della FK (E_PADRE_INESISTENTE)
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -269,11 +269,15 @@ SELECT ok(
         AND l.tipo_riga = 'KIT_PADRE' AND l.descrizione = 'Padre KV'),
     '17) lista: il padre senza resto ha importo_riga NULL, i componenti portano esposizione e importo');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$UPDATE vendite.fatture_righe SET kit_esposizione = 'PGTAP_NON_ESISTE'
-       WHERE fattura_id = (SELECT fattura_id FROM tmp_e3m) AND riga_nr = 1$$,
-    '23503', NULL,
-    '18) un modo fuori catalogo e'' respinto dalla FK');
+       WHERE fattura_id = (SELECT fattura_id FROM tmp_e3m) AND riga_nr = 1$$),
+    'E_PADRE_INESISTENTE',
+    '18) un modo fuori catalogo e'' respinto dalla FK (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT * FROM finish();
 ROLLBACK;

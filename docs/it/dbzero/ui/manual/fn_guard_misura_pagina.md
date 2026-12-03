@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `ui.fn_guard_misura_pagina`
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,6 @@
 >
 > * [ui.fn_misura_pagina_ammessa](/dbzero/ui/funzioni/fn_misura_pagina_ammessa) — la domanda a cui il guard si appoggia
 > * [ui.fn_intero_da_jsonb](/dbzero/ui/funzioni/fn_intero_da_jsonb) — il valore è un intero?
-> * [ui.trgfn_ui_lista_preset_guard_pagina_dimensione](/dbzero/ui/funzioni/trgfn_ui_lista_preset_guard_pagina_dimensione) — il guard sul preset
 > * [ui.trgfn_preferenza_guard_forma](/dbzero/ui/funzioni/trgfn_preferenza_guard_forma) — il guard di forma della preferenza
 
 ---
@@ -24,13 +23,15 @@ catalogo, con un messaggio che riporta il valore scritto e le misure ammesse.
 
 ---
 
-### Un rifiuto solo, per preset e preferenze
+### Il rifiuto della preferenza
 
-La chiamano i due guard di scrittura: quello della misura del preset di una lista e il guard di
-forma della preferenza di una persona, che la chiama dopo aver giudicato il resto della
+La chiama il guard di forma della preferenza di una persona, dopo aver giudicato il resto della
 configurazione. Riceve il valore com'è scritto, in JSONB, perché nella preferenza la misura sta in un
 campo libero e può non essere un numero: così il rifiuto parte da un punto solo, con lo stesso
 codice, per una misura fuori catalogo e per un valore che numero non è.
+
+Sul preset la misura è una colonna con una FK verso il catalogo: la misura che il catalogo non ha
+la rifiuta l'[automazione PADRI_ESISTENTI](/guide/automazione-db#410-padri_esistenti-la-chiave-che-il-padre-non-ha-detta-prima-della-fk), col codice comune `E_PADRE_INESISTENTE`.
 
 ---
 
@@ -68,7 +69,7 @@ onora.
 
 ### Test
 
-* `db/pgtap/ui/test-misure-pagina-v1.sql` — preset e preferenza con una misura fuori catalogo, la
+* `db/pgtap/ui/test-misure-pagina-v1.sql` — preferenza (e preset) con una misura fuori catalogo, la
   stringa che contiene un numero, il valore assente che passa, e il guard eseguibile
   dall'applicazione.
 
@@ -81,6 +82,8 @@ onora.
 * 2026-11-21 — la forma del valore la giudica `ui.fn_intero_da_jsonb`, comune ai resolver; il
   comportamento non cambia. Sulla preferenza la chiama il guard di forma, che prende il posto del
   guard della sola misura.
+* 2026-12-03 — il preset non la chiama più: la sua misura fuori catalogo la dice l'automazione
+  PADRI_ESISTENTI, e il guard del preset si ritira.
 
 ---
 

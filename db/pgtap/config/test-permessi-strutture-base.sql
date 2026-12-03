@@ -233,14 +233,16 @@ SELECT throws_ok(
     'UQ permission_codename: duplicato bloccato'
 );
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$INSERT INTO config.azioni_processo
           (id, area_id, permission_codename, descrizione)
-      VALUES (99999, 999999, 'pgtap_fk_invalid', 'Test FK')$$,
-    '23503',
-    NULL,
-    'FK area_id: valore invalido bloccato'
-);
+      VALUES (99999, 999999, 'pgtap_fk_invalid', 'Test FK')$$),
+    'E_PADRE_INESISTENTE',
+    'FK area_id: valore invalido bloccato (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 6. Tabella config.area_model_overrides
@@ -280,14 +282,16 @@ SELECT throws_ok(
     'UQ (app_label, model_name): duplicato bloccato'
 );
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$INSERT INTO config.area_model_overrides
           (app_label, model_name, area_id)
-      VALUES ('pgtap_test_app2', 'pgtap_test_model2', 999999)$$,
-    '23503',
-    NULL,
-    'FK area_id: valore invalido bloccato'
-);
+      VALUES ('pgtap_test_app2', 'pgtap_test_model2', 999999)$$),
+    'E_PADRE_INESISTENTE',
+    'FK area_id: valore invalido bloccato (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT cmp_ok(
     (SELECT count(*)::int

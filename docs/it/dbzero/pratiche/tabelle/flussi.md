@@ -47,6 +47,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_flussi_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_flussi_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_flussi_a10_esiti_flussi_pratiche_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'esiti_flussi_pratiche', 'attivo', 'esito', 'codice_interno')` |
 | trg_flussi_a10_esiti_flussi_pratiche_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'esiti_flussi_pratiche', 'attivo', 'esito', 'codice_interno')` |
 | trg_flussi_a10_guard_chiusura_prematura_upd | BEFORE | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_guard_chiusura_prematura()` |
@@ -72,16 +74,16 @@
 | trg_flussi_a10_unita_organizzative_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'unita_organizzative', 'attivo', 'unita_organizzativa_id', 'id')` |
 | trg_flussi_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_flussi_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_flussi_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_flussi_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_flussi_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_flussi_z90_autochiusura_pratica_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_autochiusura_pratica()` |
 | trg_flussi_z90_calcolo_tempo_completamento_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_calcolo_tempo_completamento()` |
 | trg_flussi_z90_generazione_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_generazione()` |
 | trg_flussi_z90_giornale_assegnazione_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_assegnazione()` |
 | trg_flussi_z90_giornale_ins | AFTER | INSERT | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_ins()` |
 | trg_flussi_z90_giornale_stato_upd | AFTER | UPDATE | `EXECUTE FUNCTION pratiche.trgfn_flussi_giornale_stato()` |
-| trg_flussi_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
 | trg_flussi_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
+| trg_flussi_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('flussi_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

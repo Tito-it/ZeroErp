@@ -115,17 +115,19 @@ SELECT is(
 -- ============================================================
 -- 3) FK: articolo_id inesistente
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$
     INSERT INTO vendite.articolo_regole_fatturazione (
         articolo_id
     )
     VALUES (uuidv7());
-    $$,
-    '23503',
-    NULL,
-    'FK violation su articolo_id inesistente'
-);
+    $$),
+    'E_PADRE_INESISTENTE',
+    'FK violation su articolo_id inesistente (E_PADRE_INESISTENTE, prima della FK)');
 
 -- Qui stava il caso "Check visibilita_componenti". La colonna e il suo CHECK
 -- sono usciti dal modello con il changeset 20260728-18: non era la regola di

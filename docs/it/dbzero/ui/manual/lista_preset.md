@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `ui.lista_preset`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,7 @@
 > * [ui.fn_resolve_lista_config](/dbzero/ui/funzioni/fn_resolve_lista_config) — legge le chiavi del preset di base
 > * [ui.trgfn_preset_contenuto_aggiornato](/dbzero/ui/funzioni/trgfn_preset_contenuto_aggiornato) — la data del contenuto, dalla testata
 > * [ui.trgfn_preset_riga_tocca_preset](/dbzero/ui/funzioni/trgfn_preset_riga_tocca_preset) — la data del contenuto, dalle colonne
-> * [ui.trgfn_ui_lista_preset_guard_pagina_dimensione](/dbzero/ui/funzioni/trgfn_ui_lista_preset_guard_pagina_dimensione) — la misura fuori catalogo rifiutata
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — la misura fuori catalogo rifiutata, prima della FK
 > * [ui.trgfn_ui_lista_preset_guard_ordinamento](/dbzero/ui/funzioni/trgfn_ui_lista_preset_guard_ordinamento) — la forma dell'ordinamento di partenza
 > * [ui.fn_ordinamento_lista](/dbzero/ui/funzioni/fn_ordinamento_lista) — l'ordinamento di partenza risolto per l'utente
 >
@@ -93,7 +93,8 @@ pagina.
   ordinabili o bloccate per lui.
 * I filtri di partenza non sono del preset: li decide l'interfaccia di ogni lista.
 * `pagina_dimensione` è una misura del catalogo
-  [misure_pagina](/dbzero/ui/tabelle/misure_pagina) (FK e guard). Vuota vale lo standard: il
+  [misure_pagina](/dbzero/ui/tabelle/misure_pagina): una misura che il catalogo non ha la rifiuta,
+  prima della FK, l'[automazione PADRI_ESISTENTI](/guide/automazione-db#410-padri_esistenti-la-chiave-che-il-padre-non-ha-detta-prima-della-fk). Vuota vale lo standard: il
   default del catalogo per l'uso della lista (`COMPATTA` o `PAGINA`, dichiarato da
   [lista_definizione](/dbzero/ui/tabelle/lista_definizione)). La colonna non ha un default
   proprio: un preset che nasce senza indicarla segue il catalogo.
@@ -148,7 +149,8 @@ o spegnere un preset cambia **quale** preset sta sotto una preferenza, non che c
 
 ### Codici errore
 
-* `E_UI_MISURA_PAGINA_NON_AMMESSA` — `pagina_dimensione` fuori dal catalogo delle misure.
+* `E_PADRE_INESISTENTE` — `pagina_dimensione` fuori dal catalogo delle misure (campo
+  `pagina_dimensione`).
 * `E_UI_PRESET_POSTO_IMMUTABILE` — si cambia la lista, l'ambito, il profilo o l'azienda di un preset.
 * `E_UI_CONFIGURAZIONE_FORMA` — `ordinamento_default` senza la forma ammessa (una colonna che non è
   un codice della lista, ripetuta, una direzione fuori dominio).
@@ -202,6 +204,8 @@ o spegnere un preset cambia **quale** preset sta sotto una preferenza, non che c
 * 2026-11-21 — il posto del preset si chiude col lucchetto di colonna: prima lo rifiutava solo il
   servizio di amministrazione. Nasce l'unicità (preset, lista) per i vincoli composti della composizione
   e della preferenza.
+* 2026-12-03 — la misura fuori catalogo la rifiuta l'automazione PADRI_ESISTENTI con
+  `E_PADRE_INESISTENTE`: il guard proprio del preset (`E_UI_MISURA_PAGINA_NON_AMMESSA`) si ritira.
 
 ---
 

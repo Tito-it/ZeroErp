@@ -40,7 +40,7 @@
 --   17) le sei chiavi dei doppioni e il nome vecchio del regime: E_CAMPO_NON_AMMESSO
 --   18) regime_fiscale_rf ammesso e scritto
 --   19) ... e la vista lo espone con la descrizione del catalogo
---   20) un regime fuori catalogo: fk_fornitori_regimi_fiscali
+--   20) un regime fuori catalogo: E_PADRE_INESISTENTE (la a09, prima della FK)
 --   21) tabella e vista non hanno piu' le colonne ritirate
 -- ------------------------------------------------------------
 
@@ -278,8 +278,10 @@ SELECT is(
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT * FROM anagrafiche.fn_crea_fornitore(
         (SELECT s_contatto FROM t_s), '{"regime_fiscale_rf": "RF00"}'::jsonb)$$),
-    'fk_fornitori_regimi_fiscali',
-    '20. un regime fuori catalogo: fk_fornitori_regimi_fiscali');
+    -- dal 2026-12-03 la chiave fuori catalogo la dice la a09 PADRI_ESISTENTI, prima della FK
+    -- (brief-db-padre-inesistente-prima-della-fk, D-PI-3)
+    'E_PADRE_INESISTENTE',
+    '20. un regime fuori catalogo: E_PADRE_INESISTENTE, prima della FK fk_fornitori_regimi_fiscali');
 
 SELECT is(
     (SELECT COALESCE(array_agg(format('%s.%s', a.attrelid::regclass, a.attname)

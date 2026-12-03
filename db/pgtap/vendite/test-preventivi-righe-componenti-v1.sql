@@ -206,7 +206,8 @@ SELECT is(
          WHERE n.nspname = 'vendite'
            AND c.relname = 'preventivi_righe_componenti'
            AND NOT t.tgisinternal
-           AND p.proname <> 'trgfn_child_requires_active_parent'
+           -- i trigger generati dal framework non sono presidi bespoke
+           AND p.proname NOT IN ('trgfn_child_requires_active_parent', 'trgfn_padri_esistenti')
          ORDER BY 1
     ),
     ARRAY[

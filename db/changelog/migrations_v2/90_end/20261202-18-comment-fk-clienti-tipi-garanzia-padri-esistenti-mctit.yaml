@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# COMMENT di anagrafiche.clienti.fk_clienti_tipi_garanzia: il rifiuto che
+#   l'operatore legge lo dice l'automazione PADRI_ESISTENTI, non piu' il guard
+#   dei cataloghi del cliente (ritirato da 20_code 20261202-14).
+#
+# ⚠️ Perche' in 90_end: la FK e il suo COMMENT nascono in 80_data
+#   (20261201-08). Su un database da zero 80_data gira dopo tutto 20_code, e
+#   una riscrittura in 20_code verrebbe ricoperta dal testo vecchio
+#   (linee-guida-sql §5d, «Un COMMENT scritto in una fase tardiva vince», e
+#   §11.14). Qui gira dopo.
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261202-18-comment-fk-clienti-tipi-garanzia-padri-esistenti-mctit.yaml
+
+  - changeSet:
+      id: 20261202-18-comment-fk-clienti-tipi-garanzia-padri-esistenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di fk_clienti_tipi_garanzia: il tipo di garanzia inesistente lo rifiuta
+        l'automazione PADRI_ESISTENTI con E_PADRE_INESISTENTE.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'anagrafiche.clienti'::regclass
+                 AND conname  = 'fk_clienti_tipi_garanzia'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON CONSTRAINT fk_clienti_tipi_garanzia ON anagrafiche.clienti IS
+                  'Il tipo di garanzia e'' un codice_interno di config.tipi_garanzia. Un codice che il catalogo non ha lo rifiuta prima della FK il trigger dell''automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti), con E_PADRE_INESISTENTE e il campo garanzia_tipo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Nessun ritorno: il testo precedente nomina un guard ritirato.
+              SELECT 1;

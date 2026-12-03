@@ -39,6 +39,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_province_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_province_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_province_a10_guard_sigla_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION config.trgfn_province_guard_sigla()` |
 | trg_province_a10_guard_sigla_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION config.trgfn_province_guard_sigla()` |
 | trg_province_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

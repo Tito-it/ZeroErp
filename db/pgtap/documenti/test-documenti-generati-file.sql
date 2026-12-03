@@ -19,9 +19,10 @@
 --        e l'impronta: E_DOCUMENTI_GENERATO_FILE_IMMUTABILE
 -- 15) ordinamento e' libero
 -- ⚠️ Il cambio di tipo MIME e di tipo di file lo giudicherebbe anche il guard del
---    formato (a10_tipo_ammette_formato), che viene dopo (a10_protect_file):
+--    formato (a10_tipo_ammette_formato), che viene dopo (a05_protect_file):
 --    parla protect_file, ed e' il codice atteso. Una stampa che non c'e'
---    (2147483647) la fermerebbe la FK, che si giudica dopo i trigger BEFORE.
+--    (2147483647) la direbbero la a09 PADRI_ESISTENTI e la FK, che vengono dopo
+--    l'immutabilita' in a05 (20261203-06, brief-db-padre-inesistente-prima-della-fk Q-PI-6).
 -- ------------------------------------------------------------
 
 BEGIN;

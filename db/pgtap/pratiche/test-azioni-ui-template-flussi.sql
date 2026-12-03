@@ -12,7 +12,7 @@
 --    3. UNIQUE su azioni_ui.azione_ui_key
 --    4. seed APRI_PREVENTIVO (id 9001) presente e attivo
 --    5. FK template_flussi.azione_ui_id -> azioni_ui.id presente
---    6. azione_ui_id inesistente viola la FK (23503)
+--    6. azione_ui_id inesistente: E_PADRE_INESISTENTE, prima della FK
 --    7. template PREVENTIVAZIONE 9002 -> azione_ui_id 9001
 --    8. template PREVENTIVAZIONE 9006 -> azione_ui_id 9001
 --    9. template non-PREVENTIVAZIONE (9001 RICHIESTA_CLIENTE) -> NULL
@@ -86,14 +86,16 @@ SELECT fk_ok(
 -- ============================================================
 -- 6) azione_ui_id inesistente viola la FK (foreign_key_violation)
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$ UPDATE pratiche.template_flussi
           SET azione_ui_id = 999999
-        WHERE id = 9001 $$,
-    '23503',
-    NULL,
-    '6. azione_ui_id inesistente viola la FK (23503)'
-);
+        WHERE id = 9001 $$),
+    'E_PADRE_INESISTENTE',
+    '6. azione_ui_id inesistente viola la FK (E_PADRE_INESISTENTE)');
 
 -- ============================================================
 -- 7) template PREVENTIVAZIONE 9002 -> azione_ui_id 9001

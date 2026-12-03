@@ -16,8 +16,8 @@
 --    5. binding 9003 (APPROVAZIONE_CLIENTE imm.) -> accetta_preventivo, spento
 --    6. binding 9007 (APPROVAZIONE_CLIENTE diff.) -> accetta_preventivo, spento
 --    7. evento fuori vocabolario -> viola CHECK (23514)
---    8. esito_richiesto fuori vocabolario -> viola FK (23503)
---    9. handler_id inesistente -> viola FK (23503)
+--    8. esito_richiesto fuori vocabolario -> E_PADRE_INESISTENTE
+--    9. handler_id inesistente -> E_PADRE_INESISTENTE
 --   10. handler vendita.accetta_preventivo presente e SPENTO nel registro
 --
 -- BEGIN; + ROLLBACK finale: nessuna manipolazione persiste.
@@ -132,30 +132,34 @@ SELECT throws_ok(
 );
 
 -- ============================================================
--- 8) esito fuori vocabolario -> FK fk_tfhe_esito_richiesto (23503)
+-- 8) esito fuori vocabolario -> FK fk_tfhe_esito_richiesto (E_PADRE_INESISTENTE)
 --    Dal 20260701-03 esito_richiesto e' FK a config.esiti_flussi_pratiche
 --    (codice_interno), non piu' CHECK: un valore non a vocabolario viola la FK.
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$ INSERT INTO pratiche.template_flussi_handler_eventi
            (template_flusso_id, evento, esito_richiesto, handler_id)
-       VALUES (9001, 'COMPLETATO', 'BOH', 9001) $$,
-    '23503',
-    NULL,
-    '8. esito_richiesto non ammesso -> viola FK (23503)'
-);
+       VALUES (9001, 'COMPLETATO', 'BOH', 9001) $$),
+    'E_PADRE_INESISTENTE',
+    '8. esito_richiesto non ammesso -> viola FK (E_PADRE_INESISTENTE)');
 
 -- ============================================================
--- 9) handler_id inesistente -> FK fk_tfhe_handler (23503)
+-- 9) handler_id inesistente -> FK fk_tfhe_handler (E_PADRE_INESISTENTE)
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$ INSERT INTO pratiche.template_flussi_handler_eventi
            (template_flusso_id, evento, handler_id)
-       VALUES (9001, 'IN_CORSO', 999999) $$,
-    '23503',
-    NULL,
-    '9. handler_id inesistente -> viola FK (23503)'
-);
+       VALUES (9001, 'IN_CORSO', 999999) $$),
+    'E_PADRE_INESISTENTE',
+    '9. handler_id inesistente -> viola FK (E_PADRE_INESISTENTE)');
 
 -- ============================================================
 -- 10) handler ritirato: presente nel registro, spento

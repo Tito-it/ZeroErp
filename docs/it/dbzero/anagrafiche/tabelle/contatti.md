@@ -59,8 +59,10 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
+| trg_contatti_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_contatti_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
+| trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
 | trg_contatti_a10_guard_predefinito_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_predefinito()` |
 | trg_contatti_a10_guard_predefinito_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_predefinito()` |
 | trg_contatti_a10_unita_organizzative_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'unita_organizzative', 'attivo', 'unita_organizzativa_id', 'id')` |
@@ -71,8 +73,8 @@
 | trg_contatti_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()` |
 | trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()` |
-| trg_contatti_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_contatti_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_contatti_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 
 ---
 {% include-markdown "signature-core.md" %}

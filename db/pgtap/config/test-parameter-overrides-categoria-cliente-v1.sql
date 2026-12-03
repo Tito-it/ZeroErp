@@ -275,14 +275,17 @@ SELECT throws_ok(
 -- 14) INSERT override con due ambiti -> 23514
 --     Utente + categoria: la cascata la prenderebbe al livello utente e
 --     ignorerebbe la categoria. Un override vale per un ambito solo.
---     L'utente e' fittizio: il CHECK scatta prima delle FK.
+--     L'utente e' quello del contesto operatore, che esiste: con uno
+--     fittizio parlerebbe prima la a09 PADRI_ESISTENTI (dal 2026-12-03,
+--     brief-db-padre-inesistente-prima-della-fk), e il CHECK non sarebbe provato.
 -- ============================================================
 SELECT throws_ok(
     format(
         $$INSERT INTO config.parameter_overrides
               (parameter_id, overridden_value, django_user_id, categoria_cliente_id)
-          VALUES (%L::bigint, 'TEST_VALUE_MISTO', -1, 9001)$$,
-        (SELECT param_id FROM tmp_cat_ctx)
+          VALUES (%L::bigint, 'TEST_VALUE_MISTO', %s, 9001)$$,
+        (SELECT param_id FROM tmp_cat_ctx),
+        current_setting('app.current_user_id')::integer
     ),
     '23514',
     NULL,

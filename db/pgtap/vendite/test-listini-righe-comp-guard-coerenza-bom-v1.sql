@@ -21,7 +21,8 @@
 -- Indice test (1..7):
 --   1. Precondizione: fixture creato (composito + BoM attiva + versione BOZZA)
 --   2. Riga bundle valida -> OK (regressione cleanup JOIN a_figlio)
---   3. Guard 1: articolo_componente_id inesistente -> raise (non trovato)
+--   3. articolo_componente_id inesistente -> E_PADRE_INESISTENTE (la a09 PADRI_ESISTENTI,
+--      prima del Guard 1, che resta al componente non attivo e alla chiave NULL)
 --   4. Guard 2: articolo_padre_id != ac.prodotto_id -> raise
 --   5. Guard 3: articolo_figlio_id != ac.componente_id -> raise
 --   6. Guard 7: validita riga fuori dalla versione listino -> raise
@@ -161,7 +162,9 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 3) Guard 1: articolo_componente_id inesistente -> raise (non trovato)
+-- 3) articolo_componente_id inesistente -> E_PADRE_INESISTENTE
+--    Dal 2026-12-03 la chiave che il catalogo non ha la dice la a09 PADRI_ESISTENTI,
+--    prima del Guard 1 (brief-db-padre-inesistente-prima-della-fk).
 -- =========================================================
 SELECT CASE
     WHEN (SELECT COUNT(*) FROM tmp_ctx) = 0
@@ -178,8 +181,8 @@ SELECT CASE
                               50.00, %s, script.fn_data_operativa(), script.fn_data_operativa(), TRUE) $sql$,
                 ctx.versione_id, ctx.padre_id, ctx.figlio_id, ctx.iva_id
             ),
-            '%non trovato o non attivo%',
-            '3) Guard 1: articolo_componente_id inesistente -> E_LISTINO_COMPONENTE_COERENZA_BOM'
+            '%La riga a cui si collega non esiste%',
+            '3) articolo_componente_id inesistente -> E_PADRE_INESISTENTE, prima del Guard 1'
         )
         FROM tmp_ctx ctx
     )

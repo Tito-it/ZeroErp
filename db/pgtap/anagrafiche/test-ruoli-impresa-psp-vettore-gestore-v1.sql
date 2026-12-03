@@ -49,7 +49,7 @@
 --   18) il vettore che ha portato una bolla si spegne
 --   19) la bolla col vettore spento si modifica, se il vettore resta quello
 --   20) una bolla non sceglie un vettore spento -> E_DDT_VETTORE_NON_ATTIVO
---   21) il vettore della bolla e' un vettore: un altro ruolo -> 23503
+--   21) il vettore della bolla e' un vettore: un altro ruolo -> E_PADRE_INESISTENTE
 --   22) un secondo gestore -> E_GESTORE_SINGLETON_VIOLATO
 -- ------------------------------------------------------------
 
@@ -303,12 +303,15 @@ SELECT throws_like(
     '%vettore%spento%',
     '20) una bolla non sceglie un vettore spento -> E_DDT_VETTORE_NON_ATTIVO');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$UPDATE vendite.ddt SET vettore_soggetto_ruolo_id = (SELECT psp2_sr FROM _s)
-       WHERE id = (SELECT d2 FROM _ddt)$$,
-    '23503',
-    NULL,
-    '21) il vettore della bolla e'' un vettore: un altro ruolo lo rifiuta la FK');
+       WHERE id = (SELECT d2 FROM _ddt)$$),
+    'E_PADRE_INESISTENTE',
+    '21) il vettore della bolla e'' un vettore: un altro ruolo lo rifiuta la FK (E_PADRE_INESISTENTE, prima della FK)');
 
 -- ============================================================
 -- 22) Il gestore unico

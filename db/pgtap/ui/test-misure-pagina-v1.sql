@@ -22,10 +22,10 @@
 --       e i due default di default_per_uso quelli di ui.fn_misura_pagina_default
 --    3) un uso fuori vocabolario -> E_UI_MISURA_PAGINA_DEFAULT_MANCANTE
 --   Il preset
---    4) una misura fuori catalogo -> E_UI_MISURA_PAGINA_NON_AMMESSA (non 23503)
+--    4) una misura fuori catalogo -> E_PADRE_INESISTENTE (non 23503), prima della FK
 --    5) una misura del catalogo passa
 --    6) NULL passa (e' il default)
---    7) cambiarla in una fuori catalogo -> E_UI_MISURA_PAGINA_NON_AMMESSA
+--    7) cambiarla in una fuori catalogo -> E_PADRE_INESISTENTE
 --    8) la FK c'e', verso la chiave naturale del catalogo
 --   La preferenza utente (jsonb)
 --    9) una misura fuori catalogo -> E_UI_MISURA_PAGINA_NON_AMMESSA
@@ -152,10 +152,15 @@ SELECT throws_like(
 -- ============================================================
 -- 4-8 Il preset
 -- ============================================================
-SELECT throws_like(
-    $$ SELECT pg_temp.preset(15) $$,
-    '%La misura di 15 righe per pagina non e'' ammessa%',
-    '4) preset con una misura fuori catalogo: il codice di catalogo, non il 23503 della FK');
+-- ⚠️ Sul preset (FK verso ui.misure_pagina) la misura fuori catalogo la dice il
+--   trigger dell'automazione PADRI_ESISTENTI (fase a09): E_PADRE_INESISTENTE col
+--   campo pagina_dimensione. E_UI_MISURA_PAGINA_NON_AMMESSA resta alla preferenza
+--   dell'utente (jsonb, senza FK); il guard proprio del preset e' ritirato
+--   (Tid, 2026-12-03, codice comune).
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$ SELECT pg_temp.preset(15) $$),
+    'E_PADRE_INESISTENTE',
+    '4) preset con una misura fuori catalogo: E_PADRE_INESISTENTE, non il 23503 della FK');
 
 SELECT lives_ok($$ SELECT pg_temp.preset(ui.fn_misura_pagina_default('COMPATTA')) $$,
     '5) preset con una misura del catalogo: passa');
@@ -163,11 +168,11 @@ SELECT lives_ok($$ SELECT pg_temp.preset(ui.fn_misura_pagina_default('COMPATTA')
 SELECT lives_ok($$ SELECT pg_temp.preset(NULL) $$,
     '6) preset senza misura: passa (e'' il default)');
 
-SELECT throws_like(
-    $$ UPDATE ui.lista_preset SET pagina_dimensione = 7
-        WHERE codice LIKE '\_pgtap\_misura\_%' $$,
-    '%La misura di 7 righe per pagina non e'' ammessa%',
-    '7) cambiare la misura di un preset in una fuori catalogo: rifiutato');
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$ UPDATE ui.lista_preset SET pagina_dimensione = 7
+        WHERE codice LIKE '\_pgtap\_misura\_%' $$),
+    'E_PADRE_INESISTENTE',
+    '7) cambiare la misura di un preset in una fuori catalogo: rifiutato (E_PADRE_INESISTENTE)');
 
 SELECT is(
     (SELECT format('%s|%s', c.confrelid::regclass::text,
@@ -244,18 +249,29 @@ SELECT is(
     'fn_get_misure_pagina=I,fn_guard_misura_pagina=I,fn_misura_pagina_ammessa=I,fn_misura_pagina_default=I',
     '17) i quattro BB sono INVOKER, e l''app li esegue');
 
+-- 18) Chi giudica la misura: sul preset il trigger di PADRI_ESISTENTI (a09), sulla
+--   preferenza il guard di forma (a10). Il guard proprio del preset non c'e' piu':
+--   to_regproc NULL (un cast ::regproc fallirebbe invece di rispondere).
 SELECT is(
-    (SELECT string_agg(format('%s:%s:%s', t.tgrelid::regclass, t.tgfoid::regproc,
-                              substring(t.tgname from '_(a10)_')),
-                       ',' ORDER BY t.tgrelid::regclass::text COLLATE "C")
+    -- Nomi dal catalogo con format('%I.%I'): ::regproc toglierebbe lo schema che sta
+    --   nel search_path di chi esegue (script per l'app, non per l'owner).
+    (SELECT string_agg(format('%I.%I:%I.%I:%s', rn.nspname, r.relname, pn.nspname, p.proname,
+                              substring(t.tgname from '_(a[0-9]{2})_')),
+                       ',' ORDER BY r.relname COLLATE "C")
        FROM pg_trigger t
+       JOIN pg_class r      ON r.oid  = t.tgrelid
+       JOIN pg_namespace rn ON rn.oid = r.relnamespace
+       JOIN pg_proc p       ON p.oid  = t.tgfoid
+       JOIN pg_namespace pn ON pn.oid = p.pronamespace
       WHERE NOT t.tgisinternal
         AND (t.tgrelid, t.tgfoid) IN (('ui.lista_preset'::regclass,
-                                       'ui.trgfn_ui_lista_preset_guard_pagina_dimensione'::regproc),
+                                       'script.trgfn_padri_esistenti'::regproc),
                                       ('ui.lista_preferenza_utente'::regclass,
-                                       'ui.trgfn_preferenza_guard_forma'::regproc))),
-    'ui.lista_preferenza_utente:ui.trgfn_preferenza_guard_forma:a10,ui.lista_preset:ui.trgfn_ui_lista_preset_guard_pagina_dimensione:a10',
-    '18) i due trigger che giudicano la misura ci sono, in fase a10');
+                                       'ui.trgfn_preferenza_guard_forma'::regproc)))
+    || '|' || (to_regproc('ui.trgfn_ui_lista_preset_guard_pagina_dimensione') IS NULL)::text,
+    -- pgtap-testo-catalogo: voluto — i nomi li compone format('%I.%I') dal catalogo, non il testo ricostruito
+    'ui.lista_preferenza_utente:ui.trgfn_preferenza_guard_forma:a10,ui.lista_preset:script.trgfn_padri_esistenti:a09|true',
+    '18) la misura la giudicano PADRI_ESISTENTI sul preset (a09) e il guard di forma sulla preferenza (a10); il guard del preset e'' ritirato');
 
 -- 19) Con l'enum di oggi un oggetto scritto a mano coi due usi darebbe le stesse
 --   chiavi: per questo il caso guarda anche il corpo (enum_range sull'enum).

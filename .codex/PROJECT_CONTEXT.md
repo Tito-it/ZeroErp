@@ -265,8 +265,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`20261202-01 … -20`, 2026-12-03) e applicato su dbdev il 2026-12-03: pgTAP verdi, doc rigenerata (Q-PI-1:
   codice comune; Q-PI-2: suite intera). La suite intera ha dato 31 rossi, tutti della `a09` (§5.9): `20261203-05` (tace
   sull'autoriferimento, Q-PI-3 (a), e sul padre sotto `FORCE`) scritto e provato sullo scratch, i pgTAP corretti.
-  Q-PI-6 (b): i due guard d'immutabilità di `documenti` in `a05` (`20261203-06`), provato sullo scratch. Aspetta Tid:
-  l'apply di `-05` e `-06`, la suite; poi il commit e la richiesta al team BE/FE (§5.7). Da aprire, col via, il brief
+  Q-PI-6 (b): i due guard d'immutabilità di `documenti` in `a05` (`20261203-06`). Applicato, suite intera verde, doc
+  rigenerata e committato il 2026-12-03. Riparte il team BE/FE con la richiesta di §5.7. Da aprire, col via, il brief
   dell'immutabilità in `a05` (160 trigger in `a10`, LOCK_COLUMNS compreso).
 - ⏳ **Titoli IVA, il collaudo a video della restituzione del plafond** (la nota di credito che rende il plafond al titolo): `work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`, da eseguire. Il brief (`work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`) è archiviato dal 2026-12-02: DB in PR #334, BE/FE in `47ae1a6b8` (PR #335); i due residui verso vendite stanno in «Aperto — Media priorità».
 - 📝 **La mail del documento stampato** (`work-in-progress/analisi-email-documenti-stampati.md`, aperta il 2026-12-01): dalla stampa si spedisce il PDF alla controparte (ruolo del soggetto), coi destinatari dai suoi contatti; lo storico per documento e per controparte; l'azione `consulta_email_tutte` per chi vede tutte le mail, sempre dentro il perimetro emittente; `invia_email` apre l'outbox all'operatore (ha assorbito il §1 di `work-done/2026/brief-be-endpoint-senza-porta.md`, chiuso il 2026-12-01 coi tre ritiri fatti). Decise D-0 … D-10 (2026-12-01; D-6: destinatari e copie liberi, lo storico resta della controparte del documento; la mail spedita si conserva intera, R-6). Riparte la sessione DB col giro 1.

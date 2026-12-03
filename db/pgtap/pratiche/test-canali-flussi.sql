@@ -144,16 +144,18 @@ SELECT lives_ok(
 -- 5) Verifica FK: canale inesistente → violazione FK
 -- =========================================================
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format(
       'INSERT INTO pratiche.template_flussi_canali (template_flusso_id, canale_id)
        VALUES (%s, -999)',
       (SELECT tf_id FROM tmp_tc_tf)
-    ),
-    '23503',
-    NULL,
-    '5. FK canale_id violata con canale inesistente'
-);
+    )),
+    'E_PADRE_INESISTENTE',
+    '5. FK canale_id violata con canale inesistente (E_PADRE_INESISTENTE, prima della FK)');
 
 -- =========================================================
 -- 6) Verifica attivo default = true

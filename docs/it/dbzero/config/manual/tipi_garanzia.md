@@ -1,12 +1,12 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_garanzia`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > * [anagrafiche.clienti](/dbzero/anagrafiche/tabelle/clienti) — il cliente, che porta il tipo in `garanzia_tipo`
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo proposto quando nessuno lo dice
-> * [anagrafiche.trgfn_clienti_guard_cataloghi](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_cataloghi) — il rifiuto del tipo che non esiste
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — il rifiuto del tipo che non esiste, prima della chiave esterna
 > * [Generazione di un cliente](/guide/generazione-cliente) — il cliente e i suoi dati commerciali
 > * [Mandare in pensione una voce di catalogo](/guide/uso-di-obsoleto) — il ritiro con `obsoleto_dal`
 
@@ -52,7 +52,7 @@ parametro che indica un codice assente da questa tabella.
 
 | Caso | Codice |
 | --- | --- |
-| il cliente nomina un tipo che non esiste | `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, col campo `garanzia_tipo` |
+| il cliente nomina un tipo che non esiste | `E_PADRE_INESISTENTE`, col campo `garanzia_tipo` (il trigger della chiave inesistente) |
 | il cliente passa a un tipo ritirato, o nasce con lui | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
 | il cliente passa a un tipo spento | `E_ATTIVO_PADRE_NON_ATTIVO` |
 | si spegne un tipo che un cliente usa | `E_ATTIVO_BLOCK_SI_RITIRA`: si ritira con una data |

@@ -209,9 +209,10 @@ SELECT is(
 --   `modalita_pagamento_id`. Cambia il veicolo, non il test.
 -- ⚠️ rev 2026-12-01 (brief-db-tipi-di-garanzia-del-cliente §3.8): fino a quel
 --   giorno si asseriva lo SQLSTATE 23503 della FK. Ora una modalita' che non
---   esiste la ferma prima il guard BEFORE (trg_clienti_a10_guard_cataloghi_ins_upd)
---   col codice E_PADRE_INESISTENTE: si asserisce il codice, e la proprieta'
---   provata resta la stessa — o tutto o niente.
+--   esiste la ferma prima un controllo BEFORE col codice E_PADRE_INESISTENTE: si
+--   asserisce il codice, e la proprieta' provata resta la stessa — o tutto o niente.
+--   Dal 2026-12-03 il controllo e' il trigger dell'automazione PADRI_ESISTENTI
+--   (script.trgfn_padri_esistenti), al posto del guard dei cataloghi del cliente.
 -- =========================================================
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(

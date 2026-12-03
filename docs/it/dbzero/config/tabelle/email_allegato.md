@@ -39,6 +39,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_email_allegato_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_email_allegato_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_email_allegato_a10_guard_solo_bozza_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION config.trgfn_email_allegato_guard_solo_bozza()` |
 | trg_email_allegato_a10_guard_solo_bozza_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION config.trgfn_email_allegato_guard_solo_bozza()` |
 | trg_email_allegato_a10_guard_solo_bozza_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION config.trgfn_email_allegato_guard_solo_bozza()` |

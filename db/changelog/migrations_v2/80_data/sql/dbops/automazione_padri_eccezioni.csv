@@ -1,0 +1,2 @@
+schema_name,table_name,motivo
+dbops,error_log,"La scrive anche script.fn_log_error_only via dblink, come zeroerp_log, che non vede dbops ne' script: il controllo farebbe fallire la registrazione degli errori. E' anche il registro in cui scrive chi solleva: un rifiuto dentro la scrittura dell'errore rientrerebbe qui. Il messaggio lo risolve dal catalogo il database stesso, non una persona."
