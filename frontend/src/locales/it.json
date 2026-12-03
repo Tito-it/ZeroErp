@@ -3779,7 +3779,7 @@
         "stato_non_pre_fiscale": "Il lotto è oltre lo stato pre-fiscale: non può tornare in lavorazione.",
         "fatture_non_pre_fiscali": "Il lotto contiene fatture oltre lo stato pre-fiscale: non possono essere eliminate.",
         "fatture_numerate": "Il lotto contiene fatture già numerate: eliminarle aprirebbe un buco nella numerazione fiscale.",
-        "plafond_consumato": "Il lotto contiene fatture che hanno già consumato il plafond di una dichiarazione d'intento: non si possono disfare. Porta avanti il lotto: il passaggio a definitiva non consuma il plafond due volte.",
+        "plafond_consumato": "Il lotto contiene documenti che hanno già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si possono disfare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "lotto_non_pre_fiscale": "Il lotto è oltre lo stato pre-fiscale: non se ne può più togliere niente, né fatture né documenti.",
         "documento_senza_esito": "Questo documento non risulta lavorato da questo giro: ricarica il lotto.",
         "documento_gia_uscito": "Questo documento è già stato tolto da questo giro.",
@@ -3787,7 +3787,7 @@
         "fattura_non_collegata": "La fattura non appartiene a questo lotto.",
         "fattura_non_pre_fiscale": "La fattura è oltre lo stato pre-fiscale: non può essere eliminata.",
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
-        "fattura_plafond_consumato": "La fattura ha già consumato il plafond di una dichiarazione d'intento: non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non consuma il plafond due volte.",
+        "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "righe_rettificate": "Il lotto contiene righe che rettificano un'altra fattura: l'accredito è già registrato e non si disfa da qui."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
