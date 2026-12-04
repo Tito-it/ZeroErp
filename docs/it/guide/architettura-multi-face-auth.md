@@ -471,6 +471,10 @@ il logout è comune (`/api/v1/auth/logout/`).
 
 * **Il JWT** porta, oltre ai claim standard, `identita_id`: la riga di `identita_digitali` della sessione.
   È il dato autoritativo: non si ricava a runtime da `(auth_user, ruolo_applicativo)`, si legge dal token.
+  A ogni richiesta, e nel refresh, la veste del token si rilegge con `script.fn_veste_della_sessione`:
+  vale se è della credenziale ed è utilizzabile oggi. La lettura risponde coi diritti del proprietario, perché
+  prima delle GUC la veste del cliente, sotto la row level security, non si vedrebbe
+  ([Contratto GUC §3](/guide/contratto-guc-app#3-chi-popola-cosa-quando)).
 * **Il refresh** conserva l'`identita_id` del token di origine: non cambia veste. Per entrare con una veste
   di un'altra porta si fa login sull'altra porta; per un altro soggetto della stessa porta, il cambio di
   veste qui sopra.

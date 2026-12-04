@@ -179,7 +179,9 @@ imposta nel dettaglio dell'operatore e quella del rapporto, e chiude l'accesso d
 dopo; svuotata, il rapporto torna senza scadenza. La regola
 completa sta in un posto solo, [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile),
 e «oggi» vi e il giorno operativo del sistema. La chiedono il login, ogni richiesta, il rinnovo della sessione, il
-secondo passo del secondo fattore e il cambio password: una veste che esce dalle sue date
+secondo passo del secondo fattore e il cambio password (a sessione aperta attraverso
+[script.fn_veste_della_sessione](/dbzero/script/funzioni/fn_veste_della_sessione), che la legge prima che la sessione
+abbia un utente: [Contratto GUC §3](/guide/contratto-guc-app#3-chi-popola-cosa-quando)): una veste che esce dalle sue date
 a sessione aperta perde la sessione alla richiesta successiva, e al login nuovo riceve lo
 stesso rifiuto di una veste spenta.
 

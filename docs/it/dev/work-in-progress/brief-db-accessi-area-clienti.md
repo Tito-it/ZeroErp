@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team BE/FE, con la richiesta del §5.10.5** (il giro DB «la veste cliente per azienda» è chiuso e
-committato: lotti A … H, 2026-12-04). Poi il giro dell'iscrizione, col via di Tid.
+**Riparte: il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso: D1, la veste della sessione, applicata e
+committata il 2026-12-04)**. Resta da rigenerare la doc delle due funzioni nuove. Il giro DB «la veste cliente per
+azienda» è chiuso e committato: lotti A … H, 2026-12-04. Poi il giro dell'iscrizione, col via di Tid.
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
 da Tid il 2026-12-03 e 04, doc auto-generata rigenerata; lotto G: le fixture (`-59` … `-62`), D-VC-10 (a)
 (`20261204-04`) e il builder del cliente con un conto in più (`20261204-05`) applicati il 2026-12-04; G1 … G6 fatti
@@ -34,6 +35,7 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter | ~~sessione DB~~ | ~~G7 (i presidi trasversali)~~: un presidio indietro, corretto; ~~lotto H (le guide)~~: 2026-12-04 | §5.13, «Il G7», «Il lotto H» | — |
 | 7-ter-bis | ~~Tid~~ | ~~La corsa del presidio corretto~~: verde; ~~il presidio `prosecdef` di GR-8~~: sì, scritto (test 16-17), verde, 2026-12-04 | §5.13, «Il G7» | — |
 | 7-ter-ter | ~~Tid~~ | ~~Lo storico delle vesti senza azienda~~: come proposto; ~~la doc rigenerata~~; commit, 2026-12-04 | §5.13, «Il lotto H» | — |
+| 7-ter-quater | Tid | D1 del BE: ~~l'apply di `20261204-17` e `-18`, la corsa del pgTAP~~ (verde), commit, 2026-12-04; la doc delle due funzioni da rigenerare | §5.13, «La veste della sessione» | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
@@ -87,6 +89,9 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] Lotto H, le guide del §5.10.4, §5.12 e dei paragrafi «lascia al lotto H» (§5.13, «Il lotto H») — 2026-12-04
   - [x] La decisione sullo storico delle vesti senza azienda: come proposto (Tid, §5.13, «Il lotto H») — 2026-12-04
   - [x] La doc rigenerata (Tid) e il commit del G7 e del lotto H — 2026-12-04
+  - [x] D1 del BE, la veste della sessione: `20261204-17`, `-18`, il pgTAP, le guide, il punto 11 del §5.10.5 — 2026-12-04
+  - [x] L'apply di `20261204-17` e `-18`, la corsa di `script/test-fn-veste-della-sessione-v1` (verde), il commit — 2026-12-04
+  - [ ] Le pagine auto-generate di `fn_veste_della_sessione` e `fn_denominazione_della_credenziale` (la rigenerazione del 2026-12-04 non le ha prodotte)
   - [x] La richiesta al team BE/FE (§5.10.5), consolidata dopo i lotti A–F — 2026-12-04
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
@@ -1021,6 +1026,21 @@ file è rosso dal setup. Le due vesti diventano due vesti `CLIENTE` di due clien
 stessa: spenta una veste, la credenziale resta accesa finché l'altra la apre. Sta in `backend/`, e la sessione DB
 non lo tocca.
 
+**11. La veste della sessione e il nome della credenziale, letti prima delle GUC** (D1 del BE, aggiunto il
+2026-12-04; §5.13, «La veste della sessione»). Prima delle GUC, e nella stessa istruzione che le scrive, la RLS
+delle vesti non mostra la veste del cliente. Il DB dà due funzioni coi diritti del proprietario
+(`20261204-17`, `-18`). L'elenco chiuso dei punti BE, letto dal codice il 2026-12-04:
+
+| Punto BE | Oggi | Diventa |
+| --- | --- | --- |
+| `set_jwt_gucs` (`core/api/jwt_audit_authentication.py`), ogni richiesta | la CTE `id_row` legge `anagrafiche.identita_digitali` | `FROM script.fn_veste_della_sessione(%s, %s)`, che rende `identita_id`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id` |
+| `AuthRepository.get_veste_utilizzabile` (`core/db/auth_repository.py`): refresh (`auth_views.py`), secondo fattore (`secondo_fattore_token_views.py`), cambio password (`change_password_view.py`) | legge la tabella | `script.fn_veste_della_sessione`; i chiamanti guardano solo se la riga c'è e i tre campi della veste. Le colonne di `_SELECT_VESTE` che la funzione non rende (`attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`) nessuno di questi chiamanti le usa |
+| `AuthRepository.list_vesti_utilizzabili_per_ruoli`: login, scelta della veste, secondo fattore senza veste | legge la tabella | `script.fn_vesti_della_porta` (punto 4) |
+| `AuthRepository.get_nomi_credenziale`: le email, anche dal reset della password (anonimo) e dall'invito dell'operatore | la sottoquery legge la tabella; il commento dice «tabelle senza RLS», non più vero | la ragione sociale da `script.fn_denominazione_della_credenziale(auth_user_id)`; nome, cognome e username restano da `django.auth_user`, che non ha RLS |
+
+Restano come sono, perché leggono dopo le GUC o leggono vesti `OPERATORE`, che tutti vedono:
+`get_identita_dettaglio` (`/me/`) e `find_identita_per_ruolo` (l'invito dell'operatore, il provisioning).
+
 #### 5.10.6 Decisioni per Tid
 
 | # | Domanda | Proposta |
@@ -1771,6 +1791,45 @@ lettura, il pre-commit è verde su tutti i file e nelle guide toccate non resta 
   da SUPER_ADMIN e si legge da chi vede tutto. L'alternativa è un ramo nella policy dello storico per le righe
   senza azienda. ✅ *Tid, 2026-12-04: come proposto, resta così. La guida `storicizzazione-tabelle` lo descrive già.*
 - ~~Due link morti negli indici auto-generati~~: ✅ doc rigenerata da Tid il 2026-12-04, i link non ci sono più.
+
+**La veste della sessione (D1 del BE, 2026-12-04; Tid: (a), il nome `fn_veste_della_sessione`).** Il BE chiede
+come si legge la veste prima delle GUC: a ogni richiesta autenticata, nel refresh, nel secondo fattore, nel cambio
+password. Dal `-55` la RLS delle vesti mostra a una sessione senza utente solo le vesti che non sono `CLIENTE`, e
+`set_jwt_gucs` legge la veste nella stessa istruzione che scrive le GUC: la veste del cliente non si trova. Scelta
+(a): una funzione coi diritti del proprietario, nella forma di `fn_vesti_della_porta` (E-2) e delle regole su tutte
+le vesti (GR-8). La (b), il BE che scrive `app.current_user_id` prima di leggere, apriva un terzo autore delle GUC e
+non copriva il refresh. Il censimento dei punti BE ne ha trovato uno che la domanda non nominava:
+`get_nomi_credenziale` legge la tabella anche dalle richieste anonime.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261204-17` | `script.fn_veste_della_sessione(identita_id, auth_user_id)`: una riga (le colonne di `fn_vesti_della_porta`) se la veste è della credenziale ed è utilizzabile oggi (`fn_veste_utilizzabile`), nessuna altrimenti. `LANGUAGE sql STABLE`, `BEGIN ATOMIC`, `SECURITY DEFINER` col search_path fissato; `REVOKE` da PUBLIC subito, come il `-53` (la funzione nasce eseguibile da PUBLIC, e il loop dei grant lo rifà a ogni `ci_apply`) |
+| `20261204-18` | `script.fn_denominazione_della_credenziale(auth_user_id)`: la ragione sociale del soggetto, con la regola che il BE scriveva da sé (la veste `OPERATORE`, poi le accese, poi la più vecchia). Stessa forma |
+
+pgTAP `script/test-fn-veste-della-sessione-v1` (12), come app:
+- la forma delle due funzioni;
+- il gemello: la tabella letta dalla sessione vuota non mostra la veste del cliente;
+- la veste `CLIENTE` e la `OPERATORE` lette dalla sessione vuota;
+- i casi senza risposta: la veste di un'altra credenziale, gli argomenti `NULL`, la veste spenta;
+- le GUC di un operatore di un'altra azienda rimaste sulla connessione;
+- il nome: della sola veste cliente, della persona con veste operatore e cliente, `NULL` senza vesti.
+
+Provato su dbdev in `ROLLBACK` coi due changeSet in testa (`prova_changeset.py`, da proprietario): 11 su 12. Il 3
+è il gemello della RLS, rosso per costruzione da proprietario: lo prova la corsa di Tid come app. La prima prova
+era rossa anche sull'1 e sul 2, perché la funzione nasce aperta a PUBLIC: da lì il `REVOKE` nei changeSet.
+Guardrail dei changeSet e dei pgTAP e pre-commit verdi.
+
+Le guide (`scripts/guide_coinvolte.py` su `identita_digitali`, `fn_veste_utilizzabile`, `fn_vesti_della_porta`):
+- `contratto-guc-app`: **indietro**, corretta. §3 passo 4: la coppia si valida con la funzione nuova, e c'è un
+  riquadro sul perché la veste non si legge dalla tabella prima delle GUC; le richieste anonime; §5.3; i «Vedi
+  anche»;
+- `risorse-umane-e-accessi` (R1, chi chiede se la veste vale) e `architettura-multi-face-auth` (il JWT e il
+  refresh): **indietro**, corrette con una frase e il rimando al contratto;
+- le altre sei guide e le due note di dominio: **coerenti**, perché parlano della regola «la veste vale», che non
+  cambia, o di vesti che la sessione vede già.
+
+La richiesta al BE/FE è il punto 11 del §5.10.5. I link alle pagine auto-generate delle due funzioni aspettano la
+rigenerazione della doc.
 
 **Non coperti dal G6, e perché:**
 
