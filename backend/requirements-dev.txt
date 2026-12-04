@@ -41,7 +41,7 @@ types-bleach==6.4.0.20260728
     # via -r ../requirements-dev.in
 types-html5lib==1.1.11.20260518
     # via types-bleach
-types-openpyxl==3.1.5.20261122
+types-openpyxl==3.1.5.20261204
     # via -r ../requirements-dev.in
 types-pyyaml==6.0.12.20261122
     # via
