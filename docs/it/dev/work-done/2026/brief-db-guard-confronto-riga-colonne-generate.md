@@ -2,15 +2,16 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid**, con Q-4 (il presidio per i guard di domani, §5.8) e Q-5 (vale la suite intera del 2026-12-03?);
-poi il team DB archivia. Il giro `-53` … `-67` è applicato su dbdev, committato e **mergiato in `Tito-dev`**
+**Riparte: nessuno. Chiuso e archiviato il 2026-12-04.** Il test 12 è verde col runner su dbdev (Tid, 2026-12-04);
+la suite intera del 2026-12-03 vale per la chiusura (Q-5 **a**). Residui: i tre `COMMENT` lunghi di Q-2 (§4-bis), parte
+dello sviluppo di chi riapre quelle funzioni; nessun debito. Il giro `-53` … `-67` è applicato su dbdev, committato e **mergiato in `Tito-dev`**
 (PR #336, 2026-12-02). Riverificato sul catalogo di dbdev e dello scratch il 2026-12-04 (§5.8): i quattordici lettori
 del BB sono intatti dopo i giri dei due giorni seguenti, e nessun guard nuovo confronta la riga intera. `/verifica-db` fatta (2026-12-02, §5.6): un guard sfuggito al censimento,
 `config.trgfn_email_allegato_guard_solo_bozza`; ✅ **Q-3 a** (Tid, 2026-12-02): scritto `-67`, provato sullo scratch
 (§5.7). Q-1 e Q-2 decise (§4-bis).
 La regola è decisa (F-2 **a**, Tid, 2026-12-01): nel confronto fra la riga di prima e quella nuova le
 colonne generate restano fuori, come le colonne tecniche. Nasce da F-2 di
-[brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md) (§8.1), portato
+[brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md) (§8.1), portato
 qui perché quel brief possa chiudersi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -24,18 +25,19 @@ qui perché quel brief possa chiudersi.
 | 3-quater | Tid | ✅ Apply del `-67`, pgTAP col runner verdi, doc rigenerata (2026-12-02) | §5.7 | 3-ter |
 | 4 | Tid | ✅ Apply, pgTAP col runner verdi, doc rigenerata; ✅ commit (sessione DB, 2026-12-02); ✅ push e PR #336, mergiata in `Tito-dev` (2026-12-02) | §5.5 | 3-quater |
 | 4-bis | team DB | ✅ Analisi critica e riverifica sul catalogo (2026-12-04): nessuna regressione; Q-4 e Q-5 a Tid | §5.8 | 4 |
-| 4-ter | Tid | Q-4 (il presidio della classe A) e Q-5 (la suite del 2026-12-03 basta per archiviare) | §5.8 | 4-bis |
-| 4-quater | team DB | Se Q-4 **a**: il test 12 nel pgTAP del giro, prova sullo scratch | §5.8 | 4-ter |
-| 5 | team DB | Archiviazione (la suite pgTAP intera prima, la lancia Tid, salvo Q-5 **a**) | — | 4-ter |
+| 4-ter | Tid | ✅ Q-4 **a** (il test 12) e Q-5 **a** (la suite del 2026-12-03 basta) (2026-12-04) | §5.8 | 4-bis |
+| 4-quater | team DB | ✅ Il test 12 nel pgTAP del giro, la guida dei trigger, prova sullo scratch (2026-12-04) | §5.9 | 4-ter |
+| 4-quinquies | Tid | ✅ Il test 12 verde col runner su dbdev (2026-12-04) | §5.9 | 4-quater |
+| 5 | team DB | ✅ Archiviazione in `work-done/2026/` (2026-12-04) | — | 4-quinquies |
 
-**Decisioni aperte di Tid:** Q-4, Q-5 (§5.8). ✅ Q-3 **a** (2026-12-02). ✅ Q-1 **a**, Q-2 (2026-12-02). ✅ F-2 **a** (Tid, 2026-12-01).
-**Da committare:** il solo aggiornamento di questo brief e di `PROJECT_CONTEXT.md` (2026-12-04).
+**Decisioni aperte di Tid:** nessuna. ✅ Q-4 **a**, Q-5 **a** (2026-12-04). ✅ Q-3 **a** (2026-12-02). ✅ Q-1 **a**, Q-2 (2026-12-02). ✅ F-2 **a** (Tid, 2026-12-01).
+**Da committare:** il test 12 (`db/pgtap/script/test-colonne-fuori-confronto-v1.sql`), `linee-guida-trigger`, l'archiviazione di questo brief (con i rimandi) e `PROJECT_CONTEXT.md` (2026-12-04).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su «colonna generata», `attgenerated`, `GENERATED ALWAYS` in
 > `work-in-progress/`):
-> * [brief-db-storico-continuo-versioni-e-tabelle](../work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md): l'origine.
+> * [brief-db-storico-continuo-versioni-e-tabelle](brief-db-storico-continuo-versioni-e-tabelle.md): l'origine.
 >   Ha estratto il BB delle colonne tecniche (`script.fn_colonne_tecniche`, blocco A1) che i guard usano, e ha portato
 >   lo storico ad `AFTER` (giro C), che risolve lo stesso difetto per lo storico. Per i guard la strada non vale: devono
 >   fermare la modifica prima che sia scritta. Si chiude prima di questo, che parte dal corpo vivo che lascia.
@@ -74,9 +76,10 @@ qui perché quel brief possa chiudersi.
 - [x] Commit (sessione DB, 2026-12-02)
 - [x] Push e PR (Tid, PR #336 mergiata in `Tito-dev`, 2026-12-02)
 - [x] Analisi critica e riverifica sul catalogo (2026-12-04, §5.8)
-- [ ] Q-4 e Q-5 (Tid)
-- [ ] Se Q-4 **a**: il test 12, prova sullo scratch
-- [ ] Archiviazione
+- [x] Q-4 **a** e Q-5 **a** (Tid, 2026-12-04)
+- [x] Il test 12, la guida dei trigger, prova sullo scratch (2026-12-04, §5.9)
+- [x] Il test 12 verde col runner su dbdev (Tid, 2026-12-04)
+- [x] Archiviazione (2026-12-04)
 
 ## 1. Il problema, sul modello
 
@@ -368,6 +371,24 @@ la sua forma (`to_jsonb(NEW) - 'col'`) è anche quella di chi scrive il contesto
 `brief-db-padre-inesistente-prima-della-fk`), dopo l'apply del `-53` … `-67` (2026-12-02), ed era verde: comprende i
 due pgTAP del giro. Da allora le funzioni del giro non sono cambiate (sopra). Proposta: (a) vale per l'archiviazione;
 se Q-4 è (a), basta il nuovo test 12 lanciato col runner; (b) si rilancia.
+✅ **Decise Q-4 (a) e Q-5 (a)** (Tid, 2026-12-04).
+
+### 5.9 Il test 12 (2026-12-04)
+
+* `script/test-colonne-fuori-confronto-v1` passa a `plan(12)`. Il test 12: nessuna funzione montata con un trigger
+  `BEFORE` (non interno) ha nel corpo `fn_colonne_tecniche` senza `fn_colonne_fuori_confronto`. Una funzione montata
+  solo `AFTER` resta fuori: vede le generate calcolate. Legge `prosrc`, come il 10 e l'11: non dipende dal
+  `search_path`. La testata del test dichiara che cosa non vede: la riga intera senza nemmeno le tecniche (classe F),
+  e chi legge le tecniche attraverso un'altra funzione.
+* Prova sullo scratch (`scripts/prova_changeset.py`): così com'è, 12/12. Con un changeSet costruito nello scratchpad
+  (una tabella, un guard montato `BEFORE UPDATE` che confronta `to_jsonb(NEW) - script.fn_colonne_tecniche()` con
+  `OLD`, la forma di prima del giro): 11 ok, rosso il solo 12. Catalogo identico prima e dopo.
+* `guardrail_pgtap_preambolo`, `guardrail_pgtap_testo_catalogo`: puliti.
+* Guide (`guide_coinvolte.py` sul test): `storicizzazione-tabelle`, `pgtap-come-si-scrive-un-test`, nota
+  `dbzero/storico/_tabelle-storico` **coerenti** (il test non cambia comportamento). `linee-guida-trigger` **indietro**:
+  diceva «lo presidia» senza dire che cosa il presidio ferma; ora lo dice, e dice che la classe F resta a chi scrive.
+  Gli orfani (`config.trgfn_email_allegato_guard_solo_bozza`, i due `script.trgfn_righe_guard_*`) sono dettagli interni,
+  già dati così al §5.7.
 
 ## Registro
 
@@ -383,3 +404,5 @@ se Q-4 è (a), basta il nuovo test 12 lanciato col runner; (b) si rilancia.
 | 2026-12-02 | DB | Q-3: `-67` su `config.trgfn_email_allegato_guard_solo_bozza`, test 10 a tredici funzioni; prova sullo scratch verde, vicini invariati (§5.7). Restano apply, pgTAP col runner e doc rigenerata (Tid) |
 | 2026-12-02 | Tid, DB | Apply del `-67`, pgTAP col runner verdi, doc rigenerata (Tid); il giro `-53` … `-67` committato dalla sessione DB. Restano push e PR, poi l'archiviazione |
 | 2026-12-04 | DB | Ripresa: PR #336 già mergiata in `Tito-dev` (2026-12-02), testata allineata. Analisi critica sul catalogo (§5.8): i quattordici lettori del BB intatti dopo la bonifica del `tx_id`, `a09` e `a05`; nessun guard nuovo confronta la riga intera; nessuna copia nuova. Il presidio guarda solo indietro: Q-4 (test 12, classe A) e Q-5 (la suite del 2026-12-03) a Tid |
+| 2026-12-04 | Tid, DB | Q-4 **a** e Q-5 **a**. Il test 12 scritto e provato sullo scratch (12/12; rosso il solo 12 col guard della vecchia forma costruito), la regola della guida dei trigger dice che cosa il presidio ferma (§5.9). Restano il runner su dbdev e il commit, poi l'archiviazione |
+| 2026-12-04 | Tid, DB | Il test 12 verde col runner su dbdev (Tid). Chiusura: brief archiviato in `work-done/2026/`, rimandi e PROJECT_CONTEXT aggiornati. Residuo: i tre `COMMENT` di Q-2, parte dello sviluppo di chi riapre le funzioni; la classe F senza presidio è un limite dichiarato nella guida dei trigger, non un debito |

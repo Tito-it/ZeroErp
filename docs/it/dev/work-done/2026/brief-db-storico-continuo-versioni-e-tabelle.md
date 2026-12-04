@@ -4,7 +4,7 @@
 
 **✅ Chiuso il 2026-12-01.** Riparte: nessuno. La richiesta del §6 è chiusa dal BE/FE (2026-12-01, §6.1): non
 rimanda niente al DB. Il debito che resta, F-2, è nel brief
-[brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
+[brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md). Il giro C è **applicato da Tid il 2026-12-01** (`20261130-01 … -03`): pgTAP verdi, doc auto-generata
 rigenerata, e **verificato** (`/verifica`, 2026-12-01: due casi nel pgTAP nuovo, due documenti indietro; nessun
 changeSet). Il giro A1-A2-B è **applicato** (2026-12-01; §8, range `20261129-49 … -88`, usati `-49 … -68`) e
 **verificato**. Tutto è committato: `6d9df6802` (giro A1-A2-B) e `11de105b3` (giro C e le correzioni delle due
@@ -31,7 +31,7 @@ e 5, R-6 e R-7 di §5.8), per decisione di Tid del 2026-12-01.
 
 **Decisioni aperte di Tid:** nessuna. ✅ F-1 **b** (§9), D-C-0, D-C-1 **b** (rivista), D-C-2 **a**, D-C-3, D-C-4,
 D-C-5 **a**, F-2 **a** (Tid, 2026-12-01). F-2 è un giro a sé, nel brief nuovo
-[brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md): non tiene
+[brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md): non tiene
 aperto questo.
 **Da committare:** niente. Il giro A1-A2-B in `6d9df6802`, il giro C in `11de105b3` (PR #324, mergiata); `20261201-15`
 col brief e la pagina rigenerata nel commit del 2026-12-01 che chiude il lettore dell'emittente attivo. Dal BE
@@ -501,7 +501,7 @@ Due fatti che ne discendono, e che il giro **non** chiude:
   storico `AFTER` del giro C non lo risolve: i guard restano `BEFORE`, perché devono fermare la modifica prima. Il
   giro, col censimento sul corpo dei guard (una ricerca larga ne trova 12 su tabelle con colonne generate, da
   verificare uno per uno), è in
-  [brief-db-guard-confronto-riga-colonne-generate](../../work-in-progress/brief-db-guard-confronto-riga-colonne-generate.md).
+  [brief-db-guard-confronto-riga-colonne-generate](brief-db-guard-confronto-riga-colonne-generate.md).
 
 ### 8.2 Come è stato provato, e che cosa fa Tid all'apply
 
