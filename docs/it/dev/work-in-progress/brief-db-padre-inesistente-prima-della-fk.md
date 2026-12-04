@@ -1,8 +1,11 @@
 # Brief DB — La chiave verso un catalogo che non esiste, detta prima della FK
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-03 (sera)
+## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team DB con le richieste di §6.7** (due codici `obsoleto_dal`, la domanda per FK di Q-BE-1). Il censimento BE/FE è fatto
+**Riparte: il team DB con le richieste di §6.7** (due codici `obsoleto_dal`, la domanda per FK di Q-BE-1), dopo il
+commit del cantiere della veste cliente (`brief-db-accessi-area-clienti`), che tiene modificato anche
+`codici_errore.csv`. Prima di scrivere, §6.8: la regola «FK coperta» ha oggi due sedi nel DB. Il ritorno BE/FE è
+arrivato su `dev/db-tid` il 2026-12-04 (fast forward). Il censimento BE/FE è fatto
 (§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
 doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
 da aprire, col via di Tid.
@@ -24,7 +27,7 @@ si ritira in questo giro (20261202-14).
 | 6-quater | sessione DB | ✅ 2026-12-03 Q-PI-6 (b): `20261203-06`, i due guard d'immutabilità di `documenti` in `a05`; prova sullo scratch | §5.9 | 6-ter |
 | 7 | team BE/FE | ✅ 2026-12-03 il censimento (§6) e l'allineamento BE/FE (§6.7), committato il 2026-12-03 | §6 | 6 |
 | 7-bis | Tid | ✅ 2026-12-03 D-BE-1 (a), D-BE-2 (a), Q-BE-1 (a), Q-BE-2 (a, fatto); commit del giro BE | §6.6, §6.7 | 7 |
-| 7-ter | team DB | `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; la domanda «la `a09` copre questa FK?» per FK (Q-BE-1 (a)) | §6.7 | 7-bis |
+| 7-ter | team DB | `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; la domanda «la `a09` copre questa FK?» per FK (Q-BE-1 (a)), con la regola in una sede sola | §6.7, §6.8 | 7-bis |
 | 7-quater | team BE/FE | Dopo 7-ter: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono la domanda del DB | §6.7 | 7-ter |
 | 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
 
@@ -79,7 +82,8 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] Il commit (2026-12-03, su richiesta di Tid)
 - [x] La richiesta al team BE/FE: censimento e allineamento (2026-12-03, §6; committato)
 - [x] Q-BE-1 (a), Q-BE-2 (a) (Tid, 2026-12-03); Q-BE-2 fatto
-- [ ] Il giro DB di §6.7 (due codici `obsoleto_dal`, la domanda per FK) e il suo ritorno nel BE
+- [x] Il ritorno BE/FE arrivato su `dev/db-tid` (2026-12-04, fast forward); il paragrafo «Dopo il commit» di §5.9, perso nel merge del ramo BE, ripristinato
+- [ ] Il giro DB di §6.7 (due codici `obsoleto_dal`, la domanda per FK, §6.8) e il suo ritorno nel BE
 - [ ] L'archiviazione in `work-done/`
 
 ## 1. Il problema, sul modello
@@ -615,6 +619,11 @@ sua frase; il Guard 1 non è una copia, perché resta al componente non attivo e
 auto-generata rigenerata. Il commit porta il giro intero; la richiesta di §5.7 (col quarto punto ritirato) passa al team
 BE/FE.
 
+**Dopo il commit (Tid, 2026-12-03): `config/test-user-emittenti-fiscali-immutable` 1 rosso solo su `zeroerp_ruoli`.**
+La fixture pescava due emittenti attivi e, con uno solo (lo scratch), l'`UPDATE` scriveva `-1`: la `a09` lo rifiuta prima
+del lucchetto di colonna `a10_lock_emittente_upd`. È il gruppo D, e insieme il caso di Q-PI-6: LOCK_COLUMNS sta in `a10`,
+e quando il cantiere dell'immutabilità lo porterà in `a05` il lucchetto parlerà prima anche su una chiave che non esiste.
+Il secondo emittente ora si costruisce (`dbops.fn_pgtap_crea_emittente`). Verde sullo scratch e su dbdev.
 
 ## 6. Il ritorno BE/FE (passo 7): il censimento (sessione BE, `dev/backend-tid`, 2026-12-03)
 
@@ -789,3 +798,24 @@ nomina `E_VENDITE_FK`, `E_ANAG_FK`, `E_NOTA_*`. Le pagine `manual` di `backend/`
 > «Il ruolo applicativo CLIENTE_PORTALE non e' piu' un tipo di veste». Il pomeriggio erano verdi, e questo
 > giro non tocca vesti né provisioning. Sono da attribuire al lato DB (su `origin/dev/db-tid` c'è la PR #343,
 > non ancora nel branch BE): non indagati qui.
+>
+> **Risposta della sessione DB (2026-12-04):** non è la PR #343. È il cantiere della veste cliente
+> (`brief-db-accessi-area-clienti`, D-VC-1: `CLIENTE_PORTALE` e `SHOP_CUSTOMER` diventano `CLIENTE`;
+> `fn_provisiona_dati_di_sviluppo` riscritta), applicato su dbdev prima del suo commit. I tre test entrano nella
+> richiesta al team BE/FE di quel brief (§5.10.5): non riguardano questo giro.
+
+### 6.8 La domanda per FK: dove sta oggi la regola (sessione DB, 2026-12-04, analisi prima del giro 7-ter)
+
+Letta sulla doc auto-generata. La regola «questa FK la `a09` la giudica» oggi è scritta in **due** funzioni:
+
+* `dbops.fn_padri_esistenti_perimetro` (sede dichiarata della regola **per tabella**: il trigger è dovuto) ripete la
+  forma della FK: `contype = 'f'`, `cardinality(conkey) = 1`, `NOT condeferrable`, più il perimetro e le eccezioni;
+* `dbops.fn_trigger_padri_mancanti` (la regola **per FK**, a ogni scrittura) ripete la stessa forma e aggiunge il resto:
+  padre diverso dalla tabella e dalla sua radice, padre leggibile dal proprietario (`has_table_privilege`), padre
+  senza row security attiva per il proprietario (`row_security_active`).
+
+Una terza funzione che la riscrivesse sarebbe la terza copia. Il giro 7-ter la porta in **un BB per FK** che le due
+funzioni di oggi e la domanda nuova leggono. ⚠️ Due condizioni dipendono da chi chiede (`has_table_privilege`,
+`row_security_active` valgono per il ruolo corrente): la risposta è quella del proprietario, perché la `a09` gira
+`SECURITY DEFINER`; la domanda esposta ai presidi BE non può valutarle col ruolo applicativo. La forma (funzione o
+vista, il nome, la firma) si decide in analisi, col via di Tid.
