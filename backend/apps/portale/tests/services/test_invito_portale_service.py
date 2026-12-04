@@ -71,7 +71,7 @@ class InvitoPortaleTests(TestCase):
         patcher = patch(_AZIENDA, return_value=_AZIENDA_SR)
         self.azienda = patcher.start()
         self.addCleanup(patcher.stop)
-        patcher_porte = patch(_PORTE)
+        patcher_porte = patch(_PORTE, autospec=True)
         self.porte = patcher_porte.start().return_value
         self.porte.url_porta_principale.return_value = _URL_PORTA
         self.addCleanup(patcher_porte.stop)
@@ -601,7 +601,7 @@ class InvitoClienteAziendaTests(TestCase):
         patcher = patch(_AZIENDA, return_value=_AZIENDA_SR)
         self.azienda = patcher.start()
         self.addCleanup(patcher.stop)
-        patcher_porte = patch(_PORTE)
+        patcher_porte = patch(_PORTE, autospec=True)
         self.porte = patcher_porte.start().return_value
         self.porte.url_porta_principale.return_value = _URL_PORTA
         self.addCleanup(patcher_porte.stop)
