@@ -1,12 +1,13 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
 > **Vedi anche** — schemi DB:
 >
-> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste: chi entra, da quale porta, per quale soggetto_ruolo
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste: chi entra, per quale soggetto_ruolo e, se è un cliente, presso quale azienda
+> * [anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte) — le porte delle aziende: gli indirizzi da cui entrano i loro clienti
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
 > * [config.scope_policy](/dbzero/config/tabelle/scope_policy) · [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il registro delle regole di scope
@@ -15,7 +16,10 @@
 > **Vedi anche** — funzioni DB:
 >
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
-> * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro di chi guarda da controparte
+> * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti che una porta apre a una credenziale
+> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) · [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — l'invito e la nascita di una veste esterna
+> * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i suoi conti con l'azienda della veste
+> * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili di un utente, in ordine di priorità
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
 >
@@ -36,9 +40,9 @@
 Chi entra in ZeroErp non è sempre un dipendente. Un ERP ha **più facce**:
 
 * **Operatore interno**: il dipendente, con un reparto, permessi ereditati e uno scope per emittente fiscale.
-* **Cliente portale**: il cliente B2B che vede le proprie fatture, pagamenti e scadenze.
+* **Cliente**: chi compra da un'azienda, sia un'impresa sia un privato, e vuole rivedere ordini, fatture,
+  pagamenti e scadenze. L'accesso glielo dà l'azienda di cui è cliente, e vale presso quell'azienda.
 * **Fornitore portale**: il fornitore che vede gli ordini ricevuti e lo stato dei pagamenti verso di sé.
-* **Cliente del negozio online**: chi compra sul sito e vuole rivedere i propri ordini.
 * **Client API**: un sistema terzo con un'identità propria (veste prevista, non ancora usata).
 
 Tutti entrano con un account, ma hanno rapporti diversi con l'azienda e chiedono permessi, scope e
@@ -54,7 +58,7 @@ interfacce diverse. Il modello li tiene insieme senza rattoppare quello degli op
 | **Capability** | cosa può fare? | `config.profili_accesso` e i suoi binding |
 | **Scope** | su quali dati opera? | le policy RLS e i loro building block di perimetro |
 
-Tenerle separate permette di combinarle liberamente: un cliente portale ha un'identità diversa da un
+Tenerle separate permette di combinarle liberamente: un cliente ha un'identità diversa da un
 dipendente, un set di capability molto più stretto e uno scope che è «i miei dati, non altri».
 
 ### 2.1 Un solo `auth_user`, più vesti applicative
@@ -63,8 +67,8 @@ Mario Rossi può essere insieme:
 
 * dipendente dell'azienda (veste `OPERATORE`);
 * titolare di un'azienda fornitrice (veste `FORNITORE_PORTALE`);
-* cliente B2B per la sua società (veste `CLIENTE_PORTALE`);
-* consumer occasionale del negozio online (veste `SHOP_CUSTOMER`).
+* referente della sua società, cliente dell'azienda X (veste `CLIENTE` su X);
+* cliente privato dell'azienda Y, dove compra per sé (un'altra veste `CLIENTE`, su Y).
 
 Sono relazioni diverse, ma **un'unica identità di autenticazione**: una email, una password, un ciclo
 di vita della credenziale. Tra le vesti cambia cosa si può fare e cosa si vede, non chi si è. Un
@@ -73,8 +77,14 @@ di vita della credenziale. Tra le vesti cambia cosa si può fare e cosa si vede,
 
 È coerente con la [guida soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici): il soggetto è
 l'identità stabile, il ruolo anagrafico è la funzione civilistica, il `ruolo_applicativo` è la veste con
-cui si accede al software. La **porta di login** (admin, portale, shop) decide quale veste vale in
-ciascuna sessione.
+cui si accede al software. La **porta di login** decide quali vesti si possono usare in una sessione:
+quella degli operatori apre la veste `OPERATORE`, la porta di un'azienda apre le vesti dei clienti di
+quell'azienda (§7.3).
+
+**La veste del cliente è per azienda.** Il cliente ha un solo tipo di veste, `CLIENTE`, qualunque sia il
+canale da cui è arrivato (vendita in sede, portale, negozio online). La veste porta l'azienda che ha
+concesso l'accesso: lo stesso soggetto, cliente di due aziende, ha una veste per ciascuna. Ogni azienda
+risponde dei dati dei suoi clienti, e un accesso concesso da X non apre i dati che il cliente ha con Y.
 
 **Perché non un account per veste.** Il modello «un account per veste» è il silo classico. ZeroErp
 adotta il modello SSO (un'autenticazione, molte vesti) per tre ragioni:
@@ -104,7 +114,8 @@ In sintesi:
 | --- | --- |
 | `soggetto_ruolo_id` | il ruolo anagrafico di aggancio (il dipendente, il cliente, il fornitore) |
 | `auth_user_id` | la credenziale Django |
-| `ruolo_applicativo` | la veste: `OPERATORE`, `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`, `API_CLIENT`. Il valore `DISABILITATO` del tipo è ritirato: una veste spenta si riconosce solo da `attivo` |
+| `ruolo_applicativo` | la veste: `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT`. I valori `DISABILITATO`, `CLIENTE_PORTALE` e `SHOP_CUSTOMER` del tipo sono ritirati: una scrittura che li usa riceve `E_RUOLO_APPLICATIVO_RITIRATO`. Una veste spenta si riconosce solo da `attivo` |
+| `emittente_soggetto_ruolo_id` | l'azienda presso cui vale la veste: obbligatoria per `CLIENTE`, vuota per gli altri tipi (`E_VESTE_AZIENDA_INCOERENTE`) |
 | `attivo`, `valido_dal`, `valido_al` | se la veste è accesa, e da quando a quando vale |
 | `invito_inviato_at` | quando è partito l'ultimo invito |
 | `tecnica` | identità tecnica (l'utente con cui girano i lavori automatici di un'azienda), senza rapporto di lavoro |
@@ -115,12 +126,16 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
 
 **Regole di dominio:**
 
-* Un `auth_user` può avere **più vesti attive insieme**, al massimo **una** per soggetto e tipo di veste
-  (indice unico `uq_identita_digitali_credenziale_sr_ruolo_attivo`).
-* **Sui portali** una persona entra per più soggetti, una veste per ciascuno: il referente di due aziende,
-  o il cliente privato che è anche referente della sua società. E un cliente o un fornitore ha più
-  referenti, ognuno con la sua veste. Lo stesso cliente può avere insieme `CLIENTE_PORTALE` e
-  `SHOP_CUSTOMER`, sulla stessa persona o su due diverse.
+* Un `auth_user` può avere **più vesti attive insieme**, al massimo **una** per soggetto, tipo di veste e
+  azienda (indice unico `uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo`).
+* **Dalle porte esterne** una persona entra per più soggetti, una veste per ciascuno: il referente di due
+  società, o il cliente privato che è anche referente della sua società. E un cliente o un fornitore ha più
+  referenti, ognuno con la sua veste. Lo stesso soggetto, cliente di due aziende, ha una veste `CLIENTE`
+  per ciascuna.
+* ⭐ **La veste del cliente chiede un conto con la sua azienda.** Alla fine della transazione il soggetto
+  della veste deve avere un conto (`billing_account`) presso l'azienda della veste
+  (`E_VESTE_AZIENDA_SENZA_CONTO`). Il controllo aspetta la fine perché, quando il cliente si iscrive da
+  sé, il conto e la veste nascono insieme.
 * **L'operatore** resta uno per credenziale e uno per persona: una sola veste `OPERATORE` (o `API_CLIENT`)
   accesa per `auth_user` e per `soggetti_ruoli` (`uq_identita_digitali_auth_user_ruolo_attivo`,
   `uq_identita_digitali_sr_ruolo_attivo`, ristretti a questi due tipi).
@@ -136,9 +151,11 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   (`anagrafiche.fn_accendi_veste`): nessuno entra da una porta prima di averla accettata. Se la
   credenziale ha già una password, l'attivazione è un clic; altrimenti chiede di sceglierla. Per
   l'operatore è la regola sempre: `anagrafiche.fn_crea_operatore` crea la veste `OPERATORE` spenta,
-  senza eccezioni. Le vesti esterne nascono da `anagrafiche.fn_crea_veste_portale`, che vuole sapere
-  ogni volta se la veste nasce spenta o accesa: l'invito la crea spenta, ma il modello ammette anche
-  una veste esterna che nasce accesa. L'utente tecnico di un processo automatico nasce con la veste
+  senza eccezioni. Una veste esterna nasce dalla **madre** `anagrafiche.fn_crea_veste`, che controlla
+  gli argomenti e non chiede permessi: l'applicazione non la esegue. L'operatore ci arriva dal **verbo
+  dell'invito**, `anagrafiche.fn_invita_veste`, che crea la veste spenta e chiede il permesso sul tipo di
+  veste e sull'azienda: l'operatore di un'azienda invita solo sulla sua (`E_SCOPE_EMITTENTE`). La madre
+  la chiamano anche i dati di sviluppo, e la chiamerà l'iscrizione del cliente. L'utente tecnico di un processo automatico nasce con la veste
   accesa. Anche il **primo amministratore** di un'installazione nuova entra con la veste accesa:
   `anagrafiche.fn_crea_primo_amministratore` la crea spenta con le regole di `fn_crea_operatore` e la
   accende subito, perché non c'è nessuno che possa invitarlo. Creare un operatore è riservato al
@@ -150,6 +167,10 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   ritrova alla riaccensione. Chi legge i permessi chiede entrambe le cose (`fn_is_super_admin`,
   `fn_get_profili_accesso_applicabili`); l'ultimo SUPER_ADMIN senza scadenza lo protegge
   `E_PROFILO_ULTIMO_SUPER_ADMIN` ([Risorse umane — L'ultimo amministratore non scade](/guide/risorse-umane-e-accessi#lultimo-amministratore-non-scade)).
+* ⭐ **La revoca vale per l'azienda della veste.** Una veste revocata resta il segno che a quella
+  persona, per quel soggetto, presso quell'azienda, l'accesso è stato tolto: credenziale, soggetto, tipo
+  e azienda. Una revoca su X non ferma la veste su Y. Le regole della revoca sono in
+  [Risorse umane e accessi](/guide/risorse-umane-e-accessi).
 * ⭐ **Persona o macchina.** Tutte le vesti di una credenziale hanno la stessa natura: di persona, o di
   macchina (`API_CLIENT`, oppure `tecnica = true`). Il guard
   `anagrafiche.trgfn_identita_digitali_guard_natura_credenziale` rifiuta di mescolarle
@@ -241,38 +262,43 @@ nessun profilo, niente permessi. Contano solo le vesti utilizzabili oggi.
 raccolgono per credenziale e tipo di veste, e sui portali una persona ha una veste per soggetto: un profilo
 personale su una di loro varrebbe per tutte. Lo rifiutano il guard dei legami e quello della veste, che
 ferma anche l'operatore che cambia tipo con un profilo personale addosso
-(`E_PROFILO_PERSONALE_SOLO_OPERATORE`). Il profilo dei portali è il `PORTALE`, legato al tipo; che cosa vede
-la persona lo decide la RLS sulla veste della sessione.
+(`E_PROFILO_PERSONALE_SOLO_OPERATORE`). Il profilo delle vesti esterne è il `PORTALE`, legato al tipo;
+che cosa vede la persona lo decide la RLS sulla veste della sessione. Così un cliente ha gli stessi
+permessi presso tutte le aziende, e vede presso ciascuna solo i dati che ha con lei.
 
 ### 4.3 Preset per i portali
 
-Le vesti portale hanno un **preset** di capability: non ha senso configurare cento clienti uno per uno.
-Un profilo `PORTALE` legato alla veste (`CLIENTE_PORTALE`, per esempio) vale per tutti; le eccezioni per
-singolo cliente passano dagli override, ma non sono la norma.
+Le vesti esterne hanno un **preset** di capability: non ha senso configurare cento clienti uno per uno.
+Un profilo `PORTALE` legato al tipo di veste vale per tutti: `CLIENTE_STANDARD` per la veste `CLIENTE`,
+`FORNITORE_PORTALE_STANDARD` per il fornitore. Un binding non accetta un tipo di veste ritirato
+(`chk_profili_accesso_bindings_ruolo_non_ritirato`). Le eccezioni per singolo cliente passano dagli
+override, ma non sono la norma.
 
 ---
 
 ## 5. Il livello scope: dove guardo, cosa vedo
 
-### 5.1 Quattro regole diverse
+### 5.1 Tre regole diverse
 
 * Un **operatore** vede i dati degli **emittenti fiscali** che gli sono assegnati
   ([user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali)).
-* Un **cliente portale** vede **tutto** il proprio rapporto con l'azienda (fatture, scadenze, ordini),
-  qualunque sia il canale di origine.
+* Un **cliente** vede **tutto** il proprio rapporto con l'azienda della sua veste (ordini, fatture,
+  scadenze, ricevute del negozio), qualunque sia il canale da cui è nato.
 * Un **fornitore portale** vede i **propri ordini ricevuti** e i DDT associati.
-* Un **cliente shop** vede solo le **proprie transazioni nate dallo shop**, anche se il soggetto ha anche un
-  rapporto B2B.
-
-**L'asimmetria portale/shop è voluta:**
 
 | Veste | Vede | Perché |
 | --- | --- | --- |
-| `CLIENTE_PORTALE` | ordini, fatture, scadenze del proprio `soggetto_ruolo`, su **qualunque canale** | il portale B2B è la voce consolidata del cliente |
-| `SHOP_CUSTOMER` | solo i dati con `canale_origine = 'SHOP'` del proprio `soggetto_ruolo` | lo shop è un canale B2C autonomo: il consumer non vede gli acquisti B2B della sua azienda |
-| `FORNITORE_PORTALE` | ordini ricevuti e DDT associati, qualunque sia il canale | simmetrico al portale cliente, sul versante passivo |
+| `CLIENTE` | ciò che sta sui **conti** (`billing_account`) del suo cliente presso l'azienda della veste, da **qualunque canale** | la visibilità la decide il cliente, non il canale; e il documento è dell'azienda del conto |
+| `FORNITORE_PORTALE` | ordini ricevuti e DDT associati, qualunque sia il canale | simmetrico al cliente, sul versante passivo; il fornitore non ha ancora un'azienda sulla veste |
 
-È reversibile a basso costo: è un predicato nella `USING` delle policy (§6.4).
+Ogni riga che il cliente vede arriva a un conto, e ogni conto è di un'azienda: per questo il perimetro del
+cliente è l'insieme dei suoi conti con l'azienda della veste.
+
+⚠️ **Il conto che cambia azienda.** Se l'azienda di un conto si corregge nella finestra in cui è ancora
+ammesso, i suoi documenti escono dal perimetro della veste sulla vecchia azienda ed entrano in quello della
+veste sulla nuova, senza che niente lo segnali. È voluto: il perimetro si legge dal collegamento vivo del
+conto. Come si sceglie e si corregge l'azienda di un conto:
+[Emittenti fiscali](/guide/emittenti-fiscali).
 
 ### 5.2 Come è scritto il perimetro
 
@@ -281,11 +307,12 @@ Ogni perimetro è scritto **una volta**, in building block che le policy compong
 | Chi guarda | Il perimetro (una volta per istruzione) | La riga (quale soggetto la possiede) | Il confronto |
 | --- | --- | --- | --- |
 | operatore | `script.fn_get_emittenti_scope_pk_ids` (gli emittenti dell'utente) | `script.fn_resolve_emittente_fiscale_id` | `script.fn_scope_ef_perimetro` |
-| controparte (cliente, shop, fornitore) | `script.fn_get_identita_sr_perimetro` (il `soggetto_ruolo` della veste, se utilizzabile) | `script.fn_resolve_controparte_sr_id` | `script.fn_scope_sr_perimetro` |
+| cliente | `script.fn_get_identita_ba_perimetro` (i conti del suo cliente con l'azienda della veste, se la veste è utilizzabile) | la colonna del conto, o `script.fn_resolve_controparte_ba_id` (il conto del documento padre) | `script.fn_scope_ba_perimetro` |
+| fornitore | `script.fn_get_identita_sr_perimetro` (il `soggetto_ruolo` della veste, se utilizzabile) | la colonna del soggetto sulla riga | `script.fn_scope_sr_perimetro` |
 
 Il perimetro si calcola in una sottoquery non correlata, valutata una volta per istruzione (Linee guida
-SQL §10.3). ⚠️ I due perimetri hanno il `NULL` opposto: per l'operatore `NULL` vuol dire «tutti», per la
-controparte «nessuno».
+SQL §10.3). ⚠️ I perimetri hanno il `NULL` opposto: per l'operatore `NULL` vuol dire «tutti», per il
+cliente e il fornitore «nessuno».
 
 **Il registro delle regole.** `config.scope_policy` elenca le regole di scope con la funzione che risponde
 alla domanda su una riga: `EF_WHITELIST` (`script.fn_scope_ef_whitelist`), `BA_OWNERSHIP`
@@ -316,9 +343,18 @@ billing account, clienti… e le loro figlie), e su `shop.ricevute`. Ogni tabell
 | Veste | Policy | Dove |
 | --- | --- | --- |
 | `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS |
-| `CLIENTE_PORTALE` | `rls_<tabella>_ba_ownership`, `FOR SELECT` | la famiglia delle fatture |
-| `SHOP_CUSTOMER` | `rls_<tabella>_shop`, `FOR SELECT`, con il filtro `canale_origine = 'SHOP'` | la famiglia degli ordini, `billing_account`, `clienti`; `shop.ricevute` (`rls_shop_ricevute_self_ownership`) |
+| `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
 | `FORNITORE_PORTALE` | `rls_acquisti_<tabella>_fornitore_ownership` | `acquisti.ordini`, `acquisti.ddt`: **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
+
+**Anche le vesti sono sotto la RLS.** Una veste `CLIENTE` è un dato dell'azienda che ha concesso
+l'accesso, come il conto: la vede l'operatore che ha quell'azienda nel suo perimetro (il SUPER_ADMIN tutte,
+o quelle dell'azienda su cui sta lavorando) e la credenziale stessa. Le vesti degli operatori, dell'API e
+dei fornitori le vedono tutti. I legami di una veste a un profilo e a una regola di scope
+(`config.profili_accesso_bindings`, `config.identita_scope_bindings`) **seguono la veste**: si vedono e si
+scrivono se si vede la veste; un legame di reparto o di tipo di veste non appartiene a una veste e resta
+per tutti. Le regole che decidono su **tutte** le vesti di una credenziale (il flag di login del §9, la
+natura persona o macchina, il conto del cliente) non dipendono da chi le fa scattare: girano coi diritti
+del proprietario, e vedono anche le vesti delle altre aziende.
 
 Ogni policy apre solo alla sua veste (`app.ruolo_applicativo`), quindi una veste non vede mai attraverso
 la policy di un'altra. Fuori dalla RLS resta solo il **proprietario** delle tabelle (migrazioni e
@@ -356,10 +392,8 @@ restituisce la tripla, o una tripla di `NULL` se non è coerente.
 
 ### 6.4 Il canale di origine sui dati transazionali
 
-Per distinguere portale B2B e shop B2C servono due cose: **billing account separati per canale** (scelta
-di dominio, cfr. [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)) e il **canale di origine** sulle righe.
-La colonna `canale_origine` (tipo `config.canale_origine`: `ADMIN`, `PORTALE`, `SHOP`; default `ADMIN`)
-sta su:
+Il **canale di origine** racconta da dove è nato un dato; non decide chi lo vede. La colonna
+`canale_origine` (tipo `config.canale_origine`: `ADMIN`, `PORTALE`, `SHOP`; default `ADMIN`) sta su:
 
 * `anagrafiche.billing_account`: su quale canale vive il BA;
 * `vendite.ordini`: da dove è nato l'ordine;
@@ -375,10 +409,11 @@ pratiche.
 
 **Le ricevute dello shop stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: lo shop
 emette ricevute consumer, mai fatture elettroniche. Così `vendite.fatture` resta la tabella fiscale B2B
-(emittente, SdI, XML), la policy del portale non distingue tipi di documento, e lo shop ha il suo silo.
+(emittente, SdI, XML). La ricevuta è legata a un conto, e il cliente la vede come il resto: dal perimetro
+dei suoi conti.
 
-**Nelle policy:** quella del portale non guarda `canale_origine`; quella dello shop lo filtra. Rendere il
-portale un silo simmetrico («il portale vede solo il portale») costerebbe un predicato per policy.
+**Nelle policy** il canale non compare: un cliente vede ciò che ha con l'azienda, da qualunque canale sia
+nato.
 
 ---
 
@@ -404,13 +439,22 @@ RLS filtrano la query. Nessuna logica di business duplicata.
 
 ### 7.3 Login per porta
 
-Un `auth_user` può avere più vesti attive. Al login **l'endpoint** sceglie i tipi di veste che fa entrare
-(non un parametro), e fra le vesti utilizzabili di quei tipi sceglie **la persona**, se sono più d'una:
+Un `auth_user` può avere più vesti attive. Al login **la porta** decide quali vesti si possono usare (non
+un parametro), e fra quelle sceglie **la persona**, se sono più d'una.
+
+**La porta di un'azienda.** Ogni azienda ha uno o più indirizzi da cui entrano i suoi clienti
+(`anagrafiche.emittenti_fiscali_porte`: un host, o un host più un percorso; un indirizzo è di una sola
+azienda, e una porta non si cancella, si spegne). Quali vesti apre una porta lo dice il database,
+`script.fn_vesti_della_porta(credenziale, indirizzo)`: le vesti `CLIENTE` utilizzabili sull'azienda della
+porta, e le vesti `FORNITORE_PORTALE`, che non hanno un'azienda e ogni porta apre. Il backend passa
+l'indirizzo della richiesta com'è, e la stessa funzione controlla la veste scelta: il backend non filtra le
+vesti da sé. Un indirizzo che non è una porta, o una porta spenta, risponde `E_PORTA_NON_TROVATA`.
+Le porte le crea e le modifica il SUPER_ADMIN ([Emittenti fiscali](/guide/emittenti-fiscali)).
 
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
 | `/api/v1/admin/token/` | `OPERATORE` | `403`, `E_VESTE_NON_ATTIVA` |
-| `/api/v1/portale/token/` | `CLIENTE_PORTALE` o `FORNITORE_PORTALE` | `403`, `E_VESTE_NON_ATTIVA` |
+| `/api/v1/portale/token/` | le vesti che apre la porta della richiesta (`script.fn_vesti_della_porta`): `CLIENTE` sull'azienda della porta, `FORNITORE_PORTALE` | `403`, `E_VESTE_NON_ATTIVA` |
 | `/api/v1/shop/token/` | `SHOP_CUSTOMER` | `403`, `E_VESTE_NON_ATTIVA` |
 
 Ogni porta ha il suo `…/token/refresh/`, il suo `…/token/secondo-fattore/` e il suo `…/token/veste/`;
@@ -452,7 +496,8 @@ il logout è comune (`/api/v1/auth/logout/`).
 1. l'operatore apre il cliente o il fornitore in anagrafica e invita
    (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/clienti/<id>/invita-shop/`,
    `…/fornitori/<id>/invita-portale/`);
-2. il sistema crea (o riusa, §3.1) la credenziale e la veste **spenta**, ed emette un token monouso;
+2. il sistema crea (o riusa, §3.1) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`;
+   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso;
 3. il referente riceve l'email con il link di attivazione;
 4. l'attivazione (`/api/v1/portale/attivazione/…`, `/api/v1/shop/attivazione/…`) accende la veste.
 
@@ -502,7 +547,9 @@ Se Mario ha tre vesti e ne si spengono due, deve poter entrare con la terza: le 
 porta di login, non il flag. Quando si spegne l'ultima veste utilizzabile, il flag va a `false` e i JWT
 correnti falliscono alla richiesta successiva, perché Django verifica `is_active`.
 
-`anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id)` ricalcola il flag. La chiamano:
+`anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id)` ricalcola il flag guardando **tutte** le vesti
+della credenziale, anche quelle che chi agisce non vede: gira coi diritti del proprietario. Così l'operatore
+di X che spegne la veste su X non spegne la credenziale che la veste su Y tiene aperta. La chiamano:
 
 * i trigger `trg_identita_digitali_z90_sync_auth_user_active_ins` e `_upd`, alla nascita di una veste e
   quando ne cambiano stato, date, tipo o credenziale;
@@ -539,6 +586,7 @@ erDiagram
         bigint soggetto_ruolo_id FK
         int auth_user_id FK
         enum ruolo_applicativo
+        bigint emittente_soggetto_ruolo_id FK
         boolean attivo
         date valido_dal
         date valido_al
@@ -560,12 +608,23 @@ erDiagram
         bigint soggetto_ruolo_id FK
         int unita_organizzativa_id FK
     }
+    emittenti_fiscali {
+        bigint soggetto_ruolo_id PK
+    }
+    emittenti_fiscali_porte {
+        bigint id PK
+        bigint emittente_soggetto_ruolo_id FK
+        varchar indirizzo
+        boolean attivo
+    }
 
     soggetti ||--o{ soggetti_ruoli : "ha ruoli"
     soggetti_ruoli ||--o{ identita_digitali : "entra come"
     auth_user ||--o{ identita_digitali : "vesti"
     auth_user ||--o| credenziali : "stato"
     soggetti_ruoli ||--o| risorse_umane : "se RIS_UMANA"
+    emittenti_fiscali ||--o{ identita_digitali : "concede (CLIENTE)"
+    emittenti_fiscali ||--o{ emittenti_fiscali_porte : "porte"
 ```
 
 ### 10.2 Capability
@@ -638,9 +697,10 @@ erDiagram
 
 ## 12. Stato ed evoluzioni
 
-**Costruito.** Tutte le vesti hanno invito, attivazione, login per porta, refresh, secondo fattore, GUC
-della sessione e policy RLS. Un operatore può già invitare un cliente sul portale o sullo shop: il
-cliente attiva l'accesso, entra dalla sua porta e riceve un JWT con la veste giusta.
+**Costruito.** Tutte le vesti hanno invito, attivazione, refresh, secondo fattore, GUC della sessione e
+policy RLS. Nel database ci sono la veste del cliente per azienda, il suo perimetro sui conti, le porte
+delle aziende e le vesti che ciascuna apre: un operatore invita un cliente presso la sua azienda, il
+cliente attiva l'accesso ed entra dalla porta di quell'azienda.
 
 **Non ancora costruito:**
 
@@ -659,8 +719,6 @@ cliente attiva l'accesso, entra dalla sua porta e riceve un JWT con la veste giu
 * **Client API**: la veste `API_CLIENT` c'è già nel tipo, con autenticazione a token lungo e scope
   aziendale.
 * **Agente o venditore**: vede solo i propri clienti, con una regola di scope dedicata.
-* **Portale come silo** («il portale vede solo il portale»): un predicato su `canale_origine` nelle
-  policy del portale.
 * **Admin di portale**: un cliente B2B grande con più utenti sotto lo stesso BA e un amministratore dei
   colleghi: una veste, un profilo e una permission class, senza toccare il bridge.
 

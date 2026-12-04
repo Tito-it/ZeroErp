@@ -1,6 +1,6 @@
 ## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_fattura`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -10,7 +10,7 @@
 >
 [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) (adapter SR)
 > [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) (adapter PK / entry-point)
-> [script.fn_resolve_controparte_sr_id](/dbzero/script/manual/fn_resolve_controparte_sr_id) (lo scope BA: il cliente della fattura, modo `fattura`)
+> [script.fn_resolve_controparte_ba_id](/dbzero/script/funzioni/fn_resolve_controparte_ba_id) (lo scope del cliente: il conto della fattura, modo `fattura`)
 >
 **Tabelle correlate:**
 >
@@ -26,9 +26,10 @@ di `vendite.fatture` che non hanno una colonna emittente propria (es.
 `vendite.fatture_scadenze`), risolve l'emittente **attraverso la fattura
 collegata** e delega all'adapter SR.
 
-Per lo scope del cliente portale la stessa domanda la fa il modo `fattura` di
-`fn_resolve_controparte_sr_id` (dal 21-10-2026; `fn_scope_ba_ownership_via_fattura`
-è ritirata).
+Per lo scope del cliente la stessa strada la fa il modo `fattura` di
+`fn_resolve_controparte_ba_id`, che dà il conto della fattura (dal 2026-12-04; prima
+`fn_resolve_controparte_sr_id`, che ne dava il soggetto, e ancora prima
+`fn_scope_ba_ownership_via_fattura`: tutte e due ritirate).
 
 ---
 

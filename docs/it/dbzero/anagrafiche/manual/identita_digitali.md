@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,7 +25,10 @@
 > * [anagrafiche.trgfn_identita_digitali_guard_natura_credenziale](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_natura_credenziale) — persona o macchina, non tutte e due
 > * [anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_ultimo_super_admin) — il sistema non resta senza amministratore
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — crea l'operatore, con la sua veste spenta
-> * [anagrafiche.fn_crea_veste_portale](/dbzero/anagrafiche/funzioni/fn_crea_veste_portale) — crea la veste di un portale
+> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'invito: crea la veste del cliente o del fornitore, spenta
+> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre della veste esterna
+> * [anagrafiche.trgfn_identita_digitali_guard_conto_azienda](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_conto_azienda) — il cliente ha un conto con l'azienda della veste
+> * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti con cui si entra da una porta
 > * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — accende la veste
 > * [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) — l'amministratore revoca la veste
 > * [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) — il nuovo invito toglie la revoca
@@ -46,23 +49,37 @@
 (`soggetto_ruolo_id`) a una credenziale Django (`auth_user_id`), e dice con quale porta del software quella
 credenziale entra (`ruolo_applicativo`).
 
-Le porte sono cinque: l'operatore interno (`OPERATORE`), il portale dei clienti (`CLIENTE_PORTALE`), il portale dei
-fornitori (`FORNITORE_PORTALE`), lo shop (`SHOP_CUSTOMER`) e il sistema esterno integrato (`API_CLIENT`). La veste è
+I tipi di veste sono quattro: l'operatore interno (`OPERATORE`), il cliente nell'area clienti (`CLIENTE`), il
+fornitore nel suo portale (`FORNITORE_PORTALE`) e il sistema esterno integrato (`API_CLIENT`). La veste è
 facoltativa: un soggetto che non usa il software non ne ha.
+
+⭐ **La veste del cliente è per azienda** (dal 2026-12-04). Porta l'azienda da cui il cliente entra
+(`emittente_soggetto_ruolo_id`), obbligatoria per `CLIENTE` e vuota per gli altri tipi
+(`chk_identita_digitali_azienda_del_cliente`). Il cliente vede i conti del suo soggetto con quell'azienda, e alla
+fine della transazione in cui la veste nasce o cambia deve averne almeno uno
+(`trgfn_identita_digitali_guard_conto_azienda`, `E_VESTE_AZIENDA_SENZA_CONTO`). Lo stesso cliente che compra da
+due aziende ha due vesti, una per azienda. Portale e shop non sono più due porte: l'area clienti è una sola, e i tipi
+`CLIENTE_PORTALE` e `SHOP_CUSTOMER` sono ritirati (li rifiuta `chk_identita_digitali_ruolo_non_ritirato`).
+
+⭐ **Le vesti del cliente sono sotto la RLS dell'azienda.** La veste `CLIENTE` la vedono l'operatore che ha la sua
+azienda nel perimetro e la credenziale stessa; le vesti degli operatori, dei fornitori e dei processi le vedono
+tutti. Le regole che decidono su tutte le vesti di una credenziale (la sincronizzazione dell'account, la natura della
+credenziale) sono `SECURITY DEFINER`, e guardano anche le vesti che chi agisce non vede.
 
 ---
 
 ### Una credenziale, più vesti
 
 Una credenziale è una persona, o un processo, che si autentica con una password sola; le sue vesti sono le porte in
-cui entra. La stessa credenziale può avere la veste dell'operatore e quella del portale, e lo stesso ruolo d'impresa
-può avere più vesti, una per porta (un cliente col portale e con lo shop).
+cui entra. La stessa credenziale può avere la veste dell'operatore e quella del cliente, e lo stesso cliente può avere
+più vesti, una per azienda da cui entra.
 
 Gli indici unici valgono fra le vesti **accese**:
 
-* `uq_identita_digitali_credenziale_sr_ruolo_attivo` — una veste accesa per credenziale, ruolo d'impresa e
-  tipo. Per i portali è l'unica unicità: un cliente o un fornitore ha più referenti, e un referente entra per
-  più soggetti, una veste per ciascuno;
+* `uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo` — una veste accesa per credenziale, ruolo d'impresa,
+  tipo e azienda (un'azienda vuota conta come valore: `NULLS NOT DISTINCT`). Per il cliente e il fornitore è l'unica
+  unicità: un cliente o un fornitore ha più referenti, un referente entra per più soggetti, e un cliente per più
+  aziende, una veste per ciascuno;
 * `uq_identita_digitali_auth_user_ruolo_attivo` — una credenziale ha al più una veste `OPERATORE` (o
   `API_CLIENT`) accesa;
 * `uq_identita_digitali_sr_ruolo_attivo` — un ruolo d'impresa ha al più una veste `OPERATORE` (o
@@ -93,10 +110,13 @@ Quando la spegne l'amministratore, con `anagrafiche.fn_revoca_veste`, la veste p
 `revocata_at` (quando) e `revocata_da_user_id` (chi, la credenziale della sessione). Il CHECK
 `chk_identita_digitali_revoca_coerente` vuole i due campi insieme, e una veste revocata spenta.
 
-Il guard `trgfn_identita_digitali_guard_revoca` fa valere il segno su tutta la coppia (credenziale, ruolo anagrafico,
-tipo di veste): la veste revocata non si accende, e sulla stessa coppia non nasce né si accende un'altra veste. Il
-segno lo scrivono e lo tolgono solo i verbi (la revoca, il nuovo invito con `anagrafiche.fn_togli_revoca_veste`, la
-riattivazione di un utente tecnico); una veste revocata non si cancella e non cambia coppia. Il perché e il percorso
+Il guard `trgfn_identita_digitali_guard_revoca` fa valere il segno su tutta la **quaterna** (credenziale, ruolo
+anagrafico, tipo di veste, azienda): la veste revocata non si accende, e sulla stessa quaterna non nasce né si accende
+un'altra veste. Una revoca su un'azienda non ferma la veste dello stesso cliente su un'altra. Il segno lo scrivono e lo
+tolgono solo i verbi (la revoca, il nuovo invito con `anagrafiche.fn_togli_revoca_veste`, la riattivazione di un
+utente tecnico); una veste revocata non si cancella e non cambia quaterna. I verbi chiedono il permesso sul tipo di
+veste e, per il cliente, sull'azienda (`anagrafiche.fn_guard_gestione_veste`): l'operatore di un'azienda non gestisce
+le vesti di un'altra (`E_SCOPE_EMITTENTE`). Il perché e il percorso
 completo sono nella guida [Risorse umane e accessi](/guide/risorse-umane-e-accessi#la-revoca).
 
 ---
@@ -104,7 +124,9 @@ completo sono nella guida [Risorse umane e accessi](/guide/risorse-umane-e-acces
 ### Una veste nasce spenta, e si scrive dai verbi
 
 `attivo` ha `DEFAULT false`: una veste inserita senza dire altro nasce spenta, e la accendono l'invito, la conferma
-o un verbo che lo dichiara (`script.fn_crea_utente_tecnico` fa nascere accesa la veste tecnica). Le scritture dello
+o un verbo che lo dichiara. La veste del cliente e del fornitore nasce dall'invito (`anagrafiche.fn_invita_veste`,
+col permesso), che chiama la madre `anagrafiche.fn_crea_veste`, riservata al proprietario;
+`script.fn_crea_utente_tecnico` fa nascere accesa la veste tecnica. Le scritture dello
 stato passano dai verbi: l'accensione (`anagrafiche.fn_accendi_veste`, senza permesso: la chiamano il link anonimo
 dell'invito e la persona stessa), la revoca e il nuovo invito, l'invito spedito
 (`anagrafiche.fn_segna_invito_inviato`, col permesso del tipo di veste), la riattivazione di un utente tecnico.
@@ -151,8 +173,9 @@ default è `false`. Le identità tecniche le crea `script.fn_crea_utente_tecnico
 
 ### Il tipo di veste deve essere coerente col ruolo
 
-La veste dell'operatore sta su un ruolo `RIS_UMANA` (di una persona fisica pura) o `PROC_AUTO`; quella del portale
-dei clienti e dello shop su un ruolo cliente `CL`; quella del portale dei fornitori su un ruolo `FO`. La veste del
+La veste dell'operatore sta su un ruolo `RIS_UMANA` (di una persona fisica pura) o `PROC_AUTO`; quella del cliente
+su un ruolo cliente `CL`, con la sua azienda; quella del portale dei fornitori su un ruolo `FO`, senza azienda
+(`E_VESTE_AZIENDA_INCOERENTE`). La veste del
 sistema esterno non ha vincoli sul ruolo. Lo controlla, a ogni scrittura,
 `anagrafiche.trgfn_identita_digitali_guard_coerenza`.
 
@@ -215,7 +238,7 @@ c'è ancora, manca.
 ### ⚠️ Che cosa oggi non copre
 
 * **Il flag `tecnica` su una veste che non è dell'operatore.** Il guard di coerenza legge il flag solo per
-  `OPERATORE`: una veste del portale o dello shop con `tecnica = true` passa, e fa della sua credenziale una
+  `OPERATORE`: una veste del cliente o del fornitore con `tecnica = true` passa, e fa della sua credenziale una
   credenziale di macchina.
 * **Il profilo `SUPER_ADMIN` su un'identità tecnica.** Un processo non deve passare oltre tutti i permessi, ma nessun
   controllo impedisce di legare quel profilo a una veste con `tecnica = true`.
@@ -224,12 +247,14 @@ c'è ancora, manca.
 
 ### Codici errore
 
-* `E_RUOLO_APPLICATIVO_RITIRATO` — una veste `DISABILITATO`; il CHECK `chk_identita_digitali_ruolo_non_ritirato` lo
-  ripete alla tabella.
+* `E_RUOLO_APPLICATIVO_RITIRATO` — una veste di un tipo ritirato (`DISABILITATO`, `CLIENTE_PORTALE`,
+  `SHOP_CUSTOMER`); il CHECK `chk_identita_digitali_ruolo_non_ritirato` lo ripete alla tabella.
+* `E_VESTE_AZIENDA_INCOERENTE` — una veste `CLIENTE` senza azienda, o un altro tipo con un'azienda.
+* `E_VESTE_AZIENDA_SENZA_CONTO` — a fine transazione il cliente non ha un conto con l'azienda della veste.
 * `E_SOGGETTI_RUOLI`, `E_AUTH_USER_SOGGETTO_CON_PIVA`, `E_AUTH_USER_SOGGETTO_SENZA_CF`,
   `E_RUOLO_APPLICATIVO_NON_GESTITO` — il tipo di veste incoerente col ruolo (la scheda del guard di coerenza).
 * `E_CREDENZIALE_PERSONA_E_SISTEMA` — una credenziale che mescolerebbe persona e macchina.
-* `E_VESTE_REVOCATA` — una veste accesa sulla coppia di una veste revocata.
+* `E_VESTE_REVOCATA` — una veste accesa sulla quaterna di una veste revocata.
 * `E_VESTE_REVOCA_SOLO_DAL_VERBO` — il segno della revoca scritto o tolto fuori dai verbi, o una veste revocata
   cancellata o spostata.
 
@@ -268,6 +293,9 @@ c'è ancora, manca.
 * 2026-11-28 — sui portali una veste accesa per credenziale, soggetto e tipo: più referenti per un cliente o un
   fornitore, più soggetti per un referente. L'operatore resta uno per credenziale e uno per persona, e un profilo
   personale sta solo sulla sua veste.
+* 2026-12-04 — la veste del cliente è per azienda: `CLIENTE` prende il posto di `CLIENTE_PORTALE` e `SHOP_CUSTOMER`,
+  la veste porta l'azienda, l'unicità e la revoca sono per quaterna, e le vesti del cliente stanno sotto la RLS
+  dell'azienda.
 
 ---
 

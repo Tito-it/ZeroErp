@@ -284,7 +284,7 @@ search:
 - [fn_riattiva_utente_tecnico](funzioni/fn_riattiva_utente_tecnico.md)
 - [fn_ricalcola_prezzo_padre_da_componenti](funzioni/fn_ricalcola_prezzo_padre_da_componenti.md)
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
-- [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — (latest review 20-04-2026 — ruolo-aware)
+- [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope `BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può vedere uno specifico conto (`billing_account`).
 - [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md)
 - [fn_scope_coda_lavori_perimetro](funzioni/fn_scope_coda_lavori_perimetro.md) — **Chi guarda può vedere questo lavoro della coda?** È la regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`, e ne è la sede unica:
 - [fn_scope_ef_perimetro](funzioni/fn_scope_ef_perimetro.md) — (nata il 2026-10-18; firma attuale da `20261018-24`)

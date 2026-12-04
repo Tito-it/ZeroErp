@@ -2,7 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: la sessione DB, col G7 e il lotto H** (§5.13).
+**Riparte: il team BE/FE, con la richiesta del §5.10.5** (il giro DB «la veste cliente per azienda» è chiuso e
+committato: lotti A … H, 2026-12-04). Poi il giro dell'iscrizione, col via di Tid.
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
 da Tid il 2026-12-03 e 04, doc auto-generata rigenerata; lotto G: le fixture (`-59` … `-62`), D-VC-10 (a)
 (`20261204-04`) e il builder del cliente con un conto in più (`20261204-05`) applicati il 2026-12-04; G1 … G6 fatti
@@ -30,7 +31,9 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 6-quater | ~~Tid~~ | ~~D-IC-1 … D-IC-4~~: come proposto, 2026-12-03 | §5.6.5 | — |
 | 7 | sessione DB | La costruzione del giro (§5.10.2 corretto da §5.11.1 e §5.12): lotti A … F e G1 … G6 fatti, 2026-12-04 | §5.13 | — |
 | 7-bis | ~~Tid~~ | ~~La corsa dei pgTAP del G5 e del G6~~: verdi, tre file corretti, 2026-12-04 | §5.13, «La corsa di Tid» | — |
-| 7-ter | sessione DB | G7 (i presidi trasversali) e lotto H (le guide) | §5.13 | — |
+| 7-ter | ~~sessione DB~~ | ~~G7 (i presidi trasversali)~~: un presidio indietro, corretto; ~~lotto H (le guide)~~: 2026-12-04 | §5.13, «Il G7», «Il lotto H» | — |
+| 7-ter-bis | ~~Tid~~ | ~~La corsa del presidio corretto~~: verde; ~~il presidio `prosecdef` di GR-8~~: sì, scritto (test 16-17), verde, 2026-12-04 | §5.13, «Il G7» | — |
+| 7-ter-ter | ~~Tid~~ | ~~Lo storico delle vesti senza azienda~~: come proposto; ~~la doc rigenerata~~; commit, 2026-12-04 | §5.13, «Il lotto H» | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
@@ -77,8 +80,13 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] G5, i permessi e le liste (Tid: prima del G6) — 2026-12-04
   - [x] G6, i test nuovi, col `20261204-05` (applicato da Tid) — 2026-12-04
   - [x] La corsa dei pgTAP del G5 e del G6 (Tid), i rossi corretti (§5.13, «La corsa di Tid») — 2026-12-04
-  - [ ] G7, i presidi trasversali
-  - [ ] Lotto H, le guide del §5.10.4, §5.12 e dei paragrafi «lascia al lotto H»
+  - [x] G7, i presidi trasversali: uno indietro, corretto (§5.13, «Il G7») — 2026-12-04
+  - [x] La corsa di Tid sul presidio corretto (`script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`): verde — 2026-12-04
+  - [x] Il presidio del `DEFINER` di GR-8 (Tid: sì), test 16-17 di `rls/test-rls-vesti-scope-emittente-v1` — 2026-12-04
+  - [x] La corsa di Tid su `rls/test-rls-vesti-scope-emittente-v1` (17): verde — 2026-12-04
+  - [x] Lotto H, le guide del §5.10.4, §5.12 e dei paragrafi «lascia al lotto H» (§5.13, «Il lotto H») — 2026-12-04
+  - [x] La decisione sullo storico delle vesti senza azienda: come proposto (Tid, §5.13, «Il lotto H») — 2026-12-04
+  - [x] La doc rigenerata (Tid) e il commit del G7 e del lotto H — 2026-12-04
   - [x] La richiesta al team BE/FE (§5.10.5), consolidata dopo i lotti A–F — 2026-12-04
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
@@ -1695,10 +1703,74 @@ Poi due file `rls/`, rossi come app; il difetto, anche qui, era dei test:
   livello `TUTTO` su anagrafiche dato da `dbops.fn_pgtap_concedi_livello_area`. Verde 15 su 15.
   ⚠️ Il verbo è `DEFINER`, quindi il trigger di sincronizzazione gira da proprietario comunque. Il 14 e il 15
   provano la regola (la credenziale resta accesa finché un'altra azienda la apre), non più il `DEFINER` del
-  trigger, che dall'app non ha più una strada sotto la RLS. Un presidio di catalogo su `prosecdef`, se serve,
-  va nel G7.
+  trigger, che dall'app non ha più una strada sotto la RLS. Il presidio di catalogo l'ha chiesto Tid il
+  2026-12-04: test 16 e 17 dello stesso file (§5.13, «Il G7»).
 
 La corsa del G5 e del G6 è chiusa il 2026-12-04: tutti verdi col runner (Tid).
+
+**Il G7, i presidi trasversali (2026-12-04).** I sei file riletti contro gli oggetti del giro:
+
+| Presidio | Esito |
+| --- | --- |
+| `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` | ⚠️ **indietro, corretto.** La regex delle funzioni di scope col perimetro era scritta a mano e non conosceva `ba`: le 22 policy del cliente sui conti (`fn_scope_ba_perimetro` con `fn_get_identita_ba_perimetro` in sottoquery) stavano fuori dai test 1, 3 e 4, e il presidio era verde senza guardarle. Ora la regex ha `ba` e vede 206 policy invece di 184. Il test 4 cerca per riga nel Filter anche `fn_get_identita_ba_perimetro`. `note_shop` esce dalla regex perché la funzione è ritirata (`-34`), mentre il test 6 continua a rifiutarne il nome. Provato su dbdev in `ROLLBACK` (`prova_changeset.py`, da proprietario, col FORCE del test): 6 su 6 |
+| `script/test-policy-funzioni-cost-v1` | coerente: l'insieme si ricava dalle policy, e `fn_scope_ba_perimetro` è già fra le economiche misurate (aggiunta nel lotto B). Nel catalogo ogni funzione di policy con COST < 1000 è nell'elenco |
+| `dbops/test-definer-senza-public-v1` | coerente: si ricava dal catalogo. Nessuna DEFINER di un proprietario non superuser è aperta a PUBLIC, comprese le nuove (le porte, l'invito, il perimetro per azienda, le fixture) |
+| `dbops/test-storico-scope-policy-v1` | coerente: si ricava dal catalogo. `emittenti_fiscali_porte` ha la sua riga (CSV `storico_scope_policy`, lotto C), e `dbops.vw_storico_scope_da_dichiarare` è vuota |
+| `anagrafiche/test-vesti-postura-app-v1` | coerente: la postura delle vesti (`SELECT` e `INSERT`, niente `UPDATE` e `DELETE`) non cambia col giro. La postura nuova delle porte e della madre la provano i test del G6 (`test-porte-emittente-v1`, `test-fn-crea-veste-e-invito-v1`) |
+| `dbops/test-registri-append-only-postura-v1` | coerente: guarda `audit_log` ed `error_log`, che il giro non tocca. Il loop dei grant cambia solo in due elenchi che questo file non legge |
+
+I presidi che leggono il catalogo hanno preso gli oggetti nuovi da soli. L'unico indietro aveva un elenco scritto a mano,
+cioè la forma che la regola «l'insieme si ricava, non si elenca» vuole evitare. Tid ha fatto girare il presidio
+corretto: verde (2026-12-04).
+
+**Il presidio del `DEFINER` di GR-8 (Tid, 2026-12-04: sì).** In `rls/test-rls-vesti-scope-emittente-v1`, il plan
+passa da 15 a 17:
+
+- **16:** le regole su tutte le vesti sono SECURITY DEFINER, hanno il search_path fissato e PUBLIC non le esegue.
+  Sono `fn_sync_auth_user_is_active`, `trgfn_soggetti_sync_auth_user_active`,
+  `trgfn_identita_digitali_guard_natura_credenziale` e `trgfn_identita_digitali_guard_conto_azienda`. Le
+  funzioni si confrontano per OID e i nomi si compongono dal catalogo.
+- **17:** il trigger della veste (`trgfn_identita_digitali_sync_auth_user_active`, INVOKER) è montato su
+  `identita_digitali` e chiama `fn_sync_auth_user_is_active`.
+
+⚠️ La prima stesura li prendeva tutti e sei dal `-53`, e su dbdev era rossa su `fn_categoria_accesso` e
+`fn_credenziale_ha_vesti`. Non è una regressione: il `-62` le ha riportate a INVOKER per decisione di Tid (la
+categoria la decidono vesti che tutti vedono, le orfane le vede solo il SUPER_ADMIN). Il presidio ne tiene quattro,
+e la testata dice perché le altre due restano fuori. Provato su dbdev in `ROLLBACK`, da proprietario: il 16 e il 17
+sono verdi, mentre gli altri test di perimetro restano rossi per costruzione (8 su 17). Il guardrail del testo di
+catalogo e il pre-commit sono verdi. Lo fa girare Tid come app. `scripts/guide_coinvolte.py`
+sui sei file non trova guide nuove rispetto a quelle già esaminate nel giro: le esamina il lotto H.
+
+**Il lotto H, le guide (2026-12-04).** Le guide dichiarate indietro o contraddette nei §5.10.4 e §5.12 e nei
+paragrafi «lascia al lotto H», riscritte sul modello deciso. I fatti sono verificati sul catalogo di dbdev in sola
+lettura, il pre-commit è verde su tutti i file e nelle guide toccate non resta nessun rimando ai brief.
+
+| Documento | Che cosa dice ora |
+| --- | --- |
+| `guide/architettura-multi-face-auth` (era **contraddetta**) | §1, §2.1: le facce; la veste `CLIENTE` è una sola per qualunque canale, ed è per azienda. §3.1: i quattro tipi, i ritirati, l'azienda sulla veste, l'unicità per quaterna, il conto con l'azienda (`E_VESTE_AZIENDA_SENZA_CONTO`), la madre riservata e l'invito, la revoca per azienda. §4.2-§4.3: i due preset. §5.1-§5.2: il perimetro sui conti per azienda, il limite di D-VC-8. §6.1: le policy del cliente; le vesti e i legami sotto lo scope emittente; le regole DEFINER. §6.4: il canale racconta la nascita, non decide chi vede. §7.3: la porta dell'azienda e `fn_vesti_della_porta`. §8.1: l'invito per azienda. §9: la sincronizzazione su tutte le vesti (GR-8). §10.1 e §12 |
+| `guide/risorse-umane-e-accessi` | i tipi di veste, l'unicità per quaterna, l'azienda della veste e i suoi rifiuti, «Altri accessi» per azienda (le orfane solo al SUPER_ADMIN), la revoca per quaterna, il guard per azienda su invito, revoca e invito segnato, il guard del conto differito |
+| `guide/contratto-guc-app` | i valori vivi di `app.ruolo_applicativo`; nessuna GUC dell'azienda per il cliente; la tabella dei perimetri per veste; la RLS delle vesti (`self_ownership` e scope emittente); il fail-closed sui conti |
+| `guide/architettura-permessi-e-autorizzazioni` | §6: le quattro vesti, i due preset e il `CHECK` dei ritirati; `BA_OWNERSHIP` sul perimetro dei conti; le vesti nello scope emittente. §7.4: il permesso sulla veste guarda l'azienda. §9.2, §11, §12. Tolto anche il rimando a un brief del §12, che c'era già prima del giro |
+| `guide/emittenti-fiscali` | la porta nel modello in sintesi e in «Chi fa che cosa»; la sezione nuova «Le porte: da dove entrano i clienti dell'azienda»; i quattro codici; il test |
+| `guide/storicizzazione-tabelle` | l'esempio delle vesti (`SR` sull'azienda), dei loro legami (risalgono alla veste) e delle porte (classe `C`, modo nessuno) |
+| `linee-guida-sql` §10.1, §10.3, §10.4 | la veste `CLIENTE` sui conti della sua azienda; le due forme di controparte lette dalle policy vere (il cliente coi conti, il fornitore col soggetto); i valori della GUC |
+| pagine manuali | tolte `anagrafiche/manual/fn_crea_veste_portale` e `script/manual/fn_resolve_controparte_sr_id`; corrette `fn_get_identita_sr_perimetro` (ora il perimetro del fornitore), `fn_scope_ba_ownership` (riscritta sul corpo vivo), `fn_scope_ef_whitelist_via_fattura`, `identita_digitali`, `fn_accendi_veste`, `fn_provisiona_dati_di_sviluppo`, `fn_crea_risorsa_umana`; lato BE `backend/vendite/manual/api_fattura_dettaglio` (il risolutore ritirato nel vincolo dei satelliti) |
+
+**Restano, fuori dal lotto H:**
+
+- **Tre punti di `architettura-multi-face-auth` lasciati com'erano.** La riga `/api/v1/shop/token/` della §7.3 dice
+  ancora `SHOP_CUSTOMER`. Gli endpoint e i token di invito e attivazione dello shop (§7.1, §8.1) sono quelli di oggi
+  del BE. Il self-service dello shop (§8.2) lo sostituisce il giro dell'iscrizione. Si riscrivono quando il BE
+  allinea lo shop (§5.10.5) e col giro dell'iscrizione.
+- ⚠️ **Decisione per Tid: lo storico delle vesti mostra meno della tabella viva.** La mappa dello storico (lotto E)
+  mette le vesti in `SR` sull'azienda della veste, e i legami risalgono alla veste. Per le vesti senza azienda
+  (operatore, fornitore, processi) e per i legami senza veste (di reparto o di ruolo applicativo) lo scope congelato
+  è vuoto. La policy dello storico (`fn_scope_ef_perimetro`) mostra le righe senza azienda solo a chi vede tutte le
+  aziende. Nella tabella viva, invece, quelle vesti le vedono tutti gli operatori
+  (`rls_identita_digitali_non_cliente`). Proposta: va bene così, perché lo storico degli accessi interni è materia
+  da SUPER_ADMIN e si legge da chi vede tutto. L'alternativa è un ramo nella policy dello storico per le righe
+  senza azienda. ✅ *Tid, 2026-12-04: come proposto, resta così. La guida `storicizzazione-tabelle` lo descrive già.*
+- ~~Due link morti negli indici auto-generati~~: ✅ doc rigenerata da Tid il 2026-12-04, i link non ci sono più.
 
 **Non coperti dal G6, e perché:**
 
