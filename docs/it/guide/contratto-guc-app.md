@@ -8,6 +8,8 @@
 >
 > * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — la tripla letta dal DB in un colpo solo, o `NULL` se incompleta
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — `app.current_user_id` letto come id dell'utente, da funzioni e viste
+> * [script.fn_veste_della_sessione](/dbzero/script/funzioni/fn_veste_della_sessione) — la veste della sessione letta **prima** delle GUC: una riga se è della credenziale ed è utilizzabile oggi
+> * [script.fn_denominazione_della_credenziale](/dbzero/script/funzioni/fn_denominazione_della_credenziale) — il nome di chi sta dietro una credenziale, anche dalle richieste anonime
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i conti della sua veste, con l'azienda della veste
 > * [script.fn_scope_ba_ownership](/dbzero/script/funzioni/fn_scope_ba_ownership) · [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) · [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — gli scope che le policy interrogano
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — il trigger audit che firma le righe con questi GUC
@@ -115,9 +117,20 @@ Nessun service, nessuna view, nessun altro middleware deve settare i GUC d'ident
 3. `JwtAuditAuthentication.authenticate()` valida il JWT e legge i claim `identita_id`,
    `ruolo_applicativo` e l'emittente attivo.
 4. `set_jwt_gucs()` esegue **un'unica query** (una CTE) che fa tre cose insieme: valida la
-   coppia `(identita_id, auth_user_id)` su `anagrafiche.identita_digitali` con `attivo = true`,
-   **rivalida ad ogni richiesta** che l'emittente del claim sia ancora attivo, e scrive i 6 GUC
-   con `set_config(..., false)` ([esempio](#area-tecnica-esempi)).
+   coppia `(identita_id, auth_user_id)` con `script.fn_veste_della_sessione` (la veste è della
+   credenziale ed è utilizzabile oggi), **rivalida ad ogni richiesta** che l'emittente del claim
+   sia ancora attivo, e scrive i 6 GUC con `set_config(..., false)`
+   ([esempio](#area-tecnica-esempi)).
+
+> ⛔ **La veste non si legge dalla tabella prima delle GUC.** Le vesti sono sotto la row
+> level security: a una sessione senza utente si mostrano solo le vesti che non sono del
+> cliente, e nella stessa istruzione che scrive le GUC valgono ancora quelle di prima. La
+> veste del cliente non si troverebbe mai. Per questo la lettura passa da
+> `script.fn_veste_della_sessione`, che risponde coi diritti del proprietario, come
+> `script.fn_vesti_della_porta` al login. Le GUC non si scrivono da un terzo posto per
+> poterla leggere. La stessa funzione serve dove la sessione deve ancora valere senza passare
+> dall'authentication class: il refresh, il secondo passo del secondo fattore, il cambio
+> password.
 5. Identità non attiva → `E_IDENTITA_NON_ATTIVA` (401): il client deve rifare login.
 
 > ⛔ **Senza `identita_id` esplicito le GUC non vengono toccate affatto.** Non è una
@@ -129,7 +142,9 @@ Nessun service, nessuna view, nessun altro middleware deve settare i GUC d'ident
 scritte** dagli step 2-5, e quelle eventualmente rimaste dalla richiesta precedente sono già
 state azzerate al passo 1. Quindi il DB legge valori vuoti: la tripla è `NULL`,
 `fn_current_identita_context()` non restituisce niente e le policy RLS fail-closed. Il valore
-che rende vera questa frase non è il `COMMIT` — è il reset.
+che rende vera questa frase non è il `COMMIT` — è il reset. Ciò che una richiesta anonima deve
+sapere di una credenziale lo chiede a una funzione del DB, non alla tabella delle vesti: il
+nome per le email (il reset della password) a `script.fn_denominazione_della_credenziale`.
 
 **Processi di sistema headless.** I management command e i cron non hanno un canale a parte:
 si collegano come l'applicazione e, se toccano i dati di un'azienda, impostano gli stessi GUC
@@ -251,8 +266,9 @@ qualunque motivo, nessun GUC del gruppo multi-face viene settato.
 
 **Effetto desiderato:** la request successiva deve essere respinta.
 
-**Meccanismo:** l'authentication class esegue il check `attivo = true`
-**ad ogni request**, non solo al login. Se l'identita e' disattivata →
+**Meccanismo:** l'authentication class chiede **ad ogni request**, non solo al login,
+se la veste vale ancora (`script.fn_veste_della_sessione`: accesa, nelle sue date, soggetto
+attivo, e per l'operatore il rapporto). Se non vale →
 `AuthenticationFailed('E_IDENTITA_NON_ATTIVA')` (401). Il client deve
 reloggare.
 
