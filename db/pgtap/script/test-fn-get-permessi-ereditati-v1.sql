@@ -46,7 +46,7 @@
 --   15) C (nessun profilo): ereditato vuoto
 --   16) C: BLOCCATO e negata ovunque, nei resolver e nelle mappe
 --   Fase 2 — un PORTALE sulla veste OPERATORE, e A diventa anche cliente shop
---   17) il caso esiste: A ha la veste SHOP_CUSTOMER attiva e l'helper SENZA veste
+--   17) il caso esiste: A ha la veste CLIENTE attiva e l'helper SENZA veste
 --       raccoglie il profilo shop (e' il difetto del §3 del brief)
 --   18) ⭐ D-1: un'area coperta dal SOLO profilo shop non e' ereditata, e il
 --       resolver da' BLOCCATO (prima: il livello del profilo shop)
@@ -61,7 +61,7 @@
 --   26) A: su tutto il catalogo nessuno scarto, anche in fase 2
 --   Il contesto
 --   27) l'ereditato NON dipende dalla veste di chi legge (il pannello lo legge un
---       amministratore): con la sessione in SHOP_CUSTOMER le righe sono le
+--       amministratore): con la sessione in CLIENTE le righe sono le
 --       stesse, mentre il resolver risponde BLOCCATO per il suo gate
 --
 -- Scopo:
@@ -73,7 +73,7 @@
 --    (un'area nuova a catalogo entra da sola nel confronto).
 --  - ⚠️ Tutto si COSTRUISCE: tre operatori (fn_pgtap_crea_operatore_umano), due
 --    unita' organizzative, cinque profili. I binding di veste (OPERATORE e
---    SHOP_CUSTOMER) si scrivono in upsert: il seed ne lega alcune vesti di
+--    CLIENTE) si scrivono in upsert: il seed ne lega alcune vesti di
 --    portale, e il modello ne ammette UNO per veste (uq_profili_accesso_bindings_ruolo).
 --    Un binding gia' presente sulla veste OPERATORE si spegne in testa, se c'e':
 --    la fase 1 pretende che non ci sia.
@@ -146,7 +146,7 @@ AS $$ SELECT azione_id FROM _t_azioni WHERE n = p_n $$;
 --   R_B  REPARTO dell'UO di B       aree 1 TUTTO, 2 LETTURA         · azioni 1 si', 2 si'
 --   P_O  PORTALE sulla veste OPERATORE (fase 2)
 --                                   aree 3 LETTURA, 5 LETTURA       · azioni 2 si'
---   S_S  PORTALE sulla veste SHOP_CUSTOMER (fase 2)
+--   S_S  PORTALE sulla veste CLIENTE (fase 2)
 --                                   aree 2 TUTTO, 4 TUTTO           · azioni 3 si'
 -- La sigla viaggia nella descrizione; il codice ha un suffisso largo.
 -- ============================================================
@@ -428,26 +428,23 @@ SELECT is(
 -- ============================================================
 INSERT INTO config.profili_accesso_bindings (profilo_accesso_id, ruolo_applicativo, attivo)
 VALUES (pg_temp.prof('P_O'), 'OPERATORE'::config.ruolo_applicativo, true),
-       (pg_temp.prof('S_S'), 'SHOP_CUSTOMER'::config.ruolo_applicativo, true)
+       (pg_temp.prof('S_S'), 'CLIENTE'::config.ruolo_applicativo, true)
 ON CONFLICT (ruolo_applicativo) WHERE ruolo_applicativo IS NOT NULL
 DO UPDATE SET profilo_accesso_id = EXCLUDED.profilo_accesso_id,
               attivo             = true;
 
--- A cliente shop: un ruolo CL costruito, e l'identita' SHOP_CUSTOMER sul suo
+-- A cliente shop: un ruolo CL costruito, e l'identita' CLIENTE sul suo
 -- stesso utente (il guard di coerenza vuole un CL, non la sua persona).
-CREATE TEMP TABLE _t_cl_sog AS
-SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente shop pgTAP ereditati') AS soggetto_id;
-
+-- Il cliente nasce dal builder, col suo conto: la veste CLIENTE prende
+-- l'azienda di quel conto (dbops.fn_pgtap_crea_veste).
 CREATE TEMP TABLE _t_cl_sr AS
-SELECT dbops.fn_pgtap_crea_soggetto_ruolo(t.soggetto_id, 'CL') AS sr_id
-  FROM _t_cl_sog t;
+SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('ereditati-cliente') c;
+SET CONSTRAINTS ALL IMMEDIATE;
 
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale(pg_temp.op('A'), s.sr_id, 'SHOP_CUSTOMER'::config.ruolo_applicativo, true) FROM _t_cl_sr s
+        SELECT dbops.fn_pgtap_crea_veste(pg_temp.op('A'), s.sr_id, 'CLIENTE'::config.ruolo_applicativo, NULL, true) FROM _t_cl_sr s
     ) AS v;
 END
 $veste$;
@@ -458,7 +455,7 @@ $veste$;
 SELECT ok(
     EXISTS (SELECT 1 FROM anagrafiche.identita_digitali idg
              WHERE idg.auth_user_id = pg_temp.op('A')
-               AND idg.ruolo_applicativo = 'SHOP_CUSTOMER'::config.ruolo_applicativo
+               AND idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
                AND idg.attivo)
     AND EXISTS (SELECT 1 FROM script.fn_get_profili_accesso_applicabili(pg_temp.op('A')) h
                  WHERE h.profilo_accesso_id = pg_temp.prof('S_S')),
@@ -547,7 +544,7 @@ SELECT is(pg_temp.scarti_aree(pg_temp.op('A')) + pg_temp.scarti_azioni(pg_temp.o
 CREATE TEMP TABLE _t_snap AS
 SELECT * FROM script.fn_get_permessi_ereditati_aree(pg_temp.op('A'));
 
-SELECT set_config('app.ruolo_applicativo', 'SHOP_CUSTOMER', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 
 SELECT is(
     (SELECT count(*) FROM (

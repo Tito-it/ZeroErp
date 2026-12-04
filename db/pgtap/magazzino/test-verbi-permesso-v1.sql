@@ -18,7 +18,7 @@
 --    6) ...e i documenti dell'altro emittente restano CONFIRM, senza movimenti (visti dal suo contesto)
 --   Chi agisce
 --    7) sessione senza identita' -> E_PERMESSO_NEGATO
---    8) veste CLIENTE_PORTALE -> E_PERMESSO_NEGATO
+--    8) veste CLIENTE -> E_PERMESSO_NEGATO
 --   Il caso felice
 --    9) con l'azione e nel perimetro: l'inventario si registra (POSTED, un movimento)
 --   La forma
@@ -126,11 +126,11 @@ SELECT throws_like(
     '7) sessione senza identita'': E_PERMESSO_NEGATO');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _a)); END $ctx$;
 
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT throws_like(
     $$ SELECT * FROM magazzino.fn_posta_inventario((SELECT inv FROM _fa)) $$,
     '%Non hai i permessi per questa operazione%',
-    '8) veste CLIENTE_PORTALE: E_PERMESSO_NEGATO');
+    '8) veste CLIENTE: E_PERMESSO_NEGATO');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _a)); END $ctx$;
 
 -- ============================================================

@@ -1,13 +1,13 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
--- pgtap-contesto: escluso — il file prova la veste CLIENTE_PORTALE, non l'operatore: il
+-- pgtap-contesto: escluso — il file prova la veste CLIENTE, non l'operatore: il
 --   contesto lo imposta a mano dentro il blocco $perimetro$, con l'identita' costruita.
 -- pgtap-runner: owner
 -- pgtap-runner-motivo: ALTER TABLE … FORCE ROW LEVEL SECURITY, locale alla
 --   transazione — e' il FORCE a rendere l'owner soggetto alle policy. E la
---   fixture costruisce DUE aziende e una veste portale: un operatore dentro un
+--   fixture costruisce DUE aziende e una veste cliente: un operatore dentro un
 --   perimetro non potrebbe crearle. Stesso criterio di rls/test-rls-ordini-satelliti.
--- pgTAP test FUNZIONALE RLS — il cliente portale vede i PROPRI ordini
+-- pgTAP test FUNZIONALE RLS — la veste CLIENTE vede i PROPRI ordini
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): l'ordine in bozza con la riga di
 --   ciascun cliente da dbops.fn_pgtap_crea_ordine_con_righe (DRAFT, 1 x 100), un'azienda alla
 --   volta sotto il contesto del suo operatore (il builder verifica che il BA sia dell'azienda di
@@ -16,21 +16,21 @@
 --   changeSet 20261021-33..-36.
 --
 -- ⭐ IL PUNTO DI QUESTO FILE. Le policy del cliente su ordini e satelliti
---   chiedono il perimetro dell'identita' una volta per istruzione
---   (script.fn_get_identita_sr_perimetro) e per riga il cliente della riga
---   (la colonna dell'ordine, o script.fn_resolve_controparte_sr_id coi modi
---   'ordine' e 'ordine_riga'). I test che c'erano provavano solo il NO (una
---   veste che non possiede l'ordine non vede niente): un perimetro che non
---   lasciasse vedere nulla a nessuno li avrebbe passati. Qui il SI' si
---   costruisce: un cliente con la sua veste CLIENTE_PORTALE e il suo ordine.
+--   chiedono il perimetro della veste una volta per istruzione
+--   (script.fn_get_identita_ba_perimetro: i conti del suo cliente con la sua
+--   azienda, dal 20261203-28) e per riga il conto della riga (la colonna
+--   dell'ordine, o script.fn_resolve_controparte_ba_id coi modi 'ordine' e
+--   'ordine_riga'). I test che c'erano provavano solo il NO (una veste che non
+--   possiede l'ordine non vede niente): un perimetro che non lasciasse vedere
+--   nulla a nessuno li avrebbe passati. Qui il SI' si costruisce: un cliente
+--   con la sua veste CLIENTE e il suo ordine.
 --
 -- Elenco test (plan 9):
---  1) il risolutore, modo 'ordine': il cliente dell'ordine
---  2) il risolutore, modo 'ordine_riga': il cliente dell'ordine della riga
+--  1) il risolutore del conto, modo 'ordine': il conto dell'ordine
+--  2) il risolutore del conto, modo 'ordine_riga': il conto dell'ordine della riga
 --  3) il risolutore su un ordine che non c'e': NULL
---  4) il perimetro della veste CLIENTE_PORTALE e' il suo soggetto
---  5) ⭐ la stessa identita' chiesta per la veste SHOP_CUSTOMER: NULL, perche'
---     la policy passa la veste del proprio gate
+--  4) il perimetro della veste CLIENTE: il conto del suo cliente con la sua azienda
+--  5) ⛔ e non il conto del cliente B
 --  6) ⭐ il cliente A vede il PROPRIO ordine (policy rls_ordini_cliente_ownership)
 --  7) ⭐ e la PROPRIA riga (rls_ordini_righe_cliente_ownership, modo 'ordine')
 --  8) ⛔ e NON l'ordine ne' la riga del cliente B
@@ -89,7 +89,7 @@ END $ctx_chiuso$;
 
 CREATE TEMP TABLE _righe AS SELECT o.lato, o.riga_id, o.ordine_id FROM _ordini o;
 
--- La veste CLIENTE_PORTALE del cliente A, su una credenziale costruita.
+-- La veste CLIENTE del cliente A (sull'azienda del suo conto), su una credenziale costruita.
 CREATE TEMP TABLE _veste (auth_user_id int, identita_id bigint);
 DO $veste$
 DECLARE
@@ -102,35 +102,33 @@ BEGIN
             '!', true, false, false, '', '', '', now())
     RETURNING id INTO v_au;
     INSERT INTO _veste
-    SELECT v_au, anagrafiche.fn_crea_veste_portale(
+    SELECT v_au, dbops.fn_pgtap_crea_veste(
                v_au, (SELECT soggetto_ruolo_id FROM _clienti WHERE lato = 'A'),
-               'CLIENTE_PORTALE', true);
+               'CLIENTE', NULL, true);
 END
 $veste$;
 
 -- ============================================================
 -- 1..5. I building block, chiesti direttamente
 -- ============================================================
-SELECT is(script.fn_resolve_controparte_sr_id('ordine', (SELECT ordine_id FROM _ordini WHERE lato = 'A')),
-          (SELECT soggetto_ruolo_id FROM _clienti WHERE lato = 'A'),
-          '1. il risolutore, modo ordine: il cliente dell''ordine');
+SELECT is(script.fn_resolve_controparte_ba_id('ordine', (SELECT ordine_id FROM _ordini WHERE lato = 'A')),
+          (SELECT billing_account_id FROM _clienti WHERE lato = 'A'),
+          '1. il risolutore del conto, modo ordine: il conto dell''ordine');
 
-SELECT is(script.fn_resolve_controparte_sr_id('ordine_riga', (SELECT riga_id FROM _righe WHERE lato = 'A')),
-          (SELECT soggetto_ruolo_id FROM _clienti WHERE lato = 'A'),
-          '2. il risolutore, modo ordine_riga: il cliente dell''ordine della riga');
+SELECT is(script.fn_resolve_controparte_ba_id('ordine_riga', (SELECT riga_id FROM _righe WHERE lato = 'A')),
+          (SELECT billing_account_id FROM _clienti WHERE lato = 'A'),
+          '2. il risolutore del conto, modo ordine_riga: il conto dell''ordine della riga');
 
-SELECT is(script.fn_resolve_controparte_sr_id('ordine', -1), NULL::bigint,
+SELECT is(script.fn_resolve_controparte_ba_id('ordine', -1), NULL::bigint,
           '3. il risolutore su un ordine che non c''e'': NULL');
 
-SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _veste),
-                                              ARRAY['CLIENTE_PORTALE']::config.ruolo_applicativo[]),
-          (SELECT soggetto_ruolo_id FROM _clienti WHERE lato = 'A'),
-          '4. il perimetro della veste CLIENTE_PORTALE e'' il suo soggetto');
+SELECT is(script.fn_get_identita_ba_perimetro((SELECT identita_id FROM _veste)),
+          ARRAY[(SELECT billing_account_id FROM _clienti WHERE lato = 'A')],
+          '4. il perimetro della veste CLIENTE: il conto del suo cliente con la sua azienda');
 
-SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _veste),
-                                              ARRAY['SHOP_CUSTOMER']::config.ruolo_applicativo[]),
-          NULL::bigint,
-          '5. la stessa identita'' chiesta per la veste SHOP_CUSTOMER: NULL (la policy passa la veste del suo gate)');
+SELECT ok(NOT coalesce((SELECT billing_account_id FROM _clienti WHERE lato = 'B')
+                       = ANY (script.fn_get_identita_ba_perimetro((SELECT identita_id FROM _veste))), false),
+          '5. e non il conto del cliente B');
 
 -- ============================================================
 -- 6..9. Il perimetro, esercitato dalle policy
@@ -152,7 +150,7 @@ BEGIN
       FROM _ordini o JOIN _righe r ON r.ordine_id = o.ordine_id WHERE o.lato = 'B';
 
     -- La veste del cliente A, come la darebbe il middleware.
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id', (SELECT identita_id FROM _veste)::text, true);
     PERFORM set_config('app.current_user_id', (SELECT auth_user_id FROM _veste)::text, true);
 

@@ -1,0 +1,103 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DELLA VESTE CLIENTE: I SUOI CONTI — script.fn_get_identita_ba_perimetro
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.13 (lotto B);
+#   decisione D-VC-3 (Tid, 2026-12-03)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il perimetro di una veste CLIENTE e' l'insieme dei conti del suo
+#   soggetto-ruolo con la sua azienda (D-VC-3): lo dice il building block del
+#   lotto A, script.fn_conti_soggetto_ruolo_azienda. Questa funzione lo
+#   prende per l'identita' della sessione, se la veste e' CLIENTE ed e'
+#   utilizzabile oggi (script.fn_veste_utilizzabile); NULL altrimenti, cioe'
+#   nessuno. Prende il posto, per il cliente, di
+#   script.fn_get_identita_sr_perimetro, che resta al fornitore.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Come il perimetro di oggi (linee-guida-sql §10.3): non dipende dalla
+#   riga, la policy la chiama in UNA sottoquery non correlata e PostgreSQL la
+#   valuta una volta per istruzione.
+#   SECURITY DEFINER con search_path fissato: legge la veste della sessione,
+#   e con le vesti sotto RLS (lotto E, D-VC-9) il perimetro non deve
+#   dipendere da quali vesti la sessione vede. BEGIN ATOMIC (§5c): legge
+#   tabelle, le dipendenze stanno in pg_depend. COST 5000 (§10.3): la chiama
+#   una policy. COMMENT in un secondo sql:.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-28-create-fn-get-identita-ba-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261203-28-create-fn-get-identita-ba-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_identita_ba_perimetro: il perimetro della veste CLIENTE della sessione, cioe' i conti
+        del suo soggetto-ruolo con la sua azienda. Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_get_identita_ba_perimetro';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_conti_soggetto_ruolo_azienda';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_identita_ba_perimetro(
+                  p_identita_id anagrafiche.identita_digitali.id%TYPE)
+              RETURNS bigint[]  -- gli id di anagrafiche.billing_account: %TYPE[] non e' ammesso nel RETURNS
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              COST 5000
+              SET search_path TO pg_catalog, pg_temp
+              BEGIN ATOMIC
+                  SELECT script.fn_conti_soggetto_ruolo_azienda(idg.soggetto_ruolo_id, idg.emittente_soggetto_ruolo_id)
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = p_identita_id
+                     AND idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
+                     AND script.fn_veste_utilizzabile(idg.id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_identita_ba_perimetro(bigint) IS
+                  'Il perimetro della veste CLIENTE: i conti (anagrafiche.billing_account) del suo soggetto-ruolo '
+                  'con la sua azienda, da script.fn_conti_soggetto_ruolo_azienda. Risponde se l''identita'' e'' '
+                  'una veste CLIENTE utilizzabile oggi (script.fn_veste_utilizzabile); altrimenti NULL, cioe'' '
+                  'nessun conto. Un array vuoto vuol dire lo stesso. Non dipende dalla riga: la policy la passa a '
+                  'script.fn_scope_ba_perimetro in una sottoquery non correlata, valutata una volta per '
+                  'istruzione. La policy le passa l''identita'' della sessione (app.current_identita_id) e '
+                  'controlla da se'' che la sessione sia in veste CLIENTE. SECURITY DEFINER: legge la veste '
+                  'senza la RLS di chi la chiama. Il fornitore ha il suo perimetro, '
+                  'script.fn_get_identita_sr_perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_get_identita_ba_perimetro(bigint);

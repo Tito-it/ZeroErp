@@ -37,7 +37,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_get_identita_sr_perimetro(p_identita_id bigint, p_vesti config.ruolo_applicativo[])
-IS 'Il perimetro di chi guarda da controparte (CLIENTE_PORTALE, SHOP_CUSTOMER, FORNITORE_PORTALE): il soggetto_ruolo dell''identita'', se e'' in una delle vesti date ed e'' utilizzabile oggi (script.fn_veste_utilizzabile); NULL altrimenti, cioe'' nessuna riga. Non dipende dalla riga: la policy lo passa a script.fn_scope_sr_perimetro in UNA sottoquery non correlata, valutata una volta per istruzione (linee-guida-sql §10.3). La policy passa la propria veste. ⚠️ NULL = nessuno, al contrario del perimetro dell''operatore (NULL = tutti). Rev 2026-10-21 (20261021-29, giro 2 di brief-db-perimetro-una-volta-famiglie-residue).';
+IS 'Il perimetro di chi guarda da fornitore (veste FORNITORE_PORTALE): il soggetto_ruolo dell''identita'', se e'' in una delle vesti date ed e'' utilizzabile oggi (script.fn_veste_utilizzabile); NULL altrimenti, cioe'' nessuna riga. Non dipende dalla riga: la policy lo passa a script.fn_scope_sr_perimetro in una sottoquery non correlata, valutata una volta per istruzione. La policy passa la propria veste. NULL vuol dire nessuno, al contrario del perimetro dell''operatore. La veste CLIENTE ha il suo perimetro, i conti: script.fn_get_identita_ba_perimetro.';
 ```
 
 </div>

@@ -1,0 +1,322 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VESTI DEL CLIENTE DIVENTANO CLIENTE, UNA PER AZIENDA
+#   anagrafiche.identita_digitali: conversione, indice, CHECK; config.token_monouso
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punti 1, 3, 8, §5.11.5, §5.12
+#   (E-4), §5.13 (lotto A); decisioni D-VC-1, D-VC-4 corretta da D-VC-8 (Tid,
+#   2026-12-03)
+#
+# ── LA REGOLA DELLA CONVERSIONE (dati di sviluppo; una regola, non un conteggio)
+#   Ogni veste CLIENTE_PORTALE o SHOP_CUSTOMER diventa una veste CLIENTE per
+#   ciascuna azienda dei conti del suo soggetto-ruolo. L'azienda di un conto
+#   la dice script.fn_get_ba_emittente_sr_id_installazione, il lettore unico.
+#   - Senza conti (D-VC-8): la veste si cancella, i suoi token d'invito
+#     pendenti si segnano usati.
+#   - Le vesti che finiscono sulla stessa (credenziale, soggetto-ruolo,
+#     azienda), una del portale e una dello shop, diventano una:
+#       revocata se una lo era (la revoca tiene, R-4), col segno piu' recente;
+#       altrimenti accesa se una lo era; altrimenti spenta;
+#       valida dalla data piu' vecchia, fino alla piu' lontana (aperta se una
+#       e' aperta); l'ultimo invito spedito.
+#     La riga che resta e' la fonte con l'id minore non ancora usata per
+#     un'altra azienda: le fonti sono equivalenti, lo stato e' quello fuso
+#     qui sopra, non quello della riga scelta. Una fonte con piu' aziende
+#     resta su una e genera righe nuove per le altre.
+#   - I token d'invito (E-4, GR-7): meta.identita_id passa dalla fonte alla
+#     veste che la prende, meta.ruolo_applicativo diventa CLIENTE. Il tipo del
+#     token (ATTIVAZIONE_PORTALE_CROSS, ATTIVAZIONE_SHOP_CROSS) e' del BE: lo
+#     uniforma la richiesta al team (§5.10.5). Il legame nel JSON lo toglie
+#     D-P4, nel giro dell'iscrizione.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   SET CONSTRAINTS ALL IMMEDIATE in testa: DML e ALTER TABLE sulla stessa
+#   tabella (linee-guida-sql §11.12).
+#   L'indice per credenziale, soggetto-ruolo e tipo si toglie PRIMA della
+#   conversione (due fonti diventano la stessa riga solo alla fine) e torna
+#   per quaterna, NULLS NOT DISTINCT (§8.4-bis: l'azienda vuota
+#   dell'operatore e del fornitore e' un valore della chiave).
+#   Le scritture passano dai trigger della tabella, come proprietario: il
+#   segno della revoca si copia (20261203-24 lo permette al proprietario), il
+#   guard di coerenza vede CLIENTE con l'azienda (20261203-23), lo storico
+#   registra. Un legame a profilo o a scope su una veste da cancellare
+#   fermerebbe il DELETE senza dire quale: si elencano prima e si ferma il
+#   migrate (sono dati di prova, si sistemano a mano).
+#   Su un database nuovo (CI) le vesti non ci sono: la conversione non tocca
+#   niente, indice e CHECK nascono su una tabella vuota.
+#
+#   I CHECK: chk_identita_digitali_ruolo_non_ritirato prende i due tipi
+#   vecchi; chk_identita_digitali_azienda_del_cliente, nuovo. Il guard di
+#   coerenza parla prima di tutti e due. L'indice cambia nome: lo nomina il
+#   backend (portale_repository) e un pgTAP (test-identita-digitali-unique-
+#   multi-veste), entrambi nel lotto G e nella richiesta al BE/FE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261203-25-alter-identita-digitali-veste-cliente-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-25-alter-identita-digitali-veste-cliente-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali: le vesti CLIENTE_PORTALE e SHOP_CUSTOMER diventano CLIENTE,
+        una per azienda dei conti del soggetto (senza conti si cancellano), coi token d'invito;
+        indice delle vesti accese per credenziale, soggetto-ruolo, tipo e azienda; CHECK dei tipi
+        ritirati e dell'azienda della veste. Brief: brief-db-accessi-area-clienti §5.13 (lotto A).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: anagrafiche
+            tableName: identita_digitali
+            columnName: emittente_soggetto_ruolo_id
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_enum e
+               WHERE e.enumtypid = 'config.ruolo_applicativo'::regtype
+                 AND e.enumlabel = 'CLIENTE';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DROP INDEX IF EXISTS anagrafiche.uq_identita_digitali_credenziale_sr_ruolo_attivo;
+
+              DO $conversione$
+              DECLARE
+                  d             record;
+                  v_dest        anagrafiche.identita_digitali.id%TYPE;
+                  v_usate       bigint[] := '{}';
+                  v_legate      text;     -- elenco leggibile dei legami che fermerebbero il DELETE
+                  v_n_fonti     integer;
+                  v_n_dest      integer;
+                  v_n_cancellate integer;
+                  v_n_token     integer;
+              BEGIN
+                  -- Le fonti: le vesti dei due tipi vecchi, con le aziende dei conti
+                  -- del loro soggetto-ruolo.
+                  CREATE TEMP TABLE _vc_fonti ON COMMIT DROP AS
+                  SELECT idg.id,
+                         idg.auth_user_id,
+                         idg.soggetto_ruolo_id,
+                         ARRAY(SELECT DISTINCT az.azienda
+                                 FROM anagrafiche.billing_account ba
+                                 CROSS JOIN LATERAL (
+                                     SELECT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS azienda
+                                 ) az
+                                WHERE ba.soggetto_ruolo_id = idg.soggetto_ruolo_id
+                                  AND az.azienda IS NOT NULL
+                                ORDER BY az.azienda) AS aziende
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.ruolo_applicativo IN ('CLIENTE_PORTALE'::config.ruolo_applicativo,
+                                                   'SHOP_CUSTOMER'::config.ruolo_applicativo);
+                  GET DIAGNOSTICS v_n_fonti = ROW_COUNT;
+
+                  -- ⛔ Un legame su una fonte ferma il DELETE senza dire quale: si
+                  --   elencano tutti prima di toccare una riga.
+                  SELECT string_agg(format('veste %s (%s)', f.id, l.cosa), '; ' ORDER BY f.id)
+                    INTO v_legate
+                    FROM _vc_fonti f
+                    CROSS JOIN LATERAL (
+                        SELECT 'profilo ' || pab.profilo_accesso_id AS cosa
+                          FROM config.profili_accesso_bindings pab
+                         WHERE pab.identita_digitale_id = f.id
+                        UNION ALL
+                        SELECT 'scope ' || isb.scope_policy_id
+                          FROM config.identita_scope_bindings isb
+                         WHERE isb.identita_digitale_id = f.id
+                    ) l;
+                  IF v_legate IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Vesti del cliente con un legame a profilo o a scope: ' || v_legate,
+                          HINT    = 'Sono dati di prova: i legami si tolgono a mano prima dell''apply '
+                                    '(brief-db-accessi-area-clienti §5.13, lotto A).';
+                  END IF;
+
+                  -- Le destinazioni: una per (credenziale, soggetto-ruolo, azienda).
+                  CREATE TEMP TABLE _vc_dest ON COMMIT DROP AS
+                  SELECT f.auth_user_id,
+                         f.soggetto_ruolo_id,
+                         a.azienda,
+                         array_agg(f.id ORDER BY f.id) AS fonti
+                    FROM _vc_fonti f
+                    CROSS JOIN LATERAL unnest(f.aziende) AS a(azienda)
+                   GROUP BY f.auth_user_id, f.soggetto_ruolo_id, a.azienda;
+
+                  CREATE TEMP TABLE _vc_mappa (
+                      fonte bigint PRIMARY KEY,
+                      dest  bigint NOT NULL
+                  ) ON COMMIT DROP;
+
+                  FOR d IN
+                      SELECT dd.*,
+                             st.revocata_at,
+                             st.revocata_da_user_id,
+                             st.attivo,
+                             st.valido_dal,
+                             st.valido_al,
+                             st.invito_inviato_at,
+                             st.meta
+                        FROM _vc_dest dd
+                        CROSS JOIN LATERAL (
+                            SELECT rv.revocata_at,
+                                   rv.revocata_da_user_id,
+                                   (rv.revocata_at IS NULL AND bool_or(idg.attivo)) AS attivo,
+                                   min(idg.valido_dal) AS valido_dal,
+                                   CASE WHEN bool_or(idg.valido_al IS NULL) THEN NULL
+                                        ELSE max(idg.valido_al) END AS valido_al,
+                                   max(idg.invito_inviato_at) AS invito_inviato_at,
+                                   (array_agg(idg.meta ORDER BY idg.id))[1] AS meta
+                              FROM anagrafiche.identita_digitali idg
+                              LEFT JOIN LATERAL (
+                                  SELECT r.revocata_at, r.revocata_da_user_id
+                                    FROM anagrafiche.identita_digitali r
+                                   WHERE r.id = ANY (dd.fonti)
+                                     AND r.revocata_at IS NOT NULL
+                                   ORDER BY r.revocata_at DESC, r.id DESC
+                                   LIMIT 1
+                              ) rv ON true
+                             WHERE idg.id = ANY (dd.fonti)
+                             GROUP BY rv.revocata_at, rv.revocata_da_user_id
+                        ) st
+                       ORDER BY dd.auth_user_id, dd.soggetto_ruolo_id, dd.azienda
+                  LOOP
+                      SELECT min(x) INTO v_dest
+                        FROM unnest(d.fonti) AS x
+                       WHERE x <> ALL (v_usate);
+
+                      IF v_dest IS NOT NULL THEN
+                          UPDATE anagrafiche.identita_digitali
+                             SET ruolo_applicativo           = 'CLIENTE'::config.ruolo_applicativo,
+                                 emittente_soggetto_ruolo_id = d.azienda,
+                                 attivo                      = d.attivo,
+                                 valido_dal                  = d.valido_dal,
+                                 valido_al                   = d.valido_al,
+                                 invito_inviato_at           = d.invito_inviato_at,
+                                 revocata_at                 = d.revocata_at,
+                                 revocata_da_user_id         = d.revocata_da_user_id
+                           WHERE id = v_dest;
+                          v_usate := v_usate || v_dest;
+                      ELSE
+                          INSERT INTO anagrafiche.identita_digitali
+                                 (soggetto_ruolo_id, auth_user_id, ruolo_applicativo,
+                                  emittente_soggetto_ruolo_id, attivo, valido_dal, valido_al,
+                                  invito_inviato_at, meta, tecnica, revocata_at, revocata_da_user_id)
+                          VALUES (d.soggetto_ruolo_id, d.auth_user_id, 'CLIENTE'::config.ruolo_applicativo,
+                                  d.azienda, d.attivo, d.valido_dal, d.valido_al,
+                                  d.invito_inviato_at, d.meta, false, d.revocata_at, d.revocata_da_user_id)
+                          RETURNING id INTO v_dest;
+                      END IF;
+
+                      -- Ogni fonte porta i suoi token sulla prima destinazione che la prende.
+                      INSERT INTO _vc_mappa (fonte, dest)
+                      SELECT x, v_dest FROM unnest(d.fonti) AS x
+                      ON CONFLICT (fonte) DO NOTHING;
+                  END LOOP;
+                  SELECT count(*) INTO v_n_dest FROM _vc_dest;
+
+                  -- I token d'invito: la veste che li prende e il tipo nuovo.
+                  UPDATE config.token_monouso t
+                     SET meta = jsonb_set(
+                                  jsonb_set(t.meta, '{identita_id}',
+                                            CASE jsonb_typeof(t.meta -> 'identita_id')
+                                                 WHEN 'number' THEN to_jsonb(m.dest)
+                                                 ELSE to_jsonb(m.dest::text) END),
+                                  '{ruolo_applicativo}', to_jsonb('CLIENTE'::text))
+                    FROM _vc_mappa m
+                   WHERE (t.meta ->> 'identita_id') = m.fonte::text;
+                  GET DIAGNOSTICS v_n_token = ROW_COUNT;
+
+                  -- Le vesti senza conti (D-VC-8): i loro inviti pendenti non valgono piu'.
+                  UPDATE config.token_monouso t
+                     SET utilizzato    = true,
+                         utilizzato_at = now()
+                    FROM _vc_fonti f
+                   WHERE cardinality(f.aziende) = 0
+                     AND (t.meta ->> 'identita_id') = f.id::text
+                     AND NOT t.utilizzato;
+
+                  DELETE FROM anagrafiche.identita_digitali idg
+                   USING _vc_fonti f
+                   WHERE idg.id = f.id
+                     AND idg.id <> ALL (v_usate);
+                  GET DIAGNOSTICS v_n_cancellate = ROW_COUNT;
+
+                  RAISE NOTICE 'Vesti del cliente: % fonti, % vesti CLIENTE, % righe tolte, % token ripuntati',
+                               v_n_fonti, v_n_dest, v_n_cancellate, v_n_token;
+              END
+              $conversione$;
+
+              CREATE UNIQUE INDEX uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo
+                  ON anagrafiche.identita_digitali
+                     (auth_user_id, soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id)
+                     NULLS NOT DISTINCT
+                  WHERE attivo;
+
+              COMMENT ON INDEX anagrafiche.uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo IS
+                  'Una veste accesa per credenziale, ruolo anagrafico, tipo e azienda: un cliente ha piu'' '
+                  'referenti, un referente entra per piu'' soggetti, e lo stesso soggetto ha una veste per '
+                  'ogni azienda. L''azienda vuota (operatore, fornitore) e'' un valore della chiave '
+                  '(NULLS NOT DISTINCT). La stessa quaterna regge il segno della revoca '
+                  '(trgfn_identita_digitali_guard_revoca).';
+
+              ALTER TABLE anagrafiche.identita_digitali
+                  DROP CONSTRAINT chk_identita_digitali_ruolo_non_ritirato;
+              ALTER TABLE anagrafiche.identita_digitali
+                  ADD CONSTRAINT chk_identita_digitali_ruolo_non_ritirato
+                  CHECK (ruolo_applicativo NOT IN ('DISABILITATO'::config.ruolo_applicativo,
+                                                   'CLIENTE_PORTALE'::config.ruolo_applicativo,
+                                                   'SHOP_CUSTOMER'::config.ruolo_applicativo));
+
+              COMMENT ON CONSTRAINT chk_identita_digitali_ruolo_non_ritirato
+                  ON anagrafiche.identita_digitali IS
+                  'I tipi ritirati non stanno sulla tabella viva: DISABILITATO (una veste si spegne con '
+                  'attivo = false e tiene il tipo), CLIENTE_PORTALE e SHOP_CUSTOMER (la veste del cliente '
+                  'e'' CLIENTE, con l''azienda). Restano nell''enum config.ruolo_applicativo perche'' li '
+                  'porta storico.identita_digitali. Il guard trgfn_identita_digitali_guard_coerenza parla '
+                  'prima di questo vincolo, con E_RUOLO_APPLICATIVO_RITIRATO.';
+
+              ALTER TABLE anagrafiche.identita_digitali
+                  ADD CONSTRAINT chk_identita_digitali_azienda_del_cliente
+                  CHECK ((ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo)
+                         = (num_nonnulls(emittente_soggetto_ruolo_id) = 1));
+
+              COMMENT ON CONSTRAINT chk_identita_digitali_azienda_del_cliente
+                  ON anagrafiche.identita_digitali IS
+                  'L''azienda c''e'' sulla veste CLIENTE e solo li'': l''operatore ha il suo perimetro in '
+                  'config.user_emittenti_fiscali, il fornitore non ha ancora un''azienda. Il guard '
+                  'trgfn_identita_digitali_guard_coerenza parla prima, con E_VESTE_AZIENDA_INCOERENTE.';
+
+              COMMENT ON TYPE config.ruolo_applicativo IS
+                  'Il tipo di una veste (anagrafiche.identita_digitali): dice da quale porta si entra, '
+                  'quali dati si vedono e con quale profilo. Valori vivi: OPERATORE (chi lavora '
+                  'nell''ERP, col perimetro di config.user_emittenti_fiscali), CLIENTE (il cliente, '
+                  'su un''azienda: vede i conti del suo soggetto con quell''azienda), FORNITORE_PORTALE, '
+                  'API_CLIENT. DISABILITATO, CLIENTE_PORTALE e SHOP_CUSTOMER sono voci ritirate: '
+                  'la tabella viva le rifiuta (chk_identita_digitali_ruolo_non_ritirato) e restano '
+                  'nel tipo perche'' le porta storico.identita_digitali.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ La conversione dei dati NON si annulla: le vesti di prima le
+              --   dice storico.identita_digitali. Si tolgono vincoli e indice nuovi
+              --   e torna l'indice per credenziale, soggetto-ruolo e tipo.
+              ALTER TABLE anagrafiche.identita_digitali
+                  DROP CONSTRAINT IF EXISTS chk_identita_digitali_azienda_del_cliente;
+              DROP INDEX IF EXISTS anagrafiche.uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo;
+              CREATE UNIQUE INDEX IF NOT EXISTS uq_identita_digitali_credenziale_sr_ruolo_attivo
+                  ON anagrafiche.identita_digitali (auth_user_id, soggetto_ruolo_id, ruolo_applicativo)
+                  WHERE attivo;

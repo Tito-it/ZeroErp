@@ -8,7 +8,7 @@
 -- Semantica attesa:
 --   - Utente senza identita -> nessuna riga
 --   - Identita inattiva -> nessuna riga
---   - Identita CLIENTE_PORTALE con binding PORTALE al ruolo -> 1 riga prio 3
+--   - Identita CLIENTE con binding PORTALE al ruolo -> 1 riga prio 3
 --     (era 2 fino al 20260925-80: D-3 di brief-db-pgtap-permessi-ereditati,
 --     AD_HOC 1, REPARTO 2, PORTALE 3 — il piu' specifico vince)
 --   - Identita OPERATORE con binding AD_HOC -> 1 riga prio 1 (un profilo
@@ -17,16 +17,16 @@
 --   - Profilo inattivo -> esclusi
 --
 -- Pattern: «il dipendente che e' anche cliente». Una credenziale con la veste
--- OPERATORE (dalla fixture dell'operatore umano) e una veste CLIENTE_PORTALE su
+-- OPERATORE (dalla fixture dell'operatore umano) e una veste CLIENTE su
 -- un ruolo CL costruito. La veste cliente porta il binding PORTALE seminato
--- (CLIENTE_PORTALE_STANDARD, per ruolo applicativo, caso 3); quella operatore il
+-- (CLIENTE_STANDARD, per ruolo applicativo, caso 3); quella operatore il
 -- profilo AD_HOC (casi 4-5).
--- ⚠️ Fino al 2026-11-28 l'AD_HOC stava sulla veste CLIENTE_PORTALE: dal
+-- ⚠️ Fino al 2026-11-28 l'AD_HOC stava sulla veste CLIENTE: dal
 --   20261127-49 un profilo personale si lega solo a una veste OPERATORE
 --   (D-G4-2 di brief-db-accessi-area-clienti), e i casi 4-5 lo seguono.
 --
 -- Indice test (1..5):
---    1. Setup: operatore umano + identita CLIENTE_PORTALE attiva sulla sua credenziale
+--    1. Setup: operatore umano + identita CLIENTE attiva sulla sua credenziale
 --    2. Nessun binding -> nessuna riga
 --    3. Binding PORTALE standard (seed 9001) -> 1 riga priorita 3
 --    4. Binding AD_HOC sulla veste OPERATORE -> riga priorita 1
@@ -46,7 +46,7 @@
 --   non un billing account.
 --   E il profilo PORTALE atteso al caso 3 non e' piu' l'id cablato 9001: e'
 --   il profilo del binding PORTALE seminato per il ruolo applicativo
---   CLIENTE_PORTALE (80_data), letto da config.profili_accesso_bindings.
+--   CLIENTE (80_data), letto da config.profili_accesso_bindings.
 -- ============================================================================
 
 BEGIN;
@@ -74,16 +74,15 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(5);
 
 -- =========================================================
--- 1) Setup: identita CLIENTE_PORTALE sulla credenziale dell'operatore
+-- 1) Setup: identita CLIENTE sulla credenziale dell'operatore
 --    Dopo la riga di contesto; cio' che i builder scrivono si legge in
 --    un'istruzione SEPARATA.
 -- =========================================================
-CREATE TEMP TABLE _t_sog AS
-SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente portale pgTAP') AS soggetto_id;
-
+-- Il cliente nasce dal builder, col suo conto: la veste CLIENTE prende
+-- l'azienda di quel conto (dbops.fn_pgtap_crea_veste).
 CREATE TEMP TABLE _t_sr AS
-SELECT dbops.fn_pgtap_crea_soggetto_ruolo(t.soggetto_id, 'CL') AS sr_id
-  FROM _t_sog t;
+SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('profili-applicabili') c;
+SET CONSTRAINTS ALL IMMEDIATE;
 
 -- La credenziale e' quella dell'operatore: una persona sola, due vesti.
 CREATE TEMP TABLE _t_au AS
@@ -91,18 +90,18 @@ SELECT auth_user_id FROM _t_op;
 
 CREATE TEMP TABLE _t_id AS
 WITH ins AS (
-    SELECT anagrafiche.fn_crea_veste_portale(a.auth_user_id, s.sr_id, 'CLIENTE_PORTALE', true) AS id FROM _t_sr s, _t_au a)
+    SELECT dbops.fn_pgtap_crea_veste(a.auth_user_id, s.sr_id, 'CLIENTE', NULL, true) AS id FROM _t_sr s, _t_au a)
 SELECT id AS identita_id FROM ins;
 
 SELECT ok(
     (SELECT count(*) FROM _t_id) = 1,
-    '1. Setup: identita CLIENTE_PORTALE attiva creata sulla credenziale dell''operatore'
+    '1. Setup: identita CLIENTE attiva creata sulla credenziale dell''operatore'
 );
 
 -- =========================================================
 -- 2) Nessun binding -> nessuna riga
 -- =========================================================
--- Il binding PORTALE seed (9001 - CLIENTE_PORTALE) esiste nel DB e
+-- Il binding PORTALE seed (9001 - CLIENTE) esiste nel DB e
 -- potrebbe matchare sul ruolo. Controllo che il nostro auth_user_id
 -- ritorni almeno il binding seed di default (priorita 3).
 -- NB: se il seed standard e' attivo, avremo gia' 1 riga qui.
@@ -114,11 +113,11 @@ SELECT ok(
 );
 
 -- =========================================================
--- 3) Con binding seed PORTALE (CLIENTE_PORTALE_STANDARD) -> priorita 3
+-- 3) Con binding seed PORTALE (CLIENTE_STANDARD) -> priorita 3
 -- =========================================================
--- Il seed §4.3.7 ha creato il profilo CLIENTE_PORTALE_STANDARD (tipo
--- PORTALE) e il suo binding per ruolo_applicativo = CLIENTE_PORTALE.
--- Quindi per un'identita CLIENTE_PORTALE il helper deve ritornare almeno
+-- Il seed porta il profilo CLIENTE_STANDARD (tipo PORTALE) e il suo binding
+-- per ruolo_applicativo = CLIENTE (prima CLIENTE_PORTALE_STANDARD).
+-- Quindi per un'identita CLIENTE il helper deve ritornare almeno
 -- questo binding con priorita=3 (rev 20260925-80, D-3: era 2, a pari
 -- merito col REPARTO).
 -- ⚠️ Il profilo si risolve dal binding (tipo + ruolo applicativo), non
@@ -129,7 +128,7 @@ SELECT pab.profilo_accesso_id AS profilo_id
   JOIN config.profili_accesso pa
     ON pa.id = pab.profilo_accesso_id
  WHERE pa.tipo = 'PORTALE'::config.tipo_profilo_accesso
-   AND pab.ruolo_applicativo = 'CLIENTE_PORTALE'::config.ruolo_applicativo
+   AND pab.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
    AND pab.attivo
    AND pa.attivo;
 
@@ -143,7 +142,7 @@ SELECT ok(
          WHERE profilo_accesso_id = (SELECT profilo_id FROM _t_portale)
            AND priorita = 3
     ),
-    '3. Con seed PORTALE CLIENTE_PORTALE_STANDARD -> riga priorita 3 presente'
+    '3. Con seed PORTALE CLIENTE_STANDARD -> riga priorita 3 presente'
 );
 
 -- =========================================================

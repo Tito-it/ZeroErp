@@ -1,0 +1,145 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VESTI CLIENTE SOTTO LA RLS DELLO SCOPE EMITTENTE — anagrafiche.identita_digitali
+#   Brief: brief-db-accessi-area-clienti §5.12 D-VC-9 (a) ed E-1, §5.10.3
+#   GR-8, §5.13 (lotto E)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La veste CLIENTE e' un accesso concesso da un'azienda, un dato
+#   dell'azienda come il conto: l'operatore di X vede e scrive le vesti del
+#   cliente su X, non su Y. Tre policy, in OR (linee-guida-sql §10.2):
+#   - rls_identita_digitali_non_cliente (FOR ALL): le vesti OPERATORE,
+#     API_CLIENT e FORNITORE_PORTALE restano come oggi, per tutti. Il
+#     fornitore non ha un'azienda (D-VC-2);
+#   - rls_identita_digitali_ef_whitelist (FOR ALL): sessione OPERATORE e
+#     l'azienda della veste nel perimetro (script.fn_get_emittenti_scope_sr_ids,
+#     una volta per istruzione; il SUPER_ADMIN le vede tutte). Vale anche per
+#     l'INSERT diretto dell'app, che resta fino al passo 3 del brief: da qui
+#     anche quello e' per azienda (chiude il limite di A1);
+#   - rls_identita_digitali_self_ownership (FOR SELECT): le vesti della
+#     credenziale di chi agisce. Le leggono, nella sessione del cliente,
+#     script.fn_get_profili_accesso_applicabili, script.fn_veste_di_riferimento,
+#     script.fn_has_identita_attiva, ui.fn_lista_colonne_livello (censimento
+#     GR-8, §5.13).
+#
+# ── CHI NON PASSA DALLA POLICY ───────────────────────────────────
+#   Il proprietario (nessun FORCE, linee-guida-sql §10.5): i verbi DEFINER
+#   della veste, il perimetro del cliente, la porta. Le regole su tutte le
+#   vesti sono DEFINER da 20261203-53; il perimetro dell'operatore da
+#   20261203-54, che deve venire prima: chiesto da questa policy, non deve
+#   ripassarci.
+#   Una sessione senza utente (il login prima dell'autenticazione) non vede
+#   le vesti CLIENTE: il login per porta passa da script.fn_vesti_della_porta
+#   (DEFINER, E-2). Richiesta al BE/FE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261203-55-enable-rls-identita-digitali-scope-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-55-enable-rls-identita-digitali-scope-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali in RLS: le vesti CLIENTE per l'azienda di chi agisce, le altre come oggi,
+        la propria credenziale sempre. Brief: brief-db-accessi-area-clienti §5.13 (lotto E).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = 'anagrafiche.identita_digitali'::regclass
+                 AND c.relrowsecurity;
+        - sqlCheck:
+            expectedResult: "7"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.oid IN ('script.fn_get_emittenti_scope_pk_ids(integer)'::regprocedure,
+                               'anagrafiche.fn_sync_auth_user_is_active(integer)'::regprocedure,
+                               'anagrafiche.trgfn_soggetti_sync_auth_user_active()'::regprocedure,
+                               'anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()'::regprocedure,
+                               'anagrafiche.trgfn_identita_digitali_guard_conto_azienda()'::regprocedure,
+                               'script.fn_categoria_accesso(integer)'::regprocedure,
+                               'script.fn_credenziale_ha_vesti(integer)'::regprocedure)
+                 AND p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_identita_digitali_non_cliente ON anagrafiche.identita_digitali
+                  FOR ALL
+                  USING (ruolo_applicativo <> 'CLIENTE'::config.ruolo_applicativo)
+                  WITH CHECK (ruolo_applicativo <> 'CLIENTE'::config.ruolo_applicativo);
+
+              CREATE POLICY rls_identita_digitali_ef_whitelist ON anagrafiche.identita_digitali
+                  FOR ALL
+                  USING (
+                      (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id))
+                  WITH CHECK (
+                      (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.identita_digitali.rls_identita_digitali_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id));
+
+              CREATE POLICY rls_identita_digitali_self_ownership ON anagrafiche.identita_digitali
+                  FOR SELECT
+                  USING (auth_user_id = (SELECT script.fn_utente_di_sessione(
+                                                    'anagrafiche.identita_digitali.rls_identita_digitali_self_ownership'::text)));
+
+              ALTER TABLE anagrafiche.identita_digitali ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_identita_digitali_non_cliente ON anagrafiche.identita_digitali IS
+                  'Le vesti che non sono CLIENTE (OPERATORE, API_CLIENT, FORNITORE_PORTALE) si leggono e si scrivono '
+                  'come senza row level security: non hanno un''azienda (il fornitore non l''ha ancora, D-VC-2) e le '
+                  'regole del loro accesso stanno nei verbi e nei guard.';
+              COMMENT ON POLICY rls_identita_digitali_ef_whitelist ON anagrafiche.identita_digitali IS
+                  'La veste CLIENTE e'' un accesso concesso da un''azienda: la sessione OPERATORE la vede e la scrive '
+                  'se l''azienda della veste (emittente_soggetto_ruolo_id) e'' nel suo perimetro '
+                  '(script.fn_get_emittenti_scope_sr_ids, calcolato una volta per istruzione; il SUPER_ADMIN le ha '
+                  'tutte, l''azienda di lavoro le restringe). Vale per l''INSERT diretto dell''applicazione come per '
+                  'la lettura.';
+              COMMENT ON POLICY rls_identita_digitali_self_ownership ON anagrafiche.identita_digitali IS
+                  'La credenziale di chi agisce (script.fn_utente_di_sessione) vede le sue vesti, in ogni azienda: '
+                  'nella sessione del cliente le leggono i profili applicabili, la veste di riferimento e le colonne '
+                  'della lista. Solo lettura.';
+              COMMENT ON TABLE anagrafiche.identita_digitali IS
+                  'Le vesti: il legame fra una credenziale (django.auth_user) e un ruolo anagrafico '
+                  '(anagrafiche.soggetti_ruoli), col tipo di veste (ruolo_applicativo) che decide namespace API, '
+                  'scope dei dati e profilo. Una credenziale ha piu'' vesti; la veste CLIENTE e'' per azienda '
+                  '(emittente_soggetto_ruolo_id). Accese al piu'': una OPERATORE o API_CLIENT per credenziale e una per '
+                  'ruolo anagrafico (uq_identita_digitali_auth_user_ruolo_attivo, '
+                  'uq_identita_digitali_sr_ruolo_attivo); una per credenziale, ruolo, tipo e azienda per le altre '
+                  '(uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo). La credenziale e'' accesa se almeno una '
+                  'sua veste e'' utilizzabile oggi (anagrafiche.fn_sync_auth_user_is_active, '
+                  'script.fn_veste_utilizzabile). Il tipo di ruolo che ogni veste vuole lo dice '
+                  'anagrafiche.trgfn_identita_digitali_guard_coerenza; la natura della credenziale, persona o '
+                  'macchina, anagrafiche.trgfn_identita_digitali_guard_natura_credenziale; la revoca '
+                  'dell''amministratore, anagrafiche.trgfn_identita_digitali_guard_revoca. Row level security: le '
+                  'vesti CLIENTE le vede l''operatore della loro azienda e la credenziale stessa; le altre tutti. Le '
+                  'regole che decidono su tutte le vesti leggono da proprietario. L''applicazione inserisce (per '
+                  'azienda, dalla policy) ma non aggiorna e non cancella: lo fanno i verbi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.identita_digitali DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_identita_digitali_self_ownership ON anagrafiche.identita_digitali;
+              DROP POLICY IF EXISTS rls_identita_digitali_ef_whitelist ON anagrafiche.identita_digitali;
+              DROP POLICY IF EXISTS rls_identita_digitali_non_cliente ON anagrafiche.identita_digitali;

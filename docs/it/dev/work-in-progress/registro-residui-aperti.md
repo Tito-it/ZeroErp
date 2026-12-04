@@ -158,7 +158,9 @@
   controlla solo `SoggettiService._valida_cf_congruenza`, e solo nella **creazione** di una persona fisica.
   Una modifica (`PATCH`) di sesso o CF, o chi scrive senza passare dal BE, può mettere un CF da donna con
   sesso `M`. `X` e i CF esteri non si possono confrontare. Da decidere, di Tid: se la regola scende nel
-  guard del DB, o resta nel BE estesa alla modifica.
+  guard del DB, o resta nel BE estesa alla modifica. ✅ **Decisa da Tid il 2026-12-03 (D-IC-1)**: scende nel guard del DB, su
+  tutti i dati che compongono il codice fiscale, e la copia del BE si ritira. Si costruisce col giro dell'iscrizione:
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5, punto 1. Si toglie da qui alla chiusura di quel giro.
 - **La corsa appesa non è «in corso» nella liveness del BE** (BE/FE, ereditata il 2026-10-10 dalla chiusura
   di `work-done/2026/brief-db-corsa-saltata-non-e-una-corsa.md` §8.7): una corsa col processo vivo che tiene il
   lock, seguita da skip, ha come riga più recente la skip, chiusa; `job_liveness`/`list_job_summary` dicono

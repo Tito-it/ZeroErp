@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associa un profilo di accesso a UNA entita di dominio (reparto / identita / ruolo applicativo). CHECK xor +3 indici parziali UNIQUE garantiscono esattamente un binding per entita. La coerenza tipo_profilo &lt;-&gt; tipo_binding e' delegata al guard trgfn_profili_accesso_bindings_guard_coerenza.
+> Associa un profilo di accesso a UNA entita di dominio (reparto / identita / ruolo applicativo). CHECK xor +3 indici parziali UNIQUE garantiscono esattamente un binding per entita. La coerenza tipo_profilo &lt;-&gt; tipo_binding e' delegata al guard trgfn_profili_accesso_bindings_guard_coerenza. Row level security: il legame di una veste lo vede chi vede la veste (rls_profili_accesso_bindings_via_veste).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -24,6 +24,7 @@
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
+| CHECK | chk_profili_accesso_bindings_ruolo_non_ritirato |  |
 | CHECK | chk_profili_accesso_bindings_xor |  |
 | FOREIGN KEY | fk_profili_accesso_bindings_identita | identita_digitale_id |
 | FOREIGN KEY | fk_profili_accesso_bindings_profilo | profilo_accesso_id |

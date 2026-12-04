@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DELL'OPERATORE LEGGE DA PROPRIETARIO — script.fn_get_emittenti_scope_pk_ids
+#   Brief: brief-db-accessi-area-clienti §5.12 D-VC-9 (a), §5.13 (lotto E)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La policy delle vesti (20261203-55) chiede il perimetro dell'operatore a
+#   script.fn_get_emittenti_scope_sr_ids, che lo prende da questa funzione.
+#   Questa legge le vesti: script.fn_is_super_admin_account (la veste
+#   OPERATORE col profilo SUPER_ADMIN) e script.fn_has_identita_attiva (una
+#   veste OPERATORE utilizzabile). Coi diritti di chi chiama quella lettura
+#   passerebbe dalla policy delle vesti, che chiederebbe di nuovo il
+#   perimetro: una ricorsione, appena chi agisce ha anche una veste CLIENTE
+#   (dev.multiveste e' operatore e cliente).
+#   SECURITY DEFINER con search_path fissato: la risposta non cambia, perche'
+#   dipende solo dall'utente e dalle GUC della sessione (current_setting si
+#   legge uguale dentro una DEFINER) e le tabelle che legge
+#   (config.user_emittenti_fiscali, le vesti OPERATORE, i profili) oggi non
+#   hanno righe nascoste a chi chiama. Il corpo non cambia: ALTER FUNCTION.
+#   script.fn_get_emittenti_scope_sr_ids e la canonica
+#   script.fn_check_user_emittente_scope ne ereditano la lettura.
+#   COST 5000 resta.
+#
+# ── LA POSTURA ───────────────────────────────────────────────────
+#   Non di PUBLIC (linee-guida-sql §11.8): si revoca subito, l'app la riceve
+#   per nome, come a ogni passata del loop dei grant.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-54-alter-fn-get-emittenti-scope-pk-ids-definer-mctit.yaml
+
+  - changeSet:
+      id: 20261203-54-alter-fn-get-emittenti-scope-pk-ids-definer
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_emittenti_scope_pk_ids SECURITY DEFINER: il perimetro dell'operatore non passa dalla RLS
+        delle vesti, che lo chiede. Brief: brief-db-accessi-area-clienti §5.13 (lotto E).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.oid = 'script.fn_get_emittenti_scope_pk_ids(integer)'::regprocedure
+                 AND NOT p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION script.fn_get_emittenti_scope_pk_ids(integer)
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION script.fn_get_emittenti_scope_pk_ids(integer) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      GRANT EXECUTE ON FUNCTION script.fn_get_emittenti_scope_pk_ids(integer) TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+
+              COMMENT ON FUNCTION script.fn_get_emittenti_scope_pk_ids(integer) IS
+                  'Il perimetro dell''operatore come id di anagrafiche.emittenti_fiscali: NULL = tutte le aziende, '
+                  '''{}'' = nessuna, un array = quelle. SUPER_ADMIN (script.fn_is_super_admin): NULL. Senza una veste '
+                  'OPERATORE utilizzabile (script.fn_has_identita_attiva): ''{}''. Altrimenti le aziende di '
+                  'config.user_emittenti_fiscali; un operatore senza righe ha ''{}'', non tutte: e'' un errore di '
+                  'configurazione, non uno stato del modello. Poi l''intersezione con l''azienda di lavoro della '
+                  'sessione (GUC app.current_emittente_id): tutte ∩ {X} = {X}, una whitelist senza X = nessuna. E'' la '
+                  'sede delle regole del perimetro: la canonica script.fn_check_user_emittente_scope e la gemella '
+                  'per ruolo script.fn_get_emittenti_scope_sr_ids si appoggiano a lei, e le policy dello scope '
+                  'emittente la chiamano una volta per istruzione (COST 5000). SECURITY DEFINER: legge le vesti, e '
+                  'chiesta dalla policy delle vesti non deve ripassare da quella policy; la risposta dipende solo '
+                  'dall''utente e dalle GUC della sessione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER FUNCTION script.fn_get_emittenti_scope_pk_ids(integer) SECURITY INVOKER RESET search_path;

@@ -37,7 +37,7 @@
 --  15) ui.fn_veste_corrente() con la GUC valida: la veste
 --  16) ui.fn_veste_corrente() con un valore fuori dominio: NULL, senza eccezione
 --  17) e con la GUC vuota: NULL
---  18) ⭐ la veste si legge dalla GUC: sotto CLIENTE_PORTALE il grant legato
+--  18) ⭐ la veste si legge dalla GUC: sotto CLIENTE il grant legato
 --      all'identita' OPERATORE non vale, la sensibile esce
 --  19) ⭐ senza utente in sessione: nessun grant, la sensibile esce …
 --  20) … e la non sensibile resta (fail-closed solo dove conta)
@@ -285,9 +285,9 @@ SELECT is(ui.fn_veste_corrente(), NULL::config.ruolo_applicativo,
 -- ============================================================
 -- 18) ⭐ La veste decide quali grant valgono.
 --     Il grant LETTURA sulla sensibile sta su un profilo legato all'identita'
---     OPERATORE: sotto CLIENTE_PORTALE non si applica.
+--     OPERATORE: sotto CLIENTE non si applica.
 -- ============================================================
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT ok(NOT EXISTS (SELECT 1 FROM pg_temp.rf() c WHERE c = 'zz_rf_sensibile'),
   '18) ⭐ sotto un''altra veste il grant OPERATORE non vale: la sensibile esce');
 SELECT set_config('app.ruolo_applicativo', 'OPERATORE', true);

@@ -261,6 +261,20 @@
 #   l'app che toglie una riga spegnerebbe lo storico di una tabella. Forward su
 #   dev `90_end/20261128-72`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/storico/test-storico-dal-registro-v1.sql`.
+#
+# ── ⭐ LE PORTE DELLE AZIENDE (dal 2026-12-04) ───────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.13 (lotto C, A4)
+#   `anagrafiche.emittenti_fiscali_porte` entra in `v_tabelle_sola_lettura_app`:
+#   la scrivono solo i verbi DEFINER del super admin fn_crea_porta_emittente e
+#   fn_modifica_porta_emittente. Forward su dev `90_end/20261203-42`; terza
+#   sede il blocco del provisioning; il pgTAP arriva col lotto G.
+#
+# ── ⭐ LA MADRE DELLA VESTE (dal 2026-12-04) ─────────────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.13 (lotto D, E-3)
+#   `anagrafiche.fn_crea_veste` entra in `v_fn_riservate`: crea una veste senza
+#   permesso, e l'app ci arriva solo dal verbo dell'invito fn_invita_veste.
+#   Forward su dev `90_end/20261203-52`; terza sede il blocco del provisioning;
+#   il pgTAP arriva col lotto G.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -377,7 +391,12 @@ databaseChangeLog:
                   --   proprietario, scrive le shadow. Senza EXECUTE nessun altro ruolo
                   --   lo puo' montare su una tabella sua; scattare scatta lo stesso.
                   --   Brief: brief-db-storico-scrivibile-dall-app (giro 1), forward 90_end/20261128-51.
-                  'script.trgfn_storico_generic'
+                  'script.trgfn_storico_generic',
+                  -- ⭐ Dal 2026-12-04 la madre della veste: crea una veste senza permesso;
+                  --   l'app ci arriva solo dal verbo dell'invito anagrafiche.fn_invita_veste
+                  --   (guard per azienda). Brief: brief-db-accessi-area-clienti §5.13,
+                  --   lotto D (90_end/20261203-52).
+                  'anagrafiche.fn_crea_veste'
                 ];
                 -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
                 --   scrive solo il trigger, SECURITY DEFINER del proprietario; la
@@ -533,7 +552,12 @@ databaseChangeLog:
                   --   Lo scrive solo il seed; l'app che toglie una riga spegnerebbe lo
                   --   storico di una tabella (brief-db-storico-scrivibile-dall-app, giro 2).
                   --   Forward 90_end/20261128-72.
-                  'config.storico_set_storicizza'
+                  'config.storico_set_storicizza',
+                  -- ⭐ Dal 2026-12-04 LE PORTE DELLE AZIENDE: le scrivono solo i verbi
+                  --   DEFINER del super admin fn_crea_porta_emittente e
+                  --   fn_modifica_porta_emittente (brief-db-accessi-area-clienti §5.13,
+                  --   lotto C). Forward 90_end/20261203-42.
+                  'anagrafiche.emittenti_fiscali_porte'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

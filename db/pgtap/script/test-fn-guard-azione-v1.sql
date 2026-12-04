@@ -23,11 +23,11 @@
 --    2) utente NULL -> E_PERMESSO_NEGATO (fail-closed)
 --    3) operatore senza l'azione -> E_PERMESSO_NEGATO
 --    4) operatore con l'azione (override costruito) -> passa
---    5) ...stesso operatore in veste CLIENTE_PORTALE -> E_PERMESSO_NEGATO (gate della regola)
+--    5) ...stesso operatore in veste CLIENTE -> E_PERMESSO_NEGATO (gate della regola)
 --    6) il guard e' INVOKER e raggiungibile dall'app
 --   Il gate di fn_resolve_livello_oggetto
 --    7) override per oggetto LETTURA, veste OPERATORE -> LETTURA
---    8) ...stesso override in veste CLIENTE_PORTALE -> BLOCCATO (il difetto chiuso)
+--    8) ...stesso override in veste CLIENTE -> BLOCCATO (il difetto chiuso)
 --    9) ...senza override, veste OPERATORE -> il livello d'area dell'OGGETTO (il quarto
 --       parametro non conta piu', R4 del tetto d'area)
 --
@@ -75,11 +75,11 @@ SELECT lives_ok(
     $$ SELECT script.fn_guard_azione((SELECT auth_user_id FROM _mondo), 'registra_magazzino') $$,
     '4) operatore con l''azione: il guard passa');
 
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT throws_like(
     $$ SELECT script.fn_guard_azione((SELECT auth_user_id FROM _mondo), 'registra_magazzino') $$,
     '%Non hai i permessi per questa operazione%',
-    '5) stesso operatore in veste CLIENTE_PORTALE: negata (il gate e'' della regola, il guard lo eredita)');
+    '5) stesso operatore in veste CLIENTE: negata (il gate e'' della regola, il guard lo eredita)');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
 
 SELECT is(
@@ -115,11 +115,11 @@ SELECT is(
     'LETTURA',
     '7) override per oggetto LETTURA, veste OPERATORE: LETTURA');
 
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT is(
     script.fn_resolve_livello_oggetto((SELECT auth_user_id FROM _mondo), 'pgtap_app', 'pgtap_modello', 'vendite')::text,
     'BLOCCATO',
-    '8) stesso override in veste CLIENTE_PORTALE: BLOCCATO (prima del 20260924-40 rispondeva LETTURA)');
+    '8) stesso override in veste CLIENTE: BLOCCATO (prima del 20260924-40 rispondeva LETTURA)');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
 
 -- ⚠️ Fino al 2026-10-04 l'oggetto era fuori catalogo ('pgtap_altra_app') con l'area

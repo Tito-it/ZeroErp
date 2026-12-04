@@ -11,13 +11,14 @@
 --   transazione: e' il FORCE a rendere l'owner soggetto alle policy.
 -- pgTAP test FUNZIONALE RLS multi-policy — vendite.ordini
 --
--- Brief RLS §5/§11. ordini ha TRE policy PERMISSIVE (combinate in OR),
+-- Brief RLS §5/§11. ordini ha DUE policy PERMISSIVE (combinate in OR),
 -- ciascuna gated sul proprio ruolo_applicativo:
---   - rls_ordini_cliente_ownership (CLIENTE_PORTALE, per soggetto_ruolo)
---   - rls_ordini_shop              (SHOP_CUSTOMER, canale SHOP)
+--   - rls_ordini_cliente_ownership (CLIENTE, sui conti della veste)
 --   - rls_ordini_ef_whitelist      (OPERATORE, per emittente_fiscale_id)
+-- La policy dello shop non c'e' piu': la veste del cliente e' una sola
+-- (brief-db-accessi-area-clienti §5.13, lotto B).
 -- Obiettivo: dimostrare che un OPERATORE vede solo per emittente e NON
--- eredita visibilita' dalle policy cliente/shop (e viceversa il gate per
+-- eredita visibilita' dalla policy del cliente (e viceversa il gate per
 -- ruolo isola le facce).
 --
 -- Meccanismo identico a test-rls-fatture-ef-whitelist-functional.sql:
@@ -37,7 +38,7 @@
 --   1. OPERATORE, whitelist = emittente ordine  -> visibile (policy EF)
 --   2. OPERATORE, whitelist = ALTRO emittente    -> NON visibile
 --      (EF fallisce; cliente/shop gated off -> nessun leak)
---   3. CLIENTE_PORTALE, identita non proprietaria-> NON visibile
+--   3. CLIENTE, identita non proprietaria-> NON visibile
 --      (policy cliente non concede; EF gated off) -> "non eredita"
 --   4. nessun ruolo (GUC vuoto)                   -> NON visibile (fail-closed)
 --   5. DISABLE RLS (kill-switch)                  -> di nuovo visibile
@@ -150,11 +151,11 @@ BEGIN
     INSERT INTO _res SELECT 'c2', EXISTS (SELECT 1 FROM vendite.ordini WHERE id = (SELECT ordine_id FROM _refs));
 END $c2$;
 
--- c3: CLIENTE_PORTALE con identita NON proprietaria -> NON visibile (non eredita)
+-- c3: CLIENTE con identita NON proprietaria -> NON visibile (non eredita)
 DO $c3$
 BEGIN
     -- whitelist match (irrilevante: ef policy gated off perche' ruolo != OPERATORE)
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id', (SELECT identita_id FROM _op WHERE tag = 'in')::text, true);
     PERFORM set_config('app.current_user_id', (SELECT auth_user_id FROM _op WHERE tag = 'in')::text, true);
     INSERT INTO _res SELECT 'c3', EXISTS (SELECT 1 FROM vendite.ordini WHERE id = (SELECT ordine_id FROM _refs));
@@ -181,7 +182,7 @@ SELECT ok((SELECT visibile FROM _res WHERE caso='c1'),
 SELECT ok(NOT (SELECT visibile FROM _res WHERE caso='c2'),
     '2. OPERATORE whitelist = altro emittente -> NON visibile (no leak cliente/shop)');
 SELECT ok(NOT (SELECT visibile FROM _res WHERE caso='c3'),
-    '3. CLIENTE_PORTALE identita non proprietaria -> NON visibile (non eredita)');
+    '3. CLIENTE identita non proprietaria -> NON visibile (non eredita)');
 SELECT ok(NOT (SELECT visibile FROM _res WHERE caso='c4'),
     '4. nessun ruolo -> NON visibile (fail-closed)');
 SELECT ok((SELECT visibile FROM _res WHERE caso='c5'),

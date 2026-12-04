@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DI UNA PORTA — script.fn_azienda_della_porta
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 5, §5.11.1 A4, §5.13
+#   (lotto C); decisioni D-IS-1-bis (a), E-2
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Dall'indirizzo di una richiesta (host e percorso, in qualunque forma) la
+#   sua azienda: la porta accesa il cui indirizzo canonico e' l'indirizzo
+#   della richiesta, o un suo prefisso fino a una barra. Fra piu' porte che
+#   combaciano vince la piu' lunga: «portale.x.it/rossi/fatture» va alla
+#   porta «portale.x.it/rossi» prima che a «portale.x.it». NULL se nessuna
+#   porta accesa combacia.
+#   La chiamano script.fn_vesti_della_porta (20261203-40) e, nel giro
+#   dell'iscrizione, il verbo della domanda.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   SQL BEGIN ATOMIC (linee-guida-sql §5c: legge una tabella). INVOKER: la
+#   tabella non e' in RLS e l'applicazione la legge.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-38-create-fn-azienda-della-porta-mctit.yaml
+
+  - changeSet:
+      id: 20261203-38-create-fn-azienda-della-porta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_azienda_della_porta: l'azienda della porta accesa che combacia con l'indirizzo di una
+        richiesta, la piu' lunga. Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_azienda_della_porta';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'anagrafiche' AND c.relname = 'emittenti_fiscali_porte';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_azienda_della_porta(p_indirizzo text)
+              RETURNS anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT p.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                   CROSS JOIN (SELECT script.fn_porta_indirizzo_canonico(p_indirizzo) AS canonico) r
+                   WHERE p.attivo
+                     AND (r.canonico = p.indirizzo::text
+                          OR left(r.canonico, length(p.indirizzo) + 1) = p.indirizzo::text || '/')
+                   ORDER BY length(p.indirizzo) DESC
+                   LIMIT 1;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_azienda_della_porta(text) IS
+                  'L''azienda (emittente_soggetto_ruolo_id) della porta da cui arriva una richiesta. '
+                  'L''indirizzo si porta nella forma canonica (script.fn_porta_indirizzo_canonico) e si '
+                  'confronta con le porte accese di anagrafiche.emittenti_fiscali_porte: combacia una porta '
+                  'uguale, o un prefisso che finisce a una barra; fra piu'' porte vince la piu'' lunga. NULL se '
+                  'nessuna porta accesa combacia, o se l''indirizzo non ha una forma valida. La chiama '
+                  'script.fn_vesti_della_porta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_azienda_della_porta(text);

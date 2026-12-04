@@ -56,7 +56,7 @@
 --   23) fn_pgtap_concedi_azione apre l'area AL MINIMO dell'azione (LETTURA, non TUTTO)
 --   24) ...e non scavalca un override d'area che il test ha scritto: RAISE
 --   Il contesto (in coda: cambia la veste di sessione)
---   25) veste CLIENTE_PORTALE: azioni negate e oggetti BLOCCATO, nei resolver e nelle mappe
+--   25) veste CLIENTE: azioni negate e oggetti BLOCCATO, nei resolver e nelle mappe
 --   26) ...e la provenienza non segna limitato cio' che e' negato dal gate
 --
 -- ⚠️ Gira come l'APPLICAZIONE: override, profili e catalogo si scrivono come li
@@ -401,11 +401,11 @@ SELECT throws_like(
 -- 25-26 Il contesto (in coda: cambia la veste di sessione)
 -- ============================================================
 SELECT pg_temp.area(pg_temp.op('A'), 'vendite', 'TUTTO');
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 
 SELECT is(pg_temp.az(pg_temp.op('A'), 'pgtap_tetto_legge') || ' ' || pg_temp.ogg(pg_temp.op('A'), 'pgtap_tetto'),
     'false/false/false BLOCCATO/BLOCCATO/false',
-    '25) veste CLIENTE_PORTALE: azione negata e oggetto BLOCCATO, nei resolver e nelle mappe');
+    '25) veste CLIENTE: azione negata e oggetto BLOCCATO, nei resolver e nelle mappe');
 
 SELECT is(
     (SELECT count(*) FROM script.fn_get_permessi_effettivi_azioni(pg_temp.op('A')) e WHERE e.limitata_da_area OR e.abilitata)

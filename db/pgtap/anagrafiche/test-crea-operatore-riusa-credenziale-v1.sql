@@ -51,16 +51,18 @@
 --   19) ...flusso A con lo STESSO CF: stessa persona, parla E_ADMIN_CF_DUPLICATO
 --   20) ...flusso B con lo STESSO soggetto: l'identita' passa, serve il consenso
 --
--- ⭐ La credenziale «di una persona fisica» ha una veste SHOP_CUSTOMER su un
---   ruolo cliente di un soggetto persona fisica: il rifiuto «gia' operatore»
+-- ⭐ La credenziale «di una persona fisica» ha una veste FORNITORE_PORTALE su un
+--   ruolo fornitore di un soggetto persona fisica: il rifiuto «gia' operatore»
 --   guarda solo le vesti OPERATORE, quindi non la copre, e il controllo
 --   d'identita' e' l'unico che parla.
 --   ⚠️ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): fino a quel giorno
 --   la fixture era un operatore disattivato nella forma di allora (veste
 --   DISABILITATO). Da R-DB-1 un operatore disattivato resta OPERATORE con
 --   attivo = false, cioe' «gia' operatore» (test 7), e il tipo DISABILITATO
---   la tabella viva lo rifiuta: la fixture sposta la veste su un ruolo
---   cliente dello stesso soggetto, che e' cio' che il test voleva dire.
+--   la tabella viva lo rifiuta: la fixture sposta la veste su un altro ruolo
+--   dello stesso soggetto, che e' cio' che il test voleva dire. Dal 2026-12-04
+--   il ruolo e' fornitore: la veste del cliente (CLIENTE) vuole un'azienda e un
+--   conto con lei, che qui non c'entrano.
 -- ------------------------------------------------------------
 BEGIN;
 -- Il contesto e' un SUPER_ADMIN costruito: dal giro 10-bis il verbo sotto prova lo
@@ -291,8 +293,8 @@ SELECT is(
     '16) consenso che dichiara un''altra credenziale: E_CREDENZIALE_DA_CONFERMARE');
 
 -- Una credenziale con una veste su una PERSONA FISICA che non e' una veste
--- operatore: la veste dell'operatore umano diventa SHOP_CUSTOMER su un ruolo
--- cliente (CL) dello stesso soggetto; e un secondo operatore come «altra
+-- operatore: la veste dell'operatore umano diventa FORNITORE_PORTALE su un ruolo
+-- fornitore (FO) dello stesso soggetto; e un secondo operatore come «altra
 -- persona» per il flusso B.
 CREATE TEMP TABLE _pf AS
 SELECT o.auth_user_id, o.soggetto_id, o.identita_id
@@ -303,8 +305,8 @@ SELECT o.soggetto_id FROM dbops.fn_pgtap_crea_operatore_umano('riuso altra perso
 SELECT dbops.fn_pgtap_imposta_veste(
     (SELECT identita_id FROM _pf),
     jsonb_build_object('attivo',            false,
-                       'ruolo_applicativo', 'SHOP_CUSTOMER'::config.ruolo_applicativo,
-                       'soggetto_ruolo_id', dbops.fn_pgtap_crea_soggetto_ruolo((SELECT soggetto_id FROM _pf), 'CL')));
+                       'ruolo_applicativo', 'FORNITORE_PORTALE'::config.ruolo_applicativo,
+                       'soggetto_ruolo_id', dbops.fn_pgtap_crea_soggetto_ruolo((SELECT soggetto_id FROM _pf), 'FO')));
 SET CONSTRAINTS ALL IMMEDIATE;
 
 ALTER TABLE _pf ADD COLUMN email text, ADD COLUMN cf text;

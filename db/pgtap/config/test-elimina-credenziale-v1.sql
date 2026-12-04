@@ -31,7 +31,9 @@
 --    1) fn_credenziale_ha_vesti: senza vesti false, con una veste true
 --    2) ⭐ veste SPENTA: ha vesti lo stesso (D-1), e la check dice CON_VESTI
 --    3) la vista e la check leggono la stessa regola: la credenziale senza
---       veste e' NESSUNA_VESTE nel presidio
+--       veste e' NESSUNA_VESTE nel presidio, che la mostra al SUPER_ADMIN (le
+--       vesti sono sotto la RLS dello scope emittente: solo chi le vede tutte
+--       distingue una credenziale senza vesti, 20261203-62)
 --    4) credenziale senza vesti ne' storia: '[]' (ponte) / STORIA_NON_VERIFICABILE
 --    5) id non valido -> E_AUTH_CHIAMATA_NON_VALIDA
 --    6) con una riga di storia: CON_STORIA, e il motivo nomina la tabella
@@ -150,11 +152,13 @@ SELECT is(
     '1|E_CREDENZIALE_CON_VESTI|CON_VESTI|amministrazione.accessi.elimina_reason.con_vesti',
     '2) una veste SPENTA e'' una veste (D-1): un motivo, CON_VESTI, con codice e chiave');
 
+SELECT dbops.fn_pgtap_entra_come_super_admin('elimina-credenziale') AS contesto_prima \gset
 SELECT is(
     (SELECT string_agg(motivo, ',') FROM dbops.vw_credenziali_da_sanare
       WHERE auth_user_id = (SELECT pulita FROM _t)),
     'NESSUNA_VESTE',
-    '3) la credenziale senza veste e'' NESSUNA_VESTE nel presidio (la stessa regola della check)');
+    '3) la credenziale senza veste e'' NESSUNA_VESTE nel presidio del SUPER_ADMIN (la stessa regola della check)');
+SELECT dbops.fn_pgtap_rimetti_contesto(:'contesto_prima'::jsonb);
 
 SELECT is(
     (SELECT CASE WHEN (SELECT c FROM _ponte) THEN m::text ELSE m -> 0 ->> 'reason' END

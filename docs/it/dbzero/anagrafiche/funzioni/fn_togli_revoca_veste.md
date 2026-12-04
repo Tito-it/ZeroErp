@@ -24,9 +24,10 @@ DECLARE
 BEGIN
     -- =========================================================
     -- Scopo: il nuovo invito dell'amministratore toglie il
-    --   segno della revoca dalla coppia (credenziale, ruolo
-    --   anagrafico, veste) della veste p_identita_id. La veste
-    --   resta spenta: la accende il link dell'invito.
+    --   segno della revoca dalla quaterna (credenziale, ruolo
+    --   anagrafico, tipo, azienda) della veste p_identita_id,
+    --   la stessa del segno (trgfn_identita_digitali_guard_revoca).
+    --   La veste resta spenta: la accende il link dell'invito.
     -- =========================================================
     v_utente := script.fn_utente_di_sessione('anagrafiche.fn_togli_revoca_veste');
 
@@ -51,7 +52,9 @@ BEGIN
             p_identita_id::text);
     END IF;
 
-    PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_riga.ruolo_applicativo);
+    -- Il permesso guarda la veste: il tipo e la sua azienda.
+    PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_riga.ruolo_applicativo,
+                                                v_riga.emittente_soggetto_ruolo_id);
 
     UPDATE anagrafiche.identita_digitali idg
        SET revocata_at         = NULL,
@@ -59,6 +62,8 @@ BEGIN
      WHERE idg.auth_user_id      = v_riga.auth_user_id
        AND idg.soggetto_ruolo_id = v_riga.soggetto_ruolo_id
        AND idg.ruolo_applicativo = v_riga.ruolo_applicativo
+       -- L'azienda nella quaterna: la revoca su X non si toglie dalla veste su Y.
+       AND idg.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM v_riga.emittente_soggetto_ruolo_id
        AND idg.revocata_at IS NOT NULL;
     GET DIAGNOSTICS v_tolti = ROW_COUNT;
 
@@ -67,7 +72,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_togli_revoca_veste(p_identita_id bigint)
-IS 'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della coppia (credenziale, ruolo anagrafico, veste) di p_identita_id. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accendi_veste). Il backend la chiama nella transazione in cui scrive il token. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste, per tipo di veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO). Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
+IS 'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accendi_veste). Il backend la chiama nella transazione in cui scrive il token. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
 ```
 
 </div>

@@ -1,0 +1,113 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'INVITO SEGNATO SUL GUARD PER AZIENDA — anagrafiche.fn_segna_invito_inviato
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 6, §5.10.3 GR-5, §5.13
+#   (lotto D); decisione D-VC-5
+#
+#   Il verbo legge anche l'azienda della veste e la passa al guard per azienda
+#   (20261203-43). Il resto del corpo e' quello vivo (20261127-03). Firma
+#   invariata: CREATE OR REPLACE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-46-update-fn-segna-invito-inviato-guard-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-46-update-fn-segna-invito-inviato-guard-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_segna_invito_inviato sul guard per azienda. Brief: brief-db-accessi-area-clienti §5.13
+        (lotto D).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_guard_gestione_veste'
+                 AND p.pronargs = 3;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_segna_invito_inviato(p_identita_id anagrafiche.identita_digitali.id%TYPE)
+               RETURNS anagrafiche.identita_digitali.invito_inviato_at%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente  anagrafiche.identita_digitali.revocata_da_user_id%TYPE;
+                  v_ruolo   anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
+                  v_inviato anagrafiche.identita_digitali.invito_inviato_at%TYPE;
+                  v_azienda anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: l'amministratore che ha spedito la mail dell'invito
+                  --   lo segna sulla veste p_identita_id (invito_inviato_at).
+                  --   Ritorna il momento scritto.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_segna_invito_inviato');
+
+                  IF p_identita_id IS NULL OR p_identita_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_segna_invito_inviato', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('identita_id', p_identita_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_segna_invito_inviato',
+                          'veste mancante');
+                  END IF;
+
+                  SELECT idg.ruolo_applicativo, idg.emittente_soggetto_ruolo_id
+                    INTO v_ruolo, v_azienda
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = p_identita_id
+                     FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_segna_invito_inviato', 'E_VESTE_NON_TROVATA',
+                          jsonb_build_object('identita_id', p_identita_id),
+                          NULL::uuid,
+                          p_identita_id::text);
+                  END IF;
+
+                  -- Il permesso guarda la veste: il tipo e la sua azienda.
+                  PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_ruolo, v_azienda);
+
+                  UPDATE anagrafiche.identita_digitali idg
+                     SET invito_inviato_at = now()
+                   WHERE idg.id = p_identita_id
+                  RETURNING idg.invito_inviato_at INTO v_inviato;
+
+                  RETURN v_inviato;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_segna_invito_inviato(bigint) IS
+                  'Verbo: segna sulla veste p_identita_id che la mail dell''invito e'' partita (invito_inviato_at = now()) e '
+                  'ritorna il momento scritto. Lo chiama chi ha spedito l''invito, dopo l''invio. Non tocca attivo ne'' il '
+                  'segno della revoca. Lo legge script.fn_stato_veste: un token pendente con la mail partita e'' PENDING, senza '
+                  'e'' NON_SPEDITO. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, '
+                  'sull''utente della sessione (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). Veste assente: E_VESTE_NON_TROVATA; id '
+                  'NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: l''applicazione '
+                  'non scrive identita_digitali direttamente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261127-03

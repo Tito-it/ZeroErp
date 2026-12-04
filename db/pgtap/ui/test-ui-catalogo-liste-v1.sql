@@ -368,7 +368,7 @@ SELECT auth_user_id, identita_id FROM dbops.fn_pgtap_crea_operatore_umano('pgTAP
 CREATE TEMP TABLE _mondo AS SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('catalogo liste');
 
 CREATE TEMP TABLE _idp AS
-SELECT anagrafiche.fn_crea_veste_portale(c.auth_user_id, m.cliente_soggetto_ruolo_id, 'CLIENTE_PORTALE', TRUE)
+SELECT dbops.fn_pgtap_crea_veste(c.auth_user_id, m.cliente_soggetto_ruolo_id, 'CLIENTE', NULL, TRUE)
        AS identita_id
   FROM _ctx c CROSS JOIN _mondo m;
 

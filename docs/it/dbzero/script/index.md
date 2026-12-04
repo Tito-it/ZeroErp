@@ -28,6 +28,7 @@ search:
 - [fn_available_actions_preventivo](funzioni/fn_available_actions_preventivo.md)
 - [fn_available_actions_reso](funzioni/fn_available_actions_reso.md) — (rev 2026-07-13)
 - [fn_available_actions_rettifica](funzioni/fn_available_actions_rettifica.md) — (scritta il 22-09-2026)
+- [fn_azienda_della_porta](funzioni/fn_azienda_della_porta.md)
 - [fn_azzera_tentativi_credenziale](funzioni/fn_azzera_tentativi_credenziale.md) — (scritta il 25-09-2026)
 - [fn_bersaglio_di_riga](funzioni/fn_bersaglio_di_riga.md) — Dato un errore che riguarda una riga di una tabella, dice **quale cosa** è quella riga, nella forma che il frontend sa leggere: un **bersaglio**, cioè il tipo (un codice di `config.tipi_entita`) e l'id. Il frontend lo mostra col nome tradotto del tipo e, dove può, con un pulsante che apre la riga. Così la frase dell'errore non deve nominare la tabella, che all'operatore non dice niente.
 - [fn_blocca_credenziale](funzioni/fn_blocca_credenziale.md) — (scritta il 25-09-2026)
@@ -122,6 +123,7 @@ search:
 - [fn_colonne_audit](funzioni/fn_colonne_audit.md)
 - [fn_colonne_fuori_confronto](funzioni/fn_colonne_fuori_confronto.md)
 - [fn_colonne_tecniche](funzioni/fn_colonne_tecniche.md)
+- [fn_conti_soggetto_ruolo_azienda](funzioni/fn_conti_soggetto_ruolo_azienda.md)
 - [fn_crea_utente_tecnico](funzioni/fn_crea_utente_tecnico.md) — (latest review 04-09-2026)
 - [fn_credenziale_ha_vesti](funzioni/fn_credenziale_ha_vesti.md) — (scritta il 06-10-2026)
 - [fn_credenziali](funzioni/fn_credenziali.md)
@@ -176,6 +178,7 @@ search:
 - [fn_get_emittenti_scope_sr_ids](funzioni/fn_get_emittenti_scope_sr_ids.md) — (latest review 02-05-2026 — wrapper su `_pk_ids`)
 - [fn_get_entita_ruolo_detail](funzioni/fn_get_entita_ruolo_detail.md) — * **Dati entita' per ruolo**: dato un `soggetto_ruolo_id`, recupera automaticamente il tipo ruolo e interroga la tabella/vista configurata in `tipi_ruoli.entita_tabella`.
 - [fn_get_fattura_intestazione](funzioni/fn_get_fattura_intestazione.md) — (rev 2026-08-22)
+- [fn_get_identita_ba_perimetro](funzioni/fn_get_identita_ba_perimetro.md)
 - [fn_get_identita_sr_perimetro](funzioni/fn_get_identita_sr_perimetro.md) — (nata il 2026-10-21, `20261021-29`)
 - [fn_get_indirizzi_by_ruolo](funzioni/fn_get_indirizzi_by_ruolo.md) — (latest review 25-03-26) Restituisce gli **indirizzi** associati a uno specifico `soggetto_ruolo`, con filtro opzionale per **istanza utility**, producendo per ciascuno:
 - [fn_get_indirizzi_by_soggetto](funzioni/fn_get_indirizzi_by_soggetto.md) — (latest review 15-02-26) Restituisce tutti gli **indirizzi** associati direttamente a un **soggetto** (`anagrafiche.indirizzi_soggetti`), utilizzando come sorgente la vista `anagrafiche.vw_indirizzi_resolved_soggetto` per ottenere un output **uniforme e human-readable**.
@@ -263,6 +266,7 @@ search:
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)
 - [fn_pgtap_set_contesto_operatore](funzioni/fn_pgtap_set_contesto_operatore.md) — (rev 2026-08-21)
+- [fn_porta_indirizzo_canonico](funzioni/fn_porta_indirizzo_canonico.md)
 - [fn_porta_manutenzione_aperta](funzioni/fn_porta_manutenzione_aperta.md) — Risponde a una domanda sola: **la porta di manutenzione `p_chiave` è aperta per questa sessione?** Una porta di manutenzione è una GUC che un trigger di protezione riconosce, per lasciar passare a mano una correzione che il dominio rifiuta: una bonifica, un refuso, una cancellazione forward-only. La funzione è il punto unico in cui si decide chi la può aprire e in cui resta la traccia di ciò che ha forzato.
 - [fn_predicato_soggetto_ruolo_visibile](funzioni/fn_predicato_soggetto_ruolo_visibile.md) — (latest review 10-10-2026)
 - [fn_prima_chiave_estranea](funzioni/fn_prima_chiave_estranea.md)
@@ -270,7 +274,7 @@ search:
 - [fn_regime_fiscale_documento](funzioni/fn_regime_fiscale_documento.md)
 - [fn_registra_tentativo_login](funzioni/fn_registra_tentativo_login.md) — (riscritta il 25-09-2026)
 - [fn_resolve_codice_postale](funzioni/fn_resolve_codice_postale.md) — Risolve il `codice_postale_id` con logica di fallback a due livelli. Unica source of truth per la logica CAP (prima nel watcher Vue).
-- [fn_resolve_controparte_sr_id](funzioni/fn_resolve_controparte_sr_id.md) — (nata il 2026-10-21, `20261021-30`)
+- [fn_resolve_controparte_ba_id](funzioni/fn_resolve_controparte_ba_id.md)
 - [fn_resolve_emittente_fiscale_id](funzioni/fn_resolve_emittente_fiscale_id.md) — Risponde a **una** domanda di fatto, *«di chi è questa riga?»*, **fuori dalla row security**: dato un modo e un valore, restituisce l'id dell'emittente fiscale, oppure `NULL` se il riferimento non porta a nessun emittente.
 - [fn_resolve_emittente_for_user](funzioni/fn_resolve_emittente_for_user.md)
 - [fn_resolve_emittente_sr_id](funzioni/fn_resolve_emittente_sr_id.md) — La stessa domanda del gemello fiscale, *«di chi è questa riga?»*, **fuori dalla row security**, con la risposta nell'altra convenzione: il **soggetto-ruolo** dell'emittente, oppure `NULL` se il riferimento non porta a nessun emittente. Il doppio binario fra id dell'emittente fiscale e soggetto-ruolo è una scelta dichiarata del progetto.
@@ -281,6 +285,7 @@ search:
 - [fn_ricalcola_prezzo_padre_da_componenti](funzioni/fn_ricalcola_prezzo_padre_da_componenti.md)
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
 - [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — (latest review 20-04-2026 — ruolo-aware)
+- [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md)
 - [fn_scope_coda_lavori_perimetro](funzioni/fn_scope_coda_lavori_perimetro.md) — **Chi guarda può vedere questo lavoro della coda?** È la regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`, e ne è la sede unica:
 - [fn_scope_ef_perimetro](funzioni/fn_scope_ef_perimetro.md) — (nata il 2026-10-18; firma attuale da `20261018-24`)
 - [fn_scope_ef_whitelist](funzioni/fn_scope_ef_whitelist.md) — (rev 2026-06-01 — refactor RLS: delega alla canonica)
@@ -324,7 +329,6 @@ search:
 - [fn_scope_note_cliente_perimetro](funzioni/fn_scope_note_cliente_perimetro.md)
 - [fn_scope_note_ef_perimetro](funzioni/fn_scope_note_ef_perimetro.md)
 - [fn_scope_note_magazzino_ef_perimetro](funzioni/fn_scope_note_magazzino_ef_perimetro.md) — (rev 2026-10-21, `20261021-25`)
-- [fn_scope_note_shop_perimetro](funzioni/fn_scope_note_shop_perimetro.md)
 - [fn_scope_sr_perimetro](funzioni/fn_scope_sr_perimetro.md)
 - [fn_scrivi_riga_da_jsonb](funzioni/fn_scrivi_riga_da_jsonb.md)
 - [fn_search_soggetti_universale](funzioni/fn_search_soggetti_universale.md) — * **Ricerca per tipo ruolo**: il parametro `p_tipo_ruolo_id` e' obbligatorio. Il dropdown frontend mostra solo i ruoli accessibili all'utente corrente.
@@ -375,6 +379,7 @@ search:
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md)
 - [fn_veste_di_sistema](funzioni/fn_veste_di_sistema.md)
 - [fn_veste_utilizzabile](funzioni/fn_veste_utilizzabile.md)
+- [fn_vesti_della_porta](funzioni/fn_vesti_della_porta.md)
 - [log](funzioni/log.md) — (rev 2026-08-21)
 - [trgfn_audit_data_user_generic](funzioni/trgfn_audit_data_user_generic.md) — * **Audit automatico su INSERT e UPDATE**   Assicura che ogni inserimento e modifica sia registrato con timestamp (`data_update`) e utente reale (`user_update` / `user_insert`). * **Centralizzare la logica di audit**   Un'unica trigger function per tutte le tabelle, evitando duplicazione di logica. * **Tracciare l'utente reale (JWT)**   Utilizza la GUC `app.jwt_user` impostata dal middleware Django per registrare   l'utente che ha effettuato la chiamata API, non il ruolo DB della connessione.
 - [trgfn_canale_origine_immutable](funzioni/trgfn_canale_origine_immutable.md) — (latest review 20-04-2026)

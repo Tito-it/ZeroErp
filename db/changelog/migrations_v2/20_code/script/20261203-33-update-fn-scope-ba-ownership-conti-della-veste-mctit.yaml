@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA BA_OWNERSHIP SUI CONTI DELLA VESTE — script.fn_scope_ba_ownership
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.10.3 GR-3, §5.13
+#   (lotto B); decisione D-VC-3 (Tid, 2026-12-03)
+#
+# ── CHE COSA CAMBIA ──────────────────────────────────────────────
+#   La funzione della regola BA_OWNERSHIP (catalogo config.scope_policy)
+#   risponde per UN conto con la stessa regola delle policy: il conto sta fra
+#   i conti della veste CLIENTE (script.fn_get_identita_ba_perimetro,
+#   script.fn_scope_ba_perimetro). Prima: il soggetto del conto era quello di
+#   una veste CLIENTE_PORTALE o SHOP_CUSTOMER, in qualunque azienda.
+#   Garanzia ritirata (GR-3): «la veste di un cliente vede il suo soggetto in
+#   tutte le aziende». Lettori DB: nessuna policy e nessuna funzione la
+#   chiamano (pg_depend e pg_get_functiondef, 2026-12-03); il catalogo
+#   config.scope_policy la nomina (descrizione corretta nel CSV, mirror
+#   runOnChange). Lato BE solo un commento (richiesta del §5.10.5).
+#   Firma, STABLE e COST 5000 invariati: CREATE OR REPLACE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-33-update-fn-scope-ba-ownership-conti-della-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261203-33-update-fn-scope-ba-ownership-conti-della-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_ba_ownership: il conto sta fra i conti della veste CLIENTE, la regola delle policy.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_get_identita_ba_perimetro', 'fn_scope_ba_perimetro');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_ba_ownership(
+                  p_identita_id        anagrafiche.identita_digitali.id%TYPE,
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              COST 5000
+              AS $function$
+                  -- L'identita' (veste CLIENTE utilizzabile oggi) vede il conto? La
+                  --   domanda su UNA riga, con la regola delle policy: il conto sta fra
+                  --   i conti della veste. Fail-closed: identita' o conto NULL o
+                  --   inesistenti, o un'altra veste -> false.
+                  SELECT script.fn_scope_ba_perimetro(
+                      script.fn_get_identita_ba_perimetro(p_identita_id),
+                      p_billing_account_id)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_ba_ownership(bigint, bigint) IS
+                  'La regola BA_OWNERSHIP (catalogo config.scope_policy) per un conto: true se l''identita'' e'' '
+                  'una veste CLIENTE utilizzabile oggi e il conto e'' fra i suoi conti, cioe'' i conti del cliente '
+                  'con l''azienda della veste. Compone i building block delle policy '
+                  '(script.fn_get_identita_ba_perimetro, script.fn_scope_ba_perimetro); le policy non passano di '
+                  'qui, calcolano il perimetro una volta per istruzione. Fail-closed: identita'' o conto NULL o '
+                  'inesistenti, o un''altra veste, danno false. STABLE, COST 5000.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261021-31

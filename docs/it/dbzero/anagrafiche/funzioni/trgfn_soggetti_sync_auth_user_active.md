@@ -4,7 +4,7 @@
 CREATE FUNCTION trgfn_soggetti_sync_auth_user_active()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -14,6 +14,8 @@ CREATE FUNCTION trgfn_soggetti_sync_auth_user_active()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE;
@@ -39,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active()
-IS 'Dopo lo spegnimento o la riaccensione di un soggetto, riallinea con anagrafiche.fn_sync_auth_user_is_active ogni credenziale che ha una veste su un ruolo del soggetto: il soggetto attivo e'' una condizione di script.fn_veste_utilizzabile. Non scrive anagrafiche.soggetti.';
+IS 'Dopo lo spegnimento o la riaccensione di un soggetto, riallinea con anagrafiche.fn_sync_auth_user_is_active ogni credenziale che ha una veste su un ruolo del soggetto, in qualunque azienda: il soggetto attivo e'' una condizione di script.fn_veste_utilizzabile. Non scrive anagrafiche.soggetti. SECURITY DEFINER: le vesti sono sotto la row level security dello scope emittente, e le credenziali da riallineare sono tutte.';
 ```
 
 </div>

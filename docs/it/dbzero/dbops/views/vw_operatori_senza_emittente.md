@@ -5,12 +5,15 @@
 >
 > Diagnostica degli operatori configurati a META': identita' OPERATORE attiva, NON super admin, e nessuna riga in config.user_emittenti_fiscali. Col perimetro fail-closed queste persone non vedono NULLA, e il difetto non si annuncia: nessun errore, solo schermate vuote. DEVE restare a zero righe: una riga qui e' qualcuno che apre l'applicazione e non trova niente. Il super admin e' escluso di proposito (il suo perimetro passa da fn_is_super_admin). Per assegnare l'emittente mancante si usa la funzione di dominio script.fn_change_user_emittenti_scope(auth_user_id, ARRAY[ef_id]), non un INSERT a mano.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW dbops.vw_operatori_senza_emittente AS
+CREATE OR REPLACE VIEW dbops.vw_operatori_senza_emittente
+WITH (security_invoker=true) AS
 SELECT DISTINCT idg.auth_user_id,
     sr.id AS soggetto_ruolo_id,
     s.id AS soggetto_id,

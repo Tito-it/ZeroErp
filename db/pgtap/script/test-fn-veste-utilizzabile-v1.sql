@@ -27,7 +27,7 @@
 --   Le altre vesti
 --   11) identita' TECNICA di un processo, senza risorsa umana: utilizzabile
 --   12) ...e scaduta: no
---   13) veste CLIENTE_PORTALE sulla stessa credenziale: utilizzabile, senza
+--   13) veste CLIENTE sulla stessa credenziale: utilizzabile, senza
 --       rapporto
 --   14) id assente: false
 --   15) NULL: false
@@ -38,9 +38,9 @@
 --   18) ...spenta anche la cliente: la credenziale si spegne
 --   19) fn_get_user_profile col rapporto chiuso: E_UTENTE_DISABILITATO
 --   20) fn_get_user_profile con la veste non ancora valida: E_UTENTE_DISABILITATO
---   21a/b) il perimetro del cliente (fn_get_identita_sr_perimetro): il suo
---       soggetto sulla veste valida, NULL quando scade (rev 2026-10-21:
---       fn_scope_cliente_ownership ritirata da 20261021-40)
+--   21a/b) il perimetro del cliente (fn_get_identita_ba_perimetro): i conti
+--       del suo cliente con la sua azienda sulla veste valida, NULL quando
+--       scade (dal 2026-12-03 il perimetro del cliente e' sui conti)
 --   22a/b) fn_scope_identita_processo: vera sull'identita' tecnica valida,
 --       falsa quando scade
 --   23) fn_is_super_admin_account: un SUPER_ADMIN col rapporto chiuso non lo e'
@@ -83,16 +83,15 @@ SELECT o.* FROM dbops.fn_pgtap_crea_operatore_umano('veste utilizzabile', false)
 CREATE TEMP TABLE _tec AS
 SELECT t.* FROM dbops.fn_pgtap_crea_emittente_operatore() t;
 
--- Veste CLIENTE_PORTALE sulla STESSA credenziale dell'operatore.
+-- Veste CLIENTE sulla STESSA credenziale dell'operatore, con l'azienda del conto.
 CREATE TEMP TABLE _cl AS
 SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba('veste utilizzabile') c;
 
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
+-- La veste dalla fixture dbops.fn_pgtap_crea_veste (la madre).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale(_op.auth_user_id, _cl.soggetto_ruolo_id, 'CLIENTE_PORTALE'::config.ruolo_applicativo, true) FROM _cl, _op
+        SELECT dbops.fn_pgtap_crea_veste(_op.auth_user_id, _cl.soggetto_ruolo_id, 'CLIENTE'::config.ruolo_applicativo, NULL, true) FROM _cl, _op
     ) AS v;
 END
 $veste$;
@@ -101,7 +100,7 @@ ALTER TABLE _cl ADD COLUMN identita_id bigint;
 UPDATE _cl SET identita_id = idg.id
   FROM anagrafiche.identita_digitali idg, _op
  WHERE idg.auth_user_id      = _op.auth_user_id
-   AND idg.ruolo_applicativo = 'CLIENTE_PORTALE'::config.ruolo_applicativo;
+   AND idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo;
 
 -- Le finestre partono indietro di dieci giorni, cosi' «ieri» e «oggi» sono
 -- fini ammesse da chk_identita_digitali_date (valido_al >= valido_dal).
@@ -203,7 +202,7 @@ SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('valido_al', NULL
  WHERE id = (SELECT identita_id FROM _tec);
 
 SELECT is(pg_temp.vu((SELECT identita_id FROM _cl)), true,
-    '13) veste CLIENTE_PORTALE: utilizzabile senza rapporto');
+    '13) veste CLIENTE: utilizzabile senza rapporto');
 
 SELECT is(pg_temp.vu((SELECT max(id) + 1000000 FROM anagrafiche.identita_digitali)), false,
     '14) id assente: false');
@@ -255,16 +254,14 @@ SELECT is(
     '20) profilo con la veste non ancora valida: E_UTENTE_DISABILITATO');
 SELECT pg_temp.ripristina_op();
 
-SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _cl),
-                                              ARRAY['CLIENTE_PORTALE', 'SHOP_CUSTOMER']::config.ruolo_applicativo[]),
-    (SELECT soggetto_ruolo_id FROM _cl),
-    '21a) il perimetro del cliente: il suo soggetto, sulla veste valida');
+SELECT is(script.fn_get_identita_ba_perimetro((SELECT identita_id FROM _cl)),
+    ARRAY[(SELECT billing_account_id FROM _cl)],
+    '21a) il perimetro del cliente: i conti del suo cliente con la sua azienda, sulla veste valida');
 SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('valido_al', script.fn_data_operativa() - 1))
   FROM anagrafiche.identita_digitali idg
  WHERE id = (SELECT identita_id FROM _cl);
-SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _cl),
-                                              ARRAY['CLIENTE_PORTALE', 'SHOP_CUSTOMER']::config.ruolo_applicativo[]),
-    NULL::bigint,
+SELECT is(script.fn_get_identita_ba_perimetro((SELECT identita_id FROM _cl)),
+    NULL::bigint[],
     '21b) ...NULL, cioe'' nessuna riga, quando la veste scade');
 SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('valido_al', NULL))
   FROM anagrafiche.identita_digitali idg
@@ -361,7 +358,10 @@ SELECT set_eq(
              -- Rev 2026-11-22 (20261120-49, brief-db-revisione-ui): con la veste
              --   NULL il livello delle colonne e' il piu' restrittivo fra le vesti
              --   utilizzabili dell'utente, e le sceglie il building block.
-             ('ui.fn_lista_colonne_livello')$$,
+             ('ui.fn_lista_colonne_livello'),
+             -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotti B e C): il
+             --   perimetro dei conti della veste CLIENTE e le vesti che una porta apre.
+             ('script.fn_get_identita_ba_perimetro'), ('script.fn_vesti_della_porta')$$,
     '26) le sedi del brief leggono script.fn_veste_utilizzabile (le check dell''anti-lockout attraverso fn_identita_super_admin_senza_scadenza)');
 
 SELECT * FROM finish();

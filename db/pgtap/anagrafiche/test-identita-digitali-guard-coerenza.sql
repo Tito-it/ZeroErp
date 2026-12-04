@@ -16,9 +16,9 @@
 --    3. Setup: 3 soggetti_ruoli (RIS_UMANA, CL, FO)
 --    4. OPERATORE su RIS_UMANA (PF pura) -> lives_ok
 --    5. OPERATORE su SR CL -> throws (tipo_ruolo incoerente)
---    6. CLIENTE_PORTALE su SR CL -> lives_ok
---    7. CLIENTE_PORTALE su SR FO -> throws
---    8. SHOP_CUSTOMER su SR CL -> lives_ok (stesso percorso CLIENTE_PORTALE)
+--    6. CLIENTE su SR CL, con l'azienda del suo conto -> lives_ok
+--    7. CLIENTE su SR FO -> throws
+--    8. SHOP_CUSTOMER (tipo ritirato) su SR CL -> E_RUOLO_APPLICATIVO_RITIRATO
 --    9. FORNITORE_PORTALE su SR FO -> lives_ok
 --   10. API_CLIENT su SR CL -> lives_ok (early-exit, nessun vincolo)
 --
@@ -62,12 +62,20 @@ SELECT plan(10);
 CREATE TEMP TABLE _t_comune AS
 SELECT id AS comune_id FROM config.comuni ORDER BY id LIMIT 1;
 
+-- Il cliente nasce dal builder, col suo conto: la veste CLIENTE vuole
+-- l'azienda, e la prende da li' (dbops.fn_pgtap_crea_veste).
 CREATE TEMP TABLE _t_sr_cl AS
-SELECT sr.id AS sr_id, sr.soggetto_id
-  FROM anagrafiche.clienti c
-  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
- ORDER BY c.id
- LIMIT 1;
+SELECT c.soggetto_ruolo_id AS sr_id, c.soggetto_id
+  FROM dbops.fn_pgtap_crea_cliente_ba('coerenza') c;
+-- ⚠️ Il builder rimette i vincoli IMMEDIATE: questo file lavora coi differiti
+--   (vedi la nota in testa), e li riporta li'.
+SET CONSTRAINTS ALL DEFERRED;
+
+-- L'azienda del conto del cliente, per la veste sul ruolo sbagliato (7).
+CREATE TEMP TABLE _t_azienda AS
+SELECT DISTINCT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS emittente_sr_id
+  FROM anagrafiche.billing_account ba
+ WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _t_sr_cl);
 
 CREATE TEMP TABLE _t_sr_fo AS
 SELECT sr.id AS sr_id, sr.soggetto_id
@@ -181,46 +189,42 @@ SELECT throws_ok(
 );
 
 -- =========================================================
--- 6) CLIENTE_PORTALE su SR CL -> lives_ok
+-- 6) CLIENTE su SR CL -> lives_ok
 -- =========================================================
 SELECT lives_ok(
-    format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'CLIENTE_PORTALE', false)
-    $sql$,
-    (SELECT sr_id FROM _t_sr_cl),
-    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 3)),
-    '6. CLIENTE_PORTALE su SR CL -> INSERT ok'
+    format($sql$SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', NULL, false)$sql$,
+    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 3),
+    (SELECT sr_id FROM _t_sr_cl)),
+    '6. CLIENTE su SR CL, con l''azienda del suo conto -> ok'
 );
 
 -- =========================================================
--- 7) CLIENTE_PORTALE su SR FO -> throws
+-- 7) CLIENTE su SR FO -> throws
 -- =========================================================
 SELECT throws_ok(
-    format($sql$
-        INSERT INTO anagrafiche.identita_digitali
-            (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (%s, %s, 'CLIENTE_PORTALE', false)
-    $sql$,
+    format($sql$SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, false)$sql$,
+    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 4),
     (SELECT sr_id FROM _t_sr_fo),
-    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 4)),
+    (SELECT emittente_sr_id FROM _t_azienda)),
     NULL, NULL,
-    '7. CLIENTE_PORTALE su SR FO -> throws (atteso CL)'
+    '7. CLIENTE su SR FO -> throws (atteso CL)'
 );
 
 -- =========================================================
--- 8) SHOP_CUSTOMER su SR CL -> lives_ok (stesso percorso di CLIENTE_PORTALE)
+-- 8) SHOP_CUSTOMER su SR CL -> E_RUOLO_APPLICATIVO_RITIRATO
 -- =========================================================
-SELECT lives_ok(
-    format($sql$
+-- Il tipo e' ritirato (la veste del cliente e' una, CLIENTE): il guard
+-- parla prima del CHECK chk_identita_digitali_ruolo_non_ritirato.
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format($sql$
         INSERT INTO anagrafiche.identita_digitali
             (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
         VALUES (%s, %s, 'SHOP_CUSTOMER', false)
     $sql$,
     (SELECT sr_id FROM _t_sr_cl),
-    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 5)),
-    '8. SHOP_CUSTOMER su SR CL -> INSERT ok (condivide percorso con CLIENTE_PORTALE)'
+    (SELECT auth_user_id FROM _t_au_pool WHERE idx = 5))),
+    'E_RUOLO_APPLICATIVO_RITIRATO',
+    '8. SHOP_CUSTOMER su SR CL -> E_RUOLO_APPLICATIVO_RITIRATO'
 );
 
 -- =========================================================

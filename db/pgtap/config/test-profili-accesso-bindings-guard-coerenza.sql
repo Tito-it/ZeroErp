@@ -10,22 +10,25 @@
 --
 -- Test:
 --   - CHECK chk_profili_accesso_bindings_xor (esattamente 1 colonna NOT NULL)
+--   - CHECK chk_profili_accesso_bindings_ruolo_non_ritirato (nessun tipo di veste ritirato)
 --   - config.trgfn_profili_accesso_bindings_guard_coerenza (tipo profilo
 --     coerente con tipo binding)
 -- Riferimento: §4.3.4 + §4.3 guard coerenza WIP multi-face-auth.
 --
--- Indice test (1..9):
+-- Indice test (1..10):
 --    1. Precondizione: unita_organizzativa disponibile
 --    2. Setup: profilo test tipo REPARTO
 --    3. Setup: profilo test tipo PORTALE
 --    4. Guard (NON il CHECK): INSERT con 0 colonne -> throws P0001
 --       ⚠️ i trigger BEFORE ROW girano prima dei CHECK: qui intercetta il guard
---    5. CHECK xor: INSERT con 2 colonne (uo + ruolo) -> throws 23514
+--    5. CHECK xor: INSERT con 2 colonne (uo + ruolo) -> throws 23514 sul vincolo xor
 --       (unica asserzione che raggiunge davvero chk_profili_accesso_bindings_xor)
 --    6. Guard: REPARTO + unita_organizzativa_id -> lives_ok
 --    7. Guard: REPARTO + ruolo_applicativo -> throws (tipo binding incoerente)
 --    8. Guard: PORTALE + ruolo_applicativo -> lives_ok
 --    9. Guard: PORTALE + unita_organizzativa_id -> throws
+--   10. CHECK dei ritirati: PORTALE + SHOP_CUSTOMER -> throws 23514
+--       (chk_profili_accesso_bindings_ruolo_non_ritirato, 20261203-58)
 --
 -- BEGIN; + rollback implicito a fine file.
 -- ------------------------------------------------------------
@@ -47,7 +50,19 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(9);
+-- Esegue un INSERT e ne restituisce lo SQLSTATE e il vincolo violato, 'ok' se passa.
+CREATE OR REPLACE FUNCTION pg_temp.vincolo(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE v_vincolo text;  -- il nome di un vincolo, nessuna colonna
+BEGIN
+    EXECUTE p_sql;
+    RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_vincolo = CONSTRAINT_NAME;
+    RETURN SQLSTATE || ' ' || coalesce(v_vincolo, '');
+END $$;
+
+SELECT plan(10);
 
 -- =========================================================
 -- 1) Setup: 2 unita_organizzative dedicate al test
@@ -147,20 +162,25 @@ SELECT throws_ok(
 -- =========================================================
 -- 5) CHECK xor: 2 colonne valorizzate (uo + ruolo) -> throws
 -- =========================================================
-SELECT throws_ok(
-    format($sql$
+SELECT is(
+    pg_temp.vincolo(format($sql$
         INSERT INTO config.profili_accesso_bindings
             (profilo_accesso_id, unita_organizzativa_id, identita_digitale_id, ruolo_applicativo)
-        VALUES (%s, %s, NULL, 'CLIENTE_PORTALE')
+        VALUES (%s, %s, NULL, 'CLIENTE')
     $sql$,
     (SELECT profilo_id FROM _t_profilo_rep),
-    (SELECT uo_id FROM _t_uo ORDER BY uo_id LIMIT 1)),
-    -- '23514' = violazione di CHECK. Questa e' l'UNICA asserzione che raggiunge
-    -- davvero `chk_profili_accesso_bindings_xor`, e il motivo e' preciso: con
+    (SELECT uo_id FROM _t_uo ORDER BY uo_id LIMIT 1))),
+    -- Questa e' l'UNICA asserzione che raggiunge davvero
+    -- `chk_profili_accesso_bindings_xor`, e il motivo e' preciso: con
     -- unita_organizzativa_id valorizzato il guard REPARTO e' soddisfatto e lascia
     -- passare, cosi' il CHECK sull'xor puo' finalmente scattare. Misurato.
-    '23514', NULL,
-    '5. CHECK xor: 2 colonne valorizzate -> throws (chk_profili_accesso_bindings_xor)'
+    -- ⚠️ Rev 2026-12-04 (brief-db-accessi-area-clienti §5.13, G6): il ruolo era
+    --   CLIENTE_PORTALE, ritirato. Dal 20261203-58 lo rifiuta anche
+    --   chk_profili_accesso_bindings_ruolo_non_ritirato, con lo stesso 23514:
+    --   il test sarebbe stato verde per l'altro vincolo. Ora il ruolo e' vivo, e
+    --   l'asserzione chiede il NOME del vincolo, non solo lo SQLSTATE.
+    '23514 chk_profili_accesso_bindings_xor',
+    '5. CHECK xor: 2 colonne valorizzate -> chk_profili_accesso_bindings_xor'
 );
 
 -- =========================================================
@@ -184,7 +204,7 @@ SELECT throws_ok(
     format($sql$
         INSERT INTO config.profili_accesso_bindings
             (profilo_accesso_id, unita_organizzativa_id, identita_digitale_id, ruolo_applicativo, attivo)
-        VALUES (%s, NULL, NULL, 'CLIENTE_PORTALE', true)
+        VALUES (%s, NULL, NULL, 'CLIENTE', true)
     $sql$,
     (SELECT profilo_id FROM _t_profilo_rep)),
     -- ⚠️ 'P0001' e non NULL: e' lo SQLSTATE con cui script.fn_log_and_raise_error
@@ -229,6 +249,24 @@ SELECT throws_ok(
     -- 'P0001' = errore di dominio, non un crash interno. Vedi la nota all'asserzione 7.
     'P0001', NULL,
     '9. Guard: PORTALE + unita_organizzativa_id -> throws (tipo binding incoerente)'
+);
+
+-- =========================================================
+-- 10) CHECK dei ritirati: PORTALE + un ruolo ritirato -> throws
+-- =========================================================
+-- Il guard di coerenza guarda solo che la colonna del tipo sia valorizzata:
+-- il ruolo ritirato lo ferma il CHECK (20261203-58, GR-6). I binding li
+-- scrivono il seed e i verbi del SUPER_ADMIN, che un tipo ritirato non lo
+-- passano: resta la violazione del vincolo, come per l'xor.
+SELECT is(
+    pg_temp.vincolo(format($sql$
+        INSERT INTO config.profili_accesso_bindings
+            (profilo_accesso_id, unita_organizzativa_id, identita_digitale_id, ruolo_applicativo, attivo)
+        VALUES (%s, NULL, NULL, 'SHOP_CUSTOMER', true)
+    $sql$,
+    (SELECT profilo_id FROM _t_profilo_por))),
+    '23514 chk_profili_accesso_bindings_ruolo_non_ritirato',
+    '10. CHECK dei ritirati: PORTALE + SHOP_CUSTOMER -> chk_profili_accesso_bindings_ruolo_non_ritirato'
 );
 
 SELECT * FROM finish();

@@ -1,0 +1,139 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VESTE CLIENTE VUOLE UN CONTO CON LA SUA AZIENDA
+#   anagrafiche.trgfn_identita_digitali_guard_conto_azienda, trigger differito
+#   Brief: brief-db-accessi-area-clienti §5.11.1 (A5), §5.11.5 (D-VC-8), §5.13
+#   (lotto A); decisione D-VC-8 (Tid, 2026-12-03)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   Una veste su un'azienda con cui il soggetto non ha conti non vede niente:
+#   e' un dato muto (un invito sbagliato, una conversione con un'azienda
+#   inventata). Il controllo e' differito alla fine della transazione perche'
+#   l'iscrizione da se' crea il conto e la veste insieme, e la veste puo'
+#   nascere prima del conto.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   CONSTRAINT TRIGGER AFTER INSERT OR UPDATE OF soggetto_ruolo_id,
+#   ruolo_applicativo, emittente_soggetto_ruolo_id, DEFERRABLE INITIALLY
+#   DEFERRED (linee-guida-trigger, «Trigger differiti»). UPDATE OF e' giusto:
+#   nessun trigger BEFORE della tabella scrive quelle colonne.
+#   Al momento del controllo la funzione rilegge la riga per id: e' cambiata
+#   o sparita dopo l'evento (un'altra scrittura accoda il suo evento, una
+#   cancellazione non lascia niente da controllare). La domanda sui conti
+#   passa dal building block SECURITY DEFINER del 20261203-26, che non
+#   risponde sotto la RLS di chi scrive.
+#   Guarda la nascita e i cambi della veste, non il dopo: un conto spostato a
+#   un'altra azienda nella finestra di correzione lascia la veste vecchia
+#   senza conti, e il caso e' un limite scritto nella guida (D-VC-8).
+#   Il nome porta la fase a10 come gli altri differiti di anagrafiche; un
+#   differito esiste in pg_trigger e in pg_constraint: si toglie e si ricrea,
+#   non si rinomina.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-27-create-trg-identita-digitali-guard-conto-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-27-create-trg-identita-digitali-guard-conto-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali: la veste CLIENTE vuole, a fine transazione, almeno un conto del
+        suo soggetto-ruolo con la sua azienda (E_VESTE_AZIENDA_SENZA_CONTO).
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto A), D-VC-8.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_conti_soggetto_ruolo_azienda';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_soggetto_ruolo_id anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE;
+                  v_ruolo             anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
+                  v_azienda           anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- Differito: la riga si rilegge com'e' a fine transazione.
+                  SELECT idg.soggetto_ruolo_id, idg.ruolo_applicativo, idg.emittente_soggetto_ruolo_id
+                    INTO v_soggetto_ruolo_id, v_ruolo, v_azienda
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = NEW.id;
+
+                  IF NOT FOUND OR v_ruolo <> 'CLIENTE' THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF cardinality(script.fn_conti_soggetto_ruolo_azienda(v_soggetto_ruolo_id, v_azienda)) = 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME,
+                          'E_VESTE_AZIENDA_SENZA_CONTO',
+                          jsonb_build_object(
+                              'campo', 'emittente_soggetto_ruolo_id',
+                              'table', TG_TABLE_NAME,
+                              'identita_id', NEW.id,
+                              'soggetto_ruolo_id', v_soggetto_ruolo_id,
+                              'emittente_soggetto_ruolo_id', v_azienda
+                          ),
+                          NULL::uuid,
+                          v_soggetto_ruolo_id::text,
+                          v_azienda::text
+                      );
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              DROP TRIGGER IF EXISTS trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali;
+
+              CREATE CONSTRAINT TRIGGER trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  AFTER INSERT OR UPDATE OF soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id
+                  ON anagrafiche.identita_digitali
+                  DEFERRABLE INITIALLY DEFERRED
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda() IS
+                  'Guard differito di anagrafiche.identita_digitali: alla fine della transazione una veste '
+                  'CLIENTE ha almeno un conto del suo soggetto-ruolo con la sua azienda '
+                  '(script.fn_conti_soggetto_ruolo_azienda), altrimenti E_VESTE_AZIENDA_SENZA_CONTO col '
+                  'campo emittente_soggetto_ruolo_id. Differito perche'' il conto e la veste possono nascere '
+                  'nella stessa transazione, in qualunque ordine. Rilegge la riga per id: una veste '
+                  'cancellata o che non e'' piu'' CLIENTE non si controlla. Guarda la nascita e i cambi '
+                  'della veste: un conto che passa a un''altra azienda dopo non la tocca. INVOKER; la '
+                  'domanda sui conti risponde senza la RLS di chi scrive.';
+
+              COMMENT ON TRIGGER trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali IS
+                  'La veste CLIENTE ha un conto con la sua azienda, a fine transazione '
+                  '(anagrafiche.trgfn_identita_digitali_guard_conto_azienda).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_identita_digitali_a10_guard_conto_azienda_ins_upd
+                  ON anagrafiche.identita_digitali;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_identita_digitali_guard_conto_azienda();

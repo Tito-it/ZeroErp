@@ -58,7 +58,7 @@
 -- DRAFT/EMESSA -> la fixture la costruisce in DRAFT.
 --
 -- ⚠️ LIMITE DICHIARATO. Di ba_ownership si prova qui la sola direzione di
--- NEGAZIONE (test 12): una veste CLIENTE_PORTALE che NON possiede la fattura
+-- NEGAZIONE (test 12): una veste CLIENTE che NON possiede la fattura
 -- non ne vede le righe. La direzione di CONCESSIONE (il cliente vede le
 -- proprie) richiede un'identita' portale legata al billing account della
 -- fattura — fixture pesante, da aggiungere quando nascera' il primo endpoint
@@ -79,7 +79,7 @@
 --   9   scrittura in-scope (FOR ALL)              -> 1 riga aggiornata
 --  10   scrittura off-scope                       -> 0 righe
 --  11   DISABLE RLS (kill-switch)                 -> di nuovo visibili
---  12   veste CLIENTE_PORTALE non proprietaria    -> NON visibili
+--  12   veste CLIENTE non proprietaria    -> NON visibili
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -309,13 +309,13 @@ BEGIN
     INSERT INTO _res SELECT 'c10', v_n > 0, v_n;
 END $c10$;
 
--- ---- Caso 12: veste CLIENTE_PORTALE non proprietaria -> NON visibili ----
+-- ---- Caso 12: veste CLIENTE non proprietaria -> NON visibili ----
 -- L'identita' e' quella dell'operatore di test, che non possiede alcun
 -- billing account: ba_ownership deve negare. Direzione di negazione, cioe'
 -- quella che protegge i dati di un altro cliente (vedi limite in testa).
 DO $c12$
 BEGIN
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id', (SELECT identita_id FROM _op)::text, true);
     PERFORM set_config('app.current_user_id', '', true);
     INSERT INTO _res SELECT 'c12', EXISTS (
@@ -363,7 +363,7 @@ SELECT ok((SELECT n FROM _res WHERE caso='c10') = 0,
 SELECT ok((SELECT visibile FROM _res WHERE caso='c11'),
     '11. DISABLE RLS (kill-switch) -> righe di nuovo visibili');
 SELECT ok(NOT (SELECT visibile FROM _res WHERE caso='c12'),
-    '12. veste CLIENTE_PORTALE non proprietaria -> NON visibili (ba_ownership nega)');
+    '12. veste CLIENTE non proprietaria -> NON visibili (ba_ownership nega)');
 
 SELECT * FROM finish();
 ROLLBACK;

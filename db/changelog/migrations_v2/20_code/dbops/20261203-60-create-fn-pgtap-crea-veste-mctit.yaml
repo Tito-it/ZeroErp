@@ -1,0 +1,106 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FIXTURE CHE FA NASCERE UNA VESTE — dbops.fn_pgtap_crea_veste
+#   Brief: brief-db-accessi-area-clienti §5.12 E-3, §5.13 (lotto G)
+#
+# Il perche': i test facevano nascere le vesti esterne con
+#   anagrafiche.fn_crea_veste_portale, INVOKER ed eseguibile da tutti. E'
+#   ritirata (20261203-51); la madre anagrafiche.fn_crea_veste e' riservata
+#   al proprietario (20261203-52), e il verbo anagrafiche.fn_invita_veste
+#   vuole un operatore col permesso e nasce spenta. Il runner dei pgTAP
+#   esegue la madre; i test Django sul database vero girano come
+#   applicazione e non la vedono.
+# Questa fixture e' la nascita gemella di dbops.fn_pgtap_imposta_veste e
+#   dbops.fn_pgtap_cancella_veste: chiama la madre, con la stessa porta dei
+#   dati di sviluppo (fuori da SVILUPPO E_DATI_DI_SVILUPPO_IN_PRODUZIONE).
+#   SECURITY DEFINER, search_path fissato: eseguibile dall'applicazione come
+#   le gemelle. La madre controlla gli argomenti e i guard della tabella
+#   tutto il resto, compreso il conto con l'azienda al COMMIT (D-VC-8).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261203-60-create-fn-pgtap-crea-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261203-60-create-fn-pgtap-crea-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_crea_veste: la fixture dei test che fa nascere una veste esterna dalla madre, solo dove
+        sono ammessi i dati di sviluppo. Brief: brief-db-accessi-area-clienti §5.13 (lotto G).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops'
+                 AND p.proname = 'fn_pgtap_crea_veste';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_crea_veste';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION dbops.fn_pgtap_crea_veste(
+                  p_auth_user_id                anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  p_soggetto_ruolo_id           anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE,
+                  p_ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE,
+                  p_attivo                      anagrafiche.identita_digitali.attivo%TYPE)
+              RETURNS anagrafiche.identita_digitali.id%TYPE
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ambiente dbops.installazione.ambiente%TYPE;
+              BEGIN
+                  -- La porta dei dati di sviluppo: in produzione una fixture non scrive.
+                  v_ambiente := script.fn_ambiente_installazione();
+                  IF NOT dbops.fn_dati_di_sviluppo_ammessi_su_valori(v_ambiente) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'dbops', 'dbops.fn_pgtap_crea_veste',
+                          'E_DATI_DI_SVILUPPO_IN_PRODUZIONE',
+                          jsonb_build_object('ambiente', v_ambiente),
+                          NULL::uuid,
+                          v_ambiente);
+                  END IF;
+
+                  -- Gli argomenti li controlla la madre, il resto i guard della tabella.
+                  RETURN anagrafiche.fn_crea_veste(p_auth_user_id, p_soggetto_ruolo_id, p_ruolo_applicativo,
+                                                   p_emittente_soggetto_ruolo_id, p_attivo);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_pgtap_crea_veste(integer, bigint, config.ruolo_applicativo, bigint, boolean) IS
+                  'Fixture dei test (pgTAP e test Django sul database vero): fa nascere una veste esterna dalla '
+                  'madre anagrafiche.fn_crea_veste (CLIENTE con l''azienda, FORNITORE_PORTALE senza), accesa o '
+                  'spenta, e ne rende l''id. Senza permesso, come la madre: la nascita col permesso e'' il verbo '
+                  'anagrafiche.fn_invita_veste. Parte solo dove sono ammessi i dati di sviluppo '
+                  '(dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione); in PRODUZIONE '
+                  'E_DATI_DI_SVILUPPO_IN_PRODUZIONE. SECURITY DEFINER ed eseguibile dall''applicazione, perche'' la '
+                  'madre non lo e''. Le gemelle: dbops.fn_pgtap_imposta_veste e dbops.fn_pgtap_cancella_veste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_pgtap_crea_veste(integer, bigint, config.ruolo_applicativo, bigint, boolean);

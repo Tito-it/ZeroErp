@@ -111,6 +111,9 @@ INSERT INTO _economiche VALUES
   -- ⭐ Pura e INCORPORATA: la sorella di controparte di fn_scope_ef_perimetro
   --   (20261021-29). Nel piano resta COALESCE(soggetto = (InitPlan), false).
   ('script', 'fn_scope_sr_perimetro',           'incorporata: 20.000 righe in 1,9 ms come un filtro vuoto, scratch come owner, 2026-10-21 (non legge tabelle)'),
+  -- ⭐ Pura e INCORPORATA: la sorella sui conti della veste CLIENTE
+  --   (20261203-29). Nel piano resta COALESCE(conto = ANY (perimetro), false).
+  ('script', 'fn_scope_ba_perimetro',           'incorporata: 20.000 righe in 3,1-3,2 ms come lo stesso filtro scritto a mano, dbdev come owner, 2026-12-04 (non legge tabelle)'),
   -- ⭐ Pura: la regola dell'ambito delle email, con chi guarda gia' calcolato
   --   dalla policy (20261021-41). Non legge tabelle.
   ('script', 'fn_scope_email_ambito_perimetro', '~0,0044 ms/chiamata, 20.000 righe in 92 ms (filtro vuoto 3 ms), scratch come owner, 2026-10-21 (non legge tabelle)'),

@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_get_emittenti_scope_pk_ids(p_auth_user_id integer)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,7 +15,8 @@ CREATE FUNCTION fn_get_emittenti_scope_pk_ids(p_auth_user_id integer)
 CREATE OR REPLACE FUNCTION script.fn_get_emittenti_scope_pk_ids(p_auth_user_id integer)
  RETURNS bigint[]
  LANGUAGE plpgsql
- STABLE COST 5000
+ STABLE SECURITY DEFINER COST 5000
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     -- ⚠️ `bigint[]` esplicito: `colonna%TYPE[]` non esiste in PostgreSQL.
@@ -105,7 +106,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_emittenti_scope_pk_ids(p_auth_user_id integer)
-IS '⭐ rev 2026-10-18 (20261018-17, D-3b-2): COST 5000. E'' la sede delle regole del perimetro (la canonica fn_check_user_emittente_scope si appoggia a lei) e le policy ef_whitelist dirette la chiamano una volta per istruzione. Scope emittenti per filtri su colonne PK (emittenti_fiscali.id). Semantica: NULL=tutto, ''{}''=nessuno, array=whitelist. Identita OPERATORE mancante -> []; SUPER_ADMIN -> NULL; altrimenti whitelist PK. Post 2026-08-04: uscita unica e intersezione con la GUC app.current_emittente_id (universo ∩ {X} = {X}; whitelist senza X -> []). Post 2026-08-18 (P-2a): operatore non super admin SENZA riga in config.user_emittenti_fiscali -> ''{}'' e non piu'' NULL. Prima vedeva TUTTI gli emittenti ed era indistinguibile da un super admin: non uno stato del modello, un errore di configurazione non rilevato. Allinea la lettura alla scrittura, che gia'' rispondeva false (fn_check_user_can_create_ba). Gemella di fn_get_emittenti_scope_sr_ids (che e'' un wrapper su questa e aveva gia'' ricevuto la correzione). Vedi guida soggetti-e-ruoli §5b e brief perimetro-emittente §2.5.';
+IS 'Il perimetro dell''operatore come id di anagrafiche.emittenti_fiscali: NULL = tutte le aziende, ''{}'' = nessuna, un array = quelle. SUPER_ADMIN (script.fn_is_super_admin): NULL. Senza una veste OPERATORE utilizzabile (script.fn_has_identita_attiva): ''{}''. Altrimenti le aziende di config.user_emittenti_fiscali; un operatore senza righe ha ''{}'', non tutte: e'' un errore di configurazione, non uno stato del modello. Poi l''intersezione con l''azienda di lavoro della sessione (GUC app.current_emittente_id): tutte ∩ {X} = {X}, una whitelist senza X = nessuna. E'' la sede delle regole del perimetro: la canonica script.fn_check_user_emittente_scope e la gemella per ruolo script.fn_get_emittenti_scope_sr_ids si appoggiano a lei, e le policy dello scope emittente la chiamano una volta per istruzione (COST 5000). SECURITY DEFINER: legge le vesti, e chiesta dalla policy delle vesti non deve ripassare da quella policy; la risposta dipende solo dall''utente e dalle GUC della sessione.';
 ```
 
 </div>

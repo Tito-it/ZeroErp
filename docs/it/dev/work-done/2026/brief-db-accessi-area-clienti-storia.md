@@ -7,7 +7,7 @@
 > Qui, con la **numerazione originale**, perché le testate dei changeSet, i pgTAP, il codice BE e gli altri
 > documenti citano i paragrafi: le decisioni e il giro 1, la veste revocata (§1-§2), il censimento (§3), il passo 3b
 > col BE/FE (§4), il giro 2 (§5.1-§5.2), il passo 3c (§5.3), il giro 3 (§5.4), il giro 4 col piano BE/FE e B5
-> (§5.5); in testa la tabella di «Chi riparte» e il piano a spunta com'erano il giorno dello spostamento.
+> (§5.5); le parti superate del §5.6 (§5.6-bis, spostate il 2026-12-03 con C1); in testa la tabella di «Chi riparte» e il piano a spunta com'erano il giorno dello spostamento.
 > Spostato dal documento vivo il 2026-12-03 (Tid), senza riscrivere il contenuto: i numeri dentro sono fatti datati,
 > e i rimandi a §5.6 e seguenti sono al documento vivo. I link relativi sono ricalcolati sulla cartella nuova.
 
@@ -1385,6 +1385,117 @@ E il ritmo di `SceltaVesteRateThrottle` dalle impostazioni, come login e secondo
 `API_SCELTA_VESTE_THROTTLE_RATE` (env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`, default `5/5m`), con il presidio di
 `test_request_context` n. 17-18; manuali `api_throttling` (la tabella diceva «fisso nella classe» anche per login e
 secondo passo, che dal 2026-10-13 leggono le impostazioni) e `configurazione-django`. Cataloghi BB e indici rigenerati.
+
+## 5.6-bis Le parti superate del §5.6 (spostate il 2026-12-03, C1)
+
+Dal documento vivo, senza riscrivere il contenuto, quando «Che cosa si costruisce» del §5.6.5 è stata riscritta per intero (C1 del §5.11.3). I rimandi interni (§5.6.4, §5.6.5, §5.8 …) sono al documento vivo.
+
+### Il §5.6.2 e il §5.6.3 (2026-11-28)
+
+#### 5.6.2 La proposta
+
+⚠️ **Superata dal §5.6.4** (Tid, 2026-11-28): la premessa «l'area clienti non è di un'azienda» è sbagliata. Chi si
+iscrive lo fa dalla porta di un'azienda, e da lì viene l'azienda; l'utility la sceglie il cliente fra quelle
+dell'azienda, o è l'unica.
+
+| # | Domanda | Proposta | Perché, sul modello |
+| --- | --- | --- | --- |
+| D-IS-1 | Sotto **quale azienda** nasce il cliente che si iscrive da sé? | **Il gestore globale.** Nessun meccanismo nuovo: è già l'azienda di un billing account che nasce «quando non c'è un operatore che lavora», e l'iscrizione è esattamente quel caso. Se l'azienda è sbagliata, l'operatore la corregge finché il cliente non ha documenti; per la partita IVA, che resta «da completare» (R-3), il momento naturale è la verifica | La persona non conosce le aziende del gruppo e non deve sceglierle: con «una porta sola» (M-3) l'area clienti non è di un'azienda. Scartate: far scegliere l'azienda a chi si iscrive (espone la struttura del gruppo, e la scelta non è sua); un'«azienda dell'area clienti» configurata a parte (un secondo «predefinito» accanto al gestore globale, che dice la stessa cosa) |
+| D-IS-2 | Con **quale utility** nasce il suo billing account? | **Un'utility dichiarata per l'iscrizione da sé**, una per installazione, che il gestore globale deve gestire. Se non è dichiarata, o il gestore globale non la gestisce, l'iscrizione **si ferma con un codice chiaro** e non nasce niente (nessun cliente a metà) | Il billing account non esiste senza utility, e scegliere «la prima utility» sarebbe un comportamento che dipende da un id. Dove si dichiara (un parametro di installazione o un segno sulla riga di `emittenti_fiscali_utilities` del gestore globale) si decide nel giro, non cambia la regola |
+
+**Il cliente già in anagrafica (R-2)** non pone la domanda: si aggancia al soggetto che esiste, e i suoi billing
+account hanno già la loro azienda. Nessun billing account nuovo.
+
+⚠️ **Che cosa cambia nel significato del gestore globale**: oggi la guida lo descrive come l'azienda «di un
+processo notturno, una migrazione». Con D-IS-1 diventa anche l'azienda di chi arriva da fuori. Spostarlo continua
+a decidere solo i clienti che **nasceranno**: è la regola già scritta, non una nuova.
+
+#### 5.6.3 Le guide (`scripts/guide_coinvolte.py`, 2026-11-28)
+
+⚠️ Gli esiti qui sotto sono quelli della proposta del §5.6.2, superata dal §5.6.4 (l'azienda viene dalla porta, non dal gestore globale): quelli che valgono sono nel §5.6.5.
+
+Sugli oggetti `fn_crea_cliente`, `billing_account`, `emittenti_fiscali`, `emittenti_fiscali_billing_account`,
+`trgfn_emittenti_fiscali_default_guard`: 11 guide e 2 note.
+
+| Guida o nota | Esito |
+| --- | --- |
+| `_emittente-del-billing-account` | **coerente**: senza operatore il billing account nasce sul gestore globale, e la finestra di correzione resta |
+| [emittenti-fiscali](../../../guide/emittenti-fiscali.md) §«Il gestore globale» | **indietro, al giro che costruisce**: va aggiunta l'iscrizione da sé fra i casi in cui nasce un cliente sul gestore globale |
+| `generazione-cliente`, `gestione-delle-istanze-utility` | coerenti: l'iscrizione passa da `fn_crea_cliente`, con l'istanza fittizia generata in trasparenza |
+| `architettura-multi-face-auth` §8.2 | **indietro, già dichiarata** (§3.6 di sviluppo-multi-face): si riscrive col giro dell'iscrizione |
+| `soggetti-e-ruoli-anagrafici`, `automazione-db`, `configurazione-e-gestione-parametri`, `contratto-guc-app`, `gestione-commesse`, `iva-risolutore-di-riga`, `pgtap-come-si-scrive-un-test`, `_chiave-unica-cliente` | coerenti: nominano gli stessi oggetti con regole che la proposta non tocca |
+
+Nessun cambio di modello: D-IS-1 usa una regola esistente, D-IS-2 aggiunge un dato che oggi manca.
+
+### L'«Analisi critica» del §5.6.5 (2026-11-28)
+
+**Analisi critica**
+
+1. **R-1 alla lettera non si può pulire.** R-1 fa nascere soggetto, cliente, billing account e veste spenta
+   **prima** della conferma. Il billing account non si cancella, quindi le iscrizioni mai confermate (un errore di
+   battitura, un robot) restano in anagrafica per sempre, e la «pulizia» del §3.5 dell'analisi non ha niente che possa
+   togliere. Peggio: il codice fiscale scritto da un estraneo **occupa** l'indice unico, e il vero titolare che si
+   iscrive dopo finisce in «esiste già», cioè in una richiesta all'operatore. → **D-IS-3**.
+2. **Il token dell'iscrizione non ha una credenziale.** `token_monouso` vuole una credenziale; per un'email nuova
+   non ce n'è ancora. Crearla al primo passo vuol dire avere credenziali per email mai provate. Con D-IS-3 il token
+   vive sulla riga dell'iscrizione, e la credenziale nasce alla conferma (era già la direzione di D-3c-1: «la
+   credenziale che nasce alla conferma»).
+3. **«Esiste già» si giudica alla conferma, non alla domanda.** Fra la domanda e il clic l'anagrafica può cambiare
+   (l'operatore crea il cliente, un'altra iscrizione si conferma). E la risposta alla domanda è sempre la stessa
+   («ti abbiamo scritto», §3.3), quindi non c'è niente da dire prima.
+4. **La richiesta all'operatore di R-2 non è un oggetto nuovo**: è la stessa iscrizione, ferma in uno stato
+   «richiesta». L'operatore la approva con l'invito di oggi, o la rifiuta.
+5. **⚠️ D-IS-1-bis tocca la visibilità.** Con una porta per azienda, il perimetro del cliente oggi è il soggetto:
+   sul portale di X un cliente che compra anche da Y vede i documenti di Y, e al login gli si offrono anche le vesti
+   di clienti che di X non sono clienti. → **D-IS-4**. È la domanda più grande del giro: se la risposta è «la porta
+   filtra», le policy della controparte prendono l'azienda della porta, e quello è un giro a sé, prima dell'apertura
+   dell'iscrizione.
+6. **Il tipo di veste, prima della fusione.** L'iscrizione viene prima della veste cliente unica (D-3c-6), quindi
+   nasce coi tipi di oggi. → **D-IS-5**.
+7. **Il provider (D-M9)**: con Google o Apple l'email è già provata e la conferma non c'è. Il verbo tiene separati
+   «registra la domanda» e «conferma», così il provider chiama direttamente la conferma. Il provider in sé (la
+   dipendenza `django-allauth`) non è di questo giro.
+8. **L'indirizzo è una dichiarazione del BE.** Il DB riceve l'indirizzo e risolve l'azienda; che l'indirizzo sia
+   davvero quello da cui arriva la richiesta lo garantisce il BE (gli host ammessi). È il limite già scritto del
+   modello dei permessi: il DB protegge da un backend che sbaglia, non da uno manomesso.
+
+### «Che cosa si costruisce», «Le guide» e la richiesta al BE/FE del §5.6.5, come erano il 2026-11-28
+
+**Che cosa si costruisce** (a decisioni prese, numeri da `scripts/prossimo_changeset.py`)
+
+- `anagrafiche.emittenti_fiscali_porte`: l'indirizzo della porta di un'azienda (una o più righe per azienda, un
+  indirizzo una sola azienda, unico senza distinzione di maiuscole), acceso o spento; la funzione che risolve
+  l'azienda da un indirizzo. Nel pannello di configurazione, se Tid vuole.
+- `emittenti_fiscali_utilities.aperta_iscrizione boolean NOT NULL DEFAULT false`: solo su una riga accesa (`CHECK`),
+  mai su un'utility che chiede il PDP (guard); la funzione «le utility aperte di un'azienda».
+- `anagrafiche.iscrizioni` (D-IS-3), con un'email in attesa al massimo per porta, e il job di pulizia (registro
+  del job, dei processi e dello storico: le tabelle nuove hanno due registri).
+- I verbi, `SECURITY DEFINER`: `fn_registra_iscrizione` (la domanda anonima: risolve l'azienda, controlla l'utility,
+  scrive la riga e rende il token in chiaro una volta sola) e `fn_conferma_iscrizione(token)` (consuma il token;
+  R-1 crea soggetto, cliente con `fn_crea_cliente` sotto l'azienda della porta, credenziale e veste; R-2 aggancia;
+  senza contatto diventa `RICHIESTA`; una veste revocata ferma tutto). Poi `fn_approva_iscrizione`,
+  `fn_rifiuta_iscrizione` per l'operatore, col guard di gestione del cliente.
+- I codici nuovi a catalogo; pgTAP che costruiscono ogni caso (porta spenta, utility chiusa o col PDP, token
+  scaduto o già usato, R-1 privato e partita IVA, R-2 con e senza contatto, veste revocata, due conferme insieme).
+- Le guide: `architettura-multi-face-auth` §8.2 e §12 (indietro, si riscrivono), `emittenti-fiscali` (la porta e le
+  utility aperte), `risorse-umane-e-accessi` (il token dell'iscrizione non sta in `token_monouso`).
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del giro, 2026-11-28: 14 guide, 4 note)
+
+| Guida o nota | Esito |
+| --- | --- |
+| `architettura-multi-face-auth` | **indietro, già dichiarata** (§8.2: la registrazione come stub e solo shop). E con D-IS-4 a sì, il §5.2 (il perimetro della controparte è il solo soggetto) **è contraddetto**: è il cambio di modello di D-IS-4 |
+| `risorse-umane-e-accessi` | **indietro, al giro**: i token stanno tutti in `token_monouso`, e `fn_accendi_veste` è «il gesto dell'attivazione dell'invito»; l'iscrizione ha il suo token e il suo verbo |
+| `emittenti-fiscali` | **indietro, al giro**: la porta dell'azienda e le utility aperte all'iscrizione |
+| `generazione-cliente` | **indietro, al giro**: un cliente può nascere dalla conferma di un'iscrizione, in `PR` se ha la partita IVA |
+| `contratto-guc-app` | **indietro se D-IS-4 a sì**: la sessione del cliente porterebbe l'azienda della porta |
+| `soggetti-e-ruoli-anagrafici`, `gestione-dei-contatti`, `_contatto-predefinito`, `_sincronizzazione-accesso`, `_ultimo-super-admin`, `_emittente-del-billing-account` | coerenti: il soggetto, i contatti, la sync della credenziale e l'azienda del conto restano come scritti |
+| `pgtap-come-si-scrive-un-test`, `architettura-permessi-e-autorizzazioni`, `gestione-delle-istanze-utility`, `gestione-pratiche`, `messaggi-audit`, `gestione-dei-pagamenti`, `processi-pgagent-funzionali` | coerenti: nominano gli stessi oggetti con regole che il giro non cambia (il job di pulizia seguirà i processi pgAgent come sono scritti) |
+
+**La richiesta al team BE/FE (dopo le decisioni, si dettaglia col giro):** riconoscere la porta dall'indirizzo
+della richiesta (host ammessi) e passarlo ai verbi; le pagine di iscrizione e di conferma, anonime, col freno
+(throttle per IP ed email) e con la risposta sempre uguale; la scelta dell'utility se ce n'è più d'una; il ritiro di
+`activate-shop` e dello stub `shop/register/check-email/`; la lista delle richieste per l'operatore.
 
 ---
 {% include-markdown "signature-core.md" %}

@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MADRE DELLA VESTE E' RISERVATA AL PROPRIETARIO
+#   REVOKE EXECUTE FROM PUBLIC, zeroerp_app su anagrafiche.fn_crea_veste
+#   Brief: brief-db-accessi-area-clienti §5.12 E-3, §5.13 (lotto D)
+#
+# -- PERCHE' -------------------------------------------------------------
+#   La madre crea una veste senza chiedere permessi: se l'app la eseguisse,
+#   il guard per azienda del verbo dell'invito (anagrafiche.fn_invita_veste)
+#   si aggirerebbe chiamando lei. La chiamano il verbo, i dati di sviluppo e,
+#   nel giro dell'iscrizione, la conferma della domanda: tutte DEFINER del
+#   proprietario. Come la madre della credenziale, anagrafiche.fn_crea_auth_user.
+#
+# -- LE SEDI -------------------------------------------------------------
+#   Le TRE sedi di linee-guida-sql §11.8:
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41, voce in v_fn_riservate;
+#     3. scripts/sql/provision_zeroerp.sql, blocco «LA PORTA SULLE FUNZIONI».
+#   Il pgTAP di postura arriva col lotto G.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261203-52-postura-madre-della-veste-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261203-52-postura-madre-della-veste-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_crea_veste riservata al proprietario: niente EXECUTE a PUBLIC e all'app. Postura resa
+        stabile dal loop 20260205-41 e dal provisioning. Brief: brief-db-accessi-area-clienti §5.13 (lotto D).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_crea_veste';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_crea_veste(integer, bigint, config.ruolo_applicativo, bigint, boolean) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION anagrafiche.fn_crea_veste(integer, bigint, config.ruolo_applicativo, bigint, boolean) FROM zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Riapre la madre all'app e a PUBLIC. Senza togliere la voce dal loop
+              -- 20260205-41 e dal provisioning, la passata ci_apply successiva la richiude.
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_crea_veste(integer, bigint, config.ruolo_applicativo, bigint, boolean) TO PUBLIC;

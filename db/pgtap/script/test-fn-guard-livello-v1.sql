@@ -29,7 +29,7 @@
 --    6) LETTURA, minimo TUTTO -> negato   ⛔ l'enum rovesciato, primo verso
 --    7) LETTURA, minimo LETTURA -> passa   ⛔ secondo verso
 --    8) TUTTO, minimo TUTTO -> passa
---    9) TUTTO ma in veste CLIENTE_PORTALE -> negato (il gate e' della regola)
+--    9) TUTTO ma in veste CLIENTE -> negato (il gate e' della regola)
 --   10) minimo NULL -> negato
 --   11) l'area del guard viene da fn_area_di_oggetto: TUTTO sull'area dell'override
 --       basta, TUTTO su app_label no
@@ -127,11 +127,11 @@ SELECT is(pg_temp.codice_di(format($q$ SELECT script.fn_guard_livello(%s, 'pgtap
     'PASSA',
     '8) TUTTO con minimo TUTTO: passa');
 
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT is(pg_temp.codice_di(format($q$ SELECT script.fn_guard_livello(%s, 'pgtap_app', 'pgtap_modello', 'TUTTO') $q$,
                                    (SELECT auth_user_id FROM _mondo))),
     'E_PERMESSO_NEGATO',
-    '9) stesso operatore in veste CLIENTE_PORTALE: negato (il gate e'' della regola)');
+    '9) stesso operatore in veste CLIENTE: negato (il gate e'' della regola)');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo)); END $ctx$;
 
 SELECT is(pg_temp.codice_di(format($q$ SELECT script.fn_guard_livello(%s, 'pgtap_app', 'pgtap_modello', NULL) $q$,
