@@ -11,20 +11,22 @@
 --   Settima famiglia consegnata dal presidio dbops.vw_rls_perimetro_scoperto.
 --
 -- Elenco test (plan 13):
---   1) struttura: le TRE policy ci sono — una per veste della testata
+--   1) struttura: le DUE policy ci sono — una per veste della testata
+--      (operatore e CLIENTE; quella shop e' ritirata dal 20261203-32)
 --   2) struttura: e la RLS e' ACCESA
---   3) ⛔ la policy shop chiede il cliente col modo `billing_account_shop`, non
---      la sola proprieta' (rev 2026-10-21: era `fn_scope_shop_via_ba`)
+--   3) ⛔ la policy del cliente chiede il conto della riga nel perimetro dei
+--      conti della veste, e non guarda il canale
 --   4) `anagrafiche.vw_pdp` non c'e' piu': la porta di servizio e' chiusa
 --   5) OPERATORE: A vede il PROPRIO cliente
 --   6) ⛔ e non quello di B
 --   7) ⛔ SCRITTURA: A non puo' creare una scheda sul billing account di B
---   8) SHOP: il cliente dello shop vede il proprio, su BA nato dal canale SHOP
---   9) ⛔⭐ e NON vede il proprio su BA nato da ADMIN — la condizione che si
---      sarebbe persa ricopiando la sola proprieta'
+--   8) CLIENTE: la veste vede il proprio cliente, su BA nato dal canale SHOP
+--   9) ⭐ e ANCHE il proprio su BA nato da ADMIN: il canale non decide chi vede
+--      (GR-1, garanzia ritirata dal 20261203-32)
 --  10) ⛔ ne' il cliente di un ALTRO proprietario
 --  11) ⛔ senza veste applicativa: fail-closed
---  12) ⭐ il modo `billing_account_shop` del risolutore dice il vero nei due versi
+--  12) ⭐ il perimetro della veste sono i conti del suo cliente con la sua
+--      azienda: i due BA del mondo A, nient'altro
 --  13) ⭐ delle TRE schede costruite, l'operatore A ne vede esattamente due
 --
 -- ────────────────────────────────────────────────────────────────
@@ -43,35 +45,18 @@
 --   fin dall'INSERT, e copiare quella policy lascerebbe creare schede fuori
 --   perimetro. Lo presidia il test 7.
 --
--- ⛔⛔ IL CUORE DI QUESTA SLICE E' IL TEST 9, e il resto gli fa da contorno.
---   La testata concede allo SHOP_CUSTOMER **due** condizioni insieme:
---       canale_origine = 'SHOP'   AND   proprieta' dell'identita'
---   La prima si legge da una colonna che sta **sul billing account**, e
---   `clienti` non ce l'ha. Ricopiare la sola proprieta' avrebbe reso il
---   satellite PIU' PERMISSIVO della propria testata — la trappola gia'
---   incontrata su `ordini` al passo 2.
---   ⇒ La fixture costruisce apposta **due clienti dello stesso proprietario**,
---   uno su un BA nato da SHOP e uno su un BA nato da ADMIN. Con l'adattatore
---   giusto se ne vede uno; con la sola proprieta' se ne vedrebbero due.
---   ⚠️ E il verso positivo (test 8) e' altrettanto necessario: senza, una
---   policy che chiudesse TUTTO passerebbe il 9 e il 10 senza fatica.
---
--- ⭐ PROVATO FACENDOLO FALLIRE, non solo passare (2026-09-10):
---
---   | Mutazione                                              | Chi se ne accorge |
---   | ------------------------------------------------------ | ----------------- |
---   | `fn_scope_ba_ownership` al posto di `fn_scope_shop_via_ba` | test 3 e **9**  |
---   | `clienti` senza `ENABLE`                               | test 2            |
---   | `vw_pdp` ritirata (non c'e' piu' la porta)              | test 4            |
---   | la policy `INSERT` gate-only della testata RISPECCHIATA | test 1            |
---
---   ⛔ La prima e' il difetto che questa slice esiste per evitare, e il test 9
---   e' l'unico comportamentale che la vede: con la sola proprieta' il cliente
---   dello shop vedrebbe **due** schede invece di una.
---   ⚠️ E una mutazione va guardata in cio' che PRODUCE: la prima stesura di
---   quel replace non matchava per un'indentazione, quindi «nessun test cade»
---   voleva dire «non ho mutato niente». Si verifica il diff, poi si legge
---   l'esito.
+-- ⭐ IL TEST 9, PRIMA E DOPO IL GIRO DELLA VESTE CLIENTE.
+--   Fino al 2026-12-03 la testata concedeva allo SHOP_CUSTOMER due condizioni
+--   insieme, il canale SHOP del billing account e la proprieta', e il test 9
+--   provava che il satellite non perdesse la prima. Dal 20261203-32 la veste
+--   del cliente e' una, CLIENTE, e vede i conti del suo cliente con la sua
+--   azienda da qualunque canale (GR-1): il canale resta un dato della nascita.
+--   La fixture resta la stessa — due clienti dello stesso proprietario, uno
+--   su un BA nato da SHOP e uno su un BA nato da ADMIN — e il test 9 si
+--   rovescia: si vedono tutti e due. Con una policy che guardasse ancora il
+--   canale se ne vedrebbe uno.
+--   ⚠️ E il verso negativo resta (10, 11, 13): la veste non vede il cliente di
+--   un altro proprietario, e senza veste non si vede niente.
 --
 -- ⚠️ COSA QUESTO FILE NON PROVA. Che `clienti` sia l'unica figlia scoperta di
 --   `billing_account`: quello lo dice il criterio, in
@@ -208,7 +193,8 @@ SELECT t.lato, t.canale, t.billing_account_id, t.soggetto_ruolo_id,
        t.istanza_utility_id, i.id AS cliente_id
   FROM tutti t JOIN ins i ON i.billing_account_id = t.billing_account_id;
 
--- L'identita' di shop: stessa persona giuridica del cliente A, veste SHOP.
+-- La veste del cliente: stessa persona giuridica del cliente A, veste CLIENTE
+-- sull'azienda dei suoi due conti (dbops.fn_pgtap_crea_veste la prende da li').
 -- ⛔ Con un ACCESSO SUO, non quello dell'operatore di A: l'operatore di
 --   fn_pgtap_crea_emittente_operatore e' un utente TECNICO (un processo), e
 --   dall'area Accessi il guard trg_identita_digitali_a10_guard_natura_credenziale
@@ -223,7 +209,7 @@ WITH u AS (
             '!', true, false, false, '', '', '', now())
     RETURNING id
 ), i AS (
-    SELECT anagrafiche.fn_crea_veste_portale(u.id, b.soggetto_ruolo_id, 'SHOP_CUSTOMER'::config.ruolo_applicativo, true) AS id FROM _ba_shop b CROSS JOIN u)
+    SELECT dbops.fn_pgtap_crea_veste(u.id, b.soggetto_ruolo_id, 'CLIENTE'::config.ruolo_applicativo, NULL, true) AS id FROM _ba_shop b CROSS JOIN u)
 SELECT id AS identita_id FROM i;
 
 -- ============================================================
@@ -232,8 +218,8 @@ SELECT id AS identita_id FROM i;
 SELECT is(
     (SELECT count(*)::int FROM pg_policies
       WHERE schemaname = 'anagrafiche' AND tablename = 'clienti'),
-    3,
-    '1. anagrafiche.clienti ha le tre policy, una per veste della testata'
+    2,
+    '1. anagrafiche.clienti ha le due policy, una per veste della testata (operatore e CLIENTE)'
 );
 
 -- ⛔ Si asserisce `relrowsecurity`, non l'esistenza della policy: una policy
@@ -245,17 +231,16 @@ SELECT ok(
     '2. e la ROW LEVEL SECURITY e'' accesa'
 );
 
--- ⛔ IL PRESIDIO DELLA CONDIZIONE CHE NON SI POTEVA COPIARE. Si pretende il
---   MODO del risolutore: `'billing_account'` da solo compilerebbe, girerebbe e
---   aprirebbe il satellite piu' della testata, in silenzio.
---   Rev 2026-10-21 (20261021-39): la policy e' nella forma col perimetro; il
---   canale SHOP sta nel modo `billing_account_shop` di fn_resolve_controparte_sr_id.
+-- ⛔ La policy del cliente: il conto della riga nel perimetro dei conti della
+--   veste, e nessun filtro sul canale (20261203-32). Lo schema e' facoltativo:
+--   come app `script` e' nel search_path e il catalogo stampa il nome senza.
 SELECT ok(
-    (SELECT position('fn_resolve_controparte_sr_id(''billing_account_shop''' IN p.qual) > 0
+    (SELECT p.qual ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)'
+            AND p.qual !~ 'canale_origine'
        FROM pg_policies p
       WHERE p.schemaname = 'anagrafiche' AND p.tablename = 'clienti'
-        AND p.policyname = 'rls_clienti_shop'),
-    '3. la policy shop chiede il cliente col modo billing_account_shop, non la sola proprieta'''
+        AND p.policyname = 'rls_clienti_self_ownership'),
+    '3. la policy del cliente chiede il conto della riga nel perimetro dei conti, e non guarda il canale'
 );
 
 -- ⭐ La porta di servizio: vw_pdp leggeva `clienti` per il cliente corrente del
@@ -335,8 +320,8 @@ BEGIN
         PERFORM set_config('pgtap.op_scrittura', 'RIFIUTATA', true);
     END;
 
-    -- ---------- veste SHOP_CUSTOMER ----------
-    PERFORM set_config('app.ruolo_applicativo',   'SHOP_CUSTOMER', true);
+    -- ---------- veste CLIENTE ----------
+    PERFORM set_config('app.ruolo_applicativo',   'CLIENTE',       true);
     PERFORM set_config('app.current_identita_id', v_shop::text,    true);
     PERFORM set_config('app.current_user_id',     '',              true);
 
@@ -344,7 +329,7 @@ BEGIN
      WHERE c.billing_account_id = v_a.billing_account_id;
     PERFORM set_config('pgtap.shop_proprio_shop', v_n::text, true);
 
-    -- ⛔⭐ Stesso proprietario, canale ADMIN: deve restare invisibile.
+    -- ⭐ Stesso proprietario, canale ADMIN: si vede anche lui (GR-1).
     SELECT count(*) INTO v_n FROM anagrafiche.clienti c
      WHERE c.billing_account_id = v_a_admin.billing_account_id;
     PERFORM set_config('pgtap.shop_proprio_admin', v_n::text, true);
@@ -368,11 +353,12 @@ BEGIN
       JOIN _schede sc ON sc.cliente_id = c.id;
     PERFORM set_config('pgtap.visibili_a', v_n::text, true);
 
-    -- ⭐ Il modo del risolutore nei due versi, interrogato direttamente: il
-    --   soggetto sul BA nato dallo shop, NULL su quello nato da ADMIN.
+    -- ⭐ Il perimetro della veste, interrogato direttamente: i due BA del mondo
+    --   A, quello nato da SHOP e quello nato da ADMIN, e nient'altro.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN script.fn_resolve_controparte_sr_id('billing_account_shop', v_a.billing_account_id) IS NOT NULL
-              AND script.fn_resolve_controparte_sr_id('billing_account_shop', v_a_admin.billing_account_id) IS NULL
+        CASE WHEN (SELECT array_agg(x ORDER BY x) FROM unnest(script.fn_get_identita_ba_perimetro(v_shop)) x)
+                  = (SELECT array_agg(x ORDER BY x)
+                       FROM unnest(ARRAY[v_a.billing_account_id, v_a_admin.billing_account_id]) x)
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⛔ Nessuna veste: fail-closed.
@@ -394,10 +380,10 @@ SELECT is(current_setting('pgtap.op_scrittura', true), 'RIFIUTATA',
           '7. ne'' puo'' creare una scheda sul billing account di B (la WITH CHECK della FOR ALL)');
 
 SELECT isnt(current_setting('pgtap.shop_proprio_shop', true), '0',
-            '8. SHOP: vede il proprio cliente sul BA nato dal canale SHOP');
+            '8. CLIENTE: vede il proprio cliente sul BA nato dal canale SHOP');
 
-SELECT is(current_setting('pgtap.shop_proprio_admin', true), '0',
-          '9. ⭐ ma NON il proprio cliente sul BA nato da ADMIN: la seconda condizione della testata tiene');
+SELECT isnt(current_setting('pgtap.shop_proprio_admin', true), '0',
+            '9. ⭐ e ANCHE il proprio cliente sul BA nato da ADMIN: il canale non decide chi vede');
 
 SELECT is(current_setting('pgtap.shop_altrui', true), '0',
           '10. ne'' il cliente di un altro proprietario');
@@ -406,7 +392,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '11. senza veste applicativa non risponde niente: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '12. il modo billing_account_shop dice il vero: BA da shop si'', BA da admin no');
+          '12. il perimetro della veste sono i due conti del suo cliente con la sua azienda');
 
 SELECT is(current_setting('pgtap.visibili_a', true), '2',
           '13. delle TRE schede costruite l''operatore A ne vede esattamente due: le proprie');

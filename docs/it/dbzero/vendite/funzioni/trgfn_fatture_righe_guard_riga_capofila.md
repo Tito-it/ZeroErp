@@ -94,7 +94,7 @@ BEGIN
                 'fattura_id',       NEW.fattura_id,
                 'riga_id',          NEW.id,
                 'riga_capofila_id', NEW.riga_capofila_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text, v_motivo
         );
     END IF;

@@ -72,7 +72,7 @@ BEGIN
                 'stato_da', v_codice_da,
                 'stato_a',  v_codice_a
             ),
-            NEW.tx_id,
+            NULL::uuid,
             -- La frase ha due segnaposto (da, a): fino al 2026-10-25 qui c'era
             -- anche NEW.id, e a video usciva «da <id> a <stato da>». L'id resta
             -- nel contesto.
@@ -96,7 +96,7 @@ BEGIN
                 'ddt_id', NEW.id,
                 'numero', NEW.numero
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text,
             coalesce(NEW.numero, 'NULL')
         );

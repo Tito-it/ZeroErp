@@ -21,6 +21,7 @@ DECLARE
     v_utente  anagrafiche.identita_digitali.revocata_da_user_id%TYPE;
     v_ruolo   anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
     v_inviato anagrafiche.identita_digitali.invito_inviato_at%TYPE;
+    v_azienda anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo: l'amministratore che ha spedito la mail dell'invito
@@ -38,8 +39,8 @@ BEGIN
             'veste mancante');
     END IF;
 
-    SELECT idg.ruolo_applicativo
-      INTO v_ruolo
+    SELECT idg.ruolo_applicativo, idg.emittente_soggetto_ruolo_id
+      INTO v_ruolo, v_azienda
       FROM anagrafiche.identita_digitali idg
      WHERE idg.id = p_identita_id
        FOR UPDATE;
@@ -52,7 +53,8 @@ BEGIN
             p_identita_id::text);
     END IF;
 
-    PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_ruolo);
+    -- Il permesso guarda la veste: il tipo e la sua azienda.
+    PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_ruolo, v_azienda);
 
     UPDATE anagrafiche.identita_digitali idg
        SET invito_inviato_at = now()
@@ -64,7 +66,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_segna_invito_inviato(p_identita_id bigint)
-IS 'Verbo: segna sulla veste p_identita_id che la mail dell''invito e'' partita (invito_inviato_at = now()) e ritorna il momento scritto. Lo chiama chi ha spedito l''invito, dopo l''invio. Non tocca attivo ne'' il segno della revoca. Lo legge script.fn_stato_veste: un token pendente con la mail partita e'' PENDING, senza e'' NON_SPEDITO. Permesso: anagrafiche.fn_guard_gestione_veste, per tipo di veste, sull''utente della sessione (E_PERMESSO_NEGATO). Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: l''applicazione non scrive identita_digitali direttamente.';
+IS 'Verbo: segna sulla veste p_identita_id che la mail dell''invito e'' partita (invito_inviato_at = now()) e ritorna il momento scritto. Lo chiama chi ha spedito l''invito, dopo l''invio. Non tocca attivo ne'' il segno della revoca. Lo legge script.fn_stato_veste: un token pendente con la mail partita e'' PENDING, senza e'' NON_SPEDITO. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, sull''utente della sessione (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: l''applicazione non scrive identita_digitali direttamente.';
 ```
 
 </div>

@@ -71,7 +71,7 @@ BEGIN
             'codice',        NEW.codice,
             'righe_pronte',  v_pronte
         ),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.codice,
         v_pronte::text
     );

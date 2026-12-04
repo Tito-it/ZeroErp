@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Function `script.fn_log_and_raise_error`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -38,8 +38,8 @@ $$;
 > ⚠️ **Breaking change 23-04-2026**: la firma ha acquisito il parametro
 > fisso `p_tx_id UUID` al 5° posto (prima del `VARIADIC`). Ogni caller
 > che passava direttamente i valori dopo `p_context` va aggiornato:
-> inserire `NEW.tx_id` (trigger) o `NULL::uuid` (caller generico) come 5°
-> argomento. Migrazione che ha introdotto il cambio:
+> inserire `NULL::uuid` come 5° argomento (nota 2). Migrazione che ha
+> introdotto il cambio:
 > `20260423-02-update-fn-get-messaggio-e-log-raise-fallback-lingua`.
 
 ### 🎯 Scopo Principale
@@ -66,7 +66,7 @@ $$;
 **Note**:
 
 1. **Cast `TG_NAME::text` nei trigger**: la variabile speciale `TG_NAME` e' di tipo `name` (non `text`). Senza cast esplicito la function resolution di PostgreSQL fallisce con `la funzione script.fn_log_and_raise_error(..., name, ...) non esiste`. Anche se in alcuni contesti l'assignment cast implicito salva, nei chiamanti con molti parametri (specialmente con variadic) **il cast e' obbligatorio**.
-2. **`p_tx_id` per correlazione audit**: nei trigger passare `NEW.tx_id` (colonna audit standard); in caller non-trigger dove non c'e' un tx_id disponibile passare `NULL::uuid`. La fn gestisce il NULL senza errori.
+2. **`p_tx_id`: si passa `NULL::uuid`, anche nei trigger**, e il log prende la transazione in corso. Il `tx_id` di un errore è la transazione in cui l'errore succede: `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga sono la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro che riceve un `p_tx_id` lo inoltra. La regola e il presidio: [Linee guida SQL §5](/linee-guida-sql) e [Messaggi di errore](/guide/Messaggi-di-Errore-e-Generazione-Log).
 
 ---
 
@@ -207,7 +207,7 @@ dal DB e non scritto nella chiamata).
 
 ### Esempi di Utilizzo (post 23-04-2026)
 
-1. **Trigger PL/pgSQL con `NEW.tx_id` + placeholder VARIADIC**
+1. **Trigger PL/pgSQL con placeholder VARIADIC**
 
    ```plpgsql
    IF NEW.status = 'ERROR' THEN
@@ -216,13 +216,13 @@ dal DB e non scritto nella chiamata).
            TG_NAME::text,                              -- cast obbligatorio
            'ERR_INVALID_STATUS',
            jsonb_build_object('id', NEW.id),
-           NEW.tx_id,                                  -- p_tx_id UUID
+           NULL::uuid,                                 -- p_tx_id: lo prende il log
            OLD.status::text, NEW.status::text          -- VARIADIC %s
        );
    END IF;
    ```
 
-2. **Funzione/procedura senza tx_id di riga (usa NULL::uuid)**
+2. **Funzione o procedura**
 
    ```plpgsql
    BEGIN
@@ -233,7 +233,7 @@ dal DB e non scritto nella chiamata).
            'sync_data',
            'ERR_TIMEOUT',
            jsonb_build_object('user', current_user),
-           NULL::uuid,                                 -- p_tx_id NULL ammesso
+           NULL::uuid,                                 -- p_tx_id: lo prende il log
            now()::text                                 -- VARIADIC %s
        );
    END;
@@ -247,7 +247,7 @@ dal DB e non scritto nella chiamata).
        TG_NAME::text,
        'E_OPERAZIONE_NON_AMMESSA',
        jsonb_build_object('versione_id', NEW.id),
-       NEW.tx_id
+       NULL::uuid
        -- p_valori VARIADIC omesso: il messaggio non ha %s
    );
    ```

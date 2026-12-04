@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE NOTE DEL CLIENTE SUL PERIMETRO DEI CONTI — script.fn_scope_note_cliente_perimetro(bigint[], …)
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.13 (lotto B);
+#   decisione D-VC-3 (Tid, 2026-12-03)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Lo smistatore del padre partizionato vendite.note per la veste CLIENTE
+#   riceve il perimetro dei conti (bigint[], da
+#   script.fn_get_identita_ba_perimetro) al posto del soggetto (bigint). Per
+#   riga: il conto della testata (script.fn_resolve_controparte_ba_id, gli
+#   stessi modi delle partizioni note_fatture e note_ordini), confrontato da
+#   script.fn_scope_ba_perimetro. Rami invariati: FATTURA e ORDINE_VENDITA,
+#   ELSE false.
+#
+# ── LA FORMA (linee-guida-sql §5f) ───────────────────────────────
+#   La firma cambia tipo al primo argomento: e' una funzione nuova accanto
+#   alla vecchia. Qui nasce la nuova; la policy rls_note_cliente passa alla
+#   nuova con 20261203-32, e la vecchia (bigint, varchar, bigint) si toglie
+#   con 20261203-34, quando nessuna policy la chiama piu'. Dopo -34 resta una
+#   firma sola per nome.
+#   Corpo a stringa, STABLE, COST 5000, come la predecessora: non legge
+#   tabelle da se', le legge il risolutore DEFINER.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-31-create-fn-scope-note-cliente-perimetro-conti-mctit.yaml
+
+  - changeSet:
+      id: 20261203-31-create-fn-scope-note-cliente-perimetro-conti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_note_cliente_perimetro sul perimetro dei conti della veste CLIENTE (firma nuova,
+        bigint[] al primo argomento). Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_scope_note_cliente_perimetro'
+                 AND p.proargtypes[0] = 'bigint[]'::regtype;
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_resolve_controparte_ba_id', 'fn_scope_ba_perimetro');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_note_cliente_perimetro(
+                  p_perimetro   bigint[],  -- gli id di anagrafiche.billing_account: %TYPE[] non e' sintassi in firma
+                  p_target_tipo vendite.note.target_tipo%TYPE,
+                  p_target_id   vendite.note.target_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              COST 5000
+              AS $function$
+                  -- La nota e' di un conto della veste CLIENTE che guarda? Smista su
+                  --   target_tipo per il padre partizionato vendite.note. Il perimetro
+                  --   (i conti della veste) lo passa la policy, calcolato una volta per
+                  --   istruzione; per riga resta il conto della testata.
+                  -- ⛔ L'ELSE false e' la riga che conta: un target_tipo senza ramo
+                  --   rende quelle note INVISIBILI al cliente, non visibili.
+                  SELECT CASE p_target_tipo
+                      WHEN 'FATTURA'        THEN script.fn_scope_ba_perimetro(p_perimetro, script.fn_resolve_controparte_ba_id('fattura', p_target_id))
+                      WHEN 'ORDINE_VENDITA' THEN script.fn_scope_ba_perimetro(p_perimetro, script.fn_resolve_controparte_ba_id('ordine', p_target_id))
+                      ELSE false
+                  END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_note_cliente_perimetro(bigint[], character varying, bigint) IS
+                  'Smistatore di scope per il padre partizionato vendite.note, veste CLIENTE: la nota e'' di un '
+                  'conto della veste che guarda? Il perimetro (i conti della veste) lo passa la policy, calcolato '
+                  'una volta per istruzione da script.fn_get_identita_ba_perimetro; per riga resta il conto della '
+                  'testata, da script.fn_resolve_controparte_ba_id (FATTURA: modo fattura; ORDINE_VENDITA: modo '
+                  'ordine, gli stessi delle partizioni), confrontato da script.fn_scope_ba_perimetro. ELSE false: '
+                  'un target_tipo senza ramo rende quelle note invisibili al cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_note_cliente_perimetro(bigint[], character varying, bigint);

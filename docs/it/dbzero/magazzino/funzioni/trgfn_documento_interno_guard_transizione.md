@@ -44,7 +44,7 @@ BEGIN
                 jsonb_build_object('detail', 'DELETE di un documento interno non in DRAFT',
                                    'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
                                    'documento_id', OLD.id, 'stato', v_old),
-                OLD.tx_id,
+                NULL::uuid,
                 v_old);
         END IF;
         RETURN OLD;
@@ -67,7 +67,7 @@ BEGIN
             jsonb_build_object('detail', 'transizione fuori dalla matrice',
                                'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
                                'documento_id', NEW.id, 'da', v_old, 'a', v_new),
-            NEW.tx_id,
+            NULL::uuid,
             v_old, v_new);
     END IF;
 
@@ -87,7 +87,7 @@ BEGIN
                                    'guc_valore', v_guc_valore,
                                    'dentro_verbo', v_dentro_verbo,
                                    'db_user', current_user),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.id::text);
         END IF;
     END IF;

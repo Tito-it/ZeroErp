@@ -231,7 +231,6 @@ search:
 - [fn_regime_fiscale_documento](manual/fn_regime_fiscale_documento.md)
 - [fn_registra_tentativo_login](manual/fn_registra_tentativo_login.md) — (riscritta il 25-09-2026)
 - [fn_resolve_codice_postale](manual/fn_resolve_codice_postale.md) — Risolve il `codice_postale_id` con logica di fallback a due livelli. Unica source of truth per la logica CAP (prima nel watcher Vue).
-- [fn_resolve_controparte_sr_id](manual/fn_resolve_controparte_sr_id.md) — (nata il 2026-10-21, `20261021-30`)
 - [fn_resolve_emittente_fiscale_id](manual/fn_resolve_emittente_fiscale_id.md) — Risponde a **una** domanda di fatto, *«di chi è questa riga?»*, **fuori dalla row security**: dato un modo e un valore, restituisce l'id dell'emittente fiscale, oppure `NULL` se il riferimento non porta a nessun emittente.
 - [fn_resolve_emittente_for_user](manual/fn_resolve_emittente_for_user.md)
 - [fn_resolve_emittente_sr_id](manual/fn_resolve_emittente_sr_id.md) — La stessa domanda del gemello fiscale, *«di chi è questa riga?»*, **fuori dalla row security**, con la risposta nell'altra convenzione: il **soggetto-ruolo** dell'emittente, oppure `NULL` se il riferimento non porta a nessun emittente. Il doppio binario fra id dell'emittente fiscale e soggetto-ruolo è una scelta dichiarata del progetto.
@@ -351,3 +350,6 @@ search:
 - [vw_stati_estesi](manual/vw_stati_estesi.md) — La vista `script.vw_stati_estesi` fornisce un accesso **arricchito** ai dati della tabella `config.stati`, estraendo e presentando in colonne dedicate alcune informazioni aggiuntive memorizzate nel campo JSON `extra_country`.
 - [vw_stato_sorgente](manual/vw_stato_sorgente.md) — Lo stato di un documento nel vocabolario comune: la union dei resolver di dominio, una riga per documento con fase, esito e flag terminale. È l'**unica superficie** da cui il motore delle pratiche legge lo stato di un documento: nessun selettore di resolver, nessun ramo scritto nel motore.
 - [vw_stradario_esteso](manual/vw_stradario_esteso.md) — * **Aggregazione logica**: unire in un’unica sorgente i dati di via, toponomastica e stato, evitando join ripetuti nei client e nelle applicazioni. * **Pulizia dati**: fornire alias chiari (`id_via`, `id_toponomastica`, `tipo_toponimo`, `sigla_stato`, `nome_strada`) per facilitare l’interpretazione dei risultati. * **Performance**: ridurre il carico di join runtime raggruppando più tabelle in un’unica view materializzata (se necessario).
+
+## 📘 Altri contenuti manuali
+- [fn_resolve_controparte_sr_id](manual/fn_resolve_controparte_sr_id.md) — (nata il 2026-10-21, `20261021-30`)

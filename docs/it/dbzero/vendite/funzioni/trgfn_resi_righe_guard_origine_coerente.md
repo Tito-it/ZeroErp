@@ -55,7 +55,7 @@ BEGIN
                            'bersaglio',   jsonb_build_array(
                                jsonb_build_object('tipo', 'RESO_VENDITA', 'id', NEW.reso_id::text),
                                jsonb_build_object('tipo', 'DDT_VENDITA',  'id', v_ddt_id::text))),
-        NEW.tx_id,
+        NULL::uuid,
         v_riga_nr::text, COALESCE(v_etichetta, v_ddt_id::text), COALESCE(v_articolo, ''));
     END IF;
 
@@ -79,7 +79,7 @@ BEGIN
                            'motivo',         CASE WHEN NEW.ordine_riga_id IS NULL
                                                   THEN 'mancante su merce ordinata'
                                                   ELSE 'non fra le origini della riga DDT' END),
-        NEW.tx_id,
+        NULL::uuid,
         -- ⚠️ Il valore VARIADIC non e' decorativo: senza almeno un
         -- argomento la risoluzione dell'overload fallisce e l'errore
         -- che esce e' «la funzione non esiste» (42883) invece del
@@ -98,7 +98,7 @@ BEGIN
                            'ordine_riga_id', NEW.ordine_riga_id,
                            'origini_valide', 0,
                            'motivo',         'valorizzato su merce senza ordine'),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.ddt_riga_id::text, NEW.ordine_riga_id::text);
     END IF;
 

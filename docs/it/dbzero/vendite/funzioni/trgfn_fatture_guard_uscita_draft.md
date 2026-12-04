@@ -132,7 +132,7 @@ BEGIN
             'indirizzi_mancanti',    to_jsonb(v_ind_mancanti),
             'intestazione_mancante', to_jsonb(v_int_mancanti),
             'intestazione_incompleta', to_jsonb(v_int_incomplete)),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.id::text,
         array_to_string(v_riassunto, '; ')
     );

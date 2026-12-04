@@ -26,7 +26,7 @@
 --    8) spento il binding, l'obbligo se ne va: (false, NULL)
 --   Il SUPER_ADMIN
 --    9) il SUPER_ADMIN ha l'obbligo: (true, PROFILO)
---   10) ...anche in veste CLIENTE_PORTALE: la credenziale vale per tutte le porte
+--   10) ...anche in veste CLIENTE: la credenziale vale per tutte le porte
 --   11) ...mentre il bypass dei permessi in quella veste resta spento
 --       (fn_is_super_admin: il cancello della veste non si e' perso)
 --   12) fn_is_super_admin in veste OPERATORE: true, come prima dell'estrazione
@@ -121,9 +121,9 @@ SELECT is(pg_temp.obbligo((SELECT auth_user_id FROM _u)), 'false|NULL',
 SELECT is(pg_temp.obbligo((SELECT auth_user_id FROM _sa)), 'true|PROFILO',
     '9) il SUPER_ADMIN ha l''obbligo: PROFILO');
 
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT is(pg_temp.obbligo((SELECT auth_user_id FROM _sa)), 'true|PROFILO',
-    '10) ...anche in veste CLIENTE_PORTALE: la credenziale vale per tutte le porte');
+    '10) ...anche in veste CLIENTE: la credenziale vale per tutte le porte');
 
 SELECT is(script.fn_is_super_admin((SELECT auth_user_id FROM _sa)), false,
     '11) ...mentre il bypass dei permessi in quella veste resta spento');

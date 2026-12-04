@@ -177,7 +177,7 @@ SELECT set_config('app.current_user_id', (SELECT io::text FROM _op), true);
 
 SELECT is(
     (SELECT count(*) FROM (
-        SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true)) s,
+        SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true)) s,
         LATERAL (SELECT 1 FROM vendite.fatture_stampa_coda c
                   WHERE c.id = (SELECT id FROM _coda)) x),
     0::bigint,

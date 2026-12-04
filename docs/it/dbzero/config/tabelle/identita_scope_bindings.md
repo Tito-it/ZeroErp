@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Binding identita_digitale &lt;-&gt; scope_policy (§4.4 WIP multi-face-auth). Un'identita puo avere piu policy concorrenti. UNIQUE garantisce una sola riga per coppia (identita, policy). La logica di risoluzione e' nelle funzioni script.fn_scope_* puntate da scope_policy.funzione_db.
+> Binding identita_digitale &lt;-&gt; scope_policy. Un'identita puo avere piu policy concorrenti. UNIQUE garantisce una sola riga per coppia (identita, policy). La logica di risoluzione e' nelle funzioni script.fn_scope_* puntate da scope_policy.funzione_db. Row level security: il legame lo vede chi vede la veste (rls_identita_scope_bindings_via_veste).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

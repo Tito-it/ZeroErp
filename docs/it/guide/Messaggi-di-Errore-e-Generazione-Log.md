@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -263,9 +263,11 @@ Da un punto di vista tecnico:
 `NULL`. Un `NEW.tx_id`, o il `tx_id` letto da una riga, è la transazione della scrittura **precedente** di
 quella riga: su una modifica, un guard che scatta prima del trigger del `tx_id` vede ancora il valore
 vecchio, e il passaggio «Giornale di questa transazione» porterebbe all'operazione sbagliata. Vale per
-tutte le funzioni di log, che hanno il `tx_id` al quinto argomento. Presidio:
-`scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet nuovi; le funzioni
-che lo passano ancora si correggono quando un lavoro le riapre.
+tutte le funzioni di log, che hanno il `tx_id` al quinto argomento, e per chi chiama un **involucro**: una
+funzione che riceve un `p_tx_id` e lo inoltra al log (`script.fn_cliente_dal_billing_account`,
+`anagrafiche.fn_guard_indirizzi_obbligatori_ruolo` e `_soggetto`) gli passa `NULL` anche lei. Presidio:
+`scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` e `involucro-tx-id-della-riga`, sui
+changeSet nuovi; le funzioni che lo passano ancora si correggono quando un lavoro le riapre.
 
 ⛔ **Un messaggio senza segnaposto non autorizza a omettere l'ultimo argomento**: si passa `VARIADIC ARRAY[]::text[]`. Con cinque argomenti la firma variadica non si risolve, la chiamata risponde «la funzione non esiste» e il guard si annulla da solo, su un ramo che spesso nessun test percorre. Ogni chiamata ha quindi almeno sei argomenti, oppure la parola `VARIADIC`. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-cinque-argomenti`.
 

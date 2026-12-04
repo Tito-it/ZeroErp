@@ -46,7 +46,7 @@ BEGIN
         'documento_generato_id', NEW.id,
         'uid', NEW.uid::text
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.nome_file
     );
   END IF;

@@ -18,17 +18,21 @@
 --            -35 (dbops.vw_credenziali_da_sanare)
 -- Brief: brief-db-be-fe-area-accessi, R-DB-A1, R-DB-A2, R-DB-A2-bis, R-DB-2
 --
--- Elenco test (plan 17):
+-- Elenco test (plan 18):
 --   La categoria (R-DB-A1)
 --    1) fn_veste_di_sistema: API_CLIENT o tecnica, nient'altro
---    2) una credenziale per categoria: operatore persona OPERATORE, shop
+--    2) una credenziale per categoria: operatore persona OPERATORE, cliente
 --       ALTRO, senza vesti ALTRO, utente tecnico SISTEMA, API_CLIENT SISTEMA
 --    3) l'operatore SPENTO resta OPERATORE (le vesti spente contano)
 --   La natura della credenziale
 --    4) API_CLIENT su una credenziale di persona -> E_CREDENZIALE_PERSONA_E_SISTEMA
---    5) SHOP_CUSTOMER su un utente tecnico -> E_CREDENZIALE_PERSONA_E_SISTEMA
+--    5) CLIENTE su un utente tecnico -> E_CREDENZIALE_PERSONA_E_SISTEMA
 --    6) API_CLIENT su un utente tecnico: stessa natura, passa
 --   La partizione (A-2)
+--   ⚠️ I test 7-14 guardano da SUPER_ADMIN (dbops.fn_pgtap_entra_come_super_admin):
+--   le vesti CLIENTE sono sotto la RLS dello scope emittente, e la credenziale
+--   senza vesti la vede solo il SUPER_ADMIN (20261203-62). Il 14-bis guarda
+--   dall'operatore del contesto.
 --    7) ogni credenziale sta in UN tab: altri + sistema + operatori = tutte
 --       (la categoria e' un valore solo, quindi i tre insiemi sono disgiunti
 --       per costruzione: se la somma torna, non manca nessuno)
@@ -48,6 +52,9 @@
 --   Il presidio (R-DB-2)
 --   14) NESSUNA_VESTE per la credenziale senza vesti; NON per quella con sole
 --       vesti spente (V-3)
+--   14-bis) l'operatore non vede la credenziale senza vesti, ne' in «Altri
+--       accessi» ne' nel presidio: non la distinguerebbe da una con vesti di
+--       un'altra azienda
 --   15) PERSONA_E_SISTEMA per una credenziale mista costruita col guard
 --       spento, e la categoria e' SISTEMA (la precedenza dichiarata)
 --   Forma
@@ -67,7 +74,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(17);
+SELECT plan(18);
 
 -- ============================================================
 -- Fixture
@@ -101,13 +108,14 @@ CREATE TEMP TABLE _op AS
 SELECT o.auth_user_id, o.identita_id
   FROM dbops.fn_pgtap_crea_operatore_umano('accessi', false) o;
 
--- Un ruolo cliente su cui appoggiare le vesti di portale e shop.
+-- Un ruolo cliente su cui appoggiare le vesti del cliente: il suo conto e'
+-- sull'azienda del contesto, e la veste CLIENTE prende quella.
 CREATE TEMP TABLE _cli AS
 SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('accessi') c;
 SET CONSTRAINTS ALL IMMEDIATE;
 
--- Le credenziali: c0 senza vesti; c1 shop accesa; c2..c6 cliente portale
--- spente con i casi del token; api con la veste API_CLIENT.
+-- Le credenziali: c0 senza vesti; c1 cliente accesa; c2..c6 cliente spente
+-- con i casi del token; api con la veste API_CLIENT.
 CREATE TEMP TABLE _c (nome text PRIMARY KEY, auth_user_id integer, identita_id bigint);
 INSERT INTO _c (nome, auth_user_id)
 SELECT n, pg_temp.credenziale(n)
@@ -117,19 +125,25 @@ CREATE OR REPLACE FUNCTION pg_temp.veste(p_nome text, p_ruolo text, p_attivo boo
 LANGUAGE plpgsql AS $$
 DECLARE v_id bigint;
 BEGIN
-    INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = p_nome),
-            p_ruolo::config.ruolo_applicativo, p_attivo)
-    RETURNING id INTO v_id;
+    IF p_ruolo = 'CLIENTE' THEN
+        -- La veste del cliente nasce dalla fixture, con l'azienda del conto.
+        v_id := dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _c WHERE nome = p_nome),
+                                          (SELECT sr_id FROM _cli), 'CLIENTE', NULL, p_attivo);
+    ELSE
+        INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
+        VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = p_nome),
+                p_ruolo::config.ruolo_applicativo, p_attivo)
+        RETURNING id INTO v_id;
+    END IF;
     UPDATE _c SET identita_id = v_id WHERE nome = p_nome;
 END $$;
 
-SELECT pg_temp.veste('c1', 'SHOP_CUSTOMER', true);
-SELECT pg_temp.veste('c2', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c3', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c4', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c5', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c6', 'CLIENTE_PORTALE', false);
+SELECT pg_temp.veste('c1', 'CLIENTE', true);
+SELECT pg_temp.veste('c2', 'CLIENTE', false);
+SELECT pg_temp.veste('c3', 'CLIENTE', false);
+SELECT pg_temp.veste('c4', 'CLIENTE', false);
+SELECT pg_temp.veste('c5', 'CLIENTE', false);
+SELECT pg_temp.veste('c6', 'CLIENTE', false);
 SELECT pg_temp.veste('api', 'API_CLIENT', true);
 
 -- c3: token pendente, email partita nello STESSO now() dell'emissione (>=).
@@ -157,7 +171,7 @@ SELECT is(
     script.fn_veste_di_sistema('OPERATORE', false)::text || '|'
     || script.fn_veste_di_sistema('OPERATORE', true)::text || '|'
     || script.fn_veste_di_sistema('API_CLIENT', false)::text || '|'
-    || script.fn_veste_di_sistema('SHOP_CUSTOMER', false)::text,
+    || script.fn_veste_di_sistema('CLIENTE', false)::text,
     'false|true|true|false',
     '1) fn_veste_di_sistema: API_CLIENT o tecnica, nient''altro');
 
@@ -193,12 +207,10 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
-        $$INSERT INTO anagrafiche.identita_digitali
-              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-          VALUES (%s, %s, 'SHOP_CUSTOMER', false)$$,
-        (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _tec))),
+        $$SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', NULL, false)$$,
+        (SELECT auth_user_id FROM _tec), (SELECT sr_id FROM _cli))),
     'E_CREDENZIALE_PERSONA_E_SISTEMA',
-    '5) SHOP_CUSTOMER su un utente tecnico: rifiutata');
+    '5) CLIENTE su un utente tecnico: rifiutata');
 
 SELECT lives_ok(
     format($$INSERT INTO anagrafiche.identita_digitali
@@ -211,7 +223,9 @@ SELECT lives_ok(
 -- 7. La partizione
 -- ============================================================
 -- ⭐ Vale per QUALUNQUE popolazione, anche vuota: non conta i dati di oggi,
---   verifica che le tre domande coprano tutto senza sovrapporsi.
+--   verifica che le tre domande coprano tutto senza sovrapporsi. Vale per chi
+--   vede tutte le vesti: da qui al 14 si guarda da SUPER_ADMIN.
+SELECT dbops.fn_pgtap_entra_come_super_admin('accessi') AS contesto_prima \gset
 SELECT is(
     (SELECT (SELECT count(*) FROM anagrafiche.vw_accessi_altri)
             + (SELECT count(*) FROM anagrafiche.vw_accessi_sistema)
@@ -266,7 +280,7 @@ SELECT is(
                                                  (SELECT auth_user_id FROM _tec))))
        FROM anagrafiche.vw_accessi_altri a
       WHERE a.auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c3')),
-    'PENDING|PENDING|CLIENTE_PORTALE|array|0',
+    'PENDING|PENDING|CLIENTE|array|0',
     '12) Altri accessi: stato della veste, riassunto, cliente_ids array; operatore e utente tecnico assenti');
 
 SELECT is(
@@ -294,6 +308,18 @@ SELECT is(
                   WHERE d.auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c2')))),
     'NESSUNA_VESTE|0',
     '14) presidio: NESSUNA_VESTE senza vesti; una credenziale con sole vesti spente non c''e'' (V-3)');
+
+-- Di nuovo l'operatore del contesto.
+SELECT dbops.fn_pgtap_rimetti_contesto(:'contesto_prima'::jsonb);
+
+SELECT is(
+    (SELECT concat_ws('|',
+                (SELECT count(*) FROM anagrafiche.vw_accessi_altri a
+                  WHERE a.auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c0')),
+                (SELECT count(*) FROM dbops.vw_credenziali_da_sanare d
+                  WHERE d.auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c0')))),
+    '0|0',
+    '14-bis) l''operatore non vede la credenziale senza vesti, ne'' in Altri accessi ne'' nel presidio');
 
 -- ⭐ La credenziale mista si COSTRUISCE: il guard la rifiuta (test 4), quindi
 --   si spegne il trigger per la durata di un INSERT, come farebbe una riga

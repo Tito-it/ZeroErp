@@ -56,7 +56,7 @@ BEGIN
             'bersaglio',           jsonb_build_array(
                                        jsonb_build_object('tipo', 'LISTINO_VERSIONE',
                                                           'id', NEW.listino_versione_id::text))),
-        NEW.tx_id,
+        NULL::uuid,
         v_versione::text,
         COALESCE(v_uom, '—'),
         COALESCE(v_articolo, '—'),

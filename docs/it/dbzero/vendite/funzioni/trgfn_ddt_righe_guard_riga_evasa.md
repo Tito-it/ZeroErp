@@ -70,7 +70,7 @@ BEGIN
                            'ddt_id',      OLD.ddt_id,
                            'colonne',     to_jsonb(v_cambiate),
                            'dal_verbo',   v_dal_verbo),
-        NEW.tx_id,
+        NULL::uuid,
         OLD.riga_nr::text,
         COALESCE(v_etichetta, 'DDT #' || OLD.ddt_id::text));
     RETURN NEW;

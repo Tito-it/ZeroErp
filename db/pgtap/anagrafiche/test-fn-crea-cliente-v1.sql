@@ -375,14 +375,14 @@ SELECT is(
 -- ============================================================
 SELECT is(
     (SELECT count(*)::int
-       FROM unnest(ARRAY['dbops.fn_pgtap_crea_cliente_ba(text, integer, bigint)'::regprocedure,
+       FROM unnest(ARRAY['dbops.fn_pgtap_crea_cliente_ba(text, integer, bigint, bigint)'::regprocedure,
                          'dbops.fn_pgtap_crea_cliente(text, integer, bigint, character varying)'::regprocedure]) AS f
       WHERE pg_temp.corpo(f) ~* 'INSERT\s+INTO\s+anagrafiche\.'),
     0,
     '23. nessuno dei due builder scrive piu'' le tabelle della catena a mano');
 
 SELECT ok(
-    pg_temp.corpo('dbops.fn_pgtap_crea_cliente_ba(text, integer, bigint)'::regprocedure) ~ 'anagrafiche\.fn_crea_billing_account\('
+    pg_temp.corpo('dbops.fn_pgtap_crea_cliente_ba(text, integer, bigint, bigint)'::regprocedure) ~ 'anagrafiche\.fn_crea_billing_account\('
     AND pg_temp.corpo('dbops.fn_pgtap_crea_cliente(text, integer, bigint, character varying)'::regprocedure) ~ 'anagrafiche\.fn_crea_cliente\(',
     '24. ... e chiamano i BB');
 

@@ -54,7 +54,7 @@ BEGIN
                 'reso_id',          NEW.id,
                 'sorgente_tipo_id', NEW.sorgente_tipo_id,
                 'sorgente',         v_tipo),
-            NEW.tx_id,
+            NULL::uuid,
             v_reso_lbl,
             COALESCE(v_tipo, '#' || COALESCE(NEW.sorgente_tipo_id::text, '?')));
     END IF;
@@ -73,7 +73,7 @@ BEGIN
                 'reso_id',      NEW.id,
                 'sorgente',     'DDT_VENDITA',
                 'sorgente_id',  NEW.sorgente_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_reso_lbl,
             'DDT');
     END IF;
@@ -87,7 +87,7 @@ BEGIN
                 'billing_account_id',     NEW.billing_account_id,
                 'sorgente_id',            NEW.sorgente_id,
                 'billing_account_ddt',    v_ba_ddt),
-            NEW.tx_id,
+            NULL::uuid,
             v_reso_lbl,
             v_ddt_lbl);
     END IF;

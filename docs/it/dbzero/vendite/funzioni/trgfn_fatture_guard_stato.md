@@ -78,7 +78,7 @@ BEGIN
             'vendite', TG_NAME::text,
             script.fn_check_fattura_emettibile(NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object('fattura_id', NEW.id,
                                'stato_a',    v_codice_a));
     END IF;

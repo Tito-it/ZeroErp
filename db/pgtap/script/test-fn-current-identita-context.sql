@@ -108,12 +108,12 @@ SELECT ok(
 -- 4) Solo ruolo_applicativo settato
 -- =========================================================
 SET LOCAL app.current_identita_id = '';
-SET LOCAL app.ruolo_applicativo = 'CLIENTE_PORTALE';
+SET LOCAL app.ruolo_applicativo = 'CLIENTE';
 SET LOCAL app.soggetto_ruolo_id = '';
 SELECT ok(
         (
             SELECT current_identita_id IS NULL
-                AND ruolo_applicativo = 'CLIENTE_PORTALE'::config.ruolo_applicativo
+                AND ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
                 AND soggetto_ruolo_id IS NULL
             FROM script.fn_current_identita_context()
         ),

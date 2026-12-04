@@ -55,7 +55,7 @@ BEGIN
             jsonb_build_object(
                 'campo',       v_campo,
                 'articolo_id', OLD.id),
-            NEW.tx_id,
+            NULL::uuid,
             OLD.codice,
             catalogo.fn_articolo_flag_etichetta(v_campo));
     END IF;

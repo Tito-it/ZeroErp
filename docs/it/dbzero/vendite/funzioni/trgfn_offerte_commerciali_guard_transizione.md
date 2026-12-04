@@ -78,7 +78,7 @@ BEGIN
                 'stato_da',   coalesce(v_codice_da, OLD.stato_doc_offerta_id::text),
                 'stato_a',    coalesce(v_codice_a,  NEW.stato_doc_offerta_id::text)
             ),
-            NEW.tx_id,
+            NULL::uuid,
             coalesce(v_codice_da, OLD.stato_doc_offerta_id::text),
             coalesce(v_codice_a,  NEW.stato_doc_offerta_id::text)
         );
@@ -119,7 +119,7 @@ BEGIN
                     'stato_a',      coalesce(v_codice_a,  NEW.stato_doc_offerta_id::text),
                     'revisione_viva_codice', v_figlia_viva_codice
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 coalesce(NEW.codice, NEW.id::text),
                 v_figlia_viva_codice
             );
@@ -143,7 +143,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_listino_congelabile('OFFERTA_COMMERCIALE', NEW.listino_id, NEW.listino_versione_id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,
@@ -173,7 +173,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_prezzi_autorizzati('vendite.offerte_commerciali'::regclass, NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,
@@ -194,7 +194,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_indirizzi_documento_cliente('OFFERTA_COMMERCIALE', NEW.id),
             'tipo_indirizzo_id',
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,
@@ -216,7 +216,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_righe_documento('OFFERTA_COMMERCIALE', NEW.id),
             'articolo_id',
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,
@@ -236,7 +236,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_offerta_kit_con_componenti(NEW.id),
             'componenti',
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,
@@ -254,7 +254,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_offerta_annullabile(NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'offerta_id', NEW.id,
                 'codice',     NEW.codice,

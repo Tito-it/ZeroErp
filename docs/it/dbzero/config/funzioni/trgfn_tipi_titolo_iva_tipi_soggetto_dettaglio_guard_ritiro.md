@@ -65,7 +65,7 @@ BEGIN
         jsonb_build_object('tipo_titolo_iva_id',         OLD.tipo_titolo_iva_id,
                            'tipo_soggetto_dettaglio_id', OLD.tipo_soggetto_dettaglio_id,
                            'operazione',                 TG_OP),
-        CASE WHEN TG_OP = 'UPDATE' THEN NEW.tx_id ELSE OLD.tx_id END,
+        NULL::uuid,
         COALESCE(v_titolo, OLD.tipo_titolo_iva_id::text),
         COALESCE(v_natura, OLD.tipo_soggetto_dettaglio_id::text));
 

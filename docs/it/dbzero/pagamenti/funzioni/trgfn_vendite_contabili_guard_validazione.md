@@ -70,7 +70,7 @@ BEGIN
             'pagamenti.trgfn_vendite_contabili_guard_validazione',
             script.fn_check_contabile_validabile(NEW.id, NEW.importo_dichiarato),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contabile_id', NEW.id,
                 'codice',       NEW.codice,
@@ -89,7 +89,7 @@ BEGIN
                 'codice',       NEW.codice,
                 'origine',      NEW.origine
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             CASE NEW.origine
                 WHEN 'AUTOMATICA' THEN 'arrivata da un file'
@@ -121,7 +121,7 @@ BEGIN
                 'stato_a',      v_stato_a,
                 'reason',       'ANNULLO_NON_MANUALE'
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             CASE NEW.origine
                 WHEN 'AUTOMATICA' THEN 'arrivata da un file'

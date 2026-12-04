@@ -68,7 +68,7 @@ BEGIN
                 jsonb_build_object(
                     'ddt_id', NEW.id,
                     'numero', NEW.numero),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text)
             );
         ELSIF v_motivo->>'codice' = 'E_DDT_CLIENTE_OBBLIGATORIO' THEN
@@ -84,7 +84,7 @@ BEGIN
                     'ddt_id',  NEW.id,
                     'numero',  NEW.numero,
                     'causale', v_motivo->'dettaglio'->>'causale'),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text),
                 COALESCE(v_motivo->'dettaglio'->>'causale', '?')
             );
@@ -95,7 +95,7 @@ BEGIN
                     'ddt_id',   NEW.id,
                     'numero',   NEW.numero,
                     'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text),
                 COALESCE(v_motivo->'dettaglio'->>'riga_id', 'NULL')
             );
@@ -116,7 +116,7 @@ BEGIN
                     'numero',   NEW.numero,
                     'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
                     'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text),
                 COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
             );
@@ -129,7 +129,7 @@ BEGIN
                 jsonb_build_object(
                     'ddt_id', NEW.id,
                     'numero', NEW.numero),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text)
             );
         ELSIF v_motivo->>'codice' = 'E_DDT_ONERE_NON_FATTURABILE' THEN
@@ -143,7 +143,7 @@ BEGIN
                     'numero',   NEW.numero,
                     'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
                     'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text),
                 COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
             );
@@ -160,7 +160,7 @@ BEGIN
                     'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
                     'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer,
                     'modalita', v_motivo->'dettaglio'->>'modalita'),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text),
                 COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?'),
                 COALESCE(v_motivo->'dettaglio'->>'modalita_descrizione', v_motivo->'dettaglio'->>'modalita', '?')

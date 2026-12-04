@@ -26,9 +26,9 @@
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' QUESTO FILE ESERCITA DUE VESTI, unico del brief.
---   `vendite.fatture` e' l'unica testata con DUE policy: operatore e cliente
---   del portale. Le altre cinque famiglie ne avevano una (o tre, ma tutte
---   riconducibili a un operatore o a un cliente gia' coperto dal caso SHOP).
+--   `vendite.fatture` e' l'unica testata con DUE policy: operatore e veste
+--   CLIENTE. Le altre cinque famiglie ne hanno una (o piu', ma riconducibili a
+--   un operatore o a un cliente gia' coperto da un altro file).
 --   I test 10 e 11 sono li' perche' la regola «il satellite rispecchia TUTTE le
 --   vesti della testata» diventi una cosa provata e non una dichiarazione: con
 --   la sola veste operatore un cliente del portale smetterebbe di vedere il log
@@ -113,9 +113,9 @@ SELECT c.lato, f.id AS fattura_id, f.billing_account_id,
        row_number() OVER (PARTITION BY c.lato ORDER BY f.id) AS nr
   FROM f JOIN _clienti c ON c.emittente_sr_id = f.emittente_soggetto_ruolo_id;
 
--- ⭐ L'IDENTITA' DI PORTALE del cliente: senza, i test 10 e 11 non hanno
---   soggetto. `fn_scope_ba_ownership` pretende un'identita' ATTIVA, in veste
---   CLIENTE_PORTALE, il cui `soggetto_ruolo_id` sia quello del BA.
+-- ⭐ LA VESTE DEL CLIENTE: senza, i test 10 e 11 non hanno perimetro. La
+--   policy chiede una veste CLIENTE utilizzabile, e il perimetro sono i conti
+--   del suo cliente con la sua azienda (script.fn_get_identita_ba_perimetro).
 CREATE TEMP TABLE _portale (lato text, identita_id bigint);
 
 DO $portale$
@@ -133,7 +133,7 @@ BEGIN
                 '!', true, false, false, '', '', '', now())
         RETURNING id INTO v_u;
 
-        v_id := anagrafiche.fn_crea_veste_portale(v_u, c.soggetto_ruolo_id, 'CLIENTE_PORTALE', true);
+        v_id := dbops.fn_pgtap_crea_veste(v_u, c.soggetto_ruolo_id, 'CLIENTE', NULL, true);
 
         INSERT INTO _portale VALUES (c.lato, v_id);
     END LOOP;
@@ -255,9 +255,9 @@ BEGIN
         PERFORM set_config('pgtap.scrittura', 'RIFIUTATA', true);
     END;
 
-    -- ---------- veste CLIENTE_PORTALE ----------
+    -- ---------- veste CLIENTE ----------
     PERFORM set_config('app.current_user_id', '', true);
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id',
                        (SELECT identita_id FROM _portale WHERE lato = 'A')::text, true);
 

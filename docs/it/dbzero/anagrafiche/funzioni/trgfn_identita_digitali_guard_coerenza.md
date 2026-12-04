@@ -26,14 +26,14 @@ BEGIN
     -- su anagrafiche.identita_digitali (fase a10, BEFORE INSERT/UPDATE).
     --
     -- Logica:
-    --   - DISABILITATO: rifiuto (rev 2026-10-02, R-DB-1). Non e' piu' un
-    --     tipo di veste: una veste si spegne con attivo = false e il suo
-    --     tipo resta. Il CHECK chk_identita_digitali_ruolo_non_ritirato
-    --     lo dice alla tabella; questo ramo parla PRIMA del CHECK (guard
+    --   - i tipi ritirati (DISABILITATO, CLIENTE_PORTALE, SHOP_CUSTOMER):
+    --     rifiuto. Il CHECK chk_identita_digitali_ruolo_non_ritirato lo
+    --     dice alla tabella; questo ramo parla PRIMA del CHECK (guard
     --     BEFORE ROW) e con un codice che dice il rimedio.
+    --   - l'azienda: obbligatoria per CLIENTE, vuota per gli altri tipi.
     --   - API_CLIENT: early-exit, nessuna query.
     --   - OPERATORE: SELECT soggetto_id, poi DUE mondi disgiunti
-    --     secondo il flag `tecnica` (rev 2026-09-04):
+    --     secondo il flag `tecnica`:
     --       persona  -> RIS_UMANA + PF pura
     --       processo -> PROC_AUTO
     --   - Altri ruoli: delega a fn_guard_soggetto_ruolo passando NULL
@@ -41,15 +41,12 @@ BEGIN
     --     funzione) — evita una query ridondante.
     -- ------------------------------------------------------------
 
-    -- 0) ⛔ DISABILITATO e' ritirato come tipo di veste (rev 2026-10-02,
-    --    brief-db-be-fe-area-accessi R-DB-1). Fino a quel giorno lo scriveva
-    --    lo spegnimento dell'operatore al posto di OPERATORE, e la veste
-    --    spenta perdeva il suo tipo: questo guard usciva in anticipo e non
-    --    controllava piu' niente. Ora l'operatore spento resta OPERATORE
-    --    con attivo = false, e il ramo OPERATORE qui sotto lo controlla
-    --    come quello acceso. Il valore resta nell'enum solo perche' lo
-    --    porta la storia (storico.identita_digitali).
-    IF NEW.ruolo_applicativo = 'DISABILITATO' THEN
+    -- 0) ⛔ I tipi ritirati. DISABILITATO non e' un tipo di veste: una veste
+    --    si spegne con attivo = false e il suo tipo resta. CLIENTE_PORTALE e
+    --    SHOP_CUSTOMER sono diventati la veste unica CLIENTE, che porta
+    --    l'azienda (brief-db-accessi-area-clienti D-VC-1). I valori restano
+    --    nell'enum solo perche' li porta la storia (storico.identita_digitali).
+    IF NEW.ruolo_applicativo IN ('DISABILITATO', 'CLIENTE_PORTALE', 'SHOP_CUSTOMER') THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
             TG_NAME,
@@ -59,6 +56,30 @@ BEGIN
                 'identita_id', NEW.id,
                 'auth_user_id', NEW.auth_user_id,
                 'ruolo_applicativo', NEW.ruolo_applicativo
+            ),
+            NULL::uuid,
+            NEW.ruolo_applicativo::text
+        );
+    END IF;
+
+    -- 0-quinquies) L'azienda e' della veste del cliente: obbligatoria su
+    --    CLIENTE (il cliente vede i conti del suo soggetto con quell'azienda),
+    --    vuota sugli altri tipi (l'operatore ha il suo perimetro in
+    --    config.user_emittenti_fiscali; il fornitore non l'ha ancora). Parla
+    --    prima del CHECK chk_identita_digitali_azienda_del_cliente.
+    IF (NEW.ruolo_applicativo = 'CLIENTE')
+       IS DISTINCT FROM (num_nonnulls(NEW.emittente_soggetto_ruolo_id) = 1) THEN
+        PERFORM script.fn_log_and_raise_error(
+            'database',
+            TG_NAME,
+            'E_VESTE_AZIENDA_INCOERENTE',
+            jsonb_build_object(
+                'campo', 'emittente_soggetto_ruolo_id',
+                'table', TG_TABLE_NAME,
+                'identita_id', NEW.id,
+                'auth_user_id', NEW.auth_user_id,
+                'ruolo_applicativo', NEW.ruolo_applicativo,
+                'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id
             ),
             NULL::uuid,
             NEW.ruolo_applicativo::text
@@ -219,7 +240,7 @@ BEGIN
                 PERFORM script.fn_guard_soggetto_pf_pura(v_soggetto_id);
             END IF;
 
-        WHEN 'CLIENTE_PORTALE', 'SHOP_CUSTOMER' THEN
+        WHEN 'CLIENTE' THEN
             -- Entrambi i ruoli condividono lo stesso tipo_ruolo
             -- anagrafico 'CL': la differenza tra portale B2B e
             -- shop self-service e' solo a livello di namespace API
@@ -261,7 +282,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_coerenza()
-IS 'Guard di coerenza ruolo_applicativo <-> soggetto_ruolo su anagrafiche.identita_digitali (BEFORE INSERT/UPDATE, fase a10). Rifiuta il tipo ritirato DISABILITATO (E_RUOLO_APPLICATIVO_RITIRATO: una veste si spegne con attivo = false e tiene il tipo); il flag tecnica fuori dalla veste OPERATORE (E_VESTE_TECNICA_SOLO_OPERATORE); una veste che diventa tecnica con un binding SUPER_ADMIN attivo (E_SUPER_ADMIN_SU_VESTE_TECNICA); una veste che smette di essere OPERATORE con un profilo personale legato, AD_HOC o SUPER_ADMIN, anche spento (E_PROFILO_PERSONALE_SOLO_OPERATORE: i profili si raccolgono per credenziale e tipo di veste, e sui portali una persona ha una veste per soggetto). Poi, per tipo: API_CLIENT senza altri vincoli; OPERATORE in due mondi disgiunti secondo tecnica, una persona vuole RIS_UMANA e una persona fisica pura, un processo vuole il ruolo PROC_AUTO (il flag scambia un requisito chiuso con un altro, non apre il ramo); CLIENTE_PORTALE e SHOP_CUSTOMER vogliono un ruolo cliente, FORNITORE_PORTALE un ruolo fornitore (script.fn_guard_soggetto_ruolo). Serve perche'' ogni policy rls_*_ef_whitelist pretende ruolo_applicativo = OPERATORE: e'' l''unica porta di un processo automatico.';
+IS 'Guard di coerenza ruolo_applicativo <-> soggetto_ruolo su anagrafiche.identita_digitali (BEFORE INSERT/UPDATE, fase a10). Rifiuta i tipi ritirati DISABILITATO, CLIENTE_PORTALE e SHOP_CUSTOMER (E_RUOLO_APPLICATIVO_RITIRATO: una veste si spegne con attivo = false e tiene il tipo; la veste del cliente e'' CLIENTE); l''azienda della veste fuori posto (E_VESTE_AZIENDA_INCOERENTE: obbligatoria su CLIENTE, vuota sugli altri tipi); il flag tecnica fuori dalla veste OPERATORE (E_VESTE_TECNICA_SOLO_OPERATORE); una veste che diventa tecnica con un binding SUPER_ADMIN attivo (E_SUPER_ADMIN_SU_VESTE_TECNICA); una veste che smette di essere OPERATORE con un profilo personale legato, AD_HOC o SUPER_ADMIN, anche spento (E_PROFILO_PERSONALE_SOLO_OPERATORE: i profili si raccolgono per credenziale e tipo di veste, e sui portali una persona ha una veste per soggetto e azienda). Poi, per tipo: API_CLIENT senza altri vincoli; OPERATORE in due mondi disgiunti secondo tecnica, una persona vuole RIS_UMANA e una persona fisica pura, un processo vuole il ruolo PROC_AUTO (il flag scambia un requisito chiuso con un altro, non apre il ramo); CLIENTE vuole un ruolo cliente, FORNITORE_PORTALE un ruolo fornitore (script.fn_guard_soggetto_ruolo); un tipo senza regola solleva E_RUOLO_APPLICATIVO_NON_GESTITO. Che il soggetto abbia un conto con l''azienda della veste lo controlla, a fine transazione, anagrafiche.trgfn_identita_digitali_guard_conto_azienda. Serve perche'' ogni policy rls_*_ef_whitelist pretende ruolo_applicativo = OPERATORE: e'' l''unica porta di un processo automatico.';
 ```
 
 </div>

@@ -1,0 +1,134 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VESTI CHE UNA PORTA APRE — script.fn_vesti_della_porta
+#   Brief: brief-db-accessi-area-clienti §5.12 E-2 ed E-6, §5.13 (lotto C);
+#   decisione D-IS-4
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il login «per chi» da una porta: le vesti utilizzabili oggi
+#   (script.fn_veste_utilizzabile) di una credenziale che quella porta apre.
+#   - le vesti CLIENTE sull'azienda della porta (script.fn_azienda_della_porta,
+#     20261203-38): sulla porta di X il cliente sceglie solo fra i clienti di
+#     X (D-IS-4);
+#   - le vesti FORNITORE_PORTALE, senza filtro d'azienda: la veste del
+#     fornitore non ha un'azienda (D-VC-2), e la porta le offre tutte. E' il
+#     limite dichiarato di E-6, fino al §4.1 di
+#     analisi-simmetria-acquisti-vendite.
+#   Le vesti dell'operatore e dell'API non entrano da una porta.
+#   Il BE non filtra le vesti da se': chiama questa funzione per l'elenco e
+#   per controllare la veste scelta (E-2).
+#
+# ── I CASI ───────────────────────────────────────────────────────
+#   - porta sconosciuta, spenta o indirizzo senza forma: E_PORTA_NON_TROVATA
+#     (il login dice «questo indirizzo non e' una porta», non «non hai
+#     accesso»);
+#   - credenziale NULL o senza vesti per quella porta: nessuna riga.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   plpgsql per il rifiuto, VOLATILE perche' il rifiuto passa dal sollevatore
+#   (che e' volatile); SECURITY DEFINER con search_path fissato: il login
+#   non ha ancora una veste, e le vesti CLIENTE entrano sotto la RLS dello
+#   scope emittente (lotto E, D-VC-9 a), che a una sessione senza operatore
+#   non ne mostrerebbe nessuna. Le colonne in uscita hanno i nomi delle
+#   colonne di anagrafiche.identita_digitali, salvo la chiave
+#   (identita_id): #variable_conflict use_column.
+#   auth_user_id e' integer: anagrafiche.identita_digitali.auth_user_id%TYPE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-41-create-fn-vesti-della-porta-mctit.yaml
+
+  - changeSet:
+      id: 20261203-41-create-fn-vesti-della-porta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_vesti_della_porta: le vesti utilizzabili che una porta apre a una credenziale, CLIENTE
+        sull'azienda della porta e FORNITORE_PORTALE. Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_vesti_della_porta';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_azienda_della_porta';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_vesti_della_porta(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  p_indirizzo    text)
+              RETURNS TABLE (
+                  identita_id                 anagrafiche.identita_digitali.id%TYPE,
+                  ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  soggetto_ruolo_id           anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE,
+                  emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE)
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO pg_catalog, pg_temp
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_azienda anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  v_azienda := script.fn_azienda_della_porta(p_indirizzo);
+                  IF v_azienda IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'script.fn_vesti_della_porta', 'E_PORTA_NON_TROVATA',
+                          jsonb_build_object('indirizzo', p_indirizzo),
+                          NULL::uuid,
+                          coalesce(p_indirizzo, ''));
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT idg.id,
+                         idg.ruolo_applicativo,
+                         idg.soggetto_ruolo_id,
+                         idg.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.auth_user_id = p_auth_user_id
+                     AND (   (idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
+                              AND idg.emittente_soggetto_ruolo_id = v_azienda)
+                          -- E-6: il fornitore non ha un'azienda, la porta lo apre ovunque.
+                          OR idg.ruolo_applicativo = 'FORNITORE_PORTALE'::config.ruolo_applicativo)
+                     AND script.fn_veste_utilizzabile(idg.id)
+                   ORDER BY idg.ruolo_applicativo, idg.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_vesti_della_porta(integer, text) IS
+                  'Le vesti che una porta apre a una credenziale, utilizzabili oggi '
+                  '(script.fn_veste_utilizzabile): le vesti CLIENTE sull''azienda della porta '
+                  '(script.fn_azienda_della_porta) e le vesti FORNITORE_PORTALE, che non hanno un''azienda e '
+                  'la porta apre ovunque. L''operatore e l''API non entrano da una porta. Il login le offre e '
+                  'controlla con questa funzione la veste scelta; il backend non le filtra da se''. Porta '
+                  'sconosciuta, spenta o indirizzo senza forma: E_PORTA_NON_TROVATA. Credenziale NULL o '
+                  'senza vesti: nessuna riga. SECURITY DEFINER: chi entra non ha ancora una veste, e le vesti '
+                  'sotto la row level security non gli si mostrerebbero.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_vesti_della_porta(integer, text);

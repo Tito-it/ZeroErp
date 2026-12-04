@@ -13,20 +13,23 @@
 --   - il perimetro e' il soggetto dell'identita', se e' in una delle vesti date
 --     ed e' utilizzabile oggi; NULL altrimenti (NULL = NESSUNO);
 --   - il confronto e' vero solo quando perimetro e soggetto ci sono e coincidono.
--- ⛔ SI COSTRUISCE TUTTO: tre soggetti cliente, tre credenziali, tre vesti
---   (una CLIENTE_PORTALE accesa, una SHOP_CUSTOMER accesa, una CLIENTE_PORTALE
---   spenta). Un'identita' attiva per soggetto: uq_identita_digitali_soggetto_ruolo_attivo.
+-- ⭐ Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B) la usa solo il
+--   fornitore: la veste CLIENTE ha il perimetro dei conti
+--   (script.fn_get_identita_ba_perimetro). Il test gira sulla veste
+--   FORNITORE_PORTALE, e prova che la veste CLIENTE chiesta qui non risponde.
+-- ⛔ SI COSTRUISCE TUTTO: tre soggetti fornitore, tre credenziali, tre vesti
+--   FORNITORE_PORTALE (due accese, una spenta).
 --
 -- Indice test (plan 12):
 --    1. precondizione: tre soggetti distinti, costruiti, senza identita'
 --    2. identita' inesistente -> NULL
 --    3. identita' NULL -> NULL
 --    4. identita' spenta -> NULL
---    5. CLIENTE_PORTALE accesa, veste CLIENTE_PORTALE -> il suo soggetto
---    6. SHOP_CUSTOMER accesa, veste SHOP_CUSTOMER -> il suo soggetto
---    7. ⭐ CLIENTE_PORTALE chiesta per la veste SHOP_CUSTOMER -> NULL (la policy
+--    5. FORNITORE_PORTALE accesa, veste FORNITORE_PORTALE -> il suo soggetto
+--    6. una seconda FORNITORE_PORTALE accesa -> il suo soggetto
+--    7. ⭐ la veste del fornitore chiesta come CLIENTE -> NULL (la policy
 --       passa la veste del proprio gate)
---    8. CLIENTE_PORTALE chiesta per le due vesti di cliente -> il suo soggetto
+--    8. chiesta con FORNITORE_PORTALE fra le vesti date -> il suo soggetto
 --    9. il confronto: perimetro = soggetto -> true
 --   10. ⛔ il confronto: soggetto di un altro cliente -> false (leak)
 --   11. ⛔ il confronto: perimetro NULL (nessuno) -> false, non NULL
@@ -46,7 +49,7 @@ SELECT plan(12);
 
 CREATE TEMP TABLE _sr AS
 SELECT dbops.fn_pgtap_crea_soggetto_ruolo(
-           dbops.fn_pgtap_crea_soggetto_pg('Perimetro controparte pgTAP ' || g), 'CL'::character varying) AS sr_id,
+           dbops.fn_pgtap_crea_soggetto_pg('Perimetro controparte pgTAP ' || g), 'FO'::character varying) AS sr_id,
        g AS rn
   FROM generate_series(1, 3) AS g;
 
@@ -72,9 +75,9 @@ BEGIN
                 '!', true, false, false, '', '', '', now())
         RETURNING id INTO v_au;
         INSERT INTO _id
-        SELECT v_i, anagrafiche.fn_crea_veste_portale(
+        SELECT v_i, dbops.fn_pgtap_crea_veste(
                    v_au, (SELECT sr_id FROM _sr WHERE rn = v_i),
-                   CASE v_i WHEN 2 THEN 'SHOP_CUSTOMER' ELSE 'CLIENTE_PORTALE' END::config.ruolo_applicativo,
+                   'FORNITORE_PORTALE'::config.ruolo_applicativo, NULL,
                    v_i <> 3);
     END LOOP;
 END
@@ -85,38 +88,38 @@ $vesti$;
 -- ============================================================
 SELECT is(script.fn_get_identita_sr_perimetro(
               (SELECT coalesce(max(id), 0) + 999999 FROM anagrafiche.identita_digitali),
-              ARRAY['CLIENTE_PORTALE']::config.ruolo_applicativo[]),
+              ARRAY['FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           NULL::bigint,
           '2. identita'' inesistente -> NULL');
 
-SELECT is(script.fn_get_identita_sr_perimetro(NULL, ARRAY['CLIENTE_PORTALE']::config.ruolo_applicativo[]),
+SELECT is(script.fn_get_identita_sr_perimetro(NULL, ARRAY['FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           NULL::bigint,
           '3. identita'' NULL -> NULL');
 
 SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _id WHERE rn = 3),
-                                              ARRAY['CLIENTE_PORTALE']::config.ruolo_applicativo[]),
+                                              ARRAY['FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           NULL::bigint,
           '4. identita'' spenta -> NULL');
 
 SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _id WHERE rn = 1),
-                                              ARRAY['CLIENTE_PORTALE']::config.ruolo_applicativo[]),
+                                              ARRAY['FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           (SELECT sr_id FROM _sr WHERE rn = 1),
-          '5. CLIENTE_PORTALE accesa, veste CLIENTE_PORTALE -> il suo soggetto');
+          '5. FORNITORE_PORTALE accesa, veste FORNITORE_PORTALE -> il suo soggetto');
 
 SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _id WHERE rn = 2),
-                                              ARRAY['SHOP_CUSTOMER']::config.ruolo_applicativo[]),
+                                              ARRAY['FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           (SELECT sr_id FROM _sr WHERE rn = 2),
-          '6. SHOP_CUSTOMER accesa, veste SHOP_CUSTOMER -> il suo soggetto');
+          '6. una seconda FORNITORE_PORTALE accesa -> il suo soggetto');
 
 SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _id WHERE rn = 1),
-                                              ARRAY['SHOP_CUSTOMER']::config.ruolo_applicativo[]),
+                                              ARRAY['CLIENTE']::config.ruolo_applicativo[]),
           NULL::bigint,
-          '7. CLIENTE_PORTALE chiesta per la veste SHOP_CUSTOMER -> NULL');
+          '7. la veste del fornitore chiesta come CLIENTE -> NULL');
 
 SELECT is(script.fn_get_identita_sr_perimetro((SELECT identita_id FROM _id WHERE rn = 1),
-                                              ARRAY['CLIENTE_PORTALE', 'SHOP_CUSTOMER']::config.ruolo_applicativo[]),
+                                              ARRAY['CLIENTE', 'FORNITORE_PORTALE']::config.ruolo_applicativo[]),
           (SELECT sr_id FROM _sr WHERE rn = 1),
-          '8. CLIENTE_PORTALE chiesta per le due vesti di cliente -> il suo soggetto');
+          '8. chiesta con FORNITORE_PORTALE fra le vesti date -> il suo soggetto');
 
 -- ============================================================
 -- 9..12. Il confronto
@@ -125,7 +128,7 @@ SELECT is(script.fn_scope_sr_perimetro((SELECT sr_id FROM _sr WHERE rn = 1), (SE
           true, '9. il confronto: perimetro = soggetto -> true');
 
 SELECT is(script.fn_scope_sr_perimetro((SELECT sr_id FROM _sr WHERE rn = 1), (SELECT sr_id FROM _sr WHERE rn = 2)),
-          false, '10. il confronto: soggetto di un altro cliente -> false');
+          false, '10. il confronto: soggetto di un altro fornitore -> false');
 
 SELECT is(script.fn_scope_sr_perimetro(NULL, (SELECT sr_id FROM _sr WHERE rn = 1)),
           false, '11. il confronto: perimetro NULL (nessuno) -> false, non NULL');

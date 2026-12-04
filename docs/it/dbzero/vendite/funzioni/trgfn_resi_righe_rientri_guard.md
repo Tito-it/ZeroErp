@@ -58,7 +58,7 @@ BEGIN
             jsonb_build_object('reso_id', v_reso_id, 'resi_riga_id', NEW.resi_riga_id,
                                'ddt_riga_prelievo_id', NEW.ddt_riga_prelievo_id,
                                'ddt_riga_id_attesa', v_ddt_riga_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_riga_nr::text, v_regola);
     END IF;
 

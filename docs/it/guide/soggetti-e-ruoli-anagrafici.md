@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -480,16 +480,17 @@ fiscale) e come gli si assegnano gli operatori lo spiega [Gli emittenti fiscali]
 ### Il ponte verso l'account utente
 
 Non tutte le coppie soggetto-ruolo accedono al software. Quando serve — un operatore interno, il
-cliente di un portale, il fornitore che entra dal suo portale, chi acquista dallo shop — il
+cliente che entra dalla porta di un'azienda, il fornitore che entra dal suo portale — il
 ruolo riceve una **identità digitale**:
 [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) lega un
 soggetto-ruolo a un account e dice con quale **veste** quella persona entra nel sistema
 (`ruolo_applicativo`).
 
 L'identità digitale appartiene al **ruolo**, non al soggetto. Un'azienda che è cliente e
-fornitore può avere una veste per il portale clienti e una per il portale fornitori; un
-soggetto può essere, con lo stesso account, operatore interno e cliente del portale, perché le
-vesti convivono.
+fornitore può avere una veste cliente e una per il portale fornitori; un soggetto può essere,
+con lo stesso account, operatore interno e cliente, perché le vesti convivono. La veste del
+cliente porta anche l'**azienda** che concede l'accesso: chi è cliente di due aziende ha una
+veste su ciascuna, e ognuna vede i conti del suo ruolo con quell'azienda.
 
 Due cose che questo ponte **non** cambia nel modello anagrafico:
 
@@ -500,7 +501,7 @@ Due cose che questo ponte **non** cambia nel modello anagrafico:
   IVA. Un soggetto persona giuridica può avere l'account del suo portale; un processo
   automatico ha una veste operatore **tecnica**, sul ruolo `PROC_AUTO`.
 
-> Per il modello completo — vesti, profili di accesso, perimetri dei portali e dello shop —
+> Per il modello completo — vesti, profili di accesso, il perimetro del cliente e del fornitore —
 > vedi [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth).
 > Per il ciclo di vita di un operatore vedi [Risorse Umane e Accessi](/guide/risorse-umane-e-accessi).
 

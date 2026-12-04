@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_preventivi_guard_transizione()`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -138,7 +138,8 @@ costruito su un caso che l'altro guard lascia passare.
 I motivi della Regola 2 arrivano da `fn_check_preventivo_emettibile`, che compone anche
 `script.fn_check_indirizzi_documento_cliente`: l'elenco completo è nella sua pagina.
 
-Sollevato via `script.fn_log_and_raise_error` con `NEW.tx_id` propagato; il context riporta
+Sollevato via `script.fn_log_and_raise_error` con il `tx_id` a `NULL` (il log prende la transazione
+in corso); il context riporta
 `preventivo_id`, `numero`, `stato_da` e `stato_a` in codici interni leggibili.
 
 ---

@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTO DI UNA RIGA — script.fn_resolve_controparte_ba_id
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.13 (lotto B);
+#   decisione D-VC-3 (Tid, 2026-12-03)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il perimetro della veste CLIENTE e' un insieme di conti: ogni riga del
+#   cliente si risolve al suo CONTO, e la policy chiede che il conto sia
+#   nell'insieme. Il documento e' dell'azienda del suo conto
+#   (script.trgfn_doc_guard_emittente_ba), quindi una regola sola copre le
+#   policy del cliente.
+#   Le righe che il conto lo portano in colonna (billing_account, clienti,
+#   fatture, ordini, shop.ricevute, fatture_fondi_fattura_source) passano la
+#   colonna; le figlie lo chiedono qui, dalla loro testata. Modi: fattura,
+#   fattura_sdi, ordine, ordine_riga.
+#   Prende il posto, per il cliente, di script.fn_resolve_controparte_sr_id
+#   (il soggetto della riga), che si ritira con 20261203-34: i suoi modi
+#   cliente diventano questi, i tre *_shop non hanno erede (il canale non
+#   decide piu' la visibilita', M-3), e il fornitore non lo usava.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   La stessa del predecessore: SECURITY DEFINER del proprietario con
+#   search_path fissato (le catene passano da tabelle sotto RLS: lette dalla
+#   policy di un figlio rieseguirebbero per ogni riga la policy del padre,
+#   linee-guida-sql §10.3 e §10.5); risponde alla domanda di FATTO, il
+#   permesso e' della policy. Un modo sconosciuto SOLLEVA: un errore di
+#   battitura in una policy non la chiude in silenzio. COST 5000: la chiama
+#   una policy per riga.
+#   plpgsql e non BEGIN ATOMIC: smista su un modo, e solleva.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-30-create-fn-resolve-controparte-ba-id-mctit.yaml
+
+  - changeSet:
+      id: 20261203-30-create-fn-resolve-controparte-ba-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_resolve_controparte_ba_id: il conto (billing account) di una riga del cliente, dalla sua
+        testata. Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_resolve_controparte_ba_id';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_resolve_controparte_ba_id(
+                  p_modo   text,
+                  p_valore bigint)
+              RETURNS bigint  -- l'id di anagrafiche.billing_account
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              COST 5000
+              SET search_path TO pg_catalog, pg_temp
+              AS $function$
+              DECLARE
+                  v_ba_id anagrafiche.billing_account.id%TYPE;
+              BEGIN
+                  -- Il conto della riga raggiunta da p_valore secondo p_modo, o NULL se
+                  --   il riferimento non porta a nessuno. Domanda di FATTO: il permesso
+                  --   e' della policy, con script.fn_scope_ba_perimetro.
+                  IF p_valore IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF p_modo = 'fattura' THEN
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture f
+                       WHERE f.id = p_valore;
+
+                  ELSIF p_modo = 'fattura_sdi' THEN
+                      -- L'invio SDI e' della sua fattura.
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture_sdi s
+                        JOIN vendite.fatture f
+                          ON f.id = s.fattura_id
+                       WHERE s.id = p_valore;
+
+                  ELSIF p_modo = 'ordine' THEN
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini o
+                       WHERE o.id = p_valore;
+
+                  ELSIF p_modo = 'ordine_riga' THEN
+                      -- La riga e' del suo ordine.
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini_righe r
+                        JOIN vendite.ordini o
+                          ON o.id = r.ordine_id
+                       WHERE r.id = p_valore;
+
+                  ELSE
+                      -- ⛔ Non si restituisce NULL: un errore di battitura in una
+                      --    policy la chiuderebbe in silenzio.
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_resolve_controparte_ba_id',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object(
+                              'detail', 'Modo di risoluzione sconosciuto',
+                              'modo',   p_modo,
+                              'valore', p_valore
+                          ),
+                          NULL::uuid,
+                          format(
+                              'il modo di risoluzione del conto «%s» non esiste: '
+                              'sono ammessi fattura, fattura_sdi, ordine e ordine_riga',
+                              p_modo
+                          )
+                      );
+                  END IF;
+
+                  RETURN v_ba_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_resolve_controparte_ba_id(text, bigint) IS
+                  'Il conto (anagrafiche.billing_account) di una riga del cliente, raggiunto da p_valore secondo '
+                  'p_modo, o NULL se il riferimento non porta a nessuno. Modi: fattura (il conto della fattura), '
+                  'fattura_sdi (quello della sua fattura), ordine (il conto dell''ordine), ordine_riga (quello del '
+                  'suo ordine). Un modo sconosciuto solleva E_PARAMETRO_INVALIDO, non risponde NULL. Le righe che '
+                  'portano il conto in colonna non passano di qui. SECURITY DEFINER del proprietario: le catene '
+                  'passano da tabelle sotto RLS, e lette dalla policy di una figlia rieseguirebbero per ogni riga la '
+                  'policy della testata. Risponde solo alla domanda di fatto: il permesso e'' della policy, con '
+                  'script.fn_scope_ba_perimetro. search_path bloccato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_resolve_controparte_ba_id(text, bigint);

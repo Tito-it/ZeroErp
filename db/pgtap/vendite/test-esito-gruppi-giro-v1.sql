@@ -324,7 +324,7 @@ SELECT ok(
 --   restrizione», non «nessun accesso» — e i lotti resterebbero tutti
 --   visibili. Il cancello vero e' il primo congiunto della policy: si cambia
 --   veste, e la sessione smette di essere un operatore.
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 
 SELECT throws_ok(
   format(

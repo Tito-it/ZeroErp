@@ -8,27 +8,24 @@
 --   una non ne aveva diritto (brief pgtap-runner-rls-baseline §30.2).
 -- pgTAP test per Zero ERP
 --
--- Test: struttura delle policy RLS create/aggiornate dalle migration
--- 20260420-07 (3 nuove policy shop) e 20260420-08 (4 split policy
--- portale — esclude SHOP_CUSTOMER dal gate originale).
+-- Test: struttura delle policy del cliente dopo il giro «la veste cliente per
+-- azienda» (brief-db-accessi-area-clienti, lotto B, 20261203-32). Nato per le
+-- migration 20260420-07 (le policy shop) e 20260420-08 (le policy portale
+-- senza SHOP_CUSTOMER); da 20261203-32 la veste del cliente e' una, CLIENTE,
+-- e vede i conti del suo cliente con la sua azienda: le policy shop sono
+-- ritirate (GR-1), e quelle del cliente hanno il gate CLIENTE e il perimetro
+-- dei conti.
 --
--- Simmetrico a test-rls-policies-structure.sql (coverage PR1.5): qui
--- verifichiamo che il modello multi-veste + asimmetria portale/shop
--- (§5.1 guida multi-face v2.0) sia riflesso nelle USING clause.
---
--- Tutte le policy restano DRY-RUN (no ENABLE / FORCE) — l'attivazione
--- e' rinviata post-PR-B stabile.
---
--- Indice test (1..28):
---    Gruppo A — policy shop nuove (07):
---      1-4:   rls_shop_ricevute_self_ownership
---      5-8:   rls_billing_account_shop
---      9-12:  rls_ordini_shop
---    Gruppo B — policy portale aggiornate (08):
---      13-16: rls_billing_account_self_ownership (ricreata, solo CLIENTE_PORTALE)
---      17-20: rls_ordini_cliente_ownership      (ricreata, solo CLIENTE_PORTALE)
---      21-24: rls_fatture_ba_ownership          (ricreata, solo CLIENTE_PORTALE)
---      25-28: rls_fatture_scadenze_ba_ownership (ricreata, solo CLIENTE_PORTALE)
+-- Indice test (1..24):
+--    Gruppo A — la ricevuta e il ritiro dello shop:
+--      1-4:   rls_shop_ricevute_self_ownership (gate CLIENTE, perimetro dei conti)
+--      5-8:   le policy shop non ci sono piu'; nessuna policy nomina un tipo
+--             ritirato o filtra per canale
+--    Gruppo B — le policy del cliente:
+--      9-12:  rls_billing_account_self_ownership
+--      13-16: rls_ordini_cliente_ownership
+--      17-20: rls_fatture_ba_ownership
+--      21-24: rls_fatture_scadenze_ba_ownership
 --
 -- Per ogni policy i 4 assert sono:
 --   .1 policy esiste
@@ -50,10 +47,10 @@ BEGIN;
 --   Brief: brief-db-pgtap-runner-rls-baseline §19.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(28);
+SELECT plan(24);
 
 -- =============================================================
--- GRUPPO A — Policy shop nuove (migration 20260420-07)
+-- GRUPPO A — La ricevuta, e il ritiro dello shop (20261203-32)
 -- =============================================================
 
 -- -------- 1-4: rls_shop_ricevute_self_ownership --------
@@ -86,101 +83,55 @@ SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'shop' AND tablename = 'ricevute'
         AND policyname = 'rls_shop_ricevute_self_ownership')
-    -- Rev 2026-10-21 (20261021-35): la forma col perimetro, nella veste del gate.
-    --   Lo schema e' facoltativo: come app `script` e' nel search_path e il
+    -- Lo schema e' facoltativo: come app `script` e' nel search_path e il
     --   catalogo stampa il nome senza.
-    ~ 'SHOP_CUSTOMER.*fn_scope_sr_perimetro\(\( SELECT (script\.)?fn_get_identita_sr_perimetro\(.*ARRAY\[''SHOP_CUSTOMER''.*, soggetto_ruolo_id\)',
-    '4. rls_shop_ricevute_self_ownership: USING gate SHOP_CUSTOMER + perimetro del cliente shop'
+    ~ '= ''CLIENTE''::text.*fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)',
+    '4. rls_shop_ricevute_self_ownership: USING gate CLIENTE + perimetro dei conti della veste'
 );
 
--- -------- 5-8: rls_billing_account_shop --------
+-- -------- 5-8: il ritiro dello shop (GR-1) --------
 SELECT ok(
-    EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-           AND policyname = 'rls_billing_account_shop'
-    ),
-    '5. Policy rls_billing_account_shop esiste su anagrafiche.billing_account'
-);
-
-SELECT is(
-    (SELECT cmd FROM pg_policies
-      WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-        AND policyname = 'rls_billing_account_shop'),
-    'SELECT',
-    '6. rls_billing_account_shop: comando = SELECT'
-);
-
-SELECT is(
-    (SELECT permissive FROM pg_policies
-      WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-        AND policyname = 'rls_billing_account_shop'),
-    'PERMISSIVE',
-    '7. rls_billing_account_shop: PERMISSIVE'
+    NOT EXISTS (SELECT 1 FROM pg_policies
+                 WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
+                   AND policyname = 'rls_billing_account_shop'),
+    '5. rls_billing_account_shop non c''e'' piu'': il conto lo vede la veste CLIENTE, da qualunque canale'
 );
 
 SELECT ok(
-    (SELECT qual FROM pg_policies
-      WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-        AND policyname = 'rls_billing_account_shop')
-    ~ 'SHOP_CUSTOMER'
-    AND (SELECT qual FROM pg_policies
-          WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-            AND policyname = 'rls_billing_account_shop')
-    ~ 'canale_origine.*SHOP|SHOP.*canale_origine',
-    '8. rls_billing_account_shop: USING gate SHOP_CUSTOMER + filtro canale_origine=SHOP'
-);
-
--- -------- 9-12: rls_ordini_shop --------
-SELECT ok(
-    EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE schemaname = 'vendite' AND tablename = 'ordini'
-           AND policyname = 'rls_ordini_shop'
-    ),
-    '9. Policy rls_ordini_shop esiste su vendite.ordini'
+    NOT EXISTS (SELECT 1 FROM pg_policies
+                 WHERE schemaname = 'vendite' AND tablename = 'ordini'
+                   AND policyname = 'rls_ordini_shop'),
+    '6. rls_ordini_shop non c''e'' piu'''
 );
 
 SELECT is(
-    (SELECT cmd FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'ordini'
-        AND policyname = 'rls_ordini_shop'),
-    'SELECT',
-    '10. rls_ordini_shop: comando = SELECT'
+    (SELECT string_agg(schemaname || '.' || tablename || '.' || policyname, ', ' ORDER BY 1)
+       FROM pg_policies
+      WHERE coalesce(qual, '') || coalesce(with_check, '') ~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)'),
+    NULL,
+    '7. nessuna policy nomina un tipo di veste ritirato'
 );
 
 SELECT is(
-    (SELECT permissive FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'ordini'
-        AND policyname = 'rls_ordini_shop'),
-    'PERMISSIVE',
-    '11. rls_ordini_shop: PERMISSIVE'
-);
-
-SELECT ok(
-    (SELECT qual FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'ordini'
-        AND policyname = 'rls_ordini_shop')
-    ~ 'SHOP_CUSTOMER'
-    AND (SELECT qual FROM pg_policies
-          WHERE schemaname = 'vendite' AND tablename = 'ordini'
-            AND policyname = 'rls_ordini_shop')
-    ~ 'canale_origine.*SHOP|SHOP.*canale_origine',
-    '12. rls_ordini_shop: USING gate SHOP_CUSTOMER + filtro canale_origine=SHOP'
+    (SELECT string_agg(schemaname || '.' || tablename || '.' || policyname, ', ' ORDER BY 1)
+       FROM pg_policies
+      WHERE coalesce(qual, '') || coalesce(with_check, '') ~ 'canale_origine'),
+    NULL,
+    '8. nessuna policy filtra per canale_origine: il canale e'' un dato della nascita, non decide chi vede'
 );
 
 -- =============================================================
--- GRUPPO B — Policy portale aggiornate (migration 20260420-08)
+-- GRUPPO B — Le policy del cliente (20261203-32)
 -- =============================================================
 
--- -------- 13-16: rls_billing_account_self_ownership (ricreata) --------
+-- -------- 9-12: rls_billing_account_self_ownership  --------
 SELECT ok(
     EXISTS (
         SELECT 1 FROM pg_policies
          WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
            AND policyname = 'rls_billing_account_self_ownership'
     ),
-    '13. Policy rls_billing_account_self_ownership ancora presente (ricreata per solo CLIENTE_PORTALE)'
+    '9. Policy rls_billing_account_self_ownership ancora presente'
 );
 
 SELECT is(
@@ -188,7 +139,7 @@ SELECT is(
       WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
         AND policyname = 'rls_billing_account_self_ownership'),
     'SELECT',
-    '14. rls_billing_account_self_ownership: comando = SELECT'
+    '10. rls_billing_account_self_ownership: comando = SELECT'
 );
 
 SELECT is(
@@ -196,29 +147,29 @@ SELECT is(
       WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
         AND policyname = 'rls_billing_account_self_ownership'),
     'PERMISSIVE',
-    '15. rls_billing_account_self_ownership: PERMISSIVE'
+    '11. rls_billing_account_self_ownership: PERMISSIVE'
 );
 
 SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
         AND policyname = 'rls_billing_account_self_ownership')
-    ~ 'CLIENTE_PORTALE'
+    ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
             AND policyname = 'rls_billing_account_self_ownership')
-    !~ 'SHOP_CUSTOMER',
-    '16. rls_billing_account_self_ownership: USING gate solo CLIENTE_PORTALE (no SHOP_CUSTOMER)'
+    !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    '12. rls_billing_account_self_ownership: USING gate solo CLIENTE'
 );
 
--- -------- 17-20: rls_ordini_cliente_ownership (ricreata) --------
+-- -------- 13-16: rls_ordini_cliente_ownership  --------
 SELECT ok(
     EXISTS (
         SELECT 1 FROM pg_policies
          WHERE schemaname = 'vendite' AND tablename = 'ordini'
            AND policyname = 'rls_ordini_cliente_ownership'
     ),
-    '17. Policy rls_ordini_cliente_ownership ancora presente (ricreata per solo CLIENTE_PORTALE)'
+    '13. Policy rls_ordini_cliente_ownership ancora presente'
 );
 
 SELECT is(
@@ -226,7 +177,7 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'ordini'
         AND policyname = 'rls_ordini_cliente_ownership'),
     'SELECT',
-    '18. rls_ordini_cliente_ownership: comando = SELECT'
+    '14. rls_ordini_cliente_ownership: comando = SELECT'
 );
 
 SELECT is(
@@ -234,29 +185,29 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'ordini'
         AND policyname = 'rls_ordini_cliente_ownership'),
     'PERMISSIVE',
-    '19. rls_ordini_cliente_ownership: PERMISSIVE'
+    '15. rls_ordini_cliente_ownership: PERMISSIVE'
 );
 
 SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'ordini'
         AND policyname = 'rls_ordini_cliente_ownership')
-    ~ 'CLIENTE_PORTALE'
+    ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
             AND policyname = 'rls_ordini_cliente_ownership')
-    !~ 'SHOP_CUSTOMER',
-    '20. rls_ordini_cliente_ownership: USING gate solo CLIENTE_PORTALE (no SHOP_CUSTOMER)'
+    !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    '16. rls_ordini_cliente_ownership: USING gate solo CLIENTE'
 );
 
--- -------- 21-24: rls_fatture_ba_ownership (ricreata) --------
+-- -------- 17-20: rls_fatture_ba_ownership  --------
 SELECT ok(
     EXISTS (
         SELECT 1 FROM pg_policies
          WHERE schemaname = 'vendite' AND tablename = 'fatture'
            AND policyname = 'rls_fatture_ba_ownership'
     ),
-    '21. Policy rls_fatture_ba_ownership ancora presente (ricreata per solo CLIENTE_PORTALE)'
+    '17. Policy rls_fatture_ba_ownership ancora presente'
 );
 
 SELECT is(
@@ -264,7 +215,7 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'fatture'
         AND policyname = 'rls_fatture_ba_ownership'),
     'SELECT',
-    '22. rls_fatture_ba_ownership: comando = SELECT'
+    '18. rls_fatture_ba_ownership: comando = SELECT'
 );
 
 SELECT is(
@@ -272,29 +223,29 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'fatture'
         AND policyname = 'rls_fatture_ba_ownership'),
     'PERMISSIVE',
-    '23. rls_fatture_ba_ownership: PERMISSIVE'
+    '19. rls_fatture_ba_ownership: PERMISSIVE'
 );
 
 SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'fatture'
         AND policyname = 'rls_fatture_ba_ownership')
-    ~ 'CLIENTE_PORTALE'
+    ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
             AND policyname = 'rls_fatture_ba_ownership')
-    !~ 'SHOP_CUSTOMER',
-    '24. rls_fatture_ba_ownership: USING gate solo CLIENTE_PORTALE (shop non vede fatture B2B)'
+    !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    '20. rls_fatture_ba_ownership: USING gate solo CLIENTE'
 );
 
--- -------- 25-28: rls_fatture_scadenze_ba_ownership (ricreata) --------
+-- -------- 21-24: rls_fatture_scadenze_ba_ownership  --------
 SELECT ok(
     EXISTS (
         SELECT 1 FROM pg_policies
          WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
            AND policyname = 'rls_fatture_scadenze_ba_ownership'
     ),
-    '25. Policy rls_fatture_scadenze_ba_ownership ancora presente (ricreata per solo CLIENTE_PORTALE)'
+    '21. Policy rls_fatture_scadenze_ba_ownership ancora presente'
 );
 
 SELECT is(
@@ -302,7 +253,7 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
         AND policyname = 'rls_fatture_scadenze_ba_ownership'),
     'SELECT',
-    '26. rls_fatture_scadenze_ba_ownership: comando = SELECT'
+    '22. rls_fatture_scadenze_ba_ownership: comando = SELECT'
 );
 
 SELECT is(
@@ -310,19 +261,19 @@ SELECT is(
       WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
         AND policyname = 'rls_fatture_scadenze_ba_ownership'),
     'PERMISSIVE',
-    '27. rls_fatture_scadenze_ba_ownership: PERMISSIVE'
+    '23. rls_fatture_scadenze_ba_ownership: PERMISSIVE'
 );
 
 SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
         AND policyname = 'rls_fatture_scadenze_ba_ownership')
-    ~ 'CLIENTE_PORTALE'
+    ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
             AND policyname = 'rls_fatture_scadenze_ba_ownership')
-    !~ 'SHOP_CUSTOMER',
-    '28. rls_fatture_scadenze_ba_ownership: USING gate solo CLIENTE_PORTALE (no SHOP_CUSTOMER)'
+    !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    '24. rls_fatture_scadenze_ba_ownership: USING gate solo CLIENTE'
 );
 
 SELECT * FROM finish();

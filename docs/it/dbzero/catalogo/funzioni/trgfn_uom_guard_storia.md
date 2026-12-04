@@ -82,7 +82,7 @@ BEGIN
             PERFORM script.fn_log_and_raise_error(
                 'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
                 v_contesto,
-                (v_old ->> 'tx_id')::uuid,
+                NULL::uuid,
                 v_oggetto);
         END IF;
         RETURN OLD;
@@ -95,7 +95,7 @@ BEGIN
         PERFORM script.fn_log_and_raise_error(
             'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
             v_contesto || jsonb_build_object('campo', 'attivo'),
-            (v_new ->> 'tx_id')::uuid,
+            NULL::uuid,
             v_oggetto);
     END IF;
 
@@ -108,7 +108,7 @@ BEGIN
             PERFORM script.fn_log_and_raise_error(
                 'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSA',
                 v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_old),
-                (v_new ->> 'tx_id')::uuid,
+                NULL::uuid,
                 v_oggetto, to_char(v_al_old, 'DD/MM/YYYY'));
         END IF;
         IF v_al_new < v_cap.data_min_chiusura THEN
@@ -116,7 +116,7 @@ BEGIN
                 'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSURA_RETROATTIVA',
                 v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_new,
                                                  'valido_al_min', v_cap.data_min_chiusura),
-                (v_new ->> 'tx_id')::uuid,
+                NULL::uuid,
                 v_oggetto, to_char(v_cap.data_min_chiusura, 'DD/MM/YYYY'));
         END IF;
     END IF;

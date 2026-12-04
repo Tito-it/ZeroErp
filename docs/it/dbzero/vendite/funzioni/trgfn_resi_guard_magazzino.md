@@ -38,7 +38,7 @@ BEGIN
             'E_RESO_MAGAZZINO_INCOERENTE',
             jsonb_build_object('reso_id', NEW.id, 'magazzino_id', NEW.magazzino_id,
                                'emittente_reso', NEW.emittente_fiscale_id),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
 

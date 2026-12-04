@@ -43,7 +43,7 @@ BEGIN
                                'lotto_id', NEW.id,
                                'da', OLD.stato_lotto,
                                'a', NEW.stato_lotto),
-            NEW.tx_id,
+            NULL::uuid,
             concat('stato del job ', OLD.stato_lotto, ' -> ', NEW.stato_lotto,
                    ' non ammesso (config.transizioni_stati_lotto_job)'),
             NEW.id::text);

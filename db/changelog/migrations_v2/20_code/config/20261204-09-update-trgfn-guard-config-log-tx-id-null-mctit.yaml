@@ -1,0 +1,955 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CONFIG, I GUARD LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3, giro dei cinque schemi).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, un OLD.tx_id o il tx_id letto da una riga e' la
+#   scrittura PRECEDENTE di quella riga: un guard che scatta prima del trigger
+#   del tx_id vede ancora il valore vecchio, e «Giornale di questa transazione»
+#   porta all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento della funzione di log NULL::uuid al posto di NEW.tx_id
+#     o OLD.tx_id;
+#   · in trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro al posto del
+#     CASE WHEN TG_OP = 'UPDATE' THEN NEW.tx_id ELSE OLD.tx_id END;
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (7):
+#   trgfn_parameter_overrides_fk_surrogate_dispatch,
+#   trgfn_parameter_overrides_guard_ammette_override, trgfn_parameter_overrides_guard_tipo_valore,
+#   trgfn_parameters_fk_surrogate_dispatch, trgfn_parameters_guard_ammette_override,
+#   trgfn_parameters_guard_tipo_valore, trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261204-09-update-trgfn-guard-config-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-09-update-trgfn-guard-config-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config: i guard passano NULL come tx_id alla funzione di log, e il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "7"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('config', 'trgfn_parameter_overrides_fk_surrogate_dispatch'), ('config', 'trgfn_parameter_overrides_guard_ammette_override'), ('config', 'trgfn_parameter_overrides_guard_tipo_valore'), ('config', 'trgfn_parameters_fk_surrogate_dispatch'), ('config', 'trgfn_parameters_guard_ammette_override'), ('config', 'trgfn_parameters_guard_tipo_valore'), ('config', 'trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_fk_surrogate_dispatch()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: dispatcher framework FK-surrogata su
+              -- config.parameter_overrides. Per ogni INSERT/UPDATE OF
+              -- parameter_id, overridden_value, lookup il code padre dal
+              -- parametro e delega a script.fn_check_parameter_fk_surrogate.
+              -- Stessa logica del dispatcher su parameters: code non in
+              -- registry passa, valore NULL passa. Raise solo se pattern
+              -- matcha E valore non esiste in target.
+              DECLARE
+                  v_code           text;
+                  v_target_schema  text;
+                  v_target_table   text;
+                  v_target_column  text;
+                  v_target_label   text;
+              BEGIN
+                  IF NEW.overridden_value IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lookup code dal parametro padre. La FK
+                  -- fk_overrides_parameter garantisce parameter_id
+                  -- esistente; in transazione il SELECT vede gia' il
+                  -- record padre.
+                  SELECT p.code INTO v_code
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  IF v_code IS NULL THEN
+                      -- Caso difensivo: parameter_id non risolve. La FK
+                      -- gestira' l'errore strutturale; qui passiamo.
+                      RETURN NEW;
+                  END IF;
+
+                  IF script.fn_check_parameter_fk_surrogate(v_code, NEW.overridden_value) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT pfs.target_schema, pfs.target_table, pfs.target_column
+                    INTO v_target_schema, v_target_table, v_target_column
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE pfs.enabled
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = v_code)
+                         OR (pfs.match_mode = 'LIKE'  AND v_code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+
+                  v_target_label := format('%I.%I.%I',
+                      v_target_schema, v_target_table, v_target_column);
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME::text,
+                      'E_PARAMETER_OVERRIDE_VALUE_INVALID',
+                      jsonb_build_object(
+                          'override_id',      NEW.id,
+                          'parameter_id',     NEW.parameter_id,
+                          'code',             v_code,
+                          'overridden_value', NEW.overridden_value,
+                          'target',           v_target_label
+                      ),
+                      NULL::uuid,
+                      v_code,
+                      NEW.overridden_value,
+                      v_target_label
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_guard_ammette_override()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: rifiuta un override su un parametro che vale per tutti
+              --   (config.parameters.ammette_override = false). Qualunque riga,
+              --   anche spenta: una riga spenta si riaccende senza passare di qui.
+              -- Parametro assente: lo giudica la FK fk_overrides_parameter.
+              -- Brief: brief-db-parametri-senza-override §3 punto 2.
+              -- =========================================================
+              DECLARE
+                  v_code     config.parameters.code%TYPE;
+                  v_ammette  config.parameters.ammette_override%TYPE;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE' AND NEW.parameter_id IS NOT DISTINCT FROM OLD.parameter_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT p.code, p.ammette_override
+                    INTO v_code, v_ammette
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  -- Zero righe lascia NULL: passa, e decide la FK.
+                  IF v_ammette IS DISTINCT FROM false THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'config.trgfn_parameter_overrides_guard_ammette_override',
+                      'E_PARAMETER_OVERRIDE_NON_AMMESSO',
+                      jsonb_build_object(
+                          'override_id',  NEW.id,
+                          'parameter_id', NEW.parameter_id,
+                          'code',         v_code),
+                      NULL::uuid,
+                      v_code::text);
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: il valore di un override ha la forma del tipo del suo
+              --   parametro (script.fn_valore_parametro_non_conforme).
+              -- Parametro assente: lo giudica la FK fk_overrides_parameter.
+              -- Brief: brief-db-liste-datatable-grezze-secondo-giro §4.6.1.
+              -- Rev 2026-11-01 (§7.7.1): il campo va sotto 'campo', l'unica chiave
+              --   che fn_log_and_raise_error porta sul canale COLUMN.
+              -- =========================================================
+              DECLARE
+                  v_code  config.parameters.code%TYPE;
+                  v_tipo  config.parameters.tipo_valore%TYPE;
+                  -- La forma attesa in parole (NULL = conforme): nessuna colonna.
+                  v_forma text;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.parameter_id     IS NOT DISTINCT FROM OLD.parameter_id
+                     AND NEW.overridden_value IS NOT DISTINCT FROM OLD.overridden_value THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT p.code, p.tipo_valore
+                    INTO v_code, v_tipo
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  -- Zero righe: passa, e decide la FK.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_forma := script.fn_valore_parametro_non_conforme(v_tipo, NEW.overridden_value);
+                  IF v_forma IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'config.trgfn_parameter_overrides_guard_tipo_valore',
+                          'E_PARAMETER_VALORE_NON_CONFORME',
+                          jsonb_build_object(
+                              'campo',        'value',
+                              'override_id',  NEW.id,
+                              'parameter_id', NEW.parameter_id,
+                              'code',         v_code,
+                              'tipo_valore',  v_tipo,
+                              'valore',       NEW.overridden_value),
+                          NULL::uuid,
+                          NEW.overridden_value::text, v_code::text, v_forma);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_fk_surrogate_dispatch()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: dispatcher generico per il framework FK-surrogata su
+              -- config.parameters. Per ogni INSERT/UPDATE OF code, default_value
+              -- delega a script.fn_check_parameter_fk_surrogate (lookup
+              -- registry config.parameter_fk_surrogate). Se il check fallisce,
+              -- raise E_PARAMETER_DEFAULT_VALUE_INVALID.
+              -- Per code non presenti nel registry, il check ritorna true e
+              -- il trigger e' di fatto no-op.
+              DECLARE
+                  v_target_schema text;
+                  v_target_table  text;
+                  v_target_column text;
+                  v_target_label  text;
+              BEGIN
+                  IF NEW.default_value IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF script.fn_check_parameter_fk_surrogate(NEW.code, NEW.default_value) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lookup target per messaggio errore (info diagnostica).
+                  SELECT pfs.target_schema, pfs.target_table, pfs.target_column
+                    INTO v_target_schema, v_target_table, v_target_column
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE pfs.enabled
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = NEW.code)
+                         OR (pfs.match_mode = 'LIKE'  AND NEW.code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+
+                  v_target_label := format('%I.%I.%I',
+                      v_target_schema, v_target_table, v_target_column);
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME::text,
+                      'E_PARAMETER_DEFAULT_VALUE_INVALID',
+                      jsonb_build_object(
+                          'parameter_id',  NEW.id,
+                          'code',          NEW.code,
+                          'default_value', NEW.default_value,
+                          'target',        v_target_label
+                      ),
+                      NULL::uuid,
+                      NEW.code,
+                      NEW.default_value,
+                      v_target_label
+                  );
+                  -- Unreachable: fn_log_and_raise_error solleva.
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_guard_ammette_override()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: un parametro non passa a «vale per tutti»
+              --   (ammette_override true -> false) finche' ha override, accesi
+              --   o spenti: resterebbero righe che nessuno legge.
+              -- Brief: brief-db-parametri-senza-override §3 punto 3.
+              -- =========================================================
+              DECLARE
+                  -- un conteggio: niente colonna da ancorare
+                  v_n bigint;
+              BEGIN
+                  -- Conta solo la chiusura: false -> true, o valore uguale, passano.
+                  IF NOT (OLD.ammette_override AND NOT NEW.ammette_override) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT count(*)
+                    INTO v_n
+                    FROM config.parameter_overrides o
+                   WHERE o.parameter_id = OLD.id;
+
+                  IF v_n = 0 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'config.trgfn_parameters_guard_ammette_override',
+                      'E_PARAMETER_OVERRIDE_PRESENTI',
+                      jsonb_build_object(
+                          'parameter_id', OLD.id,
+                          'code',         OLD.code,
+                          'campo',        'ammette_override',
+                          'n_override',   v_n),
+                      NULL::uuid,
+                      OLD.code::text,
+                      v_n::text);
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_guard_tipo_valore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: il default di un parametro ha la forma del suo tipo;
+              --   cambiando il tipo, anche ogni override esistente (anche spento).
+              -- La forma la dice script.fn_valore_parametro_non_conforme.
+              -- Brief: brief-db-liste-datatable-grezze-secondo-giro §4.6.1.
+              -- Rev 2026-11-01 (§7.7.1): il campo va sotto 'campo', l'unica chiave
+              --   che fn_log_and_raise_error porta sul canale COLUMN.
+              -- =========================================================
+              DECLARE
+                  -- La forma attesa in parole (NULL = conforme): nessuna colonna.
+                  v_forma        text;
+                  v_override_id  config.parameter_overrides.id%TYPE;
+                  v_override_val config.parameter_overrides.overridden_value%TYPE;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.default_value IS NOT DISTINCT FROM OLD.default_value
+                     AND NEW.tipo_valore   IS NOT DISTINCT FROM OLD.tipo_valore THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 1. Il default.
+                  v_forma := script.fn_valore_parametro_non_conforme(NEW.tipo_valore, NEW.default_value);
+                  IF v_forma IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'config.trgfn_parameters_guard_tipo_valore',
+                          'E_PARAMETER_VALORE_NON_CONFORME',
+                          jsonb_build_object(
+                              'campo',        'default_value',
+                              'parameter_id', NEW.id,
+                              'code',         NEW.code,
+                              'tipo_valore',  NEW.tipo_valore,
+                              'valore',       NEW.default_value),
+                          NULL::uuid,
+                          NEW.default_value::text, NEW.code::text, v_forma);
+                  END IF;
+
+                  -- 2. Gli override, solo se il tipo cambia (all'INSERT non ce ne sono).
+                  IF TG_OP = 'UPDATE' AND NEW.tipo_valore IS DISTINCT FROM OLD.tipo_valore THEN
+                      SELECT o.id, o.overridden_value
+                        INTO v_override_id, v_override_val
+                        FROM config.parameter_overrides o
+                       WHERE o.parameter_id = NEW.id
+                         AND script.fn_valore_parametro_non_conforme(NEW.tipo_valore, o.overridden_value) IS NOT NULL
+                       ORDER BY o.id
+                       LIMIT 1;
+
+                      IF FOUND THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'config.trgfn_parameters_guard_tipo_valore',
+                              'E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO',
+                              jsonb_build_object(
+                                  'campo',        'tipo_valore',
+                                  'parameter_id', NEW.id,
+                                  'code',         NEW.code,
+                                  'tipo_valore',  NEW.tipo_valore,
+                                  'override_id',  v_override_id,
+                                  'valore',       v_override_val),
+                              NULL::uuid,
+                              NEW.code::text, v_override_val::text,
+                              script.fn_valore_parametro_non_conforme(NEW.tipo_valore, v_override_val));
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: una riga che smette di ammettere un tipo di titolo per una
+              --   natura e' rifiutata finche' esistono titoli VIGENTI che la usano.
+              --   Smette di ammettere: era attiva e ora e' spenta, cancellata o
+              --   spostata su un'altra coppia. Dopo il cambio la coppia vecchia
+              --   non deve essere ammessa da nessun'altra riga (la PK ne lascia una
+              --   sola, ma la domanda si fa alla sede unica, fn_titolo_iva_ammesso).
+              -- Aggancio: AFTER UPDATE OR DELETE — la matrice e' gia' aggiornata.
+              -- ⛔ I titoli si leggono da anagrafiche.fn_titolo_iva_vigente_su_natura_esiste,
+              --   SECURITY DEFINER (RLS per emittente su soggetti_titoli_iva).
+              -- Brief: brief-db-dati-fiscali-e-societari-del-soggetto (D-6).
+              -- =========================================================
+              DECLARE
+                  v_titolo config.tipi_titolo_iva.descrizione%TYPE;
+                  v_natura config.tipi_soggetto_dettaglio.descrizione%TYPE;
+              BEGIN
+                  -- Una riga gia' spenta non ammetteva niente.
+                  IF NOT OLD.attivo THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Riscrittura della stessa coppia ancora attiva (il mirror del CSV).
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.attivo
+                     AND NEW.tipo_titolo_iva_id         = OLD.tipo_titolo_iva_id
+                     AND NEW.tipo_soggetto_dettaglio_id = OLD.tipo_soggetto_dettaglio_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF anagrafiche.fn_titolo_iva_ammesso(OLD.tipo_titolo_iva_id,
+                                                      OLD.tipo_soggetto_dettaglio_id) THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF NOT anagrafiche.fn_titolo_iva_vigente_su_natura_esiste(
+                             OLD.tipo_titolo_iva_id, OLD.tipo_soggetto_dettaglio_id) THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT tt.descrizione INTO v_titolo
+                    FROM config.tipi_titolo_iva tt WHERE tt.id = OLD.tipo_titolo_iva_id;
+                  SELECT COALESCE(tsd.descrizione, tsd.codice_interno) INTO v_natura
+                    FROM config.tipi_soggetto_dettaglio tsd WHERE tsd.id = OLD.tipo_soggetto_dettaglio_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database', 'config.trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro',
+                      'E_TITOLO_IVA_AMMISSIONE_IN_USO',
+                      jsonb_build_object('tipo_titolo_iva_id',         OLD.tipo_titolo_iva_id,
+                                         'tipo_soggetto_dettaglio_id', OLD.tipo_soggetto_dettaglio_id,
+                                         'operazione',                 TG_OP),
+                      NULL::uuid,
+                      COALESCE(v_titolo, OLD.tipo_titolo_iva_id::text),
+                      COALESCE(v_natura, OLD.tipo_soggetto_dettaglio_id::text));
+
+                  RETURN NULL;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_fk_surrogate_dispatch()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: dispatcher framework FK-surrogata su
+              -- config.parameter_overrides. Per ogni INSERT/UPDATE OF
+              -- parameter_id, overridden_value, lookup il code padre dal
+              -- parametro e delega a script.fn_check_parameter_fk_surrogate.
+              -- Stessa logica del dispatcher su parameters: code non in
+              -- registry passa, valore NULL passa. Raise solo se pattern
+              -- matcha E valore non esiste in target.
+              DECLARE
+                  v_code           text;
+                  v_target_schema  text;
+                  v_target_table   text;
+                  v_target_column  text;
+                  v_target_label   text;
+              BEGIN
+                  IF NEW.overridden_value IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lookup code dal parametro padre. La FK
+                  -- fk_overrides_parameter garantisce parameter_id
+                  -- esistente; in transazione il SELECT vede gia' il
+                  -- record padre.
+                  SELECT p.code INTO v_code
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  IF v_code IS NULL THEN
+                      -- Caso difensivo: parameter_id non risolve. La FK
+                      -- gestira' l'errore strutturale; qui passiamo.
+                      RETURN NEW;
+                  END IF;
+
+                  IF script.fn_check_parameter_fk_surrogate(v_code, NEW.overridden_value) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT pfs.target_schema, pfs.target_table, pfs.target_column
+                    INTO v_target_schema, v_target_table, v_target_column
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE pfs.enabled
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = v_code)
+                         OR (pfs.match_mode = 'LIKE'  AND v_code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+
+                  v_target_label := format('%I.%I.%I',
+                      v_target_schema, v_target_table, v_target_column);
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME::text,
+                      'E_PARAMETER_OVERRIDE_VALUE_INVALID',
+                      jsonb_build_object(
+                          'override_id',      NEW.id,
+                          'parameter_id',     NEW.parameter_id,
+                          'code',             v_code,
+                          'overridden_value', NEW.overridden_value,
+                          'target',           v_target_label
+                      ),
+                      NEW.tx_id,
+                      v_code,
+                      NEW.overridden_value,
+                      v_target_label
+                  );
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_guard_ammette_override()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: rifiuta un override su un parametro che vale per tutti
+              --   (config.parameters.ammette_override = false). Qualunque riga,
+              --   anche spenta: una riga spenta si riaccende senza passare di qui.
+              -- Parametro assente: lo giudica la FK fk_overrides_parameter.
+              -- Brief: brief-db-parametri-senza-override §3 punto 2.
+              -- =========================================================
+              DECLARE
+                  v_code     config.parameters.code%TYPE;
+                  v_ammette  config.parameters.ammette_override%TYPE;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE' AND NEW.parameter_id IS NOT DISTINCT FROM OLD.parameter_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT p.code, p.ammette_override
+                    INTO v_code, v_ammette
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  -- Zero righe lascia NULL: passa, e decide la FK.
+                  IF v_ammette IS DISTINCT FROM false THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'config.trgfn_parameter_overrides_guard_ammette_override',
+                      'E_PARAMETER_OVERRIDE_NON_AMMESSO',
+                      jsonb_build_object(
+                          'override_id',  NEW.id,
+                          'parameter_id', NEW.parameter_id,
+                          'code',         v_code),
+                      NEW.tx_id,
+                      v_code::text);
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_guard_tipo_valore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: il valore di un override ha la forma del tipo del suo
+              --   parametro (script.fn_valore_parametro_non_conforme).
+              -- Parametro assente: lo giudica la FK fk_overrides_parameter.
+              -- Brief: brief-db-liste-datatable-grezze-secondo-giro §4.6.1.
+              -- Rev 2026-11-01 (§7.7.1): il campo va sotto 'campo', l'unica chiave
+              --   che fn_log_and_raise_error porta sul canale COLUMN.
+              -- =========================================================
+              DECLARE
+                  v_code  config.parameters.code%TYPE;
+                  v_tipo  config.parameters.tipo_valore%TYPE;
+                  -- La forma attesa in parole (NULL = conforme): nessuna colonna.
+                  v_forma text;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.parameter_id     IS NOT DISTINCT FROM OLD.parameter_id
+                     AND NEW.overridden_value IS NOT DISTINCT FROM OLD.overridden_value THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT p.code, p.tipo_valore
+                    INTO v_code, v_tipo
+                    FROM config.parameters p
+                   WHERE p.id = NEW.parameter_id;
+
+                  -- Zero righe: passa, e decide la FK.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_forma := script.fn_valore_parametro_non_conforme(v_tipo, NEW.overridden_value);
+                  IF v_forma IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'config.trgfn_parameter_overrides_guard_tipo_valore',
+                          'E_PARAMETER_VALORE_NON_CONFORME',
+                          jsonb_build_object(
+                              'campo',        'value',
+                              'override_id',  NEW.id,
+                              'parameter_id', NEW.parameter_id,
+                              'code',         v_code,
+                              'tipo_valore',  v_tipo,
+                              'valore',       NEW.overridden_value),
+                          NEW.tx_id,
+                          NEW.overridden_value::text, v_code::text, v_forma);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_fk_surrogate_dispatch()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: dispatcher generico per il framework FK-surrogata su
+              -- config.parameters. Per ogni INSERT/UPDATE OF code, default_value
+              -- delega a script.fn_check_parameter_fk_surrogate (lookup
+              -- registry config.parameter_fk_surrogate). Se il check fallisce,
+              -- raise E_PARAMETER_DEFAULT_VALUE_INVALID.
+              -- Per code non presenti nel registry, il check ritorna true e
+              -- il trigger e' di fatto no-op.
+              DECLARE
+                  v_target_schema text;
+                  v_target_table  text;
+                  v_target_column text;
+                  v_target_label  text;
+              BEGIN
+                  IF NEW.default_value IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF script.fn_check_parameter_fk_surrogate(NEW.code, NEW.default_value) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Lookup target per messaggio errore (info diagnostica).
+                  SELECT pfs.target_schema, pfs.target_table, pfs.target_column
+                    INTO v_target_schema, v_target_table, v_target_column
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE pfs.enabled
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = NEW.code)
+                         OR (pfs.match_mode = 'LIKE'  AND NEW.code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+
+                  v_target_label := format('%I.%I.%I',
+                      v_target_schema, v_target_table, v_target_column);
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      TG_NAME::text,
+                      'E_PARAMETER_DEFAULT_VALUE_INVALID',
+                      jsonb_build_object(
+                          'parameter_id',  NEW.id,
+                          'code',          NEW.code,
+                          'default_value', NEW.default_value,
+                          'target',        v_target_label
+                      ),
+                      NEW.tx_id,
+                      NEW.code,
+                      NEW.default_value,
+                      v_target_label
+                  );
+                  -- Unreachable: fn_log_and_raise_error solleva.
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_guard_ammette_override()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: un parametro non passa a «vale per tutti»
+              --   (ammette_override true -> false) finche' ha override, accesi
+              --   o spenti: resterebbero righe che nessuno legge.
+              -- Brief: brief-db-parametri-senza-override §3 punto 3.
+              -- =========================================================
+              DECLARE
+                  -- un conteggio: niente colonna da ancorare
+                  v_n bigint;
+              BEGIN
+                  -- Conta solo la chiusura: false -> true, o valore uguale, passano.
+                  IF NOT (OLD.ammette_override AND NOT NEW.ammette_override) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT count(*)
+                    INTO v_n
+                    FROM config.parameter_overrides o
+                   WHERE o.parameter_id = OLD.id;
+
+                  IF v_n = 0 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'config.trgfn_parameters_guard_ammette_override',
+                      'E_PARAMETER_OVERRIDE_PRESENTI',
+                      jsonb_build_object(
+                          'parameter_id', OLD.id,
+                          'code',         OLD.code,
+                          'campo',        'ammette_override',
+                          'n_override',   v_n),
+                      NEW.tx_id,
+                      OLD.code::text,
+                      v_n::text);
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameters_guard_tipo_valore()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: il default di un parametro ha la forma del suo tipo;
+              --   cambiando il tipo, anche ogni override esistente (anche spento).
+              -- La forma la dice script.fn_valore_parametro_non_conforme.
+              -- Brief: brief-db-liste-datatable-grezze-secondo-giro §4.6.1.
+              -- Rev 2026-11-01 (§7.7.1): il campo va sotto 'campo', l'unica chiave
+              --   che fn_log_and_raise_error porta sul canale COLUMN.
+              -- =========================================================
+              DECLARE
+                  -- La forma attesa in parole (NULL = conforme): nessuna colonna.
+                  v_forma        text;
+                  v_override_id  config.parameter_overrides.id%TYPE;
+                  v_override_val config.parameter_overrides.overridden_value%TYPE;
+              BEGIN
+                  -- UPDATE OF scatta anche a valore uguale: conta il cambio.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.default_value IS NOT DISTINCT FROM OLD.default_value
+                     AND NEW.tipo_valore   IS NOT DISTINCT FROM OLD.tipo_valore THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 1. Il default.
+                  v_forma := script.fn_valore_parametro_non_conforme(NEW.tipo_valore, NEW.default_value);
+                  IF v_forma IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'config.trgfn_parameters_guard_tipo_valore',
+                          'E_PARAMETER_VALORE_NON_CONFORME',
+                          jsonb_build_object(
+                              'campo',        'default_value',
+                              'parameter_id', NEW.id,
+                              'code',         NEW.code,
+                              'tipo_valore',  NEW.tipo_valore,
+                              'valore',       NEW.default_value),
+                          NEW.tx_id,
+                          NEW.default_value::text, NEW.code::text, v_forma);
+                  END IF;
+
+                  -- 2. Gli override, solo se il tipo cambia (all'INSERT non ce ne sono).
+                  IF TG_OP = 'UPDATE' AND NEW.tipo_valore IS DISTINCT FROM OLD.tipo_valore THEN
+                      SELECT o.id, o.overridden_value
+                        INTO v_override_id, v_override_val
+                        FROM config.parameter_overrides o
+                       WHERE o.parameter_id = NEW.id
+                         AND script.fn_valore_parametro_non_conforme(NEW.tipo_valore, o.overridden_value) IS NOT NULL
+                       ORDER BY o.id
+                       LIMIT 1;
+
+                      IF FOUND THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'config.trgfn_parameters_guard_tipo_valore',
+                              'E_PARAMETER_OVERRIDE_NON_CONFORME_AL_TIPO',
+                              jsonb_build_object(
+                                  'campo',        'tipo_valore',
+                                  'parameter_id', NEW.id,
+                                  'code',         NEW.code,
+                                  'tipo_valore',  NEW.tipo_valore,
+                                  'override_id',  v_override_id,
+                                  'valore',       v_override_val),
+                              NEW.tx_id,
+                              NEW.code::text, v_override_val::text,
+                              script.fn_valore_parametro_non_conforme(NEW.tipo_valore, v_override_val));
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: una riga che smette di ammettere un tipo di titolo per una
+              --   natura e' rifiutata finche' esistono titoli VIGENTI che la usano.
+              --   Smette di ammettere: era attiva e ora e' spenta, cancellata o
+              --   spostata su un'altra coppia. Dopo il cambio la coppia vecchia
+              --   non deve essere ammessa da nessun'altra riga (la PK ne lascia una
+              --   sola, ma la domanda si fa alla sede unica, fn_titolo_iva_ammesso).
+              -- Aggancio: AFTER UPDATE OR DELETE — la matrice e' gia' aggiornata.
+              -- ⛔ I titoli si leggono da anagrafiche.fn_titolo_iva_vigente_su_natura_esiste,
+              --   SECURITY DEFINER (RLS per emittente su soggetti_titoli_iva).
+              -- Brief: brief-db-dati-fiscali-e-societari-del-soggetto (D-6).
+              -- =========================================================
+              DECLARE
+                  v_titolo config.tipi_titolo_iva.descrizione%TYPE;
+                  v_natura config.tipi_soggetto_dettaglio.descrizione%TYPE;
+              BEGIN
+                  -- Una riga gia' spenta non ammetteva niente.
+                  IF NOT OLD.attivo THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Riscrittura della stessa coppia ancora attiva (il mirror del CSV).
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.attivo
+                     AND NEW.tipo_titolo_iva_id         = OLD.tipo_titolo_iva_id
+                     AND NEW.tipo_soggetto_dettaglio_id = OLD.tipo_soggetto_dettaglio_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF anagrafiche.fn_titolo_iva_ammesso(OLD.tipo_titolo_iva_id,
+                                                      OLD.tipo_soggetto_dettaglio_id) THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF NOT anagrafiche.fn_titolo_iva_vigente_su_natura_esiste(
+                             OLD.tipo_titolo_iva_id, OLD.tipo_soggetto_dettaglio_id) THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT tt.descrizione INTO v_titolo
+                    FROM config.tipi_titolo_iva tt WHERE tt.id = OLD.tipo_titolo_iva_id;
+                  SELECT COALESCE(tsd.descrizione, tsd.codice_interno) INTO v_natura
+                    FROM config.tipi_soggetto_dettaglio tsd WHERE tsd.id = OLD.tipo_soggetto_dettaglio_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database', 'config.trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro',
+                      'E_TITOLO_IVA_AMMISSIONE_IN_USO',
+                      jsonb_build_object('tipo_titolo_iva_id',         OLD.tipo_titolo_iva_id,
+                                         'tipo_soggetto_dettaglio_id', OLD.tipo_soggetto_dettaglio_id,
+                                         'operazione',                 TG_OP),
+                      CASE WHEN TG_OP = 'UPDATE' THEN NEW.tx_id ELSE OLD.tx_id END,
+                      COALESCE(v_titolo, OLD.tipo_titolo_iva_id::text),
+                      COALESCE(v_natura, OLD.tipo_soggetto_dettaglio_id::text));
+
+                  RETURN NULL;
+              END;
+              $function$;

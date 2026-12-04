@@ -24,7 +24,6 @@ DECLARE
     v_stato_da    config.stati_doc_listino_versioni.codice_interno%TYPE;
     v_stato_da_id vendite.listini_versioni.stato_doc_listino_versione_id%TYPE;
     v_stato_a_id  config.stati_doc_listino_versioni.id%TYPE;
-    v_tx_id       vendite.listini_versioni.tx_id%TYPE;
     v_prec_id     vendite.listini_versioni.id%TYPE;
     v_fine        vendite.listini_versioni.valido_al%TYPE;
     -- CONTEGGIO delle versioni chiuse.
@@ -47,8 +46,8 @@ BEGIN
             'p_versione_id (obbligatorio, maggiore di zero)');
     END IF;
 
-    SELECT lv.stato_doc_listino_versione_id, s.codice_interno, lv.tx_id
-      INTO v_stato_da_id, v_stato_da, v_tx_id
+    SELECT lv.stato_doc_listino_versione_id, s.codice_interno
+      INTO v_stato_da_id, v_stato_da
       FROM vendite.listini_versioni lv
       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
      WHERE lv.id = p_versione_id
@@ -81,7 +80,7 @@ BEGIN
         'vendite', 'vendite.fn_attiva_versione_listino',
         script.fn_check_versione_listino_attivabile(p_versione_id),
         NULL,
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('versione_id', p_versione_id,
                            'stato_da', v_stato_da, 'stato_a', c_attiva));
 

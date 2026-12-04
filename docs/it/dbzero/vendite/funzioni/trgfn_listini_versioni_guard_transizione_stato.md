@@ -63,7 +63,7 @@ BEGIN
                 'stato_da',    v_codice_da,
                 'stato_a',     v_codice_a,
                 'valido_al',   NEW.valido_al),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text,
             COALESCE(v_codice_da, 'NULL'),
             COALESCE(v_codice_a,  'NULL'),
@@ -79,7 +79,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_versione_listino_attivabile(NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'versione_id', NEW.id,
                 'listino_id',  NEW.listino_id,

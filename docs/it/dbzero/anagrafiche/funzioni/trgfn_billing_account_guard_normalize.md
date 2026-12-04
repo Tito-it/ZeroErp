@@ -17,9 +17,7 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_billing_account_guard_normalize()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-  -- ⚠️ Ancorate alle colonne (AGENTS.md, linee-guida-sql §5b).
-  --   Le due preesistenti erano `text` nudo: corrette qui, non
-  --   e' un cambio di comportamento.
+  -- ⚠️ Ancorate alle colonne (linee-guida-sql §5b).
   v_cf_child   anagrafiche.soggetti.id_fiscale_univoco_cf_piva%TYPE;
   v_cf_parent  anagrafiche.soggetti.id_fiscale_univoco_cf_piva%TYPE;
   v_sog_child  anagrafiche.soggetti.id%TYPE;
@@ -56,22 +54,16 @@ BEGIN
 
   -- 2.2) Coerenza del SOGGETTO FISCALE fra parent e child.
   --
-  --   Rev 2026-08-18 (P-3, brief §4 e §11.1). Prima confrontava
-  --   solo il codice fiscale con IS DISTINCT FROM, e aveva due
-  --   buchi che si sommavano:
-  --
-  --   a) `NULL IS DISTINCT FROM NULL` e' FALSO -> due BA
-  --      entrambi senza CF passavano anche se di soggetti
-  --      DIVERSI. Il classico NULL in una chiave;
-  --   b) la SELECT sul padre passa dalle policy RLS (questa
-  --      funzione e' SECURITY INVOKER): un padre di un altro
-  --      emittente non viene trovato, v_cf_parent restava NULL
-  --      e il guard sollevava E_ID_FISCALI_DIVERSI su due CF
-  --      IDENTICI — un messaggio che nomina la causa sbagliata.
-  --
-  --   Ora: il padre non trovato ha il suo codice; e quando il
-  --   codice fiscale non e' utilizzabile come prova si ripiega
-  --   sul SOGGETTO, che c'e' sempre.
+  --   a) Il padre si legge con la RLS di chi scrive (la funzione
+  --      e' SECURITY INVOKER): un padre di un altro emittente non
+  --      si trova, e ha il suo codice, E_PARENT_NON_RAGGIUNGIBILE,
+  --      invece di un confronto su un codice fiscale NULL. Il
+  --      padre inesistente non arriva qui: lo ferma prima il
+  --      trigger a09 dei padri (script.trgfn_padri_esistenti).
+  --   b) Il codice fiscale non basta come prova quando manca:
+  --      `NULL IS DISTINCT FROM NULL` e' falso, e due BA senza CF
+  --      di soggetti diversi passerebbero. Allora si confronta il
+  --      SOGGETTO, che c'e' sempre.
   IF NEW.parent_account_id IS NOT NULL THEN
     SELECT s.id, s.id_fiscale_univoco_cf_piva
       INTO v_sog_child, v_cf_child
@@ -98,7 +90,7 @@ BEGIN
           'codice', NEW.codice,
           'parent_account_id', NEW.parent_account_id,
           'campo',  'parent_account_id',
-          'detail', 'parent inesistente oppure fuori dal perimetro RLS di chi scrive'
+          'detail', 'padre fuori dal perimetro RLS di chi scrive'
         ),
         NULL::uuid,
         NEW.parent_account_id::text
@@ -170,7 +162,7 @@ BEGIN
   THEN
     v_motivi := anagrafiche.fn_check_ba_padre(NEW.id, NEW.codice, NEW.parent_account_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(
-      'database', TG_NAME::text, v_motivi, 'parent_account_id', NEW.tx_id);
+      'database', TG_NAME::text, v_motivi, 'parent_account_id', NULL::uuid);
   END IF;
 
   -- 2.4) Guard dissociazione parent: blocca la rimozione E IL CAMBIO di

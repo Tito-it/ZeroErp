@@ -8,7 +8,7 @@
 -- La funzione post-cutover legge SOLO da identita_digitali (niente
 -- fallback legacy su risorse_umane_auth_user, niente doppia verifica
 -- OPERATORE). Deve gestire correttamente i 5 ruoli applicativi
--- OPERATORE / CLIENTE_PORTALE / FORNITORE_PORTALE / SHOP_CUSTOMER
+-- OPERATORE / CLIENTE / FORNITORE_PORTALE
 -- (API_CLIENT escluso: non ha corrispondente auth_user nel modello
 -- attuale).
 -- ⚠️ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): DISABILITATO
@@ -34,11 +34,11 @@
 --    1. Guard: p_auth_user_id NULL -> raise
 --    2. Guard: p_auth_user_id = 0 -> raise
 --    3. Utente orfano (nessuna identita) acceso -> la sync lo spegne (3a, 3b)
---    4. CLIENTE_PORTALE attiva + soggetto attivo -> auth_user.is_active=true
---    5. CLIENTE_PORTALE con identita attivo=false -> auth_user.is_active=false
---    6. CLIENTE_PORTALE fuori finestra temporale -> auth_user.is_active=false
+--    4. CLIENTE attiva + soggetto attivo -> auth_user.is_active=true
+--    5. CLIENTE con identita attivo=false -> auth_user.is_active=false
+--    6. CLIENTE fuori finestra temporale -> auth_user.is_active=false
 --    7. FORNITORE_PORTALE attiva -> auth_user.is_active=true
---    8. SHOP_CUSTOMER attiva -> auth_user.is_active=true
+--    8. una seconda veste CLIENTE, su un altro cliente, attiva -> auth_user.is_active=true
 --    9. Cambio ruolo_applicativo a DISABILITATO -> rifiutato
 --       (E_RUOLO_APPLICATIVO_RITIRATO, rev 2026-10-02)
 --   10. Identita riattivata dopo disabilitazione -> auth_user.is_active=true
@@ -126,10 +126,10 @@ SELECT is(
 
 -- =========================================================
 -- Setup casi 4..10: 3 auth_user distinti + 3 SR diversi (CL/FO/CL
--- per SHOP) per rispettare uq_identita_digitali_soggetto_ruolo_attivo.
+-- per la seconda veste CLIENTE): ogni cliente ha il suo conto.
 -- =========================================================
 CREATE TEMP TABLE _t_setup (
-    case_cli_au       int,      -- CLIENTE_PORTALE auth_user
+    case_cli_au       int,      -- CLIENTE auth_user
     case_cli_sr       bigint,   -- SR cliente
     case_cli_id_id    bigint,   -- identita id
     case_cli_ready    boolean DEFAULT false,
@@ -137,14 +137,14 @@ CREATE TEMP TABLE _t_setup (
     case_forn_sr      bigint,
     case_forn_id_id   bigint,
     case_forn_ready   boolean DEFAULT false,
-    case_shop_au      int,      -- SHOP_CUSTOMER
+    case_shop_au      int,      -- la seconda veste CLIENTE
     case_shop_sr      bigint,
     case_shop_id_id   bigint,
     case_shop_ready   boolean DEFAULT false
 );
 INSERT INTO _t_setup DEFAULT VALUES;
 
--- Setup CLIENTE_PORTALE
+-- Setup CLIENTE
 DO $pgtap$
 DECLARE
     v_sr bigint; v_au int; v_id bigint;
@@ -173,7 +173,7 @@ BEGIN
          '!', true, false, false, '', '', '', now())
     RETURNING id INTO v_au;
 
-    v_id := anagrafiche.fn_crea_veste_portale(v_au, v_sr, 'CLIENTE_PORTALE', true);
+    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'CLIENTE', NULL, true);
 
     UPDATE _t_setup
        SET case_cli_au = v_au, case_cli_sr = v_sr,
@@ -209,7 +209,7 @@ BEGIN
          '!', true, false, false, '', '', '', now())
     RETURNING id INTO v_au;
 
-    v_id := anagrafiche.fn_crea_veste_portale(v_au, v_sr, 'FORNITORE_PORTALE', true);
+    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'FORNITORE_PORTALE', NULL, true);
 
     UPDATE _t_setup
        SET case_forn_au = v_au, case_forn_sr = v_sr,
@@ -217,7 +217,7 @@ BEGIN
 END
 $pgtap$;
 
--- Setup SHOP_CUSTOMER (SR cliente diverso da quello del caso CLIENTE_PORTALE)
+-- Setup della seconda veste CLIENTE (SR cliente diverso da quello del primo caso)
 DO $pgtap$
 DECLARE
     v_sr bigint; v_au int; v_id bigint;
@@ -249,7 +249,7 @@ BEGIN
          '!', true, false, false, '', '', '', now())
     RETURNING id INTO v_au;
 
-    v_id := anagrafiche.fn_crea_veste_portale(v_au, v_sr, 'SHOP_CUSTOMER', true);
+    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'CLIENTE', NULL, true);
 
     UPDATE _t_setup
        SET case_shop_au = v_au, case_shop_sr = v_sr,
@@ -269,7 +269,7 @@ $pgtap$;
 -- lo stato dell'identita".
 
 -- =========================================================
--- 4) CLIENTE_PORTALE attiva + soggetto attivo -> auth_user.is_active=true
+-- 4) CLIENTE attiva + soggetto attivo -> auth_user.is_active=true
 -- =========================================================
 UPDATE django.auth_user SET is_active = false
  WHERE id = (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready);
@@ -284,13 +284,13 @@ SELECT CASE
     THEN ok(
         (SELECT is_active FROM django.auth_user
           WHERE id = (SELECT case_cli_au FROM _t_setup)) = true,
-        '4. CLIENTE_PORTALE attiva + soggetto attivo -> auth_user.is_active=true'
+        '4. CLIENTE attiva + soggetto attivo -> auth_user.is_active=true'
     )
     ELSE skip('Nessun cliente libero: test 4 skippato', 1)
 END;
 
 -- =========================================================
--- 5) CLIENTE_PORTALE con identita attivo=false -> auth_user.is_active=false
+-- 5) CLIENTE con identita attivo=false -> auth_user.is_active=false
 -- =========================================================
 SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('attivo', false))
   FROM anagrafiche.identita_digitali idg
@@ -306,13 +306,13 @@ SELECT CASE
     THEN ok(
         (SELECT is_active FROM django.auth_user
           WHERE id = (SELECT case_cli_au FROM _t_setup)) = false,
-        '5. CLIENTE_PORTALE con identita.attivo=false -> auth_user.is_active=false'
+        '5. CLIENTE con identita.attivo=false -> auth_user.is_active=false'
     )
     ELSE skip('Setup 4 non ready: test 5 skippato', 1)
 END;
 
 -- =========================================================
--- 6) CLIENTE_PORTALE fuori finestra (valido_al < script.fn_data_operativa()) -> is_active=false
+-- 6) CLIENTE fuori finestra (valido_al < script.fn_data_operativa()) -> is_active=false
 -- =========================================================
 -- Sposto sia valido_dal sia valido_al nel passato per rispettare il
 -- vincolo chk_identita_digitali_date (valido_dal <= valido_al).
@@ -333,12 +333,12 @@ SELECT CASE
     THEN ok(
         (SELECT is_active FROM django.auth_user
           WHERE id = (SELECT case_cli_au FROM _t_setup)) = false,
-        '6. CLIENTE_PORTALE fuori finestra temporale (valido_al ieri) -> auth_user.is_active=false'
+        '6. CLIENTE fuori finestra temporale (valido_al ieri) -> auth_user.is_active=false'
     )
     ELSE skip('Setup non ready: test 6 skippato', 1)
 END;
 
--- Reset finestra per i test successivi (CLIENTE_PORTALE torna aperto).
+-- Reset finestra per i test successivi (la veste CLIENTE torna aperta).
 SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('valido_dal', script.fn_data_operativa(), 'valido_al', NULL))
   FROM anagrafiche.identita_digitali idg
  WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
@@ -365,7 +365,7 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 8) SHOP_CUSTOMER attiva -> auth_user.is_active=true
+-- 8) la seconda veste CLIENTE attiva -> auth_user.is_active=true
 -- =========================================================
 UPDATE django.auth_user SET is_active = false
  WHERE id = (SELECT case_shop_au FROM _t_setup WHERE case_shop_ready);
@@ -380,7 +380,7 @@ SELECT CASE
     THEN ok(
         (SELECT is_active FROM django.auth_user
           WHERE id = (SELECT case_shop_au FROM _t_setup)) = true,
-        '8. SHOP_CUSTOMER attiva -> auth_user.is_active=true'
+        '8. la seconda veste CLIENTE attiva -> auth_user.is_active=true'
     )
     ELSE skip('Nessun secondo cliente libero: test 8 skippato', 1)
 END;
@@ -406,9 +406,9 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 10) Riattivazione: ruolo -> CLIENTE_PORTALE + attivo=true -> is_active=true
+-- 10) Riattivazione: ruolo -> CLIENTE + attivo=true -> is_active=true
 -- =========================================================
-SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('ruolo_applicativo', 'CLIENTE_PORTALE'::config.ruolo_applicativo, 'attivo', true))
+SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('ruolo_applicativo', 'CLIENTE'::config.ruolo_applicativo, 'attivo', true))
   FROM anagrafiche.identita_digitali idg
  WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
 
@@ -425,7 +425,7 @@ SELECT CASE
     THEN ok(
         (SELECT is_active FROM django.auth_user
           WHERE id = (SELECT case_cli_au FROM _t_setup)) = true,
-        '10. Riattivazione ruolo CLIENTE_PORTALE + attivo=true -> auth_user.is_active=true'
+        '10. Riattivazione ruolo CLIENTE + attivo=true -> auth_user.is_active=true'
     )
     ELSE skip('Setup non ready: test 10 skippato', 1)
 END;

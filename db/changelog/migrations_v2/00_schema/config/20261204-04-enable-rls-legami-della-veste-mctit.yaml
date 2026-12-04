@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I LEGAMI DELLA VESTE SOTTO LA RLS DELLA VESTE
+#   config.profili_accesso_bindings, config.identita_scope_bindings
+#   Brief: brief-db-accessi-area-clienti §5.13 (lotto G), D-VC-10 (a)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Da 20261203-55 la veste CLIENTE e' un dato della sua azienda: l'operatore
+#   di X non vede le vesti del cliente su Y. I legami della veste a un profilo
+#   e a una regola di scope si leggevano e si scrivevano senza perimetro, e il
+#   presidio rls/test-rls-perimetro-scoperto li segnalava (figlie di una
+#   tabella protetta). Una policy per tabella, FOR ALL: il legame si vede e si
+#   scrive se si vede la sua veste. L'EXISTS sulla veste passa dalla RLS di
+#   anagrafiche.identita_digitali, che decide da sola (la forma «via padre»
+#   di config.email_allegato): l'operatore vede i legami delle vesti CLIENTE
+#   della sua azienda e quelli delle altre vesti, la credenziale i propri.
+#   Il legame di un reparto o di un ruolo applicativo (identita_digitale_id
+#   NULL) non appartiene a una veste: resta per tutti.
+#   num_nulls e non IS NULL (linee-guida-sql §10.6-bis): su
+#   identita_scope_bindings la colonna e' NOT NULL, e una riga senza veste la
+#   rifiuta il vincolo, non la policy.
+#
+# ── CHI NON PASSA DALLA POLICY ───────────────────────────────────
+#   Il proprietario (nessun FORCE, linee-guida-sql §10.5): i verbi DEFINER
+#   (config.fn_lega_profilo_identita, fn_slega_profilo_identita, i verbi del
+#   reparto, fn_crea_primo_amministratore, fn_provisiona_dati_di_sviluppo) e
+#   script.fn_get_emittenti_scope_pk_ids, che chiede il SUPER_ADMIN: la policy
+#   della veste lo chiama, e non ci ripassa.
+#   I lettori INVOKER (censimento con pg_get_functiondef, 2026-12-04) leggono
+#   legami di vesti OPERATORE (il SUPER_ADMIN: fn_is_super_admin_account,
+#   fn_check_almeno_un_super_admin_attivo, fn_identita_super_admin_senza_scadenza,
+#   i guard dell'ultimo SUPER_ADMIN), che la policy della veste lascia a tutti;
+#   oppure i legami della veste di chi agisce (fn_get_profili_accesso_applicabili,
+#   per self_ownership), o di una veste che il chiamante sta scrivendo (i guard
+#   di coerenza, fn_applica_lega_profilo_identita, fn_crea_risorsa_umana).
+# ------------------------------------------------------------
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261204-04-enable-rls-legami-della-veste-mctit.yaml
+  - changeSet:
+      id: 20261204-04-enable-rls-legami-della-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.profili_accesso_bindings e config.identita_scope_bindings in RLS: il legame di una veste si vede e si
+        scrive se si vede la veste. Brief: brief-db-accessi-area-clienti §5.13 (lotto G), D-VC-10 (a).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid IN ('config.profili_accesso_bindings'::regclass,
+                               'config.identita_scope_bindings'::regclass)
+                 AND c.relrowsecurity;
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = 'anagrafiche.identita_digitali'::regclass
+                 AND c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_profili_accesso_bindings_via_veste ON config.profili_accesso_bindings
+                  FOR ALL
+                  USING (num_nulls(identita_digitale_id) = 1
+                         OR EXISTS (SELECT 1 FROM anagrafiche.identita_digitali i
+                                     WHERE i.id = profili_accesso_bindings.identita_digitale_id))
+                  WITH CHECK (num_nulls(identita_digitale_id) = 1
+                              OR EXISTS (SELECT 1 FROM anagrafiche.identita_digitali i
+                                          WHERE i.id = profili_accesso_bindings.identita_digitale_id));
+              CREATE POLICY rls_identita_scope_bindings_via_veste ON config.identita_scope_bindings
+                  FOR ALL
+                  USING (num_nulls(identita_digitale_id) = 1
+                         OR EXISTS (SELECT 1 FROM anagrafiche.identita_digitali i
+                                     WHERE i.id = identita_scope_bindings.identita_digitale_id))
+                  WITH CHECK (num_nulls(identita_digitale_id) = 1
+                              OR EXISTS (SELECT 1 FROM anagrafiche.identita_digitali i
+                                          WHERE i.id = identita_scope_bindings.identita_digitale_id));
+              ALTER TABLE config.profili_accesso_bindings ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE config.identita_scope_bindings  ENABLE ROW LEVEL SECURITY;
+              COMMENT ON POLICY rls_profili_accesso_bindings_via_veste ON config.profili_accesso_bindings IS
+                  'Il legame di una veste a un profilo si legge e si scrive se si vede la veste: l''EXISTS passa '
+                  'dalla row level security di anagrafiche.identita_digitali (la veste CLIENTE all''operatore della '
+                  'sua azienda e alla sua credenziale, le altre a tutti). Il legame di un reparto o di un ruolo '
+                  'applicativo (identita_digitale_id NULL) non appartiene a una veste e resta per tutti.';
+              COMMENT ON POLICY rls_identita_scope_bindings_via_veste ON config.identita_scope_bindings IS
+                  'Il legame di una veste a una regola di scope si legge e si scrive se si vede la veste: l''EXISTS '
+                  'passa dalla row level security di anagrafiche.identita_digitali. Il ramo num_nulls lascia la riga '
+                  'senza veste al vincolo NOT NULL, che la rifiuta con la sua frase.';
+              COMMENT ON TABLE config.profili_accesso_bindings IS
+                  'Associa un profilo di accesso a UNA entita di dominio (reparto / identita / ruolo applicativo). '
+                  'CHECK xor +3 indici parziali UNIQUE garantiscono esattamente un binding per entita. La coerenza '
+                  'tipo_profilo <-> tipo_binding e'' delegata al guard trgfn_profili_accesso_bindings_guard_coerenza. '
+                  'Row level security: il legame di una veste lo vede chi vede la veste '
+                  '(rls_profili_accesso_bindings_via_veste).';
+              COMMENT ON TABLE config.identita_scope_bindings IS
+                  'Binding identita_digitale <-> scope_policy. Un''identita puo avere piu policy concorrenti. UNIQUE '
+                  'garantisce una sola riga per coppia (identita, policy). La logica di risoluzione e'' nelle funzioni '
+                  'script.fn_scope_* puntate da scope_policy.funzione_db. Row level security: il legame lo vede chi '
+                  'vede la veste (rls_identita_scope_bindings_via_veste).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.identita_scope_bindings  DISABLE ROW LEVEL SECURITY;
+              ALTER TABLE config.profili_accesso_bindings DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_identita_scope_bindings_via_veste ON config.identita_scope_bindings;
+              DROP POLICY IF EXISTS rls_profili_accesso_bindings_via_veste ON config.profili_accesso_bindings;

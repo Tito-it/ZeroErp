@@ -1,0 +1,175 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE REGOLE SU TUTTE LE VESTI LEGGONO DA PROPRIETARIO
+#   Brief: brief-db-accessi-area-clienti §5.10.3 GR-8, §5.12 D-VC-9 (a),
+#   §5.13 (lotto E)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   Con 20261203-54 le vesti CLIENTE entrano sotto la RLS dello scope
+#   emittente: l'operatore di X vede le vesti del cliente su X, non su Y.
+#   Sei funzioni decidono su TUTTE le vesti di una credenziale o di un
+#   soggetto, e con i diritti di chi chiama ne vedrebbero solo una parte
+#   (il caso di GR-8):
+#   - anagrafiche.fn_sync_auth_user_is_active: la credenziale e' accesa se
+#     almeno una veste e' utilizzabile, in qualunque azienda. Senza, l'operatore
+#     di X che tocca un soggetto spegnerebbe la credenziale che apre Y;
+#   - anagrafiche.trgfn_soggetti_sync_auth_user_active: le credenziali con
+#     una veste sul soggetto, tutte;
+#   - anagrafiche.trgfn_identita_digitali_guard_natura_credenziale: persona e
+#     macchina non stanno sulla stessa credenziale, guardando ogni veste;
+#   - anagrafiche.trgfn_identita_digitali_guard_conto_azienda: differito,
+#     scatta al COMMIT coi diritti della sessione; nella conferma
+#     dell'iscrizione (anonima) non vedrebbe la veste appena nata e
+#     tacerebbe;
+#   - script.fn_categoria_accesso, script.fn_credenziale_ha_vesti: la
+#     categoria e «ha vesti» sono della credenziale intera.
+#   Diventano SECURITY DEFINER con search_path fissato. Il corpo non cambia:
+#   ALTER FUNCTION. Nessuna legge current_user o il ruolo di sessione.
+#   Le altre letture del censimento (§5.13, «Lotto E») non ne hanno bisogno:
+#   leggono solo vesti OPERATORE o API_CLIENT, che restano visibili, o la
+#   veste di chi agisce, o sono le letture per l'operatore che devono
+#   adeguarsi (vw_accessi_altri, fn_get_credenziale_per_email, fn_stato_veste).
+#   anagrafiche.trgfn_identita_digitali_guard_revoca resta INVOKER: distingue
+#   il proprietario da chi chiama, e le righe che legge hanno l'azienda della
+#   riga che passa, quindi visibile a chi la scrive.
+#
+# ── LA POSTURA ───────────────────────────────────────────────────
+#   Una DEFINER non e' di PUBLIC (linee-guida-sql §11.8): qui si revoca subito
+#   e si da' l'EXECUTE all'app per nome, come fa il loop dei grant a ogni
+#   passata ci_apply. Le funzioni trigger non hanno bisogno di EXECUTE per
+#   scattare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-53-alter-regole-su-tutte-le-vesti-definer-mctit.yaml
+
+  - changeSet:
+      id: 20261203-53-alter-regole-su-tutte-le-vesti-definer
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le sei funzioni che decidono su tutte le vesti di una credenziale o di un soggetto passano SECURITY
+        DEFINER, prima della RLS delle vesti. Brief: brief-db-accessi-area-clienti §5.13 (lotto E).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "6"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.oid IN ('anagrafiche.fn_sync_auth_user_is_active(integer)'::regprocedure,
+                               'anagrafiche.trgfn_soggetti_sync_auth_user_active()'::regprocedure,
+                               'anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()'::regprocedure,
+                               'anagrafiche.trgfn_identita_digitali_guard_conto_azienda()'::regprocedure,
+                               'script.fn_categoria_accesso(integer)'::regprocedure,
+                               'script.fn_credenziale_ha_vesti(integer)'::regprocedure)
+                 AND NOT p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer)
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active()
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              ALTER FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              ALTER FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda()
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              ALTER FUNCTION script.fn_categoria_accesso(integer)
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              ALTER FUNCTION script.fn_credenziale_ha_vesti(integer)
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active() FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale() FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda() FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION script.fn_categoria_accesso(integer) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION script.fn_credenziale_ha_vesti(integer) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      GRANT EXECUTE ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) TO zeroerp_app;
+                      GRANT EXECUTE ON FUNCTION script.fn_categoria_accesso(integer) TO zeroerp_app;
+                      GRANT EXECUTE ON FUNCTION script.fn_credenziale_ha_vesti(integer) TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) IS
+                  'Allinea django.auth_user.is_active della credenziale alle sue vesti: accesa se almeno una veste, '
+                  'di qualunque azienda, e'' utilizzabile (script.fn_veste_utilizzabile: accesa, nelle sue date, '
+                  'soggetto attivo; per l''operatore umano anche il rapporto), spenta altrimenti. Scrive solo se lo '
+                  'stato cambia, e ritorna true quando ha scritto. Credenziale inesistente, o schema django assente: '
+                  'false, senza scrivere. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiamano i trigger di '
+                  'sincronizzazione di identita_digitali, risorse_umane e soggetti, e '
+                  'anagrafiche.fn_sync_auth_user_expired per le date che arrivano. SECURITY DEFINER: le vesti sono '
+                  'sotto la row level security dello scope emittente, e la regola guarda tutte quelle della '
+                  'credenziale, non solo quelle che vede chi agisce.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active() IS
+                  'Dopo lo spegnimento o la riaccensione di un soggetto, riallinea con '
+                  'anagrafiche.fn_sync_auth_user_is_active ogni credenziale che ha una veste su un ruolo del '
+                  'soggetto, in qualunque azienda: il soggetto attivo e'' una condizione di '
+                  'script.fn_veste_utilizzabile. Non scrive anagrafiche.soggetti. SECURITY DEFINER: le vesti sono '
+                  'sotto la row level security dello scope emittente, e le credenziali da riallineare sono tutte.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale() IS
+                  'Guard a10 su anagrafiche.identita_digitali (BEFORE INSERT / UPDATE OF auth_user_id, '
+                  'ruolo_applicativo, tecnica): tutte le vesti di una credenziale, anche spente e di qualunque '
+                  'azienda, hanno la stessa natura, persona o macchina (script.fn_veste_di_sistema). Altrimenti '
+                  'E_CREDENZIALE_PERSONA_E_SISTEMA. Una credenziale e'' una password per tutte le porte, e le sue '
+                  'azioni (blocco, secondo fattore) sono di tutte le sue vesti: su una credenziale mista bloccare la '
+                  'persona fermerebbe il processo. Rende univoca la categoria script.fn_categoria_accesso. Le righe '
+                  'gia'' scritte, e la gara fra due transazioni concorrenti, le segnala il presidio '
+                  'dbops.vw_credenziali_da_sanare. SECURITY DEFINER: le vesti sono sotto la row level security '
+                  'dello scope emittente, e il guard le guarda tutte.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda() IS
+                  'Guard differito di anagrafiche.identita_digitali: alla fine della transazione una veste CLIENTE '
+                  'ha almeno un conto del suo soggetto-ruolo con la sua azienda '
+                  '(script.fn_conti_soggetto_ruolo_azienda), altrimenti E_VESTE_AZIENDA_SENZA_CONTO col campo '
+                  'emittente_soggetto_ruolo_id. Differito perche'' il conto e la veste possono nascere nella stessa '
+                  'transazione, in qualunque ordine. Rilegge la riga per id: una veste cancellata o che non e'' piu'' '
+                  'CLIENTE non si controlla. Guarda la nascita e i cambi della veste: un conto che passa a un''altra '
+                  'azienda dopo non la tocca. SECURITY DEFINER: scatta al COMMIT coi diritti della sessione, e la '
+                  'veste sotto la row level security potrebbe non vedersi (la conferma anonima di un''iscrizione): '
+                  'non vederla vorrebbe dire tacere.';
+              COMMENT ON FUNCTION script.fn_categoria_accesso(integer) IS
+                  'La categoria di una CREDENZIALE, cioe'' il tab dell''area Accessi in cui sta: SISTEMA (almeno una '
+                  'veste di sistema, script.fn_veste_di_sistema), OPERATORE (altrimenti, almeno una veste '
+                  'OPERATORE), ALTRO (tutte le altre, comprese le credenziali senza alcuna veste). Contano tutte le '
+                  'vesti, anche spente e di qualunque azienda: una persona disattivata resta nel suo tab. Un valore '
+                  'solo per credenziale rende la partizione dei tre tab vera per costruzione: la leggono le viste '
+                  'anagrafiche.vw_accessi_altri e vw_accessi_sistema e il backend. SISTEMA prima di OPERATORE non '
+                  'sceglie fra due casi del modello: persona e macchina sulla stessa credenziale le rifiuta il guard '
+                  'trgfn_identita_digitali_guard_natura_credenziale; per una riga nata prima del guard vince la sola '
+                  'lettura del tab Di sistema, e la segnala dbops.vw_credenziali_da_sanare. SECURITY DEFINER: le '
+                  'vesti sono sotto la row level security dello scope emittente, e la categoria e'' della '
+                  'credenziale intera.';
+              COMMENT ON FUNCTION script.fn_credenziale_ha_vesti(integer) IS
+                  'true se la credenziale (django.auth_user.id) ha almeno una veste in anagrafiche.identita_digitali, '
+                  'anche spenta e di qualunque azienda. La regola unica di «credenziale senza veste»: la leggono '
+                  'anagrafiche.vw_accessi_altri (nessun_accesso, da cui il motivo NESSUNA_VESTE di '
+                  'dbops.vw_credenziali_da_sanare) e script.fn_check_credenziale_eliminabile (motivo CON_VESTI). Una '
+                  'credenziale con sole vesti spente ha vesti: e'' una persona disattivata. NULL in ingresso -> false. '
+                  'STABLE, corpo BEGIN ATOMIC. SECURITY DEFINER: le vesti sono sotto la row level security dello '
+                  'scope emittente, e una credenziale con vesti solo su un''altra azienda non e'' senza vesti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_sync_auth_user_is_active(integer) SECURITY INVOKER RESET search_path;
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active() SECURITY INVOKER RESET search_path;
+              ALTER FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale() SECURITY INVOKER RESET search_path;
+              ALTER FUNCTION anagrafiche.trgfn_identita_digitali_guard_conto_azienda() SECURITY INVOKER RESET search_path;
+              ALTER FUNCTION script.fn_categoria_accesso(integer) SECURITY INVOKER RESET search_path;
+              ALTER FUNCTION script.fn_credenziale_ha_vesti(integer) SECURITY INVOKER RESET search_path;

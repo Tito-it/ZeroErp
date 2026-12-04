@@ -1,0 +1,298 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DOCUMENTI, I GUARD LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3, giro dei cinque schemi).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, un OLD.tx_id o il tx_id letto da una riga e' la
+#   scrittura PRECEDENTE di quella riga: un guard che scatta prima del trigger
+#   del tx_id vede ancora il valore vecchio, e «Giornale di questa transazione»
+#   porta all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento della funzione di log NULL::uuid al posto di NEW.tx_id
+#     o OLD.tx_id;
+#   · trgfn_documenti_generati_guard_file_principale resta SECURITY DEFINER col
+#     search_path fissato, ripetuti dalla sua dichiarazione (20261115-88);
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (2):
+#   trgfn_documenti_generati_guard_file_principale, trgfn_guard_formato_ammesso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261204-11-update-trgfn-guard-documenti-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-11-update-trgfn-guard-documenti-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        documenti: i guard passano NULL come tx_id alla funzione di log, e il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('documenti', 'trgfn_documenti_generati_guard_file_principale'), ('documenti', 'trgfn_guard_formato_ammesso'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_documenti_generati_guard_file_principale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path = pg_catalog, pg_temp
+              AS $function$
+              -- Scopo:
+              --   A fine transazione una stampa nata ha il suo file principale, il
+              --   PDF che si scarica e si ristampa.
+              --
+              -- Regole:
+              --   - scatta al commit (constraint trigger differito), dopo che il
+              --     servizio ha scritto stampa e file;
+              --   - giudica la nascita: il file non si cancella e il flag
+              --     is_principale non cambia, quindi dopo non serve altro;
+              --   - legge il file da proprietario, fuori dalla row security di chi
+              --     chiude la transazione, e solo per la stampa che nasce.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_GENERATO_SENZA_FILE_PRINCIPALE
+              BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                      FROM documenti.documenti_generati_file f
+                     WHERE f.documento_generato_id = NEW.id
+                       AND f.is_principale IS TRUE
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_documenti_generati_guard_file_principale',
+                    'E_DOCUMENTI_GENERATO_SENZA_FILE_PRINCIPALE',
+                    jsonb_build_object(
+                      'documento_generato_id', NEW.id,
+                      'uid', NEW.uid::text
+                    ),
+                    NULL::uuid,
+                    NEW.nome_file
+                  );
+                END IF;
+                RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_guard_formato_ammesso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo:
+              --   Una risorsa dei modelli (template_asset) e un file della stampa
+              --   (documenti_generati_file) hanno un tipo MIME abbinato al loro tipo.
+              --
+              -- Regole:
+              --   - l'abbinamento si legge da documenti.tipi_asset_documento_formati
+              --     o da documenti.tipi_file_documento_formati, secondo la tabella;
+              --   - il tipo MIME si confronta minuscolo: il vocabolario lo tiene
+              --     minuscolo, e un tipo MIME non distingue le maiuscole;
+              --   - scatta alla nascita e quando cambiano tipo o formato.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_FORMATO_NON_AMMESSO (nome del file, formato, tipo)
+              DECLARE
+                -- Il codice di due vocabolari diversi, secondo la tabella: testo.
+                v_tipo     text;
+                v_ammesso  boolean;
+              BEGIN
+                IF TG_TABLE_NAME = 'template_asset' THEN
+                  SELECT t.codice,
+                         EXISTS (SELECT 1
+                                   FROM documenti.tipi_asset_documento_formati af
+                                   JOIN config.formati_file ff ON ff.id = af.formato_file_id
+                                  WHERE af.asset_tipo_id = t.id
+                                    AND ff.mime_type = lower(NEW.mime_type))
+                    INTO v_tipo, v_ammesso
+                    FROM documenti.tipi_asset_documento t
+                   WHERE t.id = NEW.asset_tipo_id;
+                ELSIF TG_TABLE_NAME = 'documenti_generati_file' THEN
+                  SELECT t.codice,
+                         EXISTS (SELECT 1
+                                   FROM documenti.tipi_file_documento_formati ff_t
+                                   JOIN config.formati_file ff ON ff.id = ff_t.formato_file_id
+                                  WHERE ff_t.file_tipo_id = t.id
+                                    AND ff.mime_type = lower(NEW.mime_type))
+                    INTO v_tipo, v_ammesso
+                    FROM documenti.tipi_file_documento t
+                   WHERE t.id = NEW.file_tipo_id;
+                ELSE
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_guard_formato_ammesso',
+                    'E_TRIGGER_ARGOMENTI_INVALIDI',
+                    jsonb_build_object('tabella', TG_TABLE_NAME, 'trigger', TG_NAME),
+                    NULL,
+                    format('%s montato su %s, che non ha un abbinamento di formati', TG_NAME, TG_TABLE_NAME)
+                  );
+                END IF;
+
+                -- Un tipo che non esiste lo rifiuta la FK, dopo questo trigger.
+                IF v_tipo IS NOT NULL AND NOT v_ammesso THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_guard_formato_ammesso',
+                    'E_DOCUMENTI_FORMATO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'tabella', TG_TABLE_NAME,
+                      'id', NEW.id,
+                      'mime_type', NEW.mime_type,
+                      'tipo', v_tipo
+                    ),
+                    NULL::uuid,
+                    NEW.file_name, NEW.mime_type, v_tipo
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_documenti_generati_guard_file_principale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path = pg_catalog, pg_temp
+              AS $function$
+              -- Scopo:
+              --   A fine transazione una stampa nata ha il suo file principale, il
+              --   PDF che si scarica e si ristampa.
+              --
+              -- Regole:
+              --   - scatta al commit (constraint trigger differito), dopo che il
+              --     servizio ha scritto stampa e file;
+              --   - giudica la nascita: il file non si cancella e il flag
+              --     is_principale non cambia, quindi dopo non serve altro;
+              --   - legge il file da proprietario, fuori dalla row security di chi
+              --     chiude la transazione, e solo per la stampa che nasce.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_GENERATO_SENZA_FILE_PRINCIPALE
+              BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                      FROM documenti.documenti_generati_file f
+                     WHERE f.documento_generato_id = NEW.id
+                       AND f.is_principale IS TRUE
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_documenti_generati_guard_file_principale',
+                    'E_DOCUMENTI_GENERATO_SENZA_FILE_PRINCIPALE',
+                    jsonb_build_object(
+                      'documento_generato_id', NEW.id,
+                      'uid', NEW.uid::text
+                    ),
+                    NEW.tx_id,
+                    NEW.nome_file
+                  );
+                END IF;
+                RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_guard_formato_ammesso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo:
+              --   Una risorsa dei modelli (template_asset) e un file della stampa
+              --   (documenti_generati_file) hanno un tipo MIME abbinato al loro tipo.
+              --
+              -- Regole:
+              --   - l'abbinamento si legge da documenti.tipi_asset_documento_formati
+              --     o da documenti.tipi_file_documento_formati, secondo la tabella;
+              --   - il tipo MIME si confronta minuscolo: il vocabolario lo tiene
+              --     minuscolo, e un tipo MIME non distingue le maiuscole;
+              --   - scatta alla nascita e quando cambiano tipo o formato.
+              --
+              -- Errore:
+              --   E_DOCUMENTI_FORMATO_NON_AMMESSO (nome del file, formato, tipo)
+              DECLARE
+                -- Il codice di due vocabolari diversi, secondo la tabella: testo.
+                v_tipo     text;
+                v_ammesso  boolean;
+              BEGIN
+                IF TG_TABLE_NAME = 'template_asset' THEN
+                  SELECT t.codice,
+                         EXISTS (SELECT 1
+                                   FROM documenti.tipi_asset_documento_formati af
+                                   JOIN config.formati_file ff ON ff.id = af.formato_file_id
+                                  WHERE af.asset_tipo_id = t.id
+                                    AND ff.mime_type = lower(NEW.mime_type))
+                    INTO v_tipo, v_ammesso
+                    FROM documenti.tipi_asset_documento t
+                   WHERE t.id = NEW.asset_tipo_id;
+                ELSIF TG_TABLE_NAME = 'documenti_generati_file' THEN
+                  SELECT t.codice,
+                         EXISTS (SELECT 1
+                                   FROM documenti.tipi_file_documento_formati ff_t
+                                   JOIN config.formati_file ff ON ff.id = ff_t.formato_file_id
+                                  WHERE ff_t.file_tipo_id = t.id
+                                    AND ff.mime_type = lower(NEW.mime_type))
+                    INTO v_tipo, v_ammesso
+                    FROM documenti.tipi_file_documento t
+                   WHERE t.id = NEW.file_tipo_id;
+                ELSE
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_guard_formato_ammesso',
+                    'E_TRIGGER_ARGOMENTI_INVALIDI',
+                    jsonb_build_object('tabella', TG_TABLE_NAME, 'trigger', TG_NAME),
+                    NULL,
+                    format('%s montato su %s, che non ha un abbinamento di formati', TG_NAME, TG_TABLE_NAME)
+                  );
+                END IF;
+
+                -- Un tipo che non esiste lo rifiuta la FK, dopo questo trigger.
+                IF v_tipo IS NOT NULL AND NOT v_ammesso THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'documenti', 'trgfn_guard_formato_ammesso',
+                    'E_DOCUMENTI_FORMATO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'tabella', TG_TABLE_NAME,
+                      'id', NEW.id,
+                      'mime_type', NEW.mime_type,
+                      'tipo', v_tipo
+                    ),
+                    NEW.tx_id,
+                    NEW.file_name, NEW.mime_type, v_tipo
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;

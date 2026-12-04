@@ -50,7 +50,7 @@ BEGIN
             'override_id',  NEW.id,
             'parameter_id', NEW.parameter_id,
             'code',         v_code),
-        NEW.tx_id,
+        NULL::uuid,
         v_code::text);
     RETURN NEW;
 END;

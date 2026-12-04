@@ -56,7 +56,7 @@ BEGIN
         'catalogo', TG_NAME::text,
         v_motivi,
         COALESCE(v_motivi -> 0 -> 'dettaglio' ->> 'campo', 'componente_id'),
-        NEW.tx_id,
+        NULL::uuid,
         jsonb_build_object('legame_id', NEW.id, 'prodotto_id', NEW.prodotto_id));
     RETURN NEW;
 END;

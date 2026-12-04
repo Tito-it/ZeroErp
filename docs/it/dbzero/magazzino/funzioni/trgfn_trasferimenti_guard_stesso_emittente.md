@@ -52,7 +52,7 @@ BEGIN
         'emittente_from',    v_ef_from,
         'emittente_to',      v_ef_to
       ),
-      NEW.tx_id,
+      NULL::uuid,
       coalesce(v_codice_to, NEW.magazzino_id_to::text),
       coalesce(v_codice_from, NEW.magazzino_id_from::text)
     );

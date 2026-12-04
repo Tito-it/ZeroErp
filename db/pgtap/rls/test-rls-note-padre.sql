@@ -10,7 +10,7 @@
 --   Passo 8, l'ultimo: chiude la via che aggirava le policy delle partizioni.
 --
 -- Elenco test (plan 9):
---   1) struttura: il padre porta le TRE vesti
+--   1) struttura: il padre porta le DUE vesti (operatore, cliente)
 --   2) struttura: e la RLS e' ACCESA sul padre e sulla partizione ATTIVITA
 --   3) struttura: ora tutte e SETTE le partizioni hanno la loro policy
 --   4) ⭐ PRESIDIO: ogni confine di partizione del padre ha un ramo nello
@@ -100,8 +100,10 @@ SELECT 'DDT_VENDITA', d.ddt_id, 'DOCUMENTO', 'HEADER', 'Nota pgTAP padre ' || d.
 SELECT is(
     (SELECT count(*)::int FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'note'),
-    3,
-    '1. il padre vendite.note porta le TRE vesti (operatore, portale, shop)'
+    -- rev 2026-12-04 (brief-db-accessi-area-clienti §5.13, lotto G): la veste
+    --   SHOP_CUSTOMER e' fusa in CLIENTE, e rls_note_shop e' ritirata (20261203-32).
+    2,
+    '1. il padre vendite.note porta le DUE vesti (operatore, cliente)'
 );
 
 SELECT is(

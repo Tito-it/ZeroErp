@@ -80,7 +80,7 @@ BEGIN
             'fattura_id',         NEW.fattura_id,
             'billing_account_id', NEW.billing_account_id
         ),
-        NEW.tx_id,
+        NULL::uuid,
         COALESCE(v_codice, 'NULL'),
         v_mancanti
     );

@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FORMA CANONICA DELL'INDIRIZZO DI UNA PORTA — script.fn_porta_indirizzo_canonico
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 5, §5.11.1 A4, §5.13
+#   (lotto C); decisione D-IS-1-bis (a)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La porta di un'azienda e' un indirizzo: un host, o un host piu' un
+#   percorso (D-IS-1-bis: «un dominio o un percorso»). La forma canonica la
+#   dice questa funzione, una sede sola: la usano il CHECK della tabella
+#   anagrafiche.emittenti_fiscali_porte (20261203-37), i verbi che la
+#   scrivono e il risolutore della porta (20261203-38), che confronta
+#   l'indirizzo della richiesta nella stessa forma.
+#
+# ── LA FORMA (A4, fissata in costruzione) ────────────────────────
+#   - minuscolo, senza spazi in testa e in coda;
+#   - senza schema (https://), senza query e frammento (? #): non sono
+#     l'indirizzo della porta;
+#   - host senza porta TCP (:443), senza il punto finale del nome, senza
+#     «www.» in testa: www.x.it e x.it sono la stessa porta;
+#   - percorso senza barre doppie e senza la barra finale; nessun
+#     segmento «.» o «..»;
+#   - host fatto di etichette [a-z0-9-] separate da punti (un nome
+#     internazionale arriva gia' in punycode, come nell'intestazione Host);
+#     niente credenziali nell'host (@);
+#   - al massimo 255 caratteri.
+#   Un indirizzo che non ha questa forma da' NULL: chi scrive lo rifiuta con
+#   il suo codice, chi cerca non trova.
+#
+# ── LA FORMA DELLA FUNZIONE ──────────────────────────────────────
+#   Pura e IMMUTABLE: entra in un CHECK. plpgsql per leggere i passi uno per
+#   volta; non legge tabelle.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-36-create-fn-porta-indirizzo-canonico-mctit.yaml
+
+  - changeSet:
+      id: 20261203-36-create-fn-porta-indirizzo-canonico
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_porta_indirizzo_canonico: la forma canonica dell'indirizzo della porta di un'azienda
+        (host o host piu' percorso). Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_porta_indirizzo_canonico';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_porta_indirizzo_canonico(p_indirizzo text)
+              RETURNS text
+              LANGUAGE plpgsql
+              IMMUTABLE
+              AS $function$
+              DECLARE
+                  v_resto    text;  -- l'indirizzo mentre si toglie cio' che non conta
+                  v_host     text;
+                  v_percorso text;
+              BEGIN
+                  v_resto := lower(btrim(p_indirizzo));
+                  IF v_resto IS NULL OR v_resto = '' THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Schema, query e frammento non sono l'indirizzo della porta.
+                  v_resto := regexp_replace(v_resto, '^[a-z][a-z0-9+.-]*://', '');
+                  v_resto := regexp_replace(v_resto, '[?#].*$', '');
+
+                  -- L'host e' tutto fino alla prima barra; il resto e' il percorso.
+                  v_host     := split_part(v_resto, '/', 1);
+                  v_percorso := substr(v_resto, length(v_host) + 1);
+
+                  v_host := regexp_replace(v_host, ':[0-9]*$', '');  -- la porta TCP
+                  v_host := regexp_replace(v_host, '\.$', '');       -- il punto finale del nome
+                  v_host := regexp_replace(v_host, '^www\.', '');    -- www.x.it = x.it
+
+                  v_percorso := regexp_replace(v_percorso, '/{2,}', '/', 'g');
+                  v_percorso := regexp_replace(v_percorso, '/$', '');
+
+                  -- Etichette [a-z0-9-], senza trattino in testa o in coda; niente @.
+                  IF v_host !~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$' THEN
+                      RETURN NULL;
+                  END IF;
+                  -- I caratteri di un segmento di percorso (RFC 3986), senza «.» e «..».
+                  IF v_percorso !~ '^(/[a-z0-9._~%!$&''()*+,;=:@-]+)*$'
+                     OR v_percorso ~ '/\.{1,2}(/|$)' THEN
+                      RETURN NULL;
+                  END IF;
+                  IF length(v_host || v_percorso) > 255 THEN
+                      RETURN NULL;
+                  END IF;
+
+                  RETURN v_host || v_percorso;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_porta_indirizzo_canonico(text) IS
+                  'La forma canonica dell''indirizzo della porta di un''azienda (un host, o un host piu'' un '
+                  'percorso): minuscolo; senza schema, query e frammento; host senza porta TCP, senza punto '
+                  'finale e senza «www.» in testa; percorso senza barre doppie, senza barra finale e senza '
+                  'segmenti «.» o «..»; al massimo 255 caratteri. NULL se l''indirizzo non ha questa forma '
+                  '(vuoto, spazi, credenziali nell''host, caratteri fuori dalle etichette di un nome). Sede '
+                  'unica: la usano il CHECK di anagrafiche.emittenti_fiscali_porte, i verbi che la scrivono e '
+                  'script.fn_azienda_della_porta. IMMUTABLE, non legge tabelle.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_porta_indirizzo_canonico(text);

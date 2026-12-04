@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I TIPI RITIRATI FUORI ANCHE DAI BINDING — config.profili_accesso_bindings
+#   Brief: brief-db-accessi-area-clienti §5.11.1 A3, §5.10.3 GR-6, §5.13
+#   (lotto F); decisione D-VC-1
+#
+# Il perche': l'enum config.ruolo_applicativo lo usano due colonne, le vesti
+#   e i binding per tipo di veste. Il CHECK dei ritirati c'era solo sulle
+#   vesti (chk_identita_digitali_ruolo_non_ritirato): un binding su
+#   CLIENTE_PORTALE o SHOP_CUSTOMER si inseriva ancora, e legava un profilo a
+#   un tipo che nessuna veste puo' avere. GR-6: «un binding accetta ogni
+#   valore dell'enum» si ritira. Stessi tre valori del CHECK delle vesti.
+#   NULL passa: il binding per reparto o per veste non ha il tipo
+#   (chk_profili_accesso_bindings_xor).
+# Perche' in 90_end (linee-guida-sql §11.14): i binding del seed arrivano dal
+#   mirror di 80_data (20260418-43), che da qui porta il 9001 su CLIENTE; il 9003
+#   lo toglie 80_data/20261203-57. Il CHECK viene dopo tutti e due.
+# Qui anche il COMMENT di config.profili_accesso.codice, che portava come
+#   esempio il codice di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261203-58-add-check-profili-accesso-bindings-ruolo-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261203-58-add-check-profili-accesso-bindings-ruolo-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il CHECK dei tipi di veste ritirati anche su config.profili_accesso_bindings (GR-6). Brief:
+        brief-db-accessi-area-clienti §5.13 (lotto F).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'config.profili_accesso_bindings'::regclass
+                 AND conname = 'chk_profili_accesso_bindings_ruolo_non_ritirato';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM config.profili_accesso_bindings
+               WHERE ruolo_applicativo IN ('DISABILITATO', 'CLIENTE_PORTALE', 'SHOP_CUSTOMER');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.profili_accesso_bindings
+                  ADD CONSTRAINT chk_profili_accesso_bindings_ruolo_non_ritirato
+                  CHECK (ruolo_applicativo <> ALL (ARRAY['DISABILITATO'::config.ruolo_applicativo,
+                                                         'CLIENTE_PORTALE'::config.ruolo_applicativo,
+                                                         'SHOP_CUSTOMER'::config.ruolo_applicativo]));
+
+              COMMENT ON CONSTRAINT chk_profili_accesso_bindings_ruolo_non_ritirato ON config.profili_accesso_bindings IS
+                  'Un binding per tipo di veste non nomina un tipo ritirato (DISABILITATO, CLIENTE_PORTALE, '
+                  'SHOP_CUSTOMER): nessuna veste puo'' averlo, e il profilo non legherebbe nessuno. Gli stessi valori '
+                  'di chk_identita_digitali_ruolo_non_ritirato sulle vesti. Il binding per reparto o per veste ha il '
+                  'tipo NULL, e passa.';
+              COMMENT ON COLUMN config.profili_accesso.codice IS
+                  'Codice univoco del profilo, in maiuscolo (es. REPARTO_AMM, CLIENTE_STANDARD, AD_HOC_UTENTE_42).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.profili_accesso_bindings
+                  DROP CONSTRAINT IF EXISTS chk_profili_accesso_bindings_ruolo_non_ritirato;

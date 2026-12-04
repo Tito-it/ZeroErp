@@ -93,9 +93,9 @@ CREATE TEMP TABLE _c AS
 SELECT pg_temp.credenziale('a', false) AS a, pg_temp.credenziale('b', false) AS b,
        pg_temp.credenziale('c', false) AS c, pg_temp.credenziale('d', true)  AS d;
 
-INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-VALUES ((SELECT sr_id FROM _cli), (SELECT a FROM _c), 'CLIENTE_PORTALE', true),
-       ((SELECT sr_id FROM _cli), (SELECT b FROM _c), 'SHOP_CUSTOMER',   true);
+-- Le due vesti cliente dalla fixture, con l'azienda del conto del cliente.
+SELECT dbops.fn_pgtap_crea_veste((SELECT a FROM _c), (SELECT sr_id FROM _cli), 'CLIENTE', NULL, true),
+       dbops.fn_pgtap_crea_veste((SELECT b FROM _c), (SELECT sr_id FROM _cli), 'CLIENTE', NULL, true);
 
 -- ============================================================
 -- 1-3 La sincronizzazione
@@ -125,8 +125,10 @@ SELECT is(
 -- ============================================================
 SELECT is(
     pg_temp.codice(format(
-        $$INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo, tecnica)
-          VALUES (%s, %s, 'CLIENTE_PORTALE', false, true)$$,
+        $$INSERT INTO anagrafiche.identita_digitali
+              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo, tecnica)
+          SELECT %s, %s, 'CLIENTE', script.fn_get_ba_emittente_sr_id_installazione(ba.id), false, true
+            FROM anagrafiche.billing_account ba WHERE ba.soggetto_ruolo_id = %1$s$$,
         (SELECT sr_id FROM _cli), (SELECT d FROM _c))),
     'E_VESTE_TECNICA_SOLO_OPERATORE',
     '4) tecnica = true su una veste di portale si rifiuta');

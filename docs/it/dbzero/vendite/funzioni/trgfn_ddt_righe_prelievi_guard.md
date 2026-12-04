@@ -78,7 +78,7 @@ BEGIN
             'E_DDT_PRELIEVO_INCOERENTE',
             jsonb_build_object('ddt_id', v_ddt_id, 'riga_id', NEW.ddt_riga_id,
                                'componente_id', NEW.ddt_riga_componente_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_riga_nr::text, v_regola);
     END IF;
 

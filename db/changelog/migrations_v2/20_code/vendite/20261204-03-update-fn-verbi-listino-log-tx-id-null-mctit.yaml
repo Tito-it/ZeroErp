@@ -1,0 +1,1760 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VENDITE, I VERBI DEL LISTINO E LO SNAPSHOT DEGLI INDIRIZZI LOGGANO COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§2, giro vendite).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, o il tx_id letto da una riga, e' la scrittura
+#   PRECEDENTE di quella riga: un guard che scatta prima del trigger del tx_id
+#   vede ancora il valore vecchio, e «Giornale di questa transazione» porta
+#   all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento di fn_log_and_raise_error NULL::uuid al posto di
+#     v_tx_id, il tx_id della versione, della riga o della fattura letto
+#     prima di scriverla;
+#   · v_tx_id serviva solo li': esce dal DECLARE e dalla SELECT … INTO.
+#     In fn_varia_prezzi_versione_listino la SELECT leggeva solo lv.tx_id:
+#     diventa PERFORM 1, con lo stesso filtro, lo stesso FOR UPDATE OF lv
+#     nel gesto vero e lo stesso IF NOT FOUND dopo;
+#   · firma e RETURNS dall'ultimo changeSet che li ha ancorati con %TYPE
+#     (20261123-24, 20261106-01, 20261031-36, 20261020-59);
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (7):
+#   fn_attiva_versione_listino, fn_clona_versione_listino, fn_elimina_versione_listino,
+#   fn_programma_chiusura_versione_listino, fn_rettifica_riga_listino,
+#   fn_snapshot_indirizzi_fattura, fn_varia_prezzi_versione_listino.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261204-03-update-fn-verbi-listino-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-03-update-fn-verbi-listino-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite: i verbi del listino e fn_snapshot_indirizzi_fattura passano NULL come tx_id alla
+        funzione di log, e non leggono piu' il tx_id della riga. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "7"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('vendite', 'fn_attiva_versione_listino'), ('vendite', 'fn_clona_versione_listino'), ('vendite', 'fn_elimina_versione_listino'), ('vendite', 'fn_programma_chiusura_versione_listino'), ('vendite', 'fn_rettifica_riga_listino'), ('vendite', 'fn_snapshot_indirizzi_fattura'), ('vendite', 'fn_varia_prezzi_versione_listino'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_attiva_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id      vendite.listini_versioni.id%TYPE,
+                             stato_precedente config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             versioni_chiuse  integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_attiva      CONSTANT config.stati_doc_listino_versioni.codice_interno%TYPE := 'ATTIVA';
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_stato_da_id vendite.listini_versioni.stato_doc_listino_versione_id%TYPE;
+                  v_stato_a_id  config.stati_doc_listino_versioni.id%TYPE;
+                  v_prec_id     vendite.listini_versioni.id%TYPE;
+                  v_fine        vendite.listini_versioni.valido_al%TYPE;
+                  -- CONTEGGIO delle versioni chiuse.
+                  v_chiuse      integer := 0;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: attivare una versione di listino, chiudendo le
+                  --   precedenti. Vedi l'intestazione dei changeSet 20261028-12, -32
+                  --   e 20261029-09.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_attiva_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_attiva_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.stato_doc_listino_versione_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima riga comune: lo stato che ha gia', l'azione.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.listini_versioni'::regclass, c_attiva);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_listino_versioni',
+                                             'codice', c_attiva),
+                          NULL::uuid, 'stato ATTIVA (config.stati_doc_listino_versioni)');
+                  END IF;
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.listini_versioni'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 3. Prima cio' che vieta, prima di toccare le altre versioni.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_attiva_versione_listino',
+                      script.fn_check_versione_listino_attivabile(p_versione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'stato_da', v_stato_da, 'stato_a', c_attiva));
+
+                  -- 4. Le precedenti che si sovrappongono si chiudono il giorno
+                  --    prima della decorrenza nuova: lo stesso lettore
+                  --    dell'anteprima. Una alla volta, con la porta aperta
+                  --    sulla sua versione (il guard per stato, 20261029-07).
+                  FOR v_prec_id, v_fine IN
+                      SELECT d.versione_id, d.valido_al_dopo
+                        FROM vendite.fn_versioni_listino_da_chiudere(p_versione_id) d
+                  LOOP
+                      PERFORM set_config('zeroerp.listino_versione_fine', v_prec_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = v_fine
+                       WHERE lv.id = v_prec_id;
+                      v_chiuse := v_chiuse + 1;
+                  END LOOP;
+                  PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+
+                  -- 5. Lo stato, attraverso la porta.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.listini_versioni'::regclass,
+                                                     p_versione_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_versione_id, v_stato_da, c_attiva, v_chiuse;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_clona_versione_listino(
+                  p_sorgente_id     vendite.listini_versioni.id%TYPE,
+                  p_codice_versione vendite.listini_versioni.codice_versione%TYPE,
+                  p_valido_dal      vendite.listini_versioni.valido_dal%TYPE,
+                  p_valido_al       vendite.listini_versioni.valido_al%TYPE DEFAULT NULL)
+               RETURNS TABLE(versione_id          vendite.listini_versioni.id%TYPE,
+                             -- CONTEGGI delle righe copiate e saltate.
+                             righe_copiate        integer,
+                             componenti_copiati   integer,
+                             componenti_saltati   integer,
+                             righe_saltate        integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_nuova_id   vendite.listini_versioni.id%TYPE;
+                  -- CONTEGGI delle righe copiate e dei componenti della sorgente.
+                  v_righe      integer;
+                  v_righe_sorg integer;
+                  v_componenti integer;
+                  v_comp_sorg  integer;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: copiare una versione di listino, con le sue righe
+                  --   e i suoi componenti attivi, in una versione nuova in
+                  --   BOZZA dello stesso listino, in una transazione.
+                  --   Vedi l'intestazione del changeSet 20261029-04.
+                  -- ==========================================================
+
+                  -- 1. Parametri e sorgente, nel perimetro (RLS).
+                  IF p_sorgente_id IS NULL OR p_sorgente_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_sorgente_id', p_sorgente_id),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_sorgente_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF NULLIF(btrim(p_codice_versione), '') IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_codice_versione', p_codice_versione),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_codice_versione (obbligatorio, non vuoto)');
+                  END IF;
+                  IF p_valido_dal IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_valido_dal', p_valido_dal),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_valido_dal (obbligatorio)');
+                  END IF;
+
+                  SELECT lv.listino_id
+                    INTO v_listino_id
+                    FROM vendite.listini_versioni lv
+                   WHERE lv.id = p_sorgente_id
+                     FOR KEY SHARE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_sorgente_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta, prima di scrivere.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_clona_versione_listino',
+                      script.fn_check_versione_listino_clonabile(p_sorgente_id, p_valido_dal),
+                      'valido_dal',
+                      NULL::uuid,
+                      jsonb_build_object('sorgente_id', p_sorgente_id,
+                                         'listino_id', v_listino_id,
+                                         'valido_dal', p_valido_dal));
+
+                  -- 3. La versione nuova: lo stato dal guard della nascita.
+                  INSERT INTO vendite.listini_versioni (listino_id, codice_versione, valido_dal, valido_al)
+                  VALUES (v_listino_id, p_codice_versione, p_valido_dal, p_valido_al)
+                  RETURNING id INTO v_nuova_id;
+
+                  -- 4. Le righe attive.
+                  -- rev 2026-10-31 (20261031-38): con la periodicita', che il clone perdeva.
+                  -- rev 2026-11-06 (20261106-01, O-6): l'articolo ritirato si salta, con
+                  --   lo stesso BB del guard di riga: la copia scrive solo cio' che passa.
+                  SELECT count(*) INTO v_righe_sorg
+                    FROM vendite.listini_righe r
+                   WHERE r.listino_versione_id = p_sorgente_id
+                     AND r.attivo IS TRUE;
+
+                  INSERT INTO vendite.listini_righe (listino_versione_id, articolo_id, uom_id,
+                                                     prezzo, periodicita, meta, attivo)
+                  SELECT v_nuova_id, r.articolo_id, r.uom_id, r.prezzo, r.periodicita, r.meta, TRUE
+                    FROM vendite.listini_righe r
+                    JOIN catalogo.articoli a ON a.id = r.articolo_id
+                   WHERE r.listino_versione_id = p_sorgente_id
+                     AND r.attivo IS TRUE
+                     AND NOT script.fn_e_obsoleto(a.obsoleto_dal);
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+
+                  -- 5. I componenti attivi, nel periodo comune alla riga di
+                  --    distinta e alla versione nuova; gli altri si saltano.
+                  --    Si saltano anche quelli dell'articolo ritirato (O-6).
+                  SELECT count(*) INTO v_comp_sorg
+                    FROM vendite.listini_righe_componenti c
+                   WHERE c.listino_versione_id = p_sorgente_id
+                     AND c.attivo IS TRUE;
+
+                  INSERT INTO vendite.listini_righe_componenti (
+                         listino_versione_id, articolo_componente_id, articolo_padre_id,
+                         articolo_figlio_id, prezzo, iva_id, valido_dal, valido_al, attivo)
+                  SELECT v_nuova_id, c.articolo_componente_id, c.articolo_padre_id,
+                         c.articolo_figlio_id, c.prezzo, c.iva_id,
+                         GREATEST(ac.valido_dal, p_valido_dal),
+                         -- LEAST ignora i NULL: NULL solo se aperte entrambe.
+                         LEAST(ac.valido_al, p_valido_al),
+                         TRUE
+                    FROM vendite.listini_righe_componenti c
+                    JOIN catalogo.articoli_componenti ac ON ac.id = c.articolo_componente_id
+                    JOIN catalogo.articoli ap ON ap.id = c.articolo_padre_id
+                   WHERE c.listino_versione_id = p_sorgente_id
+                     AND c.attivo IS TRUE
+                     AND NOT script.fn_e_obsoleto(ap.obsoleto_dal)
+                     AND GREATEST(ac.valido_dal, p_valido_dal)
+                         <= LEAST(COALESCE(ac.valido_al, 'infinity'::date),
+                                  COALESCE(p_valido_al,  'infinity'::date));
+                  GET DIAGNOSTICS v_componenti = ROW_COUNT;
+
+                  -- 6. rev 2026-10-31 (20261031-38, D-2-bis): i kit, con la loro periodicita'.
+                  --    rev 2026-11-06 (O-6): non quelli dell'articolo ritirato.
+                  INSERT INTO vendite.listini_kit (listino_versione_id, articolo_padre_id, periodicita, meta)
+                  SELECT v_nuova_id, k.articolo_padre_id, k.periodicita, k.meta
+                    FROM vendite.listini_kit k
+                    JOIN catalogo.articoli ap ON ap.id = k.articolo_padre_id
+                   WHERE k.listino_versione_id = p_sorgente_id
+                     AND NOT script.fn_e_obsoleto(ap.obsoleto_dal);
+
+                  RETURN QUERY SELECT v_nuova_id, v_righe, v_componenti, v_comp_sorg - v_componenti,
+                                      v_righe_sorg - v_righe;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_elimina_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id          vendite.listini_versioni.id%TYPE,
+                             -- CONTEGGI delle righe cancellate.
+                             righe_eliminate      integer,
+                             componenti_eliminati integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  -- CONTEGGI delle righe cancellate.
+                  v_righe      integer;
+                  v_componenti integer;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: eliminare una versione di listino in BOZZA con i
+                  --   suoi componenti e le sue righe, in una transazione.
+                  --   Vedi l'intestazione del changeSet 20261028-39.
+                  -- ==========================================================
+
+                  -- 1. Parametro e versione, nel perimetro (RLS).
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_elimina_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_elimina_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.listino_id, s.codice_interno
+                    INTO v_listino_id, v_stato
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_elimina_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta, prima di toccare righe e componenti.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_elimina_versione_listino',
+                      script.fn_check_versione_listino_eliminabile(p_versione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato));
+
+                  -- 3. Kit, componenti, righe, versione. rev 2026-10-31 (20261031-36,
+                  --    D-2-bis): i kit della versione (vendite.listini_kit), prima di lei.
+                  DELETE FROM vendite.listini_kit k
+                   WHERE k.listino_versione_id = p_versione_id;
+
+                  DELETE FROM vendite.listini_righe_componenti c
+                   WHERE c.listino_versione_id = p_versione_id;
+                  GET DIAGNOSTICS v_componenti = ROW_COUNT;
+
+                  DELETE FROM vendite.listini_righe r
+                   WHERE r.listino_versione_id = p_versione_id;
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+
+                  DELETE FROM vendite.listini_versioni lv
+                   WHERE lv.id = p_versione_id;
+
+                  RETURN QUERY SELECT p_versione_id, v_righe, v_componenti;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_programma_chiusura_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE,
+                  p_valido_al   vendite.listini_versioni.valido_al%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_prima      vendite.listini_versioni.valido_al%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: fissare (o togliere, p_valido_al NULL) la fine
+                  --   della validita' di una versione di listino ATTIVA.
+                  --   Vedi l'intestazione dei changeSet 20261029-02 e -08.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_programma_chiusura_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_programma_chiusura_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.listino_id, lv.valido_al, s.codice_interno
+                    INTO v_listino_id, v_prima, v_stato
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                      script.fn_check_versione_listino_chiudibile(p_versione_id, p_valido_al),
+                      'valido_al',
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato,
+                                         'valido_al_prima', v_prima, 'valido_al', p_valido_al));
+
+                  -- 3. La fine, con la porta aperta per questa versione. Lo
+                  --    stato non cambia: CHIUSA la scrive il job.
+                  IF p_valido_al IS DISTINCT FROM v_prima THEN
+                      PERFORM set_config('zeroerp.listino_versione_fine', p_versione_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = p_valido_al
+                       WHERE lv.id = p_versione_id;
+                      PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+                  END IF;
+
+                  RETURN QUERY SELECT p_versione_id, v_prima, p_valido_al;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_rettifica_riga_listino(
+                  p_listino_riga_id vendite.listini_righe.id%TYPE,
+                  p_prezzo          vendite.listini_righe.prezzo%TYPE,
+                  -- Tipo esplicito: la frase dell'operatore, che finisce in meta
+                  --   (jsonb), nessuna colonna di cui sia il riflesso.
+                  p_motivo          text)
+               RETURNS TABLE(listino_riga_id   vendite.listini_righe.id%TYPE,
+                             prezzo_precedente vendite.listini_righe.prezzo%TYPE,
+                             prezzo_nuovo      vendite.listini_righe.prezzo%TYPE,
+                             motivo            text)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_versione_id vendite.listini_righe.listino_versione_id%TYPE;
+                  v_prima       vendite.listini_righe.prezzo%TYPE;
+              v_dopo        vendite.listini_righe.prezzo%TYPE;
+                  -- Tipo esplicito: il motivo ripulito, come p_motivo.
+                  v_motivo      text := btrim(p_motivo);
+                  -- Il tetto del motivo: una costante sola, letta dal controllo e
+                  --   dal messaggio.
+                  c_motivo_max  CONSTANT integer := 500;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: rettificare il prezzo di una riga del listino in uso,
+                  --   col motivo, e lasciarne la traccia nella riga
+                  --   (meta.rettifiche_controllate[]). E' l'unica scrittura di una
+                  --   riga fuori dalla bozza. Vedi l'intestazione del changeSet
+                  --   20261115-67.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_rettifica_riga_listino');
+
+                  -- 1. Parametri e riga, nel perimetro.
+                  IF p_listino_riga_id IS NULL OR p_listino_riga_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_riga_id', p_listino_riga_id),
+                          NULL::uuid, 'vendite.fn_rettifica_riga_listino',
+                          'p_listino_riga_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF p_prezzo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_riga_id', p_listino_riga_id, 'campo', 'prezzo'),
+                          NULL::uuid, 'vendite.fn_rettifica_riga_listino',
+                          'p_prezzo (obbligatorio)');
+                  END IF;
+
+                  SELECT lr.listino_versione_id, lr.prezzo
+                    INTO v_versione_id, v_prima
+                    FROM vendite.listini_righe lr
+                   WHERE lr.id = p_listino_riga_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lr.listino_versione_id)
+                     FOR UPDATE OF lr;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_LISTINO_RIGA_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_listino_riga_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta: il primo motivo della check, sul prezzo.
+                  --    La riga e' sotto FOR UPDATE: un documento non la cita fra la
+                  --    check e la scrittura (la FK prende il KEY SHARE).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_rettifica_riga_listino',
+                      script.fn_check_listino_riga_rettificabile(p_listino_riga_id),
+                      'prezzo',
+                      NULL::uuid,
+                      jsonb_build_object('listino_riga_id', p_listino_riga_id,
+                                         'listino_versione_id', v_versione_id,
+                                         'prezzo_prima', v_prima, 'prezzo', p_prezzo));
+
+                  -- 3. Il motivo: obbligatorio, al piu' c_motivo_max caratteri.
+                  IF v_motivo IS NULL OR v_motivo = '' OR length(v_motivo) > c_motivo_max THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_RIGA_LISTINO_RETTIFICA_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo', 'listino_riga_id', p_listino_riga_id,
+                                             'lunghezza', length(v_motivo)),
+                          NULL::uuid,
+                          c_motivo_max::text);
+                  END IF;
+
+                  -- 4. Il prezzo e la traccia, con la porta aperta per QUESTA riga: il
+                  --    guard delle righe la onora col proprietario della tabella, e
+                  --    dentro la porta lascia cambiare solo il prezzo e meta. Prezzo
+                  --    negativo: il CHECK della tabella. La porta si richiude anche
+                  --    in errore.
+                  BEGIN
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', p_listino_riga_id::text, true);
+                      -- Il prezzo, poi la traccia col valore SALVATO (alla scala
+                      -- della colonna, come prezzo_precedente).
+                      UPDATE vendite.listini_righe lr
+                         SET prezzo = p_prezzo
+                       WHERE lr.id = p_listino_riga_id
+                      RETURNING lr.prezzo INTO v_dopo;
+                      UPDATE vendite.listini_righe lr
+                         SET meta = jsonb_set(
+                                        lr.meta, '{rettifiche_controllate}',
+                                        COALESCE(lr.meta -> 'rettifiche_controllate', '[]'::jsonb)
+                                        || jsonb_build_array(jsonb_build_object(
+                                               'data',              now(),
+                                               'operatore',         v_utente,
+                                               'prezzo_precedente', v_prima::text,
+                                               'prezzo_nuovo',      v_dopo::text,
+                                               'motivo',            v_motivo)))
+                       WHERE lr.id = p_listino_riga_id;
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', '', true);
+                  EXCEPTION WHEN OTHERS THEN
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', '', true);
+                      RAISE;
+                  END;
+
+                  RETURN QUERY SELECT p_listino_riga_id, v_prima, v_dopo, v_motivo;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_snapshot_indirizzi_fattura(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS TABLE(
+                  -- due conteggi: nessuna colonna dietro
+                  inserted_rows integer,
+                  updated_rows  integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-10-20 (20261020-59, brief-db-grammatica-unica-documenti, 2d G-6):
+              --   l'ambito degli indirizzi FATTURE diventa FATTURA, il codice della
+              --   sorgente; firma e RETURNS ancorati.
+              -- Scopo: fissare lo snapshot degli indirizzi di UNA fattura,
+              --        risolvendoli dall'anagrafica del cliente del billing
+              --        account di testata. Deterministica e fail-loud: se manca
+              --        un indirizzo obbligatorio la fattura si ferma qui.
+              -- Uso:   task snapshot_indirizzi_lotto (step DRAFT), via il
+              --        wrapper di lotto vendite.fn_snapshot_indirizzi_lotto.
+              DECLARE
+                  v_soggetto_ruolo_id  anagrafiche.billing_account.soggetto_ruolo_id%TYPE;
+                  v_istanza_utility_id anagrafiche.billing_account.istanza_utility_id%TYPE;
+                  v_tipo               record;
+                  v_res                record;
+                  v_is_insert          boolean;
+                  v_inserted           integer := 0;
+                  v_updated            integer := 0;
+                  v_tipi_presenti      integer[];   -- niente colonna%TYPE[]: PG non lo supporta
+                  v_mancanti           text[];
+              BEGIN
+                  -- ===== Guard parametro =====
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_id', 'valore', p_fattura_id),
+                          NULL::uuid, 'p_fattura_id obbligatorio e > 0');
+                  END IF;
+
+                  -- ===== Controparte: il BA di TESTATA, cosi' com'e' (D-P) =====
+                  -- In gerarchia e' gia' il BA padre: ce l'ha messo
+                  -- fn_build_fattura_key. Qui non si guarda parent_account_id,
+                  -- e non e' una dimenticanza — e' la decisione.
+                  SELECT ba.soggetto_ruolo_id, ba.istanza_utility_id
+                    INTO v_soggetto_ruolo_id, v_istanza_utility_id
+                    FROM vendite.fatture f
+                    JOIN anagrafiche.billing_account ba ON ba.id = f.billing_account_id
+                   WHERE f.id = p_fattura_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura', 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- ===== Un giro per ogni tipo ammesso in ambito FATTURE =====
+                  -- L'elenco viene dal seed, non dal codice: vedi testata.
+                  FOR v_tipo IN
+                      SELECT a.tipo_indirizzo_id, t.codice_interno
+                        FROM config.tipi_indirizzi_allowed a
+                        JOIN config.tipi_indirizzi t ON t.id = a.tipo_indirizzo_id
+                       WHERE a.ambito = 'FATTURA'
+                         AND a.attivo IS TRUE
+                       ORDER BY a.tipo_indirizzo_id
+                  LOOP
+                      -- Catena unica di risoluzione (C-14b): layer RUOLO con
+                      -- precedenza per istanza, poi layer SOGGETTO.
+                      SELECT r.snapshot, r.origine_indirizzo_id, r.origine_soggetto_ruolo_id
+                        INTO v_res
+                        FROM script.fn_resolve_indirizzo_documento(
+                                 v_soggetto_ruolo_id,
+                                 v_istanza_utility_id,
+                                 v_tipo.codice_interno) r;
+
+                      -- Zero righe = quel tipo non e' risolvibile per questo
+                      -- cliente. Non e' un errore: se sia obbligatorio si
+                      -- decide dopo il ciclo, sul seed.
+                      CONTINUE WHEN NOT FOUND;
+
+                      v_is_insert := NULL;
+
+                      INSERT INTO vendite.fatture_indirizzi (
+                                  fattura_id, tipo_indirizzo_id, snapshot,
+                                  origine_indirizzo_id, origine_soggetto_ruolo_id)
+                      VALUES (p_fattura_id, v_tipo.tipo_indirizzo_id, v_res.snapshot,
+                              v_res.origine_indirizzo_id, v_res.origine_soggetto_ruolo_id)
+                      ON CONFLICT (fattura_id, tipo_indirizzo_id) DO UPDATE
+                         SET snapshot                  = EXCLUDED.snapshot,
+                             origine_indirizzo_id      = EXCLUDED.origine_indirizzo_id,
+                             origine_soggetto_ruolo_id = EXCLUDED.origine_soggetto_ruolo_id
+                       WHERE vendite.fatture_indirizzi.snapshot
+                                 IS DISTINCT FROM EXCLUDED.snapshot
+                          OR vendite.fatture_indirizzi.origine_indirizzo_id
+                                 IS DISTINCT FROM EXCLUDED.origine_indirizzo_id
+                          OR vendite.fatture_indirizzi.origine_soggetto_ruolo_id
+                                 IS DISTINCT FROM EXCLUDED.origine_soggetto_ruolo_id
+                      RETURNING (xmax = 0) INTO v_is_insert;
+
+                      -- xmax = 0 -> riga inserita; xmax valorizzato -> aggiornata.
+                      -- Nessuna riga di ritorno -> il WHERE ha filtrato: dato
+                      -- gia' allineato, nessuno dei due contatori si muove.
+                      IF v_is_insert IS TRUE THEN
+                          v_inserted := v_inserted + 1;
+                      ELSIF v_is_insert IS FALSE THEN
+                          v_updated := v_updated + 1;
+                      END IF;
+                  END LOOP;
+
+                  -- ===== Obbligatori mancanti: fail-loud (C-14d) =====
+                  -- Si guarda il contenuto della tabella, che e' la stessa
+                  -- domanda che fara' il guard di 2.5: due punti che rispondono
+                  -- alla stessa cosa devono leggere la stessa cosa.
+                  SELECT array_agg(fi.tipo_indirizzo_id)
+                    INTO v_tipi_presenti
+                    FROM vendite.fatture_indirizzi fi
+                   WHERE fi.fattura_id = p_fattura_id;
+
+                  v_mancanti := script.fn_indirizzi_obbligatori_mancanti(
+                                    'FATTURA', v_tipi_presenti);
+
+                  IF COALESCE(array_length(v_mancanti, 1), 0) > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura',
+                          'E_INDIRIZZO_FATTURA_MANCANTE',
+                          jsonb_build_object(
+                              'fattura_id',         p_fattura_id,
+                              'soggetto_ruolo_id',  v_soggetto_ruolo_id,
+                              'istanza_utility_id', v_istanza_utility_id,
+                              'mancanti',           v_mancanti),
+                          NULL::uuid,
+                          p_fattura_id::text,
+                          v_soggetto_ruolo_id::text,
+                          v_istanza_utility_id::text);
+                  END IF;
+
+                  RETURN QUERY SELECT v_inserted, v_updated;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_varia_prezzi_versione_listino(
+                  p_listino_versione_id vendite.listini_versioni.id%TYPE,
+                  -- Tipo esplicito: una percentuale, nessuna colonna di cui sia il riflesso.
+                  p_variazione_pct      numeric,
+                  -- Tipo esplicito: i decimali dell'arrotondamento, argomento di round().
+                  p_decimali            integer,
+                  -- Tipo esplicito: un array di id di catalogo.articoli; NULL = tutte le righe.
+                  p_filtro_articoli     uuid[] DEFAULT NULL,
+                  -- Tipo esplicito: l'interruttore del chiamante (true = anteprima).
+                  p_dry_run             boolean DEFAULT false)
+               RETURNS TABLE(listino_riga_id      vendite.listini_righe.id%TYPE,
+                             articolo_id          vendite.listini_righe.articolo_id%TYPE,
+                             articolo_codice      catalogo.articoli.codice%TYPE,
+                             articolo_descrizione catalogo.articoli.descrizione%TYPE,
+                             prezzo_precedente    vendite.listini_righe.prezzo%TYPE,
+                             prezzo_nuovo         vendite.listini_righe.prezzo%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  -- Tipo esplicito: un conteggio di righe.
+                  v_n       integer;
+                  -- Gli intervalli: una costante sola, letta dal controllo e dal
+                  --   messaggio.
+                  c_pct_min CONSTANT numeric := -99;
+                  c_pct_max CONSTANT numeric := 1000;
+                  c_dec_min CONSTANT integer := 0;
+                  c_dec_max CONSTANT integer := 10;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: variare in percentuale i prezzi delle righe attive di
+                  --   una versione di listino (tutte, o quelle degli articoli del
+                  --   filtro), o mostrarne l'anteprima. Si fa solo in bozza, e lo
+                  --   dice la versione, non le righe che il gesto prende. Vedi
+                  --   l'intestazione del changeSet 20261115-79.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_varia_prezzi_versione_listino');
+
+                  -- 1. Parametri.
+                  IF p_listino_versione_id IS NULL OR p_listino_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_versione_id', p_listino_versione_id),
+                          NULL::uuid, 'vendite.fn_varia_prezzi_versione_listino',
+                          'p_listino_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF p_variazione_pct IS NULL OR p_decimali IS NULL OR p_dry_run IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_versione_id', p_listino_versione_id,
+                                             'p_variazione_pct', p_variazione_pct,
+                                             'p_decimali', p_decimali, 'p_dry_run', p_dry_run),
+                          NULL::uuid, 'vendite.fn_varia_prezzi_versione_listino',
+                          'p_variazione_pct, p_decimali e p_dry_run (obbligatori)');
+                  END IF;
+
+                  -- 2. La versione, nel perimetro. Nel gesto vero FOR UPDATE: fra la
+                  --    check e la scrittura la versione non cambia stato.
+                  IF p_dry_run THEN
+                      PERFORM 1
+                        FROM vendite.listini_versioni lv
+                       WHERE lv.id = p_listino_versione_id
+                         AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id);
+                  ELSE
+                      PERFORM 1
+                        FROM vendite.listini_versioni lv
+                       WHERE lv.id = p_listino_versione_id
+                         AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                         FOR UPDATE OF lv;
+                  END IF;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_listino_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta: il primo motivo della check della
+                  --    versione, senza riga, come la superficie. Anche
+                  --    nell'anteprima.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                      script.fn_check_listino_riga_scrivibile(p_listino_versione_id, NULL, 'UPDATE'),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('listino_versione_id', p_listino_versione_id,
+                                         'variazione_pct', p_variazione_pct,
+                                         'dry_run', p_dry_run));
+
+                  -- 4. Gli intervalli. Il campo da correggere ha il nome del
+                  --    parametro dell'endpoint: esce nel canale COLUMN.
+                  IF p_variazione_pct < c_pct_min OR p_variazione_pct > c_pct_max
+                     OR p_decimali < c_dec_min OR p_decimali > c_dec_max THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_LISTINO_VARIAZIONE_FUORI_INTERVALLO',
+                          jsonb_build_object('campo', CASE WHEN p_variazione_pct BETWEEN c_pct_min AND c_pct_max
+                                                           THEN 'arrotondamento_decimali'
+                                                           ELSE 'variazione_percentuale' END,
+                                             'listino_versione_id', p_listino_versione_id,
+                                             'variazione_pct', p_variazione_pct,
+                                             'decimali', p_decimali),
+                          NULL::uuid,
+                          c_pct_min::text, c_pct_max::text, c_dec_min::text, c_dec_max::text);
+                  END IF;
+
+                  -- 5. Il prezzo nuovo, calcolato in un posto solo: l'anteprima lo
+                  --    restituisce, il gesto lo scrive (il guard delle righe, in
+                  --    bozza, passa) e restituisce il prezzo salvato, alla scala
+                  --    della colonna. Prezzo negativo: il CHECK della tabella.
+                  RETURN QUERY
+                  WITH calc AS (
+                      SELECT r.id                                                   AS riga_id,
+                             r.articolo_id                                          AS art_id,
+                             a.codice                                               AS art_codice,
+                             a.descrizione                                          AS art_descrizione,
+                             r.prezzo                                               AS prima,
+                             round(r.prezzo * (1 + p_variazione_pct / 100), p_decimali) AS dopo
+                        FROM vendite.listini_righe r
+                        JOIN catalogo.articoli a ON a.id = r.articolo_id
+                       WHERE r.listino_versione_id = p_listino_versione_id
+                         AND r.attivo
+                         AND (p_filtro_articoli IS NULL OR r.articolo_id = ANY (p_filtro_articoli))
+                  ), scritte AS (
+                      UPDATE vendite.listini_righe lr
+                         SET prezzo = c.dopo
+                        FROM calc c
+                       WHERE lr.id = c.riga_id
+                         AND NOT p_dry_run
+                      RETURNING lr.id AS riga_id, lr.prezzo AS salvato
+                  )
+                  SELECT c.riga_id, c.art_id, c.art_codice, c.art_descrizione, c.prima,
+                         COALESCE(s.salvato, c.dopo)
+                    FROM calc c
+                    LEFT JOIN scritte s ON s.riga_id = c.riga_id
+                   ORDER BY c.art_codice, c.riga_id;
+                  GET DIAGNOSTICS v_n = ROW_COUNT;
+
+                  -- 6. La traccia del gesto, anche a righe zero.
+                  IF NOT p_dry_run THEN
+                      UPDATE vendite.listini_versioni lv
+                         SET meta = jsonb_set(
+                                        lv.meta, '{variazioni_percentuali}',
+                                        COALESCE(lv.meta -> 'variazioni_percentuali', '[]'::jsonb)
+                                        || jsonb_build_array(jsonb_build_object(
+                                               'data',                    now(),
+                                               'operatore',               v_utente,
+                                               'variazione_percentuale',  p_variazione_pct::text,
+                                               'arrotondamento_decimali', p_decimali,
+                                               'righe_aggiornate',        v_n,
+                                               'filtro_articoli',         to_jsonb(p_filtro_articoli))))
+                       WHERE lv.id = p_listino_versione_id;
+                  END IF;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_attiva_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id      vendite.listini_versioni.id%TYPE,
+                             stato_precedente config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             versioni_chiuse  integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_attiva      CONSTANT config.stati_doc_listino_versioni.codice_interno%TYPE := 'ATTIVA';
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_stato_da_id vendite.listini_versioni.stato_doc_listino_versione_id%TYPE;
+                  v_stato_a_id  config.stati_doc_listino_versioni.id%TYPE;
+                  v_tx_id       vendite.listini_versioni.tx_id%TYPE;
+                  v_prec_id     vendite.listini_versioni.id%TYPE;
+                  v_fine        vendite.listini_versioni.valido_al%TYPE;
+                  -- CONTEGGIO delle versioni chiuse.
+                  v_chiuse      integer := 0;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: attivare una versione di listino, chiudendo le
+                  --   precedenti. Vedi l'intestazione dei changeSet 20261028-12, -32
+                  --   e 20261029-09.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_attiva_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_attiva_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.stato_doc_listino_versione_id, s.codice_interno, lv.tx_id
+                    INTO v_stato_da_id, v_stato_da, v_tx_id
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima riga comune: lo stato che ha gia', l'azione.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.listini_versioni'::regclass, c_attiva);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_listino_versioni',
+                                             'codice', c_attiva),
+                          NULL::uuid, 'stato ATTIVA (config.stati_doc_listino_versioni)');
+                  END IF;
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.listini_versioni'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 3. Prima cio' che vieta, prima di toccare le altre versioni.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_attiva_versione_listino',
+                      script.fn_check_versione_listino_attivabile(p_versione_id),
+                      NULL,
+                      v_tx_id,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'stato_da', v_stato_da, 'stato_a', c_attiva));
+
+                  -- 4. Le precedenti che si sovrappongono si chiudono il giorno
+                  --    prima della decorrenza nuova: lo stesso lettore
+                  --    dell'anteprima. Una alla volta, con la porta aperta
+                  --    sulla sua versione (il guard per stato, 20261029-07).
+                  FOR v_prec_id, v_fine IN
+                      SELECT d.versione_id, d.valido_al_dopo
+                        FROM vendite.fn_versioni_listino_da_chiudere(p_versione_id) d
+                  LOOP
+                      PERFORM set_config('zeroerp.listino_versione_fine', v_prec_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = v_fine
+                       WHERE lv.id = v_prec_id;
+                      v_chiuse := v_chiuse + 1;
+                  END LOOP;
+                  PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+
+                  -- 5. Lo stato, attraverso la porta.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.listini_versioni'::regclass,
+                                                     p_versione_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_versione_id, v_stato_da, c_attiva, v_chiuse;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_clona_versione_listino(
+                  p_sorgente_id     vendite.listini_versioni.id%TYPE,
+                  p_codice_versione vendite.listini_versioni.codice_versione%TYPE,
+                  p_valido_dal      vendite.listini_versioni.valido_dal%TYPE,
+                  p_valido_al       vendite.listini_versioni.valido_al%TYPE DEFAULT NULL)
+               RETURNS TABLE(versione_id          vendite.listini_versioni.id%TYPE,
+                             -- CONTEGGI delle righe copiate e saltate.
+                             righe_copiate        integer,
+                             componenti_copiati   integer,
+                             componenti_saltati   integer,
+                             righe_saltate        integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_tx_id      vendite.listini_versioni.tx_id%TYPE;
+                  v_nuova_id   vendite.listini_versioni.id%TYPE;
+                  -- CONTEGGI delle righe copiate e dei componenti della sorgente.
+                  v_righe      integer;
+                  v_righe_sorg integer;
+                  v_componenti integer;
+                  v_comp_sorg  integer;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: copiare una versione di listino, con le sue righe
+                  --   e i suoi componenti attivi, in una versione nuova in
+                  --   BOZZA dello stesso listino, in una transazione.
+                  --   Vedi l'intestazione del changeSet 20261029-04.
+                  -- ==========================================================
+
+                  -- 1. Parametri e sorgente, nel perimetro (RLS).
+                  IF p_sorgente_id IS NULL OR p_sorgente_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_sorgente_id', p_sorgente_id),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_sorgente_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF NULLIF(btrim(p_codice_versione), '') IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_codice_versione', p_codice_versione),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_codice_versione (obbligatorio, non vuoto)');
+                  END IF;
+                  IF p_valido_dal IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_valido_dal', p_valido_dal),
+                          NULL::uuid, 'vendite.fn_clona_versione_listino',
+                          'p_valido_dal (obbligatorio)');
+                  END IF;
+
+                  SELECT lv.listino_id, lv.tx_id
+                    INTO v_listino_id, v_tx_id
+                    FROM vendite.listini_versioni lv
+                   WHERE lv.id = p_sorgente_id
+                     FOR KEY SHARE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_clona_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_sorgente_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta, prima di scrivere.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_clona_versione_listino',
+                      script.fn_check_versione_listino_clonabile(p_sorgente_id, p_valido_dal),
+                      'valido_dal',
+                      v_tx_id,
+                      jsonb_build_object('sorgente_id', p_sorgente_id,
+                                         'listino_id', v_listino_id,
+                                         'valido_dal', p_valido_dal));
+
+                  -- 3. La versione nuova: lo stato dal guard della nascita.
+                  INSERT INTO vendite.listini_versioni (listino_id, codice_versione, valido_dal, valido_al)
+                  VALUES (v_listino_id, p_codice_versione, p_valido_dal, p_valido_al)
+                  RETURNING id INTO v_nuova_id;
+
+                  -- 4. Le righe attive.
+                  -- rev 2026-10-31 (20261031-38): con la periodicita', che il clone perdeva.
+                  -- rev 2026-11-06 (20261106-01, O-6): l'articolo ritirato si salta, con
+                  --   lo stesso BB del guard di riga: la copia scrive solo cio' che passa.
+                  SELECT count(*) INTO v_righe_sorg
+                    FROM vendite.listini_righe r
+                   WHERE r.listino_versione_id = p_sorgente_id
+                     AND r.attivo IS TRUE;
+
+                  INSERT INTO vendite.listini_righe (listino_versione_id, articolo_id, uom_id,
+                                                     prezzo, periodicita, meta, attivo)
+                  SELECT v_nuova_id, r.articolo_id, r.uom_id, r.prezzo, r.periodicita, r.meta, TRUE
+                    FROM vendite.listini_righe r
+                    JOIN catalogo.articoli a ON a.id = r.articolo_id
+                   WHERE r.listino_versione_id = p_sorgente_id
+                     AND r.attivo IS TRUE
+                     AND NOT script.fn_e_obsoleto(a.obsoleto_dal);
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+
+                  -- 5. I componenti attivi, nel periodo comune alla riga di
+                  --    distinta e alla versione nuova; gli altri si saltano.
+                  --    Si saltano anche quelli dell'articolo ritirato (O-6).
+                  SELECT count(*) INTO v_comp_sorg
+                    FROM vendite.listini_righe_componenti c
+                   WHERE c.listino_versione_id = p_sorgente_id
+                     AND c.attivo IS TRUE;
+
+                  INSERT INTO vendite.listini_righe_componenti (
+                         listino_versione_id, articolo_componente_id, articolo_padre_id,
+                         articolo_figlio_id, prezzo, iva_id, valido_dal, valido_al, attivo)
+                  SELECT v_nuova_id, c.articolo_componente_id, c.articolo_padre_id,
+                         c.articolo_figlio_id, c.prezzo, c.iva_id,
+                         GREATEST(ac.valido_dal, p_valido_dal),
+                         -- LEAST ignora i NULL: NULL solo se aperte entrambe.
+                         LEAST(ac.valido_al, p_valido_al),
+                         TRUE
+                    FROM vendite.listini_righe_componenti c
+                    JOIN catalogo.articoli_componenti ac ON ac.id = c.articolo_componente_id
+                    JOIN catalogo.articoli ap ON ap.id = c.articolo_padre_id
+                   WHERE c.listino_versione_id = p_sorgente_id
+                     AND c.attivo IS TRUE
+                     AND NOT script.fn_e_obsoleto(ap.obsoleto_dal)
+                     AND GREATEST(ac.valido_dal, p_valido_dal)
+                         <= LEAST(COALESCE(ac.valido_al, 'infinity'::date),
+                                  COALESCE(p_valido_al,  'infinity'::date));
+                  GET DIAGNOSTICS v_componenti = ROW_COUNT;
+
+                  -- 6. rev 2026-10-31 (20261031-38, D-2-bis): i kit, con la loro periodicita'.
+                  --    rev 2026-11-06 (O-6): non quelli dell'articolo ritirato.
+                  INSERT INTO vendite.listini_kit (listino_versione_id, articolo_padre_id, periodicita, meta)
+                  SELECT v_nuova_id, k.articolo_padre_id, k.periodicita, k.meta
+                    FROM vendite.listini_kit k
+                    JOIN catalogo.articoli ap ON ap.id = k.articolo_padre_id
+                   WHERE k.listino_versione_id = p_sorgente_id
+                     AND NOT script.fn_e_obsoleto(ap.obsoleto_dal);
+
+                  RETURN QUERY SELECT v_nuova_id, v_righe, v_componenti, v_comp_sorg - v_componenti,
+                                      v_righe_sorg - v_righe;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_elimina_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id          vendite.listini_versioni.id%TYPE,
+                             -- CONTEGGI delle righe cancellate.
+                             righe_eliminate      integer,
+                             componenti_eliminati integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_tx_id      vendite.listini_versioni.tx_id%TYPE;
+                  -- CONTEGGI delle righe cancellate.
+                  v_righe      integer;
+                  v_componenti integer;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: eliminare una versione di listino in BOZZA con i
+                  --   suoi componenti e le sue righe, in una transazione.
+                  --   Vedi l'intestazione del changeSet 20261028-39.
+                  -- ==========================================================
+
+                  -- 1. Parametro e versione, nel perimetro (RLS).
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_elimina_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_elimina_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.listino_id, s.codice_interno, lv.tx_id
+                    INTO v_listino_id, v_stato, v_tx_id
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_elimina_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta, prima di toccare righe e componenti.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_elimina_versione_listino',
+                      script.fn_check_versione_listino_eliminabile(p_versione_id),
+                      NULL,
+                      v_tx_id,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato));
+
+                  -- 3. Kit, componenti, righe, versione. rev 2026-10-31 (20261031-36,
+                  --    D-2-bis): i kit della versione (vendite.listini_kit), prima di lei.
+                  DELETE FROM vendite.listini_kit k
+                   WHERE k.listino_versione_id = p_versione_id;
+
+                  DELETE FROM vendite.listini_righe_componenti c
+                   WHERE c.listino_versione_id = p_versione_id;
+                  GET DIAGNOSTICS v_componenti = ROW_COUNT;
+
+                  DELETE FROM vendite.listini_righe r
+                   WHERE r.listino_versione_id = p_versione_id;
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+
+                  DELETE FROM vendite.listini_versioni lv
+                   WHERE lv.id = p_versione_id;
+
+                  RETURN QUERY SELECT p_versione_id, v_righe, v_componenti;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_programma_chiusura_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE,
+                  p_valido_al   vendite.listini_versioni.valido_al%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_prima      vendite.listini_versioni.valido_al%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_tx_id      vendite.listini_versioni.tx_id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: fissare (o togliere, p_valido_al NULL) la fine
+                  --   della validita' di una versione di listino ATTIVA.
+                  --   Vedi l'intestazione dei changeSet 20261029-02 e -08.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_programma_chiusura_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_programma_chiusura_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT lv.listino_id, lv.valido_al, s.codice_interno, lv.tx_id
+                    INTO v_listino_id, v_prima, v_stato, v_tx_id
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                     FOR UPDATE OF lv;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                      script.fn_check_versione_listino_chiudibile(p_versione_id, p_valido_al),
+                      'valido_al',
+                      v_tx_id,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato,
+                                         'valido_al_prima', v_prima, 'valido_al', p_valido_al));
+
+                  -- 3. La fine, con la porta aperta per questa versione. Lo
+                  --    stato non cambia: CHIUSA la scrive il job.
+                  IF p_valido_al IS DISTINCT FROM v_prima THEN
+                      PERFORM set_config('zeroerp.listino_versione_fine', p_versione_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = p_valido_al
+                       WHERE lv.id = p_versione_id;
+                      PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+                  END IF;
+
+                  RETURN QUERY SELECT p_versione_id, v_prima, p_valido_al;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_rettifica_riga_listino(
+                  p_listino_riga_id vendite.listini_righe.id%TYPE,
+                  p_prezzo          vendite.listini_righe.prezzo%TYPE,
+                  -- Tipo esplicito: la frase dell'operatore, che finisce in meta
+                  --   (jsonb), nessuna colonna di cui sia il riflesso.
+                  p_motivo          text)
+               RETURNS TABLE(listino_riga_id   vendite.listini_righe.id%TYPE,
+                             prezzo_precedente vendite.listini_righe.prezzo%TYPE,
+                             prezzo_nuovo      vendite.listini_righe.prezzo%TYPE,
+                             motivo            text)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_versione_id vendite.listini_righe.listino_versione_id%TYPE;
+                  v_prima       vendite.listini_righe.prezzo%TYPE;
+              v_dopo        vendite.listini_righe.prezzo%TYPE;
+                  v_tx_id       vendite.listini_righe.tx_id%TYPE;
+                  -- Tipo esplicito: il motivo ripulito, come p_motivo.
+                  v_motivo      text := btrim(p_motivo);
+                  -- Il tetto del motivo: una costante sola, letta dal controllo e
+                  --   dal messaggio.
+                  c_motivo_max  CONSTANT integer := 500;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: rettificare il prezzo di una riga del listino in uso,
+                  --   col motivo, e lasciarne la traccia nella riga
+                  --   (meta.rettifiche_controllate[]). E' l'unica scrittura di una
+                  --   riga fuori dalla bozza. Vedi l'intestazione del changeSet
+                  --   20261115-67.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_rettifica_riga_listino');
+
+                  -- 1. Parametri e riga, nel perimetro.
+                  IF p_listino_riga_id IS NULL OR p_listino_riga_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_riga_id', p_listino_riga_id),
+                          NULL::uuid, 'vendite.fn_rettifica_riga_listino',
+                          'p_listino_riga_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF p_prezzo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_riga_id', p_listino_riga_id, 'campo', 'prezzo'),
+                          NULL::uuid, 'vendite.fn_rettifica_riga_listino',
+                          'p_prezzo (obbligatorio)');
+                  END IF;
+
+                  SELECT lr.listino_versione_id, lr.prezzo, lr.tx_id
+                    INTO v_versione_id, v_prima, v_tx_id
+                    FROM vendite.listini_righe lr
+                   WHERE lr.id = p_listino_riga_id
+                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lr.listino_versione_id)
+                     FOR UPDATE OF lr;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_VENDITE_LISTINO_RIGA_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_listino_riga_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. Prima cio' che vieta: il primo motivo della check, sul prezzo.
+                  --    La riga e' sotto FOR UPDATE: un documento non la cita fra la
+                  --    check e la scrittura (la FK prende il KEY SHARE).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_rettifica_riga_listino',
+                      script.fn_check_listino_riga_rettificabile(p_listino_riga_id),
+                      'prezzo',
+                      v_tx_id,
+                      jsonb_build_object('listino_riga_id', p_listino_riga_id,
+                                         'listino_versione_id', v_versione_id,
+                                         'prezzo_prima', v_prima, 'prezzo', p_prezzo));
+
+                  -- 3. Il motivo: obbligatorio, al piu' c_motivo_max caratteri.
+                  IF v_motivo IS NULL OR v_motivo = '' OR length(v_motivo) > c_motivo_max THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_rettifica_riga_listino',
+                          'E_RIGA_LISTINO_RETTIFICA_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo', 'listino_riga_id', p_listino_riga_id,
+                                             'lunghezza', length(v_motivo)),
+                          v_tx_id,
+                          c_motivo_max::text);
+                  END IF;
+
+                  -- 4. Il prezzo e la traccia, con la porta aperta per QUESTA riga: il
+                  --    guard delle righe la onora col proprietario della tabella, e
+                  --    dentro la porta lascia cambiare solo il prezzo e meta. Prezzo
+                  --    negativo: il CHECK della tabella. La porta si richiude anche
+                  --    in errore.
+                  BEGIN
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', p_listino_riga_id::text, true);
+                      -- Il prezzo, poi la traccia col valore SALVATO (alla scala
+                      -- della colonna, come prezzo_precedente).
+                      UPDATE vendite.listini_righe lr
+                         SET prezzo = p_prezzo
+                       WHERE lr.id = p_listino_riga_id
+                      RETURNING lr.prezzo INTO v_dopo;
+                      UPDATE vendite.listini_righe lr
+                         SET meta = jsonb_set(
+                                        lr.meta, '{rettifiche_controllate}',
+                                        COALESCE(lr.meta -> 'rettifiche_controllate', '[]'::jsonb)
+                                        || jsonb_build_array(jsonb_build_object(
+                                               'data',              now(),
+                                               'operatore',         v_utente,
+                                               'prezzo_precedente', v_prima::text,
+                                               'prezzo_nuovo',      v_dopo::text,
+                                               'motivo',            v_motivo)))
+                       WHERE lr.id = p_listino_riga_id;
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', '', true);
+                  EXCEPTION WHEN OTHERS THEN
+                      PERFORM set_config('zeroerp.listino_riga_rettifica', '', true);
+                      RAISE;
+                  END;
+
+                  RETURN QUERY SELECT p_listino_riga_id, v_prima, v_dopo, v_motivo;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_snapshot_indirizzi_fattura(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS TABLE(
+                  -- due conteggi: nessuna colonna dietro
+                  inserted_rows integer,
+                  updated_rows  integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-10-20 (20261020-59, brief-db-grammatica-unica-documenti, 2d G-6):
+              --   l'ambito degli indirizzi FATTURE diventa FATTURA, il codice della
+              --   sorgente; firma e RETURNS ancorati.
+              -- Scopo: fissare lo snapshot degli indirizzi di UNA fattura,
+              --        risolvendoli dall'anagrafica del cliente del billing
+              --        account di testata. Deterministica e fail-loud: se manca
+              --        un indirizzo obbligatorio la fattura si ferma qui.
+              -- Uso:   task snapshot_indirizzi_lotto (step DRAFT), via il
+              --        wrapper di lotto vendite.fn_snapshot_indirizzi_lotto.
+              DECLARE
+                  v_soggetto_ruolo_id  anagrafiche.billing_account.soggetto_ruolo_id%TYPE;
+                  v_istanza_utility_id anagrafiche.billing_account.istanza_utility_id%TYPE;
+                  v_tx_id              vendite.fatture.tx_id%TYPE;
+                  v_tipo               record;
+                  v_res                record;
+                  v_is_insert          boolean;
+                  v_inserted           integer := 0;
+                  v_updated            integer := 0;
+                  v_tipi_presenti      integer[];   -- niente colonna%TYPE[]: PG non lo supporta
+                  v_mancanti           text[];
+              BEGIN
+                  -- ===== Guard parametro =====
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_id', 'valore', p_fattura_id),
+                          NULL::uuid, 'p_fattura_id obbligatorio e > 0');
+                  END IF;
+
+                  -- ===== Controparte: il BA di TESTATA, cosi' com'e' (D-P) =====
+                  -- In gerarchia e' gia' il BA padre: ce l'ha messo
+                  -- fn_build_fattura_key. Qui non si guarda parent_account_id,
+                  -- e non e' una dimenticanza — e' la decisione.
+                  SELECT ba.soggetto_ruolo_id, ba.istanza_utility_id, f.tx_id
+                    INTO v_soggetto_ruolo_id, v_istanza_utility_id, v_tx_id
+                    FROM vendite.fatture f
+                    JOIN anagrafiche.billing_account ba ON ba.id = f.billing_account_id
+                   WHERE f.id = p_fattura_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura', 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- ===== Un giro per ogni tipo ammesso in ambito FATTURE =====
+                  -- L'elenco viene dal seed, non dal codice: vedi testata.
+                  FOR v_tipo IN
+                      SELECT a.tipo_indirizzo_id, t.codice_interno
+                        FROM config.tipi_indirizzi_allowed a
+                        JOIN config.tipi_indirizzi t ON t.id = a.tipo_indirizzo_id
+                       WHERE a.ambito = 'FATTURA'
+                         AND a.attivo IS TRUE
+                       ORDER BY a.tipo_indirizzo_id
+                  LOOP
+                      -- Catena unica di risoluzione (C-14b): layer RUOLO con
+                      -- precedenza per istanza, poi layer SOGGETTO.
+                      SELECT r.snapshot, r.origine_indirizzo_id, r.origine_soggetto_ruolo_id
+                        INTO v_res
+                        FROM script.fn_resolve_indirizzo_documento(
+                                 v_soggetto_ruolo_id,
+                                 v_istanza_utility_id,
+                                 v_tipo.codice_interno) r;
+
+                      -- Zero righe = quel tipo non e' risolvibile per questo
+                      -- cliente. Non e' un errore: se sia obbligatorio si
+                      -- decide dopo il ciclo, sul seed.
+                      CONTINUE WHEN NOT FOUND;
+
+                      v_is_insert := NULL;
+
+                      INSERT INTO vendite.fatture_indirizzi (
+                                  fattura_id, tipo_indirizzo_id, snapshot,
+                                  origine_indirizzo_id, origine_soggetto_ruolo_id)
+                      VALUES (p_fattura_id, v_tipo.tipo_indirizzo_id, v_res.snapshot,
+                              v_res.origine_indirizzo_id, v_res.origine_soggetto_ruolo_id)
+                      ON CONFLICT (fattura_id, tipo_indirizzo_id) DO UPDATE
+                         SET snapshot                  = EXCLUDED.snapshot,
+                             origine_indirizzo_id      = EXCLUDED.origine_indirizzo_id,
+                             origine_soggetto_ruolo_id = EXCLUDED.origine_soggetto_ruolo_id
+                       WHERE vendite.fatture_indirizzi.snapshot
+                                 IS DISTINCT FROM EXCLUDED.snapshot
+                          OR vendite.fatture_indirizzi.origine_indirizzo_id
+                                 IS DISTINCT FROM EXCLUDED.origine_indirizzo_id
+                          OR vendite.fatture_indirizzi.origine_soggetto_ruolo_id
+                                 IS DISTINCT FROM EXCLUDED.origine_soggetto_ruolo_id
+                      RETURNING (xmax = 0) INTO v_is_insert;
+
+                      -- xmax = 0 -> riga inserita; xmax valorizzato -> aggiornata.
+                      -- Nessuna riga di ritorno -> il WHERE ha filtrato: dato
+                      -- gia' allineato, nessuno dei due contatori si muove.
+                      IF v_is_insert IS TRUE THEN
+                          v_inserted := v_inserted + 1;
+                      ELSIF v_is_insert IS FALSE THEN
+                          v_updated := v_updated + 1;
+                      END IF;
+                  END LOOP;
+
+                  -- ===== Obbligatori mancanti: fail-loud (C-14d) =====
+                  -- Si guarda il contenuto della tabella, che e' la stessa
+                  -- domanda che fara' il guard di 2.5: due punti che rispondono
+                  -- alla stessa cosa devono leggere la stessa cosa.
+                  SELECT array_agg(fi.tipo_indirizzo_id)
+                    INTO v_tipi_presenti
+                    FROM vendite.fatture_indirizzi fi
+                   WHERE fi.fattura_id = p_fattura_id;
+
+                  v_mancanti := script.fn_indirizzi_obbligatori_mancanti(
+                                    'FATTURA', v_tipi_presenti);
+
+                  IF COALESCE(array_length(v_mancanti, 1), 0) > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_snapshot_indirizzi_fattura',
+                          'E_INDIRIZZO_FATTURA_MANCANTE',
+                          jsonb_build_object(
+                              'fattura_id',         p_fattura_id,
+                              'soggetto_ruolo_id',  v_soggetto_ruolo_id,
+                              'istanza_utility_id', v_istanza_utility_id,
+                              'mancanti',           v_mancanti),
+                          v_tx_id,
+                          p_fattura_id::text,
+                          v_soggetto_ruolo_id::text,
+                          v_istanza_utility_id::text);
+                  END IF;
+
+                  RETURN QUERY SELECT v_inserted, v_updated;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_varia_prezzi_versione_listino(
+                  p_listino_versione_id vendite.listini_versioni.id%TYPE,
+                  -- Tipo esplicito: una percentuale, nessuna colonna di cui sia il riflesso.
+                  p_variazione_pct      numeric,
+                  -- Tipo esplicito: i decimali dell'arrotondamento, argomento di round().
+                  p_decimali            integer,
+                  -- Tipo esplicito: un array di id di catalogo.articoli; NULL = tutte le righe.
+                  p_filtro_articoli     uuid[] DEFAULT NULL,
+                  -- Tipo esplicito: l'interruttore del chiamante (true = anteprima).
+                  p_dry_run             boolean DEFAULT false)
+               RETURNS TABLE(listino_riga_id      vendite.listini_righe.id%TYPE,
+                             articolo_id          vendite.listini_righe.articolo_id%TYPE,
+                             articolo_codice      catalogo.articoli.codice%TYPE,
+                             articolo_descrizione catalogo.articoli.descrizione%TYPE,
+                             prezzo_precedente    vendite.listini_righe.prezzo%TYPE,
+                             prezzo_nuovo         vendite.listini_righe.prezzo%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_tx_id   vendite.listini_versioni.tx_id%TYPE;
+                  -- Tipo esplicito: un conteggio di righe.
+                  v_n       integer;
+                  -- Gli intervalli: una costante sola, letta dal controllo e dal
+                  --   messaggio.
+                  c_pct_min CONSTANT numeric := -99;
+                  c_pct_max CONSTANT numeric := 1000;
+                  c_dec_min CONSTANT integer := 0;
+                  c_dec_max CONSTANT integer := 10;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: variare in percentuale i prezzi delle righe attive di
+                  --   una versione di listino (tutte, o quelle degli articoli del
+                  --   filtro), o mostrarne l'anteprima. Si fa solo in bozza, e lo
+                  --   dice la versione, non le righe che il gesto prende. Vedi
+                  --   l'intestazione del changeSet 20261115-79.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_varia_prezzi_versione_listino');
+
+                  -- 1. Parametri.
+                  IF p_listino_versione_id IS NULL OR p_listino_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_versione_id', p_listino_versione_id),
+                          NULL::uuid, 'vendite.fn_varia_prezzi_versione_listino',
+                          'p_listino_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  IF p_variazione_pct IS NULL OR p_decimali IS NULL OR p_dry_run IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_listino_versione_id', p_listino_versione_id,
+                                             'p_variazione_pct', p_variazione_pct,
+                                             'p_decimali', p_decimali, 'p_dry_run', p_dry_run),
+                          NULL::uuid, 'vendite.fn_varia_prezzi_versione_listino',
+                          'p_variazione_pct, p_decimali e p_dry_run (obbligatori)');
+                  END IF;
+
+                  -- 2. La versione, nel perimetro. Nel gesto vero FOR UPDATE: fra la
+                  --    check e la scrittura la versione non cambia stato.
+                  IF p_dry_run THEN
+                      SELECT lv.tx_id INTO v_tx_id
+                        FROM vendite.listini_versioni lv
+                       WHERE lv.id = p_listino_versione_id
+                         AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id);
+                  ELSE
+                      SELECT lv.tx_id INTO v_tx_id
+                        FROM vendite.listini_versioni lv
+                       WHERE lv.id = p_listino_versione_id
+                         AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                         FOR UPDATE OF lv;
+                  END IF;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_listino_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta: il primo motivo della check della
+                  --    versione, senza riga, come la superficie. Anche
+                  --    nell'anteprima.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                      script.fn_check_listino_riga_scrivibile(p_listino_versione_id, NULL, 'UPDATE'),
+                      NULL,
+                      v_tx_id,
+                      jsonb_build_object('listino_versione_id', p_listino_versione_id,
+                                         'variazione_pct', p_variazione_pct,
+                                         'dry_run', p_dry_run));
+
+                  -- 4. Gli intervalli. Il campo da correggere ha il nome del
+                  --    parametro dell'endpoint: esce nel canale COLUMN.
+                  IF p_variazione_pct < c_pct_min OR p_variazione_pct > c_pct_max
+                     OR p_decimali < c_dec_min OR p_decimali > c_dec_max THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_varia_prezzi_versione_listino',
+                          'E_LISTINO_VARIAZIONE_FUORI_INTERVALLO',
+                          jsonb_build_object('campo', CASE WHEN p_variazione_pct BETWEEN c_pct_min AND c_pct_max
+                                                           THEN 'arrotondamento_decimali'
+                                                           ELSE 'variazione_percentuale' END,
+                                             'listino_versione_id', p_listino_versione_id,
+                                             'variazione_pct', p_variazione_pct,
+                                             'decimali', p_decimali),
+                          v_tx_id,
+                          c_pct_min::text, c_pct_max::text, c_dec_min::text, c_dec_max::text);
+                  END IF;
+
+                  -- 5. Il prezzo nuovo, calcolato in un posto solo: l'anteprima lo
+                  --    restituisce, il gesto lo scrive (il guard delle righe, in
+                  --    bozza, passa) e restituisce il prezzo salvato, alla scala
+                  --    della colonna. Prezzo negativo: il CHECK della tabella.
+                  RETURN QUERY
+                  WITH calc AS (
+                      SELECT r.id                                                   AS riga_id,
+                             r.articolo_id                                          AS art_id,
+                             a.codice                                               AS art_codice,
+                             a.descrizione                                          AS art_descrizione,
+                             r.prezzo                                               AS prima,
+                             round(r.prezzo * (1 + p_variazione_pct / 100), p_decimali) AS dopo
+                        FROM vendite.listini_righe r
+                        JOIN catalogo.articoli a ON a.id = r.articolo_id
+                       WHERE r.listino_versione_id = p_listino_versione_id
+                         AND r.attivo
+                         AND (p_filtro_articoli IS NULL OR r.articolo_id = ANY (p_filtro_articoli))
+                  ), scritte AS (
+                      UPDATE vendite.listini_righe lr
+                         SET prezzo = c.dopo
+                        FROM calc c
+                       WHERE lr.id = c.riga_id
+                         AND NOT p_dry_run
+                      RETURNING lr.id AS riga_id, lr.prezzo AS salvato
+                  )
+                  SELECT c.riga_id, c.art_id, c.art_codice, c.art_descrizione, c.prima,
+                         COALESCE(s.salvato, c.dopo)
+                    FROM calc c
+                    LEFT JOIN scritte s ON s.riga_id = c.riga_id
+                   ORDER BY c.art_codice, c.riga_id;
+                  GET DIAGNOSTICS v_n = ROW_COUNT;
+
+                  -- 6. La traccia del gesto, anche a righe zero.
+                  IF NOT p_dry_run THEN
+                      UPDATE vendite.listini_versioni lv
+                         SET meta = jsonb_set(
+                                        lv.meta, '{variazioni_percentuali}',
+                                        COALESCE(lv.meta -> 'variazioni_percentuali', '[]'::jsonb)
+                                        || jsonb_build_array(jsonb_build_object(
+                                               'data',                    now(),
+                                               'operatore',               v_utente,
+                                               'variazione_percentuale',  p_variazione_pct::text,
+                                               'arrotondamento_decimali', p_decimali,
+                                               'righe_aggiornate',        v_n,
+                                               'filtro_articoli',         to_jsonb(p_filtro_articoli))))
+                       WHERE lv.id = p_listino_versione_id;
+                  END IF;
+              END;
+              $function$;

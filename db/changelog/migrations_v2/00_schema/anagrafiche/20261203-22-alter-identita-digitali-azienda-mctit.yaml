@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA SULLA VESTE — anagrafiche.identita_digitali.emittente_soggetto_ruolo_id
+#   Brief: brief-db-accessi-area-clienti §5.9, §5.10.2 punto 2, §5.13 (lotto A);
+#   decisioni D-VA-1 (a), D-VC-2, D-VC-8 (Tid, 2026-12-03)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La veste e' un accesso concesso da un'azienda: l'invito parte da un suo
+#   operatore, l'iscrizione dalla sua porta. Il cliente che entra dalla
+#   porta di X vede i suoi conti con X, e l'operatore di X gestisce solo le
+#   vesti di X. La colonna e' l'azienda della veste, nella forma del ruolo
+#   (linee-guida-sql §2, «L'emittente si nomina col suo ruolo»), come il
+#   collegamento del conto (emittenti_fiscali_billing_account).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Nasce nuda e nullable: la valorizza la conversione delle vesti di oggi
+#   (20261203-25), che aggiunge anche il CHECK «obbligatoria per CLIENTE,
+#   vuota per gli altri tipi». Il fornitore resta senza azienda (D-VC-2):
+#   acquisti non ha ancora l'azienda dei documenti.
+#   FK senza cascata: l'azienda di una veste non si sposta con una cascata;
+#   il soggetto-ruolo di un emittente non cambia. L'indice della FK lo
+#   monta 90_end (apply_fk_index_policy), il trigger della chiave che il
+#   padre non ha (a09) lo monta ci_apply.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261203-22-alter-identita-digitali-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-22-alter-identita-digitali-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali: colonna emittente_soggetto_ruolo_id, l'azienda della veste
+        del cliente, con la FK verso anagrafiche.emittenti_fiscali.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto A), D-VA-1 (a).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: identita_digitali
+        - not:
+            - columnExists:
+                schemaName: anagrafiche
+                tableName: identita_digitali
+                columnName: emittente_soggetto_ruolo_id
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.identita_digitali
+                  ADD COLUMN emittente_soggetto_ruolo_id bigint;
+
+              ALTER TABLE anagrafiche.identita_digitali
+                  ADD CONSTRAINT fk_identita_digitali_emittente
+                  FOREIGN KEY (emittente_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.emittenti_fiscali (soggetto_ruolo_id);
+
+              COMMENT ON COLUMN anagrafiche.identita_digitali.emittente_soggetto_ruolo_id IS
+                  'L''azienda della veste del cliente (il ruolo del soggetto emittente, come nel '
+                  'collegamento del conto anagrafiche.emittenti_fiscali_billing_account). Obbligatoria '
+                  'per la veste CLIENTE, vuota per gli altri tipi (chk_identita_digitali_azienda_del_cliente). '
+                  'Il cliente vede i conti del suo soggetto con questa azienda, e il soggetto deve averne '
+                  'almeno uno alla fine della transazione in cui la veste nasce o cambia '
+                  '(trgfn_identita_digitali_guard_conto_azienda). Lo stesso soggetto ha una veste per '
+                  'ogni azienda da cui entra.';
+
+              COMMENT ON CONSTRAINT fk_identita_digitali_emittente ON anagrafiche.identita_digitali IS
+                  'L''azienda della veste e'' un emittente fiscale.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.identita_digitali
+                  DROP CONSTRAINT IF EXISTS fk_identita_digitali_emittente;
+              ALTER TABLE anagrafiche.identita_digitali
+                  DROP COLUMN IF EXISTS emittente_soggetto_ruolo_id;

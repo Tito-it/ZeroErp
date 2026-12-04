@@ -25,19 +25,18 @@
 --
 -- Indice test (1..6):
 --    1. Precondizione: SR CL + 5 auth_user pool, soggetti attivi
---    2. User con 1 identita CLIENTE_PORTALE attiva -> is_active=true
---    3. User con 2 identita attive (CLIENTE_PORTALE + SHOP_CUSTOMER)
---       -> is_active=true
+--    2. User con 1 veste CLIENTE attiva -> is_active=true
+--    3. User con 2 vesti CLIENTE attive, su due clienti -> is_active=true
 --    4. Una veste DISABILITATO non entra piu' nella tabella viva:
 --       E_RUOLO_APPLICATIVO_RITIRATO (rev 2026-10-02)
---    5. User con 1 identita CLIENTE_PORTALE attiva + 1 SHOP_CUSTOMER
---       spenta -> is_active=true (OR: basta la veste utilizzabile)
---    6. User con 1 identita CLIENTE_PORTALE ma attivo=false
+--    5. User con 1 veste CLIENTE attiva + 1 spenta, su due clienti
+--       -> is_active=true (OR: basta la veste utilizzabile)
+--    6. User con 1 veste CLIENTE ma attivo=false
 --       -> is_active=false (nessuna identita utilizzabile)
 --
--- Vincoli di test: fixture 5 SR CL **liberi** (senza identita attive e
--- con soggetto attivo) per evitare collisioni con l'indice parziale
--- uq_identita_digitali_sr_ruolo_attivo. Skip-safe se ne trova <5.
+-- I 5 clienti li fanno nascere i builder (dbops.fn_pgtap_crea_cliente_ba),
+-- ognuno col suo conto sull'azienda del contesto: la veste CLIENTE prende
+-- quella (dbops.fn_pgtap_crea_veste). Nessun cliente pescato dai dati.
 --
 -- BEGIN; + rollback implicito.
 -- ------------------------------------------------------------
@@ -63,30 +62,13 @@ SELECT plan(6);
 
 -- =========================================================
 -- 1) Precondizione: 5 SR CL liberi + 5 auth_user
---    NOTA: anagrafiche.clienti NON ha UNIQUE su soggetto_ruolo_id
---    (un SR-CL puo' avere N clienti, uno per istanza utility).
---    Il JOIN clienti moltiplica i SR -> CTE con DISTINCT garantisce
---    SR univoci prima del row_number().
+--    I clienti nascono qui, dai builder.
 -- =========================================================
 CREATE TEMP TABLE _t_sr_cl AS
-WITH sr_liberi AS (
-    SELECT DISTINCT sr.id AS sr_id
-      FROM anagrafiche.clienti        c
-      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
-      JOIN anagrafiche.soggetti       s  ON s.id = sr.soggetto_id
-     WHERE s.attivo = true
-       AND NOT EXISTS (
-           SELECT 1
-             FROM anagrafiche.identita_digitali id
-            WHERE id.soggetto_ruolo_id = sr.id
-              AND id.attivo = true
-       )
-)
-SELECT sr_id,
-       row_number() OVER (ORDER BY sr_id) AS rn
-  FROM sr_liberi
- ORDER BY sr_id
- LIMIT 5;
+SELECT c.soggetto_ruolo_id AS sr_id, n AS rn
+  FROM generate_series(1, 5) n
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_cliente_ba('sync-or-' || n) c;
+SET CONSTRAINTS ALL IMMEDIATE;
 
 
 CREATE TEMP TABLE _t_au_pool (idx int, auth_user_id int);
@@ -113,7 +95,7 @@ $$;
 SELECT ok(
     (SELECT count(*) FROM _t_sr_cl)   = 5
     AND (SELECT count(*) FROM _t_au_pool) = 5,
-    '1. Precondizioni: 5 SR CL liberi + 5 auth_user pool'
+    '1. Precondizioni: 5 clienti dai builder + 5 auth_user pool'
 );
 
 -- =========================================================
@@ -123,14 +105,14 @@ SELECT ok(
 -- =========================================================
 
 -- =========================================================
--- 2) User con 1 identita CLIENTE_PORTALE attiva -> is_active=true
+-- 2) User con 1 veste CLIENTE attiva -> is_active=true
 -- =========================================================
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
+-- La veste dalla fixture dbops.fn_pgtap_crea_veste (la madre, con l'azienda
+-- del conto del cliente).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_id FROM _t_sr_cl WHERE rn = 1), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_id FROM _t_sr_cl WHERE rn = 1), 'CLIENTE'::config.ruolo_applicativo, NULL, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
     ) AS v;
 END
 $veste$;
@@ -146,23 +128,23 @@ SELECT CASE
             (SELECT is_active FROM django.auth_user
               WHERE id = (SELECT auth_user_id FROM _t_au_pool WHERE idx = 1)),
             true,
-            '2. 1 identita CLIENTE_PORTALE attiva -> is_active=true'
+            '2. 1 veste CLIENTE attiva -> is_active=true'
         )
     ELSE skip('fixture insufficiente (<5 SR CL liberi): test 2 skippato', 1)
 END;
 
 -- =========================================================
--- 3) User con 2 identita attive (CLIENTE_PORTALE + SHOP_CUSTOMER)
+-- 3) User con 2 vesti CLIENTE attive, su due clienti
 --    -> is_active=true (entrambe concorrono via OR)
 -- =========================================================
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
+-- La veste dalla fixture dbops.fn_pgtap_crea_veste (la madre, con l'azienda
+-- del conto del cliente).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl WHERE rn = 2), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl WHERE rn = 2), 'CLIENTE'::config.ruolo_applicativo, NULL, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
         UNION ALL
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl WHERE rn = 2), 'SHOP_CUSTOMER'::config.ruolo_applicativo, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl WHERE rn = 3), 'CLIENTE'::config.ruolo_applicativo, NULL, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
     ) AS v;
 END
 $veste$;
@@ -178,7 +160,7 @@ SELECT CASE
             (SELECT is_active FROM django.auth_user
               WHERE id = (SELECT auth_user_id FROM _t_au_pool WHERE idx = 2)),
             true,
-            '3. 2 identita attive (CLIENTE_PORTALE + SHOP_CUSTOMER) -> is_active=true'
+            '3. 2 vesti CLIENTE attive, su due clienti -> is_active=true'
         )
     ELSE skip('fixture insufficiente: test 3 skippato', 1)
 END;
@@ -207,17 +189,17 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 5) User con CLIENTE_PORTALE attiva + SHOP_CUSTOMER spenta
+-- 5) User con una veste CLIENTE attiva e una spenta, su due clienti
 --    -> is_active=true (OR: basta la veste utilizzabile)
 -- =========================================================
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
+-- La veste dalla fixture dbops.fn_pgtap_crea_veste (la madre, con l'azienda
+-- del conto del cliente).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_id FROM _t_sr_cl WHERE rn = 4), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_id FROM _t_sr_cl WHERE rn = 4), 'CLIENTE'::config.ruolo_applicativo, NULL, true) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
         UNION ALL
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_id FROM _t_sr_cl WHERE rn = 4), 'SHOP_CUSTOMER'::config.ruolo_applicativo, false) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_id FROM _t_sr_cl WHERE rn = 1), 'CLIENTE'::config.ruolo_applicativo, NULL, false) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
     ) AS v;
 END
 $veste$;
@@ -233,21 +215,21 @@ SELECT CASE
             (SELECT is_active FROM django.auth_user
               WHERE id = (SELECT auth_user_id FROM _t_au_pool WHERE idx = 4)),
             true,
-            '5. CLIENTE_PORTALE attiva + SHOP_CUSTOMER spenta -> is_active=true (OR)'
+            '5. una veste CLIENTE attiva + una spenta -> is_active=true (OR)'
         )
     ELSE skip('fixture insufficiente: test 5 skippato', 1)
 END;
 
 -- =========================================================
--- 6) User con sola identita CLIENTE_PORTALE ma attivo=false
+-- 6) User con sola veste CLIENTE ma attivo=false
 --    -> is_active=false (nessuna identita utilizzabile)
 -- =========================================================
--- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
--- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
+-- La veste dalla fixture dbops.fn_pgtap_crea_veste (la madre, con l'azienda
+-- del conto del cliente).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 5), (SELECT sr_id FROM _t_sr_cl WHERE rn = 5), 'CLIENTE_PORTALE'::config.ruolo_applicativo, false) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
+        SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 5), (SELECT sr_id FROM _t_sr_cl WHERE rn = 5), 'CLIENTE'::config.ruolo_applicativo, NULL, false) WHERE (SELECT count(*) FROM _t_sr_cl) = 5
     ) AS v;
 END
 $veste$;
@@ -263,7 +245,7 @@ SELECT CASE
             (SELECT is_active FROM django.auth_user
               WHERE id = (SELECT auth_user_id FROM _t_au_pool WHERE idx = 5)),
             false,
-            '6. Sola identita CLIENTE_PORTALE attivo=false -> is_active=false'
+            '6. Sola veste CLIENTE attivo=false -> is_active=false'
         )
     ELSE skip('fixture insufficiente: test 6 skippato', 1)
 END;

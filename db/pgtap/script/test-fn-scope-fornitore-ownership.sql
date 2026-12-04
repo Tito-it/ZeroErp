@@ -14,11 +14,11 @@
 -- Indice test (1..7):
 --    1. Precondizione: 2 fornitori + 1 cliente costruiti dalla fixture
 --    2. Setup: identita FORNITORE_PORTALE attiva su fornitore 1
---              + identita CLIENTE_PORTALE attiva su cliente (per test ruolo)
+--              + identita CLIENTE attiva su cliente (per test ruolo)
 --    3. Identita inesistente -> false
 --    4. FORNITORE_PORTALE, target SR_fo_1 (match) -> true
 --    5. FORNITORE_PORTALE, target SR_fo_2 (altro fornitore) -> false (leak)
---    6. CLIENTE_PORTALE, target SR_cl (suo stesso SR) -> false (ruolo sbagliato)
+--    6. CLIENTE, target SR_cl (suo stesso SR) -> false (ruolo sbagliato)
 --    7. Disattivo FORNITORE_PORTALE, riprova match -> false (fail-closed su attivo)
 --
 -- BEGIN; + rollback implicito a fine file.
@@ -59,9 +59,10 @@ SELECT dbops.fn_pgtap_crea_soggetto_ruolo(
        g AS rn
   FROM generate_series(1, 2) AS g;
 
+-- Il cliente dal builder, col suo conto: la sua veste CLIENTE ne prende l'azienda.
 CREATE TEMP TABLE _t_sr_cl AS
-SELECT dbops.fn_pgtap_crea_soggetto_ruolo(
-           dbops.fn_pgtap_crea_soggetto_pg('Cliente ownership pgTAP'), 'CL'::character varying) AS sr_id;
+SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('ownership-fornitore') c;
+SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT ok(
     (SELECT count(DISTINCT sr_id) FROM _t_sr_fo) = 2
@@ -94,19 +95,19 @@ $$;
 -- Identita FORNITORE_PORTALE attiva su fornitore 1 (rn=1)
 CREATE TEMP TABLE _t_id (idx int, identita_id bigint);
 WITH ins_fo AS (
-    SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au WHERE idx = 1), (SELECT sr_id FROM _t_sr_fo WHERE rn = 1), 'FORNITORE_PORTALE', true) AS id)
+    SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au WHERE idx = 1), (SELECT sr_id FROM _t_sr_fo WHERE rn = 1), 'FORNITORE_PORTALE', NULL, true) AS id)
 INSERT INTO _t_id (idx, identita_id)
 SELECT 1, id FROM ins_fo;
 
--- Identita CLIENTE_PORTALE attiva su cliente (ruolo "sbagliato" per test 6)
+-- Identita CLIENTE attiva su cliente (ruolo "sbagliato" per test 6)
 WITH ins_cl AS (
-    SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl), 'CLIENTE_PORTALE', true) AS id)
+    SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au WHERE idx = 2), (SELECT sr_id FROM _t_sr_cl), 'CLIENTE', NULL, true) AS id)
 INSERT INTO _t_id (idx, identita_id)
 SELECT 2, id FROM ins_cl;
 
 SELECT ok(
     (SELECT count(*) FROM _t_id) = 2,
-    '2. Setup: 2 identita create (FORNITORE_PORTALE + CLIENTE_PORTALE)'
+    '2. Setup: 2 identita create (FORNITORE_PORTALE + CLIENTE)'
 );
 
 -- =========================================================
@@ -143,17 +144,17 @@ SELECT ok(
 );
 
 -- =========================================================
--- 6) CLIENTE_PORTALE, target suo stesso SR -> false (ruolo sbagliato)
+-- 6) CLIENTE, target suo stesso SR -> false (ruolo sbagliato)
 -- =========================================================
 -- Defense-in-depth: la funzione verifica ruolo_applicativo =
--- 'FORNITORE_PORTALE'. Un binding accidentale su identita CLIENTE_PORTALE
+-- 'FORNITORE_PORTALE'. Un binding accidentale su identita CLIENTE
 -- non deve aprire l'accesso.
 SELECT ok(
     script.fn_scope_fornitore_ownership(
         (SELECT identita_id FROM _t_id WHERE idx = 2),
         (SELECT sr_id FROM _t_sr_cl)
     ) = false,
-    '6. CLIENTE_PORTALE su proprio SR -> false (defense-in-depth ruolo sbagliato)'
+    '6. CLIENTE su proprio SR -> false (defense-in-depth ruolo sbagliato)'
 );
 
 -- =========================================================

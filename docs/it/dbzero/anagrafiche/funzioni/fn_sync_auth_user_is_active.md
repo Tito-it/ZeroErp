@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_sync_auth_user_is_active(p_auth_user_id integer)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION fn_sync_auth_user_is_active(p_auth_user_id integer)
 CREATE OR REPLACE FUNCTION anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id integer)
  RETURNS boolean
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_should_active   boolean;  -- esito di un EXISTS: nessuna colonna dietro
@@ -94,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id integer)
-IS 'Allinea django.auth_user.is_active della credenziale alle sue vesti: accesa se almeno una veste e'' utilizzabile (script.fn_veste_utilizzabile: accesa, nelle sue date, soggetto attivo; per l''operatore umano anche il rapporto), spenta altrimenti. Scrive solo se lo stato cambia, e ritorna true quando ha scritto. Credenziale inesistente, o schema django assente: false, senza scrivere. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiamano i trigger di sincronizzazione di identita_digitali, risorse_umane e soggetti, e anagrafiche.fn_sync_auth_user_expired per le date che arrivano.';
+IS 'Allinea django.auth_user.is_active della credenziale alle sue vesti: accesa se almeno una veste, di qualunque azienda, e'' utilizzabile (script.fn_veste_utilizzabile: accesa, nelle sue date, soggetto attivo; per l''operatore umano anche il rapporto), spenta altrimenti. Scrive solo se lo stato cambia, e ritorna true quando ha scritto. Credenziale inesistente, o schema django assente: false, senza scrivere. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiamano i trigger di sincronizzazione di identita_digitali, risorse_umane e soggetti, e anagrafiche.fn_sync_auth_user_expired per le date che arrivano. SECURITY DEFINER: le vesti sono sotto la row level security dello scope emittente, e la regola guarda tutte quelle della credenziale, non solo quelle che vede chi agisce.';
 ```
 
 </div>

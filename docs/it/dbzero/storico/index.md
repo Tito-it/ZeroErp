@@ -44,6 +44,7 @@ search:
 - [ddt_righe](tabelle/ddt_righe.md)
 - [ddt_righe_prelievi](tabelle/ddt_righe_prelievi.md)
 - [emittenti_fiscali](tabelle/emittenti_fiscali.md)
+- [emittenti_fiscali_porte](tabelle/emittenti_fiscali_porte.md)
 - [eventi_assets](tabelle/eventi_assets.md)
 - [fatturazione_lotti](tabelle/fatturazione_lotti.md)
 - [fatturazione_lotti_esiti](tabelle/fatturazione_lotti_esiti.md)

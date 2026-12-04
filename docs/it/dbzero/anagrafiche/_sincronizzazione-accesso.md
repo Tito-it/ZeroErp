@@ -1,10 +1,10 @@
 ### 🧩 La sincronizzazione dell'accesso
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 
 Una **credenziale** è la riga di `django.auth_user`: lo username e la password, una sola per tutte le porte. Le
 **vesti** sono le righe di `anagrafiche.identita_digitali` che la legano a un ruolo d'impresa: operatore, cliente
-del portale, fornitore, cliente dello shop, sistema esterno. Il flag `is_active` della credenziale dice a Django se
+(una veste per ogni azienda che gli dà accesso), fornitore, sistema esterno. Il flag `is_active` della credenziale dice a Django se
 quella persona, o quel processo, può autenticarsi. Il database lo tiene allineato alle vesti: nessuno lo scrive a
 mano.
 

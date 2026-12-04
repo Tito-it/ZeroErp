@@ -95,7 +95,7 @@ BEGIN
                 'origine_soggetto_ruolo_id', NEW.origine_soggetto_ruolo_id,
                 'soggetto_ruolo_id',         v_ruolo,
                 'istanza_utility_id',        v_istanza),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_tipo_descr, NEW.tipo_indirizzo_id::text));
     END IF;
 

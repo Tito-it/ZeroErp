@@ -9,7 +9,7 @@
 --
 -- Semantica attesa:
 --   - auth_user_id inesistente -> NULL
---   - utente non operatore (es. CLIENTE_PORTALE) -> NULL
+--   - utente non operatore (es. CLIENTE) -> NULL
 --   - utente operatore senza RU attiva / senza UO -> NULL
 --   - utente operatore con RU attiva e UO -> integer UO id
 --
@@ -20,7 +20,7 @@
 --
 -- Indice test (1..4):
 --    1. Utente auth_user_id inesistente -> NULL
---    2. Utente CLIENTE_PORTALE esistente -> NULL (filtro ruolo OPERATORE)
+--    2. Utente CLIENTE esistente -> NULL (filtro ruolo OPERATORE)
 --    3. Utente OPERATORE senza UO -> NULL (SR con RU ma UO NULL oppure
 --       identita OPERATORE senza RU attiva)
 --    4. Utente OPERATORE con RU attiva + UO -> ritorna UO id atteso
@@ -62,7 +62,7 @@ SELECT is(
 -- Setup casi 2..4: estrae candidati esistenti (no INSERT nuovi).
 -- =========================================================
 CREATE TEMP TABLE _t_setup (
-    case_2_au          int,      -- CLIENTE_PORTALE esistente
+    case_2_au          int,      -- CLIENTE esistente
     case_3_au          int,      -- OPERATORE senza UO (RU NULL o RU.uo NULL)
     case_4_au          int,      -- OPERATORE con RU attiva + UO
     case_4_expected_uo integer
@@ -70,11 +70,11 @@ CREATE TEMP TABLE _t_setup (
 
 INSERT INTO _t_setup (case_2_au, case_3_au, case_4_au, case_4_expected_uo)
 VALUES (
-    -- Caso 2: primo auth_user CLIENTE_PORTALE e NON operatore.
+    -- Caso 2: primo auth_user CLIENTE e NON operatore.
     -- 🔴 `NOT EXISTS` aggiunto il 2026-08-18. Prendeva «il primo auth_user con
-    --   identita CLIENTE_PORTALE attiva» — ma la funzione ha per chiave
+    --   identita CLIENTE attiva» — ma la funzione ha per chiave
     --   l'AUTH_USER, non l'identita', e in un modello MULTI-VESTE lo stesso
-    --   auth_user puo' essere insieme CLIENTE_PORTALE e OPERATORE. In sviluppo
+    --   auth_user puo' essere insieme CLIENTE e OPERATORE. In sviluppo
     --   l'utente 1 lo e' (lo dimostra test-fn-get-user-profile-guc-aware, che
     --   su quella coppia trovava gia' la riga).
     --   Quindi la funzione rispondeva con la UO della veste OPERATORE — cioe'
@@ -85,7 +85,7 @@ VALUES (
     --   se non esiste, il CASE sotto fa skip dichiarato.
     (SELECT id.auth_user_id
        FROM anagrafiche.identita_digitali id
-      WHERE id.ruolo_applicativo = 'CLIENTE_PORTALE'
+      WHERE id.ruolo_applicativo = 'CLIENTE'
         AND id.attivo = true
         AND NOT EXISTS (
             SELECT 1 FROM anagrafiche.identita_digitali o
@@ -134,17 +134,17 @@ VALUES (
 );
 
 -- =========================================================
--- 2) Utente CLIENTE_PORTALE -> NULL
+-- 2) Utente CLIENTE -> NULL
 -- =========================================================
 SELECT CASE
     WHEN (SELECT case_2_au IS NOT NULL FROM _t_setup)
     THEN is(
         script.fn_get_uo_id_for_user((SELECT case_2_au FROM _t_setup)),
         NULL::integer,
-        '2. Utente CLIENTE_PORTALE -> NULL (filtro ruolo OPERATORE)'
+        '2. Utente CLIENTE -> NULL (filtro ruolo OPERATORE)'
     )
     -- 🔴 SKIP ONESTO — 2026-08-18. Il messaggio diceva «nessuna identita
-    --   CLIENTE_PORTALE attiva»: falso, ce ne sono. A mancare e' un auth_user
+    --   CLIENTE attiva»: falso, ce ne sono. A mancare e' un auth_user
     --   con la SOLA veste portale, e sono ZERO (misurato).
     --   ⚠️ Quindi questo caso NON e' coperto, e va detto: uno skip che racconta
     --   la ragione sbagliata e' peggio di un rosso, perche' sembra una scelta.
@@ -153,7 +153,7 @@ SELECT CASE
     --   `prevent_deactivate_if_children` (ha figli attivi), e creare un
     --   auth_user nuovo vuole un soggetto_ruolo CL libero piu' i guard di
     --   identita'. Resta un DEBITO DI COPERTURA dichiarato, non una svista.
-    ELSE skip('Nessun auth_user con la SOLA veste CLIENTE_PORTALE (misurato: 0): il filtro ruolo NON e'' verificato — debito di copertura dichiarato', 1)
+    ELSE skip('Nessun auth_user con la SOLA veste CLIENTE (misurato: 0): il filtro ruolo NON e'' verificato — debito di copertura dichiarato', 1)
 END;
 
 -- =========================================================
