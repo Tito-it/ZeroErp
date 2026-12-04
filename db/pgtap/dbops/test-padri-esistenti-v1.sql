@@ -10,8 +10,11 @@
 -- ha con E_PADRE_INESISTENTE e il campo, prima della FK (23503, senza campo).
 -- Brief: brief-db-padre-inesistente-prima-della-fk.
 --
--- Elenco test (plan 40):
+-- Elenco test (plan 51):
 --  1-5)  gli oggetti: trigger function, perimetro, runner, lettura, registro
+--  5b)   la regola per FK, dbops.fn_padri_esistenti_fk(oid), esiste
+--  5c)   ...e' SECURITY DEFINER, e il ruolo applicativo la esegue (la leggono i
+--        presidi del BE: la risposta e' quella del proprietario)
 --  6)    ⭐ PRESIDIO: su tutto il database il perimetro non ha azioni
 --  7)    ⭐ PRESIDIO: la regola PADRI_ESISTENTI e' accesa, AUTO, fase a09 (nasce
 --        in 90_end e non nel CSV: se un id del CSV la sovrascrivesse, e' qui)
@@ -29,10 +32,24 @@
 --  -- lo schema di prova --
 --  11)   CREA sulla tabella con FK; niente su quella senza FK e su quella con
 --        la sola FK a due colonne; la partizionata sulla radice, non sulle
---        partizioni
+--        partizioni; ⭐ D-FK-2 (a): niente sulle tabelle le cui sole FK sono
+--        autoriferimenti (anche su una partizionata)
 --  12)   DRY RUN: nessuna DDL
 --  13)   dopo il giro: un trigger per tabella, BEFORE INSERT OR UPDATE FOR EACH
 --        ROW, col nome della regola
+--  13b)  ⭐ la regola per FK su f: giudica la FK verso la PK e verso la UNIQUE;
+--        tace sulla differibile e sull'autoriferimento, che non sono per
+--        struttura; il trigger e' vivo
+--  13c)  ...sulla FK di due colonne: PIU_COLONNE, e niente trigger
+--  13d)  ...sulla partizione: la FK clonata dalla radice si giudica, e il
+--        trigger clonato conta come vivo
+--  13e)  ⭐ la FK verso una partizionata: una riga sola, verso la radice; i
+--        cloni che PostgreSQL crea verso ogni partizione del padre non sono FK
+--        della figlia
+--  13f)  ...la chiave che sta nella seconda partizione del padre passa
+--  13g)  ...e quella che non c'e' in nessuna si rifiuta col codice
+--  13h)  ⭐ l'autoriferimento su una partizionata (radice e partizione) e
+--        sull'albero: AUTORIFERIMENTO
 --  14)   INSERT con una chiave che non esiste: E_PADRE_INESISTENTE sul campo
 --  15)   ⭐ la chiave verso una UNIQUE che non e' la PK (la forma della
 --        garanzia del cliente): stesso codice, sul campo
@@ -71,10 +88,16 @@
 --  37)   ...e la chiave che non esiste la dice la FK (23503)
 --  38)   ...e ATTIVO resta com'era: fn_padre_trovato su quel padre rifiuta
 --        (la sua lettura e' una garanzia, una lettura parziale sarebbe falsa)
+--  38b)  ⭐ la regola per FK lo dice: PADRE_SOTTO_RLS, ma giudicabile per
+--        struttura; e il perimetro tiene il trigger (D-FK-2 a: i motivi del
+--        proprietario non decidono il perimetro)
+--  38c)  ⭐ il padre che il proprietario non legge: PADRE_NON_LEGGIBILE, e il
+--        perimetro tiene il trigger
 --
 -- Scopo:
---  - il criterio sta in dbops.fn_padri_esistenti_perimetro, e i presidi lo
---    chiamano invece di ricalcolarlo;
+--  - il criterio per tabella sta in dbops.fn_padri_esistenti_perimetro, quello
+--    per FK in dbops.fn_padri_esistenti_fk, e i presidi li chiamano invece di
+--    ricalcolarli;
 --  - i casi si COSTRUISCONO (regola zero): FK differibile, riga che nomina se
 --    stessa, CTE, partizione, FK NOT VALID non si cercano nei dati di oggi.
 -- ⚠️ I test 6-10 vanno PRIMA che lo schema di prova esista.
@@ -88,7 +111,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(40);
+SELECT plan(51);
 
 -- L'esito di un'istruzione: 'ok'; per un errore di dominio il codice e il
 -- campo (canali CONSTRAINT e COLUMN di script.fn_log_and_raise_error); per
@@ -150,6 +173,23 @@ SELECT has_function('dbops', 'fn_trigger_padri_mancanti', ARRAY['oid', 'name', '
     '4) dbops.fn_trigger_padri_mancanti(oid, name, jsonb, jsonb) esiste');
 SELECT has_table('dbops', 'automazione_padri_eccezioni',
     '5) dbops.automazione_padri_eccezioni esiste');
+SELECT has_function('dbops', 'fn_padri_esistenti_fk', ARRAY['oid'],
+    '5b) dbops.fn_padri_esistenti_fk(oid) esiste');
+SELECT ok(
+    (SELECT p.prosecdef FROM pg_catalog.pg_proc p
+      WHERE p.oid = 'dbops.fn_padri_esistenti_fk(oid)'::regprocedure)
+    AND has_function_privilege('zeroerp_app', 'dbops.fn_padri_esistenti_fk(oid)', 'EXECUTE'),
+    '5c) fn_padri_esistenti_fk e'' SECURITY DEFINER, e il ruolo applicativo la esegue');
+
+-- Una riga per FK della regola: vincolo, motivo (- = la giudica),
+-- per_struttura, trigger_vivo.
+CREATE FUNCTION pg_temp.fk(p_rel regclass) RETURNS text[]
+LANGUAGE sql AS $f$
+    SELECT COALESCE(array_agg(k.vincolo || ' ' || COALESCE(k.tace, '-') || ' '
+                              || k.per_struttura::text || ' ' || k.trigger_vivo::text
+                              ORDER BY k.fk_attnum, k.vincolo), ARRAY[]::text[])
+      FROM dbops.fn_padri_esistenti_fk(p_rel) AS k;
+$f$;
 
 -- ============================================================
 -- ⭐ I presidi, su tutto il database
@@ -256,11 +296,34 @@ INSERT INTO pgtap_padri.vecchia VALUES (1, 99, 'scritta prima');
 ALTER TABLE pgtap_padri.vecchia
     ADD CONSTRAINT fk_pgtap_vecchia_cat FOREIGN KEY (cat_id) REFERENCES pgtap_padri.p_cat (id) NOT VALID;
 
+-- Un albero: la sola FK e' verso la propria tabella.
+CREATE TABLE pgtap_padri.albero (
+    id       integer PRIMARY KEY,
+    padre_id integer CONSTRAINT fk_pgtap_albero_padre REFERENCES pgtap_padri.albero (id)
+);
+-- Un albero partizionato: la FK della partizione punta alla radice.
+CREATE TABLE pgtap_padri.pself (
+    id       integer PRIMARY KEY,
+    padre_id integer CONSTRAINT fk_pgtap_pself_padre REFERENCES pgtap_padri.pself (id)
+) PARTITION BY RANGE (id);
+CREATE TABLE pgtap_padri.pself_1 PARTITION OF pgtap_padri.pself FOR VALUES FROM (1) TO (100);
+-- Un padre partizionato, e una figlia con una FK di una colonna verso di lui.
+CREATE TABLE pgtap_padri.pnote (
+    id integer PRIMARY KEY
+) PARTITION BY RANGE (id);
+CREATE TABLE pgtap_padri.pnote_a PARTITION OF pgtap_padri.pnote FOR VALUES FROM (1) TO (100);
+CREATE TABLE pgtap_padri.pnote_b PARTITION OF pgtap_padri.pnote FOR VALUES FROM (100) TO (200);
+INSERT INTO pgtap_padri.pnote VALUES (10), (150);
+CREATE TABLE pgtap_padri.usa_note (
+    id      integer PRIMARY KEY,
+    nota_id integer CONSTRAINT fk_pgtap_usa_note REFERENCES pgtap_padri.pnote (id)
+);
+
 SELECT is(
     (SELECT array_agg(d.table_name || ' ' || COALESCE(d.azione, '-') ORDER BY d.table_name)
        FROM dbops.fn_padri_esistenti_perimetro(ARRAY['pgtap_padri']) AS d),
-    ARRAY['f CREA', 'part CREA', 'vecchia CREA'],
-    '11) CREA su f, sulla radice part e su vecchia; niente su senza, comp (FK a due colonne), p_cat e la partizione');
+    ARRAY['f CREA', 'part CREA', 'usa_note CREA', 'vecchia CREA'],
+    '11) CREA su f, sulla radice part, su usa_note e su vecchia; niente su senza, comp (FK a due colonne), p_cat, pnote, la partizione, e sugli alberi albero e pself (D-FK-2 a)');
 
 SELECT dbops.fn_run_automations_padri_esistenti('SCHEDULED', ARRAY['pgtap_padri'], true);
 SELECT is(
@@ -283,6 +346,46 @@ SELECT is(
         AND tg.tgfoid = 'script.trgfn_padri_esistenti'::regproc),
     ARRAY['trg_f_a09_padri_esistenti_ins_upd true true true true'],
     '13) un trigger solo su f, BEFORE, FOR EACH ROW, INSERT e UPDATE, col nome del template');
+
+SELECT is(
+    pg_temp.fk('pgtap_padri.f'),
+    ARRAY['fk_pgtap_f_cat - true true', 'fk_pgtap_f_cod - true true',
+          'fk_pgtap_f_def DIFFERIBILE false true', 'fk_pgtap_f_self AUTORIFERIMENTO false true'],
+    '13b) su f la regola per FK giudica la FK verso la PK e quella verso la UNIQUE; tace sulla differibile e sull''autoriferimento');
+
+SELECT is(
+    (SELECT array_agg(k.vincolo || ' ' || k.tace || ' ' || COALESCE(k.fk_col, '-') || ' ' || k.trigger_vivo::text)
+       FROM dbops.fn_padri_esistenti_fk('pgtap_padri.comp'::regclass) AS k),
+    ARRAY['fk_pgtap_comp PIU_COLONNE - false'],
+    '13c) la FK di due colonne: PIU_COLONNE, senza colonna, e la tabella non ha il trigger');
+
+SELECT is(
+    pg_temp.fk('pgtap_padri.part_2026'),
+    ARRAY['fk_pgtap_part_cat - true true'],
+    '13d) sulla partizione la FK clonata dalla radice si giudica, e il trigger clonato conta come vivo');
+
+SELECT is(
+    (SELECT array_agg(k.vincolo || ' ' || k.padre_nome || ' ' || COALESCE(k.tace, '-'))
+       FROM dbops.fn_padri_esistenti_fk('pgtap_padri.usa_note'::regclass) AS k),
+    ARRAY['fk_pgtap_usa_note pgtap_padri.pnote -'],
+    '13e) la FK verso una partizionata: una riga sola, verso la radice, non i cloni verso le partizioni del padre');
+
+SELECT is(
+    pg_temp.esito($$INSERT INTO pgtap_padri.usa_note VALUES (1, 150)$$),
+    'ok',
+    '13f) la chiave che sta nella seconda partizione del padre passa');
+
+SELECT is(
+    pg_temp.esito($$INSERT INTO pgtap_padri.usa_note VALUES (2, 199)$$),
+    'E_PADRE_INESISTENTE/nota_id',
+    '13g) la chiave che non sta in nessuna partizione del padre: E_PADRE_INESISTENTE sul campo');
+
+SELECT is(
+    (SELECT array_agg(DISTINCT COALESCE(k.tace, '-') || ' ' || k.per_struttura::text)
+       FROM unnest(ARRAY['pgtap_padri.albero', 'pgtap_padri.pself', 'pgtap_padri.pself_1']::regclass[]) AS t(rel)
+       CROSS JOIN LATERAL dbops.fn_padri_esistenti_fk(t.rel) AS k),
+    ARRAY['AUTORIFERIMENTO false'],
+    '13h) l''albero, e l''albero partizionato sulla radice e sulla partizione: AUTORIFERIMENTO, non per struttura');
 
 SELECT is(
     pg_temp.esito($$INSERT INTO pgtap_padri.f (id, cat_id) VALUES (1, 99)$$),
@@ -475,6 +578,21 @@ SELECT is(
     pg_temp.esito($$SELECT * FROM dbops.fn_padre_trovato('pgtap', 'pgtap_padri.p_cat'::regclass, 'id', '1', NULL)$$),
     'E_DBOPS_CHIAMATA_NON_VALIDA/p_padre',
     '38) ...mentre fn_padre_trovato, che serve ATTIVO, su quel padre rifiuta: una lettura parziale non e'' una garanzia');
+
+SELECT is(
+    pg_temp.fk('pgtap_padri.nuova')
+      || ARRAY[(SELECT COALESCE(d.azione, '-') FROM dbops.fn_padri_esistenti_perimetro(ARRAY['pgtap_padri']) AS d
+                 WHERE d.table_name = 'nuova')],
+    ARRAY['nuova_cat_id_fkey PADRE_SOTTO_RLS true true', '-'],
+    '38b) la regola per FK dice PADRE_SOTTO_RLS, giudicabile per struttura; il perimetro tiene il trigger');
+
+REVOKE SELECT ON pgtap_padri.p_cat FROM CURRENT_USER;
+SELECT is(
+    pg_temp.fk('pgtap_padri.nuova')
+      || ARRAY[(SELECT COALESCE(d.azione, '-') FROM dbops.fn_padri_esistenti_perimetro(ARRAY['pgtap_padri']) AS d
+                 WHERE d.table_name = 'nuova')],
+    ARRAY['nuova_cat_id_fkey PADRE_NON_LEGGIBILE true true', '-'],
+    '38c) il padre che il proprietario non legge: PADRE_NON_LEGGIBILE; il perimetro tiene il trigger');
 
 SELECT * FROM finish();
 ROLLBACK;

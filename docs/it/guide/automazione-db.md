@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -31,6 +31,7 @@
 > * [dbops.fn_apply_cleanup_at](/dbzero/dbops/funzioni/fn_apply_cleanup_at) — il motore della regola CLEANUP
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — la chiave che il padre non ha, detta prima della FK
 > * [dbops.fn_trigger_padri_mancanti](/dbzero/dbops/funzioni/fn_trigger_padri_mancanti) — la sua lettura, fuori dalla row security
+> * [dbops.fn_padri_esistenti_fk](/dbzero/dbops/funzioni/fn_padri_esistenti_fk) — FK per FK: il trigger la giudica, o perché tace
 > * [dbops.fn_trigger_lettura_ammessa](/dbzero/dbops/funzioni/fn_trigger_lettura_ammessa) — il controllo comune alle letture dei guard: il trigger è del BB, la tabella del proprietario
 > * [dbops.fn_padre_trovato](/dbzero/dbops/funzioni/fn_padre_trovato) — la riga padre esiste? (e il suo stato), con gli occhi di chi esegue
 > * [dbops.fn_apply_automazione_overlap](/dbzero/dbops/funzioni/fn_apply_automazione_overlap) — crea i vincoli EXCLUDE di OVERLAP
@@ -682,10 +683,16 @@ automazione monta su **ogni** tabella con una FK un trigger che lo dice prima, c
 
 **Come funziona:**
 
-* la regola è **per esclusione**: vale per ogni tabella dell'ambito che ha almeno una FK di una
-  sola colonna e non differibile, e una tabella nuova nasce presidiata. Le tabelle su cui il
-  trigger non può girare stanno in `dbops.automazione_padri_eccezioni`, col motivo obbligatorio:
-  la prima è `dbops.error_log`, che scrive anche un ruolo che non vede `dbops`;
+* la regola è **per esclusione**: vale per ogni tabella dell'ambito che ha almeno una FK che il
+  trigger può giudicare per **struttura** (di una sola colonna, non differibile, non verso la
+  propria tabella), e una tabella nuova nasce presidiata. Un albero le cui sole FK puntano a se
+  stesso non riceve il trigger, che lì non potrebbe mai parlare. Le tabelle su cui il trigger non
+  può girare stanno in `dbops.automazione_padri_eccezioni`, col motivo obbligatorio: la prima è
+  `dbops.error_log`, che scrive anche un ruolo che non vede `dbops`;
+* la domanda «questa FK il trigger la giudica?» ha **una sede sola**,
+  `dbops.fn_padri_esistenti_fk`: una riga per FK, col motivo per cui tace (vuoto se la giudica).
+  La leggono il trigger a ogni scrittura, il perimetro (solo i motivi di struttura: quelli del
+  padre cambiano senza toccare la figlia, e li giudica il trigger) e i presidi del backend;
 * **un trigger per tabella**, non uno per FK: le FK le legge il catalogo a ogni scrittura, e una FK
   aggiunta domani è coperta senza rigenerare niente. All'`UPDATE` si giudica solo la chiave che
   cambia; una chiave `NULL` non chiede niente;
@@ -718,6 +725,10 @@ automazione monta su **ogni** tabella con una FK un trigger che lo dice prima, c
     I require di ATTIVO, invece, su quel padre si fermano con un errore, perché la loro lettura è
     una garanzia che la FK non dà;
   * sulle FK di più colonne;
+* una FK verso una tabella **partizionata** si giudica sulla radice, che vede tutte le partizioni.
+  PostgreSQL la realizza con una copia verso ogni partizione del padre, sulla stessa figlia:
+  quelle copie non sono FK della figlia, e lette una per una direbbero «inesistente» una chiave
+  che sta in un'altra partizione;
 * vede le righe che l'istruzione in corso ha già scritto (un `INSERT` di più righe, un CTE che
   scrive il padre e poi la figlia). ⚠️ Non vede quelle che la stessa istruzione scriverà **dopo**
   su un'altra tabella: un CTE che scrive la figlia prima del padre si rifiuta, mentre la FK lo
@@ -746,13 +757,16 @@ carica prima del vincolo sui tipi di regola, che la rifiuterebbe: la riga la scr
 * su una testata di documento di vendita un billing account che non esiste non risponde più
   `E_BILLING_ACCOUNT_NOT_FOUND` (404) dal guard dell'emittente, ma `E_PADRE_INESISTENTE` (400,
   `campo` = `billing_account_id`), perché il trigger parla prima;
-* le traduzioni del `23503` per nome di FK non servono più dove la FK è di una colonna e non
-  differibile;
+* le traduzioni del `23503` per nome di FK non servono più dove il trigger copre la FK. Se la
+  copre lo dice `dbops.fn_padri_esistenti_fk`: coperta quando `tace` è vuoto e la tabella ha il
+  trigger (`trigger_vivo`). La risposta è quella del proprietario, chiunque chieda, come per il
+  trigger;
 * `E_PADRI_ESISTENTI` (classe `TECNICO`) nasce solo dal motore, in un migrate o nel job notturno.
 
 **Componenti:**
 
 * Regola: `PADRI_ESISTENTI` in `dbops.automation_rules_tbl` (interruttore e template del nome)
+* Regola per FK: `dbops.fn_padri_esistenti_fk()` — giudicata o il motivo del silenzio
 * Perimetro: `dbops.fn_padri_esistenti_perimetro()` — dovuto, vivo, azione
 * Runner: `dbops.fn_run_automations_padri_esistenti()`
 * Trigger function: `script.trgfn_padri_esistenti()`

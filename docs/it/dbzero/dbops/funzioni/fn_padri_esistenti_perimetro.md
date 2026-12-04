@@ -30,12 +30,10 @@ AS $function$
           JOIN ambito am ON am.nspname = n.nspname
          WHERE c.relkind IN ('r', 'p')
            AND NOT c.relispartition
+           -- la regola per FK sta in un posto solo
            AND EXISTS (SELECT 1
-                         FROM pg_catalog.pg_constraint k
-                        WHERE k.conrelid = c.oid
-                          AND k.contype  = 'f'
-                          AND cardinality(k.conkey) = 1
-                          AND NOT k.condeferrable)
+                         FROM dbops.fn_padri_esistenti_fk(c.oid) AS k
+                        WHERE k.per_struttura)
            AND dbops.fn_table_in_scope(n.nspname, c.relname)
     ),
     vivi AS (
@@ -88,7 +86,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION dbops.fn_padri_esistenti_perimetro(p_schemas text[])
-IS 'Automazione PADRI_ESISTENTI: per ogni tabella dell''ambito che ha una FK monocolonna non differibile, o che ha gia'' il trigger, dice se script.trgfn_padri_esistenti e'' DOVUTO, quali trigger su quella funzione sono vivi e l''azione che li allinea: CREA (dovuto, nessuno vivo), RIGENERA (dovuto, piu'' di uno), TOGLIE (non dovuto, vivo), NULL (a posto). Perimetro: relkind r o p e non una partizione (il trigger della radice lo clona PostgreSQL), schemi di dbops.fn_resolve_scope(p_schemas) meno storico, dbops.fn_table_in_scope. Dovuto = nel perimetro e non in dbops.automazione_padri_eccezioni (regola per esclusione). Il trigger vivo si riconosce dalla funzione, mai dal nome, e solo montato sulla tabella stessa (il clone su una partizione e'' della radice); i vivi si cercano solo negli schemi della corsa. E'' la sede unica della regola: la leggono dbops.fn_run_automations_padri_esistenti, la convergenza di ogni migrate (90_end) e il pgTAP di presidio.';
+IS 'Automazione PADRI_ESISTENTI: per ogni tabella dell''ambito che ha una FK giudicabile per struttura, o che ha gia'' il trigger, dice se script.trgfn_padri_esistenti e'' DOVUTO, quali trigger su quella funzione sono vivi e l''azione che li allinea: CREA (dovuto, nessuno vivo), RIGENERA (dovuto, piu'' di uno), TOGLIE (non dovuto, vivo), NULL (a posto). Perimetro: relkind r o p e non una partizione (il trigger della radice lo clona PostgreSQL), schemi di dbops.fn_resolve_scope(p_schemas) meno storico, dbops.fn_table_in_scope, almeno una FK con per_struttura vero in dbops.fn_padri_esistenti_fk (di una colonna, non differibile, non verso la propria tabella: la regola per FK sta li''). I motivi del proprietario (padre non leggibile, padre sotto FORCE) non contano: cambiano senza un DDL sulla figlia, e li giudica il trigger a ogni scrittura. Dovuto = nel perimetro e non in dbops.automazione_padri_eccezioni (regola per esclusione). Il trigger vivo si riconosce dalla funzione, mai dal nome, e solo montato sulla tabella stessa (il clone su una partizione e'' della radice); i vivi si cercano solo negli schemi della corsa. E'' la sede unica della regola per tabella: la leggono dbops.fn_run_automations_padri_esistenti, la convergenza di ogni migrate (90_end) e il pgTAP di presidio.';
 ```
 
 </div>

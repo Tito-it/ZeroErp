@@ -133,7 +133,7 @@ E_COMPETENZA_SUPERATA,DATO_ERRATO,2026-08-07,NULL,NULL
 E_COMPONENTE_PREZZO_PENDENTE,CONFLITTO_STATO,NULL,"Guard PER RIGA dei componenti BoM CASO A (script.trgfn_componenti_guard_pending e i trgfn_*_righe_componenti_guard_pending): si modifica un campo di struttura di un componente il cui prezzo e' in attesa di approvazione (PENDING). Conflitto di stato → 409. ⚠️ Dal 2026-09-24 NON e' piu' il codice del gate di emissione/attivazione dei documenti (DDT, contratti): quel controllo sta nel building block script.fn_check_prezzi_autorizzati, coi codici E_DOC_PREZZO_PENDENTE / E_DOC_PREZZO_RIFIUTATO (brief-db-preventivi-congelamento-pricing).",NULL
 E_CONFIG_MANCANTE,TECNICO,NULL,NULL,NULL
 E_CONFIG_MATRICE_DUPLICATA,CONFLITTO_STATO,NULL,NULL,NULL
-E_CONFIG_MATRICE_FK,DATO_ERRATO,NULL,NULL,NULL
+E_CONFIG_MATRICE_FK,DATO_ERRATO,2026-12-04,"RITIRATO il 2026-12-04 (brief-db-padre-inesistente-prima-della-fk, D-BE-1 di Tid): nessuno lo solleva. Lo sollevava il backend traducendo il 23503 delle FK delle matrici di config (utility e tipi di ruolo, tipi di ruolo e tipi d'indirizzo). Lo dice ora il trigger dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE, col campo della colonna FK.",NULL
 E_CONFIG_MATRICE_NOT_FOUND,NON_TROVATO,NULL,NULL,NULL
 E_CONFIG_VALIDATION,DATO_ERRATO,NULL,NULL,NULL
 E_CONTATTO_INCOMPLETO,DATO_ERRATO,NULL,NULL,NULL
@@ -344,7 +344,7 @@ E_LOTTO_PARAMETRO_NON_COERENTE,DATO_ERRATO,NULL,NULL,NULL
 E_NAZIONE_NON_TROVATA,DATO_ERRATO,NULL,NULL,NULL
 E_NOTA_CHECK_VIOLATION,DATO_ERRATO,NULL,NULL,NULL
 E_NOTA_DUPLICATO,CONFLITTO_STATO,NULL,NULL,NULL
-E_NOTA_FK,DATO_ERRATO,NULL,NULL,NULL
+E_NOTA_FK,DATO_ERRATO,2026-12-04,"RITIRATO il 2026-12-04 (brief-db-padre-inesistente-prima-della-fk, D-BE-1 di Tid): nessuno lo solleva. Lo sollevava il backend traducendo il 23503 delle FK delle note (stile, lingua, riga). Lo dice ora il trigger dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE, col campo della colonna FK.",NULL
 E_NOTA_INSERT,TECNICO,NULL,NULL,NULL
 E_NOTA_NOT_FOUND,NON_TROVATO,NULL,NULL,NULL
 E_NOTA_PARENT_NOT_FOUND,NON_TROVATO,NULL,NULL,NULL
