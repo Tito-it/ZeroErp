@@ -2,15 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: la sessione DB col passo 8** (verifica del ritorno, archiviazione). Il ritorno BE 7-quater è fatto
-(§6.11, sessione BE, 2026-12-04), non ancora committato. Il giro DB 7-ter è applicato su dbdev, coi pgTAP verdi, la doc
-rigenerata e il commit fatto (2026-12-04). Il ritorno BE/FE è
-arrivato su `dev/db-tid` il 2026-12-04 (fast forward). Il censimento BE/FE è fatto
-(§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
-doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
-da aprire, col via di Tid.
+**Chiuso e archiviato il 2026-12-04.** Il ritorno BE 7-quater è verificato dalla sessione DB (§6.12) e committato
+(`c8144216d`, PR #355). Le suite di chiusura sono verdi in CI, da zero. Il debito che resta, l'immutabilità in `a05`
+(Q-PI-6), sta in [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md),
+aperto, non iniziato.
 Nasce da V-1 di
-[brief-db-tipi-di-garanzia-del-cliente](../work-done/2026/brief-db-tipi-di-garanzia-del-cliente.md) (§3.11), portato
+[brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md) (§3.11), portato
 qui perché quel brief potesse chiudersi (Tid, 2026-12-01: «(a) + brief nuovo»). Il guard dei cataloghi del cliente
 si ritira in questo giro (20261202-14).
 
@@ -32,9 +29,11 @@ si ritira in questo giro (20261202-14).
 | 7-ter | sessione DB | ✅ 2026-12-04 `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; il BB `dbops.fn_padri_esistenti_fk` e le due funzioni riscritte su di lui (Q-BE-1 (a)); pgTAP provato su dbdev in `ROLLBACK` | §6.10 | 7-ter-b |
 | 7-ter-d | Tid | ✅ 2026-12-04 Apply (la convergenza toglie il trigger a `config.unita_organizzative`), pgTAP verdi, doc rigenerata, commit | §6.10 | 7-ter |
 | 7-quater | team BE/FE | ✅ 2026-12-04 Policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono `dbops.fn_padri_esistenti_fk` (helper `fk_non_coperte_dalla_a09`, regola del 2 ok Tid); nessun lettore conta sul trigger delle unità organizzative | §6.11 | 7-ter-d |
-| 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
+| 8 | sessione DB | ✅ 2026-12-04 Verifica del ritorno BE/FE; il brief del debito (Q-PI-6); archiviazione | §6.12 | 7-quater |
 
-**Decisioni aperte di Tid:** nessuna (D-FK-1 (a), D-FK-2 (a) decise il 2026-12-04, §6.9). Resta il via al brief del cantiere generale di Q-PI-6.
+**Decisioni aperte di Tid:** nessuna (D-FK-1 (a), D-FK-2 (a) decise il 2026-12-04, §6.9). Il via all'analisi del
+cantiere di Q-PI-6 sta nel suo brief.
+**Da committare:** la verifica (§6.12), l'archiviazione e il brief nuovo del debito (2026-12-04).
 **Committato** il 2026-12-04: il giro 7-ter (§6.10: tre changeSet, il CSV dei codici, il pgTAP, la guida `automazione-db`, la doc rigenerata, questo brief), applicato su dbdev lo stesso giorno, pgTAP verdi (Tid). Q-PI-1 e Q-PI-2 decise il
 2026-12-03 (§5.6), Q-PI-3 e Q-PI-4 lo stesso giorno (§5.8), Q-PI-6 (b) lo stesso giorno (§5.9).
 **Committato** il 2026-12-03: il giro (§5.1, con `20261203-05` e `-06`), i pgTAP, le guide, la doc rigenerata e questo
@@ -44,13 +43,13 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 >
 > **Brief vicini verificati** (2026-12-01, ricerca su `23503`, `E_PADRE_INESISTENTE`,
 > `child_requires_active_parent` in `work-in-progress/`):
-> * [brief-db-spegnimento-del-soggetto](../work-done/2026/brief-db-spegnimento-del-soggetto.md): un `23503` al COMMIT, ma della FK del
+> * [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md): un `23503` al COMMIT, ma della FK del
 >   puntatore al contatto predefinito, non di una chiave scritta verso un catalogo. Altro oggetto.
-> * [brief-db-titoli-iva-restituzione-plafond](../work-done/2026/brief-db-titoli-iva-restituzione-plafond.md) (§«b»): il titolo
+> * [brief-db-titoli-iva-restituzione-plafond](brief-db-titoli-iva-restituzione-plafond.md) (§«b»): il titolo
 >   **spento** che si ferma solo al COMMIT, perché il require ATTIVO è differito. È il gemello di questo sul momento
 >   (`BEFORE` contro differito), per un'altra regola (spento, non inesistente): l'analisi lo legge, e se le due cure
 >   sono la stessa forma lo dice a Tid.
-> * [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md) (D9): il costo dei trigger
+> * [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md) (D9): il costo dei trigger
 >   generici istanziati una volta per figlia. Un guard per FK ne aggiunge: l'analisi ne tiene conto.
 > * `listini-fornitori`, `analisi-ruolo-agente`: nominano il require ATTIVO come pattern, per altri temi.
 >
@@ -81,7 +80,8 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] I rossi della suite intera (Tid, 2026-12-03): causa, correzione dei pgTAP (§5.9)
 - [x] Q-PI-6 (b) (Tid, 2026-12-03, §5.9): `20261203-06`, scritto e provato sullo scratch
 - [x] Apply di `20261203-05` e `-06`, suite intera verde, doc rigenerata (Tid, 2026-12-03)
-- [ ] Il brief del cantiere generale di Q-PI-6, l'immutabilità in `a05` (col via di Tid)
+- [x] Il brief del cantiere generale di Q-PI-6, l'immutabilità in `a05`: aperto, non iniziato (2026-12-04,
+  [brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md)); il via all'analisi è lì
 - [x] Apply su dbdev, pgTAP verdi col runner, doc rigenerata (Tid, 2026-12-03; un rosso corretto, §5.3)
 - [x] Il commit (2026-12-03, su richiesta di Tid)
 - [x] La richiesta al team BE/FE: censimento e allineamento (2026-12-03, §6; committato)
@@ -93,7 +93,8 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
   latente della FK verso una partizionata)
 - [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-04)
 - [x] Il ritorno nel BE (7-quater, 2026-12-04, §6.11)
-- [ ] L'archiviazione in `work-done/`
+- [x] La verifica del ritorno BE/FE (2026-12-04, §6.12)
+- [x] L'archiviazione in `work-done/` (2026-12-04)
 
 ## 1. Il problema, sul modello
 
@@ -1005,3 +1006,31 @@ Verificato prima su dbdev (sola lettura): `dbops.fn_padri_esistenti_fk` c'è e i
   solo rosso, `test_error_codes_db_policy_guardrail` su `E_AZIENDA_SENZA_PORTA`, estraneo: è dbdev avanti su git
   (lavoro DB degli accessi, non in questo branch). Per lo stesso motivo `test_error_policies_divergenza_db` è rosso
   e la policy **non** si rigenera.
+
+### 6.12 La verifica del ritorno BE/FE e la chiusura (sessione DB, 2026-12-04)
+
+Il ritorno 7-quater è committato (`c8144216d`) e arrivato su `dev/db-tid` con la PR #355. Letto il diff:
+
+* **L'helper `fk_non_coperte_dalla_a09`** (`apps/core/tests/db_e2e.py`) legge `dbops.fn_padri_esistenti_fk` col
+  criterio chiesto in §6.10: coperta = `tace IS NULL AND trigger_vivo`, il motivo è `tace` o `SENZA_TRIGGER`. Il
+  predicato ricopiato da `pg_constraint` è tolto dai due presidi: la regola ha una sede sola, nel DB. Coerente.
+* **I due codici ritirati.** Tolti da ripiego e override; nelle policy restano fra i `CODICI_RITIRATI`, come ogni
+  codice `obsoleto_dal`. Restano, ed è giusto: le loro righe in `messaggi_errore.csv` (il diario degli errori deve
+  restare leggibile, come per i due codici ritirati da D-PI-3), le due citazioni volute dei test (§6.11), la proposta
+  storica in `backend/scripts/db-proposals/` e l'allegato del piano delle classi. Nessuna funzione, changeSet o pgTAP
+  li nomina.
+* **Il terzo punto** (chi contava sul trigger di `config.unita_organizzative`): nessun lettore, con motivo (§6.11).
+  Nessuna richiesta torna al DB.
+
+**Le suite di chiusura** (AGENTS.md, «I test si lanciano sul blocco…»): già verdi in CI, su un database da zero.
+La suite pgTAP alla merge della PR #354 su `Tito-dev` (corsa 47365744999, contiene il giro 7-ter `e9bfc2a17`); i
+test Django alla merge della PR #355 (corsa 47382589527, contiene il 7-quater). Il rosso della corsa sulla PR #356
+(chiavi i18n delle colonne di `anagrafiche.emittenti_fiscali_porte`) è del cantiere dell'area clienti, non di questo.
+
+**Il debito che resta:** il cantiere generale di Q-PI-6, l'immutabilità in `a05` (160 trigger in `a10` per nome,
+LOCK_COLUMNS compreso), in
+[brief-db-immutabilita-parla-per-prima](../../work-in-progress/brief-db-immutabilita-parla-per-prima.md), aperto,
+non iniziato. Lì sta anche il rimando al debito dichiarato di D-PI-5 (i quattro prefissi accorciati, §5.2), che
+resta presidiato dal test 9 di `dbops/test-padri-esistenti-v1` e si chiude quando un cantiere riapre quelle tabelle.
+Il limite del CTE che scrive la figlia prima del padre non è debito: è un limite dichiarato nella guida
+`automazione-db` §4.10.

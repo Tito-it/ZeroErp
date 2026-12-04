@@ -21,7 +21,7 @@ dei metadati (fase 9, con R-BE-T3-1), l'archiviazione (i due pgTAP del §32 sono
   [brief-db-tipi-di-garanzia-del-cliente](brief-db-tipi-di-garanzia-del-cliente.md): era il primo
   nell'ordine di Tid (2026-12-01), prima di T11. Chiuso e archiviato il 2026-12-01 (giri DB e BE/FE committati e
   verificati); la domanda generale che ha lasciato è in
-  [brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md), analizzata e decisa da Tid
+  [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md), analizzata e decisa da Tid
   il 2026-12-03 (D-PI-1 … D-PI-5), in attesa del via al giro: è indipendente da T11 (§35, «Coordinamento»);
 * T6, lo spegnimento del soggetto e il contatto obbligatorio, è in
   [brief-db-spegnimento-del-soggetto](brief-db-spegnimento-del-soggetto.md), chiuso il 2026-12-02;
@@ -928,7 +928,7 @@ costruire si lancia `scripts/guide_coinvolte.py` sugli oggetti e si legge ciò c
 | §32, la volatilità | `script.fn_codice_dominio(text, text)` è `IMMUTABLE`, `PARALLEL UNSAFE`. ⚠️ Riletta nell'analisi (§35.1): `IMMUTABLE` è giusto, sbagliato è `PARALLEL UNSAFE` | L'etichetta di parallelismo (§35.1) |
 | §32, le pagine del giro 6 | `script/manual/fn_check_user_can_create_ba.md`, `script/manual/fn_get_ba_emittente_sr_id.md`, `vendite/manual/famiglie_documento.md` esistono | Le tre pagine nella cornice |
 
-**Coordinamento con [brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md)**
+**Coordinamento con [brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md)**
 (decise il 2026-12-03): **i due giri sono indipendenti**, nessuno dei due aspetta l'altro. Quel giro monta, dal
 registro delle automazioni, un trigger in fase `a09` su ogni tabella con FK monocolonna. T11 non lo tocca (è un
 trigger generato: `linee-guida-sql.md` §11.5), e quel giro non tocca i trigger di T11:
@@ -1002,7 +1002,7 @@ Orfani: `trgfn_emittenti_fiscali_normalize`, `trgfn_resellers_normalize` (si rit
 
 **Un fatto per il giro dei metadati e per l'altro brief.** Il ramo `IF NOT FOUND` del guard del padre solleva
 `E_PARENT_NON_RAGGIUNGIBILE` con la nota «parent inesistente oppure fuori dal perimetro RLS». Col trigger `a09` di
-[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md) un padre inesistente si
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md) un padre inesistente si
 ferma prima, con `E_PADRE_INESISTENTE`. Quel ramo resta per il padre fuori perimetro, e la nota del corpo e del
 codice d'errore va riletta a quel giro chiuso. T11 non la cambia.
 ✅ Preso dalla `/verifica-db` di quel giro (2026-12-03, §5.8 dell'altro brief): la nota del codice e la scheda
