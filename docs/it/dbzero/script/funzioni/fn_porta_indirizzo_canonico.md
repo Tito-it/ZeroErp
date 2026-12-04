@@ -59,7 +59,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_porta_indirizzo_canonico(p_indirizzo text)
-IS 'La forma canonica dell''indirizzo della porta di un''azienda (un host, o un host piu'' un percorso): minuscolo; senza schema, query e frammento; host senza porta TCP, senza punto finale e senza «www.» in testa; percorso senza barre doppie, senza barra finale e senza segmenti «.» o «..»; al massimo 255 caratteri. NULL se l''indirizzo non ha questa forma (vuoto, spazi, credenziali nell''host, caratteri fuori dalle etichette di un nome). Sede unica: la usano il CHECK di anagrafiche.emittenti_fiscali_porte, i verbi che la scrivono e script.fn_azienda_della_porta. IMMUTABLE, non legge tabelle.';
+IS 'La forma canonica dell''indirizzo della porta di un''azienda (un host, o un host piu'' un percorso), quella del confronto: minuscolo; senza schema, query e frammento; host senza porta TCP, senza punto finale e senza «www.» in testa; percorso senza barre doppie, senza barra finale e senza segmenti «.» o «..»; al massimo 255 caratteri. NULL se l''indirizzo non ha questa forma (vuoto, spazi, credenziali nell''host, caratteri fuori dalle etichette di un nome). Sede unica della chiave: la usano il CHECK chk_emittenti_fiscali_porte_indirizzo_dall_url di anagrafiche.emittenti_fiscali_porte (la chiave indirizzo deriva dall''url pubblico), i verbi che scrivono le porte, script.fn_porta_url_canonico (un url e'' un indirizzo di porta se ha una forma canonica) e script.fn_porta_dell_indirizzo (il confronto di una richiesta con le porte). IMMUTABLE, non legge tabelle.';
 ```
 
 </div>

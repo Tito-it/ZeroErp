@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PORTA DI UN INDIRIZZO: IL PERCORSO SI LEGGE DALL'URL
+#   script.fn_porta_dell_indirizzo
+#   Brief: brief-db-accessi-area-clienti §5.14.5, «La verifica» (V-PO-2)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La funzione rendeva il percorso dalla chiave del confronto, che e'
+#   minuscola (/rossi), mentre l'url pubblico tiene le maiuscole scritte dal
+#   super admin (https://…/Rossi). La base della pagina e i link al cliente
+#   avrebbero preso due grafie dello stesso percorso, e un server che
+#   distingue le maiuscole ne serve una sola. Il percorso e' ora cio' che
+#   segue l'host nell'url (forma di script.fn_porta_url_canonico: niente
+#   barra finale, query, frammento); vuoto per una porta solo host.
+#   Il confronto resta sulla chiave: una richiesta per /ROSSI trova la
+#   porta /Rossi, e il percorso reso e' /Rossi.
+#
+# ── COME ────────────────────────────────────────────────────────
+#   CREATE OR REPLACE: stessa firma e stesse colonne. Il corpo resta
+#   BEGIN ATOMIC (linee-guida-sql §5c), da solo nel suo sql:, il COMMENT
+#   nel secondo. Il corpo di partenza e' quello di 20261204-25, l'unico
+#   che l'ha scritta, uguale al vivo; cambia solo l'espressione del
+#   percorso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261204-35-update-fn-porta-dell-indirizzo-percorso-dall-url-mctit.yaml
+
+  - changeSet:
+      id: 20261204-35-update-fn-porta-dell-indirizzo-percorso-dall-url
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_porta_dell_indirizzo: il percorso si legge dall'url pubblico, con le sue maiuscole; il
+        confronto resta sulla chiave. Brief: brief-db-accessi-area-clienti §5.14.5 (V-PO-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_porta_dell_indirizzo';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_porta_dell_indirizzo(
+                  p_indirizzo text)  -- l'indirizzo come arriva dalla richiesta, nessuna colonna
+              RETURNS TABLE (
+                  porta_id                    anagrafiche.emittenti_fiscali_porte.id%TYPE,
+                  emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE,
+                  indirizzo                   anagrafiche.emittenti_fiscali_porte.indirizzo%TYPE,
+                  url                         anagrafiche.emittenti_fiscali_porte.url%TYPE,
+                  percorso                    text)  -- un pezzo dell'url, nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT p.id,
+                         p.emittente_soggetto_ruolo_id,
+                         p.indirizzo,
+                         p.url,
+                         -- Il percorso e' cio' che segue l'host nell'url, con le sue maiuscole:
+                         --   vuoto per una porta solo host.
+                         coalesce(substring(p.url::text from '^[a-z]+://[^/]+(/.*)$'), '')
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                    CROSS JOIN (SELECT script.fn_porta_indirizzo_canonico(p_indirizzo) AS canonico) r
+                   WHERE p.attivo
+                     AND (r.canonico = p.indirizzo::text
+                          OR left(r.canonico, length(p.indirizzo::text) + 1) = p.indirizzo::text || '/')
+                   ORDER BY length(p.indirizzo::text) DESC
+                   LIMIT 1;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_porta_dell_indirizzo(text) IS
+                  'La porta da cui arriva una richiesta: l''indirizzo (host, o host piu'' percorso) si porta nella '
+                  'forma canonica (script.fn_porta_indirizzo_canonico) e si confronta con le porte accese di '
+                  'anagrafiche.emittenti_fiscali_porte; combacia una porta uguale, o un prefisso che finisce a una '
+                  'barra, e fra piu'' porte vince la piu'' lunga. Rende una riga (la porta, la sua azienda, la chiave '
+                  'indirizzo, l''url pubblico, il percorso) o nessuna, se nessuna porta accesa combacia o '
+                  'l''indirizzo non ha una forma valida. Il percorso e'' quello dell''url pubblico, con le maiuscole '
+                  'scritte dal super admin («/Rossi»; vuoto per una porta solo host), anche quando la richiesta lo '
+                  'scrive in un''altra grafia: il confronto non guarda le maiuscole, la base della pagina e i link '
+                  'usano la grafia della porta. Sede unica della regola: la leggono script.fn_vesti_della_porta e il '
+                  'backend (la base della pagina, i link che nascono da una richiesta, che si scrivono con l''url '
+                  'della porta e mai con l''host grezzo). Si chiama anche senza utente in sessione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261204-25

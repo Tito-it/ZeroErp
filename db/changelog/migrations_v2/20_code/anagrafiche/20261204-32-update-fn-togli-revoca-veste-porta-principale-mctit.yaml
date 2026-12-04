@@ -1,0 +1,140 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL NUOVO INVITO VUOLE UNA PORTA DA CUI ENTRARE
+#   anagrafiche.fn_togli_revoca_veste
+#   Brief: brief-db-accessi-area-clienti §5.14 (K-3, D-PO-3)
+#
+# Il nuovo invito toglie la revoca e manda un altro link: e' un invito, e
+#   vale la stessa regola di anagrafiche.fn_invita_veste (20261204-31). Una
+#   veste con l'azienda senza porta principale non riceve un link da cui
+#   entrare: E_AZIENDA_SENZA_PORTA, da script.fn_url_porta_principale
+#   (20261204-28), dopo il permesso e prima di toccare il segno.
+# Il resto e' la revisione 20261203-45: firma, sicurezza, search_path, corpo
+#   dal catalogo, testata ri-ancorata.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-32-update-fn-togli-revoca-veste-porta-principale-mctit.yaml
+
+  - changeSet:
+      id: 20261204-32-update-fn-togli-revoca-veste-porta-principale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_togli_revoca_veste: il nuovo invito di una veste con l'azienda vuole la porta
+        principale (E_AZIENDA_SENZA_PORTA). Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_togli_revoca_veste';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_url_porta_principale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_togli_revoca_veste(p_identita_id anagrafiche.identita_digitali.id%TYPE)
+               RETURNS boolean
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente    anagrafiche.identita_digitali.revocata_da_user_id%TYPE;
+                  v_riga      anagrafiche.identita_digitali%ROWTYPE;
+                  v_tolti     integer;  -- conteggio delle righe toccate
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il nuovo invito dell'amministratore toglie il
+                  --   segno della revoca dalla quaterna (credenziale, ruolo
+                  --   anagrafico, tipo, azienda) della veste p_identita_id,
+                  --   la stessa del segno (trgfn_identita_digitali_guard_revoca).
+                  --   La veste resta spenta: la accende il link dell'invito.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_togli_revoca_veste');
+
+                  IF p_identita_id IS NULL OR p_identita_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_togli_revoca_veste', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('identita_id', p_identita_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_togli_revoca_veste',
+                          'veste mancante');
+                  END IF;
+
+                  SELECT * INTO v_riga
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = p_identita_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_togli_revoca_veste', 'E_VESTE_NON_TROVATA',
+                          jsonb_build_object('identita_id', p_identita_id),
+                          NULL::uuid,
+                          p_identita_id::text);
+                  END IF;
+
+                  -- Il permesso guarda la veste: il tipo e la sua azienda.
+                  PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_riga.ruolo_applicativo,
+                                                              v_riga.emittente_soggetto_ruolo_id);
+
+                  -- Il nuovo invito manda un link dalla porta principale dell'azienda:
+                  --   senza, non parte (E_AZIENDA_SENZA_PORTA).
+                  IF v_riga.emittente_soggetto_ruolo_id IS NOT NULL THEN
+                      PERFORM script.fn_url_porta_principale(v_riga.emittente_soggetto_ruolo_id);
+                  END IF;
+
+                  UPDATE anagrafiche.identita_digitali idg
+                     SET revocata_at         = NULL,
+                         revocata_da_user_id = NULL
+                   WHERE idg.auth_user_id      = v_riga.auth_user_id
+                     AND idg.soggetto_ruolo_id = v_riga.soggetto_ruolo_id
+                     AND idg.ruolo_applicativo = v_riga.ruolo_applicativo
+                     -- L'azienda nella quaterna: la revoca su X non si toglie dalla veste su Y.
+                     AND idg.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM v_riga.emittente_soggetto_ruolo_id
+                     AND idg.revocata_at IS NOT NULL;
+                  GET DIAGNOSTICS v_tolti = ROW_COUNT;
+
+                  RETURN v_tolti > 0;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_togli_revoca_veste(bigint) IS
+                  'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, '
+                  'revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di '
+                  'p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca '
+                  'su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito '
+                  '(anagrafiche.fn_accendi_veste). Il backend la chiama nella transazione in cui scrive il token. Ritorna se '
+                  'ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda '
+                  'della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, '
+                  'E_SCOPE_EMITTENTE). La veste con l''azienda vuole la porta principale dell''azienda, da cui parte il '
+                  'link (script.fn_url_porta_principale): senza, E_AZIENDA_SENZA_PORTA. Veste assente: E_VESTE_NON_TROVATA; '
+                  'id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno '
+                  'lo tocca solo il proprietario della tabella.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261203-45

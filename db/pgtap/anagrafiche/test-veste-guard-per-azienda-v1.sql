@@ -10,7 +10,8 @@
 --   anagrafiche.fn_revoca_veste, fn_segna_invito_inviato         (-44, -46)
 --   anagrafiche.fn_togli_revoca_veste: per credenziale, ruolo,
 --     tipo e azienda                                               (-45)
---   Brief: brief-db-accessi-area-clienti §5.10.2 (D-VC-5), §5.13 (lotti D e G).
+--   Brief: brief-db-accessi-area-clienti §5.10.2 (D-VC-5), §5.13 (lotti D e G);
+--   §5.14 (le due aziende hanno la loro porta principale, D-PO-3).
 --
 -- ⭐ Il caso si COSTRUISCE (regola zero): due aziende col loro operatore, un
 --   cliente con un conto su ciascuna (dbops.fn_pgtap_crea_cliente_ba col
@@ -105,6 +106,9 @@ SELECT 'B' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore();
 -- Il livello TUTTO su anagrafiche ai due operatori; un terzo operatore,
 -- persona, su A e senza livello.
 SELECT dbops.fn_pgtap_concedi_livello_area(m.auth_user_id, 'anagrafiche', 'TUTTO') FROM _mondi m;
+-- Il nuovo invito di una veste CLIENTE vuole la porta principale dell'azienda
+--   (20261204-32): la fixture ne apre una per azienda.
+SELECT dbops.fn_pgtap_crea_porta(m.soggetto_ruolo_id) FROM _mondi m;
 CREATE TEMP TABLE _senza AS
 SELECT o.auth_user_id FROM dbops.fn_pgtap_crea_operatore_umano('Guard veste senza livello', false) o;
 SELECT dbops.fn_pgtap_sposta_scope_operatore((SELECT auth_user_id FROM _senza),

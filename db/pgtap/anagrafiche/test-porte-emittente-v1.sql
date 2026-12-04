@@ -9,11 +9,13 @@
 --   script.fn_porta_indirizzo_canonico     la forma canonica (20261203-36)
 --   anagrafiche.emittenti_fiscali_porte    la tabella (20261203-37), sola lettura
 --                                          per l'app (20261203-42)
---   script.fn_azienda_della_porta          il risolutore (20261203-38)
+--   script.fn_porta_dell_indirizzo         il risolutore (20261204-25; prima
+--                                          script.fn_azienda_della_porta, ritirata)
 --   anagrafiche.fn_crea_porta_emittente,
 --   anagrafiche.fn_modifica_porta_emittente  i verbi del SUPER_ADMIN (-39, -40)
 --   script.fn_vesti_della_porta            le vesti di chi entra (20261203-41)
---   Brief: brief-db-accessi-area-clienti §5.13 (lotti C e G), A4, E-2, E-6.
+--   Brief: brief-db-accessi-area-clienti §5.13 (lotti C e G), A4, E-2, E-6; §5.14
+--   (l'url e la principale li prova anagrafiche/test-porte-url-principale-v1).
 --
 -- ⭐ Il caso si COSTRUISCE (regola zero): due aziende, un cliente su ciascuna,
 --   un fornitore, una credenziale con una veste CLIENTE per azienda e una veste
@@ -162,7 +164,8 @@ $$;
 CREATE OR REPLACE FUNCTION pg_temp.lato(p_indirizzo text) RETURNS text
 LANGUAGE sql AS $$
     SELECT (SELECT m.lato FROM _mondi m
-             WHERE m.soggetto_ruolo_id = script.fn_azienda_della_porta(p_indirizzo))
+             WHERE m.soggetto_ruolo_id = (SELECT pd.emittente_soggetto_ruolo_id
+                                            FROM script.fn_porta_dell_indirizzo(p_indirizzo) pd))
 $$;
 
 -- ============================================================
@@ -229,7 +232,7 @@ SELECT is(
                               has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')), ',' ORDER BY p.proname)
        FROM pg_proc p
       WHERE p.oid IN ('anagrafiche.fn_crea_porta_emittente(bigint, text)'::regprocedure,
-                      'anagrafiche.fn_modifica_porta_emittente(bigint, text, boolean)'::regprocedure,
+                      'anagrafiche.fn_modifica_porta_emittente(bigint, text, boolean, boolean)'::regprocedure,
                       'script.fn_vesti_della_porta(integer, text)'::regprocedure))
     || ';' ||
     (SELECT p.provolatile::text FROM pg_proc p

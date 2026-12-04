@@ -1,0 +1,210 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO CHE CAMBIA UNA PORTA DECIDE ANCHE LA PRINCIPALE
+#   anagrafiche.fn_modifica_porta_emittente
+#   Brief: brief-db-accessi-area-clienti §5.14 (D-PO-1, D-PO-2)
+#
+# ── LA FIRMA (linee-guida-sql §5f) ───────────────────────────────
+#   Un parametro in coda, p_principale boolean DEFAULT NULL: NULL lascia il
+#   titolo com'e', e le chiamate di oggi (tre argomenti) fanno cio' che
+#   facevano. DROP della firma vecchia (bigint, text, boolean) + CREATE.
+#   Censimento (2026-12-04): nessuna funzione del DB la chiama; il pgTAP
+#   anagrafiche/test-porte-emittente-v1 la chiama con tre argomenti e ne
+#   sonda la firma (test 6, adeguato nello stesso giro); il backend
+#   (anagrafiche/db/emittenti_fiscali_repository.py e il suo test) la
+#   chiama con tre argomenti: resta valido, il quarto e' richiesta al BE.
+#
+# ── LE REGOLE DEL TITOLO (D-PO-2) ────────────────────────────────
+#   - p_principale true: la porta prende il titolo, e la principale di
+#     prima dell'azienda lo perde, nella stessa chiamata (prima lo toglie
+#     alla vecchia, poi lo da' alla nuova: l'indice unico guarda riga per
+#     riga);
+#   - p_principale false: la porta perde il titolo, e l'azienda resta senza
+#     principale finche' il super admin non ne indica un'altra;
+#   - spegnere la porta le toglie il titolo (rifiutare lo spegnimento
+#     bloccherebbe la chiusura dell'ultima porta). Chiedere insieme
+#     «spenta» e «principale» e' una chiamata senza senso:
+#     E_SCRIPT_CHIAMATA_NON_VALIDA (il modulo non lo manda).
+#   - riaccendere una porta non le ridà il titolo: lo si chiede.
+#
+# ── L'URL (D-PO-1) ───────────────────────────────────────────────
+#   L'indirizzo scritto diventa l'url pubblico (script.fn_porta_url_canonico)
+#   e la chiave ne deriva, come nell'apertura (20261204-29).
+#
+# ── I LUCCHETTI ──────────────────────────────────────────────────
+#   Prima l'emittente (FOR NO KEY UPDATE), poi la porta (FOR UPDATE): lo
+#   stesso ordine dell'apertura, cosi' due modifiche della stessa azienda
+#   non si incrociano. L'azienda della porta si legge prima del lucchetto:
+#   non cambia (lucchetto del framework sulla colonna).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-30-update-fn-modifica-porta-emittente-principale-mctit.yaml
+
+  - changeSet:
+      id: 20261204-30-update-fn-modifica-porta-emittente-principale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_modifica_porta_emittente: l'url pubblico e la principale (p_principale in coda, NULL
+        lascia il titolo). Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_modifica_porta_emittente';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND a.attname = 'principale'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_modifica_porta_emittente(bigint, text, boolean);
+
+              CREATE FUNCTION anagrafiche.fn_modifica_porta_emittente(
+                  p_porta_id   anagrafiche.emittenti_fiscali_porte.id%TYPE,
+                  p_indirizzo  text,  -- come lo scrive il super admin: diventa url dopo la forma
+                  p_attivo     anagrafiche.emittenti_fiscali_porte.attivo%TYPE,
+                  p_principale anagrafiche.emittenti_fiscali_porte.principale%TYPE DEFAULT NULL)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO pg_catalog, pg_temp
+              AS $function$
+              DECLARE
+                  v_utente     config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_azienda    anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE;
+                  v_era        anagrafiche.emittenti_fiscali_porte.principale%TYPE;  -- il titolo prima
+                  v_principale anagrafiche.emittenti_fiscali_porte.principale%TYPE;  -- il titolo dopo
+                  v_url        text;  -- la forma dell'url, prima di sapere se sta nella colonna
+                  v_canonico   text;  -- la chiave che ne deriva
+              BEGIN
+                  -- Il permesso, prima di ogni altra cosa.
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_modifica_porta_emittente');
+                  PERFORM script.fn_guard_super_admin(v_utente);
+
+                  IF p_porta_id IS NULL OR p_indirizzo IS NULL OR p_attivo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_modifica_porta_emittente', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('porta_id',  p_porta_id,
+                                             'indirizzo', p_indirizzo,
+                                             'attivo',    p_attivo),
+                          NULL::uuid,
+                          'anagrafiche.fn_modifica_porta_emittente',
+                          'porta, indirizzo o stato mancanti');
+                  END IF;
+                  IF p_principale AND NOT p_attivo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_modifica_porta_emittente', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('porta_id', p_porta_id, 'attivo', p_attivo, 'principale', p_principale),
+                          NULL::uuid,
+                          'anagrafiche.fn_modifica_porta_emittente',
+                          'una porta spenta non e'' principale');
+                  END IF;
+
+                  -- L'azienda della porta: non cambia, si legge prima del lucchetto.
+                  SELECT p.emittente_soggetto_ruolo_id
+                    INTO v_azienda
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                   WHERE p.id = p_porta_id;
+                  IF NOT FOUND THEN
+                      -- Le porte non si cancellano: un id che non c'e' non arriva da nessun modulo.
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_modifica_porta_emittente', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('porta_id', p_porta_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_modifica_porta_emittente',
+                          format('la porta %s non esiste', p_porta_id));
+                  END IF;
+
+                  -- I lucchetti, nell'ordine dell'apertura: l'azienda, poi la porta.
+                  PERFORM 1 FROM anagrafiche.emittenti_fiscali ef
+                    WHERE ef.soggetto_ruolo_id = v_azienda
+                      FOR NO KEY UPDATE;
+                  SELECT p.principale
+                    INTO v_era
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                   WHERE p.id = p_porta_id
+                     FOR UPDATE;
+
+                  v_url := script.fn_porta_url_canonico(p_indirizzo);
+                  IF v_url IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_modifica_porta_emittente', 'E_PORTA_INDIRIZZO_NON_VALIDO',
+                          jsonb_build_object('campo', 'indirizzo', 'indirizzo', p_indirizzo),
+                          NULL::uuid,
+                          p_indirizzo);
+                  END IF;
+                  v_canonico := script.fn_porta_indirizzo_canonico(v_url);
+
+                  -- Un indirizzo, una sola azienda: anche una porta spenta lo tiene.
+                  IF EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte p
+                              WHERE p.indirizzo::text = v_canonico
+                                AND p.id <> p_porta_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_modifica_porta_emittente', 'E_PORTA_INDIRIZZO_OCCUPATO',
+                          jsonb_build_object('campo', 'indirizzo', 'indirizzo', v_canonico),
+                          NULL::uuid,
+                          v_canonico);
+                  END IF;
+
+                  -- Il titolo: spenta non e' principale; NULL lo lascia com'e'.
+                  v_principale := CASE WHEN NOT p_attivo THEN false
+                                       ELSE coalesce(p_principale, v_era) END;
+
+                  -- Prima lo perde la vecchia principale, poi lo prende questa.
+                  IF v_principale AND NOT v_era THEN
+                      UPDATE anagrafiche.emittenti_fiscali_porte p
+                         SET principale = false
+                       WHERE p.emittente_soggetto_ruolo_id = v_azienda
+                         AND p.principale
+                         AND p.id <> p_porta_id;
+                  END IF;
+
+                  UPDATE anagrafiche.emittenti_fiscali_porte p
+                     SET url        = v_url,
+                         indirizzo  = v_canonico,
+                         attivo     = p_attivo,
+                         principale = v_principale
+                   WHERE p.id = p_porta_id
+                     AND (p.url::text IS DISTINCT FROM v_url
+                          OR p.attivo IS DISTINCT FROM p_attivo
+                          OR p.principale IS DISTINCT FROM v_principale);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_modifica_porta_emittente(bigint, text, boolean, boolean) IS
+                  'Il super admin (script.fn_guard_super_admin) corregge l''indirizzo di una porta di '
+                  'anagrafiche.emittenti_fiscali_porte, la accende o la spegne, e ne decide il titolo di principale. '
+                  'Indirizzo e stato si passano tutti e due; p_principale NULL lascia il titolo com''e'', true lo da'' '
+                  'alla porta e lo toglie alla principale di prima dell''azienda, false lo toglie. Spegnere la porta '
+                  'le toglie il titolo; spenta e principale insieme: E_SCRIPT_CHIAMATA_NON_VALIDA. L''indirizzo '
+                  'diventa l''url pubblico (script.fn_porta_url_canonico) e la chiave ne deriva; rifiuta quello senza '
+                  'una forma valida (E_PORTA_INDIRIZZO_NON_VALIDO) e quello di un''altra porta, accesa o spenta '
+                  '(E_PORTA_INDIRIZZO_OCCUPATO). L''azienda non cambia, e una porta non si cancella: si spegne. Senza '
+                  'differenze non scrive. SECURITY DEFINER: la tabella e'' in sola lettura per l''applicazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261203-40

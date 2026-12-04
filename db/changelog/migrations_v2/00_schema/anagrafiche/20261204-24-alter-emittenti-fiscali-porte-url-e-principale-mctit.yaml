@@ -1,0 +1,164 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PORTA DICE DOV'E', E QUALE E' LA PRINCIPALE
+#   anagrafiche.emittenti_fiscali_porte: url e principale
+#   Brief: brief-db-accessi-area-clienti §5.14 (K-1, K-3; D-PO-1, D-PO-2)
+#
+# ── url (D-PO-1) ─────────────────────────────────────────────────
+#   L'indirizzo pubblico della porta, nella forma di
+#   script.fn_porta_url_canonico (20261204-23): e' l'indirizzo che va nei
+#   link mandati ai clienti. La colonna indirizzo resta la chiave del
+#   confronto e dell'unicita', ma ora DERIVA da url: il CHECK
+#   chk_emittenti_fiscali_porte_indirizzo_dall_url chiede
+#   indirizzo = fn_porta_indirizzo_canonico(url), e prende il posto del CHECK
+#   «indirizzo gia' canonico», che ne e' un caso.
+#   ⚠️ Scelta di costruzione, dichiarata nel brief: D-PO-1 diceva «indirizzo
+#   generato da url». Una colonna GENERATED e' vuota nella riga nuova dei
+#   trigger BEFORE (brief-db-guard-confronto-riga-colonne-generate), e la
+#   tabella ne ha cinque; trasformare la colonna esistente vorrebbe DROP e
+#   ADD, con i vincoli e i lettori. Il CHECK da' la stessa garanzia: le due
+#   forme non possono divergere, e i verbi le scrivono insieme.
+#
+# ── principale (D-PO-2) ──────────────────────────────────────────
+#   La porta da cui partono i link dell'azienda che non nascono da una
+#   richiesta (l'invito). Una sola per azienda (indice unico parziale), e
+#   solo accesa (CHECK). Le regole del titolo le applicano i verbi
+#   (20261204-29, -30): la prima porta nasce principale, spegnerla le toglie
+#   il titolo.
+#
+# ── LE RIGHE GIA' SCRITTE ────────────────────────────────────────
+#   url = 'https://' || indirizzo: la forma canonica e' gia' un indirizzo
+#   valido, e lo schema e' quello di default (non siamo in produzione; chi
+#   ha aperto una porta in un'altra forma la corregge dal verbo).
+#   principale: la porta accesa dell'azienda che ne ha UNA sola. Con piu'
+#   porte accese nessuna diventa principale: sceglierla dall'id sarebbe
+#   un'ambiguita' del modello (regola zero); la indica il super admin.
+#   Da zero la tabella e' vuota e i due UPDATE non toccano niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261204-24-alter-emittenti-fiscali-porte-url-e-principale-mctit.yaml
+
+  - changeSet:
+      id: 20261204-24-alter-emittenti-fiscali-porte-url-e-principale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali_porte: url (l'indirizzo pubblico, da cui deriva la chiave indirizzo) e
+        principale (una per azienda, accesa). Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND a.attname IN ('url', 'principale')
+                 AND NOT a.attisdropped;
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint k
+               WHERE k.conrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND k.conname = 'chk_emittenti_fiscali_porte_indirizzo_canonico';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_porta_url_canonico';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_porte
+                  ADD COLUMN url        VARCHAR(300),
+                  ADD COLUMN principale BOOLEAN NOT NULL DEFAULT false;
+
+              -- Le righe gia' scritte: lo schema di default davanti alla forma canonica.
+              UPDATE anagrafiche.emittenti_fiscali_porte p
+                 SET url = 'https://' || p.indirizzo;
+
+              -- La principale: solo dove l'azienda ha una porta accesa sola.
+              UPDATE anagrafiche.emittenti_fiscali_porte p
+                 SET principale = true
+               WHERE p.attivo
+                 AND NOT EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte a
+                                  WHERE a.emittente_soggetto_ruolo_id = p.emittente_soggetto_ruolo_id
+                                    AND a.attivo
+                                    AND a.id <> p.id);
+
+              ALTER TABLE anagrafiche.emittenti_fiscali_porte
+                  ALTER COLUMN url SET NOT NULL,
+                  DROP CONSTRAINT chk_emittenti_fiscali_porte_indirizzo_canonico,
+                  ADD CONSTRAINT chk_emittenti_fiscali_porte_url_canonico
+                      CHECK (url::text = script.fn_porta_url_canonico(url::text)),
+                  ADD CONSTRAINT chk_emittenti_fiscali_porte_indirizzo_dall_url
+                      CHECK (indirizzo::text = script.fn_porta_indirizzo_canonico(url::text)),
+                  ADD CONSTRAINT chk_emittenti_fiscali_porte_principale_accesa
+                      CHECK (NOT principale OR attivo);
+
+              CREATE UNIQUE INDEX ix_emittenti_fiscali_porte_emittente_principale
+                  ON anagrafiche.emittenti_fiscali_porte (emittente_soggetto_ruolo_id)
+                  WHERE principale;
+
+              COMMENT ON TABLE anagrafiche.emittenti_fiscali_porte IS
+                  'Le porte delle aziende: gli indirizzi (un host, o un host piu'' un percorso) da cui entrano i '
+                  'clienti di un''azienda, portale e negozio insieme. Un indirizzo e'' di una sola azienda, '
+                  'acceso o spento; un''azienda ne puo'' avere piu'' d''uno, e uno e'' la sua porta principale, da '
+                  'cui partono i link che non nascono da una richiesta (script.fn_url_porta_principale). Ogni '
+                  'porta ha l''indirizzo pubblico (url, quello dei link) e la chiave del confronto (indirizzo, '
+                  'che ne deriva). Il login sceglie le vesti CLIENTE dall''azienda della porta '
+                  '(script.fn_vesti_della_porta); la porta di un indirizzo la trova script.fn_porta_dell_indirizzo. '
+                  'La scrivono solo i verbi del super admin (anagrafiche.fn_crea_porta_emittente, '
+                  'anagrafiche.fn_modifica_porta_emittente); all''applicazione resta la lettura. Non si cancella: '
+                  'si spegne. Nessuna row level security: un indirizzo non e'' un dato del cliente.';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_porte.url IS
+                  'L''indirizzo pubblico della porta, quello che va nei link ai clienti, nella forma di '
+                  'script.fn_porta_url_canonico: schema, host (con «www.» se c''e''), porta TCP se non e'' quella '
+                  'dello schema, percorso con le sue maiuscole.';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_porte.indirizzo IS
+                  'La chiave del confronto: la forma canonica di url (script.fn_porta_indirizzo_canonico: '
+                  'minuscolo, senza schema, porta TCP, «www.» e barra finale), unica fra tutte le porte, accese o '
+                  'spente. Deriva da url (chk_emittenti_fiscali_porte_indirizzo_dall_url).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_porte.attivo IS
+                  'La porta accesa apre il login dei clienti dell''azienda; spenta, la porta non si trova '
+                  '(script.fn_porta_dell_indirizzo), l''indirizzo resta occupato, e non e'' principale.';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_porte.principale IS
+                  'La porta principale dell''azienda: da qui partono i link che non nascono da una richiesta, '
+                  'come l''invito (script.fn_url_porta_principale). Una sola per azienda, e accesa. La prima porta '
+                  'di un''azienda nasce principale; spegnerla le toglie il titolo.';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_porte_url_canonico ON anagrafiche.emittenti_fiscali_porte IS
+                  'L''indirizzo pubblico e'' gia'' nella forma di script.fn_porta_url_canonico.';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_porte_indirizzo_dall_url ON anagrafiche.emittenti_fiscali_porte IS
+                  'La chiave del confronto deriva dall''indirizzo pubblico: le due forme della stessa porta non '
+                  'divergono, e il risolutore confronta nella forma canonica.';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_porte_principale_accesa ON anagrafiche.emittenti_fiscali_porte IS
+                  'Una porta spenta non e'' principale: i link non portano a una porta che non apre il login.';
+              COMMENT ON INDEX anagrafiche.ix_emittenti_fiscali_porte_emittente_principale IS
+                  'Una sola porta principale per azienda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP INDEX IF EXISTS anagrafiche.ix_emittenti_fiscali_porte_emittente_principale;
+              ALTER TABLE anagrafiche.emittenti_fiscali_porte
+                  DROP CONSTRAINT IF EXISTS chk_emittenti_fiscali_porte_principale_accesa,
+                  DROP CONSTRAINT IF EXISTS chk_emittenti_fiscali_porte_indirizzo_dall_url,
+                  DROP CONSTRAINT IF EXISTS chk_emittenti_fiscali_porte_url_canonico,
+                  DROP COLUMN IF EXISTS principale,
+                  DROP COLUMN IF EXISTS url,
+                  ADD CONSTRAINT chk_emittenti_fiscali_porte_indirizzo_canonico
+                      CHECK (indirizzo::text = script.fn_porta_indirizzo_canonico(indirizzo::text));

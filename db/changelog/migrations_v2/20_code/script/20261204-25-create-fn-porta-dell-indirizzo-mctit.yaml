@@ -1,0 +1,114 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PORTA DI UN INDIRIZZO — script.fn_porta_dell_indirizzo
+#   Brief: brief-db-accessi-area-clienti §5.14 (K-2, D-PO-4; R-PORTE-3)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La stessa regola serve a tre lettori: il login (l'azienda della porta,
+#   script.fn_vesti_della_porta), la pagina che parte sotto un prefisso (il
+#   percorso della porta, P-PERCORSO-2 del BE) e i link che nascono da una
+#   richiesta, come il reset della password (l'url della porta registrata,
+#   mai l'host grezzo della richiesta: K-4). Prima la regola stava in
+#   script.fn_azienda_della_porta, che rendeva solo l'azienda; si ritira
+#   (20261204-27) e il confronto resta scritto qui, una volta.
+#
+# ── LA REGOLA (quella di prima, invariata) ───────────────────────
+#   L'indirizzo si porta nella forma canonica
+#   (script.fn_porta_indirizzo_canonico) e si confronta con le porte accese:
+#   combacia una porta uguale, o un prefisso che finisce a una barra; fra
+#   piu' porte vince la piu' lunga. Due porte accese della stessa lunghezza
+#   che combaciano sarebbero lo stesso indirizzo, che l'unicita' esclude.
+#
+# ── IL RISULTATO ─────────────────────────────────────────────────
+#   Una riga o nessuna: la porta, la sua azienda, la chiave, l'url e il
+#   percorso ('/rossi'; vuoto per una porta solo host), preso dalla chiave.
+#   Si chiama anche senza utente (il login, la pagina prima del login): la
+#   tabella non ha RLS e l'applicazione la legge. SQL BEGIN ATOMIC, STABLE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261204-25-create-fn-porta-dell-indirizzo-mctit.yaml
+
+  - changeSet:
+      id: 20261204-25-create-fn-porta-dell-indirizzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_porta_dell_indirizzo: la porta accesa che combacia con un indirizzo (la piu' lunga), con
+        azienda, chiave, url e percorso. Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_porta_dell_indirizzo';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND a.attname = 'url'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_porta_dell_indirizzo(
+                  p_indirizzo text)  -- l'indirizzo come arriva dalla richiesta, nessuna colonna
+              RETURNS TABLE (
+                  porta_id                    anagrafiche.emittenti_fiscali_porte.id%TYPE,
+                  emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE,
+                  indirizzo                   anagrafiche.emittenti_fiscali_porte.indirizzo%TYPE,
+                  url                         anagrafiche.emittenti_fiscali_porte.url%TYPE,
+                  percorso                    text)  -- un pezzo della chiave, nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT p.id,
+                         p.emittente_soggetto_ruolo_id,
+                         p.indirizzo,
+                         p.url,
+                         -- Il percorso e' cio' che segue l'host: vuoto per una porta solo host.
+                         substr(p.indirizzo::text, strpos(p.indirizzo::text || '/', '/'))
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                    CROSS JOIN (SELECT script.fn_porta_indirizzo_canonico(p_indirizzo) AS canonico) r
+                   WHERE p.attivo
+                     AND (r.canonico = p.indirizzo::text
+                          OR left(r.canonico, length(p.indirizzo::text) + 1) = p.indirizzo::text || '/')
+                   ORDER BY length(p.indirizzo::text) DESC
+                   LIMIT 1;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_porta_dell_indirizzo(text) IS
+                  'La porta da cui arriva una richiesta: l''indirizzo (host, o host piu'' percorso) si porta nella '
+                  'forma canonica (script.fn_porta_indirizzo_canonico) e si confronta con le porte accese di '
+                  'anagrafiche.emittenti_fiscali_porte; combacia una porta uguale, o un prefisso che finisce a una '
+                  'barra, e fra piu'' porte vince la piu'' lunga. Rende una riga (la porta, la sua azienda, la chiave '
+                  'indirizzo, l''url pubblico, il percorso: «/rossi», vuoto per una porta solo host) o nessuna, se '
+                  'nessuna porta accesa combacia o l''indirizzo non ha una forma valida. Sede unica della regola: la '
+                  'leggono script.fn_vesti_della_porta e il backend (la base della pagina, i link che nascono da una '
+                  'richiesta, che si scrivono con l''url della porta e mai con l''host grezzo). Si chiama anche senza '
+                  'utente in sessione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_porta_dell_indirizzo(text);

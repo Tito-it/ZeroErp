@@ -60,8 +60,10 @@
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) — l'azienda di una riga nuova, presa da chi la scrive
 > * [script.fn_get_setup_status](/dbzero/script/funzioni/fn_get_setup_status) — i contatori del banner degli operatori
 > * [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) / [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) — i verbi del super admin che aprono, correggono, accendono e spengono una porta
-> * [script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico) — la forma canonica dell'indirizzo di una porta
-> * [script.fn_azienda_della_porta](/dbzero/script/funzioni/fn_azienda_della_porta) — l'azienda della porta da cui arriva una richiesta
+> * [script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico) — la forma canonica dell'indirizzo di una porta, quella del confronto
+> * [script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico) — la forma dell'indirizzo pubblico di una porta, quella dei link
+> * [script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo) — la porta da cui arriva una richiesta: l'azienda, l'indirizzo pubblico, il percorso
+> * [script.fn_url_porta_principale](/dbzero/script/funzioni/fn_url_porta_principale) — l'indirizzo della porta principale di un'azienda, da cui partono i link ai suoi clienti
 > * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti che una porta apre a chi entra
 > * [dbops.vw_emittenti_regime_non_confermato](/dbzero/dbops/views/vw_emittenti_regime_non_confermato) — le aziende attive col regime mai dichiarato
 > * [dbops.vw_operatori_senza_emittente](/dbzero/dbops/views/vw_operatori_senza_emittente) — gli operatori che non vedono nessuna azienda
@@ -331,11 +333,22 @@ ordini di quell'azienda.
 
 Le regole della porta:
 
+* **Una porta ha due forme dello stesso indirizzo.** L'**indirizzo pubblico** è quello che il super admin scrive e
+  che va nei link mandati ai clienti: con `http://` o `https://` (se manca, vale `https://`), con `www.` se il sito
+  lo usa, con la porta di rete se non è quella solita
+  ([script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico)). La **chiave del confronto** ne
+  deriva e non guarda maiuscole, schema, `www.` in testa, porta di rete e barra finale
+  ([script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico)): `https://www.rossi.it`
+  e `http://rossi.it:8080/` sono lo stesso indirizzo. Uno che non ha la forma di un indirizzo web è rifiutato
+  (`E_PORTA_INDIRIZZO_NON_VALIDO`).
 * **Un indirizzo è di una sola azienda**, e resta suo anche spento: un indirizzo già usato, acceso o spento, non si
-  dà a un'altra porta (`E_PORTA_INDIRIZZO_OCCUPATO`). Il confronto non guarda maiuscole, `https://`, `www.` in testa,
-  la porta di rete o la barra finale: l'indirizzo si salva in una **forma sola**
-  ([script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico)), e uno che non ha
-  la forma di un indirizzo è rifiutato (`E_PORTA_INDIRIZZO_NON_VALIDO`).
+  dà a un'altra porta (`E_PORTA_INDIRIZZO_OCCUPATO`).
+* **Una porta per azienda è la principale.** Da lì partono i link che non nascono da una richiesta del cliente, come
+  l'invito che l'operatore gli manda ([script.fn_url_porta_principale](/dbzero/script/funzioni/fn_url_porta_principale)).
+  La prima porta di un'azienda nasce principale, e lo diventa anche una porta nuova di un'azienda che non ne ha;
+  il super admin sposta il titolo su un'altra porta accesa. Una porta spenta non è principale: spegnere la
+  principale lascia l'azienda senza, finché il super admin non ne indica un'altra. Senza porta principale l'invito
+  di un cliente non parte (`E_AZIENDA_SENZA_PORTA`): il cliente non avrebbe da dove entrare.
 * **L'azienda della porta non cambia.** Una porta data all'azienda sbagliata si spegne, e se ne apre un'altra.
 * **Una porta non si cancella: si spegne.** Spenta, non apre più il login, e l'indirizzo resta occupato.
 * **La porta più precisa vince.** Fra `portale.it` e `portale.it/rossi`, chi entra da `portale.it/rossi/ordini` è
@@ -343,11 +356,16 @@ Le regole della porta:
 * **Le scrive solo il super admin**, con due verbi:
   [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) apre una porta
   accesa, [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) ne
-  corregge l'indirizzo e la accende o la spegne. L'applicazione le legge e basta.
+  corregge l'indirizzo, la accende o la spegne e ne decide il titolo di principale. L'applicazione le legge e basta.
   A video stanno nella lista degli emittenti, voce **«Porte del portale»** del menu di riga
   (`GET`/`POST /api/v1/anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/`).
 
-Al login il programma chiede al database quali vesti la porta apre a chi entra
+Quale porta corrisponde a un indirizzo lo dice una regola sola
+([script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo)): rende la porta, la sua azienda,
+l'indirizzo pubblico e il percorso, scritto come nell'indirizzo pubblico (`/Rossi` anche per chi è arrivato da
+`/rossi`; vuoto per una porta che è solo un nome). Un link che nasce da una
+richiesta, come quello per reimpostare la password, si scrive con l'indirizzo pubblico della porta trovata, mai con
+l'indirizzo dichiarato da chi chiama. Al login il programma chiede al database quali vesti la porta apre a chi entra
 ([script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta)): le vesti cliente con l'azienda della
 porta, e le vesti del fornitore, che non hanno un'azienda e si aprono da ogni porta. L'operatore non entra da una
 porta. Un indirizzo che non è una porta accesa risponde `E_PORTA_NON_TROVATA`. Il percorso del login e la scelta
@@ -558,6 +576,8 @@ operatrice di BETA.
 | L'indirizzo di una porta già usato da un'altra porta, accesa o spenta | `E_PORTA_INDIRIZZO_OCCUPATO` |
 | Una porta aperta o modificata da chi non è super admin | `E_PERMESSO_NEGATO` |
 | Il login da un indirizzo che non è una porta accesa | `E_PORTA_NON_TROVATA` |
+| Una porta spenta e principale insieme, nella stessa modifica | `E_SCRIPT_CHIAMATA_NON_VALIDA` |
+| Il link o l'invito di un cliente su un'azienda senza porta principale | `E_AZIENDA_SENZA_PORTA` |
 
 I testi dei messaggi stanno in `config.messaggi_errore`
 ([Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log)).
@@ -621,6 +641,8 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 * `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — i registri per emittente.
 * `db/pgtap/anagrafiche/test-porte-emittente-v1.sql` — le porte: la forma dell'indirizzo, l'indirizzo occupato anche
   da una porta spenta, i verbi del super admin, la porta più precisa che vince, le vesti che una porta apre.
+* `db/pgtap/anagrafiche/test-porte-url-principale-v1.sql` — l'indirizzo pubblico e la chiave che ne deriva, la porta
+  principale e le sue regole, la porta di un indirizzo col suo percorso, l'invito che senza porta principale non parte.
 
 ---
 

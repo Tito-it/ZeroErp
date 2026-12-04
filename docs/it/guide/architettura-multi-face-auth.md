@@ -505,7 +505,10 @@ il logout è comune (`/api/v1/auth/logout/`).
 1. l'operatore apre il cliente o il fornitore in anagrafica e invita
    (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/fornitori/<id>/invita-portale/`);
 2. il sistema crea (o riusa, §3.1) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`;
-   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso;
+   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso. La veste
+   `CLIENTE` si apre solo dalle porte della sua azienda: l'invito, e il nuovo invito dopo una revoca, vogliono che
+   l'azienda abbia una porta principale, e senza non partono (`E_AZIENDA_SENZA_PORTA`). L'indirizzo per il link lo
+   dà il database (`script.fn_url_porta_principale`, [Emittenti fiscali §Le porte](/guide/emittenti-fiscali));
 3. il referente riceve l'email con il link di attivazione;
 4. l'attivazione (`/api/v1/portale/attivazione/…`) accende la veste. Quella dello shop
    (`/api/v1/shop/attivazione/…`) resta solo per i token già spediti.

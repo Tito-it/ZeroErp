@@ -114,3 +114,4 @@ id,lista_id,codice,descrizione,ambito,profilo_accesso_id,emittente_fiscale_id,pa
 113,113,ricerca_soggetti_default,Vista standard ricerca soggetti,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-10-31 00:00:00,SEED
 114,114,vettori_default,Vista standard vettori,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-11-29 00:00:00,SEED
 115,115,psp_default,Vista standard PSP,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-11-29 00:00:00,SEED
+116,116,emittenti_fiscali_porte_default,Vista standard porte di un emittente fiscale,sistema,,,,"[{""col"":""indirizzo"",""dir"":""asc""}]",t,2026-12-04 00:00:00,SEED
