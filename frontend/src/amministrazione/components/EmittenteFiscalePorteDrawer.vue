@@ -3,52 +3,52 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: Le PORTE di un'azienda (brief-db-accessi-area-clienti §5.10.5,
-//        punto 3): gli indirizzi — host, o host piu' percorso — da cui i suoi
-//        clienti entrano nel portale. La porta dice all'accesso di QUALE azienda
-//        e' la veste CLIENTE che si sta usando. Il SUPER_ADMIN ne apre una
-//        nuova, corregge l'indirizzo, la spegne o la riaccende.
+// Scopo: Le PORTE di un'azienda (brief-db-accessi-area-clienti §5.10.5
+//        punto 3, §5.14.6 punto 2): gli indirizzi — host, o host piu'
+//        percorso — da cui i suoi clienti entrano nel portale. La porta dice
+//        all'accesso di QUALE azienda e' la veste CLIENTE che si sta usando, e
+//        la PRINCIPALE e' quella da cui partono gli inviti. Il SUPER_ADMIN ne
+//        apre una nuova, corregge l'indirizzo, la spegne o la riaccende, le da'
+//        il titolo di principale.
 //        Aperto dal kebab della lista emittenti, come i tre fratelli (billing
 //        account, utilities, registri).
 // Note: ⛔ Una porta NON si cancella: si spegne. Un indirizzo resta occupato
 //       anche da una porta spenta (il DB rifiuta con
 //       `E_PORTA_INDIRIZZO_OCCUPATO`), perche' le attivazioni gia' spedite
 //       portano quell'indirizzo.
-//       ⭐ La forma dell'indirizzo e' del DB: si scrive com'e' («https://www.
-//       x.it/clienti/») e torna canonica («x.it/clienti»). Qui non si
-//       normalizza niente, si rilegge la lista dopo ogni scrittura.
-//       🔴 PROVVISORIO: la `DataTable` grezza aspetta la lista a catalogo
-//       `anagrafiche.emittenti_fiscali_porte`, chiesta al DB (R-PORTE-1 in
-//       brief-db-accessi-area-clienti §5.10.5, decisione (c) di Tid,
-//       2026-12-04). Arrivata, il drawer passa a `ListaConFormInline` +
-//       `useDrawerListaConForm` come `NoteDrawer`, e `guard:datatable` torna
-//       verde. Il form inline sta gia' sulla macchina unica `useFormInline`,
-//       e «Disattiva/Riattiva» sul BB `useAzioniAttivo`.
-import { computed, ref, watch } from 'vue'
+//       ⭐ Dal 2026-12-04 la lista e' a catalogo
+//       (`anagrafiche.emittenti_fiscali_porte`, 116) sul BB
+//       `ListaConFormInline` + `useDrawerListaConForm`, come `ArticoloUomDrawer`;
+//       il form e' `EmittenteFiscalePortaForm`. ⛔ Fino a quel giorno una
+//       `DataTable` grezza sulla collezione intera, col form scritto qui.
+//       ⭐ La lista ha `perimetro_emittente = t`: l'azienda del drawer e' il
+//       suo emittente esplicito (`con-emittente`), altrimenti il SUPER_ADMIN su
+//       «tutti gli emittenti» la vedrebbe sbarrata.
+//       ⭐ Spegnere la principale le toglie il titolo, e riaccenderla non
+//       glielo rida' (regola del DB): «Rendi principale» si offre sulle porte
+//       accese che non lo sono.
 import { useI18n } from 'vue-i18n'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
-import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import AttivoTag from '../../core/components/AttivoTag.vue'
-import FormFooter from '../../core/components/FormFooter.vue'
-import PageActionsBar from '../../core/components/PageActionsBar.vue'
-import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
+import ListaConFormInline from '../../core/components/ListaConFormInline.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useAzioniAttivo } from '../../core/composables/useAzioniAttivo'
-import { useFormInline } from '../../core/composables/useFormInline'
+import { useConfirmAction } from '../../core/composables/useConfirmAction'
+import { useDrawerListaConForm } from '../../core/composables/useDrawerListaConForm'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, FIELD_LENGTH, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
-import {
-  createEmittentePorta,
-  listEmittentePorte,
-  updateEmittentePorta,
-} from '../api/emittentiFiscali'
+import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { updateEmittentePorta } from '../api/emittentiFiscali'
+import { useEmittentiFiscaliPorteStore } from '../stores/emittentiFiscaliPorte'
+import EmittenteFiscalePortaForm from './EmittenteFiscalePortaForm.vue'
 
 const PREFISSO = 'amministrazione.emittenti_fiscali.porte'
 
 const { t } = useI18n()
+const isReadonly = useInjectReadonly()
+const { execute } = useApiHandler()
+const { confirmAction } = useConfirmAction()
+const store = useEmittentiFiscaliPorteStore()
 
 const props = defineProps({
   visible: Boolean,
@@ -59,171 +59,114 @@ const props = defineProps({
 
 const emit = defineEmits(['update:visible', 'close'])
 
-const isReadonly = useInjectReadonly()
-// Due handler: la lettura non deve azzerare i campi in errore del form.
-const lettura = useApiHandler()
-const scrittura = useApiHandler()
-
-const porte = ref([])
-const indirizzo = ref('')
-
-// Il padre del form vale solo a drawer aperto: chiudendo, il form si chiude.
-const padre = computed(() => (props.visible ? props.emittenteId : null))
+// La colla col BB: l'azienda e' il padre SOLO a drawer aperto; footer e
+// uscita seguono il form della porta.
 const {
-  formMode, rigaInModifica, formAperto, nuovaRiga, apriRiga, chiudiForm, ancoraForm,
-  azioneNuovaRiga,
-} = useFormInline({ padre, puoModificare: () => !isReadonly.value })
-
-const titolo = computed(() => {
-  const base = t(`${PREFISSO}.drawer_title`)
-  return props.emittenteRagioneSociale ? `${base} — ${props.emittenteRagioneSociale}` : base
+  listaRef, formAperto, padre, modificato, chiudiConConferma, footer, onFormAperto,
+} = useDrawerListaConForm({
+  visible: () => props.visible,
+  padre: () => props.emittenteId,
 })
 
-const titoloForm = computed(() => (formMode.value === 'create'
-  ? t(`${PREFISSO}.form_title_create`)
-  : t(`${PREFISSO}.form_title_edit`)))
-
-// Scopo: (ri)legge le porte. ⚠️ `codice` e' l'indirizzo: e' la chiave che le
-//        conferme di `useAzioniAttivo` citano («Disattivare la porta {codice}?»).
-async function carica() {
-  if (!props.emittenteId) {
-    porte.value = []
-    return
-  }
-  const dati = await lettura.execute(() => listEmittentePorte(props.emittenteId))
-  porte.value = (dati?.results || []).map(p => ({ ...p, codice: p.indirizzo }))
+function titolo() {
+  const base = t(`${PREFISSO}.drawer_title`)
+  return props.emittenteRagioneSociale ? `${base} — ${props.emittenteRagioneSociale}` : base
 }
 
-watch(() => [props.visible, props.emittenteId], ([aperto]) => {
-  if (aperto) carica()
-  else porte.value = []
-}, { immediate: true })
+function cambiata() {
+  if (listaRef.value) listaRef.value.cambiata()
+}
 
 // Spegnere e riaccendere passano dal verbo di modifica, con la sola chiave
-// `attivo`: l'indirizzo resta com'e'.
+// `attivo`: l'indirizzo resta com'e'. ⚠️ Le conferme citano `codice`: qui e'
+// l'indirizzo pubblico della porta.
 const { azioniAttivo } = useAzioniAttivo(
   { update: (id, payload) => updateEmittentePorta(props.emittenteId, id, payload) },
-  { prefisso: PREFISSO, onDone: () => carica() },
+  { prefisso: PREFISSO, onDone: cambiata },
 )
 
-function nuova() {
-  indirizzo.value = ''
-  scrittura.campiErrati.value = []
-  nuovaRiga()
-}
-
-function modifica(riga) {
-  apriRiga(riga, (r) => {
-    indirizzo.value = r.indirizzo
-    scrittura.campiErrati.value = []
+// Scopo: da' alla porta il titolo di principale (lo perde quella che lo
+//        aveva, nello stesso verbo del DB): da qui partono gli inviti.
+function rendiPrincipale(riga) {
+  confirmAction({
+    header: t(`${PREFISSO}.conferma_principale_title`),
+    message: t(`${PREFISSO}.conferma_principale`, { codice: riga.url }),
+    onAccept: async () => {
+      const esito = await execute(
+        () => updateEmittentePorta(props.emittenteId, riga.id, { principale: true }),
+        { successMessage: t(`${PREFISSO}.esito_principale`) },
+      )
+      if (esito !== null) cambiata()
+    },
   })
 }
 
-const pageActions = computed(() => [
-  azioneNuovaRiga({
-    label: t(`${PREFISSO}.new`),
-    tooltip: t(`${PREFISSO}.new`),
-    command: nuova,
-  }),
-])
-
-function buildRowActions(riga) {
+function rowActions(riga) {
   return [
     {
-      key: 'modifica',
-      label: t(`${PREFISSO}.action_modifica`),
-      icon: MANAGE_ICONS.EDIT,
-      visible: !isReadonly.value,
-      allowWhenInactive: true,
-      command: () => modifica(riga),
+      key: 'principale',
+      label: t(`${PREFISSO}.action_principale`),
+      icon: MANAGE_ICONS.PREDEFINITO,
+      visible: !isReadonly.value && !formAperto.value && riga.attivo && !riga.principale,
+      command: () => rendiPrincipale(riga),
     },
-    ...azioniAttivo(riga),
+    ...azioniAttivo({ ...riga, codice: riga.url }).map(
+      (a) => ({ ...a, visible: a.visible && !formAperto.value }),
+    ),
   ]
-}
-
-const salvabile = computed(() => indirizzo.value.trim() !== '')
-
-// Scopo: apre la porta o ne corregge l'indirizzo. Il rifiuto (non valido,
-//        occupato) arriva dal DB con la sua frase e il campo `indirizzo`.
-async function salva() {
-  if (!salvabile.value) return
-  const payload = { indirizzo: indirizzo.value.trim() }
-  const creando = formMode.value === 'create'
-  const esito = await scrittura.execute(
-    () => (creando
-      ? createEmittentePorta(props.emittenteId, payload)
-      : updateEmittentePorta(props.emittenteId, rigaInModifica.value.id, payload)),
-    { successMessage: t(creando ? `${PREFISSO}.esito_crea` : `${PREFISSO}.esito_modifica`) },
-  )
-  if (esito === null) return
-  chiudiForm()
-  await carica()
 }
 </script>
 
 <template>
   <AppDrawer
     :visible="visible"
-    :title="titolo"
+    :proteggi-corpo="false"
+    :title="titolo()"
     :icon="MANAGE_ICONS.ACCESSI_WEB"
     :width="DRAWER_WIDTH.STANDARD"
-    :footer="formAperto ? 'nessuno' : 'chiudi'"
+    :modificato="modificato"
+    :conferma-uscita="chiudiConConferma"
+    :footer="footer"
     @update:visible="(v) => emit('update:visible', v)"
     @cancel="emit('close')"
   >
     <div class="app-drawer-content">
       <Message severity="info" :closable="false">{{ t(`${PREFISSO}.help`) }}</Message>
 
-      <PageActionsBar :actions="pageActions" />
-
-      <DataTable
-        :value="porte"
-        data-key="id"
-        :loading="lettura.loading.value"
-        class="app-datatable app-datatable--inner"
-        @row-click="(e) => modifica(e.data)"
+      <ListaConFormInline
+        ref="listaRef"
+        codice="anagrafiche.emittenti_fiscali_porte"
+        :store="store"
+        :parent-id="padre"
+        con-emittente
+        :emittente-fiscale-id="padre"
+        :is-modificabile="!isReadonly"
+        :new-tooltip-key="`${PREFISSO}.new`"
+        :new-label-key="`${PREFISSO}.form_title_create`"
+        :edit-label-key="`${PREFISSO}.form_title_edit`"
+        :row-actions="rowActions"
+        @form-aperto="onFormAperto"
       >
-        <Column field="indirizzo" :header="t(`${PREFISSO}.col_indirizzo`)">
-          <template #body="{ data }"><span class="app-mono">{{ data.indirizzo }}</span></template>
-        </Column>
-        <Column :header="t(`${PREFISSO}.col_stato`)" style="width: 8rem">
-          <template #body="{ data }"><AttivoTag :active="data.attivo" /></template>
-        </Column>
-        <Column style="width: 3rem">
-          <template #body="{ data }">
-            <RowActionsMenu :row="data" :actions="buildRowActions(data)" />
-          </template>
-        </Column>
-        <template #empty>
-          <div class="app-empty-state">
-            <i :class="STATUS_ICONS.VUOTO" />
-            <div>{{ t(`${PREFISSO}.empty`) }}</div>
-          </div>
+        <template #cell-url="{ data }">
+          <span class="app-mono">{{ data.url }}</span>
         </template>
-      </DataTable>
+        <template #cell-indirizzo="{ data }">
+          <span class="app-mono">{{ data.indirizzo }}</span>
+        </template>
+        <template #cell-attivo="{ data }">
+          <AttivoTag :active="data.attivo" />
+        </template>
 
-      <section v-if="formAperto" :ref="ancoraForm" class="app-drawer-section">
-        <h4>{{ titoloForm }}</h4>
-        <div class="form-field">
-          <label for="porta-indirizzo">{{ t(`${PREFISSO}.campo_indirizzo`) }}</label>
-          <InputText
-            id="porta-indirizzo"
-            v-model="indirizzo"
-            :maxlength="FIELD_LENGTH.PORTA_INDIRIZZO_MAX"
-            :invalid="scrittura.campiErrati.value.includes('indirizzo')"
-            :placeholder="t(`${PREFISSO}.campo_indirizzo_placeholder`)"
-            fluid
-            @keyup.enter="salva"
+        <template #form="{ riga, onSaved, onCancel, registra }">
+          <EmittenteFiscalePortaForm
+            :ref="registra"
+            :riga="riga"
+            :emittente-id="emittenteId"
+            @saved="onSaved"
+            @cancel="onCancel"
           />
-          <small class="app-text-muted">{{ t(`${PREFISSO}.campo_indirizzo_hint`) }}</small>
-        </div>
-        <FormFooter
-          :loading="scrittura.loading.value"
-          :disabled="!salvabile"
-          @save="salva"
-          @cancel="chiudiForm"
-        />
-      </section>
+        </template>
+      </ListaConFormInline>
     </div>
   </AppDrawer>
 </template>

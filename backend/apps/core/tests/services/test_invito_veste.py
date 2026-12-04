@@ -25,6 +25,8 @@ Indice test eseguiti:
 8a) SpedisciTests.test_email_non_partita_non_segna_l_invito (F-3)
 8c) SpedisciTests.test_email_con_eccezione_non_solleva_e_non_segna_l_invito
 8b) SpedisciTests.test_il_flusso_sceglie_il_template_della_porta
+8d) SpedisciTests.test_con_azienda_il_link_parte_dalla_porta_principale
+8e) SpedisciTests.test_azienda_senza_porta_l_invito_non_parte — sale col suo codice, niente mail
 9)  AttivaTests.test_con_password_consuma_imposta_e_accende
 10) AttivaTests.test_veste_sparita_solleva_dopo_il_consumo
 11) AttivaTests.test_con_password_senza_password_solleva_senza_consumare
@@ -124,7 +126,12 @@ def _invito(ha_password: bool) -> tuple[InvitoVeste, MagicMock, MagicMock, Magic
     tokens.create.return_value = "tok-in-chiaro"
     # `(log_id, partita)`, come il vero: un MagicMock qui non si spacchetta.
     email.send_email.return_value = (1, True)
-    return InvitoVeste(auth_repo=repo, token_service=tokens, email_service=email), repo, tokens, email
+    # La porta dell'azienda e' del DB: qui una finta, raggiungibile da
+    # `invito._porte_repo` per chi la deve guardare.
+    porte = MagicMock()
+    porte.url_porta_principale.return_value = "https://www.clienti.azienda.test/rossi"
+    invito = InvitoVeste(auth_repo=repo, token_service=tokens, email_service=email, porte_repo=porte)
+    return invito, repo, tokens, email
 
 
 @patch(f"{_BB}.transaction")
@@ -211,6 +218,43 @@ class SpedisciTests(TestCase):
         self.assertEqual(variabili["link"], "https://erp.example/attivazione-portale/abc")
         self.assertEqual(variabili["nome"], "Mario")
         repo.segna_invito_inviato.assert_called_once_with(500)
+
+    # Scopo: ⭐ La veste CLIENTE: il link parte dalla porta principale della
+    # sua azienda, non da `FRONTEND_URL` (brief-db-accessi-area-clienti
+    # §5.14.6 punto 3).
+    @patch(f"{_BB}.nome_visualizzato", return_value="Admin")
+    def test_con_azienda_il_link_parte_dalla_porta_principale(self, _nome):
+        from apps.core.services.invito_veste import EmissioneInvito
+
+        invito, _, _, email = _invito(ha_password=False)
+        with override_settings(FRONTEND_URL="https://erp.example"):
+            invito.spedisci(
+                PORTA_PORTALE, EmissioneInvito(token="abc", is_cross=True),
+                auth_user_id=42, identita_id=500, destinatario="m@x.it",
+                invitato_da_user_id=1, variabili={}, emittente_soggetto_ruolo_id=77,
+            )
+        invito._porte_repo.url_porta_principale.assert_called_once_with(77)
+        self.assertEqual(
+            email.send_email.call_args.kwargs["variabili"]["link"],
+            "https://www.clienti.azienda.test/rossi/attivazione-portale/abc",
+        )
+
+    # Scopo: ⭐ Senza porta principale l'invito NON parte, e il rifiuto sale
+    # col suo codice: non e' una «mail non partita» (che torna `False`).
+    @patch(f"{_BB}.nome_visualizzato", return_value="Admin")
+    def test_azienda_senza_porta_l_invito_non_parte(self, _nome):
+        from apps.core.services.invito_veste import EmissioneInvito
+
+        invito, repo, _, email = _invito(ha_password=False)
+        invito._porte_repo.url_porta_principale.side_effect = RuntimeError("E_AZIENDA_SENZA_PORTA")
+        with self.assertRaisesRegex(RuntimeError, "E_AZIENDA_SENZA_PORTA"):
+            invito.spedisci(
+                PORTA_PORTALE, EmissioneInvito(token="abc", is_cross=True),
+                auth_user_id=42, identita_id=500, destinatario="m@x.it",
+                invitato_da_user_id=1, variabili={}, emittente_soggetto_ruolo_id=77,
+            )
+        email.send_email.assert_not_called()
+        repo.segna_invito_inviato.assert_not_called()
 
     # Scopo: ⭐ Il rifiuto del verbo che segna l'invito NON si ingoia
     # (2026-11-27, passo 3c): fino ad allora un `UPDATE` senza riga finiva in

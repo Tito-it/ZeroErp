@@ -37,6 +37,7 @@ from django.contrib.auth.models import User
 from django.db import transaction
 
 from apps.core.db.auth_repository import AuthRepository
+from apps.core.db.porte_repository import PorteRepository
 from apps.core.services.auth_constants import (
     NOME_SISTEMA_EMAIL,
     RUOLO_APPLICATIVO_CLIENTE,
@@ -190,10 +191,12 @@ class InvitoVeste:
         auth_repo: AuthRepository | None = None,
         token_service: TokenService | None = None,
         email_service: EmailDispatchService | None = None,
+        porte_repo: PorteRepository | None = None,
     ) -> None:
         self._auth_repo = auth_repo or AuthRepository()
         self._token_service = token_service or TokenService()
         self._email_service = email_service or EmailDispatchService()
+        self._porte_repo = porte_repo or PorteRepository()
 
     # Scopo: Invalida i token pendenti di UNA veste (reinvio, disattivazione):
     # quelli di ogni porta che apre la veste, non solo della porta che invita.
@@ -288,6 +291,22 @@ class InvitoVeste:
     # ⚠️ In console mode (`DEBUG`) `send_email` torna `True`: la mail e' stata
     #    stampata, e il giornale la segna `SIMULATA`. Per lo sviluppo e' il
     #    comportamento voluto, e qui vale come partita.
+    # Scopo: Da dove parte il link dell'invito (brief-db-accessi-area-clienti
+    # §5.14.6 punto 3, R-PORTE-2). La veste con un'azienda (la `CLIENTE`, e
+    # solo lei: `chk_identita_digitali_azienda_del_cliente`) si apre solo dalle
+    # porte della sua azienda: il link parte dalla PORTA PRINCIPALE
+    # (`script.fn_url_porta_principale`; senza, `E_AZIENDA_SENZA_PORTA`). Le
+    # vesti senza azienda — l'operatore, il fornitore portale — restano su
+    # `FRONTEND_URL`. Il link non nasce da una richiesta: la porta della
+    # richiesta qui non c'entra (e' l'operatore che invita).
+    # ⚠️ Fino al 2026-12-04 il link era sempre `FRONTEND_URL`: il cliente
+    #    dell'azienda Rossi, attivata la veste, entrava da una pagina che non
+    #    la apriva.
+    def _base_del_link(self, emittente_soggetto_ruolo_id: int | None) -> str:
+        if emittente_soggetto_ruolo_id is None:
+            return str(settings.FRONTEND_URL)
+        return self._porte_repo.url_porta_principale(emittente_soggetto_ruolo_id)
+
     def spedisci(
         self,
         porta: PortaInvito,
@@ -299,8 +318,12 @@ class InvitoVeste:
         invitato_da_user_id: int,
         variabili: dict[str, str],
         unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
     ) -> bool:
-        link = f"{settings.FRONTEND_URL}{porta.link_path}/{emissione.token}"
+        # ⛔ La base PRIMA della mail e fuori dal `try`: un invito senza link
+        #    giusto non parte, e il rifiuto risale col suo codice
+        #    (`E_AZIENDA_SENZA_PORTA`), non come «mail non partita».
+        link = f"{self._base_del_link(emittente_soggetto_ruolo_id)}{porta.link_path}/{emissione.token}"
         try:
             log_id, spedita = self._email_service.send_email(
                 # Il flusso sceglie il TESTO: «scegli la password» (nuovo) o

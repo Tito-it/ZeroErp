@@ -358,14 +358,19 @@ Le regole della porta:
   accesa, [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) ne
   corregge l'indirizzo, la accende o la spegne e ne decide il titolo di principale. L'applicazione le legge e basta.
   A video stanno nella lista degli emittenti, voce **«Porte del portale»** del menu di riga
-  (`GET`/`POST /api/v1/anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/`).
+  (`GET`/`POST /api/v1/anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/`): una lista a
+  catalogo (`anagrafiche.emittenti_fiscali_porte`) con l'indirizzo pubblico, la chiave del confronto, la
+  principale e lo stato, che si cerca sui due indirizzi. Il clic su una porta ne apre il modulo sotto la lista,
+  dove si scrive l'indirizzo pubblico; dal menu della riga si spegne, si riaccende e, su una porta accesa che non
+  lo è, si rende principale.
 
 Quale porta corrisponde a un indirizzo lo dice una regola sola
 ([script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo)): rende la porta, la sua azienda,
 l'indirizzo pubblico e il percorso, scritto come nell'indirizzo pubblico (`/Rossi` anche per chi è arrivato da
 `/rossi`; vuoto per una porta che è solo un nome). Un link che nasce da una
 richiesta, come quello per reimpostare la password, si scrive con l'indirizzo pubblico della porta trovata, mai con
-l'indirizzo dichiarato da chi chiama. Al login il programma chiede al database quali vesti la porta apre a chi entra
+l'indirizzo dichiarato da chi chiama. Lo stesso percorso è la base delle pagine del frontend, che la chiede
+all'avvio (`GET /api/v1/core/porta/`): `portale.it/Rossi/login` è la pagina di login della porta di Rossi. Al login il programma chiede al database quali vesti la porta apre a chi entra
 ([script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta)): le vesti cliente con l'azienda della
 porta, e le vesti del fornitore, che non hanno un'azienda e si aprono da ogni porta. L'operatore non entra da una
 porta. Un indirizzo che non è una porta accesa risponde `E_PORTA_NON_TROVATA`. Il percorso del login e la scelta

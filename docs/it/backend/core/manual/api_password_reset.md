@@ -28,7 +28,8 @@ Il flusso e' completamente self-service. L'admin non interviene.
    → Se trovato e ha email: genera token + invia email con link
    → Risposta SEMPRE 200 (non rivela se utente esiste)
    |
-3. Operatore riceve email con link: {FRONTEND_URL}/reset-password/{token}
+3. La persona riceve email con link: {base}/reset-password/{token}
+   (base = url della porta da cui ha chiesto; fuori dalle porte FRONTEND_URL, solo per l'operatore: vedi sotto)
    |
 4. Frontend apre la pagina e chiama:
    GET /password-reset-validate/{token}/
@@ -90,7 +91,19 @@ utente. Vale per ogni credenziale: la prova
 3. Risolve account email mittente per reparto dell'operatore
 4. Invia email con template `RESET_PASSWORD`:
    - Variabili: `nome`, `azienda`, `link`, `scadenza_ore`
-   - Link: `{FRONTEND_URL}/reset-password/{token}`
+   - Link: `{base}/reset-password/{token}`. ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti
+     §5.14.6 punto 4) la base è l'`url` della **porta** da cui arriva la richiesta
+     (`porta_della_richiesta`: host della richiesta più `X-Pagina-Percorso`, confrontati dal DB
+     con `script.fn_porta_dell_indirizzo`): il cliente reimposta la password e rientra dalla
+     porta che apre la sua veste. ⛔ **Nessuna porta, nessun link**, tranne per l'operatore,
+     che non entra da una porta: la base è `FRONTEND_URL` solo se la credenziale ha una veste
+     `OPERATORE` utilizzabile (`AuthRepository.list_vesti_della_porta` sulla porta di login
+     admin); altrimenti né token né mail (log `security.password_reset_senza_porta`), e la
+     risposta è la stessa. ⚠️ Fino alla verifica del 2026-12-04 fuori dalle porte il link da
+     `FRONTEND_URL` lo riceveva chiunque.
+     ⛔ Mai l'host della richiesta: lo sceglie il client (avvelenamento dell'header `Host`).
+     La porta si legge prima di cercare la credenziale: un percorso sbagliato è un 400 che non
+     dipende da chi esiste.
 
 ---
 
@@ -222,7 +235,7 @@ per parsing rate custom (`"3/15m"`).
 
 | Setting | Default | Scopo |
 | --- | --- | --- |
-| `FRONTEND_URL` | obbligatoria, nessun default (l'ingresso Nginx, es. `https://backend-dev.tailXXXX.ts.net`) | Base URL per link nelle email |
+| `FRONTEND_URL` | obbligatoria, nessun default (l'ingresso Nginx, es. `https://backend-dev.tailXXXX.ts.net`) | Base URL per i link nelle email di chi non entra da una porta (l'operatore) |
 
 ## Dipendenze
 

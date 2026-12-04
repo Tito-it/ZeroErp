@@ -1761,17 +1761,13 @@
       "action_porte": "Portal doors",
       "porte": {
         "drawer_title": "Portal doors",
-        "help": "The addresses from which this company's customers enter the portal: a host (\"customers.company.com\") or a host with a path (\"company.com/customers\"). A door is never deleted: it is switched off, and its address stays taken.",
+        "help": "The addresses from which this company's customers enter the portal: a host (\"customers.company.com\") or a host with a path (\"company.com/customers\"). Invitations leave from the main door. A door is never deleted: it is switched off, and its address stays taken.",
         "new": "New door",
-        "col_indirizzo": "Address",
-        "col_stato": "Status",
-        "empty": "No doors: this company's customers cannot enter the portal yet.",
         "form_title_create": "New door",
         "form_title_edit": "Correct the address",
         "campo_indirizzo": "Address",
-        "campo_indirizzo_placeholder": "customers.company.com",
-        "campo_indirizzo_hint": "You can also type \"https://\" or \"www.\": the program saves the short form.",
-        "action_modifica": "Correct the address",
+        "campo_indirizzo_placeholder": "https://customers.company.com",
+        "campo_indirizzo_hint": "It is the address of the links sent to customers: with \"https://\" (the default when missing), with \"www.\" if the site uses it, with the network port if it is not the usual one.",
         "esito_crea": "Door opened",
         "esito_modifica": "Address corrected",
         "conferma_disattiva_title": "Switch the door off?",
@@ -1779,7 +1775,11 @@
         "conferma_riattiva_title": "Switch the door back on?",
         "conferma_riattiva": "Customers will be able to enter from {codice} again.",
         "esito_disattiva": "Door switched off",
-        "esito_riattiva": "Door switched back on"
+        "esito_riattiva": "Door switched back on",
+        "action_principale": "Make main",
+        "conferma_principale_title": "Make this the main door?",
+        "conferma_principale": "Customer invitations will leave from {codice}. The previous main door loses the title.",
+        "esito_principale": "Main door changed"
       }
     },
     "permessi_nota": "All entries are listed: with no override, the value inherited from the profile applies. An override that repeats the inherited value is pointless, and from then on the entry no longer follows the profile.",
@@ -6672,6 +6672,12 @@
       "rendi_predefinito": "Make default",
       "predefinito_cambiato": "Default contact changed",
       "gestisci_contatti": "Manage contacts"
+    },
+    "emittenti_fiscali_porte": {
+      "col_url": "Address",
+      "col_indirizzo": "Key",
+      "col_principale": "Main",
+      "col_attivo": "On"
     }
   },
   "ui": {

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api, { rinnovaAccess } from '../core/api'
 import { redirectToLogin } from '../core/uscitaSessione'
+import { routerApp } from '../core/routerApp'
 import { DOMAINS } from '../core/navigation'
 import { local, STORAGE_KEYS, ritiraTokenDalLocalStorage } from '../core/storage'
 import {
@@ -84,7 +85,10 @@ export const useAuthStore = defineStore('auth', () => {
   //        sessione diversa in un'altra scheda — casi in cui ciò che la
   //        pagina tiene in memoria (KeepAlive, cache di modulo) non appartiene
   //        più alla sessione, e solo il boot garantisce di non mostrarlo.
-  function ripartiDalBoot(destinazione = '/') {
+  //        ⭐ Senza destinazione riparte dalla BASE del router, non da `/`
+  //        (P-PERCORSO-2, 2026-12-04): il cliente di Rossi che cambia veste
+  //        resta sulla porta di Rossi (`/Rossi/`), e l'operatore su `/`.
+  function ripartiDalBoot(destinazione = routerApp().resolve('/').href) {
     window.location.assign(destinazione)
   }
 
@@ -543,7 +547,7 @@ export const useAuthStore = defineStore('auth', () => {
   //        schede ripartono anche loro (SESSIONE_NUOVA): con l'access vecchio
   //        in memoria continuerebbero a lavorare nell'emittente precedente.
   //
-  //        Il ricaricamento e' un `window.location.assign('/')` deliberato, non
+  //        Il ricaricamento (`ripartiDalBoot`, dalla base) e' deliberato, non
   //        una navigazione del router: cambiare emittente cambia CIO' CHE SI
   //        VEDE ovunque, e mezza applicazione ha stato in cache (KeepAlive
   //        delle viste, store user-scoped, cache lookup a livello di modulo).
@@ -567,7 +571,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     impostaAccess(esito.access, { annuncia: false })
     annunciaAlleAltreSchede({ tipo: EVENTO_SESSIONE.SESSIONE_NUOVA })
-    ripartiDalBoot('/')
+    ripartiDalBoot()
   }
 
   // Scopo: «Entra per un altro soggetto»: una sessione NUOVA nella veste

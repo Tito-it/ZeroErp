@@ -25,6 +25,7 @@ Path relativi a `/api/v1/core/`. «—» = nessuna doc dedicata in questa cartel
 
 | Path | View | Doc |
 | --- | --- | --- |
+| `porta/` | `PortaDellaPaginaView` | — anonima: la base della pagina dalla porta della richiesta (`{"base": "/Rossi/"}`, oppure `/`), P-PERCORSO-2 di brief-db-accessi-area-clienti; contratto nel docstring della view e in [architettura-multi-face-auth §7.3](/guide/architettura-multi-face-auth) |
 | `me/` | `UserProfileView` | [api_user_profile.md](api_user_profile.md) |
 | `me/emittente-attivo/` | `EmittenteAttivoView` | [api_user_profile.md](api_user_profile.md) |
 | `me/sessioni/` | `SessioniAttiveListView` | [api_sessioni_attive.md](api_sessioni_attive.md) |

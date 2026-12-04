@@ -176,10 +176,12 @@ export const FIELD_LENGTH = {
   REGISTRO_PREFISSO_MAX: 4,
   REGISTRO_SUFFISSO_MAX: 4,
   REGISTRO_SERIE_MAX: 8,
-  // L'indirizzo di una porta d'azienda (2026-12-04, brief-db-accessi-area-
-  // clienti §5.10.5): la forma canonica del DB arriva al massimo a 255
-  // (`script.fn_porta_indirizzo_canonico`) e il BE rifiuta un testo piu' lungo.
-  PORTA_INDIRIZZO_MAX: 255
+  // L'indirizzo PUBBLICO di una porta d'azienda, quello che il super admin
+  // scrive (brief-db-accessi-area-clienti §5.14): la colonna `url`,
+  // `varchar(300)`; il BE rifiuta un testo piu' lungo (`PORTA_URL_MAX_LEN`).
+  // ⚠️ Fino al 2026-12-04 era `PORTA_INDIRIZZO_MAX: 255`, la misura della
+  //    chiave del confronto, che dall'url deriva togliendo schema e `www.`.
+  PORTA_URL_MAX: 300
 }
 
 // Enum ruolo applicativo (allineato a config.ruolo_applicativo nel DB).

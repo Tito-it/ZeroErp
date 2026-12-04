@@ -9,6 +9,9 @@
 """
 Indice test eseguiti:
 1) RequestTests.test_email_trova_la_credenziale_e_spedisce
+1b) RequestTests.test_dalla_porta_il_link_parte_dalla_porta — l'url registrato della porta
+1c) RequestTests.test_fuori_da_una_porta_il_link_parte_da_frontend_url — solo per l'operatore
+1d) RequestTests.test_fuori_da_una_porta_senza_operatore_nessun_link — nessun token, stessa risposta
 2) RequestTests.test_con_chiocciola_senza_email_ripiega_sul_nome_utente
 2b) RequestTests.test_nome_utente_non_cerca_l_email
 2c) RequestTests.test_nessuna_credenziale_utilizzabile_stessa_risposta
@@ -24,9 +27,11 @@ Indice test eseguiti:
 12) ConfirmViewTests.test_l_email_di_conferma_scrive_l_ora_dell_azienda — B-6 un-solo-fuso-aziendale
 """
 
+import json
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+from django.test import override_settings
 from rest_framework.test import APIRequestFactory
 
 from apps.core.api.password_reset_views import PasswordResetRequestView
@@ -44,6 +49,11 @@ _PER_EMAIL = "apps.core.api.password_reset_views.credenziale_per_email"
 _PER_NOME = "apps.core.api.password_reset_views.credenziale_per_nome_utente"
 _NOME_VIS = "apps.core.api.password_reset_views.nome_visualizzato"
 _ATOMIC = "apps.core.api.password_reset_views.transaction.atomic"
+# La porta da cui arriva la richiesta e' del DB (`fn_porta_dell_indirizzo`):
+# qui si finge. Senza porta (None) il link parte da `FRONTEND_URL` solo per
+# chi ha una veste OPERATORE (`list_vesti_della_porta`, finta anche lei).
+_PORTA = "apps.core.api.password_reset_views.porta_della_richiesta"
+_VESTI = "apps.core.api.password_reset_views._auth_repo.list_vesti_della_porta"
 
 
 class RequestTests(TestCase):
@@ -62,6 +72,9 @@ class RequestTests(TestCase):
         self.enterContext(patch(_GET_UO, return_value=None))
         self.enterContext(patch(_NOME_VIS, return_value="Mario"))
         self.enterContext(patch(_ATOMIC))
+        self.porta = self.enterContext(patch(_PORTA, return_value=None))
+        # Di base la credenziale e' di un operatore: fuori porta ha il link.
+        self.vesti = self.enterContext(patch(_VESTI, return_value=[{"id": 1}]))
 
     def _post(self, corpo: dict):
         richiesta = APIRequestFactory().post(
@@ -78,6 +91,49 @@ class RequestTests(TestCase):
         mock_per_email.assert_called_once_with("Mario@Test.com")
         self.assertEqual(self.token.create.call_args.kwargs["auth_user_id"], 42)
         self.assertEqual(self.email.send_email.call_args.kwargs["destinatario"], "mario@test.com")
+
+    # Scopo: ⭐ Il cliente che chiede il reset dalla porta della sua azienda
+    # riceve il link verso QUELLA porta (brief-db-accessi-area-clienti
+    # §5.14.6 punto 4): l'url registrato, mai l'host della richiesta.
+    @patch(_PER_EMAIL)
+    def test_dalla_porta_il_link_parte_dalla_porta(self, mock_per_email):
+        mock_per_email.return_value = MagicMock(id=42, is_active=True, email="mario@test.com")
+        self.porta.return_value = {"url": "https://www.clienti.azienda.test/rossi"}
+        with override_settings(FRONTEND_URL="https://erp.example"):
+            self._post({"identificativo": "mario@test.com"})
+        self.assertEqual(
+            self.email.send_email.call_args.kwargs["variabili"]["link"],
+            "https://www.clienti.azienda.test/rossi/reset-password/token123",
+        )
+
+    # Scopo: Fuori da una porta l'operatore, che non entra da una porta,
+    # riceve il link da `FRONTEND_URL`: la sua veste la cerca la regola del
+    # login admin.
+    @patch(_PER_EMAIL)
+    def test_fuori_da_una_porta_il_link_parte_da_frontend_url(self, mock_per_email):
+        mock_per_email.return_value = MagicMock(id=42, is_active=True, email="mario@test.com")
+        with override_settings(FRONTEND_URL="https://erp.example"):
+            self._post({"identificativo": "mario@test.com"})
+        self.vesti.assert_called_once_with(42, "admin", "")
+        self.assertEqual(
+            self.email.send_email.call_args.kwargs["variabili"]["link"],
+            "https://erp.example/reset-password/token123",
+        )
+
+    # Scopo: ⛔ Nessuna porta, nessun link (§5.14.6 punto 4): chi non ha una
+    # veste OPERATORE e chiede il reset fuori dalle porte non riceve niente —
+    # ne' token ne' mail — e la risposta e' la stessa di chi non esiste.
+    # ⚠️ Fino alla verifica del 2026-12-04 riceveva il link da `FRONTEND_URL`.
+    @patch(_PER_EMAIL)
+    def test_fuori_da_una_porta_senza_operatore_nessun_link(self, mock_per_email):
+        mock_per_email.return_value = MagicMock(id=42, is_active=True, email="cliente@test.com")
+        self.vesti.return_value = []
+        risposta = self._post({"identificativo": "cliente@test.com"})
+        self.assertEqual(risposta.status_code, 200)
+        self.assertIn("Se l'utente esiste", json.loads(risposta.content)["data"]["message"])
+        self.token.create.assert_not_called()
+        self.token.invalidate_all.assert_not_called()
+        self.email.send_email.assert_not_called()
 
     # Scopo: Una «@» che non e' l'email di nessuno si cerca come nome utente:
     # il modello non vieta una «@» nel nome utente.

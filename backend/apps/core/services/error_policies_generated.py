@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1332, di cui 140 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1333, di cui 140 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -211,6 +211,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Il dato manca sul SOGGETTO, non sul form in corso: evidenziare un · campo manderebbe a cercare dove non c'e'.
     "E_AUTH_USER_SOGGETTO_SENZA_CF": "DATO_ERRATO",
     "E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA": "TECNICO",
+    # script.fn_url_porta_principale, e attraverso lei anagrafiche.fn_invita_veste e anagrafiche.fn_togli_revoca_veste: l'azienda non ha una porta principale (anagrafiche.emittenti_fiscali_porte, principale): nessuna porta, oppure la principale e' stata spenta e il super admin non ne ha indicata un'altra. Il link ai suoi clienti, come quello dell'invito, non si puo' scrivere, e una veste CLIENTE non avrebbe da dove entrare: l'invito non parte. CONFLITTO_STATO: la richiesta e' valida, sono le porte dell'azienda a non ammetterla. Contesto con `campo` = emittente_soggetto_ruolo_id. Nel VARIADIC il codice dell'azienda (l'id, se il codice non si vede). Brief: brief-db-accessi-area-clienti §5.14 (D-PO-3).
+    "E_AZIENDA_SENZA_PORTA": "CONFLITTO_STATO",
     "E_BA_ADMIN_GLOBALE_VIETATO": "NON_PERMESSO",
     # script.trgfn_prevent_modification_generic montato BEFORE UPDATE su anagrafiche.emittenti_fiscali_billing_account quando billing_account_id cambia (trg_emittenti_fiscali_ba_a05_block_sposta_upd): il collegamento appartiene al suo billing account, e non diventa la riga predefinita ne' il contrario. CONFLITTO_STATO, frase chiusa. Brief: brief-db-revisione-anagrafiche §24.5, §24.7.1.
     "E_BA_COLLEGAMENTO_NON_SI_SPOSTA": "CONFLITTO_STATO",
@@ -1516,11 +1518,11 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_PIPELINE_VALIDATION": "DATO_ERRATO",
     "E_PIVA_NON_VALIDA": "DATO_ERRATO",
     "E_PIVA_OBBLIGATORIA": "DATO_ERRATO",
-    # anagrafiche.fn_crea_porta_emittente, anagrafiche.fn_modifica_porta_emittente: l'indirizzo della porta non ha una forma canonica (script.fn_porta_indirizzo_canonico da' NULL): vuoto, con spazi, con credenziali nell'host, con caratteri fuori dalle etichette di un nome o di un percorso, o piu' lungo di 255 caratteri. DATO_ERRATO: lo scrive il super admin nel modulo della porta. Contesto con `campo` = indirizzo. Nel VARIADIC l'indirizzo come scritto. Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+    # anagrafiche.fn_crea_porta_emittente, anagrafiche.fn_modifica_porta_emittente: l'indirizzo della porta non ha la forma di un indirizzo pubblico (script.fn_porta_url_canonico da' NULL): vuoto, con spazi, con uno schema diverso da http o https, con credenziali nell'host, con una porta TCP fuori da 1-65535, con caratteri fuori dalle etichette di un nome o di un percorso, o con una chiave piu' lunga di 255 caratteri. DATO_ERRATO: lo scrive il super admin nel modulo della porta. Contesto con `campo` = indirizzo. Nel VARIADIC l'indirizzo come scritto. Brief: brief-db-accessi-area-clienti §5.13 (lotto C), §5.14.
     "E_PORTA_INDIRIZZO_NON_VALIDO": "DATO_ERRATO",
     # anagrafiche.fn_crea_porta_emittente, anagrafiche.fn_modifica_porta_emittente: l'indirizzo, nella forma canonica, e' gia' di un'altra porta, accesa o spenta (uq_emittenti_fiscali_porte_indirizzo, che resta la rete). Un indirizzo e' di una sola azienda: una porta spenta tiene il suo. CONFLITTO_STATO: l'indirizzo e' valido, e' lo stato delle porte a non ammetterlo. Contesto con `campo` = indirizzo. Nel VARIADIC l'indirizzo canonico. Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
     "E_PORTA_INDIRIZZO_OCCUPATO": "CONFLITTO_STATO",
-    # script.fn_vesti_della_porta: l'indirizzo da cui arriva il login non e' una porta accesa di nessuna azienda (script.fn_azienda_della_porta da' NULL): sconosciuto, spento o senza una forma valida. Distinto da «nessuna veste»: la porta non c'e', non manca l'accesso. Nel VARIADIC l'indirizzo come arrivato. Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+    # script.fn_vesti_della_porta: l'indirizzo da cui arriva il login non e' una porta accesa di nessuna azienda (script.fn_porta_dell_indirizzo non rende righe): sconosciuto, spento o senza una forma valida. Distinto da «nessuna veste»: la porta non c'e', non manca l'accesso. Nel VARIADIC l'indirizzo come arrivato. Brief: brief-db-accessi-area-clienti §5.13 (lotto C), §5.14.
     "E_PORTA_NON_TROVATA": "NON_TROVATO",
     "E_PRATICA_ID_INVALIDO": "DATO_ERRATO",
     "E_PRATICA_ID_OBBLIGATORIO": "DATO_ERRATO",

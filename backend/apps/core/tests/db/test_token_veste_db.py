@@ -24,6 +24,7 @@ Indice test eseguiti:
 3) TokenVesteDbTests.test_emissione_bb_spegne_solo_il_link_precedente_della_veste
 4) ResetPasswordDbTests.test_vale_solo_l_ultimo_link
 5) ResetPasswordDbTests.test_reset_chiesto_con_l_email_senza_maiuscole (L-4)
+6) ResetPasswordDbTests.test_fuori_dalle_porte_senza_operatore_nessun_link — nessun token
 """
 
 from __future__ import annotations
@@ -92,7 +93,14 @@ class TokenVesteDbTests(_TransazioneAnnullata):
     #    Tutte e due spente.
     def _vesti_vere(self, uid: int) -> tuple[int, int, int]:
         with connection.cursor() as cur:
-            cliente = crea_veste_cliente(cur, uid, etichetta="token veste", attiva=False).identita_id
+            veste = crea_veste_cliente(cur, uid, etichetta="token veste", attiva=False)
+            cliente = veste.identita_id
+            # ⭐ Dal 2026-12-04 (§5.14.6 punto 8) togliere la revoca a una veste
+            #    CLIENTE vuole la porta principale della sua azienda
+            #    (`E_AZIENDA_SENZA_PORTA`): `fn_pgtap_crea_mondo_cliente` non
+            #    la apre. ⚠️ Fino alla verifica di quel giorno il test non
+            #    l'apriva, ed era rosso.
+            cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [veste.azienda])
             cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg(%s)", ["Token FO"])
             soggetto = cur.fetchone()[0]
             cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'FO')", [soggetto])
@@ -156,6 +164,23 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
             patch("apps.core.api.password_reset_views._email_service")
         )
 
+    # Scopo: Una credenziale di OPERATORE costruita, con l'email: la richiesta
+    #        arriva da `testserver`, che non e' una porta, e fuori dalle porte
+    #        il link lo riceve solo l'operatore (§5.14.6 punto 4). Cosi' la
+    #        sua veste la cerca la regola vera (`list_vesti_della_porta`), non
+    #        un finto.
+    def _operatore(self) -> User:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT auth_user_id FROM dbops.fn_pgtap_crea_operatore_umano(%s, false)",
+                ["reset token"],
+            )
+            utente = User.objects.get(id=int(cur.fetchone()[0]))
+        if not utente.email:
+            utente.email = f"{utente.username}@example.invalid"
+            utente.save(update_fields=["email"])
+        return utente
+
     def _chiedi(self, identificativo: str) -> str:
         r = APIClient().post(
             "/api/v1/auth/password-reset-request/", {"identificativo": identificativo}, format="json",
@@ -165,7 +190,7 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
         return link.rstrip("/").rsplit("/", 1)[1]
 
     def test_vale_solo_l_ultimo_link(self):
-        utente = _credenziale()
+        utente = self._operatore()
         primo = self._chiedi(utente.username)
         secondo = self._chiedi(utente.username)
         svc = TokenService()
@@ -183,10 +208,28 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
     # maiuscole (la regola del DB, `fn_get_auth_user_id_for_email`), e il link
     # e' della credenziale di quell'email.
     def test_reset_chiesto_con_l_email_senza_maiuscole(self):
-        utente = _credenziale()
+        utente = self._operatore()
         token = self._chiedi(f"  {utente.email.upper()} ")
         self.assertEqual(self.email.send_email.call_args.kwargs["destinatario"], utente.email)
         trovato = TokenService().validate(token, "RESET_PASSWORD")
         self.assertIsNotNone(trovato)
         assert trovato is not None
         self.assertEqual(trovato[0], utente.id)
+
+    # Scopo: ⛔ Nessuna porta, nessun link: una credenziale senza veste
+    # OPERATORE che chiede il reset fuori dalle porte non riceve niente, e
+    # sul DB non nasce nessun token. La risposta e' la stessa.
+    def test_fuori_dalle_porte_senza_operatore_nessun_link(self):
+        utente = _credenziale()
+        r = APIClient().post(
+            "/api/v1/auth/password-reset-request/", {"identificativo": utente.username}, format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.email.send_email.assert_not_called()
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM config.token_monouso "
+                "WHERE auth_user_id = %s AND tipo = 'RESET_PASSWORD'",
+                [utente.id],
+            )
+            self.assertEqual(cur.fetchone()[0], 0)

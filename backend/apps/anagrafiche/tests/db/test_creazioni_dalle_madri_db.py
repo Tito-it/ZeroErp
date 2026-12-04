@@ -30,8 +30,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 3e) IstanzaDelloStessoSoggettoDbTests.test_creare_con_l_istanza_di_un_altro_soggetto — 400
    `E_ISTANZA_ALTRO_SOGGETTO` sul campo `istanza_utility_id`; l'istanza dello stesso soggetto passa (R-DB-17a)
 3f) IstanzaDelloStessoSoggettoDbTests.test_spostare_sull_istanza_di_un_altro_soggetto — la modifica, lo stesso rifiuto
-4) VestePortaleDbTests.test_veste_portale_dalla_madre — `fn_invita_veste`: CLIENTE spenta sull'azienda; una veste
-   OPERATORE non nasce da qui; un'azienda senza conto del cliente: E_VESTE_AZIENDA_SENZA_CONTO
+4) VestePortaleDbTests.test_veste_portale_dalla_madre — `fn_invita_veste`: CLIENTE spenta sull'azienda; senza porta principale
+   E_AZIENDA_SENZA_PORTA; una veste OPERATORE non nasce da qui; un'azienda senza conto del cliente: E_VESTE_AZIENDA_SENZA_CONTO
 5) PreferenzeDbTests.test_emittente_attivo_dalla_madre — la scelta e il suo cambio, una riga
 6) PreferenzeDbTests.test_override_valido_dal_null_resta_null — la chiave viaggia sempre: null e'
    «senza inizio», non il DEFAULT della data operativa
@@ -559,9 +559,10 @@ class VestePortaleDbTests(unittest.TestCase):
     def setUp(self) -> None:
         apri_transazione_annullata(self)
 
-    # La veste CLIENTE nasce spenta sull'azienda indicata; un tipo che non e'
-    # una veste esterna si rifiuta; un'azienda con cui il cliente non ha un
-    # conto la rifiuta il vincolo differito, a fine transazione.
+    # La veste CLIENTE nasce spenta sull'azienda indicata; un'azienda senza
+    # porta principale la rifiuta subito; un tipo che non e' una veste esterna
+    # si rifiuta; un'azienda con cui il cliente non ha un conto la rifiuta il
+    # vincolo differito, a fine transazione.
     def test_veste_portale_dalla_madre(self):
         from apps.portale.db.portale_repository import PortaleRepository
 
@@ -574,10 +575,24 @@ class VestePortaleDbTests(unittest.TestCase):
                 "FROM dbops.fn_pgtap_crea_mondo_cliente('MDVESTE')"
             )
             azienda, sr_id = (int(v) for v in cur.fetchone())
+            # ⭐ Dal 2026-12-04 l'invito CLIENTE vuole la porta principale
+            #    dell'azienda (brief-db-accessi-area-clienti §5.14.6 punto 8).
+            cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [azienda])
             # Il verbo vuole il permesso sulla veste: un SUPER_ADMIN.
             apri_super_admin_costruito(cur, etichetta="madri veste admin")
         utente = User.objects.create_user(username=f"e2e_veste_{uuid.uuid4().hex[:10]}")
         repo = PortaleRepository()
+
+        # Un'azienda senza porta principale: l'invito non parte (D-PO-3).
+        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+            repo.invita_veste(
+                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
+                ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=altra_azienda,
+            )
+        self.assertEqual("E_AZIENDA_SENZA_PORTA", structured_db_error_code(ctx.exception))
+        with connection.cursor() as cur:
+            cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [altra_azienda])
+
         identita_id = repo.invita_veste(
             auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
             ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=azienda,

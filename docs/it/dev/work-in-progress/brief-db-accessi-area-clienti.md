@@ -2,11 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team BE/FE, con la richiesta del §5.14.6** (drawer sulla lista, link dell'invito, link al cliente
-K-4, P-PERCORSO-2, le quattro chiavi i18n della lista 116, che tengono rosso il pre-commit `check-i18n-keys`): il giro
-delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col runner,
-documentato e **committato**, 2026-12-04 (§5.14.5). Poi il giro dell'iscrizione, col via di Tid. Il BE/FE del §5.10.5 è fatto il
-2026-12-04 (punti 1 … 11), **non committato**, sulla sessione `dev/backend-tid`. D2 non era scritta nel brief: la
+**Riparte: la sessione DB, col giro dell'iscrizione, al via di Tid.** Il BE/FE del §5.14.6 è fatto, verificato e
+committato il 2026-12-04 sulla sessione `dev/backend-tid` (nove punti su nove, più le due correzioni della verifica:
+§5.14.6, «Avanzamento BE/FE»). Il giro delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col
+runner, documentato e committato, 2026-12-04 (§5.14.5). Il BE/FE del §5.10.5 (punti 1 … 11) è committato
+(`cc3e6b64f`, 2026-12-04). D2 non era scritta nel brief: la
 proposta D-PO-5 la chiude con la guida. Il giro DB «la veste cliente per azienda» è chiuso e committato: lotti A …
 H, 2026-12-04. Dopo le porte, l'iscrizione, col via di Tid (usa la funzione nuova della porta, §5.14.2 punto 3).
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
@@ -40,13 +40,13 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter-bis | ~~Tid~~ | ~~La corsa del presidio corretto~~: verde; ~~il presidio `prosecdef` di GR-8~~: sì, scritto (test 16-17), verde, 2026-12-04 | §5.13, «Il G7» | — |
 | 7-ter-ter | ~~Tid~~ | ~~Lo storico delle vesti senza azienda~~: come proposto; ~~la doc rigenerata~~; commit, 2026-12-04 | §5.13, «Il lotto H» | — |
 | 7-ter-quater | ~~Tid~~ | D1 del BE: ~~l'apply di `20261204-17` e `-18`, la corsa del pgTAP~~ (verde), commit, doc rigenerata, 2026-12-04 | §5.13, «La veste della sessione» | — |
-| 7-ter-quinquies | team BE/FE | Il commit del §5.10.5 (punti 1 … 11, P-PERCORSO) | §5.10.5, «Avanzamento BE/FE» | — |
+| 7-ter-quinquies | ~~team BE/FE~~ | ~~Il commit del §5.10.5 (punti 1 … 11, P-PERCORSO)~~: `cc3e6b64f`, 2026-12-04 | §5.10.5, «Avanzamento BE/FE» | — |
 | 7-ter-sexies | ~~sessione DB~~ | ~~L'analisi critica di R-PORTE-1, -2, -3~~: 2026-12-04 | §5.14 | — |
 | 7-ter-septies | ~~Tid~~ | ~~D-PO-1 … D-PO-6, il via al giro delle porte~~: come proposto, 2026-12-04 | §5.14.4 | — |
 | 7-ter-octies | ~~sessione DB~~ | ~~Il giro delle porte: `url`, principale, `fn_porta_dell_indirizzo`, il link, la lista; la richiesta al BE/FE~~: scritto e provato, 2026-12-04 | §5.14.5, §5.14.6 | — |
 | 7-ter-octies-bis | ~~Tid~~ | ~~L'apply di `20261204-23` … `-33` e dei CSV, la doc rigenerata, la corsa dei pgTAP col runner~~ (verdi); ~~il commit~~, 2026-12-04 | §5.14.5, «Per Tid» e «La verifica» | — |
 | 7-ter-octies-ter | ~~sessione DB~~ / Tid | ~~V-PO-1 e V-PO-2: `20261204-34`, `-35`, il test 14, la prova, l'apply e la doc rigenerata~~ (2026-12-04) | §5.14.5, «La verifica» | — |
-| 7-ter-nonies | team BE/FE | Il drawer sulla lista, il link dell'invito, i link al cliente (K-4), P-PERCORSO-2, le chiavi i18n della lista | §5.14.6 | — |
+| 7-ter-nonies | ~~team BE/FE~~ | ~~Il drawer sulla lista, il link dell'invito, i link al cliente (K-4), P-PERCORSO-2, le chiavi i18n della lista~~: fatto, verificato e committato, 2026-12-04 | §5.14.6, «Avanzamento BE/FE» | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
@@ -116,7 +116,8 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] L'apply di `-34` e `-35`, la doc rigenerata (Tid) — 2026-12-04
   - [x] La corsa dei cinque pgTAP col runner dell'app: verdi (Tid) — 2026-12-04
   - [x] Il commit (col catalogo BB del backend allineato sulla funzione ritirata) — 2026-12-04
-  - [ ] Il BE/FE del §5.14.6
+  - [x] Il BE/FE del §5.14.6, nove punti (sessione `dev/backend-tid`) — 2026-12-04
+  - [x] Il commit del BE/FE del §5.14.6, dopo la verifica (Tid) — 2026-12-04
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
     `anagrafiche.iscrizioni` (Tid) — 2026-12-03
@@ -1066,7 +1067,7 @@ delle vesti non mostra la veste del cliente. Il DB dà due funzioni coi diritti 
 Restano come sono, perché leggono dopo le GUC o leggono vesti `OPERATORE`, che tutti vedono:
 `get_identita_dettaglio` (`/me/`) e `find_identita_per_ruolo` (l'invito dell'operatore, il provisioning).
 
-#### Avanzamento BE/FE (sessione `dev/backend-tid`, 2026-12-04) — non committato
+#### Avanzamento BE/FE (sessione `dev/backend-tid`, 2026-12-04) — committato (`cc3e6b64f`)
 
 | Punto | Esito |
 | --- | --- |
@@ -2288,6 +2289,69 @@ porta principale risponde `E_AZIENDA_SENZA_PORTA`**, che il BE non conosce ancor
    cambiano.
 9. **Le guide del BE**: `architettura-multi-face-auth` §8.1, il passo 3 (il link dalla porta principale), quando il
    punto 3 è fatto.
+
+#### Avanzamento BE/FE (sessione `dev/backend-tid`, 2026-12-04) — committato
+
+Tutti e nove i punti. ⭐ Le scelte che Tid può voler rivedere sono in fondo.
+
+1. **I verbi.** `EmittentiFiscaliPorteRepository.modifica_porta` chiama il verbo a quattro argomenti; il `PATCH`
+   riceve `principale`. ⛔ Una modifica senza `indirizzo` rimanda al verbo l'**`url`** della porta, non la chiave:
+   la chiave avrebbe riscritto l'url senza `www.` e senza porta TCP (test 6 di `test_emittente_porte_db`).
+   `principale: true` su una porta spenta è 400 `E_ANAG_VALIDAZIONE` sul campo `principale`, prima del verbo (che
+   lo rifiuterebbe come chiamata sbagliata).
+2. **La lista.** `GET …/porte/` è la pagina della lista 116 (`lista_codice`, `RicercaFull` su `url` e `indirizzo`,
+   ordine sulle quattro colonne, `pagina_con_totale`). Drawer su `ListaConFormInline` + `useDrawerListaConForm`,
+   form nuovo `EmittenteFiscalePortaForm` (scrive l'`url`), store `emittentiFiscaliPorte` (`storePerIstanza`,
+   `emittenteParam`). Il perimetro: `con-emittente` + `emittente-fiscale-id` = l'azienda del drawer, quindi il
+   SUPER_ADMIN su «tutti» non deve scegliere. Azione di riga «Rendi principale» (accese non principali). Le quattro
+   chiavi i18n ci sono: `check-i18n-keys` verde.
+3. **Il link dell'invito.** `InvitoVeste.spedisci(…, emittente_soggetto_ruolo_id=)`: con l'azienda,
+   `PorteRepository.url_porta_principale`; senza (il fornitore), `FRONTEND_URL`. La base si calcola prima della mail
+   e fuori dal `try`: `E_AZIENDA_SENZA_PORTA` sale col suo codice e non diventa «mail non partita». Il reinvio passa
+   dalla stessa strada (`_invia_invito_common`).
+4. **K-4, il censimento.** I link mandati fuori sono **due**: l'invito (punto 3) e il reset della password. Le
+   approvazioni dei prezzi vanno a un operatore e non portano link; i template email a catalogo non hanno indirizzi
+   cablati. Il reset: `porta_della_richiesta(request)` (BB nuovo, `core/services/porta_della_richiesta.py`) → l'`url`
+   della porta; senza porta, nessun link, tranne per l'operatore (veste `OPERATORE` utilizzabile), che non entra da
+   una porta e lo riceve da `FRONTEND_URL` (configurazione, non l'host del client; corretto dopo la verifica). La
+   porta si legge prima di cercare la credenziale: un percorso sbagliato non dipende da chi esiste.
+5. **La base della pagina.** `GET /api/v1/core/porta/` (`PortaDellaPaginaView`: anonima, `PortaRateThrottle`
+   60/1m, contatore suo) rende `{"base": "/Rossi/"}` o `/`. FE: `main.js` chiede la base (`leggiBaseDellaPorta`)
+   prima del mount e crea il router con `creaRouter(base)`; `export default router` ritirato (chi sta in `core` usa
+   `routerApp()`). `ripartiDalBoot()` riparte dalla radice del router, cioè dalla porta.
+6. **I codici.** Policy rigenerata (DB non avanti rispetto a git: tre righe di differenza, tutte attese);
+   `E_AZIENDA_SENZA_PORTA` nel ripiego, senza `%s`; il ripiego di `E_PORTA_INDIRIZZO_NON_VALIDO` allineato. Il FE
+   non ha uno spazio i18n per i codici: il messaggio è quello del BE.
+7. **Il commento** di `request_context.py` nomina `fn_porta_dell_indirizzo` e i suoi lettori.
+8. **I test Django.** Aprono la porta prima dell'invito: `test_creazioni_dalle_madri_db` (e il caso nuovo «senza
+   porta principale → `E_AZIENDA_SENZA_PORTA`»), `test_revoca_veste_db` (idem al nuovo invito). Gli altri test che
+   invitano fingono il repository (`PorteRepository` finto nei test di service).
+9. **Le guide.** `architettura-multi-face-auth`: §7.3 la base della pagina, §8.1 passo 3 il link dell'invito, §8.3 il
+   link del reset. `emittenti-fiscali`: la lista a video e la base della pagina. Manuali: `api_emittenti_fiscali` §8,
+   `api_password_reset`, `api_throttling`, `api_routing_core`, `api_invito_portale_shop`. Cataloghi BB (BE e FE)
+   e indici rigenerati.
+
+**Test** (solo dei moduli toccati): DB e2e `test_emittente_porte_db` (9, quattro nuovi), `test_creazioni_dalle_madri_db`,
+`test_revoca_veste_db` (un caso nuovo), `test_login_credenziale_db`, `test_lista_proiezione_campo_sorgente`, presidi
+di rotte e perimetro; unit `test_porta_views` (nuovo, 7), `test_invito_veste` (due nuovi), `test_password_reset` (due
+nuovi), `test_invito_portale_service`, `test_emittenti_fiscali_api` (uno nuovo), OpenAPI e partenza delle liste;
+vitest `EmittenteFiscalePorteDrawer.spec` (riscritto, 5), `porta.spec` (nuovo), `auth.spec` (il 12 sulla base). Ruff,
+mypy, ESLint, i guard FE e gli hook del pre-commit: verdi.
+
+**Le scelte da rivedere (Tid):** la colonna «principale» il catalogo la rende sì/no, e potrebbe voler essere un
+`predefinito` (sarebbe una richiesta al DB, `formato`); l'icona di «Rendi principale» è `MANAGE_ICONS.PREDEFINITO`;
+il ritmo di `/core/porta/` è 60 al minuto per IP; se `/core/porta/` non risponde la pagina parte da `/`;
+~~il reset della password chiesto fuori dalle porte manda il link da `FRONTEND_URL` a chiunque~~: risolto il
+2026-12-04 (Tid, dopo la verifica), «nessuna porta, nessun link» tranne per l'operatore. Fuori dalle porte il link
+parte da `FRONTEND_URL` solo se la credenziale ha una veste `OPERATORE` utilizzabile
+(`list_vesti_della_porta` sulla porta admin); altrimenti né token né mail, stessa risposta. Test 1c e 1d di
+`test_password_reset` (rossi col comportamento di prima).
+
+**Verifica (2026-12-04, sessione di revisione).** Il limite di ciò che il super admin scrive era rimasto 255, la
+misura della chiave `indirizzo`, mentre il campo è diventato l'`url` (`varchar(300)`): un url valido più lungo
+della sua chiave (schema, `www.`, porta TCP) era rifiutato prima del DB. Ora `PORTA_URL_MAX_LEN = 300` nel service
+(POST e PATCH) e nell'OpenAPI, `FIELD_LENGTH.PORTA_URL_MAX` nel form; test 10 di `test_emittente_porte_db`
+(rosso col 255).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

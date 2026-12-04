@@ -1761,17 +1761,13 @@
       "action_porte": "Porte del portale",
       "porte": {
         "drawer_title": "Porte del portale",
-        "help": "Gli indirizzi da cui i clienti di questa azienda entrano nel portale: un host («clienti.azienda.it») o un host con un percorso («azienda.it/clienti»). Una porta non si cancella: si spegne, e il suo indirizzo resta occupato.",
+        "help": "Gli indirizzi da cui i clienti di questa azienda entrano nel portale: un host («clienti.azienda.it») o un host con un percorso («azienda.it/clienti»). Dalla porta principale partono gli inviti. Una porta non si cancella: si spegne, e il suo indirizzo resta occupato.",
         "new": "Nuova porta",
-        "col_indirizzo": "Indirizzo",
-        "col_stato": "Stato",
-        "empty": "Nessuna porta: i clienti di questa azienda non possono ancora entrare nel portale.",
         "form_title_create": "Nuova porta",
         "form_title_edit": "Correggi l'indirizzo",
         "campo_indirizzo": "Indirizzo",
-        "campo_indirizzo_placeholder": "clienti.azienda.it",
-        "campo_indirizzo_hint": "Si scrive anche con «https://» o «www.»: il programma lo salva nella forma breve.",
-        "action_modifica": "Correggi l'indirizzo",
+        "campo_indirizzo_placeholder": "https://clienti.azienda.it",
+        "campo_indirizzo_hint": "È l'indirizzo dei link mandati ai clienti: con «https://» (se manca, vale quello), con «www.» se il sito lo usa, con la porta di rete se non è quella solita.",
         "esito_crea": "Porta aperta",
         "esito_modifica": "Indirizzo corretto",
         "conferma_disattiva_title": "Spegnere la porta?",
@@ -1779,7 +1775,11 @@
         "conferma_riattiva_title": "Riaccendere la porta?",
         "conferma_riattiva": "Dalla porta {codice} i clienti potranno di nuovo entrare.",
         "esito_disattiva": "Porta spenta",
-        "esito_riattiva": "Porta riaccesa"
+        "esito_riattiva": "Porta riaccesa",
+        "action_principale": "Rendi principale",
+        "conferma_principale_title": "Rendere principale la porta?",
+        "conferma_principale": "Gli inviti ai clienti partiranno da {codice}. La porta principale di prima perde il titolo.",
+        "esito_principale": "Porta principale cambiata"
       }
     },
     "permessi_nota": "Sono elencate tutte le voci: se non hai impostato un override vale il valore ereditato dal profilo. Un override che ripete l'ereditato non serve, e da quel momento la voce non segue più il profilo.",
@@ -6672,6 +6672,12 @@
       "rendi_predefinito": "Rendi predefinito",
       "predefinito_cambiato": "Contatto predefinito cambiato",
       "gestisci_contatti": "Gestisci contatti"
+    },
+    "emittenti_fiscali_porte": {
+      "col_url": "Indirizzo",
+      "col_indirizzo": "Chiave",
+      "col_principale": "Principale",
+      "col_attivo": "Attiva"
     }
   },
   "ui": {

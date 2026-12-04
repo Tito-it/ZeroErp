@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.http import JsonResponse
@@ -29,7 +30,7 @@ from apps.core.api.payload_validators import password_digitata
 from apps.core.api.success_responses import success_response
 from apps.core.api.throttling import ConfermaTokenRateThrottle, PasswordResetRateThrottle
 from apps.core.db.auth_repository import AuthRepository
-from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL
+from apps.core.services.auth_constants import NOME_SISTEMA_EMAIL, PORTA_LOGIN_ADMIN
 from apps.core.services.auth_helpers import (
     apply_new_password,
     valida_nuova_password,
@@ -40,6 +41,7 @@ from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import nome_visualizzato
 from apps.core.services.locale_formatters import format_datetime
+from apps.core.services.porta_della_richiesta import porta_della_richiesta
 from apps.core.services.request_context import get_client_ip, richiesta_django
 from apps.core.services.token_service import TokenService
 
@@ -88,6 +90,32 @@ def _credenziale_del_reset(identificativo: str) -> User | None:
     return credenziale_per_nome_utente(identificativo)
 
 
+# Scopo: Da dove parte il link del reset (brief-db-accessi-area-clienti
+# §5.14.6 punto 4, K-4): il link nasce da una richiesta, quindi dalla PORTA da
+# cui la persona l'ha chiesta — l'`url` pubblico della porta che combacia
+# (`porta`, da `porta_della_richiesta`), cosi' il cliente reimposta la password
+# e rientra dalla porta che apre la sua veste.
+# ⭐ Nessuna porta, nessun link — tranne che per l'operatore, che non entra da
+#    una porta: la pagina senza porta e' la sua, e il link parte da
+#    `FRONTEND_URL` solo se la credenziale ha una veste OPERATORE utilizzabile
+#    (`list_vesti_della_porta` sulla porta di login admin, la regola del suo
+#    login). Il cliente che chiede il reset fuori dalle porte non riceve niente:
+#    da quella pagina non entrerebbe. None = nessun link.
+# ⛔ Mai l'host della richiesta: lo sceglie il client (avvelenamento
+#    dell'header `Host`). Le due basi sono un dato registrato: la porta nel DB,
+#    `FRONTEND_URL` nella configurazione.
+# ⚠️ Fino al 2026-12-04 il link era sempre `FRONTEND_URL`: il cliente del
+#    portale lo riceveva verso una pagina che non e' una porta, e dopo il
+#    reset il login rispondeva `E_PORTA_NON_TROVATA`. Lo stesso giorno, fino
+#    alla verifica, fuori dalle porte lo riceveva chiunque.
+def _base_del_link(porta: dict[str, Any] | None, auth_user_id: int) -> str | None:
+    if porta is not None:
+        return str(porta["url"])
+    if _auth_repo.list_vesti_della_porta(auth_user_id, PORTA_LOGIN_ADMIN, ""):
+        return str(settings.FRONTEND_URL)
+    return None
+
+
 class PasswordResetRequestView(APIView):
     """POST: richiesta reset password — invia email con link.
     Sempre 200, anche se email non esiste (sicurezza: non rivelare email registrate)."""
@@ -102,6 +130,10 @@ class PasswordResetRequestView(APIView):
     #        Risponde sempre 200 per non rivelare se l'utente esiste.
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            # ⛔ La porta PRIMA di cercare la credenziale, per tutti: un
+            #    percorso di pagina sbagliato e' un 400 che non deve dipendere
+            #    dall'esistenza di chi chiede (la risposta non rivela chi c'e').
+            porta = porta_della_richiesta(request)
             # Un valore che non e' testo (numero, lista) vale come assente: la
             # risposta resta la stessa, mai un 500 su un endpoint pubblico.
             grezzo = payload.get("identificativo")
@@ -111,7 +143,14 @@ class PasswordResetRequestView(APIView):
                 return {"message": _MSG}
 
             user = _credenziale_del_reset(identificativo)
+            base_link = None
             if user and user.is_active and user.email:
+                base_link = _base_del_link(porta, user.id)
+                if base_link is None:
+                    # Nessun link, e quindi nessun token: la risposta resta
+                    # la stessa. Per id, mai il valore digitato (B-11).
+                    logger.info("security.password_reset_senza_porta user_id=%s", user.id)
+            if user and base_link is not None:
                 # Genera token reset: vale solo l'ultimo link chiesto, e i
                 # precedenti si spengono nella stessa transazione del nuovo.
                 with transaction.atomic():
@@ -126,10 +165,7 @@ class PasswordResetRequestView(APIView):
                 # Risolvi reparto dell'operatore per account email mittente
                 uo_id = _auth_repo.get_unita_organizzativa_id(user.id)
 
-                # Costruisci link frontend
-                from django.conf import settings
-                frontend_url = settings.FRONTEND_URL
-                link = f"{frontend_url}/reset-password/{token_plain}"
+                link = f"{base_link}/reset-password/{token_plain}"
 
                 # Invia email (console mode in DEBUG)
                 try:

@@ -19,8 +19,9 @@
 2. test_la_revoca_di_una_veste_spenta_mette_il_segno
 3. test_la_veste_revocata_non_si_riaccende
 4. test_il_nuovo_invito_toglie_il_segno
-5. test_la_disattivazione_della_veste_portale_e_una_revoca
-6. test_disabilita_operatore_lascia_il_segno
+5. test_il_nuovo_invito_senza_porta_e_rifiutato
+6. test_la_disattivazione_della_veste_portale_e_una_revoca
+7. test_disabilita_operatore_lascia_il_segno
 """
 
 from __future__ import annotations
@@ -70,6 +71,7 @@ class RevocaVesteDbTests(unittest.TestCase):
         #    `crea_veste_cliente` (il mondo apre il contesto sul suo operatore).
         veste = crea_veste_cliente(cur, self.cliente, etichetta="revoca veste")
         self.ruolo_cliente, self.veste_cliente = veste.ruolo_cliente, veste.identita_id
+        self.azienda = veste.azienda
 
         self.admin = apri_super_admin_costruito(cur, etichetta="revoca admin")
 
@@ -110,7 +112,12 @@ class RevocaVesteDbTests(unittest.TestCase):
 
     # Il nuovo invito toglie il segno nella transazione del token, e la veste
     # resta spenta finche' il link non la accende.
+    # ⭐ Dal 2026-12-04 il nuovo invito di una veste CLIENTE vuole la porta
+    #    principale dell'azienda (`fn_togli_revoca_veste` →
+    #    `fn_url_porta_principale`, brief-db-accessi-area-clienti §5.14.6
+    #    punto 8): il mondo nasce senza, la si apre qui.
     def test_il_nuovo_invito_toglie_il_segno(self):
+        self.cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [self.azienda])
         AuthRepository().revoca_veste(self.veste_cliente)
         InvitoVeste().emetti(
             PORTA_PORTALE,
@@ -129,6 +136,21 @@ class RevocaVesteDbTests(unittest.TestCase):
             ),
             True,
         )
+
+    # Senza porta principale il nuovo invito non parte: `E_AZIENDA_SENZA_PORTA`,
+    # e la veste resta revocata (D-PO-3).
+    def test_il_nuovo_invito_senza_porta_e_rifiutato(self):
+        AuthRepository().revoca_veste(self.veste_cliente)
+        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+            InvitoVeste().emetti(
+                PORTA_PORTALE,
+                auth_user_id=self.cliente,
+                identita_id=self.veste_cliente,
+                ruolo_applicativo="CLIENTE",
+                invitato_da_user_id=self.admin,
+            )
+        self.assertEqual("E_AZIENDA_SENZA_PORTA", structured_db_error_code(ctx.exception))
+        self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
 
     # «Disattiva» del portale revoca SEMPRE: anche la veste gia' spenta.
     def test_la_disattivazione_della_veste_portale_e_una_revoca(self):
