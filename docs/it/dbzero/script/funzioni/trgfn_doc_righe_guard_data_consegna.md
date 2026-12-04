@@ -58,7 +58,7 @@ BEGIN
             jsonb_build_object('campo',      v_fuori.colonna,
                                'riga_id',    NEW.id,
                                v_col_padre,  v_testata_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_etichetta, initcap(v_documento) || ' #' || v_testata_id::text),
             to_char(v_fuori.data_consegna,  'DD/MM/YYYY'),
             to_char(v_fuori.data_documento, 'DD/MM/YYYY'));

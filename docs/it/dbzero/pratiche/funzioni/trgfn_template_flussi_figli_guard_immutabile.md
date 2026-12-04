@@ -24,7 +24,6 @@ DECLARE
   v_rec   jsonb;
   v_tf_id pratiche.template_flussi.id%TYPE;
   v_def   pratiche.workflow_definizioni.id%TYPE;
-  v_tx    uuid;
   v_bloccata boolean;
 BEGIN
   IF TG_OP = 'DELETE' THEN
@@ -53,7 +52,6 @@ BEGIN
   END IF;
 
   IF v_bloccata THEN
-    v_tx := NULLIF(v_rec ->> 'tx_id', '')::uuid;
     PERFORM script.fn_log_and_raise_error(
       'pratiche',
       'pratiche.trgfn_template_flussi_figli_guard_immutabile',
@@ -64,7 +62,7 @@ BEGIN
         'template_flusso_id', v_tf_id,
         'definizione_id',     v_def
       ),
-      v_tx,
+      NULL::uuid,
       v_def::text
     );
   END IF;

@@ -37,7 +37,7 @@ BEGIN
         'codice',             NEW.codice,
         'modalita_esito',     NEW.modalita_esito
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.modalita_esito,
       COALESCE(NEW.codice, '')
     );
@@ -56,7 +56,7 @@ BEGIN
         'codice',             NEW.codice,
         'direzione',          NEW.direzione
       ),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(NEW.codice, ''),
       NEW.direzione
     );
@@ -75,7 +75,7 @@ BEGIN
         'codice',             NEW.codice,
         'esito_default',      NEW.esito_default
       ),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(NEW.codice, ''),
       NEW.esito_default
     );
@@ -103,7 +103,7 @@ BEGIN
         'modalita_esito',     NEW.modalita_esito,
         'esito_default',      NEW.esito_default
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.esito_default,
       COALESCE(NEW.codice, '')
     );

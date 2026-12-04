@@ -54,7 +54,7 @@ BEGIN
             'riga_id',               NEW.id,
             v_col_padre,             to_jsonb(NEW) -> v_col_padre,
             'articolo_id',           NEW.articolo_id),
-        NEW.tx_id,
+        NULL::uuid,
         VARIADIC ARRAY[]::text[]);
 
     RETURN NEW;

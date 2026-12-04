@@ -1,0 +1,1402 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PRATICHE, I GUARD LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3.5, giro di script e pratiche).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, un OLD.tx_id o il tx_id letto da una riga e' la
+#   scrittura PRECEDENTE di quella riga: un guard che scatta prima del trigger
+#   del tx_id vede ancora il valore vecchio, e «Giornale di questa transazione»
+#   porta all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento della funzione di log NULL::uuid al posto di NEW.tx_id
+#     o OLD.tx_id;
+#   · in trgfn_template_flussi_figli_guard_immutabile al posto di v_tx, che serviva solo
+#     li': esce dal DECLARE e dalla lettura dalla riga;
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (10):
+#   trgfn_flussi_guard_chiusura_prematura, trgfn_flussi_guard_definizione,
+#   trgfn_flussi_guard_esito_classe, trgfn_flussi_guard_esito_completato,
+#   trgfn_flussi_guard_pratica_terminale, trgfn_pratiche_guard_pin_immutabile,
+#   trgfn_pratiche_sorgenti_guard_coerenza_flusso, trgfn_template_flussi_figli_guard_immutabile,
+#   trgfn_template_flussi_guard_modalita_esito, trgfn_workflow_definizioni_guard.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261204-14-update-trgfn-guard-pratiche-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-14-update-trgfn-guard-pratiche-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pratiche: i guard passano NULL come tx_id alla funzione di log, e il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "10"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('pratiche', 'trgfn_flussi_guard_chiusura_prematura'), ('pratiche', 'trgfn_flussi_guard_definizione'), ('pratiche', 'trgfn_flussi_guard_esito_classe'), ('pratiche', 'trgfn_flussi_guard_esito_completato'), ('pratiche', 'trgfn_flussi_guard_pratica_terminale'), ('pratiche', 'trgfn_pratiche_guard_pin_immutabile'), ('pratiche', 'trgfn_pratiche_sorgenti_guard_coerenza_flusso'), ('pratiche', 'trgfn_template_flussi_figli_guard_immutabile'), ('pratiche', 'trgfn_template_flussi_guard_modalita_esito'), ('pratiche', 'trgfn_workflow_definizioni_guard'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_chiusura_prematura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il flusso "di chiusura" (template.chiude_pratica) chiude la
+              --   pratica: non puo' essere completato finche' la pratica non e'
+              --   chiudibile (fn_check_pratica_chiudibile) ESCLUDENDO se stesso
+              --   (template dai bloccanti, istanza dai flussi aperti). Coerente col guard
+              --   di chiusura della pratica; evita che l'auto-chiusura conseguente fallisca.
+              -- Regole:
+              --   1. Scatta solo alla transizione di stato verso COMPLETATO.
+              --   2. Solo se il template del flusso e' chiude_pratica.
+              --   3. fn_check_pratica_chiudibile escludendo il template (bloccanti) e
+              --      l'istanza (flussi aperti) del flusso di chiusura stesso: se false
+              --      -> errore parlante.
+              DECLARE
+                  v_completato_id config.stati_flussi_pratiche.id%TYPE;
+                  v_e_chiusura    boolean;
+              BEGIN
+                  -- (1) Solo verso COMPLETATO, e solo a stato realmente cambiato.
+                  SELECT id INTO v_completato_id
+                    FROM config.stati_flussi_pratiche
+                   WHERE codice_interno = 'COMPLETATO';
+
+                  IF NEW.stato_id IS DISTINCT FROM v_completato_id
+                     OR OLD.stato_id = NEW.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (2) Solo flussi da template "di chiusura".
+                  IF NEW.template_flusso_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT tf.chiude_pratica INTO v_e_chiusura
+                    FROM pratiche.template_flussi tf
+                   WHERE tf.id = NEW.template_flusso_id;
+
+                  IF NOT COALESCE(v_e_chiusura, false) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (3) Ammesso solo se la pratica e' chiudibile escludendo SE STESSO
+                  --     (template dai bloccanti + istanza NEW.id dai flussi aperti, D1).
+                  IF NOT pratiche.fn_check_pratica_chiudibile(NEW.pratica_id, NEW.template_flusso_id, NEW.id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_chiusura_prematura',
+                          'E_PRATICHE_CHIUSURA_FLUSSO_PREMATURO',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.id,
+                              'template_flusso_id', NEW.template_flusso_id
+                          ),
+                          NULL::uuid,
+                          NEW.id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_definizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un flusso appartiene a una pratica; il suo template deve
+              --        stare nella STESSA edizione di workflow che la pratica ha
+              --        pinnato alla nascita. Difesa a DB della coerenza pin<->step.
+              DECLARE
+                v_pratica_definizione_id  pratiche.pratiche.definizione_id%TYPE;
+                v_template_definizione_id pratiche.template_flussi.definizione_id%TYPE;
+                v_template_codice         pratiche.template_flussi.codice%TYPE;
+              BEGIN
+                SELECT p.definizione_id
+                  INTO v_pratica_definizione_id
+                  FROM pratiche.pratiche p
+                 WHERE p.id = NEW.pratica_id;
+
+                SELECT tf.definizione_id, tf.codice
+                  INTO v_template_definizione_id, v_template_codice
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = NEW.template_flusso_id;
+
+                IF v_template_definizione_id IS DISTINCT FROM v_pratica_definizione_id THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_definizione',
+                    'E_FLUSSI_TEMPLATE_FUORI_DEFINIZIONE',
+                    jsonb_build_object(
+                      'flusso_pratica_id',       NEW.pratica_id,
+                      'template_flusso_id',      NEW.template_flusso_id,
+                      'template_codice',         v_template_codice,
+                      'template_definizione_id', v_template_definizione_id,
+                      'pratica_definizione_id',  v_pratica_definizione_id
+                    ),
+                    NULL::uuid,
+                    COALESCE(v_template_codice, NEW.template_flusso_id::text),
+                    COALESCE(v_pratica_definizione_id::text, 'NULL'),
+                    NEW.pratica_id::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_esito_classe()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: al completamento di un flusso la CLASSE dell'esito deve
+              --        corrispondere alla modalita_esito del template:
+              --          DOMINIO     => esito di ramo (is_verdetto = false);
+              --          non-DOMINIO => verdetto      (is_verdetto = true).
+              --        Difesa in profondita' autoritativa: vale per qualunque
+              --        percorso di scrittura (BE di dominio, generico, SQL).
+              -- Regole:
+              --   1. Scoped alla TRANSIZIONE verso COMPLETATO: le righe gia'
+              --      completate (legacy PRA-0000243) restano toccabili.
+              --   2. Esito NULL a COMPLETATO -> competenza del guard 477.
+              --   3. Flusso senza template -> classe verdetto (come il BE, che
+              --      tratta il template assente come MANUALE).
+              DECLARE
+                v_modalita        pratiche.template_flussi.modalita_esito%TYPE;
+                v_template_codice pratiche.template_flussi.codice%TYPE;
+                v_is_verdetto     config.esiti_flussi_pratiche.is_verdetto%TYPE;
+              BEGIN
+                -- (1) Solo la transizione di completamento. L'evento e' UPDATE OF
+                -- stato_id: si esclude lo "stato riscritto identico" (no transizione).
+                IF TG_OP = 'UPDATE' AND OLD.stato_id = NEW.stato_id THEN
+                  RETURN NEW;
+                END IF;
+
+                -- (2) Senza esito non c'e' classe da validare (guard 477 presidia).
+                IF NEW.esito IS NULL THEN
+                  RETURN NEW;
+                END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1
+                    FROM config.stati_flussi_pratiche sfp
+                   WHERE sfp.id = NEW.stato_id
+                     AND sfp.codice_interno = 'COMPLETATO'
+                ) THEN
+                  RETURN NEW;
+                END IF;
+
+                -- (3) Classe attesa dal template.
+                SELECT tf.modalita_esito, tf.codice
+                  INTO v_modalita, v_template_codice
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = NEW.template_flusso_id;
+                IF NOT FOUND THEN
+                  v_modalita        := 'MANUALE';
+                  v_template_codice := NULL;
+                END IF;
+
+                -- Classe dell'esito (esistenza gia' garantita da fk_flussi_esito;
+                -- guard difensivo comunque).
+                SELECT e.is_verdetto
+                  INTO v_is_verdetto
+                  FROM config.esiti_flussi_pratiche e
+                 WHERE e.codice_interno = NEW.esito;
+                IF NOT FOUND THEN
+                  RETURN NEW;
+                END IF;
+
+                IF v_modalita = 'DOMINIO' AND v_is_verdetto THEN
+                  -- Il caso PRA-0000243: verdetto generico su step a esito
+                  -- calcolato dal dominio -> ramo mai attivato, in silenzio.
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_classe',
+                    'E_FLUSSI_ESITO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'campo', 'esito',
+                      'flusso_id',          NEW.id,
+                      'pratica_id',         NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id,
+                      'template_codice',    v_template_codice,
+                      'modalita_esito',     v_modalita,
+                      'esito',              NEW.esito
+                    ),
+                    NULL::uuid,
+                    NEW.esito,
+                    COALESCE(v_template_codice, NEW.id::text),
+                    'ramo (calcolato dal dominio)'
+                  );
+                ELSIF v_modalita <> 'DOMINIO' AND NOT v_is_verdetto THEN
+                  -- Simmetrico: esito di ramo scritto su uno step normale
+                  -- (prima fermato solo dal guard BE lato operatore).
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_classe',
+                    'E_FLUSSI_ESITO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'campo', 'esito',
+                      'flusso_id',          NEW.id,
+                      'pratica_id',         NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id,
+                      'template_codice',    v_template_codice,
+                      'modalita_esito',     v_modalita,
+                      'esito',              NEW.esito
+                    ),
+                    NULL::uuid,
+                    NEW.esito,
+                    COALESCE(v_template_codice, NEW.id::text),
+                    'verdetto'
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_esito_completato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: una fase (flusso) non puo' chiudersi senza verdetto.
+              -- Se il nuovo stato e' COMPLETATO l'esito e' obbligatorio.
+              -- BEFORE INSERT OR UPDATE OF stato_id su pratiche.flussi.
+              BEGIN
+                IF NEW.esito IS NULL
+                   AND EXISTS (
+                     SELECT 1
+                       FROM config.stati_flussi_pratiche sfp
+                      WHERE sfp.id = NEW.stato_id
+                        AND sfp.codice_interno = 'COMPLETATO'
+                   )
+                THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_completato',
+                    'E_FLUSSI_ESITO_OBBLIGATORIO',
+                    jsonb_build_object(
+                      'flusso_id', NEW.id,
+                      'pratica_id', NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id
+                    ),
+                    NULL::uuid,
+                    NEW.id::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_pratica_terminale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: difesa lato DB. Una pratica in stato TERMINALE e' conclusa
+              --   e i suoi flussi sono congelati: ne' nuovi flussi (INSERT) ne'
+              --   modifiche a flussi esistenti (UPDATE: stato, esito, note_esito,
+              --   qualunque campo operativo).
+              -- Regole:
+              --   1. "Terminale" = stato pratica senza alcuna transizione di stato
+              --      in uscita attiva (config.transizioni_stati_pratiche). Nessun
+              --      id/codice hardcodato: la definizione si auto-mantiene.
+              --   2. Il guard e' su pratiche.flussi: la transizione della pratica
+              --      verso lo stato terminale (UPDATE su pratiche.pratiche) non
+              --      passa di qui e resta permessa.
+              --   3. Codice errore distinto per operazione (creazione vs modifica)
+              --      per messaggi utente piu' chiari lato BE/FE.
+              DECLARE
+                  v_stato_id      pratiche.pratiche.stato_id%TYPE;
+                  v_stato_codice  config.stati_pratiche.codice_interno%TYPE;
+              BEGIN
+                  -- Stato corrente della pratica padre (esiste sempre: FK fk_flussi_pratica).
+                  SELECT p.stato_id, sp.codice_interno
+                    INTO v_stato_id, v_stato_codice
+                    FROM pratiche.pratiche p
+                    JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+                   WHERE p.id = NEW.pratica_id;
+
+                  -- Pratica ancora operabile (lo stato ha almeno una uscita attiva):
+                  -- nessun blocco.
+                  IF EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_pratiche t
+                       WHERE t.stato_da_id = v_stato_id
+                         AND t.attivo
+                  ) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Pratica terminale: blocca con errore parlante.
+                  IF TG_OP = 'INSERT' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_pratica_terminale',
+                          'E_PRATICHE_TERMINALE_NUOVO_FLUSSO_BLOCCATO',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'stato', v_stato_codice
+                          ),
+                          NULL::uuid,
+                          v_stato_codice
+                      );
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_pratica_terminale',
+                          'E_PRATICHE_TERMINALE_FLUSSO_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.id,
+                              'stato', v_stato_codice
+                          ),
+                          NULL::uuid,
+                          v_stato_codice
+                      );
+                  END IF;
+
+                  RETURN NEW;  -- non raggiunto: fn_log_and_raise_error solleva.
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_guard_pin_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il PIN dell'edizione di workflow e' definitivo. Una volta
+              --        valorizzato non cambia: le pratiche in volo non migrano di
+              --        edizione (V6). Ammessa solo la prima valorizzazione
+              --        (NULL -> valore), es. il backfill Fase 0.
+              BEGIN
+                IF OLD.definizione_id IS NOT NULL
+                   AND NEW.definizione_id IS DISTINCT FROM OLD.definizione_id THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_pratiche_guard_pin_immutabile',
+                    'E_PRATICHE_PIN_IMMUTABILE',
+                    jsonb_build_object(
+                      'pratica_id',      NEW.id,
+                      'definizione_da',  OLD.definizione_id,
+                      'definizione_a',   NEW.definizione_id
+                    ),
+                    NULL::uuid,
+                    NEW.id::text,
+                    OLD.definizione_id::text
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_sorgenti_guard_coerenza_flusso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: garantire che il flusso d'origine del link (flusso_id)
+              --   appartenga alla stessa pratica del link. flusso_id ancora il
+              --   ROOT documento->flusso (brief-db-aggancio-documento-flusso):
+              --   deve essere un flusso DI quella pratica.
+              -- Regole:
+              --   1. Scatta solo se flusso_id e' valorizzato (COLLEGATO -> NULL,
+              --      non vincolati).
+              --   2. Se il flusso non esiste, RETURN NEW: la FK
+              --      fk_pratiche_sorgenti_flusso solleva l'errore corretto.
+              --   3. Se la pratica del flusso differisce da NEW.pratica_id ->
+              --      errore parlante.
+              DECLARE
+                  v_flusso_pratica_id pratiche.flussi.pratica_id%TYPE;
+              BEGIN
+                  -- (1) Solo link agganciati a un flusso.
+                  IF NEW.flusso_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT f.pratica_id INTO v_flusso_pratica_id
+                    FROM pratiche.flussi f
+                   WHERE f.id = NEW.flusso_id;
+
+                  -- (2) Flusso inesistente: lascia decidere la FK.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (3) Coerenza pratica del flusso = pratica del link.
+                  IF v_flusso_pratica_id IS DISTINCT FROM NEW.pratica_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_pratiche_sorgenti_guard_coerenza_flusso',
+                          'E_PRATICHE_SORGENTI_FLUSSO_PRATICA_INCOERENTE',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.flusso_id,
+                              'flusso_pratica_id', v_flusso_pratica_id,
+                              'ruolo_link', NEW.ruolo_link
+                          ),
+                          NULL::uuid,
+                          NEW.flusso_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_figli_guard_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: immutabilita' strutturale «Leggera» dei figli (strategia C).
+              --   INSERT/UPDATE vietati su edizione forkata emessa; DELETE vietato
+              --   solo su pubblicata. La colonna FK verso template arriva in
+              --   TG_ARGV[0]. Nessuna eccezione display sui figli.
+              DECLARE
+                v_rec   jsonb;
+                v_tf_id pratiche.template_flussi.id%TYPE;
+                v_def   pratiche.workflow_definizioni.id%TYPE;
+                v_bloccata boolean;
+              BEGIN
+                IF TG_OP = 'DELETE' THEN
+                  v_rec := to_jsonb(OLD);
+                ELSE
+                  v_rec := to_jsonb(NEW);
+                END IF;
+
+                v_tf_id := (v_rec ->> TG_ARGV[0])::integer;
+                -- FK non risolvibile: non e' compito di questo guard.
+                IF v_tf_id IS NULL THEN
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                END IF;
+
+                SELECT tf.definizione_id
+                  INTO v_def
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = v_tf_id;
+
+                -- DELETE -> solo PUBBLICATA (congelata); INSERT/UPDATE -> anche
+                -- RITIRATA (struttura_bloccata).
+                IF TG_OP = 'DELETE' THEN
+                  v_bloccata := pratiche.fn_check_definizione_congelata(v_def);
+                ELSE
+                  v_bloccata := pratiche.fn_check_definizione_struttura_bloccata(v_def);
+                END IF;
+
+                IF v_bloccata THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_figli_guard_immutabile',
+                    'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                    jsonb_build_object(
+                      'operazione',        TG_OP,
+                      'tabella',           TG_TABLE_NAME,
+                      'template_flusso_id', v_tf_id,
+                      'definizione_id',     v_def
+                    ),
+                    NULL::uuid,
+                    v_def::text
+                  );
+                END IF;
+
+                RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_guard_modalita_esito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: invarianti di coerenza della configurazione esito del
+              --        template-step. I CHECK di dominio vivono come constraint;
+              --        qui solo coerenza, con errore parlante (config-time).
+              --        DOMINIO = esito calcolato da un BB di dominio: niente
+              --        default (Inv3); gli automatismi che scrivono un default
+              --        devono scrivere un verdetto (Inv4).
+              BEGIN
+                -- Invariante 1: un automatismo deve sapere quale esito scrivere.
+                -- (Riformulata per DOMINIO: vale solo per AUTOMATICO/CONTESTUALE.)
+                IF NEW.modalita_esito IN ('AUTOMATICO', 'CONTESTUALE')
+                   AND NEW.esito_default IS NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_ESITO_DEFAULT_OBBLIGATORIO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'modalita_esito',     NEW.modalita_esito
+                    ),
+                    NULL::uuid,
+                    NEW.modalita_esito,
+                    COALESCE(NEW.codice, '')
+                  );
+                END IF;
+
+                -- Invariante 2: solo gli step a direzione INTERNA possono
+                -- auto-risolversi senza intervento umano (AUTOMATICO).
+                IF NEW.modalita_esito = 'AUTOMATICO' AND NEW.direzione <> 'INTERNA' THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_AUTOMATICO_SOLO_INTERNA',
+                    jsonb_build_object(
+                      'campo', 'direzione',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'direzione',          NEW.direzione
+                    ),
+                    NULL::uuid,
+                    COALESCE(NEW.codice, ''),
+                    NEW.direzione
+                  );
+                END IF;
+
+                -- Invariante 3: DOMINIO non ammette esito_default (l'esito e'
+                -- calcolato a runtime dal building block di dominio).
+                IF NEW.modalita_esito = 'DOMINIO' AND NEW.esito_default IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_DOMINIO_ESITO_DEFAULT_VIETATO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'esito_default',      NEW.esito_default
+                    ),
+                    NULL::uuid,
+                    COALESCE(NEW.codice, ''),
+                    NEW.esito_default
+                  );
+                END IF;
+
+                -- Invariante 4: il default di un automatismo deve essere un
+                -- VERDETTO (is_verdetto=true): gli esiti di ramo sono calcolati
+                -- dal dominio, mai applicabili come default.
+                IF NEW.modalita_esito IN ('AUTOMATICO', 'CONTESTUALE')
+                   AND NEW.esito_default IS NOT NULL
+                   AND EXISTS (
+                     SELECT 1
+                       FROM config.esiti_flussi_pratiche e
+                      WHERE e.codice_interno = NEW.esito_default
+                        AND NOT e.is_verdetto
+                   ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_ESITO_DEFAULT_NON_VERDETTO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'modalita_esito',     NEW.modalita_esito,
+                      'esito_default',      NEW.esito_default
+                    ),
+                    NULL::uuid,
+                    NEW.esito_default,
+                    COALESCE(NEW.codice, '')
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_workflow_definizioni_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: proteggere il ciclo di vita dell'edizione di workflow.
+              --   Inv A: transizioni di stato ammesse (BOZZA->PUBBLICATA,
+              --          PUBBLICATA->RITIRATA).
+              --   Inv B: header strutturale immutabile fuori da BOZZA.
+              BEGIN
+                -- Inv A: transizioni di stato.
+                IF NEW.stato IS DISTINCT FROM OLD.stato THEN
+                  IF NOT (
+                       (OLD.stato = 'BOZZA'      AND NEW.stato = 'PUBBLICATA')
+                    OR (OLD.stato = 'PUBBLICATA' AND NEW.stato = 'RITIRATA')
+                  ) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_workflow_definizioni_guard',
+                      'E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA',
+                      jsonb_build_object(
+                        'definizione_id', NEW.id,
+                        'stato_da',       OLD.stato,
+                        'stato_a',        NEW.stato
+                      ),
+                      NULL::uuid,
+                      OLD.stato,
+                      NEW.stato
+                    );
+                  END IF;
+                END IF;
+
+                -- Inv B: header strutturale immutabile fuori da BOZZA.
+                IF OLD.stato <> 'BOZZA' AND (
+                       NEW.tipo_prestazione_id  IS DISTINCT FROM OLD.tipo_prestazione_id
+                    OR NEW.emittente_fiscale_id IS DISTINCT FROM OLD.emittente_fiscale_id
+                    OR NEW.versione             IS DISTINCT FROM OLD.versione
+                    OR NEW.preset_origine_id    IS DISTINCT FROM OLD.preset_origine_id
+                    OR NEW.versione_origine     IS DISTINCT FROM OLD.versione_origine
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_workflow_definizioni_guard',
+                    'E_DEFINIZIONE_PUBBLICATA_IMMUTABILE',
+                    jsonb_build_object(
+                      'definizione_id', NEW.id,
+                      'stato',          OLD.stato
+                    ),
+                    NULL::uuid,
+                    NEW.id::text,
+                    OLD.stato
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_chiusura_prematura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il flusso "di chiusura" (template.chiude_pratica) chiude la
+              --   pratica: non puo' essere completato finche' la pratica non e'
+              --   chiudibile (fn_check_pratica_chiudibile) ESCLUDENDO se stesso
+              --   (template dai bloccanti, istanza dai flussi aperti). Coerente col guard
+              --   di chiusura della pratica; evita che l'auto-chiusura conseguente fallisca.
+              -- Regole:
+              --   1. Scatta solo alla transizione di stato verso COMPLETATO.
+              --   2. Solo se il template del flusso e' chiude_pratica.
+              --   3. fn_check_pratica_chiudibile escludendo il template (bloccanti) e
+              --      l'istanza (flussi aperti) del flusso di chiusura stesso: se false
+              --      -> errore parlante.
+              DECLARE
+                  v_completato_id config.stati_flussi_pratiche.id%TYPE;
+                  v_e_chiusura    boolean;
+              BEGIN
+                  -- (1) Solo verso COMPLETATO, e solo a stato realmente cambiato.
+                  SELECT id INTO v_completato_id
+                    FROM config.stati_flussi_pratiche
+                   WHERE codice_interno = 'COMPLETATO';
+
+                  IF NEW.stato_id IS DISTINCT FROM v_completato_id
+                     OR OLD.stato_id = NEW.stato_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (2) Solo flussi da template "di chiusura".
+                  IF NEW.template_flusso_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT tf.chiude_pratica INTO v_e_chiusura
+                    FROM pratiche.template_flussi tf
+                   WHERE tf.id = NEW.template_flusso_id;
+
+                  IF NOT COALESCE(v_e_chiusura, false) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (3) Ammesso solo se la pratica e' chiudibile escludendo SE STESSO
+                  --     (template dai bloccanti + istanza NEW.id dai flussi aperti, D1).
+                  IF NOT pratiche.fn_check_pratica_chiudibile(NEW.pratica_id, NEW.template_flusso_id, NEW.id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_chiusura_prematura',
+                          'E_PRATICHE_CHIUSURA_FLUSSO_PREMATURO',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.id,
+                              'template_flusso_id', NEW.template_flusso_id
+                          ),
+                          NEW.tx_id,
+                          NEW.id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_definizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un flusso appartiene a una pratica; il suo template deve
+              --        stare nella STESSA edizione di workflow che la pratica ha
+              --        pinnato alla nascita. Difesa a DB della coerenza pin<->step.
+              DECLARE
+                v_pratica_definizione_id  pratiche.pratiche.definizione_id%TYPE;
+                v_template_definizione_id pratiche.template_flussi.definizione_id%TYPE;
+                v_template_codice         pratiche.template_flussi.codice%TYPE;
+              BEGIN
+                SELECT p.definizione_id
+                  INTO v_pratica_definizione_id
+                  FROM pratiche.pratiche p
+                 WHERE p.id = NEW.pratica_id;
+
+                SELECT tf.definizione_id, tf.codice
+                  INTO v_template_definizione_id, v_template_codice
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = NEW.template_flusso_id;
+
+                IF v_template_definizione_id IS DISTINCT FROM v_pratica_definizione_id THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_definizione',
+                    'E_FLUSSI_TEMPLATE_FUORI_DEFINIZIONE',
+                    jsonb_build_object(
+                      'flusso_pratica_id',       NEW.pratica_id,
+                      'template_flusso_id',      NEW.template_flusso_id,
+                      'template_codice',         v_template_codice,
+                      'template_definizione_id', v_template_definizione_id,
+                      'pratica_definizione_id',  v_pratica_definizione_id
+                    ),
+                    NEW.tx_id,
+                    COALESCE(v_template_codice, NEW.template_flusso_id::text),
+                    COALESCE(v_pratica_definizione_id::text, 'NULL'),
+                    NEW.pratica_id::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_esito_classe()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: al completamento di un flusso la CLASSE dell'esito deve
+              --        corrispondere alla modalita_esito del template:
+              --          DOMINIO     => esito di ramo (is_verdetto = false);
+              --          non-DOMINIO => verdetto      (is_verdetto = true).
+              --        Difesa in profondita' autoritativa: vale per qualunque
+              --        percorso di scrittura (BE di dominio, generico, SQL).
+              -- Regole:
+              --   1. Scoped alla TRANSIZIONE verso COMPLETATO: le righe gia'
+              --      completate (legacy PRA-0000243) restano toccabili.
+              --   2. Esito NULL a COMPLETATO -> competenza del guard 477.
+              --   3. Flusso senza template -> classe verdetto (come il BE, che
+              --      tratta il template assente come MANUALE).
+              DECLARE
+                v_modalita        pratiche.template_flussi.modalita_esito%TYPE;
+                v_template_codice pratiche.template_flussi.codice%TYPE;
+                v_is_verdetto     config.esiti_flussi_pratiche.is_verdetto%TYPE;
+              BEGIN
+                -- (1) Solo la transizione di completamento. L'evento e' UPDATE OF
+                -- stato_id: si esclude lo "stato riscritto identico" (no transizione).
+                IF TG_OP = 'UPDATE' AND OLD.stato_id = NEW.stato_id THEN
+                  RETURN NEW;
+                END IF;
+
+                -- (2) Senza esito non c'e' classe da validare (guard 477 presidia).
+                IF NEW.esito IS NULL THEN
+                  RETURN NEW;
+                END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1
+                    FROM config.stati_flussi_pratiche sfp
+                   WHERE sfp.id = NEW.stato_id
+                     AND sfp.codice_interno = 'COMPLETATO'
+                ) THEN
+                  RETURN NEW;
+                END IF;
+
+                -- (3) Classe attesa dal template.
+                SELECT tf.modalita_esito, tf.codice
+                  INTO v_modalita, v_template_codice
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = NEW.template_flusso_id;
+                IF NOT FOUND THEN
+                  v_modalita        := 'MANUALE';
+                  v_template_codice := NULL;
+                END IF;
+
+                -- Classe dell'esito (esistenza gia' garantita da fk_flussi_esito;
+                -- guard difensivo comunque).
+                SELECT e.is_verdetto
+                  INTO v_is_verdetto
+                  FROM config.esiti_flussi_pratiche e
+                 WHERE e.codice_interno = NEW.esito;
+                IF NOT FOUND THEN
+                  RETURN NEW;
+                END IF;
+
+                IF v_modalita = 'DOMINIO' AND v_is_verdetto THEN
+                  -- Il caso PRA-0000243: verdetto generico su step a esito
+                  -- calcolato dal dominio -> ramo mai attivato, in silenzio.
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_classe',
+                    'E_FLUSSI_ESITO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'campo', 'esito',
+                      'flusso_id',          NEW.id,
+                      'pratica_id',         NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id,
+                      'template_codice',    v_template_codice,
+                      'modalita_esito',     v_modalita,
+                      'esito',              NEW.esito
+                    ),
+                    NEW.tx_id,
+                    NEW.esito,
+                    COALESCE(v_template_codice, NEW.id::text),
+                    'ramo (calcolato dal dominio)'
+                  );
+                ELSIF v_modalita <> 'DOMINIO' AND NOT v_is_verdetto THEN
+                  -- Simmetrico: esito di ramo scritto su uno step normale
+                  -- (prima fermato solo dal guard BE lato operatore).
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_classe',
+                    'E_FLUSSI_ESITO_NON_AMMESSO',
+                    jsonb_build_object(
+                      'campo', 'esito',
+                      'flusso_id',          NEW.id,
+                      'pratica_id',         NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id,
+                      'template_codice',    v_template_codice,
+                      'modalita_esito',     v_modalita,
+                      'esito',              NEW.esito
+                    ),
+                    NEW.tx_id,
+                    NEW.esito,
+                    COALESCE(v_template_codice, NEW.id::text),
+                    'verdetto'
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_esito_completato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: una fase (flusso) non puo' chiudersi senza verdetto.
+              -- Se il nuovo stato e' COMPLETATO l'esito e' obbligatorio.
+              -- BEFORE INSERT OR UPDATE OF stato_id su pratiche.flussi.
+              BEGIN
+                IF NEW.esito IS NULL
+                   AND EXISTS (
+                     SELECT 1
+                       FROM config.stati_flussi_pratiche sfp
+                      WHERE sfp.id = NEW.stato_id
+                        AND sfp.codice_interno = 'COMPLETATO'
+                   )
+                THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_flussi_guard_esito_completato',
+                    'E_FLUSSI_ESITO_OBBLIGATORIO',
+                    jsonb_build_object(
+                      'flusso_id', NEW.id,
+                      'pratica_id', NEW.pratica_id,
+                      'template_flusso_id', NEW.template_flusso_id
+                    ),
+                    NEW.tx_id,
+                    NEW.id::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_flussi_guard_pratica_terminale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: difesa lato DB. Una pratica in stato TERMINALE e' conclusa
+              --   e i suoi flussi sono congelati: ne' nuovi flussi (INSERT) ne'
+              --   modifiche a flussi esistenti (UPDATE: stato, esito, note_esito,
+              --   qualunque campo operativo).
+              -- Regole:
+              --   1. "Terminale" = stato pratica senza alcuna transizione di stato
+              --      in uscita attiva (config.transizioni_stati_pratiche). Nessun
+              --      id/codice hardcodato: la definizione si auto-mantiene.
+              --   2. Il guard e' su pratiche.flussi: la transizione della pratica
+              --      verso lo stato terminale (UPDATE su pratiche.pratiche) non
+              --      passa di qui e resta permessa.
+              --   3. Codice errore distinto per operazione (creazione vs modifica)
+              --      per messaggi utente piu' chiari lato BE/FE.
+              DECLARE
+                  v_stato_id      pratiche.pratiche.stato_id%TYPE;
+                  v_stato_codice  config.stati_pratiche.codice_interno%TYPE;
+              BEGIN
+                  -- Stato corrente della pratica padre (esiste sempre: FK fk_flussi_pratica).
+                  SELECT p.stato_id, sp.codice_interno
+                    INTO v_stato_id, v_stato_codice
+                    FROM pratiche.pratiche p
+                    JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+                   WHERE p.id = NEW.pratica_id;
+
+                  -- Pratica ancora operabile (lo stato ha almeno una uscita attiva):
+                  -- nessun blocco.
+                  IF EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_pratiche t
+                       WHERE t.stato_da_id = v_stato_id
+                         AND t.attivo
+                  ) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Pratica terminale: blocca con errore parlante.
+                  IF TG_OP = 'INSERT' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_pratica_terminale',
+                          'E_PRATICHE_TERMINALE_NUOVO_FLUSSO_BLOCCATO',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'stato', v_stato_codice
+                          ),
+                          NEW.tx_id,
+                          v_stato_codice
+                      );
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_flussi_guard_pratica_terminale',
+                          'E_PRATICHE_TERMINALE_FLUSSO_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.id,
+                              'stato', v_stato_codice
+                          ),
+                          NEW.tx_id,
+                          v_stato_codice
+                      );
+                  END IF;
+
+                  RETURN NEW;  -- non raggiunto: fn_log_and_raise_error solleva.
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_guard_pin_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il PIN dell'edizione di workflow e' definitivo. Una volta
+              --        valorizzato non cambia: le pratiche in volo non migrano di
+              --        edizione (V6). Ammessa solo la prima valorizzazione
+              --        (NULL -> valore), es. il backfill Fase 0.
+              BEGIN
+                IF OLD.definizione_id IS NOT NULL
+                   AND NEW.definizione_id IS DISTINCT FROM OLD.definizione_id THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_pratiche_guard_pin_immutabile',
+                    'E_PRATICHE_PIN_IMMUTABILE',
+                    jsonb_build_object(
+                      'pratica_id',      NEW.id,
+                      'definizione_da',  OLD.definizione_id,
+                      'definizione_a',   NEW.definizione_id
+                    ),
+                    NEW.tx_id,
+                    NEW.id::text,
+                    OLD.definizione_id::text
+                  );
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_pratiche_sorgenti_guard_coerenza_flusso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: garantire che il flusso d'origine del link (flusso_id)
+              --   appartenga alla stessa pratica del link. flusso_id ancora il
+              --   ROOT documento->flusso (brief-db-aggancio-documento-flusso):
+              --   deve essere un flusso DI quella pratica.
+              -- Regole:
+              --   1. Scatta solo se flusso_id e' valorizzato (COLLEGATO -> NULL,
+              --      non vincolati).
+              --   2. Se il flusso non esiste, RETURN NEW: la FK
+              --      fk_pratiche_sorgenti_flusso solleva l'errore corretto.
+              --   3. Se la pratica del flusso differisce da NEW.pratica_id ->
+              --      errore parlante.
+              DECLARE
+                  v_flusso_pratica_id pratiche.flussi.pratica_id%TYPE;
+              BEGIN
+                  -- (1) Solo link agganciati a un flusso.
+                  IF NEW.flusso_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT f.pratica_id INTO v_flusso_pratica_id
+                    FROM pratiche.flussi f
+                   WHERE f.id = NEW.flusso_id;
+
+                  -- (2) Flusso inesistente: lascia decidere la FK.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- (3) Coerenza pratica del flusso = pratica del link.
+                  IF v_flusso_pratica_id IS DISTINCT FROM NEW.pratica_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche',
+                          'pratiche.trgfn_pratiche_sorgenti_guard_coerenza_flusso',
+                          'E_PRATICHE_SORGENTI_FLUSSO_PRATICA_INCOERENTE',
+                          jsonb_build_object(
+                              'pratica_id', NEW.pratica_id,
+                              'flusso_id', NEW.flusso_id,
+                              'flusso_pratica_id', v_flusso_pratica_id,
+                              'ruolo_link', NEW.ruolo_link
+                          ),
+                          NEW.tx_id,
+                          NEW.flusso_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_figli_guard_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: immutabilita' strutturale «Leggera» dei figli (strategia C).
+              --   INSERT/UPDATE vietati su edizione forkata emessa; DELETE vietato
+              --   solo su pubblicata. La colonna FK verso template arriva in
+              --   TG_ARGV[0]. Nessuna eccezione display sui figli.
+              DECLARE
+                v_rec   jsonb;
+                v_tf_id pratiche.template_flussi.id%TYPE;
+                v_def   pratiche.workflow_definizioni.id%TYPE;
+                v_tx    uuid;
+                v_bloccata boolean;
+              BEGIN
+                IF TG_OP = 'DELETE' THEN
+                  v_rec := to_jsonb(OLD);
+                ELSE
+                  v_rec := to_jsonb(NEW);
+                END IF;
+
+                v_tf_id := (v_rec ->> TG_ARGV[0])::integer;
+                -- FK non risolvibile: non e' compito di questo guard.
+                IF v_tf_id IS NULL THEN
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                END IF;
+
+                SELECT tf.definizione_id
+                  INTO v_def
+                  FROM pratiche.template_flussi tf
+                 WHERE tf.id = v_tf_id;
+
+                -- DELETE -> solo PUBBLICATA (congelata); INSERT/UPDATE -> anche
+                -- RITIRATA (struttura_bloccata).
+                IF TG_OP = 'DELETE' THEN
+                  v_bloccata := pratiche.fn_check_definizione_congelata(v_def);
+                ELSE
+                  v_bloccata := pratiche.fn_check_definizione_struttura_bloccata(v_def);
+                END IF;
+
+                IF v_bloccata THEN
+                  v_tx := NULLIF(v_rec ->> 'tx_id', '')::uuid;
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_figli_guard_immutabile',
+                    'E_TEMPLATE_DEFINIZIONE_CONGELATA',
+                    jsonb_build_object(
+                      'operazione',        TG_OP,
+                      'tabella',           TG_TABLE_NAME,
+                      'template_flusso_id', v_tf_id,
+                      'definizione_id',     v_def
+                    ),
+                    v_tx,
+                    v_def::text
+                  );
+                END IF;
+
+                RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_guard_modalita_esito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: invarianti di coerenza della configurazione esito del
+              --        template-step. I CHECK di dominio vivono come constraint;
+              --        qui solo coerenza, con errore parlante (config-time).
+              --        DOMINIO = esito calcolato da un BB di dominio: niente
+              --        default (Inv3); gli automatismi che scrivono un default
+              --        devono scrivere un verdetto (Inv4).
+              BEGIN
+                -- Invariante 1: un automatismo deve sapere quale esito scrivere.
+                -- (Riformulata per DOMINIO: vale solo per AUTOMATICO/CONTESTUALE.)
+                IF NEW.modalita_esito IN ('AUTOMATICO', 'CONTESTUALE')
+                   AND NEW.esito_default IS NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_ESITO_DEFAULT_OBBLIGATORIO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'modalita_esito',     NEW.modalita_esito
+                    ),
+                    NEW.tx_id,
+                    NEW.modalita_esito,
+                    COALESCE(NEW.codice, '')
+                  );
+                END IF;
+
+                -- Invariante 2: solo gli step a direzione INTERNA possono
+                -- auto-risolversi senza intervento umano (AUTOMATICO).
+                IF NEW.modalita_esito = 'AUTOMATICO' AND NEW.direzione <> 'INTERNA' THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_AUTOMATICO_SOLO_INTERNA',
+                    jsonb_build_object(
+                      'campo', 'direzione',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'direzione',          NEW.direzione
+                    ),
+                    NEW.tx_id,
+                    COALESCE(NEW.codice, ''),
+                    NEW.direzione
+                  );
+                END IF;
+
+                -- Invariante 3: DOMINIO non ammette esito_default (l'esito e'
+                -- calcolato a runtime dal building block di dominio).
+                IF NEW.modalita_esito = 'DOMINIO' AND NEW.esito_default IS NOT NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_DOMINIO_ESITO_DEFAULT_VIETATO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'esito_default',      NEW.esito_default
+                    ),
+                    NEW.tx_id,
+                    COALESCE(NEW.codice, ''),
+                    NEW.esito_default
+                  );
+                END IF;
+
+                -- Invariante 4: il default di un automatismo deve essere un
+                -- VERDETTO (is_verdetto=true): gli esiti di ramo sono calcolati
+                -- dal dominio, mai applicabili come default.
+                IF NEW.modalita_esito IN ('AUTOMATICO', 'CONTESTUALE')
+                   AND NEW.esito_default IS NOT NULL
+                   AND EXISTS (
+                     SELECT 1
+                       FROM config.esiti_flussi_pratiche e
+                      WHERE e.codice_interno = NEW.esito_default
+                        AND NOT e.is_verdetto
+                   ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_template_flussi_guard_modalita_esito',
+                    'E_TEMPLATE_FLUSSO_ESITO_DEFAULT_NON_VERDETTO',
+                    jsonb_build_object(
+                      'campo', 'esito_default',
+                      'template_flusso_id', NEW.id,
+                      'codice',             NEW.codice,
+                      'modalita_esito',     NEW.modalita_esito,
+                      'esito_default',      NEW.esito_default
+                    ),
+                    NEW.tx_id,
+                    NEW.esito_default,
+                    COALESCE(NEW.codice, '')
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_workflow_definizioni_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: proteggere il ciclo di vita dell'edizione di workflow.
+              --   Inv A: transizioni di stato ammesse (BOZZA->PUBBLICATA,
+              --          PUBBLICATA->RITIRATA).
+              --   Inv B: header strutturale immutabile fuori da BOZZA.
+              BEGIN
+                -- Inv A: transizioni di stato.
+                IF NEW.stato IS DISTINCT FROM OLD.stato THEN
+                  IF NOT (
+                       (OLD.stato = 'BOZZA'      AND NEW.stato = 'PUBBLICATA')
+                    OR (OLD.stato = 'PUBBLICATA' AND NEW.stato = 'RITIRATA')
+                  ) THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'pratiche',
+                      'pratiche.trgfn_workflow_definizioni_guard',
+                      'E_DEFINIZIONE_TRANSIZIONE_NON_AMMESSA',
+                      jsonb_build_object(
+                        'definizione_id', NEW.id,
+                        'stato_da',       OLD.stato,
+                        'stato_a',        NEW.stato
+                      ),
+                      NEW.tx_id,
+                      OLD.stato,
+                      NEW.stato
+                    );
+                  END IF;
+                END IF;
+
+                -- Inv B: header strutturale immutabile fuori da BOZZA.
+                IF OLD.stato <> 'BOZZA' AND (
+                       NEW.tipo_prestazione_id  IS DISTINCT FROM OLD.tipo_prestazione_id
+                    OR NEW.emittente_fiscale_id IS DISTINCT FROM OLD.emittente_fiscale_id
+                    OR NEW.versione             IS DISTINCT FROM OLD.versione
+                    OR NEW.preset_origine_id    IS DISTINCT FROM OLD.preset_origine_id
+                    OR NEW.versione_origine     IS DISTINCT FROM OLD.versione_origine
+                ) THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.trgfn_workflow_definizioni_guard',
+                    'E_DEFINIZIONE_PUBBLICATA_IMMUTABILE',
+                    jsonb_build_object(
+                      'definizione_id', NEW.id,
+                      'stato',          OLD.stato
+                    ),
+                    NEW.tx_id,
+                    NEW.id::text,
+                    OLD.stato
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;

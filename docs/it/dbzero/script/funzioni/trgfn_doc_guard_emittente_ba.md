@@ -136,7 +136,7 @@ BEGIN
   PERFORM script.fn_log_and_raise_error(
     'database', TG_NAME::text, v_codice,
     v_contesto,
-    (v_new ->> 'tx_id')::uuid,
+    NULL::uuid,
     v_documento,
     COALESCE(v_nome,        '#' || COALESCE(v_emittente::text, '?')),
     COALESCE(v_nome_atteso, '#' || COALESCE(v_atteso::text, '?')),

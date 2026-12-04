@@ -61,7 +61,7 @@ BEGIN
                 'pratica_id', NEW.pratica_id,
                 'stato', v_stato_codice
             ),
-            NEW.tx_id,
+            NULL::uuid,
             v_stato_codice
         );
     ELSE
@@ -74,7 +74,7 @@ BEGIN
                 'flusso_id', NEW.id,
                 'stato', v_stato_codice
             ),
-            NEW.tx_id,
+            NULL::uuid,
             v_stato_codice
         );
     END IF;

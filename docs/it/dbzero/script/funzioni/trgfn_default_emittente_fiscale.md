@@ -20,7 +20,6 @@ DECLARE
   v_modo          text := TG_ARGV[0];   -- NULL se non passato (indice fuori da TG_NARGS)
   v_opzione       text := TG_ARGV[1];
   v_row           jsonb;
-  v_tx_id         uuid;
   v_auth_user_id  anagrafiche.identita_digitali.auth_user_id%TYPE;
   v_ef_id         anagrafiche.emittenti_fiscali.id%TYPE;
 BEGIN
@@ -66,10 +65,9 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Le colonne facoltative (sorgente_*, tx_id) si leggono in sola lettura da
+  -- Le colonne facoltative (sorgente_*) si leggono in sola lettura da
   -- to_jsonb(NEW): esistono su alcune tabelle montate, non su tutte.
   v_row   := to_jsonb(NEW);
-  v_tx_id := NULLIF(v_row ->> 'tx_id', '')::uuid;
 
   -- 2) Riga nata da un documento sorgente: l'emittente e' quello del padre.
   IF v_opzione = 'SALTA_CON_SORGENTE'
@@ -93,7 +91,7 @@ BEGIN
         'campo',   'emittente_fiscale_id',
         'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME
       ),
-      v_tx_id,
+      NULL::uuid,
       VARIADIC ARRAY[]::text[]
     );
   END IF;
@@ -116,7 +114,7 @@ BEGIN
         'tabella',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
         'auth_user_id', v_auth_user_id
       ),
-      v_tx_id,
+      NULL::uuid,
       VARIADIC ARRAY[]::text[]
     );
   END IF;

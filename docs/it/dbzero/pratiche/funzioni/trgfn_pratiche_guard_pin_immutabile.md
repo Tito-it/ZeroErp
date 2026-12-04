@@ -32,7 +32,7 @@ BEGIN
         'definizione_da',  OLD.definizione_id,
         'definizione_a',   NEW.definizione_id
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.id::text,
       OLD.definizione_id::text
     );

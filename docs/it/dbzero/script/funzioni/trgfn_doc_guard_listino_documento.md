@@ -38,7 +38,7 @@ BEGIN
         'vendite', TG_NAME::text,
         v_motivi,
         v_motivi -> 0 -> 'dettaglio' ->> 'campo',
-        NEW.tx_id,
+        NULL::uuid,
         jsonb_build_object('documento', v_documento,
                            'documento_id', NEW.id,
                            'utility_id', NEW.utility_id,
