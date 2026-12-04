@@ -131,6 +131,7 @@ search:
 - [fn_current_identita_context](funzioni/fn_current_identita_context.md) — (latest review 19-04-2026)
 - [fn_data_consegna_ammessa](funzioni/fn_data_consegna_ammessa.md) — (nata il 2026-10-13, dal collaudo)
 - [fn_data_operativa](funzioni/fn_data_operativa.md) — Risponde a una domanda sola: **che giorno è, per l'azienda?**
+- [fn_denominazione_della_credenziale](funzioni/fn_denominazione_della_credenziale.md)
 - [fn_disdetta_cliente](funzioni/fn_disdetta_cliente.md) — (rev 2026-08-21)
 - [fn_doc_azione_passaggio](funzioni/fn_doc_azione_passaggio.md)
 - [fn_doc_azioni_permesse](funzioni/fn_doc_azioni_permesse.md)
@@ -376,6 +377,7 @@ search:
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md)
+- [fn_veste_della_sessione](funzioni/fn_veste_della_sessione.md)
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md)
 - [fn_veste_di_sistema](funzioni/fn_veste_di_sistema.md)
 - [fn_veste_utilizzabile](funzioni/fn_veste_utilizzabile.md)

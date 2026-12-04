@@ -3,7 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
 **Riparte: il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso: D1, la veste della sessione, applicata e
-committata il 2026-12-04)**. Resta da rigenerare la doc delle due funzioni nuove. Il giro DB «la veste cliente per
+committata il 2026-12-04, con la doc rigenerata)**. Il giro DB «la veste cliente per
 azienda» è chiuso e committato: lotti A … H, 2026-12-04. Poi il giro dell'iscrizione, col via di Tid.
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
 da Tid il 2026-12-03 e 04, doc auto-generata rigenerata; lotto G: le fixture (`-59` … `-62`), D-VC-10 (a)
@@ -35,7 +35,7 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter | ~~sessione DB~~ | ~~G7 (i presidi trasversali)~~: un presidio indietro, corretto; ~~lotto H (le guide)~~: 2026-12-04 | §5.13, «Il G7», «Il lotto H» | — |
 | 7-ter-bis | ~~Tid~~ | ~~La corsa del presidio corretto~~: verde; ~~il presidio `prosecdef` di GR-8~~: sì, scritto (test 16-17), verde, 2026-12-04 | §5.13, «Il G7» | — |
 | 7-ter-ter | ~~Tid~~ | ~~Lo storico delle vesti senza azienda~~: come proposto; ~~la doc rigenerata~~; commit, 2026-12-04 | §5.13, «Il lotto H» | — |
-| 7-ter-quater | Tid | D1 del BE: ~~l'apply di `20261204-17` e `-18`, la corsa del pgTAP~~ (verde), commit, 2026-12-04; la doc delle due funzioni da rigenerare | §5.13, «La veste della sessione» | — |
+| 7-ter-quater | ~~Tid~~ | D1 del BE: ~~l'apply di `20261204-17` e `-18`, la corsa del pgTAP~~ (verde), commit, doc rigenerata, 2026-12-04 | §5.13, «La veste della sessione» | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
@@ -91,7 +91,7 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] La doc rigenerata (Tid) e il commit del G7 e del lotto H — 2026-12-04
   - [x] D1 del BE, la veste della sessione: `20261204-17`, `-18`, il pgTAP, le guide, il punto 11 del §5.10.5 — 2026-12-04
   - [x] L'apply di `20261204-17` e `-18`, la corsa di `script/test-fn-veste-della-sessione-v1` (verde), il commit — 2026-12-04
-  - [ ] Le pagine auto-generate di `fn_veste_della_sessione` e `fn_denominazione_della_credenziale` (la rigenerazione del 2026-12-04 non le ha prodotte)
+  - [x] Le pagine auto-generate di `fn_veste_della_sessione` e `fn_denominazione_della_credenziale` — 2026-12-04
   - [x] La richiesta al team BE/FE (§5.10.5), consolidata dopo i lotti A–F — 2026-12-04
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
