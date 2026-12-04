@@ -16,6 +16,9 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_gen_codice()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$ BEGIN   IF (NEW.codice IS NULL OR btrim(NEW.codice::text) = '') THEN     NEW.codice := script.fn_generate_codice('soggetto');   END IF;   RETURN NEW; END; $function$
+
+COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_gen_codice()
+IS 'Trigger BEFORE INSERT OR UPDATE OF codice su anagrafiche.soggetti: se codice e'' NULL o vuoto lo scrive script.fn_generate_codice(''soggetto''). Un valore dato da chi scrive resta il suo. La crea, la riscrive e la toglie script.trgfn_config_sistema_codici_sync_gen_codice, dalla riga soggetto di config.sistema_codici: non si modifica a mano.';
 ```
 
 </div>

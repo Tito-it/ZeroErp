@@ -16,6 +16,9 @@ CREATE OR REPLACE FUNCTION vendite.trgfn_preventivi_gen_codice()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$ BEGIN   IF (NEW.numero IS NULL OR btrim(NEW.numero::text) = '') THEN     NEW.numero := script.fn_generate_codice('preventivo');   END IF;   RETURN NEW; END; $function$
+
+COMMENT ON FUNCTION vendite.trgfn_preventivi_gen_codice()
+IS 'Trigger BEFORE INSERT OR UPDATE OF numero su vendite.preventivi: se numero e'' NULL o vuoto lo scrive script.fn_generate_codice(''preventivo''). Un valore dato da chi scrive resta il suo. La crea, la riscrive e la toglie script.trgfn_config_sistema_codici_sync_gen_codice, dalla riga preventivo di config.sistema_codici: non si modifica a mano.';
 ```
 
 </div>

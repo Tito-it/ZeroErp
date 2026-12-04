@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_vettori_gen_codice()
 AS $function$ BEGIN   IF (NEW.codice IS NULL OR btrim(NEW.codice::text) = '') THEN     NEW.codice := script.fn_generate_codice('vettori');   END IF;   RETURN NEW; END; $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_vettori_gen_codice()
-IS 'Trigger BEFORE INSERT OR UPDATE su anagrafiche.vettori: se il codice manca o e'' vuoto lo genera script.fn_generate_codice(''vettori''). Un codice dato da chi scrive resta il suo.';
+IS 'Trigger BEFORE INSERT OR UPDATE OF codice su anagrafiche.vettori: se codice e'' NULL o vuoto lo scrive script.fn_generate_codice(''vettori''). Un valore dato da chi scrive resta il suo. La crea, la riscrive e la toglie script.trgfn_config_sistema_codici_sync_gen_codice, dalla riga vettori di config.sistema_codici: non si modifica a mano.';
 ```
 
 </div>

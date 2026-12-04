@@ -952,6 +952,8 @@ Il nome della sequenza è **sempre derivato** come `<schema>.<tabella>_<colonna>
 * **Trigger**: `trg_<tabella>_a10_gen_codice_ins_upd`
 * **Trigger function**: `trgfn_<tabella>_gen_codice` (creata nello stesso schema della tabella target)
 
+La funzione generata nasce col suo `COMMENT`, scritto dal sincronizzatore: dice che cosa fa e da quale riga di `config.sistema_codici` nasce. Non si modifica a mano, e non la commenta un changeSet: su un database costruito da zero queste funzioni nascono quando il seed scrive `config.sistema_codici`, dopo tutti i changeSet di schema e di codice, e un `COMMENT` scritto lì non le troverebbe.
+
 ### 7.4 Flusso di sincronizzazione
 
 ```text
