@@ -5,8 +5,8 @@
 **Riparte: il team DB, con la lista a catalogo delle porte (§5.10.5, «Avanzamento BE/FE», richiesta R-PORTE-1)
 e con la porta principale dell'azienda per il link dell'invito (R-PORTE-2, stessa sezione, decisione P-PERCORSO)**;
 poi il team BE/FE, che porta il drawer delle porte su `ListaConFormInline` e compone il link dell'invito dalla
-porta. Resta da decidere P-PERCORSO-2 (il FE sotto un prefisso): proposta scritta il 2026-12-04 nella stessa
-sezione, con la richiesta R-PORTE-3 al team DB. Il BE/FE del §5.10.5 è fatto il
+porta. P-PERCORSO-2 (il FE sotto un prefisso): proposta approvata da Tid il 2026-12-04, nella stessa sezione;
+aspetta la richiesta R-PORTE-3 al team DB. Il BE/FE del §5.10.5 è fatto il
 2026-12-04 (punti 1 … 11), **non committato**; le quattro domande della sessione le ha decise Tid lo stesso giorno.
 Resta aperta D2 (che cosa diventa la porta dello shop),
 che la sessione non ha toccato. Fino ad allora: **il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso:
@@ -1138,7 +1138,7 @@ tranne `guard:datatable` (decisione (c)).
   (BB, intercettore, login vero con la porta che ha un percorso), le guide e il catalogo.
 - **Resta, in due passi:**
   - **P-PERCORSO-2 (FE e installazione):** il FE deve poter girare sotto un prefisso. Proposta qui sotto
-    («P-PERCORSO-2 — proposta»), da decidere: porta con sé la richiesta **R-PORTE-3** al team DB.
+    («P-PERCORSO-2 — proposta»), approvata da Tid il 2026-12-04: aspetta la richiesta **R-PORTE-3** al team DB.
   - **R-PORTE-2 — richiesta al team DB: il link dell'invito sulla porta dell'azienda.** Il link parte da
     `FRONTEND_URL` (`InvitoVeste.spedisci`), unico per tutti: il cliente invitato dall'azienda Rossi riceve un
     link che, dopo l'attivazione, lo fa entrare da una porta che non apre la sua veste. Serve sapere **quale
@@ -1148,7 +1148,7 @@ tranne `guard:datatable` (decisione (c)).
     compone il link dalla porta della veste `CLIENTE` (il fornitore resta su `FRONTEND_URL`). **Nessun ripiego
     BE nell'attesa.**
 
-**P-PERCORSO-2 — proposta (sessione `dev/backend-tid`, 2026-12-04; da decidere, Tid).**
+**P-PERCORSO-2 — proposta (sessione `dev/backend-tid`, 2026-12-04) ✅ approvata da Tid il 2026-12-04.**
 - **Il difetto.** Il router nasce con `createWebHistory(import.meta.env.BASE_URL)` (`frontend/src/router/index.js`),
   e la base è `/` perché `vite.config.js` non dichiara `base`. Su `portale.it/rossi/login` il router cerca la rotta
   `/rossi/login`, che non esiste. La porta con percorso, che la guida `emittenti-fiscali` ammette e il login accetta
