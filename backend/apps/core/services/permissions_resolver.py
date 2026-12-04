@@ -55,8 +55,8 @@ class PermissionResolver:
 
         §8.3.7 multi-face: la fn DB filtra esplicitamente per
         `ruolo_applicativo = 'OPERATORE'` (post migration 20260420-*).
-        Un utente con identita CLIENTE_PORTALE / FORNITORE_PORTALE /
-        SHOP_CUSTOMER + binding SUPER_ADMIN sulla stessa auth_user
+        Un utente con identita CLIENTE / FORNITORE_PORTALE + binding
+        SUPER_ADMIN sulla stessa auth_user
         NON attiva il bypass: il privilegio e' legato alla "veste"
         OPERATORE, non all'auth_user. Enforcement centralizzato lato
         DB — il wrapper Python non duplica la logica. Il contratto
@@ -88,43 +88,32 @@ class PermissionResolver:
         qualcosa di un ALTRO utente si fa al DB la domanda precisa (per la
         veste: `script.fn_has_identita_attiva`).
 
-        Strategia GUC-first (Q1): se `app.ruolo_applicativo` e'
-        popolato (JwtAuditAuthentication lo ha gia' propagato per la
-        request corrente), ritorna quel valore senza query DB. In
-        assenza di GUC (scenari di test che non passano dalla auth
-        class, management command, chiamate non-HTTP), fallback a
-        query su `anagrafiche.identita_digitali` filtrata sulle vesti
-        UTILIZZABILI oggi: la stessa regola con cui `set_jwt_gucs` popola
-        la GUC, letta dal building block DB `script.fn_veste_utilizzabile`
-        (brief-db-veste-utilizzabile). ⛔ Non `attivo = true`: con la GUC
-        una veste scaduta non ha ruolo, e il fallback non deve dargliene
-        uno. `ORDER BY id`: fra piu' vesti utilizzabili la piu' vecchia.
-        ⚠️ Non e' piu' «come al login»: dal 2026-11-28 (B5) al login la
-        persona sceglie la veste quando sulla porta ne ha piu' d'una. Qui
-        non c'e' una sessione da cui leggerla, e si torna il solo TIPO.
+        Si legge SOLO dalla GUC `app.ruolo_applicativo`, che
+        `JwtAuditAuthentication` scrive dalla veste della sessione
+        (`script.fn_veste_della_sessione`). GUC vuota ⇒ None: niente
+        sessione, niente ruolo (fail-closed: il portale nega, il diniego
+        d'area esce senza ruolo nel messaggio).
 
-        Ritorna None se l'utente non ha alcuna veste utilizzabile.
+        ⛔ RITIRATO IL 2026-12-04 il ripiego sulla tabella delle vesti
+        (brief-db-accessi-area-clienti §5.10.5, domanda (a), scelta con
+        Tid). Senza GUC cercava «la veste utilizzabile piu' vecchia» di
+        `user`, e aveva tre difetti:
+          · indovinava: una credenziale ha piu' vesti, e dal 2026-11-28
+            (B5) quale vale lo sceglie la persona al login — fuori da una
+            sessione quella scelta non c'e' (S-6);
+          · sotto la row level security (dal 2026-12-03) la veste CLIENTE
+            non si vede senza contesto: lo stesso cliente-operatore
+            risultava OPERATORE, un cliente puro nessuno;
+          · in produzione non si raggiungeva: una richiesta autenticata ha
+            la GUC, oppure `IdentitaNonAttivaError` la ferma con 401 prima
+            dei permessi. Serviva solo ai test che saltano la auth class.
+        Chi ha bisogno della veste di un ALTRO utente fa al DB la domanda
+        precisa (`script.fn_has_identita_attiva`).
         """
         def _query() -> str | None:
             with connection.cursor() as cursor:
-                # Scopo: tenta GUC prima — zero round-trip DB se popolato.
                 cursor.execute(
                     "SELECT NULLIF(current_setting('app.ruolo_applicativo', true), '')"
-                )
-                row = cursor.fetchone()
-                if row and row[0]:
-                    return str(row[0])
-                # Scopo: fallback query diretta su identita_digitali.
-                cursor.execute(
-                    """
-                    SELECT ruolo_applicativo
-                      FROM anagrafiche.identita_digitali
-                     WHERE auth_user_id = %s
-                       AND script.fn_veste_utilizzabile(id)
-                     ORDER BY id
-                     LIMIT 1
-                    """,
-                    [user.id],
                 )
                 row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None

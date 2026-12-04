@@ -61,7 +61,7 @@ class ListaColonnaPermessoListTests(SimpleTestCase):
                 "colonna_id": 10,
                 "colonna_codice": "stato",
                 "profilo_accesso_id": 9001,
-                "profilo_accesso_codice": "CLIENTE_PORTALE_STANDARD",
+                "profilo_accesso_codice": "CLIENTE_STANDARD",
                 "livello_accesso": "BLOCCATO",
             }
         ]

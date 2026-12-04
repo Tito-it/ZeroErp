@@ -12,13 +12,8 @@
 
 from __future__ import annotations
 
-import logging
-from typing import Any
-
-from django.db import transaction
 from django.http import JsonResponse
-from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers
+from drf_spectacular.utils import extend_schema
 from rest_framework.request import Request
 
 from apps.core.api.attivazione_veste_views import (
@@ -26,23 +21,8 @@ from apps.core.api.attivazione_veste_views import (
     AttivazioneVesteView,
 )
 from apps.core.api.base_views import PortaleAPIView
-from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato_id
-from apps.core.db.auth_repository import AuthRepository
-from apps.core.services.auth_constants import (
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-)
-from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import PORTA_PORTALE
-from apps.core.services.permissions_resolver import PermissionResolver
-from apps.portale.db.portale_repository import PortaleRepository
-
-logger = logging.getLogger("security")
-
-E_ATTIVAZIONE_SHOP_CROSS = "E_ATTIVAZIONE_SHOP_CROSS"
-
-_auth_repo = AuthRepository()
-_portale_repo = PortaleRepository()
+from apps.shop.api.views import SHOP_STUB_RESPONSE_SCHEMA, shop_not_available_response
 
 
 class AttivazionePortaleValidateView(AttivazioneVesteValidateView):
@@ -67,137 +47,26 @@ class AttivazionePortaleView(AttivazioneVesteView):
 
 
 class ProfileActivateShopView(PortaleAPIView):
-    """POST /api/v1/portale/profile/activate-shop/ — attivazione cross-veste
-    self-service (B1 §13.7).
+    """POST /api/v1/portale/profile/activate-shop/ — SPENTA: risponde 501
+    `E_SHOP_NON_DISPONIBILE` («registrazione chiusa»).
 
-    L'utente CLIENTE_PORTALE autenticato aggiunge la veste SHOP_CUSTOMER
-    sul proprio soggetto_ruolo (CL). Attivazione immediata, no email/token:
-    il consenso e' implicito nel click. Idempotente (se esiste gia' attiva,
-    ritorna `already_active`).
-
-    Solo CLIENTE_PORTALE: FORNITORE_PORTALE non puo' attivare shop (B2C
-    consumer-only). SHOP_CUSTOMER e CLIENTE_PORTALE condividono il ruolo
-    anagrafico CL — la nuova identita vive sullo stesso soggetto_ruolo
-    della veste portale corrente.
+    ⏸️ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5 punto 7, D-VC-7 b):
+    il gesto creava, accesa, una veste SHOP_CUSTOMER sul soggetto del cliente,
+    e quel tipo di veste e' ritirato. La veste del cliente e' CLIENTE, per
+    azienda, e la invita l'amministratore. Risponde «registrazione chiusa»
+    fino all'iscrizione; il ritiro del codice e' del passo dopo l'iscrizione, e
+    che cosa diventa lo shop e' la decisione D2 di Tid.
     """
 
     skip_area_check = True
 
     @extend_schema(
         request=None,
-        summary="Attiva veste SHOP_CUSTOMER per utente portale cliente",
-        responses={200: inline_serializer(
-            name="ActivateShopResp",
-            fields={
-                "data": inline_serializer(
-                    name="ActivateShopData",
-                    fields={
-                        "activated": serializers.BooleanField(required=False),
-                        "already_active": serializers.BooleanField(required=False),
-                        "identita_id": serializers.IntegerField(),
-                        "message": serializers.CharField(),
-                    },
-                ),
-            },
-        )},
+        summary="Attivazione dello shop dal portale (spenta: registrazione chiusa)",
+        responses={501: SHOP_STUB_RESPONSE_SCHEMA},
     )
     def post(self, request: Request) -> JsonResponse:
-        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            # Filtro veste: solo CLIENTE_PORTALE puo' attivare shop.
-            # FORNITORE_PORTALE blocca a 400 (lo shop e' B2C consumer).
-            ruolo = PermissionResolver.get_ruolo_applicativo(request.user)
-            ErrorManager.require(
-                ruolo == RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-                code=E_ATTIVAZIONE_SHOP_CROSS,
-                message="Solo i clienti portale possono attivare l'accesso shop.",
-            )
-
-            # Soggetto_ruolo dell'identita corrente — letto dalla GUC
-            # `app.soggetto_ruolo_id` propagata da JwtAuditAuthentication
-            # (5 GUC settate insieme post §8.3.4). Fail-closed se vuota.
-            soggetto_ruolo_id = self._read_soggetto_ruolo_from_guc()
-            ErrorManager.require(
-                soggetto_ruolo_id is not None,
-                code=E_ATTIVAZIONE_SHOP_CROSS,
-                message="Identita corrente non risolvibile.",
-            )
-            assert soggetto_ruolo_id is not None
-
-            # Idempotente: se la veste SHOP_CUSTOMER di QUESTA persona esiste
-            # gia' accesa sullo stesso soggetto_ruolo, ritorna conferma senza
-            # modifiche.
-            # ⭐ Dal 2026-11-28 (giro 4 del brief-db-accessi-area-clienti,
-            #    D-M7) si cerca per (credenziale, ruolo, tipo): un cliente ha
-            #    piu' referenti, e la veste shop di un altro referente non e'
-            #    quella di chi chiede. Prima si cercava per (ruolo, tipo) e la
-            #    veste di un'altra persona fermava il gesto («gia' collegata a
-            #    un altro utente»): ora non si trova per costruzione.
-            existing = _portale_repo.find_veste_credenziale(
-                utente_autenticato_id(request),
-                soggetto_ruolo_id,
-                RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-            )
-
-            if existing is not None and existing.get("attivo"):
-                return {
-                    "already_active": True,
-                    "identita_id": int(existing["identita_id"]),
-                    "message": (
-                        "Accesso shop gia' attivo. "
-                        "Effettua il login dal canale shop con le tue credenziali."
-                    ),
-                }
-
-            # Creazione o riattivazione, in transazione atomica.
-            with transaction.atomic():
-                if existing is not None:
-                    # Identita SHOP_CUSTOMER esisteva ma disattivata
-                    # (es. precedente attivazione poi sospesa) — riattiva.
-                    # ⛔ Una veste REVOCATA dall'amministratore non si
-                    #    riaccende da qui: il guard del DB la ferma con
-                    #    `E_VESTE_REVOCATA` (409, A-6 chiuso il 2026-11-26).
-                    #    La riapre solo un nuovo invito.
-                    identita_id = int(existing["identita_id"])
-                    _auth_repo.attiva_identita(
-                        identita_id,
-                        auth_user_id=utente_autenticato_id(request),
-                        ruoli_applicativi=(RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
-                    )
-                else:
-                    # Prima attivazione veste shop: crea identita
-                    # `attivo=True`: la password e' quella gia' usata sul
-                    # portale (stesso auth_user, modello SSO multi-veste).
-                    identita_id = _portale_repo.create_identita_portale(
-                        auth_user_id=utente_autenticato_id(request),
-                        soggetto_ruolo_id=soggetto_ruolo_id,
-                        ruolo_applicativo=RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-                        attivo=True,
-                    )
-
-            logger.info(
-                "security.shop_attivato_cross user_id=%s identita_id=%s "
-                "soggetto_ruolo_id=%s",
-                request.user.id, identita_id, soggetto_ruolo_id,
-            )
-            return {
-                "activated": True,
-                "identita_id": identita_id,
-                "message": (
-                    "Accesso shop attivato. "
-                    "Effettua il login dal canale shop con le stesse credenziali."
-                ),
-            }
-
-        return handle_post_json(request, handler=_handler)
-
-    # Scopo: Legge soggetto_ruolo_id dalla GUC PG settata da
-    # JwtAuditAuthentication. Mockabile nei test che non passano dalla
-    # auth chain reale.
-    def _read_soggetto_ruolo_from_guc(self) -> int | None:
-        from django.db import connection
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT NULLIF(current_setting('app.soggetto_ruolo_id', true), '')::int"
-            )
-            row = cursor.fetchone()
-        return int(row[0]) if row and row[0] is not None else None
+        return shop_not_available_response(
+            "Registrazione allo shop chiusa: l'accesso del cliente lo attiva "
+            "l'amministratore dell'azienda."
+        )

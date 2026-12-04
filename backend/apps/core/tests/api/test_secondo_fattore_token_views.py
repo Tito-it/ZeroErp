@@ -163,8 +163,12 @@ class SecondoPassoTests(JwtMockedApiTest):
         self.mock_emetti = emetti.start()
         self.addCleanup(emetti.stop)
 
+    # La pagina da cui si entra (`X-Pagina-Percorso`, P-PERCORSO): conta lei,
+    # non il percorso dell'API.
     def _post(self, corpo: dict):
-        return self.client.post(_URL, corpo, content_type="application/json")
+        return self.client.post(
+            _URL, corpo, content_type="application/json", HTTP_X_PAGINA_PERCORSO="/rossi/login",
+        )
 
     # Scopo: Il rifiuto della sfida: 401, e nessuno strato sotto toccato.
     def _assert_sfida_rifiutata(self, resp) -> None:
@@ -290,7 +294,7 @@ class SecondoPassoTests(JwtMockedApiTest):
     #        sul freno: l'accesso lo chiude il passo della scelta. La sfida
     #        della scelta porta con quale prova si e' entrati.
     def test_senza_veste_e_piu_vesti_risponde_con_la_scelta(self):
-        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+        self.auth_repo.list_vesti_della_porta.return_value = [
             {"id": 7, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"},
             {"id": 8, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"},
         ]
@@ -313,16 +317,17 @@ class SecondoPassoTests(JwtMockedApiTest):
         self.assertNotIn(REFRESH_COOKIE_NAME, resp.cookies)
         self.mock_emetti.assert_not_called()
         self.mock_chiudi_accesso_riuscito.assert_not_called()
+        # La porta e l'indirizzo della richiesta: le vesti le decide il DB.
         self.assertEqual(
-            self.auth_repo.list_vesti_utilizzabili_per_ruoli.call_args.args,
-            (42, ("OPERATORE",)),
+            self.auth_repo.list_vesti_della_porta.call_args.args,
+            (42, "admin", "testserver/rossi/login"),
         )
         scelta = leggi_sfida(dati["sfida"], porta="admin", provenienza=_IP, specie=SPECIE_SCELTA)
         self.assertEqual((scelta.auth_user_id, scelta.identita_id), (42, None))
         self.assertEqual(scelta.secondo_fattore, "CODICE_RECUPERO")
 
     def test_senza_veste_e_una_veste_apre_la_sessione(self):
-        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+        self.auth_repo.list_vesti_della_porta.return_value = [
             {"id": 8, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"},
         ]
         resp = self._post({"sfida": _sfida(identita_id=None), "codice": _CODICE})
@@ -332,7 +337,7 @@ class SecondoPassoTests(JwtMockedApiTest):
         self.auth_repo.get_veste_utilizzabile.assert_not_called()
 
     def test_senza_veste_e_nessuna_veste_401(self):
-        self.auth_repo.list_vesti_utilizzabili_per_ruoli.return_value = []
+        self.auth_repo.list_vesti_della_porta.return_value = []
         self._assert_sfida_rifiutata(self._post({"sfida": _sfida(identita_id=None), "codice": _CODICE}))
 
     # Scopo: Le due specie non si scambiano: chi ha la sfida della scelta non

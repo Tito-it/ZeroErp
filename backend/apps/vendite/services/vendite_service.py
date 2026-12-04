@@ -2008,10 +2008,12 @@ def _testata_fattura_o_404(
 #    risolutore per riga, sempre sulla fattura della riga):
 #      - operatore `FOR ALL`: `script.fn_scope_ef_perimetro` sull'emittente
 #        della fattura (`script.fn_resolve_emittente_fiscale_id`, modo `fattura`);
-#      - portale `FOR SELECT`: `script.fn_scope_sr_perimetro` sul cliente della
-#        fattura (`script.fn_resolve_controparte_sr_id`, modo `fattura`). Il
-#        perimetro pretende l'identita' nella veste del gate: un contesto GUC
-#        incoerente da' zero righe, cioe' 404 qui sotto.
+#      - portale `FOR SELECT`: la veste CLIENTE vede le fatture dei conti del
+#        suo cliente con la SUA azienda, da qualunque canale (dal 2026-12-03,
+#        brief-db-accessi-area-clienti §5.10.5 punto 2; prima il perimetro del
+#        soggetto in tutte le aziende, con `fn_resolve_controparte_sr_id`, ora
+#        ritirata). Un contesto GUC incoerente da' zero righe, cioe' 404 qui
+#        sotto.
 #    Gli adattatori `fn_scope_*_via_fattura` non stanno piu' nelle policy
 #    (`fn_scope_ba_ownership_via_fattura` ritirata con 20261021-40).
 #    L'ordine resta vincolante, ma per due ragioni diverse da prima:

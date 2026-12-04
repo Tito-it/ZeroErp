@@ -2,17 +2,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Servizio invito "veste non-operatore" (CLIENTE_PORTALE,
-#        FORNITORE_PORTALE, SHOP_CUSTOMER). Qui resta solo cio' che e' della
-#        veste: risolvere l'entita' sorgente (clienti per CLIENTE_PORTALE e
-#        SHOP_CUSTOMER, fornitori per FORNITORE_PORTALE) → soggetto_ruolo_id,
-#        e creare se mancano credenziale e veste (spenta). Emissione del
-#        token, reinvio, email e attivazione sono il building block unico
-#        `apps.core.services.invito_veste` (L-3, regola del 2): la stessa
-#        strada dell'operatore.
-#
-#        Il nome storico `InvitoPortaleService` resta (usage esterni), ma il
-#        service gestisce anche SHOP_CUSTOMER.
+# Scopo: Servizio invito "veste non-operatore" (CLIENTE, FORNITORE_PORTALE).
+#        Qui resta solo cio' che e' della veste: risolvere l'entita' sorgente
+#        (clienti per CLIENTE, fornitori per FORNITORE_PORTALE) →
+#        soggetto_ruolo_id, l'azienda della veste CLIENTE (quella di lavoro
+#        dell'operatore), e creare se mancano credenziale e veste (spenta).
+#        Emissione del token, reinvio, email e attivazione sono il building
+#        block unico `apps.core.services.invito_veste` (L-3, regola del 2): la
+#        stessa strada dell'operatore.
+#        ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5) il cliente
+#        ha una veste sola, CLIENTE, per azienda: l'invito dello shop
+#        (SHOP_CUSTOMER) e' ritirato. Che cosa diventa lo shop e' D2 di Tid.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -22,11 +22,11 @@ from typing import Any
 
 from django.db import transaction
 
+from apps.anagrafiche.db.emittenti_fiscali_repository import EmittentiFiscaliRepository
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.auth_constants import (
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
 )
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import (
@@ -35,6 +35,7 @@ from apps.core.services.invito_veste import (
     maschera_email,
     porta_della_veste,
 )
+from apps.core.services.perimetro_emittente import emittente_per_scrivere
 from apps.portale.db.portale_repository import PortaleRepository
 
 logger = logging.getLogger("security")
@@ -49,24 +50,31 @@ class InvitoPortaleService:
         self._repo = PortaleRepository()
         self._auth_repo = AuthRepository()
         self._invito = InvitoVeste(auth_repo=self._auth_repo)
+        self._emittenti_repo = EmittentiFiscaliRepository()
 
-    # Scopo: Invia invito portale cliente. Se l'identita CLIENTE_PORTALE
-    # non esiste ancora per il soggetto_ruolo del cliente, la crea
-    # (auth_user nuovo o riusato per email). Riattiva invece un'identita
-    # esistente disattivata generando nuovo token e rinviando email.
+    # Scopo: Invia invito portale cliente. Se la veste CLIENTE della persona
+    # sul cliente e sull'azienda non esiste ancora, la crea (auth_user nuovo o
+    # riusato per email). Una veste esistente spenta si reinvita generando
+    # nuovo token e rinviando email.
     # cliente_id = PK di anagrafiche.clienti (coerente con ClientiDetailView).
+    # ⭐ L'azienda della veste e' quella di lavoro dell'operatore
+    #    (`_azienda_di_lavoro`, §5.10.5 punto 5): senza, 400
+    #    `E_EMITTENTE_NON_RISOLTO`. Il cliente senza un conto con quell'azienda
+    #    lo rifiuta il DB a fine transazione (`E_VESTE_AZIENDA_SENZA_CONTO`).
     def invia_invito_cliente(
         self,
         *,
         cliente_id: int,
         email: str,
         invitato_da_user_id: int,
+        operatore: Any,
     ) -> dict[str, Any]:
         email_clean = self._clean_email(email)
         info = self._cliente_info(cliente_id)
         return self._invia_invito_common(
             soggetto_ruolo_id=int(info["soggetto_ruolo_id"]),
-            ruolo_applicativo=RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+            ruolo_applicativo=RUOLO_APPLICATIVO_CLIENTE,
+            emittente_soggetto_ruolo_id=self._azienda_di_lavoro(operatore),
             email=email_clean,
             nome_destinatario=self._build_display_name(info),
             entita_label=f"Cliente {info.get('ba_codice') or cliente_id}",
@@ -88,6 +96,8 @@ class InvitoPortaleService:
         return self._invia_invito_common(
             soggetto_ruolo_id=int(info["soggetto_ruolo_id"]),
             ruolo_applicativo=RUOLO_APPLICATIVO_FORNITORE_PORTALE,
+            # Il fornitore non ha ancora un'azienda: limite dichiarato del DB.
+            emittente_soggetto_ruolo_id=None,
             email=email_clean,
             nome_destinatario=self._build_display_name(info),
             entita_label=f"Fornitore {fornitore_id}",
@@ -103,6 +113,7 @@ class InvitoPortaleService:
         cliente_id: int,
         email: str,
         invitato_da_user_id: int,
+        operatore: Any,
     ) -> dict[str, Any]:
         # Fix analisi-fix-transazioni #17: l'invalidazione dei token della
         # veste sta DENTRO l'atomic dell'emissione (BB `InvitoVeste.emetti`,
@@ -112,7 +123,23 @@ class InvitoPortaleService:
             cliente_id=cliente_id,
             email=email,
             invitato_da_user_id=invitato_da_user_id,
+            operatore=operatore,
         )
+
+    # Scopo: L'azienda della veste CLIENTE che l'operatore invita: la sua
+    # azienda di lavoro (BB `emittente_per_scrivere`), come soggetto_ruolo
+    # dell'emittente — la chiave che la veste porta
+    # (`identita_digitali.emittente_soggetto_ruolo_id`).
+    def _azienda_di_lavoro(self, operatore: Any) -> int:
+        emittente_id = emittente_per_scrivere(
+            operatore,
+            function_name="InvitoPortaleService.invia_invito_cliente",
+            detail="L'accesso di un cliente e' per azienda: scegli l'azienda in alto.",
+        )
+        azienda = self._emittenti_repo.get_soggetto_ruolo_id(emittente_id)
+        # L'emittente l'ha appena risolto il DB: senza riga e' un difetto.
+        assert azienda is not None
+        return int(azienda)
 
     # Scopo: Reinvia invito portale fornitore invalidando token precedenti.
     def reinvia_invito_fornitore(
@@ -131,29 +158,27 @@ class InvitoPortaleService:
 
     # ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ────────────────
 
-    # Scopo: I referenti di un cliente, per tipo di veste (CLIENTE_PORTALE in
-    # `portale`, SHOP_CUSTOMER in `shop`): due elenchi, una voce per veste col
-    # suo stato e `utilizzabile` (`PortaleRepository.list_referenti`). Un
-    # elenco vuoto vuol dire che nessuno e' stato invitato. L'admin lo usa dal
+    # Scopo: I referenti di un cliente (vesti CLIENTE, in `portale`): una voce
+    # per veste col suo stato, `utilizzabile` e l'azienda
+    # (`PortaleRepository.list_referenti`). Un elenco vuoto vuol dire che
+    # nessuno e' stato invitato (o, per l'operatore, nessuno nella sua
+    # azienda: la row level security delle vesti). L'admin lo usa dal
     # drawer per invitare un referente, reinvitarne uno o spegnerne la veste.
     # `email_suggerita`: l'email con cui il pannello precompila l'invito
     # (`_email_suggerita`).
     # ⭐ Elenchi dal 2026-11-28 (giro 4 del brief-db-accessi-area-clienti,
     #    D-M7): un cliente ha piu' referenti. Prima era una veste per tipo, con
     #    lo stato `NESSUNO` scritto qui.
+    # ⭐ Un elenco solo dal 2026-12-04 (§5.10.5): l'elenco `shop` (vesti
+    #    SHOP_CUSTOMER) non c'e' piu', le vesti di prima sono CLIENTE.
     def get_stato_accessi_cliente(self, cliente_id: int) -> dict[str, Any]:
         info = self._cliente_info(cliente_id)
-        soggetto_ruolo_id = int(info["soggetto_ruolo_id"])
         portale = self._repo.list_referenti(
-            soggetto_ruolo_id, RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-        )
-        shop = self._repo.list_referenti(
-            soggetto_ruolo_id, RUOLO_APPLICATIVO_SHOP_CUSTOMER,
+            int(info["soggetto_ruolo_id"]), RUOLO_APPLICATIVO_CLIENTE,
         )
         return {
             "portale": portale,
-            "shop": shop,
-            "email_suggerita": self._email_suggerita(info, portale, shop),
+            "email_suggerita": self._email_suggerita(info, portale),
         }
 
     # Scopo: I referenti di un fornitore (solo FORNITORE_PORTALE: i fornitori
@@ -170,9 +195,7 @@ class InvitoPortaleService:
         }
 
     # Scopo: L'email da proporre nell'invito, una regola per cliente e
-    #        fornitore: (1) quella del primo referente che ne ha una (per il
-    #        cliente prima i referenti del portale, poi dello shop: la stessa
-    #        persona ha spesso tutte e due le vesti); (2) quella dei contatti
+    #        fornitore: (1) quella del primo referente che ne ha una; (2) quella dei contatti
     #        del ruolo, PRINCIPALE poi il predefinito del contesto piu'
     #        specifico (`PortaleRepository.get_email_contatto_suggerita`); (3)
     #        None, e l'operatore la scrive. Nata il 2026-11-21: fino ad allora
@@ -200,18 +223,20 @@ class InvitoPortaleService:
     # e' di questo soggetto e di questo tipo e' un 404 `E_VESTE_NON_TROVATA`.
     # ⭐ Per `identita_id` dal 2026-11-28 (giro 4, D-M7): con piu' referenti
     #    «la veste del cliente» non dice quale.
+    # ⚠️ Una veste CLIENTE di un'altra azienda: l'operatore non la vede (row
+    #    level security), quindi 404; il verbo del DB, se la vedesse, la
+    #    rifiuterebbe con `E_SCOPE_EMITTENTE`.
     def disattiva_veste_cliente(
         self,
         *,
         cliente_id: int,
-        ruolo_applicativo: str,
         identita_id: int,
         disattivato_da_user_id: int,
     ) -> dict[str, Any]:
         info = self._cliente_info(cliente_id)
         return self._disattiva_veste_common(
             soggetto_ruolo_id=int(info["soggetto_ruolo_id"]),
-            ruolo_applicativo=ruolo_applicativo,
+            ruolo_applicativo=RUOLO_APPLICATIVO_CLIENTE,
             identita_id=identita_id,
             disattivato_da_user_id=disattivato_da_user_id,
         )
@@ -278,8 +303,7 @@ class InvitoPortaleService:
         with transaction.atomic():
             # ⭐ La revoca SEMPRE, anche sulla veste gia' spenta con l'invito
             #    pendente (R2-a, brief-db-accessi-area-clienti §4.1,
-            #    2026-11-26): il segno ferma il link vecchio e il pulsante
-            #    «Attiva shop». Se era accesa lo dice il verbo, sotto il lock
+            #    2026-11-26): il segno ferma il link vecchio. Se era accesa lo dice il verbo, sotto il lock
             #    della riga.
             was_active = self._auth_repo.revoca_veste(identita_id)
             if auth_user_id is not None:
@@ -298,46 +322,7 @@ class InvitoPortaleService:
             "identita_id": identita_id,
         }
 
-    # Scopo: Invita uno shop customer a partire da un cliente anagrafico
-    # esistente (B1 §13.7 admin-driven). Lo SHOP_CUSTOMER vive sullo stesso
-    # soggetto_ruolo (ruolo CL) del cliente: stesso pattern del
-    # CLIENTE_PORTALE ma con veste SHOP_CUSTOMER e template/link dedicati.
-    # Branching email nuova vs esistente identico al portale (INVITO vs
-    # CROSS), porta risolta dal BB (`porta_della_veste`).
-    def invia_invito_shop_customer(
-        self,
-        *,
-        cliente_id: int,
-        email: str,
-        invitato_da_user_id: int,
-    ) -> dict[str, Any]:
-        email_clean = self._clean_email(email)
-        info = self._cliente_info(cliente_id)
-        return self._invia_invito_common(
-            soggetto_ruolo_id=int(info["soggetto_ruolo_id"]),
-            ruolo_applicativo=RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-            email=email_clean,
-            nome_destinatario=self._build_display_name(info),
-            entita_label=f"Shop customer {info.get('ba_codice') or cliente_id}",
-            invitato_da_user_id=invitato_da_user_id,
-        )
-
-    # Scopo: Reinvia invito shop customer invalidando token precedenti.
-    def reinvia_invito_shop_customer(
-        self,
-        *,
-        cliente_id: int,
-        email: str,
-        invitato_da_user_id: int,
-    ) -> dict[str, Any]:
-        # Stessa strada dell'invito: vedi reinvia_invito_cliente.
-        return self.invia_invito_shop_customer(
-            cliente_id=cliente_id,
-            email=email,
-            invitato_da_user_id=invitato_da_user_id,
-        )
-
-    # Scopo: Flusso comune invito (cliente+fornitore+shop). Qui la parte
+    # Scopo: Flusso comune invito (cliente e fornitore). Qui la parte
     # della veste: credenziale (riusata per email o creata col segnaposto
     # non utilizzabile) e veste SPENTA, in transazione. Il resto e' il BB
     # `InvitoVeste` (regola unica, analisi §4.2): flusso scelto sulla
@@ -350,6 +335,7 @@ class InvitoPortaleService:
         *,
         soggetto_ruolo_id: int,
         ruolo_applicativo: str,
+        emittente_soggetto_ruolo_id: int | None,
         email: str,
         nome_destinatario: str,
         entita_label: str,
@@ -371,6 +357,7 @@ class InvitoPortaleService:
                 auth_user_id=auth_user_id,
                 soggetto_ruolo_id=soggetto_ruolo_id,
                 ruolo_applicativo=ruolo_applicativo,
+                emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
             )
             # Flusso sulla credenziale, token pendenti della veste invalidati
             # nella stessa transazione: BB.
@@ -443,13 +430,14 @@ class InvitoPortaleService:
         return new_id, True
 
     # Scopo: Garantisce che esista la veste della credenziale sul soggetto
-    # per il tipo: la terna (credenziale, ruolo anagrafico, tipo). Ritorna
+    # per il tipo e l'azienda: la quaterna (credenziale, ruolo anagrafico,
+    # tipo, azienda). Ritorna
     # l'`identita_id` (nuova o esistente) per consentire al caller di
     # puntare la riga giusta nei verbi successivi (pattern richiesto dal
     # modello 1:N §8.4.1, vedi `segna_invito_inviato`).
     #
     # Comportamento per stato della veste di QUESTA credenziale:
-    # - Non esiste: la crea `attivo=false`, in entrambi i flussi. Si attiva
+    # - Non esiste: la invita (`fn_invita_veste`, nasce spenta). Si attiva
     #   al consumo del token. Su un soggetto che ha gia' un referente e' un
     #   referente in piu' (D-M7, giro 4 del brief-db-accessi-area-clienti,
     #   2026-11-28).
@@ -470,16 +458,18 @@ class InvitoPortaleService:
         auth_user_id: int,
         soggetto_ruolo_id: int,
         ruolo_applicativo: str,
+        emittente_soggetto_ruolo_id: int | None,
     ) -> int:
         existing = self._repo.find_veste_credenziale(
             auth_user_id, soggetto_ruolo_id, ruolo_applicativo,
+            emittente_soggetto_ruolo_id,
         )
         if existing is None:
-            return self._repo.create_identita_portale(
+            return self._repo.invita_veste(
                 auth_user_id=auth_user_id,
                 soggetto_ruolo_id=soggetto_ruolo_id,
                 ruolo_applicativo=ruolo_applicativo,
-                attivo=False,
+                emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
             )
 
         identita_id = int(existing["identita_id"])

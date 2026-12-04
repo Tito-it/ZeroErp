@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VESTE DELLA SESSIONE — script.fn_veste_della_sessione
+#   Brief: brief-db-accessi-area-clienti §5.13, «La veste della sessione»
+#   (D1 del BE, decisione di Tid del 2026-12-04: (a))
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La veste di una sessione gia' aperta, se e' della credenziale ed e'
+#   utilizzabile oggi (script.fn_veste_utilizzabile): una riga, o nessuna.
+#   La chiede il BE a ogni richiesta autenticata, prima di scrivere le GUC
+#   (set_jwt_gucs), e dove la sessione deve ancora valere: il refresh, il
+#   secondo passo del secondo fattore, il cambio password.
+#
+# ── PERCHE' SECURITY DEFINER ─────────────────────────────────────
+#   Le vesti sono sotto la RLS dello scope emittente (20261203-55): una
+#   sessione senza utente vede solo le vesti che non sono CLIENTE. Prima
+#   delle GUC, e nella stessa istruzione che le scrive, la veste del cliente
+#   non si vedrebbe, e il cliente non entrerebbe mai. E' la forma di
+#   script.fn_vesti_della_porta (il login): la regola «la veste vale» resta
+#   in una sede sola, e il BE non scrive le GUC da un terzo posto.
+#   La coppia (veste, credenziale) e' la guardia: una veste di un'altra
+#   credenziale non risponde.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   LANGUAGE sql STABLE, corpo BEGIN ATOMIC (linee-guida-sql §5c): legge una
+#   tabella sotto RLS, e la dipendenza resta in pg_depend. Il BEGIN ATOMIC
+#   sta da solo nel suo sql:, il COMMENT nel secondo. Le colonne in uscita
+#   sono quelle di script.fn_vesti_della_porta: il BE tratta le due risposte
+#   allo stesso modo. L'EXECUTE all'app arriva dai default privilege dello
+#   schema script. ⛔ Una DEFINER non e' di PUBLIC (linee-guida-sql §11.8): la
+#   funzione nasce eseguibile da PUBLIC, e qui si revoca subito, come il -53;
+#   il loop dei grant (20260205-41) lo rifa' a ogni passata ci_apply.
+#   Presidio: dbops/test-definer-senza-public-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261204-17-create-fn-veste-della-sessione-mctit.yaml
+
+  - changeSet:
+      id: 20261204-17-create-fn-veste-della-sessione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_veste_della_sessione: la veste di una sessione aperta, se e' della credenziale ed e'
+        utilizzabile oggi; SECURITY DEFINER, letta prima delle GUC. Brief: brief-db-accessi-area-clienti §5.13.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_veste_della_sessione';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_veste_utilizzabile';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_veste_della_sessione(
+                  p_identita_id  anagrafiche.identita_digitali.id%TYPE,
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+              RETURNS TABLE (
+                  identita_id                 anagrafiche.identita_digitali.id%TYPE,
+                  ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  soggetto_ruolo_id           anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE,
+                  emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO pg_catalog, pg_temp
+              BEGIN ATOMIC
+                  SELECT idg.id,
+                         idg.ruolo_applicativo,
+                         idg.soggetto_ruolo_id,
+                         idg.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE idg.id = p_identita_id
+                     AND idg.auth_user_id = p_auth_user_id
+                     AND script.fn_veste_utilizzabile(idg.id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              REVOKE EXECUTE ON FUNCTION script.fn_veste_della_sessione(bigint, integer) FROM PUBLIC;
+
+              COMMENT ON FUNCTION script.fn_veste_della_sessione(bigint, integer) IS
+                  'La veste di una sessione aperta: una riga se la veste e'' della credenziale ed e'' '
+                  'utilizzabile oggi (script.fn_veste_utilizzabile), nessuna altrimenti, anche per una veste '
+                  'di un''altra credenziale o per argomenti NULL. Rende le colonne di '
+                  'script.fn_vesti_della_porta. Il backend la chiede a ogni richiesta autenticata, prima di '
+                  'scrivere le GUC, e dove la sessione deve ancora valere (refresh, secondo fattore, cambio '
+                  'password). SECURITY DEFINER: prima delle GUC le vesti CLIENTE, sotto la row level security, '
+                  'non si mostrerebbero.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_veste_della_sessione(bigint, integer);

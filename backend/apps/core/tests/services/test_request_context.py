@@ -3,7 +3,9 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Test del BB get_client_ip (hop fidato di X-Forwarded-For) e
-#        dell'ident dei throttle DRF che lo riusano. Senza DB.
+#        dell'ident dei throttle DRF che lo riusano; del BB
+#        indirizzo_della_richiesta (la porta: host della richiesta, percorso
+#        della pagina). Senza DB.
 # ------------------------------------------------------------
 
 """
@@ -26,6 +28,9 @@ Indice test eseguiti:
 16) ThrottleIdentTests.test_un_blocco_una_riga_sola
 17) ThrottleRitmiTests.test_login_e_secondo_passo_leggono_il_ritmo_dalle_impostazioni
 18) ThrottleRitmiTests.test_il_default_resta_cinque_ogni_cinque_minuti
+19) IndirizzoDellaRichiestaTests.test_host_della_richiesta_e_percorso_della_pagina
+20) IndirizzoDellaRichiestaTests.test_senza_header_il_solo_host
+21) IndirizzoDellaRichiestaTests.test_un_percorso_senza_barra_e_una_chiamata_non_valida
 """
 
 from unittest.mock import patch
@@ -40,7 +45,8 @@ from apps.core.api.throttling import (
     PasswordResetRateThrottle,
     SearchBurstRateThrottle,
 )
-from apps.core.services.request_context import get_client_ip
+from apps.core.services.request_context import get_client_ip, indirizzo_della_richiesta
+from apps.core.services.service_errors import ServiceError
 
 
 # Scopo: Costruisce una request con REMOTE_ADDR e, se dato, X-Forwarded-For.
@@ -235,4 +241,32 @@ class ThrottleRitmiTests(SimpleTestCase):
         self.assertIn('env("DJANGO_API_LOGIN_THROTTLE_RATE", "5/5m")', sorgente)
         self.assertIn('env("DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE", "5/5m")', sorgente)
         self.assertIn('env("DJANGO_API_SCELTA_VESTE_THROTTLE_RATE", "5/5m")', sorgente)
+
+
+# P-PERCORSO di brief-db-accessi-area-clienti (Tid, 2026-12-04): la porta e'
+# l'host della richiesta piu' il percorso della PAGINA (`X-Pagina-Percorso`),
+# non quello dell'API.
+@override_settings(ALLOWED_HOSTS=["portale.test"])
+class IndirizzoDellaRichiestaTests(SimpleTestCase):
+
+    def _richiesta(self, **header):
+        return RequestFactory().post("/api/v1/portale/token/", HTTP_HOST="portale.test", **header)
+
+    # 19. Il percorso dell'API non c'entra: conta quello della pagina.
+    def test_host_della_richiesta_e_percorso_della_pagina(self):
+        r = self._richiesta(HTTP_X_PAGINA_PERCORSO="/rossi/login")
+        self.assertEqual(indirizzo_della_richiesta(r), "portale.test/rossi/login")
+
+    # 20. Senza pagina (un client che non la manda) il solo host: combacia la
+    #     porta senza percorso, mai una col percorso indovinato.
+    def test_senza_header_il_solo_host(self):
+        self.assertEqual(indirizzo_della_richiesta(self._richiesta()), "portale.test")
+
+    # 21. ⛔ L'host non lo sceglie il client: un «percorso» senza barra,
+    #     concatenato, cambierebbe l'host (`portale.test.altro.it/`).
+    def test_un_percorso_senza_barra_e_una_chiamata_non_valida(self):
+        for falso in (".altro.it/", "altro.it/rossi", "https://altro.it/"):
+            with self.assertRaises(ServiceError, msg=falso) as ctx:
+                indirizzo_della_richiesta(self._richiesta(HTTP_X_PAGINA_PERCORSO=falso))
+            self.assertEqual(ctx.exception.code, "E_AUTH_CHIAMATA_NON_VALIDA")
 

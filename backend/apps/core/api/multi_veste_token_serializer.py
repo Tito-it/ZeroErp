@@ -4,7 +4,9 @@
 # Doc: Python
 # Scopo: Serializer login multi-veste. Verifica la credenziale e risolve le
 #   vesti UTILIZZABILI dell'utente sulla porta chiamante (admin/portale/
-#   shop, `ruoli_della_porta`): ne consegna l'ELENCO, e non emette token.
+#   shop, `AuthRepository.list_vesti_della_porta`: per il portale le decide
+#   il DB dall'indirizzo della richiesta): ne consegna l'ELENCO, e non emette
+#   token.
 #   La sessione (o la scelta della veste, se le vesti sono piu' d'una) la
 #   apre la view, dopo il freno e il secondo fattore
 #   (`auth_views.apri_sessione_o_scelta`, B5 di brief-db-accessi-area-clienti
@@ -19,7 +21,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 from django.contrib.auth.models import User
@@ -34,8 +36,10 @@ from apps.core.services.auth_constants import (
     JWT_CLAIM_EMITTENTE_ATTIVO_ID,
     JWT_CLAIM_IDENTITA_ID,
     JWT_CLAIM_RUOLO_APPLICATIVO,
+    PORTA_LOGIN_ADMIN,
+    PORTA_LOGIN_PORTALE,
+    PORTA_LOGIN_SHOP,
     RUOLO_APPLICATIVO_OPERATORE,
-    ruoli_della_porta,
 )
 from apps.core.services.credenziale_ingresso import (
     credenziale_per_email,
@@ -43,6 +47,7 @@ from apps.core.services.credenziale_ingresso import (
     normalizza_email,
 )
 from apps.core.services.emittente_attivo_service import EmittenteAttivoService
+from apps.core.services.request_context import indirizzo_della_richiesta
 
 E_VESTE_NON_ATTIVA = "E_VESTE_NON_ATTIVA"
 
@@ -51,8 +56,8 @@ class VesteNonAttivaError(AuthenticationFailed):
     """Identita attiva assente per il namespace richiesto.
 
     Credenziali OK ma l'utente non ha la veste prevista per il namespace
-    di login (es. operatore che tenta /portale/token/ senza identita
-    CLIENTE_PORTALE/FORNITORE_PORTALE). Distinto dal 401 di credenziali
+    di login (es. operatore che tenta /portale/token/ senza una veste
+    CLIENTE dell'azienda della porta, ne' FORNITORE_PORTALE). Distinto dal 401 di credenziali
     errate: non deve far incrementare i contatori di tentativi falliti
     ne' scatenare blocco utente/IP.
     """
@@ -105,10 +110,12 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
     SIMPLE_JWT non viene piu' applicato.
 
     Le sottoclassi (AdminTokenSerializer / PortaleTokenSerializer /
-    ShopTokenSerializer, §8.3.3) settano `allowed_ruoli_applicativi` con le
-    vesti della porta (`ruoli_della_porta`). Dopo la verifica credenziali:
-      1. elenca le vesti utilizzabili dell'utente con ruolo in
-         `allowed_ruoli_applicativi`;
+    ShopTokenSerializer, §8.3.3) settano la `porta`. Dopo la verifica
+    credenziali:
+      1. elenca le vesti utilizzabili che la porta apre all'utente
+         (`AuthRepository.list_vesti_della_porta`, con l'indirizzo della
+         richiesta: per il portale decide il DB, e una porta sconosciuta o
+         spenta risponde `E_PORTA_NON_TROVATA`);
       2. solleva VesteNonAttivaError se l'elenco e' vuoto;
       3. consegna `{"vesti": [...]}`: nessun token.
 
@@ -121,7 +128,7 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
     sessione che col secondo fattore non nasceva nemmeno.
     """
 
-    allowed_ruoli_applicativi: Sequence[str] = ()
+    porta: str = ""
     _auth_repo: AuthRepository = AuthRepository()
 
     # Scopo: La credenziale del nome tentato, cercata come la cerca
@@ -149,10 +156,14 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
         # `self.user` c'e' per costruzione.
         assert self.user is not None
 
-        # Step 2: le vesti dell'utente per la porta.
-        vesti = self._auth_repo.list_vesti_utilizzabili_per_ruoli(
-            auth_user_id=self.user.id,
-            ruoli_applicativi=self.allowed_ruoli_applicativi,
+        # Step 2: le vesti dell'utente per la porta. La richiesta c'e'
+        # sempre: la passa al serializer la view di SimpleJWT.
+        if not self.porta:
+            raise RuntimeError("MultiVesteTokenSerializer e' astratto: usa le sottoclassi per porta.")
+        vesti = self._auth_repo.list_vesti_della_porta(
+            self.user.id,
+            self.porta,
+            indirizzo_della_richiesta(self.context["request"]),
         )
         if not vesti:
             raise VesteNonAttivaError()
@@ -195,16 +206,20 @@ class _IngressoPerEmailSerializer(MultiVesteTokenSerializer):
 class AdminTokenSerializer(MultiVesteTokenSerializer):
     """Login per /api/v1/admin/token/ — solo operatori interni."""
 
-    allowed_ruoli_applicativi = ruoli_della_porta("admin")
+    porta = PORTA_LOGIN_ADMIN
 
 
 class PortaleTokenSerializer(_IngressoPerEmailSerializer):
-    """Login per /api/v1/portale/token/ — clienti e fornitori del portale, con l'email."""
+    """Login per /api/v1/portale/token/ — clienti (sull'azienda della porta) e fornitori, con l'email."""
 
-    allowed_ruoli_applicativi = ruoli_della_porta("portale")
+    porta = PORTA_LOGIN_PORTALE
 
 
 class ShopTokenSerializer(_IngressoPerEmailSerializer):
-    """Login per /api/v1/shop/token/ — shop B2C autenticato, con l'email."""
+    """Login per /api/v1/shop/token/ — shop B2C autenticato, con l'email.
 
-    allowed_ruoli_applicativi = ruoli_della_porta("shop")
+    ⏸️ Dal 2026-12-04 non apre a nessuna veste: SHOP_CUSTOMER e' ritirata, e
+    che cosa diventa questa porta e' una decisione aperta di Tid (D2,
+    `RUOLI_SHOP`). Una credenziale giusta riceve 403 E_VESTE_NON_ATTIVA."""
+
+    porta = PORTA_LOGIN_SHOP

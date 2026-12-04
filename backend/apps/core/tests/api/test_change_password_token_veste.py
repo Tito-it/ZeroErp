@@ -42,7 +42,7 @@ from apps.core.tests._helpers.operatore_di_prova import operatore_di_prova
 _BB = "apps.core.api.multi_veste_token_serializer"
 _VIEW = "apps.core.api.change_password_view"
 _OPERATORE = {"id": 7, "ruolo_applicativo": "OPERATORE", "attivo": True}
-_PORTALE = {"id": 8, "ruolo_applicativo": "CLIENTE_PORTALE", "attivo": True}
+_PORTALE = {"id": 8, "ruolo_applicativo": "CLIENTE", "attivo": True}
 _VECCHIA = "vecchia-Pw-1"
 _SID = "sid-della-sessione"
 _FRENO = "apps.core.services.password_con_freno"
@@ -82,7 +82,7 @@ class EmettiRefreshVesteTests(SimpleTestCase):
     @patch(f"{_BB}.EmittenteAttivoService")
     def test_bb_portale_senza_emittente(self, mock_svc, _get):
         refresh = emetti_refresh_veste(_utente(), _PORTALE)
-        self.assertEqual(refresh["ruolo_applicativo"], "CLIENTE_PORTALE")
+        self.assertEqual(refresh["ruolo_applicativo"], "CLIENTE")
         self.assertNotIn("emittente_attivo_id", refresh.payload)
         mock_svc.return_value.risolvi_per_login.assert_not_called()
 

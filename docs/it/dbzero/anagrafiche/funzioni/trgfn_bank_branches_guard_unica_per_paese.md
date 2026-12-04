@@ -59,7 +59,7 @@ BEGIN
                                'bank_branch_id', NEW.id,
                                'altra_filiale_id', v_altra,
                                'stato_id', v_stato),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.bank_code::text, NEW.branch_code::text);
     END IF;
     RETURN NEW;

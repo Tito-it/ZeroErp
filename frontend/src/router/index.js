@@ -627,8 +627,8 @@ const router = createRouter({
           component: () => import('../core/views/PlaceholderView.vue'),
           meta: { domain: 'portale', menuKey: 'home' }
         },
-        // §8.6.3: profilo portale (anagrafica + stato accessi + pulsante
-        // activate-shop). Accessibile solo a vesti CLIENTE/FORNITORE_PORTALE
+        // §8.6.3: profilo portale (anagrafica + stato accessi). Accessibile
+        // solo a vesti CLIENTE/FORNITORE_PORTALE
         // via namespace guard router (§8.5.4).
         {
           path: 'portale/profile',
@@ -753,7 +753,8 @@ router.beforeEach(async (to) => {
 
   // §8.5.4/§8.5.5 — Namespace multi-canale. Un utente autenticato puo'
   // navigare solo dentro il proprio namespace (`admin` per operatori,
-  // `portale` per CLIENTE/FORNITORE_PORTALE, `shop` per SHOP_CUSTOMER).
+  // `portale` per CLIENTE/FORNITORE_PORTALE; `shop` dal 2026-12-04 non ha
+  // vesti, D2 aperta).
   // Regole:
   //   - rotte universali (cambio password, forbidden, 404) esentate;
   //   - veste senza namespace FE (API_CLIENT) → forbidden;

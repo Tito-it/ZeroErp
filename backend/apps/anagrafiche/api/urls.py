@@ -23,9 +23,7 @@ from apps.anagrafiche.api.views_clienti import (
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
 from apps.anagrafiche.api.views_invito_portale import (
     ClientiDisattivaPortaleView,
-    ClientiDisattivaShopView,
     ClientiInvitaPortaleView,
-    ClientiInvitaShopView,
     ClientiStatoAccessiView,
     FornitoriDisattivaPortaleView,
     FornitoriInvitaPortaleView,
@@ -35,6 +33,8 @@ from apps.anagrafiche.api.views_emittenti_fiscali import (
     EmittentiFiscaliBillingAccountSummaryView,
     EmittentiFiscaliBillingAccountView,
     EmittentiFiscaliDetailView,
+    EmittentiFiscaliPorteDetailView,
+    EmittentiFiscaliPorteView,
     EmittentiFiscaliUtilitiesDetailView,
     EmittentiFiscaliUtilitiesView,
     EmittentiFiscaliView,
@@ -126,11 +126,6 @@ urlpatterns = [
         name="anagrafiche-clienti-invita-portale",
     ),
     path(
-        "clienti/<int:cliente_id>/invita-shop/",
-        ClientiInvitaShopView.as_view(),
-        name="anagrafiche-clienti-invita-shop",
-    ),
-    path(
         "clienti/<int:cliente_id>/stato-accessi/",
         ClientiStatoAccessiView.as_view(),
         name="anagrafiche-clienti-stato-accessi",
@@ -139,11 +134,6 @@ urlpatterns = [
         "clienti/<int:cliente_id>/disattiva-portale/",
         ClientiDisattivaPortaleView.as_view(),
         name="anagrafiche-clienti-disattiva-portale",
-    ),
-    path(
-        "clienti/<int:cliente_id>/disattiva-shop/",
-        ClientiDisattivaShopView.as_view(),
-        name="anagrafiche-clienti-disattiva-shop",
     ),
     # Vettori (T13, D-T13-2): la gestione accanto ai fornitori
     path("vettori/", VettoriView.as_view(), name="anagrafiche-vettori-list"),
@@ -178,6 +168,9 @@ urlpatterns = [
     # Sub-resource: mapping BA -> emittente
     path("emittenti-fiscali/<int:emittente_id>/billing-account/", EmittentiFiscaliBillingAccountView.as_view(), name="anagrafiche-emittenti-fiscali-ba-list"),
     path("emittenti-fiscali/<int:emittente_id>/billing-account/summary/", EmittentiFiscaliBillingAccountSummaryView.as_view(), name="anagrafiche-emittenti-fiscali-ba-summary"),
+    # Sub-resource: le porte dell'azienda (gli indirizzi del login dei clienti)
+    path("emittenti-fiscali/<int:emittente_id>/porte/", EmittentiFiscaliPorteView.as_view(), name="anagrafiche-emittenti-fiscali-porte-list"),
+    path("emittenti-fiscali/<int:emittente_id>/porte/<int:porta_id>/", EmittentiFiscaliPorteDetailView.as_view(), name="anagrafiche-emittenti-fiscali-porte-detail"),
     # Sub-resource: utilities per emittente
     path("emittenti-fiscali/<int:emittente_id>/utilities/", EmittentiFiscaliUtilitiesView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-list"),
     path("emittenti-fiscali/<int:emittente_id>/utilities/<int:record_id>/", EmittentiFiscaliUtilitiesDetailView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-detail"),

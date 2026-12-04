@@ -30,7 +30,7 @@ import { useDrawerState } from '../../core/composables/useDrawerState'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { MANAGE_ICONS, RUOLO_APPLICATIVO, STATO_SECONDO_FATTORE, STATO_VESTE, STATUS_ICONS } from '../../core/constants'
-import { etichettaRuoloApplicativo } from '../../core/utils/i18nLabel'
+import { etichettaRuoloApplicativo, etichettaVeste } from '../../core/utils/i18nLabel'
 import { buildBoolOptions, buildOptionsConTutti } from '../../core/utils/options'
 import { statoVesteSeverity } from '../../core/utils/severity'
 import { vesteFermaOggi } from '../../core/utils/veste'
@@ -65,7 +65,7 @@ const { value: bloccataFilter, onChange: onBloccataChange } = bindSelect('blocca
 // Le vesti che una persona di questo tab puo' avere: tutte tranne quella
 // operatore (la sua categoria e' l'altro tab) e quella di una macchina.
 const vesteOptions = buildOptionsConTutti(t,
-  [RUOLO_APPLICATIVO.CLIENTE_PORTALE, RUOLO_APPLICATIVO.FORNITORE_PORTALE, RUOLO_APPLICATIVO.SHOP_CUSTOMER]
+  [RUOLO_APPLICATIVO.CLIENTE, RUOLO_APPLICATIVO.FORNITORE_PORTALE]
     .map(r => ({ value: r, label: etichettaRuoloApplicativo(t, te, r) })),
 )
 // Gli stati del riassunto (NESSUNO compreso), nell'ordine dell'aggregato
@@ -111,7 +111,7 @@ function buildRowActions(data) {
     .map(v => ({
       key: `scheda-${v.identita_id}`,
       label: t('amministrazione.accessi.apri_scheda_di', {
-        veste: etichettaRuoloApplicativo(t, te, v.ruolo_applicativo),
+        veste: etichettaVeste(t, te, v),
         soggetto: v.soggetto,
       }),
       icon: MANAGE_ICONS.VAI_A,
@@ -217,7 +217,7 @@ function onDrawerChanged() {
                due domande (D-G3-1). -->
           <Tag
             v-for="v in data.vesti" :key="v.identita_id"
-            :value="etichettaRuoloApplicativo(t, te, v.ruolo_applicativo)"
+            :value="etichettaVeste(t, te, v)"
             :severity="statoVesteSeverity(v.stato)"
             :icon="vesteFermaOggi(v) ? STATUS_ICONS.BLOCCATO : undefined"
             v-tooltip.top="tooltipVeste(v)"

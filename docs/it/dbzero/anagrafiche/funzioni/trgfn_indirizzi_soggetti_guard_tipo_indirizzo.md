@@ -65,7 +65,7 @@ BEGIN
         'tipo_soggetto_dettaglio_id', v_tipo_soggetto_dettaglio_id,
         'soggetto_id',                NEW.soggetto_id
       ),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(v_natura_nome, v_tipo_soggetto_dettaglio_id::text),
       COALESCE(v_tipo_nome, NEW.tipo_indirizzo_id::text)
     );

@@ -3,22 +3,27 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: I comandi dell'operatore toccano la SOLA veste operatore della
-#        credenziale, non le altre (cliente dello shop, del portale). Dal
+#        credenziale, non le altre (cliente, fornitore). Dal
 #        riuso della credenziale (D-6) una persona ha una credenziale sola
 #        con piu' vesti; fino al 2026-10-02 aggiornare, disabilitare,
 #        riattivare e il binding SUPER_ADMIN lavoravano su TUTTE: salvare
-#        `pochi`, che e' anche cliente dello shop, falliva con
-#        E_SOGGETTI_RUOLI (la veste shop trasformata in OPERATORE, fermata
-#        dal trigger di coerenza), e disabilitarlo toglieva lo shop al cliente.
+#        `pochi`, che e' anche cliente dello cliente, falliva con
+#        E_SOGGETTI_RUOLI (la veste del cliente trasformata in OPERATORE, fermata
+#        dal trigger di coerenza), e disabilitarlo toglieva l'accesso al cliente.
 # Note: sul DB vero, in transazione annullata. Il caso si COSTRUISCE: un
-#       operatore dal percorso di produzione e una veste SHOP_CUSTOMER sul
-#       ruolo cliente di un altro soggetto — come quella di `pochi`.
+#       operatore dal percorso di produzione e una veste CLIENTE sul ruolo
+#       cliente di un altro soggetto — come quella di `pochi`. ⭐ Dal
+#       2026-12-04 la veste del cliente e' CLIENTE, per azienda (era
+#       SHOP_CUSTOMER, ritirata): il cliente nasce col conto da
+#       `dbops.fn_pgtap_crea_mondo_cliente`, che apre il contesto sul suo
+#       operatore, e la veste da `dbops.fn_pgtap_crea_veste`. Sotto la RLS la
+#       veste CLIENTE la vede un operatore della sua azienda o il SUPER_ADMIN.
 # ------------------------------------------------------------
 
 """Indice test (opt-in `ZEROERP_TEST_DB_E2E=1`).
 
-1. test_salvare_l_operatore_non_tocca_la_veste_shop
-2. test_disabilitare_e_riattivare_non_toccano_la_veste_shop — D-3: disabilita, l'invito riapre il rapporto, l'attivazione la veste
+1. test_salvare_l_operatore_non_tocca_la_veste_cliente
+2. test_disabilitare_e_riattivare_non_toccano_la_veste_cliente — D-3: disabilita, l'invito riapre il rapporto, l'attivazione la veste
 2a. test_l_interruttore_non_riaccende_e_il_salvataggio_non_richiude — D-3
 2b. test_riaprire_il_rapporto_tiene_una_fine_futura — azzera solo la `valido_al` arrivata
 3. test_il_super_admin_si_lega_alla_sola_veste_operatore
@@ -26,7 +31,7 @@
 3a. test_super_admin_su_un_accesso_con_un_altro_profilo_e_un_400 — il vincolo, non piu' il silenzio (2026-10-18)
 3b. test_due_profili_super_admin_attivi_non_si_sceglie — E_CONFIG_MANCANTE dal lettore del DB (2026-10-18; dal DB il 2026-10-19)
 4. test_la_lista_legge_la_veste_operatore_anche_disabilitata
-5. test_la_sola_veste_shop_non_e_un_operatore
+5. test_la_sola_veste_cliente_non_e_un_operatore
 6. test_spegnere_l_operatore_chiude_le_sessioni_della_sola_veste_operatore — e ne invalida gli inviti pendenti; le due strade chiudono il rapporto a oggi
 """
 
@@ -42,12 +47,12 @@ from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.risorse_umane_core_repository import RisorseUmaneCoreRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.service_errors import ServiceError
-from apps.core.services.invito_veste import PORTA_OPERATORE, PORTA_SHOP
+from apps.core.services.invito_veste import PORTA_OPERATORE, PORTA_PORTALE
 from apps.core.services.token_service import TokenService
 from apps.core.tests.db_e2e import (
     Annulla,
-    apri_contesto_operatore,
     apri_super_admin_costruito,
+    crea_veste_cliente,
     richiedi_db_provvisto,
 )
 
@@ -57,27 +62,17 @@ class OperatoreAltreVestiDbTests(TestCase):
     def setUpClass(cls) -> None:
         richiedi_db_provvisto()
 
-    # Scopo: Operatore + veste shop sulla stessa credenziale. Ritorna
-    #        (auth_user_id, identita operatore, identita shop).
+    # Scopo: Operatore + veste CLIENTE sulla stessa credenziale. Ritorna
+    #        (auth_user_id, identita operatore, identita cliente).
     @staticmethod
-    def _operatore_anche_cliente_shop(cur) -> tuple[int, int, int]:
+    def _operatore_anche_cliente(cur) -> tuple[int, int, int]:
         # ⚠️ Ogni builder in un'istruzione sua (scrive una saga).
         cur.execute(
             "SELECT auth_user_id, identita_id FROM dbops.fn_pgtap_crea_operatore_umano('altre vesti')"
         )
         auth_user_id, identita_operatore = cur.fetchone()
-        # Il ruolo cliente (CL) di un'azienda: e' cio' su cui sta una veste
-        # shop. Il billing account non serve (e ha la sua RLS).
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente shop altre vesti')")
-        cliente = cur.fetchone()[0]
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [cliente])
-        ruolo_cliente = cur.fetchone()[0]
-        cur.execute(
-            "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo) "
-            "VALUES (%s, %s, 'SHOP_CUSTOMER', true) RETURNING id",
-            [ruolo_cliente, auth_user_id],
-        )
-        return auth_user_id, identita_operatore, cur.fetchone()[0]
+        veste = crea_veste_cliente(cur, auth_user_id, etichetta="Cliente altre vesti").identita_id
+        return auth_user_id, identita_operatore, veste
 
     @staticmethod
     def _veste(cur, identita_id: int) -> tuple[str, bool]:
@@ -87,19 +82,20 @@ class OperatoreAltreVestiDbTests(TestCase):
         )
         return cur.fetchone()
 
-    def test_salvare_l_operatore_non_tocca_la_veste_shop(self):
+    def test_salvare_l_operatore_non_tocca_la_veste_cliente(self):
         repo = AmmSoftwareRepository()
         try:
             with transaction.atomic(), connection.cursor() as cur:
                 # I builder PRIMA del contesto operatore, come nei pgTAP.
-                uid, operatore, shop = self._operatore_anche_cliente_shop(cur)
-                apri_contesto_operatore(cur)
+                # Il contesto e' quello dell'operatore del mondo (un operatore
+                # non SUPER_ADMIN, dell'azienda della veste CLIENTE).
+                uid, operatore, cliente = self._operatore_anche_cliente(cur)
 
                 # Il salvataggio del drawer: prima E_SOGGETTI_RUOLI.
                 repo.update_operatore(uid, first_name="Altre")
 
                 self.assertEqual(self._veste(cur, operatore), ("OPERATORE", True))
-                self.assertEqual(self._veste(cur, shop), ("SHOP_CUSTOMER", True))
+                self.assertEqual(self._veste(cur, cliente), ("CLIENTE", True))
                 raise Annulla
         except Annulla:
             pass
@@ -117,14 +113,14 @@ class OperatoreAltreVestiDbTests(TestCase):
 
     # ⭐ D-3 (2026-10-04): il giro intero, senza riattivazione diretta.
     #    Disabilitare chiude veste e rapporto; l'invito riapre il SOLO rapporto
-    #    (la veste resta spenta), e la veste la accende l'attivazione. Lo shop
+    #    (la veste resta spenta), e la veste la accende l'attivazione. Il cliente
     #    della stessa credenziale non si muove mai.
-    def test_disabilitare_e_riattivare_non_toccano_la_veste_shop(self):
+    def test_disabilitare_e_riattivare_non_toccano_la_veste_cliente(self):
         repo = AmmSoftwareRepository()
         try:
             with transaction.atomic(), connection.cursor() as cur:
                 # I builder PRIMA del contesto operatore, come nei pgTAP.
-                uid, operatore, shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, cliente = self._operatore_anche_cliente(cur)
                 apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                 _, valido_dal, _ = self._rapporto(cur, operatore)
 
@@ -132,8 +128,8 @@ class OperatoreAltreVestiDbTests(TestCase):
                 # ⭐ R-DB-1 (2026-10-02): spenta, la veste TIENE il tipo.
                 self.assertEqual(self._veste(cur, operatore), ("OPERATORE", False))
                 self.assertFalse(self._rapporto(cur, operatore)[0])
-                # Il cliente non perde lo shop perche' lo si toglie come operatore.
-                self.assertEqual(self._veste(cur, shop), ("SHOP_CUSTOMER", True))
+                # Il cliente non perde il suo accesso perche' lo si toglie come operatore.
+                self.assertEqual(self._veste(cur, cliente), ("CLIENTE", True))
 
                 # L'invito: riapre il rapporto, non la porta.
                 self.assertEqual(RisorseUmaneCoreRepository().riapri_risorsa_umana_della_veste(operatore), 1)
@@ -157,7 +153,7 @@ class OperatoreAltreVestiDbTests(TestCase):
                     operatore, auth_user_id=uid, ruoli_applicativi=PORTA_OPERATORE.ruoli,
                 ))
                 self.assertEqual(self._veste(cur, operatore), ("OPERATORE", True))
-                self.assertEqual(self._veste(cur, shop), ("SHOP_CUSTOMER", True))
+                self.assertEqual(self._veste(cur, cliente), ("CLIENTE", True))
                 raise Annulla
         except Annulla:
             pass
@@ -169,7 +165,7 @@ class OperatoreAltreVestiDbTests(TestCase):
         service = AmmSoftwareService()
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                uid, operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, _cliente = self._operatore_anche_cliente(cur)
                 apri_super_admin_costruito(cur, etichetta="altre vesti admin")
 
                 AmmSoftwareRepository().disabilita_operatore(uid)
@@ -193,7 +189,7 @@ class OperatoreAltreVestiDbTests(TestCase):
     def test_riaprire_il_rapporto_tiene_una_fine_futura(self):
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                uid, operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, _cliente = self._operatore_anche_cliente(cur)
                 apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                 _, valido_dal, _ = self._rapporto(cur, operatore)
                 AmmSoftwareRepository().disabilita_operatore(uid)
@@ -217,7 +213,7 @@ class OperatoreAltreVestiDbTests(TestCase):
         try:
             with transaction.atomic(), connection.cursor() as cur:
                 # I builder PRIMA del contesto operatore, come nei pgTAP.
-                uid, operatore, shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, cliente = self._operatore_anche_cliente(cur)
                 # ⛔ Legare il SUPER_ADMIN lo chiede il DB al SUPER_ADMIN della
                 #    sessione (giro 10-bis): un SUPER_ADMIN costruito. Con
                 #    `apri_contesto_operatore` era verde solo perche' il primo
@@ -229,7 +225,7 @@ class OperatoreAltreVestiDbTests(TestCase):
                     "SELECT pab.identita_digitale_id FROM config.profili_accesso_bindings pab "
                     "JOIN config.profili_accesso pa ON pa.id = pab.profilo_accesso_id "
                     "WHERE pa.tipo = 'SUPER_ADMIN' AND pab.identita_digitale_id IN (%s, %s)",
-                    [operatore, shop],
+                    [operatore, cliente],
                 )
                 self.assertEqual([r[0] for r in cur.fetchall()], [operatore])
                 raise Annulla
@@ -244,7 +240,7 @@ class OperatoreAltreVestiDbTests(TestCase):
         repo = AmmSoftwareRepository()
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                uid, operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, _cliente = self._operatore_anche_cliente(cur)
                 # ⛔ Come il test 3: un SUPER_ADMIN costruito (giro 10-bis).
                 apri_super_admin_costruito(cur, etichetta="altre vesti admin")
 
@@ -270,7 +266,7 @@ class OperatoreAltreVestiDbTests(TestCase):
     def test_due_profili_super_admin_attivi_non_si_sceglie(self):
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                uid, operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, _cliente = self._operatore_anche_cliente(cur)
                 # ⛔ I verbi dei profili chiedono il SUPER_ADMIN alla sessione:
                 #    il contesto PRIMA di scriverli, su un SUPER_ADMIN costruito
                 #    (2026-11-26). Fino ad allora il profilo si scriveva senza
@@ -302,7 +298,7 @@ class OperatoreAltreVestiDbTests(TestCase):
     def test_super_admin_su_un_accesso_con_un_altro_profilo_e_un_400(self):
         try:
             with transaction.atomic(), connection.cursor() as cur:
-                uid, operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, operatore, _cliente = self._operatore_anche_cliente(cur)
                 # ⛔ I verbi dei profili chiedono il SUPER_ADMIN alla sessione:
                 #    il contesto PRIMA di scriverli, su un SUPER_ADMIN costruito
                 #    (2026-11-26). Fino ad allora il profilo si scriveva senza
@@ -328,14 +324,14 @@ class OperatoreAltreVestiDbTests(TestCase):
     #        comandi (`_VESTE_OPERATORE`, la veste di riferimento del DB):
     #        disabilitato, l'operatore resta in elenco con la sua risorsa umana,
     #        il tipo OPERATORE e `veste_attiva = false` (R-DB-1: «disabilitato»
-    #        si legge dallo stato, non dal ruolo); la veste shop della stessa
+    #        si legge dallo stato, non dal ruolo); la veste cliente della stessa
     #        credenziale non entra nella join (una riga sola).
     def test_la_lista_legge_la_veste_operatore_anche_disabilitata(self):
         repo = AmmSoftwareRepository()
         try:
             with transaction.atomic(), connection.cursor() as cur:
                 # I builder PRIMA del contesto operatore, come nei pgTAP.
-                uid, _operatore, _shop = self._operatore_anche_cliente_shop(cur)
+                uid, _operatore, _cliente = self._operatore_anche_cliente(cur)
                 apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                 cur.execute("SELECT username FROM auth_user WHERE id = %s", [uid])
                 username = cur.fetchone()[0]
@@ -350,15 +346,15 @@ class OperatoreAltreVestiDbTests(TestCase):
                 self.assertIsNotNone(mie[0]["risorsa_umana_id"])
                 self.assertIs(mie[0]["attivo"], False)
                 # L'altra veste attiva e' un'informazione della riga (D-6).
-                self.assertEqual(mie[0]["altre_vesti"], ["SHOP_CUSTOMER"])
+                self.assertEqual(mie[0]["altre_vesti"], ["CLIENTE"])
                 raise Annulla
         except Annulla:
             pass
 
-    # Scopo: Una credenziale con la SOLA veste shop non e' un operatore: non
+    # Scopo: Una credenziale con la SOLA veste cliente non e' un operatore: non
     #        compare ne' nella lista ne' nel riepilogo permessi (2026-10-02).
     #        Prima compariva in lista con veste e risorsa umana vuote.
-    def test_la_sola_veste_shop_non_e_un_operatore(self):
+    def test_la_sola_veste_cliente_non_e_un_operatore(self):
         repo = AmmSoftwareRepository()
         try:
             with transaction.atomic(), connection.cursor() as cur:
@@ -366,22 +362,15 @@ class OperatoreAltreVestiDbTests(TestCase):
                 cur.execute(
                     "INSERT INTO auth_user (username, password, is_superuser, first_name, "
                     "last_name, email, is_staff, is_active, date_joined) "
-                    "VALUES ('solo_shop_altre_vesti', '!', false, '', '', '', false, true, now()) "
+                    "VALUES ('solo_cliente_altre_vesti', '!', false, '', '', '', false, true, now()) "
                     "RETURNING id"
                 )
                 uid = cur.fetchone()[0]
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Solo shop altre vesti')")
-                cliente = cur.fetchone()[0]
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [cliente])
-                ruolo_cliente = cur.fetchone()[0]
-                cur.execute(
-                    "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, "
-                    "ruolo_applicativo, attivo) VALUES (%s, %s, 'SHOP_CUSTOMER', true)",
-                    [ruolo_cliente, uid],
-                )
-                apri_contesto_operatore(cur)
+                # Il contesto e' quello dell'operatore del mondo, che la veste
+                # CLIENTE la vede: la lista la scarta per il tipo, non per la RLS.
+                crea_veste_cliente(cur, uid, etichetta="Solo cliente altre vesti")
 
-                righe, _totale = repo.list_operatori(search="solo_shop_altre_vesti", limit=50)
+                righe, _totale = repo.list_operatori(search="solo_cliente_altre_vesti", limit=50)
                 self.assertNotIn(uid, [r["auth_user_id"] for r in righe])
                 # Chiesto APPOSTA: il riepilogo deve scartare chi non e' operatore.
                 riepilogo = repo.get_permessi_riepilogo([uid])
@@ -416,11 +405,11 @@ class OperatoreAltreVestiDbTests(TestCase):
         ).id
 
     # Scopo: D-5 (2026-10-02) — «Disabilita» e l'interruttore «Accesso attivo»
-    #        chiudono le sessioni della SOLA veste operatore: il cliente dello
-    #        shop con la stessa credenziale resta connesso. Fino a quel giorno
+    #        chiudono le sessioni della SOLA veste operatore: il cliente con la
+    #        stessa credenziale resta connesso. Fino a quel giorno
     #        «Disabilita» le chiudeva tutte, e l'interruttore nessuna.
     #        A-5 (stesso giorno): anche l'invito operatore pendente smette di
-    #        valere, e quello della veste shop no.
+    #        valere, e quello della veste cliente no.
     def test_spegnere_l_operatore_chiude_le_sessioni_della_sola_veste_operatore(self):
         from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
@@ -432,18 +421,18 @@ class OperatoreAltreVestiDbTests(TestCase):
                 try:
                     with transaction.atomic(), connection.cursor() as cur:
                         # I builder PRIMA del contesto operatore, come nei pgTAP.
-                        uid, operatore, shop = self._operatore_anche_cliente_shop(cur)
+                        uid, operatore, cliente = self._operatore_anche_cliente(cur)
                         apri_super_admin_costruito(cur, etichetta="altre vesti admin")
                         s_operatore = self._sessione(uid, operatore)
-                        s_shop = self._sessione(uid, shop)
+                        s_cliente = self._sessione(uid, cliente)
                         inviti = TokenService()
                         invito_operatore = inviti.create(
                             tipo=PORTA_OPERATORE.token_invito, auth_user_id=uid,
                             meta={"identita_id": operatore},
                         )
-                        invito_shop = inviti.create(
-                            tipo=PORTA_SHOP.token_invito, auth_user_id=uid,
-                            meta={"identita_id": shop},
+                        invito_cliente = inviti.create(
+                            tipo=PORTA_PORTALE.token_invito, auth_user_id=uid,
+                            meta={"identita_id": cliente},
                         )
 
                         spegni(AmmSoftwareService(), uid)
@@ -453,15 +442,15 @@ class OperatoreAltreVestiDbTests(TestCase):
                             .values_list("token_id", flat=True)
                         )
                         self.assertIn(s_operatore, bloccati)
-                        self.assertNotIn(s_shop, bloccati)
-                        self.assertEqual(self._veste(cur, shop), ("SHOP_CUSTOMER", True))
+                        self.assertNotIn(s_cliente, bloccati)
+                        self.assertEqual(self._veste(cur, cliente), ("CLIENTE", True))
                         # 2026-10-04: le due strade scrivono lo stesso spegnimento,
                         # rapporto chiuso a oggi compreso.
                         attivo, _, valido_al = self._rapporto(cur, operatore)
                         cur.execute("SELECT script.fn_data_operativa()")
                         self.assertEqual((attivo, valido_al), (False, cur.fetchone()[0]))
                         self.assertIsNone(inviti.validate(invito_operatore, PORTA_OPERATORE.token_invito))
-                        self.assertIsNotNone(inviti.validate(invito_shop, PORTA_SHOP.token_invito))
+                        self.assertIsNotNone(inviti.validate(invito_cliente, PORTA_PORTALE.token_invito))
                         raise Annulla
                 except Annulla:
                     pass

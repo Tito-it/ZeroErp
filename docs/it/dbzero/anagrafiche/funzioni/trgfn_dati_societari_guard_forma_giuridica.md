@@ -54,7 +54,7 @@ BEGIN
             'E_DATI_SOCIETARI_FORMA_GIURIDICA_OBBLIGATORIA',
             jsonb_build_object('campo',       'forma_giuridica_id',
                                'soggetto_id', NEW.soggetto_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_soggetto, '-'));
     END IF;
 
@@ -85,7 +85,7 @@ BEGIN
                                'forma_giuridica_id', NEW.forma_giuridica_id,
                                'soggetto_stato_id',  v_sogg_stato_id,
                                'forma_stato_id',     v_forma_stato_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text),
             COALESCE(v_paese, v_sogg_stato_id::text));
     END IF;
@@ -104,7 +104,7 @@ BEGIN
                                'soggetto_id',                NEW.soggetto_id,
                                'forma_giuridica_id',         NEW.forma_giuridica_id,
                                'tipo_soggetto_dettaglio_id', v_natura_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text),
             v_natura);
     END IF;
@@ -117,7 +117,7 @@ BEGIN
             jsonb_build_object('campo',              'iscrizione_rea',
                                'soggetto_id',        NEW.soggetto_id,
                                'forma_giuridica_id', NEW.forma_giuridica_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text));
     END IF;
     IF v_rea_policy = 'NONE' AND NEW.iscrizione_rea IS NOT NULL THEN
@@ -127,7 +127,7 @@ BEGIN
             jsonb_build_object('campo',              'iscrizione_rea',
                                'soggetto_id',        NEW.soggetto_id,
                                'forma_giuridica_id', NEW.forma_giuridica_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text));
     END IF;
 
@@ -139,7 +139,7 @@ BEGIN
             jsonb_build_object('campo',              'capitale_sociale',
                                'soggetto_id',        NEW.soggetto_id,
                                'forma_giuridica_id', NEW.forma_giuridica_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text));
     END IF;
     IF v_cap_policy = 'NONE' AND NEW.capitale_sociale IS NOT NULL THEN
@@ -149,7 +149,7 @@ BEGIN
             jsonb_build_object('campo',              'capitale_sociale',
                                'soggetto_id',        NEW.soggetto_id,
                                'forma_giuridica_id', NEW.forma_giuridica_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, NEW.forma_giuridica_id::text));
     END IF;
 

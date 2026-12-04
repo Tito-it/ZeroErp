@@ -175,20 +175,27 @@ export const FIELD_LENGTH = {
   FAMIGLIA_PREFISSO_MAX: 8,
   REGISTRO_PREFISSO_MAX: 4,
   REGISTRO_SUFFISSO_MAX: 4,
-  REGISTRO_SERIE_MAX: 8
+  REGISTRO_SERIE_MAX: 8,
+  // L'indirizzo di una porta d'azienda (2026-12-04, brief-db-accessi-area-
+  // clienti §5.10.5): la forma canonica del DB arriva al massimo a 255
+  // (`script.fn_porta_indirizzo_canonico`) e il BE rifiuta un testo piu' lungo.
+  PORTA_INDIRIZZO_MAX: 255
 }
 
 // Enum ruolo applicativo (allineato a config.ruolo_applicativo nel DB).
 // Categoria dell'identita' digitale dell'utente. Letto da
 // anagrafiche.identita_digitali.ruolo_applicativo via GUC app.ruolo_applicativo
 // e ricostruito a Python da PermissionResolver.get_ruolo_applicativo.
+// CLIENTE = il cliente, per AZIENDA: la veste porta l'azienda e vede i conti
+// del suo cliente con quell'azienda (brief-db-accessi-area-clienti, 2026-12-03).
 export const RUOLO_APPLICATIVO = {
   OPERATORE: 'OPERATORE',
-  CLIENTE_PORTALE: 'CLIENTE_PORTALE',
+  CLIENTE: 'CLIENTE',
   FORNITORE_PORTALE: 'FORNITORE_PORTALE',
-  SHOP_CUSTOMER: 'SHOP_CUSTOMER',
   API_CLIENT: 'API_CLIENT',
 }
+// ⛔ Ritirati dal 2026-12-03 anche `CLIENTE_PORTALE` e `SHOP_CUSTOMER`,
+//    confluiti in `CLIENTE`: il DB li rifiuta, e qui non hanno una voce.
 // ⛔ Niente piu' `DISABILITATO` (2026-10-02, brief-db-be-fe-area-accessi
 //    R-DB-1): una veste spenta TIENE il suo tipo e ha `attivo = false`, e la
 //    tabella rifiuta il valore, che resta nell'enum del DB solo come voce
@@ -196,8 +203,11 @@ export const RUOLO_APPLICATIVO = {
 
 // Canali di login (§8.5.1 multi-face auth). Il login dell'utente e' per
 // "canale": a seconda del canale scelto il BE emette il JWT con la veste
-// `ruolo_applicativo` corretta (OPERATORE / CLIENTE_PORTALE+FORNITORE_PORTALE /
-// SHOP_CUSTOMER) e il FE naviga sul namespace appropriato.
+// `ruolo_applicativo` corretta (OPERATORE / CLIENTE+FORNITORE_PORTALE) e il FE
+// naviga sul namespace appropriato. Le vesti CLIENTE offerte dal portale sono
+// quelle dell'azienda della porta (l'indirizzo da cui si entra): le sceglie il
+// backend. ⏸️ La porta SHOP resta, ma dal 2026-12-04 non apre nessuna veste:
+// che cosa diventa e' una decisione aperta di Tid (D2).
 //
 // Ogni canale espone:
 //   - `key`       identificativo interno (usato come valore v-model del radio)
@@ -325,18 +335,16 @@ export const RUOLO_FE_NAMESPACE = {
     homePath: '/',
     homeRouteName: 'home'
   },
-  [RUOLO_APPLICATIVO.CLIENTE_PORTALE]: {
+  [RUOLO_APPLICATIVO.CLIENTE]: {
     namespace: FE_NAMESPACE.PORTALE,
     homePath: '/portale'
   },
   [RUOLO_APPLICATIVO.FORNITORE_PORTALE]: {
     namespace: FE_NAMESPACE.PORTALE,
     homePath: '/portale'
-  },
-  [RUOLO_APPLICATIVO.SHOP_CUSTOMER]: {
-    namespace: FE_NAMESPACE.SHOP,
-    homePath: '/shop'
   }
+  // ⏸️ Nessuna veste naviga il namespace SHOP dal 2026-12-04 (SHOP_CUSTOMER
+  //    ritirata, D2 aperta).
 }
 
 // Scopo: Config FE namespace della veste corrente. Ritorna null per le

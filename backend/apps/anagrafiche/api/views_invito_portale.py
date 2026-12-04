@@ -6,7 +6,11 @@
 #        fornitore. Vive in `apps/anagrafiche` per coerenza con il CRUD
 #        dei rispettivi domini, ma delega al service `InvitoPortaleService`
 #        dell'app portale (single source of truth).
-# ⭐ Gli accessi portale/shop sono una PARTE della scheda cliente o fornitore
+# ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5) il cliente ha una
+#    veste sola, CLIENTE, per azienda: gli endpoint dello shop (`invita-shop`,
+#    `disattiva-shop`), che creavano e spegnevano la veste SHOP_CUSTOMER
+#    ritirata, non ci sono piu'.
+# ⭐ Gli accessi del portale sono una PARTE della scheda cliente o fornitore
 #    (il tab «Accessi» del suo drawer): ogni view chiede l'oggetto, non la sola
 #    area (brief-db-be-fe-catalogo-oggetti-permessi §1, dal 2026-09-28).
 #    Prima un `BLOCCATO` sul cliente nascondeva il tab e lasciava aperta l'API.
@@ -27,16 +31,12 @@ from apps.core.api.payload_validators import optional_bool
 from apps.core.services.service_errors import E_VALIDATION_INPUT
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.api.success_responses import success_response
-from apps.core.services.auth_constants import (
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-)
 from apps.portale.services.invito_portale_service import InvitoPortaleService
 
 # Il corpo delle disattivazioni: la veste del referente da spegnere.
 _CORPO = PayloadValidator(validation_code=E_VALIDATION_INPUT)
 
-# Lo schema del corpo delle tre disattivazioni (una veste per referente, D-M7).
+# Lo schema del corpo delle due disattivazioni (una veste per referente, D-M7).
 _DISATTIVA_REQ_FIELDS: dict[str, serializers.Field] = {
     "identita_id": serializers.IntegerField(
         help_text="La veste del referente da spegnere: una voce dell'elenco "
@@ -58,8 +58,9 @@ class ClientiInvitaPortaleView(DomainAPIView):
             name="ClienteInvitaPortaleReq",
             fields={
                 "email": serializers.CharField(
-                    help_text="Email destinatario. Il sistema crea "
-                    "auth_user+identita se mancanti."
+                    help_text="Email destinatario. Il sistema crea la "
+                    "credenziale se manca, e la veste CLIENTE sull'azienda di "
+                    "lavoro dell'operatore (spenta: la accende il link)."
                 ),
                 "reinvio": serializers.BooleanField(
                     required=False,
@@ -90,64 +91,7 @@ class ClientiInvitaPortaleView(DomainAPIView):
                 cliente_id=cliente_id,
                 email=email,
                 invitato_da_user_id=utente_autenticato_id(request),
-            )
-
-        return handle_post_json(request, handler=_handler)
-
-
-class ClientiInvitaShopView(DomainAPIView):
-    """POST admin: invita allo shop lo SHOP_CUSTOMER del cliente indicato.
-
-    Simmetrico a ClientiInvitaPortaleView ma crea identita SHOP_CUSTOMER
-    invece di CLIENTE_PORTALE, riusando lo stesso service
-    InvitoPortaleService (B1 §13.7 admin-driven). Stesso cliente, stesso
-    soggetto_ruolo (ruolo CL) — SHOP_CUSTOMER e CLIENTE_PORTALE condividono
-    il ruolo anagrafico CL (vedi guida architettura-multi-face-auth §4.3).
-    Il branching email nuova/esistente (INVITO vs CROSS) e' ereditato dal
-    flow comune.
-    """
-
-    area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "cliente")
-
-    @extend_schema(
-        summary="Invita un cliente come shop customer",
-        request=inline_serializer(
-            name="ClienteInvitaShopReq",
-            fields={
-                "email": serializers.CharField(
-                    help_text="Email destinatario. Il sistema crea "
-                    "auth_user+identita SHOP_CUSTOMER se mancanti."
-                ),
-                "reinvio": serializers.BooleanField(
-                    required=False,
-                    help_text="Se true, invalida token precedenti prima di "
-                    "generare il nuovo invito.",
-                ),
-            },
-        ),
-        responses={200: inline_serializer(
-            name="ClienteInvitaShopResp",
-            fields={"data": serializers.DictField()},
-        )},
-    )
-    # Scopo: Admin-only endpoint per invitare un cliente come shop customer.
-    #        Delega al service InvitoPortaleService (gestisce anche SHOP).
-    def post(self, request: Request, cliente_id: int) -> JsonResponse:
-        service = InvitoPortaleService()
-
-        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            email = str(payload.get("email") or "")
-            reinvio = optional_bool(payload, "reinvio", default=False)
-            fn = (
-                service.reinvia_invito_shop_customer
-                if reinvio
-                else service.invia_invito_shop_customer
-            )
-            return fn(
-                cliente_id=cliente_id,
-                email=email,
-                invitato_da_user_id=utente_autenticato_id(request),
+                operatore=request.user,
             )
 
         return handle_post_json(request, handler=_handler)
@@ -198,19 +142,21 @@ class FornitoriInvitaPortaleView(DomainAPIView):
 
 
 class ClientiStatoAccessiView(DomainAPIView):
-    """GET admin: i referenti del cliente, per veste (portale + shop)."""
+    """GET admin: i referenti del cliente (vesti CLIENTE)."""
 
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "cliente")
 
     @extend_schema(
-        summary="Stato accessi portale + shop del cliente",
+        summary="Stato accessi portale del cliente",
         description=(
-            "`portale` e `shop`: i referenti per tipo di veste, una voce per "
-            "veste (anche spenta) con `identita_id`, `username`, `email`, "
-            "`stato` (`script.fn_stato_veste`), `utilizzabile` "
-            "(`script.fn_veste_utilizzabile`), date e invito. Elenco vuoto: "
-            "nessuno invitato. `email_suggerita`: l'email da proporre "
+            "`portale`: i referenti, una voce per veste CLIENTE (anche "
+            "spenta) con `identita_id`, `username`, `email`, `stato` "
+            "(`script.fn_stato_veste`), `utilizzabile` "
+            "(`script.fn_veste_utilizzabile`), date, invito, "
+            "`emittente_soggetto_ruolo_id` e `azienda` (il codice "
+            "dell'emittente). Le vesti di un'altra azienda l'operatore non le "
+            "vede (row level security). Elenco vuoto: nessuno invitato. `email_suggerita`: l'email da proporre "
             "nell'invito (il primo referente, poi il contatto PRINCIPALE del "
             "ruolo, poi quello di default), o null."
         ),
@@ -249,7 +195,7 @@ class FornitoriStatoAccessiView(DomainAPIView):
 
 
 class ClientiDisattivaPortaleView(DomainAPIView):
-    """POST admin: revoca la veste CLIENTE_PORTALE di un referente del cliente."""
+    """POST admin: revoca la veste CLIENTE di un referente del cliente."""
 
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "cliente")
@@ -268,35 +214,6 @@ class ClientiDisattivaPortaleView(DomainAPIView):
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return service.disattiva_veste_cliente(
                 cliente_id=cliente_id,
-                ruolo_applicativo=RUOLO_APPLICATIVO_CLIENTE_PORTALE,
-                identita_id=_CORPO.require_positive_int(payload, "identita_id"),
-                disattivato_da_user_id=utente_autenticato_id(request),
-            )
-
-        return handle_post_json(request, handler=_handler)
-
-
-class ClientiDisattivaShopView(DomainAPIView):
-    """POST admin: revoca la veste SHOP_CUSTOMER di un referente del cliente."""
-
-    area_funzionale = "anagrafiche"
-    model_permission = ("anagrafiche", "cliente")
-
-    @extend_schema(
-        request=inline_serializer(name="ClienteDisattivaShopReq", fields=_DISATTIVA_REQ_FIELDS),
-        summary="Disattiva l'accesso shop di un referente del cliente",
-        responses={200: inline_serializer(
-            name="ClienteDisattivaShopResp",
-            fields={"data": serializers.DictField()},
-        )},
-    )
-    def post(self, request: Request, cliente_id: int) -> JsonResponse:
-        service = InvitoPortaleService()
-
-        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            return service.disattiva_veste_cliente(
-                cliente_id=cliente_id,
-                ruolo_applicativo=RUOLO_APPLICATIVO_SHOP_CUSTOMER,
                 identita_id=_CORPO.require_positive_int(payload, "identita_id"),
                 disattivato_da_user_id=utente_autenticato_id(request),
             )

@@ -23,7 +23,7 @@ BEGIN
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
             'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
             jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
-            NEW.tx_id,
+            NULL::uuid,
             'codice fiscale');
     END IF;
 
@@ -33,7 +33,7 @@ BEGIN
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
             'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
             jsonb_build_object('campo', 'partita_iva', 'soggetto_id', NEW.id),
-            NEW.tx_id,
+            NULL::uuid,
             'partita IVA');
     END IF;
 
@@ -46,7 +46,7 @@ BEGIN
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
             'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
             jsonb_build_object('campo', 'stato_id', 'soggetto_id', NEW.id),
-            NEW.tx_id,
+            NULL::uuid,
             'stato');
     END IF;
 

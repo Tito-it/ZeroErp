@@ -47,7 +47,7 @@ BEGIN
                                    'tabella', 'anagrafiche.soggetti',
                                    'soggetto_id', NEW.id,
                                    'bank_branch_id', r.id),
-                NEW.tx_id,
+                NULL::uuid,
                 r.bank_code::text, r.branch_code::text);
         END IF;
     END LOOP;

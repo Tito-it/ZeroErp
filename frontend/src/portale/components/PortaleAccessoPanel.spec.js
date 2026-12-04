@@ -16,9 +16,11 @@
 //  3) senza suggerita il campo resta vuoto
 //  4) cio' che l'operatore ha scritto non si sovrascrive al ricarico
 //  5) un'altra entita' riparte dalla sua email, non da quella precedente
-//  6) veste REVOCATA: «Invia invito» e niente «Disattiva», portale e shop
+//  6) veste REVOCATA: «Invia invito» e niente «Disattiva»; nessun pulsante shop
+//     (la veste SHOP_CUSTOMER e' ritirata dal 2026-12-03)
 //  7) veste PENDING: «Reinvia» e «Disattiva» (il ramo opposto, per contrasto)
-//  8) due referenti: una riga ciascuno, e «Disattiva» spegne quello della riga
+//  8) due referenti: una riga ciascuno con la sua azienda, e «Disattiva»
+//     spegne quello della riga
 //  9) la veste accesa che oggi non apre la porta lo dice sotto il referente
 // 10) nessun referente: la frase, e «Invita un referente» resta
 // ------------------------------------------------------------
@@ -32,7 +34,7 @@ const risposte = { cliente: {}, fornitore: {}, vesti: null }
 const chiamate = []
 const disattivaPortaleCliente = vi.fn(() => Promise.resolve({ data: { data: { disattivato: true } } }))
 function stato(email_suggerita) {
-  const vesti = risposte.vesti || { portale: [], shop: [] }
+  const vesti = risposte.vesti || { portale: [] }
   return Promise.resolve({ data: { data: { ...vesti, email_suggerita } } })
 }
 vi.mock('../api/portaleAdminApi', () => ({
@@ -40,9 +42,7 @@ vi.mock('../api/portaleAdminApi', () => ({
   getStatoAccessiFornitore: (id) => { chiamate.push(['fornitore', id]); return stato(risposte.fornitore[id]) },
   disattivaPortaleCliente: (...args) => disattivaPortaleCliente(...args),
   disattivaPortaleFornitore: vi.fn(),
-  disattivaShopCliente: vi.fn(),
   invitaClientePortale: vi.fn(),
-  invitaClienteShop: vi.fn(),
   invitaFornitorePortale: vi.fn(),
 }))
 
@@ -118,25 +118,21 @@ describe('PortaleAccessoPanel — pulsanti per stato della veste', () => {
   })
   const etichette = (w) => w.findAll('button').map(b => b.text())
 
-  it('veste REVOCATA: «Invia invito» e niente «Disattiva», portale e shop', async () => {
+  it('veste REVOCATA: «Invia invito» e niente «Disattiva»; nessun pulsante shop', async () => {
     risposte.vesti = {
       portale: [{ identita_id: 1, stato: 'REVOCATA', email: 'a@x.test' }],
-      shop: [{ identita_id: 2, stato: 'REVOCATA', email: 'a@x.test' }],
     }
     const w = await montaPanel({ entitaTipo: 'cliente', entitaId: 1 })
     const b = etichette(w)
     expect(b).toContain('portale.btn_invia_invito')
-    expect(b).toContain('shop.btn_invia_invito')
     expect(b).not.toContain('portale.btn_reinvia_invito')
-    expect(b).not.toContain('shop.btn_reinvia_invito')
     expect(b).not.toContain('portale.btn_disattiva')
-    expect(b).not.toContain('shop.btn_disattiva')
+    expect(b.filter(e => e.startsWith('shop.'))).toEqual([])
   })
 
   it('veste PENDING: «Reinvia» e «Disattiva» (il ramo opposto, per contrasto)', async () => {
     risposte.vesti = {
       portale: [{ identita_id: 1, stato: 'PENDING', email: 'a@x.test' }],
-      shop: [{ identita_id: 2, stato: 'PENDING', email: 'a@x.test' }],
     }
     const w = await montaPanel({ entitaTipo: 'cliente', entitaId: 1 })
     const b = etichette(w)
@@ -148,15 +144,17 @@ describe('PortaleAccessoPanel — pulsanti per stato della veste', () => {
   it('due referenti: una riga ciascuno, e «Disattiva» spegne quello della riga', async () => {
     risposte.vesti = {
       portale: [
-        { identita_id: 10, stato: 'ATTIVO', utilizzabile: true, username: 'anna', email: 'anna@x.test' },
-        { identita_id: 11, stato: 'ATTIVO', utilizzabile: true, username: 'bruno', email: 'bruno@x.test' },
+        { identita_id: 10, stato: 'ATTIVO', utilizzabile: true, username: 'anna', email: 'anna@x.test', azienda: 'AZ1' },
+        { identita_id: 11, stato: 'ATTIVO', utilizzabile: true, username: 'bruno', email: 'bruno@x.test', azienda: 'AZ2' },
       ],
-      shop: [],
     }
     const w = await montaPanel({ entitaTipo: 'cliente', entitaId: 1 })
     const righe = w.findAll('.portale-accesso-referenti > li')
     expect(righe).toHaveLength(2)
     expect(righe[1].text()).toContain('bruno')
+    // La veste CLIENTE e' per azienda: ogni riga dice la sua.
+    expect(righe[0].text()).toContain('AZ1')
+    expect(righe[1].text()).toContain('AZ2')
     // Il pulsante della seconda riga: la conferma e' finta e accetta subito.
     const btn = righe[1].findAll('button').find(b => b.text() === 'portale.btn_disattiva')
     await btn.trigger('click')
@@ -168,7 +166,6 @@ describe('PortaleAccessoPanel — pulsanti per stato della veste', () => {
   it('la veste accesa che oggi non apre la porta lo dice sotto il referente', async () => {
     risposte.vesti = {
       portale: [{ identita_id: 10, stato: 'ATTIVO', utilizzabile: false, valido_dal: '2099-01-01', username: 'anna' }],
-      shop: [],
     }
     const w = await montaPanel({ entitaTipo: 'cliente', entitaId: 1 })
     expect(w.find('.portale-accesso-referenti').text()).toContain('amministrazione.accessi.veste_ferma_oggi')
@@ -178,6 +175,5 @@ describe('PortaleAccessoPanel — pulsanti per stato della veste', () => {
     const w = await montaPanel({ entitaTipo: 'fornitore', entitaId: 7 })
     expect(w.text()).toContain('portale.referenti_nessuno')
     expect(etichette(w)).toContain('portale.btn_invita_referente')
-    expect(etichette(w)).not.toContain('shop.btn_invita_referente')
   })
 })

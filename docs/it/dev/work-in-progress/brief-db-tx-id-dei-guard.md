@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid**, col push e la PR del giro di `script` e `pratiche` (committato il 2026-12-04), e con la decisione
-su quando riprendere `anagrafiche` (25 funzioni e 6 chiamanti di un involucro), che aspetta il cantiere dell'area
-clienti.
+**Riparte: sessione DB**, con la `/verifica-db` del giro di `anagrafiche` in una sessione nuova (§3.6: applicato,
+pgTAP verdi, a zero sul vivo, doc rigenerata e committato il 2026-12-04), poi la chiusura del brief.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -22,10 +21,13 @@ clienti.
 | 7-sexies | sessione DB | ✅ `script` e `pratiche`, scritti e provati sullo scratch (2026-12-04) | §3.5 | 7-quinquies |
 | 7-septies | Tid | ✅ apply di `20261204-13`, `-14` su dbdev, pgTAP verdi (2026-12-04, 12:02) | §3.5 | 7-sexies |
 | 7-octies | sessione DB | ✅ `/verifica-db` (Tid, 2026-12-04), conteggio, doc rigenerata, commit (2026-12-04) | §3.5 | 7-septies |
-| 7-nonies | sessione DB | `anagrafiche` (con i sei chiamanti di un involucro), quando il cantiere dell'area clienti lo lascia | §3.2 | Tid |
-| 8 | sessione DB | chiusura: la voce esce dal registro dei residui e da PROJECT_CONTEXT, il brief va in `work-done/` | — | 5 |
+| 7-nonies | sessione DB | ✅ `anagrafiche` (24 guard e 6 chiamanti di un involucro), scritti e provati sullo scratch (via di Tid, 2026-12-04) | §3.6 | — |
+| 7-decies | Tid | ✅ apply di `20261204-15`, `-16` su dbdev, pgTAP verdi (2026-12-04, 12:34) | §3.6 | 7-nonies |
+| 7-undecies | sessione DB | ✅ conteggio sul vivo a zero, doc rigenerata (Tid), commit (2026-12-04) | §3.6 | 7-decies |
+| 7-duodecies | sessione DB | `/verifica-db` in una sessione nuova | §3.6 | 7-undecies |
+| 8 | sessione DB | chiusura: le frasi «si correggono quando un lavoro le riapre» (`linee-guida-sql` §5, guida degli errori), il registro dei residui e PROJECT_CONTEXT, suite pgTAP intera, il brief in `work-done/` | §0 | 7-duodecies |
 
-**Decisioni aperte di Tid:** quando riprendere `anagrafiche`. **Da committare:** niente; il push e la PR li fa Tid.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente; il push e la PR li fa Tid.
 
 **Brief vicini verificati:** nessuno aperto. La regola e il censimento nascono da
 `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` (D-7, §8), archiviato il 2026-11-29: questo brief è la
@@ -54,7 +56,8 @@ il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti de
 
 **Fase 2 — gli altri schemi** (§3)
 
-- [ ] `anagrafiche` (25, più i sei chiamanti di un involucro, §3.4)
+- [x] `anagrafiche` (25, più i sei chiamanti di un involucro: 30 funzioni): `20261204-15`, `-16` (§3.6), applicati,
+  a zero sul vivo, committati (2026-12-04); resta la `/verifica-db`
 - [x] `script` (14) e `pratiche` (10): `20261204-13`, `-14` (§3.5), applicati, a zero sul vivo, verificati e
   committati (2026-12-04)
 - [x] `catalogo` (9), `pagamenti` (8), `config` (7), `magazzino` (5), `documenti` (2): `20261204-07 … -11` (§3.1),
@@ -62,9 +65,11 @@ il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti de
 
 **Fase 3 — chiusura**
 
-- [ ] il conteggio sul vivo a zero, la voce esce dal registro dei residui e da PROJECT_CONTEXT
+- [x] il conteggio sul vivo a zero (2026-12-04, dopo il giro di `anagrafiche`)
+- [ ] la voce esce dal registro dei residui e da PROJECT_CONTEXT; le frasi «si correggono quando un lavoro le riapre»
+  di `linee-guida-sql` §5 e della guida degli errori
 - [ ] D-TG-2 (a), i chiamanti degli involucri: `vendite` in `20261204-12` e il cancello (§3.4), applicati,
-  verificati e committati il 2026-12-04; restano gli altri sei, col giro di `anagrafiche`
+  verificati e committati il 2026-12-04; gli altri sei col giro di `anagrafiche` (§3.6), applicato il 2026-12-04
 - [ ] suite pgTAP intera, archiviazione
 
 ## 1. Il caso
@@ -318,6 +323,74 @@ entrambe le corse, da owner: `test-lotto-dell-azienda-v1` 2, `test-porta-ddt-ric
   corpi vivi uguali, md5 per md5, ai previsti; sul vivo **25**, tutte in `anagrafiche`, e 6 chiamanti di un
   involucro, anche loro in `anagrafiche`; nessuna nuova
 - [x] doc rigenerata (Tid), commit (2026-12-04)
+
+### 3.6 Il giro di `anagrafiche` (2026-12-04)
+
+Il via di Tid il 2026-12-04: il giro DB «la veste cliente per azienda» di `brief-db-accessi-area-clienti` è chiuso e
+committato, e il giro dopo (l'iscrizione) aspetta il via. Numeri dal primo libero (`prossimo_changeset.py`: `-15`).
+
+**Il censimento sul vivo** (dbdev, 2026-12-04, metodo di §1 più gli involucri di §3.3): 25 funzioni passano al log un
+`tx_id` di riga, 6 lo passano a un involucro, tutte in `anagrafiche`; `trgfn_clienti_sync_utility_from_ba` è in tutti e
+due gli elenchi, quindi **30 funzioni**, tutte funzioni trigger senza argomenti. Fuori da `anagrafiche` zero.
+
+| changeSet | Funzioni | Casi non meccanici |
+| --- | --- | --- |
+| `20261204-15-update-trgfn-guard-anagrafiche-log-tx-id-null` | 24 guard | `trgfn_stiva_movimenti_guard_annullo` è `SECURITY DEFINER` col `search_path` fissato (dal `20261103-04`), ripetuto nella dichiarazione; un suo commento difendeva `NEW.tx_id` («giusto perché `gen_tx_id` scatta prima, per l'ordine dei nomi dei trigger»): ora dice perché `NULL`, che non dipende da quell'ordine |
+| `20261204-16-update-trgfn-anagrafiche-involucro-tx-id-null` | 6 chiamanti di un involucro | `trgfn_indirizzi_guard_obbligatori_ruolo` e `trgfn_indirizzi_soggetti_guard_obbligatori_soggetto` passavano `OLD.tx_id` (constraint trigger della cancellazione: la riga cancellata non rinnova mai il suo `tx_id`); `trgfn_clienti_sync_utility_from_ba` corregge insieme l'involucro (`script.fn_cliente_dal_billing_account`) e tre chiamate dirette al log |
+
+Stesso metodo di §3.1: corpo dal `prosrc` vivo di dbdev, con la sola sostituzione fatta da uno script (ogni `NEW.tx_id`,
+`OLD.tx_id`, `new.tx_id` fuori dai commenti è un argomento del log o di un involucro: lo script lo controlla, e
+controlla che sul corpo nuovo la regola del cancello non trovi niente); niente argomenti, quindi niente `%TYPE`;
+`SECURITY INVOKER` esplicito sulle altre 29, come sul vivo. Gli involucri non cambiano: `p_tx_id` serve loro solo per
+il log (riletto sul vivo). Due file per tipo di correzione, come `vendite` (§2.1, §3.4). La preCondition conta le
+24/6 funzioni senza argomenti.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti` sulle 30 e sui due involucri di `anagrafiche`):
+`gestione-degli-indirizzi`, `gestione-conti-bancari`, `generazione-cliente`, `gestione-dei-contatti`,
+`soggetti-e-ruoli-anagrafici`, `emittenti-fiscali`, `gestione-delle-istanze-utility` e le note `_cambio-di-natura`,
+`_indirizzi-obbligatori`, `_dati-societari`, `_tipo-indirizzo-ammesso`, `_contatto-predefinito`,
+`_emittente-del-billing-account`, `_identificativo-fiscale` **coerenti**: il `tx_id` vi compare come colonna d'audit,
+mai come il `tx_id` di un errore. La guida degli errori **coerente** (il suo esempio con
+`trgfn_soggetti_guard_cf_piva_obbligatori` passa già `NULL::uuid`); la sua frase «le funzioni che lo passano ancora si
+correggono quando un lavoro le riapre», come quella di `linee-guida-sql` §5, diventa **indietro** quando il conteggio
+sul vivo è a zero: si corregge alla chiusura (§0, fase 3), non prima dell'apply. Orfani:
+`trgfn_categorie_clienti_listini_guard_listino` e `trgfn_stiva_movimenti_guard_annullo`, guard interni.
+**Pagine `manual/` indietro, corrette** (data in testa e nota di migrazione): `trgfn_indirizzi_guard_obbligatori_ruolo`,
+`trgfn_indirizzi_soggetti_guard_obbligatori_soggetto` («il `tx_id` della riga, che va al log del rifiuto»),
+`trgfn_soggetti_guard_indirizzi_required`, `trgfn_soggetti_ruoli_guard_indirizzi_required` («passa … il suo
+`tx_id`»), `fn_guard_indirizzi_obbligatori_ruolo` e `_soggetto` (ora dicono che chi le chiama passa `NULL`). La nota
+di migrazione del 2026-11-24 («il log del rifiuto non diceva la transazione») resta: è storia, e il 2026-11-29 ha
+dato a `NULL` il significato di «la transazione in corso».
+
+**Prove (scratch `zeroerp_ruoli`, 2026-12-04):** corpi dello scratch identici a dbdev per le 30 e per i tre involucri
+(md5); cancelli dei changeSet verdi sui due file (`guardrail_forme_changeset` con le due regole del `tx_id`,
+`run_on_change`, `precondition_seed`, `ddl_su_trigger_automazione`), e il cancello nel suo giro di sempre: 8.890 file,
+verde; `prova_changeset.py` sui due insieme: estratto per intero, preCondition 24/6, catalogo identico prima e dopo.
+Il pgTAP di verifica (scratchpad, 120 asserzioni: una sola funzione per nome, corpo nuovo md5, dichiarazione uguale al
+vivo; poi il rollback degli YAML e il corpo di prima): **senza l'estratto 90 ok e i 30 «corpo nuovo» rossi, con
+l'estratto 120 ok**. I 37 pgTAP che nominano queste funzioni, senza e con l'estratto, stessi esiti: 35 verdi, e
+`test-billing-account-guard-cf-confrontabile-v1` 6 ok e 1 rosso in entrambe le corse (da owner).
+`anagrafiche/test-soggetti-indirizzi-required`, che prova i chiamanti degli involucri, ha quattro transazioni e
+`prova_changeset.py` non lo lancia: spezzato nello scratchpad in quattro copie (il preambolo più una transazione
+ciascuna), senza e con l'estratto 5/5, 5/5, 5/5, 6/6.
+
+**Dopo l'apply (Tid):** col runner (`scripts/testpgtap.sh`) i pgTAP di `db/pgtap/anagrafiche/` che nominano queste
+funzioni, a partire da `test-soggetti-indirizzi-required` e `test-billing-account-guard-cf-confrontabile-v1`.
+
+⚠️ Limiti: la prova gira da owner e lo scratch non ha dati. Nessun pgTAP asserisce il `tx_id` di un errore: la
+garanzia sta nella forma della sostituzione (un argomento, un'espressione senza effetti), confermata corpo per corpo.
+
+- [x] censimento, corpi, due changeSet, pagine `manual/`, prove sullo scratch (2026-12-04)
+- [x] apply su dbdev e pgTAP verdi (Tid, 2026-12-04)
+- [x] conteggio riletto (2026-12-04, dopo l'apply): `databasechangelog` dà `-15` e `-16` `EXECUTED` alle 12:34; i 30
+  corpi vivi uguali, md5 per md5, ai previsti; sul vivo **zero**, sia le chiamate dirette al log sia i chiamanti di un
+  involucro, in tutti gli schemi. ⚠️ Lo script di censimento dello scratchpad ne dava due chiamanti in più
+  (`trgfn_indirizzi_guard_obbligatori_ruolo`, `trgfn_indirizzi_soggetti_guard_obbligatori_soggetto`): falso
+  positivo suo, che senza `p_tx_id =>` leggeva l'ultimo argomento (lì `p_tipo_uscito`) invece del secondo; il secondo
+  è `NULL::uuid`. Il cancello non ha il difetto: legge la posizione dalla firma
+- [x] doc rigenerata (Tid, 2026-12-04): nelle 30 pagine solo le sostituzioni del giro
+- [x] commit (2026-12-04)
+- [ ] `/verifica-db` in una sessione nuova
 
 ## 4. Decisioni aperte
 

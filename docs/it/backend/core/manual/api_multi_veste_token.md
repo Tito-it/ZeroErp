@@ -43,20 +43,32 @@ Spenta e fuori date hanno lo **stesso esito** (D-4): nessun codice per le date.
 | Path                          | Vesti ammesse                          | View               |
 | ----------------------------- | -------------------------------------- | ------------------ |
 | `POST /api/v1/admin/token/`   | `OPERATORE`                            | `AdminTokenView`   |
-| `POST /api/v1/portale/token/` | `CLIENTE_PORTALE`, `FORNITORE_PORTALE` | `PortaleTokenView` |
-| `POST /api/v1/shop/token/`    | `SHOP_CUSTOMER`                        | `ShopTokenView`    |
+| `POST /api/v1/portale/token/` | `CLIENTE` (sull'azienda della porta), `FORNITORE_PORTALE` | `PortaleTokenView` |
+| `POST /api/v1/shop/token/`    | nessuna (⏸️ D2)                        | `ShopTokenView`    |
 
 Le vesti di ogni porta stanno in un punto solo, `RUOLI_DELLA_PORTA`
 (`apps/core/services/auth_constants.py`): le leggono login, refresh, secondo
 passo, scelta e cambio di veste.
+
+⭐ **La porta del portale è per azienda** (dal 2026-12-04, brief-db-accessi-area-clienti
+§5.10.5): le vesti le legge `script.fn_vesti_della_porta(auth_user_id, indirizzo)`, con
+l'indirizzo della porta (`indirizzo_della_richiesta`: l'host della richiesta più il percorso della
+**pagina**, header `X-Pagina-Percorso`, dal 2026-12-04; senza header il solo host; un percorso che non
+comincia con `/` è 400 `E_AUTH_CHIAMATA_NON_VALIDA`); la veste
+`CLIENTE` entra solo dalla porta della sua azienda. Le porte le gestisce il SUPER_ADMIN
+(`/anagrafiche/emittenti-fiscali/<id>/porte/`).
+
+⏸️ **Lo shop non fa entrare nessuno**: `SHOP_CUSTOMER` è ritirata (2026-12-03) e
+`RUOLI_SHOP` è vuoto. Endpoint e namespace restano finché la decisione D2 non dice
+che cosa diventa lo shop.
 
 ### Refresh
 
 | Path                                  | Vesti ammesse                          | View                      |
 | ------------------------------------- | -------------------------------------- | ------------------------- |
 | `POST /api/v1/admin/token/refresh/`   | `OPERATORE`                            | `AdminTokenRefreshView`   |
-| `POST /api/v1/portale/token/refresh/` | `CLIENTE_PORTALE`, `FORNITORE_PORTALE` | `PortaleTokenRefreshView` |
-| `POST /api/v1/shop/token/refresh/`    | `SHOP_CUSTOMER`                        | `ShopTokenRefreshView`    |
+| `POST /api/v1/portale/token/refresh/` | `CLIENTE`, `FORNITORE_PORTALE` | `PortaleTokenRefreshView` |
+| `POST /api/v1/shop/token/refresh/`    | nessuna (⏸️ D2)                | `ShopTokenRefreshView`    |
 
 ## Input
 
@@ -163,8 +175,8 @@ freno né riga `LOGIN`.
   "sfida": "eJyrVkrLz1eyUlA...",
   "scade_in_secondi": 300,
   "vesti": [
-    { "identita_id": 41, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Rossi Srl" },
-    { "identita_id": 57, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Mario Rossi" }
+    { "identita_id": 41, "ruolo_applicativo": "CLIENTE", "emittente_soggetto_ruolo_id": 12, "denominazione": "Rossi Srl" },
+    { "identita_id": 57, "ruolo_applicativo": "CLIENTE", "emittente_soggetto_ruolo_id": 12, "denominazione": "Mario Rossi" }
   ]
 }
 ```
@@ -322,7 +334,7 @@ sessione: il login e — dal 2026-09-24 — il cambio password
 | Claim               | Tipo   | Fonte                                             | Scopo                                                                                                                                                                        |
 | ------------------- | ------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `identita_id`       | int    | `anagrafiche.identita_digitali.id`                | Discriminatore veste. Usato da `JwtAuditAuthentication` per popolare GUC `app.current_identita_id` + validare che l'identita sia ancora attiva                               |
-| `ruolo_applicativo` | string | `anagrafiche.identita_digitali.ruolo_applicativo` | `OPERATORE` \| `CLIENTE_PORTALE` \| `FORNITORE_PORTALE` \| `SHOP_CUSTOMER` \| `API_CLIENT` (`DISABILITATO` non e' piu' un tipo di veste dal 2026-10-02, R-DB-1). Letto da guard cross-namespace del refresh + esposto in `/me/` |
+| `ruolo_applicativo` | string | `anagrafiche.identita_digitali.ruolo_applicativo` | `OPERATORE` \| `CLIENTE` \| `FORNITORE_PORTALE` \| `API_CLIENT` (`DISABILITATO` non e' piu' un tipo di veste dal 2026-10-02, R-DB-1; `CLIENTE_PORTALE` e `SHOP_CUSTOMER` dal 2026-12-03). Letto da guard cross-namespace del refresh + esposto in `/me/` |
 | `sid`               | uuid   | `SidTokenObtainPairSerializer.get_token`          | Session ID stabile (invariato tra rotazioni). Usato dall'audit sessioni                                                                                                      |
 | `emittente_attivo_id` | int  | `EmittenteAttivoService.risolvi_per_login`        | **Opzionale, solo veste `OPERATORE`**: emittente attivo (impersonazione di scope). Claim assente = «Tutti gli emittenti». Popola la GUC `app.current_emittente_id`, rivalidata (emittente ancora attivo) a ogni richiesta |
 | `user_id`           | int    | `auth_user.id`                                    | Standard SimpleJWT                                                                                                                                                           |
@@ -349,8 +361,10 @@ JWT_CLAIM_EMITTENTE_ATTIVO_ID = "emittente_attivo_id"
 
 Dopo la verifica credenziali (il solo `TokenObtainSerializer.validate` di
 SimpleJWT, che non emette token), il serializer elenca le vesti
-**utilizzabili** dell'utente con `ruolo_applicativo` nel subset del namespace
-(`AuthRepository.list_vesti_utilizzabili_per_ruoli`) e le consegna alla view:
+**utilizzabili** che la porta apre all'utente
+(`AuthRepository.list_vesti_della_porta`: per il portale le decide il DB
+dall'indirizzo della richiesta, `script.fn_vesti_della_porta`; una porta
+sconosciuta o spenta risponde `E_PORTA_NON_TROVATA`) e le consegna alla view:
 una veste scaduta non compare. Con una sola si entra, con più d'una si
 sceglie (sopra). Se nessuna:
 
@@ -365,7 +379,7 @@ sceglie (sopra). Se nessuna:
 Prima della validazione SimpleJWT (`_rinnova`), `AuditTokenRefreshView.post()`
 controlla l'header anti-CSRF, legge il refresh dal cookie, ne
 estrae il claim `ruolo_applicativo` e verifica che
-rientri nel set `expected_ruoli_applicativi` del namespace chiamato:
+rientri nei tipi della porta chiamata (`ruoli_della_porta(porta)`):
 
 - Refresh OPERATORE su `/portale/token/refresh/` → 403 `E_VESTE_NON_ATTIVA`
 - Refresh OPERATORE su `/admin/token/refresh/` → OK
@@ -501,7 +515,7 @@ l'audit procede comunque con GUC vuote.
 | `apps/core/services/sfida_secondo_fattore.py`   | Le sfide firmate, specie `CODICE` e `SCELTA`                                                                                                                                                                                         |
 | `apps/core/api/jwt_audit_authentication.py`     | `JwtAuditAuthentication` (legge claim + popola GUC), `set_jwt_gucs`, `JwtSenzaIdentitaError`, `IdentitaNonAttivaError`                                                                                                              |
 | `apps/core/api/token_serializers.py`            | `SidTokenObtainPairSerializer` (parent di MultiVeste, aggiunge `sid`)                                                                                                                                                               |
-| `apps/core/db/auth_repository.py`               | `list_vesti_utilizzabili_per_ruoli`, `get_veste_utilizzabile`, `get_identita_dettaglio`, `check_blocco_login`, `registra_tentativo_login`, `get_deve_cambiare_password`                                                                                          |
+| `apps/core/db/auth_repository.py`               | `list_vesti_della_porta`, `get_veste_utilizzabile`, `get_identita_dettaglio`, `check_blocco_login`, `registra_tentativo_login`, `get_deve_cambiare_password`                                                                                          |
 | `apps/core/services/auth_constants.py`          | Costanti `JWT_CLAIM_*` + `RUOLO_APPLICATIVO_*`; `RUOLI_DELLA_PORTA`, `ruoli_della_porta`, `porta_di_login`                                                                                                                           |
 | `apps/core/services/error_policies_generated.py` | Classe di `E_VESTE_NON_ATTIVA`, `E_JWT_SENZA_IDENTITA`, `E_JWT_SENZA_SID`, `E_IDENTITA_NON_ATTIVA` (`CLASSE_PER_CODICE`)                                                                                                             |
 | `apps/core/api/error_responses.py`              | `drf_exception_handler` — priorita' a `default_code` E_* delle subclass AuthenticationFailed                                                                                                                                        |

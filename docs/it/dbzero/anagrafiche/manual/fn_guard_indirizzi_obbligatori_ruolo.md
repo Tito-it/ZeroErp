@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,7 +39,8 @@ ruolo.
 * Un ruolo che non c'è più, cancellato nella stessa transazione coi suoi indirizzi, non si giudica.
 * Un id assente o non positivo è una chiamata sbagliata, non un ruolo da giudicare.
 
-Il `tx_id` che riceve va al log dell'errore. Gira coi permessi di chi scrive: le tabelle che legge non hanno
+Il `tx_id` che riceve va al log dell'errore: chi la chiama passa `NULL`, e il log prende la
+transazione in corso. Gira coi permessi di chi scrive: le tabelle che legge non hanno
 sicurezza di riga.
 
 ---
@@ -96,6 +97,8 @@ dice al form `anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`.
 * 2026-11-24 — prende in coda il tipo che esce: dal lato degli indirizzi si giudica ciò che l'indirizzo dava, non
   tutto il ruolo. Prima una riga obbligatoria nata dopo fermava la cancellazione di qualunque indirizzo, e il
   trigger passava un `tx_id` vuoto al log.
+* 2026-12-04 — i trigger che la chiamano le passano `NULL` come `tx_id`: il log prende la transazione in corso
+  (linee guida SQL §5). La firma non cambia.
 
 ---
 

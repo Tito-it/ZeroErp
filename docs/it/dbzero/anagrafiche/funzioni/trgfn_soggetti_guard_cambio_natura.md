@@ -33,7 +33,7 @@ BEGIN
             NEW.id, NEW.tipo_soggetto_dettaglio_id,
             NEW.partita_iva, NEW.cliente_pa, NEW.split_payment),
         NULL,
-        NEW.tx_id);
+        NULL::uuid);
     RETURN NEW;
 END;
 $function$

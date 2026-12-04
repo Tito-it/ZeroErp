@@ -16,7 +16,7 @@ from typing import Any
 from django.db import connection
 
 from apps.core.api.constants import DEFAULT_LIMIT
-from apps.core.db.sql_write_helpers import execute_dynamic_insert, execute_dynamic_update
+from apps.core.db.sql_write_helpers import esegui_verbo, execute_dynamic_insert, execute_dynamic_update
 from apps.core.db._helpers import (
     colonna_ordinamento,
     sql_order_direction_lista,
@@ -614,3 +614,63 @@ class EmittentiFiscaliUtilitiesRepository:
             return cursor.fetchone() is not None
 
 
+
+
+class EmittentiFiscaliPorteRepository:
+    """Le porte di un'azienda (`anagrafiche.emittenti_fiscali_porte`).
+
+    Gli indirizzi (un host, o un host piu' un percorso) da cui entrano i
+    clienti dell'azienda: il login del portale sceglie le vesti CLIENTE
+    dall'azienda della porta (`script.fn_vesti_della_porta`). L'applicazione
+    la LEGGE; la scrivono solo i verbi del super admin
+    (`anagrafiche.fn_crea_porta_emittente`, `anagrafiche.fn_modifica_porta_emittente`),
+    che portano l'indirizzo nella forma canonica e rifiutano quello non valido
+    o gia' di un'altra porta. Una porta non si cancella: si spegne
+    (brief-db-accessi-area-clienti §5.10.5, punto 3, 2026-12-04).
+    """
+
+    # Scopo: Le porte dell'azienda, accese e spente, per indirizzo. Collezione
+    #        intera: un'azienda ne ha poche.
+    def list_by_emittente(self, emittente_soggetto_ruolo_id: int) -> list[dict[str, Any]]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, indirizzo, attivo, data_insert, data_update
+                  FROM anagrafiche.emittenti_fiscali_porte
+                 WHERE emittente_soggetto_ruolo_id = %s
+                 ORDER BY indirizzo, id
+                """,
+                [emittente_soggetto_ruolo_id],
+            )
+            return rows_to_list(cursor)
+
+    # Scopo: Una porta dell'azienda, o None se non c'e' o e' di un'altra.
+    #        Serve al service prima del verbo di modifica, che su un id
+    #        sconosciuto risponde come a una chiamata sbagliata, non con un 404.
+    def get_porta(self, porta_id: int, emittente_soggetto_ruolo_id: int) -> dict[str, Any] | None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, indirizzo, attivo
+                  FROM anagrafiche.emittenti_fiscali_porte
+                 WHERE id = %s AND emittente_soggetto_ruolo_id = %s
+                """,
+                [porta_id, emittente_soggetto_ruolo_id],
+            )
+            return row_to_dict(cursor)
+
+    # Scopo: Apre una porta accesa dell'azienda; ritorna l'id. L'indirizzo
+    #        passa com'e': la forma la decide il DB.
+    def crea_porta(self, emittente_soggetto_ruolo_id: int, indirizzo: str) -> int:
+        return int(esegui_verbo(
+            "SELECT anagrafiche.fn_crea_porta_emittente(%s::bigint, %s::text)",
+            [emittente_soggetto_ruolo_id, indirizzo],
+        ))
+
+    # Scopo: Corregge l'indirizzo di una porta, la accende o la spegne: il verbo
+    #        vuole tutti e due i valori.
+    def modifica_porta(self, porta_id: int, indirizzo: str, attivo: bool) -> None:
+        esegui_verbo(
+            "SELECT anagrafiche.fn_modifica_porta_emittente(%s::bigint, %s::text, %s::boolean)",
+            [porta_id, indirizzo, attivo],
+        )

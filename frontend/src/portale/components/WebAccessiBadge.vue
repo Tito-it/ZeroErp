@@ -4,8 +4,9 @@
 -->
 <script setup>
 // Scopo: il badge «accessi web» nell'ANTEPRIMA DEL SOGGETTO (§1.6): quante
-//        vesti web sono ATTIVE (portale + shop per un cliente, solo portale
-//        per un fornitore) e, al click, il drawer degli accessi. Lo
+//        vesti web sono ATTIVE (le vesti del portale: CLIENTE per un
+//        cliente, nella sua azienda per l'operatore; FORNITORE_PORTALE per un
+//        fornitore) e, al click, il drawer degli accessi. Lo
 //        contribuisce portale al punto `SOGGETTO_ANTEPRIMA_BADGE`
 //        (`portale/iscrizioni.js`): gli accessi puntano al soggetto, e
 //        anagrafiche non conosce portale.
@@ -45,7 +46,7 @@ async function caricaConteggio() {
   try {
     const fn = props.entitaTipoWeb === 'cliente' ? getStatoAccessiCliente : getStatoAccessiFornitore
     const data = (await fn(props.entitaIdWeb))?.data?.data || {}
-    conteggio.value = [...(data.portale || []), ...(data.shop || [])].filter(v => v.stato === STATO_VESTE.ATTIVO).length
+    conteggio.value = (data.portale || []).filter(v => v.stato === STATO_VESTE.ATTIVO).length
   } catch {
     conteggio.value = 0
   } finally {

@@ -42,7 +42,7 @@ BEGIN
             jsonb_build_object('campo', 'bank_code',
                                'tabella', 'anagrafiche.bank_branches',
                                'bank_branch_id', NEW.id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.bank_code::text, NEW.branch_code::text);
     END IF;
     RETURN NEW;

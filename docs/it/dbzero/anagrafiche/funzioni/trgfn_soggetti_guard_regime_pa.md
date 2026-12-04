@@ -48,7 +48,7 @@ BEGIN
                                'soggetto_id',   NEW.id,
                                'cliente_pa',    NEW.cliente_pa,
                                'split_payment', NEW.split_payment),
-            NEW.tx_id,
+            NULL::uuid,
             -- frase chiusa: il VARIADIC si passa vuoto ma ESPLICITO,
             -- o la firma variadica non si risolve
             VARIADIC ARRAY[]::text[]);
@@ -74,7 +74,7 @@ BEGIN
                                'soggetto_id',                NEW.id,
                                'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                                'codice_interno',             v_codice),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_descrizione, v_codice));
     END IF;
 
@@ -86,7 +86,7 @@ BEGIN
                                'soggetto_id',                NEW.id,
                                'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                                'codice_interno',             v_codice),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_descrizione, v_codice));
     END IF;
 

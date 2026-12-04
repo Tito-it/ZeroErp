@@ -17,6 +17,7 @@ from apps.anagrafiche.db.emittenti_fiscali_repository import (
     UTILITIES_PARAMETRI,
     UTILITIES_UPDATE_ALLOWED,
     EmittentiFiscaliBillingAccountRepository,
+    EmittentiFiscaliPorteRepository,
     EmittentiFiscaliRepository,
     EmittentiFiscaliUtilitiesRepository,
 )
@@ -583,3 +584,82 @@ class EmittentiFiscaliUtilitiesService:
             deleted = self._repo.delete_record(record_id)
         ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND, message="Record utility non trovato.")
         return {"deleted": True}
+
+
+# =================================================================
+# Service porte dell'azienda (sub-resource, solo SUPER_ADMIN)
+# =================================================================
+
+# Le chiavi della POST e della PATCH di una porta.
+_CREA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo"})
+_MODIFICA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo", "attivo"})
+
+
+class EmittentiFiscaliPorteService:
+    """Le porte di un'azienda: elenco, nuova, correzione, accensione.
+
+    Sub-resource sotto l'emittente padre, solo SUPER_ADMIN (`AdminAPIView`; il
+    DB lo ripete coi verbi, `script.fn_guard_super_admin`). La forma
+    dell'indirizzo e i suoi rifiuti (`E_PORTA_INDIRIZZO_NON_VALIDO`,
+    `E_PORTA_INDIRIZZO_OCCUPATO`, campo `indirizzo`) sono del DB: qui si
+    controlla solo che arrivi una stringa. Una porta non si cancella: si spegne
+    (brief-db-accessi-area-clienti §5.10.5, punto 3, 2026-12-04).
+    """
+
+    def __init__(self) -> None:
+        self._repo = EmittentiFiscaliPorteRepository()
+        self._parent = EmittentiFiscaliService()
+
+    # Scopo: Le porte dell'azienda, accese e spente, per indirizzo.
+    def list_porte(self, emittente_id: int) -> list[dict[str, Any]]:
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        return self._repo.list_by_emittente(soggetto_ruolo_id)
+
+    # Scopo: Apre una porta (accesa) dell'azienda; ritorna l'id.
+    def crea_porta(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=_CREA_PORTA_KEYS, message="Payload porta non valido.",
+        )
+        indirizzo = _V.require_string(payload, "indirizzo", max_len=255)
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        with self._verbo_tradotto(emittente_id=emittente_id):
+            porta_id = self._repo.crea_porta(soggetto_ruolo_id, indirizzo)
+        return {"id": porta_id}
+
+    # Scopo: Corregge l'indirizzo, accende o spegne una porta (delta: la chiave
+    #        assente resta com'e'). Il verbo vuole tutti e due i valori: quello
+    #        che manca si prende dalla riga.
+    def modifica_porta(self, emittente_id: int, porta_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=_MODIFICA_PORTA_KEYS, message="Payload porta non valido.",
+        )
+        _V.require_campi_da_aggiornare(payload)
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        # ⛔ Prima del verbo: su un id sconosciuto il DB risponde come a una
+        #    chiamata sbagliata (`E_SCRIPT_CHIAMATA_NON_VALIDA`), e la porta di
+        #    un'altra azienda il verbo la modificherebbe. Qui e' un 404.
+        porta = require_found(
+            self._repo.get_porta(porta_id, soggetto_ruolo_id),
+            "Porta non trovata per l'azienda indicata.",
+        )
+        indirizzo = (
+            _V.require_string(payload, "indirizzo", max_len=255)
+            if "indirizzo" in payload else str(porta["indirizzo"])
+        )
+        attivo = (
+            _V.require_bool(payload, "attivo")
+            if "attivo" in payload else bool(porta["attivo"])
+        )
+        with self._verbo_tradotto(porta_id=porta_id):
+            self._repo.modifica_porta(porta_id, indirizzo, attivo)
+        return {"updated": True}
+
+    # Scopo: I rifiuti dei verbi delle porte, coi loro codici (il DB li
+    #        dichiara: vincono sul ripiego).
+    @staticmethod
+    def _verbo_tradotto(**context: Any):
+        return translate_db_errors(
+            context=context,
+            fallback_code=E_ANAG_VALIDAZIONE,
+            fallback_message="Dati della porta non validi.",
+        )

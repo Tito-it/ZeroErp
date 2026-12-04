@@ -68,6 +68,9 @@ from apps.core.services.auth_constants import (
     JWT_CLAIM_IDENTITA_ID,
     JWT_CLAIM_RUOLO_APPLICATIVO,
     JWT_CLAIM_SID,
+    PORTA_LOGIN_ADMIN,
+    PORTA_LOGIN_PORTALE,
+    PORTA_LOGIN_SHOP,
     ruoli_della_porta,
 )
 
@@ -239,7 +242,7 @@ def voce_scelta_veste(veste: Mapping[str, Any]) -> dict[str, Any]:
 #        con `apri_sessione`.
 #        ⭐ Regola del 2 alla nascita (ok Tid, 2026-11-28): la stessa decisione
 #        la prendono il login senza secondo fattore e il secondo passo, sulle
-#        stesse vesti (`list_vesti_utilizzabili_per_ruoli`).
+#        stesse vesti (`list_vesti_della_porta`).
 #        ⛔ L'accesso NON si chiude con la scelta: il successo sul freno, l'ultimo
 #        accesso e la riga LOGIN li scrive `apri_sessione`, cioe' il passo che
 #        apre la sessione. La sfida della scelta porta `secondo_fattore`, cosi'
@@ -298,7 +301,7 @@ class AuditTokenObtainPairView(TokenObtainPairView):
     per il login JWT. NON va usata direttamente nelle rotte — solo tramite
     le 3 sottoclassi namespace (`AdminTokenView` / `PortaleTokenView` /
     `ShopTokenView`) che forniscono un `serializer_class` subclass di
-    `MultiVesteTokenSerializer` con `allowed_ruoli_applicativi` settato.
+    `MultiVesteTokenSerializer` con la `porta` settata.
     Senza quella subclass il JWT emesso sarebbe "senza veste"
     (claim `identita_id` + `ruolo_applicativo` assenti) e
     `JwtAuditAuthentication` (§8.3.4) non potrebbe popolare le GUC.
@@ -541,7 +544,7 @@ class AdminTokenView(AuditTokenObtainPairView):
     """
 
     serializer_class = AdminTokenSerializer
-    porta = "admin"
+    porta = PORTA_LOGIN_ADMIN
 
 
 class PortaleTokenView(AuditTokenObtainPairView):
@@ -550,26 +553,27 @@ class PortaleTokenView(AuditTokenObtainPairView):
     Eredita lo stesso ciclo audit/throttle/blocco di AdminTokenView:
     il blocco login e' legato ad auth_user (non a identita), e un
     cliente/fornitore che sbaglia password piu' volte deve comunque
-    essere bloccato. Cambia solo il serializer per esporre la veste
-    CLIENTE_PORTALE | FORNITORE_PORTALE. Si entra con l'EMAIL, non col nome
-    utente (L-4, D-9): corpo `{"email", "password"}`.
+    essere bloccato. Cambia solo il serializer: le vesti che la PORTA
+    DELL'AZIENDA apre (le CLIENTE dell'azienda dell'indirizzo della
+    richiesta, e i FORNITORE_PORTALE), decise dal DB. Si entra con l'EMAIL,
+    non col nome utente (L-4, D-9): corpo `{"email", "password"}`.
     """
 
     serializer_class = PortaleTokenSerializer
-    porta = "portale"
+    porta = PORTA_LOGIN_PORTALE
 
 
 class ShopTokenView(AuditTokenObtainPairView):
     """Login /api/v1/shop/token/ — shop B2C self-service.
 
-    Stesso ciclo audit/throttle/blocco di AdminTokenView; cambia solo
-    il serializer per esporre la veste SHOP_CUSTOMER. Stub PR-B4:
-    il flusso utente completo (registrazione self-service, attivazione)
-    e' in PR-C. Si entra con l'EMAIL (L-4, D-9): corpo `{"email", "password"}`.
+    Stesso ciclo audit/throttle/blocco di AdminTokenView. Si entra con
+    l'EMAIL (L-4, D-9): corpo `{"email", "password"}`.
+    ⏸️ Dal 2026-12-04 non apre a nessuna veste: SHOP_CUSTOMER e' ritirata, e
+    che cosa diventa questa porta lo decide Tid (D2, `RUOLI_SHOP`).
     """
 
     serializer_class = ShopTokenSerializer
-    porta = "shop"
+    porta = PORTA_LOGIN_SHOP
 
 
 class AuditTokenRefreshView(TokenRefreshView):
@@ -577,7 +581,7 @@ class AuditTokenRefreshView(TokenRefreshView):
     il refresh JWT. NON va usata direttamente nelle rotte — solo tramite
     le 3 sottoclassi namespace (`AdminTokenRefreshView` /
     `PortaleTokenRefreshView` / `ShopTokenRefreshView`) che settano
-    `expected_ruoli_applicativi`. Senza quella subclass non c'e' guard
+    la `porta` (le vesti ammesse: `ruoli_della_porta`). Senza quella subclass non c'e' guard
     cross-namespace → potrebbe accettare refresh di token di vesti
     diverse dal path, rumore semantico. Consistenza con
     `AuditTokenObtainPairView` (§8.3.3 A1).
@@ -588,25 +592,28 @@ class AuditTokenRefreshView(TokenRefreshView):
     manualmente; se in futuro SIMPLE_JWT cambia, aggiornare qui.
     """
 
-    # Le 3 subclass override con il subset di ruoli del loro namespace.
-    # `expected_ruoli_applicativi = ()` + guard in post() rendono la
-    # base effettivamente astratta: chiamare as_view() direttamente
-    # senza override solleva RuntimeError.
-    expected_ruoli_applicativi: tuple[str, ...] = ()
+    # Le 3 subclass fissano la porta del loro namespace. `porta = ""` +
+    # guard in post() rendono la base effettivamente astratta: chiamare
+    # as_view() direttamente senza override solleva RuntimeError.
+    # ⚠️ La guardia guarda la PORTA, non i ruoli: una porta che oggi non
+    #    ammette vesti (lo shop, D2) e' cablata bene, e risponde 403 come
+    #    ogni veste fuori porta, non 500 (fino al 2026-12-04 la guardia era
+    #    «nessun ruolo atteso»).
+    porta: str = ""
 
     @extend_schema(summary="Refresh JWT con audit sessione", request=None, responses={200: dict})
     # Scopo: Esegue il refresh JWT, valida la veste tramite il guard
     # cross-namespace e registra l'evento REFRESH in dbops.sessioni_utente.
     def post(self, request: Request, *args, **kwargs) -> Response:
-        # Guard astratta: le subclass DEVONO settare expected_ruoli_applicativi.
+        # Guard astratta: le subclass DEVONO settare la porta.
         # Previene regressione silente in cui qualcuno usa la base class
         # in urls.py o in test dimenticando l'override: il refresh
         # funzionerebbe cross-namespace senza check.
-        if not self.expected_ruoli_applicativi:
+        if not self.porta:
             raise RuntimeError(
                 "AuditTokenRefreshView e' astratta: usa AdminTokenRefreshView / "
                 "PortaleTokenRefreshView / ShopTokenRefreshView (o una nuova "
-                "subclass con expected_ruoli_applicativi settato)."
+                "subclass con la porta settata)."
             )
 
         # ⭐ Il refresh arriva dal cookie HttpOnly, mai dal corpo (brief
@@ -636,7 +643,7 @@ class AuditTokenRefreshView(TokenRefreshView):
         # nostro SENZA claim veste (pre-§8.3.2) resta 403: grace 0.
         ruolo_claim = claims.get(JWT_CLAIM_RUOLO_APPLICATIVO)
         ruolo = str(ruolo_claim) if ruolo_claim is not None else None
-        if ruolo is None or ruolo not in self.expected_ruoli_applicativi:
+        if ruolo is None or ruolo not in ruoli_della_porta(self.porta):
             logger.warning(
                 "security.refresh_cross_namespace path=%s ruolo=%s",
                 request.path, ruolo,
@@ -740,7 +747,7 @@ class AuditTokenRefreshView(TokenRefreshView):
 
 # ── Refresh view per namespace (§8.3.5) ─────────────────────
 # Ogni namespace ha la sua view di refresh che restringe le vesti
-# ammesse tramite `expected_ruoli_applicativi`. Impedisce il refresh
+# ammesse alla sua porta (`ruoli_della_porta`). Impedisce il refresh
 # di un token di un namespace attraverso il path di un altro
 # (rumore semantico anche se non escalation).
 
@@ -748,16 +755,19 @@ class AuditTokenRefreshView(TokenRefreshView):
 class AdminTokenRefreshView(AuditTokenRefreshView):
     """Refresh /api/v1/admin/token/refresh/ — solo token di operatori."""
 
-    expected_ruoli_applicativi = ruoli_della_porta("admin")
+    porta = PORTA_LOGIN_ADMIN
 
 
 class PortaleTokenRefreshView(AuditTokenRefreshView):
     """Refresh /api/v1/portale/token/refresh/ — solo token portale."""
 
-    expected_ruoli_applicativi = ruoli_della_porta("portale")
+    porta = PORTA_LOGIN_PORTALE
 
 
 class ShopTokenRefreshView(AuditTokenRefreshView):
-    """Refresh /api/v1/shop/token/refresh/ — solo token shop."""
+    """Refresh /api/v1/shop/token/refresh/ — solo token shop.
 
-    expected_ruoli_applicativi = ruoli_della_porta("shop")
+    ⏸️ Dal 2026-12-04 nessuna veste e' della porta shop (D2): ogni refresh
+    qui risponde 403 E_VESTE_NON_ATTIVA."""
+
+    porta = PORTA_LOGIN_SHOP
