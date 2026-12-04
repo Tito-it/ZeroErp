@@ -23,7 +23,6 @@ DECLARE
     v_versione_id vendite.listini_righe.listino_versione_id%TYPE;
     v_prima       vendite.listini_righe.prezzo%TYPE;
 v_dopo        vendite.listini_righe.prezzo%TYPE;
-    v_tx_id       vendite.listini_righe.tx_id%TYPE;
     -- Tipo esplicito: il motivo ripulito, come p_motivo.
     v_motivo      text := btrim(p_motivo);
     -- Il tetto del motivo: una costante sola, letta dal controllo e
@@ -57,8 +56,8 @@ BEGIN
             'p_prezzo (obbligatorio)');
     END IF;
 
-    SELECT lr.listino_versione_id, lr.prezzo, lr.tx_id
-      INTO v_versione_id, v_prima, v_tx_id
+    SELECT lr.listino_versione_id, lr.prezzo
+      INTO v_versione_id, v_prima
       FROM vendite.listini_righe lr
      WHERE lr.id = p_listino_riga_id
        AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lr.listino_versione_id)
@@ -79,7 +78,7 @@ BEGIN
         'vendite', 'vendite.fn_rettifica_riga_listino',
         script.fn_check_listino_riga_rettificabile(p_listino_riga_id),
         'prezzo',
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('listino_riga_id', p_listino_riga_id,
                            'listino_versione_id', v_versione_id,
                            'prezzo_prima', v_prima, 'prezzo', p_prezzo));
@@ -91,7 +90,7 @@ BEGIN
             'E_RIGA_LISTINO_RETTIFICA_MOTIVO_OBBLIGATORIO',
             jsonb_build_object('campo', 'motivo', 'listino_riga_id', p_listino_riga_id,
                                'lunghezza', length(v_motivo)),
-            v_tx_id,
+            NULL::uuid,
             c_motivo_max::text);
     END IF;
 

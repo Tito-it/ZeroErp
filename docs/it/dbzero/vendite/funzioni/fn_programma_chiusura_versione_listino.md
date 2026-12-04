@@ -23,7 +23,6 @@ DECLARE
     v_listino_id vendite.listini_versioni.listino_id%TYPE;
     v_prima      vendite.listini_versioni.valido_al%TYPE;
     v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
-    v_tx_id      vendite.listini_versioni.tx_id%TYPE;
 BEGIN
     -- ==========================================================
     -- Scopo: fissare (o togliere, p_valido_al NULL) la fine
@@ -42,8 +41,8 @@ BEGIN
             'p_versione_id (obbligatorio, maggiore di zero)');
     END IF;
 
-    SELECT lv.listino_id, lv.valido_al, s.codice_interno, lv.tx_id
-      INTO v_listino_id, v_prima, v_stato, v_tx_id
+    SELECT lv.listino_id, lv.valido_al, s.codice_interno
+      INTO v_listino_id, v_prima, v_stato
       FROM vendite.listini_versioni lv
       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
      WHERE lv.id = p_versione_id
@@ -63,7 +62,7 @@ BEGIN
         'vendite', 'vendite.fn_programma_chiusura_versione_listino',
         script.fn_check_versione_listino_chiudibile(p_versione_id, p_valido_al),
         'valido_al',
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('versione_id', p_versione_id,
                            'listino_id', v_listino_id, 'stato', v_stato,
                            'valido_al_prima', v_prima, 'valido_al', p_valido_al));

@@ -68,7 +68,7 @@ BEGIN
                            'ordine_id', NEW.ordine_id,
                            'bersaglio', jsonb_build_array(
                                jsonb_build_object('tipo', 'ORDINE_VENDITA_RIGA', 'id', NEW.id))),
-        NEW.tx_id,
+        NULL::uuid,
         COALESCE(v_etichetta, 'Ordine #' || NEW.ordine_id::text),
         COALESCE(NEW.riga_nr::text, '?'),
         COALESCE(v_codice::text, '?'));

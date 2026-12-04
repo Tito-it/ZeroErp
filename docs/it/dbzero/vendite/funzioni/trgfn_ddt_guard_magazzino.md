@@ -38,7 +38,7 @@ BEGIN
                 'E_DDT_MAGAZZINO_INCOERENTE',
                 jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_SOLO_TRASFERIMENTO',
                                    'causale_magazzino', v_causale),
-                NEW.tx_id,
+                NULL::uuid,
                 'il magazzino di arrivo lo indica solo una bolla di trasferimento fra depositi');
         END IF;
         IF NEW.magazzino_arrivo_id = NEW.magazzino_id THEN
@@ -47,7 +47,7 @@ BEGIN
                 'E_DDT_MAGAZZINO_INCOERENTE',
                 jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_UGUALE_PARTENZA',
                                    'magazzino_id', NEW.magazzino_id),
-                NEW.tx_id,
+                NULL::uuid,
                 'il magazzino di arrivo coincide con quello di partenza');
         END IF;
     END IF;
@@ -65,7 +65,7 @@ BEGIN
                 jsonb_build_object('ddt_id', NEW.id, 'regola', 'EMITTENTE',
                                    'magazzino_id', v_mag_id,
                                    'emittente_ddt', NEW.emittente_fiscale_id),
-                NEW.tx_id,
+                NULL::uuid,
                 'il magazzino indicato non appartiene all''azienda che emette la bolla');
         END IF;
     END LOOP;

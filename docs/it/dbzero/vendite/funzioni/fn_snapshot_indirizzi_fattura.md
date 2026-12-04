@@ -28,7 +28,6 @@ AS $function$
 DECLARE
     v_soggetto_ruolo_id  anagrafiche.billing_account.soggetto_ruolo_id%TYPE;
     v_istanza_utility_id anagrafiche.billing_account.istanza_utility_id%TYPE;
-    v_tx_id              vendite.fatture.tx_id%TYPE;
     v_tipo               record;
     v_res                record;
     v_is_insert          boolean;
@@ -49,8 +48,8 @@ BEGIN
     -- In gerarchia e' gia' il BA padre: ce l'ha messo
     -- fn_build_fattura_key. Qui non si guarda parent_account_id,
     -- e non e' una dimenticanza — e' la decisione.
-    SELECT ba.soggetto_ruolo_id, ba.istanza_utility_id, f.tx_id
-      INTO v_soggetto_ruolo_id, v_istanza_utility_id, v_tx_id
+    SELECT ba.soggetto_ruolo_id, ba.istanza_utility_id
+      INTO v_soggetto_ruolo_id, v_istanza_utility_id
       FROM vendite.fatture f
       JOIN anagrafiche.billing_account ba ON ba.id = f.billing_account_id
      WHERE f.id = p_fattura_id;
@@ -136,7 +135,7 @@ BEGIN
                 'soggetto_ruolo_id',  v_soggetto_ruolo_id,
                 'istanza_utility_id', v_istanza_utility_id,
                 'mancanti',           v_mancanti),
-            v_tx_id,
+            NULL::uuid,
             p_fattura_id::text,
             v_soggetto_ruolo_id::text,
             v_istanza_utility_id::text);

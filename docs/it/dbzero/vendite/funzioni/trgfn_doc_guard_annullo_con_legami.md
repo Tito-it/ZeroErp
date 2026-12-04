@@ -109,7 +109,7 @@ BEGIN
                            'id',        v_id,
                            'legami',    v_legami,
                            'consumi',   v_consumi),
-        (to_jsonb(NEW) ->> 'tx_id')::uuid,
+        NULL::uuid,
         COALESCE(v_etichetta, v_documento || ' #' || v_id::text),
         v_legami::text);
     RETURN NEW;

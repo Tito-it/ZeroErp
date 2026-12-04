@@ -71,7 +71,7 @@ BEGIN
                 TG_NAME::text,
                 'E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE',
                 jsonb_build_object('contratto_id', NEW.id, 'numero', NEW.numero),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.id::text
             );
         END IF;
@@ -83,7 +83,7 @@ BEGIN
         'vendite', TG_NAME::text,
         script.fn_check_listino_congelabile('CONTRATTO', NEW.listino_id, NEW.listino_versione_id),
         NULL,
-        NEW.tx_id,
+        NULL::uuid,
         jsonb_build_object('contratto_id', NEW.id, 'numero', NEW.numero));
 
     NEW.listino_versione_id := vendite.fn_listino_versione_operativa(

@@ -49,7 +49,7 @@ BEGIN
                     'valore', NEW.valido_dal,
                     'oggi',   v_today
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 'valido_dal',
                 NEW.valido_dal::text,
                 v_today::text
@@ -83,7 +83,7 @@ BEGIN
                     'valido_al', v_old_al,
                     'oggi',      v_today
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 OLD.id::text,
                 v_old_al::text,
                 v_today::text
@@ -112,7 +112,7 @@ BEGIN
                     'valido_dal', v_old_dal,
                     'oggi',       v_today
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 OLD.id::text,
                 v_old_dal::text,
                 v_today::text
@@ -131,7 +131,7 @@ BEGIN
                     'valore', NEW.valido_al,
                     'oggi',   v_today
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 'valido_al',
                 NEW.valido_al::text,
                 v_today::text
@@ -154,7 +154,7 @@ BEGIN
                 'valore', NEW.valido_dal,
                 'oggi',   v_today
             ),
-            NEW.tx_id,
+            NULL::uuid,
             'valido_dal',
             NEW.valido_dal::text,
             v_today::text
@@ -172,7 +172,7 @@ BEGIN
                 'valore', NEW.valido_al,
                 'oggi',   v_today
             ),
-            NEW.tx_id,
+            NULL::uuid,
             'valido_al',
             NEW.valido_al::text,
             v_today::text

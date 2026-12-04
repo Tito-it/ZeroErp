@@ -43,7 +43,7 @@ BEGIN
             TG_NAME::text,
             'E_OFFERTA_REVISIONE_PADRE_NON_TROVATO',
             jsonb_build_object('revisione_padre_id', NEW.revisione_padre_id),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]
         );
     END IF;

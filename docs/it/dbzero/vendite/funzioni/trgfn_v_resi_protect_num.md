@@ -28,7 +28,7 @@ BEGIN
                 'old_value', OLD.numero,
                 'new_value', NEW.numero
             ),
-            NEW.tx_id,
+            NULL::uuid,
             'numero'
         );
     END IF;

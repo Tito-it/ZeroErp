@@ -39,7 +39,7 @@ BEGIN
                 'utility_id', NEW.utility_id,
                 'tipologia_id', NEW.tipologia_id
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.utility_id::text, NEW.tipologia_id::text
         );
     END IF;

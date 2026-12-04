@@ -92,7 +92,7 @@ BEGIN
             jsonb_build_object('contratto_id', NEW.id, 'numero', NEW.numero,
                 'stato_da', v_codice_da, 'stato_a', v_codice_a,
                 'valido_al', NEW.valido_al),
-            NEW.tx_id, NEW.id::text,
+            NULL::uuid, NEW.id::text,
             coalesce(v_codice_da, 'NULL'),
             coalesce(v_codice_a,  'NULL'),
             coalesce(NEW.valido_al::text, 'NULL')
@@ -117,7 +117,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_prezzi_autorizzati('vendite.contratti'::regclass, NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contratto_id', NEW.id,
                 'numero',       NEW.numero,
@@ -137,7 +137,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_indirizzi_documento_cliente('CONTRATTO', NEW.id),
             'tipo_indirizzo_id',
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contratto_id', NEW.id,
                 'numero',       NEW.numero,
@@ -160,7 +160,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_righe_documento('CONTRATTO', NEW.id),
             'articolo_id',
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contratto_id', NEW.id,
                 'numero',       NEW.numero,
@@ -189,7 +189,7 @@ BEGIN
                 NEW.billing_account_id, NEW.istanza_utility_id, NEW.utility_id,
                 NEW.ambito, NEW.valido_dal, NEW.valido_al),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contratto_id', NEW.id,
                 'numero',       NEW.numero,

@@ -9,7 +9,8 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-04 (anagrafiche: la revisione chiusa e archiviata, i residui qui); il 2026-12-02 (i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
+> Ultima revisione: 2026-12-04 (anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> la bonifica ha il suo brief); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
 
@@ -458,16 +459,23 @@
   `config.stradario` e `magazzino.assets` sono nullable ma con `DEFAULT now()`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
   (2026-11-12). Da decidere: `NOT NULL DEFAULT now()` su tutte, col censimento dalla doc auto-generata. Gemella
   della voce qui sopra su `user_update`
-- **Il `tx_id` che un guard dà all'errore: 151 funzioni lo prendono dalla riga** (DB, aperta il 2026-11-29 con D-7
+- **Il `tx_id` che un guard dà all'errore: 80 funzioni lo prendono dalla riga** (DB, aperta il 2026-11-29 con D-7
   di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §5, elenco al §8). La regola decisa da Tid: il
   `tx_id` di un errore è la transazione in cui succede, e chi chiama una funzione di log gli passa `NULL::uuid`
   (`linee-guida-sql` §5, guida degli errori). Le funzioni vive che passano `NEW.tx_id`, `OLD.tx_id` o il `tx_id`
   letto da una riga registrano l'errore di una modifica con la scrittura **precedente** della riga, e il passaggio
   «Giornale di questa transazione» porta all'operazione sbagliata. Censite il 2026-11-29 su dbdev 151 funzioni in
   nove schemi (vendite 60, anagrafiche 34, script 15, pratiche 11, catalogo 9, pagamenti 8, config 7, magazzino 5,
-  documenti 2). **Si correggono per famiglia, quando un cantiere le riapre**: il cancello
+  documenti 2). Riletto il 2026-12-03 con la stessa passata: **137** (vendite 55, anagrafiche 27, script 14,
+  pratiche 10, catalogo 9, pagamenti 8, config 7, magazzino 5, documenti 2). Le 14 uscite le hanno corrette i
+  cantieri che le hanno riaperte (il giro T3 e i titoli IVA di anagrafiche, i lucchetti fuori bozza di vendite,
+  i guard costruiti dal BB dei listini, di `pratiche.template_flussi` e di `script.righe`); nessuna nuova.
+  Catalogo, pagamenti, config, magazzino e documenti non li ha riaperti nessuno. **Si correggono per famiglia, quando un cantiere le riapre**: il cancello
   `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, ferma dal `20261128-34` un changeSet che
-  ne ricrea una senza correggerla. Una bonifica d'insieme, se Tid la vuole, è un brief suo
+  ne ricrea una senza correggerla. Dal 2026-12-04 la bonifica d'insieme, schema per schema, è
+  `work-in-progress/brief-db-tx-id-dei-guard.md` (decisa da Tid). Il 2026-12-04, dopo il giro di `vendite`
+  (`20261204-01 … -03`, applicato): **80** (anagrafiche 25, script 14, pratiche 10, catalogo 9, pagamenti 8,
+  config 7, magazzino 5, documenti 2)
 - **I lettori applicativi del `tx_id` contano sulla nascita della riga?** (BE/FE, ereditata il 2026-11-29 dalla
   chiusura di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §4.2 e §9). Da `20261128-33` il `tx_id` di
   una riga è la transazione della sua **ultima** scrittura, non più quella della nascita. Richiesta al team BE/FE:

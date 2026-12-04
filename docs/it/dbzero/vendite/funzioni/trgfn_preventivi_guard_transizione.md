@@ -85,7 +85,7 @@ BEGIN
                 'stato_da',      v_codice_da,
                 'stato_a',       v_codice_a
             ),
-            NEW.tx_id,
+            NULL::uuid,
             coalesce(v_codice_da, 'NULL'),
             coalesce(v_codice_a,  'NULL')
         );
@@ -125,7 +125,7 @@ BEGIN
                 jsonb_build_object('preventivo_id', NEW.id,
                                    'stato_da',      v_codice_da,
                                    'stato_a',       v_codice_a),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(NEW.numero, NEW.id::text));
         END IF;
 
@@ -142,7 +142,7 @@ BEGIN
             'database', TG_NAME::text,
             v_motivi,
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'preventivo_id', NEW.id,
                 'numero',        NEW.numero,
@@ -178,7 +178,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_preventivo_accettabile(NEW.id, NEW.validita_al),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'preventivo_id', NEW.id,
                 'numero',        NEW.numero,

@@ -32,7 +32,7 @@ BEGIN
                 'campo',      'attivo',
                 'listino_id', OLD.id,
                 'codice',     OLD.codice),
-            NEW.tx_id,
+            NULL::uuid,
             OLD.codice::text);
     END IF;
 

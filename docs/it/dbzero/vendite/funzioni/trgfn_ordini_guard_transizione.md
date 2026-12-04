@@ -81,7 +81,7 @@ BEGIN
                 'stato_da',  v_codice_da,
                 'stato_a',   v_codice_a
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text,
             coalesce(v_codice_da, 'NULL'),
             coalesce(v_codice_a,  'NULL')
@@ -109,7 +109,7 @@ BEGIN
                     'ordine_id', NEW.id,
                     'numero',    NEW.numero
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.id::text,
                 coalesce(NEW.numero, 'NULL')
             );
@@ -133,7 +133,7 @@ BEGIN
             'database', TG_NAME::text,
             v_motivi,
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'ordine_id', NEW.id,
                 'numero',    NEW.numero,
@@ -175,7 +175,7 @@ BEGIN
             'database', TG_NAME::text,
             v_motivi,
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'ordine_id', NEW.id,
                 'numero',    NEW.numero,
@@ -204,7 +204,7 @@ BEGIN
             'database', TG_NAME::text,
             script.fn_check_prezzi_autorizzati('vendite.ordini'::regclass, NEW.id),
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'ordine_id', NEW.id,
                 'numero',    NEW.numero,

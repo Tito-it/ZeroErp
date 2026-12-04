@@ -35,7 +35,7 @@ BEGIN
                 'attivita_id', NEW.id,
                 'segment_key', NEW.segment_key
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.commessa_id::text,
             NEW.id::text
         );

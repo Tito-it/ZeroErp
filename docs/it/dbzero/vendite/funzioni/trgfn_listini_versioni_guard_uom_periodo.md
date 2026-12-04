@@ -42,7 +42,7 @@ BEGIN
             'primo_giorno',        v_riga.primo_giorno,
             'bersaglio',           jsonb_build_array(
                                        jsonb_build_object('tipo', 'LISTINO_VERSIONE', 'id', NEW.id::text))),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.codice_versione::text,
         v_riga.uom_codice::text,
         v_riga.articolo_codice::text,
