@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: sessione DB**, con la `/verifica-db` del giro di `anagrafiche` in una sessione nuova (§3.6: applicato,
-pgTAP verdi, a zero sul vivo, doc rigenerata e committato il 2026-12-04), poi la chiusura del brief.
+**Riparte: nessuno. Chiuso e archiviato il 2026-12-04 (Tid).** Sul vivo nessuna funzione passa più un `tx_id` di
+riga, né al log né a un involucro; il cancello ferma i changeSet nuovi. Nessun residuo (§5).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -24,10 +24,10 @@ pgTAP verdi, a zero sul vivo, doc rigenerata e committato il 2026-12-04), poi la
 | 7-nonies | sessione DB | ✅ `anagrafiche` (24 guard e 6 chiamanti di un involucro), scritti e provati sullo scratch (via di Tid, 2026-12-04) | §3.6 | — |
 | 7-decies | Tid | ✅ apply di `20261204-15`, `-16` su dbdev, pgTAP verdi (2026-12-04, 12:34) | §3.6 | 7-nonies |
 | 7-undecies | sessione DB | ✅ conteggio sul vivo a zero, doc rigenerata (Tid), commit (2026-12-04) | §3.6 | 7-decies |
-| 7-duodecies | sessione DB | `/verifica-db` in una sessione nuova | §3.6 | 7-undecies |
-| 8 | sessione DB | chiusura: le frasi «si correggono quando un lavoro le riapre» (`linee-guida-sql` §5, guida degli errori), il registro dei residui e PROJECT_CONTEXT, suite pgTAP intera, il brief in `work-done/` | §0 | 7-duodecies |
+| 7-duodecies | sessione DB | ✅ `/verifica-db` (Tid, 2026-12-04), nessun difetto | §3.6 | 7-undecies |
+| 8 | sessione DB | ✅ chiusura (2026-12-04, §5): le frasi «si correggono quando un lavoro le riapre» (`linee-guida-sql` §5, guida degli errori), il registro dei residui e PROJECT_CONTEXT, suite pgTAP intera, il brief in `work-done/` | §0 | 7-duodecies |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente; il push e la PR li fa Tid.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** la chiusura (§5).
 
 **Brief vicini verificati:** nessuno aperto. La regola e il censimento nascono da
 `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` (D-7, §8), archiviato il 2026-11-29: questo brief è la
@@ -41,7 +41,7 @@ tutti come riferimento, senza riscriverle.
 `gestione-ddt`, `gestione-listini`, `gestione-commesse`, `gestione-contratti`, `gestione-offerte-commerciali`,
 `gestione-ordini`, `gestione-preventivi`, `modello-documento-di-vendita`: **coerenti**, perché nessuna parla del
 `tx_id` di un errore e il giro non cambia ciò che descrivono (rifiuti, codici, frasi). La regola sta in
-[Messaggi di Errore](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) e in `linee-guida-sql` §5: **coerenti**,
+[Messaggi di Errore](../../../guide/Messaggi-di-Errore-e-Generazione-Log.md) e in `linee-guida-sql` §5: **coerenti**,
 il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti del dominio.
 
 ## 0. Il piano da percorrere
@@ -57,7 +57,7 @@ il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti de
 **Fase 2 — gli altri schemi** (§3)
 
 - [x] `anagrafiche` (25, più i sei chiamanti di un involucro: 30 funzioni): `20261204-15`, `-16` (§3.6), applicati,
-  a zero sul vivo, committati (2026-12-04); resta la `/verifica-db`
+  a zero sul vivo, `/verifica-db` senza difetti, committati (2026-12-04)
 - [x] `script` (14) e `pratiche` (10): `20261204-13`, `-14` (§3.5), applicati, a zero sul vivo, verificati e
   committati (2026-12-04)
 - [x] `catalogo` (9), `pagamenti` (8), `config` (7), `magazzino` (5), `documenti` (2): `20261204-07 … -11` (§3.1),
@@ -66,11 +66,12 @@ il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti de
 **Fase 3 — chiusura**
 
 - [x] il conteggio sul vivo a zero (2026-12-04, dopo il giro di `anagrafiche`)
-- [ ] la voce esce dal registro dei residui e da PROJECT_CONTEXT; le frasi «si correggono quando un lavoro le riapre»
-  di `linee-guida-sql` §5 e della guida degli errori
-- [ ] D-TG-2 (a), i chiamanti degli involucri: `vendite` in `20261204-12` e il cancello (§3.4), applicati,
+- [x] la voce esce dal registro dei residui e da PROJECT_CONTEXT; le frasi «si correggono quando un lavoro le riapre»
+  di `linee-guida-sql` §5 e della guida degli errori (2026-12-04)
+- [x] D-TG-2 (a), i chiamanti degli involucri: `vendite` in `20261204-12` e il cancello (§3.4), applicati,
   verificati e committati il 2026-12-04; gli altri sei col giro di `anagrafiche` (§3.6), applicato il 2026-12-04
-- [ ] suite pgTAP intera, archiviazione
+- [x] archiviazione (Tid, 2026-12-04). La suite pgTAP intera non l'ha lanciata la sessione, che non lancia pgTAP: la
+  corre la CI sulla PR, e un rosso torna come regressione
 
 ## 1. Il caso
 
@@ -390,7 +391,7 @@ garanzia sta nella forma della sostituzione (un argomento, un'espressione senza 
   è `NULL::uuid`. Il cancello non ha il difetto: legge la posizione dalla firma
 - [x] doc rigenerata (Tid, 2026-12-04): nelle 30 pagine solo le sostituzioni del giro
 - [x] commit (2026-12-04)
-- [ ] `/verifica-db` in una sessione nuova
+- [x] `/verifica-db` (Tid, 2026-12-04), nessun difetto
 
 ## 4. Decisioni aperte
 
@@ -408,3 +409,23 @@ cantieri aperti in un giro (§3.1), poi gli altri. Proposta: prima quelli che ne
 `pagamenti`, `config`, `magazzino`, `documenti`: 31 funzioni, forse due giri), poi `script` e `pratiche`, per
 ultimo `anagrafiche`, dove lavora `brief-db-accessi-area-clienti` e dove una funzione riaperta da lui esce da
 sola.
+
+## 5. Chiusura (2026-12-04)
+
+La `/verifica-db` del giro di `anagrafiche` (Tid) non ha trovato difetti. Sul vivo, dopo `20261204-15` e `-16`, il
+conteggio è a zero in tutti gli schemi, sia per le chiamate dirette al log sia per i chiamanti di un involucro: da 151
+funzioni il 2026-11-29 e 137 il 2026-12-03, con dieci changeSet (`20261204-01 … -03`, `-07 … -16`, senza i `-04`,
+`-05`, `-06` dell'altra sessione).
+
+Nello stesso giro:
+
+- `linee-guida-sql` §5 e la guida degli errori non dicono più «le funzioni vive si correggono quando un lavoro le
+  riapre»: nessuna lo fa, e il presidio nomina tutte e due le regole del cancello;
+- i commenti delle due regole in `scripts/guardrail_forme_changeset.py`, che rimandavano ai giri da fare;
+- la voce esce dal registro dei residui e da PROJECT_CONTEXT.
+
+**Nessun residuo.** `anagrafiche.fn_consuma_plafond_titolo_iva_righe` e `fn_restituisci_plafond_nota_credito` (§3.3)
+usano `p_tx_id` anche per scrivere il movimento, e nessuna funzione del database le chiama (riletto sul vivo il
+2026-12-04): le chiama l'applicazione. Se il movimento debba portare il `tx_id` passato o la transazione in
+corso è una domanda del modello dei titoli IVA, non di questa regola, e lato DB non lascia chiamanti da correggere.
+

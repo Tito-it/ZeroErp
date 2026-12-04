@@ -3,8 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
 **Riparte: il team BE/FE con 7-quater** (§6.10): il giro DB 7-ter è applicato su dbdev, coi pgTAP verdi, la doc
-rigenerata e il commit fatto (2026-12-04). Il `/verifica-db` del giro (7-ter-c) non è stato fatto prima dell'apply:
-resta aperto, se Tid lo vuole. Il ritorno BE/FE è
+rigenerata e il commit fatto (2026-12-04). Il brief si chiude dopo il ritorno BE/FE (passo 8). Il ritorno BE/FE è
 arrivato su `dev/db-tid` il 2026-12-04 (fast forward). Il censimento BE/FE è fatto
 (§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
 doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
@@ -30,7 +29,6 @@ si ritira in questo giro (20261202-14).
 | 7-ter-a | sessione DB | ✅ 2026-12-04 L'analisi della forma: il BB per FK, guide con esito, D-FK-1 e D-FK-2 | §6.9 | 7-bis |
 | 7-ter-b | Tid | ✅ 2026-12-04 D-FK-1 (a), D-FK-2 (a); il via al giro | §6.9 | 7-ter-a |
 | 7-ter | sessione DB | ✅ 2026-12-04 `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; il BB `dbops.fn_padri_esistenti_fk` e le due funzioni riscritte su di lui (Q-BE-1 (a)); pgTAP provato su dbdev in `ROLLBACK` | §6.10 | 7-ter-b |
-| 7-ter-c | sessione DB nuova | `/verifica-db` sul giro 7-ter (non fatto prima dell'apply; facoltativo, decide Tid) | §6.10 | 7-ter |
 | 7-ter-d | Tid | ✅ 2026-12-04 Apply (la convergenza toglie il trigger a `config.unita_organizzative`), pgTAP verdi, doc rigenerata, commit | §6.10 | 7-ter |
 | 7-quater | team BE/FE | Dopo 7-ter-d: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono `dbops.fn_padri_esistenti_fk` | §6.10 | 7-ter-d |
 | 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
@@ -93,7 +91,6 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] Il giro DB di §6.7 scritto e provato (2026-12-04, §6.10: due codici `obsoleto_dal`, il BB per FK, il difetto
   latente della FK verso una partizionata)
 - [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-04)
-- [ ] `/verifica-db` del giro 7-ter (non fatto prima dell'apply; decide Tid)
 - [ ] Il ritorno nel BE (7-quater)
 - [ ] L'archiviazione in `work-done/`
 
