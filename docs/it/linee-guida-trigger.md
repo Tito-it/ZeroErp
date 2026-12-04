@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -273,7 +273,10 @@ proposito. Un dato di dominio, invece, passa dai trigger.
   database riscrive a ogni salvataggio. L'elenco ha una sede sola,
   `script.fn_colonne_fuori_confronto(TG_RELID)`: un guard non scrive `validita` a mano fra le
   colonne libere, e non cerca le generate da sé. Vale anche sulla tabella che oggi non ne ha: la
-  prima generata aggiunta lo romperebbe. Lo presidia `script/test-colonne-fuori-confronto-v1`.
+  prima generata aggiunta lo romperebbe. Lo presidia `script/test-colonne-fuori-confronto-v1`: una
+  funzione montata `BEFORE` che toglie le sole `script.fn_colonne_tecniche()`, o che cerca le
+  generate da sé, è rossa. Non vede chi confronta la riga intera senza togliere nemmeno le
+  tecniche: lì la regola resta affidata a chi scrive.
 * ⭐ **Un `AFTER` vede la riga finita.** Il `WHEN` e il corpo di un `AFTER` vedono la riga com'è
   salvata: dopo tutti i `BEFORE`, in qualunque ordine si chiamino, e con le colonne generate
   calcolate. Le azioni a cascata delle FK accodano i trigger `AFTER` delle righe figlie dopo quelli
