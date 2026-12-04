@@ -136,6 +136,8 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("magazzino.lotti", _da_costante(_M + "anagrafiche_magazzino_repository", "_RICERCA_LOTTI")),
     ("anagrafiche.categorie_clienti", _da_costante("apps.anagrafiche.db.categorie_clienti_repository", "_RICERCA")),
     ("anagrafiche.indirizzi", _da_costante("apps.anagrafiche.db.indirizzi_repository", "_RICERCA")),
+    # Le porte dell'azienda (116, 2026-12-04): `url` e `indirizzo`.
+    ("anagrafiche.emittenti_fiscali_porte", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "_RICERCA_PORTE")),
     ("vendite.registri_numerazione", _da_costante(_V + "registri_repository", "_RICERCA")),
     ("amm.processi", _da_costante("apps.core.db.processi_repository", "_RICERCA_PROCESSI")),
     ("catalogo.uom_tipi", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_UOM_TIPI")),

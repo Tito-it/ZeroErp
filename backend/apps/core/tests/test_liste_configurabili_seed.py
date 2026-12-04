@@ -345,6 +345,9 @@ _LISTE: tuple[tuple[str, object], ...] = (
     ("pratiche.pratiche", _da_costante("apps.pratiche.db.pratiche_repository", "PRATICHE_ORDER_COLS")),
     ("anagrafiche.emittenti_fiscali", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "_EMITTENTI_ORDER_COLS")),
     ("anagrafiche.emittente_billing_account", _whitelist_emittente_billing_account),
+    # Le porte dell'azienda (116, 2026-12-04, brief-db-accessi-area-clienti
+    # §5.14.6 punto 2): la whitelist e' la costante del repository.
+    ("anagrafiche.emittenti_fiscali_porte", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "PORTE_ORDER_COLUMNS")),
     # Terzo lotto, 2026-08-01: le tre liste UoM di catalogo. L'ordinamento
     # server-side non esisteva quando erano state scartate; ora c'e', e le
     # mappe vivono come costanti di modulo del repository.

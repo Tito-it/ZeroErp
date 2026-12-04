@@ -72,11 +72,11 @@ _RICERCA_EMITTENTI = RicercaFull("anagrafiche.emittenti_fiscali", {
     "ragione_sociale_completa": "s.ragione_sociale_completa",
     "id_fiscale_univoco_cf_piva": "s.id_fiscale_univoco_cf_piva",
 })
-# Le porte di un'azienda (lista 116): si cerca nelle due forme dell'indirizzo.
-_RICERCA_PORTE = RicercaFull("anagrafiche.emittenti_fiscali_porte", {
-    "url": "p.url",
-    "indirizzo": "p.indirizzo",
-})
+# Le porte di un'azienda (lista 116): si cerca nelle due forme dell'indirizzo,
+# colonne semplici della tabella: l'alias lo mette il BB (`alias="p"`).
+# ⚠️ Fino al 2026-12-04 (presidio `test_ricerca_full_db`) era una mappa con
+#    `p.` scritto dentro: valeva solo con quell'alias, e il BB non lo sapeva.
+_RICERCA_PORTE = RicercaFull("anagrafiche.emittenti_fiscali_porte", ("url", "indirizzo"))
 # Whitelist ORDER BY della lista 116: chiave = `campo_sorgente` del catalogo.
 PORTE_ORDER_COLUMNS: dict[str, str] = {
     "url": "p.url",
