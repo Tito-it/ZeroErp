@@ -46,7 +46,7 @@ BEGIN
         'template_definizione_id', v_template_definizione_id,
         'pratica_definizione_id',  v_pratica_definizione_id
       ),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(v_template_codice, NEW.template_flusso_id::text),
       COALESCE(v_pratica_definizione_id::text, 'NULL'),
       NEW.pratica_id::text

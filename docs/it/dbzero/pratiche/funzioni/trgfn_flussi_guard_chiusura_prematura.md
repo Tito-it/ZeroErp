@@ -66,7 +66,7 @@ BEGIN
                 'flusso_id', NEW.id,
                 'template_flusso_id', NEW.template_flusso_id
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text
         );
     END IF;

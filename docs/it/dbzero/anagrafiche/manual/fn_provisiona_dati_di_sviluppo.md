@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_provisiona_dati_di_sviluppo`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,7 +16,7 @@
 > * [script.fn_ambiente_installazione](/dbzero/script/funzioni/fn_ambiente_installazione) — l'ambiente dichiarato dell'installazione
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — crea gli operatori di prova
 > * [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) — crea le credenziali dei portali di prova
-> * [anagrafiche.fn_crea_veste_portale](/dbzero/anagrafiche/funzioni/fn_crea_veste_portale) — crea le vesti dei portali di prova
+> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — crea le vesti dei clienti e del fornitore di prova
 > * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — riaccende le vesti a ogni corsa
 > * [dbops.trgfn_etichette_di_prova_guard](/dbzero/dbops/funzioni/trgfn_etichette_di_prova_guard) — un'etichetta di prova non nasce in produzione
 
@@ -55,9 +55,9 @@ che impedisce a un'etichetta di prova di nascere in produzione.
   * `dev.multiveste`, col profilo di lettura;
 
   tutti tranne `dev.smoke` limitati all'azienda A, e tutti con l'azienda A come azienda attiva;
-* gli utenti dei portali: `dev.portale1` e `dev.portale2` sui clienti 1 e 2, `dev.fornitore` sul fornitore 1, e
-  la veste del portale di `dev.multiveste` sul cliente 3. Un ruolo cliente ha una sola veste del portale accesa:
-  per questo `dev.multiveste` ha un cliente suo.
+* gli utenti dell'area clienti e del fornitore: `dev.portale1` e `dev.portale2` sui clienti 1 e 2, `dev.fornitore`
+  sul fornitore 1, e la veste `CLIENTE` di `dev.multiveste` sul cliente 3. Le vesti dei clienti sono sull'azienda A:
+  la veste del cliente è per azienda, e il cliente ha un conto con quell'azienda.
 
 Le aziende, i clienti, il fornitore, le persone degli operatori e le credenziali portano l'**etichetta di prova**
 (`dbops.soggetti_di_prova`, `dbops.credenziali_di_prova`); i profili, i magazzini e l'indirizzo di prova no.

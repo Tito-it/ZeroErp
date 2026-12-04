@@ -88,7 +88,7 @@ BEGIN
                 'tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
                 v_col_riga,    v_new -> v_col_riga,
                 v_col_rif,     v_new -> v_col_rif),
-            NULLIF(v_new ->> 'tx_id', '')::uuid,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);   -- frase chiusa, senza segnaposto
     END IF;
 

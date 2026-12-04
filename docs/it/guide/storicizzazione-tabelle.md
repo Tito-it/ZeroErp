@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -153,6 +153,29 @@ Le tabelle nuove nascono **già armate** dal generatore: lo scope si dichiara ne
 provisioning fa il resto. Il pregresso si converte con il backfill
 ([dbops.fn_storico_backfill_scope](/dbzero/dbops/funzioni/fn_storico_backfill_scope)), e
 lo storico l'applicazione lo **legge e non lo scrive** (sezione qui sotto).
+
+### Un esempio: le vesti, i loro legami e le porte
+
+Tre righe della mappa mostrano come il modo segue il significato del dato:
+
+* **Le vesti** ([anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)) sono in modo
+  **soggetto-ruolo**, sulla colonna dell'azienda della veste: la versione di una veste cliente è dell'azienda a cui
+  la veste appartiene, come la veste viva (le vesti del cliente stanno nel perimetro della loro azienda:
+  [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni), §6.3). Una veste senza
+  azienda (l'operatore, il fornitore, un processo) congela un emittente vuoto.
+* **I legami della veste** (il profilo personale in
+  [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings), le regole di scope in
+  [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings)) **risalgono al padre**, la
+  veste: un legame è dell'azienda della sua veste. Un legame di reparto o di ruolo applicativo non ha una veste, e
+  congela un emittente vuoto.
+* **Le porte dell'azienda**
+  ([anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte)) sono in classe `C`
+  con modo **nessuno**: un indirizzo non è un dato del cliente, la madre non ha row level security, e la storia
+  di una porta la legge chi legge le porte ([Gli Emittenti Fiscali](/guide/emittenti-fiscali)).
+
+⚠️ La regola di lettura dello storico tratta l'emittente vuoto come «di nessuna azienda»: lo vede solo chi vede
+tutte le aziende. Per le vesti degli operatori e i legami senza veste lo storico è quindi più stretto della tabella
+viva, dove quelle righe le vedono tutti gli operatori.
 
 ### Chi scrive lo storico
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_pratiche_sorgenti_guard_coerenza_flusso`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,7 +51,7 @@ flusso: l'indice garantisce l'unicità, questo guard la coerenza del flusso con 
 ### Codici errore
 
 * `E_PRATICHE_SORGENTI_FLUSSO_PRATICA_INCOERENTE` — il collegamento indica un flusso di un'altra
-  pratica. L'errore porta il `tx_id` della riga.
+  pratica. L'errore porta il `tx_id` della transazione in corso.
 
 ---
 

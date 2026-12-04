@@ -24,7 +24,7 @@
 --   vesti ricorrerebbe (rls/test-rls-legami-della-veste-v1, rev 2026-12-04).
 --   Le fixture passano dai builder dbops.fn_pgtap_*.
 --
--- Elenco test (plan 15):
+-- Elenco test (plan 17):
 --   La struttura
 --    1) la RLS e' accesa, con le tre policy (non_cliente, ef_whitelist, self_ownership)
 --   Chi vede le vesti CLIENTE (A1, A5 su A; B2, B5, MB su B)
@@ -50,6 +50,21 @@
 --   14) ⭐ l'operatore di A revoca (fn_revoca_veste) la veste su A di una
 --       credenziale che ne ha una accesa su B: la credenziale resta accesa
 --   15) e revoca la sola veste di una credenziale: la credenziale si spegne
+--   Il presidio del DEFINER (GR-8; Tid, 2026-12-04)
+--   16) ⛔ le quattro regole su tutte le vesti del 20261203-53 sono SECURITY
+--       DEFINER, col search_path fissato, e PUBLIC non le esegue. Le altre due
+--       del -53 (script.fn_categoria_accesso, script.fn_credenziale_ha_vesti)
+--       sono tornate INVOKER col 20261203-62, per decisione di Tid del
+--       2026-12-04: non stanno qui
+--   17) il trigger della veste delega la sincronizzazione alla DEFINER
+--       (trgfn_identita_digitali_sync_auth_user_active chiama
+--       fn_sync_auth_user_is_active)
+--   ⭐ Perche' un presidio di catalogo: dal 2026-11-27 l'app non aggiorna le
+--     vesti, le cambiano i verbi DEFINER, e sotto un verbo il trigger gira gia'
+--     da proprietario. Il 14 e il 15 provano la REGOLA, non il DEFINER: un
+--     ALTER ... SECURITY INVOKER (o un DROP+CREATE che lo perde) li
+--     lascerebbe verdi, e la strada che li farebbe rossi (un INSERT diretto
+--     dell'app, che il trigger vede sotto la RLS) non sta in questo file.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -57,7 +72,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: scattano al COMMIT, e qui il COMMIT non arriva mai.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(15);
+SELECT plan(17);
 
 -- ============================================================
 -- Fixture
@@ -277,6 +292,47 @@ SELECT anagrafiche.fn_revoca_veste((SELECT id FROM _vesti WHERE chi = 'A1'));
 SELECT is((SELECT u.is_active FROM django.auth_user u WHERE u.id = (SELECT auth_user_id FROM _cred WHERE chi = 'u1')),
     false,
     '15. e spegne la sola veste di una credenziale: la credenziale si spegne');
+
+-- ============================================================
+-- 16-17 Il presidio del DEFINER (GR-8)
+-- ============================================================
+-- ⚠️ Per OID (il regprocedure del letterale qualificato), e i nomi composti dal
+--   catalogo: il testo di un regprocedure dipende dal search_path, e l'app ha
+--   un path diverso dal proprietario.
+CREATE TEMP TABLE _regole_definer AS
+SELECT p.oid,
+       n.nspname || '.' || p.proname AS nome,
+       p.prosecdef,
+       EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search\_path=%') AS path_fisso,
+       has_function_privilege('public', p.oid, 'EXECUTE') AS di_public
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE p.oid IN ('anagrafiche.fn_sync_auth_user_is_active(integer)'::regprocedure,
+                 'anagrafiche.trgfn_soggetti_sync_auth_user_active()'::regprocedure,
+                 'anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()'::regprocedure,
+                 'anagrafiche.trgfn_identita_digitali_guard_conto_azienda()'::regprocedure);
+-- ⚠️ script.fn_categoria_accesso e script.fn_credenziale_ha_vesti non ci sono:
+--   il 20261203-62 le ha riportate INVOKER (la categoria la decidono vesti che
+--   tutti vedono; le orfane le vede solo il SUPER_ADMIN).
+
+SELECT is(
+    (SELECT count(*) || '|' || coalesce(string_agg(nome, ', ' ORDER BY nome)
+                                         FILTER (WHERE NOT prosecdef OR NOT path_fisso OR di_public), '')
+       FROM _regole_definer),
+    '4|',
+    '16. le quattro regole su tutte le vesti sono SECURITY DEFINER, col search_path fissato, e PUBLIC non le esegue');
+
+SELECT is(
+    (SELECT format('%s|%s',
+                   EXISTS (SELECT 1 FROM pg_trigger t
+                            WHERE t.tgrelid = 'anagrafiche.identita_digitali'::regclass
+                              AND t.tgfoid  = 'anagrafiche.trgfn_identita_digitali_sync_auth_user_active()'::regprocedure
+                              AND NOT t.tgisinternal),
+                   p.prosrc ~ 'PERFORM anagrafiche\.fn_sync_auth_user_is_active\(')
+       FROM pg_proc p
+      WHERE p.oid = 'anagrafiche.trgfn_identita_digitali_sync_auth_user_active()'::regprocedure),
+    't|t',
+    '17. il trigger della veste delega la sincronizzazione a fn_sync_auth_user_is_active (la DEFINER)');
 
 SELECT * FROM finish();
 ROLLBACK;

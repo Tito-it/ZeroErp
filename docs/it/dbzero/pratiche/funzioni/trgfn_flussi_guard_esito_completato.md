@@ -37,7 +37,7 @@ BEGIN
         'pratica_id', NEW.pratica_id,
         'template_flusso_id', NEW.template_flusso_id
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.id::text
     );
   END IF;

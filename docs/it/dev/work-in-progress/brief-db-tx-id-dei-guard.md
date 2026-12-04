@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid**, col push e la PR dei giri dei cinque schemi e degli involucri di `vendite` (committati il
-2026-12-04); poi la sessione DB con `script`, `pratiche`, `anagrafiche` (§3.2).
+**Riparte: Tid**, col push e la PR del giro di `script` e `pratiche` (committato il 2026-12-04), e con la decisione
+su quando riprendere `anagrafiche` (25 funzioni e 6 chiamanti di un involucro), che aspetta il cantiere dell'area
+clienti.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -18,10 +19,13 @@
 | 7-ter | sessione DB | ✅ `20261204-12` e il cancello `involucro-tx-id-della-riga`, provati sullo scratch (2026-12-04) | §3.4 | 7-bis |
 | 7-quater | Tid | ✅ apply di `20261204-12` su dbdev (2026-12-04, 11:38), pgTAP di §3.4 | §3.4 | 7-ter |
 | 7-quinquies | sessione DB | ✅ `/verifica-db` (Tid, 2026-12-04), doc rigenerata, commit (2026-12-04) | §3.4 | 7-quater |
-| 7-sexies | sessione DB | `script`, `pratiche`, `anagrafiche` (con i sei chiamanti di un involucro) | §3.2 | 7-quinquies |
+| 7-sexies | sessione DB | ✅ `script` e `pratiche`, scritti e provati sullo scratch (2026-12-04) | §3.5 | 7-quinquies |
+| 7-septies | Tid | ✅ apply di `20261204-13`, `-14` su dbdev, pgTAP verdi (2026-12-04, 12:02) | §3.5 | 7-sexies |
+| 7-octies | sessione DB | ✅ `/verifica-db` (Tid, 2026-12-04), conteggio, doc rigenerata, commit (2026-12-04) | §3.5 | 7-septies |
+| 7-nonies | sessione DB | `anagrafiche` (con i sei chiamanti di un involucro), quando il cantiere dell'area clienti lo lascia | §3.2 | Tid |
 | 8 | sessione DB | chiusura: la voce esce dal registro dei residui e da PROJECT_CONTEXT, il brief va in `work-done/` | — | 5 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente; il push e la PR li fa Tid.
+**Decisioni aperte di Tid:** quando riprendere `anagrafiche`. **Da committare:** niente; il push e la PR li fa Tid.
 
 **Brief vicini verificati:** nessuno aperto. La regola e il censimento nascono da
 `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` (D-7, §8), archiviato il 2026-11-29: questo brief è la
@@ -51,8 +55,8 @@ il giro le applica. I 40 nomi orfani sono guard e verbi interni, non concetti de
 **Fase 2 — gli altri schemi** (§3)
 
 - [ ] `anagrafiche` (25, più i sei chiamanti di un involucro, §3.4)
-- [ ] `script` (14)
-- [ ] `pratiche` (10)
+- [x] `script` (14) e `pratiche` (10): `20261204-13`, `-14` (§3.5), applicati, a zero sul vivo, verificati e
+  committati (2026-12-04)
 - [x] `catalogo` (9), `pagamenti` (8), `config` (7), `magazzino` (5), `documenti` (2): `20261204-07 … -11` (§3.1),
   applicati, a zero sul vivo, `/verifica-db` senza difetti (§3.3), committati (2026-12-04)
 
@@ -276,6 +280,44 @@ chiamanti vivi: si corregge con loro.
 garanzia è nella forma della sostituzione (un argomento, un'espressione senza effetti).
 
 **Dopo l'apply (Tid):** i quattro pgTAP qui sopra col runner (`scripts/testpgtap.sh`).
+
+### 3.5 Il giro di `script` e `pratiche` (2026-12-04)
+
+`anagrafiche` aspetta (Tid, 2026-12-04): ci lavora `brief-db-accessi-area-clienti` su molte funzioni. Questo giro fa
+`script` e `pratiche`, 24 funzioni, tutte funzioni trigger. Numeri dal primo libero: il `-06` resta all'altra sessione.
+
+| changeSet | Funzioni | Casi non meccanici |
+| --- | --- | --- |
+| `20261204-13-update-trgfn-guard-script-log-tx-id-null` | 14 | `trgfn_doc_guard_emittente_ba` e `trgfn_guard_riferimento_stesso_emittente` passavano il `tx_id` letto dal `jsonb` della riga (`(v_new ->> 'tx_id')::uuid`, `NULLIF(v_new ->> 'tx_id', '')::uuid`): `v_new` resta, serve ai controlli. `trgfn_default_emittente_fiscale` e `trgfn_prevent_modification_generic` passavano `v_tx_id`, che serviva solo al log: esce dal `DECLARE` e dalla lettura dalla riga; nel primo il commento sulle colonne facoltative non nomina più `tx_id` |
+| `20261204-14-update-trgfn-guard-pratiche-log-tx-id-null` | 10 | `trgfn_template_flussi_figli_guard_immutabile` passava `v_tx`, che serviva solo al log: esce dal `DECLARE` e dalla lettura dalla riga |
+
+Stesso metodo di §3.1: corpo dal `prosrc` vivo di dbdev con la sola sostituzione, fatta da uno script; nessun argomento,
+quindi niente `%TYPE`; `SECURITY INVOKER` esplicito, come sul vivo. Nessuna delle 24 è un involucro né ne chiama uno.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti` sulle 24): `emittenti-fiscali`, `gestione-ddt`, `gestione-ordini`,
+`fatturazione`, `generazione-cliente`, `gestione-commesse`, `gestione-delle-istanze-utility`, `gestione-listini`,
+`gestione-pratiche` e la nota `anagrafiche/_emittente-del-billing-account` **coerenti**: il `tx_id` vi compare come
+colonna d'audit o filo di correlazione, mai come il `tx_id` di un errore. I 19 nomi orfani sono guard interni.
+**Pagine `manual/` indietro, corrette** (il censimento che §3.3 ha aggiunto): `script/trgfn_prevent_modification_generic`
+(«il `tx_id` viene dalla riga»), `pratiche/trgfn_flussi_guard_esito_completato` e
+`trgfn_pratiche_sorgenti_guard_coerenza_flusso` («l'errore porta il `tx_id` della riga»), con la data in testa.
+**Documenti aperti** che citano queste funzioni (`brief-db-accessi-area-clienti`, `brief-db-guard-confronto-riga-colonne-generate`,
+`brief-db-padre-inesistente-prima-della-fk`, `analisi-db-magazzino-carico-e-scarico`, `gestione-pratiche-come-procedere`):
+solo come riferimento; nessun YAML non committato dell'altra sessione le nomina (cercato il 2026-12-04).
+
+**Prove (scratch `zeroerp_ruoli`, 2026-12-04):** corpi dello scratch identici a dbdev per tutte le 24; cancelli dei
+changeSet verdi (compresa `involucro-tx-id-della-riga`); `prova_changeset.py` sui due insieme: estratto per intero,
+preCondition 14/10, catalogo identico prima e dopo. Il pgTAP di verifica (scratchpad, 96 asserzioni, come §2.2):
+**96 ok** con l'estratto. I 33 pgTAP che nominano queste funzioni, senza e con l'estratto, stessi esiti; rossi in
+entrambe le corse, da owner: `test-lotto-dell-azienda-v1` 2, `test-porta-ddt-riconsegna-v1` 1.
+
+- [x] censimento, corpi, due changeSet, pagine `manual/`, prove sullo scratch (2026-12-04)
+- [x] apply su dbdev e pgTAP verdi (Tid, 2026-12-04)
+- [x] `/verifica-db`, nessun difetto (Tid, 2026-12-04)
+- [x] conteggio riletto (2026-12-04, dopo l'apply): `databasechangelog` dà `-13` e `-14` `EXECUTED` alle 12:02; i 24
+  corpi vivi uguali, md5 per md5, ai previsti; sul vivo **25**, tutte in `anagrafiche`, e 6 chiamanti di un
+  involucro, anche loro in `anagrafiche`; nessuna nuova
+- [x] doc rigenerata (Tid), commit (2026-12-04)
 
 ## 4. Decisioni aperte
 

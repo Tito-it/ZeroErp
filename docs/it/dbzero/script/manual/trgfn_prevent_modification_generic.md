@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_prevent_modification_generic`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,8 +48,8 @@ Chi monta il trigger gli passa, come argomenti, ciò che il rifiuto deve dire:
 Una colonna che la tabella non ha è un montaggio sbagliato, e il trigger lo dice
 (`E_TRIGGER_ARGOMENTI_INVALIDI`) invece di comporre una frase con un buco.
 
-Il contesto del rifiuto porta la tabella, l'operazione e l'`id` della riga; il `tx_id` viene dalla riga, se la
-tabella lo porta.
+Il contesto del rifiuto porta la tabella, l'operazione e l'`id` della riga. Il `tx_id` dell'errore è la transazione
+in corso, che il log prende da sé: quello della riga sarebbe la sua scrittura precedente.
 
 ---
 

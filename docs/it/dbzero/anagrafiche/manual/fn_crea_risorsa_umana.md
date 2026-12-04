@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_risorsa_umana`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -100,7 +100,8 @@ della veste accesa, i guard del rapporto) li fanno i trigger delle due tabelle.
 
 * **`p_attivo` ha come default «accesa».** La regola è che la veste OPERATORE nasce spenta, e la madre la passa
   spenta; ma la funzione è eseguibile da `zeroerp_app`, e un chiamante diretto che non dice niente ottiene una
-  veste accesa. La funzione gemella dei portali, `fn_crea_veste_portale`, non ha un default proprio per questo.
+  veste accesa. La madre della veste esterna, `fn_crea_veste`, non ha un default per questo: chi la chiama dice se la veste nasce
+  accesa.
 * **Un SUPER_ADMIN senza credenziale è ignorato in silenzio.** Con `p_is_super_admin` vero e nessuna credenziale
   non nasce né la veste né il legame, e la funzione non lo dice.
 * **La credenziale non si controlla qui.** Che la credenziale abbia già una veste OPERATORE lo rifiuta la madre

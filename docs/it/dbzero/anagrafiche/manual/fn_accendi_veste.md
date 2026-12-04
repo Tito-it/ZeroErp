@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_accendi_veste`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.fn_crea_veste_portale](/dbzero/anagrafiche/funzioni/fn_crea_veste_portale) — crea la veste esterna, spesso spenta
+> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'invito: crea la veste esterna spenta
+> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre della veste esterna, spenta o accesa
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — crea la veste OPERATORE, sempre spenta
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — accesa non vuol dire ancora utilizzabile
 > * [anagrafiche.trgfn_identita_digitali_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_sync_auth_user_active) — la credenziale segue le vesti
@@ -23,8 +24,7 @@
 
 ### 🎯 Scopo Principale
 
-`anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, quando
-attiva lo shop, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
+`anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
 
 È la sede unica dell'accensione: la chiamano il backend al consumo del token d'invito e, dentro il database, il
 provisioning dei dati di sviluppo e la fixture pgTAP `dbops.fn_pgtap_crea_operatore_umano`.

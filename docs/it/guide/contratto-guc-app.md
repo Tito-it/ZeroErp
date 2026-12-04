@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -8,6 +8,7 @@
 >
 > * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — la tripla letta dal DB in un colpo solo, o `NULL` se incompleta
 > * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — `app.current_user_id` letto come id dell'utente, da funzioni e viste
+> * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i conti della sua veste, con l'azienda della veste
 > * [script.fn_scope_ba_ownership](/dbzero/script/funzioni/fn_scope_ba_ownership) · [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) · [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — gli scope che le policy interrogano
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — il trigger audit che firma le righe con questi GUC
 >
@@ -64,7 +65,7 @@ il reset (`JWT_GUC_RESET_SQL`), e lì si aggiunge o si toglie una GUC.
 | GUC                        | Tipo valore          | Da dove viene                                                                     | Chi lo legge                                              |
 | -------------------------- | -------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `app.current_identita_id`  | `bigint`             | claim JWT `identita_id`, validato su `identita_digitali`                          | policy RLS, funzioni di scope                             |
-| `app.ruolo_applicativo`    | `text` (valore ENUM) | `identita_digitali.ruolo_applicativo`                                             | policy RLS (il gate sulla veste)                          |
+| `app.ruolo_applicativo`    | `text` (valore ENUM) | `identita_digitali.ruolo_applicativo`: `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT` | policy RLS (il gate sulla veste)                          |
 | `app.soggetto_ruolo_id`    | `bigint`             | `identita_digitali.soggetto_ruolo_id`                                             | policy RLS                                                |
 | `app.current_emittente_id` | `bigint`             | claim dell'emittente attivo (`emittenti_fiscali.id`), rivalidato a ogni richiesta | policy RLS dello **scope emittente**, `dbops.request_log` |
 | `app.current_user_id`      | `integer`            | `auth_user.id`                                                                    | verbi, trigger di scope, viste e policy RLS, sempre attraverso `script.fn_utente_di_sessione` |
@@ -81,7 +82,15 @@ SUPER_ADMIN globale, o un job che gira senza emittente). La tripla invece o c'è
 c'è. Le due condizioni si leggono separatamente.
 
 Gli ultimi due sono **legacy**: nascono prima del refactor multi-face e restano in uso dai
-trigger audit generici. Non entrano nelle policy RLS.
+trigger audit generici. `app.jwt_user` non entra nelle policy RLS; `app.current_user_id` sì, ma
+solo attraverso `script.fn_utente_di_sessione` (§4.4).
+
+⭐ **Il cliente non ha una GUC dell'azienda.** La veste `CLIENTE` è di un'azienda sola: l'azienda
+sta sulla veste stessa, e il perimetro del cliente la legge da lì (§4.1). `app.current_emittente_id`
+resta l'azienda di lavoro dell'**operatore**: per una sessione cliente non decide niente. I valori
+ritirati dell'elenco (`CLIENTE_PORTALE`, `SHOP_CUSTOMER`, `DISABILITATO`) restano nel tipo del
+database, ma nessuna veste li porta più e nessuna policy li apre: una sessione che li scrivesse
+non vedrebbe niente.
 
 ---
 
@@ -145,8 +154,8 @@ stringa vuota invece di sollevare.
 
 Lo schema è sempre lo stesso, e ha due pezzi:
 
-1. **il gate sulla veste** — `app.ruolo_applicativo` confrontato con i valori ammessi
-   (`IN ('CLIENTE_PORTALE', 'SHOP_CUSTOMER')`, e simili);
+1. **il gate sulla veste** — `app.ruolo_applicativo` confrontato col valore della veste a cui la
+   policy si apre (`= 'OPERATORE'`, `= 'CLIENTE'`, `= 'FORNITORE_PORTALE'`);
 2. **la chiamata allo scope**, che riceve l'utente da
    [`script.fn_utente_di_sessione('<schema>.<tabella>.<policy>')`](/dbzero/script/funzioni/fn_utente_di_sessione)
    (§4.4): `NULL` se la GUC manca o è vuota, ed è il `NULL` a far scattare il fail-closed dentro la
@@ -154,6 +163,24 @@ Lo schema è sempre lo stesso, e ha due pezzi:
    valuta una volta per istruzione e non per riga.
 
 Un esempio completo di policy è in [Area tecnica](#area-tecnica-esempi).
+
+**I perimetri, per veste.** Che cosa la sessione vede lo decide la funzione di scope, a partire
+da una GUC sola:
+
+| Veste | Il perimetro | Da quale GUC |
+| --- | --- | --- |
+| `OPERATORE` | le aziende del suo scope ([`fn_get_emittenti_scope_pk_ids`](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids)), ristrette all'azienda di lavoro se ce n'è una | `app.current_user_id` (e `app.current_emittente_id`) |
+| `CLIENTE` | i **conti** del suo cliente con l'azienda della veste ([`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro)): dalla veste su un'azienda non si vedono i conti dello stesso cliente con un'altra | `app.current_identita_id` |
+| `FORNITORE_PORTALE` | il soggetto della veste ([`fn_get_identita_sr_perimetro`](/dbzero/script/funzioni/fn_get_identita_sr_perimetro)) | `app.current_identita_id` |
+
+Una veste spenta, revocata o fuori dal periodo di validità non ha perimetro: `NULL`, nessuna riga.
+
+**Le vesti stesse** (`anagrafiche.identita_digitali`) sono sotto la RLS: le vesti degli operatori
+e dei processi le vedono tutti; una veste `CLIENTE` la vede l'operatore che ha la sua azienda nel
+perimetro, e la sessione della credenziale che la porta (`app.current_user_id`). Le regole che
+decidono su **tutte** le vesti di una credenziale (l'accensione dell'account, la natura della
+credenziale) girano coi diritti del proprietario, e non dipendono da chi guarda
+([Risorse umane e accessi](/guide/risorse-umane-e-accessi)).
 
 ### 4.2 Helper `fn_current_identita_context`
 
@@ -191,7 +218,8 @@ policy.
 **Effetto:**
 
 * `fn_scope_ba_ownership(NULL, ...)` → `false` (short-circuit su identita inesistente)
-* `fn_get_identita_sr_perimetro(NULL, ...)` → `NULL`, e il confronto `fn_scope_sr_perimetro` → `false`
+* `fn_get_identita_ba_perimetro(NULL)` → `NULL`, e il confronto `fn_scope_ba_perimetro` → `false` (il cliente)
+* `fn_get_identita_sr_perimetro(NULL, ...)` → `NULL`, e il confronto `fn_scope_sr_perimetro` → `false` (il fornitore)
 * `fn_scope_ef_whitelist(NULL, ...)` → `false`
 * Policy RLS: `USING` clause falsa → **nessuna riga visibile**
 * Tabelle sotto RLS FORCE: `SELECT` ritorna 0 righe, `INSERT/UPDATE/DELETE` falliscono
@@ -205,7 +233,7 @@ corretto.**
 
 **Effetto:**
 
-* Le policy RLS che gate su `ruolo_applicativo` (es. `IN ('CLIENTE_PORTALE',...)`)
+* Le policy RLS che gate su `ruolo_applicativo` (es. `= 'CLIENTE'`)
   falliscono il gate → nessuna riga visibile
 * Le policy che leggono solo `current_identita_id` potrebbero passare: **questo
   e' un bug potenziale** se la policy e' mal scritta
@@ -264,7 +292,7 @@ Attenzione al **primo parametro**, perché le due famiglie non concordano:
 
 | Famiglia                           | Firma                                                                                                                                                                                                 | Cosa le si passa                                                                                                         |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| ownership (cliente, fornitore, BA) | `fn_get_identita_sr_perimetro(p_identita_id, …)` (il perimetro delle policy) · `fn_scope_ba_ownership(p_identita_id, …)` · `fn_scope_fornitore_ownership(p_identita_id, …)` | `app.current_identita_id`                                                                                                |
+| ownership (cliente, fornitore)     | `fn_get_identita_ba_perimetro(p_identita_id)` (il perimetro del cliente, i conti) · `fn_get_identita_sr_perimetro(p_identita_id, …)` (quello del fornitore) · `fn_scope_ba_ownership(p_identita_id, …)` · `fn_scope_fornitore_ownership(p_identita_id, …)` | `app.current_identita_id`                                                                                                |
 | whitelist emittente                | `fn_scope_ef_whitelist(p_auth_user_id, p_emittente_fiscale_id)` · `_via_sr(p_auth_user_id, …)` · `_via_fattura(p_auth_user_id, …)`                                                                    | `app.current_user_id`; delegano a [fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) |
 
 ⚠️ **Il primo parametro non è lo stesso nelle due famiglie** — `identità` per l'ownership,
@@ -382,7 +410,9 @@ JWT_GUC_RESET_SQL = "SELECT " + ", ".join(
 
 **Una policy RLS completa** — il gate sulla veste e la chiamata allo scope; il perimetro
 dell'operatore in una sottoquery non correlata, valutata una volta per istruzione, e per riga solo
-il confronto con l'emittente della riga:
+il confronto con l'emittente della riga. La policy del cliente ha la stessa forma, coi conti: il
+perimetro è `fn_get_identita_ba_perimetro(app.current_identita_id)`, e per riga
+`fn_scope_ba_perimetro` confronta il conto della riga:
 
 ```sql
 CREATE POLICY rls_preventivi_ef_whitelist ON vendite.preventivi
