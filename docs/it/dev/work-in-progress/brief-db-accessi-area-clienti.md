@@ -5,7 +5,8 @@
 **Riparte: il team DB, con la lista a catalogo delle porte (§5.10.5, «Avanzamento BE/FE», richiesta R-PORTE-1)
 e con la porta principale dell'azienda per il link dell'invito (R-PORTE-2, stessa sezione, decisione P-PERCORSO)**;
 poi il team BE/FE, che porta il drawer delle porte su `ListaConFormInline` e compone il link dell'invito dalla
-porta. Resta da decidere con l'installazione P-PERCORSO-2 (il FE sotto un prefisso). Il BE/FE del §5.10.5 è fatto il
+porta. Resta da decidere P-PERCORSO-2 (il FE sotto un prefisso): proposta scritta il 2026-12-04 nella stessa
+sezione, con la richiesta R-PORTE-3 al team DB. Il BE/FE del §5.10.5 è fatto il
 2026-12-04 (punti 1 … 11), **non committato**; le quattro domande della sessione le ha decise Tid lo stesso giorno.
 Resta aperta D2 (che cosa diventa la porta dello shop),
 che la sessione non ha toccato. Fino ad allora: **il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso:
@@ -1136,9 +1137,8 @@ tranne `guard:datatable` (decisione (c)).
 - **Fatto il 2026-12-04 (BE/FE, non committato):** il BB, l'header nell'intercettore di `core/api.js`, i test
   (BB, intercettore, login vero con la porta che ha un percorso), le guide e il catalogo.
 - **Resta, in due passi:**
-  - **P-PERCORSO-2 (FE e installazione), da fare:** il FE deve poter girare sotto un prefisso. Oggi la base del
-    router è `import.meta.env.BASE_URL`, fissata alla build: una build per prefisso funziona già, una build per
-    più prefissi no. Da decidere insieme all'installazione (Nginx): come la pagina sa il suo prefisso.
+  - **P-PERCORSO-2 (FE e installazione):** il FE deve poter girare sotto un prefisso. Proposta qui sotto
+    («P-PERCORSO-2 — proposta»), da decidere: porta con sé la richiesta **R-PORTE-3** al team DB.
   - **R-PORTE-2 — richiesta al team DB: il link dell'invito sulla porta dell'azienda.** Il link parte da
     `FRONTEND_URL` (`InvitoVeste.spedisci`), unico per tutti: il cliente invitato dall'azienda Rossi riceve un
     link che, dopo l'attivazione, lo fa entrare da una porta che non apre la sua veste. Serve sapere **quale
@@ -1147,6 +1147,61 @@ tranne `guard:datatable` (decisione (c)).
     colonna, o una regola dichiarata) e una funzione che la renda, comprensiva di schema (`https://`). Il BE poi
     compone il link dalla porta della veste `CLIENTE` (il fornitore resta su `FRONTEND_URL`). **Nessun ripiego
     BE nell'attesa.**
+
+**P-PERCORSO-2 — proposta (sessione `dev/backend-tid`, 2026-12-04; da decidere, Tid).**
+- **Il difetto.** Il router nasce con `createWebHistory(import.meta.env.BASE_URL)` (`frontend/src/router/index.js`),
+  e la base è `/` perché `vite.config.js` non dichiara `base`. Su `portale.it/rossi/login` il router cerca la rotta
+  `/rossi/login`, che non esiste. La porta con percorso, che la guida `emittenti-fiscali` ammette e il login accetta
+  (P-PERCORSO), oggi non ha una pagina da aprire.
+- **La regola proposta.** Il prefisso è il percorso della **porta** da cui si entra, e lo dice il DB. Le porte sono
+  dati: il super admin le apre e le spegne a programma acceso. Perciò il prefisso non si fissa né alla build né
+  nella configurazione di Nginx: la pagina lo chiede al boot.
+  1. **DB (R-PORTE-3, qui sotto):** la porta che combacia con un indirizzo, con la regola di
+     `script.fn_azienda_della_porta` (forma canonica, prefisso a una barra, vince la più lunga). La regola resta
+     **una**: il BE non la riscrive, anche se la tabella non ha RLS e potrebbe leggerla.
+  2. **BE:** `GET /api/v1/core/porta/`, anonimo e frenato come le altre chiamate anonime. Legge
+     `indirizzo_della_richiesta` (l'host della richiesta più `X-Pagina-Percorso`, cioè lo stesso BB del login) e
+     rende `{"base": "/rossi/"}`. Senza porta, o con una porta solo host, rende `{"base": "/"}`: è la pagina
+     dell'operatore, che non entra da una porta, e qui non è un errore.
+  3. **FE:** il router diventa una factory (`creaRouter(base)`); `main.js` chiede la base prima di montare l'app e
+     la passa alla factory. Le ripartenze assolute passano dalla base del router e non da `/` scritto a mano:
+     `ripartiDalBoot('/')` e il default di `ripartiDalBoot` (`stores/auth.js`, cambio di emittente e di veste).
+     Il cliente di Rossi che cambia veste resta sulla porta di Rossi.
+  4. **Build e Nginx: niente di nuovo.** Gli asset restano sotto `/assets/` dalla radice dell'host, raggiungibili da
+     ogni prefisso dello stesso host. Il `try_files $uri $uri/ /index.html` documentato in `configurazione-django.md`
+     serve già `index.html` su `/rossi/…`, e il server di sviluppo di Vite fa lo stesso. Nessuna regola per porta.
+- **Perché una chiamata anonima va bene.** Rivela soltanto che un percorso è una porta accesa, cioè ciò che vede
+  chiunque apra quell'indirizzo. Non rivela l'azienda né le vesti. Una base sbagliata non apre niente: la porta la
+  ricontrolla il DB al login (`script.fn_vesti_della_porta`), e ciò che si vede lo decide la RLS.
+- **Il costo.** Una chiamata in più a ogni boot, prima del primo disegno. Niente cache: una scheda che passa a un'altra
+  porta ricarica comunque la pagina.
+- **Scartate.**
+  - Una build per prefisso: una porta nuova chiederebbe un rilascio, cioè un dato che vuole un deploy.
+  - Il prefisso iniettato da Nginx (`sub_filter`, un header per `location`): una regola per porta fuori dal codice,
+    lo stesso motivo per cui P-PERCORSO ha scartato l'API sotto il prefisso.
+  - Il FE che deduce il prefisso dalle rotte che non riconosce (`/rossi/login` → `/rossi` + `/login`): indovina, e
+    una rotta sconosciuta diventerebbe un prefisso. Sarebbe anche una seconda copia della regola della porta.
+  - Il BE che legge `emittenti_fiscali_porte` con la regola scritta in Python: seconda copia della regola del DB.
+- **Limite dichiarato** (quello di P-PERCORSO): la base vale per le porte dello stesso host da cui si serve il FE.
+- **Guide** (`scripts/guide_coinvolte.py`, 2026-12-04, sui file del router, di `api.js`, dello store auth, di
+  `main.js`, di `request_context.py` e sulle porte):
+  - `emittenti-fiscali`: coerente. La porta `portale.it/rossi` e la regola «vince la più precisa» restano quelle;
+    la proposta le rende usabili.
+  - `architettura-multi-face-auth`: coerente; alla costruzione va aggiunto un paragrafo sulla base presa al boot.
+  - `configurazione-django.md` (Nginx): coerente, senza modifiche.
+  - Le altre guide dell'elenco citano `emittenti_fiscali`, `soggetti` o `soggetti_ruoli` per ragioni loro: non
+    toccate.
+- **L'ordine.** Prima il DB (R-PORTE-3), poi BE e FE in un passaggio solo. Nell'attesa non c'è nessun ripiego BE.
+
+**R-PORTE-3 — richiesta al team DB: la porta di un indirizzo.**
+- **Cosa si chiede.** Una funzione che dato un indirizzo (host più percorso, com'è arrivato) renda la porta accesa
+  che combacia, con la regola di `script.fn_azienda_della_porta`, oppure niente. Basta il **percorso** della porta
+  (`/rossi`; `/` per una porta solo host); va bene anche l'indirizzo canonico, se il DB preferisce rendere quello.
+  Va chiamata da una sessione senza utente.
+- **Una regola sola.** Proposta: `script.fn_azienda_della_porta` legge dalla funzione nuova (o tutte e due da un
+  pezzo comune), perché il confronto resti scritto in un posto solo.
+- **Cosa fa il BE/FE dopo:** i punti 2 e 3 della proposta qui sopra.
+- **Guide da verificare** lato DB: `docs/it/guide/emittenti-fiscali.md` (§ le porte).
 
 **R-PORTE-1 — richiesta al team DB: la lista a catalogo delle porte di un'azienda.**
 - **Perché.** Il drawer «Porte del portale» (`frontend/src/amministrazione/components/EmittenteFiscalePorteDrawer.vue`)
