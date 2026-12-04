@@ -53,7 +53,7 @@ riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 | 6.4 | `DELETE` | `/emittenti-fiscali/<id>/utilities/<record_id>/` | Toglie l'utility all'azienda (se non in uso) |
 | 8.1 | `GET` | `/emittenti-fiscali/<id>/porte/` | Le porte del portale dell'azienda, accese e spente (SUPER_ADMIN) |
 | 8.2 | `POST` | `/emittenti-fiscali/<id>/porte/` | Apre una porta nuova (SUPER_ADMIN) |
-| 8.3 | `PATCH` | `/emittenti-fiscali/<id>/porte/<porta_id>/` | Corregge l'indirizzo, oppure spegne/riaccende la porta (SUPER_ADMIN) |
+| 8.3 | `PATCH` | `/emittenti-fiscali/<id>/porte/<porta_id>/` | Corregge l'indirizzo, spegne/riaccende la porta, la rende principale (SUPER_ADMIN) |
 | 7 | `GET` | `/api/v1/anagrafiche/billing-account/<id>/utilities/` | Utility guidate dall'emittente per un billing account (non admin, vedi §7) |
 
 ## Codici errore (envelope `{"error": {"code", "message"}}`)
@@ -837,26 +837,45 @@ emittenti.
 
 ⛔ Una porta **non si cancella**: si spegne. Un indirizzo resta occupato anche
 da una porta spenta (`E_PORTA_INDIRIZZO_OCCUPATO`).
-⭐ La forma dell'indirizzo è del DB (`script.fn_porta_indirizzo_canonico`, max
-255): si scrive com'è (`https://www.x.it/clienti/`) e torna canonica
-(`x.it/clienti`).
+⭐ Una porta ha due forme dello stesso indirizzo (§5.14, 2026-12-04): `url`,
+l'indirizzo **pubblico**, com'è scritto (`https://www.x.it/clienti`, senza la
+barra finale; senza schema vale `https://`), che va nei link ai clienti
+(`script.fn_porta_url_canonico`); e `indirizzo`, la **chiave del confronto** che
+ne deriva (`x.it/clienti`: niente schema, `www.`, porta TCP, barra finale;
+`script.fn_porta_indirizzo_canonico`, max 255).
+⭐ Una porta per azienda è la **principale** (`principale`): da lì partono i link
+che non nascono da una richiesta, come l'invito del cliente. La prima porta
+dell'azienda, o la prima di un'azienda che non ne ha, nasce principale.
 
 ### 8.1 Lista — `GET /emittenti-fiscali/<id>/porte/`
 
-`<id>` è la PK dell'emittente. Risposta `collezione_completa`:
-`{"count", "results": [{"id", "indirizzo", "attivo"}]}`, per indirizzo. ⏳ Diventa
-la pagina della lista a catalogo `anagrafiche.emittenti_fiscali_porte` quando il
-DB la fornisce (R-PORTE-1).
+`<id>` è la PK dell'emittente. Dal 2026-12-04 è la pagina della lista a catalogo
+`anagrafiche.emittenti_fiscali_porte` (116): `search` (su `url` e `indirizzo`),
+`order_by` (`url`, `indirizzo`, `principale`, `attivo`; senza, l'ordinamento del
+preset, per indirizzo), `order_dir`, `limit`, `offset`. Risposta
+`{"count", "results": [{"id", "url", "indirizzo", "principale", "attivo",
+"data_insert", "data_update"}]}`. Un `order_by` fuori elenco è 400. Fino ad
+allora la collezione intera, senza `url` né `principale`.
 
 ### 8.2 Apre una porta — `POST /emittenti-fiscali/<id>/porte/`
 
-Body `{"indirizzo": "..."}`. Il rifiuto (indirizzo non valido, occupato) arriva
-dal DB con il campo `indirizzo` in `error.fields`.
+Body `{"indirizzo": "..."}`: l'indirizzo **pubblico**, com'è scritto, al massimo
+300 caratteri, la misura della colonna `url` (`PORTA_URL_MAX_LEN`; anche nella
+`PATCH`). ⚠️ Fino al 2026-12-04 il limite era 255, la misura della chiave: un
+url valido più lungo della sua chiave era rifiutato prima del DB. Il rifiuto
+(indirizzo non valido, occupato) arriva dal DB con il campo `indirizzo` in
+`error.fields`.
 
-### 8.3 Corregge o spegne — `PATCH /emittenti-fiscali/<id>/porte/<porta_id>/`
+### 8.3 Corregge, spegne, rende principale — `PATCH /emittenti-fiscali/<id>/porte/<porta_id>/`
 
-Body con `indirizzo` (correzione) **oppure** `attivo` (spegnere/riaccendere): le
-chiavi assenti restano com'erano.
+Body con `indirizzo` (correzione dell'indirizzo pubblico), `attivo`
+(spegnere/riaccendere), `principale`: le chiavi assenti restano com'erano.
+`principale: true` dà il titolo alla porta e lo toglie a quella che lo aveva;
+spegnere la principale le toglie il titolo, e riaccenderla non glielo ridà. Una
+porta spenta non è principale: chiederlo è 400 `E_ANAG_VALIDAZIONE`, campo
+`principale`. ⚠️ Senza `indirizzo` il service rimanda al verbo l'`url` della
+porta, non la chiave: la chiave riscriverebbe l'indirizzo pubblico senza `www.`
+e senza la porta TCP.
 
 ## File del modulo
 

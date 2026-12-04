@@ -52,6 +52,11 @@ _BLOCCA = f"{_BB}.blocca_token_sessioni"
 _INVALIDATE = f"{_BB}.invalidate_user"
 _EMAIL_SVC = f"{_BB}.EmailDispatchService"
 _SETTINGS = f"{_BB}.settings"
+# ⭐ Dal 2026-12-04 il link di una veste CLIENTE parte dalla porta principale
+#    dell'azienda (`InvitoVeste._base_del_link`, brief-db-accessi-area-clienti
+#    §5.14.6 punto 3): qui la si finge, il DB non c'e'.
+_PORTE = f"{_BB}.PorteRepository"
+_URL_PORTA = "https://www.clienti.azienda.test/rossi"
 # L'azienda della veste CLIENTE e' quella di lavoro dell'operatore
 # (`_azienda_di_lavoro`, BB `emittente_per_scrivere`): qui si finge.
 _AZIENDA = f"{_SVC_PATH}.InvitoPortaleService._azienda_di_lavoro"
@@ -66,6 +71,10 @@ class InvitoPortaleTests(TestCase):
         patcher = patch(_AZIENDA, return_value=_AZIENDA_SR)
         self.azienda = patcher.start()
         self.addCleanup(patcher.stop)
+        patcher_porte = patch(_PORTE)
+        self.porte = patcher_porte.start().return_value
+        self.porte.url_porta_principale.return_value = _URL_PORTA
+        self.addCleanup(patcher_porte.stop)
 
     # Scopo: Flusso invito cliente: auth_user nuovo + identita creata
     # disattivata + token INVITO + email inviata + timestamp aggiornato.
@@ -216,6 +225,12 @@ class InvitoPortaleTests(TestCase):
         self.azienda.assert_not_called()
         # Il cambio password obbligatorio e\' della credenziale (D-7), non della veste.
         self.assertNotIn("deve_cambiare_password", kwargs)
+        # Senza azienda non c'e' porta: il link parte da FRONTEND_URL.
+        self.porte.url_porta_principale.assert_not_called()
+        self.assertTrue(
+            MockEmail.return_value.send_email.call_args.kwargs["variabili"]["link"]
+            .startswith("https://localhost/"),
+        )
 
     # Scopo: Email vuota -> errore immediato, nessuna query.
     @patch(_REPO, autospec=True)
@@ -586,6 +601,10 @@ class InvitoClienteAziendaTests(TestCase):
         patcher = patch(_AZIENDA, return_value=_AZIENDA_SR)
         self.azienda = patcher.start()
         self.addCleanup(patcher.stop)
+        patcher_porte = patch(_PORTE)
+        self.porte = patcher_porte.start().return_value
+        self.porte.url_porta_principale.return_value = _URL_PORTA
+        self.addCleanup(patcher_porte.stop)
 
     # Scopo: ⭐ F-3 — l'email che non parte (SMTP fallito, canale non
     # configurato: `send_email` torna `False` senza eccezione) risponde
@@ -671,9 +690,11 @@ class InvitoClienteAziendaTests(TestCase):
         self.assertEqual(
             MockToken.return_value.create.call_args.kwargs["tipo"], "ATTIVAZIONE_PORTALE_CROSS",
         )
-        self.assertIn(
-            "/attivazione-portale/tk_cross",
+        # Il link parte dalla porta principale dell'azienda, non da FRONTEND_URL.
+        self.porte.url_porta_principale.assert_called_once_with(_AZIENDA_SR)
+        self.assertEqual(
             MockEmail.return_value.send_email.call_args.kwargs["variabili"]["link"],
+            f"{_URL_PORTA}/attivazione-portale/tk_cross",
         )
 
     # Scopo: il reinvio spegne i link della veste di OGNI porta che la apre:

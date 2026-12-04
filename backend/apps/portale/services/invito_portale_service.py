@@ -384,6 +384,9 @@ class InvitoPortaleService:
                 "entita": entita_label,
                 "ruolo_applicativo": ruolo_applicativo,
             },
+            # L'azienda della veste: il link parte dalla sua porta principale
+            # (la veste CLIENTE); senza azienda (il fornitore) da FRONTEND_URL.
+            emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
         )
 
         logger.info(

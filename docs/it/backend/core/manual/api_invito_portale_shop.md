@@ -528,6 +528,14 @@ ogni porta dice cio' che distingue un invito dall'altro:
 | `codice_invito` / `codice_attivazione` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_PORTALE` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_SHOP` |
 | `scadenza_ore` | 72 | 72 |
 
+⭐ **La base del link** (2026-12-04, brief-db-accessi-area-clienti §5.14.6 punto 3): il
+link è `{base}{link_path}/{token}`. Per la veste `CLIENTE` la base è l'`url` della **porta
+principale** della sua azienda (`script.fn_url_porta_principale`, via
+`InvitoVeste.spedisci(…, emittente_soggetto_ruolo_id=)`); senza porta principale l'invito
+non parte, `E_AZIENDA_SENZA_PORTA` (409, col suo messaggio), anche al reinvio. Per il
+fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era sempre
+`FRONTEND_URL`.
+
 **Aggiungere una veste** = un ruolo in una porta esistente, o una porta nuova
 (con le sue due view, sottoclassi di `AttivazioneVesteValidateView` /
 `AttivazioneVesteView`).

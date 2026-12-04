@@ -136,6 +136,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_AUTH_USER_SOGGETTO_SENZA_CF": "Il soggetto non ha codice fiscale: non ammesso come operatore.",
     "E_AUTH_CHIAMATA_NON_VALIDA": "Chiamata non valida a una funzione della credenziale.",
     "E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA": "Errore configurazione automazione chiusura. Contattare l'amministratore di sistema.",
+    "E_AZIENDA_SENZA_PORTA": "L'azienda non ha una porta principale: il link per i suoi clienti non si puo' scrivere.",
     "E_BATCH_ARRAY_DISALLINEATI": "Errore interno nella generazione delle righe.",
     "E_BA_ADMIN_GLOBALE_VIETATO": "Per creare un cliente serve un emittente fiscale su cui lavorare: scegli l'emittente in alto (con «Tutti gli emittenti» non si sa a quale associarlo).",
     # ⚠️ La frase NON nomina piu' «fatture o commesse»: dal 2026-08-31 la storia
@@ -1174,7 +1175,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PIPELINE_VALIDATION": "Parametri pipeline non validi.",
     "E_PIVA_NON_VALIDA": "Partita IVA non valida.",
     "E_PIVA_OBBLIGATORIA": "Partita IVA obbligatoria.",
-    "E_PORTA_INDIRIZZO_NON_VALIDO": "Questo non e' l'indirizzo di una porta: si scrive come un nome di dominio, con un percorso se serve.",
+    "E_PORTA_INDIRIZZO_NON_VALIDO": "Questo non e' l'indirizzo di una porta: si scrive come un indirizzo web, con un percorso se serve.",
     "E_PORTA_INDIRIZZO_OCCUPATO": "L'indirizzo e' gia' la porta di un'azienda.",
     "E_PORTA_NON_TROVATA": "Questo indirizzo non e' la porta di nessuna azienda.",
     "E_PRATICA_ID_INVALIDO": "Pratica non valida.",

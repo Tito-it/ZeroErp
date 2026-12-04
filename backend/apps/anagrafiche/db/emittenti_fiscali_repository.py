@@ -25,6 +25,7 @@ from apps.core.db._helpers import (
     sql_order_clause,
     sql_tiebreak_direction,
     fetch_paged_with_total,
+    limiti_pagina,
     row_to_dict,
     rows_to_list,
 )
@@ -71,6 +72,18 @@ _RICERCA_EMITTENTI = RicercaFull("anagrafiche.emittenti_fiscali", {
     "ragione_sociale_completa": "s.ragione_sociale_completa",
     "id_fiscale_univoco_cf_piva": "s.id_fiscale_univoco_cf_piva",
 })
+# Le porte di un'azienda (lista 116): si cerca nelle due forme dell'indirizzo.
+_RICERCA_PORTE = RicercaFull("anagrafiche.emittenti_fiscali_porte", {
+    "url": "p.url",
+    "indirizzo": "p.indirizzo",
+})
+# Whitelist ORDER BY della lista 116: chiave = `campo_sorgente` del catalogo.
+PORTE_ORDER_COLUMNS: dict[str, str] = {
+    "url": "p.url",
+    "indirizzo": "p.indirizzo",
+    "principale": "p.principale",
+    "attivo": "p.attivo",
+}
 _RICERCA_EMITTENTE_BA = RicercaFull("anagrafiche.emittente_billing_account", {
     "billing_account_codice": "ba.codice",
     "billing_account_ragione_sociale": "s.ragione_sociale_completa",
@@ -624,34 +637,58 @@ class EmittentiFiscaliPorteRepository:
     dall'azienda della porta (`script.fn_vesti_della_porta`). L'applicazione
     la LEGGE; la scrivono solo i verbi del super admin
     (`anagrafiche.fn_crea_porta_emittente`, `anagrafiche.fn_modifica_porta_emittente`),
-    che portano l'indirizzo nella forma canonica e rifiutano quello non valido
+    che portano l'indirizzo nelle sue due forme e rifiutano quello non valido
     o gia' di un'altra porta. Una porta non si cancella: si spegne
     (brief-db-accessi-area-clienti §5.10.5, punto 3, 2026-12-04).
+    ⭐ Le due forme dello stesso indirizzo (§5.14, D-PO-1): `url` e' quello
+    pubblico, che il super admin scrive e che va nei link; `indirizzo` e' la
+    chiave del confronto, che ne deriva. ⛔ Il verbo di modifica riceve
+    l'`url`: rimandargli la chiave riscriverebbe l'url senza `www.` e senza la
+    porta TCP.
     """
 
-    # Scopo: Le porte dell'azienda, accese e spente, per indirizzo. Collezione
-    #        intera: un'azienda ne ha poche.
-    def list_by_emittente(self, emittente_soggetto_ruolo_id: int) -> list[dict[str, Any]]:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT id, indirizzo, attivo, data_insert, data_update
-                  FROM anagrafiche.emittenti_fiscali_porte
-                 WHERE emittente_soggetto_ruolo_id = %s
-                 ORDER BY indirizzo, id
-                """,
-                [emittente_soggetto_ruolo_id],
-            )
-            return rows_to_list(cursor)
+    # Scopo: La pagina della lista `anagrafiche.emittenti_fiscali_porte` (116,
+    #        brief-db-accessi-area-clienti §5.14.6 punto 2): le porte
+    #        dell'azienda, accese e spente, con ricerca e ordinamento dal
+    #        catalogo. Senza ordinamento chiesto, per chiave (il preset).
+    def list_by_emittente(
+        self,
+        emittente_soggetto_ruolo_id: int,
+        *,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[dict[str, Any]], int]:
+        safe_limit, safe_offset = limiti_pagina(limit, offset)
+        conditions = ["p.emittente_soggetto_ruolo_id = %s"]
+        params: list[Any] = [emittente_soggetto_ruolo_id]
+        add_ricerca_full_condition(conditions, params, search, _RICERCA_PORTE, alias="p")
+        ordinamento = sql_order_clause(
+            order_by, order_dir,
+            colonne=PORTE_ORDER_COLUMNS, default="p.indirizzo", tiebreak="p.id",
+        )
+        sql = f"""
+            SELECT p.id, p.url, p.indirizzo, p.principale, p.attivo,
+                   p.data_insert, p.data_update,
+                   COUNT(*) OVER () AS total_count
+              FROM anagrafiche.emittenti_fiscali_porte p
+             WHERE {" AND ".join(conditions)}
+             ORDER BY {ordinamento}
+             LIMIT %s OFFSET %s
+        """  # noqa: S608 — WHERE dal BB add_ricerca_full_condition, ORDER BY da whitelist PORTE_ORDER_COLUMNS
+        return fetch_paged_with_total(sql, [*params, safe_limit, safe_offset])
 
     # Scopo: Una porta dell'azienda, o None se non c'e' o e' di un'altra.
     #        Serve al service prima del verbo di modifica, che su un id
-    #        sconosciuto risponde come a una chiamata sbagliata, non con un 404.
+    #        sconosciuto risponde come a una chiamata sbagliata, non con un 404,
+    #        e che vuole url e stato anche quando la modifica ne cambia uno solo.
     def get_porta(self, porta_id: int, emittente_soggetto_ruolo_id: int) -> dict[str, Any] | None:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT id, indirizzo, attivo
+                SELECT id, url, indirizzo, principale, attivo
                   FROM anagrafiche.emittenti_fiscali_porte
                  WHERE id = %s AND emittente_soggetto_ruolo_id = %s
                 """,
@@ -660,17 +697,22 @@ class EmittentiFiscaliPorteRepository:
             return row_to_dict(cursor)
 
     # Scopo: Apre una porta accesa dell'azienda; ritorna l'id. L'indirizzo
-    #        passa com'e': la forma la decide il DB.
+    #        passa com'e': le due forme le decide il DB, e la prima porta
+    #        dell'azienda nasce principale.
     def crea_porta(self, emittente_soggetto_ruolo_id: int, indirizzo: str) -> int:
         return int(esegui_verbo(
             "SELECT anagrafiche.fn_crea_porta_emittente(%s::bigint, %s::text)",
             [emittente_soggetto_ruolo_id, indirizzo],
         ))
 
-    # Scopo: Corregge l'indirizzo di una porta, la accende o la spegne: il verbo
-    #        vuole tutti e due i valori.
-    def modifica_porta(self, porta_id: int, indirizzo: str, attivo: bool) -> None:
+    # Scopo: Corregge l'indirizzo di una porta, la accende o la spegne, ne
+    #        decide il titolo di principale: il verbo vuole indirizzo e stato;
+    #        `principale` None lascia il titolo com'e'.
+    def modifica_porta(
+        self, porta_id: int, indirizzo: str, attivo: bool, principale: bool | None,
+    ) -> None:
         esegui_verbo(
-            "SELECT anagrafiche.fn_modifica_porta_emittente(%s::bigint, %s::text, %s::boolean)",
-            [porta_id, indirizzo, attivo],
+            "SELECT anagrafiche.fn_modifica_porta_emittente("
+            "%s::bigint, %s::text, %s::boolean, %s::boolean)",
+            [porta_id, indirizzo, attivo, principale],
         )

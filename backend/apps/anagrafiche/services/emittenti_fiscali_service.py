@@ -592,7 +592,13 @@ class EmittentiFiscaliUtilitiesService:
 
 # Le chiavi della POST e della PATCH di una porta.
 _CREA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo"})
-_MODIFICA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo", "attivo"})
+_MODIFICA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo", "attivo", "principale"})
+# La lunghezza massima di cio' che il super admin scrive: l'url pubblico
+# (`emittenti_fiscali_porte.url`, `varchar(300)`), non la chiave del confronto
+# (`indirizzo`, 255), che ne deriva togliendo schema, `www.` e porta TCP.
+# ⚠️ Fino al 2026-12-04 (verifica) era 255, la misura della chiave: un url
+#    pubblico valido fra 256 e 300 caratteri era rifiutato prima del DB.
+PORTA_URL_MAX_LEN = 300
 
 
 class EmittentiFiscaliPorteService:
@@ -610,25 +616,41 @@ class EmittentiFiscaliPorteService:
         self._repo = EmittentiFiscaliPorteRepository()
         self._parent = EmittentiFiscaliService()
 
-    # Scopo: Le porte dell'azienda, accese e spente, per indirizzo.
-    def list_porte(self, emittente_id: int) -> list[dict[str, Any]]:
+    # Scopo: La pagina della lista delle porte dell'azienda (116), accese e
+    #        spente; senza ordinamento chiesto, per chiave.
+    def list_porte(
+        self,
+        emittente_id: int,
+        *,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int = DEFAULT_LIMIT,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
-        return self._repo.list_by_emittente(soggetto_ruolo_id)
+        return self._repo.list_by_emittente(
+            soggetto_ruolo_id,
+            search=search, order_by=order_by, order_dir=order_dir,
+            limit=limit, offset=offset,
+        )
 
     # Scopo: Apre una porta (accesa) dell'azienda; ritorna l'id.
     def crea_porta(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         _V.validate_allowed_keys(
             payload, allowed=_CREA_PORTA_KEYS, message="Payload porta non valido.",
         )
-        indirizzo = _V.require_string(payload, "indirizzo", max_len=255)
+        indirizzo = _V.require_string(payload, "indirizzo", max_len=PORTA_URL_MAX_LEN)
         soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
         with self._verbo_tradotto(emittente_id=emittente_id):
             porta_id = self._repo.crea_porta(soggetto_ruolo_id, indirizzo)
         return {"id": porta_id}
 
-    # Scopo: Corregge l'indirizzo, accende o spegne una porta (delta: la chiave
-    #        assente resta com'e'). Il verbo vuole tutti e due i valori: quello
-    #        che manca si prende dalla riga.
+    # Scopo: Corregge l'indirizzo, accende o spegne una porta, ne decide il
+    #        titolo di principale (delta: la chiave assente resta com'e').
+    #        Il verbo vuole indirizzo e stato: quello che manca si prende
+    #        dalla riga. `principale` assente lascia il titolo al DB (`NULL`):
+    #        spegnere la principale glielo toglie da se'.
     def modifica_porta(self, emittente_id: int, porta_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         _V.validate_allowed_keys(
             payload, allowed=_MODIFICA_PORTA_KEYS, message="Payload porta non valido.",
@@ -642,16 +664,27 @@ class EmittentiFiscaliPorteService:
             self._repo.get_porta(porta_id, soggetto_ruolo_id),
             "Porta non trovata per l'azienda indicata.",
         )
+        # ⛔ L'url, non la chiave: la chiave rimandata al verbo diventerebbe
+        #    l'url pubblico senza `www.` e senza la porta TCP (§5.14, K-1).
         indirizzo = (
-            _V.require_string(payload, "indirizzo", max_len=255)
-            if "indirizzo" in payload else str(porta["indirizzo"])
+            _V.require_string(payload, "indirizzo", max_len=PORTA_URL_MAX_LEN)
+            if "indirizzo" in payload else str(porta["url"])
         )
         attivo = (
             _V.require_bool(payload, "attivo")
             if "attivo" in payload else bool(porta["attivo"])
         )
+        principale = _V.require_bool(payload, "principale") if "principale" in payload else None
+        # Una porta spenta non e' principale: il verbo lo rifiuta come una
+        # chiamata sbagliata, qui e' un dato da correggere, sul suo campo.
+        ErrorManager.require(
+            not (principale and not attivo),
+            code=E_ANAG_VALIDAZIONE,
+            message="Una porta spenta non puo' essere la principale: va accesa.",
+            context={"porta_id": porta_id, "field": "principale"},
+        )
         with self._verbo_tradotto(porta_id=porta_id):
-            self._repo.modifica_porta(porta_id, indirizzo, attivo)
+            self._repo.modifica_porta(porta_id, indirizzo, attivo, principale)
         return {"updated": True}
 
     # Scopo: I rifiuti dei verbi delle porte, coi loro codici (il DB li

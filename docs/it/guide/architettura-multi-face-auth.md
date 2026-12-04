@@ -456,6 +456,15 @@ porta non apre niente, sceglie fra le vesti che la credenziale ha già. L'host n
 comincia con `/` è una chiamata non valida (`E_AUTH_CHIAMATA_NON_VALIDA`). Un indirizzo che non è una porta, o una porta spenta, risponde `E_PORTA_NON_TROVATA`.
 Le porte le crea e le modifica il SUPER_ADMIN ([Emittenti fiscali](/guide/emittenti-fiscali)).
 
+**La base della pagina.** Una porta con un percorso (`portale.it/Rossi`) è anche il prefisso delle pagine
+del frontend: `portale.it/Rossi/login` è la pagina `/login` della porta di Rossi. Il prefisso è un dato (le
+porte si aprono e si spengono a programma acceso), quindi non sta nella build né nel proxy: all'avvio il
+frontend chiede `GET /api/v1/core/porta/` (anonima) e crea il router con la base che riceve, `/Rossi/`, o `/`
+senza porta o per una porta solo host, che è anche la pagina dell'operatore. Il cambio di veste e di emittente
+ripartono da quella base: il cliente resta sulla sua porta. Se la domanda fallisce, la base è `/`. Una base
+sbagliata non apre niente: la porta la ricontrolla il database al login (aggiornato il 2026-12-04,
+P-PERCORSO-2 di brief-db-accessi-area-clienti).
+
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
 | `/api/v1/admin/token/` | `OPERATORE` | `403`, `E_VESTE_NON_ATTIVA` |
@@ -509,7 +518,10 @@ il logout è comune (`/api/v1/auth/logout/`).
    `CLIENTE` si apre solo dalle porte della sua azienda: l'invito, e il nuovo invito dopo una revoca, vogliono che
    l'azienda abbia una porta principale, e senza non partono (`E_AZIENDA_SENZA_PORTA`). L'indirizzo per il link lo
    dà il database (`script.fn_url_porta_principale`, [Emittenti fiscali §Le porte](/guide/emittenti-fiscali));
-3. il referente riceve l'email con il link di attivazione;
+3. il referente riceve l'email con il link di attivazione. Il link della veste `CLIENTE` parte dall'indirizzo
+   pubblico (`url`) della porta principale della sua azienda, quello del fornitore, che un'azienda non ha,
+   dall'indirizzo del frontend della configurazione (`FRONTEND_URL`). Fino al 2026-12-04 partivano tutti da
+   lì, e il cliente attivava la veste su una pagina che non la apriva;
 4. l'attivazione (`/api/v1/portale/attivazione/…`) accende la veste. Quella dello shop
    (`/api/v1/shop/attivazione/…`) resta solo per i token già spediti.
 
@@ -548,6 +560,17 @@ che la registrazione è chiusa: l'accesso del cliente lo attiva l'amministratore
 Il flusso di reset ([Risorse umane §Reset password dimenticata](/guide/risorse-umane-e-accessi#reset-password-dimenticata))
 è uno per tutte le vesti, perché la credenziale è una sola
 (`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`).
+
+Il link dell'email riporta dove la persona l'ha chiesto: se la richiesta arriva da una porta accesa
+(host della richiesta più percorso della pagina, `script.fn_porta_dell_indirizzo`), il link parte dall'`url`
+di **quella** porta. Fuori dalle porte vale «nessuna porta, nessun link», con un'eccezione: l'operatore, che
+non entra da una porta, riceve il link da `FRONTEND_URL` se la credenziale ha una veste `OPERATORE`
+utilizzabile (la regola del suo login). Chi non ce l'ha, per esempio un cliente che chiede il reset dalla
+pagina dell'operatore, non riceve niente, perché da lì non entrerebbe; la risposta è la stessa di sempre
+(aggiornato il 2026-12-04). ⛔ Mai dall'host della richiesta: lo sceglie il client, e un link di reset scritto
+da lui porterebbe il token a un altro sito. Le due basi sono un dato registrato, la porta nel database e
+`FRONTEND_URL` nella configurazione. La porta si legge prima di cercare la credenziale, così un percorso
+sbagliato è un errore che non dipende da chi esiste.
 
 ---
 

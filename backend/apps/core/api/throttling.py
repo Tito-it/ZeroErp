@@ -166,6 +166,20 @@ class ConfermaTokenRateThrottle(_CustomRateAnonThrottle):
     rate = "10/15m"
 
 
+class PortaRateThrottle(_CustomRateAnonThrottle):
+    """Limita la domanda «da quale porta entro?» per IP: 60 al minuto.
+
+    `GET /api/v1/core/porta/` (P-PERCORSO-2 di brief-db-accessi-area-clienti):
+    la pagina la chiede a ogni avvio, prima del primo disegno, quindi il limite
+    e' largo — un ufficio con un solo indirizzo apre molte pagine — e tiene
+    solo il ritmo: la risposta dice se un percorso e' una porta accesa, cioe'
+    cio' che vede chiunque apra quell'indirizzo. Contatore proprio: non
+    consuma i tentativi del login.
+    """
+    scope = "porta"
+    rate = "60/1m"
+
+
 class SearchBurstRateThrottle(_ClientIpIdentMixin, SimpleRateThrottle):
     scope = "search_burst"
 

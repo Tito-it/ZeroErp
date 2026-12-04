@@ -215,11 +215,14 @@ _META_PERCORSO_PAGINA = "HTTP_" + HEADER_PERCORSO_PAGINA.upper().replace("-", "_
 #        ammessi li decide il backend) piu' il percorso della PAGINA
 #        (`X-Pagina-Percorso`). Senza header, il solo host. Lo si passa al DB
 #        com'e': la forma canonica (schema, `www.`, porta TCP, barra finale,
-#        query) la decide `script.fn_porta_indirizzo_canonico`, e quale azienda
-#        gli corrisponde `script.fn_azienda_della_porta`, che accetta un prefisso
-#        (`portale.it/rossi` combacia con `portale.it/rossi/portale/profile`).
-#        Una sede sola: la leggono il login, la scelta della veste, il secondo
-#        passo e il cambio di veste in sessione.
+#        query) la decide `script.fn_porta_indirizzo_canonico`, e quale porta
+#        (con la sua azienda) gli corrisponde `script.fn_porta_dell_indirizzo`,
+#        che accetta un prefisso (`portale.it/rossi` combacia con
+#        `portale.it/rossi/portale/profile`). Fino al 2026-12-04 era
+#        `script.fn_azienda_della_porta`, ritirata (brief-db-accessi-area-
+#        clienti §5.14, D-PO-4). Una sede sola: la leggono il login, la scelta
+#        della veste, il secondo passo, il cambio di veste in sessione e il BB
+#        `porta_della_richiesta` (la base della pagina, il link del reset).
 # ⭐ Il percorso e' della PAGINA, non della chiamata (P-PERCORSO di brief-db-
 #    accessi-area-clienti, Tid 2026-12-04): fino ad allora era il percorso
 #    dell'API (`/api/v1/portale/token/`), e una porta con un percorso

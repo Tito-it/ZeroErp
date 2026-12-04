@@ -3,6 +3,7 @@ from django.urls import path
 from apps.core.api.emittente_attivo_views import EmittenteAttivoView
 from apps.core.api.scelta_veste_views import VesteDiSessioneView
 from apps.core.api.me_view import UserProfileView
+from apps.core.api.porta_views import PortaDellaPaginaView
 from apps.core.api.sessioni_view import (
     SessioneRevocaView,
     SessioniAttiveListView,
@@ -78,6 +79,13 @@ from apps.core.api.views_tracciamento import (
 )
 
 urlpatterns = [
+    # La base della pagina: la porta da cui si entra (P-PERCORSO-2 di
+    # brief-db-accessi-area-clienti, §5.14.6 punto 5). Anonima.
+    path(
+        "porta/",
+        PortaDellaPaginaView.as_view(),
+        name="core-porta",
+    ),
     path(
         "me/",
         UserProfileView.as_view(),

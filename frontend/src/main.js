@@ -1,7 +1,8 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router'
+import { creaRouter } from './router'
+import { leggiBaseDellaPorta } from './core/api/porta'
 import { registraRouter } from './core/routerApp'
 import i18n, { loadLocaleMessages, DEFAULT_LOCALE } from './core/i18n'
 import { autoResetPlugin } from './core/pinia-plugins/auto-reset'
@@ -29,8 +30,6 @@ const app = createApp(App)
 const pinia = createPinia()
 pinia.use(autoResetPlugin)
 app.use(pinia)
-registraRouter(router)
-app.use(router)
 app.use(PrimeVue, {
   theme: {
     preset: Aura,
@@ -55,12 +54,22 @@ installaEscapeSoloInCima()
 // attendere il chunk della locale. Per l'utenza default IT e' un solo
 // chunk (~33 KB gzip) e en.json non viene mai scaricato finche' non si
 // passa a EN.
+// ⭐ Il router nasce sulla BASE della porta da cui si entra (P-PERCORSO-2 di
+//    brief-db-accessi-area-clienti, 2026-12-04): `/Rossi/` su
+//    `portale.it/Rossi/login`, `/` per la pagina dell'operatore. La domanda
+//    al backend va insieme alle traduzioni, prima del primo disegno.
 async function bootstrap() {
   const active = i18n.global.locale.value
-  await loadLocaleMessages(active)
+  const [base] = await Promise.all([
+    leggiBaseDellaPorta(),
+    loadLocaleMessages(active),
+  ])
   if (active !== DEFAULT_LOCALE) {
     await loadLocaleMessages(DEFAULT_LOCALE)
   }
+  const router = creaRouter(base)
+  registraRouter(router)
+  app.use(router)
   app.mount('#app')
 }
 

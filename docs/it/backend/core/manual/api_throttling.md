@@ -14,9 +14,10 @@ Implementazione in `apps/core/api/throttling.py`:
 | `SecondoFattoreRateThrottle` | `login_secondo_fattore` | `5/5m` (default; env `DJANGO_API_SECONDO_FATTORE_THROTTLE_RATE`) | IP | secondo passo del login (`secondo_fattore_token_views.py`). ⭐ Contatore suo: condiviso con `login`, ogni accesso col secondo fattore ne consumava due (2026-10-02) |
 | `SceltaVesteRateThrottle` | `login_scelta_veste` | `5/5m` (default; env `DJANGO_API_SCELTA_VESTE_THROTTLE_RATE`) | IP | passo della scelta della veste del login (`scelta_veste_views.py`, 2026-11-28). Contatore suo per la stessa ragione del secondo passo: chi ha più vesti fa un passo in più |
 | `PasswordResetRateThrottle` | `password_reset` | `3/15m` (fisso nella classe) | IP | **richiesta** del link di reset (`PasswordResetRequestView`): manda un'email a chi digita un nome, quindi stretto |
+| `PortaRateThrottle` | `porta` | `60/1m` (fisso nella classe) | IP | la domanda «da quale porta entro?» (`GET /core/porta/`, `PortaDellaPaginaView`, 2026-12-04): la pagina la chiede a ogni avvio, quindi largo; contatore suo, non consuma i tentativi del login |
 | `ConfermaTokenRateThrottle` | `conferma_token` | `10/15m` (fisso nella classe) | IP | **conferma con un link**: nuova password del reset (`PasswordResetConfirmView`) e attivazione dell'invito, per tutte le porte (`AttivazioneVesteView`). ⭐ Contatore suo (2026-10-02): condiviso con la richiesta, una password rifiutata dalle regole consumava uno dei tre tentativi. Il token, lungo, monouso e con scadenza, resta la vera protezione |
 
-`LoginRateThrottle`, `SecondoFattoreRateThrottle`, `SceltaVesteRateThrottle`, `PasswordResetRateThrottle` e `ConfermaTokenRateThrottle` derivano da `AnonRateThrottle`, con un
+`LoginRateThrottle`, `SecondoFattoreRateThrottle`, `SceltaVesteRateThrottle`, `PasswordResetRateThrottle`, `PortaRateThrottle` e `ConfermaTokenRateThrottle` derivano da `AnonRateThrottle`, con un
 parsing del rate che accetta anche periodi in minuti/ore (`5m`, `15m`, `1h`). Una view che
 dichiara `throttle_classes` sostituisce il default.
 
