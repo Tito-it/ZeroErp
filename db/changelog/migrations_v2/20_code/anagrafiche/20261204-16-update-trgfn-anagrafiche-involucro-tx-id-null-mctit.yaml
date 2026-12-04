@@ -1,0 +1,496 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# ANAGRAFICHE, I CHIAMANTI DEGLI INVOLUCRI DEL LOG PASSANO IL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3.6, giro di anagrafiche).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id o un OLD.tx_id e' la scrittura PRECEDENTE di quella
+#   riga: un guard che scatta prima del trigger del tx_id vede ancora il valore
+#   vecchio, una cancellazione non lo rinnova mai, e «Giornale di questa
+#   transazione» porta all'operazione sbagliata.
+#   Un involucro che riceve p_tx_id e lo inoltra al log vale come il log
+#   (D-TG-2 a, 2026-12-04): chi lo chiama gli passa NULL. Il cancello
+#   guardrail_forme_changeset (involucro-tx-id-della-riga) lo ferma dal
+#   20261204-12; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · a p_tx_id di anagrafiche.fn_guard_indirizzi_obbligatori_ruolo e _soggetto e di
+#     script.fn_cliente_dal_billing_account NULL::uuid al posto di NEW.tx_id o
+#     OLD.tx_id; gli involucri non cambiano;
+#   · trgfn_clienti_sync_utility_from_ba passa NULL::uuid anche al quinto
+#     argomento delle sue chiamate dirette al log;
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (6):
+#   trgfn_clienti_sync_utility_from_ba, trgfn_indirizzi_guard_obbligatori_ruolo,
+#   trgfn_indirizzi_soggetti_guard_obbligatori_soggetto, trgfn_soggetti_guard_indirizzi_required,
+#   trgfn_soggetti_guard_obbligatori_ruoli, trgfn_soggetti_ruoli_guard_indirizzi_required.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-16-update-trgfn-anagrafiche-involucro-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-16-update-trgfn-anagrafiche-involucro-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche: i trigger che chiamano un involucro del log gli passano NULL come tx_id, e il
+        log prende la transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "6"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('anagrafiche', 'trgfn_clienti_sync_utility_from_ba'), ('anagrafiche', 'trgfn_indirizzi_guard_obbligatori_ruolo'), ('anagrafiche', 'trgfn_indirizzi_soggetti_guard_obbligatori_soggetto'), ('anagrafiche', 'trgfn_soggetti_guard_indirizzi_required'), ('anagrafiche', 'trgfn_soggetti_guard_obbligatori_ruoli'), ('anagrafiche', 'trgfn_soggetti_ruoli_guard_indirizzi_required'))
+                 AND p.pronargs = 0
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la fornitura del cliente e il suo PDP.
+              --   1. ruolo e utility sono COPIE del billing account: le scrive o le
+              --      rifiuta il BB script.fn_cliente_dal_billing_account (rev
+              --      2026-10-10, brief-db-esecutivi-ba-coppia, regola del 2);
+              --   2. se la utility lo richiede, il PDP e' obbligatorio;
+              --   3. il PDP e' della stessa utility.
+              DECLARE
+                  v_pdp_utility_id anagrafiche.pdp.utility_id%TYPE;
+                  v_richiede_pdp   config.utilities.richiede_pdp%TYPE := false;
+              BEGIN
+                  -- Nessun billing_account: niente da sincronizzare (la colonna
+                  -- e' NOT NULL: il vincolo parla dopo i BEFORE ROW).
+                  IF NEW.billing_account_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 1. Ruolo e utility dal BA. Su UPDATE solo se il chiamante tocca
+                  --    una delle tre colonne: e allora ha gia' parlato il lock.
+                  IF TG_OP = 'INSERT'
+                     OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id
+                     OR NEW.soggetto_ruolo_id  IS DISTINCT FROM OLD.soggetto_ruolo_id
+                     OR NEW.utility_id         IS DISTINCT FROM OLD.utility_id THEN
+                      SELECT f.soggetto_ruolo_id, f.utility_id
+                        INTO NEW.soggetto_ruolo_id, NEW.utility_id
+                        FROM script.fn_cliente_dal_billing_account(
+                                 NEW.billing_account_id,
+                                 NEW.soggetto_ruolo_id,
+                                 NEW.utility_id,
+                                 'Cliente #' || NEW.id::text,
+                                 'soggetto_ruolo_id',
+                                 NULL::uuid) f;
+                  END IF;
+
+                  -- 2. Policy richiede_pdp dalla utility
+                  SELECT coalesce(u.richiede_pdp, false)
+                    INTO v_richiede_pdp
+                    FROM config.utilities u
+                   WHERE u.id = NEW.utility_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                          'E_CODICE',
+                          jsonb_build_object('utility_id', NEW.utility_id),
+                          NULL::uuid,
+                          NEW.utility_id::text, 'config.utilities'
+                      );
+                  END IF;
+
+                  IF v_richiede_pdp AND NEW.pdp_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                          'E_PDP_OBBLIGATORIO',
+                          jsonb_build_object(
+                              'billing_account_id', NEW.billing_account_id,
+                              'utility_id', NEW.utility_id
+                          ),
+                          NULL::uuid,
+                          NEW.utility_id::text,
+                          coalesce(NEW.billing_account_id::text, 'NULL')
+                      );
+                  END IF;
+
+                  -- 3. Coerenza utility tra billing_account e PDP
+                  IF NEW.pdp_id IS NOT NULL THEN
+                      SELECT p.utility_id
+                        INTO v_pdp_utility_id
+                        FROM anagrafiche.pdp p
+                       WHERE p.id = NEW.pdp_id;
+
+                      IF v_pdp_utility_id IS NULL OR v_pdp_utility_id::integer <> NEW.utility_id THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                              'E_PDP_UTILITY_MISMATCH',
+                              jsonb_build_object(
+                                  'billing_account_id', NEW.billing_account_id,
+                                  'pdp_id', NEW.pdp_id,
+                                  'utility_da_billing', NEW.utility_id,
+                                  'utility_da_pdp', v_pdp_utility_id
+                              ),
+                              NULL::uuid,
+                              coalesce(NEW.billing_account_id::text, 'NULL'),
+                              coalesce(NEW.pdp_id::text, 'NULL'),
+                              NEW.utility_id::text,
+                              coalesce(v_pdp_utility_id::text, 'NULL')
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.soggetto_ruolo_id IS NOT DISTINCT FROM NEW.soggetto_ruolo_id
+                     AND OLD.tipo_indirizzo_id IS NOT DISTINCT FROM NEW.tipo_indirizzo_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Si giudica solo cio' che l'indirizzo che esce soddisfaceva (D-T7a-1).
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(
+                      OLD.soggetto_ruolo_id, NULL::uuid, OLD.tipo_indirizzo_id);
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_indirizzi_soggetti_guard_obbligatori_soggetto()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.soggetto_id IS NOT DISTINCT FROM NEW.soggetto_id
+                     AND OLD.tipo_indirizzo_id IS NOT DISTINCT FROM NEW.tipo_indirizzo_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Si giudica solo cio' che l'indirizzo che esce soddisfaceva (D-T7a-1).
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_soggetto(
+                      OLD.soggetto_id, NULL::uuid, OLD.tipo_indirizzo_id);
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_indirizzi_required()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_soggetto(NEW.id, NULL::uuid);
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  FOR v_ruolo_id IN
+                      SELECT sr.id
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY sr.id
+                  LOOP
+                      PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NULL::uuid);
+                  END LOOP;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(NEW.id, NULL::uuid);
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la fornitura del cliente e il suo PDP.
+              --   1. ruolo e utility sono COPIE del billing account: le scrive o le
+              --      rifiuta il BB script.fn_cliente_dal_billing_account (rev
+              --      2026-10-10, brief-db-esecutivi-ba-coppia, regola del 2);
+              --   2. se la utility lo richiede, il PDP e' obbligatorio;
+              --   3. il PDP e' della stessa utility.
+              DECLARE
+                  v_pdp_utility_id anagrafiche.pdp.utility_id%TYPE;
+                  v_richiede_pdp   config.utilities.richiede_pdp%TYPE := false;
+              BEGIN
+                  -- Nessun billing_account: niente da sincronizzare (la colonna
+                  -- e' NOT NULL: il vincolo parla dopo i BEFORE ROW).
+                  IF NEW.billing_account_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 1. Ruolo e utility dal BA. Su UPDATE solo se il chiamante tocca
+                  --    una delle tre colonne: e allora ha gia' parlato il lock.
+                  IF TG_OP = 'INSERT'
+                     OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id
+                     OR NEW.soggetto_ruolo_id  IS DISTINCT FROM OLD.soggetto_ruolo_id
+                     OR NEW.utility_id         IS DISTINCT FROM OLD.utility_id THEN
+                      SELECT f.soggetto_ruolo_id, f.utility_id
+                        INTO NEW.soggetto_ruolo_id, NEW.utility_id
+                        FROM script.fn_cliente_dal_billing_account(
+                                 NEW.billing_account_id,
+                                 NEW.soggetto_ruolo_id,
+                                 NEW.utility_id,
+                                 'Cliente #' || NEW.id::text,
+                                 'soggetto_ruolo_id',
+                                 NEW.tx_id) f;
+                  END IF;
+
+                  -- 2. Policy richiede_pdp dalla utility
+                  SELECT coalesce(u.richiede_pdp, false)
+                    INTO v_richiede_pdp
+                    FROM config.utilities u
+                   WHERE u.id = NEW.utility_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                          'E_CODICE',
+                          jsonb_build_object('utility_id', NEW.utility_id),
+                          NEW.tx_id,
+                          NEW.utility_id::text, 'config.utilities'
+                      );
+                  END IF;
+
+                  IF v_richiede_pdp AND NEW.pdp_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                          'E_PDP_OBBLIGATORIO',
+                          jsonb_build_object(
+                              'billing_account_id', NEW.billing_account_id,
+                              'utility_id', NEW.utility_id
+                          ),
+                          NEW.tx_id,
+                          NEW.utility_id::text,
+                          coalesce(NEW.billing_account_id::text, 'NULL')
+                      );
+                  END IF;
+
+                  -- 3. Coerenza utility tra billing_account e PDP
+                  IF NEW.pdp_id IS NOT NULL THEN
+                      SELECT p.utility_id
+                        INTO v_pdp_utility_id
+                        FROM anagrafiche.pdp p
+                       WHERE p.id = NEW.pdp_id;
+
+                      IF v_pdp_utility_id IS NULL OR v_pdp_utility_id::integer <> NEW.utility_id THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'anagrafiche.trgfn_clienti_sync_utility_from_ba',
+                              'E_PDP_UTILITY_MISMATCH',
+                              jsonb_build_object(
+                                  'billing_account_id', NEW.billing_account_id,
+                                  'pdp_id', NEW.pdp_id,
+                                  'utility_da_billing', NEW.utility_id,
+                                  'utility_da_pdp', v_pdp_utility_id
+                              ),
+                              NEW.tx_id,
+                              coalesce(NEW.billing_account_id::text, 'NULL'),
+                              coalesce(NEW.pdp_id::text, 'NULL'),
+                              NEW.utility_id::text,
+                              coalesce(v_pdp_utility_id::text, 'NULL')
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.soggetto_ruolo_id IS NOT DISTINCT FROM NEW.soggetto_ruolo_id
+                     AND OLD.tipo_indirizzo_id IS NOT DISTINCT FROM NEW.tipo_indirizzo_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Si giudica solo cio' che l'indirizzo che esce soddisfaceva (D-T7a-1).
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(
+                      OLD.soggetto_ruolo_id, OLD.tx_id, OLD.tipo_indirizzo_id);
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_indirizzi_soggetti_guard_obbligatori_soggetto()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.soggetto_id IS NOT DISTINCT FROM NEW.soggetto_id
+                     AND OLD.tipo_indirizzo_id IS NOT DISTINCT FROM NEW.tipo_indirizzo_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Si giudica solo cio' che l'indirizzo che esce soddisfaceva (D-T7a-1).
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_soggetto(
+                      OLD.soggetto_id, OLD.tx_id, OLD.tipo_indirizzo_id);
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_indirizzi_required()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_soggetto(NEW.id, NEW.tx_id);
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  FOR v_ruolo_id IN
+                      SELECT sr.id
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY sr.id
+                  LOOP
+                      PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NEW.tx_id);
+                  END LOOP;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(NEW.id, NEW.tx_id);
+
+                  RETURN NEW;
+              END;
+              $function$;

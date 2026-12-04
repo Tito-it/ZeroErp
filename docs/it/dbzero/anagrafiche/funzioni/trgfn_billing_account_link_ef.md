@@ -35,7 +35,7 @@ BEGIN
             'E_EMITTENTE_DEFAULT_MISSING',
             jsonb_build_object('billing_account_id', NEW.id,
                                'codice',             NEW.codice),
-            NEW.tx_id,
+            NULL::uuid,
             'un billing account nasce collegato a un''azienda, e non ne esiste nessuna');
     END IF;
 

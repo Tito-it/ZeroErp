@@ -55,7 +55,7 @@ BEGIN
                 'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                 'codice_interno', v_cod_int_tipo
             ),
-            new.tx_id,
+            NULL::uuid,
             NEW.id::text,
             COALESCE(v_cod_int_tipo, '<NULL>')
         );
@@ -85,7 +85,7 @@ BEGIN
                 'codice_interno', v_cod_int_tipo,
                 'dati_societari_policy', v_policy
             ),
-            new.tx_id,
+            NULL::uuid,
             NEW.id::text,
             v_cod_int_tipo
         );

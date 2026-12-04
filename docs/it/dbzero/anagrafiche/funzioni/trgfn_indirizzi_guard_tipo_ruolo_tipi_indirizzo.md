@@ -70,7 +70,7 @@ BEGIN
         'tipo_indirizzo_id', NEW.tipo_indirizzo_id,
         'tipo_ruolo_id',     v_tipo_ruolo_id,
         'soggetto_ruolo_id', NEW.soggetto_ruolo_id),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(v_ruolo_nome, v_tipo_ruolo_id::text),
       COALESCE(v_tipo_nome, NEW.tipo_indirizzo_id::text));
   END IF;
@@ -97,7 +97,7 @@ BEGIN
         'tipo_indirizzo_id',          NEW.tipo_indirizzo_id,
         'tipo_soggetto_dettaglio_id', v_natura_id,
         'soggetto_ruolo_id',          NEW.soggetto_ruolo_id),
-      NEW.tx_id,
+      NULL::uuid,
       COALESCE(v_natura_nome, v_natura_id::text),
       COALESCE(v_tipo_nome, NEW.tipo_indirizzo_id::text));
   END IF;

@@ -43,7 +43,7 @@ BEGIN
             jsonb_build_object('campo', 'bloccato',
                                'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
                                'id', NEW.id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.uso::text);
     END IF;
 
@@ -88,7 +88,7 @@ BEGIN
                                'id', NEW.id,
                                'altro_legame_id', v_altro_id,
                                'uso', NEW.uso),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.uso::text);
     END IF;
 

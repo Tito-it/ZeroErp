@@ -57,7 +57,7 @@ BEGIN
                 'campo',         'tipo_soggetto_dettaglio_id',
                 'soggetto_id',   NEW.soggetto_id,
                 'tipo_ruolo_id', NEW.tipo_ruolo_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_ruolo);
     END IF;
 
@@ -86,7 +86,7 @@ BEGIN
                 'soggetto_id',      NEW.soggetto_id,
                 'tipo_ruolo_id',    NEW.tipo_ruolo_id,
                 'tipo_soggetto_id', v_tipo_soggetto_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_ruolo,
             v_natura);
     END IF;

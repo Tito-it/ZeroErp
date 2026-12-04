@@ -21,7 +21,7 @@ BEGIN
         RETURN OLD;
     END IF;
 
-    PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(NEW.id, NEW.tx_id);
+    PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(NEW.id, NULL::uuid);
 
     RETURN NEW;
 END;

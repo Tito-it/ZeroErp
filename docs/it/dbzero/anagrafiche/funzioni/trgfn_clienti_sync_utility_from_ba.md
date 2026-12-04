@@ -46,7 +46,7 @@ BEGIN
                    NEW.utility_id,
                    'Cliente #' || NEW.id::text,
                    'soggetto_ruolo_id',
-                   NEW.tx_id) f;
+                   NULL::uuid) f;
     END IF;
 
     -- 2. Policy richiede_pdp dalla utility
@@ -61,7 +61,7 @@ BEGIN
             'anagrafiche.trgfn_clienti_sync_utility_from_ba',
             'E_CODICE',
             jsonb_build_object('utility_id', NEW.utility_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.utility_id::text, 'config.utilities'
         );
     END IF;
@@ -75,7 +75,7 @@ BEGIN
                 'billing_account_id', NEW.billing_account_id,
                 'utility_id', NEW.utility_id
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.utility_id::text,
             coalesce(NEW.billing_account_id::text, 'NULL')
         );
@@ -99,7 +99,7 @@ BEGIN
                     'utility_da_billing', NEW.utility_id,
                     'utility_da_pdp', v_pdp_utility_id
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 coalesce(NEW.billing_account_id::text, 'NULL'),
                 coalesce(NEW.pdp_id::text, 'NULL'),
                 NEW.utility_id::text,
