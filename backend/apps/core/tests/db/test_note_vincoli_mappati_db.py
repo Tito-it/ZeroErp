@@ -10,9 +10,10 @@
 #        dal 2026-12-03 (D-BE-1 di brief-db-padre-inesistente-prima-della-fk):
 #        la chiave che il padre non ha la dice il DB prima della FK
 #        (`E_PADRE_INESISTENTE`, fase `a09`). Il test 3 pretende che ogni FK
-#        sia di quelle che la `a09` copre: una FK di piu' colonne, differibile
-#        o verso la propria tabella tornerebbe a rispondere `23503`, e
-#        vorrebbe di nuovo una voce.
+#        sia di quelle che la `a09` copre: lo chiede al DB
+#        (`dbops.fn_padri_esistenti_fk`, via `fk_non_coperte_dalla_a09`). Una
+#        FK di piu' colonne, differibile o verso la propria tabella tornerebbe
+#        a rispondere `23503`, e vorrebbe di nuovo una voce.
 #
 # ⛔ PERCHE' ESISTE. Un vincolo non mappato non da' errore: la violazione cade
 #    sul `fallback_code` `E_NOTA_VALIDATION`, 400, col messaggio generico. Fino
@@ -45,7 +46,7 @@ from unittest import TestCase
 from django.db import connection
 
 from apps.core.services.partitioned_note_service import _CHECK_CONSTRAINTS
-from apps.core.tests.db_e2e import richiedi_db_provvisto
+from apps.core.tests.db_e2e import fk_non_coperte_dalla_a09, richiedi_db_provvisto
 
 _SQL_VINCOLI = """
     SELECT DISTINCT c.conname
@@ -55,33 +56,12 @@ _SQL_VINCOLI = """
        AND c.contype = 'c'
 """
 
-# Le FK delle partizioni che la `a09` NON copre: di piu' colonne, differibili,
-# verso la propria tabella o la radice, verso un padre sotto FORCE row
-# security, oppure su una tabella senza il trigger generato
-# (`script.trgfn_padri_esistenti`, clonato dalla madre sulle partizioni). E' la
-# regola di `dbops.fn_trigger_padri_mancanti`, ricopiata fino al giro DB di
-# Q-BE-1 (brief-db-padre-inesistente-prima-della-fk §6.7).
-_SQL_FK_SCOPERTE = """
-    SELECT DISTINCT c.conname
+# Le partizioni delle due madri: le FK si chiedono partizione per partizione,
+# perche' e' sulla partizione che vive il trigger clonato dalla madre.
+_SQL_PARTIZIONI = """
+    SELECT i.inhrelid::regclass::text
       FROM pg_inherits i
-      JOIN pg_constraint c ON c.conrelid = i.inhrelid
      WHERE i.inhparent IN ('vendite.note'::regclass, 'catalogo.note'::regclass)
-       AND c.contype = 'f'
-       AND (cardinality(c.conkey) <> 1
-            OR c.condeferrable
-            OR c.confrelid IN (c.conrelid, COALESCE(pg_partition_root(c.conrelid), c.conrelid))
-            -- il padre sotto FORCE row security: la `a09` tace, parla la FK
-            OR EXISTS (
-                SELECT 1 FROM pg_class pc
-                 WHERE pc.oid = c.confrelid
-                   AND pc.relrowsecurity AND pc.relforcerowsecurity)
-            OR NOT EXISTS (
-                SELECT 1
-                  FROM pg_trigger t
-                  JOIN pg_proc p ON p.oid = t.tgfoid
-                 WHERE t.tgrelid = c.conrelid
-                   AND p.proname = 'trgfn_padri_esistenti'
-                   AND p.pronamespace = 'script'::regnamespace))
 """
 
 
@@ -114,8 +94,18 @@ class NoteVincoliMappatiTests(TestCase):
 
     # 3) Una FK che la `a09` non copre risponde `23503` senza campo: o torna
     #    una voce nella mappa, o la FK cambia forma.
+    #    Il motivo accanto al vincolo dice quale delle due.
     def test_ogni_fk_delle_partizioni_la_copre_la_a09(self) -> None:
         with connection.cursor() as cur:
-            cur.execute(_SQL_FK_SCOPERTE)
-            scoperte = sorted(r[0] for r in cur.fetchall())
-        self.assertEqual(scoperte, [])
+            cur.execute(_SQL_PARTIZIONI)
+            partizioni = [r[0] for r in cur.fetchall()]
+        self.assertTrue(partizioni, "vendite.note e catalogo.note senza partizioni")
+        # chiave per partizione: lo stesso nome torna su piu' partizioni (i
+        # cloni dalla madre), e un dict unico ne terrebbe una sola, col motivo
+        # dell'ultima
+        scoperte = {
+            f"{partizione}.{vincolo}": motivo
+            for partizione in partizioni
+            for vincolo, motivo in fk_non_coperte_dalla_a09(partizione).items()
+        }
+        self.assertEqual(scoperte, {})

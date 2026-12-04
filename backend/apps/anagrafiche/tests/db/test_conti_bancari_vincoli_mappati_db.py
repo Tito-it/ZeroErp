@@ -18,13 +18,13 @@
 #
 # ⭐ Le FK che la `a09` copre non hanno voci (2026-12-03, D-BE-1 di
 #    brief-db-padre-inesistente-prima-della-fk): di una colonna, non
-#    differibili, non verso la propria tabella (o la radice della
-#    partizionata), padre non sotto FORCE row security, su una tabella col
-#    trigger generato `script.trgfn_padri_esistenti` (la regola di
-#    `dbops.fn_trigger_padri_mancanti`, ricopiata fino al giro DB di Q-BE-1). La chiave che il padre non ha la
-#    rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo. Una FK
-#    fuori da quella forma torna a rispondere `23503` e vuole una voce: il
-#    test 2 la pretende.
+#    differibili, non verso la propria tabella, padre leggibile e non sotto
+#    FORCE row security, su una tabella col trigger generato. Lo dice il DB,
+#    `dbops.fn_padri_esistenti_fk` (via `fk_non_coperte_dalla_a09`, dal
+#    2026-12-04: prima la regola era ricopiata qui). La chiave che il padre non
+#    ha la rifiuta il DB prima della FK, `E_PADRE_INESISTENTE` col campo. Una
+#    FK fuori da quella forma torna a rispondere `23503` e vuole una voce: il
+#    test 2 la pretende, e il messaggio dice il motivo.
 #
 # ⚠️ RICHIEDE IL DB VERO, opt-in `ZEROERP_TEST_DB_E2E=1` (accesa in CI).
 #    Solo letture.
@@ -47,7 +47,7 @@ from apps.anagrafiche.services.conti_bancari_service import (
     _VINCOLI_LEGAME_RUOLO,
     _VINCOLI_LEGAME_SOGGETTO,
 )
-from apps.core.tests.db_e2e import richiedi_db_provvisto
+from apps.core.tests.db_e2e import fk_non_coperte_dalla_a09, richiedi_db_provvisto
 
 _TABELLE = {
     "anagrafiche.conti_bancari": _VINCOLI_CONTO,
@@ -55,30 +55,14 @@ _TABELLE = {
     "anagrafiche.soggetti_ruoli_conti_bancari": _VINCOLI_LEGAME_RUOLO,
 }
 
-# CHECK, FK (quelle che la `a09` non copre), UNIQUE, EXCLUDE della tabella,
-# piu' gli indici UNIQUE che non sono vincoli (indici parziali). PK e NOT NULL esclusi: non arrivano mai
-# come violazione nominata da tradurre (la PK e' generata, il NOT NULL lo
-# nomina gia' `diagnostica_db` con la colonna).
+# CHECK, UNIQUE, EXCLUDE della tabella, piu' gli indici UNIQUE che non sono
+# vincoli (indici parziali). PK e NOT NULL esclusi: non arrivano mai come
+# violazione nominata da tradurre (la PK e' generata, il NOT NULL lo nomina gia'
+# `diagnostica_db` con la colonna). Le FK le aggiunge `_nomi`, le sole che la
+# `a09` non copre.
 _SQL_NOMI = """
     SELECT c.conname FROM pg_constraint c
-     WHERE c.conrelid = %s::regclass AND c.contype IN ('c', 'f', 'u', 'x')
-       AND NOT (c.contype = 'f'
-                AND cardinality(c.conkey) = 1
-                AND NOT c.condeferrable
-                AND c.confrelid <> c.conrelid
-                AND c.confrelid <> COALESCE(pg_partition_root(c.conrelid), c.conrelid)
-                -- il padre sotto FORCE row security: la `a09` tace, parla la FK
-                AND NOT EXISTS (
-                    SELECT 1 FROM pg_class pc
-                     WHERE pc.oid = c.confrelid
-                       AND pc.relrowsecurity AND pc.relforcerowsecurity)
-                AND EXISTS (
-                    SELECT 1
-                      FROM pg_trigger t
-                      JOIN pg_proc p ON p.oid = t.tgfoid
-                     WHERE t.tgrelid = c.conrelid
-                       AND p.proname = 'trgfn_padri_esistenti'
-                       AND p.pronamespace = 'script'::regnamespace))
+     WHERE c.conrelid = %s::regclass AND c.contype IN ('c', 'u', 'x')
     UNION
     SELECT ci.relname
       FROM pg_index i JOIN pg_class ci ON ci.oid = i.indexrelid
@@ -90,7 +74,8 @@ _SQL_NOMI = """
 def _nomi(tabella: str) -> set[str]:
     with connection.cursor() as cur:
         cur.execute(_SQL_NOMI, [tabella, tabella])
-        return {r[0] for r in cur.fetchall()}
+        nomi = {r[0] for r in cur.fetchall()}
+    return nomi | fk_non_coperte_dalla_a09(tabella).keys()
 
 
 # Scopo: i nomi di una mappa `_VINCOLI_*`, tutte le categorie.
@@ -113,4 +98,8 @@ class ContiBancariVincoliMappatiTests(TestCase):
     def test_ogni_vincolo_e_indice_unico_e_mappato(self) -> None:
         for tabella, vincoli in _TABELLE.items():
             with self.subTest(tabella=tabella):
-                self.assertEqual(sorted(_nomi(tabella) - _mappati(vincoli)), [])
+                scoperti = sorted(_nomi(tabella) - _mappati(vincoli))
+                self.assertEqual(
+                    scoperti, [],
+                    f"motivi delle FK fuori dalla `a09`: {fk_non_coperte_dalla_a09(tabella)}",
+                )

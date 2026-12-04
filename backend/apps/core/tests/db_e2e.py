@@ -604,6 +604,49 @@ def valori_check(tabella: str, conname: str) -> set[str]:
 
 
 # ══════════════════════════════════════════════════════════════════════
+#  LE FK CHE LA `a09` NON COPRE — dove una mappa vincolo -> codice serve ancora
+# ══════════════════════════════════════════════════════════════════════
+#
+# ⭐ Dal 2026-12-03 la chiave che il padre non ha la rifiuta il DB prima della
+#    FK (`E_PADRE_INESISTENTE` col campo, automazione PADRI_ESISTENTI, fase
+#    `a09`): le FK che la `a09` copre non vogliono voci nelle mappe dei service.
+#    Le altre rispondono `23503` e una voce la vogliono.
+#
+# ⭐ LA DOMANDA LA FA IL DB, non questo modulo: `dbops.fn_padri_esistenti_fk`
+#    (brief-db-padre-inesistente-prima-della-fk §6.10) dà una riga per FK della
+#    tabella, col motivo per cui la `a09` tace (`tace`) e se il trigger c'e'
+#    (`trigger_vivo`). Fino al 2026-12-04 i due presidi ricopiavano la forma
+#    della FK da `pg_constraint`, e la copia aveva gia' perso due casi (il padre
+#    sotto FORCE fuori dal predicato, i cloni verso le partizioni di un padre
+#    partizionato letti come FK della figlia). Regola del 2 (ok di Tid,
+#    2026-12-04): il criterio «coperta» sta qui, una volta.
+#
+# ⚠️ `SECURITY DEFINER`: la risposta e' quella del proprietario, la stessa che
+#    da' la `a09`, anche se chi chiede e' il ruolo applicativo.
+
+_SQL_FK_NON_COPERTE = """
+    SELECT vincolo, COALESCE(tace, 'SENZA_TRIGGER')
+      FROM dbops.fn_padri_esistenti_fk(%s::regclass)
+     WHERE NOT (tace IS NULL AND trigger_vivo)
+"""
+
+
+# Scopo: le FK di `tabella` che la `a09` non copre, ciascuna col motivo:
+#        `tace` del BB (`PIU_COLONNE`, `DIFFERIBILE`, `AUTORIFERIMENTO`,
+#        `PADRE_NON_LEGGIBILE`, `PADRE_SOTTO_RLS`), oppure `SENZA_TRIGGER` se la
+#        `a09` la giudicherebbe ma la tabella non ha il trigger generato.
+# Param: `tabella` qualificata, o l'oid di una partizione.
+# ⭐ Il motivo serve al messaggio del rosso: dice perche' la voce della mappa
+#    serve ancora, o perche' la FK andrebbe riportata nella forma coperta.
+def fk_non_coperte_dalla_a09(tabella: str | int) -> dict[str, str]:
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute(_SQL_FK_NON_COPERTE, [tabella])
+        return dict(cur.fetchall())
+
+
+# ══════════════════════════════════════════════════════════════════════
 #  LA RICERCA LIBERA — ogni colonna accesa trova la sua riga
 # ══════════════════════════════════════════════════════════════════════
 #
