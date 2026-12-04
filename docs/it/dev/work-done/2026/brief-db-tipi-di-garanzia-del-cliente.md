@@ -6,7 +6,7 @@
 parametro `GARANZIA_TIPO_PROPOSTO`; il guard dice col codice il valore che non esiste anche per termine, modalità e
 stato del cliente. I due giri DB e il giro BE/FE sono committati; la sessione DB ha verificato il ritorno BE/FE (§4.1,
 «La verifica della sessione DB»). V-1 è decisa (a) e la domanda generale è in
-[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 V-2 è decisa: nessun cambio (§3.11).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -407,7 +407,7 @@ rifiuta. I due pgTAP nuovi costruiscono i loro casi.
   -09, -10 e -14.
 
 **Da decidere (Tid).** ✅ Decise il 2026-12-01: V-1 **(a)**, e la domanda (b) in
-[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 V-2 **nessun cambio**: il fail-loud resta, come deciso nel §3.7-bis.
 
 * **V-1 — il padre che non esiste, detto prima della FK.** Il guard dei cataloghi scrive tre volte (termine,
