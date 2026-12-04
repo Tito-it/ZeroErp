@@ -50,7 +50,7 @@ BEGIN
         'segno',      v_segno,
         'qta',        NEW.qta
       ),
-      NEW.tx_id,
+      NULL::uuid,
       v_causale, v_segno::text, NEW.qta::text
     );
   END IF;

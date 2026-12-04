@@ -49,7 +49,7 @@ BEGIN
                 'code',         NEW.code,
                 'tipo_valore',  NEW.tipo_valore,
                 'valore',       NEW.default_value),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.default_value::text, NEW.code::text, v_forma);
     END IF;
 
@@ -75,7 +75,7 @@ BEGIN
                     'tipo_valore',  NEW.tipo_valore,
                     'override_id',  v_override_id,
                     'valore',       v_override_val),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.code::text, v_override_val::text,
                 script.fn_valore_parametro_non_conforme(NEW.tipo_valore, v_override_val));
         END IF;

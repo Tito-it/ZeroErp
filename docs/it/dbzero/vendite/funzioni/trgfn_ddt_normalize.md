@@ -103,7 +103,7 @@ BEGIN
                       THEN NULL ELSE NEW.utility_id END,
                  'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text),
                  'destinatario_soggetto_ruolo_id',
-                 NEW.tx_id) f;
+                 NULL::uuid) f;
     END IF;
   ELSIF TG_OP = 'UPDATE'
         AND OLD.billing_account_id IS NOT NULL

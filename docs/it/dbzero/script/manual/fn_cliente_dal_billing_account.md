@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_cliente_dal_billing_account`
 
+> **Ultimo aggiornamento**: 4 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — la fonte: ogni billing account sa di quale cliente e di quale utility è
@@ -34,7 +36,7 @@ SELECT f.soggetto_ruolo_id, f.utility_id
            NEW.utility_id,                       -- NULL = «non detta»
            'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text),
            'destinatario_soggetto_ruolo_id',     -- il campo che il backend evidenzia
-           NEW.tx_id) f;
+           NULL::uuid) f;                        -- il tx_id lo prende il log
 ```
 
 | Parametro | Cosa |
@@ -43,7 +45,7 @@ SELECT f.soggetto_ruolo_id, f.utility_id
 | `p_soggetto_ruolo_id`, `p_utility_id` | le copie proposte dal chiamante; `NULL` vuol dire «non detta» |
 | `p_documento` | come chiamare il documento nella frase d'errore |
 | `p_colonna_ruolo` | il nome della colonna del ruolo sul documento (`destinatario_soggetto_ruolo_id` sul DDT), per il campo dell'errore |
-| `p_tx_id` | per il log |
+| `p_tx_id` | per il log, che lo riceve com'è: il chiamante passa `NULL::uuid`, e il log prende la transazione in corso (un `NEW.tx_id` è la scrittura precedente della riga) |
 
 ---
 

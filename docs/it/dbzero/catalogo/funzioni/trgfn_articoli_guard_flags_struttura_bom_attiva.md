@@ -47,7 +47,7 @@ BEGIN
                     'hint', 'is_composito e requires_serial non modificabili: '
                          || 'articolo padre di una distinta in vigore o futura.'
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.id::text
             );
         END IF;
@@ -67,7 +67,7 @@ BEGIN
                     'hint', 'is_solo_componente non modificabile: '
                          || 'articolo componente di una distinta in vigore.'
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.id::text
             );
         END IF;
@@ -89,7 +89,7 @@ BEGIN
                     'campo',        'is_composito',
                     'articolo_id',  NEW.id,
                     'codice_padre', v_codice_padre),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.codice,
                 v_codice_padre
             );

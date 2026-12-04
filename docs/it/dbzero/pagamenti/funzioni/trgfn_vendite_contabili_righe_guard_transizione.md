@@ -66,7 +66,7 @@ BEGIN
                 'stato_da',          v_codice_da,
                 'stato_a',           v_codice_a
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text,
             COALESCE(v_codice_da, 'NULL'),
             COALESCE(v_codice_a,  'NULL')

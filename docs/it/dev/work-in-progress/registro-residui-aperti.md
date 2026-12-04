@@ -459,7 +459,7 @@
   `config.stradario` e `magazzino.assets` sono nullable ma con `DEFAULT now()`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
   (2026-11-12). Da decidere: `NOT NULL DEFAULT now()` su tutte, col censimento dalla doc auto-generata. Gemella
   della voce qui sopra su `user_update`
-- **Il `tx_id` che un guard dà all'errore: 80 funzioni lo prendono dalla riga** (DB, aperta il 2026-11-29 con D-7
+- **Il `tx_id` che un guard dà all'errore: 49 funzioni lo prendono dalla riga, 6 lo passano a un involucro** (DB, aperta il 2026-11-29 con D-7
   di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §5, elenco al §8). La regola decisa da Tid: il
   `tx_id` di un errore è la transazione in cui succede, e chi chiama una funzione di log gli passa `NULL::uuid`
   (`linee-guida-sql` §5, guida degli errori). Le funzioni vive che passano `NEW.tx_id`, `OLD.tx_id` o il `tx_id`
@@ -475,7 +475,12 @@
   ne ricrea una senza correggerla. Dal 2026-12-04 la bonifica d'insieme, schema per schema, è
   `work-in-progress/brief-db-tx-id-dei-guard.md` (decisa da Tid). Il 2026-12-04, dopo il giro di `vendite`
   (`20261204-01 … -03`, applicato): **80** (anagrafiche 25, script 14, pratiche 10, catalogo 9, pagamenti 8,
-  config 7, magazzino 5, documenti 2)
+  config 7, magazzino 5, documenti 2); dopo il giro di catalogo, pagamenti, config, magazzino e documenti
+  (`20261204-07 … -11`, applicato): **49** (anagrafiche 25, script 14, pratiche 10). Il 2026-12-04 la `/verifica-db`
+  ha trovato che il conteggio non vedeva gli **involucri**, le funzioni che ricevono un `p_tx_id` e lo inoltrano al
+  log: 8 chiamanti gli passano un `tx_id` di riga (vendite 2, anagrafiche 6). Con D-TG-2 (a) i due di `vendite` li
+  corregge `20261204-12`, gli altri il giro di `anagrafiche`, e il cancello ha la regola `involucro-tx-id-della-riga`
+  dal `20261204-12` (brief, §3.3 e §4)
 - **I lettori applicativi del `tx_id` contano sulla nascita della riga?** (BE/FE, ereditata il 2026-11-29 dalla
   chiusura di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §4.2 e §9). Da `20261128-33` il `tx_id` di
   una riga è la transazione della sua **ultima** scrittura, non più quella della nascita. Richiesta al team BE/FE:

@@ -46,7 +46,7 @@ BEGIN
         'usa_ubicazioni', NEW.usa_ubicazioni,
         'detail',         'cambio di usa_ubicazioni su un magazzino con movimenti a registro'
       ),
-      NEW.tx_id,
+      NULL::uuid,
       v_codice
     );
   END IF;

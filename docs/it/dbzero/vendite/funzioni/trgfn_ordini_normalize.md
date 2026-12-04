@@ -94,7 +94,7 @@ BEGIN
                NEW.utility_id,
                'Ordine ' || COALESCE(NEW.numero, '#' || NEW.id::text),
                'soggetto_ruolo_id',
-               NEW.tx_id) f;
+               NULL::uuid) f;
   END IF;
   RETURN NEW;
 END;

@@ -1,0 +1,696 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# MAGAZZINO, I GUARD LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3, giro dei cinque schemi).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, un OLD.tx_id o il tx_id letto da una riga e' la
+#   scrittura PRECEDENTE di quella riga: un guard che scatta prima del trigger
+#   del tx_id vede ancora il valore vecchio, e «Giornale di questa transazione»
+#   porta all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento della funzione di log NULL::uuid al posto di NEW.tx_id
+#     o OLD.tx_id;
+#   · in trgfn_documento_interno_righe_guard_testata al posto di v_tx_id, che serviva
+#     solo li': esce dal DECLARE e dai tre rami che lo valorizzavano;
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (5):
+#   trgfn_documento_interno_guard_transizione, trgfn_documento_interno_righe_guard_testata,
+#   trgfn_magazzini_guard_usa_ubicazioni, trgfn_movimenti_guard_verso,
+#   trgfn_trasferimenti_guard_stesso_emittente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/magazzino/20261204-10-update-trgfn-guard-magazzino-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-10-update-trgfn-guard-magazzino-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        magazzino: i guard passano NULL come tx_id alla funzione di log, e il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "5"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('magazzino', 'trgfn_documento_interno_guard_transizione'), ('magazzino', 'trgfn_documento_interno_righe_guard_testata'), ('magazzino', 'trgfn_magazzini_guard_usa_ubicazioni'), ('magazzino', 'trgfn_movimenti_guard_verso'), ('magazzino', 'trgfn_trasferimenti_guard_stesso_emittente'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- text e non %TYPE: la funzione e' PARAMETRICA su due tabelle (inventari,
+                  -- rettifiche), lo stato lo legge per nome da TG_ARGV.
+                  v_col_stato    text := TG_ARGV[0];
+                  v_guc          text := TG_ARGV[1];
+                  v_old          text;
+                  v_new          text;
+                  v_ammessa      boolean;
+                  v_guc_valore   text;
+                  v_dentro_verbo boolean;
+              BEGIN
+                  -- Scopo: far rispettare la matrice degli stati dei documenti interni
+                  --   (D-L2-h), una per inventari e rettifiche (TG_ARGV: colonna di stato,
+                  --   nome della GUC). La matrice NON sta piu' qui: la dice
+                  --   magazzino.fn_documento_interno_transizioni, che la capability del
+                  --   drawer legge per disegnare i pulsanti (R-1 del Lotto 2-bis). Qui
+                  --   restano il DELETE ammesso solo in DRAFT (C3) e la porta POSTED, che
+                  --   si apre solo per l'operazione firmata con la GUC transazionale E
+                  --   solo dentro un verbo, cioe' quando scrive il proprietario (D-V1).
+                  IF TG_OP = 'DELETE' THEN
+                      v_old := to_jsonb(OLD) ->> v_col_stato;
+                      IF v_old <> 'DRAFT' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                              'E_MAG_DOCUMENTO_NON_ELIMINABILE',
+                              jsonb_build_object('detail', 'DELETE di un documento interno non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'documento_id', OLD.id, 'stato', v_old),
+                              NULL::uuid,
+                              v_old);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  v_old := to_jsonb(OLD) ->> v_col_stato;
+                  v_new := to_jsonb(NEW) ->> v_col_stato;
+                  IF v_new IS NOT DISTINCT FROM v_old THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La matrice, da UNA sede: qui si fa rispettare, li' si legge anche per
+                  -- accendere i pulsanti. Uno stato terminale (o sconosciuto) torna {},
+                  -- quindi nessuna destinazione e' ammessa.
+                  v_ammessa := v_new = ANY (magazzino.fn_documento_interno_transizioni(v_old));
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                          'E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA',
+                          jsonb_build_object('detail', 'transizione fuori dalla matrice',
+                                             'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'documento_id', NEW.id, 'da', v_old, 'a', v_new),
+                          NULL::uuid,
+                          v_old, v_new);
+                  END IF;
+
+                  -- La porta POSTED: solo l'operazione (la GUC porta NEW.id) e solo dentro
+                  -- un verbo (chi esegue e' il proprietario). L'app puo' accendere la GUC da
+                  -- se', ma non e' il proprietario: da sola la GUC non apre piu' (D-V1).
+                  IF v_new = 'POSTED' THEN
+                      v_guc_valore   := current_setting(v_guc, true);
+                      v_dentro_verbo := script.fn_is_proprietario_tabella(TG_RELID);
+                      IF v_guc_valore IS DISTINCT FROM NEW.id::text OR NOT v_dentro_verbo THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                              'E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE',
+                              jsonb_build_object('detail', 'POSTED senza la GUC dell''operazione o fuori da un verbo',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'documento_id', NEW.id, 'guc', v_guc,
+                                                 'guc_valore', v_guc_valore,
+                                                 'dentro_verbo', v_dentro_verbo,
+                                                 'db_user', current_user),
+                              NULL::uuid,
+                              NEW.id::text);
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_testata     text := TG_ARGV[0];   -- es. 'inventari'
+                  v_col_fk      text := TG_ARGV[1];   -- es. 'inventario_id'
+                  v_col_stato   text := TG_ARGV[2];   -- es. 'stato_mag_inventario'
+                  v_guc         text := TG_ARGV[3];   -- es. 'zeroerp.magazzino_posting_inventario'
+                  -- bigint/text e non %TYPE: parametrica su due famiglie (vedi sopra).
+                  v_ids         bigint[];
+                  v_id          bigint;
+                  v_stato       text;
+                  v_bloccata    boolean;
+              BEGIN
+                  -- Scopo: le righe di un documento interno si scrivono con la testata in
+                  --   DRAFT; in CONFIRM scrive solo l'operazione (la GUC che fissa
+                  --   qta_sistema, e solo dentro un verbo: chi esegue e' il proprietario,
+                  --   D-V1); POSTED e CANCEL sono congelate (D-L2-h). Un UPDATE che
+                  --   sposta la riga su un'altra testata le controlla entrambe. «Testata
+                  --   assente» = cascata gia' decisa a monte (DELETE solo in DRAFT): passa.
+                  IF TG_OP = 'DELETE' THEN
+                      v_ids   := ARRAY[(to_jsonb(OLD) ->> v_col_fk)::bigint];
+                  ELSIF TG_OP = 'INSERT' THEN
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                  ELSE
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                      IF (to_jsonb(OLD) ->> v_col_fk)::bigint IS DISTINCT FROM v_ids[1] THEN
+                          v_ids := v_ids || (to_jsonb(OLD) ->> v_col_fk)::bigint;
+                      END IF;
+                  END IF;
+
+                  FOREACH v_id IN ARRAY v_ids LOOP
+                      CONTINUE WHEN v_id IS NULL;
+                      -- Nomi da TG_ARGV (scritti nel CREATE TRIGGER), quotati: mai da un input.
+                      EXECUTE format('SELECT %I FROM magazzino.%I WHERE id = $1', v_col_stato, v_testata)
+                         INTO v_stato USING v_id;
+                      CONTINUE WHEN v_stato IS NULL;       -- cascata in corso, o fuori perimetro
+
+                      -- Un solo punto di sollevamento: la condizione in una variabile.
+                      -- CONFIRM: la GUC dell'operazione per QUESTO documento E dentro un verbo
+                      -- (la GUC l'app puo' accenderla da se', il proprietario non lo e').
+                      v_bloccata := CASE v_stato
+                                        WHEN 'DRAFT'   THEN false
+                                        WHEN 'CONFIRM' THEN current_setting(v_guc, true) IS DISTINCT FROM v_id::text
+                                                            OR NOT script.fn_is_proprietario_tabella(TG_RELID)
+                                        ELSE true                 -- POSTED, CANCEL
+                                    END;
+                      IF v_bloccata THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_righe_guard_testata',
+                              'E_MAG_DOCUMENTO_RIGHE_CONGELATE',
+                              jsonb_build_object('detail', 'scrittura di una riga con testata non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'testata', v_testata, 'documento_id', v_id,
+                                                 'stato', v_stato, 'operazione', TG_OP,
+                                                 'db_user', current_user),
+                              NULL::uuid,
+                              v_stato);
+                      END IF;
+                  END LOOP;
+
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_magazzini_guard_usa_ubicazioni()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_codice magazzino.magazzini.codice%TYPE;
+              BEGIN
+                -- Scopo: la grana del registro (con o senza ubicazioni) si decide alla
+                --   nascita del magazzino, prima del primo movimento (D-L2-m). Con merce
+                --   a registro il flag non si cambia: la strada e' un magazzino nuovo e
+                --   un trasferimento.
+                -- Regole:
+                --   - stesso valore riscritto: non e' un cambio (RETURN NEW);
+                --   - esiste un movimento del magazzino: E_MAG_MAGAZZINO_CON_GIACENZA
+                --     (CONFLITTO_STATO, campo = usa_ubicazioni); contano i movimenti,
+                --     non il saldo, e non gli attesi (una promessa non e' merce).
+                IF NEW.usa_ubicazioni IS NOT DISTINCT FROM OLD.usa_ubicazioni THEN
+                  RETURN NEW;
+                END IF;
+
+                IF EXISTS (SELECT 1
+                             FROM magazzino.movimenti m
+                            WHERE m.magazzino_id = NEW.id) THEN
+                  v_codice := NEW.codice;
+                  PERFORM script.fn_log_and_raise_error(
+                    'magazzino',
+                    'magazzino.trgfn_magazzini_guard_usa_ubicazioni',
+                    'E_MAG_MAGAZZINO_CON_GIACENZA',
+                    jsonb_build_object(
+                      'campo',          'usa_ubicazioni',
+                      'magazzino_id',   NEW.id,
+                      'usa_ubicazioni', NEW.usa_ubicazioni,
+                      'detail',         'cambio di usa_ubicazioni su un magazzino con movimenti a registro'
+                    ),
+                    NULL::uuid,
+                    v_codice
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_movimenti_guard_verso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_segno   magazzino.causali.segno%TYPE;
+                v_causale magazzino.causali.codice_interno%TYPE;
+              BEGIN
+                -- Scopo: la rete di M-1. Il verso di un movimento sta nella quantita'
+                --   (qta firmata) e deve coincidere con il verso della causale
+                --   (causali.segno, -1 o +1). Vale per il registro e per gli attesi.
+                -- Regole:
+                --   - causale inesistente: non e' affar suo, parla la FK (RETURN NEW);
+                --   - sign(qta) <> segno: E_MAG_MOVIMENTO_VERSO_INCOERENTE (TECNICO,
+                --     senza `campo`: il verso lo compone l'operazione, non una persona);
+                --   - qta = 0 cade qui (sign = 0), prima del CHECK qta <> 0.
+                SELECT c.segno, c.codice_interno
+                  INTO v_segno, v_causale
+                  FROM magazzino.causali c
+                 WHERE c.id = NEW.causale_id;
+
+                IF NOT FOUND THEN
+                  RETURN NEW;
+                END IF;
+
+                IF sign(NEW.qta) <> v_segno THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database',
+                    'magazzino.trgfn_movimenti_guard_verso',
+                    'E_MAG_MOVIMENTO_VERSO_INCOERENTE',
+                    jsonb_build_object(
+                      'detail',     'sign(qta) diverso da causali.segno',
+                      'tabella',    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                      'causale_id', NEW.causale_id,
+                      'causale',    v_causale,
+                      'segno',      v_segno,
+                      'qta',        NEW.qta
+                    ),
+                    NULL::uuid,
+                    v_causale, v_segno::text, NEW.qta::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_trasferimenti_guard_stesso_emittente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_ef_from      magazzino.magazzini.emittente_fiscale_id%TYPE;
+                v_ef_to        magazzino.magazzini.emittente_fiscale_id%TYPE;
+                v_codice_from  magazzino.magazzini.codice%TYPE;
+                v_codice_to    magazzino.magazzini.codice%TYPE;
+              BEGIN
+                -- Scopo: nessuna operazione di magazzino attraversa due emittenti (M-6).
+                --   I due magazzini di un trasferimento devono appartenere allo stesso
+                --   emittente fiscale. Lettura sotto RLS (SECURITY INVOKER): un magazzino
+                --   fuori perimetro non risolve, e si rifiuta lo stesso (fail-closed).
+                -- Regole:
+                --   - emittenti diversi, o uno dei due non risolvibile:
+                --     E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to).
+                SELECT m.emittente_fiscale_id, m.codice
+                  INTO v_ef_from, v_codice_from
+                  FROM magazzino.magazzini m
+                 WHERE m.id = NEW.magazzino_id_from;
+
+                SELECT m.emittente_fiscale_id, m.codice
+                  INTO v_ef_to, v_codice_to
+                  FROM magazzino.magazzini m
+                 WHERE m.id = NEW.magazzino_id_to;
+
+                IF v_ef_from IS NULL OR v_ef_to IS NULL OR v_ef_from <> v_ef_to THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database',
+                    'magazzino.trgfn_trasferimenti_guard_stesso_emittente',
+                    'E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI',
+                    jsonb_build_object(
+                      'detail',            'magazzino_id_from e magazzino_id_to non appartengono allo stesso emittente (o uno dei due non e'' visibile)',
+                      'campo',             'magazzino_id_to',
+                      'magazzino_id_from', NEW.magazzino_id_from,
+                      'magazzino_id_to',   NEW.magazzino_id_to,
+                      'emittente_from',    v_ef_from,
+                      'emittente_to',      v_ef_to
+                    ),
+                    NULL::uuid,
+                    coalesce(v_codice_to, NEW.magazzino_id_to::text),
+                    coalesce(v_codice_from, NEW.magazzino_id_from::text)
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- text e non %TYPE: la funzione e' PARAMETRICA su due tabelle (inventari,
+                  -- rettifiche), lo stato lo legge per nome da TG_ARGV.
+                  v_col_stato    text := TG_ARGV[0];
+                  v_guc          text := TG_ARGV[1];
+                  v_old          text;
+                  v_new          text;
+                  v_ammessa      boolean;
+                  v_guc_valore   text;
+                  v_dentro_verbo boolean;
+              BEGIN
+                  -- Scopo: far rispettare la matrice degli stati dei documenti interni
+                  --   (D-L2-h), una per inventari e rettifiche (TG_ARGV: colonna di stato,
+                  --   nome della GUC). La matrice NON sta piu' qui: la dice
+                  --   magazzino.fn_documento_interno_transizioni, che la capability del
+                  --   drawer legge per disegnare i pulsanti (R-1 del Lotto 2-bis). Qui
+                  --   restano il DELETE ammesso solo in DRAFT (C3) e la porta POSTED, che
+                  --   si apre solo per l'operazione firmata con la GUC transazionale E
+                  --   solo dentro un verbo, cioe' quando scrive il proprietario (D-V1).
+                  IF TG_OP = 'DELETE' THEN
+                      v_old := to_jsonb(OLD) ->> v_col_stato;
+                      IF v_old <> 'DRAFT' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                              'E_MAG_DOCUMENTO_NON_ELIMINABILE',
+                              jsonb_build_object('detail', 'DELETE di un documento interno non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'documento_id', OLD.id, 'stato', v_old),
+                              OLD.tx_id,
+                              v_old);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  v_old := to_jsonb(OLD) ->> v_col_stato;
+                  v_new := to_jsonb(NEW) ->> v_col_stato;
+                  IF v_new IS NOT DISTINCT FROM v_old THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La matrice, da UNA sede: qui si fa rispettare, li' si legge anche per
+                  -- accendere i pulsanti. Uno stato terminale (o sconosciuto) torna {},
+                  -- quindi nessuna destinazione e' ammessa.
+                  v_ammessa := v_new = ANY (magazzino.fn_documento_interno_transizioni(v_old));
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                          'E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA',
+                          jsonb_build_object('detail', 'transizione fuori dalla matrice',
+                                             'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'documento_id', NEW.id, 'da', v_old, 'a', v_new),
+                          NEW.tx_id,
+                          v_old, v_new);
+                  END IF;
+
+                  -- La porta POSTED: solo l'operazione (la GUC porta NEW.id) e solo dentro
+                  -- un verbo (chi esegue e' il proprietario). L'app puo' accendere la GUC da
+                  -- se', ma non e' il proprietario: da sola la GUC non apre piu' (D-V1).
+                  IF v_new = 'POSTED' THEN
+                      v_guc_valore   := current_setting(v_guc, true);
+                      v_dentro_verbo := script.fn_is_proprietario_tabella(TG_RELID);
+                      IF v_guc_valore IS DISTINCT FROM NEW.id::text OR NOT v_dentro_verbo THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_guard_transizione',
+                              'E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE',
+                              jsonb_build_object('detail', 'POSTED senza la GUC dell''operazione o fuori da un verbo',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'documento_id', NEW.id, 'guc', v_guc,
+                                                 'guc_valore', v_guc_valore,
+                                                 'dentro_verbo', v_dentro_verbo,
+                                                 'db_user', current_user),
+                              NEW.tx_id,
+                              NEW.id::text);
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_documento_interno_righe_guard_testata()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_testata     text := TG_ARGV[0];   -- es. 'inventari'
+                  v_col_fk      text := TG_ARGV[1];   -- es. 'inventario_id'
+                  v_col_stato   text := TG_ARGV[2];   -- es. 'stato_mag_inventario'
+                  v_guc         text := TG_ARGV[3];   -- es. 'zeroerp.magazzino_posting_inventario'
+                  -- bigint/text e non %TYPE: parametrica su due famiglie (vedi sopra).
+                  v_ids         bigint[];
+                  v_id          bigint;
+                  v_stato       text;
+                  v_bloccata    boolean;
+                  v_tx_id       uuid;
+              BEGIN
+                  -- Scopo: le righe di un documento interno si scrivono con la testata in
+                  --   DRAFT; in CONFIRM scrive solo l'operazione (la GUC che fissa
+                  --   qta_sistema, e solo dentro un verbo: chi esegue e' il proprietario,
+                  --   D-V1); POSTED e CANCEL sono congelate (D-L2-h). Un UPDATE che
+                  --   sposta la riga su un'altra testata le controlla entrambe. «Testata
+                  --   assente» = cascata gia' decisa a monte (DELETE solo in DRAFT): passa.
+                  IF TG_OP = 'DELETE' THEN
+                      v_ids   := ARRAY[(to_jsonb(OLD) ->> v_col_fk)::bigint];
+                      v_tx_id := OLD.tx_id;
+                  ELSIF TG_OP = 'INSERT' THEN
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                      v_tx_id := NEW.tx_id;
+                  ELSE
+                      v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
+                      IF (to_jsonb(OLD) ->> v_col_fk)::bigint IS DISTINCT FROM v_ids[1] THEN
+                          v_ids := v_ids || (to_jsonb(OLD) ->> v_col_fk)::bigint;
+                      END IF;
+                      v_tx_id := NEW.tx_id;
+                  END IF;
+
+                  FOREACH v_id IN ARRAY v_ids LOOP
+                      CONTINUE WHEN v_id IS NULL;
+                      -- Nomi da TG_ARGV (scritti nel CREATE TRIGGER), quotati: mai da un input.
+                      EXECUTE format('SELECT %I FROM magazzino.%I WHERE id = $1', v_col_stato, v_testata)
+                         INTO v_stato USING v_id;
+                      CONTINUE WHEN v_stato IS NULL;       -- cascata in corso, o fuori perimetro
+
+                      -- Un solo punto di sollevamento: la condizione in una variabile.
+                      -- CONFIRM: la GUC dell'operazione per QUESTO documento E dentro un verbo
+                      -- (la GUC l'app puo' accenderla da se', il proprietario non lo e').
+                      v_bloccata := CASE v_stato
+                                        WHEN 'DRAFT'   THEN false
+                                        WHEN 'CONFIRM' THEN current_setting(v_guc, true) IS DISTINCT FROM v_id::text
+                                                            OR NOT script.fn_is_proprietario_tabella(TG_RELID)
+                                        ELSE true                 -- POSTED, CANCEL
+                                    END;
+                      IF v_bloccata THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'magazzino', 'magazzino.trgfn_documento_interno_righe_guard_testata',
+                              'E_MAG_DOCUMENTO_RIGHE_CONGELATE',
+                              jsonb_build_object('detail', 'scrittura di una riga con testata non in DRAFT',
+                                                 'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                 'testata', v_testata, 'documento_id', v_id,
+                                                 'stato', v_stato, 'operazione', TG_OP,
+                                                 'db_user', current_user),
+                              v_tx_id,
+                              v_stato);
+                      END IF;
+                  END LOOP;
+
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_magazzini_guard_usa_ubicazioni()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_codice magazzino.magazzini.codice%TYPE;
+              BEGIN
+                -- Scopo: la grana del registro (con o senza ubicazioni) si decide alla
+                --   nascita del magazzino, prima del primo movimento (D-L2-m). Con merce
+                --   a registro il flag non si cambia: la strada e' un magazzino nuovo e
+                --   un trasferimento.
+                -- Regole:
+                --   - stesso valore riscritto: non e' un cambio (RETURN NEW);
+                --   - esiste un movimento del magazzino: E_MAG_MAGAZZINO_CON_GIACENZA
+                --     (CONFLITTO_STATO, campo = usa_ubicazioni); contano i movimenti,
+                --     non il saldo, e non gli attesi (una promessa non e' merce).
+                IF NEW.usa_ubicazioni IS NOT DISTINCT FROM OLD.usa_ubicazioni THEN
+                  RETURN NEW;
+                END IF;
+
+                IF EXISTS (SELECT 1
+                             FROM magazzino.movimenti m
+                            WHERE m.magazzino_id = NEW.id) THEN
+                  v_codice := NEW.codice;
+                  PERFORM script.fn_log_and_raise_error(
+                    'magazzino',
+                    'magazzino.trgfn_magazzini_guard_usa_ubicazioni',
+                    'E_MAG_MAGAZZINO_CON_GIACENZA',
+                    jsonb_build_object(
+                      'campo',          'usa_ubicazioni',
+                      'magazzino_id',   NEW.id,
+                      'usa_ubicazioni', NEW.usa_ubicazioni,
+                      'detail',         'cambio di usa_ubicazioni su un magazzino con movimenti a registro'
+                    ),
+                    NEW.tx_id,
+                    v_codice
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_movimenti_guard_verso()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_segno   magazzino.causali.segno%TYPE;
+                v_causale magazzino.causali.codice_interno%TYPE;
+              BEGIN
+                -- Scopo: la rete di M-1. Il verso di un movimento sta nella quantita'
+                --   (qta firmata) e deve coincidere con il verso della causale
+                --   (causali.segno, -1 o +1). Vale per il registro e per gli attesi.
+                -- Regole:
+                --   - causale inesistente: non e' affar suo, parla la FK (RETURN NEW);
+                --   - sign(qta) <> segno: E_MAG_MOVIMENTO_VERSO_INCOERENTE (TECNICO,
+                --     senza `campo`: il verso lo compone l'operazione, non una persona);
+                --   - qta = 0 cade qui (sign = 0), prima del CHECK qta <> 0.
+                SELECT c.segno, c.codice_interno
+                  INTO v_segno, v_causale
+                  FROM magazzino.causali c
+                 WHERE c.id = NEW.causale_id;
+
+                IF NOT FOUND THEN
+                  RETURN NEW;
+                END IF;
+
+                IF sign(NEW.qta) <> v_segno THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database',
+                    'magazzino.trgfn_movimenti_guard_verso',
+                    'E_MAG_MOVIMENTO_VERSO_INCOERENTE',
+                    jsonb_build_object(
+                      'detail',     'sign(qta) diverso da causali.segno',
+                      'tabella',    TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                      'causale_id', NEW.causale_id,
+                      'causale',    v_causale,
+                      'segno',      v_segno,
+                      'qta',        NEW.qta
+                    ),
+                    NEW.tx_id,
+                    v_causale, v_segno::text, NEW.qta::text
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION magazzino.trgfn_trasferimenti_guard_stesso_emittente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_ef_from      magazzino.magazzini.emittente_fiscale_id%TYPE;
+                v_ef_to        magazzino.magazzini.emittente_fiscale_id%TYPE;
+                v_codice_from  magazzino.magazzini.codice%TYPE;
+                v_codice_to    magazzino.magazzini.codice%TYPE;
+              BEGIN
+                -- Scopo: nessuna operazione di magazzino attraversa due emittenti (M-6).
+                --   I due magazzini di un trasferimento devono appartenere allo stesso
+                --   emittente fiscale. Lettura sotto RLS (SECURITY INVOKER): un magazzino
+                --   fuori perimetro non risolve, e si rifiuta lo stesso (fail-closed).
+                -- Regole:
+                --   - emittenti diversi, o uno dei due non risolvibile:
+                --     E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI (DATO_ERRATO, campo magazzino_id_to).
+                SELECT m.emittente_fiscale_id, m.codice
+                  INTO v_ef_from, v_codice_from
+                  FROM magazzino.magazzini m
+                 WHERE m.id = NEW.magazzino_id_from;
+
+                SELECT m.emittente_fiscale_id, m.codice
+                  INTO v_ef_to, v_codice_to
+                  FROM magazzino.magazzini m
+                 WHERE m.id = NEW.magazzino_id_to;
+
+                IF v_ef_from IS NULL OR v_ef_to IS NULL OR v_ef_from <> v_ef_to THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database',
+                    'magazzino.trgfn_trasferimenti_guard_stesso_emittente',
+                    'E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI',
+                    jsonb_build_object(
+                      'detail',            'magazzino_id_from e magazzino_id_to non appartengono allo stesso emittente (o uno dei due non e'' visibile)',
+                      'campo',             'magazzino_id_to',
+                      'magazzino_id_from', NEW.magazzino_id_from,
+                      'magazzino_id_to',   NEW.magazzino_id_to,
+                      'emittente_from',    v_ef_from,
+                      'emittente_to',      v_ef_to
+                    ),
+                    NEW.tx_id,
+                    coalesce(v_codice_to, NEW.magazzino_id_to::text),
+                    coalesce(v_codice_from, NEW.magazzino_id_from::text)
+                  );
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;

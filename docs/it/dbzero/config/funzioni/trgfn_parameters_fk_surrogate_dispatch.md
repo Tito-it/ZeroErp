@@ -62,7 +62,7 @@ BEGIN
             'default_value', NEW.default_value,
             'target',        v_target_label
         ),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.code,
         NEW.default_value,
         v_target_label

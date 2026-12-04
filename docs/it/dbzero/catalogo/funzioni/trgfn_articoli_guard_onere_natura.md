@@ -77,7 +77,7 @@ BEGIN
                     'campo',            'causale_onere_id',
                     'articolo_id',      NEW.id,
                     'causale_onere_id', NEW.causale_onere_id),
-                NEW.tx_id,
+                NULL::uuid,
                 NEW.codice,
                 v_causale,
                 v_altro);
@@ -98,7 +98,7 @@ BEGIN
                 'articolo_id',       NEW.id,
                 'causale_onere_id',  NEW.causale_onere_id,
                 'natura_vendita_id', NEW.natura_vendita_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             v_natura);
     END IF;
@@ -119,7 +119,7 @@ BEGIN
                 'campo',            v_campo,
                 'articolo_id',      NEW.id,
                 'causale_onere_id', NEW.causale_onere_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             catalogo.fn_articolo_flag_etichetta(v_campo));
     END IF;

@@ -77,7 +77,7 @@ BEGIN
             'overridden_value', NEW.overridden_value,
             'target',           v_target_label
         ),
-        NEW.tx_id,
+        NULL::uuid,
         v_code,
         NEW.overridden_value,
         v_target_label

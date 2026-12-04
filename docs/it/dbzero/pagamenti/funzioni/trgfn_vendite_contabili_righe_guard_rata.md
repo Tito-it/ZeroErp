@@ -92,7 +92,7 @@ BEGIN
                 'contabile_id',      NEW.contabile_id,
                 'scadenza_id',       NEW.scadenza_id,
                 'fattura_id',        NEW.fattura_id),
-            NEW.tx_id,
+            NULL::uuid,
             -- ⚠️ Si passa l'ID e non «la rata 3 del 30/09 della
             --    fattura 2026/118»: quella rata è di un ALTRO
             --    documento, che può non essere di questo
@@ -164,7 +164,7 @@ BEGIN
                 'fattura_id',        NEW.fattura_id,
                 'residuo',           v_residuo,
                 'importo',           NEW.importo),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_rata_label, NEW.scadenza_id::text),
             -- ⭐ 2026-09-18: due decimali, e la STESSA forma per i
             --    due numeri della frase. v_residuo è

@@ -76,7 +76,7 @@ BEGIN
             'pagamenti.trgfn_vendite_contabili_righe_guard_contenuto',
             v_motivi,
             NULL,
-            OLD.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contabile_riga_id', OLD.id,
                 'contabile_id',      OLD.contabile_id,
@@ -102,7 +102,7 @@ BEGIN
             'pagamenti.trgfn_vendite_contabili_righe_guard_contenuto',
             v_motivi,
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'contabile_riga_id', NEW.id,
                 'contabile_id',      NEW.contabile_id,
@@ -182,7 +182,7 @@ BEGIN
                     'stato_distinta',    v_stato,
                     'operazione',        TG_OP,
                     'reason',            'DISTINTA_VALIDATA'),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(v_codice, v_testata_id::text));
         END IF;
     END LOOP;
