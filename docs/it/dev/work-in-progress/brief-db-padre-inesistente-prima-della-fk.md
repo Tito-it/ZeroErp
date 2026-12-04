@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team BE/FE con 7-quater** (§6.10): il giro DB 7-ter è applicato su dbdev, coi pgTAP verdi, la doc
-rigenerata e il commit fatto (2026-12-04). Il brief si chiude dopo il ritorno BE/FE (passo 8). Il ritorno BE/FE è
+**Riparte: la sessione DB col passo 8** (verifica del ritorno, archiviazione). Il ritorno BE 7-quater è fatto
+(§6.11, sessione BE, 2026-12-04), non ancora committato. Il giro DB 7-ter è applicato su dbdev, coi pgTAP verdi, la doc
+rigenerata e il commit fatto (2026-12-04). Il ritorno BE/FE è
 arrivato su `dev/db-tid` il 2026-12-04 (fast forward). Il censimento BE/FE è fatto
 (§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
 doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
@@ -30,7 +31,7 @@ si ritira in questo giro (20261202-14).
 | 7-ter-b | Tid | ✅ 2026-12-04 D-FK-1 (a), D-FK-2 (a); il via al giro | §6.9 | 7-ter-a |
 | 7-ter | sessione DB | ✅ 2026-12-04 `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; il BB `dbops.fn_padri_esistenti_fk` e le due funzioni riscritte su di lui (Q-BE-1 (a)); pgTAP provato su dbdev in `ROLLBACK` | §6.10 | 7-ter-b |
 | 7-ter-d | Tid | ✅ 2026-12-04 Apply (la convergenza toglie il trigger a `config.unita_organizzative`), pgTAP verdi, doc rigenerata, commit | §6.10 | 7-ter |
-| 7-quater | team BE/FE | Dopo 7-ter-d: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono `dbops.fn_padri_esistenti_fk` | §6.10 | 7-ter-d |
+| 7-quater | team BE/FE | ✅ 2026-12-04 Policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono `dbops.fn_padri_esistenti_fk` (helper `fk_non_coperte_dalla_a09`, regola del 2 ok Tid); nessun lettore conta sul trigger delle unità organizzative | §6.11 | 7-ter-d |
 | 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
 
 **Decisioni aperte di Tid:** nessuna (D-FK-1 (a), D-FK-2 (a) decise il 2026-12-04, §6.9). Resta il via al brief del cantiere generale di Q-PI-6.
@@ -91,7 +92,7 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] Il giro DB di §6.7 scritto e provato (2026-12-04, §6.10: due codici `obsoleto_dal`, il BB per FK, il difetto
   latente della FK verso una partizionata)
 - [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-04)
-- [ ] Il ritorno nel BE (7-quater)
+- [x] Il ritorno nel BE (7-quater, 2026-12-04, §6.11)
 - [ ] L'archiviazione in `work-done/`
 
 ## 1. Il problema, sul modello
@@ -956,3 +957,51 @@ domanda per il backend, i componenti). `generazione-cliente`, `Messaggi-di-Error
 * ⚠️ censire i lettori che contano su «la FK di una colonna non differibile ha il trigger»: dopo l'apply
   `config.unita_organizzative` non l'ha più (D-FK-2 a). Lì una chiave inesistente nel padre dell'unità risponde
   `23503`, come su ogni autoriferimento dal 2026-12-03 (Q-PI-3 a): cambia solo che il trigger non c'è più.
+
+### 6.11 Il ritorno BE 7-quater (sessione BE, `dev/backend-tid`, 2026-12-04)
+
+Verificato prima su dbdev (sola lettura): `dbops.fn_padri_esistenti_fk` c'è e il ruolo applicativo lo esegue;
+`config.unita_organizzative` ha `trigger_vivo` falso e `tace = AUTORIFERIMENTO` (la convergenza è passata).
+
+* **I due codici.** `manage.py genera_error_policies`: il diff tocca solo `E_NOTA_FK` ed `E_CONFIG_MATRICE_FK`
+  (`CODICI_RITIRATI`, 138 → 140 ritirati), quindi il DB non era avanti su git. Tolte le loro righe da
+  `error_messages_fallback.py` ed `error_ui_overrides.py`. Restano due citazioni volute: la storia in
+  `config/tests/api/test_utilities_tipi_ruolo_api.py` e il nome d'esempio della regex in
+  `test_error_codes_declared_guardrail.py`. La riga `E_NOTA_*` del catalogo BB backend dice il ritiro.
+* **I due presidi.** Il criterio «coperta = `tace IS NULL AND trigger_vivo`» sarebbe stato in due test: regola del 2,
+  dichiarata e approvata da Tid (2026-12-04). Nuovo helper `fk_non_coperte_dalla_a09(tabella) -> {vincolo: motivo}`
+  in `apps/core/tests/db_e2e.py` (motivo = `tace`, o `SENZA_TRIGGER`), iscritto nel catalogo BB backend, indice
+  rigenerato. `test_note_vincoli_mappati_db` lo chiede partizione per partizione, `test_conti_bancari_vincoli_mappati_db`
+  unisce le FK scoperte ai CHECK/UNIQUE/EXCLUDE e agli indici unici. Il predicato ricopiato da `pg_constraint` è tolto
+  da tutti e due. Il rosso porta il motivo. Prova: l'helper su `config.unita_organizzative` dà
+  `{'fk_unita_organizzative_parent': 'AUTORIFERIMENTO'}`, sulle tabelle dei presidi `{}`.
+* **Il terzo punto (lettori che contano sul trigger delle unità organizzative): nessuno.** Il BE non scrive
+  `config.unita_organizzative` coi suoi service: la scrive solo il CRUD config generico, che traduce il `23503` di
+  `fk_unita_organizzative_parent` dalle mappe lette dal catalogo (`config_crud_service._mappe_vincoli`):
+  `E_CONFIG_VALIDATION` col campo `parent_id`. Nessun test conta su `E_PADRE_INESISTENTE` lì; il FE instrada
+  `E_PADRE_INESISTENTE` solo nel drawer del cliente.
+* **Le guide** (`guide_coinvolte.py` sui due presidi, sul BB e su `config.unita_organizzative`): `automazione-db`
+  §4.10 **coerente** (dice già che i presidi del backend leggono il BB: ora è vero); `gestione-conti-bancari`,
+  `uso-di-obsoleto`, `soggetti-e-ruoli-anagrafici`, `Messaggi-di-Errore-e-Generazione-Log`,
+  `presidi-e-registri-del-debito`, `generazione-cliente`, `gestione-dei-contatti`, `gestione-mail`,
+  `risorse-umane-e-accessi`, note `_note-partizioni` (catalogo, magazzino) **coerenti**: nessuna descrive i presidi né
+  i due codici.
+* **Le prove.** I due presidi verdi col DB vero (`ZEROERP_TEST_DB_E2E=1`, 6/6); i test di policy, ripiego, override e
+  `utility_gestita` verdi (65); ruff e mypy puliti sui file toccati. Non lanciata la suite intera.
+
+**`/verifica` del 2026-12-04 sul ritorno 7-quater** (non committato):
+* **`E_ANAG_FK`, l'override `highlight_form_fields` tolto** da `error_ui_overrides.py` (default della classe
+  `DATO_ERRATO`: `show_error_banner`). Dopo il ritorno 7-bis (`46a64e6f6b`) gli restano due siti, e nessuno dei due
+  manda il campo: il `23503` che la `a09` non copre (`rifiuto_integrita`, la FK non lo nomina) e l'utility ancora in
+  uso lato padre (`emittenti_fiscali_service`, un rifiuto sulla riga, non su un input). La promessa era vuota e
+  `test_ui_action_e_canale_campi` era rosso (lo segnalava anche `brief-db-accessi-area-clienti`, insieme ai due
+  codici ritirati qui): ora verde, e torna rosso rimettendo la riga.
+* **`test_note_vincoli_mappati_db` n. 3**: le FK scoperte si raccolgono con la chiave `partizione.vincolo`. Prima
+  un solo dict per tutte le partizioni: lo stesso nome torna su più partizioni (i cloni dalla madre), e il rosso
+  avrebbe tenuto una partizione sola, col motivo dell'ultima.
+* **Prove**: i due presidi verdi sul DB vero come `zeroerp_app`; l'helper su `config.unita_organizzative` dà
+  `{'fk_unita_organizzative_parent': 'AUTORIFERIMENTO'}` (il presidio sa diventare rosso). 250 test fra anagrafiche
+  (validators, soggetti, conti bancari, utility gestita), payload helpers e guardrail di policy/ripiego/override: un
+  solo rosso, `test_error_codes_db_policy_guardrail` su `E_AZIENDA_SENZA_PORTA`, estraneo: è dbdev avanti su git
+  (lavoro DB degli accessi, non in questo branch). Per lo stesso motivo `test_error_policies_divergenza_db` è rosso
+  e la policy **non** si rigenera.

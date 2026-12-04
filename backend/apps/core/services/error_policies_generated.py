@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1332, di cui 138 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1332, di cui 140 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -404,6 +404,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_COMUNE_NON_TROVATO": "DATO_ERRATO",
     "E_CONFIG_MANCANTE": "TECNICO",
     "E_CONFIG_MATRICE_DUPLICATA": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-04 (brief-db-padre-inesistente-prima-della-fk, D-BE-1 di Tid): nessuno lo solleva. Lo sollevava il backend traducendo il 23503 delle FK delle matrici di config (utility e tipi di ruolo, tipi di ruolo e tipi d'indirizzo). Lo dice ora il trigger dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE, col campo della colonna FK.
+    # ⚠️ RITIRATO il 2026-12-04
     "E_CONFIG_MATRICE_FK": "DATO_ERRATO",
     "E_CONFIG_MATRICE_NOT_FOUND": "NON_TROVATO",
     "E_CONFIG_VALIDATION": "DATO_ERRATO",
@@ -1346,6 +1348,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_NAZIONE_NON_TROVATA": "DATO_ERRATO",
     "E_NOTA_CHECK_VIOLATION": "DATO_ERRATO",
     "E_NOTA_DUPLICATO": "CONFLITTO_STATO",
+    # RITIRATO il 2026-12-04 (brief-db-padre-inesistente-prima-della-fk, D-BE-1 di Tid): nessuno lo solleva. Lo sollevava il backend traducendo il 23503 delle FK delle note (stile, lingua, riga). Lo dice ora il trigger dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE, col campo della colonna FK.
+    # ⚠️ RITIRATO il 2026-12-04
     "E_NOTA_FK": "DATO_ERRATO",
     "E_NOTA_INSERT": "TECNICO",
     "E_NOTA_NOT_FOUND": "NON_TROVATO",
@@ -2424,6 +2428,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_COMMESSA_AZIONE_NON_AMMESSA",
         "E_COMPETENZA",
         "E_COMPETENZA_SUPERATA",
+        "E_CONFIG_MATRICE_FK",
         "E_CONTABILE_COMPENSAZIONE_CON_LOTTO",
         "E_CONTABILE_COMPENSAZIONE_GIA_PRESENTE",
         "E_CONTABILE_COMPENSAZIONE_LOTTO_ESCLUSIVI",
@@ -2458,6 +2463,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_KIT_QUANTITA_DISOMOGENEE",
         "E_LISTINO_QUOTA_FISSA_PERIODICITA_FERMA",
         "E_LISTINO_VERSIONE_CHIUSA_DATE_IMMUTABILI",
+        "E_NOTA_FK",
         "E_NUMERAZIONE_IMMUTABILE",
         "E_OFFERTA_EMITTENTE_BA_INCOERENTE",
         "E_ONERE_CAUSALE_NON_VALIDA",

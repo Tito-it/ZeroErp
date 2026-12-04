@@ -265,7 +265,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_COMUNE_NON_TROVATO": "Il comune indicato non esiste.",
     "E_CONFIG_MANCANTE": "Configurazione mancante nel sistema.",
     "E_CONFIG_MATRICE_DUPLICATA": "Esiste gia' una riga matrice per questa coppia utility/tipo ruolo.",
-    "E_CONFIG_MATRICE_FK": "Utility o tipo ruolo inesistente.",
     "E_CONFIG_MATRICE_NOT_FOUND": "Riga matrice utilities/ruoli non trovata.",
     "E_CONFIG_VALIDATION": "Parametri di configurazione non validi.",
     # ⚠️ SENZA `%s`: il ripiego serve proprio quando il messaggio del
@@ -1073,7 +1072,6 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_NAZIONE_NON_TROVATA": "Nazione non indicata e nessun default configurato.",
     "E_NOTA_CHECK_VIOLATION": "Valore non ammesso per anchor_tipo, posizione, seq o testo.",
     "E_NOTA_DUPLICATO": "Nota gia' esistente (violato vincolo di univocita').",
-    "E_NOTA_FK": "Riferimento non valido: stile, lingua o riga non esistenti.",
     "E_NOTA_INSERT": "Errore durante l'inserimento della nota.",
     "E_NOTA_NOT_FOUND": "Nota non trovata.",
     "E_NOTA_PARENT_NOT_FOUND": "Documento di riferimento non trovato.",
