@@ -361,7 +361,11 @@ SELECT set_eq(
              ('ui.fn_lista_colonne_livello'),
              -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotti B e C): il
              --   perimetro dei conti della veste CLIENTE e le vesti che una porta apre.
-             ('script.fn_get_identita_ba_perimetro'), ('script.fn_vesti_della_porta')$$,
+             ('script.fn_get_identita_ba_perimetro'), ('script.fn_vesti_della_porta'),
+             -- Dal 2026-12-04 (brief-db-accessi-area-clienti §5.13): la veste
+             --   della sessione, letta dal backend prima delle GUC, vale solo
+             --   se e' utilizzabile oggi.
+             ('script.fn_veste_della_sessione')$$,
     '26) le sedi del brief leggono script.fn_veste_utilizzabile (le check dell''anti-lockout attraverso fn_identita_super_admin_senza_scadenza)');
 
 SELECT * FROM finish();

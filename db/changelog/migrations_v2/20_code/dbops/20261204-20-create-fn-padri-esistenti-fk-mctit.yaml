@@ -1,0 +1,176 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Automazione PADRI_ESISTENTI — dbops.fn_padri_esistenti_fk: la domanda «questa
+#   FK la a09 la giudica?», FK per FK, in una sede sola.
+#
+# ── ⭐ PERCHE' UN BB (regola del 2; Q-BE-1 a, D-FK-1 a, Tid 2026-12-03/04) ──
+#   La forma della FK che la a09 giudica (una colonna, non differibile) era
+#   scritta in dbops.fn_trigger_padri_mancanti (per FK, a ogni scrittura) e in
+#   dbops.fn_padri_esistenti_perimetro (per tabella, il trigger e' dovuto); i
+#   due presidi del BE la ricopiavano una terza volta. Qui la regola si scrive
+#   una volta: una riga per OGNI FK della tabella, col motivo per cui la a09
+#   tace (NULL = la giudica). La leggono la a09 (20261204-21), il perimetro
+#   (20261204-22) e i presidi del BE.
+#
+# ── ⭐ SECURITY DEFINER, COME LA a09 ──────────────────────────────────
+#   Due motivi dipendono da chi chiede: has_table_privilege e
+#   row_security_active valgono per il ruolo corrente. La a09 gira DEFINER del
+#   proprietario, e la risposta giusta e' la sua: chiunque chieda (il ruolo
+#   applicativo dei presidi) riceve la risposta del proprietario. Una vista
+#   avrebbe risposto per chi la legge (D-FK-1 b, scartata).
+#   Legge solo il catalogo: nessun dato. EXECUTE all'app dai privilegi di
+#   default di dbops; a PUBLIC si toglie qui, come a ogni DEFINER (§11.8).
+#
+# ── I MOTIVI, NELL'ORDINE ───────────────────────────────────────────
+#   PIU_COLONNE, DIFFERIBILE, AUTORIFERIMENTO (verso la tabella o la radice
+#   della partizionata): la struttura, e decidono anche il perimetro (D-FK-2 a).
+#   PADRE_NON_LEGGIBILE, PADRE_SOTTO_RLS: il proprietario, cambiano senza un
+#   DDL sulla figlia, e li legge solo la a09 a ogni scrittura.
+#
+# ── ⚠️ LA FK VERSO UNA PARTIZIONATA (difetto latente della a09, corretto qui) ──
+#   Una FK verso una tabella partizionata ha in pg_constraint, sulla stessa
+#   figlia, un clone verso ogni partizione del padre (conparentid = la FK vera).
+#   La a09 di 20261203-05 li leggeva come FK sue: su una FK di una colonna
+#   avrebbe cercato la chiave in ogni partizione, e rifiutato quella che sta in
+#   un'altra. Oggi tace per caso (le FK verso le note partizionate sono di due
+#   colonne); il modello ammette quella di una. Il BB li esclude: resta la FK
+#   verso la radice, che vede tutte le partizioni. Restano invece i cloni sulle
+#   PARTIZIONI della figlia (la FK della radice copiata sulla partizione), che
+#   sono FK della partizione: li giudica il trigger clonato.
+#   Brief: brief-db-padre-inesistente-prima-della-fk §6.9.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261204-20-create-fn-padri-esistenti-fk-mctit.yaml
+
+  - changeSet:
+      id: 20261204-20-create-fn-padri-esistenti-fk
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_padri_esistenti_fk(tabella): una riga per ogni FK della tabella, col motivo
+        per cui il trigger PADRI_ESISTENTI (a09) tace su di lei, NULL se la giudica; se la
+        FK e' giudicabile per struttura; se la tabella ha il trigger. Sede unica della regola.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_padri_esistenti_fk(
+                  p_tabella pg_catalog.pg_constraint.conrelid%TYPE
+              )
+              RETURNS TABLE(
+                  vincolo         pg_catalog.pg_constraint.conname%TYPE,
+                  -- la prima colonna della FK: l'ordine in cui la a09 le giudica
+                  fk_attnum       pg_catalog.pg_attribute.attnum%TYPE,
+                  -- NULL sulla FK di piu' colonne
+                  fk_col          pg_catalog.pg_attribute.attname%TYPE,
+                  padre           pg_catalog.pg_constraint.confrelid%TYPE,
+                  -- schema.tabella del padre, composto per il contesto: testo
+                  padre_nome      text,
+                  -- NULL sulla FK di piu' colonne
+                  ref_col         pg_catalog.pg_attribute.attname%TYPE,
+                  -- tre esiti calcolati qui, nessuna colonna ne e' il riflesso
+                  per_struttura   boolean,
+                  trigger_vivo    boolean,
+                  -- vocabolario di questa funzione: nessuna colonna
+                  tace            text
+              )
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  -- Scopo: per ogni FK della tabella, se il trigger
+                  --   PADRI_ESISTENTI la giudica (tace NULL) o perche' tace.
+                  WITH tab AS (
+                      SELECT p_tabella AS relid,
+                             -- una partizione nomina se stessa attraverso la radice
+                             COALESCE(pg_catalog.pg_partition_root(p_tabella)::oid,
+                                      p_tabella) AS radice
+                  ),
+                  fk AS (
+                      SELECT c.conname,
+                             c.conkey[1] AS fk_attnum,
+                             a_c.attname AS fk_col,
+                             c.confrelid,
+                             np.nspname || '.' || cp.relname AS padre_nome,
+                             a_p.attname AS ref_col,
+                             CASE
+                                 WHEN cardinality(c.conkey) <> 1 THEN 'PIU_COLONNE'
+                                 WHEN c.condeferrable THEN 'DIFFERIBILE'
+                                 -- la FK giudica a fine istruzione, e accetta il
+                                 -- padre scritto piu' avanti nella stessa
+                                 WHEN c.confrelid IN (t.relid, t.radice) THEN 'AUTORIFERIMENTO'
+                             END AS tace_struttura
+                        FROM tab t
+                        JOIN pg_catalog.pg_constraint c
+                          ON c.conrelid = t.relid
+                         AND c.contype  = 'f'
+                        JOIN pg_catalog.pg_class cp     ON cp.oid = c.confrelid
+                        JOIN pg_catalog.pg_namespace np ON np.oid = cp.relnamespace
+                        LEFT JOIN pg_catalog.pg_attribute a_c
+                          ON cardinality(c.conkey) = 1
+                         AND a_c.attrelid = c.conrelid
+                         AND a_c.attnum   = c.conkey[1]
+                        LEFT JOIN pg_catalog.pg_attribute a_p
+                          ON cardinality(c.confkey) = 1
+                         AND a_p.attrelid = c.confrelid
+                         AND a_p.attnum   = c.confkey[1]
+                       -- la FK verso una partizionata: PostgreSQL la realizza con
+                       -- un clone verso ogni partizione del padre, sulla stessa
+                       -- tabella. Non sono FK sue: si giudica la radice, che vede
+                       -- tutte le partizioni (una per una, una chiave di un'altra
+                       -- partizione sarebbe «inesistente»)
+                       WHERE NOT EXISTS (SELECT 1
+                                           FROM pg_catalog.pg_constraint pc
+                                          WHERE pc.oid     = c.conparentid
+                                            AND pc.conrelid = c.conrelid)
+                  )
+                  SELECT f.conname,
+                         f.fk_attnum,
+                         f.fk_col,
+                         f.confrelid,
+                         f.padre_nome,
+                         f.ref_col,
+                         f.tace_struttura IS NULL,
+                         EXISTS (SELECT 1
+                                   FROM pg_catalog.pg_trigger tg
+                                   JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid
+                                   JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace
+                                  WHERE tg.tgrelid = p_tabella
+                                    AND NOT tg.tgisinternal
+                                    AND pn.nspname = 'script'
+                                    AND p.proname = 'trgfn_padri_esistenti'),
+                         CASE
+                             WHEN f.tace_struttura IS NOT NULL THEN f.tace_struttura
+                             -- un padre che il proprietario non legge: parla la FK
+                             WHEN NOT pg_catalog.has_table_privilege(f.confrelid, 'SELECT')
+                                  THEN 'PADRE_NON_LEGGIBILE'
+                             -- un padre che il proprietario legge solo in parte (FORCE):
+                             -- un «non trovato» sarebbe falso, la FK legge senza RLS
+                             WHEN pg_catalog.row_security_active(f.confrelid)
+                                  THEN 'PADRE_SOTTO_RLS'
+                         END
+                    FROM fk f
+                   ORDER BY f.fk_attnum, f.conname;
+              $function$;
+
+              REVOKE EXECUTE ON FUNCTION dbops.fn_padri_esistenti_fk(pg_catalog.pg_constraint.conrelid%TYPE) FROM PUBLIC;
+
+              COMMENT ON FUNCTION dbops.fn_padri_esistenti_fk(pg_catalog.pg_constraint.conrelid%TYPE) IS
+                  'Automazione PADRI_ESISTENTI, la regola per FK: una riga per ogni FK della tabella (anche di piu'' colonne; non i cloni che PostgreSQL crea, sulla stessa tabella, verso ogni partizione di un padre partizionato: si giudica la FK verso la radice), in ordine di prima colonna e di nome, con la colonna, il padre (oid e schema.tabella), la colonna referenziata (anche una UNIQUE che non e'' la chiave primaria; NULL sulla FK di piu'' colonne), per_struttura, trigger_vivo e tace. tace NULL: il trigger script.trgfn_padri_esistenti giudica la chiave di questa FK. Altrimenti il motivo per cui tace e lascia parlare la FK: PIU_COLONNE, DIFFERIBILE (il padre puo'' arrivare piu'' avanti nella transazione), AUTORIFERIMENTO (verso la tabella o la radice della partizionata: la FK giudica a fine istruzione), PADRE_NON_LEGGIBILE (il proprietario non ha SELECT sul padre), PADRE_SOTTO_RLS (il proprietario legge il padre solo in parte, FORCE ROW LEVEL SECURITY). per_struttura: nessuno dei primi tre, che decidono se il trigger e'' dovuto (dbops.fn_padri_esistenti_perimetro); gli ultimi due cambiano senza un DDL sulla figlia e li legge la sola dbops.fn_trigger_padri_mancanti, a ogni scrittura. trigger_vivo: la tabella ha un trigger su script.trgfn_padri_esistenti (anche il clone su una partizione). Una FK e'' coperta quando tace e'' NULL e trigger_vivo e'' vero. SECURITY DEFINER del proprietario: i due motivi del proprietario valgono per lui, chiunque chieda, come per il trigger; legge solo il catalogo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_padri_esistenti_fk(pg_catalog.pg_constraint.conrelid%TYPE);

@@ -1,10 +1,11 @@
 # Brief DB — I guard che confrontano la riga vedono cambiare le colonne generate
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-02
+## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid**, col push e la PR; poi il team DB archivia, dopo la suite pgTAP intera. Il giro `-53` … `-67` è
-applicato su dbdev, coi pgTAP verdi col runner e la doc rigenerata (Tid, 2026-12-02; §5.5, §5.7), e committato dalla
-sessione DB (2026-12-02). `/verifica-db` fatta (2026-12-02, §5.6): un guard sfuggito al censimento,
+**Riparte: Tid**, con Q-4 (il presidio per i guard di domani, §5.8) e Q-5 (vale la suite intera del 2026-12-03?);
+poi il team DB archivia. Il giro `-53` … `-67` è applicato su dbdev, committato e **mergiato in `Tito-dev`**
+(PR #336, 2026-12-02). Riverificato sul catalogo di dbdev e dello scratch il 2026-12-04 (§5.8): i quattordici lettori
+del BB sono intatti dopo i giri dei due giorni seguenti, e nessun guard nuovo confronta la riga intera. `/verifica-db` fatta (2026-12-02, §5.6): un guard sfuggito al censimento,
 `config.trgfn_email_allegato_guard_solo_bozza`; ✅ **Q-3 a** (Tid, 2026-12-02): scritto `-67`, provato sullo scratch
 (§5.7). Q-1 e Q-2 decise (§4-bis).
 La regola è decisa (F-2 **a**, Tid, 2026-12-01): nel confronto fra la riga di prima e quella nuova le
@@ -21,11 +22,14 @@ qui perché quel brief possa chiudersi.
 | 3-bis | Tid | ✅ Q-3 **a** (2026-12-02): il guard sfuggito entra nel giro | §5.6 | 3 |
 | 3-ter | team DB | ✅ Il changeSet di Q-3 (`-67`), test 10 a tredici funzioni, prova sullo scratch (2026-12-02) | §5.7 | 3-bis |
 | 3-quater | Tid | ✅ Apply del `-67`, pgTAP col runner verdi, doc rigenerata (2026-12-02) | §5.7 | 3-ter |
-| 4 | Tid | ✅ Apply, pgTAP col runner verdi, doc rigenerata; ✅ commit (sessione DB, 2026-12-02); push e PR | §5.5 | 3-quater |
-| 5 | team DB | Archiviazione (la suite pgTAP intera prima, la lancia Tid) | — | 4 |
+| 4 | Tid | ✅ Apply, pgTAP col runner verdi, doc rigenerata; ✅ commit (sessione DB, 2026-12-02); ✅ push e PR #336, mergiata in `Tito-dev` (2026-12-02) | §5.5 | 3-quater |
+| 4-bis | team DB | ✅ Analisi critica e riverifica sul catalogo (2026-12-04): nessuna regressione; Q-4 e Q-5 a Tid | §5.8 | 4 |
+| 4-ter | Tid | Q-4 (il presidio della classe A) e Q-5 (la suite del 2026-12-03 basta per archiviare) | §5.8 | 4-bis |
+| 4-quater | team DB | Se Q-4 **a**: il test 12 nel pgTAP del giro, prova sullo scratch | §5.8 | 4-ter |
+| 5 | team DB | Archiviazione (la suite pgTAP intera prima, la lancia Tid, salvo Q-5 **a**) | — | 4-ter |
 
-**Decisioni aperte di Tid:** nessuna. ✅ Q-3 **a** (2026-12-02). ✅ Q-1 **a**, Q-2 (2026-12-02). ✅ F-2 **a** (Tid, 2026-12-01).
-**Da committare:** niente: il giro è committato (2026-12-02). Resta il push.
+**Decisioni aperte di Tid:** Q-4, Q-5 (§5.8). ✅ Q-3 **a** (2026-12-02). ✅ Q-1 **a**, Q-2 (2026-12-02). ✅ F-2 **a** (Tid, 2026-12-01).
+**Da committare:** il solo aggiornamento di questo brief e di `PROJECT_CONTEXT.md` (2026-12-04).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-01. **A chi:** Tid e team DB.
 >
@@ -68,7 +72,10 @@ qui perché quel brief possa chiudersi.
 - [x] Apply del `-67`, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-02)
 - [x] Apply, pgTAP col runner verdi, doc rigenerata (Tid, 2026-12-02)
 - [x] Commit (sessione DB, 2026-12-02)
-- [ ] Push e PR (Tid)
+- [x] Push e PR (Tid, PR #336 mergiata in `Tito-dev`, 2026-12-02)
+- [x] Analisi critica e riverifica sul catalogo (2026-12-04, §5.8)
+- [ ] Q-4 e Q-5 (Tid)
+- [ ] Se Q-4 **a**: il test 12, prova sullo scratch
 - [ ] Archiviazione
 
 ## 1. Il problema, sul modello
@@ -318,6 +325,50 @@ dieci; (b) un giro dopo, col debito scritto qui. Proposta: (a), perché la regol
   `config/test-email-guard-solo-bozza` 13/13 senza e con (l'aggancio passa, il resto fuori bozza no);
   `rls/test-rls-email-ambito-reparto-operatore` 7 ok / 15 not ok senza e con (rossi da owner, per costruzione).
 
+### 5.8 Analisi critica alla ripresa (catalogo di dbdev e dello scratch, 2026-12-04)
+
+Fra il merge (PR #336, 2026-12-02) e oggi altri giri hanno ricreato funzioni trigger: la bonifica del `tx_id` dei
+guard (`vendite`, `script`, `pratiche`, `anagrafiche`), il guard generato della chiave verso un padre (`a09`,
+`script.trgfn_padri_esistenti`), i guard d'immutabilità di `documenti` in `a05`. Un `CREATE OR REPLACE` ripartito da
+un corpo vecchio avrebbe fatto regredire il ritiro in silenzio. Riletto il catalogo.
+
+* **Il ritiro tiene.** Le quattordici funzioni (`-54` … `-67`) chiamano ancora `script.fn_colonne_fuori_confronto`, su
+  dbdev e sullo scratch.
+* **Nessun guard nuovo confronta la riga intera.** Filtro largo come al §5.6, sulle funzioni montate `BEFORE UPDATE`
+  che non leggono il BB: ventidue nomi che il §3-bis non elencava, tutti della classe E. Leggono una colonna con nome
+  (`to_jsonb(NEW) ->> v_col_fk`, la colonna di stato), passano la riga a un BB (`script.trgfn_padri_esistenti`,
+  `script.trgfn_doc_righe_guard_data_consegna`), confrontano un elenco dichiarato
+  (`catalogo.trgfn_articoli_guard_struttura_se_usato`: le colonne di `catalogo.fn_articolo_colonne_struttura()`,
+  nessuna generata, e se un giorno lo fosse sarebbe un errore della dichiarazione, non del confronto), oppure
+  bloccano ogni modifica senza confrontare (`vendite.trgfn_fattura_satellite_guard_congelamento`,
+  `pratiche.trgfn_template_flussi_figli_guard_immutabile`).
+* **Nessuna copia nuova del BB.** Oltre a `config.fn_pannello_colonne_scrivibili` legge `attgenerated`
+  `dbops.fn_codice_maiuscolo_perimetro`, con `attgenerated = ''`: esclude le generate da ciò che si scrive, è l'altra
+  domanda che il presidio 11 lascia fuori di proposito.
+* **Le tecniche lette da sole.** Fuori dal BB le leggono tre funzioni, nessuna montata come trigger:
+  `script.fn_colonne_audit`, `vendite.fn_doc_porta_ritiro_ammette` (fuori perimetro, §3-bis) e
+  `script.fn_doc_lock_regola`, che le mette nella regola del lock (`colonne_tecniche`) per
+  `script.fn_doc_lock_colonna_bloccata`. Già esaminato al §5.6 (capability): stesso esito, nessuna divergenza
+  raggiungibile.
+
+**Il punto debole: il presidio guarda indietro.** Il test 10 è un elenco chiuso di tredici funzioni; il test 11
+ferma chi cerca le generate da sé. Un guard **nuovo** scritto sul modello di prima del giro,
+`to_jsonb(NEW) - script.fn_colonne_tecniche()` (classe A), non lo ferma nessuno: lo dice solo la regola scritta in
+`linee-guida-trigger`. È la strada più probabile del difetto, perché il modello vecchio sta ancora in decine di YAML.
+La regola F-2 a vale per il guard (regola zero), quindi il suo presidio deve valere anche per i guard di domani.
+
+**Q-4 — Il presidio della classe A.** (a) Un test 12 nel pgTAP del giro: nessuna funzione **montata come trigger**
+legge `script.fn_colonne_tecniche` senza leggere anche il BB. Oggi zero eccezioni (le tre lettrici non sono trigger),
+quindi il test nasce senza elenco di deroghe; (b) nessun presidio, la regola resta affidata alla guida. La classe F
+(la riga intera meno una chiave con nome, senza nemmeno le tecniche) resta senza presidio in tutte e due le strade:
+la sua forma (`to_jsonb(NEW) - 'col'`) è anche quella di chi scrive il contesto dell'errore
+(`vendite.trgfn_tipi_indirizzi_only_allowed`), e un test che li separa per grafia sarebbe rumore. Proposta: (a).
+
+**Q-5 — La suite intera prima di archiviare.** Tid l'ha lanciata su dbdev il 2026-12-03 (Q-PI-2 di
+`brief-db-padre-inesistente-prima-della-fk`), dopo l'apply del `-53` … `-67` (2026-12-02), ed era verde: comprende i
+due pgTAP del giro. Da allora le funzioni del giro non sono cambiate (sopra). Proposta: (a) vale per l'archiviazione;
+se Q-4 è (a), basta il nuovo test 12 lanciato col runner; (b) si rilancia.
+
 ## Registro
 
 | Data | Chi | Che cosa |
@@ -331,3 +382,4 @@ dieci; (b) un giro dopo, col debito scritto qui. Proposta: (a), perché la regol
 | 2026-12-02 | Tid | Q-3 **a**: il guard dell'allegato email entra nel giro con un changeSet nuovo, in una sessione DB nuova |
 | 2026-12-02 | DB | Q-3: `-67` su `config.trgfn_email_allegato_guard_solo_bozza`, test 10 a tredici funzioni; prova sullo scratch verde, vicini invariati (§5.7). Restano apply, pgTAP col runner e doc rigenerata (Tid) |
 | 2026-12-02 | Tid, DB | Apply del `-67`, pgTAP col runner verdi, doc rigenerata (Tid); il giro `-53` … `-67` committato dalla sessione DB. Restano push e PR, poi l'archiviazione |
+| 2026-12-04 | DB | Ripresa: PR #336 già mergiata in `Tito-dev` (2026-12-02), testata allineata. Analisi critica sul catalogo (§5.8): i quattordici lettori del BB intatti dopo la bonifica del `tx_id`, `a09` e `a05`; nessun guard nuovo confronta la riga intera; nessuna copia nuova. Il presidio guarda solo indietro: Q-4 (test 12, classe A) e Q-5 (la suite del 2026-12-03) a Tid |

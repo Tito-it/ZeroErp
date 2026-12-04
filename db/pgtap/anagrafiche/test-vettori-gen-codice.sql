@@ -37,6 +37,9 @@
 --   Comportamento:
 --   5) INSERT vettore senza codice -> codice generato con pattern VET-NNNNNNN
 --   6) il codice cosi' generato non e' poi modificabile (lock gia' configurato)
+--   Documentazione:
+--   7) ogni funzione generata da una riga di config.sistema_codici porta il
+--      COMMENT del generatore, che nomina la riga da cui nasce
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -49,7 +52,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   In testa e non in coda: in coda scatterebbero dopo il cleanup.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(6);
+SELECT plan(7);
 
 -- ============================================================
 -- 1) La riga di configurazione esiste e punta alla colonna giusta
@@ -172,6 +175,25 @@ SELECT throws_like(
     ),
     '%Impossibile modificare il valore interno della colonna%',
     '6) il codice generato non e'' modificabile (CODICE_NON_MODIFICABILE)'
+);
+
+-- ============================================================
+-- 7) Le funzioni generate portano il COMMENT del generatore
+--    Nessun changeSet le scrive, quindi nessun changeSet puo' commentarle: su
+--    un database costruito da zero nascono in 80_data, dopo tutto 20_code. Il
+--    COMMENT lo scrive script.trgfn_config_sistema_codici_sync_gen_codice
+--    quando le crea. Elenco vuoto = verde.
+-- ============================================================
+SELECT is_empty(
+    $$SELECT format('%s.trgfn_%s_gen_codice', sc.schema_tabella, sc.nome_tabella)
+        FROM config.sistema_codici sc
+       WHERE sc.usa_sequenza IS TRUE
+         AND COALESCE(obj_description(
+                 to_regprocedure(format('%I.%I()', sc.schema_tabella,
+                                        format('trgfn_%s_gen_codice', sc.nome_tabella))),
+                 'pg_proc'), '')
+             NOT LIKE '%dalla riga ' || sc.codice_interno || ' di config.sistema_codici%'$$,
+    '7) ogni funzione trgfn_<tabella>_gen_codice porta il COMMENT del generatore'
 );
 
 SELECT * FROM finish();

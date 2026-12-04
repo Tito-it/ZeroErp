@@ -300,10 +300,10 @@ diversi, e confonderli è il difetto più facile da non vedere:
 
 ⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
 `fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
-argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet
-dal `20261128-34`. Le funzioni vive che passano ancora un `tx_id` di riga si correggono **per famiglia**,
-quando un cantiere le riapre: un changeSet che ricrea una di loro la corregge, altrimenti il cancello lo
-ferma.
+argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` (sui changeSet
+dal `20261128-34`) e `involucro-tx-id-della-riga` (dal `20261204-12`). Dal 2026-12-04 nessuna funzione viva
+passa più un `tx_id` di riga, né al log né a un involucro: la forma sbagliata può tornare solo con un
+changeSet nuovo, e il cancello la ferma.
 
 `fn_log_and_raise_error` registra **e solleva**: dopo il `PERFORM` non segue nessun `RAISE`, che
 sarebbe codice irraggiungibile e una seconda frase per lo stesso errore.

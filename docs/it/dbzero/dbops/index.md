@@ -115,6 +115,7 @@ search:
 - [fn_nome_qualificato](funzioni/fn_nome_qualificato.md) — Dà il nome di una tabella (o di un indice, di una vista) **sempre con il suo schema**: `schema.nome`, con le virgolette dove servono. Lo legge dal catalogo, quindi non dipende da chi lo chiede.
 - [fn_non_editable_fields](funzioni/fn_non_editable_fields.md) — Le colonne non modificabili di **una riga precisa**: i blocchi incondizionati della tabella più i blocchi condizionali che, valutati su quella riga, risultano veri. Restituisce un elenco senza ripetizioni, in ordine alfabetico, e mai nullo: vuoto se non c'è nessun blocco.
 - [fn_padre_trovato](funzioni/fn_padre_trovato.md)
+- [fn_padri_esistenti_fk](funzioni/fn_padri_esistenti_fk.md)
 - [fn_padri_esistenti_perimetro](funzioni/fn_padri_esistenti_perimetro.md)
 - [fn_pgtap_apri_area_per_nascita](funzioni/fn_pgtap_apri_area_per_nascita.md) — Fixture pgTAP: dà all'operatore in sessione il livello «tutto» sull'area di un oggetto **per il tempo di una nascita** fatta da un builder sul verbo. Ritorna il ricordo di ciò che c'era, da passare a `dbops.fn_pgtap_richiudi_area`.
 - [fn_pgtap_articolo_correggi_struttura](funzioni/fn_pgtap_articolo_correggi_struttura.md) — Fixture pgTAP che cambia i **flag strutturali di un articolo già usato** passando dalla porta vera: il verbo amministratore, chiamato da un super admin costruito apposta.

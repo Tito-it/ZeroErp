@@ -854,13 +854,13 @@ REGOLE_CHANGESET: list[tuple[str, Callable[[dict, Path], list[Violazione]], tupl
     # ⚠️ Parte dal giro 6 (20261115-62), che ritira l'ultima aritmetica dei
     #   mesi viva (fn_canone_periodi, -64); i changelog mergiati la portano.
     ("mesi-intervallo", mesi_intervallo, (20261115, 62)),
-    # ⚠️ Parte dal primo changeSet dopo D-7 (Tid 2026-11-29): i guard e i verbi
-    #   vivi che passano un tx_id di riga si correggono per famiglia, quando un
-    #   cantiere li riapre, e i changelog mergiati non si toccano.
+    # ⚠️ Parte dal primo changeSet dopo D-7 (Tid 2026-11-29): i changelog
+    #   mergiati non si toccano; i corpi vivi li ha corretti la bonifica
+    #   (brief-db-tx-id-dei-guard, chiusa il 2026-12-04).
     ("log-tx-id-della-riga", log_tx_id_della_riga, (20261128, 34)),
     # ⚠️ Parte da 20261204-12, che corregge i primi chiamanti (D-TG-2 di
-    #   brief-db-tx-id-dei-guard): gli altri vivi li corregge il giro di
-    #   anagrafiche, e i changelog mergiati non si toccano.
+    #   brief-db-tx-id-dei-guard): gli altri vivi li ha corretti il 20261204-16,
+    #   e i changelog mergiati non si toccano.
     ("involucro-tx-id-della-riga", involucro_tx_id_della_riga, (20261204, 12)),
 ]
 

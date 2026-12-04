@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team DB con le richieste di §6.7** (due codici `obsoleto_dal`, la domanda per FK di Q-BE-1), dopo il
-commit del cantiere della veste cliente (`brief-db-accessi-area-clienti`), che tiene modificato anche
-`codici_errore.csv`. Prima di scrivere, §6.8: la regola «FK coperta» ha oggi due sedi nel DB. Il ritorno BE/FE è
+**Riparte: il team BE/FE con 7-quater** (§6.10): il giro DB 7-ter è applicato su dbdev, coi pgTAP verdi, la doc
+rigenerata e il commit fatto (2026-12-04). Il brief si chiude dopo il ritorno BE/FE (passo 8). Il ritorno BE/FE è
 arrivato su `dev/db-tid` il 2026-12-04 (fast forward). Il censimento BE/FE è fatto
 (§6, 2026-12-03): nessuna richiesta torna al DB. Il giro DB è applicato su dbdev, la suite intera è verde, la
 doc rigenerata e il commit fatto (2026-12-03). Il brief del cantiere generale di Q-PI-6 (l'immutabilità in `a05`) è
@@ -27,11 +26,15 @@ si ritira in questo giro (20261202-14).
 | 6-quater | sessione DB | ✅ 2026-12-03 Q-PI-6 (b): `20261203-06`, i due guard d'immutabilità di `documenti` in `a05`; prova sullo scratch | §5.9 | 6-ter |
 | 7 | team BE/FE | ✅ 2026-12-03 il censimento (§6) e l'allineamento BE/FE (§6.7), committato il 2026-12-03 | §6 | 6 |
 | 7-bis | Tid | ✅ 2026-12-03 D-BE-1 (a), D-BE-2 (a), Q-BE-1 (a), Q-BE-2 (a, fatto); commit del giro BE | §6.6, §6.7 | 7 |
-| 7-ter | team DB | `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; la domanda «la `a09` copre questa FK?» per FK (Q-BE-1 (a)), con la regola in una sede sola | §6.7, §6.8 | 7-bis |
-| 7-quater | team BE/FE | Dopo 7-ter: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono la domanda del DB | §6.7 | 7-ter |
+| 7-ter-a | sessione DB | ✅ 2026-12-04 L'analisi della forma: il BB per FK, guide con esito, D-FK-1 e D-FK-2 | §6.9 | 7-bis |
+| 7-ter-b | Tid | ✅ 2026-12-04 D-FK-1 (a), D-FK-2 (a); il via al giro | §6.9 | 7-ter-a |
+| 7-ter | sessione DB | ✅ 2026-12-04 `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal`; il BB `dbops.fn_padri_esistenti_fk` e le due funzioni riscritte su di lui (Q-BE-1 (a)); pgTAP provato su dbdev in `ROLLBACK` | §6.10 | 7-ter-b |
+| 7-ter-d | Tid | ✅ 2026-12-04 Apply (la convergenza toglie il trigger a `config.unita_organizzative`), pgTAP verdi, doc rigenerata, commit | §6.10 | 7-ter |
+| 7-quater | team BE/FE | Dopo 7-ter-d: policy rigenerate, ripiego e override dei due codici tolti; i due presidi leggono `dbops.fn_padri_esistenti_fk` | §6.10 | 7-ter-d |
 | 8 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 7 |
 
-**Decisioni aperte di Tid:** nessuna (D-BE-1, D-BE-2, Q-BE-1, Q-BE-2 decise il 2026-12-03, §6.6-§6.7). Resta il via al brief del cantiere generale di Q-PI-6. Q-PI-1 e Q-PI-2 decise il
+**Decisioni aperte di Tid:** nessuna (D-FK-1 (a), D-FK-2 (a) decise il 2026-12-04, §6.9). Resta il via al brief del cantiere generale di Q-PI-6.
+**Committato** il 2026-12-04: il giro 7-ter (§6.10: tre changeSet, il CSV dei codici, il pgTAP, la guida `automazione-db`, la doc rigenerata, questo brief), applicato su dbdev lo stesso giorno, pgTAP verdi (Tid). Q-PI-1 e Q-PI-2 decise il
 2026-12-03 (§5.6), Q-PI-3 e Q-PI-4 lo stesso giorno (§5.8), Q-PI-6 (b) lo stesso giorno (§5.9).
 **Committato** il 2026-12-03: il giro (§5.1, con `20261203-05` e `-06`), i pgTAP, le guide, la doc rigenerata e questo
 brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committato** il 2026-12-03 anche il giro BE/FE di §6.7, su `dev/backend-tid`.
@@ -83,7 +86,12 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 - [x] La richiesta al team BE/FE: censimento e allineamento (2026-12-03, §6; committato)
 - [x] Q-BE-1 (a), Q-BE-2 (a) (Tid, 2026-12-03); Q-BE-2 fatto
 - [x] Il ritorno BE/FE arrivato su `dev/db-tid` (2026-12-04, fast forward); il paragrafo «Dopo il commit» di §5.9, perso nel merge del ramo BE, ripristinato
-- [ ] Il giro DB di §6.7 (due codici `obsoleto_dal`, la domanda per FK, §6.8) e il suo ritorno nel BE
+- [x] L'analisi della forma della domanda per FK (2026-12-04, §6.9)
+- [x] D-FK-1 (a), D-FK-2 (a) e il via al giro (Tid, 2026-12-04)
+- [x] Il giro DB di §6.7 scritto e provato (2026-12-04, §6.10: due codici `obsoleto_dal`, il BB per FK, il difetto
+  latente della FK verso una partizionata)
+- [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-04)
+- [ ] Il ritorno nel BE (7-quater)
 - [ ] L'archiviazione in `work-done/`
 
 ## 1. Il problema, sul modello
@@ -819,3 +827,132 @@ funzioni di oggi e la domanda nuova leggono. ⚠️ Due condizioni dipendono da 
 `row_security_active` valgono per il ruolo corrente): la risposta è quella del proprietario, perché la `a09` gira
 `SECURITY DEFINER`; la domanda esposta ai presidi BE non può valutarle col ruolo applicativo. La forma (funzione o
 vista, il nome, la firma) si decide in analisi, col via di Tid.
+
+### 6.9 La forma della domanda per FK (sessione DB, 2026-12-04): proposta, aspetta Tid
+
+**Prima di proporre.** Il predicato della forma della FK (`contype = 'f'`, una colonna, non differibile) è scritto
+solo nelle due funzioni di §6.8: nessun altro corpo vivo (doc auto-generata) e nessun pgTAP lo ripete. I due pgTAP che
+leggono `condeferrable` (`config/test-terminale-senza-uscita-manuale-v1`, `anagrafiche/test-utility-gestita-fk-v1`)
+asseriscono la forma di FK precise, non la regola della `a09`. `E_NOTA_FK` ed `E_CONFIG_MATRICE_FK` non stanno in
+nessun corpo vivo, in nessun changeSet né pgTAP (2026-12-04): il ritiro è la sola riga del CSV, come i due codici
+ritirati da D-PI-3.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti` sulle quattro funzioni dell'automazione, le eccezioni e
+`config.codici_errore`, 2026-12-04): `automazione-db` §4.10, coerente; diventa **indietro** col giro (i componenti
+non nominano il BB, e se passa D-FK-2 (a) la regola «per esclusione» cambia frase). `generazione-cliente`,
+`Messaggi-di-Errore-e-Generazione-Log`, `presidi-e-registri-del-debito`: nominano il trigger o il catalogo dei
+codici, non la regola per FK; coerenti. Nessuna nota di dominio, nessun orfano.
+
+**La proposta.** Un BB `dbops.fn_padri_esistenti_fk(p_tabella oid)`: una riga per **ogni** FK della tabella, in
+ordine di colonna e di nome, con `vincolo`, `fk_col` (NULL sulle FK di più colonne), `padre`, `ref_col`,
+`trigger_vivo` (la tabella ha il trigger della `a09`, riconosciuto dalla funzione) e `tace`: NULL se la `a09` la
+giudica, altrimenti il motivo (`PIU_COLONNE`, `DIFFERIBILE`, `AUTORIFERIMENTO`, `PADRE_NON_LEGGIBILE`,
+`PADRE_SOTTO_RLS`). `SECURITY DEFINER` del proprietario, `STABLE`, solo catalogo, `EXECUTE` anche al ruolo
+applicativo. La leggono:
+
+* `fn_trigger_padri_mancanti`: cicla sulle righe con `tace IS NULL`, e non ripete più il predicato;
+* `fn_padri_esistenti_perimetro`: il trigger è dovuto se la tabella ha una FK che il BB non esclude per struttura
+  (D-FK-2);
+* i due presidi BE: «coperta» = `tace IS NULL AND trigger_vivo`. Il motivo dice anche **perché** una voce della
+  mappa serve ancora.
+
+**Le decisioni per Tid.**
+
+* **D-FK-1, la forma.** (a) La funzione per tabella di sopra. (b) Una vista su tutte le FK: ⛔ non regge,
+  `has_table_privilege` e `row_security_active` in una vista valgono per **chi la legge**, e il ruolo applicativo
+  avrebbe una risposta diversa da quella della `a09`, che gira da proprietario. (c) Una funzione booleana per una
+  sola FK: la `a09` dovrebbe comunque elencare le FK, cioè ripetere la forma. Proposta: **(a)**. È `DEFINER` per la
+  stessa ragione per cui lo è la `a09`: la risposta è quella del proprietario, chiunque chieda.
+* **D-FK-2, che cosa decide il perimetro.** Oggi il trigger è dovuto su una tabella con una FK di una colonna non
+  differibile, anche quando la `a09` su quella FK tace sempre (l'autoriferimento, Q-PI-3 (a)). (a) Dovuto se c'è una
+  FK che il BB non esclude per **struttura** (`PIU_COLONNE`, `DIFFERIBILE`, `AUTORIFERIMENTO`); i due motivi del
+  proprietario (`PADRE_NON_LEGGIBILE`, `PADRE_SOTTO_RLS`) non contano, perché cambiano senza un DDL sulla figlia (un
+  `GRANT`, un `FORCE` sul padre) e il perimetro li rincorrerebbe solo al migrate. Una tabella le cui sole FK sono
+  autoriferimenti perde il trigger alla convergenza (`TOGLIE`): non potrebbe mai parlare. (b) Il perimetro resta
+  sulla forma di oggi, letta dal BB coi soli motivi `PIU_COLONNE` e `DIFFERIBILE`. Proposta: **(a)**. Il trigger
+  che non può parlare costa una chiamata per riga scritta (D9 di `migliorie-generali-da-test-valutazione`), e la
+  regola «dovuto» dice la stessa cosa della regola «giudica».
+
+⚠️ **Il costo, sul modello.** Oggi `fn_trigger_padri_mancanti` controlla privilegio e row security del padre solo per
+la chiave scritta o cambiata. Col BB li valuta per ogni FK della tabella a ogni riga. Sono letture di catalogo in
+cache, ma il costo cresce col numero delle FK, non con le chiavi toccate. Se Tid lo ritiene un problema, il BB può
+dare i due motivi del proprietario in colonne a parte, e la `a09` li valuta solo sulla chiave cambiata: la regola resta
+in una sede, ma il filtro si divide fra il BB e il ciclo.
+
+> ✅ **Deciso (Tid, 2026-12-04): D-FK-1 (a), D-FK-2 (a); il via al giro («parti con lo sviluppo»).**
+
+**Il giro, dopo il via** (numeri liberi il 2026-12-04 da `20261204-19`, da rilanciare prima di ogni file):
+
+- [x] `codici_errore.csv`: `E_NOTA_FK` ed `E_CONFIG_MATRICE_FK` `obsoleto_dal`, con la nota del ritiro
+- [x] Il BB `dbops.fn_padri_esistenti_fk` (`EXECUTE` all'app dai privilegi di default di `dbops`, `REVOKE` a PUBLIC
+  nel changeSet)
+- [x] `fn_trigger_padri_mancanti` e `fn_padri_esistenti_perimetro` riscritte sul BB, dalla doc auto-generata
+- [x] pgTAP: il BB su ogni motivo, costruito (anche il padre sotto `FORCE` e la FK verso la radice della
+  partizionata, i due casi persi dalla copia BE); `dbops/test-padri-esistenti-v1` sul perimetro nuovo
+- [x] Guida `automazione-db` §4.10; prova (§6.10); richiesta al team BE/FE (§6.10, 7-quater)
+
+### 6.10 Il giro 7-ter (scritto e provato il 2026-12-04, sessione DB)
+
+**I changeSet** (`20_code/dbops`; il `-19` l'ha preso un'altra sessione):
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261204-20-create-fn-padri-esistenti-fk` | Il BB: una riga per FK, `vincolo`, `fk_attnum`, `fk_col`, `padre`, `padre_nome`, `ref_col`, `per_struttura`, `trigger_vivo`, `tace`. `SECURITY DEFINER`, `STABLE`, solo catalogo; `REVOKE` a PUBLIC |
+| `20261204-21-update-fn-trigger-padri-mancanti-legge-padri-esistenti-fk` | La `a09` cicla sulle righe con `tace IS NULL`, nello stesso ordine; firma e attributi invariati |
+| `20261204-22-update-fn-padri-esistenti-perimetro-legge-padri-esistenti-fk` | Dovuto se c'è una FK con `per_struttura` (D-FK-2 a); firma e attributi invariati |
+| `80_data/sql/config/codici_errore.csv` | `E_NOTA_FK`, `E_CONFIG_MATRICE_FK` `obsoleto_dal` 2026-12-04, con la nota del ritiro |
+
+⚠️ **Un difetto latente della `a09`, trovato scrivendo il BB e corretto nel giro.** Una FK verso una tabella
+**partizionata** ha in `pg_constraint`, sulla stessa figlia, un clone verso ogni partizione del padre
+(`conparentid` = la FK vera). La `a09` di `20261203-05` li leggeva come FK della figlia: su una FK di una colonna
+avrebbe cercato la chiave in **ogni** partizione, e rifiutato con `E_PADRE_INESISTENTE` una chiave che sta in
+un'altra. Oggi tace per caso: le sole FK verso un padre partizionato (`catalogo.articoli` e `articoli_componenti`
+verso `catalogo.note`) sono di due colonne. Il modello ammette quella di una, e il pgTAP la costruisce (13e-13g). Il
+BB esclude i cloni e resta la FK verso la radice, che vede tutte le partizioni. Restano invece i cloni sulle
+partizioni della **figlia**, che sono FK della partizione e li giudica il trigger clonato (13d). Guida §4.10
+aggiornata.
+
+**Il pgTAP** `dbops/test-padri-esistenti-v1`: da 40 a 51 test. Nuovi: 5b-5c (il BB esiste, è `DEFINER`, l'app lo
+esegue), 13b-13h (ogni motivo di struttura, la partizione, la FK verso una partizionata, gli alberi), 38b-38c (i due
+motivi del proprietario, e il perimetro che tiene il trigger). Il test 11 aggiunge due alberi (uno partizionato) che
+non entrano nel perimetro, e una figlia di un padre partizionato che entra.
+
+**La prova** (`scripts/prova_changeset.py`, 2026-12-04):
+
+* lo scratch è stato ricostruito alle 14:30 **senza l'estensione pgTAP e senza seed**: l'estratto gira per intero, ma
+  nessun pgTAP può girare lì (il preambolo si ferma sugli stati, `plan()` non esiste). Lo scratch non ha nemmeno la
+  regola `PADRI_ESISTENTI` nel registro, quindi la convergenza lì non monta niente;
+* la prova del pgTAP l'ho fatta quindi su **dbdev**, con lo stesso strumento (transazione in `ROLLBACK`, catalogo
+  identico prima e dopo): **50 verdi su 51 con l'estratto**, contro 5 su 6 interrotto senza (il BB non c'è).
+  L'unico rosso è il presidio 6: senza la convergenza del migrate il perimetro nuovo ha un'azione aperta. Una
+  seconda corsa con la convergenza `90_end/20261202-17` in coda non è partita: dbdev aveva un'altra sessione attiva,
+  e lo script non lancia sopra un lavoro in corso;
+* fatto datato (dbdev, 2026-12-04, sola lettura sul catalogo): la convergenza toglierà il trigger a una tabella
+  sola, `config.unita_organizzative`, l'albero delle unità organizzative, le cui sole FK di una colonna puntano a sé.
+  È l'azione del presidio 6. Nessun pgTAP scrive su quell'albero contando sul trigger;
+* cancelli statici verdi: forme dei changeSet, `runOnChange`, COMMENT al presente, letterali SQL, testo di catalogo
+  nei pgTAP, preambolo.
+
+⚠️ Prova parziale, da dichiarare: da owner, su un solo pgTAP, senza la convergenza. All'apply la convergenza gira da
+sé (`90_end`, `runAlways`), e il presidio 6 torna verde se il `TOGLIE` è andato. La doc auto-generata del BB nasce
+alla rigenerazione: fino ad allora il link della guida non risolve.
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del giro): `automazione-db` §4.10 era indietro, aggiornata
+nello stesso giro (la regola per struttura, la sede unica della domanda per FK, la FK verso una partizionata, la
+domanda per il backend, i componenti). `generazione-cliente`, `Messaggi-di-Errore-e-Generazione-Log`,
+`presidi-e-registri-del-debito`: coerenti.
+
+**La richiesta al team BE/FE (7-quater), dopo l'apply:**
+
+* rigenerare le policy dal catalogo (`E_NOTA_FK`, `E_CONFIG_MATRICE_FK` in `CODICI_RITIRATI`) e togliere le loro
+  righe dal ripiego (`error_messages_fallback.py`) e da `error_ui_overrides`;
+* i due presidi `test_note_vincoli_mappati_db` e `test_conti_bancari_vincoli_mappati_db` leggono la copertura da
+  `dbops.fn_padri_esistenti_fk(<tabella>)` e tolgono il predicato ricopiato. Una FK è coperta quando
+  `tace IS NULL AND trigger_vivo`. Il ruolo applicativo ha `EXECUTE`, e la risposta è quella del proprietario. Per
+  ogni FK che il presidio vuole mappata, `tace` dice perché la voce serve ancora (`PIU_COLONNE`, `DIFFERIBILE`,
+  `AUTORIFERIMENTO`, `PADRE_NON_LEGGIBILE`, `PADRE_SOTTO_RLS`). I cloni verso le partizioni di un padre partizionato
+  non sono righe del BB: un presidio che li elencava da `pg_constraint` li perde, ed è giusto, perché non sono FK
+  della figlia;
+* ⚠️ censire i lettori che contano su «la FK di una colonna non differibile ha il trigger»: dopo l'apply
+  `config.unita_organizzative` non l'ha più (D-FK-2 a). Lì una chiave inesistente nel padre dell'unità risponde
+  `23503`, come su ogni autoriferimento dal 2026-12-03 (Q-PI-3 a): cambia solo che il trigger non c'è più.

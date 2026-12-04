@@ -177,6 +177,23 @@ BEGIN
     v_codice_interno
   );
 
+  -- La funzione generata porta il suo COMMENT: chi apre la sua scheda legge
+  -- che cosa fa e da quale riga di config.sistema_codici nasce.
+  EXECUTE format(
+    'COMMENT ON FUNCTION %I.%I() IS %L',
+    v_schema_tabella,
+    v_fn_name,
+    format(
+      'Trigger BEFORE INSERT OR UPDATE OF %s su %s.%s: se %s e'' %s lo scrive script.fn_generate_codice(%L). '
+      'Un valore dato da chi scrive resta il suo. La crea, la riscrive e la toglie '
+      'script.trgfn_config_sistema_codici_sync_gen_codice, dalla riga %s di config.sistema_codici: '
+      'non si modifica a mano.',
+      v_nome_colonna, v_schema_tabella, v_nome_tabella, v_nome_colonna,
+      CASE WHEN v_typcategory = 'N' THEN 'NULL o 0' ELSE 'NULL o vuoto' END,
+      v_codice_interno, v_codice_interno
+    )
+  );
+
   EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I.%I;', v_trg_name, v_schema_tabella, v_nome_tabella);
   EXECUTE format(
     'CREATE TRIGGER %I ' ||
@@ -195,7 +212,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_config_sistema_codici_sync_gen_codice()
-IS 'Sincronizza trigger e sequenza di generazione codici in base a config.sistema_codici (crea/aggiorna/distrugge per usa_sequenza).';
+IS 'Trigger AFTER INSERT, UPDATE o DELETE su config.sistema_codici: tiene allineata la generazione del codice sulla colonna che ogni riga indica (schema_tabella, nome_tabella, nome_colonna). Per una riga con usa_sequenza crea la sequenza <schema>.<tabella>_<colonna>_seq se manca, la funzione <schema>.trgfn_<tabella>_gen_codice() col suo COMMENT e il trigger trg_<tabella>_a10_gen_codice_ins_upd (BEFORE INSERT OR UPDATE OF <colonna>). Funzione e trigger li toglie quando la riga si cancella, cambia tabella o colonna, o spegne usa_sequenza; la sequenza resta. Una riga con usa_sequenza senza tabella o colonna solleva E_SEQUENZA_NON_CONFIGURATA, una colonna che non esiste E_QUERY_FAILED_SCHEMA_TABLE.';
 ```
 
 </div>

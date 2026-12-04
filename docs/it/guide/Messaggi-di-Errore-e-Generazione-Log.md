@@ -267,7 +267,7 @@ tutte le funzioni di log, che hanno il `tx_id` al quinto argomento, e per chi ch
 funzione che riceve un `p_tx_id` e lo inoltra al log (`script.fn_cliente_dal_billing_account`,
 `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo` e `_soggetto`) gli passa `NULL` anche lei. Presidio:
 `scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` e `involucro-tx-id-della-riga`, sui
-changeSet nuovi; le funzioni che lo passano ancora si correggono quando un lavoro le riapre.
+changeSet nuovi; nessuna funzione viva passa più un `tx_id` di riga.
 
 ⛔ **Un messaggio senza segnaposto non autorizza a omettere l'ultimo argomento**: si passa `VARIADIC ARRAY[]::text[]`. Con cinque argomenti la firma variadica non si risolve, la chiamata risponde «la funzione non esiste» e il guard si annulla da solo, su un ramo che spesso nessun test percorre. Ogni chiamata ha quindi almeno sei argomenti, oppure la parola `VARIADIC`. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-cinque-argomenti`.
 
