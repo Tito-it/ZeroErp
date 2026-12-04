@@ -28,7 +28,6 @@ search:
 - [fn_available_actions_preventivo](funzioni/fn_available_actions_preventivo.md)
 - [fn_available_actions_reso](funzioni/fn_available_actions_reso.md) — (rev 2026-07-13)
 - [fn_available_actions_rettifica](funzioni/fn_available_actions_rettifica.md) — (scritta il 22-09-2026)
-- [fn_azienda_della_porta](funzioni/fn_azienda_della_porta.md)
 - [fn_azzera_tentativi_credenziale](funzioni/fn_azzera_tentativi_credenziale.md) — (scritta il 25-09-2026)
 - [fn_bersaglio_di_riga](funzioni/fn_bersaglio_di_riga.md) — Dato un errore che riguarda una riga di una tabella, dice **quale cosa** è quella riga, nella forma che il frontend sa leggere: un **bersaglio**, cioè il tipo (un codice di `config.tipi_entita`) e l'id. Il frontend lo mostra col nome tradotto del tipo e, dove può, con un pulsante che apre la riga. Così la frase dell'errore non deve nominare la tabella, che all'operatore non dice niente.
 - [fn_blocca_credenziale](funzioni/fn_blocca_credenziale.md) — (scritta il 25-09-2026)
@@ -267,8 +266,10 @@ search:
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)
 - [fn_pgtap_set_contesto_operatore](funzioni/fn_pgtap_set_contesto_operatore.md) — (rev 2026-08-21)
+- [fn_porta_dell_indirizzo](funzioni/fn_porta_dell_indirizzo.md)
 - [fn_porta_indirizzo_canonico](funzioni/fn_porta_indirizzo_canonico.md)
 - [fn_porta_manutenzione_aperta](funzioni/fn_porta_manutenzione_aperta.md) — Risponde a una domanda sola: **la porta di manutenzione `p_chiave` è aperta per questa sessione?** Una porta di manutenzione è una GUC che un trigger di protezione riconosce, per lasciar passare a mano una correzione che il dominio rifiuta: una bonifica, un refuso, una cancellazione forward-only. La funzione è il punto unico in cui si decide chi la può aprire e in cui resta la traccia di ciò che ha forzato.
+- [fn_porta_url_canonico](funzioni/fn_porta_url_canonico.md)
 - [fn_predicato_soggetto_ruolo_visibile](funzioni/fn_predicato_soggetto_ruolo_visibile.md) — (latest review 10-10-2026)
 - [fn_prima_chiave_estranea](funzioni/fn_prima_chiave_estranea.md)
 - [fn_raise_primo_motivo_se_presente](funzioni/fn_raise_primo_motivo_se_presente.md)
@@ -372,6 +373,7 @@ search:
 - [fn_totp_registra_uso](funzioni/fn_totp_registra_uso.md) — (scritta il 29-09-2026)
 - [fn_totp_ricifra_segreto](funzioni/fn_totp_ricifra_segreto.md) — (scritta il 01-10-2026)
 - [fn_totp_rigenera_recovery](funzioni/fn_totp_rigenera_recovery.md) — (scritta il 29-09-2026)
+- [fn_url_porta_principale](funzioni/fn_url_porta_principale.md)
 - [fn_utente_di_sessione](funzioni/fn_utente_di_sessione.md) — Dà l'utente della richiesta: l'id che il backend scrive nella sessione (`app.current_user_id`) a ogni chiamata autenticata. Ogni funzione, vista e policy RLS del database che ha bisogno di sapere chi sta agendo lo legge da qui, invece di convertire il valore da sé.
 - [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — * **Validazione formale** del Codice Fiscale (CF) calcolando e confrontando il carattere di controllo. * **Supporto omocodici**, garantendo validità anche per CF derivati con omolettere. * **Delegare al backend** i controlli di congruenza con data di nascita, sesso e luogo di nascita per mantenere flessibilità applicativa.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:

@@ -8,7 +8,8 @@
 --            -54 (fn_revoca_veste), -55 (fn_togli_revoca_veste),
 --            -57 (fn_stato_veste); 90_end/20261127-09 (l'app non aggiorna e non
 --            cancella le vesti: 4, 13, 16)
--- Brief: brief-db-accessi-area-clienti, giro 1
+-- Brief: brief-db-accessi-area-clienti, giro 1; §5.14 (la porta principale
+--   dell'azienda per il nuovo invito, D-PO-3)
 --
 -- Gira come l'applicazione (runner di default): ogni caso passa dalle porte
 -- che l'app ha davvero. Le vesti cliente nascono dalla fixture
@@ -84,6 +85,9 @@ SELECT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS sr_id,
   FROM anagrafiche.billing_account ba
  WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _cli);
 SELECT dbops.fn_pgtap_sposta_scope_operatore((SELECT auth_user_id FROM _ana), (SELECT ef_id FROM _azienda));
+-- Il nuovo invito di una veste CLIENTE vuole la porta principale dell'azienda
+--   (20261204-32): la fixture ne apre una (principale se l'azienda non ne ha).
+SELECT dbops.fn_pgtap_crea_porta((SELECT sr_id FROM _azienda));
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- Una credenziale nuda, con un nome che non collide.

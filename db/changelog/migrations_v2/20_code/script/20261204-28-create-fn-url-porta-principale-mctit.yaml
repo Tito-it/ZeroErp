@@ -1,0 +1,121 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL LINK DI UN'AZIENDA — script.fn_url_porta_principale
+#   Brief: brief-db-accessi-area-clienti §5.14 (K-1, K-3; D-PO-2, D-PO-3;
+#   R-PORTE-2)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   L'url pubblico della porta principale di un'azienda: da li' partono i
+#   link che non nascono da una richiesta, come l'invito di una veste
+#   CLIENTE mandato dall'operatore. Il backend compone il link da qui.
+#
+# ── SENZA PORTA PRINCIPALE ───────────────────────────────────────
+#   E_AZIENDA_SENZA_PORTA (campo emittente_soggetto_ruolo_id): l'azienda non
+#   ha porte, oppure la principale e' stata spenta e il super admin non ne
+#   ha indicata un'altra. Un link verso FRONTEND_URL o verso un'altra porta
+#   porterebbe il cliente dove la sua veste non si apre (D-PO-3: l'invito
+#   non parte). La principale e' accesa per costruzione
+#   (chk_emittenti_fiscali_porte_principale_accesa): il filtro non si ripete.
+#   Lo stesso controllo lo fanno i verbi dell'invito chiamando questa
+#   funzione (20261204-31, -32): la regola resta una.
+#
+#   INVOKER: la tabella non ha RLS e l'applicazione la legge.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261204-28-create-fn-url-porta-principale-mctit.yaml
+
+  - changeSet:
+      id: 20261204-28-create-fn-url-porta-principale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_url_porta_principale: l'url della porta principale di un'azienda, o E_AZIENDA_SENZA_PORTA.
+        Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_url_porta_principale';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND a.attname = 'principale'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_url_porta_principale(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS anagrafiche.emittenti_fiscali_porte.url%TYPE
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              DECLARE
+                  v_url    anagrafiche.emittenti_fiscali_porte.url%TYPE;
+                  v_codice anagrafiche.emittenti_fiscali.codice%TYPE;
+              BEGIN
+                  IF p_emittente_soggetto_ruolo_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'script.fn_url_porta_principale', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          'script.fn_url_porta_principale',
+                          'azienda mancante');
+                  END IF;
+
+                  SELECT p.url
+                    INTO v_url
+                    FROM anagrafiche.emittenti_fiscali_porte p
+                   WHERE p.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                     AND p.principale;
+
+                  IF v_url IS NULL THEN
+                      -- Il codice dell'azienda nel messaggio: l'id non dice niente a chi legge.
+                      SELECT ef.codice
+                        INTO v_codice
+                        FROM anagrafiche.emittenti_fiscali ef
+                       WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id;
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'script.fn_url_porta_principale', 'E_AZIENDA_SENZA_PORTA',
+                          jsonb_build_object('campo', 'emittente_soggetto_ruolo_id',
+                                             'emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          coalesce(v_codice::text, p_emittente_soggetto_ruolo_id::text));
+                  END IF;
+
+                  RETURN v_url;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_url_porta_principale(bigint) IS
+                  'L''url pubblico della porta principale di un''azienda (anagrafiche.emittenti_fiscali_porte, '
+                  'principale): da qui partono i link ai clienti che non nascono da una richiesta, come l''invito '
+                  'di una veste CLIENTE. Senza porta principale E_AZIENDA_SENZA_PORTA (campo '
+                  'emittente_soggetto_ruolo_id): un link altrove porterebbe il cliente dove la sua veste non si '
+                  'apre. Azienda NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. La chiamano il backend, per comporre il link, '
+                  'e i verbi dell''invito (anagrafiche.fn_invita_veste, anagrafiche.fn_togli_revoca_veste), che senza '
+                  'porta principale non partono.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_url_porta_principale(bigint);

@@ -1,0 +1,142 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO CHE APRE UNA PORTA SCRIVE L'URL E LA PRINCIPALE
+#   anagrafiche.fn_crea_porta_emittente
+#   Brief: brief-db-accessi-area-clienti §5.14 (D-PO-1, D-PO-2)
+#
+# ── CHE COSA CAMBIA (dalla revisione 20261203-39) ────────────────
+#   - l'indirizzo che il super admin scrive diventa l'url pubblico, nella
+#     forma di script.fn_porta_url_canonico (senza schema, https); la chiave
+#     indirizzo si ricava dall'url. Firma identica: il parametro resta
+#     p_indirizzo, «l'indirizzo come lo scrive il super admin», e il backend
+#     non cambia la chiamata;
+#   - la porta nasce principale se l'azienda non ne ha una (D-PO-2: la prima
+#     porta; vale anche dopo che la principale e' stata spenta).
+#   - la scelta della principale si serializza sull'azienda: la riga
+#     dell'emittente si prende FOR NO KEY UPDATE prima di guardare le porte
+#     (due aperture insieme: una sola nasce principale). FOR NO KEY UPDATE
+#     non ferma chi scrive righe figlie dell'emittente. Lo stesso ordine dei
+#     lucchetti (emittente, poi porte) lo tiene il verbo di modifica.
+#   I rifiuti sono quelli di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-29-update-fn-crea-porta-emittente-url-e-principale-mctit.yaml
+
+  - changeSet:
+      id: 20261204-29-update-fn-crea-porta-emittente-url-e-principale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_crea_porta_emittente: scrive l'url pubblico e la chiave che ne deriva; la porta nasce
+        principale se l'azienda non ne ha. Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_crea_porta_emittente';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_porta_url_canonico';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_porta_emittente(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE,
+                  p_indirizzo                   text)  -- come lo scrive il super admin: diventa url dopo la forma
+              RETURNS anagrafiche.emittenti_fiscali_porte.id%TYPE
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO pg_catalog, pg_temp
+              AS $function$
+              DECLARE
+                  v_utente    config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_url       text;  -- la forma dell'url, prima di sapere se sta nella colonna
+                  v_canonico  text;  -- la chiave che ne deriva
+                  v_id        anagrafiche.emittenti_fiscali_porte.id%TYPE;
+              BEGIN
+                  -- Il permesso, prima di ogni altra cosa.
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_crea_porta_emittente');
+                  PERFORM script.fn_guard_super_admin(v_utente);
+
+                  IF p_emittente_soggetto_ruolo_id IS NULL OR p_indirizzo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_crea_porta_emittente', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id,
+                                             'indirizzo',                   p_indirizzo),
+                          NULL::uuid,
+                          'anagrafiche.fn_crea_porta_emittente',
+                          'azienda o indirizzo mancanti');
+                  END IF;
+
+                  v_url := script.fn_porta_url_canonico(p_indirizzo);
+                  IF v_url IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_crea_porta_emittente', 'E_PORTA_INDIRIZZO_NON_VALIDO',
+                          jsonb_build_object('campo', 'indirizzo', 'indirizzo', p_indirizzo),
+                          NULL::uuid,
+                          p_indirizzo);
+                  END IF;
+                  v_canonico := script.fn_porta_indirizzo_canonico(v_url);
+
+                  -- Il lucchetto sull'azienda: la principale la sceglie una apertura alla volta.
+                  PERFORM 1 FROM anagrafiche.emittenti_fiscali ef
+                    WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                      FOR NO KEY UPDATE;
+
+                  -- Un indirizzo, una sola azienda: anche una porta spenta lo tiene.
+                  IF EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte p
+                              WHERE p.indirizzo::text = v_canonico) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_crea_porta_emittente', 'E_PORTA_INDIRIZZO_OCCUPATO',
+                          jsonb_build_object('campo', 'indirizzo', 'indirizzo', v_canonico),
+                          NULL::uuid,
+                          v_canonico);
+                  END IF;
+
+                  -- La porta nasce principale se l'azienda non ne ha una.
+                  INSERT INTO anagrafiche.emittenti_fiscali_porte (emittente_soggetto_ruolo_id, url, indirizzo, principale)
+                  VALUES (p_emittente_soggetto_ruolo_id, v_url, v_canonico,
+                          NOT EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali_porte p
+                                       WHERE p.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                                         AND p.principale))
+                  RETURNING id INTO v_id;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_crea_porta_emittente(bigint, text) IS
+                  'Il super admin (script.fn_guard_super_admin) apre una porta di un''azienda: una riga accesa '
+                  'in anagrafiche.emittenti_fiscali_porte. L''indirizzo che scrive diventa l''url pubblico nella forma '
+                  'di script.fn_porta_url_canonico (senza schema, https), e la chiave del confronto ne deriva '
+                  '(script.fn_porta_indirizzo_canonico). La porta nasce principale se l''azienda non ne ha una. Rende '
+                  'l''id. Rifiuta l''indirizzo senza una forma valida (E_PORTA_INDIRIZZO_NON_VALIDO) e quello gia'' di '
+                  'una porta, accesa o spenta (E_PORTA_INDIRIZZO_OCCUPATO); azienda spenta o inesistente le dicono il '
+                  'framework e la FK. SECURITY DEFINER: la tabella e'' in sola lettura per l''applicazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione precedente e' in 20261203-39

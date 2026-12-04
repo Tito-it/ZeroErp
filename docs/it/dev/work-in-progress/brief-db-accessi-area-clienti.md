@@ -2,16 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team DB, con la lista a catalogo delle porte (§5.10.5, «Avanzamento BE/FE», richiesta R-PORTE-1)
-e con la porta principale dell'azienda per il link dell'invito (R-PORTE-2, stessa sezione, decisione P-PERCORSO)**;
-poi il team BE/FE, che porta il drawer delle porte su `ListaConFormInline` e compone il link dell'invito dalla
-porta. P-PERCORSO-2 (il FE sotto un prefisso): proposta approvata da Tid il 2026-12-04, nella stessa sezione;
-aspetta la richiesta R-PORTE-3 al team DB. Il BE/FE del §5.10.5 è fatto il
-2026-12-04 (punti 1 … 11), **non committato**; le quattro domande della sessione le ha decise Tid lo stesso giorno.
-Resta aperta D2 (che cosa diventa la porta dello shop),
-che la sessione non ha toccato. Fino ad allora: **il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso:
-D1, la veste della sessione, applicata e committata il 2026-12-04, con la doc rigenerata)**. Il giro DB «la veste cliente per
-azienda» è chiuso e committato: lotti A … H, 2026-12-04. Poi il giro dell'iscrizione, col via di Tid.
+**Riparte: il team BE/FE, con la richiesta del §5.14.6** (drawer sulla lista, link dell'invito, link al cliente
+K-4, P-PERCORSO-2, le quattro chiavi i18n della lista 116, che tengono rosso il pre-commit `check-i18n-keys`): il giro
+delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col runner,
+documentato e **committato**, 2026-12-04 (§5.14.5). Poi il giro dell'iscrizione, col via di Tid. Il BE/FE del §5.10.5 è fatto il
+2026-12-04 (punti 1 … 11), **non committato**, sulla sessione `dev/backend-tid`. D2 non era scritta nel brief: la
+proposta D-PO-5 la chiude con la guida. Il giro DB «la veste cliente per azienda» è chiuso e committato: lotti A …
+H, 2026-12-04. Dopo le porte, l'iscrizione, col via di Tid (usa la funzione nuova della porta, §5.14.2 punto 3).
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
 da Tid il 2026-12-03 e 04, doc auto-generata rigenerata; lotto G: le fixture (`-59` … `-62`), D-VC-10 (a)
 (`20261204-04`) e il builder del cliente con un conto in più (`20261204-05`) applicati il 2026-12-04; G1 … G6 fatti
@@ -43,6 +40,13 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter-bis | ~~Tid~~ | ~~La corsa del presidio corretto~~: verde; ~~il presidio `prosecdef` di GR-8~~: sì, scritto (test 16-17), verde, 2026-12-04 | §5.13, «Il G7» | — |
 | 7-ter-ter | ~~Tid~~ | ~~Lo storico delle vesti senza azienda~~: come proposto; ~~la doc rigenerata~~; commit, 2026-12-04 | §5.13, «Il lotto H» | — |
 | 7-ter-quater | ~~Tid~~ | D1 del BE: ~~l'apply di `20261204-17` e `-18`, la corsa del pgTAP~~ (verde), commit, doc rigenerata, 2026-12-04 | §5.13, «La veste della sessione» | — |
+| 7-ter-quinquies | team BE/FE | Il commit del §5.10.5 (punti 1 … 11, P-PERCORSO) | §5.10.5, «Avanzamento BE/FE» | — |
+| 7-ter-sexies | ~~sessione DB~~ | ~~L'analisi critica di R-PORTE-1, -2, -3~~: 2026-12-04 | §5.14 | — |
+| 7-ter-septies | ~~Tid~~ | ~~D-PO-1 … D-PO-6, il via al giro delle porte~~: come proposto, 2026-12-04 | §5.14.4 | — |
+| 7-ter-octies | ~~sessione DB~~ | ~~Il giro delle porte: `url`, principale, `fn_porta_dell_indirizzo`, il link, la lista; la richiesta al BE/FE~~: scritto e provato, 2026-12-04 | §5.14.5, §5.14.6 | — |
+| 7-ter-octies-bis | ~~Tid~~ | ~~L'apply di `20261204-23` … `-33` e dei CSV, la doc rigenerata, la corsa dei pgTAP col runner~~ (verdi); ~~il commit~~, 2026-12-04 | §5.14.5, «Per Tid» e «La verifica» | — |
+| 7-ter-octies-ter | ~~sessione DB~~ / Tid | ~~V-PO-1 e V-PO-2: `20261204-34`, `-35`, il test 14, la prova, l'apply e la doc rigenerata~~ (2026-12-04) | §5.14.5, «La verifica» | — |
+| 7-ter-nonies | team BE/FE | Il drawer sulla lista, il link dell'invito, i link al cliente (K-4), P-PERCORSO-2, le chiavi i18n della lista | §5.14.6 | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
@@ -100,6 +104,19 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] L'apply di `20261204-17` e `-18`, la corsa di `script/test-fn-veste-della-sessione-v1` (verde), il commit — 2026-12-04
   - [x] Le pagine auto-generate di `fn_veste_della_sessione` e `fn_denominazione_della_credenziale` — 2026-12-04
   - [x] La richiesta al team BE/FE (§5.10.5), consolidata dopo i lotti A–F — 2026-12-04
+- **Giro delle porte** (R-PORTE-1, -2, -3 del BE; §5.14)
+  - [x] L'analisi critica sul catalogo e sulla guida: K-1 … K-5, la proposta, le guide (§5.14) — 2026-12-04
+  - [x] D-PO-1 … D-PO-6 come proposto, e il via (Tid) — 2026-12-04
+  - [x] Costruzione (`20261204-23` … `-33`, CSV), prova sullo scratch, pgTAP, guide (§5.14.5) — 2026-12-04
+  - [x] La richiesta al team BE/FE (§5.14.6) — 2026-12-04
+  - [x] L'apply (Tid) e la doc auto-generata — 2026-12-04
+  - [x] La `/verifica-db` (§5.14.5, «La verifica») — 2026-12-04
+  - [x] V-PO-1 e V-PO-2 decise come proposto (Tid) — 2026-12-04
+  - [x] V-PO-1 e V-PO-2: `20261204-34` (il COMMENT) e `-35` (il percorso dall'url), il test 14 adeguato, la prova — 2026-12-04
+  - [x] L'apply di `-34` e `-35`, la doc rigenerata (Tid) — 2026-12-04
+  - [x] La corsa dei cinque pgTAP col runner dell'app: verdi (Tid) — 2026-12-04
+  - [x] Il commit (col catalogo BB del backend allineato sulla funzione ritirata) — 2026-12-04
+  - [ ] Il BE/FE del §5.14.6
 - **Costruzione dell'iscrizione** (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03)
   - [x] L'analisi critica (§5.11.2): B1 ristretto al furto d'identità, B4 accettato, D-P12 (c), il nome
     `anagrafiche.iscrizioni` (Tid) — 2026-12-03
@@ -131,7 +148,8 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
 > tocca il guard di gestione della veste).
 > **Guide verificate:** gli esiti dei giri chiusi sono nell'archivio (§3.3); quelli dell'iscrizione al §5.6.5;
 > quelli di D-VA-1 al §5.9; quelli del giro «la veste cliente per azienda» ai §5.10.4, §5.12 e nei paragrafi «lascia
-> al lotto H» del §5.13, più le quattro trovate dalla `/verifica-db` del 2026-12-04 (§5.13, in fondo).
+> al lotto H» del §5.13, più le quattro trovate dalla `/verifica-db` del 2026-12-04 (§5.13, in fondo); quelli del giro
+> delle porte al §5.14.3 e §5.14.5, più le cinque trovate dalla sua `/verifica-db` (§5.14.5, «La verifica»).
 
 ---
 
@@ -2026,6 +2044,251 @@ rigenerazione della doc.
   spostamento è il limite scritto nella guida (§5.10.2, D-VC-8); provarlo chiede il verbo che sposta l'azienda del
   conto, fuori dal perimetro di questo giro.
 
+### 5.14 Le porte dopo il giro: analisi critica di R-PORTE-1, -2, -3 (2026-12-04)
+
+Le tre richieste del team BE/FE (§5.10.5, «Avanzamento BE/FE») rilette sulla doc auto-generata di
+`anagrafiche.emittenti_fiscali_porte`, `script.fn_porta_indirizzo_canonico`, `script.fn_azienda_della_porta`,
+`script.fn_vesti_della_porta` e sulla guida `emittenti-fiscali` (§«Le porte»). Le tre richieste toccano la stessa
+tabella e le stesse funzioni: **sono un giro solo**, e la lista (R-PORTE-1) viene per ultima, perché R-PORTE-2 aggiunge
+colonne che la lista deve mostrare.
+
+#### 5.14.1 Che cosa non regge nelle richieste così come sono scritte
+
+**K-1. La porta salva una chiave di confronto, non un indirizzo da dare a qualcuno.** R-PORTE-2 chiede la porta
+principale «comprensiva di schema (`https://`)». Il DB non lo sa: `fn_porta_indirizzo_canonico` toglie lo schema, la
+porta TCP e `www.` in testa, ed è quella forma che si salva in `indirizzo`. Lo scopo era giusto (il confronto non deve
+guardare quei pezzi, guida §«Le porte»), ma la forma canonica non si rimonta in un link:
+
+- la porta scritta `https://www.rossi.it` si salva `rossi.it`: il link va su un nome che il sito può non servire;
+- la porta `http://localhost:5173` si salva `localhost`: il link perde la porta TCP. Non è un caso di produzione, ma
+  è un controesempio, e il modello lo ammette (la funzione toglie la porta TCP a ogni indirizzo);
+- lo schema: se lo si prende dall'installazione (un solo schema per tutte le porte) si dichiara che tutte le porte
+  sono servite allo stesso modo, che il modello non dice.
+
+Il difetto non è solo di R-PORTE-2: anche l'iscrizione (§5.6.5) manda una mail con il link di conferma, e la domanda
+porta «la porta e l'azienda della porta». Lì il link nasce da una richiesta e il BE ha l'host vero; ma la mail di
+promemoria o il rinvio dall'operatore no. **Il modello ha bisogno dell'indirizzo pubblico della porta**, non solo della
+sua chiave.
+
+**K-2. R-PORTE-3 e il risolutore dell'azienda sono la stessa regola.** R-PORTE-3 chiede «la porta di un indirizzo»;
+`fn_azienda_della_porta` fa lo stesso confronto e ne rende un pezzo solo. Anche l'iscrizione vuole la porta (la salva
+sulla domanda), non la sola azienda. Tre consumatori della stessa regola: una funzione sola che rende **la riga della
+porta**, e il risolutore dell'azienda si ritira (oggi lo chiama solo `fn_vesti_della_porta`; nel BE lo nomina un
+commento di `request_context.py`, da correggere dal team BE/FE). Tenere `fn_azienda_della_porta` come involucro
+sarebbe un secondo nome per la stessa regola.
+
+**K-3. «La porta principale» senza le sue regole è un'ambiguità rinviata.** Scegliere «la più vecchia accesa» sarebbe
+un comportamento che dipende da un id (regola zero). Ma anche una colonna sola non basta: va detto che cosa succede
+quando la principale si spegne, se un'azienda può avere porte accese e nessuna principale, e che cosa fa l'invito di
+una veste `CLIENTE` su un'azienda senza porta principale. Una veste `CLIENTE` su un'azienda senza porte accese **non
+si usa** (`fn_vesti_della_porta` è l'unica strada del login): oggi l'invito la fa nascere lo stesso.
+
+**K-4. Il link non è solo quello dell'invito** (percorso intero, non il caso che ha portato la richiesta). Grep sui
+nomi del 2026-12-04, da completare dal team BE/FE all'arrivo: `FRONTEND_URL` lo usano anche
+`core/api/password_reset_views.py` e `core/services/invito_veste.py`. Il reset della password di un cliente manda un
+link a `FRONTEND_URL`, che non è una porta: il cliente reimposta la password e poi il login risponde
+`E_PORTA_NON_TROVATA`. Lì il link nasce da una richiesta, quindi la porta è quella della richiesta, non la
+principale. ⛔ Ma il link si scrive con l'`url` **della porta registrata** che combacia (`fn_porta_dell_indirizzo`,
+§5.14.2 punto 3), mai con l'host grezzo della richiesta: l'host lo sceglie il client, e un link di reset costruito
+da lui è il caso classico dell'avvelenamento dell'header `Host` (il token arriva a un sito dell'attaccante). Senza
+porta che combaci, niente link. È lavoro BE, ma va nella stessa richiesta, con la consegna
+**«censisci ogni link mandato a un cliente e da dove prende l'indirizzo»**.
+
+**K-5. D2 non è scritta da nessuna parte.** La testata e l'avanzamento BE/FE dicono «resta aperta D2 (che cosa
+diventa la porta dello shop)», ma nel brief non c'è una sezione D2. La guida `emittenti-fiscali` la risponde già: «il
+portale e il negozio passano dalla stessa porta», con la veste `CLIENTE` unica (D-M4, D-VC-1). Ciò che resta aperto è
+del negozio (D-M6, la ricevuta), non della porta. Proposta: D2 si chiude così, e `RUOLI_SHOP` vuoto diventa «il
+negozio entra dalla porta come il portale, con `CLIENTE`» quando il cantiere del negozio riparte.
+
+#### 5.14.2 La proposta
+
+1. **L'indirizzo pubblico della porta** (K-1). Una colonna `url` in `anagrafiche.emittenti_fiscali_porte`: l'indirizzo
+   come lo scrive il super admin, con lo schema (`http`/`https`) e, se c'è, la porta TCP; validato dal DB. La colonna
+   `indirizzo` resta la chiave di confronto e l'indice unico, ma diventa **generata** da `url` con
+   `fn_porta_indirizzo_canonico` (che è `IMMUTABLE`): due forme della stessa porta non possono divergere. I verbi del
+   super admin ricevono l'`url`. Le porte già scritte ricevono `https://` davanti alla forma canonica (non siamo in
+   produzione); chi le ha aperte con un'altra forma le corregge dal verbo.
+2. **La porta principale** (K-3). Una colonna `principale boolean NOT NULL DEFAULT false`; un indice unico parziale per
+   azienda `WHERE principale`; un `CHECK (NOT principale OR attivo)`. La prima porta di un'azienda nasce principale; il
+   verbo di modifica sposta il titolo (la nuova lo prende, la vecchia lo perde, in un'istruzione). Spegnere la
+   principale le toglie anche «principale»: l'azienda resta senza, finché il super admin ne indica un'altra (rifiutare
+   lo spegnimento bloccherebbe la chiusura dell'ultima porta).
+3. **Una funzione per la porta di un indirizzo** (K-2, R-PORTE-3): `script.fn_porta_dell_indirizzo(p_indirizzo text)`
+   → `porta_id`, `indirizzo`, `percorso` (`/rossi`, `''` per una porta solo host), `emittente_soggetto_ruolo_id`;
+   nessuna riga se non combacia. Il confronto è quello di oggi (forma canonica, prefisso a una barra, vince la più
+   lunga). Chiamabile da una sessione senza utente (la tabella non ha RLS). `fn_vesti_della_porta` la legge;
+   `fn_azienda_della_porta` si ritira nello stesso giro.
+4. **Il link di una veste** (R-PORTE-2): `script.fn_url_porta_principale(p_emittente_soggetto_ruolo_id)` → l'`url`
+   della porta principale accesa; senza porta principale, un codice nuovo (`E_AZIENDA_SENZA_PORTA`, campo
+   `emittente_soggetto_ruolo_id`). `anagrafiche.fn_invita_veste` la chiama per una veste `CLIENTE` prima di farla
+   nascere: un invito che non può avere un link non parte (D-PO-3).
+5. ⚠️ Costruita con `perimetro_emittente = t`, come `anagrafiche.emittente_billing_account`: le righe sono di
+   un'azienda (§5.14.5, il paragrafo «CSV»). **La lista** (R-PORTE-1): `anagrafiche.emittenti_fiscali_porte` in `ui.lista_definizione`, figlia dell'emittente
+   come `catalogo.articolo_uom` (`perimetro_emittente = false`: la legge solo il super admin, e le porte non hanno
+   perimetro, guida §«Le porte»); colonne `url`, `indirizzo`, `principale`, `attivo`, il padre
+   `emittente_soggetto_ruolo_id`, `id`.
+
+**La richiesta al team BE/FE, dopo il giro:** i verbi ricevono l'`url`; il drawer sulla lista; il link dell'invito da
+`fn_url_porta_principale` e il nuovo codice; il reset della password (e ogni altro link al cliente, K-4) dalla porta
+della richiesta; `GET /api/v1/core/porta/` da `fn_porta_dell_indirizzo` (P-PERCORSO-2); il commento di
+`request_context.py`.
+
+#### 5.14.3 Le guide (`scripts/guide_coinvolte.py`, 2026-12-04, sugli otto oggetti delle porte e del catalogo liste)
+
+- `emittenti-fiscali`: **guida indietro** al giro (§«Le porte»: l'indirizzo pubblico, la principale, il nuovo codice
+  nella tabella dei rifiuti, la funzione nuova al posto del risolutore). Non la contraddice: il confronto continua a
+  non guardare schema, `www.` e porta TCP.
+- `architettura-multi-face-auth`: **guida indietro** al giro (il link dell'invito dalla porta principale; la base presa
+  al boot la aggiunge il BE con P-PERCORSO-2).
+- `configurazione-liste`: coerente, una lista figlia come le altre.
+- `contratto-guc-app`: coerente (la funzione nuova si chiama senza GUC, come `fn_vesti_della_porta`).
+- `storicizzazione-tabelle`: coerente (le colonne nuove entrano nello storico della tabella).
+- `gestione-commesse`: cita solo `ui.lista_definizione`, non toccata.
+
+#### 5.14.4 Decisioni per Tid
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-PO-1 | L'indirizzo pubblico: (a) una colonna `url` per porta, `indirizzo` generato da lei; (b) schema dall'installazione e link sulla forma canonica | **(a)**: (b) rompe sui siti solo `www.` e sulle porte TCP, e lega tutte le porte a uno schema ✅ **Tid, 2026-12-04: come proposto.** |
+| D-PO-2 | La porta principale: colonna con indice parziale, `principale ⇒ attivo`, la prima nasce principale, spegnerla le toglie il titolo | **Sì** ✅ **Tid, 2026-12-04: come proposto.** |
+| D-PO-3 | L'invito di una veste `CLIENTE` su un'azienda senza porta principale | **Rifiutato** (`E_AZIENDA_SENZA_PORTA`): la veste non avrebbe da dove entrare ✅ **Tid, 2026-12-04: come proposto.** |
+| D-PO-4 | Una funzione sola per la porta di un indirizzo, `fn_azienda_della_porta` ritirata | **Sì** ✅ **Tid, 2026-12-04: come proposto.** |
+| D-PO-5 | D2 si chiude con la guida: negozio e portale dalla stessa porta, veste `CLIENTE`; il resto è D-M6 | **Sì** ✅ **Tid, 2026-12-04: come proposto.** |
+| D-PO-6 | R-PORTE-1, -2, -3 in un giro solo, la lista per ultima | **Sì** ✅ **Tid, 2026-12-04: come proposto.** |
+
+#### 5.14.5 La costruzione (via di Tid, 2026-12-04) — scritta, provata e applicata, da committare
+
+**I changeSet** (`20261204-23` … `-33`, nell'ordine dell'apply):
+
+| # | File | Che cosa |
+| --- | --- | --- |
+| -23 | `20_code/script/…-create-fn-porta-url-canonico` | la forma dell'url pubblico (schema http/https, https di default, `www.` e porta TCP restano, quella dello schema no, percorso con le maiuscole); la validità la dice `fn_porta_indirizzo_canonico` sul risultato, una regola sola |
+| -24 | `00_schema/anagrafiche/…-alter-emittenti-fiscali-porte-url-e-principale` | `url` e `principale`; tre CHECK (url nella sua forma, la chiave che deriva dall'url, principale ⇒ accesa), l'indice unico parziale `ix_emittenti_fiscali_porte_emittente_principale`; le righe di dbdev: `https://` + chiave, principale dove l'azienda ha una porta accesa sola |
+| -25 | `20_code/script/…-create-fn-porta-dell-indirizzo` | la porta di un indirizzo (R-PORTE-3): id, azienda, chiave, url, percorso |
+| -26 | `20_code/script/…-update-fn-vesti-della-porta-dalla-porta` | legge la funzione nuova |
+| -27 | `20_code/script/…-drop-fn-azienda-della-porta` | il ritiro (D-PO-4); la preCondition ferma se un corpo la chiama ancora |
+| -28 | `20_code/script/…-create-fn-url-porta-principale` | il link dell'azienda (R-PORTE-2), `E_AZIENDA_SENZA_PORTA` |
+| -29, -30 | `20_code/anagrafiche/…-fn-crea-porta-emittente…`, `…-fn-modifica-porta-emittente-principale` | l'url e la principale; la modifica prende `p_principale` in coda (`DEFAULT NULL`: le chiamate di oggi restano valide) |
+| -31, -32 | `20_code/anagrafiche/…-fn-invita-veste…`, `…-fn-togli-revoca-veste…` | senza porta principale l'invito e il nuovo invito non partono (D-PO-3), dopo il permesso |
+| -33 | `20_code/dbops/…-create-fn-pgtap-crea-porta` | la fixture: apre la porta dal verbo, come SUPER_ADMIN di fixture, e rimette il contesto |
+
+CSV: `E_AZIENDA_SENZA_PORTA` in `codici_errore` e `messaggi_errore` (id **1597**); note e messaggio di
+`E_PORTA_INDIRIZZO_NON_VALIDO` e la nota di `E_PORTA_NON_TROVATA` aggiornati. La lista (R-PORTE-1): `ui.lista_definizione`
+id **116**, codice `anagrafiche.emittenti_fiscali_porte`, sulla tabella, `perimetro_emittente = t` (le righe sono di
+un'azienda, come la lista figlia `anagrafiche.emittente_billing_account`), `uso_misura = COMPATTA` (sta in un drawer);
+colonne **1191 … 1195** (`url` identificatore, `indirizzo` nascosta nel preset, `principale`, `attivo`, `azioni`); preset
+**116** ordinato per `indirizzo`.
+
+**Scelte di costruzione, da sapere:**
+
+- ⚠️ **D-PO-1 con un CHECK, non con una colonna generata.** La decisione diceva «`indirizzo` generato da `url`». Una
+  colonna `GENERATED` è vuota nella riga nuova dei trigger `BEFORE` (lo stesso difetto di
+  `brief-db-guard-confronto-riga-colonne-generate`), e la tabella ne ha cinque; trasformare la colonna esistente
+  vorrebbe `DROP` e `ADD`, coi vincoli e i lettori. Il CHECK `chk_emittenti_fiscali_porte_indirizzo_dall_url` dà la
+  stessa garanzia (le due forme non divergono), e i verbi le scrivono insieme.
+- **La porta nasce principale se l'azienda non ne ha una**: la prima, e anche la prima dopo che la principale è stata
+  spenta. **Riaccendere una porta non le ridà il titolo**: lo si chiede (`p_principale = true`). Chiedere «spenta» e
+  «principale» insieme è `E_SCRIPT_CHIAMATA_NON_VALIDA`: il modulo non lo deve mandare.
+- **I lucchetti**: la riga dell'emittente `FOR NO KEY UPDATE`, poi la porta. Due aperture insieme non fanno due
+  principali, e due modifiche della stessa azienda non si incrociano.
+- **Il messaggio di `E_AZIENDA_SENZA_PORTA`** porta il codice dell'azienda (l'id solo se il codice non si vede).
+- **Nessuna garanzia ritirata**: la chiave resta canonica e unica (ora derivata), l'invito rifiuta un caso in più.
+  L'unico lettore del risolutore ritirato è adeguato (-26).
+
+**Le prove (sullo scratch, in `ROLLBACK`, 2026-12-04):** il lotto passa per intero; `guardrail_forme_changeset` verde
+(un `BEGIN ATOMIC` col `COMMENT` nello stesso `sql:` corretto); i pgTAP `anagrafiche/test-porte-url-principale-v1`
+(nuovo, 22), `test-porte-emittente-v1` (22, adeguato: il risolutore e la firma nuova), `test-fn-crea-veste-e-invito-v1`
+(15) e `test-veste-guard-per-azienda-v1` (12), questi due con la porta della fixture, sono verdi. Il seed simulato (le
+14 righe dei CSV) passa i guard del catalogo `ui`.
+⚠️ `test-veste-revocata-v1` (adeguato con la fixture) dà sullo scratch 11 ok e 5 not ok, poi si interrompe,
+**identico sulla versione di prima del giro**: la prova gira come proprietario, che cancella la veste che il test 16
+si aspetta l'app non possa cancellare. I suoi test sul nuovo invito (19-22) la prova non li raggiunge: li vede solo
+la corsa col runner dell'app.
+
+**Le guide** (`scripts/guide_coinvolte.py` sui file del giro, 2026-12-04): `emittenti-fiscali` aggiornata (§«Le porte»:
+le due forme, la principale, la porta di un indirizzo e i link; i rifiuti; i test; il «Vedi anche» con le tre funzioni
+nuove e senza la ritirata); `architettura-multi-face-auth` §8.1 (l'invito vuole la porta principale);
+`risorse-umane-e-accessi` (l'invito e il nuovo invito nella tabella dei verbi); `pgtap-come-si-scrive-un-test` (la
+fixture). Coerenti: `configurazione-liste`, `contratto-guc-app`, `storicizzazione-tabelle` (lo storico è uno snapshot,
+le colonne nuove ci entrano da sole), `architettura-permessi-e-autorizzazioni` (il permesso dell'invito non cambia).
+Le altre dell'elenco le porta il CSV delle liste, che nomina tutte le liste: non toccate. I link alle pagine
+auto-generate delle funzioni nuove sono nella guida; le pagine ci sono dalla rigenerazione (2026-12-04).
+
+**Per Tid:** ~~l'apply dei `20261204-23` … `-35` e dei CSV; la doc rigenerata; la corsa col runner dei cinque pgTAP
+qui sopra (verdi); V-PO-1 e V-PO-2 qui sotto; il commit~~ (2026-12-04).
+
+**La verifica (`/verifica-db`, 2026-12-04, dopo l'apply).** I file del giro coincidono con ciò che è entrato (i
+`COMMENT` vivi delle nove funzioni uguali a quelli dei file); GRANT, proprietario, volatilità e `search_path` come le
+funzioni sorelle; i CSV hanno il numero giusto di campi e nessun id doppio.
+
+- **Censimenti fatti in più.** `script.fn_riattiva_utente_tecnico` chiama `anagrafiche.fn_togli_revoca_veste`, e ora
+  il verbo chiede la porta principale a una veste con l'azienda: **non ne dipende**, perché la veste tecnica è sempre
+  `OPERATORE` (`anagrafiche.trgfn_identita_digitali_guard_coerenza`) e solo `CLIENTE` ha l'azienda
+  (`chk_identita_digitali_azienda_del_cliente`). Il `CHECK` «principale ⇒ accesa» non si scontra con lo spegnimento
+  dell'azienda: quello è bloccato finché l'azienda ha porte accese (`trgfn_prevent_deactivate_if_children`), non le
+  spegne a cascata. Nessun pgTAP né seed scrive la tabella fuori dai verbi.
+- **Guide che lo script trova e il §5.14.3 non nominava**, tutte **coerenti** (nominano solo oggetti che il giro non
+  cambia: `identita_digitali`, `emittenti_fiscali`, `fn_veste_utilizzabile`): `soggetti-e-ruoli-anagrafici` (§«Il
+  ponte verso l'account utente»), `processi-pgagent-funzionali`, e le note `anagrafiche/_sincronizzazione-accesso`,
+  `_ultimo-super-admin`, `_emittente-del-billing-account`.
+- ⚠️ **Il pre-commit `check-i18n-keys` è rosso** sulle quattro chiavi delle colonne della lista 116, finché il FE non
+  le aggiunge ai locales (§5.14.6 punto 2). È lo stesso passaggio del giro T13 (lista PSP, 2026-11-30): non è un
+  difetto del giro, ma il commit DB va fatto sapendolo.
+- **V-PO-1, per Tid: un `COMMENT` rimasto indietro.** Quello di `script.fn_porta_indirizzo_canonico` dice ancora «la
+  usano il CHECK …, i verbi che la scrivono e script.fn_azienda_della_porta»: la funzione è ritirata (`-27`), e oggi la
+  usano anche `script.fn_porta_url_canonico` e `script.fn_porta_dell_indirizzo`. Il changeSet `-23` è applicato:
+  serve un changeSet nuovo, solo `COMMENT ON FUNCTION`. **Proposta: sì**, nel commit del giro. ✅ **Tid, 2026-12-04: come proposto.**
+- **V-PO-2, per Tid: il percorso della base è minuscolo.** `script.fn_porta_dell_indirizzo` rende `percorso` dalla
+  chiave (`/rossi`), mentre l'`url` tiene le maiuscole scritte dal super admin (`https://…/Rossi`): la base della
+  pagina (§5.14.6 punto 5) e i link al cliente prenderebbero due grafie dello stesso percorso. Se il server che serve
+  il sito distingue le maiuscole, una delle due non risponde. **Proposta: il percorso si legge dall'`url`** (ciò che
+  segue l'host), con un changeSet nuovo sulla funzione; il confronto resta sulla chiave. Prima del punto 5 del BE. ✅ **Tid, 2026-12-04: come proposto.** Fatto:
+  `20261204-35` (il percorso è ciò che segue l'host nell'`url`), e il test 14 di `test-porte-url-principale-v1`
+  chiede la porta `/Rossi` da `/rossi` e vuole `/Rossi`. V-PO-1: `20261204-34`. Prova sullo scratch, 2026-12-04: i
+  due in `ROLLBACK`, `test-porte-url-principale-v1` 21/22 senza (il 14 aspetta il nuovo) e 22/22 con,
+  `test-porte-emittente-v1` 22/22 senza e con; guardrail verdi. La guida `emittenti-fiscali` dice la grafia del percorso.
+
+#### 5.14.6 La richiesta al team BE/FE (dopo l'apply del §5.14.5)
+
+Chi cambia per primo: il DB. Fino all'adeguamento del BE: la creazione e la modifica delle porte funzionano come
+prima (stessa chiamata; l'indirizzo senza schema diventa `https://…`); **l'invito di un cliente su un'azienda senza
+porta principale risponde `E_AZIENDA_SENZA_PORTA`**, che il BE non conosce ancora (punto 6).
+
+1. **Le porte, i verbi.** `fn_crea_porta_emittente(azienda, indirizzo)` non cambia firma: l'indirizzo che scrive il
+   super admin diventa l'url pubblico. `fn_modifica_porta_emittente(id, indirizzo, attivo, principale)`: il quarto
+   argomento è nuovo, `NULL` lascia il titolo, `true` lo dà alla porta (e lo toglie alla principale di prima), `false`
+   lo toglie. Il `PATCH …/porte/<porta_id>/` riceve `principale`; il modulo non manda «spenta» e «principale» insieme.
+2. **La lista** (R-PORTE-1): codice `anagrafiche.emittenti_fiscali_porte` (id 116). Il `GET …/porte/` diventa la pagina
+   della lista, filtrata sul padre `emittente_soggetto_ruolo_id` (colonna della tabella, non a catalogo); il drawer
+   passa a `ListaConFormInline` + `useDrawerListaConForm`. Chiavi i18n da aggiungere:
+   `anagrafiche.emittenti_fiscali_porte.col_url`, `.col_indirizzo`, `.col_principale`, `.col_attivo`. La lista ha
+   `perimetro_emittente = t`: verificare che, col SUPER_ADMIN su «tutti gli emittenti», il drawer aperto dalla riga
+   dell'emittente non chieda di scegliere l'emittente (come fa oggi `anagrafiche.emittente_billing_account`).
+3. **Il link dell'invito** (R-PORTE-2): per la veste `CLIENTE`, `InvitoVeste.spedisci` compone il link da
+   `script.fn_url_porta_principale(<azienda della veste>)`; il fornitore resta su `FRONTEND_URL`. Vale anche per il
+   nuovo invito.
+4. **Ogni link mandato a un cliente** (K-4, censimento all'arrivo, non solo i file noti): il link che nasce da una
+   richiesta (il reset della password, `core/api/password_reset_views.py`; ogni altro trovato) si scrive con l'`url`
+   della porta che `script.fn_porta_dell_indirizzo(indirizzo_della_richiesta)` rende, **mai con l'host della
+   richiesta**; nessuna porta, nessun link. Un link che non nasce da una richiesta usa la porta principale (punto 3).
+   Si chiede: **«censisci ogni link mandato a un cliente e da dove prende l'indirizzo»**.
+5. **La base della pagina** (P-PERCORSO-2): `GET /api/v1/core/porta/` legge `percorso` da
+   `script.fn_porta_dell_indirizzo` (`/rossi`; vuoto per una porta solo host, e nessuna riga fuori dalle porte): la
+   base è il percorso più `/`, oppure `/`. ⚠️ Con V-PO-2 (`20261204-35`) il `percorso` tiene le maiuscole
+   dell'`url` (`/Rossi`, anche quando la richiesta arriva da `/rossi`): applicato il 2026-12-04.
+6. **I codici**: `E_AZIENDA_SENZA_PORTA` nuovo (da `fn_invita_veste`, `fn_togli_revoca_veste`,
+   `fn_url_porta_principale`; campo `emittente_soggetto_ruolo_id`) nella policy generata e nell'i18n; il messaggio e la
+   soluzione di `E_PORTA_INDIRIZZO_NON_VALIDO` sono cambiati (`error_messages_fallback.py`).
+7. **Il ritiro**: `script.fn_azienda_della_porta` non c'è più; la nominano un commento di
+   `core/services/request_context.py`. La voce `indirizzo_della_richiesta` del catalogo BB backend l'ha corretta la
+   sessione DB nel commit del giro (2026-12-04; l'indice generato non cambia).
+8. **I test Django** che invitano o reinvitano una veste `CLIENTE` su un'azienda di fixture aprono prima la sua porta
+   con `dbops.fn_pgtap_crea_porta(<emittente_soggetto_ruolo_id>)` (`fn_pgtap_crea_mondo_cliente` non la apre). Le
+   vesti nate da `dbops.fn_pgtap_crea_veste` (come `crea_veste_cliente` di `db_e2e.py`) non passano dall'invito e non
+   cambiano.
+9. **Le guide del BE**: `architettura-multi-face-auth` §8.1, il passo 3 (il link dalla porta principale), quando il
+   punto 3 è fatto.
+
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 
 ⚠️ Prende il posto della lista «Giri 3-6» del 2026-11-25: S64 (giro 3) e l'indice per credenziale e soggetto (giro 4)
@@ -2035,6 +2298,8 @@ sono chiusi e nell'archivio; l'iscrizione aspettava l'emittente, deciso il 2026-
    credenziale, soggetto e azienda; la fusione in `CLIENTE` (D-M4); il ritiro dei rami shop delle policy, con la
    sezione «Garanzie ritirate»; le policy della controparte riscritte una volta. La ricevuta aspetta D-M6. Prima di
    aprire l'iscrizione.
+1-bis. **Le porte** (§5.14, 2026-12-04): l'indirizzo pubblico, la principale, la porta di un indirizzo, la lista.
+   Prima dell'iscrizione, che salva la porta sulla domanda e ne manda il link.
 2. **L'iscrizione da sé**, come la dice «Che cosa si costruisce» del §5.6.5 (riscritta il 2026-12-03, con D-P1 … D-P12,
    D-QBE3 (b) e la finestra di correzione dell'identificativo, D-P8).
 3. **Il ritiro di `activate-shop`** e la chiusura dell'`INSERT` dell'app.

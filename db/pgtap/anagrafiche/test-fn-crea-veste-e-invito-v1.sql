@@ -5,7 +5,8 @@
 -- La nascita della veste esterna, in due pezzi:
 --   anagrafiche.fn_crea_veste    la madre, senza permesso e riservata (20261203-48, -52)
 --   anagrafiche.fn_invita_veste  il verbo dell'invito, col guard per azienda (20261203-49)
---   Brief: brief-db-accessi-area-clienti §5.12 E-3, §5.11.1 A1, §5.13 (lotto D).
+--   Brief: brief-db-accessi-area-clienti §5.12 E-3, §5.11.1 A1, §5.13 (lotto D);
+--   §5.14 (l'azienda dell'invito ha la sua porta principale, D-PO-3).
 --   Prende il posto di anagrafiche/test-fn-crea-veste-portale-v1, ritirato con
 --   anagrafiche.fn_crea_veste_portale (20261203-51).
 --
@@ -91,6 +92,11 @@ SELECT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS sr_id,
        (SELECT e.soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente('INVB') e) AS altra_sr_id
   FROM anagrafiche.billing_account ba
  WHERE ba.soggetto_ruolo_id = (SELECT sr_cl FROM t_m);
+
+-- L'invito di una veste CLIENTE vuole la porta principale dell'azienda
+--   (20261204-31): la fixture la apre. Il caso senza porta sta in
+--   anagrafiche/test-porte-url-principale-v1.
+SELECT dbops.fn_pgtap_crea_porta((SELECT sr_id FROM t_az));
 
 -- Le persone invitate, e gli operatori: _ana col livello TUTTO sull'azienda del
 -- cliente, _op senza livello.

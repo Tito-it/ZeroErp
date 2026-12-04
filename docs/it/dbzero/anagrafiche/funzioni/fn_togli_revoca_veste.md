@@ -56,6 +56,12 @@ BEGIN
     PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, v_riga.ruolo_applicativo,
                                                 v_riga.emittente_soggetto_ruolo_id);
 
+    -- Il nuovo invito manda un link dalla porta principale dell'azienda:
+    --   senza, non parte (E_AZIENDA_SENZA_PORTA).
+    IF v_riga.emittente_soggetto_ruolo_id IS NOT NULL THEN
+        PERFORM script.fn_url_porta_principale(v_riga.emittente_soggetto_ruolo_id);
+    END IF;
+
     UPDATE anagrafiche.identita_digitali idg
        SET revocata_at         = NULL,
            revocata_da_user_id = NULL
@@ -72,7 +78,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_togli_revoca_veste(p_identita_id bigint)
-IS 'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accendi_veste). Il backend la chiama nella transazione in cui scrive il token. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
+IS 'Verbo: il nuovo invito dell''amministratore toglie il segno della revoca (revocata_at, revocata_da_user_id) da tutte le vesti della quaterna (credenziale, ruolo anagrafico, tipo, azienda) di p_identita_id, la stessa con cui anagrafiche.trgfn_identita_digitali_guard_revoca legge il segno: la revoca su un''azienda non si toglie da un''altra. La veste resta spenta: la accende il link dell''invito (anagrafiche.fn_accendi_veste). Il backend la chiama nella transazione in cui scrive il token. Ritorna se ha tolto un segno; idempotente. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e sull''azienda della veste, dall''utente della sessione e anche quando non c''e'' niente da togliere (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE). La veste con l''azienda vuole la porta principale dell''azienda, da cui parte il link (script.fn_url_porta_principale): senza, E_AZIENDA_SENZA_PORTA. Veste assente: E_VESTE_NON_TROVATA; id NULL o non positivo: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path fissato: il segno lo tocca solo il proprietario della tabella.';
 ```
 
 </div>
