@@ -63,6 +63,9 @@ from apps.core.services.invito_veste import (
 from apps.core.services.service_errors import ServiceError
 
 _BB = "apps.core.services.invito_veste"
+# I token di ogni porta che apre una veste CLIENTE: portale e shop (i link
+# shop emessi prima del 2026-12-04), nell'ordine delle porte.
+_TIPI_CLIENTE = (*PORTA_PORTALE.token_tipi, *PORTA_SHOP.token_tipi)
 
 
 class PorteTests(TestCase):
@@ -70,9 +73,20 @@ class PorteTests(TestCase):
     # Scopo: Ogni veste che si invita ha una porta, e quella giusta.
     def test_ogni_veste_invitabile_ha_la_sua_porta(self):
         self.assertIs(porta_della_veste("OPERATORE"), PORTA_OPERATORE)
-        self.assertIs(porta_della_veste("CLIENTE_PORTALE"), PORTA_PORTALE)
+        # CLIENTE sta anche nella porta shop (i token gia' emessi), ma la
+        # porta che invita e' il portale.
+        self.assertIs(porta_della_veste("CLIENTE"), PORTA_PORTALE)
         self.assertIs(porta_della_veste("FORNITORE_PORTALE"), PORTA_PORTALE)
-        self.assertIs(porta_della_veste("SHOP_CUSTOMER"), PORTA_SHOP)
+
+    # Scopo: I tipi ritirati non hanno porta (dal 2026-12-04).
+    def test_tipi_ritirati_senza_porta(self):
+        for ruolo in ("CLIENTE_PORTALE", "SHOP_CUSTOMER"):
+            with self.subTest(ruolo=ruolo), self.assertRaises(ValueError):
+                porta_della_veste(ruolo)
+
+    # Scopo: La porta shop attiva ancora i token gia' emessi: la veste e' CLIENTE.
+    def test_porta_shop_attiva_vesti_cliente(self):
+        self.assertEqual(PORTA_SHOP.ruoli, ("CLIENTE",))
 
     # Scopo: Una veste senza porta e' un errore del chiamante: esplode.
     def test_veste_senza_porta_esplode(self):
@@ -157,13 +171,15 @@ class EmettiTests(TestCase):
         tokens.create.side_effect = lambda **k: (ordine.crea(), "tok")[1]
 
         invito.emetti(
-            PORTA_SHOP, auth_user_id=42, identita_id=600,
-            ruolo_applicativo="SHOP_CUSTOMER", invitato_da_user_id=1,
+            PORTA_PORTALE, auth_user_id=42, identita_id=600,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=1,
         )
         self.assertEqual(
             [c[0] for c in ordine.mock_calls], ["entra", "invalida", "crea", "esce"],
         )
-        ordine.invalida.assert_called_once_with(PORTA_SHOP.token_tipi, 42, 600)
+        # La veste CLIENTE si apre da due porte: anche un link shop gia'
+        # emessi si spegne, o riaccenderebbe la veste.
+        ordine.invalida.assert_called_once_with(_TIPI_CLIENTE, 42, 600)
 
     # Scopo: Una veste che non e' della porta e' un errore del chiamante.
     def test_veste_fuori_dalla_porta_esplode(self, _tx):
@@ -424,9 +440,9 @@ class ChiudiVesteSpentaTests(TestCase):
     #        (per `identita_id`), cache della credenziale a COMMIT avvenuto.
     def test_inviti_sessioni_della_veste_e_cache_a_commit(self, mock_tx, mock_blocca, mock_invalidate):
         invito, _, tokens, _ = _invito(ha_password=True)
-        invito.chiudi_veste_spenta(PORTA_SHOP, auth_user_id=42, identita_id=700)
+        invito.chiudi_veste_spenta(PORTA_PORTALE, auth_user_id=42, identita_id=700)
 
-        tokens.invalidate_for_identita.assert_called_once_with(PORTA_SHOP.token_tipi, 42, 700)
+        tokens.invalidate_for_identita.assert_called_once_with(_TIPI_CLIENTE, 42, 700)
         mock_blocca.assert_called_once_with(42, identita_id=700)
         # La cache aspetta il commit: prima, una richiesta concorrente la
         # ricaricherebbe dalla veste ancora accesa.

@@ -32,7 +32,7 @@ const { useAuthStore } = await import('../../stores/auth')
 const { default: LoginView } = await import('./LoginView.vue')
 
 const VESTI = [
-  { identita_id: 7, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Alfa Srl' },
+  { identita_id: 7, ruolo_applicativo: 'CLIENTE', denominazione: 'Alfa Srl' },
   { identita_id: 8, ruolo_applicativo: 'FORNITORE_PORTALE', denominazione: 'Beta Spa' },
 ]
 

@@ -16,6 +16,7 @@ from rest_framework.request import Request
 
 from apps.anagrafiche.services.emittenti_fiscali_service import (
     EmittentiFiscaliBillingAccountService,
+    EmittentiFiscaliPorteService,
     EmittentiFiscaliService,
     EmittentiFiscaliUtilitiesService,
 )
@@ -24,7 +25,7 @@ from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.payload_validators import corpo_oggetto, parse_list_params, qp_bool_optional
 from apps.core.api.success_responses import success_response
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
-from apps.core.services.list_helpers import pagina_con_totale
+from apps.core.services.list_helpers import collezione_completa, pagina_con_totale
 
 
 # =================================================================
@@ -324,3 +325,71 @@ class EmittentiFiscaliUtilitiesDetailView(AdminAPIView):
         return success_response(result)
 
 
+
+
+# =================================================================
+# Porte dell'azienda — sub-resource (solo SUPER_ADMIN)
+# =================================================================
+
+
+class EmittentiFiscaliPorteView(AdminAPIView):
+    """GET le porte dell'azienda, POST apre una porta (solo SUPER_ADMIN)."""
+
+    @extend_schema(
+        summary="Le porte dell'azienda",
+        description=(
+            "Gli indirizzi (host, o host piu' percorso) da cui entrano i clienti "
+            "dell'azienda nel portale: `id`, `indirizzo` (nella forma canonica "
+            "del DB), `attivo`, date. Collezione intera, per indirizzo."
+        ),
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePorteListResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def get(self, request: Request, emittente_id: int) -> JsonResponse:
+        porte = EmittentiFiscaliPorteService().list_porte(emittente_id)
+        return success_response(collezione_completa(porte))
+
+    @extend_schema(
+        summary="Apre una porta dell'azienda",
+        description=(
+            "L'indirizzo passa com'e': schema, `www.`, porta TCP e barra finale "
+            "li toglie il DB. Rifiuti: `E_PORTA_INDIRIZZO_NON_VALIDO`, "
+            "`E_PORTA_INDIRIZZO_OCCUPATO` (anche di una porta spenta), campo "
+            "`indirizzo`."
+        ),
+        request=inline_serializer(name="EmittenteFiscalePortaCreateReq", fields={
+            "indirizzo": serializers.CharField(max_length=255),
+        }),
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePortaCreateResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def post(self, request: Request, emittente_id: int) -> JsonResponse:
+        result = EmittentiFiscaliPorteService().crea_porta(emittente_id, corpo_oggetto(request))
+        return success_response(result)
+
+
+class EmittentiFiscaliPorteDetailView(AdminAPIView):
+    """PATCH corregge l'indirizzo, accende o spegne una porta (solo SUPER_ADMIN).
+
+    Una porta non si cancella: si spegne (`attivo = false`)."""
+
+    @extend_schema(
+        summary="Corregge, accende o spegne una porta dell'azienda",
+        request=inline_serializer(name="EmittenteFiscalePortaUpdateReq", fields={
+            "indirizzo": serializers.CharField(max_length=255, required=False),
+            "attivo": serializers.BooleanField(required=False),
+        }),
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePortaUpdateResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def patch(self, request: Request, emittente_id: int, porta_id: int) -> JsonResponse:
+        result = EmittentiFiscaliPorteService().modifica_porta(
+            emittente_id, porta_id, corpo_oggetto(request),
+        )
+        return success_response(result)

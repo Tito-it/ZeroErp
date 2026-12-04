@@ -14,24 +14,28 @@ from __future__ import annotations
 
 # Scopo: Ogni auth_user e' un'identita in un contesto specifico.
 # OPERATORE = dipendente interno (unico caso pre-multi-face).
-# CLIENTE_PORTALE / FORNITORE_PORTALE = cliente/fornitore che accede al portale.
-# SHOP_CUSTOMER = cliente del negozio online (self-service).
+# CLIENTE = il cliente, per AZIENDA: la veste porta l'azienda
+#   (`identita_digitali.emittente_soggetto_ruolo_id`) e vede i conti del suo
+#   cliente con quell'azienda, da qualunque canale (D-VA-1, D-VC-1 di
+#   brief-db-accessi-area-clienti, 2026-12-03).
+# FORNITORE_PORTALE = fornitore che accede al portale (senza azienda, D-VC-2).
 # API_CLIENT = chiamate programmatiche da sistema terzo.
-# ⛔ DISABILITATO non e' piu' un tipo di veste (2026-10-02, R-DB-1): resta
-#    nell'enum come voce STORICA (`storico.identita_digitali`), la tabella
-#    viva lo rifiuta. Una veste spenta e' `attivo = false` col suo tipo.
+# ⛔ Tipi RITIRATI, che restano nell'enum come voci STORICHE
+#    (`storico.identita_digitali`) e che la tabella viva rifiuta con
+#    `E_RUOLO_APPLICATIVO_RITIRATO`: DISABILITATO (2026-10-02, R-DB-1: una
+#    veste spenta e' `attivo = false` col suo tipo), CLIENTE_PORTALE e
+#    SHOP_CUSTOMER (2026-12-03, confluiti in CLIENTE). Qui non hanno una
+#    costante: nessuno li deve scrivere.
 
 RUOLO_APPLICATIVO_OPERATORE = "OPERATORE"
-RUOLO_APPLICATIVO_CLIENTE_PORTALE = "CLIENTE_PORTALE"
+RUOLO_APPLICATIVO_CLIENTE = "CLIENTE"
 RUOLO_APPLICATIVO_FORNITORE_PORTALE = "FORNITORE_PORTALE"
-RUOLO_APPLICATIVO_SHOP_CUSTOMER = "SHOP_CUSTOMER"
 RUOLO_APPLICATIVO_API_CLIENT = "API_CLIENT"
 
 RUOLO_APPLICATIVO: tuple[str, ...] = (
     RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
     RUOLO_APPLICATIVO_API_CLIENT,
 )
 
@@ -67,26 +71,37 @@ CATEGORIA_ACCESSO: tuple[str, ...] = (
 
 # Scopo: Ruoli che accedono ai namespace portale (`/api/portale/*`).
 RUOLI_PORTALE: frozenset[str] = frozenset({
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
 })
 
 # Scopo: Ruoli che accedono al namespace shop (`/api/shop/*`) da autenticati.
-RUOLI_SHOP: frozenset[str] = frozenset({
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
-})
+# ⏸️ Vuoto dal 2026-12-04: la veste SHOP_CUSTOMER e' ritirata (confluita in
+#    CLIENTE) e che cosa diventa la porta del negozio (`/shop/token/`,
+#    `ShopAPIView`) e' una decisione aperta di Tid (D2 del ritorno BE di
+#    brief-db-accessi-area-clienti §5.10.5). Fino ad allora il negozio
+#    autenticato non apre a nessuna veste; l'anonimo resta com'e'.
+RUOLI_SHOP: frozenset[str] = frozenset()
 
-# Scopo: Le vesti che ogni PORTA DI LOGIN fa entrare (il segmento del path:
-#        `/api/v1/<porta>/token/…`), in un posto solo. Le leggono il login,
-#        il secondo passo, la scelta della veste, il cambio di veste in
-#        sessione e il refresh: fino al 2026-11-28 il serializer e il refresh
-#        di ogni porta ne avevano una copia (regola del 2, B5 di
-#        brief-db-accessi-area-clienti §5.5.8). L'ordine e' quello delle
-#        tuple scritte qui; non decide niente.
+# Scopo: I tipi di veste che ogni PORTA DI LOGIN fa entrare (il segmento del
+#        path: `/api/v1/<porta>/token/…`), in un posto solo. Dicono DA QUALE
+#        porta entra un tipo (il refresh, il cambio di veste in sessione:
+#        `porta_di_login`) e, per l'admin, quali vesti elenca il login.
+#        ⚠️ Per il portale NON dicono quali vesti si offrono: quelle le decide
+#        il DB dall'indirizzo della richiesta (`script.fn_vesti_della_porta`:
+#        le vesti CLIENTE dell'azienda della porta, e il fornitore), via
+#        `AuthRepository.list_vesti_della_porta`. Il backend non le filtra da
+#        se' (punto 4 del §5.10.5 di brief-db-accessi-area-clienti).
+#        ⏸️ La porta shop non fa entrare nessuno (vedi `RUOLI_SHOP`, D2).
+#        L'ordine e' quello delle tuple scritte qui; non decide niente.
+PORTA_LOGIN_ADMIN = "admin"
+PORTA_LOGIN_PORTALE = "portale"
+PORTA_LOGIN_SHOP = "shop"
+
 RUOLI_DELLA_PORTA: dict[str, tuple[str, ...]] = {
-    "admin": (RUOLO_APPLICATIVO_OPERATORE,),
-    "portale": (RUOLO_APPLICATIVO_CLIENTE_PORTALE, RUOLO_APPLICATIVO_FORNITORE_PORTALE),
-    "shop": (RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
+    PORTA_LOGIN_ADMIN: (RUOLO_APPLICATIVO_OPERATORE,),
+    PORTA_LOGIN_PORTALE: (RUOLO_APPLICATIVO_CLIENTE, RUOLO_APPLICATIVO_FORNITORE_PORTALE),
+    PORTA_LOGIN_SHOP: (),
 }
 
 

@@ -44,6 +44,7 @@ from apps.core.services.token_service import TokenService
 from apps.core.tests.db_e2e import (
     apri_super_admin_costruito,
     apri_transazione_annullata,
+    crea_veste_cliente,
     richiedi_db_provvisto,
 )
 
@@ -85,22 +86,24 @@ class TokenVesteDbTests(_TransazioneAnnullata):
     #        fornitore portale) e il contesto di un SUPER_ADMIN costruito, per
     #        il test che passa dall'emissione del BB. Ritorna (admin, veste
     #        cliente, veste fornitore). ⚠️ I builder PRIMA del contesto.
+    # ⭐ Dal 2026-12-04 la veste del cliente e' CLIENTE, per azienda: il BB
+    #    `crea_veste_cliente` (la madre non e' eseguibile dall'app, e la tabella
+    #    rifiuta una veste CLIENTE senza conto: `E_VESTE_AZIENDA_SENZA_CONTO`).
+    #    Tutte e due spente.
     def _vesti_vere(self, uid: int) -> tuple[int, int, int]:
         with connection.cursor() as cur:
-            vesti = []
-            for tipo_ruolo, veste in (("CL", "CLIENTE_PORTALE"), ("FO", "FORNITORE_PORTALE")):
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg(%s)", [f"Token {tipo_ruolo}"])
-                soggetto = cur.fetchone()[0]
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, %s)", [soggetto, tipo_ruolo])
-                ruolo = cur.fetchone()[0]
-                cur.execute(
-                    "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, "
-                    "ruolo_applicativo, attivo) VALUES (%s, %s, %s, false) RETURNING id",
-                    [ruolo, uid, veste],
-                )
-                vesti.append(cur.fetchone()[0])
+            cliente = crea_veste_cliente(cur, uid, etichetta="token veste", attiva=False).identita_id
+            cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg(%s)", ["Token FO"])
+            soggetto = cur.fetchone()[0]
+            cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'FO')", [soggetto])
+            ruolo_fornitore = cur.fetchone()[0]
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'FORNITORE_PORTALE', NULL, false)",
+                [uid, ruolo_fornitore],
+            )
+            fornitore = cur.fetchone()[0]
             admin = apri_super_admin_costruito(cur, etichetta="token admin")
-        return admin, vesti[0], vesti[1]
+        return admin, cliente, fornitore
 
     # Scopo: Il token della seconda veste non spegne quello della prima.
     def test_create_non_spegne_il_token_di_un_altra_veste(self):
@@ -129,11 +132,11 @@ class TokenVesteDbTests(_TransazioneAnnullata):
         invito = InvitoVeste()
         primo = invito.emetti(
             PORTA_PORTALE, auth_user_id=uid, identita_id=veste_cliente,
-            ruolo_applicativo="CLIENTE_PORTALE", invitato_da_user_id=admin,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
         )
         secondo = invito.emetti(
             PORTA_PORTALE, auth_user_id=uid, identita_id=veste_cliente,
-            ruolo_applicativo="CLIENTE_PORTALE", invitato_da_user_id=admin,
+            ruolo_applicativo="CLIENTE", invitato_da_user_id=admin,
         )
         self.assertFalse(self._vale(primo.token))
         self.assertTrue(self._vale(secondo.token))

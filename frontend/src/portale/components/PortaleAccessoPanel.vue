@@ -1,7 +1,8 @@
 <script setup>
-// Scopo: Pannello admin "Accesso Portale + Shop" inserito nei drawer
-// cliente/fornitore. Gestisce i REFERENTI di ogni veste non-operatore:
-//   - l'elenco dei referenti per tipo (portale, shop), ognuno col suo stato
+// Scopo: Pannello admin "Accesso Portale" inserito nei drawer
+// cliente/fornitore. Gestisce i REFERENTI della veste non-operatore:
+//   - l'elenco dei referenti, ognuno col suo stato, l'azienda (la veste
+//     CLIENTE e' per azienda),
 //     (`script.fn_stato_veste`) e, se accesa ma oggi fuori porta, il fermo
 //     (`utilizzabile`, BB `vesteFermaOggi`)
 //   - Invita un referente: l'email scritta sopra, un referente in piu' se e'
@@ -15,8 +16,11 @@
 //    Fino ad allora il pannello mostrava una veste per tipo, e le due sezioni
 //    erano scritte due volte nel template: ora sono una, ripetuta sui tipi.
 //
-// La sezione "Shop" e' visibile solo per clienti (`entitaTipo='cliente'`).
-// I fornitori non accedono allo shop B2C consumer.
+// ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5) il cliente ha
+//    una veste sola, CLIENTE, per azienda: la sezione «Shop» (vesti
+//    SHOP_CUSTOMER) non c'e' piu'. L'invito nasce sull'azienda di lavoro
+//    dell'operatore (la sceglie il BE), e l'operatore vede le vesti della sua
+//    azienda (row level security).
 //
 // Stato caricato all'apertura via `getStatoAccessi*` + ricaricato dopo
 // ogni mutazione (invio, reinvio, disattiva) per mantenere coerenza UI.
@@ -40,11 +44,9 @@ import { vesteFermaOggi } from '../../core/utils/veste'
 import {
   disattivaPortaleCliente,
   disattivaPortaleFornitore,
-  disattivaShopCliente,
   getStatoAccessiCliente,
   getStatoAccessiFornitore,
   invitaClientePortale,
-  invitaClienteShop,
   invitaFornitorePortale,
 } from '../api/portaleAdminApi'
 
@@ -63,35 +65,26 @@ const props = defineProps({
 const emit = defineEmits(['stato-cambiato'])
 
 const email = ref('')
-const referenti = ref({ portale: [], shop: [] })
+const referenti = ref({ portale: [] })
 
 const canInvia = computed(
   () => !props.readonly && isEmailValid(email.value) && !loading.value,
 )
 
-// Scopo: le sezioni del pannello, una per tipo di veste: `namespace` e' il
-//        prefisso delle chiavi i18n (`portale.*`, `shop.*`) e la chiave
-//        dell'elenco nella risposta; le due funzioni API sono quelle della
-//        veste e dell'entita'. Lo shop solo per i clienti.
+// Scopo: le sezioni del pannello: `namespace` e' il prefisso delle chiavi
+//        i18n (`portale.*`) e la chiave dell'elenco nella risposta; le due
+//        funzioni API sono quelle dell'entita'. Una sezione sola dal
+//        2026-12-04 (lo shop ritirato); la forma a elenco resta, il template
+//        la ripete.
 const sezioni = computed(() => {
   const cliente = props.entitaTipo === 'cliente'
-  const elenco = [{
+  return [{
     namespace: 'portale',
     titleKey: 'portale.accesso_portale_title',
     helpKey: 'portale.accesso_portale_help',
     apiInvito: cliente ? invitaClientePortale : invitaFornitorePortale,
     apiDisattiva: cliente ? disattivaPortaleCliente : disattivaPortaleFornitore,
   }]
-  if (cliente) {
-    elenco.push({
-      namespace: 'shop',
-      titleKey: 'shop.accesso_shop_title',
-      helpKey: 'shop.accesso_shop_help',
-      apiInvito: invitaClienteShop,
-      apiDisattiva: disattivaShopCliente,
-    })
-  }
-  return elenco
 })
 
 // Scopo: l'email dell'invito parte da quella che propone il BE con lo stato
@@ -104,7 +97,7 @@ function proponiEmail(suggerita) {
 }
 
 // Scopo: Una veste si disattiva quando non e' gia' spenta: accesa, o con un
-// invito in volo (spedito o no). Una regola per portale e shop.
+// invito in volo (spedito o no).
 const STATI_DISATTIVABILI = [STATO_VESTE.ATTIVO, STATO_VESTE.PENDING, STATO_VESTE.NON_SPEDITO]
 const disattivabile = (stato) => STATI_DISATTIVABILI.includes(stato)
 
@@ -125,7 +118,7 @@ async function loadStato() {
       ? await getStatoAccessiCliente(props.entitaId)
       : await getStatoAccessiFornitore(props.entitaId)
     const data = res?.data?.data || {}
-    referenti.value = { portale: data.portale || [], shop: data.shop || [] }
+    referenti.value = { portale: data.portale || [] }
     proponiEmail(data.email_suggerita)
   } catch (err) {
     // Load stato non blocca l'UI: se fallisce l'elenco resta vuoto, e
@@ -255,6 +248,7 @@ function onDisattiva(sezione, voce) {
               {{ voce.username }}
               <span v-if="voce.email" class="portale-accesso-user-email">({{ voce.email }})</span>
             </span>
+            <Tag v-if="voce.azienda" :value="voce.azienda" severity="secondary" />
           </div>
           <small v-if="vesteFermaOggi(voce)" class="app-field-hint">
             {{ t('amministrazione.accessi.veste_ferma_oggi') }}

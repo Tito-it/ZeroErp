@@ -190,8 +190,8 @@ describe("l'emittente di scrittura dal profilo (brief-db-emittente-del-super-adm
 
 describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () => {
   const VESTI = [
-    { identita_id: 7, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Alfa Srl' },
-    { identita_id: 8, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Beta Spa' },
+    { identita_id: 7, ruolo_applicativo: 'CLIENTE', denominazione: 'Alfa Srl' },
+    { identita_id: 8, ruolo_applicativo: 'CLIENTE', denominazione: 'Beta Spa' },
   ]
 
   it('9) login con più vesti → la scelta, nessun access, nessun profilo', async () => {

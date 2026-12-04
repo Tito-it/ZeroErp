@@ -26,9 +26,9 @@ un'altra entità, legata via `soggetti_ruoli`).
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
 | `GET` | `/api/v1/anagrafiche/clienti/export/?formato=csv\|xlsx` | Export lista (DEF-1) |
 
-> Gli endpoint di invito/accesso portale e shop
-> (`/{id}/invita-portale/`, `/{id}/invita-shop/`, `/{id}/stato-accessi/`,
-> `/{id}/disattiva-portale/`, `/{id}/disattiva-shop/`) sono documentati in
+> Gli endpoint di invito/accesso portale
+> (`/{id}/invita-portale/`, `/{id}/stato-accessi/`, `/{id}/disattiva-portale/`;
+> quelli dello shop sono ritirati il 2026-12-04) sono documentati in
 > [api_invito_portale_shop.md](/backend/core/manual/api_invito_portale_shop). La **categoria
 > cliente** (lookup per il pricing) è in [api_categorie_clienti.md](/backend/anagrafiche/manual/api_categorie_clienti).
 

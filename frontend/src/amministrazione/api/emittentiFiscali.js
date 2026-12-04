@@ -63,3 +63,20 @@ export function updateEmittenteUtility(emittenteId, recordId, payload) {
 export function deleteEmittenteUtility(emittenteId, recordId) {
   return api.delete(`${BASE}/${emittenteId}/utilities/${recordId}/`)
 }
+
+// --- Porte (brief-db-accessi-area-clienti §5.10.5, punto 3) ---
+// Gli indirizzi da cui i clienti dell'azienda entrano nel portale. Una porta
+// non si cancella: si spegne (`attivo`). La forma canonica dell'indirizzo la
+// scrive il DB; i rifiuti (`E_PORTA_INDIRIZZO_*`) arrivano con la frase del BE.
+
+export function listEmittentePorte(emittenteId) {
+  return api.get(`${BASE}/${emittenteId}/porte/`)
+}
+
+export function createEmittentePorta(emittenteId, payload) {
+  return api.post(`${BASE}/${emittenteId}/porte/`, payload)
+}
+
+export function updateEmittentePorta(emittenteId, portaId, payload) {
+  return api.patch(`${BASE}/${emittenteId}/porte/${portaId}/`, payload)
+}

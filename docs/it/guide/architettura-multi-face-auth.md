@@ -447,15 +447,20 @@ un parametro), e fra quelle sceglie **la persona**, se sono più d'una.
 azienda, e una porta non si cancella, si spegne). Quali vesti apre una porta lo dice il database,
 `script.fn_vesti_della_porta(credenziale, indirizzo)`: le vesti `CLIENTE` utilizzabili sull'azienda della
 porta, e le vesti `FORNITORE_PORTALE`, che non hanno un'azienda e ogni porta apre. Il backend passa
-l'indirizzo della richiesta com'è, e la stessa funzione controlla la veste scelta: il backend non filtra le
-vesti da sé. Un indirizzo che non è una porta, o una porta spenta, risponde `E_PORTA_NON_TROVATA`.
+l'indirizzo com'è, e la stessa funzione controlla la veste scelta: il backend non filtra le vesti da sé.
+L'indirizzo è l'**host della richiesta** più il **percorso della pagina** da cui la persona entra, che il
+frontend manda nell'header `X-Pagina-Percorso`; senza header, il solo host. Così la porta `portale.it/rossi`
+si riconosce dalla pagina `portale.it/rossi/login`, e non dal percorso della chiamata API (aggiornato il
+2026-12-04, P-PERCORSO di brief-db-accessi-area-clienti). Il percorso lo dichiara il client, e va bene: la
+porta non apre niente, sceglie fra le vesti che la credenziale ha già. L'host no: un percorso che non
+comincia con `/` è una chiamata non valida (`E_AUTH_CHIAMATA_NON_VALIDA`). Un indirizzo che non è una porta, o una porta spenta, risponde `E_PORTA_NON_TROVATA`.
 Le porte le crea e le modifica il SUPER_ADMIN ([Emittenti fiscali](/guide/emittenti-fiscali)).
 
 | Endpoint | Veste cercata | Se manca |
 | --- | --- | --- |
 | `/api/v1/admin/token/` | `OPERATORE` | `403`, `E_VESTE_NON_ATTIVA` |
 | `/api/v1/portale/token/` | le vesti che apre la porta della richiesta (`script.fn_vesti_della_porta`): `CLIENTE` sull'azienda della porta, `FORNITORE_PORTALE` | `403`, `E_VESTE_NON_ATTIVA` |
-| `/api/v1/shop/token/` | `SHOP_CUSTOMER` | `403`, `E_VESTE_NON_ATTIVA` |
+| `/api/v1/shop/token/` | nessuna: ⏸️ `SHOP_CUSTOMER` è ritirata e che cosa diventa lo shop è ancora da decidere | `403`, `E_VESTE_NON_ATTIVA` |
 
 Ogni porta ha il suo `…/token/refresh/`, il suo `…/token/secondo-fattore/` e il suo `…/token/veste/`;
 il logout è comune (`/api/v1/auth/logout/`).
@@ -498,12 +503,12 @@ il logout è comune (`/api/v1/auth/logout/`).
 ([Risorse umane §Invito operatore](/guide/risorse-umane-e-accessi#invito-operatore)):
 
 1. l'operatore apre il cliente o il fornitore in anagrafica e invita
-   (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/clienti/<id>/invita-shop/`,
-   `…/fornitori/<id>/invita-portale/`);
+   (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/fornitori/<id>/invita-portale/`);
 2. il sistema crea (o riusa, §3.1) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`;
    la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso;
 3. il referente riceve l'email con il link di attivazione;
-4. l'attivazione (`/api/v1/portale/attivazione/…`, `/api/v1/shop/attivazione/…`) accende la veste.
+4. l'attivazione (`/api/v1/portale/attivazione/…`) accende la veste. Quella dello shop
+   (`/api/v1/shop/attivazione/…`) resta solo per i token già spediti.
 
 Ogni porta ha due tipi di token (`apps/core/services/invito_veste.py`): l'**invito** (`INVITO_PORTALE`,
 `INVITO_SHOP`, `INVITO_OPERATORE`), quando la credenziale è nuova e la password va scelta, e
@@ -515,15 +520,18 @@ credenziale dell'email su quel soggetto, quindi un'email nuova aggiunge un refer
 già invitato è il suo reinvio. La scheda li mostra in elenco, ciascuno col suo stato e con l'utilizzabilità di
 oggi (`script.fn_veste_utilizzabile`).
 
-La disattivazione passa da `…/disattiva-portale/` e `…/disattiva-shop/`, e spegne la veste di **un**
-referente, indicata da `identita_id`. Il cambio password obbligato lo
+La disattivazione passa da `…/disattiva-portale/` e spegne la veste di **un** referente, indicata da
+`identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop. Il cambio password obbligato lo
 gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 ### 8.2 Self-service dello shop: non ancora costruito
 
 La registrazione autonoma sul negozio non esiste ancora. Ci sono due **stub** che rispondono `501`:
-`POST /api/v1/shop/register/check-email/` e `POST /api/v1/portale/profile/activate-shop/`. Il disegno
-deciso, per quando si costruirà:
+`POST /api/v1/shop/register/check-email/` e `POST /api/v1/portale/profile/activate-shop/` (questo dice
+che la registrazione è chiusa: l'accesso del cliente lo attiva l'amministratore dell'azienda).
+
+⏸️ Il disegno qui sotto nasceva con la veste `SHOP_CUSTOMER`, ritirata il 2026-12-03 e confluita in
+`CLIENTE` per azienda: va rivisto quando si deciderà che cosa diventa lo shop. Il disegno di allora:
 
 * **email nuova**: la registrazione crea in una transazione soggetto persona fisica, ruolo cliente,
   billing account con `canale_origine = 'SHOP'`, credenziale e veste `SHOP_CUSTOMER` spenta; l'email di

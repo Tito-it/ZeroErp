@@ -4,7 +4,7 @@
 //        colonne, ordine e visibilita' dal catalogo `ui.lista_colonna`, con
 //        ritiro dinamico e personalizzazione per utente.
 // Click riga -> apre EmittenteFiscaleDrawer (anagrafica) in modifica.
-// Pulsanti riga BA / Utilities -> aprono i drawer DEDICATI per la sotto-entita',
+// Pulsanti riga BA / Utilities / Registri / Porte -> aprono i drawer DEDICATI per la sotto-entita',
 // senza passare dal drawer dati.
 // Nessun export: il dominio non ha endpoint (lo scaffolding omette l'azione da
 // se', non ricevendo `exportFn`).
@@ -20,6 +20,7 @@ import EmittenteFiscaleDrawer from '../components/EmittenteFiscaleDrawer.vue'
 import EmittenteFiscaleBillingAccountDrawer from '../components/EmittenteFiscaleBillingAccountDrawer.vue'
 import EmittenteFiscaleUtilitiesDrawer from '../components/EmittenteFiscaleUtilitiesDrawer.vue'
 import EmittenteFiscaleRegistriDrawer from '../components/EmittenteFiscaleRegistriDrawer.vue'
+import EmittenteFiscalePorteDrawer from '../components/EmittenteFiscalePorteDrawer.vue'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Badge from 'primevue/badge'
@@ -51,6 +52,8 @@ const baDrawer = useDrawerState()
 const utDrawer = useDrawerState()
 // Registri di numerazione (2026-09-01, brief-be-fe-crud-registri-di-numerazione).
 const regDrawer = useDrawerState()
+// Porte del portale dei clienti (2026-12-04, brief-db-accessi-area-clienti §5.10.5).
+const porteDrawer = useDrawerState()
 
 // Provider readonly: livello LETTURA disabilita i pulsanti di scrittura nei drawer figli.
 const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.AMM_SOFTWARE)
@@ -115,6 +118,14 @@ function buildRowActions(data) {
       label: t('amministrazione.emittenti_fiscali.action_registri'),
       icon: MANAGE_ICONS.NUMERAZIONE,
       command: () => regDrawer.editRow(data, 'id'),
+    },
+    // Gli indirizzi da cui i clienti dell'azienda entrano nel portale: la
+    // porta dice di quale azienda e' la veste CLIENTE che si usa.
+    {
+      key: 'porte',
+      label: t('amministrazione.emittenti_fiscali.action_porte'),
+      icon: MANAGE_ICONS.ACCESSI_WEB,
+      command: () => porteDrawer.editRow(data, 'id'),
     },
   ]
 }
@@ -231,6 +242,14 @@ function buildRowActions(data) {
       :emittente-soggetto-ruolo-id="regDrawer.state.itemData?.soggetto_ruolo_id || null"
       :emittente-ragione-sociale="regDrawer.state.itemData?.ragione_sociale_completa || ''"
       @close="regDrawer.close"
+    />
+
+    <EmittenteFiscalePorteDrawer
+      :visible="porteDrawer.state.visible"
+      @update:visible="v => porteDrawer.state.visible = v"
+      :emittente-id="porteDrawer.state.itemId"
+      :emittente-ragione-sociale="porteDrawer.state.itemData?.ragione_sociale_completa || ''"
+      @close="porteDrawer.close"
     />
   </div>
 </template>

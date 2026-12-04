@@ -4,8 +4,8 @@
 # Doc: Python
 # Scopo: Test unitari per MultiVesteTokenSerializer e VesteNonAttivaError.
 # Copertura: contract della class-exception (status 403, code
-# E_VESTE_NON_ATTIVA) e default serializer (allowed_ruoli_applicativi
-# vuoto = nessuna veste ammessa per la superclasse astratta).
+# E_VESTE_NON_ATTIVA) e default serializer (`porta` vuota = la superclasse
+# astratta non apre nessuna porta).
 # Il flusso validate() completo richiede un user Django reale + SimpleJWT
 # internals — viene coperto dallo smoke test bash di §8.3.3.
 # ------------------------------------------------------------
@@ -15,14 +15,15 @@ Indice test eseguiti:
  1) test_exception_status_code_403 — VesteNonAttivaError mappato a HTTP 403
  2) test_exception_default_code — codice errore = E_VESTE_NON_ATTIVA
  3) test_exception_default_detail — messaggio business-safe no-enumeration
- 4) test_serializer_default_allowed_vuoto — la superclasse non ammette alcun ruolo
+ 4) test_serializer_default_porta_vuota — la superclasse non ha una porta
  5) test_error_policy_registrata — E_VESTE_NON_ATTIVA in error_policies (403/banner)
- 6) test_validate_consegna_le_vesti_senza_token — l'elenco della porta, nessun token emesso (B5)
+ 6) test_validate_consegna_le_vesti_senza_token — l'elenco della porta (con l'indirizzo della richiesta), nessun token emesso (B5)
  7) test_validate_veste_non_attiva — elenco vuoto -> VesteNonAttivaError
+ 7-ter) test_validate_senza_porta_esplode — la superclasse astratta non valida
  7-bis) test_emetti_refresh_veste_inietta_i_claim — `sid` nuovo e i due claim della veste
- 8) test_admin_serializer_allowed_ruoli — solo OPERATORE
- 9) test_portale_serializer_allowed_ruoli — solo clienti/fornitori portale
-10) test_shop_serializer_allowed_ruoli — solo SHOP_CUSTOMER
+ 8) test_admin_serializer_porta — porta admin, solo OPERATORE
+ 9) test_portale_serializer_porta — porta portale, CLIENTE e FORNITORE_PORTALE
+10) test_shop_serializer_porta_senza_vesti — porta shop, nessuna veste (⏸️ D2)
 11) test_password_non_ripulita_su_ogni_porta — la password arriva ad authenticate com'e' digitata (S-5)
 12) ChiaveIngressoPerPortaTests — nome utente per admin, email per portale e shop (L-4, D-9):
     campo, normalizzazione, ricerca della credenziale, chiave passata ad `authenticate`
@@ -31,6 +32,7 @@ Indice test eseguiti:
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+from django.test import RequestFactory
 from rest_framework import status
 from rest_framework_simplejwt.serializers import TokenObtainSerializer
 
@@ -47,17 +49,28 @@ from apps.core.api.token_serializers import SidTokenObtainPairSerializer
 from apps.core.services.auth_constants import (
     JWT_CLAIM_IDENTITA_ID,
     JWT_CLAIM_RUOLO_APPLICATIVO,
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    PORTA_LOGIN_ADMIN,
+    PORTA_LOGIN_PORTALE,
+    PORTA_LOGIN_SHOP,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
     RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
+    ruoli_della_porta,
 )
 
 
 class _AdminSerializerUnderTest(MultiVesteTokenSerializer):
     """Sottoclasse di test che simula la view admin (§8.3.3)."""
 
-    allowed_ruoli_applicativi = (RUOLO_APPLICATIVO_OPERATORE,)
+    porta = PORTA_LOGIN_ADMIN
+
+
+# Scopo: La richiesta che la view di SimpleJWT passa al serializer: l'indirizzo
+#        della porta nasce da host e percorso (`indirizzo_della_richiesta`).
+def _contesto(percorso: str = "/api/v1/admin/token/") -> dict:
+    # La pagina da cui si entra (`X-Pagina-Percorso`, P-PERCORSO): il percorso
+    # dell'API non entra nell'indirizzo della porta.
+    return {"request": RequestFactory().post(percorso, HTTP_X_PAGINA_PERCORSO="/rossi/login")}
 
 
 class VesteNonAttivaErrorTests(TestCase):
@@ -80,10 +93,10 @@ class VesteNonAttivaErrorTests(TestCase):
 class MultiVesteTokenSerializerTests(TestCase):
     """Contract di configurazione del serializer base."""
 
-    def test_serializer_default_allowed_vuoto(self):
-        """La superclasse non ammette nessun ruolo: le sottoclassi
-        (§8.3.3) sono obbligate a settare allowed_ruoli_applicativi."""
-        self.assertEqual(tuple(MultiVesteTokenSerializer.allowed_ruoli_applicativi), ())
+    def test_serializer_default_porta_vuota(self):
+        """La superclasse non ha una porta: le sottoclassi (§8.3.3) sono
+        obbligate a settarla."""
+        self.assertEqual(MultiVesteTokenSerializer.porta, "")
 
 
 class ErrorPolicyRegistrationTests(TestCase):
@@ -129,15 +142,17 @@ class MultiVesteTokenSerializerValidateTests(TestCase):
             {"id": 99, "soggetto_ruolo_id": 7, "ruolo_applicativo": RUOLO_APPLICATIVO_OPERATORE,
              "denominazione": "Alfa"},
         ]
-        mock_repo.list_vesti_utilizzabili_per_ruoli.return_value = vesti
+        mock_repo.list_vesti_della_porta.return_value = vesti
 
-        ser = _AdminSerializerUnderTest()
+        ser = _AdminSerializerUnderTest(context=_contesto())
         data = ser.validate({"username": "tid", "password": "x"})
 
         self.assertEqual(data, {"vesti": vesti})
-        mock_repo.list_vesti_utilizzabili_per_ruoli.assert_called_once_with(
-            auth_user_id=42,
-            ruoli_applicativi=(RUOLO_APPLICATIVO_OPERATORE,),
+        # La porta e l'indirizzo: host della richiesta e percorso della PAGINA
+        # (P-PERCORSO, 2026-12-04). Il DB decide le vesti, il serializer non
+        # filtra.
+        mock_repo.list_vesti_della_porta.assert_called_once_with(
+            42, PORTA_LOGIN_ADMIN, "testserver/rossi/login",
         )
         # Nessun token: ne' la coppia di SimpleJWT ne' quella della veste.
         mock_get_token.assert_not_called()
@@ -147,12 +162,23 @@ class MultiVesteTokenSerializerValidateTests(TestCase):
     def test_validate_veste_non_attiva(self, mock_repo, mock_authenticate):
         """Nessuna veste utilizzabile sulla porta -> VesteNonAttivaError (403)."""
         mock_authenticate.side_effect = self._fake_authenticate
-        mock_repo.list_vesti_utilizzabili_per_ruoli.return_value = []
+        mock_repo.list_vesti_della_porta.return_value = []
 
-        ser = _AdminSerializerUnderTest()
+        ser = _AdminSerializerUnderTest(context=_contesto())
         with self.assertRaises(VesteNonAttivaError) as ctx:
             ser.validate({"username": "tid", "password": "x"})
         self.assertEqual(ctx.exception.status_code, 403)
+
+    @patch.object(TokenObtainSerializer, "validate", autospec=True)
+    @patch.object(MultiVesteTokenSerializer, "_auth_repo")
+    def test_validate_senza_porta_esplode(self, mock_repo, mock_authenticate):
+        """La superclasse astratta non chiede vesti a nessuno: RuntimeError."""
+        mock_authenticate.side_effect = self._fake_authenticate
+
+        ser = MultiVesteTokenSerializer(context=_contesto())
+        with self.assertRaises(RuntimeError):
+            ser.validate({"username": "tid", "password": "x"})
+        mock_repo.list_vesti_della_porta.assert_not_called()
 
     # Scopo: Il BB della sessione nuova: i due claim della veste sul refresh
     #        di `get_token` (che porta il `sid` nuovo). Portale: niente
@@ -163,13 +189,13 @@ class MultiVesteTokenSerializerValidateTests(TestCase):
         mock_get_token.return_value = fake_refresh
 
         refresh = emetti_refresh_veste(
-            self.mock_user, {"id": 99, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE},
+            self.mock_user, {"id": 99, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE},
         )
 
         self.assertIs(refresh, fake_refresh)
         fake_refresh.__setitem__.assert_any_call(JWT_CLAIM_IDENTITA_ID, 99)
         fake_refresh.__setitem__.assert_any_call(
-            JWT_CLAIM_RUOLO_APPLICATIVO, RUOLO_APPLICATIVO_CLIENTE_PORTALE
+            JWT_CLAIM_RUOLO_APPLICATIVO, RUOLO_APPLICATIVO_CLIENTE
         )
         self.assertEqual(fake_refresh.__setitem__.call_count, 2)
 
@@ -180,27 +206,24 @@ class NamespaceSerializerConcreteTests(TestCase):
     deve mai includere ruoli non propri del suo namespace (rischio
     escalation inter-veste)."""
 
-    def test_admin_serializer_allowed_ruoli(self):
-        self.assertEqual(
-            tuple(AdminTokenSerializer.allowed_ruoli_applicativi),
-            (RUOLO_APPLICATIVO_OPERATORE,),
-        )
+    def test_admin_serializer_porta(self):
+        self.assertEqual(AdminTokenSerializer.porta, PORTA_LOGIN_ADMIN)
+        self.assertEqual(ruoli_della_porta(PORTA_LOGIN_ADMIN), (RUOLO_APPLICATIVO_OPERATORE,))
 
-    def test_portale_serializer_allowed_ruoli(self):
-        ruoli = set(PortaleTokenSerializer.allowed_ruoli_applicativi)
+    def test_portale_serializer_porta(self):
+        self.assertEqual(PortaleTokenSerializer.porta, PORTA_LOGIN_PORTALE)
+        ruoli = set(ruoli_della_porta(PORTA_LOGIN_PORTALE))
         self.assertEqual(
             ruoli,
-            {RUOLO_APPLICATIVO_CLIENTE_PORTALE, RUOLO_APPLICATIVO_FORNITORE_PORTALE},
+            {RUOLO_APPLICATIVO_CLIENTE, RUOLO_APPLICATIVO_FORNITORE_PORTALE},
         )
-        # Guard anti-escalation: portale NON puo' loggare operatori ne' shop.
+        # Guard anti-escalation: portale NON puo' loggare operatori.
         self.assertNotIn(RUOLO_APPLICATIVO_OPERATORE, ruoli)
-        self.assertNotIn(RUOLO_APPLICATIVO_SHOP_CUSTOMER, ruoli)
 
-    def test_shop_serializer_allowed_ruoli(self):
-        self.assertEqual(
-            tuple(ShopTokenSerializer.allowed_ruoli_applicativi),
-            (RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
-        )
+    # ⏸️ D2: la porta shop non apre nessuna veste.
+    def test_shop_serializer_porta_senza_vesti(self):
+        self.assertEqual(ShopTokenSerializer.porta, PORTA_LOGIN_SHOP)
+        self.assertEqual(tuple(ruoli_della_porta(PORTA_LOGIN_SHOP)), ())
 
 
 class PasswordComeDigitataTests(TestCase):
@@ -256,10 +279,13 @@ class ChiaveIngressoPerPortaTests(TestCase):
         user = MagicMock(id=5, is_active=True)
         with patch("rest_framework_simplejwt.serializers.authenticate", return_value=user) as mock_auth, \
                 patch.object(PortaleTokenSerializer, "_auth_repo") as repo:
-            repo.list_vesti_utilizzabili_per_ruoli.return_value = [
-                {"id": 1, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE, "denominazione": "Ada"},
+            repo.list_vesti_della_porta.return_value = [
+                {"id": 1, "ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE, "denominazione": "Ada"},
             ]
-            ser = PortaleTokenSerializer(data={"email": " Ada@X.it ", "password": "p"})
+            ser = PortaleTokenSerializer(
+                data={"email": " Ada@X.it ", "password": "p"},
+                context=_contesto("/api/v1/portale/token/"),
+            )
             self.assertTrue(ser.is_valid(), ser.errors)
         self.assertEqual(mock_auth.call_args.kwargs["email"], "ada@x.it")
         self.assertNotIn("username", mock_auth.call_args.kwargs)

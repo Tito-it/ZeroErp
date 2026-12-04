@@ -1588,13 +1588,14 @@ Il vecchio enum `ruolo_sistema` (ADMIN / OPERATIVO / DISABILITATO) e'
 stato sostituito dal refactor multi-face auth con:
 
 * `ruolo_applicativo` — categoria dell'identita' digitale
-  (`OPERATORE`, `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`,
-  `API_CLIENT`). ⛔ `DISABILITATO` non e' piu' un tipo di veste dal
+  (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT`; `CLIENTE_PORTALE`
+  e `SHOP_CUSTOMER` ritirati il 2026-12-03, la veste del cliente e' CLIENTE,
+  per azienda). ⛔ `DISABILITATO` non e' piu' un tipo di veste dal
   2026-10-02 (R-DB-1): una veste spenta tiene il tipo e ha `attivo = false`, e
   la tabella rifiuta il valore (`E_RUOLO_APPLICATIVO_RITIRATO`), che resta
   nell'enum come voce storica. Letto via
-  `PermissionResolver.get_ruolo_applicativo(user)` (GUC-first), che risponde
-  per la **sessione**: ⛔ mai per un altro utente (S-6). Di un altro si chiede
+  `PermissionResolver.get_ruolo_applicativo(user)` (la sola GUC: senza, `None`),
+  che risponde per la **sessione**: ⛔ mai per un altro utente (S-6). Di un altro si chiede
   il fatto preciso al DB, per esempio `script.fn_has_identita_attiva`.
 * `SUPER_ADMIN` — privilegio di bypass totale, bindato sulla singola
   identita' via `config.profili_accesso_bindings` (profilo id 9100).

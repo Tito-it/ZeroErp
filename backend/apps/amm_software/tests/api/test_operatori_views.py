@@ -393,7 +393,7 @@ class TestCredenzialePerEmailView(TestCase):
         """Scopo: la credenziale arriva intera, e l'email passa com'e' (ripulita) al DB."""
         credenziale = {
             "auth_user_id": 42, "username": "mario.rossi",
-            "vesti": [{"ruolo_applicativo": "CLIENTE_PORTALE", "attivo": True, "soggetto": "Rossi Srl"}],
+            "vesti": [{"ruolo_applicativo": "CLIENTE", "attivo": True, "soggetto": "Rossi Srl"}],
         }
         MockRepo.return_value.get_credenziale_per_email.return_value = credenziale
 

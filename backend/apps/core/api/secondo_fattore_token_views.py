@@ -37,9 +37,13 @@ from apps.core.api.refresh_cookie import handle_post_json_con_refresh
 from apps.core.api.throttling import SecondoFattoreRateThrottle
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.secondo_fattore_repository import STATO_DEVICE_ATTIVO
-from apps.core.services.auth_constants import ruoli_della_porta
+from apps.core.services.auth_constants import PORTA_LOGIN_ADMIN, PORTA_LOGIN_PORTALE, PORTA_LOGIN_SHOP
 from apps.core.services.nome_tentato import digest_nome_tentato
-from apps.core.services.request_context import provenienza_obbligatoria, richiesta_django
+from apps.core.services.request_context import (
+    indirizzo_della_richiesta,
+    provenienza_obbligatoria,
+    richiesta_django,
+)
 from apps.core.services.secondo_fattore_service import SecondoFattoreService
 from apps.core.services.sfida_secondo_fattore import (
     SPECIE_CODICE,
@@ -139,8 +143,8 @@ class AuditSecondoFattoreTokenView(APIView):
             identita = _auth_repo.get_veste_utilizzabile(sfida.identita_id, user.id)
             vesti = [identita] if identita is not None else []
         else:
-            vesti = _auth_repo.list_vesti_utilizzabili_per_ruoli(
-                user.id, ruoli_della_porta(self.porta),
+            vesti = _auth_repo.list_vesti_della_porta(
+                user.id, self.porta, indirizzo_della_richiesta(django_request),
             )
         if not vesti:
             raise sfida_superata("veste della sfida non piu' utilizzabile")
@@ -176,16 +180,16 @@ class AuditSecondoFattoreTokenView(APIView):
 class AdminSecondoFattoreTokenView(AuditSecondoFattoreTokenView):
     """Secondo passo di /api/v1/admin/token/."""
 
-    porta = "admin"
+    porta = PORTA_LOGIN_ADMIN
 
 
 class PortaleSecondoFattoreTokenView(AuditSecondoFattoreTokenView):
     """Secondo passo di /api/v1/portale/token/."""
 
-    porta = "portale"
+    porta = PORTA_LOGIN_PORTALE
 
 
 class ShopSecondoFattoreTokenView(AuditSecondoFattoreTokenView):
     """Secondo passo di /api/v1/shop/token/."""
 
-    porta = "shop"
+    porta = PORTA_LOGIN_SHOP

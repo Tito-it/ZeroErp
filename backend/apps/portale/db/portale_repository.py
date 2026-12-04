@@ -5,8 +5,8 @@
 # Scopo: Repository accesso DB per app Portale.
 #        Risoluzione entita' origine (billing_account / fornitori) ->
 #        soggetto_ruolo_id + dati anagrafici usati dal service invito.
-#        Orchestra anche la creazione atomica di auth_user + identita_digitali
-#        per i flussi invito portale (simmetrica a amm_software_repository
+#        Orchestra anche la creazione di auth_user e l'invito della veste
+#        (`anagrafiche.fn_invita_veste`) per i flussi invito portale (simmetrica a amm_software_repository
 #        per gli operatori interni).
 # ------------------------------------------------------------
 
@@ -70,7 +70,7 @@ class PortaleRepository:
     # Il parametro e' cliente_id = PK di anagrafiche.clienti (coerente con
     # ClientiDetailView). Il soggetto_ruolo_id deriva direttamente da
     # clienti.soggetto_ruolo_id (ruolo CL del cliente, coerente con
-    # il trigger guard_coerenza che pretende tipo CL per CLIENTE_PORTALE):
+    # il trigger guard_coerenza che pretende tipo CL per CLIENTE):
     # non si passa da billing_account.soggetto_ruolo_id per non dipendere
     # dal FK del BA, che semanticamente e' il holder e potrebbe divergere.
     # Ritorna None se il cliente non esiste.
@@ -115,21 +115,29 @@ class PortaleRepository:
             cursor.execute(sql, [fornitore_id])
             return row_to_dict(cursor)
 
-    # Scopo: La veste di UNA credenziale su un soggetto, per tipo: la terna
-    #        (credenziale, ruolo anagrafico, tipo) che il DB rende unica sulle
-    #        vesti accese (`uq_identita_digitali_credenziale_sr_ruolo_attivo`,
-    #        giro 4 del brief-db-accessi-area-clienti, D-M7 e D-M8). La usano
-    #        l'invito (la veste da creare o da reinvitare) e l'attivazione
-    #        dello shop dal portale (la veste della persona della sessione).
-    #        Ritorna `{identita_id, auth_user_id, attivo}` o None.
+    # Scopo: La veste di UNA credenziale su un soggetto, per tipo e azienda:
+    #        la quaterna (credenziale, ruolo anagrafico, tipo, azienda) che il DB
+    #        rende unica sulle vesti accese
+    #        (`uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo`). La
+    #        usa l'invito: la veste da creare o da reinvitare.
+    #        `emittente_soggetto_ruolo_id` e' l'azienda della veste CLIENTE,
+    #        None per il fornitore (`IS NOT DISTINCT FROM`: None cerca la veste
+    #        senza azienda). Ritorna `{identita_id, auth_user_id, attivo}` o None.
     # ⭐ Fino al 2026-11-28 si cercava per (ruolo anagrafico, tipo), e la veste
     #    di un altro referente dello stesso cliente era un errore («collegata a
     #    un altro utente»): era il divieto che D-M7 ha ritirato. Cercando per
     #    credenziale, la veste di un'altra persona non si trova per costruzione.
+    # ⭐ L'azienda dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5, punto
+    #    5): la veste CLIENTE e' per azienda, e quella della stessa persona su
+    #    un'altra azienda e' un'altra veste.
     # ⚠️ Accese ce n'e' al piu' una (l'indice); spente il modello ne ammette
-    #    piu' d'una sulla stessa terna: vince l'accesa, poi la piu' recente.
+    #    piu' d'una sulla stessa quaterna: vince l'accesa, poi la piu' recente.
     def find_veste_credenziale(
-        self, auth_user_id: int, soggetto_ruolo_id: int, ruolo_applicativo: str,
+        self,
+        auth_user_id: int,
+        soggetto_ruolo_id: int,
+        ruolo_applicativo: str,
+        emittente_soggetto_ruolo_id: int | None,
     ) -> dict[str, Any] | None:
         sql = """
             SELECT id               AS identita_id,
@@ -139,11 +147,15 @@ class PortaleRepository:
              WHERE auth_user_id = %s
                AND soggetto_ruolo_id = %s
                AND ruolo_applicativo = %s::config.ruolo_applicativo
+               AND emittente_soggetto_ruolo_id IS NOT DISTINCT FROM %s::bigint
              ORDER BY attivo DESC, id DESC
              LIMIT 1
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [auth_user_id, soggetto_ruolo_id, ruolo_applicativo])
+            cursor.execute(sql, [
+                auth_user_id, soggetto_ruolo_id, ruolo_applicativo,
+                emittente_soggetto_ruolo_id,
+            ])
             return row_to_dict(cursor)
 
     # Scopo: Crea una nuova riga auth_user per un portale user.
@@ -176,32 +188,32 @@ class PortaleRepository:
             assert row is not None
             return int(row[0])
 
-    # Scopo: Crea l'identita_digitali del portale user. Il trigger DB
-    # `trgfn_identita_digitali_guard_coerenza` (§7.1.1) verifica coerenza
-    # ruolo_applicativo x tipo soggetto.
-    # Parametro `attivo` OBBLIGATORIO kw-only (no default, §8.4.1 FRAG9): un
-    # default implicito sarebbe security-risky (un futuro caller che lo
-    # dimentica creerebbe accidentalmente identita attiva). Oggi l'invito la
-    # crea `False` in tutti e due i flussi: l'identita si attiva al consumo
-    # del token (M-3, 2026-09-24). Il cambio password obbligatorio non e'
-    # della veste ma della credenziale (D-7, `config.credenziali`).
-    def create_identita_portale(
+    # Scopo: Invita una credenziale su un ruolo: crea la veste SPENTA (la
+    #        accende il link dell'invito) col verbo del DB
+    #        `anagrafiche.fn_invita_veste`, che controlla il permesso sul tipo e
+    #        sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`) e lascia il
+    #        resto alla madre coi guard della tabella. Ritorna l'id della veste.
+    #        `emittente_soggetto_ruolo_id`: l'azienda della veste CLIENTE (quella
+    #        di lavoro dell'operatore), None per il fornitore.
+    # ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5, punto 5): fino
+    #    ad allora la madre `anagrafiche.fn_crea_veste_portale(…, attivo)`,
+    #    ritirata. La veste nasce sempre spenta: non c'e' piu' un `attivo` da
+    #    passare (lo shop che la creava accesa e' spento, D-VC-7 b).
+    # ⛔ `E_VESTE_AZIENDA_SENZA_CONTO` arriva a fine transazione (vincolo
+    #    differito): il cliente senza un conto con l'azienda.
+    def invita_veste(
         self,
         *,
         auth_user_id: int,
         soggetto_ruolo_id: int,
         ruolo_applicativo: str,
-        attivo: bool,
+        emittente_soggetto_ruolo_id: int | None,
     ) -> int:
-        # ⭐ Dal 2026-10-18 (2b-2, lotto 6) la madre del DB
-        #    `anagrafiche.fn_crea_veste_portale`: solo le tre vesti esterne,
-        #    `attivo` senza default (l'invito la crea spenta, lo shop accesa).
-        #    La veste OPERATORE ha le sue madri.
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT anagrafiche.fn_crea_veste_portale("
-                "%s::integer, %s::bigint, %s::config.ruolo_applicativo, %s::boolean)",
-                [auth_user_id, soggetto_ruolo_id, ruolo_applicativo, attivo],
+                "SELECT anagrafiche.fn_invita_veste("
+                "%s::integer, %s::bigint, %s::config.ruolo_applicativo, %s::bigint)",
+                [auth_user_id, soggetto_ruolo_id, ruolo_applicativo, emittente_soggetto_ruolo_id],
             )
             row = cursor.fetchone()
         assert row is not None
@@ -215,7 +227,12 @@ class PortaleRepository:
     #        Ogni voce: `identita_id`, `auth_user_id`, `username`, `email`,
     #        `stato` e `token_scade_at` (`script.fn_stato_veste`),
     #        `utilizzabile` (`script.fn_veste_utilizzabile`), `attivo`,
-    #        `valido_dal`, `valido_al`, `invito_inviato_at`.
+    #        `valido_dal`, `valido_al`, `invito_inviato_at`,
+    #        `emittente_soggetto_ruolo_id` e `azienda` (il codice
+    #        dell'emittente; vuoti per il fornitore).
+    # ⚠️ Le vesti CLIENTE sono sotto la row level security (§5.10.5, punto
+    #    6): l'operatore legge quelle della sua azienda, il SUPER_ADMIN tutte.
+    #    L'elenco non filtra da se'.
     # ⭐ Un elenco dal 2026-11-28 (giro 4, D-M7): un cliente o un fornitore ha
     #    piu' referenti, ognuno con la sua veste. Fino ad allora la lettura
     #    prendeva «la veste del ruolo e tipo» con `LIMIT 1`, e lo stato
@@ -246,10 +263,14 @@ class PortaleRepository:
                    idg.attivo,
                    idg.valido_dal,
                    idg.valido_al,
-                   idg.invito_inviato_at
+                   idg.invito_inviato_at,
+                   idg.emittente_soggetto_ruolo_id,
+                   ef.codice            AS azienda
               FROM anagrafiche.identita_digitali idg
               CROSS JOIN LATERAL script.fn_stato_veste(idg.id) sv
               LEFT JOIN django.auth_user u ON u.id = idg.auth_user_id
+              LEFT JOIN anagrafiche.emittenti_fiscali ef
+                     ON ef.soggetto_ruolo_id = idg.emittente_soggetto_ruolo_id
              WHERE idg.soggetto_ruolo_id = %s
                AND idg.ruolo_applicativo = %s::config.ruolo_applicativo
                AND (%s::bigint IS NULL OR idg.id = %s::bigint)
