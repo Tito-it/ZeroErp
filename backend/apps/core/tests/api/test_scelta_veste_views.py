@@ -54,8 +54,8 @@ _AUTH = "apps.core.api.auth_views"
 _THROTTLE_DELLA_SCELTA = list(AuditSceltaVesteTokenView.throttle_classes)
 _URL = "/api/v1/portale/token/veste/"
 _IP = "203.0.113.7"
-_ALFA = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Alfa Srl"}
-_BETA = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "CLIENTE_PORTALE", "denominazione": "Beta Spa"}
+_ALFA = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "CLIENTE", "denominazione": "Alfa Srl"}
+_BETA = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "CLIENTE", "denominazione": "Beta Spa"}
 _GAMMA = {"id": 9, "soggetto_ruolo_id": 90, "ruolo_applicativo": "FORNITORE_PORTALE", "denominazione": "Gamma"}
 
 
@@ -94,7 +94,7 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
 
         repo = patch(f"{_MOD}._auth_repo")
         self.repo = repo.start()
-        self.repo.list_vesti_utilizzabili_per_ruoli.return_value = [_ALFA, _BETA, _GAMMA]
+        self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
 
         chiudi = patch(f"{_AUTH}.chiudi_accesso_riuscito", return_value=False)
@@ -104,8 +104,12 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
         self.emetti = emetti.start()
         self.addCleanup(emetti.stop)
 
+    # La pagina da cui si entra (`X-Pagina-Percorso`, P-PERCORSO): conta lei,
+    # non il percorso dell'API.
     def _post(self, corpo: dict):
-        return self.client.post(_URL, corpo, content_type="application/json")
+        return self.client.post(
+            _URL, corpo, content_type="application/json", HTTP_X_PAGINA_PERCORSO="/rossi/login",
+        )
 
     def _assert_superata(self, resp) -> None:
         self.assertEqual(resp.status_code, 401, resp.content)
@@ -124,9 +128,10 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
         self.assertEqual(chiusura["identita_id"], 8)
         self.assertEqual(chiusura["sid"], "sid-nuovo")
         self.assertEqual(chiusura["dettaglio"], {"secondo_fattore": "TOTP"})
+        # La porta e l'indirizzo della richiesta: le vesti le decide il DB.
         self.assertEqual(
-            self.repo.list_vesti_utilizzabili_per_ruoli.call_args.args,
-            (42, ("CLIENTE_PORTALE", "FORNITORE_PORTALE")),
+            self.repo.list_vesti_della_porta.call_args.args,
+            (42, "portale", "testserver/rossi/login"),
         )
         self.repo.check_blocco_login.assert_called_once()
 
@@ -179,14 +184,21 @@ def _corpo(response) -> dict:
 #        `ruolo`, come la vede la view dopo `JwtAuditAuthentication`.
 #        `spec=Request`: `handle_post_json` legge `request.data` solo da una
 #        DRF Request.
-def _request(payload: dict | None = None, *, identita_id: int = 7, ruolo: str = "CLIENTE_PORTALE") -> MagicMock:
+def _request(payload: dict | None = None, *, identita_id: int = 7, ruolo: str = "CLIENTE") -> MagicMock:
     request = MagicMock(spec=Request)
     request.user = User(id=42, username="mario@example.com")
     request.auth = {JWT_CLAIM_IDENTITA_ID: identita_id, JWT_CLAIM_RUOLO_APPLICATIVO: ruolo, JWT_CLAIM_SID: "sid-vecchio"}
     request.data = payload if payload is not None else {}
     request.COOKIES = {}
     request._request = MagicMock()
+    request._request.get_host.return_value = "clienti.example.it"
+    request._request.path = "/api/v1/auth/veste/"
+    request._request.META = {"HTTP_X_PAGINA_PERCORSO": "/rossi/portale/profile"}
     return request
+
+
+# Host della richiesta e percorso della PAGINA, non dell'API (P-PERCORSO).
+_INDIRIZZO_SESSIONE = "clienti.example.it/rossi/portale/profile"
 
 
 class VesteDiSessioneTests(SimpleTestCase):
@@ -194,7 +206,7 @@ class VesteDiSessioneTests(SimpleTestCase):
         super().setUp()
         repo = patch(f"{_MOD}._auth_repo")
         self.repo = repo.start()
-        self.repo.list_vesti_utilizzabili_per_ruoli.return_value = [_ALFA, _BETA, _GAMMA]
+        self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
         for nome in (
             "emetti_refresh_veste", "chiudi_sessione", "session_audit_service", "transaction",
@@ -213,19 +225,22 @@ class VesteDiSessioneTests(SimpleTestCase):
         self.assertEqual(dati["identita_id"], 7)
         self.assertEqual([v["identita_id"] for v in dati["altre"]], [8, 9])
         self.assertEqual(dati["altre"][1]["ruolo_applicativo"], "FORNITORE_PORTALE")
-        # La porta e' quella della veste del token: il portale, coi suoi tipi.
+        # La porta e' quella della veste del token (il portale), con
+        # l'indirizzo della richiesta.
         self.assertEqual(
-            self.repo.list_vesti_utilizzabili_per_ruoli.call_args.args,
-            (42, ("CLIENTE_PORTALE", "FORNITORE_PORTALE")),
+            self.repo.list_vesti_della_porta.call_args.args,
+            (42, "portale", _INDIRIZZO_SESSIONE),
         )
 
     def test_operatore_non_ha_altre_vesti(self):
-        self.repo.list_vesti_utilizzabili_per_ruoli.return_value = [
+        self.repo.list_vesti_della_porta.return_value = [
             {"id": 3, "soggetto_ruolo_id": 30, "ruolo_applicativo": "OPERATORE", "denominazione": "Tid"},
         ]
         resp = VesteDiSessioneView().get(_request(identita_id=3, ruolo="OPERATORE"))
         self.assertEqual(_corpo(resp)["data"]["altre"], [])
-        self.assertEqual(self.repo.list_vesti_utilizzabili_per_ruoli.call_args.args, (42, ("OPERATORE",)))
+        self.assertEqual(
+            self.repo.list_vesti_della_porta.call_args.args, (42, "admin", _INDIRIZZO_SESSIONE),
+        )
 
     def test_cambio_apre_una_sessione_nuova_e_chiude_la_vecchia(self):
         resp = VesteDiSessioneView().post(_request({"identita_id": 9}))

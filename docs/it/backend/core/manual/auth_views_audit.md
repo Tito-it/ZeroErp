@@ -23,8 +23,8 @@ namespace-specific**.
 TokenObtainPairView  (SimpleJWT)
   └── AuditTokenObtainPairView       [ASTRATTA]  audit + throttle + blocco
         ├── AdminTokenView           → /api/v1/admin/token/    (OPERATORE)
-        ├── PortaleTokenView         → /api/v1/portale/token/  (CLIENTE/FORNITORE_PORTALE)
-        └── ShopTokenView            → /api/v1/shop/token/     (SHOP_CUSTOMER)
+        ├── PortaleTokenView         → /api/v1/portale/token/  (CLIENTE dell'azienda della porta, FORNITORE_PORTALE)
+        └── ShopTokenView            → /api/v1/shop/token/     (⏸️ nessuna veste, D2)
 
 TokenRefreshView  (SimpleJWT)
   └── AuditTokenRefreshView          [ASTRATTA]  audit + guard cross-namespace
@@ -99,17 +99,21 @@ Differiscono dalla base SOLO per `serializer_class`:
 
 - `AdminTokenView.serializer_class = AdminTokenSerializer` (veste `OPERATORE`)
 - `PortaleTokenView.serializer_class = PortaleTokenSerializer` (vesti portale)
-- `ShopTokenView.serializer_class = ShopTokenSerializer` (veste `SHOP_CUSTOMER`)
+- `ShopTokenView.serializer_class = ShopTokenSerializer` (⏸️ nessuna veste dal 2026-12-04, D2)
 
-Il serializer concreto (subclass di `MultiVesteTokenSerializer`) risolve
-l'identita attiva dell'utente con `ruolo_applicativo` nel subset ammesso e
-inietta i claim `identita_id` + `ruolo_applicativo` nel JWT. Se l'utente
-non ha la veste richiesta dal namespace → `VesteNonAttivaError` (403).
+Il serializer concreto (subclass di `MultiVesteTokenSerializer`, che fissa la
+`porta`) elenca le vesti utilizzabili che la porta apre all'utente
+(`AuthRepository.list_vesti_della_porta`: per il portale le decide il DB
+dall'indirizzo della richiesta) e le consegna alla view, che apre la sessione o
+chiede la scelta (vedi [api_multi_veste_token.md](api_multi_veste_token.md)).
+Se l'elenco e' vuoto → `VesteNonAttivaError` (403).
 
 ### `AuditTokenRefreshView` (base astratta)
 
-- **Astratta**: `expected_ruoli_applicativi = ()` + guardia esplicita in
-  `post()`: usata senza subclass, il primo `post()` solleva `RuntimeError`.
+- **Astratta**: `porta = ""` + guardia esplicita in `post()`: usata senza
+  subclass, il primo `post()` solleva `RuntimeError`. La guardia guarda la
+  **porta**, non i ruoli: una porta che oggi non ammette vesti (lo shop, D2)
+  e' cablata bene e risponde 403 (dal 2026-12-04).
 - **Refresh dal cookie**: il refresh non si legge dal corpo ma dal cookie
   HttpOnly `zeroerp_refresh` (BB `refresh_cookie.py`, dal 2026-09-28). Prima
   di tutto `richiedi_header_anti_csrf` pretende `X-Requested-With:
@@ -119,7 +123,7 @@ non ha la veste richiesta dal namespace → `VesteNonAttivaError` (403).
 - **Guard cross-namespace**: legge il claim `ruolo_applicativo` da claim con
   la **firma verificata** (`claims_refresh_firmati`, vedi la voce «Veste dal
   token verificato») e rifiuta con `VesteNonAttivaError` (403) se il claim
-  manca o non rientra in `expected_ruoli_applicativi`. Il guard gira **prima**
+  manca o non rientra nei tipi della porta (`ruoli_della_porta(self.porta)`). Il guard gira **prima**
   di `_rinnova`, che ruoterebbe e metterebbe in blacklist il token: un refresh
   del canale sbagliato non si brucia.
 - **`_rinnova`**: il corpo di `TokenViewBase.post` col refresh preso dal
@@ -144,11 +148,14 @@ non ha la veste richiesta dal namespace → `VesteNonAttivaError` (403).
 
 ### Subclass refresh (Admin/Portale/Shop)
 
-Differiscono dalla base SOLO per `expected_ruoli_applicativi`:
+Differiscono dalla base SOLO per la `porta` (i tipi ammessi li dice
+`RUOLI_DELLA_PORTA` in `auth_constants.py`, aggiornato il 2026-12-04):
 
-- `AdminTokenRefreshView.expected_ruoli_applicativi = ("OPERATORE",)`
-- `PortaleTokenRefreshView.expected_ruoli_applicativi = ("CLIENTE_PORTALE", "FORNITORE_PORTALE")`
-- `ShopTokenRefreshView.expected_ruoli_applicativi = ("SHOP_CUSTOMER",)`
+- `AdminTokenRefreshView.porta = PORTA_LOGIN_ADMIN` → `("OPERATORE",)`
+- `PortaleTokenRefreshView.porta = PORTA_LOGIN_PORTALE` → `("CLIENTE", "FORNITORE_PORTALE")`
+- `ShopTokenRefreshView.porta = PORTA_LOGIN_SHOP` → `()`: ⏸️ nessuna veste
+  (SHOP_CUSTOMER ritirata, D2 di brief-db-accessi-area-clienti), ogni refresh
+  risponde 403 `E_VESTE_NON_ATTIVA`
 
 ## Input
 

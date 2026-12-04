@@ -335,11 +335,16 @@ class ProfiloAccessoBinding(models.Model):
 
     RUOLO_APPLICATIVO_CHOICES = [
         ("OPERATORE", "Operatore"),
-        ("CLIENTE_PORTALE", "Cliente portale"),
+        ("CLIENTE", "Cliente"),
         ("FORNITORE_PORTALE", "Fornitore portale"),
-        ("SHOP_CUSTOMER", "Shop customer"),
         ("API_CLIENT", "API client"),
-        ("DISABILITATO", "Disabilitato"),
+        # ⛔ Ritirati (restano nell'enum per lo storico; il DB li rifiuta
+        #    con E_RUOLO_APPLICATIVO_RITIRATO): CLIENTE_PORTALE e
+        #    SHOP_CUSTOMER confluiti in CLIENTE dal 2026-12-03, DISABILITATO
+        #    dal 2026-10-02.
+        ("CLIENTE_PORTALE", "Cliente portale (ritirato)"),
+        ("SHOP_CUSTOMER", "Shop customer (ritirato)"),
+        ("DISABILITATO", "Disabilitato (ritirato)"),
     ]
 
     id = models.BigAutoField(primary_key=True)

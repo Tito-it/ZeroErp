@@ -53,7 +53,7 @@ LIVELLO_MAP = {
 | Metodo | Delega a | Ritorna | Cache key |
 | --- | --- | --- | --- |
 | `is_super_admin(user, cache=None)` | `script.fn_is_super_admin` | `bool` — binding `SUPER_ADMIN` attivo **sulla veste OPERATORE** (una identità portale/shop con lo stesso binding non attiva il bypass); fail-closed su identità inattiva o fuori finestra | `is_super_admin` |
-| `get_ruolo_applicativo(user, cache=None)` | GUC `app.ruolo_applicativo` (propagata da `JwtAuditAuthentication`), fallback su una qualsiasi `identita_digitali` attiva dell'utente (`LIMIT 1` senza ordinamento) ⛔ Risponde per la **sessione**, non per `user`: `user` dev'essere l'utente della richiesta (S-6). | `str \| None` — `OPERATORE`, `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`, `API_CLIENT` (mai `DISABILITATO` dal 2026-10-02: una veste spenta non e' attiva, R-DB-1) | `ruolo_applicativo` |
+| `get_ruolo_applicativo(user, cache=None)` | GUC `app.ruolo_applicativo` (propagata da `JwtAuditAuthentication`); senza GUC `None` (il ripiego sulla tabella delle vesti è ritirato il 2026-12-04) ⛔ Risponde per la **sessione**, non per `user`: `user` dev'essere l'utente della richiesta (S-6). | `str \| None` — `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT` (mai `CLIENTE_PORTALE`/`SHOP_CUSTOMER` dal 2026-12-03; mai `DISABILITATO` dal 2026-10-02: una veste spenta non e' attiva, R-DB-1) | `ruolo_applicativo` |
 | `get_livello_area(user, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_area` | `"TUTTO" \| "LETTURA" \| "BLOCCATO"` (default `BLOCCATO`) | `area:{schema_db}` |
 | `get_livello_oggetto(user, app_label, model_name, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_oggetto` | livello del singolo model, con ripiego sull'area | `oggetto:{app_label}.{model_name}` |
 | `check_azione(user, permission_codename, *, cache=None)` | `script.fn_check_azione_processo` | `bool` | `azione:{codename}` |
@@ -92,11 +92,13 @@ chiamanti — è stato **tolto il 2026-09-12** (analisi-software-per-dati-morti
   i valori di `ruolo_applicativo`, `is_super_admin`, `area:*`, `azione:*` ed
   `emittenti_*` li calcolano funzioni che leggono le GUC di veste ed emittente attivo.
   L'invalidazione Redis la fanno i writer (profili, override, reparto).
-- Il ripiego di `get_ruolo_applicativo` senza GUC legge le sole vesti
-  **utilizzabili** (`script.fn_veste_utilizzabile`, la regola con cui
-  `set_jwt_gucs` popola la GUC) e fra piu' vesti prende la piu' vecchia
-  (`ORDER BY id`), come il login. Fino al 2026-10-07 prendeva un'identita
-  attiva qualsiasi (S-4, chiuso).
+- ⛔ `get_ruolo_applicativo` **non ha piu' un ripiego** senza GUC (ritirato
+  il 2026-12-04, brief-db-accessi-area-clienti §5.10.5, domanda (a)): torna
+  `None`. Leggeva la veste utilizzabile piu' vecchia dalla tabella delle
+  vesti, e cioe' indovinava (una credenziale ha piu' vesti, la sceglie la
+  persona al login), sotto row level security non vedeva la veste CLIENTE, e
+  in produzione non si raggiungeva: una richiesta autenticata ha la GUC,
+  oppure `IdentitaNonAttivaError` la ferma con 401 prima dei permessi.
 - **I mock non provano il contratto DB.** Un test con `connection` finta prova
   la traduzione del risultato, non che la funzione esista o che la firma leghi:
   il contratto cross-veste di `fn_is_super_admin` è provato dai pgTAP in
@@ -113,7 +115,6 @@ chiamanti — è stato **tolto il 2026-09-12** (analisi-software-per-dati-morti
 | `script.fn_resolve_emittente_for_user` | emittente 1-a-1 |
 | `script.fn_get_uo_id_for_user` | unità organizzativa (`identita_digitali` → `soggetti_ruoli` → `risorse_umane`) |
 | `script.fn_get_profili_accesso_applicabili` | profili applicabili all'identità |
-| `anagrafiche.identita_digitali` | fallback di `get_ruolo_applicativo` senza GUC |
 | `config.area_model_overrides` · `config.aree_funzionali` · `config.profili_accesso_aree` | catalogo aree/model |
 
 ## Note di migrazione

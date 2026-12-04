@@ -441,6 +441,56 @@ def apri_operatore_con_aree(cur, *, aree: tuple[str, ...]) -> int:
     return utente
 
 
+# Scopo: le chiavi di `crea_veste_cliente`: la veste, l'azienda (soggetto
+#        ruolo dell'emittente) col suo codice, e il ruolo cliente su cui la
+#        veste sta.
+@dataclass(frozen=True)
+class VesteCliente:
+    identita_id: int
+    azienda: int
+    azienda_codice: str
+    ruolo_cliente: int
+
+
+# Scopo: UNA VESTE CLIENTE COSTRUITA, sul cliente di un mondo nuovo:
+#        `crea_veste_cliente(cur, auth_user_id, *, etichetta, attiva=True) ->
+#        VesteCliente`. Il mondo (`dbops.fn_pgtap_crea_mondo_cliente`) da' un
+#        cliente col conto con la sua azienda; la veste
+#        (`dbops.fn_pgtap_crea_veste`) nasce su quel cliente e su quell'azienda.
+# ⭐ ESTRATTO IL 2026-12-04 (regola del 2, ok di Tid lo stesso giorno,
+#    brief-db-accessi-area-clienti §5.10.5): dal giorno in cui la veste del
+#    cliente e' CLIENTE, per azienda, la coppia «mondo + veste sull'azienda del
+#    mondo» era scritta a mano in `test_operatore_altre_vesti_db`,
+#    `test_accessi_db`, `test_revoca_veste_db` e `test_token_veste_db`.
+# ⚠️ Una veste CLIENTE senza conto fra il cliente e l'azienda la rifiuta la
+#    tabella (`E_VESTE_AZIENDA_SENZA_CONTO`): per questo il cliente viene dal
+#    mondo, e la veste prende l'azienda del mondo, non un'altra.
+# ⚠️ Il mondo APRE IL CONTESTO sul suo operatore, con `set_config` di
+#    sessione: chi costruisce altro (un SUPER_ADMIN, un secondo cliente) e
+#    vuole il contesto suo lo apre DOPO. Una seconda veste sullo stesso
+#    cliente (un secondo referente) si chiede alla fixture con
+#    `ruolo_cliente` e `azienda` del risultato.
+#    Va chiamata dentro una transazione annullata.
+def crea_veste_cliente(cur, auth_user_id: int, *, etichetta: str, attiva: bool = True) -> VesteCliente:
+    _richiedi_transazione("crea_veste_cliente")
+    cur.execute(
+        "SELECT emittente_soggetto_ruolo_id, emittente_codice, cliente_soggetto_ruolo_id "
+        "FROM dbops.fn_pgtap_crea_mondo_cliente(%s)",
+        [etichetta],
+    )
+    azienda, azienda_codice, ruolo_cliente = cur.fetchone()
+    cur.execute(
+        "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, %s)",
+        [auth_user_id, ruolo_cliente, azienda, attiva],
+    )
+    return VesteCliente(
+        identita_id=int(cur.fetchone()[0]),
+        azienda=int(azienda),
+        azienda_codice=azienda_codice,
+        ruolo_cliente=int(ruolo_cliente),
+    )
+
+
 # Scopo: apre la transazione di un test sul DB vero e ne REGISTRA l'annullo,
 #        che gira sempre: a test finito, fallito, saltato — e anche quando a
 #        interrompersi e' il `setUp` stesso. Da chiamare come prima istruzione

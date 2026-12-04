@@ -51,6 +51,9 @@ riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 | 6.2 | `POST` | `/emittenti-fiscali/<id>/utilities/` | Attiva un'utility per l'azienda |
 | 6.3 | `PATCH` | `/emittenti-fiscali/<id>/utilities/<record_id>/` | I parametri d'importo |
 | 6.4 | `DELETE` | `/emittenti-fiscali/<id>/utilities/<record_id>/` | Toglie l'utility all'azienda (se non in uso) |
+| 8.1 | `GET` | `/emittenti-fiscali/<id>/porte/` | Le porte del portale dell'azienda, accese e spente (SUPER_ADMIN) |
+| 8.2 | `POST` | `/emittenti-fiscali/<id>/porte/` | Apre una porta nuova (SUPER_ADMIN) |
+| 8.3 | `PATCH` | `/emittenti-fiscali/<id>/porte/<porta_id>/` | Corregge l'indirizzo, oppure spegne/riaccende la porta (SUPER_ADMIN) |
 | 7 | `GET` | `/api/v1/anagrafiche/billing-account/<id>/utilities/` | Utility guidate dall'emittente per un billing account (non admin, vedi §7) |
 
 ## Codici errore (envelope `{"error": {"code", "message"}}`)
@@ -821,6 +824,39 @@ globale), con i parametri di `emittenti_fiscali_utilities` quando esistono
 | `E_PERMESSO_NEGATO` | 403 | Billing account di un emittente diverso da quello dell'operatore |
 
 ---
+
+## 8. Sub-resource: le porte del portale dell'azienda
+
+Gli indirizzi (host, o host più percorso) da cui i clienti dell'azienda entrano
+nel portale: la porta dice al login **di quale azienda** è la veste `CLIENTE`
+(brief-db-accessi-area-clienti §5.10.5, punto 3). Tabella
+`anagrafiche.emittenti_fiscali_porte`; le scritture passano dai verbi del DB
+`anagrafiche.fn_crea_porta_emittente` e `anagrafiche.fn_modifica_porta_emittente`
+(solo SUPER_ADMIN). A video: «Porte del portale» nel menu di riga della lista
+emittenti.
+
+⛔ Una porta **non si cancella**: si spegne. Un indirizzo resta occupato anche
+da una porta spenta (`E_PORTA_INDIRIZZO_OCCUPATO`).
+⭐ La forma dell'indirizzo è del DB (`script.fn_porta_indirizzo_canonico`, max
+255): si scrive com'è (`https://www.x.it/clienti/`) e torna canonica
+(`x.it/clienti`).
+
+### 8.1 Lista — `GET /emittenti-fiscali/<id>/porte/`
+
+`<id>` è la PK dell'emittente. Risposta `collezione_completa`:
+`{"count", "results": [{"id", "indirizzo", "attivo"}]}`, per indirizzo. ⏳ Diventa
+la pagina della lista a catalogo `anagrafiche.emittenti_fiscali_porte` quando il
+DB la fornisce (R-PORTE-1).
+
+### 8.2 Apre una porta — `POST /emittenti-fiscali/<id>/porte/`
+
+Body `{"indirizzo": "..."}`. Il rifiuto (indirizzo non valido, occupato) arriva
+dal DB con il campo `indirizzo` in `error.fields`.
+
+### 8.3 Corregge o spegne — `PATCH /emittenti-fiscali/<id>/porte/<porta_id>/`
+
+Body con `indirizzo` (correzione) **oppure** `attivo` (spegnere/riaccendere): le
+chiavi assenti restano com'erano.
 
 ## File del modulo
 

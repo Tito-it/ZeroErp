@@ -287,8 +287,7 @@ export const useAuthStore = defineStore('auth', () => {
   //   il vocabolario vecchio (analisi-software-per-dati-morti §2.8).
   //   Rinominati i consumer, alias tolto: il presidio e' il grep a zero.
   // - ruoloApplicativo: categoria dell'identita' attiva
-  //   (OPERATORE | CLIENTE_PORTALE | FORNITORE_PORTALE | SHOP_CUSTOMER |
-  //    API_CLIENT | null).
+  //   (OPERATORE | CLIENTE | FORNITORE_PORTALE | API_CLIENT | null).
   const isSuperAdmin = computed(() => user.value?.is_super_admin === true)
   const ruoloApplicativo = computed(() => user.value?.ruolo_applicativo || null)
 
@@ -303,14 +302,11 @@ export const useAuthStore = defineStore('auth', () => {
   const isOperatoreInterno = computed(
     () => ruoloApplicativo.value === RUOLO_APPLICATIVO.OPERATORE
   )
-  const isClientePortale = computed(
-    () => ruoloApplicativo.value === RUOLO_APPLICATIVO.CLIENTE_PORTALE
+  const isCliente = computed(
+    () => ruoloApplicativo.value === RUOLO_APPLICATIVO.CLIENTE
   )
   const isFornitorePortale = computed(
     () => ruoloApplicativo.value === RUOLO_APPLICATIVO.FORNITORE_PORTALE
-  )
-  const isShopCustomer = computed(
-    () => ruoloApplicativo.value === RUOLO_APPLICATIVO.SHOP_CUSTOMER
   )
 
   // Refactor operatore-emittenti (Q1): admin globale = ADMIN senza riga
@@ -604,9 +600,8 @@ export const useAuthStore = defineStore('auth', () => {
     ruoloApplicativo,
     identitaId,
     isOperatoreInterno,
-    isClientePortale,
+    isCliente,
     isFornitorePortale,
-    isShopCustomer,
     isAdminGlobale,
     emittenteCorrente,
     emittenteAttivo,

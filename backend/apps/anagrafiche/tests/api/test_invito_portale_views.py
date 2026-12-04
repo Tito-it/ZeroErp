@@ -2,11 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Test unitari delle tre view di disattivazione della veste di un
-#        referente (`views_invito_portale`): il corpo porta `identita_id`, la
-#        view lo passa al service col tipo dell'endpoint, e senza la chiave
-#        risponde 400 `E_VALIDATION_INPUT` senza toccare il service. Mock del
-#        service. Compatibile CI.
+# Scopo: Test unitari delle view dell'invito (`views_invito_portale`): le due
+#        disattivazioni della veste di un referente (il corpo porta
+#        `identita_id`, la view lo passa al service, e senza la chiave
+#        risponde 400 `E_VALIDATION_INPUT` senza toccare il service) e l'invito
+#        del cliente, che passa al service l'operatore (l'azienda della veste e'
+#        la sua di lavoro). Mock del service. Compatibile CI.
+# Note: ⭐ Dal 2026-12-04 (brief-db-accessi-area-clienti §5.10.5) le view dello
+#       shop (`invita-shop`, `disattiva-shop`) non ci sono piu': il cliente ha
+#       una veste sola, CLIENTE.
 # Note: ⭐ Nato il 2026-11-28 (giro 4 del brief-db-accessi-area-clienti, D-M7):
 #       `identita_id` e' la chiave nuova del contratto fra il pannello FE
 #       (`portaleAdminApi.disattiva*`) e il BE. I test del service la ricevono
@@ -15,8 +19,10 @@
 
 """
 Indice test eseguiti:
-1) DisattivaVesteViewsTests.test_identita_id_dal_corpo_al_service — le tre view, col tipo dell'endpoint
-2) DisattivaVesteViewsTests.test_senza_identita_id_400 — le tre view, il service non si chiama
+1) DisattivaVesteViewsTests.test_identita_id_dal_corpo_al_service — le due view
+2) DisattivaVesteViewsTests.test_senza_identita_id_400 — le due view, il service non si chiama
+3) InvitaClienteViewTests.test_passa_l_operatore_al_service — l'azienda e' di chi invita
+4) InvitaClienteViewTests.test_rotte_shop_ritirate
 """
 
 import json
@@ -47,14 +53,11 @@ class DisattivaVesteViewsTests(TestCase):
     def _casi(self):
         from apps.anagrafiche.api.views_invito_portale import (
             ClientiDisattivaPortaleView,
-            ClientiDisattivaShopView,
             FornitoriDisattivaPortaleView,
         )
         return [
             (ClientiDisattivaPortaleView, {"cliente_id": 5}, "disattiva_veste_cliente",
-             {"cliente_id": 5, "ruolo_applicativo": "CLIENTE_PORTALE"}),
-            (ClientiDisattivaShopView, {"cliente_id": 5}, "disattiva_veste_cliente",
-             {"cliente_id": 5, "ruolo_applicativo": "SHOP_CUSTOMER"}),
+             {"cliente_id": 5}),
             (FornitoriDisattivaPortaleView, {"fornitore_id": 9}, "disattiva_veste_fornitore",
              {"fornitore_id": 9}),
         ]
@@ -79,3 +82,38 @@ class DisattivaVesteViewsTests(TestCase):
                 body = json.loads(response.content)
                 self.assertEqual(body["error"]["code"], "E_VALIDATION_INPUT")
                 getattr(MockSvc.return_value, metodo).assert_not_called()
+
+
+class InvitaClienteViewTests(TestCase):
+
+    def _post(self, payload: dict, user: User):
+        request = RequestFactory().post(
+            "/api/v1/anagrafiche/clienti/5/invita-portale/",
+            data=json.dumps(payload).encode("utf-8"),
+            content_type="application/json",
+        )
+        request.user = user
+        return request
+
+    # Scopo: la veste CLIENTE nasce sull'azienda di lavoro di chi invita: la
+    #        view passa l'utente della richiesta, il service la risolve.
+    def test_passa_l_operatore_al_service(self):
+        from apps.anagrafiche.api.views_invito_portale import ClientiInvitaPortaleView
+        user = User(id=42)
+        for reinvio, metodo in ((False, "invia_invito_cliente"), (True, "reinvia_invito_cliente")):
+            with self.subTest(reinvio=reinvio), patch(_SERVICE) as MockSvc:
+                getattr(MockSvc.return_value, metodo).return_value = {"inviato": True}
+                response = ClientiInvitaPortaleView().post(
+                    self._post({"email": "a@b.it", "reinvio": reinvio}, user), cliente_id=5,
+                )
+                self.assertEqual(response.status_code, 200)
+                getattr(MockSvc.return_value, metodo).assert_called_once_with(
+                    cliente_id=5, email="a@b.it", invitato_da_user_id=42, operatore=user,
+                )
+
+    # Scopo: le rotte dello shop del cliente sono ritirate: non risolvono.
+    def test_rotte_shop_ritirate(self):
+        from django.urls import NoReverseMatch, reverse
+        for nome in ("anagrafiche-clienti-invita-shop", "anagrafiche-clienti-disattiva-shop"):
+            with self.subTest(nome=nome), self.assertRaises(NoReverseMatch):
+                reverse(nome, kwargs={"cliente_id": 5})

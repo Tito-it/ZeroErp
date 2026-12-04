@@ -2,8 +2,15 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso: D1, la veste della sessione, applicata e
-committata il 2026-12-04, con la doc rigenerata)**. Il giro DB «la veste cliente per
+**Riparte: il team DB, con la lista a catalogo delle porte (§5.10.5, «Avanzamento BE/FE», richiesta R-PORTE-1)
+e con la porta principale dell'azienda per il link dell'invito (R-PORTE-2, stessa sezione, decisione P-PERCORSO)**;
+poi il team BE/FE, che porta il drawer delle porte su `ListaConFormInline` e compone il link dell'invito dalla
+porta. P-PERCORSO-2 (il FE sotto un prefisso): proposta approvata da Tid il 2026-12-04, nella stessa sezione;
+aspetta la richiesta R-PORTE-3 al team DB. Il BE/FE del §5.10.5 è fatto il
+2026-12-04 (punti 1 … 11), **non committato**; le quattro domande della sessione le ha decise Tid lo stesso giorno.
+Resta aperta D2 (che cosa diventa la porta dello shop),
+che la sessione non ha toccato. Fino ad allora: **il team BE/FE, con la richiesta del §5.10.5 (punto 11 compreso:
+D1, la veste della sessione, applicata e committata il 2026-12-04, con la doc rigenerata)**. Il giro DB «la veste cliente per
 azienda» è chiuso e committato: lotti A … H, 2026-12-04. Poi il giro dell'iscrizione, col via di Tid.
 Il giro «la veste cliente per azienda» (§5.10.2, corretto dai §5.11.1 e §5.12) è costruito: lotti A … F applicati
 da Tid il 2026-12-03 e 04, doc auto-generata rigenerata; lotto G: le fixture (`-59` … `-62`), D-VC-10 (a)
@@ -1040,6 +1047,185 @@ delle vesti non mostra la veste del cliente. Il DB dà due funzioni coi diritti 
 
 Restano come sono, perché leggono dopo le GUC o leggono vesti `OPERATORE`, che tutti vedono:
 `get_identita_dettaglio` (`/me/`) e `find_identita_per_ruolo` (l'invito dell'operatore, il provisioning).
+
+#### Avanzamento BE/FE (sessione `dev/backend-tid`, 2026-12-04) — non committato
+
+| Punto | Esito |
+| --- | --- |
+| 1 | `CLIENTE` al posto dei due tipi: costanti, porte di login (`RUOLI_DELLA_PORTA`), serializer, permessi, `InvitoVeste`, policy degli errori, i18n, store FE (`isCliente`). ⏸️ `RUOLI_SHOP` vuoto (D2) |
+| 2 | Commenti aggiornati (`vendite_service`, `config/models`, `amm_software_repository`); nessun filtro per canale nel BE |
+| 3 | `GET/POST /anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/` (SUPER_ADMIN, verbi del DB). FE: drawer «Porte del portale» dal kebab della lista emittenti. ⚠️ Lint rosso finché la lista non è a catalogo: decisione (c), richiesta R-PORTE-1 |
+| 4 | `indirizzo_della_richiesta` + `AuthRepository.list_vesti_della_porta` (porta portale → `script.fn_vesti_della_porta`); login, scelta, secondo passo, cambio di veste |
+| 5 | `PortaleRepository.invita_veste` (→ `fn_invita_veste`), l'azienda di lavoro dell'operatore (`emittente_per_scrivere`); `find_veste_credenziale` con l'azienda; inviti e disattivazione dello shop ritirati (BE, FE) |
+| 6 | `list_referenti` e la lista «Altri accessi» portano l'azienda (FE: tag accanto alla veste); i test girano nel contesto dell'operatore dell'azienda |
+| 7 | `activate-shop` risponde 501 `E_SHOP_NON_DISPONIBILE` «registrazione chiusa»; riga e pulsante tolti dal profilo |
+| 8 | Codici nella policy generata e nei ripieghi |
+| 9 | Nessun nome ritirato nel BE (grep) |
+| 10 | Il pgTAP riscritto: due vesti `CLIENTE` da `fn_pgtap_crea_veste`, verde (4/4, owner) |
+| 11 | `set_jwt_gucs` e `get_veste_utilizzabile` → `fn_veste_della_sessione`; `get_nomi_credenziale` → `fn_denominazione_della_credenziale` |
+
+Verifiche: test Django dei blocchi toccati verdi (DB compresi, `ZEROERP_TEST_DB_E2E=1`: 123 nei moduli DB adeguati,
+5 nuovi sulle porte); vitest dei blocchi FE toccati 319/319; ruff, mypy (0 rilievi) verdi. Cataloghi BB e indici
+rigenerati; aggiornati `api_multi_veste_token`, `architettura-multi-face-auth` (§7.1, §8.1, §8.2), `emittenti-fiscali`
+(dove sta il gesto a video).
+
+**Le quattro domande, decise da Tid il 2026-12-04:**
+- (a) **`PermissionResolver.get_ruolo_applicativo` senza GUC: il ripiego è ritirato** (scelta proposta dalla sessione,
+  Tid: «aiutami con la scelta migliore»). Senza GUC torna `None`, fail-closed. Il ripiego leggeva «la veste
+  utilizzabile più vecchia» dalla tabella delle vesti: indovinava (una credenziale ha più vesti, e quale vale la sceglie
+  la persona al login, B5), sotto RLS non vedeva la veste `CLIENTE`, e in produzione non si raggiungeva (i tre
+  chiamanti sono classi di permesso HTTP: una richiesta autenticata ha la GUC, oppure `IdentitaNonAttivaError` la
+  ferma con 401). **Nessuna richiesta al DB.** Aggiornati il test del resolver, il catalogo BB,
+  `permissions_resolver.md` e `api.md` (che elencava ancora i tipi ritirati).
+- (b) **Cancellati** `portale/components/AttivaAccessoShopButton.vue` e `portale/api/portaleProfileApi.js` (conteneva
+  la sola `attivaAccessoShop`), con le chiavi i18n rimaste orfane (`portale.profile.activate_shop_*`,
+  `portale.profile.accesso_shop`). L'icona `MANAGE_ICONS.ACCESSO_SHOP` resta: è dello shop, cioè di D2.
+- (c) **Lista a catalogo, via brief DB** → richiesta **R-PORTE-1** qui sotto. Fino ad allora il drawer resta sulla
+  `DataTable` grezza e `guard:datatable` è rosso su quel file: non si registra un'eccezione.
+- (d) **Regola del 2, estratti** (ok Tid):
+  - `crea_veste_cliente` in `apps/core/tests/db_e2e.py` (mondo + veste `CLIENTE` sull'azienda del mondo), usato da
+    `test_operatore_altre_vesti_db`, `test_accessi_db`, `test_revoca_veste_db`, `test_token_veste_db` (36 test verdi
+    sul DB vero). Le chiamate isolate a `fn_pgtap_crea_mondo_cliente` degli altri domini restano: sono già il
+    building block del DB, non una copia.
+  - `etichettaVeste(t, te, veste)` in `core/utils/i18nLabel.js` («Cliente · AZ1»), usato da `AccessiAltriTab` e
+    `AccessoAltroDrawer` (che mostrava tipo e azienda in due tag). `PortaleAccessoPanel` resta col solo tag
+    dell'azienda: il tipo è il titolo della sezione.
+
+Verifiche del giro delle decisioni (2026-12-04): BE `core`, `portale`, `shop`, `ai_assistant`, `ui`, `amm_software`
+sul DB vero, 2905 test; corretti i tre rossi della sessione (copertura doc: le porte in `api_emittenti_fiscali.md` §8,
+le rotte shop ritirate come lapidi; un segnaposto `object()` → `sentinel`). Resta rosso
+`test_ui_action_e_canale_campi` (`E_ANAG_FK`, `E_CONFIG_MATRICE_FK`, `E_NOTA_FK`: promesse highlight vuote), estraneo a
+questo lavoro: nessuno dei tre codici è nel diff. FE: vitest dei blocchi toccati 179/179, ESLint pulito, guard verdi
+tranne `guard:datatable` (decisione (c)).
+
+`/verifica` del 2026-12-04, su questo giro non committato:
+- **Test aggiunto**: `test_login_credenziale_db` n. 18. Sul login vero, la porta di A apre la veste CLIENTE di A;
+  la porta di B risponde 403 `E_VESTE_NON_ATTIVA`; un indirizzo che non è una porta risponde 404
+  `E_PORTA_NON_TROVATA`, tradotto e non un 500. Prima nessun test provava che il BE passa l'host della richiesta.
+  Con l'host fisso il test diventa rosso: provato.
+- **Doc `manual/` allineata al codice**: `auth_views_audit.md` (la `porta` al posto di
+  `expected_ruoli_applicativi`, lo shop senza vesti), `api_multi_veste_token.md` (`list_vesti_della_porta`),
+  `api_invito_portale_shop.md` (l'invito sull'azienda di lavoro coi suoi codici, stato-accessi con un solo elenco e
+  l'azienda, `activate-shop` 501, i token shop, l'invalidazione su ogni porta della veste).
+- **Due rossi BE, estranei al giro**: `test_error_policies_divergenza_db` e `test_ui_action_e_canale_campi`. Hanno
+  la stessa causa: dbdev è avanti rispetto a git, perché `brief-db-padre-inesistente-prima-della-fk` ha ritirato
+  `E_CONFIG_MATRICE_FK` ed `E_NOTA_FK`. La policy **non** si rigenera finché quel lavoro DB non è in git.
+- ⚠️ Superato dalla decisione P-PERCORSO qui sotto. **Da guardare**: `indirizzo_della_richiesta` passa host e
+  percorso **della chiamata API** (`/api/v1/portale/token/`), non della pagina del portale. Una porta solo host
+  funziona. Una porta host più percorso (`x.it/clienti`) combacia solo se l'API sta sotto quel prefisso. Se le
+  porte con percorso devono indicare la pagina del portale, serve una decisione di Tid.
+
+**P-PERCORSO — la porta con un percorso (decisa da Tid il 2026-12-04, come proposto dalla `/verifica`).**
+- **Il difetto.** La guida `emittenti-fiscali` ammette porte come `portale.it/rossi`, cioè l'indirizzo che il
+  cliente scrive nel browser. Il BE confrontava host e percorso della chiamata API, che `/rossi` non lo
+  contiene: le porte con percorso non combaciavano mai.
+- **La regola.** L'host viene dalla **richiesta** (Django lo controlla con `ALLOWED_HOSTS`). Il percorso viene
+  dalla **pagina**: il FE lo manda nell'header `X-Pagina-Percorso` (`location.pathname`) su ogni chiamata, e il
+  BB `indirizzo_della_richiesta` li ricompone. Senza header si usa il solo host, e la porta che combacia è quella
+  senza percorso. Un header che non comincia con `/` è un 400 `E_AUTH_CHIAMATA_NON_VALIDA`: concatenato all'host
+  lo cambierebbe (`a.it` + `.b.it/` = `a.it.b.it/`).
+- **Perché un percorso dichiarato dal client va bene.** La porta non apre niente: sceglie fra le vesti che la
+  credenziale ha già, dopo la password, e ciò che una veste vede lo decide la row level security. Un percorso
+  falso porta solo a un'altra porta accesa dello stesso host, cioè a una pagina che chiunque apre scrivendo
+  l'indirizzo. La porta spenta la ferma il DB.
+- **Scartate.** (1) L'API sotto il prefisso della porta (`portale.it/rossi/api/…`): una regola di proxy per ogni
+  porta con percorso, fuori dal codice. (2) Le porte solo host: ritira ciò che la guida ammette, quindi è un
+  cambio di modello.
+- ⚠️ **Limite dichiarato.** L'host è quello della chiamata API. Se il FE chiama l'API su un altro host
+  (`VITE_API_URL` assoluto), la porta che combacia è quella dell'host dell'API. L'installazione di oggi passa da
+  un ingresso Nginx unico (`FRONTEND_URL`).
+- **Fatto il 2026-12-04 (BE/FE, non committato):** il BB, l'header nell'intercettore di `core/api.js`, i test
+  (BB, intercettore, login vero con la porta che ha un percorso), le guide e il catalogo.
+- **Resta, in due passi:**
+  - **P-PERCORSO-2 (FE e installazione):** il FE deve poter girare sotto un prefisso. Proposta qui sotto
+    («P-PERCORSO-2 — proposta»), approvata da Tid il 2026-12-04: aspetta la richiesta **R-PORTE-3** al team DB.
+  - **R-PORTE-2 — richiesta al team DB: il link dell'invito sulla porta dell'azienda.** Il link parte da
+    `FRONTEND_URL` (`InvitoVeste.spedisci`), unico per tutti: il cliente invitato dall'azienda Rossi riceve un
+    link che, dopo l'attivazione, lo fa entrare da una porta che non apre la sua veste. Serve sapere **quale
+    porta** dell'azienda va nel link. Oggi `anagrafiche.emittenti_fiscali_porte` non dice quale porta è quella
+    principale, e un'azienda può averne più d'una accesa. Si chiede: la porta principale dell'azienda (una
+    colonna, o una regola dichiarata) e una funzione che la renda, comprensiva di schema (`https://`). Il BE poi
+    compone il link dalla porta della veste `CLIENTE` (il fornitore resta su `FRONTEND_URL`). **Nessun ripiego
+    BE nell'attesa.**
+
+**P-PERCORSO-2 — proposta (sessione `dev/backend-tid`, 2026-12-04) ✅ approvata da Tid il 2026-12-04.**
+- **Il difetto.** Il router nasce con `createWebHistory(import.meta.env.BASE_URL)` (`frontend/src/router/index.js`),
+  e la base è `/` perché `vite.config.js` non dichiara `base`. Su `portale.it/rossi/login` il router cerca la rotta
+  `/rossi/login`, che non esiste. La porta con percorso, che la guida `emittenti-fiscali` ammette e il login accetta
+  (P-PERCORSO), oggi non ha una pagina da aprire.
+- **La regola proposta.** Il prefisso è il percorso della **porta** da cui si entra, e lo dice il DB. Le porte sono
+  dati: il super admin le apre e le spegne a programma acceso. Perciò il prefisso non si fissa né alla build né
+  nella configurazione di Nginx: la pagina lo chiede al boot.
+  1. **DB (R-PORTE-3, qui sotto):** la porta che combacia con un indirizzo, con la regola di
+     `script.fn_azienda_della_porta` (forma canonica, prefisso a una barra, vince la più lunga). La regola resta
+     **una**: il BE non la riscrive, anche se la tabella non ha RLS e potrebbe leggerla.
+  2. **BE:** `GET /api/v1/core/porta/`, anonimo e frenato come le altre chiamate anonime. Legge
+     `indirizzo_della_richiesta` (l'host della richiesta più `X-Pagina-Percorso`, cioè lo stesso BB del login) e
+     rende `{"base": "/rossi/"}`. Senza porta, o con una porta solo host, rende `{"base": "/"}`: è la pagina
+     dell'operatore, che non entra da una porta, e qui non è un errore.
+  3. **FE:** il router diventa una factory (`creaRouter(base)`); `main.js` chiede la base prima di montare l'app e
+     la passa alla factory. Le ripartenze assolute passano dalla base del router e non da `/` scritto a mano:
+     `ripartiDalBoot('/')` e il default di `ripartiDalBoot` (`stores/auth.js`, cambio di emittente e di veste).
+     Il cliente di Rossi che cambia veste resta sulla porta di Rossi.
+  4. **Build e Nginx: niente di nuovo.** Gli asset restano sotto `/assets/` dalla radice dell'host, raggiungibili da
+     ogni prefisso dello stesso host. Il `try_files $uri $uri/ /index.html` documentato in `configurazione-django.md`
+     serve già `index.html` su `/rossi/…`, e il server di sviluppo di Vite fa lo stesso. Nessuna regola per porta.
+- **Perché una chiamata anonima va bene.** Rivela soltanto che un percorso è una porta accesa, cioè ciò che vede
+  chiunque apra quell'indirizzo. Non rivela l'azienda né le vesti. Una base sbagliata non apre niente: la porta la
+  ricontrolla il DB al login (`script.fn_vesti_della_porta`), e ciò che si vede lo decide la RLS.
+- **Il costo.** Una chiamata in più a ogni boot, prima del primo disegno. Niente cache: una scheda che passa a un'altra
+  porta ricarica comunque la pagina.
+- **Scartate.**
+  - Una build per prefisso: una porta nuova chiederebbe un rilascio, cioè un dato che vuole un deploy.
+  - Il prefisso iniettato da Nginx (`sub_filter`, un header per `location`): una regola per porta fuori dal codice,
+    lo stesso motivo per cui P-PERCORSO ha scartato l'API sotto il prefisso.
+  - Il FE che deduce il prefisso dalle rotte che non riconosce (`/rossi/login` → `/rossi` + `/login`): indovina, e
+    una rotta sconosciuta diventerebbe un prefisso. Sarebbe anche una seconda copia della regola della porta.
+  - Il BE che legge `emittenti_fiscali_porte` con la regola scritta in Python: seconda copia della regola del DB.
+- **Limite dichiarato** (quello di P-PERCORSO): la base vale per le porte dello stesso host da cui si serve il FE.
+- **Guide** (`scripts/guide_coinvolte.py`, 2026-12-04, sui file del router, di `api.js`, dello store auth, di
+  `main.js`, di `request_context.py` e sulle porte):
+  - `emittenti-fiscali`: coerente. La porta `portale.it/rossi` e la regola «vince la più precisa» restano quelle;
+    la proposta le rende usabili.
+  - `architettura-multi-face-auth`: coerente; alla costruzione va aggiunto un paragrafo sulla base presa al boot.
+  - `configurazione-django.md` (Nginx): coerente, senza modifiche.
+  - Le altre guide dell'elenco citano `emittenti_fiscali`, `soggetti` o `soggetti_ruoli` per ragioni loro: non
+    toccate.
+- **L'ordine.** Prima il DB (R-PORTE-3), poi BE e FE in un passaggio solo. Nell'attesa non c'è nessun ripiego BE.
+
+**R-PORTE-3 — richiesta al team DB: la porta di un indirizzo.**
+- **Cosa si chiede.** Una funzione che dato un indirizzo (host più percorso, com'è arrivato) renda la porta accesa
+  che combacia, con la regola di `script.fn_azienda_della_porta`, oppure niente. Basta il **percorso** della porta
+  (`/rossi`; `/` per una porta solo host); va bene anche l'indirizzo canonico, se il DB preferisce rendere quello.
+  Va chiamata da una sessione senza utente.
+- **Una regola sola.** Proposta: `script.fn_azienda_della_porta` legge dalla funzione nuova (o tutte e due da un
+  pezzo comune), perché il confronto resti scritto in un posto solo.
+- **Cosa fa il BE/FE dopo:** i punti 2 e 3 della proposta qui sopra.
+- **Guide da verificare** lato DB: `docs/it/guide/emittenti-fiscali.md` (§ le porte).
+
+**R-PORTE-1 — richiesta al team DB: la lista a catalogo delle porte di un'azienda.**
+- **Perché.** Il drawer «Porte del portale» (`frontend/src/amministrazione/components/EmittenteFiscalePorteDrawer.vue`)
+  è una lista dentro un drawer, figlia dell'emittente: lo standard è `<ListaConfigurabile>` attraverso la shell
+  `ListaConFormInline` + `useDrawerListaConForm`, come `NoteDrawer` e `ArticoloUomDrawer`. Senza una lista a catalogo
+  la shell non si può usare, e il registro delle `DataTable` grezze la rifiuta.
+- **Cosa si chiede.** Una definizione in `ui.lista_definizione`, codice proposto **`anagrafiche.emittenti_fiscali_porte`**
+  (vince la convenzione del catalogo: il codice scelto si riporta qui, è quello che il FE scrive nel `.vue`), con le
+  sue colonne in `ui.lista_colonna`:
+  - `indirizzo` (la forma canonica, ricercabile, ordinamento di default);
+  - `attivo` (stato: il kebab porta «Disattiva/Riattiva»);
+  - il campo padre per il filtro dell'azienda, `emittente_soggetto_ruolo_id` (oppure la PK dell'emittente, se il
+    catalogo preferisce quella: oggi l'endpoint riceve la PK e risolve il soggetto-ruolo);
+  - `id` come chiave di riga.
+  La vista o la tabella sorgente la sceglie il DB. Il perimetro emittente e la RLS della tabella restano quelli del
+  lotto C; dire nel brief se la lista è `perimetro_emittente` o globale col padre (oggi la legge solo il SUPER_ADMIN).
+- **Cosa fa il BE/FE dopo** (non prima: il lato DB resta allineato a ciò che il BE emette oggi):
+  - BE: `GET …/emittenti-fiscali/<id>/porte/` diventa la pagina della lista (ricerca e ordinamento dalla whitelist
+    del catalogo), come `list_uom_operative_pagina`; POST e PATCH non cambiano;
+  - FE: il drawer passa a `ListaConFormInline` + `useDrawerListaConForm`, il form dell'indirizzo in un componente suo,
+    uno store di lista col padre; la `DataTable` grezza esce, e `guard:datatable` torna verde.
+- **Guide da verificare** lato DB: `docs/it/guide/emittenti-fiscali.md` (dove stanno le porte a video).
+- Nota: `test_login_credenziale_db` ha perso `test_operatore_disabilitato_entra_ancora_come_cliente_shop`: con
+  `RUOLI_SHOP` vuoto la proprietà non c'è più (torna con D2).
 
 #### 5.10.6 Decisioni per Tid
 

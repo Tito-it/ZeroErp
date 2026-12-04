@@ -9,7 +9,7 @@
 #        vero (brief-db-elimina-credenziale-senza-veste) e la porta degli
 #        operatori chiusa a chi operatore non e'.
 # Note: in transazione annullata. I casi si COSTRUISCONO (operatore, cliente
-#       dello shop, credenziale senza vesti): i dati di oggi non decidono
+#       con la veste CLIENTE, credenziale senza vesti): i dati di oggi non decidono
 #       niente. Il contesto e' quello di un SUPER_ADMIN costruito, perche' i
 #       verbi del blocco lo pretendono (`fn_guard_super_admin`).
 # ------------------------------------------------------------
@@ -57,6 +57,7 @@ from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
     apri_super_admin_costruito,
     apri_transazione_annullata,
+    crea_veste_cliente,
     richiedi_db_provvisto,
 )
 from apps.core.tests._helpers.parametro_di_prova import crea_parametro_di_prova
@@ -78,19 +79,14 @@ class AccessiDbTests(unittest.TestCase):
         cur = self.cur
         cur.execute("SELECT auth_user_id FROM dbops.fn_pgtap_crea_operatore_umano('accessi operatore')")
         self.operatore = cur.fetchone()[0]
-        self.shop = self._credenziale("accessi_solo_shop")
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente accessi')")
-        cliente = cur.fetchone()[0]
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [cliente])
-        self.ruolo_cliente = cur.fetchone()[0]
-        cur.execute(
-            "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, "
-            "ruolo_applicativo, attivo) VALUES (%s, %s, 'SHOP_CUSTOMER', true)",
-            [self.ruolo_cliente, self.shop],
-        )
+        self.cliente = self._credenziale("accessi_solo_cliente")
         self.nuda = self._credenziale("accessi_senza_vesti")
         cur.execute("SELECT m.auth_user_id FROM dbops.fn_pgtap_crea_emittente_operatore() m")
         self.macchina = cur.fetchone()[0]
+        # ⭐ Dal 2026-12-04 la veste del cliente e' CLIENTE, per azienda: il BB
+        #    `crea_veste_cliente` (il mondo apre il contesto sul suo operatore).
+        veste = crea_veste_cliente(cur, self.cliente, etichetta="Cliente accessi")
+        self.azienda, self.azienda_codice, self.ruolo_cliente = veste.azienda, veste.azienda_codice, veste.ruolo_cliente
         self.admin = apri_super_admin_costruito(cur, etichetta="accessi admin")
 
     # Scopo: Il mondo in cui gira il test: la FK di `identita_digitali` verso
@@ -124,7 +120,7 @@ class AccessiDbTests(unittest.TestCase):
     def test_ogni_credenziale_sta_in_un_tab_solo(self):
         repo = AmmSoftwareRepository()
         self.assertEqual(repo.get_categoria_accesso(self.operatore), "OPERATORE")
-        self.assertEqual(repo.get_categoria_accesso(self.shop), "ALTRO")
+        self.assertEqual(repo.get_categoria_accesso(self.cliente), "ALTRO")
         self.assertEqual(repo.get_categoria_accesso(self.nuda), "ALTRO")
 
         operatori, _ = repo.list_operatori(limit=200)
@@ -133,18 +129,21 @@ class AccessiDbTests(unittest.TestCase):
         id_altri = {r["auth_user_id"] for r in altri}
         self.assertIn(self.operatore, id_operatori)
         self.assertNotIn(self.operatore, id_altri)
-        self.assertIn(self.shop, id_altri)
-        self.assertNotIn(self.shop, id_operatori)
+        self.assertIn(self.cliente, id_altri)
+        self.assertNotIn(self.cliente, id_operatori)
 
         nuda = next(r for r in altri if r["auth_user_id"] == self.nuda)
         self.assertIs(nuda["nessun_accesso"], True)
         self.assertEqual(nuda["stato_accesso"], "NESSUNO")
         self.assertEqual(nuda["vesti"], [])
-        shop = next(r for r in altri if r["auth_user_id"] == self.shop)
+        cliente = next(r for r in altri if r["auth_user_id"] == self.cliente)
         # `vesti` arriva DECODIFICATO: una lista, non la stringa del driver.
-        self.assertIsInstance(shop["vesti"], list)
-        self.assertEqual([v["ruolo_applicativo"] for v in shop["vesti"]], ["SHOP_CUSTOMER"])
-        self.assertEqual(shop["vesti"][0]["stato"], "ATTIVO")
+        self.assertIsInstance(cliente["vesti"], list)
+        self.assertEqual([v["ruolo_applicativo"] for v in cliente["vesti"]], ["CLIENTE"])
+        self.assertEqual(cliente["vesti"][0]["stato"], "ATTIVO")
+        # L'azienda della veste (dal 2026-12-04): la chiave e il codice.
+        self.assertEqual(cliente["vesti"][0]["emittente_soggetto_ruolo_id"], self.azienda)
+        self.assertEqual(cliente["vesti"][0]["azienda"], self.azienda_codice)
 
     # Scopo: Ogni filtro e ogni chiave d'ordinamento si eseguono sul DB vero
     #        (una colonna sbagliata e' un 500, non un errore educato), e i
@@ -160,17 +159,17 @@ class AccessiDbTests(unittest.TestCase):
             righe, _ = repo.list_accessi_altri(limit=200, offset=0, **filtri)
             return {r["auth_user_id"] for r in righe}
 
-        self.assertIn(self.shop, ids(ruolo_applicativo="SHOP_CUSTOMER"))
-        self.assertNotIn(self.nuda, ids(ruolo_applicativo="SHOP_CUSTOMER"))
+        self.assertIn(self.cliente, ids(ruolo_applicativo="CLIENTE"))
+        self.assertNotIn(self.nuda, ids(ruolo_applicativo="CLIENTE"))
         self.assertIn(self.nuda, ids(nessun_accesso=True))
-        self.assertNotIn(self.shop, ids(nessun_accesso=True))
+        self.assertNotIn(self.cliente, ids(nessun_accesso=True))
         self.assertIn(self.nuda, ids(stato_accesso="NESSUNO"))
-        self.assertIn(self.shop, ids(stato_accesso="ATTIVO"))
-        self.assertIn(self.shop, ids(secondo_fattore_stato="ASSENTE"))
-        self.assertIn(self.shop, ids(secondo_fattore_obbligatorio=False))
-        self.assertIn(self.shop, ids(bloccata=False))
-        self.assertIn(self.shop, ids(search="accessi_solo_shop"))
-        self.assertNotIn(self.nuda, ids(search="accessi_solo_shop"))
+        self.assertIn(self.cliente, ids(stato_accesso="ATTIVO"))
+        self.assertIn(self.cliente, ids(secondo_fattore_stato="ASSENTE"))
+        self.assertIn(self.cliente, ids(secondo_fattore_obbligatorio=False))
+        self.assertIn(self.cliente, ids(bloccata=False))
+        self.assertIn(self.cliente, ids(search="accessi_solo_cliente"))
+        self.assertNotIn(self.nuda, ids(search="accessi_solo_cliente"))
 
     def test_accessi_sistema_ogni_filtro_e_ogni_ordinamento(self):
         repo = AccessiRepository()
@@ -183,7 +182,7 @@ class AccessiDbTests(unittest.TestCase):
             with self.subTest(**filtri):
                 righe, _ = repo.list_accessi_sistema(limit=5, offset=0, **filtri)
                 # Nessuna persona costruita qui e' una macchina.
-                self.assertFalse({self.operatore, self.shop, self.nuda} & {r["auth_user_id"] for r in righe})
+                self.assertFalse({self.operatore, self.cliente, self.nuda} & {r["auth_user_id"] for r in righe})
 
     # Scopo: Il vocabolario del filtro `stato_accesso` e' uno specchio del DB,
     #        letto dalle DUE sedi che lo producono: ogni stato e' uno stato di
@@ -225,19 +224,19 @@ class AccessiDbTests(unittest.TestCase):
 
     def test_blocca_e_sblocca_coi_verbi_veri(self):
         servizio = AccessiService()
-        prima = servizio.get_credenziale(self.shop)
+        prima = servizio.get_credenziale(self.cliente)
         self.assertIs(prima["bloccata"], False)
         self.assertIs(prima["can_block"], True)
 
-        dopo = servizio.blocca_credenziale(self.shop, "prova del test")
+        dopo = servizio.blocca_credenziale(self.cliente, "prova del test")
         self.assertIs(dopo["bloccata"], True)
         self.assertEqual(dopo["motivo_blocco"], "prova del test")
         self.cur.execute("SELECT username FROM auth_user WHERE id = %s", [self.admin])
         self.assertEqual(dopo["bloccata_da"], self.cur.fetchone()[0])
         altri, _ = AccessiRepository().list_accessi_altri(limit=200, offset=0, bloccata=True)
-        self.assertIn(self.shop, {r["auth_user_id"] for r in altri})
+        self.assertIn(self.cliente, {r["auth_user_id"] for r in altri})
 
-        sbloccata = servizio.sblocca_credenziale(self.shop)
+        sbloccata = servizio.sblocca_credenziale(self.cliente)
         self.assertIs(sbloccata["bloccata"], False)
         self.assertIsNone(sbloccata["motivo_blocco"])
 
@@ -269,17 +268,17 @@ class AccessiDbTests(unittest.TestCase):
     #        manca.
     def test_la_capability_dell_eliminazione_viene_dalla_check(self):
         servizio = AccessiService()
-        for fonte, shop, nuda in (
-            ("lista", self._righe_altri("accessi_solo_shop")[self.shop],
+        for fonte, cliente, nuda in (
+            ("lista", self._righe_altri("accessi_solo_cliente")[self.cliente],
              self._righe_altri("accessi_senza_vesti")[self.nuda]),
-            ("dettaglio", servizio.get_credenziale(self.shop), servizio.get_credenziale(self.nuda)),
+            ("dettaglio", servizio.get_credenziale(self.cliente), servizio.get_credenziale(self.nuda)),
         ):
             with self.subTest(fonte=fonte):
-                self.assertIs(shop["can_delete"], False)
-                self.assertEqual(shop["delete_reason"], "CON_VESTI")
-                self.assertEqual(shop["delete_reason_key"], "amministrazione.accessi.elimina_reason.con_vesti")
+                self.assertIs(cliente["can_delete"], False)
+                self.assertEqual(cliente["delete_reason"], "CON_VESTI")
+                self.assertEqual(cliente["delete_reason_key"], "amministrazione.accessi.elimina_reason.con_vesti")
                 # Il dettaglio arriva DECODIFICATO: un oggetto, non la stringa del driver.
-                self.assertIsInstance(shop["delete_dettaglio"], dict)
+                self.assertIsInstance(cliente["delete_dettaglio"], dict)
                 if self._ponte_django():
                     self.assertIs(nuda["can_delete"], True)
                     self.assertIsNone(nuda["delete_reason"])
@@ -317,12 +316,12 @@ class AccessiDbTests(unittest.TestCase):
         self.cur.execute(
             "SELECT dbops.fn_pgtap_imposta_veste(id, '{\"attivo\": false}'::jsonb)"
             "  FROM anagrafiche.identita_digitali WHERE auth_user_id = %s",
-            [self.shop],
+            [self.cliente],
         )
         with self.assertRaises(DatabaseError) as ctx:
-            AccessiService().elimina_credenziale(self.shop)
+            AccessiService().elimina_credenziale(self.cliente)
         self.assertEqual(structured_db_error_code(ctx.exception), "E_CREDENZIALE_CON_VESTI")
-        self.assertEqual(AccessiService().get_credenziale(self.shop)["auth_user_id"], self.shop)
+        self.assertEqual(AccessiService().get_credenziale(self.cliente)["auth_user_id"], self.cliente)
 
     # Scopo: Una credenziale senza vesti ma con una storia (un override di
     #        parametro a suo nome, FK NO ACTION) non si elimina, e il rifiuto
@@ -354,21 +353,21 @@ class AccessiDbTests(unittest.TestCase):
 
     def test_il_blocco_vuole_il_motivo(self):
         with self.assertRaises(DatabaseError) as ctx:
-            AccessiService().blocca_credenziale(self.shop, None)
+            AccessiService().blocca_credenziale(self.cliente, None)
         self.assertEqual(structured_db_error_code(ctx.exception), "E_CREDENZIALE_MOTIVO_OBBLIGATORIO")
 
     # Scopo: Le rotte `/operatori/<id>/` valgono per la categoria OPERATORE:
-    #        un cliente dello shop o una credenziale senza vesti rispondono 404,
+    #        un cliente o una credenziale senza vesti rispondono 404,
     #        e niente si scrive sulle loro vesti.
     def test_la_porta_operatori_non_apre_altre_categorie(self):
         servizio = AmmSoftwareService()
         self.assertEqual(servizio.get_operatore(self.operatore)["auth_user_id"], self.operatore)
-        for uid in (self.shop, self.nuda):
+        for uid in (self.cliente, self.nuda):
             with self.subTest(auth_user_id=uid), self.assertRaises(ServiceError) as ctx:
                 servizio.disabilita_operatore(uid)
             self.assertEqual(ctx.exception.code, "E_AMM_OPERATORE_NOT_FOUND")
         self.cur.execute(
-            "SELECT attivo FROM anagrafiche.identita_digitali WHERE auth_user_id = %s", [self.shop],
+            "SELECT attivo FROM anagrafiche.identita_digitali WHERE auth_user_id = %s", [self.cliente],
         )
         self.assertEqual(self.cur.fetchall(), [(True,)])
 
@@ -380,30 +379,37 @@ class AccessiDbTests(unittest.TestCase):
     def test_lo_stato_della_veste_della_scheda_cliente_viene_dal_db(self):
         secondo = self._credenziale("accessi_secondo_referente")
         self.cur.execute(
-            "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, "
-            "ruolo_applicativo, attivo, valido_dal) "
-            "VALUES (%s, %s, 'SHOP_CUSTOMER', true, script.fn_data_operativa() + 1) RETURNING id",
-            [self.ruolo_cliente, secondo],
+            "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+            [secondo, self.ruolo_cliente, self.azienda],
         )
         veste_secondo = self.cur.fetchone()[0]
+        self.cur.execute(
+            "SELECT dbops.fn_pgtap_imposta_veste(%s, jsonb_build_object("
+            "'valido_dal', script.fn_data_operativa() + 1))",
+            [veste_secondo],
+        )
         repo = PortaleRepository()
 
-        referenti = repo.list_referenti(self.ruolo_cliente, "SHOP_CUSTOMER")
-        self.assertEqual([v["auth_user_id"] for v in referenti], [self.shop, secondo])
+        referenti = repo.list_referenti(self.ruolo_cliente, "CLIENTE")
+        self.assertEqual([v["auth_user_id"] for v in referenti], [self.cliente, secondo])
         self.assertEqual([v["stato"] for v in referenti], ["ATTIVO", "ATTIVO"])
         self.assertEqual([v["utilizzabile"] for v in referenti], [True, False])
-        self.assertEqual(repo.list_referenti(self.ruolo_cliente, "CLIENTE_PORTALE"), [])
+        # Ogni voce porta l'azienda della veste (2026-12-04).
+        self.assertEqual({v["azienda"] for v in referenti}, {self.azienda_codice})
+        self.assertEqual(repo.list_referenti(self.ruolo_cliente, "FORNITORE_PORTALE"), [])
 
         # Una veste sola, se e' di questo soggetto e di questo tipo.
-        sola = repo.list_referenti(self.ruolo_cliente, "SHOP_CUSTOMER", identita_id=veste_secondo)
+        sola = repo.list_referenti(self.ruolo_cliente, "CLIENTE", identita_id=veste_secondo)
         self.assertEqual([v["identita_id"] for v in sola], [veste_secondo])
         self.assertEqual(
-            repo.list_referenti(self.ruolo_cliente, "CLIENTE_PORTALE", identita_id=veste_secondo), [],
+            repo.list_referenti(self.ruolo_cliente, "FORNITORE_PORTALE", identita_id=veste_secondo), [],
         )
 
-        # La veste di una persona: quella dell'altro referente non si trova.
+        # La veste di una persona su un'azienda: quella dell'altro referente
+        # non si trova, e nemmeno la sua su un'altra azienda.
         self.assertEqual(
-            repo.find_veste_credenziale(secondo, self.ruolo_cliente, "SHOP_CUSTOMER")["identita_id"],
+            repo.find_veste_credenziale(secondo, self.ruolo_cliente, "CLIENTE", self.azienda)["identita_id"],
             veste_secondo,
         )
-        self.assertIsNone(repo.find_veste_credenziale(self.nuda, self.ruolo_cliente, "SHOP_CUSTOMER"))
+        self.assertIsNone(repo.find_veste_credenziale(self.nuda, self.ruolo_cliente, "CLIENTE", self.azienda))
+        self.assertIsNone(repo.find_veste_credenziale(secondo, self.ruolo_cliente, "CLIENTE", None))

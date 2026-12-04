@@ -29,8 +29,8 @@ class IdentitaDigitale(models.Model):
     """Bridge generico soggetto_ruolo <-> auth_user.
 
     Rimpiazza il vecchio ponte 1:1 `risorse_umane_auth_user` per supportare,
-    oltre all'operatore interno (ruolo_applicativo=OPERATORE), le identita
-    portale cliente/fornitore, shop customer e API client.
+    oltre all'operatore interno (ruolo_applicativo=OPERATORE), il cliente
+    (CLIENTE, per azienda), il fornitore del portale e l'API client.
 
     ⛔ E' l'UNICO model del ponte. Fino al 2026-09-12 qui sotto viveva anche
     un model `managed=False` sulla vista di compatibilita' col nome vecchio
@@ -50,11 +50,16 @@ class IdentitaDigitale(models.Model):
 
     RUOLO_APPLICATIVO_CHOICES = [
         ("OPERATORE", "Operatore"),
-        ("CLIENTE_PORTALE", "Cliente portale"),
+        ("CLIENTE", "Cliente"),
         ("FORNITORE_PORTALE", "Fornitore portale"),
-        ("SHOP_CUSTOMER", "Shop customer"),
         ("API_CLIENT", "API client"),
-        ("DISABILITATO", "Disabilitato"),
+        # ⛔ Ritirati (restano nell'enum per lo storico; il DB li rifiuta
+        #    con E_RUOLO_APPLICATIVO_RITIRATO): CLIENTE_PORTALE e
+        #    SHOP_CUSTOMER confluiti in CLIENTE dal 2026-12-03, DISABILITATO
+        #    dal 2026-10-02.
+        ("CLIENTE_PORTALE", "Cliente portale (ritirato)"),
+        ("SHOP_CUSTOMER", "Shop customer (ritirato)"),
+        ("DISABILITATO", "Disabilitato (ritirato)"),
     ]
 
     id = models.BigAutoField(primary_key=True)
@@ -64,6 +69,9 @@ class IdentitaDigitale(models.Model):
         max_length=20,
         choices=RUOLO_APPLICATIVO_CHOICES,
     )
+    # L'azienda della veste CLIENTE (D-VA-1): obbligatoria per CLIENTE,
+    # vuota per gli altri tipi (lo dice il DB, `E_VESTE_AZIENDA_INCOERENTE`).
+    emittente_soggetto_ruolo_id = models.BigIntegerField(null=True, blank=True)
     attivo = models.BooleanField(default=True)
     valido_dal = models.DateField(null=True, blank=True)
     valido_al = models.DateField(null=True, blank=True)

@@ -23,6 +23,29 @@ const api = axios.create({
 const ANTI_CSRF_HEADER = 'X-Requested-With'
 const ANTI_CSRF_VALORE = 'XMLHttpRequest'
 
+// L'header col percorso della PAGINA da cui la persona entra: la porta
+// dell'azienda puo' avere un percorso (`portale.it/rossi`), e il backend la
+// ricompone con l'host della richiesta (`indirizzo_della_richiesta`, P-PERCORSO
+// di brief-db-accessi-area-clienti, 2026-12-04). Il nome e' quello di
+// `apps/core/services/request_context.py`; lo confronta `test_auth_views`.
+const HEADER_PERCORSO_PAGINA = 'X-Pagina-Percorso'
+
+// Scopo: mette nella chiamata il percorso della pagina (`location.pathname`).
+//        Su ogni chiamata, non sulle sole del login: la porta la leggono anche
+//        la scelta della veste, il secondo passo e il cambio di veste, e un
+//        elenco di rotte da tenere allineato al backend sarebbe una seconda
+//        copia. Fuori da un browser (nessuna `location`) non c'e' pagina: niente
+//        header, e il backend usa il solo host.
+export function applicaPercorsoPagina(config, posizione = globalThis.location) {
+  const percorso = posizione?.pathname
+  if (percorso) {
+    config.headers = config.headers || {}
+    if (typeof config.headers.set === 'function') config.headers.set(HEADER_PERCORSO_PAGINA, percorso)
+    else config.headers[HEADER_PERCORSO_PAGINA] = percorso
+  }
+  return config
+}
+
 // Interceptor request — aggiunge il token JWT (in memoria, `core/sessione`) e
 // la lingua UI corrente
 api.interceptors.request.use(config => {
@@ -38,6 +61,7 @@ api.interceptors.request.use(config => {
     config.headers['Accept-Language'] = locale
   }
   applicaIdempotencyKey(config)
+  applicaPercorsoPagina(config)
   return config
 })
 

@@ -6,10 +6,10 @@
 #        usano (passo 3b del brief-db-accessi-area-clienti §4.1, R2-a e R2-b):
 #        `AuthRepository.revoca_veste` e `togli_revoca_veste` coi verbi veri,
 #        il nuovo invito di `InvitoVeste.emetti` che toglie il segno, la
-#        disattivazione di portale e shop e «Disabilita» dell'operatore che
+#        disattivazione del portale e «Disabilita» dell'operatore che
 #        lasciano il segno, l'accensione rifiutata su una veste revocata.
 # Note: in transazione annullata. I casi si COSTRUISCONO (un SUPER_ADMIN di
-#       contesto, una credenziale con una veste shop, un operatore): i dati di
+#       contesto, una credenziale con una veste CLIENTE, un operatore): i dati di
 #       oggi non decidono niente. I mock dei test di service non vedono il
 #       binding dei verbi: e' per questo che il percorso si prova qui.
 # ------------------------------------------------------------
@@ -32,10 +32,11 @@ from django.db import DatabaseError, connection, transaction
 from apps.amm_software.db.amm_software_repository import AmmSoftwareRepository
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.db_error_fields import structured_db_error_code
-from apps.core.services.invito_veste import PORTA_SHOP, InvitoVeste
+from apps.core.services.invito_veste import PORTA_PORTALE, InvitoVeste
 from apps.core.tests.db_e2e import (
     apri_super_admin_costruito,
     apri_transazione_annullata,
+    crea_veste_cliente,
     richiedi_db_provvisto,
 )
 from apps.portale.services.invito_portale_service import InvitoPortaleService
@@ -47,7 +48,8 @@ class RevocaVesteDbTests(unittest.TestCase):
         richiedi_db_provvisto()
 
     # Scopo: Costruisce un SUPER_ADMIN di contesto, una credenziale con una
-    #        veste SHOP_CUSTOMER accesa su un cliente e un operatore. ⚠️ I
+    #        veste CLIENTE accesa su un cliente (con la sua azienda) e un
+    #        operatore. ⚠️ I
     #        builder PRIMA del contesto, ognuno in un'istruzione sua.
     def setUp(self) -> None:
         apri_transazione_annullata(self)
@@ -61,19 +63,13 @@ class RevocaVesteDbTests(unittest.TestCase):
         cur.execute(
             "INSERT INTO auth_user (username, password, is_superuser, first_name, last_name, "
             "email, is_staff, is_active, date_joined) "
-            "VALUES ('revoca_shop', '!', false, '', '', '', false, true, now()) RETURNING id"
+            "VALUES ('revoca_cliente', '!', false, '', '', '', false, true, now()) RETURNING id"
         )
-        self.shop = cur.fetchone()[0]
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente revoca')")
-        cliente = cur.fetchone()[0]
-        cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [cliente])
-        self.ruolo_cliente = cur.fetchone()[0]
-        cur.execute(
-            "INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, "
-            "ruolo_applicativo, attivo) VALUES (%s, %s, 'SHOP_CUSTOMER', true) RETURNING id",
-            [self.ruolo_cliente, self.shop],
-        )
-        self.veste_shop = cur.fetchone()[0]
+        self.cliente = cur.fetchone()[0]
+        # ⭐ Dal 2026-12-04 la veste del cliente e' CLIENTE, per azienda: il BB
+        #    `crea_veste_cliente` (il mondo apre il contesto sul suo operatore).
+        veste = crea_veste_cliente(cur, self.cliente, etichetta="revoca veste")
+        self.ruolo_cliente, self.veste_cliente = veste.ruolo_cliente, veste.identita_id
 
         self.admin = apri_super_admin_costruito(cur, etichetta="revoca admin")
 
@@ -89,66 +85,66 @@ class RevocaVesteDbTests(unittest.TestCase):
         return self.cur.fetchone()
 
     def test_la_revoca_di_una_veste_accesa_la_spegne_col_segno(self):
-        self.assertIs(AuthRepository().revoca_veste(self.veste_shop), True)
-        self.assertEqual(self._veste(self.veste_shop), ("REVOCATA", False, self.admin))
+        self.assertIs(AuthRepository().revoca_veste(self.veste_cliente), True)
+        self.assertEqual(self._veste(self.veste_cliente), ("REVOCATA", False, self.admin))
         # Idempotente: la seconda dice «era spenta» e tiene il segno.
-        self.assertIs(AuthRepository().revoca_veste(self.veste_shop), False)
-        self.assertEqual(self._veste(self.veste_shop)[0], "REVOCATA")
+        self.assertIs(AuthRepository().revoca_veste(self.veste_cliente), False)
+        self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
 
     def test_la_revoca_di_una_veste_spenta_mette_il_segno(self):
         self.cur.execute(
             "SELECT dbops.fn_pgtap_imposta_veste(%s, '{\"attivo\": false}'::jsonb)",
-            [self.veste_shop],
+            [self.veste_cliente],
         )
-        self.assertEqual(self._veste(self.veste_shop)[0], "DISATTIVO")
-        self.assertIs(AuthRepository().revoca_veste(self.veste_shop), False)
-        self.assertEqual(self._veste(self.veste_shop)[0], "REVOCATA")
+        self.assertEqual(self._veste(self.veste_cliente)[0], "DISATTIVO")
+        self.assertIs(AuthRepository().revoca_veste(self.veste_cliente), False)
+        self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
 
     def test_la_veste_revocata_non_si_riaccende(self):
-        AuthRepository().revoca_veste(self.veste_shop)
+        AuthRepository().revoca_veste(self.veste_cliente)
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
             AuthRepository().attiva_identita(
-                self.veste_shop, auth_user_id=self.shop, ruoli_applicativi=("SHOP_CUSTOMER",),
+                self.veste_cliente, auth_user_id=self.cliente, ruoli_applicativi=("CLIENTE",),
             )
         self.assertEqual(structured_db_error_code(ctx.exception), "E_VESTE_REVOCATA")
 
     # Il nuovo invito toglie il segno nella transazione del token, e la veste
     # resta spenta finche' il link non la accende.
     def test_il_nuovo_invito_toglie_il_segno(self):
-        AuthRepository().revoca_veste(self.veste_shop)
+        AuthRepository().revoca_veste(self.veste_cliente)
         InvitoVeste().emetti(
-            PORTA_SHOP,
-            auth_user_id=self.shop,
-            identita_id=self.veste_shop,
-            ruolo_applicativo="SHOP_CUSTOMER",
+            PORTA_PORTALE,
+            auth_user_id=self.cliente,
+            identita_id=self.veste_cliente,
+            ruolo_applicativo="CLIENTE",
             invitato_da_user_id=self.admin,
         )
-        stato, attivo, revocata_da = self._veste(self.veste_shop)
+        stato, attivo, revocata_da = self._veste(self.veste_cliente)
         self.assertNotEqual(stato, "REVOCATA")
         self.assertIs(attivo, False)
         self.assertIsNone(revocata_da)
         self.assertIs(
             AuthRepository().attiva_identita(
-                self.veste_shop, auth_user_id=self.shop, ruoli_applicativi=("SHOP_CUSTOMER",),
+                self.veste_cliente, auth_user_id=self.cliente, ruoli_applicativi=("CLIENTE",),
             ),
             True,
         )
 
-    # «Disattiva» di portale e shop revoca SEMPRE: anche la veste gia' spenta.
+    # «Disattiva» del portale revoca SEMPRE: anche la veste gia' spenta.
     def test_la_disattivazione_della_veste_portale_e_una_revoca(self):
         esito = InvitoPortaleService()._disattiva_veste_common(
             soggetto_ruolo_id=self.ruolo_cliente,
-            ruolo_applicativo="SHOP_CUSTOMER",
-            identita_id=self.veste_shop,
+            ruolo_applicativo="CLIENTE",
+            identita_id=self.veste_cliente,
             disattivato_da_user_id=self.admin,
         )
         self.assertEqual(esito["stato"], "REVOCATA")
         self.assertIs(esito["disattivato"], True)
-        self.assertEqual(self._veste(self.veste_shop)[0], "REVOCATA")
+        self.assertEqual(self._veste(self.veste_cliente)[0], "REVOCATA")
         di_nuovo = InvitoPortaleService()._disattiva_veste_common(
             soggetto_ruolo_id=self.ruolo_cliente,
-            ruolo_applicativo="SHOP_CUSTOMER",
-            identita_id=self.veste_shop,
+            ruolo_applicativo="CLIENTE",
+            identita_id=self.veste_cliente,
             disattivato_da_user_id=self.admin,
         )
         self.assertIs(di_nuovo["disattivato"], False)

@@ -64,14 +64,18 @@ _CATEGORIA_OPERATORE = "script.fn_categoria_accesso({au}) = '" + CATEGORIA_ACCES
 #    accese da una riattivazione). E' la stessa regola che il DB usa in
 #    `fn_get_operatore_detail`: una sede sola, la sua.
 #    Dal riuso della credenziale (D-6, «una persona una credenziale», 2026-09)
-#    una credenziale puo' avere ALTRE vesti — cliente del portale, dello shop —
+#    una credenziale puo' avere ALTRE vesti — cliente (per azienda), fornitore —
 #    e i comandi dell'operatore non le toccano.
 #    `{au}` = l'espressione (o il segnaposto) della credenziale.
 _VESTE_OPERATORE = "script.fn_veste_di_riferimento({au}, '" + RUOLO_APPLICATIVO_OPERATORE + "')"
 
 # Le ALTRE vesti ATTIVE della credenziale (D-6: una persona, una credenziale):
-# in lista sono un'informazione — «e' anche cliente dello shop» — non qualcosa
-# da gestire da qui. Ordinate, per una resa stabile.
+# in lista sono un'informazione — «e' anche cliente» — non qualcosa da gestire
+# da qui. Ordinate, per una resa stabile.
+# ⚠️ Dal 2026-12-04 le vesti CLIENTE sono sotto la row level security
+#    (brief-db-accessi-area-clienti §5.10.5, punto 6): l'operatore vede quelle
+#    della sua azienda, il SUPER_ADMIN tutte. L'elenco e' quello che chi legge
+#    vede, non tutte le vesti della credenziale.
 _COLONNA_ALTRE_VESTI = """ARRAY(SELECT av.ruolo_applicativo::text
                            FROM anagrafiche.identita_digitali av
                           WHERE av.auth_user_id = au.id
@@ -521,7 +525,7 @@ class AmmSoftwareRepository:
     def disabilita_operatore(self, auth_user_id: int) -> None:
         with transaction.atomic(), connection.cursor() as cursor:
             # 1. Revoca la veste operatore (figlio), non le altre: una
-            #    credenziale puo' avere anche vesti di portale o shop (D-6).
+            #    credenziale puo' avere anche vesti di cliente o fornitore (D-6).
             #    ⭐ Dal verbo del DB, che lascia il segno della revoca
             #    (`AuthRepository.revoca_veste`, R2-a del brief-db-accessi-
             #    area-clienti, 2026-11-26): un link d'invito vecchio non la

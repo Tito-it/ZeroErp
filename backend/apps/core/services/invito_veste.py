@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Building block UNICO del ciclo di vita d'invito di una veste —
-#        operatore, cliente e fornitore portale, cliente shop (L-3 del
+#        operatore, cliente e fornitore portale (L-3 del
 #        piano-be-fe-accessi-credenziale-e-vesti, regola del 2, ok Tid
 #        2026-09-25). La regola e' quella dell'analisi §4.2, uguale per ogni
 #        veste:
@@ -39,10 +39,9 @@ from django.db import transaction
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.auth_constants import (
     NOME_SISTEMA_EMAIL,
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
     RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
 )
 from apps.core.services.auth_helpers import (
     apply_new_password,
@@ -101,7 +100,7 @@ PORTA_OPERATORE = PortaInvito(
 )
 PORTA_PORTALE = PortaInvito(
     nome="PORTALE",
-    ruoli=(RUOLO_APPLICATIVO_CLIENTE_PORTALE, RUOLO_APPLICATIVO_FORNITORE_PORTALE),
+    ruoli=(RUOLO_APPLICATIVO_CLIENTE, RUOLO_APPLICATIVO_FORNITORE_PORTALE),
     token_invito="INVITO_PORTALE",  # noqa: S106 — codice del tipo token, non un segreto
     token_cross="ATTIVAZIONE_PORTALE_CROSS",  # noqa: S106 — codice del tipo token, non un segreto
     template="INVITO_PORTALE",
@@ -110,9 +109,15 @@ PORTA_PORTALE = PortaInvito(
     codice_invito="E_INVITO_PORTALE",
     codice_attivazione="E_ATTIVAZIONE_PORTALE",
 )
+# ⏸️ Dal 2026-12-04 lo shop non emette inviti: SHOP_CUSTOMER e' ritirata, e la
+# veste del cliente e' CLIENTE, invitata dalla porta del portale
+# (`porta_della_veste`, che trova PORTA_PORTALE per prima). La porta resta per
+# ATTIVARE i token shop gia' emessi: il DB ne ha portato il meta a CLIENTE
+# (brief-db-accessi-area-clienti §5.10.5, punto 1). Che cosa diventa lo shop e'
+# la decisione D2 di Tid.
 PORTA_SHOP = PortaInvito(
     nome="SHOP",
-    ruoli=(RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
+    ruoli=(RUOLO_APPLICATIVO_CLIENTE,),
     token_invito="INVITO_SHOP",  # noqa: S106 — codice del tipo token, non un segreto
     token_cross="ATTIVAZIONE_SHOP_CROSS",  # noqa: S106 — codice del tipo token, non un segreto
     template="INVITO_SHOP",
@@ -127,11 +132,22 @@ _PORTE: tuple[PortaInvito, ...] = (PORTA_OPERATORE, PORTA_PORTALE, PORTA_SHOP)
 
 # Scopo: La porta di una veste. Una veste senza porta e' un errore di chi
 # chiama (non un dato dell'operatore): esplode, non ripiega.
+# ⛔ L'ordine di `_PORTE` conta: CLIENTE sta nel portale e nello shop (token gia'
+#    emessi), e la porta che INVITA e' il portale.
 def porta_della_veste(ruolo_applicativo: str) -> PortaInvito:
     for porta in _PORTE:
         if ruolo_applicativo in porta.ruoli:
             return porta
     raise ValueError(f"Veste {ruolo_applicativo!r} senza porta d'invito")
+
+
+# Scopo: I tipi di token di ogni porta che condivide una veste con `porta`.
+def _token_tipi_delle_vesti(porta: PortaInvito) -> tuple[str, ...]:
+    tipi: list[str] = []
+    for altra in _PORTE:
+        if set(altra.ruoli) & set(porta.ruoli):
+            tipi.extend(t for t in altra.token_tipi if t not in tipi)
+    return tuple(tipi)
 
 
 # Scopo: L'esito dell'emissione: il token in chiaro (unica volta in cui
@@ -179,10 +195,14 @@ class InvitoVeste:
         self._token_service = token_service or TokenService()
         self._email_service = email_service or EmailDispatchService()
 
-    # Scopo: Invalida i token pendenti di UNA veste (reinvio, disattivazione).
+    # Scopo: Invalida i token pendenti di UNA veste (reinvio, disattivazione):
+    # quelli di ogni porta che apre la veste, non solo della porta che invita.
+    # Una veste CLIENTE puo' avere un link shop emesso prima del 2026-12-04:
+    # restando vivo, la riaccenderebbe. Il filtro per `identita_id` tiene fuori
+    # le altre vesti della credenziale.
     def invalida(self, porta: PortaInvito, *, auth_user_id: int, identita_id: int) -> int:
         return self._token_service.invalidate_for_identita(
-            porta.token_tipi, auth_user_id, identita_id
+            _token_tipi_delle_vesti(porta), auth_user_id, identita_id
         )
 
     # Scopo: Chiude cio' che resta aperto di una veste SPENTA: gli inviti

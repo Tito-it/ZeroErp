@@ -344,6 +344,8 @@ Le regole della porta:
   [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) apre una porta
   accesa, [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) ne
   corregge l'indirizzo e la accende o la spegne. L'applicazione le legge e basta.
+  A video stanno nella lista degli emittenti, voce **«Porte del portale»** del menu di riga
+  (`GET`/`POST /api/v1/anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/`).
 
 Al login il programma chiede al database quali vesti la porta apre a chi entra
 ([script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta)): le vesti cliente con l'azienda della

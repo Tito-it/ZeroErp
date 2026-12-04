@@ -5,7 +5,11 @@
 import api from '../../core/api'
 
 // Scopo: Invita un cliente al portale. `reinvio=true` invalida i token
-// precedenti prima di generare il nuovo invito.
+// precedenti prima di generare il nuovo invito. La veste CLIENTE nasce
+// sull'azienda di lavoro dell'operatore (la sceglie il BE: senza, 400
+// `E_EMITTENTE_NON_RISOLTO`).
+// ⭐ Dal 2026-12-04 niente piu' `invitaClienteShop` / `disattivaShopCliente`:
+//    la veste SHOP_CUSTOMER e' ritirata (brief-db-accessi-area-clienti §5.10.5).
 export function invitaClientePortale(clienteId, { email, reinvio = false } = {}) {
   return api.post(`/anagrafiche/clienti/${clienteId}/invita-portale/`, {
     email,
@@ -21,24 +25,13 @@ export function invitaFornitorePortale(fornitoreId, { email, reinvio = false } =
   })
 }
 
-// Scopo: Invita un cliente come SHOP_CUSTOMER (B1 §13.7 admin-driven).
-// Stesso pattern di invitaClientePortale ma genera identita SHOP_CUSTOMER
-// invece di CLIENTE_PORTALE. Supportato solo per clienti (i fornitori non
-// accedono allo shop B2C consumer).
-export function invitaClienteShop(clienteId, { email, reinvio = false } = {}) {
-  return api.post(`/anagrafiche/clienti/${clienteId}/invita-shop/`, {
-    email,
-    reinvio,
-  })
-}
-
 // ── Stato + disattivazione veste (§6.2.4 + §6.2.6) ────────────────────
 
-// Scopo: I referenti del cliente per veste: `{ portale: [voce], shop: [voce],
-// email_suggerita }`, una voce per veste (anche spenta) con `identita_id`,
-// `username`, `email`, `stato` (di `script.fn_stato_veste`), `utilizzabile`
-// (di `script.fn_veste_utilizzabile`), `valido_dal`/`valido_al`,
-// `token_scade_at`. Elenco vuoto: nessuno invitato. Dal 2026-11-28 (giro 4 del
+// Scopo: I referenti del cliente: `{ portale: [voce], email_suggerita }`, una
+// voce per veste CLIENTE (anche spenta) con `identita_id`, `username`, `email`,
+// `stato` (di `script.fn_stato_veste`), `utilizzabile` (di
+// `script.fn_veste_utilizzabile`), `valido_dal`/`valido_al`, `token_scade_at`,
+// `emittente_soggetto_ruolo_id` e `azienda` (il codice dell'emittente). Elenco vuoto: nessuno invitato. Dal 2026-11-28 (giro 4 del
 // brief-db-accessi-area-clienti, D-M7) un cliente ha piu' referenti.
 export function getStatoAccessiCliente(clienteId) {
   return api.get(`/anagrafiche/clienti/${clienteId}/stato-accessi/`)
@@ -56,11 +49,6 @@ export function getStatoAccessiFornitore(fornitoreId) {
 // di funzionare; la riapre solo un nuovo invito.
 export function disattivaPortaleCliente(clienteId, identitaId) {
   return api.post(`/anagrafiche/clienti/${clienteId}/disattiva-portale/`, { identita_id: identitaId })
-}
-
-// Scopo: Revoca la veste shop di un referente del cliente. Idempotente.
-export function disattivaShopCliente(clienteId, identitaId) {
-  return api.post(`/anagrafiche/clienti/${clienteId}/disattiva-shop/`, { identita_id: identitaId })
 }
 
 // Scopo: Revoca la veste portale di un referente del fornitore. Idempotente.

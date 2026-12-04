@@ -27,9 +27,11 @@ from django.contrib.auth.hashers import is_password_usable
 from django.db import connection
 
 from apps.core.db._helpers import fetchone_scalar, jsonb_out, row_to_dict, rows_to_list
+from apps.core.services.auth_constants import PORTA_LOGIN_PORTALE, ruoli_della_porta
 
-# Le colonne di una veste, lette da `get_identita_dettaglio` e
-# `get_veste_utilizzabile`: le due letture tornano lo stesso dict.
+# Le colonne di una veste, lette da `get_identita_dettaglio` (a sessione
+# aperta: dopo le GUC la credenziale vede le sue vesti). La domanda «vale?»
+# passa invece dal DB, `get_veste_utilizzabile`.
 _SELECT_VESTE = """
             SELECT id,
                    soggetto_ruolo_id,
@@ -185,52 +187,73 @@ class AuthRepository:
             )
             return fetchone_scalar(cursor)
 
-    # Scopo: Le vesti UTILIZZABILI dell'utente il cui ruolo_applicativo
-    # rientra nei ruoli della porta di login (`ruoli_della_porta`: per
-    # /admin/token/ l'OPERATORE, per /portale/token/ cliente e fornitore),
-    # ciascuna con la denominazione del suo soggetto, in ordine di
-    # denominazione e poi di id.
+    # Scopo: Le vesti UTILIZZABILI che una PORTA DI LOGIN apre alla
+    # credenziale, ciascuna con la denominazione del suo soggetto, in ordine di
+    # denominazione e poi di id. `indirizzo` e' quello della richiesta
+    # (`indirizzo_della_richiesta`): lo legge solo la porta del portale.
+    #   - portale: le decide il DB dall'indirizzo, `script.fn_vesti_della_porta`
+    #     (le vesti CLIENTE dell'azienda della porta e il fornitore; porta
+    #     sconosciuta o spenta: `E_PORTA_NON_TROVATA`). Il backend non le
+    #     filtra da se' (punto 4 del §5.10.5 di brief-db-accessi-area-clienti);
+    #   - admin: le vesti OPERATORE della credenziale (`ruoli_della_porta`);
+    #   - shop: nessuna, finche' D2 non decide che cosa diventa (RUOLI_SHOP).
     # ⭐ Un ELENCO, non «la prima» (B5 di brief-db-accessi-area-clienti
     #    §5.5.8, 2026-11-28): sui portali una persona puo' essere referente di
     #    piu' soggetti (D-M8) e di cliente e fornitore insieme, e al login
-    #    sceglie per chi entra (D-BE4-1). Fino a quel giorno il metodo era
-    #    `find_veste_utilizzabile_per_ruoli`, con `ORDER BY id LIMIT 1`: la
-    #    persona entrava sempre per il soggetto della veste piu' vecchia.
-    #    L'operatore resta uno per credenziale (indice del giro 4): per lui
-    #    l'elenco ha al piu' una voce.
+    #    sceglie per chi entra (D-BE4-1). L'operatore resta uno per credenziale
+    #    (indice del giro 4): per lui l'elenco ha al piu' una voce.
     # ⭐ «Utilizzabile» lo decide il DB, `script.fn_veste_utilizzabile`
     #    (brief-db-veste-utilizzabile): accesa, nelle sue date, soggetto attivo
-    #    e, per l'operatore umano, rapporto attivo e nelle sue date. Il Python
-    #    non riscrive la regola e non calcola date. Una veste scaduta non
-    #    compare, e non copre una valida.
-    # Le tabelle lette non hanno RLS: l'elenco si legge anche al login, prima
-    # che la sessione esista (come `get_nomi_credenziale`).
+    #    e, per l'operatore umano, rapporto attivo e nelle sue date.
+    # ⛔ Le vesti sono sotto la row level security (dal 2026-12-03, GR-8): al
+    #    login la sessione non ha ancora un utente, e le vesti CLIENTE dalla
+    #    tabella non si vedrebbero. Per il portale le legge la funzione del DB
+    #    coi diritti del proprietario; la tabella si legge solo per i tipi che
+    #    la policy mostra a tutti (`rls_identita_digitali_non_cliente`).
     # Lista vuota = nessuna veste utilizzabile sulla porta (la view traduce in
     # 403 E_VESTE_NON_ATTIVA: spenta e fuori date hanno lo stesso esito, D-4).
-    def list_vesti_utilizzabili_per_ruoli(
+    def list_vesti_della_porta(
         self,
         auth_user_id: int,
-        ruoli_applicativi: Sequence[str],
+        porta: str,
+        indirizzo: str,
     ) -> list[dict[str, Any]]:
-        # Short-circuit: senza ruoli ammessi non esiste veste valida; niente
-        # DB (evita anche `ANY(ARRAY[]::text[])`, che vorrebbe un cast).
-        if not ruoli_applicativi:
-            return []
-        sql = """
-            SELECT idg.id,
-                   idg.soggetto_ruolo_id,
-                   idg.ruolo_applicativo::text AS ruolo_applicativo,
-                   btrim(coalesce(s.ragione_sociale_completa, '')) AS denominazione
-              FROM anagrafiche.identita_digitali idg
-              JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
-              JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
-             WHERE idg.auth_user_id = %s
-               AND idg.ruolo_applicativo::text = ANY(%s)
-               AND script.fn_veste_utilizzabile(idg.id)
-             ORDER BY denominazione, idg.id
-        """
+        if porta == PORTA_LOGIN_PORTALE:
+            sql = """
+                SELECT v.identita_id AS id,
+                       v.soggetto_ruolo_id,
+                       v.ruolo_applicativo::text AS ruolo_applicativo,
+                       v.emittente_soggetto_ruolo_id,
+                       btrim(coalesce(s.ragione_sociale_completa, '')) AS denominazione
+                  FROM script.fn_vesti_della_porta(%s, %s) v
+                  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = v.soggetto_ruolo_id
+                  JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+                 ORDER BY denominazione, v.identita_id
+            """
+            params: list[Any] = [auth_user_id, indirizzo]
+        else:
+            ruoli = ruoli_della_porta(porta)
+            # Short-circuit: senza ruoli ammessi non esiste veste valida; niente
+            # DB (evita anche `ANY(ARRAY[]::text[])`, che vorrebbe un cast).
+            if not ruoli:
+                return []
+            sql = """
+                SELECT idg.id,
+                       idg.soggetto_ruolo_id,
+                       idg.ruolo_applicativo::text AS ruolo_applicativo,
+                       idg.emittente_soggetto_ruolo_id,
+                       btrim(coalesce(s.ragione_sociale_completa, '')) AS denominazione
+                  FROM anagrafiche.identita_digitali idg
+                  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+                  JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+                 WHERE idg.auth_user_id = %s
+                   AND idg.ruolo_applicativo::text = ANY(%s)
+                   AND script.fn_veste_utilizzabile(idg.id)
+                 ORDER BY denominazione, idg.id
+            """
+            params = [auth_user_id, list(ruoli)]
         with connection.cursor() as cursor:
-            cursor.execute(sql, [auth_user_id, list(ruoli_applicativi)])
+            cursor.execute(sql, params)
             return rows_to_list(cursor)
 
     # Scopo: Ritorna i dettagli di una singola identita digitale per
@@ -257,19 +280,28 @@ class AuthRepository:
             return row_to_dict(cursor)
 
     # Scopo: La veste di una sessione, se e' della credenziale ed e'
-    # UTILIZZABILE oggi (`script.fn_veste_utilizzabile`); altrimenti None.
+    # UTILIZZABILE oggi; altrimenti None. `{id, ruolo_applicativo,
+    # soggetto_ruolo_id, emittente_soggetto_ruolo_id}`: i campi che servono a
+    # chi la riapre (`emetti_refresh_veste`) o ne chiede solo l'esistenza.
     # E' la sola domanda «questa veste lascia ancora lavorare?» per i punti
     # che la fanno a sessione aperta: refresh, secondo passo del secondo
-    # fattore, cambio password. Ogni richiesta la fa in `set_jwt_gucs`, che
-    # chiama lo stesso building block dentro la sua query.
+    # fattore, cambio password. Ogni richiesta la fa in `set_jwt_gucs`, con la
+    # stessa funzione del DB.
+    # ⛔ Dal DB, `script.fn_veste_della_sessione` (punto 11 del §5.10.5 di
+    #    brief-db-accessi-area-clienti, 2026-12-04), mai dalla tabella: qui la
+    #    sessione non ha ancora le GUC, e la veste CLIENTE sotto la row level
+    #    security non si vedrebbe. La funzione risponde coi diritti del
+    #    proprietario e dice la stessa regola (`script.fn_veste_utilizzabile`).
     # ⚠️ Un guasto della lettura PROPAGA: non e' una prova che la veste valga.
     def get_veste_utilizzabile(
         self, identita_id: int, auth_user_id: int
     ) -> dict[str, Any] | None:
-        sql = f"""
-            {_SELECT_VESTE}
-             WHERE id = %s AND auth_user_id = %s
-               AND script.fn_veste_utilizzabile(id)
+        sql = """
+            SELECT identita_id AS id,
+                   ruolo_applicativo::text AS ruolo_applicativo,
+                   soggetto_ruolo_id,
+                   emittente_soggetto_ruolo_id
+              FROM script.fn_veste_della_sessione(%s, %s)
         """
         with connection.cursor() as cursor:
             cursor.execute(sql, [identita_id, auth_user_id])
@@ -300,22 +332,21 @@ class AuthRepository:
     # Scopo: Nome, cognome, username di una credenziale e la ragione sociale
     # completa del suo soggetto (stringhe, mai None), per le variabili e il
     # saluto delle email. None se la credenziale non esiste.
-    # Il soggetto: quello della veste OPERATORE (la persona), poi delle vesti
-    # attive, a parita' la veste piu' vecchia. Senza vesti: stringa vuota.
-    # Tabelle senza RLS: vale anche dalle richieste anonime (reset password).
+    # Il soggetto (quello della veste OPERATORE, poi delle vesti attive, a
+    # parita' la piu' vecchia) lo dice il DB, `script.fn_denominazione_della_
+    # credenziale`: la regola e' sua dal 2026-12-04 (punto 11 del §5.10.5 di
+    # brief-db-accessi-area-clienti). Senza vesti: stringa vuota.
+    # ⛔ Non dalla tabella delle vesti: e' sotto la row level security, e la
+    #    leggono anche le richieste anonime (il reset della password) e
+    #    l'operatore che invita una persona con vesti su un'altra azienda. La
+    #    funzione risponde coi diritti del proprietario; `django.auth_user` non
+    #    ha RLS.
     def get_nomi_credenziale(self, auth_user_id: int) -> dict[str, str] | None:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT au.first_name, au.last_name, au.username,
-                       (SELECT s.ragione_sociale_completa
-                          FROM anagrafiche.identita_digitali idg
-                          JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
-                          JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
-                         WHERE idg.auth_user_id = au.id
-                         ORDER BY (idg.ruolo_applicativo::text = 'OPERATORE') DESC,
-                                  idg.attivo DESC, idg.id
-                         LIMIT 1)
+                       script.fn_denominazione_della_credenziale(au.id)
                   FROM django.auth_user au
                  WHERE au.id = %s
                 """,

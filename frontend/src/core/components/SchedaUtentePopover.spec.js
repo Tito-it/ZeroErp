@@ -61,9 +61,9 @@ describe('scheda utente: entra per un altro soggetto (B5)', () => {
   })
 
   it("1) un referente con un'altra veste → la voce «Entra per», che cambia veste", async () => {
-    auth.user = { ruolo_applicativo: 'CLIENTE_PORTALE', identita: { ruolo_applicativo: 'CLIENTE_PORTALE' } }
+    auth.user = { ruolo_applicativo: 'CLIENTE', identita: { ruolo_applicativo: 'CLIENTE' } }
     listVestiDiSessione.mockResolvedValue([
-      { identita_id: 8, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Beta Spa' },
+      { identita_id: 8, ruolo_applicativo: 'CLIENTE', denominazione: 'Beta Spa' },
     ])
     const w = montaScheda()
     w.vm.toggle(new Event('click'))
@@ -86,7 +86,7 @@ describe('scheda utente: entra per un altro soggetto (B5)', () => {
   })
 
   it("3) una lettura fallita → nessuna voce, le azioni sull'accesso restano", async () => {
-    auth.user = { ruolo_applicativo: 'CLIENTE_PORTALE', identita: { ruolo_applicativo: 'CLIENTE_PORTALE' } }
+    auth.user = { ruolo_applicativo: 'CLIENTE', identita: { ruolo_applicativo: 'CLIENTE' } }
     listVestiDiSessione.mockRejectedValue(new Error('rete'))
     const w = montaScheda()
     w.vm.toggle(new Event('click'))
@@ -95,9 +95,9 @@ describe('scheda utente: entra per un altro soggetto (B5)', () => {
   })
 
   it('4) un soggetto senza denominazione → «senza nome», non un nome vuoto', async () => {
-    auth.user = { ruolo_applicativo: 'CLIENTE_PORTALE', identita: { ruolo_applicativo: 'CLIENTE_PORTALE' } }
+    auth.user = { ruolo_applicativo: 'CLIENTE', identita: { ruolo_applicativo: 'CLIENTE' } }
     listVestiDiSessione.mockResolvedValue([
-      { identita_id: 8, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: '' },
+      { identita_id: 8, ruolo_applicativo: 'CLIENTE', denominazione: '' },
     ])
     const w = montaScheda({
       auth: {

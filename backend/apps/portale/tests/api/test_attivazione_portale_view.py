@@ -4,16 +4,15 @@
 # Doc: Python
 # Scopo: Test unitari delle view del portale: il cablaggio delle view di
 #        attivazione sulla porta PORTALE (il comportamento e' del BB
-#        invito_veste, test_invito_veste) e ProfileActivateShopView. Mock DB.
+#        invito_veste, test_invito_veste) e ProfileActivateShopView, spenta.
+#        Mock DB.
 #        Compatibile CI.
 # ------------------------------------------------------------
 
 """
 Indice test eseguiti:
 1)  CablaggioTests.test_view_sulla_porta_portale
-2)  ProfileActivateShopTests.test_fornitore_portale_rifiutato
-3)  ProfileActivateShopTests.test_idempotente_se_gia_attiva
-4)  ProfileActivateShopTests.test_cerca_la_veste_shop_della_persona_della_sessione — D-M7: per credenziale
+2)  ProfileActivateShopTests.test_risponde_registrazione_chiusa — 501, nessuna lettura del DB
 """
 
 import json
@@ -41,80 +40,23 @@ class CablaggioTests(TestCase):
 
 
 class ProfileActivateShopTests(TestCase):
-    """B1 §13.7: cross-veste portale -> shop. Veste FORNITORE_PORTALE
-    rifiutata; CLIENTE_PORTALE attiva idempotente."""
+    """activate-shop e' SPENTO dal 2026-12-04 (brief-db-accessi-area-clienti
+    §5.10.5 punto 7, D-VC-7 b): creava una veste SHOP_CUSTOMER, tipo ritirato.
+    Risponde «registrazione chiusa» a chiunque, senza leggere il DB."""
 
-    def _post(self, payload: dict, *, user_id: int = 42):
-        factory = RequestFactory()
-        body = json.dumps(payload).encode("utf-8")
-        request = factory.post(
+    # Scopo: 501 `E_SHOP_NON_DISPONIBILE`, per ogni utente e senza toccare il
+    #        DB (nessuna veste nasce o si riaccende).
+    @patch("django.db.connection.cursor")
+    def test_risponde_registrazione_chiusa(self, mock_cursor):
+        from apps.portale.api.views import ProfileActivateShopView
+        request = RequestFactory().post(
             "/api/v1/portale/profile/activate-shop/",
-            data=body,
+            data=b"{}",
             content_type="application/json",
         )
-
-        # Un `User` vero, non salvato: la view legge chi agisce dal BB
-        # `utente_autenticato`, che vuole l'utente autenticato col suo tipo.
-        request.user = User(id=user_id)
-        return request
-
-    @patch("apps.portale.api.views.PermissionResolver.get_ruolo_applicativo")
-    def test_fornitore_portale_rifiutato(self, mock_ruolo):
-        # Solo CLIENTE_PORTALE puo' attivare shop. FORNITORE_PORTALE -> 400.
-        from apps.portale.api.views import ProfileActivateShopView
-        mock_ruolo.return_value = "FORNITORE_PORTALE"
-        response = ProfileActivateShopView().post(self._post({}))
-        self.assertEqual(response.status_code, 400)
+        request.user = User(id=42)
+        response = ProfileActivateShopView().post(request)
+        self.assertEqual(response.status_code, 501)
         body = json.loads(response.content)
-        self.assertEqual(body["error"]["code"], "E_ATTIVAZIONE_SHOP_CROSS")
-        self.assertIn("clienti portale", body["error"]["message"])
-
-    @patch(
-        "apps.portale.api.views.PortaleRepository.find_veste_credenziale", autospec=True
-    )
-    @patch(
-        "apps.portale.api.views.ProfileActivateShopView._read_soggetto_ruolo_from_guc"
-    )
-    @patch("apps.portale.api.views.PermissionResolver.get_ruolo_applicativo")
-    def test_idempotente_se_gia_attiva(
-        self, mock_ruolo, mock_guc, mock_find
-    ):
-        # Identita SHOP_CUSTOMER gia' attiva -> ritorna already_active=True
-        # senza side-effect (nessun INSERT/UPDATE).
-        from apps.portale.api.views import ProfileActivateShopView
-        mock_ruolo.return_value = "CLIENTE_PORTALE"
-        mock_guc.return_value = 999
-        mock_find.return_value = {
-            "identita_id": 555, "auth_user_id": 42, "attivo": True,
-        }
-        response = ProfileActivateShopView().post(self._post({}))
-        self.assertEqual(response.status_code, 200)
-        body = json.loads(response.content)
-        self.assertTrue(body["data"]["already_active"])
-        self.assertEqual(body["data"]["identita_id"], 555)
-
-    @patch(
-        "apps.portale.api.views.PortaleRepository.find_veste_credenziale", autospec=True
-    )
-    @patch(
-        "apps.portale.api.views.ProfileActivateShopView._read_soggetto_ruolo_from_guc"
-    )
-    @patch("apps.portale.api.views.PermissionResolver.get_ruolo_applicativo")
-    def test_cerca_la_veste_shop_della_persona_della_sessione(
-        self, mock_ruolo, mock_guc, mock_find
-    ):
-        # Un cliente ha piu' referenti (D-M7, giro 4 del brief-db-accessi-area-
-        # clienti): la veste shop si cerca per (credenziale della sessione,
-        # ruolo, tipo). Quella di un altro referente non e' di chi chiede, e
-        # non si trova per costruzione. Fino al 2026-11-28 si cercava per
-        # (ruolo, tipo), e la veste di un'altra persona fermava il gesto.
-        from apps.portale.api.views import ProfileActivateShopView
-        mock_ruolo.return_value = "CLIENTE_PORTALE"
-        mock_guc.return_value = 999
-        mock_find.return_value = {
-            "identita_id": 555, "auth_user_id": 42, "attivo": True,
-        }
-        response = ProfileActivateShopView().post(self._post({}))
-        self.assertEqual(response.status_code, 200)
-        _repo, auth_user_id, soggetto_ruolo_id, ruolo = mock_find.call_args.args
-        self.assertEqual((auth_user_id, soggetto_ruolo_id, ruolo), (42, 999, "SHOP_CUSTOMER"))
+        self.assertEqual(body["error"]["code"], "E_SHOP_NON_DISPONIBILE")
+        mock_cursor.assert_not_called()
