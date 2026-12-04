@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,7 +39,7 @@ nella stessa transazione (di solito dalla copia degli obbligatori di
 [fn_crea_indirizzi_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_ruolo)). Un UPDATE non lo fa scattare:
 il tipo di ruolo e il soggetto sono bloccati, e nessuna colonna del ruolo cambia il requisito.
 
-Il trigger passa il ruolo e il suo `tx_id` a `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`, la sede unica
+Il trigger passa il ruolo, e `NULL` come `tx_id`, a `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`, la sede unica
 del controllo del livello ruolo, che chiamano anche il trigger della cancellazione di un indirizzo e quello del
 cambio di natura del soggetto. Qui il tipo che esce non c'è: si giudicano tutte le righe del requisito.
 
@@ -84,6 +84,8 @@ nuovo al cambio di natura del soggetto, e i mancanti li dice al form
   la frase nomina ruolo e tipi per descrizione.
 * 2026-11-24 — il montaggio scatta alla sola nascita del ruolo (prima a ogni UPDATE): una riga di matrice nata dopo
   non ferma più la scrittura del ruolo su un'altra colonna.
+* 2026-12-04 — passa `NULL` come `tx_id`, e il log del rifiuto prende la transazione in corso: il `tx_id` della
+  riga è la sua scrittura precedente quando il controllo scatta (linee guida SQL §5).
 
 ---
 

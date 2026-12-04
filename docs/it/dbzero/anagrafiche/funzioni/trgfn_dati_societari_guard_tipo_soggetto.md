@@ -46,7 +46,7 @@ BEGIN
             'anagrafiche.trgfn_dati_societari_guard_tipo_soggetto',
             'E_DATI_SOCIETARI_SOGGETTO_NON_TROVATO',
             jsonb_build_object('soggetto_id', NEW.soggetto_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.soggetto_id::text,
             NULL);
     END IF;
@@ -60,7 +60,7 @@ BEGIN
             'E_DATI_SOCIETARI_TIPO_DETTAGLIO_NON_CONFIGURATO',
             jsonb_build_object('soggetto_id',    NEW.soggetto_id,
                                'codice_interno', v_cod_int_tipo),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.soggetto_id::text,
             COALESCE(v_cod_int_tipo, '<NULL>'));
     END IF;
@@ -73,7 +73,7 @@ BEGIN
             jsonb_build_object('soggetto_id',           NEW.soggetto_id,
                                'codice_interno',        v_cod_int_tipo,
                                'dati_societari_policy', v_policy),
-            NEW.tx_id,
+            NULL::uuid,
             v_natura);
     END IF;
 

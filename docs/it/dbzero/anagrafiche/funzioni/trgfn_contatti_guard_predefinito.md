@@ -57,7 +57,7 @@ BEGIN
                                    'soggetto_id',        OLD.soggetto_id,
                                    'soggetto_ruolo_id',  OLD.soggetto_ruolo_id,
                                    'istanza_utility_id', OLD.istanza_utility_id),
-                OLD.tx_id,
+                NULL::uuid,
                 OLD.nominativo::text);
         END IF;
         RETURN NEW;
@@ -81,7 +81,7 @@ BEGIN
                                'soggetto_id',        OLD.soggetto_id,
                                'soggetto_ruolo_id',  OLD.soggetto_ruolo_id,
                                'istanza_utility_id', OLD.istanza_utility_id),
-            OLD.tx_id,
+            NULL::uuid,
             OLD.nominativo::text);
     END IF;
 

@@ -57,7 +57,7 @@ BEGIN
                                'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
                                'soggetto_id', NEW.soggetto_id,
                                'soggetto_id_ruolo', v_soggetto_ruolo),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.soggetto_ruolo_id::text);
     END IF;
 
@@ -79,7 +79,7 @@ BEGIN
                                'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
                                'soggetto_id', NEW.soggetto_id,
                                'soggetto_id_istanza', v_soggetto_istanza),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_codice_istanza::text, NEW.istanza_utility_id::text));
     END IF;
 

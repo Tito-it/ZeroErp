@@ -58,20 +58,16 @@ BEGIN
     -- ⭐ La coda sta in un posto solo (20260908-17): quale motivo si solleva,
     --   come si spacchettano i valori e come si compone il contesto li decide
     --   l'helper. Qui resta la TESTA — quale check chiamare, su cosa.
-    -- ⭐⭐ `NEW.tx_id` e' GIUSTO, anche se il guard e' `_a10_`, e questa riga
-    --   e' l'eccezione che spiega la regola: i BEFORE girano in ordine
-    --   LESSICOGRAFICO sul NOME INTERO del trigger, e questo abbrevia il nome
-    --   della tabella —
-    --     trg_soggetti_titoli_iva_movimenti_gen_tx_id_ins_upd   ('so' ...)
-    --     trg_stiva_movimenti_a10_guard_annullo_ins             ('st' ...)
-    --   quindi gen_tx_id scatta PRIMA e la transazione c'e'. ⛔ Non e' il
-    --   prefisso di fase a decidere: e' la stringa intera.
+    -- ⭐ Il tx_id dell'errore e' NULL: lo prende il log, ed e' la transazione
+    --   in corso (linee-guida-sql §5). Non dipende dall'ordine dei BEFORE, che
+    --   girano per nome intero del trigger: qui gen_tx_id scatta prima ('so…'
+    --   < 'st…'), ma un nome cambiato lo spostava dopo.
     -- ⭐ `motivi` non si passa piu': lo mette l'helper, sempre.
     PERFORM script.fn_raise_primo_motivo_se_presente(
         'anagrafiche', TG_NAME,
         v_motivi,
         NULL,
-        NEW.tx_id,
+        NULL::uuid,
         jsonb_build_object(
             'movimento_annullato_id', NEW.annulla_movimento_id,
             'titolo_iva_id',          NEW.titolo_iva_id));
@@ -94,7 +90,7 @@ BEGIN
                 'movimento_annullato_id', NEW.annulla_movimento_id,
                 'titolo_atteso',          v_ann.titolo_iva_id,
                 'titolo_ricevuto',        NEW.titolo_iva_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.annulla_movimento_id::text,
             'l''annullo appartiene a un titolo IVA diverso da quello del movimento annullato');
     END IF;
@@ -107,7 +103,7 @@ BEGIN
                 'movimento_annullato_id', NEW.annulla_movimento_id,
                 'imponibile_atteso',      - v_ann.imponibile,
                 'imponibile_ricevuto',    NEW.imponibile),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.annulla_movimento_id::text,
             'l''importo dell''annullo non e'' l''opposto esatto del movimento annullato');
     END IF;

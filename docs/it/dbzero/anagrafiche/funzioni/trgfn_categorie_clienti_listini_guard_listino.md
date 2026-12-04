@@ -66,7 +66,7 @@ BEGIN
                 'listino_id',                  NEW.listino_id,
                 'utility_id',                  NEW.utility_id,
                 'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     ELSE
         PERFORM script.fn_log_and_raise_error(
@@ -77,7 +77,7 @@ BEGIN
                 'listino_id',                  NEW.listino_id,
                 'utility_id',                  NEW.utility_id,
                 'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
 

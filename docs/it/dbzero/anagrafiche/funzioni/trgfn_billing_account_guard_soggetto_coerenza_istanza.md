@@ -62,7 +62,7 @@ BEGIN
                 'ba_soggetto_id',      v_soggetto_ruolo,
                 'istanza_soggetto_id', v_soggetto_istanza
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             v_soggetto_ruolo::text,
             v_soggetto_istanza::text

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_indirizzi_required`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,7 +41,7 @@ applica:
 
 Si giudica lo stato finale, alla conferma. Una scrittura che non cambia la natura non rigiudica il soggetto.
 
-Il trigger non decide niente: passa il soggetto e il suo `tx_id` a
+Il trigger non decide niente: passa il soggetto, e `NULL` come `tx_id`, a
 `anagrafiche.fn_guard_indirizzi_obbligatori_soggetto`, la sede unica del controllo del livello soggetto, che
 chiama anche il trigger della cancellazione di un indirizzo, col tipo che esce. Qui il tipo non c'è: si giudicano
 tutte le righe obbligatorie della natura. Un soggetto senza natura non deve avere niente.
@@ -87,6 +87,8 @@ riga nuova chiede. Lo si giudica al prossimo cambio di natura, e i mancanti li d
   quello del ruolo, e la frase nomina natura e tipi per descrizione.
 * 2026-11-24 — i montaggi diventano due, all'INSERT e al cambio di natura (prima uno solo, a ogni UPDATE): una riga
   di matrice nata dopo non ferma più la scrittura del soggetto su un'altra colonna.
+* 2026-12-04 — passa `NULL` come `tx_id`, e il log del rifiuto prende la transazione in corso: il `tx_id` della
+  riga è la sua scrittura precedente quando il controllo scatta (linee guida SQL §5).
 
 ---
 
