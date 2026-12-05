@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-05
 
-**Riparte: Tid**, col commit del giro 1. Poi il **team BE/FE** (passo 6, §8.8) e, col via di Tid, la sessione DB
-col giro 2 (§7.7).
+**Riparte: Tid**, col commit del passo 6 (BE, §8.11) e il via al giro 2 della sessione DB (§7.7).
 
+Il passo 6 è chiuso dal team BE il 2026-12-05 (§8.11): censimento senza consumatori da adeguare, policy rigenerate.
 Il giro 1 è chiuso sul DB il 2026-12-05: `/verifica-db` fatta (§8.10), migrazione applicata, pgTAP verdi, doc
 rigenerata (Tid, §8.9).
 
@@ -29,11 +29,11 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-ter | sessione DB nuova | ✅ 2026-12-05 `/verifica-db` sul giro 1 | §8.10 | 4 |
 | 4-bis | sessione DB | Giri 2 … 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 5 |
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata · commit da fare | §8.9 | 4-ter |
-| 6 | team BE/FE | Il censimento della **frase** che cambia su una colonna bloccata (§8.8) | §8.8 | 5 |
+| 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate · commit da fare | §8.8, §8.11 | 5 |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
 **Decisioni aperte di Tid:** nessuna sul giro 1; l'orfano `script.trgfn_righe_guard_esclusione_immutabile` (§6.6).
-**Da committare:** questo brief, nato il 2026-12-04, con i §5 … §8; il giro 1 (§8.3), applicato e verde.
+**Da committare:** il passo 6 su `dev/backend-tid` (§8.11: due file BE e questo brief). Il giro 1 è nel merge #360.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >
@@ -732,3 +732,33 @@ Sessione nuova, insieme al lotto L3 dell'area clienti (`20261204-40` … `-47`),
 * **Guardato e coerente**: il perimetro senza regola accesa ora vuole `RIGENERA` dove prima taceva; la convergenza
   del migrate si ferma con la frase che chiede la regola accesa in `AUTO`, come già per `CREA`. Non è una garanzia
   ritirata: è lo stesso contratto «la regola è l'interruttore» (test 23-24 verdi).
+
+### 8.11 Il passo 6 (team BE/FE, `dev/backend-tid`, 2026-12-05)
+
+**Il censimento della frase.** Si sono incrociate le colonne di `dbops.vw_non_editable_fields` (lette sul vivo il
+2026-12-05) con i test e i service BE/FE che aspettano i codici che il §8.6 dice cambiare: `E_PADRE_INESISTENTE`,
+`E_RIGA_LISTINO_PROPAGATA`, `E_RIGA_LISTINO_VERSIONE_CHIUSA`, `E_EMITTENTE_CODICE_FORMA_NON_VALIDA`,
+`E_CODICE_NON_MODIFICABILE`, più le scritture su `risorse_umane.soggetto_ruolo_id`, sull'atto dei fondi fattura e su
+`tipo_eccezione`. **Nessun consumatore da adeguare.** Ciascuno, col perché:
+
+| Lettore | Perché non dipende dall'ordine |
+| --- | --- |
+| I test di `E_PADRE_INESISTENTE` (ui preset e misure, regime fiscale, lotto job, periodicità del kit, responsabile di commessa, contesto delle versioni, aliquota degli articoli, profilo reparto) | la chiave inesistente sta su una colonna **non** bloccata: parla ancora la `a09` |
+| `test_prezzo_riga_commessa_db`, `test_provenienza_prezzo_dal_gate_db`, `test_listini_service` | cambiano il prezzo o mockano il rifiuto, mai l'identità della riga di listino (conferma la ricerca del §8.8) |
+| `contratti_service`, `offerte_service`, `test_scritture_dinamiche_vendite_db` | `tipo_eccezione` e `articolo_id` sono fuori dalla whitelist di `UPDATE`: il BE rifiuta la chiave prima del DB |
+| `emittenti_fiscali_service`, `catalogo`, `magazzino`, `specializzazioni`, `config_crud_service` | trasportano il codice del DB, nessuno confronta né normalizza il codice per conto suo: lo stesso codice in minuscolo che ora passa passa anche dal BE |
+| Atto dei fondi fattura, `risorse_umane.soggetto_ruolo_id` | nessuna scrittura BE su quelle colonne dopo la nascita |
+| Il FE | nessun componente aspetta uno di questi codici; i drawer leggono il blocco dalla vista |
+
+**Le policy.** `manage.py genera_error_policies`: le due note col nome `_a03_lock_columns_upd`, nessuna classe
+cambiata. La rigenerazione porta anche i 6 codici del lotto L3 dell'iscrizione (`20261204-40` … `-47`, stesso merge
+#360): `E_FATTURA_SOGGETTO_DA_VERIFICARE`, `E_RICEVUTA_SOGGETTO_DA_VERIFICARE`, `E_SOGGETTO_VERIFICA_FUORI_AZIENDA`,
+`E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO`, `E_UTILITY_APERTA_ISCRIZIONE`, `E_UTILITY_PDP_NON_APRIBILE`. Il cancello
+`test_error_policies_divergenza_db` li voleva anche nel ripiego: scritti in `error_messages_fallback.py`, senza
+segnaposto, dalla frase del catalogo. `apps.core.tests.test_error_policies_divergenza_db` e
+`apps.core.tests.services.test_error_policies_classi`, con `ZEROERP_TEST_DB_E2E=1`: 19/19 verdi.
+
+**La prova sul DB migrato** (dbdev, 2026-12-05, `ZEROERP_TEST_DB_E2E=1`): i moduli del censimento, 157 test verdi; i
+39 moduli che toccano emittenti fiscali, `non_editable_fields` o il lucchetto, 1015 test verdi. Nessun nome di trigger
+(`a10_lock_columns`, `a15_codice_maiuscolo`, `a05_guard_codice_forma`) nel BE/FE né nella doc `backend/`; la colonna
+`trigger_name` della vista la cita solo un commento di `lock_columns_repository.py`.
