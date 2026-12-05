@@ -201,6 +201,7 @@ search:
 - [trgfn_toponomastica_normalize](funzioni/trgfn_toponomastica_normalize.md) — (latest review 02-01-26)
 - [trgfn_toponomastica_protect_update](funzioni/trgfn_toponomastica_protect_update.md) — (latest review 02-01-26) * **Protezione semantica**: garantire coerenza tra topografia e stradario evitando rinominazioni dirette di toponomastiche già in uso. * **Manutenzione controllata**: consentire correzioni solo tramite GUC di manutenzione e procedura dedicata. * **Centralizzazione**: concentrare la logica di blocco in una sola funzione trigger per ridurre complessità applicativa.
 - [trgfn_user_emittenti_fiscali_guard_delete](funzioni/trgfn_user_emittenti_fiscali_guard_delete.md) — Guard `BEFORE DELETE` (fase `a10`) di `config.user_emittenti_fiscali`. La riga è l'azienda di un operatore: senza, l'operatore non vede niente. Il guard decide quando la si può togliere.
+- [trgfn_utilities_guard_pdp_su_aperta](funzioni/trgfn_utilities_guard_pdp_su_aperta.md)
 - [trgfn_utilities_tipi_ruolo_guard_uscita_ef](funzioni/trgfn_utilities_tipi_ruolo_guard_uscita_ef.md)
 
 ## 🔍 Views

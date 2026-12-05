@@ -27,7 +27,10 @@ AS $function$
 DECLARE
     v_motivi    jsonb := '[]'::jsonb;
     v_numero    vendite.fatture.numero%TYPE;
+    v_ba        vendite.fatture.billing_account_id%TYPE;
     v_trovata   boolean;
+    v_soggetto  anagrafiche.soggetti.id%TYPE;
+    v_cliente   anagrafiche.soggetti.ragione_sociale_completa%TYPE;
     v_riga_id   vendite.fatture_righe.id%TYPE;
     v_riga_nr   vendite.fatture_righe.riga_nr%TYPE;
     v_riga_des  vendite.fatture_righe.descrizione%TYPE;
@@ -40,7 +43,8 @@ BEGIN
             NULL::uuid, 'fattura_id obbligatorio (>0)');
     END IF;
 
-    SELECT true, f.numero INTO v_trovata, v_numero
+    SELECT true, f.numero, f.billing_account_id
+      INTO v_trovata, v_numero, v_ba
       FROM vendite.fatture f
      WHERE f.id = p_fattura_id;
 
@@ -48,7 +52,30 @@ BEGIN
         RETURN v_motivi;   -- fattura inesistente: decide il chiamante
     END IF;
 
-    -- MOTIVO 1 — ALIQUOTA DELLA RIGA: ogni riga entra nel
+    -- MOTIVO 1 — IL SOGGETTO DA VERIFICARE: il cliente nato da
+    --   un'iscrizione non riceve documenti fiscali finche' un
+    --   operatore non lo verifica (anagrafiche.fn_verifica_soggetto).
+    --   Prima della riga: dice se la fattura puo' andare a lui.
+    v_soggetto := anagrafiche.fn_soggetto_da_verificare_del_billing_account(v_ba);
+
+    IF v_soggetto IS NOT NULL THEN
+        SELECT s.ragione_sociale_completa
+          INTO v_cliente
+          FROM anagrafiche.soggetti s
+         WHERE s.id = v_soggetto;
+
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     'E_FATTURA_SOGGETTO_DA_VERIFICARE',
+            'reason',     'SOGGETTO_DA_VERIFICARE',
+            'dettaglio',  jsonb_build_object(
+                              'soggetto_id',        v_soggetto,
+                              'billing_account_id', v_ba),
+            'valori',     jsonb_build_array(
+                              COALESCE(v_numero::text, p_fattura_id::text),
+                              COALESCE(v_cliente::text, v_soggetto::text)));
+    END IF;
+
+    -- MOTIVO 2 — ALIQUOTA DELLA RIGA: ogni riga entra nel
     --   riepilogo IVA (vendite.fn_ricalcola_riepilogo_iva_fattura
     --   aggrega tutte le righe, senza filtri) e nella fattura
     --   elettronica, che vuole l'aliquota su ogni linea.
@@ -82,7 +109,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fattura_emettibile(p_fattura_id bigint)
-IS 'Check PURA: i motivi che impediscono l''EMISSIONE di una fattura; [] = emettibile, altrimenti l''array ordinato {codice, reason, dettaglio, valori}. Motivo 1: E_FATTURA_RIGA_IVA_MANCANTE, una riga senza aliquota IVA (iva_id NULL) — ogni riga, perche'' il riepilogo IVA le aggrega tutte e la fattura elettronica vuole l''aliquota su ogni linea; valori: numero (o id) della fattura, riga_nr, descrizione; dettaglio: riga_id, riga_nr, articolo_id, descrizione. Consumatore: vendite.trgfn_fatture_guard_stato, entrando in EMESSA. Gemella di script.fn_check_preventivo_emettibile: chiude per la fattura la decisione di Tid del 2026-08-29 (bozza libera, cancello all''emissione, guardia nel riepilogo; D-3 del 2026-10-22). Richiesta BE §9.9 di brief-be-utenti-di-sviluppo. STABLE, SECURITY INVOKER.';
+IS 'Check PURA: i motivi che impediscono l''EMISSIONE di una fattura; [] = emettibile, altrimenti l''array ordinato {codice, reason, dettaglio, valori}. Motivo 1: E_FATTURA_SOGGETTO_DA_VERIFICARE, il soggetto del conto porta il segno da_verificare (anagrafiche.fn_soggetto_da_verificare_del_billing_account): il cliente nato da un''iscrizione non riceve documenti fiscali finche'' un operatore non lo verifica; valori: numero (o id) della fattura, nome del cliente; dettaglio: soggetto_id, billing_account_id. Motivo 2: E_FATTURA_RIGA_IVA_MANCANTE, una riga senza aliquota IVA (iva_id NULL) — ogni riga, perche'' il riepilogo IVA le aggrega tutte e la fattura elettronica vuole l''aliquota su ogni linea; valori: numero (o id) della fattura, riga_nr, descrizione; dettaglio: riga_id, riga_nr, articolo_id, descrizione. Consumatore: vendite.trgfn_fatture_guard_stato, entrando in EMESSA. Gemella di script.fn_check_preventivo_emettibile. STABLE, SECURITY INVOKER.';
 ```
 
 </div>

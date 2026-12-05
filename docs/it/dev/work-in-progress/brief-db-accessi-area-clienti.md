@@ -1,8 +1,11 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-04
+## ⏭️ Chi riparte — aggiornato al 2026-12-05
 
-**Riparte: la sessione DB, col giro dell'iscrizione, al via di Tid.** Il BE/FE del §5.14.6 è fatto, verificato e
+**Riparte: la sessione DB, col giro dell'iscrizione (via di Tid, 2026-12-04): il lotto L2 è applicato (Tid,
+2026-12-05); il lotto L3 è verificato (`/verifica-db`), applicato, verde col runner, documentato e committato (§5.15.4,
+2026-12-05); il prossimo è il lotto L1, con le risposte di Tid (Q-CF-1 … Q-CF-3 come proposto, 2026-12-05).** Il formato `predefinito` della colonna `principale` della lista
+116, con le quattro righe della voce del registro dei residui, è applicato (Tid, 2026-12-04). Il BE/FE del §5.14.6 è fatto, verificato e
 committato il 2026-12-04 sulla sessione `dev/backend-tid` (nove punti su nove, più le due correzioni della verifica:
 §5.14.6, «Avanzamento BE/FE»). Il giro delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col
 runner, documentato e committato, 2026-12-04 (§5.14.5). Il BE/FE del §5.10.5 (punti 1 … 11) è committato
@@ -47,12 +50,13 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter-octies-bis | ~~Tid~~ | ~~L'apply di `20261204-23` … `-33` e dei CSV, la doc rigenerata, la corsa dei pgTAP col runner~~ (verdi); ~~il commit~~, 2026-12-04 | §5.14.5, «Per Tid» e «La verifica» | — |
 | 7-ter-octies-ter | ~~sessione DB~~ / Tid | ~~V-PO-1 e V-PO-2: `20261204-34`, `-35`, il test 14, la prova, l'apply e la doc rigenerata~~ (2026-12-04) | §5.14.5, «La verifica» | — |
 | 7-ter-nonies | ~~team BE/FE~~ | ~~Il drawer sulla lista, il link dell'invito, i link al cliente (K-4), P-PERCORSO-2, le chiavi i18n della lista~~: fatto, verificato e committato, 2026-12-04 | §5.14.6, «Avanzamento BE/FE» | — |
-| 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03) | §5.6.5 | 7-ter, il via di Tid |
+| 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03), a lotti L1 … L9 | §5.15 | ~~il via di Tid~~ (2026-12-04) |
+| 7-quater-bis | ~~Tid~~ | ~~Q-CF-1 … Q-CF-3, la coerenza del codice fiscale (il lotto L1)~~: come proposto, 2026-12-05 | §5.15.2 | — |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
-`dbops.fn_pgtap_crea_cliente` col quarto parametro: §5.13, «Il G6», in fondo); il via all'iscrizione, dopo il giro; il giro di S-T5-a (§5.7); D-M6, che aspetta il cantiere del negozio
+`dbops.fn_pgtap_crea_cliente` col quarto parametro: §5.13, «Il G6», in fondo); il giro di S-T5-a (§5.7); D-M6, che aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
 **Committato il 2026-12-04:** tutto il giro «la veste cliente per azienda» fino al G6, insieme (Tid, 2026-12-03: la documentazione si
 committa con il giro). I changeSet `20261203-21` … `-62`, `20261204-04`, `20261204-05`; i CSV di `80_data` e il loop
@@ -124,8 +128,22 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] D-P10, D-P11 come proposto (Tid, §5.11.5) — 2026-12-03
   - [x] «Che cosa si costruisce» riscritta per intero, i paragrafi superati del §5.6 nell'archivio (C1) — 2026-12-03
   - [x] D-IC-1 … D-IC-4 come proposto (Tid, §5.6.5) — 2026-12-03
-  - [ ] Il via di Tid
-  - [ ] Costruzione, prova sullo scratch, apply (Tid), pgTAP col runner, doc auto-generata
+  - [x] Il via di Tid — 2026-12-04
+  - [x] Il piano a lotti e le domande del lotto L1 (§5.15) — 2026-12-04
+  - [x] Q-CF-1 … Q-CF-3 come proposto (Tid, §5.15.2) — 2026-12-05
+  - [ ] L1, la coerenza del codice fiscale (punto 1)
+  - [x] L2, le utility aperte all'iscrizione (punto 2): scritto e provato (§5.15.3) — 2026-12-04
+  - [x] L2: apply (Tid) — 2026-12-05
+  - [x] L2: doc auto-generata, pgTAP verdi col runner (Tid) — 2026-12-05
+  - [x] L3, il soggetto da verificare, la verifica, il freno della fattura e della ricevuta (punto 3): scritto e provato (§5.15.4) — 2026-12-05
+  - [x] L3: apply (Tid), pgTAP verdi col runner, doc auto-generata, commit — 2026-12-05
+  - [ ] L4, la finestra di correzione dell'identificativo (punto 4)
+  - [ ] L5, la tabella delle domande, il parametro e il job della pulizia (punto 5)
+  - [ ] L6, il token in una sede sola e il verbo che lo consuma (punto 6)
+  - [ ] L7, la madre della credenziale del cliente (punto 7)
+  - [ ] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8)
+  - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
+  - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
   - [ ] La richiesta al team BE/FE
 - **Dopo l'iscrizione**: il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app (storia §5.3.6; la
   fusione è passata nel giro «la veste cliente per azienda», D-P3)
@@ -2338,8 +2356,10 @@ nuovi), `test_invito_portale_service`, `test_emittenti_fiscali_api` (uno nuovo),
 vitest `EmittenteFiscalePorteDrawer.spec` (riscritto, 5), `porta.spec` (nuovo), `auth.spec` (il 12 sulla base). Ruff,
 mypy, ESLint, i guard FE e gli hook del pre-commit: verdi.
 
-**Le scelte da rivedere (Tid):** la colonna «principale» il catalogo la rende sì/no, e potrebbe voler essere un
-`predefinito` (sarebbe una richiesta al DB, `formato`); l'icona di «Rendi principale» è `MANAGE_ICONS.PREDEFINITO`;
+**Le scelte da rivedere (Tid):** ~~la colonna «principale» il catalogo la rende sì/no, e potrebbe voler essere un
+`predefinito` (sarebbe una richiesta al DB, `formato`)~~: sì, deciso da Tid il 2026-12-04; la riga 1193 di
+`ui.lista_colonna` passa a `formato = predefinito`, insieme alle quattro della voce del registro dei residui
+«Le colonne predefinito delle liste»; l'icona di «Rendi principale» è `MANAGE_ICONS.PREDEFINITO`;
 il ritmo di `/core/porta/` è 60 al minuto per IP; se `/core/porta/` non risponde la pagina parte da `/`;
 ~~il reset della password chiesto fuori dalle porte manda il link da `FRONTEND_URL` a chiunque~~: risolto il
 2026-12-04 (Tid, dopo la verifica), «nessuna porta, nessun link» tranne per l'operatore. Fuori dalle porte il link
@@ -2352,6 +2372,169 @@ misura della chiave `indirizzo`, mentre il campo è diventato l'`url` (`varchar(
 della sua chiave (schema, `www.`, porta TCP) era rifiutato prima del DB. Ora `PORTA_URL_MAX_LEN = 300` nel service
 (POST e PATCH) e nell'OpenAPI, `FIELD_LENGTH.PORTA_URL_MAX` nel form; test 10 di `test_emittente_porte_db`
 (rosso col 255).
+
+### 5.15 La costruzione dell'iscrizione (via di Tid, 2026-12-04)
+
+Il riferimento resta «Che cosa si costruisce» del §5.6.5: qui stanno il piano dei lotti, le domande nate leggendo
+il catalogo e, lotto per lotto, ciò che è stato scritto.
+
+#### 5.15.1 I lotti
+
+Un lotto per punto del §5.6.5, nell'ordine delle dipendenze: ogni lotto si prova sullo scratch, Tid lo applica, e
+il successivo parte dal catalogo vivo.
+
+| Lotto | Punto | Che cosa | Dipende da |
+| --- | --- | --- | --- |
+| L1 | 1 | Il BB della coerenza del codice fiscale e il suo ingresso nel guard dei soggetti (D-IC-1) | ~~Q-CF-1 … Q-CF-3~~ (decise il 2026-12-05) |
+| L2 | 2 | `aperta_iscrizione` sulle utility gestite, i due guard, «le utility aperte di un'azienda» | — |
+| L3 | 3 | `soggetti.da_verificare`, `fn_verifica_soggetto`, il motivo nuovo dell'emissione, la ricevuta | — |
+| L4 | 4 | La finestra di correzione dell'identificativo (D-P8, D-P12 c) | L3 |
+| L5 | 5 | `anagrafiche.iscrizioni`, il parametro della conservazione, il job della pulizia | L2 |
+| L6 | 6 | Il token di una credenziale o di una domanda, `identita_id`, il verbo che lo consuma | L5 |
+| L7 | 7 | La madre della credenziale del cliente | — |
+| L8 | 8 | Il freno per provenienza, `fn_registra_iscrizione`, `fn_conferma_iscrizione`, la madre interna, approva e rifiuta | L1 … L7 |
+| L9 | 9 | I codici che restano, i pgTAP trasversali, le guide del §5.6.5; la richiesta al team BE/FE | L8 |
+
+#### 5.15.2 Il lotto L1: che cosa dice il catalogo (letto su dbdev il 2026-12-04)
+
+- Il comune di nascita è `soggetti.comune_id` → `config.comuni` («comuni italiani ed esteri»: provincia → regione →
+  stato). Il codice catastale sta nel JSON `extra_country ->> 'codice_catastale'` del comune; quello di uno stato
+  estero (il codice `Z…` del codice fiscale di chi è nato fuori dall'Italia) nello stesso JSON di `config.stati`.
+- `config.comuni` non ha un segno «soppresso» né una storia dei codici: è il catalogo dei comuni come sono oggi.
+- Il soggetto non ha uno «stato di nascita»: `stato_id` è lo stato dell'identificativo fiscale (sceglie il
+  validatore e fa la chiave), non il luogo di nascita.
+- `sesso = 'X'` è un valore ammesso («serve ma non si può stabilire»).
+- Il BE (`cf_validator_it.valida_cf_congruenza_it`) confronta data, sesso e codice catastale, con l'omocodia; il
+  cognome e il nome non li confronta. La forma (carattere di controllo, omocodia) la valida già il DB
+  (`script.fn_valida_codice_fiscale`).
+
+**Decisioni per Tid**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-CF-1 | **Il luogo di nascita all'estero.** Il codice fiscale di chi è nato fuori dall'Italia porta il codice `Z…` dello stato. Il soggetto ha solo il comune di nascita | Il codice atteso è quello del comune se il comune è italiano, quello del **suo stato** se il comune è estero; senza comune di nascita il luogo non si confronta (il resto sì). Niente colonna nuova «stato di nascita»: il comune estero porta già il suo stato ✅ **Tid, 2026-12-05: come proposto.** |
+| Q-CF-2 | **I comuni soppressi o fusi.** Chi è nato in un comune che oggi non esiste ha un codice fiscale col codice catastale di allora, e il catalogo non lo conosce: col comune di oggi il confronto lo rifiuta | Il luogo si confronta **solo se il codice del codice fiscale è un codice del catalogo** (un comune o uno stato): un codice che il catalogo non conosce non si giudica. Il limite si scrive nella guida: un codice inventato col luogo sconosciuto passa il confronto del luogo, ma resta fermo da data, sesso, nome e cognome e dal carattere di controllo. La storia dei codici catastali (un seed ISTAT delle variazioni) è il passo che chiude il limite, fuori da questo giro ✅ **Tid, 2026-12-05: come proposto.** |
+| Q-CF-3 | **Il codice fiscale vero e incoerente.** L'Agenzia delle entrate ha assegnato codici che non seguono la regola (omocodie, errori d'ufficio): il codice è giusto perché è quello scritto sulla tessera. Il guard dei soggetti (D-IC-1) lo fermerebbe per sempre | Il guard ferma l'operatore; il **SUPER_ADMIN** scrive un codice incoerente, come oggi corregge l'identificativo fuori dalla finestra. L'iscrizione anonima lo rifiuta sempre: chi ha un codice così passa dall'operatore. Cognome e nome si confrontano con la regola delle consonanti e delle vocali, tolti accenti, apostrofi e spazi ✅ **Tid, 2026-12-05: come proposto.** |
+
+#### 5.15.3 Il lotto L2: le utility aperte all'iscrizione (2026-12-04) — applicato da Tid il 2026-12-05
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261204-36` | `emittenti_fiscali_utilities.aperta_iscrizione boolean NOT NULL DEFAULT false`, i COMMENT della colonna e della tabella |
+| `20261204-37` | Il guard della riga (`a10_aperta_senza_pdp`, `BEFORE INSERT OR UPDATE … WHEN (NEW.aperta_iscrizione)`): un'utility col PDP non si apre, `E_UTILITY_PDP_NON_APRIBILE` |
+| `20261204-38` | Il guard di `config.utilities` (`a10_pdp_su_aperta`, `BEFORE UPDATE … WHEN` il PDP che si accende): un'utility aperta in qualche azienda non passa a chiedere il PDP, `E_UTILITY_APERTA_ISCRIZIONE` |
+| `20261204-39` | `anagrafiche.fn_utility_aperte_iscrizione(azienda)`: le utility aperte, `STABLE`, `INVOKER` (le due tabelle non hanno RLS); il PDP non si filtra, lo garantiscono i due guard |
+| CSV | I due codici in `codici_errore.csv` e `messaggi_errore.csv` (id 1598, 1599) |
+| pgTAP | `anagrafiche/test-utility-aperte-iscrizione-v1` (11) |
+
+**Scelte di costruzione.** La colonna si scrive dalla strada della riga, il DML dell'app (§5.6.5, punto 2): nessun
+verbo nuovo. «L'azienda NULL» risponde `E_SCRIPT_CHIAMATA_NON_VALIDA`, come le funzioni delle porte.
+
+**La prova** (`scripts/prova_changeset.py`, sullo scratch, 2026-12-04): estratto per intero; il pgTAP nuovo 11 su 11;
+con i due codici simulati (lo YAML nello scratchpad al posto del mirror) verdi
+`script/test-catalogo-messaggi-errore-completo`, `dbops/test-comment-al-presente-v1`, `dbops/test-riferimenti-morti-v1`,
+`script/test-colonne-fuori-confronto-v1`, `script/test-rubinetto-primo-motivo-v1`,
+`dbops/test-vw-codici-errore-motivo-nominato`. Nessun pgTAP esistente cambia `richiede_pdp` né scrive righe aperte.
+
+**Le guide** (`scripts/guide_coinvolte.py` sui due oggetti, 2026-12-04)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Le utilities che l'azienda gestisce» | **indietro, aggiornata nel lotto**: le utility aperte, i due codici, la funzione nel «Vedi anche» |
+| [generazione-cliente](../../guide/generazione-cliente.md), `_emittente-del-billing-account` | **indietro al lotto L8**: il cliente che nasce dall'iscrizione, sull'utility aperta e sull'azienda della porta |
+| [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md), [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) | coerenti: il PDP e le utility gestite restano come li descrivono |
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9): il segno «aperta all'iscrizione» nella riga
+dell'utility gestita dell'emittente (lettura e scrittura) e i due codici nuovi; il modulo d'iscrizione legge
+`fn_utility_aperte_iscrizione` dopo `fn_porta_dell_indirizzo`.
+
+**Per Tid:** l'apply di `20261204-36` … `-39` e dei due CSV; la doc auto-generata; la corsa del pgTAP nuovo col runner.
+
+#### 5.15.4 Il lotto L3: il soggetto da verificare (2026-12-05) — applicato, verde, committato
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261204-40` | `soggetti.da_verificare boolean NOT NULL DEFAULT false`, col COMMENT |
+| `20261204-41` | Il guard `trg_soggetti_a05_guard_da_verificare_ins_upd`: il segno lo scrive solo il proprietario della tabella, cioè i verbi (`E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO`, la forma del segno della revoca); il salvataggio che lo riscrive com'era passa |
+| `20261204-42` | `anagrafiche.fn_soggetto_da_verificare_del_billing_account(conto)`: il soggetto del conto se è da verificare, altrimenti `NULL`. `STABLE`, `DEFINER` (il conto è sotto RLS), forma di `fn_utility_del_billing_account`. La strada conto → soggetto dei due freni, scritta una volta |
+| `20261204-43` | `script.fn_check_fattura_emettibile`: il motivo nuovo `E_FATTURA_SOGGETTO_DA_VERIFICARE`, **primo**, prima della riga senza aliquota; valori: la fattura e il nome del cliente |
+| `20261204-44` | Il guard della ricevuta `trg_ricevute_a10_guard_soggetto_da_verificare_ins` (`BEFORE INSERT`): la ricevuta è emessa quando nasce, e il cliente da verificare non la riceve (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`) |
+| `20261204-45` | `anagrafiche.fn_check_verifica_soggetto(soggetto)`: la check pura (§12.5) di «un conto del soggetto con l'azienda dell'utente di sessione», `E_SOGGETTO_VERIFICA_FUORI_AZIENDA`; `DEFINER`, per vedere i conti sotto RLS |
+| `20261204-46` | `anagrafiche.fn_verifica_soggetto(soggetto)`, `DEFINER`: livello `TUTTO` sul cliente (`script.fn_guard_livello`), poi il primo motivo della check (`script.fn_raise_primo_motivo_se_presente`); spegne il segno e rende se era acceso |
+| `20261204-47` | La fixture `dbops.fn_pgtap_segna_da_verificare(soggetto)`: accende il segno come farà la conferma (lotto L8), solo dove sono ammessi i dati di sviluppo |
+| CSV | I quattro codici in `codici_errore.csv` e `messaggi_errore.csv` (id 1600 … 1603) |
+| pgTAP | `anagrafiche/test-soggetto-da-verificare-v1` (19); `script/test-rubinetto-primo-motivo-v1`, il conto da 63 a 64 (il verbo è un sito nuovo dell'helper) |
+
+**Scelte di costruzione.**
+- **La verifica è idempotente**: su un soggetto già verificato il verbo passa i controlli e rende `false`, come
+  la revoca di una veste già revocata. Nessun codice «non è da verificare».
+- **Il perimetro è una check, non un guard nel verbo** (linee-guida-sql §5, §12): il backend la legge per
+  proporre o nascondere la verifica, e il verbo la solleva. Il livello resta nel verbo: è un permesso, e il
+  pulsante lo nasconde dalla mappa dei permessi.
+- **Il motivo del soggetto viene prima della riga senza aliquota**: dice se la fattura può andare a quel cliente;
+  la riga si corregge dopo.
+- **La ricevuta solo all'`INSERT`**: lo spostamento di una ricevuta già emessa su un altro conto non è
+  un'emissione, e lo giudica il guard del canale.
+- **Nessun bersaglio** negli errori: `config.tipi_entita` non ha il soggetto.
+
+**La prova** (`scripts/prova_changeset.py`, sullo scratch, 2026-12-05): estratto per intero. Il pgTAP nuovo è 16 su
+18: i test 4 e 7 (l'app scrive il segno da sé) sono rossi **solo** nella prova, che gira da `zeroerp_owner`, cioè
+da proprietario, e il proprietario passa per costruzione. Li decide il runner `app`. Il test riaccende il segno
+dopo il 7, così gli altri non dipendono dal runner. Verdi, con i codici simulati (YAML nello scratchpad):
+`vendite/test-fattura-cancello-iva-v1`, `script/test-catalogo-messaggi-errore-completo`,
+`dbops/test-comment-al-presente-v1`, `dbops/test-riferimenti-morti-v1`, `script/test-colonne-fuori-confronto-v1`,
+`script/test-rubinetto-primo-motivo-v1` (col 64), `dbops/test-vw-codici-errore-motivo-nominato`,
+`shop/test-ricevute-nella-grammatica-documenti-v1`. `dbops/test-definer-senza-public-v1` è verde col loop dei grant
+in coda all'estratto (`90_end/ci_apply/20260205-41`).
+
+⛔ **Non provato, e dichiarato nel pgTAP**: la ricevuta vera rifiutata. La ricevuta vuole un conto del canale shop,
+e nessuna strada del database ne crea uno (`fn_crea_billing_account` non ammette `canale_origine`, immutabile dopo
+la nascita): è il limite già dichiarato da `shop/test-ricevute-nella-grammatica-documenti-v1`. Sono provati il
+montaggio del guard, il suo ordine dopo il guard del canale e il BB che legge, lo stesso del freno della fattura.
+
+**Le garanzie ritirate.** GR-I-3 (§5.6.5) è in atto: l'emissione dipende anche dal soggetto. Lato DB
+`trgfn_fatture_guard_stato` rende i motivi che riceve, e `fn_ricalcola_riepilogo_iva_fattura` nomina la check
+solo in un commento. Nessuna funzione copia le righe dei soggetti (le due porte di creazione e
+`fn_applica_crea_utente_tecnico` li fanno nascere col default).
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del lotto, 2026-12-05)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **indietro, aggiornata nel lotto**: §«Il soggetto da verificare», il verbo e la check nel «Vedi anche» |
+| [fatturazione](../../guide/fatturazione.md) | **indietro, aggiornata nel lotto**: il cancello all'emissione coi due motivi, e sul lotto una fattura rifiutata ferma l'allineamento |
+| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §6 | **indietro, aggiornata nel lotto**: la ricevuta del cliente da verificare |
+| [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) | coerente: descrive il motivo dell'aliquota, che non cambia |
+| `generazione-cliente`, `gestione-dei-contatti`, `gestione-delle-istanze-utility`, `gestione-pratiche`, `messaggi-audit`, `pgtap-come-si-scrive-un-test`, `processi-pgagent-funzionali`, `risorse-umane-e-accessi` | coerenti per L3: nominano i soggetti con regole che il lotto non cambia (il cliente nato dall'iscrizione è del lotto L8) |
+
+`vendite.trgfn_fatture_guard_stato` non lo cita nessuna guida: la `fatturazione` ora descrive il cancello e
+nomina la check, che è il concetto; il trigger resta un dettaglio.
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9): il segno «da verificare» dove il soggetto si mostra
+(scheda, liste, la scelta del cliente); il gesto «Verifica» sulla scheda del soggetto, proposto da
+`fn_check_verifica_soggetto` e nascosto senza il livello `TUTTO`, che chiama `fn_verifica_soggetto`; la proposta
+della verifica quando l'operatore crea un cliente su un soggetto da verificare; i quattro codici nuovi; la pipeline
+del lotto, che regge il rifiuto di una fattura (GR-I-3); chi scrive `shop.ricevute`, quando ci sarà, riceve
+`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`.
+
+**La verifica** (`/verifica-db`, sessione nuova, 2026-12-05, insieme al giro 1 di
+[brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) §8.10):
+- **Il guard del segno in `a05`, non in `a10`.** La norma delle fasi, scritta lo stesso giorno da quel giro
+  (D-IM-1-bis, `linee-guida-trigger`), mette «solo dal verbo, solo dal proprietario» in `a05`, come i
+  `*_a05_stato_solo_dal_verbo_upd`. `20261204-41` corretto: `trg_soggetti_a05_guard_da_verificare_ins_upd`; parla
+  prima dei guard di valore dei soggetti.
+- **Il ramo `INSERT` del guard non era costruito**: il test 19, l'app crea un soggetto col segno acceso (la riga del
+  cliente copiata, tranne `id` e colonne generate). Da owner riceve `uq_soggetto_codice`, perché il guard passa per
+  costruzione: lo decide il runner `app`, come il 4 e il 7.
+- I corpi confrontati col vivo (`-43` con `pg_get_functiondef`): solo il motivo nuovo; le 12 guide di
+  `guide_coinvolte.py` sono quelle della tabella sopra, con l'esito.
+- La prova congiunta col giro 1 (scratch, ordine del migrate, codici e registro simulati): estratto intero, catalogo
+  identico; il pgTAP nuovo 16 su 19 da owner (4, 7, 19, attesi); `script/test-rubinetto-primo-motivo-v1` e
+  `vendite/test-fattura-cancello-iva-v1` verdi.
+
+**L'esito** (Tid, 2026-12-05): `20261204-40` … `-47` e i due CSV applicati, i pgTAP verdi col runner (anche i test
+4, 7 e 19, che la prova da proprietario non poteva vedere), la doc auto-generata rigenerata. Committato insieme al
+lotto L2 e al formato `predefinito` delle liste.
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

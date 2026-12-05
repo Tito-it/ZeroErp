@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI PUO' VERIFICARE UN SOGGETTO: LA CHECK
+#   anagrafiche.fn_check_verifica_soggetto
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P12 c, E-7), §5.15 (L3)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Un soggetto lo verifica un operatore la cui azienda ha un conto di
+#   quel soggetto: e' l'azienda che lo serve, e che ne vede i dati nel suo
+#   lavoro. Un operatore ha un'azienda sola (E-7). Il conto e' «dell'azienda»
+#   quando il suo emittente (anagrafiche.emittenti_fiscali_billing_account)
+#   sta nel perimetro dell'utente di sessione
+#   (script.fn_scope_ef_whitelist_via_sr, il controllo canonico).
+#   Il livello TUTTO sul cliente non sta qui: e' un permesso, lo giudica il
+#   verbo con script.fn_guard_livello, e il pulsante lo nasconde dalla mappa
+#   dei permessi.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Check PURA (linee-guida-sql §5, §12.5): [] se l'utente puo' verificare,
+#   altrimenti l'array dei motivi. Il predicato e' uno: lo legge
+#   anagrafiche.fn_verifica_soggetto, che solleva il primo motivo, e il
+#   backend, per proporre o nascondere la verifica. Soggetto inesistente: []
+#   (decide il chiamante). Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA, perche' la
+#   chiama anche il backend, e una risposta vuota direbbe «ammesso».
+#   SECURITY DEFINER: i conti sono sotto RLS, e la check deve vederli tutti
+#   per dire se ce n'e' uno dell'azienda; risponde solo sull'azienda di chi
+#   chiama.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-45-create-fn-check-verifica-soggetto-mctit.yaml
+
+  - changeSet:
+      id: 20261204-45-create-fn-check-verifica-soggetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_check_verifica_soggetto: i motivi per cui l'utente di sessione non puo' verificare un
+        soggetto (nessun conto con la sua azienda). Brief: brief-db-accessi-area-clienti §5.15 (L3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_check_verifica_soggetto';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_check_verifica_soggetto(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente  anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_cliente anagrafiche.soggetti.ragione_sociale_completa%TYPE;
+                  v_ha_conto boolean;  -- esito di EXISTS, nessuna colonna
+              BEGIN
+                  IF p_soggetto_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_check_verifica_soggetto', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('soggetto_id', p_soggetto_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_check_verifica_soggetto',
+                          'soggetto mancante');
+                  END IF;
+
+                  SELECT s.ragione_sociale_completa
+                    INTO v_cliente
+                    FROM anagrafiche.soggetti s
+                   WHERE s.id = p_soggetto_id;
+
+                  IF NOT FOUND THEN
+                      RETURN '[]'::jsonb;   -- soggetto inesistente: decide il chiamante
+                  END IF;
+
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_check_verifica_soggetto');
+
+                  -- Un conto del soggetto, di qualunque suo ruolo, il cui
+                  --   emittente sta nel perimetro dell'utente. NULL vale no.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM anagrafiche.soggetti_ruoli sr
+                        JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                        JOIN anagrafiche.emittenti_fiscali_billing_account efba ON efba.billing_account_id = ba.id
+                       WHERE sr.soggetto_id = p_soggetto_id
+                         AND coalesce(script.fn_scope_ef_whitelist_via_sr(
+                                          v_utente, efba.emittente_soggetto_ruolo_id), false))
+                    INTO v_ha_conto;
+
+                  IF v_ha_conto THEN
+                      RETURN '[]'::jsonb;
+                  END IF;
+
+                  RETURN jsonb_build_array(jsonb_build_object(
+                      'codice',     'E_SOGGETTO_VERIFICA_FUORI_AZIENDA',
+                      'reason',     'SENZA_CONTO_DELL_AZIENDA',
+                      'reason_key', 'anagrafiche.soggetti.verifica_reason.senza_conto_azienda',
+                      'dettaglio',  jsonb_build_object('soggetto_id', p_soggetto_id),
+                      'valori',     jsonb_build_array(COALESCE(v_cliente::text, p_soggetto_id::text))));
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_verifica_soggetto(anagrafiche.soggetti.id%TYPE) IS
+                  'Check PURA: i motivi per cui l''utente di sessione (script.fn_utente_di_sessione) non puo'' '
+                  'verificare il soggetto; [] = puo''. Motivo: E_SOGGETTO_VERIFICA_FUORI_AZIENDA (reason '
+                  'SENZA_CONTO_DELL_AZIENDA), nessun conto del soggetto ha l''emittente nel perimetro dell''utente '
+                  '(anagrafiche.emittenti_fiscali_billing_account, script.fn_scope_ef_whitelist_via_sr): lo verifica '
+                  'l''azienda che lo serve. Valori: il nome del soggetto. Il livello TUTTO sul cliente lo giudica il '
+                  'verbo, anagrafiche.fn_verifica_soggetto, che solleva il primo motivo; il backend la legge per '
+                  'proporre o nascondere la verifica. Soggetto inesistente: []. Id NULL: '
+                  'E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: vede tutti i conti del soggetto, risponde solo '
+                  'sull''azienda di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_check_verifica_soggetto(uuid);

@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -473,6 +473,15 @@ avanzamento di step le fatture del lotto vengono allineate (`fn_sync_lotto_fattu
 **Invariante (imposto dalla matrice + `trgfn_fatture_guard_stato`)**: la fattura deve passare
 per **EMESSA(2) prima di DEFINITIVA(8)** — `1→2→8`, **mai** `1→8`. Semantica: non si assegna
 un numero fiscale (DEFINITIVA) a una fattura di cui non si è certificata l'IVA (EMESSA).
+
+**Entrando in EMESSA la fattura passa un cancello**, da qualunque strada ci arrivi (il verbo della
+fattura o l'allineamento del lotto): i motivi di
+[script.fn_check_fattura_emettibile](/dbzero/script/funzioni/fn_check_fattura_emettibile), e il primo
+ferma il passaggio. Oggi sono due, in quest'ordine: il cliente è un soggetto **da verificare**, nato da
+un'iscrizione e non ancora guardato da un operatore (`E_FATTURA_SOGGETTO_DA_VERIFICARE`, vedi
+[Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)); una riga non ha
+l'aliquota IVA (`E_FATTURA_RIGA_IVA_MANCANTE`). La bozza resta libera. ⚠️ Sul lotto il rifiuto di una
+sola fattura ferma l'allineamento dello step.
 
 * **MASSIVO**: la fattura fa `1→2→8→3`. Lo step EMESSA prepara il documento pre-fiscale,
   che finché non è numerato si può rifare («riporta in lavorazione») o annullare; poi

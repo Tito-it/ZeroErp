@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SOGGETTO DA VERIFICARE
+#   anagrafiche.soggetti.da_verificare
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P1, D-P6, D-P10, D-P12), §5.15 (L3)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un soggetto nato da un'iscrizione da se' ha dati che nessun operatore ha
+#   guardato. Finche' il segno e' acceso il soggetto non riceve documenti
+#   fiscali: la fattura non si emette (script.fn_check_fattura_emettibile) e
+#   la ricevuta dello shop non nasce (shop.trgfn_ricevute_guard_soggetto_da_verificare).
+#   L'ordine invece si accetta.
+#
+# ── CHI LO SCRIVE ────────────────────────────────────────────────
+#   Lo accende solo la conferma di un'iscrizione che crea il soggetto (lotto
+#   L8), lo spegne solo anagrafiche.fn_verifica_soggetto: il guard
+#   anagrafiche.trgfn_soggetti_guard_da_verificare lascia scrivere il segno al
+#   solo proprietario della tabella, cioe' ai verbi. Chi l'ha spento e quando
+#   lo dice lo storico dei soggetti.
+#
+#   Default false: i soggetti gia' scritti e quelli che crea l'operatore
+#   sono verificati per costruzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261204-40-alter-soggetti-da-verificare-mctit.yaml
+
+  - changeSet:
+      id: 20261204-40-alter-soggetti-da-verificare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti.da_verificare: il soggetto nato da un'iscrizione, che non riceve documenti fiscali
+        finche' un operatore non lo verifica. Brief: brief-db-accessi-area-clienti §5.15 (L3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.soggetti'::regclass
+                 AND a.attname = 'da_verificare'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti
+                  ADD COLUMN da_verificare BOOLEAN NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN anagrafiche.soggetti.da_verificare IS
+                  'Il soggetto e'' nato da un''iscrizione da se'' e nessun operatore ne ha ancora guardato i dati. '
+                  'Finche'' e'' acceso il soggetto non riceve documenti fiscali: la fattura non si emette '
+                  '(E_FATTURA_SOGGETTO_DA_VERIFICARE) e la ricevuta dello shop non nasce '
+                  '(E_RICEVUTA_SOGGETTO_DA_VERIFICARE); l''ordine si accetta. Lo accende solo la conferma di '
+                  'un''iscrizione che crea il soggetto e lo spegne solo anagrafiche.fn_verifica_soggetto: '
+                  'nessun''altra scrittura lo cambia (E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO). Chi l''ha spento e '
+                  'quando lo dice lo storico dei soggetti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti DROP COLUMN IF EXISTS da_verificare;

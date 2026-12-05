@@ -33,6 +33,7 @@
 | attivo | boolean | NO | true |
 | split_payment | character(1) | NO | 'N'::bpchar |
 | cliente_pa | character(1) | NO | 'N'::bpchar |
+| da_verificare | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -66,6 +67,8 @@
 |------|--------|--------|--------|
 | trg_soggetti_a01_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_normalize()` |
 | trg_soggetti_a01_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_normalize()` |
+| trg_soggetti_a05_guard_da_verificare_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_da_verificare()` |
+| trg_soggetti_a05_guard_da_verificare_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_da_verificare()` |
 | trg_soggetti_a05_guard_id_fiscale_immutabile_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()` |
 | trg_soggetti_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_soggetti_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |

@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -426,6 +426,7 @@ la cella (`CellaConfigurabile`), a meno che la view non fornisca uno slot
 | `number` | numero nel locale | |
 | `percent_2` | numero a due decimali + ` %` | il valore è già in percentuale |
 | `yesno` | etichetta **Sì / No** (building block `SiNoTag`); `null` resta vuoto | ⭐ **è la resa di un booleano in lista**: una colonna booleana è una riga di `ui.lista_colonna` con questo formato, non uno slot riscritto nella view. Un `tipo_dato = boolean` **senza** formato prende la stessa resa, così un booleano dimenticato non esce mai come `true`/`false` grezzi |
+| `predefinito` | la puntina del predefinito (building block `PredefinitoSegno`) sulla voce scelta; sul falso e sul `null` niente | ⭐ **è la resa del booleano che dice quale voce è la scelta fra le altre** (il magazzino predefinito, il modello di documento, la porta principale dell'azienda): una sola per gruppo, quindi non un «Sì» su una riga e un «No» su tutte le altre. L'export scrive comunque «Sì»/«No» (aggiornato il 2026-12-04) |
 | `natura_doc` | la natura del documento come tag (`NaturaDocTag`) | |
 | *(vuoto o altro)* | il valore com'è | |
 
