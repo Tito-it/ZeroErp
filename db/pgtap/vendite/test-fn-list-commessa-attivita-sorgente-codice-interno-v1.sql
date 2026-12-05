@@ -65,7 +65,7 @@ CREATE TEMP TABLE t_a AS
 SELECT * FROM dbops.fn_pgtap_crea_commessa_attivita((SELECT commessa_id FROM t_c));
 
 -- Una sorgente di prova, poi RINOMINATA: codice ed etichetta sono dell'operatore,
--- codice_interno no (lock trg_sorgenti_a10_lock_columns_upd).
+-- codice_interno no (lock trg_sorgenti_a03_lock_columns_upd).
 CREATE TEMP TABLE t_s AS
 -- I suoi documenti sono i consumi: la provenienza della riga deve essere un
 -- documento vero (il guard unico), e qui serve solo il nome del tipo.

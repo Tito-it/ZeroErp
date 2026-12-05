@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -74,9 +74,12 @@ ordina dentro la zona.
 
 | Fase       | Zona e uso                                                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `a01`      | **la normalizzazione che i guard leggono**: riscrive un valore nella forma che guard, indici e lucchetti confrontano (maiuscole, spazi tolti, vuoto → `NULL`), prima di chiunque lo giudichi |
-| `a05`      | **il rifiuto che deve parlare per primo**: l'immutabilità («questa cosa non si tocca»: documento fuori bozza, forma di un codice)             |
-| `a10`      | **verifica e blocco**: i guard. Se la regola non è rispettata, sollevano l'errore e l'operazione non passa                                   |
+| `a00`      | **il seed di primo impianto**, generato: scatta per primo, così chi viene dopo vede i valori che ha scritto                                 |
+| `a01`      | **la forma del valore e i default proposti all'`INSERT`**: riscrive un valore nella forma che guard, indici e lucchetti confrontano (maiuscole, spazi tolti, vuoto → `NULL`), prima di chiunque lo giudichi. Non solleva |
+| `a03`      | **non si tocca MAI**: nessuno stato riapre la colonna o la riga (lucchetti di colonna generati, numero assegnato, chiave immutabile, snapshot della stampa) |
+| `a05`      | **non si tocca IN QUESTO STATO, o non da questa strada**: documento fuori bozza, righe congelate dalla testata, solo dal verbo, solo dal proprietario |
+| `a09`      | **chiave che il padre non ha**, generato (PADRI_ESISTENTI)                                                                                  |
+| `a10`      | **verifica e blocco**: i guard della validità del valore nuovo. Se la regola non è rispettata, sollevano l'errore e l'operazione non passa |
 | `a15`, `a20` | **derivazioni e normalizzazioni** che vengono dopo i guard: un valore calcolato da altri (`set_validita`, `set_periodo`)                  |
 | `m10` … `m50` | passi intermedi (per esempio `m50` per la scadenza `cleanup_at` alla nascita)                                                           |
 | `z10` … `z95` | **effetti finali**, a valle di tutto; `z90` è il nome dello storico, generato, che però è `AFTER` e scatta dopo ogni `BEFORE`          |
@@ -84,10 +87,23 @@ ordina dentro la zona.
 ⭐ **Fra due guard che possono rifiutare la stessa riga, parla quello col nome minore**, e la frase
 che l'operatore legge è la sua. Prima l'immutabilità, poi la validità del valore nuovo: se una cosa
 non si può cambiare, dire che il valore nuovo era sbagliato manda l'operatore a correggere la cosa
-sbagliata. Si governa col nome (`a05` prima di `a10`, e dentro `a10` l'alfabeto della descrizione) e
-si presidia con un pgTAP che asserisce **la frase** (`throws_like`), così un rinomina futura diventa
-rossa. `a05` non è una fascia «più importante»: è una precedenza fra rifiuti, da usare solo quando
-l'ordine è dominio.
+sbagliata. Si governa col nome (`a03` prima di `a05`, `a05` prima di `a10`, e dentro `a10` l'alfabeto
+della descrizione) e si presidia con un pgTAP che asserisce **la frase** (`throws_like`), così un
+rinomina futura diventa rossa.
+
+⭐ **`a03` o `a05`: c'è un verbo che riporta la riga in uno stato dove la colonna si cambia?** No →
+`a03`. Sì, o la regola dice da quale strada si scrive → `a05`. Fra due immutabilità parla prima quella
+che vale sempre: su una riga di un ordine confermato, la colonna che non cambia mai riceve «non si
+cambia», non «documento fuori bozza». Dentro `a05` l'ordine fra un lucchetto di stato e una regola di
+strada resta all'alfabeto: nessuna delle due frasi manda l'operatore su una strada inutile. La forma
+di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a10`.
+
+⛔ **La fase conta solo dietro il prefisso giusto.** PostgreSQL ordina il nome intero, byte per byte:
+un trigger col prefisso accorciato (`trg_emittenti_fiscali_ba_…` sulla tabella
+`emittenti_fiscali_billing_account`) ordina prima di `trg_emittenti_fiscali_billing_account_a03_…`
+qualunque sia la sua fase. Il prefisso è il nome intero della tabella. Lo presidia
+`dbops/test-immutabilita-parla-per-prima-v1`: ogni lucchetto di colonna vivo ordina prima di ogni
+altro `BEFORE UPDATE` della sua tabella, tranne `a00` … `a02` e un elenco chiuso di debiti dichiarati.
 
 ⛔ **Chi legge una colonna gira dopo chi la risolve.** Un `BEFORE` che legge `NEW.colonna` la vede
 com'è **prima** dei trigger che vengono dopo di lui in ordine alfabetico. Un trigger senza fase nel
@@ -102,7 +118,8 @@ comportamento che passa dal percorso reale, non da un helper che scrive la colon
 solleva: rende uguali due scritture dello stesso dato («rssmra…» e «RSSMRA…», «» e `NULL`), così
 l'immutabilità non vede un cambio dove non c'è e la presenza non vede un valore dove c'è solo uno
 spazio. Una regola sola per ogni strada di scrittura: il verbo e il backend non ricopiano la
-normalizzazione. Un default che **propone** un valore mancante (lo stato proposto) sta nello stesso
+normalizzazione. Il codice in maiuscolo lo normalizza la regola generata CODICE_MAIUSCOLO, in `a01`:
+un trigger scritto a mano non ne fa una copia. Un default che **propone** un valore mancante (lo stato proposto) sta nello stesso
 trigger, ma solo all'`INSERT`: in modifica un valore tolto si rifiuta, non si rimpiazza. Le righe
 scritte prima che l'`a01` esistesse si normalizzano una volta, nello stesso giro, coi trigger
 sospesi, perché la prima scrittura che le tocca non urti l'immutabilità. Primo caso:
@@ -355,7 +372,11 @@ maiuscolo e chiave che il padre non ha (PADRI_ESISTENTI, fase `a09`) li monta il
 [framework di automazione](/guide/automazione-db), leggendo la struttura delle tabelle. I loro nomi
 seguono i template del framework, non la regola delle fasi qui sopra
 (`trg_<tabella>_audit_data_user_upd`, `trg_<tabella>_gen_tx_id_ins_upd`,
-`trg_<tabella>_z90_storico_upd_dlt`, `…_a10_lock_columns_upd`, …).
+`trg_<tabella>_z90_storico_upd_dlt`, `…_a03_lock_columns_upd`, …). La fase la scelgono con la
+stessa regola: il lucchetto di colonna è in `a03` perché non si tocca mai; il codice in maiuscolo
+ha due montaggi della stessa funzione, la forma in `a01` (prima del lucchetto e di ogni guard, non
+solleva) e il giudizio in `a15` (dopo i generatori `a10_gen_codice`, rifiuta il codice che in
+maiuscolo non ci sta).
 
 * ⛔ **Non si scrivono a mano**, nemmeno con la stessa funzione e lo stesso stile di nome: un trigger
   che sembra generato e non è registrato non lo ricrea nessuno, se sparisce.
@@ -404,7 +425,8 @@ seguono i template del framework, non la regola delle fasi qui sopra
 
 * [ ] Il framework non lo genera già (audit, `tx_id`, storico, ATTIVO, lucchetti, periodo, codice in maiuscolo, chiave inesistente).
 * [ ] Nome `trg_<schema_opzionale>_<tabella>_<fase>_<descrizione>_<eventi>`, sotto i 63 caratteri; la funzione `trgfn_…` senza fase né eventi.
-* [ ] Fase scelta per zona: `a05` immutabilità, `a10` guard, `a20` derivazioni, `z…` effetti finali. Fra due rifiuti possibili, parla prima l'immutabilità.
+* [ ] Fase scelta per zona: `a01` forma, `a03` non si tocca mai, `a05` non in questo stato o non da qui, `a10` guard di valore, `a20` derivazioni, `z…` effetti finali. Fra due rifiuti possibili, parla prima l'immutabilità.
+* [ ] Il prefisso del nome è il nome intero della tabella: un prefisso accorciato scavalca la fase.
 * [ ] `UPDATE OF colonna` solo se nessun altro trigger `BEFORE` scrive quella colonna; per reagire a un cambio di valore, `WHEN (OLD.x IS DISTINCT FROM NEW.x)`.
 * [ ] Una colonna nuova giudicata da un guard esistente è anche nel suo elenco `OF`.
 * [ ] Un guard `BEFORE ROW` non rilegge per id la riga che sta cambiando: i valori entrano come parametri.

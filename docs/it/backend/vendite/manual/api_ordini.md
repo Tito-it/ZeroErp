@@ -612,7 +612,7 @@ preesistono; gli `E_ORD_*` aggiunti con questo scheletro).
   → `quantita > 0` (`20260603-11`).
 - Immutabilità cliente (DB-ORD-LOCK, 2026-06-04): `billing_account_id` +
   `soggetto_ruolo_id` lockati su UPDATE via registro `dbops.automation_lock_columns`
-  (2 righe → trigger `trg_ordini_a10_lock_columns_upd` con codice
+  (2 righe → trigger `trg_ordini_a03_lock_columns_upd` con codice
   `E_ORD_CLIENTE_IMMUTABILE`, convive col lock `numero`). `trgfn_ordini_normalize`
   ripulito: eredità `fatturazione_trigger` solo su INSERT (`20260604-01`).
 - RLS: 3 policy (`rls_ordini_ef_whitelist` / `_cliente_ownership` / `_shop`).

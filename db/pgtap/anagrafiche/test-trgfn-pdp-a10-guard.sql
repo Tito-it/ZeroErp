@@ -6,7 +6,7 @@
 --
 -- ⚠️ rev 2026-11-30 (brief-db-revisione-anagrafiche §33.4 D-T3-1, D-T3-2): il
 --   guard scritto a mano (trgfn_pdp_a10_guard) e' ritirato; i due UPDATE li
---   ferma il lucchetto generato (trg_pdp_a10_lock_columns_upd), sempre P0001.
+--   ferma il lucchetto generato (trg_pdp_a03_lock_columns_upd), sempre P0001.
 --   Via pdp.cliente_id dall'INSERT. Il codice di ciascun rifiuto e la utility
 --   li prova anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql (6-8).
 --       blocco update su pdp e indirizzo_dettaglio_id

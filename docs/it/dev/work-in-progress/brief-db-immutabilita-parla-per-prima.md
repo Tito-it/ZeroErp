@@ -1,10 +1,17 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-04
+## ⏭️ Chi riparte — aggiornato al 2026-12-05
 
-**Riparte: Tid**, col via al giro e il range dei changeSet. L'analisi critica (§5) e l'analisi (§6) sono fatte il
-2026-12-04; tutte le decisioni sono prese (D-IM-1 … D-IM-4, con D-IM-1-bis e D-IM-2-bis che correggono D-IM-1 e
-D-IM-2). Nessuno sviluppo.
+**Riparte: Tid**, col commit del giro 1. Poi il **team BE/FE** (passo 6, §8.8) e, col via di Tid, la sessione DB
+col giro 2 (§7.7).
+
+Il giro 1 è chiuso sul DB il 2026-12-05: `/verifica-db` fatta (§8.10), migrazione applicata, pgTAP verdi, doc
+rigenerata (Tid, §8.9).
+
+Storia: il giro 1 è scritto e provato sullo scratch il 2026-12-05 (§8.3 … §8.8), col via e il range
+(`20261205-01` … `-07`) dati da Tid lo stesso giorno. L'analisi critica (§5), l'analisi (§6) e la
+seconda analisi critica (§7) sono fatte il 2026-12-04; tutte le decisioni sono prese: D-IM-1 … D-IM-5, con D-IM-1-bis,
+D-IM-2-bis, E1-bis ed E5-bis che correggono D-IM-1, D-IM-2, E1 ed E5. Nessuno sviluppo.
 Nasce da Q-PI-6 (b) di
 [brief-db-padre-inesistente-prima-della-fk](../work-done/2026/brief-db-padre-inesistente-prima-della-fk.md) (§5.9,
 Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato il 2026-12-04.
@@ -15,14 +22,18 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 1 | Tid | ✅ 2026-12-04 D-IM-3; il via all'analisi | §5.3 | 0 |
 | 2 | sessione DB | ✅ 2026-12-04 L'analisi sul catalogo; guide con esito | §6 | 1 |
 | 3 | Tid | ✅ 2026-12-04 D-IM-1-bis, D-IM-2-bis, D-IM-4 | §6.7 | 2 |
-| 3-bis | Tid | Il via al giro e il range; l'orfano di §6.6 | §6.6 | 3 |
-| 4 | sessione DB | Il giro (§6.8): changeSet, CSV, pgTAP, guide; prova sullo scratch | §6.8 | 3-bis |
-| 5 | Tid | Apply, pgTAP, doc rigenerata, commit | — | 4 |
-| 6 | team BE/FE | Il censimento dei lettori del **nome** del lucchetto e della **frase** che cambia (§5.4) | — | 5 |
+| 3-ter | sessione DB | ✅ 2026-12-04 Seconda analisi critica: E1-bis, E5-bis, D-IM-5 | §7 | 3 |
+| 3-quater | Tid | ✅ 2026-12-04 E1-bis, E5-bis, D-IM-5 | §7 | 3-ter |
+| 3-bis | Tid | ✅ 2026-12-05 Il via al primo giro e il range | §8 | 3-quater |
+| 4 | sessione DB | ✅ 2026-12-05 Giro 1 (§8): changeSet, CSV, pgTAP, guide; prova sullo scratch | §8 | 3-bis |
+| 4-ter | sessione DB nuova | ✅ 2026-12-05 `/verifica-db` sul giro 1 | §8.10 | 4 |
+| 4-bis | sessione DB | Giri 2 … 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 5 |
+| 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata · commit da fare | §8.9 | 4-ter |
+| 6 | team BE/FE | Il censimento della **frase** che cambia su una colonna bloccata (§8.8) | §8.8 | 5 |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
-**Decisioni aperte di Tid:** il via al giro e il range; l'orfano `script.trgfn_righe_guard_esclusione_immutabile` (§6.6).
-**Da committare:** questo brief, nato il 2026-12-04, con i §5 e §6.
+**Decisioni aperte di Tid:** nessuna sul giro 1; l'orfano `script.trgfn_righe_guard_esclusione_immutabile` (§6.6).
+**Da committare:** questo brief, nato il 2026-12-04, con i §5 … §8; il giro 1 (§8.3), applicato e verde.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >
@@ -157,11 +168,11 @@ frasi sono vere, e nessuna manda a correggere un valore.
 
 | # | Caso | Trattamento |
 | --- | --- | --- |
-| E1 | `emittenti_fiscali.guard_codice_forma` normalizza e giudica | diviso: la normalizzazione in `a01`, il giudizio in `a10`. ⚠️ L'`a01` non assegna una sigla che in maiuscolo supera la colonna (`ß` → `SS`, `22001` senza frase): la lascia com'è e la giudica il guard `a10` |
+| E1 | `emittenti_fiscali.guard_codice_forma` normalizza e giudica | ⚠️ superata da **E1-bis** (§7.1, 2026-12-04): l'`a01` è la regola generata CODICE_MAIUSCOLO, qui resta il solo giudizio in `a10`. Testo originale: diviso: la normalizzazione in `a01`, il giudizio in `a10`. ⚠️ L'`a01` non assegna una sigla che in maiuscolo supera la colonna (`ß` → `SS`, `22001` senza frase): la lascia com'è e la giudica il guard `a10` |
 | E2 | Testate dei documenti: «immutabile sempre» in due sedi | D-IM-2 |
 | E3 | Righe ESCLUSIONE (`contratti_righe`, `offerte_commerciali_eccezioni`): il COMMENT vuole il guard «dopo il rifiuto fuori bozza» | dipende da D-IM-3 |
 | E4 | `dbops.domini_task`, lucchetto montato da migrazione | changeSet che lo rimonta per funzione, coi nomi storici |
-| E5 | Le quattro tabelle col prefisso accorciato | si rinominano tutti i loro trigger scritti a mano, non solo l'immutabilità |
+| E5 | Le quattro tabelle col prefisso accorciato | si rinominano tutti i loro trigger scritti a mano, non solo l'immutabilità. ⚠️ Allargata da **E5-bis** (§7.2, 2026-12-04) |
 | E6 | `prevent_modification_generic` in due fasi | tutti i montaggi in `a05` |
 
 > ⚠️ **Superate (2026-12-04).** La direzione di D-IM-2 contraddice `automazione-db` §4.1, e i segnaposto dei messaggi
@@ -192,6 +203,9 @@ riscritti.
 ✅ **Deciso (Tid, 2026-12-04): sì, come proposto.**
 
 ### 5.4 La richiesta che andrà al team BE/FE (al passo 6)
+
+> ⚠️ L'ultimo capoverso descrive D-IM-2, superata da D-IM-2-bis: i codici restano. Che cosa cambia davvero per il
+> BE/FE (payload, segnaposto, capability): §7.6.
 
 Il letterale `a10_lock_columns` compare, oltre che in 13 pgTAP, in due file del backend (ricerca per testo, file
 non letti): `apps/amm_software/db/amm_software_repository.py` e `apps/core/services/error_policies_generated.py`
@@ -414,3 +428,307 @@ d'esclusione non si modifica): il suo posto è `gestione-contratti`, nel «Vedi 
 - [ ] **Prova sullo scratch** (`scripts/prova_changeset.py`), guide con l'esito del giro, `/verifica-db`.
 - [ ] **La richiesta al team BE/FE** (passo 6): §5.4 e §6.5, coi file già noti e la domanda aperta «censisci chi
       legge il nome o la fase del lucchetto, `vw_non_editable_fields` per le testate, e la frase che cambia».
+
+> ⚠️ Il piano qui sopra va letto col §7 (decisioni di Tid del 2026-12-04): E1-bis cambia il punto **`a01`**, E5-bis il
+> presidio dei **pgTAP** e il punto **E5**, D-IM-5 divide i punti in quattro giri (§7.7).
+
+## 7. Seconda analisi critica, su §5 e §6 (sessione DB, 2026-12-04)
+
+Fatti letti sul catalogo di dbdev il 2026-12-04, sui corpi delle funzioni e sui nomi dei trigger; niente eseguito. I
+numeri sono datati e non decidono niente.
+
+### 7.1 ⛔ La normalizzazione generata del codice gira dopo il lucchetto (cambia E1)
+
+L'automazione **CODICE_MAIUSCOLO** (regola id 27, `trg_{table}_a15_codice_maiuscolo_ins_upd`,
+`script.trgfn_codice_maiuscolo`) riscrive il codice con `script.fn_codice_normalizzato` (`upper(btrim(…))`) in
+**`a15`**, cioè **dopo** il lucchetto. Su ogni tabella che ha tutte e due le cose (il `codice` in LOCK_COLUMNS e la
+regola del maiuscolo: oggi `soggetti`, `fornitori`, `vettori`, `psp`, `resellers`, `billing_account`,
+`istanze_utilities`, `emittenti_fiscali`, `articoli`, `magazzini`, `offerte_commerciali`) un `UPDATE … SET codice =
+'acme'` su una riga `ACME`, o `'ACME '`, riceve «codice non modificabile»: il lucchetto confronta il valore **non
+normalizzato**. Il commento della funzione dice il contrario («il lucchetto di colonna non deve scattare»), ma
+protegge solo il caso `NEW = OLD`. È esattamente il caso che la norma assegna ad `a01` («così l'immutabilità non vede
+un cambio dove non c'è»). Difetto di oggi, non introdotto dal giro: con `a03` resta identico.
+
+Perché il §6.2 non l'ha visto: cercava gli scrittori **fra** la posizione nuova e quella di oggi (`a03` … `a10`); la
+domanda giusta è «ogni scrittore di una colonna bloccata gira **prima** del lucchetto?».
+
+Conseguenza su **E1**: `anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma` normalizza con la **stessa**
+`script.fn_codice_normalizzato`, e su `emittenti_fiscali` c'è già il `a15_codice_maiuscolo` generato. Un `a01`
+scritto a mano per la sigla sarebbe la **terza** copia della stessa normalizzazione sulla stessa tabella (regola del
+2). La forma giusta è generale: la normalizzazione generata passa in `a01`, e su `emittenti_fiscali` resta solo il
+giudizio della forma, in `a10`. Due vincoli da sciogliere:
+
+* `a15` è stata scelta perché i generatori `a10_gen_codice` scrivono il codice: in `a01` la normalizzazione verrebbe
+  prima di loro. O si verifica che ogni generatore scrive già un codice normalizzato (e lo presidia un pgTAP), o la
+  regola monta due passaggi;
+* il ramo `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO` solleva, e un `a01` non solleva: lo stesso trattamento che E1 dava alla
+  sigla (`ß` → `SS`: si lascia com'è, giudica un guard `a10`).
+
+→ **E1-bis** (corregge E1 di D-IM-1, decisa da Tid il 2026-12-04): CODICE_MAIUSCOLO in `a01` (template nel CSV, il
+ramo che solleva spostato in un `a10`), E1 ridotto al solo giudizio. **Proposta: sì.** ✅ **Deciso (Tid, 2026-12-04):
+sì.** Cambio di automazione: `automazione-db` (la regola del maiuscolo) va letta e riceve
+l'esito.
+
+### 7.2 ⛔ Il prefisso accorciato rompe anche `a03`, e nessun presidio lo vede (cambia E5 e il presidio)
+
+E5 tratta le quattro tabelle dove il prefisso accorciato fa parlare un `a10` **prima** della `a09`. Il caso opposto
+non è censito: dove il prefisso ordina **dopo** il nome della tabella, un guard rinominato in `a03` parla **dopo** la
+`a09` e dopo il lucchetto generato (che porta il nome intero). Due casi d'immutabilità, oggi:
+
+| Tabella | Guard | Ordine effettivo (`COLLATE "C"`) |
+| --- | --- | --- |
+| `anagrafiche.soggetti_titoli_iva_movimenti` | `trg_stiva_movimenti_a10_append_only_upd_dlt` | dopo `trg_soggetti_titoli_iva_movimenti_a09_…` («so» < «st») |
+| `vendite.listini_righe_componenti` | `trg_listrighe_comp_a10_guard_immutabilita_v5_ins_upd_dlt` | dopo `trg_listini_righe_componenti_a09_…` («listi» < «listr») |
+
+Rinominati `trg_stiva_movimenti_a03_…` e `trg_listrighe_comp_a03_…`, restano dopo. Il test 9 di
+`dbops/test-padri-esistenti-v1` non lo vede: ammette `_a0[0-8]_` nel **nome** e controlla solo chi viene **prima**
+della `a09`, non chi dovrebbe venirci e non ci viene. Lo stesso farebbe il presidio di §6.8 («nessun guard "non si
+tocca" in `a10`»), che legge il token della fase.
+
+Il prefisso accorciato sta, oggi, su una dozzina di tabelle oltre le quattro (`contrighe_comp`, `ddtrighe_comp`,
+`ordrighe_comp`, `prevrighe_comp`, `listrighe_comp`, `offerte_eccezioni`, `stiva_movimenti`, `uom_conversioni`,
+`tfap`, `tfhe`). → **E5-bis** (allarga E5 di D-IM-1, decisa da Tid il 2026-12-04): (a) il presidio della regola si scrive sull'**ordine effettivo**, non sul token: ogni
+guard «non si tocca» ordina in `COLLATE "C"` prima della `a09` della sua tabella e prima di ogni guard di valore; (b)
+E5 si allarga a ogni tabella col prefisso accorciato che ha un guard del cantiere. **Proposta: (a) e (b).**
+✅ **Deciso (Tid, 2026-12-04): (a) e (b).**
+
+### 7.3 E6 conta male, e due guard senza fase mancano al censimento
+
+`script.trgfn_prevent_modification_generic` ha **10** montaggi, non 8: 3 in `a05`, 6 in `a10`, uno **senza fase**
+(`trg_transaction_ids_upd_dlt_prevent_modification_generic`, che comincia con l'evento). Senza fase sta anche
+`trg_event_log_append_only_ud` su `vendite.event_log`. Con D-IM-1 («per ogni tabella») entrano tutti e due: si
+rinominano in `a03`. E6 e §6.1 si correggono nel giro.
+
+### 7.4 D-IM-4 non è un taglio meccanico
+
+Le funzioni miste usano i rami d'immutabilità anche come **precondizioni** di quelli di valore. Due esempi:
+
+* `vendite.trgfn_promo_articoli_guard_data_driven`: su una promo scaduta, se le colonne protette non cambiano fa
+  `RETURN NEW` e **salta** i controlli `E_PROMO_RETROATTIVA`. Divisa, la metà `a10` deve sapere da sola che la promo
+  è scaduta: la condizione di stato finisce scritta in due funzioni;
+* `magazzino.trgfn_documento_interno_guard_transizione`: `POSTED_SOLO_DA_OPERAZIONE` si controlla solo **dopo** che
+  la transizione è ammessa. Divisa, l'ordine si rovescia, e una transizione non ammessa verso `POSTED` fuori dal verbo
+  riceve la frase della strada, non quella della transizione. Può essere giusto, ma è una scelta, non un effetto.
+
+Il giro scrive per ognuna delle 8, **prima del codice**: quali `RETURN` anticipati diventano condizioni duplicate, e
+se la duplicazione è una regola del 2 da estrarre (una funzione di stato condivisa). Dove la divisione costa più di
+quel che vale, l'alternativa scartata da D-IM-4 (eccezione dichiarata, pgTAP della frase) si ripropone a Tid con il
+caso, non in blocco.
+
+### 7.5 Manca la sezione «Garanzie ritirate»
+
+D-IM-2-bis dà a `utility_id` ed `emittente_fiscale_id` di preventivi, contratti e offerte la porta di manutenzione
+`zeroerp.allow_lock_columns_override`. Oggi la proprietà è «non cambia **nemmeno** dalla manutenzione»; domani «non
+cambia, salvo la porta». Il §6.4 lo dichiara, ma la regola (AGENTS, «Una garanzia ritirata si censisce in tutti i
+lettori») vuole la sezione col censimento dei lettori DB che contano su quella proprietà (i satelliti e le righe che
+ricopiano l'emittente o la utility dalla testata), e la richiesta al BE nella forma «censisci chi conta su …».
+
+### 7.6 La richiesta al BE/FE (§5.4) è indietro su D-IM-2-bis
+
+* L'ultimo capoverso del §5.4 («cambiano anche i codici … `E_ORD_CLIENTE_IMMUTABILE` → il codice del montaggio dei
+  documenti») descrive D-IM-2, superata: con D-IM-2-bis i **codici restano**. Va marcato ⚠️.
+* Ciò che cambia davvero per il BE/FE e la richiesta non nomina: (1) il **payload** dell'errore su `utility_id` ed
+  `emittente_fiscale_id` delle testate (la funzione dei documenti passa lo stato, `script.trgfn_lock_columns` passa
+  `campo`, `column`, `old_value`, `new_value`) e il **segnaposto** della frase; (2) la **capability**
+  `script.fn_doc_colonna_modificabile`, che su `numero`, `codice` e cliente delle testate passa da «modificabile» a
+  «bloccata»: chi la legge per abilitare un campo cambia comportamento.
+
+### 7.7 Il giro è troppo grande per uno
+
+§6.8 mette in un giro solo: la norma, il template di LOCK_COLUMNS (133 trigger rigenerati), circa 40 funzioni
+rinominate, 8 divise, D-IM-2-bis (CSV, messaggi, capability), E1/E5/E7, una trentina di pgTAP, la richiesta al BE.
+Un rosso a metà non si isola, e la `/verifica-db` non regge il diff. → **D-IM-5**, l'ordine in giri chiudibili uno
+per uno:
+
+1. norma, CODICE_MAIUSCOLO in `a01` (E1-bis), E7, LOCK_COLUMNS in `a03`, `dbops.domini_task`, presidio sull'ordine
+   effettivo (E5-bis a) con l'elenco chiuso delle eccezioni ancora aperte;
+2. i guard scritti a mano: rinomina, prefissi (E5-bis b), E6, COMMENT; l'elenco del presidio cala;
+3. D-IM-2-bis, con la richiesta al BE/FE del §7.6;
+4. D-IM-4, funzione per funzione, col §7.4 scritto prima.
+
+**Proposta: sì.** ✅ **Deciso (Tid, 2026-12-04): sì.**
+
+### 7.8 Minori
+
+* La tabella delle fasi di D-IM-1-bis non porta `a00` (`trgfn_seed_primo_impianto`, già montata in `a00`): va
+  nella norma.
+* Dentro `a05` l'ordine fra un lucchetto di stato e una regola di strada (`doc_bozza`, `lock_fuori_bozza` contro
+  `stato_solo_dal_verbo`) resta all'alfabeto. Va scritto che lo è per scelta (nessuna delle due frasi manda su una
+  strada inutile), oppure deciso.
+* Verificato e coerente: `stradario_generale` e `toponomastica` senza fase parlano dopo la `a09` (§6.2); il
+  `normalize` senza fase di `stradario_generale`, che il rinomina in `a03` scavalca, scrive solo
+  `indirizzo_normalizzato`, che il `protect_update` non legge; le colonne `'-'` delle testate sono `NOT NULL`, quindi
+  LOCK_COLUMNS (che blocca anche `NULL` → valore) non cambia il comportamento.
+
+## 8. Giro 1: la norma, la forma del codice, il lucchetto in `a03` (sessione DB, dal 2026-12-05)
+
+Il via e il range (`20261205-01` …) da Tid, il 2026-12-05.
+
+### 8.1 Il disegno, e due scostamenti dal §7
+
+* **CODICE_MAIUSCOLO in due passaggi, con la stessa funzione.** `script.trgfn_codice_maiuscolo` riceve un argomento
+  che dice il passaggio (`forma` o `giudizio`), senza valore di riserva. In `a01` (`forma`) normalizza il codice se
+  ci sta nella colonna, e non solleva mai; in `a15` (`giudizio`) normalizza ciò che i generatori `a10_gen_codice`
+  hanno scritto dopo l'`a01`, e solleva `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO` se il codice in maiuscolo non ci sta.
+  La regola resta una (`script.fn_codice_normalizzato`), la funzione una, i montaggi due.
+  ⚠️ **Scostamento da E1-bis**: il §7.1 diceva «il ramo che solleva spostato in un `a10`». Resta in `a15`, perché il
+  secondo passaggio deve venire **dopo** i generatori `a10_gen_codice` (il prefisso di `config.sistema_codici` è un
+  testo libero, il modello ammette un prefisso minuscolo) e in `a10` l'alfabeto lo metterebbe prima di loro. Rispetto
+  all'immutabilità non cambia niente: il lucchetto è in `a03`. È un rifiuto di valore, e parla dopo i guard di valore.
+* **Il template della regola 27 diventa un oggetto JSON** con le chiavi `forma` e `giudizio`, come ATTIVO
+  (`block`, `require`). Il perimetro (`dbops.fn_codice_maiuscolo_perimetro`) confronta i trigger vivi col dovuto
+  per **nome e argomento**: oggi riconosce solo «uno vivo», e un template cambiato non rinominerebbe niente.
+  `dbops.fn_regola_automazione_valida` impara la forma del template nuovo.
+* **E1-bis**: `anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma` solo giudica, e passa in `a10`.
+* ⚠️ **Scostamento: E7 esce dal giro 1 e va al giro 2.** `pratiche.trgfn_template_flussi_default_definizione` chiama
+  `pratiche.fn_risolvi_definizione`, che **solleva** (`E_DEFINIZIONE_NON_TROVATA`) e legge `tipo_prestazione_id`,
+  una FK che la `a09` non ha ancora giudicato. In `a01` romperebbe due regole: un `a01` non solleva, e una chiave
+  inesistente la dice la `a09`. Il problema di §6.2 nasce solo quando il guard `a10_guard_immutabile_iud` passa in
+  `a03`, cioè nel giro 2: la forma la decide quel giro, col guard davanti.
+* **LOCK_COLUMNS in `a03`**: il template della regola 8 nel CSV; `dbops.domini_task` rinominato da un changeSet, per
+  funzione.
+* **Il presidio sull'ordine effettivo (E5-bis a)**: un pgTAP nuovo. Ogni lucchetto di colonna vivo ordina, in
+  `COLLATE "C"`, prima di ogni altro `BEFORE UPDATE` della sua tabella, tranne le fasi `a00` … `a02`; l'elenco chiuso
+  delle eccezioni porta oggi la sola `anagrafiche.emittenti_fiscali_billing_account` (prefisso `_ba_`, giro 2).
+
+### 8.2 Il piano
+
+- [x] 2026-12-05 Norma: `linee-guida-trigger` (fasi, criterio, generati, checklist), `automazione-db` §4.1, §4.8, §5.4
+- [x] 2026-12-05 `script.trgfn_codice_maiuscolo` coi due passaggi (`20261205-01`)
+- [x] 2026-12-05 `dbops.fn_regola_automazione_valida`: il template di CODICE_MAIUSCOLO (`-02`; il CHECK rimesso in `90_end`, `-07`)
+- [x] 2026-12-05 `dbops.fn_codice_maiuscolo_perimetro` e `dbops.fn_run_automations_codice_maiuscolo`: due montaggi, nome e argomento (`-03`, `-04`)
+- [x] 2026-12-05 `anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma`: solo giudizio, in `a10` (E1-bis, `-05`)
+- [x] 2026-12-05 `dbops.domini_task`: il lucchetto in `a03` (`-06`)
+- [x] 2026-12-05 CSV `automation_rules_tbl.csv`: regola 8 in `a03`, regola 27 col JSON; `automation_lock_columns.csv`: le note sull'ordine
+- [x] 2026-12-05 pgTAP: il presidio nuovo; quelli che citano `a10_lock_columns`, `a15_codice_maiuscolo`, `a05_guard_codice_forma`
+- [x] 2026-12-05 Prova sullo scratch, guide con l'esito
+- [x] 2026-12-05 `/verifica-db`, in una sessione nuova (§8.10)
+- [x] 2026-12-05 La richiesta al BE/FE (§8.8)
+
+### 8.3 Che cosa è scritto
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/script/20261205-01` | `script.trgfn_codice_maiuscolo(passaggio)`: `forma` normalizza se ci sta e non solleva; `giudizio` normalizza e solleva `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`; senza argomento vale `giudizio` (il montaggio di prima, fino alla convergenza); un argomento diverso solleva `E_TRIGGER_ARGOMENTI_INVALIDI` |
+| `20_code/dbops/20261205-02` | `dbops.fn_regola_automazione_valida`: per CODICE_MAIUSCOLO un oggetto JSON con le sole chiavi `forma` e `giudizio`, due nomi diversi, `{table}` in tutti e due |
+| `20_code/dbops/20261205-03` | `dbops.fn_codice_maiuscolo_perimetro`: RIGENERA quando i montaggi vivi non sono i due attesi, per nome e argomento |
+| `20_code/dbops/20261205-04` | `dbops.fn_run_automations_codice_maiuscolo`: monta i due trigger, i nomi dal template JSON |
+| `20_code/anagrafiche/20261205-05` | `trgfn_emittenti_fiscali_guard_codice_forma` giudica soltanto; il trigger rinominato per funzione in `…_a10_guard_codice_forma_ins_upd` |
+| `20_code/dbops/20261205-06` | il lucchetto di `dbops.domini_task` rinominato per funzione in `…_a03_lock_columns_upd`; senza preCondition (§11.5, il guardrail la rifiuta) |
+| `90_end/20261205-07` | `chk_automation_rules_tbl_regola_valida` rimesso dopo il CSV, così si rivaluta |
+| `80_data/sql/dbops/automation_rules_tbl.csv` | regola 8: `trg_{table}_a03_lock_columns_upd`; regola 27: il JSON `forma`/`giudizio` |
+| `80_data/sql/dbops/automation_lock_columns.csv` | 38 note: il nome del lucchetto, e le frasi sull'ordine che il giro cambia (listini, kit, fondi, risorse umane, esclusioni dell'offerta, magazzino) |
+| `pgtap/dbops/test-immutabilita-parla-per-prima-v1` (nuovo) | il presidio E5-bis: lucchetti vivi più di zero; template in `a03`; ogni lucchetto col nome del template; nessun `BEFORE UPDATE` prima del lucchetto, tranne `a00` … `a02` e l'elenco chiuso; nessuna voce morta nell'elenco |
+| `pgtap/dbops/test-codice-maiuscolo-v1` | due montaggi (7, 12, 19); 29 … 33: la forma prima del lucchetto, il lucchetto che parla prima della lunghezza, il montaggio senza argomento, l'argomento sbagliato |
+| `pgtap/anagrafiche/test-emittenti-fiscali-codice-forma` | il guard in `a10`; 10: sigla cambiata e scritta male → parla il lucchetto; 11: la stessa sigla in minuscolo passa |
+| altri 13 pgTAP | il nome `a03` del lucchetto (asserzioni e commenti); `test-esecutivi-ba-coppia-v1` 30 cambia l'ordine della stringa attesa |
+| `scripts/guardrail_ddl_su_trigger_automazione.py` | il suffisso `_a01_codice_maiuscolo_ins_upd` fra i generati |
+| `backend/…/amm_software_repository.py` | un commento: il nome del lucchetto (solo testo, regola delle correzioni di doc) |
+
+### 8.4 La prova (scratch `zeroerp_ruoli`, 2026-12-05)
+
+`scripts/prova_changeset.py` con `-01` … `-06`, la **simulazione** del mirror del CSV del registro (righe 8 e 27),
+`-07`, e la **simulazione** del giro di `ci_apply` (le convergenze di CODICE_MAIUSCOLO e LOCK_COLUMNS), con 16 pgTAP:
+tutti verdi tranne due rossi **già rossi senza l'estratto**, da owner per costruzione:
+`documenti/test-documenti-lookup` 13 (vuole il `42501` dell'app) e `vendite/test-esecutivi-ba-coppia-v1` 39.
+Catalogo identico prima e dopo.
+
+* La prova ha trovato due errori miei, corretti: il test 31 del maiuscolo stava prima della riga che usa, e il
+  30 di esecutivi-ba-coppia aspettava la stringa nell'ordine vecchio.
+* **La prova del rosso**: un mutante che riporta `trg_articoli_a03_lock_columns_upd` in `a10` fa cadere il 3 e il 4
+  del presidio nuovo, e il 4 nomina i 23 trigger che lo scavalcherebbero.
+* ⚠️ Lo scratch **non ha dati di dominio**: la conferma vera è `testpgtap.sh` su dbdev, dopo l'apply e
+  `db-ci-apply`.
+
+### 8.5 Le guide, con l'esito
+
+| Guida | Esito |
+| --- | --- |
+| `linee-guida-trigger` | **indietro → aggiornata**: tabella delle fasi (`a00`, `a01`, `a03`, `a05`, `a09`), criterio «un verbo la riapre?», la forma di un codice fuori da `a05`, il prefisso intero, §«I trigger generati», checklist |
+| `automazione-db` §4.1, §4.8, §5.4 | **indietro → aggiornata**: il lucchetto in `a03` e perché; CODICE_MAIUSCOLO in due montaggi; il template JSON |
+| `generazione-cliente` | **indietro → aggiornata**: lo schema dei trigger dell'istanza e del BA porta i due passaggi del maiuscolo |
+| `emittenti-fiscali`, `gestione-degli-indirizzi`, `analisi-tracciamento-processi-e-job` e le altre di `guide_coinvolte.py` sul diff; note `_emittente-del-billing-account`, `_chiave-unica-cliente`, `_guard-di-ruolo`, `_dati-societari`, `_dominio-magazzino` | **coerenti**: nessuna nomina la fase del lucchetto o del maiuscolo, né l'ordine fra il lucchetto e un altro rifiuto |
+
+I brief chiusi in `work-done/` che citano `a10_lock_columns` sono storia: non si toccano.
+
+### 8.6 Che cosa cambia per chi scrive (comportamento)
+
+* Su una colonna bloccata il lucchetto parla **prima** dei guard di stato (`a05`), della chiave inesistente (`a09`)
+  e dei guard di valore (`a10`). Casi che cambiano frase: le colonne d'identità di `listini_righe` e `listini_kit`
+  su una versione attiva o chiusa (prima `E_RIGA_LISTINO_PROPAGATA` / `E_RIGA_LISTINO_VERSIONE_CHIUSA`, ora
+  `E_LISTINO_RIGA_IDENTITA_IMMUTABILE`); `risorse_umane.soggetto_ruolo_id` (prima i guard di ruolo); l'atto dei fondi
+  fattura (prima `guard_importo`, `guard_transizione`); `offerte_commerciali_eccezioni.tipo_eccezione` (prima il
+  fuori bozza); su ogni colonna bloccata, un id inesistente (prima `E_PADRE_INESISTENTE`).
+* La stessa sigla o lo stesso codice riscritto in minuscolo o con gli spazi **passa** (prima
+  `E_CODICE_NON_MODIFICABILE`).
+* La sigla di un emittente cambiata e scritta male riceve `E_CODICE_NON_MODIFICABILE` (prima la frase della forma).
+* Nessuna garanzia ritirata: il giro cambia solo chi parla, e toglie un falso rifiuto. Gli scrittori che il
+  lucchetto ora precede sono neutri (§6.2).
+
+### 8.7 Il debito che resta
+
+* ⚠️ Chiuso dalla `/verifica-db` (§8.10, 2026-12-05): le due note sono corrette, resta al BE la rigenerazione.
+  Testo originale: le note di `E_RIGA_NATURA_VENDITA_IMMUTABILE` ed `E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE` in `codici_errore.csv`
+  citano `_a10_lock_columns_upd`. Il file è aperto da un'altra sessione: si correggono dopo il suo commit (due
+  sostituzioni), poi il BE rigenera `error_policies_generated.py` (`manage.py genera_error_policies`).
+* L'elenco chiuso del presidio (`anagrafiche.emittenti_fiscali_billing_account`, tre trigger `_ba_`) si chiude col
+  rinomina di E5-bis, giro 2. E7 è nel giro 2 (§8.1).
+
+### 8.8 La richiesta al team BE/FE (passo 6)
+
+Il **nome** del lucchetto non lo legge nessun codice BE/FE: il solo letterale era un commento, corretto
+(`amm_software_repository.py`); `error_policies_generated.py` lo porta da una `note` del catalogo (§8.7). Cambia la
+**frase**: censire i test e i service che, su un `UPDATE` di una colonna di `dbops.vw_non_editable_fields`,
+aspettano il codice di un altro guard, e portarli al codice del lucchetto. I casi noti sono quelli del §8.6. Le
+ricerche del 2026-12-05 sui test dei listini (`test_prezzo_riga_commessa_db`, `test_listini_service`) non ne
+trovano: cambiano il prezzo, non l'identità della riga. Il form non cambia: legge già la vista.
+
+Dopo il commit DB (§8.10): rigenerare `backend/apps/core/services/error_policies_generated.py`
+(`manage.py genera_error_policies`): le note di `E_RIGA_NATURA_VENDITA_IMMUTABILE` ed
+`E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE` nominano `_a03_lock_columns_upd`. Lo chiede comunque `apps.core.tests.test_error_policies_divergenza_db`.
+
+### 8.9 Per Tid: l'ordine
+
+1. Il migrate applica `-01` … `-06` (`20_code`), il mirror del CSV (`80_data`), `-07` e la convergenza di
+   CODICE_MAIUSCOLO (`90_end` 20261104-08, che monta i due trigger e si ferma se resta un'azione).
+2. `db-ci-apply` (o il job notturno delle 21:10): la convergenza di LOCK_COLUMNS rinomina i lucchetti in `a03`.
+   Fra 1 e 2, su dbdev, il 3 e il 4 del presidio nuovo sono rossi: è la finestra di dev, in CI non esiste.
+3. `testpgtap.sh`, la doc rigenerata, il commit.
+
+✅ 2026-12-05 (Tid): migrazione applicata, pgTAP verdi, doc rigenerata. Resta il commit.
+
+### 8.10 La verifica (`/verifica-db`, 2026-12-05)
+
+Sessione nuova, insieme al lotto L3 dell'area clienti (`20261204-40` … `-47`), che tocca lo stesso albero.
+
+* **I corpi** di `-01` … `-05` confrontati con `pg_get_functiondef` del vivo: nessuna revisione intermedia persa;
+  le firme in `%TYPE` risolvono negli stessi tipi (`text`), nessun overload nuovo.
+* **Un censimento saltato, corretto: le pagine `manual/`.** Il §8.5 aveva guardato guide e note di dominio, non le
+  pagine `manual/`. Indietro, e corrette:
+  * gli oggetti riscritti dal giro: `trgfn_codice_maiuscolo`, `fn_codice_maiuscolo_perimetro`,
+    `fn_run_automations_codice_maiuscolo`, `fn_regola_automazione_valida`, `automation_rules_tbl` (un trigger in
+    `a15`, il template a stringa) e `trgfn_emittenti_fiscali_guard_codice_forma` (normalizzava, in `a05`, prima del
+    lock);
+  * l'**ordine** detto al contrario: `trgfn_billing_account_gen_codice`, `trgfn_vettori_gen_codice`,
+    `trgfn_fornitori_gen_codice`, `trgfn_offerte_commerciali_gen_codice` dicevano che il generatore gira prima del
+    lock e che il codice svuotato ne riceve uno nuovo poi rifiutato; ora il lock (`a03`) rifiuta lo svuotamento
+    e il generatore non arriva a scrivere. L'esito per chi scrive è lo stesso rifiuto;
+  * `trgfn_doc_righe_lock_fuori_bozza` citava come precedente il guard della sigla in `a05`, che il giro sposta;
+  * il solo nome `a10_lock_columns` in `pdp`, `tipi_contatti`, `iva_stati`, `domini_task`,
+    `trgfn_righe_natura_vendita`, `trgfn_righe_guard_articolo_ammesso`, `ddt_righe`, `ordini`, nel tutorial
+    `framework-automazione-db` e nelle pagine BE `api_ordini` e `api_contratti` (regola delle correzioni di doc).
+
+  Resta com'è la voce datata 2026-11-08 di `fn_lock_columns_divergenze`: è storia.
+* **Il §8.7 chiuso**: le note di `E_RIGA_NATURA_VENDITA_IMMUTABILE` ed `E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE` in
+  `codici_errore.csv` nominano `_a03_lock_columns_upd`. Il file «aperto da un'altra sessione» era il lotto L3, sullo
+  stesso albero e nello stesso perimetro. Al team BE: `manage.py genera_error_policies` (§8.8).
+* **La norma applicata al lavoro accanto**: il guard del lotto L3 «il segno lo scrive solo il proprietario» era in
+  `a10`; per D-IM-1-bis («solo dal verbo, solo dal proprietario» → `a05`) è passato in `a05`
+  (`trg_soggetti_a05_guard_da_verificare_ins_upd`).
+* **La prova congiunta** (scratch, i due lavori nell'ordine del migrate, mirror dei CSV e convergenze di
+  CODICE_MAIUSCOLO e LOCK_COLUMNS simulati): estratto intero, catalogo identico prima e dopo;
+  `dbops/test-immutabilita-parla-per-prima-v1` 5/5, `dbops/test-codice-maiuscolo-v1` 33/33,
+  `anagrafiche/test-emittenti-fiscali-codice-forma` 11/11.
+* **Guardato e coerente**: il perimetro senza regola accesa ora vuole `RIGENERA` dove prima taceva; la convergenza
+  del migrate si ferma con la frase che chiede la regola accesa in `AUTO`, come già per `CREA`. Non è una garanzia
+  ritirata: è lo stesso contratto «la regola è l'interruttore» (test 23-24 verdi).

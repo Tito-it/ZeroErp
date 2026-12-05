@@ -8,25 +8,26 @@
 -- dell'ambito si salva in upper(btrim(codice)), tranne le eccezioni di
 -- dbops.automazione_codice_eccezioni. Regola per esclusione.
 --
--- Elenco test (plan 28):
+-- Elenco test (plan 33):
 --  1-4)  gli oggetti: trigger function, perimetro, runner, registro
 --  5)    ⭐ PRESIDIO: su tutto il database il perimetro non ha azioni
 --  6)    ⭐ PRESIDIO: nessuna riga di una tabella dovuta ha un codice non
 --        normalizzato (seed e dati gia' scritti)
---  7)    catalogo.articoli e' dovuta e ha il trigger (il caso da cui nasce)
+--  7)    catalogo.articoli e' dovuta e ha i due trigger (il caso da cui nasce)
 --  8)    le eccezioni decise da Tid ci sono, e nessuna ha il trigger
 --  9)    lo schema di prova: CREA sulle due tabelle stringa e sulla generata,
 --        niente sulla colonna intera
 --  10)   DRY RUN: nessuna DDL
 --  11)   dopo il giro nessuna azione nello schema di prova
---  12)   un trigger solo per tabella, BEFORE INSERT OR UPDATE FOR EACH ROW
+--  12)   due trigger per tabella, BEFORE INSERT OR UPDATE FOR EACH ROW: forma in
+--        a01 e giudizio in a15, coi nomi del template e l'argomento del passaggio
 --  13)   INSERT: ' vite-m8 ' si salva 'VITE-M8'
 --  14)   ⭐ l'unicita' e' senza maiuscole: 'Vite-M8' urta l'indice UNIQUE
 --  15)   un UPDATE che riscrive il codice uguale non lo tocca (riga di prima)
 --  16)   un UPDATE che cambia il codice lo normalizza
 --  17)   NULL resta NULL
 --  18)   ⭐ fase a15: un codice scritto da un generatore a10 si salva normalizzato
---  19)   idempotente: un secondo giro non ricrea il trigger (stesso oid)
+--  19)   idempotente: un secondo giro non ricrea i trigger (stessi oid)
 --  20)   ⭐ mappatura Unicode completa: ' straße ' si salva 'STRASSE'
 --  21)   ⛔ varchar(6): 'straße' in maiuscolo e' di 7, E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO
 --        (la frase, non il 22001 dell'assegnazione)
@@ -37,6 +38,15 @@
 --  26)   colonna tolta: TOGLIE, e il giro lo toglie
 --  27)   senza regola accesa la tabella non si tocca
 --  28)   ...e il perimetro la lascia in CREA (la convergenza del migrate si ferma)
+--  29)   ⭐ LA FORMA PRIMA DEL LUCCHETTO: con un lucchetto di colonna in a03, la
+--        stessa sigla riscritta in minuscolo non e' un cambio, e passa
+--  30)   ...un cambio vero lo ferma il lucchetto
+--  31)   ⛔ un codice che in maiuscolo non ci sta, su una colonna col lucchetto:
+--        parla il lucchetto (a03), non la lunghezza (giudizio, a15)
+--  32)   il montaggio di prima, senza argomento: vale giudizio, e il perimetro lo
+--        vuole RIGENERA (non resta)
+--  33)   un argomento che non e' forma ne' giudizio: E_TRIGGER_ARGOMENTI_INVALIDI
+--  (12, 29-33: brief-db-immutabilita-parla-per-prima §8, 20261205-01 … -04)
 --
 -- Scopo:
 --  - il criterio sta in dbops.fn_codice_maiuscolo_perimetro, e i presidi lo
@@ -62,7 +72,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(28);
+SELECT plan(33);
 
 -- ============================================================
 -- Gli oggetti
@@ -120,8 +130,8 @@ SELECT ok(
     EXISTS (SELECT 1 FROM dbops.fn_codice_maiuscolo_perimetro(ARRAY['catalogo']) AS d
              WHERE d.schema_name = 'catalogo' AND d.table_name = 'articoli'
                AND d.nel_perimetro AND NOT d.in_eccezione
-               AND cardinality(d.trigger_vivi) = 1),
-    '7) catalogo.articoli e'' dovuta e ha il trigger del codice'
+               AND cardinality(d.trigger_vivi) = 2),
+    '7) catalogo.articoli e'' dovuta e ha i due trigger del codice'
 );
 
 SELECT is(
@@ -208,14 +218,19 @@ SELECT is(
 
 -- tgtype: ROW (1) + BEFORE (2) + INSERT (4) + UPDATE (16) = 23
 SELECT is(
-    (SELECT array_agg(c.relname::text || ':' || tg.tgtype ORDER BY c.relname)
+    (SELECT array_agg(tg.tgname::text || '(' ||
+                      array_to_string(dbops.fn_trigger_argomenti(tg.tgargs), ',') || '):' || tg.tgtype
+                      ORDER BY tg.tgname)
        FROM pg_catalog.pg_trigger tg
        JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid
        JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
       WHERE p.proname = 'trgfn_codice_maiuscolo'
         AND c.relnamespace = 'pgtap_codice_maiuscolo'::regnamespace),
-    ARRAY['t_a:23', 't_b:23', 't_g:23', 't_l:23'],
-    '12) un trigger per tabella, BEFORE INSERT OR UPDATE FOR EACH ROW'
+    ARRAY['trg_t_a_a01_codice_maiuscolo_ins_upd(forma):23', 'trg_t_a_a15_codice_maiuscolo_ins_upd(giudizio):23',
+          'trg_t_b_a01_codice_maiuscolo_ins_upd(forma):23', 'trg_t_b_a15_codice_maiuscolo_ins_upd(giudizio):23',
+          'trg_t_g_a01_codice_maiuscolo_ins_upd(forma):23', 'trg_t_g_a15_codice_maiuscolo_ins_upd(giudizio):23',
+          'trg_t_l_a01_codice_maiuscolo_ins_upd(forma):23', 'trg_t_l_a15_codice_maiuscolo_ins_upd(giudizio):23'],
+    '12) due trigger per tabella, BEFORE INSERT OR UPDATE FOR EACH ROW: forma in a01, giudizio in a15'
 );
 
 INSERT INTO pgtap_codice_maiuscolo.t_a VALUES (2, ' vite-m8 ', 'x');
@@ -245,21 +260,71 @@ SELECT is((SELECT codice FROM pgtap_codice_maiuscolo.t_g WHERE id = 1), 'GEN-1',
     '18) fase a15: il codice scritto dal generatore a10 si salva normalizzato');
 
 CREATE TEMP TABLE _oid_prima ON COMMIT DROP AS
-SELECT tg.oid
+SELECT array_agg(tg.oid ORDER BY tg.oid) AS oids
   FROM pg_catalog.pg_trigger tg
   JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid
  WHERE p.proname = 'trgfn_codice_maiuscolo'
    AND tg.tgrelid = 'pgtap_codice_maiuscolo.t_a'::regclass;
 SELECT dbops.fn_run_automations_codice_maiuscolo('SCHEDULED', ARRAY['pgtap_codice_maiuscolo'], false);
 SELECT is(
-    (SELECT tg.oid
+    (SELECT array_agg(tg.oid ORDER BY tg.oid)
        FROM pg_catalog.pg_trigger tg
        JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid
       WHERE p.proname = 'trgfn_codice_maiuscolo'
         AND tg.tgrelid = 'pgtap_codice_maiuscolo.t_a'::regclass),
-    (SELECT oid FROM _oid_prima),
-    '19) idempotente: il secondo giro non ricrea il trigger'
+    (SELECT oids FROM _oid_prima),
+    '19) idempotente: il secondo giro non ricrea i trigger'
 );
+
+-- ============================================================
+-- ⭐ La forma prima del lucchetto (brief-db-immutabilita-parla-per-prima §7.1)
+-- ============================================================
+-- Un lucchetto di colonna sul codice, montato come lo monta LOCK_COLUMNS: fase
+-- a03, BEFORE UPDATE OF codice. La riga 2 di t_a vale VITE-M8 (test 13).
+CREATE TRIGGER trg_t_a_a03_lock_columns_upd
+    BEFORE UPDATE OF codice ON pgtap_codice_maiuscolo.t_a
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_lock_columns('codice', 'E_CODICE_NON_MODIFICABILE');
+
+SELECT lives_ok(
+    $$ UPDATE pgtap_codice_maiuscolo.t_a SET codice = ' vite-m8 ' WHERE id = 2 $$,
+    '29) la forma a01 normalizza prima del lucchetto: la stessa sigla in minuscolo non e'' un cambio'
+);
+
+SELECT throws_like(
+    $$ UPDATE pgtap_codice_maiuscolo.t_a SET codice = 'vite-m9' WHERE id = 2 $$,
+    '%Impossibile modificare il valore interno della colonna codice%',
+    '30) ...un cambio vero lo ferma il lucchetto'
+);
+
+
+-- ============================================================
+-- I montaggi che non sono i due attesi
+-- ============================================================
+-- Il montaggio di prima dei due passaggi (a15, senza argomento): vale giudizio,
+-- e il perimetro lo vuole rimontare.
+CREATE TABLE pgtap_codice_maiuscolo.t_v (id integer PRIMARY KEY, codice text);
+CREATE TRIGGER trg_t_v_a15_codice_maiuscolo_ins_upd
+    BEFORE INSERT OR UPDATE ON pgtap_codice_maiuscolo.t_v
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_codice_maiuscolo();
+INSERT INTO pgtap_codice_maiuscolo.t_v VALUES (1, ' vecchio ');
+SELECT is(
+    (SELECT (SELECT codice FROM pgtap_codice_maiuscolo.t_v WHERE id = 1) || ' ' || d.azione
+       FROM dbops.fn_codice_maiuscolo_perimetro(ARRAY['pgtap_codice_maiuscolo']) AS d
+      WHERE d.table_name = 't_v'),
+    'VECCHIO RIGENERA',
+    '32) il montaggio senza argomento vale giudizio, e il perimetro lo vuole RIGENERA'
+);
+
+CREATE TABLE pgtap_codice_maiuscolo.t_x (id integer PRIMARY KEY, codice text);
+CREATE TRIGGER trg_t_x_a01_codice_maiuscolo_ins_upd
+    BEFORE INSERT OR UPDATE ON pgtap_codice_maiuscolo.t_x
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_codice_maiuscolo('forme');
+SELECT throws_like(
+    $$ INSERT INTO pgtap_codice_maiuscolo.t_x VALUES (1, 'x') $$,
+    '%TG_ARGV[0] deve essere forma o giudizio%',
+    '33) un argomento che non e'' forma ne'' giudizio: E_TRIGGER_ARGOMENTI_INVALIDI'
+);
+DROP TABLE pgtap_codice_maiuscolo.t_v, pgtap_codice_maiuscolo.t_x;
 
 
 -- ============================================================
@@ -285,6 +350,18 @@ SELECT throws_like(
 INSERT INTO pgtap_codice_maiuscolo.t_l VALUES (3, 'straß');
 SELECT is((SELECT codice::text FROM pgtap_codice_maiuscolo.t_l WHERE id = 3), 'STRASS',
     '23) varchar(6): straß si allunga a 6 caratteri e ci sta ancora');
+
+-- ⭐ Col lucchetto, lo stesso UPDATE del 22 riceve la frase del lucchetto: la riga 2
+-- di t_l vale 'AB' (il 22 l'ha lasciata com'era), t_l e' varchar(6).
+CREATE TRIGGER trg_t_l_a03_lock_columns_upd
+    BEFORE UPDATE OF codice ON pgtap_codice_maiuscolo.t_l
+    FOR EACH ROW EXECUTE FUNCTION script.trgfn_lock_columns('codice', 'E_CODICE_NON_MODIFICABILE');
+
+SELECT throws_like(
+    $$ UPDATE pgtap_codice_maiuscolo.t_l SET codice = 'straße' WHERE id = 2 $$,
+    '%Impossibile modificare il valore interno della colonna codice%',
+    '31) un codice che in maiuscolo non ci sta, su una colonna col lucchetto: parla il lucchetto, non la lunghezza'
+);
 
 -- ============================================================
 -- Il ritiro: eccezione nuova, colonna tolta

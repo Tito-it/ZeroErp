@@ -24,8 +24,8 @@ BEGIN
     -- =========================================================
     -- Scopo:
     --   La sigla dell'emittente e' fatta di MAIUSCOLE e CIFRE,
-    --   da 2 a 10 caratteri. Qui si alza il maiuscolo e si
-    --   solleva la frase; la rete e' il CHECK di tabella.
+    --   da 2 a 10 caratteri. Qui si giudica e si solleva la
+    --   frase; la rete e' il CHECK di tabella.
     --
     -- ⛔ Perche' serve: quella sigla sta DENTRO il codice
     --   commessa (CMM-<sigla>-<anno>-<9 cifre>), che si legge
@@ -33,23 +33,17 @@ BEGIN
     --   rompe la lettura, e il difetto e' MUTO — nessun
     --   duplicato, nessun errore, solo codici illeggibili.
     --
-    -- ⭐ Il maiuscolo lo alza anche trg_emittenti_fiscali_a15_codice_maiuscolo_ins_upd
-    --   (script.trgfn_codice_maiuscolo, dell'automazione
-    --   CODICE_MAIUSCOLO), e va bene cosi': tutti e due usano
-    --   script.fn_codice_normalizzato, quindi la regola e' una.
-    --   Questo trigger deve giudicare il valore GIA' normalizzato,
-    --   prima del CHECK; l'a15 copre ogni colonna codice della
-    --   tabella, e su un valore canonico non cambia niente.
+    -- ⭐ Il maiuscolo non lo alza questo trigger: lo alza la forma
+    --   dell'automazione CODICE_MAIUSCOLO (script.trgfn_codice_maiuscolo,
+    --   passaggio forma, fase a01), prima del lucchetto di colonna e
+    --   prima di qui. Questo guard giudica e basta, in fase a10:
+    --   l'immutabilita' della sigla (a03) parla prima di lui.
     -- =========================================================
 
-    -- ⭐ La FORMA CANONICA si applica, non si pretende: `acme`
-    --   diventa `ACME`, con la forma di ogni codice
-    --   (script.fn_codice_normalizzato).
-    -- ⚠️ Si giudica PRIMA di assegnarla: in maiuscolo puo'
-    --   allungarsi (ß -> SS). Assegnata prima, una sigla oltre i
-    --   dieci caratteri la rifiuterebbe il CHECK (23514), e una
-    --   oltre la colonna (varchar(32)) il 22001: nessuno dei due
-    --   dice la frase.
+    -- ⚠️ Si giudica la forma canonica, non il valore cosi' com'e':
+    --   la forma a01 lascia com'e' una sigla che in maiuscolo non
+    --   ci sta nella colonna (ß -> SS), e anche quella va detta con
+    --   questa frase, non col CHECK (23514) ne' col 22001.
     v_codice := COALESCE(script.fn_codice_normalizzato(NEW.codice), '');
 
     -- ⛔ Il resto NON si aggiusta in silenzio. Togliere il
@@ -69,14 +63,12 @@ BEGIN
             v_codice);
     END IF;
 
-    NEW.codice := v_codice;
-
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma()
-IS 'Guard BEFORE INSERT / UPDATE OF codice su anagrafiche.emittenti_fiscali: la sigla e'' fatta di MAIUSCOLE e CIFRE, da 2 a 10 caratteri. Alza il maiuscolo e solleva E_EMITTENTE_CODICE_FORMA_NON_VALIDA su tutto il resto. ⛔ PERCHE'' ESISTE: la sigla sta DENTRO il codice commessa — CMM-<sigla>-<anno>-<9 cifre> — che si legge separando sul trattino, e una sigla che contiene un trattino produce cinque pezzi invece di quattro. Il difetto sarebbe MUTO: uq_commesse_codice regge, nessun duplicato e nessun errore — cambia solo che quell''emittente ha codici illeggibili PER SEMPRE, perche'' il codice e'' immutabile. ⭐ IL MAIUSCOLO SI ALZA, NON SI RIFIUTA: `acme` diventa `ACME`, con la forma canonica di script.fn_codice_normalizzato (mappatura Unicode completa, ß -> SS). ⛔ IL TRATTINO INVECE SI RIFIUTA e non si toglie in silenzio: una sigla e'' una SCELTA, non un campo da correggere di nascosto. ⚠️ La sigla normalizzata si giudica PRIMA di assegnarla a NEW.codice, perche'' in maiuscolo puo'' allungarsi: assegnata prima parlerebbe il CHECK, o oltre la colonna (varchar(32)) il 22001, e nessuno dei due dice la frase. ⚠️ DUE PRESIDI SULLA STESSA REGOLA, deliberatamente: chk_emittenti_fiscali_codice_forma e'' la RETE — nessuno la aggira, nemmeno uno script di manutenzione col bypass del lock — e questo guard e'' la FRASE. ⛔ Il guard va tenuto IDENTICO o piu'' stretto del CHECK: se dissentono vince il CHECK, e il guard diventa una promessa che il database non mantiene. ⭐ Il maiuscolo lo alza anche trg_emittenti_fiscali_a15_codice_maiuscolo_ins_upd (script.trgfn_codice_maiuscolo, automazione CODICE_MAIUSCOLO), con la stessa script.fn_codice_normalizzato: la regola e'' una, questo trigger la applica prima del giudizio, l''a15 copre ogni colonna codice. ⚠️ Montato anche su UPDATE OF codice benche'' il codice sia immutabile (dbops.automation_lock_columns via script.trgfn_lock_columns): quel lock si aggira con il GUC zeroerp.allow_lock_columns_override, e un guard sul solo INSERT lascerebbe senza controllo la via di servizio. ⛔ Il codice e'' DATO_ERRATO e non TECNICO: la sigla la scrive una persona in una maschera di configurazione, quindi nel contesto ci va la chiave `campo`.';
+IS 'Guard BEFORE INSERT / UPDATE OF codice su anagrafiche.emittenti_fiscali, fase a10: la sigla e'' fatta di MAIUSCOLE e CIFRE, da 2 a 10 caratteri, e su tutto il resto solleva E_EMITTENTE_CODICE_FORMA_NON_VALIDA. Giudica e non scrive. ⛔ PERCHE'' ESISTE: la sigla sta DENTRO il codice commessa — CMM-<sigla>-<anno>-<9 cifre> — che si legge separando sul trattino, e una sigla che contiene un trattino produce cinque pezzi invece di quattro. Il difetto sarebbe MUTO: uq_commesse_codice regge, nessun duplicato e nessun errore — cambia solo che quell''emittente ha codici illeggibili PER SEMPRE, perche'' il codice e'' immutabile. ⭐ IL MAIUSCOLO NON SI RIFIUTA: `acme` diventa `ACME`, ma lo alza la forma dell''automazione CODICE_MAIUSCOLO (script.trgfn_codice_maiuscolo, passaggio forma, fase a01), prima del lucchetto di colonna e prima di questo guard: la regola della forma ha una sede. Qui si giudica la forma canonica (script.fn_codice_normalizzato), perche'' la forma a01 lascia com''e'' una sigla che in maiuscolo non ci sta nella colonna (varchar(32)), e anche quella va detta con questa frase e non col CHECK (23514) o col 22001. ⛔ IL TRATTINO INVECE SI RIFIUTA e non si toglie in silenzio: una sigla e'' una SCELTA, non un campo da correggere di nascosto. ⭐ FASE a10, DOPO L''IMMUTABILITA'': un UPDATE che cambia una sigla scritta male riceve E_CODICE_NON_MODIFICABILE dal lucchetto di colonna (a03), non la frase della forma: se una cosa non si puo'' cambiare, dire che il valore nuovo era sbagliato manda l''operatore a correggere la cosa sbagliata. ⚠️ DUE PRESIDI SULLA STESSA REGOLA, deliberatamente: chk_emittenti_fiscali_codice_forma e'' la RETE — nessuno la aggira, nemmeno uno script di manutenzione con la porta del lucchetto — e questo guard e'' la FRASE. ⛔ Il guard va tenuto IDENTICO o piu'' stretto del CHECK: se dissentono vince il CHECK, e il guard diventa una promessa che il database non mantiene. ⚠️ Montato anche su UPDATE OF codice benche'' il codice sia immutabile: il lucchetto si apre con la porta di manutenzione zeroerp.allow_lock_columns_override, e un guard sul solo INSERT lascerebbe senza controllo quella via. ⛔ Il codice e'' DATO_ERRATO e non TECNICO: la sigla la scrive una persona in una maschera di configurazione, quindi nel contesto ci va la chiave `campo`.';
 ```
 
 </div>

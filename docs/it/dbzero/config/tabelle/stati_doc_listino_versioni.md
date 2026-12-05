@@ -38,10 +38,10 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_stati_doc_listino_versioni_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice_interno', 'E_CODICE_NON_MODIFICABILE')` |
 | trg_stati_doc_listino_versioni_a10_listini_versioni_bloc_f846eb | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'listini_versioni', 'stato_doc_listino_versione_id', 'id', 'attivo')` |
-| trg_stati_doc_listino_versioni_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice_interno', 'E_CODICE_NON_MODIFICABILE')` |
-| trg_stati_doc_listino_versioni_a10_terminale_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION script.trgfn_doc_terminale_senza_uscita_manuale('vendite.listini_versioni')` |
 | trg_stati_doc_listino_versioni_a10_terminale_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_doc_terminale_senza_uscita_manuale('vendite.listini_versioni')` |
+| trg_stati_doc_listino_versioni_a10_terminale_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION script.trgfn_doc_terminale_senza_uscita_manuale('vendite.listini_versioni')` |
 | trg_stati_doc_listino_versioni_a10_transizioni_stati_lis_71bb5b | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'transizioni_stati_listino_versioni', 'stato_da_id', 'id', 'attivo')` |
 | trg_stati_doc_listino_versioni_a10_transizioni_stati_lis_87ef0d | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'transizioni_stati_listino_versioni', 'stato_a_id', 'id', 'attivo')` |
 | trg_stati_doc_listino_versioni_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

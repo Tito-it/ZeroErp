@@ -12,7 +12,7 @@
 -- brief-db-esecutivi-ba-coppia, Tid, 2026-10-09; per un'altra fornitura si
 -- crea un cliente nuovo, per un nuovo intestatario si usa il subentro). Lo
 -- dice un lock di colonna del registro (dbops.automation_lock_columns) su
--- anagrafiche.clienti, montato dal runner come trg_clienti_a10_lock_columns_upd
+-- anagrafiche.clienti, montato dal runner come trg_clienti_a03_lock_columns_upd
 -- con E_CLIENTE_FORNITURA_IMMUTABILE sulle quattro colonne.
 -- Il lucchetto era senza pgTAP proprio (brief-db-revisione-anagrafiche §12.3 e
 -- §32, 2026-12-01): questo file lo prova prima che T11 rinomini i trigger

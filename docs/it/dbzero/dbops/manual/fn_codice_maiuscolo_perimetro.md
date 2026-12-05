@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_codice_maiuscolo_perimetro`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,8 @@
 
 ### 🎯 Scopo Principale
 
-Dice, tabella per tabella, se il trigger che salva il codice in maiuscolo è **dovuto**, quali trigger
+Dice, tabella per tabella, se i due trigger che salvano il codice in maiuscolo (la forma in `a01`, il
+giudizio in `a15`) sono **dovuti**, quali trigger
 su quella funzione sono **vivi** e l'**azione** che allinea le due cose. È la sede unica della
 regola: la leggono il motore, la convergenza di ogni migrate, il pgTAP di presidio e la bonifica una
 tantum delle righe già scritte. Una regola scritta in quattro posti prima o poi risponde in quattro
@@ -40,7 +41,9 @@ Una tabella è nel perimetro se:
 * passa `fn_table_in_scope`;
 * ha una colonna `codice` di tipo stringa e non generata.
 
-Il trigger è **dovuto** se la tabella è nel perimetro e non è in `dbops.automazione_codice_eccezioni`.
+I trigger sono **dovuti** se la tabella è nel perimetro e non è in `dbops.automazione_codice_eccezioni`.
+I due attesi li dà la regola `CODICE_MAIUSCOLO` accesa che copre la tabella: il nome dalle chiavi
+`forma` e `giudizio` del suo template, l'argomento dal passaggio.
 
 ---
 
@@ -49,7 +52,7 @@ Il trigger è **dovuto** se la tabella è nel perimetro e non è in `dbops.autom
 | Azione | Quando |
 | --- | --- |
 | `CREA` | dovuto, nessun trigger vivo |
-| `RIGENERA` | dovuto, più di un trigger vivo |
+| `RIGENERA` | dovuto, e i trigger vivi non sono i due attesi, per nome e argomento (anche un montaggio senza argomento, o un template cambiato) |
 | `TOGLIE` | non dovuto e vivo: un'eccezione nuova, una colonna tolta, una tabella uscita dall'ambito |
 | `NULL` | già a posto |
 

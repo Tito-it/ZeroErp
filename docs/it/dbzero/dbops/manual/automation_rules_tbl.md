@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.automation_rules_tbl`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -94,7 +94,8 @@ entra nel registro, e i runner non devono difendersi da lei.
   `valido_al`.
 * `CLEANUP_AT` — la scadenza `cleanup_at` delle righe di un registro, con un numero di giorni.
 * `CLEANUP_PURGE` — la cancellazione, a lotti, delle righe scadute.
-* `CODICE_MAIUSCOLO` — il trigger che porta in maiuscolo le colonne codice dell'ambito.
+* `CODICE_MAIUSCOLO` — i due trigger che portano in maiuscolo le colonne codice dell'ambito: la
+  forma in `a01`, prima del lucchetto di colonna, e il giudizio in `a15`, dopo i generatori.
 
 I vincoli di sovrapposizione, i guard di utility per tipo di ruolo, il blocco delle cancellazioni
 e le chiusure delle scadenze hanno registri loro, non stanno qui.
@@ -114,7 +115,9 @@ Il nome del trigger sta solo qui: i runner non hanno nomi di ripiego. Per le reg
 un trigger (`TX_ID`, `AUDIT_UPDATE`, `STORICO`, `LOCK_COLUMNS`, `DATE_VALIDITA`,
 `CODICE_MAIUSCOLO`) `name_template` è obbligatorio e non vuoto. Per `ATTIVO` il template è un
 oggetto JSON con due modelli, `block` per il padre e `require` per il figlio, e ognuno contiene un
-segnaposto `{fkhash6...}`: due FK della stessa coppia devono poter avere due nomi. Le regole
+segnaposto `{fkhash6...}`: due FK della stessa coppia devono poter avere due nomi. Per
+`CODICE_MAIUSCOLO` il template è un oggetto JSON con le chiavi `forma` e `giudizio`, un nome per
+montaggio. Le regole
 `CLEANUP_*` e `STORICO_PROVISION` non montano trigger e non hanno template: `name_template` è
 `NULL`, mai la stringa vuota, che il `CHECK` `chk_automation_rules_tbl_name_template_non_vuoto`
 rifiuta (anche di soli spazi). Nel CSV del seed la cella senza template porta il token `NULL`.

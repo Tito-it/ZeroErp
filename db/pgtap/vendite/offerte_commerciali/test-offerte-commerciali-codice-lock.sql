@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: immutabilita' di vendite.offerte_commerciali.codice.
---       Trigger trg_offerte_commerciali_a10_lock_columns_upd, generato
+--       Trigger trg_offerte_commerciali_a03_lock_columns_upd, generato
 --       dall'automazione LOCK_COLUMNS (dbops.fn_run_automations_lock_columns)
 --       dalla riga aggiunta il 2026-08-21 a dbops.automation_lock_columns.
 --
@@ -26,7 +26,7 @@
 -- Indice test (1..6):
 --   Sanity configurazione:
 --   1) riga di lock configurata in dbops.automation_lock_columns
---   2) trigger trg_offerte_commerciali_a10_lock_columns_upd esiste
+--   2) trigger trg_offerte_commerciali_a03_lock_columns_upd esiste
 --   3) il trigger copre la colonna `codice` (UPDATE OF)
 --   Comportamento:
 --   4) UPDATE che azzera codice -> BLOCCO (e nessun codice nuovo generato)
@@ -74,10 +74,10 @@ SELECT ok(
           JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'vendite'
            AND c.relname = 'offerte_commerciali'
-           AND t.tgname  = 'trg_offerte_commerciali_a10_lock_columns_upd'
+           AND t.tgname  = 'trg_offerte_commerciali_a03_lock_columns_upd'
            AND NOT t.tgisinternal
     ),
-    '2) trg_offerte_commerciali_a10_lock_columns_upd esiste'
+    '2) trg_offerte_commerciali_a03_lock_columns_upd esiste'
 );
 
 -- ============================================================
@@ -98,7 +98,7 @@ SELECT ok(
                               AND a.attnum = ANY (t.tgattr)
          WHERE n.nspname = 'vendite'
            AND c.relname = 'offerte_commerciali'
-           AND t.tgname  = 'trg_offerte_commerciali_a10_lock_columns_upd'
+           AND t.tgname  = 'trg_offerte_commerciali_a03_lock_columns_upd'
            AND a.attname = 'codice'
     ),
     '3) il trigger di lock e'' agganciato a UPDATE OF codice'

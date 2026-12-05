@@ -86,7 +86,7 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'documenti'
       AND c.relname = 'tipi_documento_output'
-      AND t.tgname = 'trg_tipi_documento_output_a10_lock_columns_upd'
+      AND t.tgname = 'trg_tipi_documento_output_a03_lock_columns_upd'
       AND NOT t.tgisinternal
   ),
   'Lock columns: trigger su tipi_documento_output presente'
@@ -98,7 +98,7 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'documenti'
       AND c.relname = 'tipi_asset_documento'
-      AND t.tgname = 'trg_tipi_asset_documento_a10_lock_columns_upd'
+      AND t.tgname = 'trg_tipi_asset_documento_a03_lock_columns_upd'
       AND NOT t.tgisinternal
   ),
   'Lock columns: trigger su tipi_asset_documento presente'
@@ -110,7 +110,7 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'documenti'
       AND c.relname = 'tipi_file_documento'
-      AND t.tgname = 'trg_tipi_file_documento_a10_lock_columns_upd'
+      AND t.tgname = 'trg_tipi_file_documento_a03_lock_columns_upd'
       AND NOT t.tgisinternal
   ),
   'Lock columns: trigger su tipi_file_documento presente'
@@ -122,7 +122,7 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'documenti'
       AND c.relname = 'render_engine_documento'
-      AND t.tgname = 'trg_render_engine_documento_a10_lock_columns_upd'
+      AND t.tgname = 'trg_render_engine_documento_a03_lock_columns_upd'
       AND NOT t.tgisinternal
   ),
   'Lock columns: trigger su render_engine_documento presente'

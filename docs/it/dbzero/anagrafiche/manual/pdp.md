@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.pdp`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,7 +36,7 @@ globale (POD, PDR o altro), una utility e uno stato tecnico. Il PDP esiste prima
 ### Un punto fisico non si sposta e non cambia nome
 
 Il codice `pdp` è unico in tutto il database (`uq_pdp_codice`). Codice, indirizzo e utility non si
-modificano dopo la nascita: li tiene il blocco di colonna generato (`trg_pdp_a10_lock_columns_upd`, registro
+modificano dopo la nascita: li tiene il blocco di colonna generato (`trg_pdp_a03_lock_columns_upd`, registro
 `dbops.automation_lock_columns`), con `E_CODICE_NON_MODIFICABILE` sul codice ed `E_PDP_PUNTO_IMMUTABILE` su
 indirizzo e utility. Un punto in un altro luogo o per un altro servizio è un altro PDP. Un luogo ha al più
 un PDP per utility (`uq_pdp_addr_utility`), e la chiave unica (`id`, `indirizzo_dettaglio_id`) serve la

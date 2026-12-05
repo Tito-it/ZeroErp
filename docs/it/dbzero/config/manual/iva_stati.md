@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.iva_stati`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -57,7 +57,7 @@ La tabella **`config.iva_stati`** permette di definire **override locali** di al
    * **Quando**: `BEFORE UPDATE`
    * **Cosa**: aggiorna i campi di audit `data_update` e `user_update` tramite la funzione generica `script.trgfn_audit_data_user_generic()`.
 
-2. **`trg_iva_stati_a10_lock_columns_upd`** — generato dal registro `dbops.automation_lock_columns`
+2. **`trg_iva_stati_a03_lock_columns_upd`** — generato dal registro `dbops.automation_lock_columns`
 
    * **Quando**: `BEFORE UPDATE`
    * **Cosa**: blocca la modifica di `aliquota_override` e `assoggettamento_id_override`

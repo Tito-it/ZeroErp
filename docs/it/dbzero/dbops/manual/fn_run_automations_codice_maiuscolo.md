@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_run_automations_codice_maiuscolo`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,8 +27,10 @@
 ### 🎯 Scopo Principale
 
 Porta i trigger `script.trgfn_codice_maiuscolo` allo stato che `dbops.fn_codice_maiuscolo_perimetro`
-dichiara: li **crea** dove sono dovuti e mancano, li **rigenera** dove ce n'è più di uno, li
-**toglie** dove non sono più dovuti. Il trigger è `BEFORE INSERT OR UPDATE FOR EACH ROW`.
+dichiara: li **crea** dove sono dovuti e mancano, li **rigenera** dove i vivi non sono i due attesi,
+li **toglie** dove non sono più dovuti. Su ogni tabella i montaggi sono due, `BEFORE INSERT OR UPDATE
+FOR EACH ROW`, della stessa funzione con un argomento: `forma` in fase `a01` (prima del lucchetto di
+colonna e di ogni guard) e `giudizio` in fase `a15` (dopo i generatori `a10_gen_codice`).
 
 La chiamano la convergenza di ogni migrate (`90_end`, a ogni rilascio) e il giro notturno
 `automations_lock_columns`. Non ha un orchestratore: `dbops.fn_run_automations` è ritirata.
@@ -38,7 +40,8 @@ La chiamano la convergenza di ogni migrate (`90_end`, a ogni rilascio) e il giro
 ### La regola è l'interruttore
 
 Per creare un trigger serve una regola `CODICE_MAIUSCOLO` accesa in `dbops.automation_rules_tbl` che
-copra schema e tabella e il modo della corsa: da lì viene il **nome** (template
+copra schema e tabella e il modo della corsa: da lì vengono i **nomi** (il template è un oggetto JSON,
+`forma` → `trg_{table}_a01_codice_maiuscolo_ins_upd`, `giudizio` →
 `trg_{table}_a15_codice_maiuscolo_ins_upd`). Senza regola la tabella non si tocca, l'audit lo
 registra (`WARN`, azione `NO_RULE`) e la convergenza del migrate si ferma nominandola. Per togliere
 non serve regola.
@@ -59,8 +62,8 @@ dare il nome a quello che si crea.
 
 ### Test
 
-`db/pgtap/dbops/test-codice-maiuscolo-v1.sql`: dry run senza DDL (test 10), un trigger per tabella
-del tipo giusto (12), idempotenza (19), TOGLIE (21, 22), regola spenta (23-24).
+`db/pgtap/dbops/test-codice-maiuscolo-v1.sql`: dry run senza DDL (test 10), i due trigger per tabella
+del tipo giusto, coi nomi e gli argomenti (12), idempotenza (19), TOGLIE (21, 22), regola spenta (23-24).
 
 ---
 
