@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_billing_account_gen_codice`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,8 +48,9 @@ funzioni `trgfn_*_gen_codice` hanno lo stesso corpo. Ne seguono tre cose:
 ### Il codice non cambia: lo tiene il blocco
 
 Il trigger scatta anche alla modifica del codice. Il codice però è bloccato dopo la nascita
-(`trg_billing_account_a10_lock_columns_upd`, `E_CODICE_NON_MODIFICABILE`), e il blocco gira dopo questo trigger
-nella stessa fascia: chi svuota il codice ne riceve uno nuovo, che il blocco rifiuta come modifica. Con
+(`trg_billing_account_a03_lock_columns_upd`, `E_CODICE_NON_MODIFICABILE`), e il blocco gira prima di questo trigger
+(fase `a03`, ciò che non si tocca mai): chi svuota il codice riceve il rifiuto del blocco, e il generatore non
+arriva a scriverne uno nuovo. Con
 l'override del blocco attivo (manutenzione) questa rete non c'è, e svuotare il codice cambia davvero l'identità
 del billing account.
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.trgfn_righe_guard_articolo_ammesso`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,10 +38,10 @@ preso il posto di `trgfn_listini_righe_guard_tipologia` e `trgfn_listini_righe_g
 La natura (preventivo, ordine, bolla) e il tipo d'eccezione (offerta, contratto) si leggono da
 `to_jsonb(NEW)`: ognuno sta solo sulle sue tabelle, e un `NEW.colonna` assente non compilerebbe.
 
-`BEFORE INSERT OR UPDATE OF articolo_id`. L'ordine dei nomi in fascia `_a10_` è portante:
+`BEFORE INSERT OR UPDATE OF articolo_id`. L'ordine dei nomi è portante (il lock in `_a03_`, poi la fascia `_a10_`):
 
 ```
-…_a10_lock_columns_upd          la natura non si scrive a mano
+…_a03_lock_columns_upd          la natura non si scrive a mano
 …_a10_natura_vendita_ins_upd    la natura della riga
 …_a10_regole_articolo_ins_upd   questo: giudica, con la natura scritta sopra
 ```

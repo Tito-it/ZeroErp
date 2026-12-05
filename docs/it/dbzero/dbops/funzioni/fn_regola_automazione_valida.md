@@ -27,6 +27,9 @@ AS $function$
 --   - ATTIVO: name_template e' un oggetto JSON con "block" e "require", e
 --     ognuno ha il segnaposto dell'hash della FK ({fkhash6} o
 --     {fkhash6_if_long}): due FK della stessa coppia devono poter avere due nomi;
+--   - CODICE_MAIUSCOLO: name_template e' un oggetto JSON con "forma" e
+--     "giudizio" e nessun'altra chiave, due nomi diversi ognuno col
+--     segnaposto {table}: la funzione si monta due volte sulla stessa tabella;
 --   - CLEANUP_AT e CLEANUP_PURGE valgono sempre (exec_mode AUTO): la scadenza la
 --     scrive anche un trigger alla nascita, che non e' una corsa;
 --   - CLEANUP_AT: ttl_days intero >= 1; apply_on_update booleano;
@@ -36,6 +39,8 @@ AS $function$
 --     (per esempio cleanup_column: la scadenza sta sempre in cleanup_at) e'
 --     una manopola che non gira, e chi la scrive crede di aver cambiato qualcosa.
 DECLARE
+    -- jsonb: name_template (text) letto come oggetto; nessuna colonna
+    -- e' jsonb di questo contenuto.
     v_t jsonb;
 BEGIN
     IF p_params IS NULL OR jsonb_typeof(p_params) <> 'object' THEN
@@ -58,6 +63,23 @@ BEGIN
            OR jsonb_typeof(v_t -> 'require') IS DISTINCT FROM 'string'
            OR position('{fkhash6' IN v_t ->> 'block') = 0
            OR position('{fkhash6' IN v_t ->> 'require') = 0 THEN
+            RETURN false;
+        END IF;
+    END IF;
+
+    IF p_rule_type = 'CODICE_MAIUSCOLO' THEN
+        IF p_name_template IS NULL OR NOT pg_input_is_valid(p_name_template, 'jsonb') THEN
+            RETURN false;
+        END IF;
+        v_t := p_name_template::jsonb;
+        IF jsonb_typeof(v_t) <> 'object'
+           OR jsonb_typeof(v_t -> 'forma') IS DISTINCT FROM 'string'
+           OR jsonb_typeof(v_t -> 'giudizio') IS DISTINCT FROM 'string'
+           OR position('{table}' IN v_t ->> 'forma') = 0
+           OR position('{table}' IN v_t ->> 'giudizio') = 0
+           OR v_t ->> 'forma' = v_t ->> 'giudizio'
+           OR EXISTS (SELECT 1 FROM jsonb_object_keys(v_t) k
+                       WHERE k NOT IN ('forma', 'giudizio')) THEN
             RETURN false;
         END IF;
     END IF;
@@ -102,7 +124,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_regola_automazione_valida(p_rule_type text, p_exec_mode text, p_name_template text, p_params jsonb)
-IS 'true se una regola di dbops.automation_rules_tbl e'' ben formata; la legge il CHECK chk_automation_rules_tbl_regola_valida. params e'' un oggetto JSON; le regole che montano un trigger (TX_ID, AUDIT_UPDATE, STORICO, LOCK_COLUMNS, DATE_VALIDITA, CODICE_MAIUSCOLO, PADRI_ESISTENTI) dichiarano name_template; ATTIVO dichiara un oggetto JSON con block e require, ciascuno col segnaposto dell''hash della FK ({fkhash6} o {fkhash6_if_long}); CLEANUP_AT e CLEANUP_PURGE hanno exec_mode AUTO, perche'' la scadenza la scrive anche il trigger alla nascita; CLEANUP_AT ha ttl_days intero >= 1, apply_on_update booleano, base_ts_column testo e nessun''altra chiave; CLEANUP_PURGE batch_limit intero >= 1 e nessun''altra chiave (la scadenza sta sempre in cleanup_at: una chiave che nessuno legge non entra). Una regola malformata non entra nel registro, cosi'' i runner non la convertono alla cieca.';
+IS 'true se una regola di dbops.automation_rules_tbl e'' ben formata; la legge il CHECK chk_automation_rules_tbl_regola_valida. params e'' un oggetto JSON; le regole che montano un trigger (TX_ID, AUDIT_UPDATE, STORICO, LOCK_COLUMNS, DATE_VALIDITA, CODICE_MAIUSCOLO, PADRI_ESISTENTI) dichiarano name_template; ATTIVO dichiara un oggetto JSON con block e require, ciascuno col segnaposto dell''hash della FK ({fkhash6} o {fkhash6_if_long}); CODICE_MAIUSCOLO dichiara un oggetto JSON con forma e giudizio e nessun''altra chiave, due nomi diversi ciascuno col segnaposto {table}, perche'' la funzione si monta due volte sulla stessa tabella; CLEANUP_AT e CLEANUP_PURGE hanno exec_mode AUTO, perche'' la scadenza la scrive anche il trigger alla nascita; CLEANUP_AT ha ttl_days intero >= 1, apply_on_update booleano, base_ts_column testo e nessun''altra chiave; CLEANUP_PURGE batch_limit intero >= 1 e nessun''altra chiave (la scadenza sta sempre in cleanup_at: una chiave che nessuno legge non entra). Una regola malformata non entra nel registro, cosi'' i runner non la convertono alla cieca.';
 ```
 
 </div>

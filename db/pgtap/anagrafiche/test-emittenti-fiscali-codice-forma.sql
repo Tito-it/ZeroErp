@@ -13,7 +13,7 @@
 --       chk_emittenti_fiscali_codice_forma                      (20260831-22)
 --       Piano: brief-db-registri-di-numerazione-emittente-e-trasloco, §5.4
 -- ------------------------------------------------------------
--- Elenco test (plan 8):
+-- Elenco test (plan 11):
 -- 1) Il vincolo strutturale esiste
 -- 2) Il guard e' montato BEFORE, su INSERT e su UPDATE
 -- 3) ⛔ Sigla col TRATTINO: respinta (P0001)
@@ -26,6 +26,13 @@
 --    respinge la FRASE del guard, non il CHECK di tabella (20261104-34;
 --    ragione riletta il 2026-11-27, brief-db-revisione-anagrafiche §25.9:
 --    la colonna e' varchar(32), non varchar(10))
+-- 10) ⛔ L'IMMUTABILITA' PARLA PER PRIMA: su una sigla gia' scritta, un UPDATE
+--     che la cambia in una forma non valida riceve la frase del lucchetto di
+--     colonna (a03), non quella della forma (a10)
+-- 11) ⭐ La stessa sigla scritta in minuscolo non e' un cambio: la forma a01
+--     di CODICE_MAIUSCOLO la normalizza prima del lucchetto, e l'UPDATE passa
+-- (10 e 11: brief-db-immutabilita-parla-per-prima §7.1, E1-bis, 2026-12-05;
+--  il guard e' in a10 e non normalizza piu', 20261205-05)
 --
 -- Scopo:
 --   Dal 2026-08-31 la sigla dell'emittente sta DENTRO il codice commessa —
@@ -55,7 +62,7 @@ BEGIN;
 --   qui il COMMIT non arriva mai.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(11);
 
 -- ============================================================
 -- 0) Fixture: due soggetti liberi, e i loro ruoli di emittente
@@ -104,7 +111,7 @@ SELECT is(
       WHERE NOT t.tgisinternal
         AND n.nspname = 'anagrafiche'
         AND c.relname = 'emittenti_fiscali'
-        AND t.tgname  = 'trg_emittenti_fiscali_a05_guard_codice_forma_ins_upd'
+        AND t.tgname  = 'trg_emittenti_fiscali_a10_guard_codice_forma_ins_upd'
         -- 2 = BEFORE, 4 = INSERT, 16 = UPDATE  (pg_trigger.tgtype)
         AND (t.tgtype & 2)  = 2
         AND (t.tgtype & 4)  = 4
@@ -197,6 +204,36 @@ SELECT ok(
     AND NOT EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali e
                      WHERE e.codice !~ '^[A-Z0-9]{2,10}$'),
     '8) Nessuna sigla in circolazione e'' fuori forma, e di sigle ce ne sono');
+
+-- ============================================================
+-- 10) ⛔ L'IMMUTABILITA' PARLA PER PRIMA
+-- ============================================================
+-- La sigla ACME02 esiste (7). Cambiarla in 'AC-ME' sbaglia due volte: la sigla
+-- non si cambia, e la forma non e' valida. Parla il lucchetto (a03): dire
+-- «forma non valida» manderebbe l'operatore a correggere una sigla che comunque
+-- non potrebbe cambiare.
+PREPARE ecf_cambio_fuori_forma AS
+UPDATE anagrafiche.emittenti_fiscali e
+   SET codice = 'AC-ME'
+  FROM tmp_ecf_ruoli r
+ WHERE r.soggetto_ruolo_id = e.soggetto_ruolo_id AND r.n = 2;
+
+SELECT throws_like(
+    'EXECUTE ecf_cambio_fuori_forma',
+    '%Impossibile modificare il valore interno della colonna codice%',
+    '10) Una sigla cambiata e scritta male: parla il lucchetto, non la forma');
+
+-- ============================================================
+-- 11) ⭐ LA STESSA SIGLA IN MINUSCOLO NON E' UN CAMBIO
+-- ============================================================
+-- Con la forma in a15 il lucchetto confrontava 'acme02' con 'ACME02' e
+-- rifiutava. La forma a01 normalizza prima: il valore salvato non cambia.
+SELECT lives_ok(
+    $q$UPDATE anagrafiche.emittenti_fiscali e
+          SET codice = ' acme02 '
+         FROM tmp_ecf_ruoli r
+        WHERE r.soggetto_ruolo_id = e.soggetto_ruolo_id AND r.n = 2$q$,
+    '11) La sigla riscritta in minuscolo e con gli spazi passa: e'' la stessa');
 
 SELECT * FROM finish();
 ROLLBACK;

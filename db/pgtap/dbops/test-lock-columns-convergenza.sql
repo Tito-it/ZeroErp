@@ -219,7 +219,7 @@ SELECT is(
        FROM pg_trigger t
       WHERE t.tgrelid = 'pgtap_lock_conv.t_a'::regclass
         AND t.tgfoid = 'script.trgfn_lock_columns()'::regprocedure),
-    ARRAY['trg_t_a_a10_lock_columns_upd'],
+    ARRAY['trg_t_a_a03_lock_columns_upd'],
     '13) t_a: UN solo lock, col nome da template; quello scritto a mano non c''e'' piu'''
 );
 SELECT is(
@@ -241,12 +241,12 @@ SELECT is(
 
 -- Idempotenza: il secondo giro non tocca un lock allineato.
 CREATE TEMP TABLE tmp_lock_oid ON COMMIT DROP AS
-SELECT t.oid FROM pg_trigger t WHERE t.tgname = 'trg_t_a_a10_lock_columns_upd';
+SELECT t.oid FROM pg_trigger t WHERE t.tgname = 'trg_t_a_a03_lock_columns_upd';
 
 SELECT dbops.fn_run_automations_lock_columns('SCHEDULED', ARRAY['pgtap_lock_conv'], false);
 
 SELECT is(
-    (SELECT t.oid FROM pg_trigger t WHERE t.tgname = 'trg_t_a_a10_lock_columns_upd'),
+    (SELECT t.oid FROM pg_trigger t WHERE t.tgname = 'trg_t_a_a03_lock_columns_upd'),
     (SELECT oid FROM tmp_lock_oid),
     '16) un secondo giro non ricrea un lock gia'' allineato (stesso oid)'
 );
@@ -304,7 +304,7 @@ SELECT is(
     '21) una colonna messa dal giro CI non diverge per il giro SCHEDULED (non si toglie ogni notte)'
 );
 
-DROP TRIGGER trg_t_a_a10_lock_columns_upd ON pgtap_lock_conv.t_a;
+DROP TRIGGER trg_t_a_a03_lock_columns_upd ON pgtap_lock_conv.t_a;
 SELECT dbops.fn_run_automations_lock_columns('SCHEDULED', ARRAY['pgtap_lock_conv'], false);
 
 SELECT ok(
@@ -327,7 +327,7 @@ UPDATE dbops.automation_rules_tbl
    SET exec_mode = 'CI'
  WHERE upper(btrim(rule_type)) = 'LOCK_COLUMNS' AND enabled;
 
-DROP TRIGGER IF EXISTS trg_t_a_a10_lock_columns_upd ON pgtap_lock_conv.t_a;
+DROP TRIGGER IF EXISTS trg_t_a_a03_lock_columns_upd ON pgtap_lock_conv.t_a;
 
 SELECT is(
     (SELECT count(*)::int FROM dbops.fn_lock_columns_divergenze('SCHEDULED', ARRAY['pgtap_lock_conv'])
@@ -341,7 +341,7 @@ UPDATE dbops.automation_rules_tbl
  WHERE upper(btrim(rule_type)) = 'LOCK_COLUMNS' AND enabled;
 
 SELECT dbops.fn_run_automations_lock_columns('SCHEDULED', ARRAY['pgtap_lock_conv'], false);
-ALTER TABLE pgtap_lock_conv.t_a DISABLE TRIGGER trg_t_a_a10_lock_columns_upd;
+ALTER TABLE pgtap_lock_conv.t_a DISABLE TRIGGER trg_t_a_a03_lock_columns_upd;
 
 SELECT is(
     (SELECT azione FROM dbops.fn_lock_columns_divergenze('SCHEDULED', ARRAY['pgtap_lock_conv'])

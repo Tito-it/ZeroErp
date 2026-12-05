@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-04 (anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -183,18 +183,17 @@
   - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
     dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
 - **Le colonne «predefinito» delle liste col `formato = predefinito`** (richiesta al team DB, 2026-11-26, nata
-  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»):
-  le quattro righe di `ui.lista_colonna` che dicono quale voce è la predefinita passano a `formato = predefinito`
-  (seed `80_data/sql/ui/lista_colonna.csv`):
-  - 269, lista 19, `is_default` (billing account dell'emittente), oggi `yesno`;
-  - 311, lista 24, `is_default` (modelli di documento), oggi senza formato;
-  - 665, lista 58, `is_default` (preset), oggi senza formato e spenta;
-  - 902, lista 80, `predefinito` (magazzini), oggi `yesno`.
+  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»).
+  La parte DB è fatta il 2026-12-04: nel seed `80_data/sql/ui/lista_colonna.csv` passano a `formato = predefinito`
+  le righe 269 (lista 19, `is_default` del billing account), 311 (lista 24, modelli di documento), 665 (lista 58,
+  preset, spenta), 902 (lista 80, magazzini) e 1193 (lista 116, `principale` delle porte dell'azienda: la porta
+  principale è la voce scelta fra le altre, una per azienda; decisione di Tid, 2026-12-04). Applicate (Tid) il
+  2026-12-04, dal mirror `runOnChange` del CSV.
 
-  Chi cambia per primo: il FE, già fatto (`CellaConfigurabile` rende il formato, e
-  `test_liste_configurabili_seed` 9 lo trova nel sorgente). Dopo il seed il FE toglie i tre slot
-  `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`, `TemplateDocumentiSearchTable`
-  e `MagazziniSearchTable`, che oggi rendono già il BB. L'export non cambia: il booleano resta «Sì»/«No».
+  Resta al FE: togliere i tre slot `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`,
+  `TemplateDocumentiSearchTable` e `MagazziniSearchTable`, che rendono già il BB. La lista 116 non ha slot. Il
+  tooltip della puntina dice «Predefinito» anche sulla colonna «Principale»: accettato. L'export non cambia: il
+  booleano resta «Sì»/«No».
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
   dalla chiusura di `work-done/2026/brief-db-vocabolari-versione-template.md` §5.6): il valore sta nel
   vocabolario `documenti.formati_template` (la Decisione 4, «markdown solo per blocchi controllati»),

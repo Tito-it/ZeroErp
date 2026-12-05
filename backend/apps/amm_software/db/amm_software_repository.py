@@ -1244,7 +1244,7 @@ class AmmSoftwareRepository:
             #    di sostituirlo, come faceva l'UPSERT di prima: da qui non
             #    capita, il codice del profilo deriva dal `codice_interno` del
             #    reparto (passo 1), che non cambia
-            #    (`trg_unita_organizzative_a10_lock_columns_upd`).
+            #    (`trg_unita_organizzative_a03_lock_columns_upd`).
             cursor.execute(
                 "SELECT config.fn_lega_profilo_reparto(%s, %s)",
                 [profilo_id, uo_id],

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -112,7 +112,7 @@ creazione**:
   il BA lascerebbe il soggetto stantio → incoerenza cliente↔soggetto.
 * **Difesa DB autoritativa**: lock su `UPDATE` via il registro
   `dbops.automation_lock_columns` → trigger generato
-  `trg_ordini_a10_lock_columns_upd` (`script.trgfn_lock_columns`), codice errore
+  `trg_ordini_a03_lock_columns_upd` (`script.trgfn_lock_columns`), codice errore
   **`E_ORD_CLIENTE_IMMUTABILE`** (id 469). Lo stesso trigger continua a lockare
   `numero` (`CODICE_NON_MODIFICABILE`). L'`INSERT` resta libero.
 * Si lockano **entrambe** le colonne: il solo BA non basterebbe perché gli ordini

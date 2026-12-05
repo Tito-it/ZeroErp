@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_regola_automazione_valida`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,10 @@ runner non devono difendersi da lei e non convertono alla cieca un valore del ti
 * **`ATTIVO` dichiara due template.** `name_template` è un oggetto JSON con le chiavi `block` e
   `require`, entrambe testo, e ognuna contiene un segnaposto dell'hash della FK (`{fkhash6}` o
   `{fkhash6_if_long}`): due FK della stessa coppia devono poter avere due nomi.
+* **`CODICE_MAIUSCOLO` dichiara due template**, uno per montaggio: `name_template` è un oggetto JSON
+  con le sole chiavi `forma` e `giudizio`, entrambe testo, diverse fra loro, e ognuna col segnaposto
+  `{table}`: la funzione si monta due volte sulla stessa tabella, e due nomi uguali si
+  scontrerebbero.
 * **Le regole di scadenza valgono sempre.** `CLEANUP_AT` e `CLEANUP_PURGE` hanno `exec_mode`
   `AUTO`: la scadenza la scrive anche il trigger alla nascita della riga, che non è un giro e non
   ha un modo.
@@ -62,7 +66,8 @@ Il vocabolario di `rule_type` e quello di `exec_mode` non stanno qui: li chiudon
 
 * Non dice che le colonne nominate nei parametri esistano sulle tabelle: la regola può valere per
   `*all`, e la colonna la cerca il runner.
-* Non controlla i segnaposto del template, salvo l'hash della FK nei due template di `ATTIVO`.
+* Non controlla i segnaposto del template, salvo l'hash della FK nei due template di `ATTIVO` e
+  `{table}` nei due di `CODICE_MAIUSCOLO`.
 * Per i tipi diversi dalle regole di scadenza non guarda le chiavi dei parametri che nessun runner
   legge.
 

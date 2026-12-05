@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.domini_task: il lucchetto del codice passa in a03, come ogni lucchetto di
+#   colonna. brief-db-immutabilita-parla-per-prima §8.1 (D-IM-1-bis, Tid 2026-12-04).
+#
+#   La tabella e' fuori dall'ambito delle automazioni: il lucchetto lo monta una
+#   migrazione (20261109-94) col nome del template della regola LOCK_COLUMNS, e il
+#   runner non lo raggiunge (automazione-db §4.1, l'eccezione). Il template passa
+#   da a10 ad a03 nel CSV del registro in questo giro: qui il montaggio lo segue.
+#   ALTER TRIGGER ... RENAME, per funzione e non per nome: tiene evento, colonne
+#   e argomenti; il COMMENT, che non cita la fase, resta.
+#   Non e' un trigger generato da ci_apply (linee-guida-sql §11.5): da zero lo
+#   crea 20261109-94, in 20_code, prima di qui.
+#
+#   Nessuna preCondition sul lucchetto (linee-guida-sql §11.5, il guardrail la
+#   rifiuta per ogni trigger di script.trgfn_lock_columns): senza lucchetto il
+#   ciclo non trova niente da rinominare.
+#   dbops/test-immutabilita-parla-per-prima-v1 confronta il nome di ogni lucchetto
+#   vivo col template della regola: rosso se registro e montaggio divergono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261205-06-update-trigger-domini-task-lock-codice-a03-mctit.yaml
+
+  - changeSet:
+      id: 20261205-06-update-trigger-domini-task-lock-codice-a03
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.domini_task: il lucchetto del codice si chiama trg_domini_task_a03_lock_columns_upd, come il template
+        della regola LOCK_COLUMNS.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $rinomina$
+              DECLARE
+                  v_trg pg_catalog.pg_trigger.tgname%TYPE;
+              BEGIN
+                  FOR v_trg IN
+                      SELECT tg.tgname
+                        FROM pg_catalog.pg_trigger tg
+                       WHERE tg.tgrelid = 'dbops.domini_task'::regclass
+                         AND tg.tgfoid = 'script.trgfn_lock_columns()'::regprocedure
+                         AND NOT tg.tgisinternal
+                         AND tg.tgname <> 'trg_domini_task_a03_lock_columns_upd'
+                  LOOP
+                      EXECUTE format('ALTER TRIGGER %I ON dbops.domini_task RENAME TO %I',
+                                     v_trg, 'trg_domini_task_a03_lock_columns_upd');
+                  END LOOP;
+              END
+              $rinomina$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $rinomina$
+              DECLARE
+                  v_trg pg_catalog.pg_trigger.tgname%TYPE;
+              BEGIN
+                  FOR v_trg IN
+                      SELECT tg.tgname
+                        FROM pg_catalog.pg_trigger tg
+                       WHERE tg.tgrelid = 'dbops.domini_task'::regclass
+                         AND tg.tgfoid = 'script.trgfn_lock_columns()'::regprocedure
+                         AND NOT tg.tgisinternal
+                         AND tg.tgname <> 'trg_domini_task_a10_lock_columns_upd'
+                  LOOP
+                      EXECUTE format('ALTER TRIGGER %I ON dbops.domini_task RENAME TO %I',
+                                     v_trg, 'trg_domini_task_a10_lock_columns_upd');
+                  END LOOP;
+              END
+              $rinomina$;

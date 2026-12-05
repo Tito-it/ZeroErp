@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -297,7 +297,14 @@ Alcune colonne non devono essere modificate dopo la creazione del record (es. `c
 
 **Come funziona:**
 
-* Trigger `BEFORE UPDATE OF <colonne>` che chiama `script.trgfn_lock_columns(...)`
+* Trigger `BEFORE UPDATE OF <colonne>` che chiama `script.trgfn_lock_columns(...)`, col nome
+  `trg_<tabella>_a03_lock_columns_upd`
+* ⭐ **L'immutabilità parla per prima.** La fase `a03` è quella di ciò che non si tocca mai (vedi
+  [linee guida trigger](/linee-guida-trigger)): il lock gira dopo la forma del valore (`a01`, il
+  codice in maiuscolo compreso) e prima di ogni guard di stato (`a05`), della chiave inesistente
+  (`a09`) e della validità del valore nuovo (`a10`). Su una colonna che non si cambia l'operatore
+  legge «non si cambia», non che il valore nuovo era sbagliato; e la stessa sigla riscritta in
+  minuscolo non è un cambio, perché il lock la confronta già normalizzata
 * La colonna `codice_interno` è **implicita**: se esiste sulla tabella, viene sempre inclusa
 * Colonne extra si configurano in `dbops.automation_lock_columns`
 * Se una colonna configurata non esiste fisicamente sulla tabella, il runner la ignora
@@ -559,14 +566,20 @@ quelli di sempre.
   nome, un codice esterno dove il maiuscolo conta — stanno in `dbops.automazione_codice_eccezioni`,
   col motivo obbligatorio;
 * `codice_interno` non è nel perimetro: lo scrive la migrazione, non l'operatore;
-* il trigger scatta su `INSERT` e su ogni `UPDATE` (anche i generatori del codice lo scrivono), in
-  fase `a15`, dopo di loro; un `UPDATE` che non cambia il codice non lo tocca;
+* su ogni tabella i trigger sono **due**, della stessa funzione, su `INSERT` e su ogni `UPDATE`; un
+  `UPDATE` che non cambia il codice non lo tocca:
+    * la **forma**, in fase `a01`: normalizza il codice prima del lucchetto di colonna e di ogni
+      guard, così il lucchetto non vede un cambio in `acme` scritto su `ACME`. Non solleva mai: un
+      codice che in maiuscolo non ci sta nella colonna lo lascia com'è;
+    * il **giudizio**, in fase `a15`: normalizza ciò che i generatori del codice (`a10_gen_codice`)
+      hanno scritto dopo la forma, e rifiuta il codice che in maiuscolo non ci sta;
 * in maiuscolo un codice può **allungarsi** (`ß` → `SS`): se su una colonna `varchar(n)` non ci sta
-  più, il trigger lo rifiuta con `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`, che dice come diventa e
+  più, il giudizio lo rifiuta con `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`, che dice come diventa e
   quanti caratteri ammette il campo. Le colonne non si allungano: la lunghezza è un limite della
-  tabella;
+  tabella. Su una colonna col lucchetto, un codice che cambia parla prima il lucchetto;
 * converge nei due sensi: crea dove manca, toglie dove una tabella entra fra le eccezioni o perde la
-  colonna. Gira a **ogni migrate** (una rete in `90_end`, che si ferma se resta un'azione) e nel
+  colonna; rigenera quando i trigger vivi non sono i due attesi, per nome e argomento (un montaggio
+  senza argomento vale `giudizio`, e si rigenera). Gira a **ogni migrate** (una rete in `90_end`, che si ferma se resta un'azione) e nel
   giro notturno del lock;
 * chi scrive un codice e poi lo ricerca per valore deve ricomporlo in maiuscolo, o rileggere quello
   salvato.
@@ -592,12 +605,13 @@ quelli di sempre.
 
 **Componenti:**
 
-* Regola: `CODICE_MAIUSCOLO` in `dbops.automation_rules_tbl` (interruttore e template del nome)
+* Regola: `CODICE_MAIUSCOLO` in `dbops.automation_rules_tbl` (interruttore e template dei nomi: un
+  oggetto JSON con le chiavi `forma` e `giudizio`, come ATTIVO)
 * Forma del codice: `script.fn_codice_normalizzato()` — la usano il trigger, le funzioni che cercano
   per codice e il backend
 * Perimetro: `dbops.fn_codice_maiuscolo_perimetro()` — dovuto, vivo, azione
 * Runner: `dbops.fn_run_automations_codice_maiuscolo()`
-* Trigger function: `script.trgfn_codice_maiuscolo()`
+* Trigger function: `script.trgfn_codice_maiuscolo()`, montata con l'argomento `forma` o `giudizio`
 * Eccezioni: `dbops.automazione_codice_eccezioni`
 
 ### 4.9 SEED_PRIMO_IMPIANTO (la riga modificata dall'installazione non si riscrive)
@@ -815,6 +829,8 @@ Override disponibili: `ATTIVO_COL`, `STORICO_FK`, `CODICE_COL`, `CODICE_INTERNO_
 ### 5.4 Naming e limiti
 
 I template supportano i placeholder: `{schema}`, `{table}`, `{parent}`, `{child}`, `{fk}`, `{op}`, più `{fkhash6}` (sei caratteri ricavati dal nome della FK, sempre) e `{fkhash6_if_long}` (gli stessi, **solo se** senza di loro il nome supererebbe i 63 caratteri). Il motore ATTIVO tratta `{fkhash6_if_long}` come `{fkhash6}` quando due FK darebbero lo stesso nome sulla stessa tabella.
+
+Le regole che montano più trigger per tabella (ATTIVO, CODICE_MAIUSCOLO) hanno per template un oggetto JSON, un nome per montaggio; [dbops.fn_regola_automazione_valida](/dbzero/dbops/funzioni/fn_regola_automazione_valida) ne pretende le chiavi.
 
 PostgreSQL impone un limite di **63 caratteri** per i nomi degli oggetti. L'helper [dbops.fn_name_from_template](/dbzero/dbops/funzioni/fn_name_from_template) non abbrevia: un nome entro i 63 caratteri esce così com'è, senza hash. Solo se il nome supera ancora i 63 caratteri viene troncato e completato con un'impronta di sei caratteri: il risultato è stabile, ma non è il nome che si legge nel template, e un trigger così si cerca per funzione e argomenti. Il nome accorciato è anche **idempotente**: ripassato all'helper, esce uguale.
 

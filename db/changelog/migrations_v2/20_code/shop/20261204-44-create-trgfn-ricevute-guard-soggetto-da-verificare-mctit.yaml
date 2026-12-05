@@ -1,0 +1,116 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RICEVUTA DI UN SOGGETTO DA VERIFICARE NON NASCE
+#   shop.trgfn_ricevute_guard_soggetto_da_verificare
+#   trg_ricevute_a10_guard_soggetto_da_verificare_ins
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P10, D-P8 punto 1), §5.15 (L3)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   La ricevuta dello shop segue la fattura: il soggetto del suo conto, se
+#   porta il segno da_verificare, non la riceve.
+#   E_RICEVUTA_SOGGETTO_DA_VERIFICARE, campo billing_account_id, col nome del
+#   cliente.
+#
+# ── LA SEDE ──────────────────────────────────────────────────────
+#   shop.ricevute non ha uno stato «emessa»: la ricevuta e' emessa quando
+#   nasce, col suo numero. La sede e' quindi l'INSERT, da ogni strada (oggi
+#   nessuna funzione del DB la scrive: la scrive l'applicazione). Un UPDATE
+#   che sposta una ricevuta gia' emessa su un altro conto non e' un'emissione:
+#   lo giudica trgfn_ricevute_guard_ba_canale.
+#   La strada dal conto al soggetto la dice
+#   anagrafiche.fn_soggetto_da_verificare_del_billing_account (DEFINER: il
+#   conto e' sotto RLS). anagrafiche.soggetti non ha RLS.
+#   L'esistenza del conto la dice prima a09_padri_esistenti.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261204-44-create-trgfn-ricevute-guard-soggetto-da-verificare-mctit.yaml
+
+  - changeSet:
+      id: 20261204-44-create-trgfn-ricevute-guard-soggetto-da-verificare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard: la ricevuta dello shop di un soggetto da verificare non nasce (E_RICEVUTA_SOGGETTO_DA_VERIFICARE).
+        Brief: brief-db-accessi-area-clienti §5.15 (L3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'shop'
+                 AND p.proname = 'trgfn_ricevute_guard_soggetto_da_verificare';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_soggetto_da_verificare_del_billing_account';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION shop.trgfn_ricevute_guard_soggetto_da_verificare()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_soggetto anagrafiche.soggetti.id%TYPE;
+                  v_cliente  anagrafiche.soggetti.ragione_sociale_completa%TYPE;
+              BEGIN
+                  v_soggetto := anagrafiche.fn_soggetto_da_verificare_del_billing_account(NEW.billing_account_id);
+
+                  IF v_soggetto IS NOT NULL THEN
+                      SELECT s.ragione_sociale_completa
+                        INTO v_cliente
+                        FROM anagrafiche.soggetti s
+                       WHERE s.id = v_soggetto;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop',
+                          'shop.trgfn_ricevute_guard_soggetto_da_verificare',
+                          'E_RICEVUTA_SOGGETTO_DA_VERIFICARE',
+                          jsonb_build_object('campo',              'billing_account_id',
+                                             'billing_account_id', NEW.billing_account_id,
+                                             'soggetto_id',        v_soggetto),
+                          NULL::uuid,
+                          COALESCE(v_cliente::text, v_soggetto::text));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.trgfn_ricevute_guard_soggetto_da_verificare() IS
+                  'Guard di shop.ricevute, alla nascita: la ricevuta e'' un documento fiscale emesso quando nasce, e '
+                  'il soggetto del suo conto che porta il segno da_verificare non la riceve finche'' un operatore '
+                  'non lo verifica (anagrafiche.fn_verifica_soggetto). E_RICEVUTA_SOGGETTO_DA_VERIFICARE, campo '
+                  'billing_account_id, col nome del cliente. La strada dal conto al soggetto e'' '
+                  'anagrafiche.fn_soggetto_da_verificare_del_billing_account, la stessa del freno della fattura '
+                  '(script.fn_check_fattura_emettibile).';
+
+              CREATE TRIGGER trg_ricevute_a10_guard_soggetto_da_verificare_ins
+                  BEFORE INSERT ON shop.ricevute
+                  FOR EACH ROW
+                  EXECUTE FUNCTION shop.trgfn_ricevute_guard_soggetto_da_verificare();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_ricevute_a10_guard_soggetto_da_verificare_ins ON shop.ricevute;
+              DROP FUNCTION IF EXISTS shop.trgfn_ricevute_guard_soggetto_da_verificare();

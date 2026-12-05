@@ -33,6 +33,7 @@
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — la data di ritiro confrontata con la data operativa
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi, con quelli dell'azienda
 > * [anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente) — le utilities di un'azienda: ammesse, gestite, coi parametri effettivi
+> * [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione) — le utilities che l'azienda apre a chi si iscrive da sé
 > * [script.fn_guard_utility_tipo_ruolo](/dbzero/script/funzioni/fn_guard_utility_tipo_ruolo) e [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utilities ammesse per un ruolo nella scrittura, e quelle proponibili per un billing account
 > * [config.trgfn_utilities_tipi_ruolo_guard_uscita_ef](/dbzero/config/funzioni/trgfn_utilities_tipi_ruolo_guard_uscita_ef) — un'utility gestita resta ammessa per `EF`
 > * [anagrafiche.trgfn_emittenti_fiscali_ba_set_utility](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_ba_set_utility) — il collegamento del billing account porta la sua utility
@@ -322,6 +323,14 @@ Sulla stessa riga il super admin può configurare i **parametri d'importo** dell
 facoltativi: i decimali degli importi (da 0 a 2), il metodo di arrotondamento, le soglie minima e massima di
 fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azienda e i parametri di sistema
 ([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
+
+**Le utilities aperte all'iscrizione.** Sulla stessa riga l'azienda dice se l'utility è **aperta** a chi si iscrive
+da sé dalle sue porte (`aperta_iscrizione`). Chi si iscrive sceglie l'utility del suo conto fra quelle aperte; se ne
+è aperta una sola nasce su quella, e se non ne è aperta nessuna l'iscrizione dalle porte dell'azienda è chiusa. Le
+legge [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione). Un'utility
+che chiede il PDP non si apre, perché chi si iscrive non ne ha ancora uno (`E_UTILITY_PDP_NON_APRIBILE`); e
+un'utility aperta in qualche azienda non passa a chiedere il PDP finché non la chiudono tutte
+(`E_UTILITY_APERTA_ISCRIZIONE`).
 
 ### Le porte: da dove entrano i clienti dell'azienda
 

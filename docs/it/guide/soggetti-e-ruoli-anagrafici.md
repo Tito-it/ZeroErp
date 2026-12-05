@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -38,6 +38,7 @@
 > * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — il soggetto si spegne solo coi ruoli spenti
 > * [anagrafiche.trgfn_specializzazione_guard_soggetto_acceso](/dbzero/anagrafiche/funzioni/trgfn_specializzazione_guard_soggetto_acceso) — una specializzazione si accende solo su un soggetto acceso
 > * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato) — quando codice fiscale e partita IVA non si cambiano più
+> * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
@@ -192,6 +193,28 @@ con cui il form mostra i due campi in sola lettura.
 
 Il motivo è che l'identificativo fiscale è ciò che i documenti emessi stampano: correggerlo
 dopo vuol dire cambiare l'intestatario di ciò che è già stato emesso.
+
+### Il soggetto da verificare
+
+Un soggetto nato da un'**iscrizione da sé** ha dati che nessun operatore ha guardato: lo dice il
+segno `da_verificare`. Finché è acceso il soggetto **non riceve documenti fiscali**: la fattura non
+si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasce
+(`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`). Vale per il privato e per la partita IVA. L'ordine invece si
+accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale.
+
+Il segno lo accende solo la conferma di un'iscrizione che crea il soggetto, e lo spegne solo la
+verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
+altra scrittura che lo cambia è rifiutata (`E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO`), anche il salvataggio
+del form; un salvataggio che lo riscrive com'era passa. I soggetti che crea l'operatore nascono
+verificati.
+
+La verifica la fa un operatore col livello `TUTTO` sul cliente, e solo se la sua azienda ha un conto
+del soggetto: lo verifica l'azienda che lo serve (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`). La stessa
+regola la legge il gestionale da
+[anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto),
+per proporre o nascondere il gesto. Quando un operatore crea un cliente su un soggetto da
+verificare, il gestionale gli propone la verifica, ma resta un gesto suo. Verificare un soggetto già
+verificato non cambia niente. Chi l'ha verificato e quando lo dice lo storico dei soggetti.
 
 ### Il cambio di natura
 

@@ -457,7 +457,7 @@ SELECT is(
 SELECT CASE
     WHEN EXISTS (SELECT 1 FROM pg_trigger
                   WHERE tgrelid = 'vendite.offerte_commerciali_eccezioni'::regclass
-                    AND tgname = 'trg_offerte_commerciali_eccezioni_a10_lock_columns_upd')
+                    AND tgname = 'trg_offerte_commerciali_eccezioni_a03_lock_columns_upd')
     THEN throws_like(
         format($$UPDATE vendite.offerte_commerciali_eccezioni
                     SET tipo_eccezione = 'AGGIUNTA'

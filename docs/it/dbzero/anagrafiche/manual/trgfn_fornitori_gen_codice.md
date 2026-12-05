@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_fornitori_gen_codice`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,10 +49,10 @@ Una modifica a mano del corpo dura fino alla prossima scrittura della riga, che 
 
 ### Il codice generato non si cambia
 
-Il lock della colonna (`trg_fornitori_a10_lock_columns_upd`) rifiuta ogni modifica del codice con
-`E_CODICE_NON_MODIFICABILE`. I trigger della stessa fase girano in ordine di nome, e il generatore viene prima del
-lock: una modifica che svuota il codice ne riceve uno nuovo, e il lock la rifiuta come cambio. Il codice si salva in
-maiuscolo, dal trigger della fase successiva.
+Il lock della colonna (`trg_fornitori_a03_lock_columns_upd`) rifiuta ogni modifica del codice con
+`E_CODICE_NON_MODIFICABILE`. Il lock è in fase `a03` e gira prima del generatore (`a10`): una modifica che svuota
+il codice la rifiuta il lock, e il generatore non arriva a scriverne uno nuovo. Il codice si salva in maiuscolo: quello
+scritto dalla forma di CODICE_MAIUSCOLO (`a01`), quello generato dal suo giudizio (`a15`).
 
 La porta di manutenzione del lock (`zeroerp.allow_lock_columns_override`) lascia passare il cambio, ma solo fuori
 dall'applicazione: lì svuotare il codice dà davvero un codice nuovo e consuma un numero della sequenza.

@@ -1,6 +1,6 @@
 # Tutorial — Portare una tabella nuova nel framework di automazione DB
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: sviluppatori database che creano una tabella nuova e vogliono che il framework la governi
 >
@@ -73,7 +73,7 @@ la colonna c'è, la regola si applica; se manca, la tabella viene saltata in sil
 | `storicizza`                                        | STORICO_PROVISION | la tabella `storico.<tabella>` (nessun trigger)        |
 | la gemella in `storico`                             | STORICO           | `trg_<tabella>_z90_storico_upd_dlt`                    |
 | `attivo` + FK verso padri con `attivo`              | ATTIVO            | `…_block_deact_upd` sul padre, `…_require_attivo_ins_upd` sulla figlia |
-| `codice_interno`, o righe nel registro dei lucchetti | LOCK_COLUMNS      | `trg_<tabella>_a10_lock_columns_upd`                   |
+| `codice_interno`, o righe nel registro dei lucchetti | LOCK_COLUMNS      | `trg_<tabella>_a03_lock_columns_upd`                   |
 | `valido_dal` + `valido_al`                          | DATE_VALIDITA     | `trg_<tabella>_a10_date_validita_ins_upd`              |
 
 La tabella dell'esempio riceve quindi TX_ID, AUDIT_UPDATE, lo storico, ATTIVO (se ha FK verso padri
@@ -248,7 +248,7 @@ SELECT t.tgname
  WHERE t.tgrelid = 'catalogo.categorie_materiali'::regclass
    AND NOT t.tgisinternal
  ORDER BY t.tgname;
--- attesi: trg_categorie_materiali_a10_lock_columns_upd
+-- attesi: trg_categorie_materiali_a03_lock_columns_upd
 --         trg_categorie_materiali_audit_data_user_upd
 --         trg_categorie_materiali_gen_tx_id_ins_upd
 --         trg_categorie_materiali_z90_storico_upd_dlt

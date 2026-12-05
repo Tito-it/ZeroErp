@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -410,18 +410,20 @@ il resto, qualunque sia il loro nome.
 
 ```text
 INSERT istanza
-  BEFORE ├─ gen_codice            → genera il codice dell'istanza
-         ├─ codice_maiuscolo
+  BEFORE ├─ codice_maiuscolo (forma)    → il codice scritto, in maiuscolo e senza spazi ai lati
+         ├─ gen_codice            → genera il codice dell'istanza
+         ├─ codice_maiuscolo (giudizio) → normalizza il codice generato; rifiuta quello che in maiuscolo non ci sta
          ├─ audit + tx_id
          └─ normalize             → non fa niente
   AFTER  ├─ sync_catasto_indirizzo → legame catasto ↔ indirizzo
          └─ alla conferma         → soggetto e indirizzo attivi; l'istanza ha un BA
   │
 INSERT billing_account
-  BEFORE ├─ date_validita         → valido_al non prima di valido_dal
+  BEFORE ├─ codice_maiuscolo (forma)    → il codice scritto, in maiuscolo e senza spazi ai lati
+         ├─ date_validita         → valido_al non prima di valido_dal
          ├─ gen_codice            → genera il codice dell'account
          ├─ guard_admin_globale   → chi crea ha un emittente su cui scrivere
-         ├─ codice_maiuscolo
+         ├─ codice_maiuscolo (giudizio) → normalizza il codice generato; rifiuta quello che in maiuscolo non ci sta
          ├─ guard_soggetto_istanza → il ruolo e del soggetto dell'istanza, ed e un ruolo cliente
          ├─ audit + tx_id
          └─ guard_normalize       → il padre: coerente, albero a un livello, un padre per cliente e azienda

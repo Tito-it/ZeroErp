@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -410,7 +410,9 @@ pratiche.
 **Le ricevute dello shop stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: lo shop
 emette ricevute consumer, mai fatture elettroniche. Così `vendite.fatture` resta la tabella fiscale B2B
 (emittente, SdI, XML). La ricevuta è legata a un conto, e il cliente la vede come il resto: dal perimetro
-dei suoi conti.
+dei suoi conti. La ricevuta è un documento fiscale emesso quando nasce: il cliente
+**da verificare** non la riceve finché un operatore non lo verifica (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`,
+vedi [Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)).
 
 **Nelle policy** il canale non compare: un cliente vede ciò che ha con l'azienda, da qualunque canale sia
 nato.

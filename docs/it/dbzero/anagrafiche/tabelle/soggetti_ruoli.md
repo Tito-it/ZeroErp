@@ -36,11 +36,11 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_soggetti_ruoli_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE', 'tipo_ruolo_id', 'E_SOGGETTO_RUOLO_TIPO_IMMUTABILE')` |
 | trg_soggetti_ruoli_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_soggetti_ruoli_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_soggetti_ruoli_a10_guard_indirizzi_required_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required()` |
 | trg_soggetti_ruoli_a10_guard_natura_ammessa_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa()` |
-| trg_soggetti_ruoli_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE', 'tipo_ruolo_id', 'E_SOGGETTO_RUOLO_TIPO_IMMUTABILE')` |
 | trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'soggetti', 'attivo', 'soggetto_id', 'id')` |
 | trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'soggetti', 'attivo', 'soggetto_id', 'id')` |
 | trg_soggetti_ruoli_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

@@ -33,12 +33,12 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
+| trg_misure_pagina_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('misura', 'E_UI_MISURA_PAGINA_IMMUTABILE')` |
 | trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
+| trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
 | trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
-| trg_misure_pagina_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('misura', 'E_UI_MISURA_PAGINA_IMMUTABILE')` |
-| trg_misure_pagina_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_misure_pagina_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_misure_pagina_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_misure_pagina_z10_ritira_dalle_preferenze_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_ritira_dalle_preferenze()` |
 
 ---

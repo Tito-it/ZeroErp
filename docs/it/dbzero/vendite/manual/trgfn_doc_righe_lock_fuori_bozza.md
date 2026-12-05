@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_righe_lock_fuori_bozza`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -150,8 +150,10 @@ l'operatore leggerebbe *«c'è un fulfillment»* o *«ci sono figli»* prima di
 *«il documento è emesso»* — un rimedio che non è il rimedio: toglierebbe il
 fulfillment per sbattere un attimo dopo contro il muro vero.
 
-**Prima l'immutabilità, poi la validità del valore nuovo.** Precedente:
-`trg_emittenti_fiscali_a05_guard_codice_forma`.
+**Prima l'immutabilità, poi la validità del valore nuovo.** La regola delle fasi sta nelle
+[linee guida dei trigger](/linee-guida-trigger): `a05` è ciò che non si tocca in questo stato,
+come il documento fuori bozza; ciò che non si tocca mai (il lucchetto di colonna) è in `a03`, e
+parla prima.
 
 ---
 
