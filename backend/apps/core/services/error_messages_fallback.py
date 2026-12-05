@@ -600,6 +600,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_FATTURA_RIGA_CONGELATA": "Lo stato della fattura non consente piu' di modificare le righe.",
     "E_FATTURA_SATELLITE_CONGELATO": "Lo stato della fattura non consente piu' di modificare questi dati.",
     "E_FATTURA_SENZA_RIGHE": "Numerazione fiscale rifiutata: il documento non ha righe.",
+    "E_FATTURA_SOGGETTO_DA_VERIFICARE": "Il cliente della fattura e' da verificare: la fattura si emette dopo la verifica.",
     "E_FATTURE_PLAFOND_CONSUMATO": "Non si puo' disfare: alcuni di questi documenti hanno gia' mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce). Portare avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
     "E_FATTURE_RIGHE_RETTIFICATE": "Non si puo' disfare: su alcune righe di queste fatture e' gia' stato registrato un accredito.",
     "E_FATT_IMMEDIATA_NON_MODIFICABILE": "La fatturazione immediata non e` piu` modificabile: il documento e` gia` stato inviato in commessa. Per fatturare subito questo lavoro usa l'emissione mirata dal cruscotto Competenza.",
@@ -1342,6 +1343,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_RESO_STATO_SOLO_DA_VERBO": "Il reso fa rientrare merce: il cambio di stato si fa solo dall'operazione del reso, che registra i movimenti di magazzino.",
     "E_RESO_STATO_TRANSIZIONE": "Operazione non ammessa nello stato corrente del reso.",
     "E_RESO_VALIDAZIONE": "Parametri reso non validi.",
+    "E_RICEVUTA_SOGGETTO_DA_VERIFICARE": "Il cliente e' da verificare: la ricevuta si emette dopo la verifica.",
     "E_RIFERIMENTO_DI_ALTRO_EMITTENTE": "L'elemento indicato (lotto o seriale) non appartiene all'azienda del documento: sceglierne uno dell'azienda.",
     "E_RIGA_CANONE_SENZA_PERIODICITA": "Manca la periodicita': una riga a canone deve dire ogni quanto si addebita.",
     "E_RIGA_COMMESSA_GIA_ANNULLATA": "La riga era gia` stata annullata.",
@@ -1453,6 +1455,8 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE": "Un ruolo appartiene per sempre al suo soggetto: se e' sul soggetto sbagliato si ritira e si ricrea.",
     "E_SOGGETTO_RUOLO_NON_TROVATO": "Il ruolo del soggetto non esiste.",
     "E_SOGGETTO_RUOLO_TIPO_IMMUTABILE": "Il tipo di un ruolo non si cambia.",
+    "E_SOGGETTO_VERIFICA_FUORI_AZIENDA": "Il soggetto non ha un conto con la tua azienda: lo verifica l'azienda che lo serve.",
+    "E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO": "Il segno «da verificare» di un soggetto si scrive solo dalla conferma dell'iscrizione e dalla verifica.",
     "E_SORGENTE_CON_RIGHE_EMESSE": "Il documento ha righe di commessa gia' emesse: non si puo' chiudere finche' ci sono. Si recuperano prima dalla dashboard di competenza, casella «Emesse non fatturate», col verbo «Riporta da emettere»; fatto questo il documento si chiude e il ritiro le prende insieme alle altre.",
     "E_SORG_CHIAVE_NON_CONFORME": "La provenienza non e' scritta con la chiave che il suo tipo richiede.",
     "E_SORG_CONF": "Configurazione sorgente mancante o non attiva.",
@@ -1637,6 +1641,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_UTENTE_TECNICO_PROFILO_VIETATO": (
         "Profilo di accesso non utilizzabile per un utente tecnico."
     ),
+    "E_UTILITY_APERTA_ISCRIZIONE": "L'utility e' aperta all'iscrizione in almeno un'azienda: non puo' chiedere il PDP.",
     "E_UTILITY_EF_GESTITA": (
         "Un'azienda gestisce questa utility: resta ammessa per l'emittente fiscale."
     ),
@@ -1646,6 +1651,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # Lo solleva il BACKEND (BB `utility_gestita`), traducendo il 23503 delle
     # FK `*_utility_gestita` per nome: frase chiusa, nessun segnaposto.
     "E_UTILITY_NON_GESTITA": "L'azienda non gestisce questa utility.",
+    "E_UTILITY_PDP_NON_APRIBILE": "L'utility chiede il PDP: non si puo' aprire a chi si iscrive da se'.",
     "E_UTILITY_RUOLO_NON_AMMESSO": "Tipo ruolo non ammesso per questa utility.",
     "E_VALIDATION_INPUT": "Parametro di input non valido.",
     "E_VALIDAZIONE": "Validazione fallita.",
