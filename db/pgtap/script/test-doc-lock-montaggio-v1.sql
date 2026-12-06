@@ -274,16 +274,16 @@ SELECT is(
     (SELECT string_agg(s.codice_interno, ',' ORDER BY s.codice_interno)
        FROM config.stati_doc_ordini s
       WHERE script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass,
-                                               'data_consegna_confermata', s.codice_interno)),
+                                               'data_consegna_confermata', s.codice_interno, NULL)),
     'CONFERMATO,DRAFT,PARZIALMENTE_EVASO',
     '16) la promessa di consegna, per ogni stato del catalogo: aperta in bozza e negli stati del montaggio, chiusa negli altri'
 );
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass, 'quantita', 'CONFERMATO'),
-          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'causale_trasporto_id', 'EMESSO'),
-          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'tracking_code', 'EMESSO'),
-          script.fn_doc_colonna_modificabile('config.stati_doc_ordini'::regclass, 'descrizione', 'QUALUNQUE')],
+    ARRAY[script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass, 'quantita', 'CONFERMATO', NULL),
+          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'causale_trasporto_id', 'EMESSO', NULL),
+          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'tracking_code', 'EMESSO', NULL),
+          script.fn_doc_colonna_modificabile('config.stati_doc_ordini'::regclass, 'descrizione', 'QUALUNQUE', NULL)],
     ARRAY[false, false, true, true],
     '17) chiusa la quantita'' di una riga confermata e la causale di una bolla emessa; aperta una colonna che il lock della bolla non nomina; una tabella senza lock risponde come il database'
 );

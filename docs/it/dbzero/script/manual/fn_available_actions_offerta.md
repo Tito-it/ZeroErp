@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_offerta`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -169,6 +169,16 @@ suo elenco degli stati terminali.
   loro indice unico sono ritirati (`brief-db-sorgente-documento-e-riga`).
 * 2026-11-13 — «in bozza» dallo stato iniziale del vocabolario, non dal codice; nasce
   `stato_terminale` (`brief-db-stati-documento-dal-vocabolario`, giro 2).
+
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.
 
 ---
 

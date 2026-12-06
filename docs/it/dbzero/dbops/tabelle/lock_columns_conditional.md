@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il registro dei lock condizionali: una colonna di una tabella che non si modifica quando condition_expr, valutata sulla riga, e' vera. condition_expr riceve l'id della riga come $1 (il cast al tipo della chiave lo scrive l'espressione, per esempio $1::uuid). Complementare a dbops.automation_lock_columns, i lock senza condizione. Lo legge dbops.fn_non_editable_fields, che da' al form i campi non modificabili di una riga; il rifiuto della modifica lo fa il guard della tabella, con lo stesso predicato. Si scrive solo da migrazione.
+> Il registro dei lock condizionali: una colonna di una tabella che non si modifica quando condition_expr, valutata sulla riga, e' vera. condition_expr riceve l'id della riga come $1 (il cast al tipo della chiave lo scrive l'espressione, per esempio $1::uuid). Complementare a dbops.automation_lock_columns, i lock senza condizione. Lo legge dbops.fn_lucchetto_colonne, la sede unica del lucchetto di colonna di una riga: da li' passa al form (dbops.fn_non_editable_fields) e alle capability dei documenti (script.fn_doc_testata_in_stato, script.fn_doc_colonna_modificabile); senza riga una regola attiva conta come bloccata. Il rifiuto della modifica lo fa il guard della tabella, con lo stesso predicato. Si scrive solo da migrazione.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

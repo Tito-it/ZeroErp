@@ -30,8 +30,10 @@ BEGIN
   --   righe di quest'ordine si cambia ora, da sola? Funzione
   --   PURA (fn_check_*): [] se si', un motivo se no, NULL se
   --   l'ordine non si vede. La regola non sta qui: sta nel
-  --   montaggio del lock delle righe, letto da
-  --   script.fn_doc_colonna_modificabile.
+  --   montaggio del lock delle righe e nel lucchetto di colonna,
+  --   letti da script.fn_doc_colonna_modificabile. La domanda e'
+  --   su tutte le righe dell'ordine, non su una: p_id NULL, e una
+  --   regola condizionale attiva sulla data la conta come ferma.
   --   Consumatore: script.fn_available_actions_ordine
   --   (can_edit_data_consegna_confermata).
   -- =========================================================
@@ -54,10 +56,12 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  -- La sola data, in questo stato: lo dice il montaggio del lock.
+  -- La sola data, in questo stato e senza una riga: lo dicono il
+  -- montaggio del lock e il lucchetto di colonna.
   IF script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass,
                                         'data_consegna_confermata',
-                                        v_stato) THEN
+                                        v_stato,
+                                        NULL) THEN
     RETURN jsonb_build_array();
   END IF;
 

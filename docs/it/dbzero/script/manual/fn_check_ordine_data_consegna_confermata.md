@@ -22,6 +22,10 @@ evadere. L'eccezione è scritta negli argomenti del lock delle righe d'ordine (o
 `script.fn_doc_colonna_modificabile`, e non ne tiene una copia: se domani l'eccezione vale
 in uno stato in più, check e lock cambiano insieme.
 
+La domanda è su tutte le righe dell'ordine, non su una: dal 2026-12-06 la check la pone senza riga
+(`p_id` `NULL`), e una regola condizionale di `dbops.lock_columns_conditional` accesa sulla data la
+conta come ferma (brief `brief-db-immutabilita-parla-per-prima` §10.12).
+
 | Risposta | Quando |
 | --- | --- |
 | nessuna (`NULL`) | l'ordine non c'è, o chi chiede non lo vede |
