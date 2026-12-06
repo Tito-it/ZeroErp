@@ -337,7 +337,8 @@ class ApiOffertaDetail(DomainAPIView):
         )},
     )
     # Scopo: Aggiorna testata offerta. Quali campi in quale stato lo decide il
-    #        lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`).
+    #        lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`) e,
+    #        per le colonne ferme sempre, il lucchetto di colonna.
     def patch(self, request: Request, offerta_id: int) -> JsonResponse:
         return success_response(
             OfferteService().aggiorna_offerta(offerta_id, corpo_oggetto(request))

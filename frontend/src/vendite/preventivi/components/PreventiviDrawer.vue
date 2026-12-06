@@ -283,7 +283,7 @@ const smistamentoReason = computed(() => {
 })
 // Per PreventiviForm passiamo l'array originale (no Set): il prop e' typed Array.
 // Quali campi si cambiano lo dice la capability (`testata.campiBloccati`, dal
-// lock di testata del DB): in bozza il cliente (BA e istanza, in coppia) si
+// lock di testata e dal lucchetto di colonna del DB): in bozza il cliente (BA e istanza, in coppia) si
 // cambia, e gli indirizzi lo seguono (D-1 di brief-db-indirizzi-documento-
 // seguono-il-cliente); utility ed emittente mai.
 // ⛔ Fino al 2026-10-19 qui c'era una regola del solo FE, «a preventivo
@@ -689,7 +689,8 @@ async function handleSave() {
   // Branch update: EDIT classico oppure CREATE post auto-save (createdId valorizzato).
   // In entrambi i casi il preventivo esiste gia' lato DB e si invia un UPDATE.
   // utility_id NON viene spedito: e' immutabile post-create (regola di dominio,
-  // script.fn_available_actions_preventivo lo mette sempre in non_editable_fields).
+  // il lucchetto di colonna del DB; script.fn_available_actions_preventivo lo
+  // legge e lo mette sempre in non_editable_fields).
   // Inviamo sempre tutti i campi della whitelist: il backend e' tollerante a NULL
   // (empty_to_none), cosi' un clear di valuta/termine viene davvero persistito.
   if (isEdit.value || createdId.value !== null) {

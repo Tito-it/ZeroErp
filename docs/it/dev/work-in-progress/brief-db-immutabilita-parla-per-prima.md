@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: il team BE/FE con la richiesta del giro 3 (§10.6), e Tid col via e il range del giro 3-bis** (§10.12:
-D-IM-11-a … -c decise il 2026-12-06 come proposto). Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
+**Riparte: Tid col via e il range del giro 3-bis** (§10.12: D-IM-11-a … -c decise il 2026-12-06 come proposto), e col
+commit del passo BE/FE del giro 3 (§10.13, fatto il 2026-12-06: nessun cambio di comportamento, policy e commenti). Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
 `-36`): range **`20261206-27` … `-40`**, usati `-27` … `-36`, `-37` … `-40` riservati alle correzioni. Le garanzie ritirate sono al §10.9. D-IM-10 confermata da Tid lo stesso giorno; il giro 3 è allargato al lettore del montaggio e al ritiro
 delle copie (§10.3). L'analisi della ripartenza è il §10 (2026-12-06). Il passo 6-bis del team BE (§9.9, con D-IM-9 decisa (a) e costruita) è
@@ -54,13 +54,13 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
 | 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
 | 4-novies | Tid | ✅ 2026-12-06 D-IM-11: il building block del lucchetto, le regole condizionali nella capability; ✅ 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a); restano il via e il range | §10.12 | 4-sexies |
-| 4-undecies | team BE/FE | La richiesta del giro 3: `non_editable_fields` più larghe, payload e frasi dei due codici, policy, porta di manutenzione | §10.6 | 4-sexies |
+| 4-undecies | team BE/FE | ✅ 2026-12-06 La richiesta del giro 3: nessun campo del form cambia stato, policy rigenerate, commenti allineati; da committare | §10.6, §10.13 | 4-sexies |
 | 4-decies | sessione DB | Giro 3-bis: il building block, le due funzioni della testata con la riga, i chiamanti | §10.12 | 4-novies |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
 **Decisioni aperte di Tid:** nessuna di progetto; il via e il range del giro 3-bis, dopo l'apply e il commit del giro 3. D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** nulla. Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
+**Da committare:** il passo BE/FE del giro 3 (§10.13), su `dev/backend-tid`. Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
@@ -1283,7 +1283,7 @@ Tid, 2026-12-06: «si può pensare a ritirarla». ✅ **Confermata da Tid, 2026-
 - [x] 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a), come proposto (Tid, §10.12.4)
 - [ ] Il via e il range del giro 3-bis (Tid), dopo il commit del giro 3
 - [ ] Giro 3-bis: scritto e provato, `/verifica-db`, apply, commit; la richiesta al BE/FE (§10.12.5)
-- [ ] Giro 3: la richiesta al BE/FE (§10.6), dopo il commit DB
+- [x] 2026-12-06 Giro 3: la richiesta al BE/FE (§10.6), fatta dal team BE/FE (§10.13); da committare
 - [ ] Giro 4: prima il §7.4 per le 13 funzioni, poi il codice col suo via (dopo il commit di L5 e L6)
 - [ ] L'archiviazione
 
@@ -1493,3 +1493,28 @@ Nessuna firma che il BE chiama cambia: `dbops.fn_non_editable_fields(text, text,
 `fn_doc_testata_in_stato` / `fn_doc_colonna_modificabile` non le chiama il BE (cercato in `backend/`, 2026-12-06). Da
 dire: se D-IM-11-b passa a STABLE, la volatilità di `fn_non_editable_fields` cambia (nessun effetto sulle chiamate);
 le capability dei documenti cominciano a rispettare le regole condizionali, quando ce ne saranno.
+
+### 10.13 La richiesta del giro 3 (team BE/FE, `dev/backend-tid`, 2026-12-06)
+
+Fatta sul giro 3 committato e applicato (`5ef77d3a7`), punto per punto del §10.6. Nessun cambio di comportamento
+lato BE/FE: solo le policy rigenerate e i commenti che nominavano la sede vecchia.
+
+| Punto del §10.6 | Esito |
+| --- | --- |
+| `non_editable_fields` più larghe | **Nessun campo del form cambia stato.** Le colonne che entrano nuove (`numero` di contratto e preventivo, `revisione_radice_id` dell'offerta; `codice` e `revisione_padre_id` c'erano già da `p_sempre`) non sono in nessun form: né in `CAMPI_FORM_TESTATA_{PREVENTIVO, CONTRATTO, OFFERTA}`, né nei `isLocked`/`testata.bloccato` dei tre drawer. Utility ed emittente c'erano già (prima dal `-` del montaggio). Lettori censiti: `useEntityCapabilities`, `useTestataDocumento` (`modificabile` conta solo i campi del form), `PreventiviDrawer` (`nonEditableFields`, il cambio di cliente su `billing_account_id`), `OffertaDrawer`, `ContrattoDrawer` (`isLocked`) |
+| Il payload dell'errore | Nessun lettore: il BE non legge il contesto dei due codici (né `stato` né `colonna`). In modifica non arrivano mai al DB: li ferma prima `rifiuta_colonne_ferme` |
+| Le policy | Rigenerate (`genera_error_policies`): cambiano solo le note dei due codici; le classi restano `CONFLITTO_STATO` |
+| Il commento di `PreventiviDrawer.vue` | Corretto, insieme a quelli che dicevano «lock del DB "ferma sempre"»: `_cliente_coppia_documento.py`, `preventivi_service.py`, `offerte_service.py`, `OffertaDrawer.vue` (due), e l'intestazione di `useTestataDocumento.js` (la capability porta il lock di testata **e** il lucchetto) |
+| La porta di manutenzione | **Nessun lettore BE/FE ne dipende**: nessuno apre `zeroerp.allow_lock_columns_override` né `porte_manutenzione_passaggi`; il BE legge utility ed emittente al momento e non li scrive mai in modifica |
+| `error_messages_fallback` | Già allineato: le due frasi coincidono con `messaggi_errore.csv` |
+| `rifiuta_colonne_ferme` | Il 400 sul campo resta identico con la frase nuova (`test_contratto_cliente_e_fornitura_db`, DB vero; `test_preventivi_service`). La riga del catalogo BB era già corretta (§10.10) |
+| Le API (verifica del 2026-12-06) | Gli schemi OpenAPI delle tre PATCH si generano dalle whitelist del service (`schema_da_contratto`): già allineati, senza `utility_id`, `emittente_fiscale_id`, `numero`. **Indietro erano le pagine manual** e sono corrette: `api_offerte.md` dava ancora `utility_id` ed `emittente_fiscale_id` fra i campi **modificabili** della PATCH (falso dal 2026-10-19, R-BE-9) e ometteva i canoni; l'esempio di `non_editable_fields` era scritto a mano e non coincideva col DB (ora è quello che restituisce `fn_doc_testata_in_stato` in bozza, letto il 2026-12-06). `api_preventivi.md` diceva «`utility_id` sempre incluso», `api_contratti.md` attribuiva `non_editable_fields` al solo lock di testata e ometteva i canoni dalle chiavi della PATCH e della creazione; `offerte_service.md` non nominava il lucchetto. Con loro i commenti di `contratti_service.py`, `offerte_service.py`, `preventivi_service.py` (l'aggiorna testata) e `views_offerte.py` |
+
+**Test** (sul blocco): `apps.vendite.tests.db.test_contratto_cliente_e_fornitura_db`, `services.test_preventivi_service`,
+`test_offerte_service`, `test_contratti_service`: 371 verdi, 1 saltato. Vitest `useTestataDocumento.spec`,
+`OffertaDrawer.spec`: 11 verdi. `PreventiviDrawer.spec` (nuovo, 2026-12-06, 4 verdi): i campi fermi della capability arrivano al form, la PATCH non porta utility, emittente né numero, capability vuota = form chiuso e Salva spento, il contesto pratica si somma ai campi del DB; ognuno provato rosso rompendo il drawer.
+
+**Guide**: nessuna toccata; il comportamento applicativo non cambia, e le guide del §10.3 le ha già allineate la sessione
+DB. Nessuna guida cita più il «ferma sempre».
+
+**Da committare**: i file di `backend/` e `frontend/` (commenti e policy generate) e le quattro pagine manual di `docs/it/backend/vendite/manual/` (`api_offerte`, `api_preventivi`, `api_contratti`, `offerte_service`), e il nuovo `PreventiviDrawer.spec.js`, su `dev/backend-tid`.

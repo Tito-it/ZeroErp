@@ -124,7 +124,7 @@ _db_errors = make_db_errors_translator(
 #        `test_whitelist_service_dentro_repository` le confronta con le
 #        colonne che il repository sa scrivere.
 # ⚠️ `utility_id` ed `emittente_fiscale_id` NON ci sono: si scelgono alla
-#    creazione (lock del DB «ferma sempre»), e le rifiuta sul campo
+#    creazione (il lucchetto di colonna del DB), e le rifiuta sul campo
 #    `rifiuta_colonne_ferme`. `iva_id` nemmeno (`I6`,
 #    2026-08-31: l'aliquota la decide il risolutore). `quantita` e' derivata
 #    dal trigger: la sorgente e' `qta_operativa`.
@@ -586,7 +586,9 @@ def elimina_preventivo(preventivo_id: int) -> dict[str, Any]:
 #
 # Quali colonne si cambiano in quale stato lo dice il DB, colonna per colonna:
 # il lock di testata `vendite.trgfn_doc_testata_lock_fuori_bozza` (in bozza
-# tutto; emesso e accettato le note e la competenza, D-9; chiuso niente). Fino
+# tutto; emesso e accettato le note e la competenza, D-9; chiuso niente);
+# quelle ferme in ogni stato (`numero`, `utility_id`, `emittente_fiscale_id`)
+# il lucchetto di colonna, dal 2026-12-06. Fino
 # al 2026-10-10 qui c'era un «solo in DRAFT» che ne era la seconda copia
 # (brief-db-testata-dopo-emissione, D-0 e R-BE-2): il 409 del lock passa com'e'.
 def aggiorna_preventivo(preventivo_id: int, payload: dict[str, Any]) -> dict[str, Any]:

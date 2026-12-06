@@ -285,7 +285,7 @@ CREATE_KEYS_OFFERTA: frozenset[str] = frozenset({
 # tutti i campi audit/timestamp di transizione).
 # ⛔ Dal 2026-10-19 (R-BE-9) niente `utility_id` ne' `emittente_fiscale_id`: si
 #    scelgono alla creazione e non si cambiano, nemmeno in bozza (E-3 di Tid; il
-#    lock del DB «ferma sempre»). Le rifiuta sul campo `rifiuta_colonne_ferme`.
+#    lucchetto di colonna del DB). Le rifiuta sul campo `rifiuta_colonne_ferme`.
 UPDATE_KEYS_OFFERTA: frozenset[str] = frozenset({
     "billing_account_id",
     "istanza_utility_id",
@@ -654,7 +654,9 @@ class OfferteService:
     #
     #        Quali colonne della TESTATA si cambiano in quale stato lo dice il
     #        DB, colonna per colonna: il lock `vendite.trgfn_doc_testata_lock_fuori_bozza`
-    #        (in bozza tutto; emessa e accettata le note; chiusa niente). Fino
+    #        (in bozza tutto; emessa e accettata le note; chiusa niente);
+    #        quelle ferme in ogni stato (codice, catena delle revisioni,
+    #        utility, emittente) il lucchetto di colonna. Fino
     #        al 2026-10-10 qui c'era un «solo in BOZZA» che ne era la seconda
     #        copia (brief-db-testata-dopo-emissione, D-0 e R-BE-2): il 409 del
     #        lock passa com'e'.
