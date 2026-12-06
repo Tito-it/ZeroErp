@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -39,6 +39,7 @@
 > * [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) — l'area a cui appartiene un oggetto, sede unica per DB e backend
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: l'interruttore che apre solo al proprietario
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — una primitiva riservata dietro tre verbi, ognuno col suo permesso; apre la porta delle righe contabili sulla riga
+> * [magazzino.trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione) / [magazzino.fn_documento_interno_blocca](/dbzero/magazzino/funzioni/fn_documento_interno_blocca) — la porta della registrazione dei documenti interni di magazzino, e la presa della testata che la spegne in ogni altro verbo
 > * [script.fn_notify_permessi_catalogo](/dbzero/script/funzioni/fn_notify_permessi_catalogo) / [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) — l'avviso al backend che il catalogo dei permessi è cambiato
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) / [config.fn_pannello_colonne_scrivibili](/dbzero/config/funzioni/fn_pannello_colonne_scrivibili) — il verbo del pannello di configurazione e le colonne che scrive
 >
@@ -1110,7 +1111,7 @@ e' l'utente.
 
 | Porta | Chi la apre | Come la riconosce il guard | Dove |
 | --- | --- | --- | --- |
-| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione tardiva |
+| **Del flusso, sulla riga** | un verbo `SECURITY DEFINER`, dopo il suo permesso e il suo perimetro | la GUC porta la **chiave della riga** e il guard la confronta con la riga che giudica; e chi scrive e' il proprietario | la pubblicazione dei template, lo scope emittenti, la riconsegna di un reso, le righe contabili del fondo, la registrazione tardiva, la registrazione dei documenti interni di magazzino |
 | **Interruttore del proprietario** (eccezione dichiarata) | una primitiva riservata, che la spegne prima di uscire | la GUC accesa, e chi scrive e' il proprietario | il reset dei lotti |
 | **Di manutenzione**, dagli strumenti DBA | uno strumento lanciato come `zeroerp_owner`; l'applicazione non lo esegue | la GUC, e il proprietario | la toponomastica e gli indirizzi di una via ([Riclassificazione vie](/guide/riclassificazione-vie)) |
 | **Di manutenzione del framework** | la sessione del migratore | `script.fn_porta_manutenzione_aperta`, che lascia una riga in `dbops.porte_manutenzione_passaggi` | il lucchetto di colonna, il blocco `DELETE`, il seed di primo impianto, l'append-only dei log di vendita ([Automazione DB](/guide/automazione-db), «Le porte di manutenzione») |
@@ -1124,7 +1125,25 @@ porte portano: la pubblicazione dei template, l'id del modello; lo scope
 emittenti, l'`auth_user_id` dell'operatore che il verbo sposta; la riconsegna
 di un reso, l'id del reso, e l'esenzione vale per i soli articoli di quel
 reso; le righe contabili del giro dei fondi, l'id dell'atto che la primitiva
-sta cancellando, e il guard la onora solo sulle righe di quell'atto.
+sta cancellando, e il guard la onora solo sulle righe di quell'atto; la
+registrazione dei documenti interni di magazzino, l'id del documento, in una
+GUC per famiglia (`zeroerp.magazzino_posting_inventario`,
+`zeroerp.magazzino_posting_rettifica`, `zeroerp.magazzino_posting_trasferimento`).
+Con quella GUC il guard della transizione lascia passare a «registrato» solo la
+testata che la GUC nomina, e il guard delle righe lascia scrivere, a documento
+confermato, solo le righe di quella testata.
+
+**Una porta che un verbo puo' ereditare: la si spegne.** La seconda condizione,
+il proprietario, la soddisfa **ogni** verbo `SECURITY DEFINER`, non solo quello
+che apre la porta. Una GUC che l'applicazione accende da se' prima di chiamare un
+altro verbo sullo stesso documento passerebbe quindi tutte e due le condizioni,
+dentro un gesto che non registra niente. I documenti interni di magazzino lo
+chiudono cosi': ogni verbo su un documento che esiste (modifica, cambio di stato,
+eliminazione, le righe) prende la testata da
+[`magazzino.fn_documento_interno_blocca`](/dbzero/magazzino/funzioni/fn_documento_interno_blocca),
+che per prima cosa **spegne la GUC della sua famiglia**; solo la registrazione
+(`magazzino.fn_posta_*`) la accende, dopo il suo permesso e dopo aver preso la
+testata nel perimetro, e la spegne prima di uscire.
 
 ⚠️ **Un'eccezione dichiarata: la porta del reset dei lotti.** Li' la GUC resta un
 **interruttore**, perche' i guard che la leggono stanno su molte tabelle e ognuno

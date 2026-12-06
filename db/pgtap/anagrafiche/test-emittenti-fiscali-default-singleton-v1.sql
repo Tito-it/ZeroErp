@@ -10,7 +10,7 @@
 --
 -- Test: l'azienda predefinita e' una e una sola (E_EMITTENTE_DEFAULT_SINGLETON).
 -- Oggetti: anagrafiche.trgfn_emittenti_fiscali_default_guard,
---   trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt,
+--   trg_emittenti_fiscali_billing_account_a10_default_guard_iud,
 --   uq_emittenti_fiscali_ba_default.
 -- Riferimento: brief-db-revisione-anagrafiche §25.3 (§15.2), §25.9 (D-T8b-4).
 --
@@ -56,7 +56,7 @@ SELECT ok(
 SELECT ok(
     EXISTS (SELECT 1 FROM pg_trigger t
              WHERE t.tgrelid = 'anagrafiche.emittenti_fiscali_billing_account'::regclass
-               AND t.tgname  = 'trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt'
+               AND t.tgname  = 'trg_emittenti_fiscali_billing_account_a10_default_guard_iud'
                AND t.tgfoid  = 'anagrafiche.trgfn_emittenti_fiscali_default_guard()'::regprocedure
                AND t.tgdeferrable AND t.tginitdeferred),
     '2) il guard e'' un trigger differito su emittenti_fiscali_billing_account');
@@ -65,7 +65,7 @@ SELECT ok(
 -- istruzione. L'istruzione gira dentro fn_pgtap_codice_errore, cioe' in un
 -- blocco con eccezione: il rifiuto del guard la annulla, e la riga resta.
 ALTER TABLE anagrafiche.emittenti_fiscali_billing_account
-    DISABLE TRIGGER trg_emittenti_fiscali_ba_a05_block_delete_dlt;
+    DISABLE TRIGGER trg_emittenti_fiscali_billing_account_a03_block_delete_dlt;
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(
@@ -74,7 +74,7 @@ SELECT is(
     '3) il collegamento predefinito tolto -> E_EMITTENTE_DEFAULT_SINGLETON');
 
 ALTER TABLE anagrafiche.emittenti_fiscali_billing_account
-    ENABLE TRIGGER trg_emittenti_fiscali_ba_a05_block_delete_dlt;
+    ENABLE TRIGGER trg_emittenti_fiscali_billing_account_a03_block_delete_dlt;
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(

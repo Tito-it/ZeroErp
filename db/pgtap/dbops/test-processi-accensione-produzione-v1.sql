@@ -64,10 +64,10 @@ SELECT set_config('app.jwt_user', 'pgtap.accensione.produzione', true);
 -- ⚠️ Il file parte da un'installazione SVILUPPO (la CI, lo scratch, dbdev).
 --   L'ambiente si dichiara SVILUPPO qui sotto, a trigger spento, perche' il
 --   test 1 non dipenda dalla macchina.
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
 INSERT INTO dbops.installazione (ambiente) VALUES ('SVILUPPO');
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 SELECT is(dbops.fn_imposta_accensione_processo('smoke_notturno', true, 'pgTAP: acceso in sviluppo'),
           true, '1. in SVILUPPO accendere a mano smoke_notturno e'' ammesso');
@@ -75,9 +75,9 @@ SELECT is(dbops.fn_imposta_accensione_processo('smoke_notturno', true, 'pgTAP: a
 -- ============================================================
 -- In PRODUZIONE, costruita: la riga accesa di prima resta li'
 -- ============================================================
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 UPDATE dbops.installazione SET ambiente = 'PRODUZIONE';
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 SELECT is(script.fn_ambiente_installazione(), 'PRODUZIONE',
           '2. l''ambiente costruito e'' PRODUZIONE');
@@ -119,9 +119,9 @@ SELECT is(dbops.fn_imposta_accensione_processo('run_fatturazione_batch', true, '
 -- ============================================================
 -- Con l'ambiente non dichiarato, costruito
 -- ============================================================
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 SELECT is(dbops.fn_pgtap_codice_errore($$SELECT dbops.fn_imposta_accensione_processo('smoke_notturno', true, 'pgTAP: accendo senza ambiente')$$),
           'E_CONFIG_MANCANTE',

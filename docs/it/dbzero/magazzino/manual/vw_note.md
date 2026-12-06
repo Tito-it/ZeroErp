@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_note`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,8 +29,11 @@ viste delle note delle altre sedi: la forma comune è spiegata in
 
 La vista non filtra: le note nascoste e quelle di sola stampa ci sono, e quali mostrare lo sceglie
 chi legge. Si legge filtrando per `nota_target_tipo`, che è la chiave di partizione: il filtro
-scende sulla madre e legge una sola partizione. Si legge e basta: le note si scrivono sulla madre
-o sulla partizione.
+scende sulla madre e legge una sola partizione. Si legge e basta.
+
+**Oggi nessuno scrive le note di magazzino.** L'applicazione ha solo la lettura della madre e
+delle partizioni, e nessun verbo del database le scrive: la vista mostra le righe che ci sono,
+e un verbo delle note di magazzino ancora non esiste.
 
 **Chi vede che cosa.** La vista è `security_invoker` e `magazzino.note` è sotto RLS, con la
 policy di perimetro: chi la interroga vede le note che la policy della madre gli concede.

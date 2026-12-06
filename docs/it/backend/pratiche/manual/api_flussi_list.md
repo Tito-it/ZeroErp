@@ -103,7 +103,7 @@ Senza ordinamento: `sequenza` ASC, spareggio su `id`.
   chiusa con esito `POSITIVO`. `SEMPRE` non blocca mai.
 - `409`: **pratica terminale** (`E_PRATICHE_TERMINALE_NUOVO_FLUSSO_BLOCCATO`,
   catalogo DB id 490): non si possono creare flussi su una pratica in stato
-  terminale (`CHIUSA`/`ANNULLATA`). Guard `trg_flussi_a10_guard_pratica_terminale_ins_upd`.
+  terminale (`CHIUSA`/`ANNULLATA`). Guard `trg_flussi_a05_guard_pratica_terminale_ins_upd`.
 
 ## Regole
 
@@ -134,7 +134,7 @@ Senza ordinamento: `sequenza` ASC, spareggio su `id`.
   `pratiche_service._KNOWN_DB_ERROR_MARKERS`). Il FE decide se proporre
   "Ripeti" dal campo `ripetibile_adesso` del percorso (vedi
   [api_percorso](api_percorso.md)).
-- POST (2026-06-14): il guard `trg_flussi_a10_guard_pratica_terminale_ins_upd`
+- POST (2026-06-14): il guard `trg_flussi_a05_guard_pratica_terminale_ins_upd`
   blocca la creazione di flussi su pratica terminale (`CHIUSA`/`ANNULLATA`); il
   service traduce l'errore nel codice parlante `E_PRATICHE_TERMINALE_NUOVO_FLUSSO_BLOCCATO`
   (id 490) via marker.

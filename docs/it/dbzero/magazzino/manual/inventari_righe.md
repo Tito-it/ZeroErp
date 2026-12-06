@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari_righe`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,13 +49,20 @@ li pretende (`requires_lotto`, `requires_serial`) è l'operazione a rifiutare un
 
 Con un pezzo serializzato il conteggio è zero o uno: c'è o non c'è.
 
+Lotto e pezzo devono essere della stessa azienda dell'inventario: lo controllano i guard della
+riga, alla scrittura. Che l'ubicazione sia del magazzino, e che lotto e seriale siano quelli
+che l'articolo pretende o vieta, lo giudica invece il piano, e lo fa rispettare la
+registrazione: una riga in bozza può nominare una posizione che non regge, e il piano la segna
+`NON_POSTABILE` con il suo motivo.
+
 ---
 
 ### Una posizione si conta una volta sola
 
 Dentro un inventario non possono esistere due righe sulla stessa posizione, cioè con lo stesso
-articolo, ubicazione, lotto e seriale (`uq_mag_inventari_righe_posizione`); anche un campo
-vuoto conta come uguale a un altro campo vuoto. Due righe sulla stessa posizione posterebbero
+articolo, ubicazione, lotto e seriale (`uq_mag_inventari_righe_posizione`,
+`E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` tradotto dal backend); anche un campo vuoto conta
+come uguale a un altro campo vuoto. Due righe sulla stessa posizione posterebbero
 due differenze contro la stessa giacenza.
 
 ---
@@ -68,17 +75,18 @@ due differenze contro la stessa giacenza.
   corrente. Vuoto non è un errore: la media si diluisce, e la spia
   [dbops.vw_magazzino_movimenti_senza_costo](/dbzero/dbops/views/vw_magazzino_movimenti_senza_costo)
   lo mostra.
-* `qta_sistema` la scrive il **posting dal piano**, prima di postare: è la fotografia contro cui
-  il conteggio è stato posto, e resta.
+* `qta_sistema` la scrive il **posting dal piano**, prima di postare: è la giacenza a registro
+  contro cui la differenza è stata calcolata, letta nel momento della registrazione (non alla
+  data dell'inventario), e resta.
 * Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` scrive solo il posting; in
   `POSTED` e `CANCEL` sono congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
 
 ---
 
-### Chi può vedere e scrivere
+### Chi può vedere
 
 Le righe seguono la testata: `rls_inventari_righe_ef_whitelist` risale all'inventario, e
-da lì al magazzino e al suo emittente. Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
+da lì al magazzino e al suo emittente. L'applicazione ha sulla tabella il solo `SELECT`. Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
 
 ---
 
@@ -88,8 +96,25 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **`qta_sistema` non è la giacenza alla data dell'inventario.** Il piano somma tutto il
+  registro del magazzino nel momento della registrazione, senza fermarsi alla data, e la
+  registrazione non blocca il magazzino: movimenti successivi alla data, o un altro inventario
+  dello stesso magazzino registrato insieme, cambiano la differenza postata. È deciso che il
+  piano conti il registro fino alla data dell'inventario, lasciando fuori i movimenti
+  successivi, e che la registrazione prenda un lucchetto per magazzino.
+* **Un'ubicazione di un'altra azienda.** Lotto e pezzo hanno il guard dello stesso emittente,
+  l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la
+  registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche
+  sull'ubicazione.
+
+---
+
 ### Codici errore
 
+* `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA`: una seconda riga sulla stessa posizione; lo
+  traduce il backend dalla violazione dell'unicità.
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE`: una riga scritta, cambiata o cancellata con la testata fuori
   da `DRAFT`, salvo l'operazione di posting in `CONFIRM`.
 

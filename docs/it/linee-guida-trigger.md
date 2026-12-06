@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -50,7 +50,9 @@ nome di un trigger è già unico per tabella: lo schema serve solo a chi legge. 
 nome che comincia con un'altra parola o con il nome della tabella accorciato.
 
 ⚠️ **63 caratteri.** PostgreSQL tronca i nomi più lunghi; il framework, sui trigger che genera, tronca
-e aggiunge un hash. Un nome generato si scrive in un documento o in un test **solo dopo averlo letto**
+e aggiunge un hash. Un trigger scritto a mano che col nome intero della tabella supera i 63 caratteri
+non accorcia la tabella: accorcia la descrizione e scrive gli eventi in iniziali, nello stesso ordine
+(`iud`, `iu`, `u`): `trg_offerte_commerciali_eccezioni_componenti_a10_guard_bom_iu`. Un nome generato si scrive in un documento o in un test **solo dopo averlo letto**
 su `pg_trigger`; in un pgTAP si cerca per **funzione e argomenti**, non per nome.
 
 ⚠️ **Il nome generato dipende anche dal database su cui nasce.** Il trigger del lato «in uscita»
@@ -94,7 +96,9 @@ rinomina futura diventa rossa.
 ⭐ **`a03` o `a05`: c'è un verbo che riporta la riga in uno stato dove la colonna si cambia?** No →
 `a03`. Sì, o la regola dice da quale strada si scrive → `a05`. Fra due immutabilità parla prima quella
 che vale sempre: su una riga di un ordine confermato, la colonna che non cambia mai riceve «non si
-cambia», non «documento fuori bozza». Dentro `a05` l'ordine fra un lucchetto di stato e una regola di
+cambia», non «documento fuori bozza». Una porta di manutenzione (una GUC dell'amministratore, una
+funzione di correzione) non fa di un guard un `a05`: il lucchetto di colonna generato ne ha una ed è
+`a03`. Dentro `a05` l'ordine fra un lucchetto di stato e una regola di
 strada resta all'alfabeto: nessuna delle due frasi manda l'operatore su una strada inutile. La forma
 di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a10`.
 
@@ -102,8 +106,12 @@ di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio 
 un trigger col prefisso accorciato (`trg_emittenti_fiscali_ba_…` sulla tabella
 `emittenti_fiscali_billing_account`) ordina prima di `trg_emittenti_fiscali_billing_account_a03_…`
 qualunque sia la sua fase. Il prefisso è il nome intero della tabella. Lo presidia
-`dbops/test-immutabilita-parla-per-prima-v1`: ogni lucchetto di colonna vivo ordina prima di ogni
-altro `BEFORE UPDATE` della sua tabella, tranne `a00` … `a02` e un elenco chiuso di debiti dichiarati.
+`dbops/test-immutabilita-parla-per-prima-v1`: nessun `BEFORE UPDATE` ordina prima del lucchetto di
+colonna della sua tabella, tranne `a00` … `a03`, e ogni guard d'immutabilità scritto a mano porta
+`trg_<tabella>_a03_` o `trg_<tabella>_a05_`, da un elenco chiuso per funzione. Restano col prefisso
+accorciato solo trigger generati, che non si rinominano a mano (audit e `tx_id` di
+`offerte_commerciali_eccezioni_componenti`): non sollevano, e i test che cercano «chi parla per
+primo» li escludono per funzione.
 
 ⛔ **Chi legge una colonna gira dopo chi la risolve.** Un `BEFORE` che legge `NEW.colonna` la vede
 com'è **prima** dei trigger che vengono dopo di lui in ordine alfabetico. Un trigger senza fase nel
@@ -119,7 +127,18 @@ solleva: rende uguali due scritture dello stesso dato («rssmra…» e «RSSMRA�
 l'immutabilità non vede un cambio dove non c'è e la presenza non vede un valore dove c'è solo uno
 spazio. Una regola sola per ogni strada di scrittura: il verbo e il backend non ricopiano la
 normalizzazione. Il codice in maiuscolo lo normalizza la regola generata CODICE_MAIUSCOLO, in `a01`:
-un trigger scritto a mano non ne fa una copia. Un default che **propone** un valore mancante (lo stato proposto) sta nello stesso
+un trigger scritto a mano non ne fa una copia.
+
+⭐ **Un default che può non trovare il valore si monta in due passaggi.** Una funzione, due montaggi,
+l'argomento dice il passaggio, come CODICE_MAIUSCOLO: `forma` in `a01` propone il valore se lo trova e
+altrimenti lascia `NULL`, senza sollevare; `giudizio` in `a10` solleva se è ancora `NULL`. Così il guard
+`a03`/`a05` giudica la riga col valore che avrà, e l'errore «non trovato» parla dopo l'immutabilità.
+L'argomento non ha default: senza, o diverso, solleva `E_TRIGGER_ARGOMENTI_INVALIDI`. La ricerca è una
+sola, senza errore, e il resolver che solleva la chiama. Primo caso:
+`pratiche.trgfn_template_flussi_default_definizione` (`pratiche.fn_definizione_pubblicata`, chiamata
+da `pratiche.fn_risolvi_definizione`).
+
+Un default che **propone** un valore mancante (lo stato proposto) sta nello stesso
 trigger, ma solo all'`INSERT`: in modifica un valore tolto si rifiuta, non si rimpiazza. Le righe
 scritte prima che l'`a01` esistesse si normalizzano una volta, nello stesso giro, coi trigger
 sospesi, perché la prima scrittura che le tocca non urti l'immutabilità. Primo caso:

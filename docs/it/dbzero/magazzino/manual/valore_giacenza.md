@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.valore_giacenza`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,10 +33,23 @@ ogni movimento aggiunge al valore la quantità per il costo unitario, arrotondat
 decimali; un movimento senza costo aggiunge zero, ma la riga nasce lo stesso. In qualunque
 momento la copia si può rifare **ri-sommando** i costi scritti sui movimenti con
 [fn_ricalcola_valore_giacenza](/dbzero/magazzino/funzioni/fn_ricalcola_valore_giacenza), con
-lo stesso arrotondamento: le entrate al costo del documento, le uscite alla media corrente.
-Non è una ri-esecuzione: i costi unitari stanno sul registro, e sommarli basta. La spia
+lo stesso arrotondamento. Non è una ri-esecuzione: i costi unitari stanno sul registro, e sommarli basta. La spia
 [dbops.vw_magazzino_valore_giacenza_divergente](/dbzero/dbops/views/vw_magazzino_valore_giacenza_divergente)
 dice quando copia e registro divergono, cioè quando qualcuno ha scritto fuori dalla porta.
+
+---
+
+### Il costo di ogni movimento lo decide la primitiva
+
+Il valore cresce e cala con il costo che la primitiva scrive sul movimento, deciso dalla sua
+struttura:
+
+* un'**entrata** al costo del documento, o alla media corrente se il documento non lo dice; senza
+  costo e senza media il costo resta vuoto e il movimento aggiunge zero;
+* il carico da **reso** al costo dell'uscita della bolla da cui la merce torna;
+* l'**entrata gemella** di un trasferimento al costo dell'uscita gemella;
+* un'**uscita** alla media corrente (valore diviso quantità), arrotondata a sei decimali;
+* uno **storno** al costo dell'originale, in entrata come in uscita.
 
 ---
 
@@ -65,7 +78,25 @@ valori dei magazzini del proprio emittente. Meccanismo comune:
 
 L'applicazione ha **solo lettura** su questa tabella: la scrivono la primitiva e il
 ricalcolo, che girano con i permessi del proprietario. Il guard di scope risale dal magazzino
-all'emittente anche qui.
+all'emittente anche qui, in scrittura e in modifica; la cancellazione, che fa solo il ricalcolo,
+non passa dal guard.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il valore a quantità zero.** Oggi il valore può restare diverso da zero quando la quantità
+  arriva a zero (l'arrotondamento dell'uscita alla media; lo storno di un'entrata al costo
+  dell'originale) o diventare negativo, e un'uscita successiva scrive allora un costo negativo. La
+  spia della divergenza non vede questi casi: la ri-somma dei costi scritti dà lo stesso numero
+  della copia. È deciso che la primitiva porti a zero il valore quando la
+  quantità arriva a zero, e che la differenza vada nel movimento che ci arriva. Lo storno resta al
+  costo dell'originale; il valore negativo a quantità positiva dopo lo storno di un carico resta
+  possibile, ed è l'effetto del costo medio.
+* **Il ricalcolo non prende il lucchetto della primitiva.** Una scrittura che arriva mentre il
+  ricalcolo riscrive la copia può perdere il proprio incremento: lo strumento di riparazione crea la
+  divergenza che ripara. La correzione prevista: il ricalcolo prende lo stesso lucchetto della
+  primitiva, per magazzino e articolo.
 
 ---
 

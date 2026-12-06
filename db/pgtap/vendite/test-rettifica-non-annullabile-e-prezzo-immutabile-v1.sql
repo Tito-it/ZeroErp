@@ -87,7 +87,7 @@ SELECT ok(
      JOIN pg_class c ON c.oid = t.tgrelid
      JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'vendite' AND c.relname = 'commesse_attivita'
-      AND t.tgname = 'trg_commesse_attivita_a10_guard_prezzo_rettifica_upd'
+      AND t.tgname = 'trg_commesse_attivita_a03_guard_prezzo_rettifica_upd'
       AND NOT t.tgisinternal),
   '4. il trigger e'' BEFORE UPDATE OF prezzo_snapshot, prezzo_bloccato'
 );

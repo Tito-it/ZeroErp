@@ -29,8 +29,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_transaction_ids_upd_dlt_prevent_modification_generic | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic()` |
-| trg_transaction_ids_upd_dlt_prevent_modification_generic | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic()` |
+| trg_transaction_ids_a03_prevent_modification_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic()` |
+| trg_transaction_ids_a03_prevent_modification_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic()` |
 
 ---
 {% include-markdown "signature-core.md" %}

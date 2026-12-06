@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -195,6 +195,11 @@ secondo è rifiutato.
 Il soggetto riceve il ruolo `EF`, se non ce l'ha già, e l'emittente **è** quel ruolo. Il legame non si cambia dopo:
 un emittente non passa a un altro soggetto. Ragione sociale, partita IVA, sede e forma giuridica restano sul
 soggetto e si modificano lì. L'emittente non ha una descrizione sua.
+
+La partita IVA dell'azienda segue la regola di ogni identificativo fiscale: una volta scritta la corregge, finché
+nessun documento fiscale la porta, l'operatore col livello `Tutto` sui soggetti che ha l'azienda nel suo
+perimetro; poi solo il super admin. Le fatture dell'azienda chiudono la finestra come quelle dei suoi clienti
+(vedi [Soggetti e ruoli anagrafici](soggetti-e-ruoli-anagrafici.md), «L'identificativo fiscale, una volta scritto, non si cambia»).
 
 ### Il codice: la sigla dell'azienda
 

@@ -1,129 +1,155 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_documento_interno_registrabile()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_documento_interno_registrabile`
 
+> **Ultimo aggiornamento**: 6 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Chi la chiama** — quattro, in due mestieri:
+> Approfondimento tabelle:
 >
-> • [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario) e [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica) — **sollevano** il codice del primo motivo
-> • [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) e i suoi due involucri — **spengono** il pulsante «Registra» con la sua `reason_key`
+> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari), [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche), [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — le testate delle tre famiglie
 >
-> **Su cosa si appoggia:**
+> Approfondimento funzioni:
 >
-> • [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — la stessa check che la primitiva chiama, per il terzo motivo
-> • [magazzino.fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano) — per l'inventario, la sede che dice quali righe sono postabili
+> * [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario), [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica), [magazzino.fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento) — **sollevano** il codice del primo motivo
+> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — **spegne** il pulsante «Registra» con lo stesso motivo
+> * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — la stessa check che la primitiva chiama, per i motivi di riga
+> * [magazzino.fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano) — per l'inventario, la sede che dice quali righe sono postabili
+> * [magazzino.fn_documento_interno_famiglia](/dbzero/magazzino/funzioni/fn_documento_interno_famiglia) — il registro delle famiglie: tabelle e colonne
 >
-> **La regola:** [linee-guida-sql §12.1 e §12.5](/linee-guida-sql)
+> Guide:
 >
-> **Piano:** [brief-db-magazzino-lotto-2-bis-be-fe](/dev/work-in-progress/brief-db-magazzino-lotto-2-bis-be-fe) R-1
+> * [Linee guida SQL](/linee-guida-sql) — §12.1 e §12.5: la capability e la madre leggono la stessa check
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 22-09-2026)
 
-Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento
-interno di magazzino — un inventario o una rettifica. Risponde `[]` quando si
-può.
+Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di
+magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 
-«Registrare» è il verbo irreversibile del magazzino: scrive i movimenti sul
-registro. Per questo la domanda *«si può?»* serve in due momenti diversi — prima,
-per accendere o spegnere il pulsante; e nell'istante in cui si preme, per
-rifiutare. Le due risposte devono essere **la stessa**, e lo sono perché sono la
-stessa funzione.
+«Registrare» è il verbo irreversibile del magazzino: scrive i movimenti sul registro. Per
+questo la domanda *«si può?»* serve in due momenti diversi: prima, per accendere o spegnere il
+pulsante; e nell'istante in cui si preme, per rifiutare. Le due risposte devono essere **la
+stessa**, e lo sono perché sono la stessa funzione.
 
 ---
 
-### I tre motivi, nell'ordine che è il contratto
+### I motivi, nell'ordine che è il contratto
 
-Precedenza dichiarata: **stato → righe → postabilità**. Si esce al primo: gli
-altri parlerebbero di un documento che comunque non si registra.
+Precedenza dichiarata: **stato → righe → postabilità**. Si esce al primo: gli altri
+parlerebbero di un documento che comunque non si registra.
 
 | # | `reason` | Quando | `codice` | `valori` |
 | --- | --- | --- | --- | --- |
-| 1 | `DOCUMENTO_NON_CONFERMATO` · `DOCUMENTO_GIA_REGISTRATO` · `DOCUMENTO_ANNULLATO` | lo stato non è `CONFIRM` | `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` | `(stato attuale, 'POSTED')` |
-| 2 | `DOCUMENTO_SENZA_RIGHE` | nessuna riga | `E_MAG_DOCUMENTO_SENZA_RIGHE` | `(id del documento)` |
-| 3 | `RIGHE_NON_POSTABILI` | una riga che la primitiva rifiuterebbe | **quello della riga**: il primo motivo di `fn_check_riga_magazzino` | quelli della riga |
+| 1 | `DOCUMENTO_NON_CONFERMATO` · `DOCUMENTO_GIA_REGISTRATO` · `DOCUMENTO_ANNULLATO` | lo stato non è `CONFIRM` | `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` | lo stato attuale e `POSTED` |
+| 2 | `DOCUMENTO_SENZA_RIGHE` | nessuna riga | `E_MAG_DOCUMENTO_SENZA_RIGHE` | l'id del documento |
+| 3 | `RIGHE_NON_POSTABILI` | la prima riga, in ordine di id, che non si può registrare | **quello della riga** (vedi sotto) | quelli della riga |
 
-⭐ **Un codice, tre motivi** (riga 1), e non è una svista. Il `codice` sceglie la
-frase dell'**errore**, e su tutti e tre gli stati è la stessa cosa: *«il
-passaggio a POSTED non è ammesso»*. Il `reason` sceglie il **tooltip del
-pulsante**, e lì «il documento non è confermato» detto di un documento **già
-registrato** sarebbe falso. Un motivo sbagliato è peggio di nessun motivo
-(§12.1). ⚠️ Trovato provando la funzione, non scrivendola: la prima stesura
-rispondeva `DOCUMENTO_NON_CONFERMATO` su un `POSTED`.
+⭐ **Un codice, tre motivi** (riga 1), e non è una svista. Il `codice` sceglie la frase
+dell'**errore**, e su tutti e tre gli stati è la stessa cosa: *«il passaggio a POSTED non è
+ammesso»*. Il `reason` sceglie il **suggerimento sul pulsante**, e lì «il documento non è
+confermato» detto di un documento **già registrato** sarebbe falso. Un motivo sbagliato è
+peggio di nessun motivo (§12.1).
 
-⭐ **Il terzo motivo tiene il codice della RIGA** (`E_MAG_ARTICOLO_NON_GESTITO`,
-`E_MAG_UBICAZIONE_OBBLIGATORIA`, …) e i suoi `valori`: così la frase che
-l'operatore legge quando preme «Registra» è **identica** a quella di prima, e i
-pgTAP del Lotto 2 che la pinnano non si muovono. Cambia solo il vestito che
-serve al pulsante — `reason` e `reason_key` sono del **documento**, perché il
-tooltip dice *«ci sono righe da sistemare»*; quale riga e perché sta nel
-`dettaglio` (`riga_id`, `riga_reason`, `campo`) e nella lista delle righe.
+⭐ **Il terzo motivo tiene il codice della riga** e i suoi `valori`: la frase che l'operatore
+legge quando preme «Registra» è la stessa che darebbe la primitiva. Cambia solo il vestito che
+serve al pulsante: `reason` e `reason_key` sono del **documento**, perché il suggerimento dice
+*«ci sono righe da sistemare»*; quale riga e perché sta nel `dettaglio` (`riga_id`,
+`riga_reason`, `riga_reason_key`, il campo) e nella lista delle righe.
 
 Le `reason_key` sono `magazzino.documenti_interni.registra_reason.{non_confermato,
-gia_registrato, annullato, senza_righe, righe_non_postabili}` — un **debito
-verso il frontend**: senza le voci nei locales il pulsante spento mostra un
-tooltip vuoto.
+gia_registrato, annullato, senza_righe, righe_non_postabili}`: senza le voci nei locales del
+frontend il pulsante spento mostra un suggerimento vuoto.
 
 ---
 
-### ⭐ Dove sta la differenza fra le due famiglie, e dove no
+### ⭐ Il terzo motivo, famiglia per famiglia
 
-La regola è una sola (D-L2-h), le tabelle sono due. Il terzo motivo è l'unico
-punto in cui le due strade divergono, e per una ragione di modello:
+La regola è una sola, le famiglie sono tre. Il terzo motivo è l'unico punto in cui le strade
+divergono, e per una ragione di modello:
 
-* l'**inventario** ha un piano (`fn_inventario_piano`): quali righe siano
-  postabili lo dice già lì, e la check legge quella sede invece di rifare il
-  conto;
-* la **rettifica** non ha un piano — i delta sono un dato, non una differenza da
-  calcolare — quindi la check interroga `fn_check_riga_magazzino` riga per riga,
-  in ordine di id: la prima che parla vince.
+* l'**inventario** ha un piano ([fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano)):
+  quali righe siano postabili lo dice già lì (l'esito `NON_POSTABILE`), e la check legge quella
+  sede invece di rifare il conto;
+* la **rettifica** non ha un piano (i delta sono un dato, non una differenza da calcolare):
+  la check interroga [fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino)
+  riga per riga, sul magazzino della testata;
+* il **trasferimento** fa tre domande, nell'ordine, e la prima che parla vince:
+  * nello stesso magazzino, una riga senza le due ubicazioni: partenza e arrivo
+    coinciderebbero (`E_MAG_TRASFERIMENTO_STESSA_POSIZIONE`, l'id della riga nei `valori`);
+  * una riga che la primitiva rifiuterebbe **in uscita**: la check di riga sul magazzino di
+    partenza, con l'ubicazione di partenza;
+  * una riga che la primitiva rifiuterebbe **in entrata**: la check di riga sul magazzino di
+    arrivo, con l'ubicazione di arrivo.
 
-⚠️ Per la rettifica questo **anticipa** un rifiuto che prima arrivava dalla
-primitiva a metà ciclo (stesso codice, stessa frase, transazione comunque
-annullata). È la simmetria con l'inventario, non una regola nuova.
+Per rettifica e trasferimento la check **anticipa** un rifiuto che altrimenti arriverebbe
+dalla primitiva a metà ciclo, con lo stesso codice e la stessa frase. Non controlla la
+giacenza: la merce che non c'è la rifiuta la primitiva, alla scrittura.
 
 ---
 
-### ⚠️ `SECURITY INVOKER`, e non risponde «si può» su ciò che non vede
+### ⚠️ Gira con i permessi di chi la chiama, e non risponde «si può» su ciò che non vede
 
-Legge sotto la row security: un documento fuori perimetro **non c'è**, e solleva
-`E_MAG_DOCUMENTO_NON_TROVATO` — lo stesso codice e la stessa frase della madre,
-identici a quelli di un id inesistente (convenzione no-leak). ⛔ Rispondere `[]`
-sarebbe *«si può registrare»* detto di una cosa che non si vede: un fail-open
-silenzioso.
+Letta dall'applicazione, sta sotto la sicurezza di riga: un documento fuori perimetro **non
+c'è**, e solleva `E_MAG_DOCUMENTO_NON_TROVATO`, lo stesso codice e la stessa frase della
+registrazione, identici a quelli di un id inesistente. ⛔ Rispondere `[]` sarebbe *«si può
+registrare»* detto di una cosa che non si vede.
 
-⇒ Per questo la **capability** guarda la testata **prima** di chiamarla: una
-capability non solleva mai, e su un documento che non vede torna `NULL`.
+Per questo la **capability** guarda la testata **prima** di chiamarla: una capability non
+solleva mai, e su un documento che non vede torna `NULL`. Dentro la registrazione la chiama il
+verbo, che gira da proprietario e ha già messo la testata nel perimetro.
+
+---
+
+### È una funzione pura
+
+Non scrive e non solleva errori di dominio, salvo i due guard di chiamata (la famiglia o l'id
+non validi, il documento che non si legge). Ritorna `[]` se si può registrare, altrimenti un
+array **ordinato** di motivi, ciascuno con codice, `reason`, `reason_key`, dettaglio e
+`valori`: chi solleva prende il **primo**, con
+[script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente).
+Il `reason` non porta il prefisso `E_`.
+
+La famiglia e le sue tabelle le legge dal registro delle famiglie: `p_documento_id` è un
+`bigint` e non un `%TYPE`, ed è voluto, perché la funzione serve tre tabelle.
 
 ---
 
 ### Codici errore
 
-| Codice | Classe | Quando |
-| --- | --- | --- |
-| `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` | `CONFLITTO_STATO` | motivo 1 — riusato, stessi valori di prima |
-| `E_MAG_DOCUMENTO_SENZA_RIGHE` | `NON_ESEGUIBILE` | motivo 2 |
-| *quello della riga* | — | motivo 3: il codice non lo sceglie questa funzione |
-| `E_MAG_DOCUMENTO_NON_TROVATO` | `NON_TROVATO` | il documento non si legge |
-| `E_MAG_CHIAMATA_NON_VALIDA` | `TECNICO` | famiglia diversa da `INVENTARIO`/`RETTIFICA`, o id nullo o `<= 0` |
+* `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA` — motivo 1: lo stato non è `CONFIRM`.
+* `E_MAG_DOCUMENTO_SENZA_RIGHE` — motivo 2.
+* `E_MAG_TRASFERIMENTO_STESSA_POSIZIONE` — motivo 3, solo per il trasferimento nello stesso
+  magazzino.
+* *quello della riga* — motivo 3: il codice non lo sceglie questa funzione, è il primo motivo di
+  `fn_check_riga_magazzino`.
+* `E_MAG_DOCUMENTO_NON_TROVATO` — il documento non si legge (sollevato).
+* `E_MAG_CHIAMATA_NON_VALIDA` — famiglia diversa da `INVENTARIO`, `RETTIFICA`, `TRASFERIMENTO`, o
+  id nullo o non positivo (sollevato).
+
+I motivi 1-3 non si sollevano qui: li solleva la registrazione che legge il primo.
 
 ---
 
-### Il pattern `fn_check_*`
+### Test
 
-**Funzione pura**: `STABLE`, nessuna scrittura, nessun raise di dominio (salvo i
-due guard di chiamata). Ritorna `[]` se l'azione è permessa, altrimenti un array
-JSONB **ordinato** di `{codice, reason, reason_key, dettaglio, valori}` — chi
-solleva prende il **primo**, con
-`script.fn_raise_primo_motivo_se_presente`. ⛔ Il `reason` non porta il prefisso
-`E_`.
+* `db/pgtap/magazzino/test-capability-documenti-interni-v1.sql` (test 10-13): i motivi
+  dell'inventario e della rettifica letti dalla capability.
+* `db/pgtap/magazzino/test-fn-posta-trasferimento-v1.sql` (test 6): la riga senza ubicazioni
+  nello stesso magazzino, rifiutata dalla registrazione.
+* I pgTAP delle tre registrazioni, che fissano le frasi.
 
-⚠️ `p_documento_id` è un `bigint` e **non** un `%TYPE`, ed è voluto: la funzione
-è parametrica su due tabelle, come il guard di famiglia. Il `%TYPE` di una delle
-due direbbe una cosa falsa dell'altra.
+---
 
-Presidio: `db/pgtap/magazzino/test-capability-documenti-interni-v1.sql` (test
-10-13), più i pgTAP delle due madri, che pinnano le frasi.
+### Note di migrazione
+
+* 2026-09-22 — nasce (`brief-db-magazzino-lotto-2-bis-be-fe`, R-1) per inventario e
+  rettifica: le condizioni per registrare escono dalle due registrazioni e passano in una sede
+  sola, letta anche dalla capability. La prima stesura rispondeva `DOCUMENTO_NON_CONFERMATO`
+  anche su un documento registrato.
+* 2026-09-28 — entra la terza famiglia, il trasferimento interno, con le tre domande per riga
+  (`brief-db-magazzino-lotto-3-scarico-da-ddt`).
+
+---
 
 {% include-markdown "signature-core.md" %}

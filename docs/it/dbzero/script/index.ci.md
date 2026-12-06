@@ -17,7 +17,7 @@ search:
 - [fn_available_actions_commessa](manual/fn_available_actions_commessa.md) — (latest review 16-06-2026) Espone le **capability del ciclo di vita di una commessa** per il detail/stato API: quali azioni di stato l'utente può eseguire e cosa può modificare. Mirror del pattern `fn_available_actions_ordine` / `_offerta` / `_contratto` / `_preventivo`, **senza azioni applicative** (il push è *verso* la commessa, non un'azione della commessa).
 - [fn_available_actions_contratto](manual/fn_available_actions_contratto.md)
 - [fn_available_actions_ddt](manual/fn_available_actions_ddt.md) — (rev 2026-07-09)
-- [fn_available_actions_documento_interno](manual/fn_available_actions_documento_interno.md) — (scritta il 22-09-2026)
+- [fn_available_actions_documento_interno](manual/fn_available_actions_documento_interno.md) — La capability di un documento interno di magazzino (inventario, rettifica o trasferimento) per il dettaglio dell'API: **quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare**. È ciò che il drawer legge per disegnare la barra dei pulsanti, senza sapere niente delle regole che ci stanno dietro.
 - [fn_available_actions_inventario](manual/fn_available_actions_inventario.md) — (scritta il 22-09-2026)
 - [fn_available_actions_lotto](manual/fn_available_actions_lotto.md) — (latest review 04-08-2026) Espone le **capability del lotto di fatturazione** per il detail API: quali azioni di governo sono disponibili sul lotto, quali sono **abilitate** e — quando non lo sono — **perché**. Ottava della famiglia `fn_available_actions_*` (ordine, DDT, reso, offerta, preventivo, contratto, commessa): stesso contratto, stessi consumatori frontend.
 - [fn_available_actions_offerta](manual/fn_available_actions_offerta.md) — Le capability di un'offerta commerciale, in un unico oggetto: le azioni disponibili nello stato di oggi, con il motivo di quelle spente, che cosa si può ancora modificare, se si può generare un contratto o un ordine, la modalità del PDF e la nota di stato. Il dettaglio dell'offerta la trasporta così com'è, e l'interfaccia non ricalcola nessuna regola di stato. Un'offerta che non esiste dà un risultato vuoto, che il backend traduce in «non trovata».
@@ -51,9 +51,9 @@ search:
 - [fn_check_credenziale_eliminabile](manual/fn_check_credenziale_eliminabile.md) — (scritta il 06-10-2026)
 - [fn_check_ddt_emittibile](manual/fn_check_ddt_emittibile.md) — (creata 2026-07-19 — brief-db-guard-righe-avanzamento-stato §1a-bis Rev 2)
 - [fn_check_ddt_rendibile](manual/fn_check_ddt_rendibile.md) — **Da questa bolla nasce un reso? E se no, perché?**
-- [fn_check_disponibilita_uscita](manual/fn_check_disponibilita_uscita.md) — (rev 2026-09-18 — Lotto 2 del magazzino)
+- [fn_check_disponibilita_uscita](manual/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
 - [fn_check_documento_escludibile_da_giro](manual/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
-- [fn_check_documento_interno_registrabile](manual/fn_check_documento_interno_registrabile.md) — (scritta il 22-09-2026)
+- [fn_check_documento_interno_registrabile](manual/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_esclusione_articolo_documento](manual/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](manual/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](manual/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*

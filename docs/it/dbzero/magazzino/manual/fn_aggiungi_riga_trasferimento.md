@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_riga_trasferimento`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,7 +31,13 @@ Il gesto «aggiungi una riga» di un trasferimento: la riga nasce dentro la sua 
 
 L'articolo e la quantità, positiva, sono argomenti; lotto, seriale, ubicazione di partenza e di arrivo si passano insieme.
 
-Che la testata sia in bozza, la posizione, le quantità e la coerenza dell'azienda di lotto e seriale li dicono i controlli della riga.
+Che la testata sia in bozza, le quantità e che lotto e seriale siano dell'azienda del documento li dicono i controlli della riga, alla scrittura. La posizione no: che le ubicazioni di partenza e di arrivo siano dei due magazzini, e che lotto e seriale siano quelli che l'articolo pretende o vieta, lo giudica la registrazione, con la stessa verifica che usa la primitiva del registro. Una riga in bozza può quindi nominare una posizione che non regge: la registrazione la rifiuta, con il motivo della riga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+Lotto e seriale hanno il guard dello stesso emittente, l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche sull'ubicazione.
 
 ---
 

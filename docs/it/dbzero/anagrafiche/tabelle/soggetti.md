@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, dati societari, indirizzi, titoli IVA ammessi. L'identificativo fiscale e' unico per stato (uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, cambia solo per il SUPER_ADMIN. Il codice lo genera il database e non cambia. Si spegne con attivo, e lo spegnimento lo fermano le righe figlie (istanze, risorse umane, titoli IVA, pratiche).
+> Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, dati societari, indirizzi, titoli IVA ammessi. L'identificativo fiscale e' unico per stato (uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, lo cambia il SUPER_ADMIN e, finche' la finestra di correzione e' aperta, l'operatore col livello TUTTO sul soggetto (anagrafiche.fn_id_fiscale_bloccato). Il codice lo genera il database e non cambia. Si spegne con attivo, e lo spegnimento lo fermano le righe figlie (istanze, risorse umane, titoli IVA, pratiche).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.eventi_assets`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento funzioni:
 >
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico della sorgente
+> * [script.trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — l'evento citato come sorgente non si cancella
 >
 > Guide:
 >
@@ -50,6 +51,11 @@ uno. Quando c'è, `sorgente_tipo_id` è il tipo del documento in
 documento esista e sia visibile, e che la riga gli appartenga; basta il documento intero. Un
 documento citato qui non si può cancellare finché la citazione resta.
 
+Vale anche dall'altro lato: l'evento è a sua volta una sorgente (tipo `EVENTO_ASSET`), e un
+evento che un movimento o un'altra riga cita come provenienza non si cancella
+([trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita),
+`E_SORG_ORIGINE_REFERENZIATA`).
+
 ---
 
 ### Chi può vedere e scrivere
@@ -57,6 +63,35 @@ documento citato qui non si può cancellare finché la citazione resta.
 Un evento appartiene all'emittente del suo **asset** (`rls_eventi_assets_ef_whitelist`, via
 asset): un evento può non avere magazzino, l'asset ha sempre un emittente. Meccanismo comune:
 [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
+
+**Oggi nessuno scrive gli eventi.** L'applicazione ha solo la lettura, e nessun verbo né
+nessuna funzione del database inserisce o modifica una riga: la tabella aspetta le operazioni
+sugli asset (installazione, rientro, sostituzione) che la riempiranno insieme al registro.
+
+L'asset, i magazzini di partenza e di arrivo, il tipo di evento e il tipo di sorgente devono
+essere attivi; un evento con note non si spegne.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Gli stati non hanno la chiave esterna.** `stato_da_id` e `stato_a_id` non sono legati a
+  [config.stati_assets](/dbzero/config/tabelle/stati_assets): accettano qualunque numero. La
+  correzione prevista sono le due chiavi esterne.
+* **I magazzini dell'evento non sono vincolati all'azienda.** Nessun controllo chiede che
+  `magazzino_id_from` e `magazzino_id_to` siano dell'azienda dell'asset, né che chi scrive
+  abbia l'azienda nel perimetro: un evento potrebbe nominare il magazzino di un'altra azienda.
+  La correzione prevista sono il controllo dello stesso emittente sui due magazzini e quello
+  di perimetro sulla tabella.
+* **Una nota blocca lo spegnimento dell'evento.** È deciso che le note non blocchino.
+
+---
+
+### Codici errore
+
+* `E_SORG_ORIGINE_REFERENZIATA` — si cancella un evento che un'altra riga cita come
+  provenienza;
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST` — si spegne un evento che ha note.
 
 ---
 

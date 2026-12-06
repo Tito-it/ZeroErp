@@ -21,13 +21,14 @@
 --  8)    dbops.error_log e' un'eccezione e non ha il trigger
 --  9)    ⭐ PRESIDIO D-PI-5: su ogni tabella col trigger, nessun BEFORE di riga
 --        con un nome minore che non sia del seed di primo impianto (a00), della
---        forma (a01) o dell'immutabilita' (a05): chi legge il padre parla dopo.
---        ⚠️ Debito dichiarato (2026-12-03), elenco chiuso che puo' solo calare:
---        quattro tabelle i cui trigger scritti a mano portano un prefisso
---        accorciato (trg_oce_comp_…, trg_emittenti_fiscali_ba_…,
---        trg_resi_accrediti_…, trg_resi_riconsegne_…), per cui i loro a10 vengono
---        prima del trigger generato (linee-guida-trigger, «Il prefisso rompe la
---        fase»). Si chiude rinominandoli, quando un cantiere riapre quelle tabelle.
+--        forma (a01) o dell'immutabilita' (a03, a05): chi legge il padre parla dopo.
+--        Il debito delle quattro tabelle col prefisso accorciato (dichiarato il
+--        2026-12-03) e' chiuso dal 20261206-04: i loro trigger scritti a mano
+--        hanno il nome intero della tabella.
+--        ⚠️ Resta, elenco chiuso: audit e tx_id GENERATI di
+--        offerte_commerciali_eccezioni_componenti, col prefisso trg_oce_comp_
+--        (le famiglie generate non si rinominano a mano, linee-guida-sql §11.5).
+--        Non leggono il padre e non sollevano; si chiude col generatore.
 --  10)   il guard dei cataloghi del cliente e' ritirato
 --  -- lo schema di prova --
 --  11)   CREA sulla tabella con FK; niente su quella senza FK e su quella con
@@ -234,13 +235,12 @@ SELECT is(
       WHERE p.proname = 'trgfn_padri_esistenti'
         AND p.pronamespace = 'script'::regnamespace
         AND bb.tgparentid = 0
-        -- il debito dichiarato: prefisso accorciato nei trigger scritti a mano
-        AND bb.tgrelid NOT IN ('anagrafiche.emittenti_fiscali_billing_account'::regclass,
-                               'vendite.offerte_commerciali_eccezioni_componenti'::regclass,
-                               'vendite.resi_righe_accrediti'::regclass,
-                               'vendite.resi_righe_riconsegne'::regclass)),
+        -- residuo dichiarato: famiglie generate col prefisso accorciato
+        AND (tg.tgrelid, tg.tgname) NOT IN (
+              ('vendite.offerte_commerciali_eccezioni_componenti'::regclass, 'trg_oce_comp_audit_data_user_ins_upd'::name),
+              ('vendite.offerte_commerciali_eccezioni_componenti'::regclass, 'trg_oce_comp_gen_tx_id_ins_upd'::name))),
     ARRAY[]::text[],
-    '9) nessun BEFORE di riga parla prima del trigger della chiave inesistente, tranne seed (a00), forma (a01) e immutabilita'' (a05), fuori dal debito dichiarato');
+    '9) nessun BEFORE di riga parla prima del trigger della chiave inesistente, tranne seed (a00), forma (a01), immutabilita'' (a03, a05) e il residuo generato dichiarato');
 
 SELECT ok(
     to_regprocedure('anagrafiche.trgfn_clienti_guard_cataloghi()') IS NULL

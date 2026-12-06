@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_risolvi_definizione`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [pratiche.fn_definizione_pubblicata](/dbzero/pratiche/funzioni/fn_definizione_pubblicata) — la ricerca, senza errore, che questa funzione chiama
 > * [pratiche.trgfn_pratiche_default_definizione](/dbzero/pratiche/funzioni/trgfn_pratiche_default_definizione) — l'aggancio automatico della pratica alla sua edizione
 > * [pratiche.trgfn_template_flussi_default_definizione](/dbzero/pratiche/funzioni/trgfn_template_flussi_default_definizione) — l'edizione predefinita di un template
 > * [pratiche.trgfn_tipi_prestazione_bootstrap_definizione](/dbzero/pratiche/funzioni/trgfn_tipi_prestazione_bootstrap_definizione) — il preset che nasce con il tipo di prestazione
@@ -30,6 +31,10 @@ tipo di prestazione e uno scope di emittente, e ne ritorna l'id.
 2. Altrimenti il preset `PUBBLICATA`, quello senza emittente.
 3. Altrimenti l'errore `E_DEFINIZIONE_NON_TROVATA`.
 
+I passi 1 e 2 sono `pratiche.fn_definizione_pubblicata`, che restituisce `NULL` dove qui c'è l'errore:
+la ricerca è una sola, e chi non deve sollevare (il passaggio di forma del default dei template) usa
+quella.
+
 Senza emittente la funzione risolve solo il preset.
 
 ---
@@ -39,7 +44,8 @@ Senza emittente la funzione risolve solo il preset.
 * L'aggancio automatico delle pratiche (`pratiche.trgfn_pratiche_default_definizione`), con l'emittente
   della pratica.
 * L'edizione predefinita dei template (`pratiche.trgfn_template_flussi_default_definizione`), senza
-  emittente: il preset.
+  emittente: il preset. Solo nel passaggio di giudizio (`a10`), quando quello di forma (`a01`) non ha
+  trovato niente.
 
 Per un tipo di prestazione reale l'errore non dovrebbe scattare: il preset nasce col tipo, attraverso
 `pratiche.trgfn_tipi_prestazione_bootstrap_definizione`.

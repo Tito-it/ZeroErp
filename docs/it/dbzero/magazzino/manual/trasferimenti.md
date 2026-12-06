@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -97,11 +97,22 @@ ammesso solo in `DRAFT`
 
 ---
 
-### Chi può vedere e scrivere
+### Un trasferimento registrato non si storna
+
+`POSTED` è definitivo, come per inventari e rettifiche: nessuna operazione storna i movimenti
+di un documento interno. Un trasferimento sbagliato si corregge con un **trasferimento
+inverso**, dall'arrivo alla partenza, che sposta di nuovo la merce e il suo valore.
+
+---
+
+### Chi può vedere
 
 Il perimetro poggia sul magazzino di **origine** (`rls_trasferimenti_ef_whitelist`, via
-`magazzino_id_from`); la destinazione la copre il guard sullo stesso emittente. Righe e note
-risalgono alla testata.
+`magazzino_id_from`). La destinazione nel perimetro la controlla il verbo di nascita, che
+rifiuta un arrivo fuori perimetro come «magazzino non trovato»; il guard sullo stesso emittente
+gira con i diritti del proprietario e non guarda il perimetro, guarda soltanto che le due
+aziende coincidano. Righe e note risalgono alla testata. L'applicazione ha sulla tabella il solo
+`SELECT`: le scritture passano dai verbi (sotto).
 Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
 
 ---
@@ -109,6 +120,20 @@ Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-
 ### Chi scrive
 
 L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_trasferimento](/dbzero/magazzino/funzioni/fn_aggiungi_trasferimento); si modifica, solo in `DRAFT`, con [fn_modifica_documento_interno](/dbzero/magazzino/funzioni/fn_modifica_documento_interno); cambia stato con [fn_cambia_stato_documento_interno](/dbzero/magazzino/funzioni/fn_cambia_stato_documento_interno) e si elimina, solo in `DRAFT`, con [fn_elimina_documento_interno](/dbzero/magazzino/funzioni/fn_elimina_documento_interno). «Registrato» lo scrive soltanto la registrazione, [fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Partenza, arrivo e provenienza si fissano solo nel verbo.** Il verbo di modifica della
+  testata accetta soltanto la `data`, ma la tabella non ha un blocco di colonna su
+  `magazzino_id_from`, `magazzino_id_to` né sulle colonne della sorgente, a differenza del
+  magazzino di inventari e rettifiche: una scrittura che non passa dal verbo li cambierebbe. È
+  prevista la correzione: i blocchi di colonna su partenza, arrivo e provenienza.
+* **Nessuna strada dall'applicazione.** Fra le capability dei documenti interni esistono gli
+  involucri dell'inventario e della rettifica, non quello del trasferimento
+  (`fn_available_actions_trasferimento`), e il backend conosce solo le prime due famiglie: oggi
+  il trasferimento interno non si crea né si registra dall'applicazione.
 
 ---
 

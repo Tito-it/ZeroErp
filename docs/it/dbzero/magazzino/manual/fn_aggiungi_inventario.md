@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_inventario`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,14 +30,14 @@ Il gesto «nuovo inventario» dell'operatore: la testata nasce in bozza, pronta 
 
 Il magazzino è un argomento; la data e la descrizione si passano insieme, e la provenienza se l'inventario nasce da un altro documento.
 
-Che i magazzini siano attivi, che la provenienza sia coerente e che il documento stia nel perimetro lo dicono i controlli della tabella.
+Che il magazzino sia attivo, che la provenienza sia coerente e che il documento stia nel perimetro lo dicono i controlli della tabella.
 
 ---
 
 ### Codici errore
 
 * `E_PERMESSO_NEGATO` — l'operatore non ha il livello «tutto» sul documento.
-* `E_MAG_MAGAZZINO_NON_TROVATO` — un magazzino non esiste o è di un'altra azienda, senza dire quale dei due.
+* `E_MAG_MAGAZZINO_NON_TROVATO` — il magazzino non esiste o è di un'altra azienda, senza dire quale delle due.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
 
 ---

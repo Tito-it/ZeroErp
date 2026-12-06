@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_inventario_piano`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,8 +25,10 @@ posizione del magazzino che il registro ha o che il conteggio nomina, con l'esit
 Il caso da cui nasce: l'articolo A sta in UX a registro, l'inventario lo conta in UY. Postare
 carica UY e lascia UX com'è — può essere giusto (spostato senza documento) ma *qualcuno deve
 saperlo prima*. Il numero lo dà il database, in una funzione sola che il drawer legge al
-passaggio a `CONFIRM` e che il posting legge per scrivere: ciò che l'operatore vede è
-esattamente ciò che verrà registrato.
+passaggio a `CONFIRM` e che il posting legge per scrivere: il posting non rifà il conto per
+conto suo. Il piano però non si conserva: si calcola di nuovo a ogni lettura, e ciò che
+l'operatore ha visto in conferma è ciò che verrà registrato solo se nel frattempo il registro
+del magazzino non è cambiato.
 
 ---
 
@@ -34,7 +36,8 @@ esattamente ciò che verrà registrato.
 
 Una **posizione** è la combinazione di articolo, ubicazione, lotto e seriale. Il piano ne dà
 una per ogni posizione che il registro del magazzino **ha** (con giacenza diversa da zero) o
-che il conteggio **nomina**, limitandosi agli articoli contati:
+che il conteggio **nomina**, limitandosi agli articoli contati. La giacenza di una posizione è
+la somma di tutti i movimenti del magazzino su quella posizione, di qualunque data:
 
 | `esito` | Che cos'è |
 | --- | --- |
@@ -49,11 +52,29 @@ Per correggere una `NON_POSTABILE` o aggiungere una riga il documento **torna in
 
 ---
 
-### Legge con gli occhi dell'operatore
+### Legge con gli occhi di chi la chiama
 
-La funzione gira con i permessi di chi la chiama, sotto la sicurezza di riga dell'operatore:
-una testata fuori perimetro dà zero righe (il «non trovato» lo dà l'applicazione sulla
-testata).
+La funzione gira con i permessi di chi la chiama. Letta dall'applicazione, sta sotto la
+sicurezza di riga dell'operatore: una testata fuori perimetro dà zero righe (il «non trovato»
+lo dà l'applicazione sulla testata). Dentro la registrazione la chiama il verbo, che gira da
+proprietario: lì la sicurezza di riga non vale, e il perimetro l'ha già controllato il verbo
+sulla testata.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Il piano conta tutto il registro, non il registro fino alla data dell'inventario.** La
+quantità a registro di ogni posizione è la somma di **tutti** i movimenti del magazzino per
+quell'articolo, di qualunque data, e si calcola di nuovo nel momento in cui si registra;
+la registrazione blocca la sola testata, non il magazzino. Ne seguono tre effetti: un
+inventario datato ieri, registrato dopo movimenti di oggi, posta con la data di ieri una
+differenza calcolata sulla giacenza di oggi; fra la conferma e la registrazione bolle e
+rettifiche cambiano la differenza; due inventari dello stesso magazzino registrati insieme
+possono postare due volte la stessa correzione.
+
+È deciso che il piano conti il registro **fino alla data dell'inventario**, lasciando fuori i
+movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino**.
 
 ---
 

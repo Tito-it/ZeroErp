@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger Function `shop.trgfn_ricevute_guard_ba_canale()`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -105,7 +105,7 @@ ancora un BA shop, crearne uno prima di emettere la ricevuta."
   `UPDATE OF billing_account_id` evita la valutazione del trigger. Un
   UPDATE su `pagamento_esito`, `meta`, `totale_iva` non rivaluta il
   vincolo (performance, e il BA non puo' cambiare canale per effetto
-  del trigger `trg_billing_account_a10_canale_origine_immutable_upd`).
+  del trigger `trg_billing_account_a03_canale_origine_immutable_upd`).
 * UPDATE di `billing_account_id` con stesso valore: il trigger scatta,
   ma se l'`OLD` era gia' su BA SHOP anche il `NEW` lo e' → accettato.
 * DELETE: il trigger non scatta (scope `INSERT OR UPDATE`).

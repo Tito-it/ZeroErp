@@ -219,7 +219,7 @@ SELECT is(
       WHERE NOT t.tgisinternal
         AND n.nspname = 'anagrafiche'
         AND c.relname = 'emittenti_fiscali_billing_account'
-        AND t.tgname  = 'trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt'
+        AND t.tgname  = 'trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud'
         -- 2 = BEFORE, 4 = INSERT, 8 = DELETE, 16 = UPDATE  (pg_trigger.tgtype)
         AND (t.tgtype & 2)  = 2
         AND (t.tgtype & 4)  = 4

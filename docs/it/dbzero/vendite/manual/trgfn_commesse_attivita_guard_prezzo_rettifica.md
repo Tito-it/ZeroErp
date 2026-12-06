@@ -32,7 +32,7 @@ Il guard blocca il **cambiamento** di `prezzo_snapshot` o `prezzo_bloccato` su o
 
 ### Aggancio
 
-Trigger `trg_commesse_attivita_a10_guard_prezzo_rettifica_upd` — fase `_a10_`,
+Trigger `trg_commesse_attivita_a03_guard_prezzo_rettifica_upd` — fase `_a10_`,
 `BEFORE UPDATE OF prezzo_snapshot, prezzo_bloccato` su `vendite.commesse_attivita`,
 `FOR EACH ROW`.
 

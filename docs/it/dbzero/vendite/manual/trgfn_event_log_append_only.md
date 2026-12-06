@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_event_log_append_only()`
 
-> **Ultimo aggiornamento**: 18 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,7 @@ può riscrivere non racconta cosa è successo, racconta cosa qualcuno preferisce
 
 ### Aggancio
 
-Trigger `trg_event_log_append_only_ud` — `BEFORE UPDATE OR DELETE` su `vendite.event_log`, `FOR EACH
+Trigger `trg_event_log_a03_append_only_upd_dlt` — `BEFORE UPDATE OR DELETE` su `vendite.event_log`, `FOR EACH
 ROW`. `INSERT` non è agganciato: l'inserimento passa senza costi.
 
 ---

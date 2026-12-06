@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI HA IL LIVELLO PER CORREGGERE L'IDENTIFICATIVO FISCALE
+#   anagrafiche.fn_ha_livello_correzione_id_fiscale(utente)
+#   Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-1, Tid 2026-12-06)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La domanda «chi agisce ha il livello TUTTO sul soggetto?» la fanno in
+#   due: la regola anagrafiche.fn_id_fiscale_bloccato (dentro la finestra
+#   corregge solo chi ha il livello) e il guard
+#   anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile (il motivo della
+#   finestra chiusa lo dice solo a chi ha il livello; agli altri
+#   E_SOGGETTO_ID_FISCALE_IMMUTABILE). Due copie della stessa lettura
+#   divergono: si estrae qui (regola del 2), e i due la leggono (-08, -09).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   LANGUAGE sql BEGIN ATOMIC (linee-guida-sql §5c): la dipendenza da
+#   script.fn_resolve_livello_oggetto sta in pg_depend. Il COMMENT in un
+#   secondo sql:. STABLE, INVOKER: legge i permessi di chi agisce.
+#   Utente NULL (nessuna sessione): falso. Il SUPER_ADMIN ha TUTTO
+#   (fn_resolve_livello_oggetto), ma la regola lo lascia passare prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-07-create-fn-ha-livello-correzione-id-fiscale-mctit.yaml
+
+  - changeSet:
+      id: 20261206-07-create-fn-ha-livello-correzione-id-fiscale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_ha_livello_correzione_id_fiscale(utente): chi agisce ha il livello TUTTO sull'oggetto
+        anagrafiche.soggetto, la condizione per correggere l'identificativo fiscale dentro la finestra.
+        Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_ha_livello_correzione_id_fiscale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                  p_utente anagrafiche.identita_digitali.auth_user_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT p_utente IS NOT NULL
+                     AND coalesce(script.fn_resolve_livello_oggetto(p_utente, 'anagrafiche', 'soggetto', NULL)
+                                      = 'TUTTO'::config.livello_accesso, false);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                  anagrafiche.identita_digitali.auth_user_id%TYPE) IS
+                  'Vero se l''utente ha il livello TUTTO sull''oggetto anagrafiche.soggetto '
+                  '(script.fn_resolve_livello_oggetto): e'' la condizione per correggere codice fiscale, partita '
+                  'IVA e stato del soggetto dentro la finestra di correzione. Utente NULL: falso. La leggono '
+                  'anagrafiche.fn_id_fiscale_bloccato (dentro la finestra corregge solo chi ha il livello) e '
+                  'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile (il motivo della finestra chiusa lo '
+                  'dice solo a chi ha il livello). STABLE, INVOKER: legge i permessi di chi agisce.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_ha_livello_correzione_id_fiscale(integer);

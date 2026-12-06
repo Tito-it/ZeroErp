@@ -85,10 +85,10 @@ SELECT is(
 -- ============================================================
 -- ⚠️ L'ambiente si dichiara SVILUPPO qui, a trigger spento, perche' il file non
 --   dipenda dalla macchina.
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
 INSERT INTO dbops.installazione (ambiente) VALUES ('SVILUPPO');
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 CREATE TEMP TABLE t_s AS
 SELECT dbops.fn_pgtap_crea_soggetto_pg('Etichetta pgTAP') AS soggetto_id,
@@ -131,9 +131,9 @@ SELECT is((SELECT count(*)::int FROM dbops.vw_radici_di_prova_in_produzione), 0,
 -- ============================================================
 -- In PRODUZIONE, costruita
 -- ============================================================
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 UPDATE dbops.installazione SET ambiente = 'PRODUZIONE';
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$INSERT INTO dbops.soggetti_di_prova (soggetto_id, chiave)
@@ -162,9 +162,9 @@ SELECT is(
 -- ============================================================
 -- Con l'ambiente non dichiarato, costruito
 -- ============================================================
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$INSERT INTO dbops.soggetti_di_prova (soggetto_id, chiave)

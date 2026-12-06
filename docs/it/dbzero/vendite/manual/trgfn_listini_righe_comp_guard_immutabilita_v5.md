@@ -1,6 +1,6 @@
 # trgfn_listini_righe_comp_guard_immutabilita_v5
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -32,7 +32,7 @@ la stessa che dice il pulsante (`prezzi_bundle_blocco_*` della superficie della 
 
 | | |
 |---|---|
-| Nome trigger | `trg_listrighe_comp_a10_guard_immutabilita_v5_ins_upd_dlt` |
+| Nome trigger | `trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt` |
 | Momento | `BEFORE INSERT OR UPDATE OR DELETE` |
 | Fase | `_a10_` (guard) |
 | Scope | `FOR EACH ROW` |

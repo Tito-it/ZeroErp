@@ -28,8 +28,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_installazione_a05_guard_immutabile_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION dbops.trgfn_installazione_guard_immutabile()` |
-| trg_installazione_a05_guard_immutabile_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_installazione_guard_immutabile()` |
+| trg_installazione_a03_guard_immutabile_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION dbops.trgfn_installazione_guard_immutabile()` |
+| trg_installazione_a03_guard_immutabile_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_installazione_guard_immutabile()` |
 
 ---
 {% include-markdown "signature-core.md" %}

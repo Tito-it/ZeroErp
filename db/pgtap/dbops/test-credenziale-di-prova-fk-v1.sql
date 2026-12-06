@@ -39,10 +39,10 @@ SELECT plan(6);
 
 -- ⚠️ L'ambiente si dichiara SVILUPPO a trigger spento, perche' il file non dipenda dalla macchina
 --   (come dbops/test-etichette-di-prova-v1).
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
 INSERT INTO dbops.installazione (ambiente) VALUES ('SVILUPPO');
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 -- ============================================================
 -- 1) I due mondi

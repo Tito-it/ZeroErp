@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()
-IS 'Guard BEFORE INSERT, UPDATE, DELETE di anagrafiche.emittenti_fiscali_billing_account: la modifica dell''azienda sul collegamento di un billing account e'' rifiutata quando il billing account ha documenti (anagrafiche.fn_guard_ba_cambio_emittente, E_BA_EMITTENTE_CON_STORIA). La nascita del collegamento e'' la nascita del billing account e non ha storia; la cancellazione e lo spostamento su un altro conto li rifiutano i trigger a05; la riga dell''azienda predefinita non si giudica, perche'' spostarla non cambia l''azienda di nessun cliente.';
+IS 'Guard BEFORE INSERT, UPDATE, DELETE di anagrafiche.emittenti_fiscali_billing_account: la modifica dell''azienda sul collegamento di un billing account e'' rifiutata quando il billing account ha documenti (anagrafiche.fn_guard_ba_cambio_emittente, E_BA_EMITTENTE_CON_STORIA). La nascita del collegamento e'' la nascita del billing account e non ha storia; la cancellazione e lo spostamento su un altro conto li rifiutano i trigger a03, che parlano prima; la riga dell''azienda predefinita non si giudica, perche'' spostarla non cambia l''azienda di nessun cliente.';
 ```
 
 </div>

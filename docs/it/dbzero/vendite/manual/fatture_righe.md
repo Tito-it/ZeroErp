@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_righe`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,7 +54,7 @@ Obiettivi principali:
 2. **Calcolo dell'importo**: NON lo fa chi scrive la riga. Lo calcola il trigger `trg_fatture_righe_a20_importo_ins_upd` a ogni `INSERT`/`UPDATE` — vedi *Logiche di calcolo*.
 3. **Ordinamento**: `riga_nr` progressivo per fattura, assegnato con ordinamento **deterministico** dei gruppi; vincolo unico `(fattura_id, riga_nr)`.
 4. **Totali testata**: la somma delle righe alimenta i riepiloghi IVA e da lì `imponibile_tot`, `imposta_tot`, `totale_doc`, `totale_a_pagare`.
-5. **Congelamento**: da quando il documento e` **congelato** — `config.stati_doc_fiscale.congela_fiscale`, non una lista di stati scritta dentro il guard — il trigger `trg_fatture_righe_a10_guard_congelamento_ins_upd_dlt` respinge `INSERT`, `UPDATE` **e** `DELETE`. La riga diventa uno snapshot fiscale intoccabile. ⭐ Il trigger esegue la guardia **generica** `vendite.trgfn_fattura_satellite_guard_congelamento` (`E_FATTURA_RIGA_CONGELATA`).
+5. **Congelamento**: da quando il documento e` **congelato** — `config.stati_doc_fiscale.congela_fiscale`, non una lista di stati scritta dentro il guard — il trigger `trg_fatture_righe_a03_guard_congelamento_ins_upd_dlt` respinge `INSERT`, `UPDATE` **e** `DELETE`. La riga diventa uno snapshot fiscale intoccabile. ⭐ Il trigger esegue la guardia **generica** `vendite.trgfn_fattura_satellite_guard_congelamento` (`E_FATTURA_RIGA_CONGELATA`).
 6. **Normalizzazione**: `trg_fatture_righe_guard_normalize_ins_upd` eredita il BA destinatario dalla testata e allinea lo snapshot `iva_natura`.
 
 ---
