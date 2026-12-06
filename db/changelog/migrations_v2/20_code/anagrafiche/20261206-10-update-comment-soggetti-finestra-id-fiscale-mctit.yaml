@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DUE COMMENT DICEVANO ANCORA «SOLO IL SUPER_ADMIN»
+#   anagrafiche.soggetti, anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura
+#   Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-2, Tid 2026-12-06)
+#
+# Il lotto L4 ha aperto la finestra di correzione dell'identificativo
+# fiscale: dentro, corregge anche l'operatore col livello TUTTO sul
+# soggetto. Due COMMENT descrivevano la regola di prima (§5d). Si
+# riscrivono per intero dal testo vivo, cambiando solo quella frase.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-10-update-comment-soggetti-finestra-id-fiscale-mctit.yaml
+
+  - changeSet:
+      id: 20261206-10-update-comment-soggetti-finestra-id-fiscale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di anagrafiche.soggetti e di anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura: chi
+        cambia l'identificativo fiscale e lo stato e' quello della finestra di correzione. Brief:
+        brief-db-accessi-area-clienti §5.15.8 (V-L4-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_guard_forma_giuridica_natura';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.soggetti IS
+                  'Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, '
+                  'fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, '
+                  'config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, '
+                  'dati societari, indirizzi, titoli IVA ammessi. L''identificativo fiscale e'' unico per stato '
+                  '(uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, lo cambia il SUPER_ADMIN e, '
+                  'finche'' la finestra di correzione e'' aperta, l''operatore col livello TUTTO sul soggetto '
+                  '(anagrafiche.fn_id_fiscale_bloccato). Il codice lo genera il database e non cambia. Si spegne '
+                  'con attivo, e lo spegnimento lo fermano le righe figlie (istanze, risorse umane, titoli IVA, '
+                  'pratiche).';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura() IS
+                  'Guard al COMMIT (constraint trigger AFTER UPDATE OF tipo_soggetto_dettaglio_id, stato_id, '
+                  'DEFERRABLE INITIALLY DEFERRED) su anagrafiche.soggetti: la forma giuridica dei dati societari '
+                  'regge il soggetto com''e'' diventato, nell''ordine del guard immediato '
+                  'trgfn_dati_societari_guard_forma_giuridica. 1. il paese della forma e'' lo stato del soggetto, '
+                  'altrimenti E_FORMA_GIURIDICA_PAESE (lo stato lo cambia chi puo'' correggere l''identificativo '
+                  'fiscale, anagrafiche.fn_id_fiscale_bloccato); 2. la natura ammette la forma '
+                  '(anagrafiche.fn_forma_giuridica_ammessa), altrimenti E_TIPO_SOGGETTO_FORMA_GIURIDICA_NON_AMMESSA. '
+                  'Campo forma_giuridica_id. Differito perche'' natura o stato e forma si cambiano insieme. Rilegge '
+                  'le tabelle, non NEW. Tace senza dati societari o con forma NULL; il punto 2 tace con natura NULL.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.soggetti IS
+                  'Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, '
+                  'fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, '
+                  'config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, '
+                  'dati societari, indirizzi, titoli IVA ammessi. L''identificativo fiscale e'' unico per stato '
+                  '(uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, cambia solo per il SUPER_ADMIN. '
+                  'Il codice lo genera il database e non cambia. Si spegne con attivo, e lo spegnimento lo fermano '
+                  'le righe figlie (istanze, risorse umane, titoli IVA, pratiche).';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura() IS
+                  'Guard al COMMIT (constraint trigger AFTER UPDATE OF tipo_soggetto_dettaglio_id, stato_id, '
+                  'DEFERRABLE INITIALLY DEFERRED) su anagrafiche.soggetti: la forma giuridica dei dati societari '
+                  'regge il soggetto com''e'' diventato, nell''ordine del guard immediato '
+                  'trgfn_dati_societari_guard_forma_giuridica. 1. il paese della forma e'' lo stato del soggetto, '
+                  'altrimenti E_FORMA_GIURIDICA_PAESE (lo stato lo cambia solo il SUPER_ADMIN); 2. la natura ammette '
+                  'la forma (anagrafiche.fn_forma_giuridica_ammessa), altrimenti '
+                  'E_TIPO_SOGGETTO_FORMA_GIURIDICA_NON_AMMESSA. Campo forma_giuridica_id. Differito perche'' natura '
+                  'o stato e forma si cambiano insieme. Rilegge le tabelle, non NEW. Tace senza dati societari o con '
+                  'forma NULL; il punto 2 tace con natura NULL.';

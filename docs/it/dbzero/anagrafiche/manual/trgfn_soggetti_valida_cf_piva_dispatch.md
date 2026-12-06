@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,8 +51,9 @@ già con lo stato che riceve.
 * **Uno stato senza validatore passa in silenzio.** Non c'è un ramo per gli altri paesi, né un errore che dica
   che il controllo non è stato fatto.
 * **Ricontrolla a ogni modifica**, anche quando CF e P.IVA non cambiano. Un soggetto il cui codice scritto il
-  validatore non accetta più non si modifica in niente finché il codice non si corregge, e il codice scritto lo
-  corregge solo il SUPER_ADMIN.
+  validatore non accetta più non si modifica in niente finché il codice non si corregge. Il codice scritto lo
+  corregge il SUPER_ADMIN e, finché la finestra di correzione è aperta, l'operatore col livello Tutto sui
+  soggetti ([Identificativo fiscale](/dbzero/anagrafiche/_identificativo-fiscale)).
 * **Una natura che non esiste** dà un errore tecnico del validatore (nessuna riga trovata) prima che parli la
   chiave esterna.
 * **Forma**: il trigger non ha la fascia nel nome (`trg_soggetti_valida_cf_piva_dispatch_ins_upd`), e la

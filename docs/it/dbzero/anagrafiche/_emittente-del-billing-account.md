@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -85,6 +85,12 @@ scrive, usano la prima lettura con due regole loro:
 
 Senza billing account (`NULL`) `anagrafiche.fn_get_emittente_fiscale_id` risponde la predefinita: è il giro del
 lotto di fatturazione, che non ha un billing account. `anagrafiche.fn_get_emittente_fiscale_pk` lo rifiuta.
+
+Le aziende dei conti di un **soggetto** le dà `anagrafiche.fn_aziende_dei_conti_del_soggetto`: per ogni suo
+billing account, il collegamento così com'è scritto, senza livelli di riserva. Un billing account senza
+collegamento risponde senza azienda, e chi la legge lo conta come fuori dal perimetro. La leggono la verifica
+del soggetto (`anagrafiche.fn_check_verifica_soggetto`) e la finestra di correzione dell'identificativo
+fiscale (`anagrafiche.fn_check_correzione_id_fiscale`).
 
 #### L'azienda predefinita decide solo i billing account che nasceranno
 

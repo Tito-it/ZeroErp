@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.lock_columns_conditional: la descrizione delle tre righe
+#   dell'identificativo fiscale di anagrafiche.soggetti dice la finestra di
+#   correzione.
+#   Brief: brief-db-accessi-area-clienti §5.15.6 (L4).
+#
+# La condizione non cambia (anagrafiche.fn_soggetto_id_fiscale_bloccato con
+# la colonna); cambia la regola che chiama (20_code 20261205-21), e la
+# descrizione, che diceva «salvo il SUPER_ADMIN», resterebbe falsa. Forma e
+# chiave come 20261110-97 e 20261123-52, che hanno scritto le righe: la
+# tabella non ha un CSV, e le sue righe nascono da questi seed.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261205-24-seed-lock-columns-conditional-soggetti-finestra-mctit.yaml
+
+  - changeSet:
+      id: 20261205-24-seed-lock-columns-conditional-soggetti-finestra
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.lock_columns_conditional (anagrafiche.soggetti): la descrizione di codice_fiscale, partita_iva
+        e stato_id dice la finestra di correzione. Brief: brief-db-accessi-area-clienti §5.15.6 (L4).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: lock_columns_conditional
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche' AND p.proname = 'fn_soggetto_id_fiscale_bloccato'
+                 AND p.prosrc LIKE '%s.id,%';
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO dbops.lock_columns_conditional
+                  (schema_name, table_name, column_name, condition_expr, descrizione)
+              SELECT 'anagrafiche', 'soggetti', c.colonna,
+                     'anagrafiche.fn_soggetto_id_fiscale_bloccato($1::uuid, ''' || c.colonna || ''')',
+                     c.descrizione || ' Simmetrico a trg_soggetti_a05_guard_id_fiscale_immutabile_upd'
+                FROM (VALUES
+                        ('codice_fiscale', 'codice_fiscale non modificabile se gia'' scritto, salvo il SUPER_ADMIN e, finche'' la finestra di correzione e'' aperta, l''operatore col livello TUTTO sul soggetto; un campo vuoto si riempie.'),
+                        ('partita_iva',    'partita_iva non modificabile se gia'' scritta, salvo il SUPER_ADMIN e, finche'' la finestra di correzione e'' aperta, l''operatore col livello TUTTO sul soggetto; un campo vuoto si riempie.'),
+                        ('stato_id',       'stato_id non modificabile, salvo il SUPER_ADMIN e, finche'' la finestra di correzione e'' aperta, l''operatore col livello TUTTO sul soggetto: e'' meta'' della chiave d''unicita'' del soggetto con CF e P.IVA.')
+                     ) AS c(colonna, descrizione)
+              ON CONFLICT ON CONSTRAINT uq_lock_columns_conditional DO UPDATE
+                  SET descrizione = EXCLUDED.descrizione;
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              UPDATE dbops.lock_columns_conditional
+                 SET descrizione = replace(descrizione,
+                         ' e, finche'' la finestra di correzione e'' aperta, l''operatore col livello TUTTO sul soggetto', '')
+               WHERE schema_name = 'anagrafiche'
+                 AND table_name  = 'soggetti'
+                 AND column_name IN ('codice_fiscale', 'partita_iva', 'stato_id');

@@ -1,0 +1,147 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA DELL'IDENTIFICATIVO FISCALE LEGGE IL LIVELLO DAL BB
+#   anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)
+#   Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-1, Tid 2026-12-06)
+#
+# ── CHE COSA CAMBIA ──────────────────────────────────────────────
+#   Il controllo «livello TUTTO sul soggetto» passa per
+#   anagrafiche.fn_ha_livello_correzione_id_fiscale (-07), che legge anche
+#   il guard (-09). Comportamento invariato.
+#   Il corpo parte dal vivo (doc auto-generata, uguale al 20261205-20);
+#   proprieta' ripetute: STABLE, INVOKER, nessun SET (§13.7).
+#   Il COMMENT dice «billing account» al posto di «conto».
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-08-update-fn-id-fiscale-bloccato-livello-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261206-08-update-fn-id-fiscale-bloccato-livello-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_id_fiscale_bloccato legge il livello da anagrafiche.fn_ha_livello_correzione_id_fiscale.
+        Comportamento invariato. Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_id_fiscale_bloccato'
+                 AND p.pronargs = 2;
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_ha_livello_correzione_id_fiscale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_id_fiscale_bloccato(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE,
+                  p_valore      text)  -- il valore di una delle tre colonne, lo stato come testo: nessuna colonna sola
+              RETURNS boolean
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_utente anagrafiche.identita_digitali.auth_user_id%TYPE;
+              BEGIN
+                  -- Un campo vuoto si riempie, da chiunque.
+                  IF p_valore IS NULL THEN
+                      RETURN false;
+                  END IF;
+
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_id_fiscale_bloccato');
+
+                  -- Il SUPER_ADMIN corregge sempre.
+                  IF coalesce(script.fn_is_super_admin(v_utente), false) THEN
+                      RETURN false;
+                  END IF;
+
+                  -- Fuori dalla finestra: nessun soggetto (lo svuotamento, Q-FI-3).
+                  IF p_soggetto_id IS NULL THEN
+                      RETURN true;
+                  END IF;
+
+                  -- Dentro la finestra corregge solo chi ha il livello TUTTO sul soggetto.
+                  IF NOT anagrafiche.fn_ha_livello_correzione_id_fiscale(v_utente) THEN
+                      RETURN true;
+                  END IF;
+
+                  -- E solo se la finestra e' aperta per lui.
+                  RETURN jsonb_array_length(anagrafiche.fn_check_correzione_id_fiscale(p_soggetto_id)) > 0;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_id_fiscale_bloccato(anagrafiche.soggetti.id%TYPE, text) IS
+                  'Vero se una parte dell''identificativo fiscale del soggetto (codice_fiscale, partita_iva, '
+                  'stato_id), col valore attuale passato, non si puo'' cambiare da chi agisce (utente di sessione). '
+                  'Un valore NULL si riempie: falso. Il SUPER_ADMIN corregge sempre: falso. Per gli altri il valore '
+                  'scritto e'' bloccato, salvo la finestra di correzione: chi ha il livello TUTTO sull''oggetto '
+                  'anagrafiche.soggetto (anagrafiche.fn_ha_livello_correzione_id_fiscale) lo cambia se '
+                  'anagrafiche.fn_check_correzione_id_fiscale non ha motivi (nessun documento fiscale, il soggetto '
+                  'e'' solo della sua azienda, nessun billing account legato a quello di un altro soggetto). '
+                  'Soggetto NULL vale fuori dalla finestra: e'' lo svuotamento, che resta del SUPER_ADMIN. Senza '
+                  'utente di sessione: bloccato. Le parti fanno la chiave d''unicita'' del soggetto '
+                  '(uq_soggetto_idstato_id_fiscale_univoco); lo stato arriva come testo. La leggono '
+                  'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile (col valore OLD) e '
+                  'anagrafiche.fn_soggetto_id_fiscale_bloccato (sulla riga, per il form).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_id_fiscale_bloccato(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE,
+                  p_valore      text)  -- il valore di una delle tre colonne, lo stato come testo: nessuna colonna sola
+              RETURNS boolean
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_utente anagrafiche.identita_digitali.auth_user_id%TYPE;
+              BEGIN
+                  IF p_valore IS NULL THEN
+                      RETURN false;
+                  END IF;
+
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_id_fiscale_bloccato');
+
+                  IF coalesce(script.fn_is_super_admin(v_utente), false) THEN
+                      RETURN false;
+                  END IF;
+
+                  IF p_soggetto_id IS NULL THEN
+                      RETURN true;
+                  END IF;
+
+                  IF script.fn_resolve_livello_oggetto(v_utente, 'anagrafiche', 'soggetto', NULL)
+                         IS DISTINCT FROM 'TUTTO'::config.livello_accesso THEN
+                      RETURN true;
+                  END IF;
+
+                  RETURN jsonb_array_length(anagrafiche.fn_check_correzione_id_fiscale(p_soggetto_id)) > 0;
+              END;
+              $function$;

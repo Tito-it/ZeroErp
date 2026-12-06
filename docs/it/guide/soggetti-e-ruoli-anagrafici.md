@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -37,7 +37,7 @@
 > * [anagrafiche.trgfn_soggetti_guard_cambio_natura](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cambio_natura) — il guard che rifiuta il cambio di natura col primo motivo
 > * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — il soggetto si spegne solo coi ruoli spenti
 > * [anagrafiche.trgfn_specializzazione_guard_soggetto_acceso](/dbzero/anagrafiche/funzioni/trgfn_specializzazione_guard_soggetto_acceso) — una specializzazione si accende solo su un soggetto acceso
-> * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato) — quando codice fiscale e partita IVA non si cambiano più
+> * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato), [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale), [anagrafiche.fn_ha_livello_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_ha_livello_correzione_id_fiscale) — quando codice fiscale, partita IVA e paese non si cambiano più, perché la finestra di correzione è chiusa, e chi ha il livello per correggere
 > * [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente) — i motivi per cui un codice fiscale non corrisponde ai dati della persona
 > * [anagrafiche.trgfn_soggetti_guard_cf_coerente](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cf_coerente) — il guard che rifiuta il codice fiscale incoerente col primo motivo
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
@@ -218,16 +218,55 @@ indicare, ma non è richiesto.
 
 ### ⛔ L'identificativo fiscale, una volta scritto, non si cambia
 
-Codice fiscale e partita IVA si scrivono quando mancano; una volta che hanno un valore, li
-cambia solo un super admin. Lo stesso vale per il **paese** del soggetto, che è l'altra metà della
-chiave. Gli altri ricevono `E_SOGGETTO_ID_FISCALE_IMMUTABILE`, col campo nel contesto, prima di
-ogni altro controllo sullo stesso salvataggio. La regola sta in [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato),
-e [anagrafiche.fn_soggetto_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_soggetto_id_fiscale_bloccato)
-dice per un soggetto e una colonna se il campo è ancora modificabile: è la stessa condizione
-con cui il form mostra i due campi in sola lettura.
+Codice fiscale, partita IVA e **paese** del soggetto sono la sua chiave: cambiarli farebbe di un
+soggetto un altro. Un campo vuoto si riempie; un valore scritto non si cambia e non si svuota.
+Chi ci prova riceve `E_SOGGETTO_ID_FISCALE_IMMUTABILE`, col campo nel contesto, prima di ogni
+altro controllo sullo stesso salvataggio.
 
-Il motivo è che l'identificativo fiscale è ciò che i documenti emessi stampano: correggerlo
-dopo vuol dire cambiare l'intestatario di ciò che è già stato emesso.
+Il motivo è che l'identificativo fiscale è ciò che i documenti fiscali stampano: correggerlo dopo
+vuol dire cambiare l'intestatario di ciò che è già stato emesso. Per questo c'è una **finestra di
+correzione**: finché nessun documento fiscale porta l'identificativo, l'errore di battitura si
+corregge senza chiamare un amministratore.
+
+Dentro la finestra corregge l'operatore col livello `TUTTO` sui soggetti, se il soggetto è solo
+della sua azienda. La finestra è chiusa, e la correzione è rifiutata col suo motivo, quando:
+
+* un documento fiscale porta già l'identificativo: una fattura che l'ha copiato o numerato, anche
+  in bozza, dal lato del cliente o da quello dell'azienda che la emette, oppure una ricevuta
+  (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`). Una bozza che non l'ha ancora copiato non conta;
+* il soggetto non è solo dell'azienda di chi corregge: un suo billing account è di un'altra azienda, o il
+  soggetto è un'azienda che l'operatore non ha nel perimetro
+  (`E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`). Un identificativo che usano più aziende lo corregge chi
+  le ha tutte;
+* un billing account del soggetto è padre o figlio del billing account di un altro soggetto: quel
+  legame regge proprio perché i due hanno lo stesso identificativo
+  (`E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI`).
+
+Svuotare un valore scritto resta fuori dalla finestra. Fuori dalla finestra corregge solo il super
+admin, per il quale la finestra non c'è.
+
+La regola sta in un posto solo,
+[anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato), e i
+motivi della finestra chiusa in
+[anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale),
+da cui il gestionale spiega perché un campo è spento.
+[anagrafiche.fn_soggetto_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_soggetto_id_fiscale_bloccato)
+dice per un soggetto e una colonna se il campo è ancora modificabile: è la stessa condizione con
+cui il form mostra i campi in sola lettura.
+
+Limiti dichiarati:
+
+* la finestra si giudica quando si corregge. Una correzione e il passo del lotto che copia
+  l'identificativo nella bozza, se corrono nello stesso istante, non si vedono a vicenda;
+* i documenti del fornitore non chiudono la finestra: oggi il database non ne ha di fiscali;
+* il legame fra billing account di due soggetti si controlla quando si scrive il billing account. Il
+  super admin che corregge uno dei due soggetti lo lascia com'è, e deve scioglierlo lui;
+* un solo billing account padre per cliente e azienda: «stesso cliente» vuol dire anche due soggetti
+  con lo stesso identificativo, e la regola si controlla quando si scrive il billing account. Una
+  correzione che porta l'identificativo di un soggetto uguale a quello di un soggetto di un altro
+  stato, quando ciascuno ha già un billing account padre sulla stessa azienda, lascia due padri dello
+  stesso cliente. Vale per l'operatore dentro la finestra e per il super admin; i due padri si
+  riportano a uno a mano.
 
 ### Il soggetto da verificare
 

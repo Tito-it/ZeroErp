@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    65,
+    66,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -410,7 +410,12 @@ SELECT is(
     --   stesso brief (§5.15.5): il guard
     --   anagrafiche.trgfn_soggetti_guard_cf_coerente (20261205-10), che solleva
     --   il primo motivo di script.fn_check_codice_fiscale_coerente (-09).
-    'le sessantacinque funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-06: da 65 a 66. Un sito NUOVO sull'helper col lotto L4 dello
+    --   stesso brief (§5.15.7): il guard
+    --   anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile (20261205-22),
+    --   che dentro la finestra chiusa solleva il primo motivo di
+    --   anagrafiche.fn_check_correzione_id_fiscale (-19).
+    'le sessantasei funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la
