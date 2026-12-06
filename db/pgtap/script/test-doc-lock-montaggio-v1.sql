@@ -129,12 +129,13 @@ SELECT is(
     jsonb_build_object(
         'building_block', 'TESTATA', 'documento', 'DDT_VENDITA', 'stato_bozza', 'DRAFT',
         'colonne', jsonb_build_array(
-            -- rev 2026-10-18: ogni colonna porta ferma_sempre (la terna con '-',
-            --   test-doc-emittente-utility-fermi-v1)
+            -- 2026-12-06 (brief-db-immutabilita-parla-per-prima §10.5, D-IM-10): la
+            --   chiave ferma_sempre e' ritirata col '-' delle terne; il '-' fra gli
+            --   stati e' un montaggio sbagliato (test-doc-emittente-utility-fermi-v1).
             jsonb_build_object('colonna', 'causale_trasporto_id', 'codice', 'E_DDT_CAUSALE_IMMUTABILE',
-                               'ferma_sempre', false, 'stati_ammessi', '[]'::jsonb),
+                               'stati_ammessi', '[]'::jsonb),
             jsonb_build_object('colonna', 'tracking_code', 'codice', 'E_DOC_CHIUSO',
-                               'ferma_sempre', false, 'stati_ammessi', jsonb_build_array('EMESSO', 'SPEDITO'))),
+                               'stati_ammessi', jsonb_build_array('EMESSO', 'SPEDITO'))),
         'errore', NULL),
     '4) TESTATA: le terne nell''ordine degli argomenti, col codice e gli stati in cui la colonna resta aperta (vuoti = bloccata)'
 );

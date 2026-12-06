@@ -15,7 +15,9 @@
 **solo** questa colonna passa i lock «si tocca solo in bozza» della tabella?
 
 Legge il montaggio della tabella e decide con la stessa funzione del lock: non contiene
-nessuna regola sua. Una tabella senza lock risponde sì, come farebbe il database.
+nessuna regola sua. Dal 2026-12-06 legge anche il lucchetto di colonna vivo della tabella
+(`dbops.vw_non_editable_fields`): una colonna ferma in ogni stato, come il numero o la utility di un
+contratto, risponde no anche in bozza (brief `brief-db-immutabilita-parla-per-prima` §10.3). Una tabella senza lock risponde sì, come farebbe il database.
 
 Lo stato lo passa chi chiede, per `codice_interno`. Per una tabella *nipote* (componenti,
 prelievi, rientri) è lo stato della testata del documento.

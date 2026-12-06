@@ -54,7 +54,7 @@
 --   EMITTENTE (brief §9.8)
 --   28) fuori bozza il DDT non cambia emittente (E_DOC_EMITTENTE_FUORI_BOZZA)
 --   29) fuori bozza l'ordine non cambia emittente
---   30) preventivo: emittente sul BB fuori bozza, non piu' nel lock assoluto (§9.9)
+--   30) preventivo: emittente nel lucchetto di colonna, non nel BB di testata (dal 2026-12-06)
 --   GIRO 2 (brief §10.2 e §10.3, 2026-10-10)
 --   31) ordine con la utility di un altro BA: E_DOC_CLIENTE_DIVERSO_DA_BA
 --   32) cliente col BA di A e il ruolo di B: E_DOC_CLIENTE_DIVERSO_DA_BA (prima 23503)
@@ -64,7 +64,7 @@
 --   36) DDT con un ordine sorgente che non esiste: E_SORG_NOT_FOUND (dal giro T.2 lo dice il guard
 --       unico, a10, prima del guard del cliente: brief-db-sorgente-documento-e-riga)
 --   37) reso spostato su un DDT che non esiste: E_SORG_NOT_FOUND (UPDATE)
---   38) lock dell'emittente fuori bozza montato su offerte, contratti e resi
+--   38) lock dell'emittente fuori bozza montato sul reso; su offerte e contratti il lucchetto (dal 2026-12-06)
 --   39) DDT di E1 dall'ordine di E2 (invisibile): E_SORG_NOT_FOUND
 --       ⚠️ ROSSO DA OWNER, VERDE COME APP: da owner la RLS non c'e', l'ordine si
 --       vede e parla E_DOC_CLIENTE_DIVERSO_DA_SORGENTE. Per ultimo: cambia
@@ -449,8 +449,12 @@ SELECT is(
        FROM pg_trigger t
       WHERE t.tgrelid = 'vendite.preventivi'::regclass
         AND t.tgname IN ('trg_preventivi_a05_lock_fuori_bozza_upd', 'trg_preventivi_a03_lock_columns_upd')),
-    'trg_preventivi_a03_lock_columns_upd:false,trg_preventivi_a05_lock_fuori_bozza_upd:true',
-    '30) preventivo: l''emittente sta nel BB fuori bozza, non piu'' nel lock assoluto (codice dell''operatore)');
+    -- 2026-12-06 (brief-db-immutabilita-parla-per-prima §10, D-IM-2-bis): l'emittente
+    --   del preventivo e' fermo in ogni stato, e la sua sede e' tornata il lucchetto di
+    --   colonna, col codice dei documenti (E_DOC_EMITTENTE_IMMUTABILE), non quello
+    --   dell'operatore; il BB di testata non lo nomina piu'.
+    'trg_preventivi_a03_lock_columns_upd:true,trg_preventivi_a05_lock_fuori_bozza_upd:false',
+    '30) preventivo: l''emittente sta nel lucchetto di colonna (codice dei documenti), non nel BB di testata');
 
 -- ============================================================
 -- GIRO 2 (brief §10.2 e §10.3, 2026-10-10)
@@ -539,8 +543,11 @@ SELECT is(
       WHERE p.proname = 'trgfn_doc_testata_lock_fuori_bozza'
         AND t.tgrelid IN ('vendite.offerte_commerciali'::regclass, 'vendite.contratti'::regclass,
                           'vendite.resi'::regclass)),
-    'contratti:true,offerte_commerciali:true,resi:true',
-    '38) l''emittente fuori bozza e'' nel BB di testata anche su offerte, contratti e resi (§9.8)');
+    -- 2026-12-06 (brief-db-immutabilita-parla-per-prima §10, D-IM-2-bis): su offerte e
+    --   contratti l'emittente e' fermo in ogni stato e lo blocca il lucchetto di colonna
+    --   (test-doc-emittente-utility-fermi-v1); sul reso resta nel BB di testata.
+    'contratti:false,offerte_commerciali:false,resi:true',
+    '38) l''emittente fuori bozza e'' nel BB di testata sul reso; su offerte e contratti lo blocca il lucchetto di colonna');
 
 -- 39) un secondo emittente, col suo cliente e il suo ordine; poi si torna
 --     all'operatore del primo, che quell'ordine non lo vede.

@@ -16,36 +16,58 @@ CREATE OR REPLACE FUNCTION script.fn_doc_testata_in_stato(p_tabella regclass, p_
  RETURNS jsonb
  LANGUAGE sql
  STABLE
-AS $function$
-    -- Scopo: la testata in p_stato, dal montaggio del lock:
-    --   {modificabile, non_modificabili}. non_modificabili =
-    --   p_sempre seguite dalle colonne nominate che in p_stato
-    --   non si cambiano (ordine del montaggio, senza doppioni);
-    --   modificabile = almeno una colonna nominata si cambia.
-    -- ⚠️ p_stato nudo: codice_interno di sei vocabolari (polimorfo).
-    WITH nominate AS (
-        SELECT e ->> 'colonna' AS colonna,
-               script.fn_doc_lock_colonna_bloccata(m.regola, p_stato,
-                                                   ARRAY[e ->> 'colonna']) IS NULL AS aperta,
-               row_number() OVER (ORDER BY m.trigger_nome, x.k) AS ordine
-          FROM script.fn_doc_lock_montaggi(p_tabella) AS m
-          CROSS JOIN LATERAL jsonb_array_elements(m.regola -> 'colonne')
-               WITH ORDINALITY AS x(e, k)
-         WHERE m.regola ->> 'building_block' = 'TESTATA'
-    )
-    SELECT jsonb_build_object(
-             'modificabile',     COALESCE(bool_or(n.aperta), false),
-             'non_modificabili', COALESCE(p_sempre, '[]'::jsonb)
-                                 || COALESCE(jsonb_agg(n.colonna ORDER BY n.ordine)
-                                               FILTER (WHERE NOT n.aperta
-                                                         AND NOT COALESCE(p_sempre, '[]'::jsonb)
-                                                                 @> jsonb_build_array(n.colonna))
-                                             , '[]'::jsonb))
-      FROM nominate AS n;
-$function$
+BEGIN ATOMIC
+ WITH tabella AS (
+          SELECT (n.nspname)::text AS schema_name,
+             (c.relname)::text AS table_name
+            FROM (pg_class c
+              JOIN pg_namespace n ON ((n.oid = c.relnamespace)))
+           WHERE (c.oid = (fn_doc_testata_in_stato.p_tabella)::oid)
+         ), sempre AS (
+          SELECT s.colonna,
+             s.k AS ordine
+            FROM jsonb_array_elements_text(COALESCE(fn_doc_testata_in_stato.p_sempre, '[]'::jsonb)) WITH ORDINALITY s(colonna, k)
+         ), lucchetto AS (
+          SELECT DISTINCT f.column_name AS colonna
+            FROM (dbops.vw_non_editable_fields f
+              JOIN tabella t ON (((t.schema_name = f.target_schema) AND (t.table_name = f.target_table))))
+         ), nominate AS (
+          SELECT (x.e ->> 'colonna'::text) AS colonna,
+             (script.fn_doc_lock_colonna_bloccata(m.regola, fn_doc_testata_in_stato.p_stato, ARRAY[(x.e ->> 'colonna'::text)]) IS NULL) AS aperta,
+             row_number() OVER (ORDER BY m.trigger_nome, x.k) AS ordine
+            FROM (script.fn_doc_lock_montaggi(fn_doc_testata_in_stato.p_tabella) m(trigger_nome, regola)
+              CROSS JOIN LATERAL jsonb_array_elements((m.regola -> 'colonne'::text)) WITH ORDINALITY x(e, k))
+           WHERE ((m.regola ->> 'building_block'::text) = 'TESTATA'::text)
+         ), elenco AS (
+          SELECT s.colonna,
+             1 AS gruppo,
+             s.ordine
+            FROM sempre s
+         UNION ALL
+          SELECT l.colonna,
+             2,
+             row_number() OVER (ORDER BY l.colonna) AS row_number
+            FROM lucchetto l
+         UNION ALL
+          SELECT n.colonna,
+             3,
+             n.ordine
+            FROM nominate n
+           WHERE (NOT n.aperta)
+         ), primo AS (
+          SELECT DISTINCT ON (e.colonna) e.colonna,
+             e.gruppo,
+             e.ordine
+            FROM elenco e
+           ORDER BY e.colonna, e.gruppo, e.ordine
+         )
+  SELECT jsonb_build_object('modificabile', COALESCE(( SELECT bool_or(n.aperta) AS bool_or
+            FROM nominate n), false), 'non_modificabili', COALESCE(( SELECT jsonb_agg(p.colonna ORDER BY p.gruppo, p.ordine) AS jsonb_agg
+            FROM primo p), '[]'::jsonb)) AS jsonb_build_object;
+END
 
 COMMENT ON FUNCTION script.fn_doc_testata_in_stato(p_tabella regclass, p_stato text, p_sempre jsonb)
-IS 'Building block (2026-10-10, brief-db-testata-dopo-emissione fase 2): la testata di un documento in p_stato (codice_interno), letta dal montaggio del lock di testata (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata). jsonb {modificabile, non_modificabili}: non_modificabili = p_sempre (le colonne che la capability dichiara non modificabili in ogni stato) seguite dalle colonne nominate dal lock che in p_stato non si cambiano, nell''ordine del montaggio e senza doppioni; modificabile = almeno una colonna nominata si cambia in p_stato (in bozza tutte; senza lock di testata false). Sostituisce nelle capability di ordine, DDT, contratto, offerta, preventivo e reso le liste scritte a mano dei campi bloccati fuori bozza e gli stati scritti di can_edit_testata: la terza copia della regola, accanto a lock e backend.';
+IS 'Building block: la testata di un documento in p_stato (codice_interno), letta da cio'' che il database rifiuta. jsonb {modificabile, non_modificabili}: non_modificabili = p_sempre (le colonne che la capability dichiara non modificabili e che nessun lock nomina), poi le colonne del lucchetto di colonna vivo della tabella (dbops.vw_non_editable_fields, ferme in ogni stato, codice_interno compreso), poi le colonne nominate dal montaggio del lock di testata che in p_stato non si cambiano (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata), nell''ordine del montaggio; senza doppioni, ogni colonna al primo posto in cui compare. modificabile = almeno una colonna nominata dal montaggio si cambia in p_stato (in bozza tutte; senza lock di testata false). La leggono le capability di ordine, DDT, contratto, offerta, preventivo e reso (script.fn_available_actions_*): il form blocca le stesse colonne che il trigger rifiuterebbe.';
 ```
 
 </div>

@@ -16,24 +16,18 @@ CREATE OR REPLACE FUNCTION script.fn_doc_colonna_modificabile(p_tabella regclass
  RETURNS boolean
  LANGUAGE sql
  STABLE
-AS $function$
-    -- Scopo: con il documento in p_stato (codice_interno), un
-    --   UPDATE che cambia SOLO p_colonna passa i lock «si tocca
-    --   solo in bozza» di p_tabella? Dal montaggio
-    --   (script.fn_doc_lock_montaggi), con la decisione del
-    --   trigger (script.fn_doc_lock_colonna_bloccata).
-    -- ⚠️ p_stato nudo: e' il codice_interno di sei vocabolari
-    --   di stato diversi (polimorfo).
-    -- Nessun lock sulla tabella: true, come il database.
-    SELECT NOT EXISTS (
-             SELECT 1
-               FROM script.fn_doc_lock_montaggi(p_tabella) AS m
-              WHERE script.fn_doc_lock_colonna_bloccata(
-                      m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
-$function$
+BEGIN ATOMIC
+ SELECT ((NOT (EXISTS ( SELECT 1
+            FROM ((dbops.vw_non_editable_fields f
+              JOIN pg_namespace n ON (((n.nspname)::text = f.target_schema)))
+              JOIN pg_class c ON (((c.relnamespace = n.oid) AND ((c.relname)::text = f.target_table))))
+           WHERE ((c.oid = (fn_doc_colonna_modificabile.p_tabella)::oid) AND (f.column_name = (fn_doc_colonna_modificabile.p_colonna)::text))))) AND (NOT (EXISTS ( SELECT 1
+            FROM script.fn_doc_lock_montaggi(fn_doc_colonna_modificabile.p_tabella) m(trigger_nome, regola)
+           WHERE (script.fn_doc_lock_colonna_bloccata(m.regola, fn_doc_colonna_modificabile.p_stato, ARRAY[(fn_doc_colonna_modificabile.p_colonna)::text]) IS NOT NULL)))));
+END
 
 COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(p_tabella regclass, p_colonna name, p_stato text)
-IS 'Check generica (2026-10-10, brief-db-testata-dopo-emissione fase 1, R-1): con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna passa i lock «si tocca solo in bozza» di p_tabella? Legge il montaggio (script.fn_doc_lock_montaggi) e decide con la funzione del trigger (script.fn_doc_lock_colonna_bloccata): nessuna regola scritta qui, la capability specchia il lock. true se nessun lock ferma la colonna; una tabella senza lock risponde true, come il database. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma); servira'' ai prelievi della bolla e alla testata della fase 2.';
+IS 'Check generica: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna passa i blocchi di p_tabella? false se la colonna e'' nel lucchetto di colonna vivo della tabella (dbops.vw_non_editable_fields, ferma in ogni stato, codice_interno compreso) o se un montaggio «si tocca solo in bozza» la ferma in p_stato (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata); true altrimenti, e una tabella senza blocchi risponde true, come il database. Nessuna regola scritta qui: la capability specchia i trigger. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma).';
 ```
 
 </div>

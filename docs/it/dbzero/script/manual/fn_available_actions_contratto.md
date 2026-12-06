@@ -1,6 +1,6 @@
 # fn_available_actions_contratto
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### Scopo
 
@@ -121,6 +121,11 @@ qualsiasi azione con `requires_date=true` senza accoppiarsi al nome `cessa`.
 > bozza), seguite da quelle che il lock blocca nello stato. Fuori bozza `can_edit_testata` è vero
 > negli stati in cui una colonna resta aperta (le note di un documento vivo, `valido_al` e
 > CIG/CUP del contratto attivo), falso a documento chiuso. La tabella resta per la storia.
+>
+> 🔄 **rev 2026-12-06** (brief `brief-db-immutabilita-parla-per-prima` §10.3): prima di quelle del
+> montaggio vengono le colonne del lucchetto di colonna vivo della tabella (`numero`,
+> `utility_id`, `emittente_fiscale_id`), ferme anche in bozza; in `DRAFT` `non_editable_fields`
+> non è più vuoto.
 
 | Stato | `can_edit_testata` | `can_edit_righe` | `non_editable_fields` |
 |---|:---:|:---:|---|

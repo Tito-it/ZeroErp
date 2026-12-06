@@ -1,0 +1,82 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL LOCK DI TESTATA DI PREVENTIVO, OFFERTA E CONTRATTO SENZA LE COLONNE «FERME SEMPRE»
+#   Brief: brief-db-immutabilita-parla-per-prima §6.4, §10 (giro 3, D-IM-2-bis, Tid
+#   2026-12-04 e 2026-12-06).
+#
+#   utility_id (E_DOC_UTILITY_IMMUTABILE) ed emittente_fiscale_id
+#   (E_DOC_EMITTENTE_IMMUTABILE) non cambiano in nessuno stato, bozza compresa. La
+#   regola stava nel montaggio dei documenti, con la terna '-'; la sua sede e' il
+#   registro dei lucchetti (automazione-db §4.1: una colonna che e' identita' si
+#   dichiara li', e il form legge il lucchetto vivo). Le sei righe sono nel CSV di
+#   dbops.automation_lock_columns (80_data) e il lucchetto le prende col runner
+#   (90_end 20261206-35). Qui i tre montaggi le lasciano: stessi nomi, fase, eventi e
+#   terne, meno le due '-'. Dopo, nessun montaggio usa il '-' e la grammatica lo
+#   ritira (20261206-32, D-IM-10): questo changeSet viene prima.
+#
+#   ⚠️ La finestra: fra questo changeSet e il 90_end -35, dentro la stessa migrazione,
+#   utility ed emittente delle tre testate non le ferma nessun trigger. Da zero non
+#   ci sono righe; su dbdev dura la migrazione. Stessa forma del giro 1 (§8.9).
+#
+#   Montaggi rigenerati da pg_get_triggerdef su dbdev (2026-12-06). Gli argomenti di
+#   un trigger si cambiano smontando e rimontando; un solo nome storico per tabella
+#   (letto dai changelog). I COMMENT dei trigger si riscrivono al presente:
+#   DROP li porta via (contratto e offerta non ne avevano piu' dal 20261029-20).
+#
+# Ritorno indietro: i tre montaggi di prima, col COMMENT del preventivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261206-31-remount-trg-doc-testata-lock-senza-ferme-sempre-mctit.yaml
+
+  - changeSet:
+      id: 20261206-31-remount-trg-doc-testata-lock-senza-ferme-sempre
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Rimonta il lock di testata di preventivi, contratti e offerte commerciali senza le terne '-' di
+        utility_id ed emittente_fiscale_id, che passano al lucchetto di colonna (D-IM-2-bis).
+        brief-db-immutabilita-parla-per-prima §10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contratti_a05_lock_fuori_bozza_upd ON vendite.contratti;
+              CREATE TRIGGER trg_contratti_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.contratti FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('CONTRATTO', 'DRAFT', 'data', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'listino_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'listino_versione_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'tipo_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valore_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'ambito', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valido_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'generazione_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'mese_partenza_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'parent_contratto_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'categoria_cliente_id_snapshot', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'sorgente_tipo_id', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'sorgente_uid', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'sorgente_id', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'valido_al', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_cig', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_cup', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_commessa', 'E_DOC_CHIUSO', 'ATTIVO', 'meta', 'E_DOC_CHIUSO', 'ATTIVO');
+              COMMENT ON TRIGGER trg_contratti_a05_lock_fuori_bozza_upd ON vendite.contratti
+                IS 'Il contratto fuori bozza: identita'', cliente, condizioni e provenienza bloccati; validita'', CIG, CUP, commessa e meta aperti in ATTIVO, fermi negli stati chiusi. Utility ed emittente non sono qui: sono ferme in ogni stato, bozza compresa, e le blocca il lucchetto di colonna (trg_contratti_a03_lock_columns_upd, dichiarato in dbops.automation_lock_columns). Building block vendite.trgfn_doc_testata_lock_fuori_bozza, terne (colonna, codice, stati in cui resta aperta).';
+
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_a05_lock_fuori_bozza_upd ON vendite.offerte_commerciali;
+              CREATE TRIGGER trg_offerte_commerciali_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.offerte_commerciali FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'BOZZA', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'listino_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'listino_versione_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'tipo_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valore_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_al', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'generazione_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'mese_partenza_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'meta', 'E_DOC_CHIUSO', 'EMESSA,ACCETTATA', 'motivazione_rifiuto', 'E_DOC_CHIUSO', 'EMESSA,ACCETTATA');
+              COMMENT ON TRIGGER trg_offerte_commerciali_a05_lock_fuori_bozza_upd ON vendite.offerte_commerciali
+                IS 'L''offerta fuori bozza: identita'', cliente e condizioni bloccati; meta e motivazione del rifiuto aperte in EMESSA e ACCETTATA. Utility ed emittente non sono qui: sono ferme in ogni stato, bozza compresa, e le blocca il lucchetto di colonna (trg_offerte_commerciali_a03_lock_columns_upd, dichiarato in dbops.automation_lock_columns). Building block vendite.trgfn_doc_testata_lock_fuori_bozza, terne (colonna, codice, stati in cui resta aperta).';
+
+              DROP TRIGGER IF EXISTS trg_preventivi_a05_lock_fuori_bozza_upd ON vendite.preventivi;
+              CREATE TRIGGER trg_preventivi_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.preventivi FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('PREVENTIVO', 'DRAFT', 'data', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'rev', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'termine_pagamento_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_al', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'competenza_mese', 'E_DOC_CONDIZIONI_FUORI_BOZZA', 'EMESSO,ACCETTATO', 'meta', 'E_DOC_CHIUSO', 'EMESSO,ACCETTATO');
+              COMMENT ON TRIGGER trg_preventivi_a05_lock_fuori_bozza_upd ON vendite.preventivi
+                IS 'Il preventivo fuori bozza: identita'', cliente e condizioni bloccati; competenza_mese aperta in EMESSO e ACCETTATO (si sceglie accettando), meta pure; tutto fermo in EVASO, RIFIUTATO, SCADUTO e ANNULLATO. Utility ed emittente non sono qui: sono ferme in ogni stato, bozza compresa, e le blocca il lucchetto di colonna (trg_preventivi_a03_lock_columns_upd, dichiarato in dbops.automation_lock_columns). fatturazione_immediata la governa il guard di commessa. Building block vendite.trgfn_doc_testata_lock_fuori_bozza, terne (colonna, codice, stati in cui resta aperta).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contratti_a05_lock_fuori_bozza_upd ON vendite.contratti;
+              CREATE TRIGGER trg_contratti_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.contratti FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('CONTRATTO', 'DRAFT', 'data', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'utility_id', 'E_DOC_UTILITY_IMMUTABILE', '-', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_IMMUTABILE', '-', 'listino_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'listino_versione_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'tipo_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valore_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'ambito', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valido_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'generazione_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'mese_partenza_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'parent_contratto_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'categoria_cliente_id_snapshot', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'sorgente_tipo_id', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'sorgente_uid', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'sorgente_id', 'E_DOC_SORGENTE_FUORI_BOZZA', '', 'valido_al', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_cig', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_cup', 'E_DOC_CHIUSO', 'ATTIVO', 'codice_commessa', 'E_DOC_CHIUSO', 'ATTIVO', 'meta', 'E_DOC_CHIUSO', 'ATTIVO');
+
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_a05_lock_fuori_bozza_upd ON vendite.offerte_commerciali;
+              CREATE TRIGGER trg_offerte_commerciali_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.offerte_commerciali FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('OFFERTA_COMMERCIALE', 'BOZZA', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'utility_id', 'E_DOC_UTILITY_IMMUTABILE', '-', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_IMMUTABILE', '-', 'listino_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'listino_versione_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'tipo_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'valore_variazione_globale', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_al', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'generazione_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'mese_partenza_canone', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'meta', 'E_DOC_CHIUSO', 'EMESSA,ACCETTATA', 'motivazione_rifiuto', 'E_DOC_CHIUSO', 'EMESSA,ACCETTATA');
+
+              DROP TRIGGER IF EXISTS trg_preventivi_a05_lock_fuori_bozza_upd ON vendite.preventivi;
+              CREATE TRIGGER trg_preventivi_a05_lock_fuori_bozza_upd BEFORE UPDATE ON vendite.preventivi FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_doc_testata_lock_fuori_bozza('PREVENTIVO', 'DRAFT', 'data', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'valuta_id', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'rev', 'E_DOC_IDENTITA_FUORI_BOZZA', '', 'billing_account_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'istanza_utility_id', 'E_DOC_CLIENTE_FUORI_BOZZA', '', 'utility_id', 'E_DOC_UTILITY_IMMUTABILE', '-', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_IMMUTABILE', '-', 'termine_pagamento_id', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_dal', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'validita_al', 'E_DOC_CONDIZIONI_FUORI_BOZZA', '', 'competenza_mese', 'E_DOC_CONDIZIONI_FUORI_BOZZA', 'EMESSO,ACCETTATO', 'meta', 'E_DOC_CHIUSO', 'EMESSO,ACCETTATO');
+              COMMENT ON TRIGGER trg_preventivi_a05_lock_fuori_bozza_upd ON vendite.preventivi
+                IS 'Il preventivo fuori bozza (D-3, D-6, D-7, D-9, D-8/D-10): identita'', cliente e condizioni bloccati; competenza_mese aperta in EMESSO e ACCETTATO (si sceglie accettando, D-9), le note pure; fermi in EVASO, RIFIUTATO, SCADUTO, ANNULLATO. Utility ed emittente fermi sempre, anche in bozza (B-4 di Tid, terna con ''-''): si cambia il cliente dentro la stessa utility. fatturazione_immediata la governa il guard di commessa. Building block vendite.trgfn_doc_testata_lock_fuori_bozza, terne (colonna, codice, stati aperti). Brief: brief-db-testata-dopo-emissione (fase 2); brief-db-indirizzi-documento-seguono-il-cliente (§8.7).';

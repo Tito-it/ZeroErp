@@ -110,9 +110,11 @@ vivi, e negli indici unici che ammettono al più un contratto vivo e un ordine v
 ### Che cosa si modifica nello stato
 
 * **La testata**: le colonne non modificabili sono quelle «sempre» (i campi di sistema e quelli che
-  scrivono i passaggi di stato: codice, uid, numero e padre della revisione, stato, date di
-  emissione, accettazione, rifiuto e annullo), seguite da quelle che il lock di testata blocca nello
-  stato, lette con `script.fn_doc_testata_in_stato`. La testata è modificabile se nello stato almeno
+  scrivono i passaggi di stato: uid, numero della revisione, stato, date di emissione,
+  accettazione, rifiuto e annullo), poi quelle del lucchetto di colonna (il codice, il padre della
+  revisione, la utility, l'emittente), poi quelle che il lock di testata blocca nello stato, tutte
+  lette con `script.fn_doc_testata_in_stato`. Dal 2026-12-06 codice e padre della revisione non
+  sono più fra le «sempre» della capability: li dice il lucchetto. La testata è modificabile se nello stato almeno
   una colonna si cambia: fuori bozza restano aperte, per esempio, le note di un documento vivo e la
   motivazione del rifiuto.
 * **Fornitura e indirizzi**: dal lock montato sui satelliti, con `script.fn_doc_riga_modificabile`.
