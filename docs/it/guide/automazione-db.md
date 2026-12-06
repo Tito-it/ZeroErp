@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -720,7 +720,7 @@ automazione monta su **ogni** tabella con una FK un trigger che lo dice prima, c
   aziende di un'installazione sono di uno stesso gruppo, e saperlo non è ritenuto un problema (Tid,
   2026-12-03). Le letture per id (il lookup dell'emittente di un billing account) restano a risposta
   unica;
-* fase **`a09`**: dopo la forma del valore (`a01`) e l'immutabilità (`a05`), che parlano prima;
+* fase **`a09`**: dopo la forma del valore (`a01`) e l'immutabilità (`a03`, `a05`), che parlano prima;
   prima di ogni guard di valore (`a10`), che leggendo un padre che non c'è risponderebbe con un
   codice suo. Giudica la chiave che ha scritto **chi chiama**: una chiave scritta da un trigger del
   database la prende il database da un catalogo, e se non esistesse sarebbe un suo difetto, per
@@ -754,11 +754,11 @@ automazione monta su **ogni** tabella con una FK un trigger che lo dice prima, c
   esiste**.
 
 ⚠️ **Il nome.** Il trigger si chiama `trg_<tabella>_a09_padri_esistenti_ins_upd`, e la fase decide
-solo se i trigger della tabella cominciano allo stesso modo. Su quattro tabelle i trigger scritti a
-mano portano un prefisso accorciato (`trg_oce_comp_…`, `trg_emittenti_fiscali_ba_…`,
-`trg_resi_accrediti_…`, `trg_resi_riconsegne_…`), e lì i loro guard `a10` vengono prima: è il
-caso «il prefisso rompe la fase» delle [linee guida dei trigger](/linee-guida-trigger). Lo presidia
-`dbops/test-padri-esistenti-v1`, con le quattro tabelle in un elenco che può solo calare.
+solo se i trigger della tabella cominciano allo stesso modo: è il caso «il prefisso rompe la fase»
+delle [linee guida dei trigger](/linee-guida-trigger). I trigger scritti a mano portano il nome intero
+della tabella; restano col prefisso accorciato solo audit e `tx_id` generati di
+`offerte_commerciali_eccezioni_componenti` (`trg_oce_comp_…`), che non leggono il padre e non
+sollevano. Lo presidia `dbops/test-padri-esistenti-v1`, con quei due nomi in un elenco chiuso.
 
 ⚠️ **La regola sta nel registro, ma non nel suo CSV.** Su un database da zero il CSV del registro si
 carica prima del vincolo sui tipi di regola, che la rifiuterebbe: la riga la scrive un changeSet di

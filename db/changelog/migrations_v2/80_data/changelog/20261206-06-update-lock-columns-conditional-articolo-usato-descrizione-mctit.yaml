@@ -1,0 +1,58 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.lock_columns_conditional (catalogo.articoli): la descrizione delle otto
+#   colonne strutturali nomina la funzione del guard, non il suo trigger.
+#   brief-db-immutabilita-parla-per-prima §9 (giro 2).
+#
+#   Il seed 20261013-51 la scriveva «simmetrico a
+#   trg_articoli_a10_guard_struttura_se_usato_upd»: il trigger passa in a05 col
+#   20261206-04 e il nome nella descrizione diventerebbe falso. La funzione,
+#   catalogo.trgfn_articoli_guard_struttura_se_usato, non cambia nome con la
+#   fase. Si toglie anche la sigla di decisione del brief d'origine.
+#
+#   Le righe si trovano per la loro chiave naturale (schema, tabella, colonna,
+#   condizione): sono quelle del seed, che restano e non cambiano condizione.
+#   La tabella non ha data_update/user_update: si scrive la sola descrizione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261206-06-update-lock-columns-conditional-articolo-usato-descrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261206-06-update-lock-columns-conditional-articolo-usato-descrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.lock_columns_conditional (catalogo.articoli, otto colonne strutturali): la descrizione nomina
+        catalogo.trgfn_articoli_guard_struttura_se_usato invece del trigger, che cambia fase.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: lock_columns_conditional
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE dbops.lock_columns_conditional
+                 SET descrizione = column_name || ' non modificabile se l''articolo e'' usato (documenti, listini, commesse, magazzino), simmetrico al guard catalogo.trgfn_articoli_guard_struttura_se_usato'
+               WHERE schema_name    = 'catalogo'
+                 AND table_name     = 'articoli'
+                 AND condition_expr = 'catalogo.fn_articolo_usato($1::uuid)';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              UPDATE dbops.lock_columns_conditional
+                 SET descrizione = column_name || ' non modificabile se l''articolo e'' usato (documenti, listini, commesse, magazzino), simmetrico a trg_articoli_a10_guard_struttura_se_usato_upd (A-10)'
+               WHERE schema_name    = 'catalogo'
+                 AND table_name     = 'articoli'
+                 AND condition_expr = 'catalogo.fn_articolo_usato($1::uuid)';

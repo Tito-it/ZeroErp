@@ -495,7 +495,7 @@ Vincoli:
 - **Un'ESCLUSIONE non si modifica** (decisione di Tid, 2026-10-04): si crea
   («Escludi») e si cancella («Ripristina articolo», `DELETE`), e basta. Ogni
   `UPDATE` che cambia una colonna di contenuto — prezzo, quantita', `attivo`,
-  FK — lo rifiuta il guard `trg_contratti_righe_a05_guard_esclusione_immutabile_upd`
+  FK — lo rifiuta il guard `trg_contratti_righe_a03_guard_esclusione_immutabile_upd`
   (funzione `script.trgfn_righe_guard_esclusione_immutabile`, la stessa dell'offerta)
   → `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` (409). La riga non porta il verbo
   `MODIFICA` (solo `RIPRISTINA_ARTICOLO`), quindi il drawer non apre il form.

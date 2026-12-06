@@ -4,7 +4,7 @@
 --
 -- Test: vendite.trgfn_fatture_guard_numero_fiscale — una fattura numerata
 --   non si cancella, e registro, anno, serie e numero non cambiano piu'.
---   ChangeSet 20261004-80 (funzione), -81 (trigger _a05_).
+--   ChangeSet 20261004-80 (funzione), -81 (trigger, oggi _a03_).
 -- Brief: brief-db-esclusioni-implicite (Q-4).
 --
 -- Elenco test (plan 11):
@@ -79,7 +79,7 @@ SELECT ok(
           JOIN pg_proc p ON p.oid = t.tgfoid
           JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE t.tgrelid = 'vendite.fatture'::regclass
-           AND t.tgname  = 'trg_fatture_a05_guard_numero_fiscale_upd_dlt'
+           AND t.tgname  = 'trg_fatture_a03_guard_numero_fiscale_upd_dlt'
            AND NOT t.tgisinternal
            AND (t.tgtype & 2)  <> 0                       -- BEFORE
            AND (t.tgtype & 1)  <> 0                       -- FOR EACH ROW

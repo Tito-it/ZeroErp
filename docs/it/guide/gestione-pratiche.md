@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -828,7 +828,7 @@ I trigger standard (audit, lock codice_interno, attivo protection, tx_id, storic
 
 | Trigger                                  | Funzione                                                                                                 | Evento        | Descrizione                                                                                |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| `trg_calcoli_tempo_a10_guard_immutabili` | [`trgfn_calcoli_tempo_guard_immutabili`](/dbzero/pratiche/funzioni/trgfn_calcoli_tempo_guard_immutabili) | BEFORE UPDATE | Guard: impedisce UPDATE su colonne immutabili (pratica_id, formula_tempo_id, flusso_da_id) |
+| `trg_calcoli_tempo_a03_guard_immutabili_upd` | [`trgfn_calcoli_tempo_guard_immutabili`](/dbzero/pratiche/funzioni/trgfn_calcoli_tempo_guard_immutabili) | BEFORE UPDATE | Guard: impedisce UPDATE su colonne immutabili (pratica_id, formula_tempo_id, flusso_da_id) |
 
 #### Su note e allegati
 

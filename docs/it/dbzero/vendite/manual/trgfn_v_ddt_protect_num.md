@@ -17,7 +17,7 @@
 
 **Protect condizionale** del `numero` DDT: lo rende **immutabile una volta assegnato** (a EMESSO),
 ma **consente la prima valorizzazione** (`NULL → valore`). Trigger function agganciata come
-`trg_ddt_a10_v_protect_num_upd` (`BEFORE UPDATE OF numero`).
+`trg_ddt_a03_v_protect_num_upd` (`BEFORE UPDATE OF numero`).
 
 Regola: se `OLD.numero IS NOT NULL AND NEW.numero IS DISTINCT FROM OLD.numero` →
 `CODICE_NON_MODIFICABILE`.

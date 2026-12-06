@@ -56,7 +56,7 @@ SELECT plan(16);
 SELECT has_function('vendite', 'trgfn_commesse_attivita_guard_quantita_immutabile',
     '1) funzione guard quantita CA presente');
 SELECT has_trigger('vendite', 'commesse_attivita',
-    'trg_commesse_attivita_a10_guard_quantita_immutabile_upd',
+    'trg_commesse_attivita_a05_guard_quantita_immutabile_upd',
     '2) trigger guard quantita CA presente');
 SELECT has_function('vendite', 'trgfn_attivita_fatturabili_guard_quantita_immutabile',
     '3) funzione guard quantita AF presente');

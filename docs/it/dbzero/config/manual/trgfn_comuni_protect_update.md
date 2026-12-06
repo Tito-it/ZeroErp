@@ -41,7 +41,7 @@ In caso di modifica, genera errore applicativo con `script.fn_log_and_raise_erro
 ## Trigger Associato
 
 ```sql
-CREATE TRIGGER trg_comuni_a10_protect_update_upd
+CREATE TRIGGER trg_comuni_a05_protect_update_upd
   BEFORE UPDATE
   ON config.comuni
   FOR EACH ROW

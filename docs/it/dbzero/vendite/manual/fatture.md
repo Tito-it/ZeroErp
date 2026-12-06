@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,7 +58,7 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 [shop.ricevute](/dbzero/shop/tabelle/ricevute).
 
 * **Immutabile post-INSERT** via trigger
-  `trg_fatture_a10_canale_origine_immutable_upd` (codice errore
+  `trg_fatture_a03_canale_origine_immutable_upd` (codice errore
   `E_CANALE_ORIGINE_IMMUTABILE` id 385).
 * Usato dalla **policy RLS `rls_fatture_ba_ownership`**: ammette solo
   `CLIENTE_PORTALE` (non `SHOP_CUSTOMER`). Lo shop customer non vede mai
@@ -195,7 +195,7 @@ che succede: **chi scrive una fixture il default lo usa davvero**.
 
 #### ⛔ Da quando c'è un numero, la data non si tocca più
 
-`trg_fatture_a10_guard_data_numerata_upd` →
+`trg_fatture_a03_guard_data_numerata_upd` →
 [`trgfn_fatture_guard_data_numerata`](/dbzero/vendite/funzioni/trgfn_fatture_guard_data_numerata).
 Rifiuta con `E_FATTURA_DATA_NON_MODIFICABILE`.
 

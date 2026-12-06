@@ -84,7 +84,7 @@ Colonne audit: `user_insert`, `data_insert`, `user_update`, `data_update`, `tx_i
 | Trigger | Fase | Evento | Funzione |
 |---|---|---|---|
 | `trg_listrighe_comp_a10_guard_coerenza_bom_ins_upd` | `_a10_` | `BEFORE INSERT OR UPDATE` | `script.trgfn_listini_righe_comp_guard_coerenza_bom` |
-| `trg_listrighe_comp_a10_guard_immutabilita_v5_ins_upd_dlt` | `_a10_` | `BEFORE INSERT OR UPDATE OR DELETE` | `vendite.trgfn_listini_righe_comp_guard_immutabilita_v5` |
+| `trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt` | `_a05_` | `BEFORE INSERT OR UPDATE OR DELETE` | `vendite.trgfn_listini_righe_comp_guard_immutabilita_v5` |
 | `trg_listrighe_comp_audit_data_user_ins_upd` | — | `BEFORE INSERT OR UPDATE` | `script.trgfn_audit_data_user_generic` |
 | `trg_listrighe_comp_gen_tx_id_ins_upd` | — | `BEFORE INSERT OR UPDATE` | `dbops.trgfn_tx_id_managed` |
 

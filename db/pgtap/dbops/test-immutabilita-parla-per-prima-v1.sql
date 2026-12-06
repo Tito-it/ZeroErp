@@ -4,50 +4,98 @@
 -- pgtap-contesto: escluso — il file legge solo il catalogo (pg_trigger) e il registro
 --   delle regole: nessuna riga di dominio, nessuna policy da attraversare.
 --
--- Test: l'immutabilita' parla per prima — il lucchetto di colonna gira prima di
---   ogni altro BEFORE UPDATE di riga della sua tabella, tranne seed e forma
---   (fasi a00 … a02).
--- Brief: brief-db-immutabilita-parla-per-prima §8 (E5-bis, D-IM-1-bis)
+-- Test: l'immutabilita' parla per prima — il lucchetto di colonna e i guard
+--   d'immutabilita' scritti a mano girano prima di chi giudica il valore nuovo.
+-- Brief: brief-db-immutabilita-parla-per-prima §8 (giro 1), §9 (giro 2)
 -- ChangeSet: 20261205-06 (dbops.domini_task) · 80_data automation_rules_tbl.csv
---            (regola 8, template in a03)
+--            (regola 8, template in a03) · 20261206-03 (default in due passaggi)
+--            · 20261206-04 (guard in a03/a05, nomi interi)
 --
--- Elenco test (plan 5):
+-- Elenco test (plan 9):
 --  1) ⛔ di lucchetti vivi ce ne sono: il presidio non passa a vuoto
 --  2) il template della regola LOCK_COLUMNS e' in a03
 --  3) ⭐ ogni lucchetto vivo si chiama come il template (anche quelli montati da
 --     una migrazione fuori dall'ambito, come dbops.domini_task)
 --  4) ⭐ PRESIDIO DELL'ORDINE EFFETTIVO: nessun BEFORE UPDATE di riga ordina
---     prima del lucchetto, tranne le fasi a00 … a02 della stessa tabella e
---     l'elenco chiuso delle eccezioni
---  5) ⛔ l'elenco chiuso non ha voci morte: ogni eccezione esiste ancora e
---     ordina davvero prima del lucchetto
+--     prima del lucchetto, tranne le fasi a00 … a03 della stessa tabella
+--  5) ⭐ ogni montaggio di un guard «non si tocca mai» e' in a03, col nome
+--     intero della tabella
+--  6) ⭐ ogni montaggio di un guard «non in questo stato, non da questa strada»
+--     e' in a05, col nome intero della tabella
+--  7) sulle tabelle riportate al nome intero nessun trigger scritto a mano porta
+--     piu' il prefisso accorciato (le famiglie generate restano: §11.5)
+--  8) il default della definizione dei template e' montato in due passaggi:
+--     forma in a01, giudizio in a10, nessun altro montaggio
+--  9) il passaggio di forma ordina prima del guard dell'edizione (a03): il guard
+--     giudica la riga con la definizione che avra'
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ SI CONFRONTA L'ORDINE CHE POSTGRESQL USA, NON LA FASE SCRITTA NEL NOME.
 --   I trigger della stessa tabella e dello stesso evento girano in ordine di
 --   nome, byte per byte (COLLATE "C"). Una fase giusta dietro un prefisso
---   diverso dal nome della tabella (trg_emittenti_fiscali_ba_… sulla tabella
---   emittenti_fiscali_billing_account) ordina prima del lucchetto anche se la
---   sua fase viene dopo: il test 4 lo vede, una lettura della fase no.
+--   diverso dal nome della tabella ordina prima o dopo secondo il prefisso: i
+--   test 4, 5 e 6 vogliono il nome intero, trg_<tabella>_<fase>_.
 --
--- ⛔ L'ELENCO CHIUSO E' DEBITO DICHIARATO, NON NORMA. Ogni voce e' un trigger
---   che oggi parla prima del lucchetto; si toglie quando il trigger si rinomina
---   col prefisso della sua tabella. Il test 5 la fa togliere quando non serve
---   piu'.
+-- ⛔ GLI ELENCHI DEI TEST 5 E 6 SONO PER FUNZIONE, CHIUSI. Un guard
+--   d'immutabilita' nuovo entra qui nello stesso changeSet che lo monta; il
+--   criterio che lo assegna (a03 o a05) sta in linee-guida-trigger.
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(5);
+SELECT plan(9);
 
--- Le eccezioni: tabella e trigger che oggi ordina prima del lucchetto.
-CREATE TEMP TABLE _eccezioni (tabella regclass, trigger_name name) ON COMMIT DROP;
-INSERT INTO _eccezioni VALUES
-    ('anagrafiche.emittenti_fiscali_billing_account', 'trg_emittenti_fiscali_ba_a05_block_sposta_upd'),
-    ('anagrafiche.emittenti_fiscali_billing_account', 'trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd'),
-    ('anagrafiche.emittenti_fiscali_billing_account', 'trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt');
+-- I guard d'immutabilita' scritti a mano e la loro fase.
+CREATE TEMP TABLE _guard (funzione regprocedure, fase text) ON COMMIT DROP;
+INSERT INTO _guard VALUES
+    -- a03: non si tocca mai
+    ('documenti.trgfn_template_asset_protect_file()',                     'a03'),
+    ('documenti.trgfn_template_documenti_versioni_block_delete()',        'a03'),
+    ('documenti.trgfn_documenti_generati_protect_snapshot()',             'a03'),
+    ('documenti.trgfn_documenti_generati_file_protect_file()',            'a03'),
+    ('pratiche.trgfn_calcoli_tempo_guard_immutabili()',                   'a03'),
+    ('pratiche.trgfn_pratiche_guard_pin_immutabile()',                    'a03'),
+    ('pratiche.trgfn_template_flussi_guard_immutabile()',                 'a03'),
+    ('pratiche.trgfn_template_flussi_figli_guard_immutabile()',           'a03'),
+    ('script.trgfn_canale_origine_immutable()',                           'a03'),
+    ('script.trgfn_prevent_modification_generic()',                       'a03'),
+    ('script.trgfn_righe_guard_esclusione_immutabile()',                  'a03'),
+    ('vendite.trgfn_commesse_attivita_guard_prezzo_rettifica()',          'a03'),
+    ('vendite.trgfn_fatture_guard_data_numerata()',                       'a03'),
+    ('vendite.trgfn_fatture_guard_numero_fiscale()',                      'a03'),
+    ('vendite.trgfn_fattura_satellite_guard_congelamento()',              'a03'),
+    ('vendite.trgfn_v_ddt_protect_num()',                                 'a03'),
+    ('vendite.trgfn_v_resi_protect_num()',                                'a03'),
+    ('vendite.trgfn_event_log_append_only()',                             'a03'),
+    ('dbops.trgfn_installazione_guard_immutabile()',                      'a03'),
+    -- a05: non in questo stato, o non da questa strada
+    ('anagrafiche.trgfn_indirizzi_dettaglio_protect_update()',            'a05'),
+    ('config.trgfn_comuni_protect_update()',                              'a05'),
+    ('config.trgfn_stradario_generale_protect_update()',                  'a05'),
+    ('config.trgfn_toponomastica_protect_update()',                       'a05'),
+    ('anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()',   'a05'),
+    ('anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato()',          'a05'),
+    ('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()',          'a05'),
+    ('catalogo.trgfn_articoli_guard_struttura_se_usato()',                'a05'),
+    ('magazzino.trgfn_documento_interno_righe_guard_testata()',           'a05'),
+    ('pratiche.trgfn_flussi_guard_pratica_terminale()',                   'a05'),
+    ('vendite.trgfn_guard_fatturazione_immediata_immutabile()',           'a05'),
+    ('vendite.trgfn_listini_versioni_guard_per_stato()',                  'a05'),
+    ('vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()',          'a05'),
+    ('vendite.trgfn_commesse_attivita_guard_quantita_immutabile()',       'a05'),
+    ('vendite.trgfn_commesse_guard_chiave_immutabile()',                  'a05');
+
+-- I montaggi vivi dei guard, con la fase che il nome dice dopo trg_<tabella>_.
+CREATE TEMP TABLE _montaggi ON COMMIT DROP AS
+SELECT g.funzione, g.fase, t.tgrelid::regclass AS tabella, t.tgname,
+       CASE WHEN left(t.tgname, length('trg_' || c.relname || '_')) = 'trg_' || c.relname || '_'
+            THEN substring(substr(t.tgname, length('trg_' || c.relname || '_') + 1) from '^([amz][0-9]{2})_')
+       END AS fase_nome
+  FROM _guard g
+  JOIN pg_catalog.pg_trigger t ON t.tgfoid = g.funzione AND NOT t.tgisinternal
+  JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid;
 
 -- I lucchetti vivi si riconoscono dalla funzione, come per ogni regola.
 CREATE TEMP TABLE _lucchetti ON COMMIT DROP AS
@@ -69,7 +117,7 @@ SELECT l.tabella, l.tgname AS lucchetto, o.tgname AS trigger_name
    AND (o.tgtype & 1) = 1 AND (o.tgtype & 2) = 2 AND (o.tgtype & 16) = 16
    AND o.tgname COLLATE "C" < l.tgname COLLATE "C"
  WHERE NOT (left(o.tgname, length('trg_' || l.relname || '_')) = 'trg_' || l.relname || '_'
-            AND substr(o.tgname, length('trg_' || l.relname || '_') + 1) ~ '^a0[0-2]_');
+            AND substr(o.tgname, length('trg_' || l.relname || '_') + 1) ~ '^a0[0-3]_');
 
 SELECT cmp_ok(
     (SELECT count(*)::int FROM _lucchetti), '>', 0,
@@ -96,20 +144,66 @@ SELECT is(
     (SELECT COALESCE(array_agg(p.tabella::text || ' ' || p.trigger_name || ' < ' || p.lucchetto
                               ORDER BY p.tabella::text, p.trigger_name),
                      ARRAY[]::text[])
-       FROM _prima p
-      WHERE NOT EXISTS (SELECT 1 FROM _eccezioni e
-                         WHERE e.tabella = p.tabella AND e.trigger_name = p.trigger_name)),
+       FROM _prima p),
     ARRAY[]::text[],
-    '4) nessun BEFORE UPDATE di riga ordina prima del lucchetto, tranne a00 … a02 e l''elenco chiuso'
+    '4) nessun BEFORE UPDATE di riga ordina prima del lucchetto, tranne a00 … a03 della stessa tabella'
 );
 
 SELECT is(
-    (SELECT COALESCE(array_agg(e.tabella::text || ' ' || e.trigger_name ORDER BY e.tabella::text, e.trigger_name), ARRAY[]::text[])
-       FROM _eccezioni e
-      WHERE NOT EXISTS (SELECT 1 FROM _prima p
-                         WHERE p.tabella = e.tabella AND p.trigger_name = e.trigger_name)),
+    (SELECT COALESCE(array_agg(m.tabella::text || ' ' || m.tgname ORDER BY m.tabella::text, m.tgname), ARRAY[]::text[])
+       FROM _montaggi m
+      WHERE m.fase = 'a03' AND m.fase_nome IS DISTINCT FROM 'a03'),
     ARRAY[]::text[],
-    '5) ogni eccezione dell''elenco chiuso ordina ancora prima del lucchetto (nessuna voce morta)'
+    '5) ogni montaggio di un guard «non si tocca mai» e'' trg_<tabella>_a03_'
+);
+
+SELECT is(
+    (SELECT COALESCE(array_agg(m.tabella::text || ' ' || m.tgname ORDER BY m.tabella::text, m.tgname), ARRAY[]::text[])
+       FROM _montaggi m
+      WHERE m.fase = 'a05' AND m.fase_nome IS DISTINCT FROM 'a05'),
+    ARRAY[]::text[],
+    '6) ogni montaggio di un guard «non in questo stato, non da questa strada» e'' trg_<tabella>_a05_'
+);
+
+SELECT is(
+    (SELECT COALESCE(array_agg(t.tgrelid::regclass::text || ' ' || t.tgname ORDER BY 1), ARRAY[]::text[])
+       FROM pg_catalog.pg_trigger t
+       JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+      WHERE NOT t.tgisinternal
+        AND t.tgrelid IN ('anagrafiche.emittenti_fiscali_billing_account'::regclass,
+                          'vendite.offerte_commerciali_eccezioni_componenti'::regclass,
+                          'vendite.resi_righe_riconsegne'::regclass,
+                          'vendite.resi_righe_accrediti'::regclass)
+        AND t.tgfoid NOT IN ('script.trgfn_audit_data_user_generic()'::regprocedure,
+                             'dbops.trgfn_tx_id_managed()'::regprocedure,
+                             'script.trgfn_padri_esistenti()'::regprocedure,
+                             'script.trgfn_lock_columns()'::regprocedure,
+                             'script.trgfn_codice_maiuscolo()'::regprocedure,
+                             'script.trgfn_delete_block_by_guc()'::regprocedure)
+        AND t.tgfoid NOT IN (SELECT p.oid FROM pg_catalog.pg_proc p
+                              WHERE (p.pronamespace = 'script'::regnamespace AND p.proname LIKE 'trgfn\_storico\_%')
+                                 OR (p.pronamespace = 'dbops'::regnamespace AND p.proname LIKE 'trgfn\_child\_requires\_%'))
+        AND left(t.tgname, length('trg_' || c.relname || '_')) <> 'trg_' || c.relname || '_'),
+    ARRAY[]::text[],
+    '7) sulle tabelle riportate al nome intero nessun trigger scritto a mano ha il prefisso accorciato'
+);
+
+SELECT is(
+    (SELECT array_agg(t.tgname || ' ' || encode(t.tgargs, 'escape') ORDER BY t.tgname COLLATE "C")
+       FROM pg_catalog.pg_trigger t
+      WHERE t.tgrelid = 'pratiche.template_flussi'::regclass
+        AND t.tgfoid  = 'pratiche.trgfn_template_flussi_default_definizione()'::regprocedure),
+    ARRAY['trg_template_flussi_a01_default_definizione_ins forma\000',
+          'trg_template_flussi_a10_default_definizione_ins giudizio\000'],
+    '8) il default della definizione: forma in a01, giudizio in a10, nessun altro montaggio'
+);
+
+SELECT ok(
+    'trg_template_flussi_a01_default_definizione_ins' COLLATE "C"
+      < (SELECT t.tgname FROM pg_catalog.pg_trigger t
+          WHERE t.tgrelid = 'pratiche.template_flussi'::regclass
+            AND t.tgfoid  = 'pratiche.trgfn_template_flussi_guard_immutabile()'::regprocedure) COLLATE "C",
+    '9) il passaggio di forma del default ordina prima del guard dell''edizione pubblicata'
 );
 
 SELECT * FROM finish();

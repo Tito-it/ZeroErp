@@ -31,7 +31,7 @@ la lingua del **documento**, ed è una misura indipendente: due conti che devono
 concordare, e quando divergono non c'è un numero di cui fidarsi — c'è un difetto
 da guardare.
 
-Trigger: `trg_resi_accrediti_a10_guard_ins_upd`, fase `_a10_` (guard),
+Trigger: `trg_resi_righe_accrediti_a10_guard_ins_upd`, fase `_a10_` (guard),
 `BEFORE INSERT OR UPDATE OF qta, qta_partita, resi_riga_id, fattura_riga_rettificata_id`.
 
 ---

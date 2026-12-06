@@ -21,7 +21,7 @@
 --   forma e porta (R-3)
 --    1) i due CHECK: una riga sola, due valori
 --    2) l'app legge e non scrive (has_table_privilege): le tre sedi allineate
---    3) i due trigger del guard sono montati (riga e TRUNCATE), fase a05
+--    3) i due trigger del guard sono montati (riga e TRUNCATE), fase a03
 --   l'ambiente dichiarato
 --    4) c'e' una riga, con un valore del vocabolario (⚠️ rosso su un database
 --       non ancora dichiarato: e' proprio cio' che deve dire)
@@ -82,7 +82,7 @@ SELECT is(
     (SELECT string_agg(t.tgname, ',' ORDER BY t.tgname)
        FROM pg_trigger t
       WHERE t.tgrelid = 'dbops.installazione'::regclass AND NOT t.tgisinternal),
-    'trg_installazione_a05_guard_immutabile_trn,trg_installazione_a05_guard_immutabile_upd_dlt',
+    'trg_installazione_a03_guard_immutabile_trn,trg_installazione_a03_guard_immutabile_upd_dlt',
     '3. i due trigger del guard sono montati: di riga e di TRUNCATE');
 
 -- ============================================================
@@ -141,9 +141,9 @@ SELECT throws_like(
 CREATE TEMP TABLE _ambiente_di_prima AS
 SELECT i.ambiente FROM dbops.installazione i;
 
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 -- Una scelta a mano gia' presente su questa macchina falserebbe 15 e 17.
 DELETE FROM dbops.processi_accensione a

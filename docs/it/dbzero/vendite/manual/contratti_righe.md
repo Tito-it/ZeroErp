@@ -13,7 +13,7 @@
 
 ---
 ### 🎯 Scopo Principale
-> **Ultimo aggiornamento**: 31 ottobre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 `vendite.contratti_righe` contiene le **eccezioni** del contratto rispetto al suo listino: una
 riga non è «un articolo del contratto» ma un **modificatore** di un articolo
@@ -209,7 +209,7 @@ La copia dedicata ai contratti (che bloccava il solo ATTIVO) è stata ritirata i
 Una riga `ESCLUSIONE` dice una cosa sola: il contratto non vende quell'articolo
 del listino. Si crea (Escludi) e si cancella (Ripristina articolo, `DELETE`), e
 basta: prezzo, quantità, UoM, erogazione e fonte non la riguardano. Il trigger
-`trg_contratti_righe_a05_guard_esclusione_immutabile_upd`
+`trg_contratti_righe_a03_guard_esclusione_immutabile_upd`
 (→ [`script.trgfn_righe_guard_esclusione_immutabile`](/dbzero/script/funzioni/trgfn_righe_guard_esclusione_immutabile), la stessa dell'offerta)
 rifiuta ogni `UPDATE` che cambi qualcosa di diverso dalle colonne tecniche →
 `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`. Anche `attivo`: un'esclusione spenta
@@ -272,7 +272,7 @@ Brief: `brief-db-righe-esclusione-solo-non-si-vende` §8.2 B2, B4.
 
 * **FK principali**: contratto, articolo, UoM operativa.
 * **Trigger**:
-  * `trg_contratti_righe_a05_guard_esclusione_immutabile_upd` — una riga ESCLUSIONE non si modifica (2026-10-04).
+  * `trg_contratti_righe_a03_guard_esclusione_immutabile_upd` — una riga ESCLUSIONE non si modifica (2026-10-04).
   * lock di colonna su `tipo_eccezione` (generato dal registro `dbops.automation_lock_columns`, 2026-10-04).
   * `trg_contratti_righe_a10_guard_erogazione_obbligatoria_ins_upd` — una riga che si fattura vuole `tipo_erogazione` (2026-10-04).
   * `trg_contratti_righe_a10_guard_articolo_ammesso_ins_upd` — quali articoli ammette la riga: solo componente, tipologia, erogazioni, AGGIUNTA fuori listino, OVERRIDE ed ESCLUSIONE solo sul listino, figlio di bundle (2026-10-13; prende il posto dei guard «aggiunta fuori listino» ed «esclusione figlio di bundle»).

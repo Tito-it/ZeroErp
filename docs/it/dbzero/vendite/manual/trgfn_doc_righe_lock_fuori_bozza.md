@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_righe_lock_fuori_bozza`
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -100,7 +100,7 @@ per rifiutare*.
 | `vendite.contratti_righe` | `trg_contratti_righe_a05_doc_righe_lock_fuori_bozza_ins_upd_dlt` | INSERT, UPDATE, DELETE |
 | `vendite.offerte_commerciali_eccezioni` | `trg_offerte_commerciali_eccezioni_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-04; stato bozza `BOZZA`, terzo argomento) | INSERT, UPDATE, DELETE |
 | `vendite.contratti_righe_componenti` | `trg_contratti_righe_componenti_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05, livello `RIGA`) | INSERT, UPDATE, DELETE |
-| `vendite.offerte_commerciali_eccezioni_componenti` | `trg_oce_comp_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05, livello `RIGA`, stato bozza `BOZZA`) | INSERT, UPDATE, DELETE |
+| `vendite.offerte_commerciali_eccezioni_componenti` | `trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud` (dal 2026-10-05, livello `RIGA`, stato bozza `BOZZA`) | INSERT, UPDATE, DELETE |
 | `vendite.resi_righe_rientri` | `trg_resi_righe_rientri_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05, livello `RIGA`) | INSERT, UPDATE, DELETE |
 | `vendite.preventivi_righe_componenti` | `trg_preventivi_righe_componenti_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-08, livello `RIGA`, tipo `PREVENTIVO`) | INSERT, UPDATE, DELETE |
 | `vendite.ordini_righe_componenti` | `trg_ordini_righe_componenti_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-08, livello `RIGA`) | INSERT, UPDATE, DELETE |

@@ -54,13 +54,14 @@ documento.
 
 - Argomento del trigger: la colonna del documento padre (`contratto_id`,
   `offerta_id`), usata solo nel contesto dell'errore.
-- Trigger `trg_contratti_righe_a05_guard_esclusione_immutabile_upd` e
-  `trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd`, `BEFORE UPDATE`,
+- Trigger `trg_contratti_righe_a03_guard_esclusione_immutabile_upd` e
+  `trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd`, `BEFORE UPDATE`,
   per riga, `WHEN (OLD.tipo_eccezione = 'ESCLUSIONE')`.
-- **Fascia `_a05_`**: parla prima dei guard `_a10_` e dei vincoli. Un prezzo
+- **Fase `_a03_`**, ciò che non si tocca mai: parla prima del rifiuto «fuori
+  bozza» del documento (`_a05_`), dei guard `_a10_` e dei vincoli. Un prezzo
   scritto su un'esclusione deve dire «l'esclusione non si modifica», non
   «un'esclusione non ha prezzo», che inviterebbe a togliere il prezzo e
-  riprovare. Viene dopo il rifiuto «fuori bozza» del documento.
+  riprovare. Nessuno stato la riapre: per questo è `_a03_` e non `_a05_`.
 - Guarda il tipo **vecchio**: il passaggio di una riga verso `ESCLUSIONE` lo
   rifiuta il lock di colonna su `tipo_eccezione`.
 - Nessuna `fn_check_*`: non c'è un pulsante da spegnere con un motivo, perché

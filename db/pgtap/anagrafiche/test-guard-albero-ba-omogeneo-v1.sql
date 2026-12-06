@@ -33,7 +33,7 @@
 --        ha mai niente da ridire. E' anche il modo naturale di dirlo: «da oggi
 --        il gestore globale e' l'altro»;
 --     b) anche volendo la coppia DELETE+INSERT, non servirebbe un COMMIT:
---        trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt e' un CONSTRAINT
+--        trg_emittenti_fiscali_billing_account_a10_default_guard_iud e' un CONSTRAINT
 --        TRIGGER deferrable, quindi si differisce per la coppia e si forza con
 --        `SET CONSTRAINTS ... IMMEDIATE` dentro la transazione.
 --   ⚠️ E il prezzo evitato non e' teorico: in tutta la suite non esiste un solo

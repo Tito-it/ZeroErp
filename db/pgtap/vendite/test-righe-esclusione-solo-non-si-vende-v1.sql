@@ -303,11 +303,11 @@ SELECT is(
        FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
       WHERE t.tgrelid = 'vendite.offerte_commerciali_eccezioni'::regclass
         AND t.tgname IN ('trg_offerte_commerciali_eccezioni_a05_doc_bozza_ins_upd_dlt',
-                         'trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd',
+                         'trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd',
                          'trg_offerte_eccezioni_a10_guard_articolo_ammesso_ins_upd',
                          'trg_offerte_eccezioni_a10_guard_esclusione_senza_dati_ins')),
+    'trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd>trgfn_righe_guard_esclusione_immutabile '
     'trg_offerte_commerciali_eccezioni_a05_doc_bozza_ins_upd_dlt>trgfn_doc_righe_lock_fuori_bozza '
-    'trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd>trgfn_righe_guard_esclusione_immutabile '
     'trg_offerte_eccezioni_a10_guard_articolo_ammesso_ins_upd>trgfn_righe_guard_articolo_ammesso '
     'trg_offerte_eccezioni_a10_guard_esclusione_senza_dati_ins>trgfn_righe_guard_esclusione_senza_dati',
     '4) offerta: i quattro trigger, ciascuno sulla sua funzione (dal Lotto 3b il guard di articolo)');
@@ -319,7 +319,7 @@ SELECT ok(
       WHERE t.tgrelid = 'vendite.contratti_righe'::regclass
         AND n.nspname = 'script'
         AND (t.tgname, p.proname) IN (
-            ('trg_contratti_righe_a05_guard_esclusione_immutabile_upd', 'trgfn_righe_guard_esclusione_immutabile'),
+            ('trg_contratti_righe_a03_guard_esclusione_immutabile_upd', 'trgfn_righe_guard_esclusione_immutabile'),
             ('trg_contratti_righe_a10_guard_articolo_ammesso_ins_upd', 'trgfn_righe_guard_articolo_ammesso'),
             ('trg_contratti_righe_a10_guard_esclusione_senza_dati_ins', 'trgfn_righe_guard_esclusione_senza_dati')))
     AND to_regproc('script.trgfn_righe_guard_aggiunta_fuori_listino') IS NULL
