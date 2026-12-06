@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -507,6 +507,20 @@
   istanza nomina più quando l'istanza **cambia** unità o civico; quando l'istanza si **cancella**, la sua unità resta
   senza nessuno che la nomini (nessuna FK vi arriva da altrove, la si raggiunge solo dallo storico). Da decidere: la
   stessa regola di D-T7b-7 (b) anche alla cancellazione, oppure un lettore delle unità senza istanza.
+
+- **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE] (da
+  `work-done/2026/analisi-contratti-v1.md`, archiviato il 2026-12-06 senza essere avviato). L'idea: una vista
+  per l'operatore commerciale con i contratti in scadenza per mese, quelli **non rinnovati** e la distribuzione
+  delle variazioni di prezzo per categoria del cliente, più l'export. Nulla è costruito. Il documento è scritto
+  sul modello di aprile e **non si riprende da lì**: lo stato è cablato come `'ATTIVO'` (oggi si legge dal
+  vocabolario, `script.fn_stato_emissione_id` / `fn_stato_cessazione_id`); il «non rinnovato» va cercato sulla
+  quadrupla di `ex_contratti_no_overlap` (anche `istanza_utility_id`, non solo BA, utility, ambito), esclusi gli
+  annullati, e ignora la cessazione automatica (`fn_cessa_contratti_scaduti`) e la successione
+  (`parent_contratto_id`, `fn_chiudi_contratto_per_successione`), che sciolgono la sua decisione 1; il pricing
+  sta in `tipo_variazione_globale` / `valore_variazione_globale` e `categoria_cliente_id_snapshot`; l'export e la
+  dashboard hanno già i loro building block (`dash_export_helpers`, le viste dashboard di vendite).
+  Da decidere (Tid), quando si riprende: l'orizzonte dei «non rinnovati» (solo cessati, o anche in scadenza
+  entro N giorni, e dove si configura N); chi vede l'analisi, con quale azione o area.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

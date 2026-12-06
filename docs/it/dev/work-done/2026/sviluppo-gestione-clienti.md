@@ -4,7 +4,7 @@
 >
 > Data inizio: 23 marzo 2026 | Completato: marzo 2026
 >
-> Continuazione: [sviluppo-gestione-clienti-v2.md](../../work-in-progress/sviluppo-gestione-clienti-v2.md) — funzionalita' avanzate (subentro, disdetta, billing account parent/child)
+> Continuazione: [sviluppo-gestione-clienti-v2.md](sviluppo-gestione-clienti-v2.md) — funzionalita' avanzate (subentro, disdetta, billing account parent/child)
 
 ---
 
