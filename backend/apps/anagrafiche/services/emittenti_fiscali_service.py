@@ -17,6 +17,7 @@ from apps.anagrafiche.db.emittenti_fiscali_repository import (
     UTILITIES_PARAMETRI,
     UTILITIES_UPDATE_ALLOWED,
     EmittentiFiscaliBillingAccountRepository,
+    EmittentiFiscaliPorteRepository,
     EmittentiFiscaliRepository,
     EmittentiFiscaliUtilitiesRepository,
 )
@@ -26,7 +27,6 @@ from apps.anagrafiche.services._validators import (
     create_with_constraint_mapping,
     extract_optional_fields,
     require_found,
-    regime_nel_catalogo,
     require_str,
 )
 from apps.core.services.error_manager import ErrorManager
@@ -64,9 +64,10 @@ _V = PayloadValidator(validation_code=E_ANAG_VALIDAZIONE)
 
 # Il regime fiscale dell'emittente (brief-db-esigibilita-iva-per-cassa-emittente,
 # 2026-10-01): NOT NULL con default RF01 e FK al catalogo `config.regimi_fiscali`.
-# Il codice fuori catalogo lo traduce il BB `regime_nel_catalogo` (_validators).
+# Il codice fuori catalogo lo rifiuta il DB prima della FK (`E_PADRE_INESISTENTE`
+# sul campo `regime_fiscale_rf`, dal 2026-12-03, D-BE-1 di
+# brief-db-padre-inesistente-prima-della-fk).
 _CAMPO_REGIME = CAMPO_REGIME_FISCALE
-_FK_REGIME = "fk_emittenti_fiscali_regimi_fiscali"
 
 
 # Scopo: Dice se il payload DICHIARA il regime fiscale, e ne rifiuta il vuoto.
@@ -179,14 +180,13 @@ class EmittentiFiscaliService:
         #    regime dichiarato in un'istruzione, `fn_crea_emittente_fiscale`.
         #    Restano qui il pre-check della partita IVA (sopra) e la traduzione
         #    dei vincoli per nome.
-        with regime_nel_catalogo(_FK_REGIME):
-            emittente_id, soggetto_ruolo_id = create_with_constraint_mapping(
-                lambda: self._repo.crea_emittente_fiscale(soggetto_id, codice, emittente_data),
-                {
-                    "uq_emittenti_fiscali_ruolo": "Esiste gia' un emittente fiscale per questo soggetto.",
-                    "uq:codice": "Esiste gia' un emittente fiscale con questo codice.",
-                },
-            )
+        emittente_id, soggetto_ruolo_id = create_with_constraint_mapping(
+            lambda: self._repo.crea_emittente_fiscale(soggetto_id, codice, emittente_data),
+            {
+                "uq_emittenti_fiscali_ruolo": "Esiste gia' un emittente fiscale per questo soggetto.",
+                "uq:codice": "Esiste gia' un emittente fiscale con questo codice.",
+            },
+        )
 
         return {
             "id": emittente_id,
@@ -234,8 +234,7 @@ class EmittentiFiscaliService:
         # sia ammessa (il gestore globale, D-T12-4 (2)) lo dice il DB.
         if "obsoleto_dal" in valori:
             valori["obsoleto_dal"] = _V.optional_date(valori, "obsoleto_dal")
-        with regime_nel_catalogo(_FK_REGIME):
-            updated = self._repo.update_emittente(emittente_id, valori)
+        updated = self._repo.update_emittente(emittente_id, valori)
         ErrorManager.require(
             updated,
             code=E_ANAG_NOT_FOUND,
@@ -585,3 +584,115 @@ class EmittentiFiscaliUtilitiesService:
             deleted = self._repo.delete_record(record_id)
         ErrorManager.require(deleted, code=E_ANAG_NOT_FOUND, message="Record utility non trovato.")
         return {"deleted": True}
+
+
+# =================================================================
+# Service porte dell'azienda (sub-resource, solo SUPER_ADMIN)
+# =================================================================
+
+# Le chiavi della POST e della PATCH di una porta.
+_CREA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo"})
+_MODIFICA_PORTA_KEYS: frozenset[str] = frozenset({"indirizzo", "attivo", "principale"})
+# La lunghezza massima di cio' che il super admin scrive: l'url pubblico
+# (`emittenti_fiscali_porte.url`, `varchar(300)`), non la chiave del confronto
+# (`indirizzo`, 255), che ne deriva togliendo schema, `www.` e porta TCP.
+# ⚠️ Fino al 2026-12-04 (verifica) era 255, la misura della chiave: un url
+#    pubblico valido fra 256 e 300 caratteri era rifiutato prima del DB.
+PORTA_URL_MAX_LEN = 300
+
+
+class EmittentiFiscaliPorteService:
+    """Le porte di un'azienda: elenco, nuova, correzione, accensione.
+
+    Sub-resource sotto l'emittente padre, solo SUPER_ADMIN (`AdminAPIView`; il
+    DB lo ripete coi verbi, `script.fn_guard_super_admin`). La forma
+    dell'indirizzo e i suoi rifiuti (`E_PORTA_INDIRIZZO_NON_VALIDO`,
+    `E_PORTA_INDIRIZZO_OCCUPATO`, campo `indirizzo`) sono del DB: qui si
+    controlla solo che arrivi una stringa. Una porta non si cancella: si spegne
+    (brief-db-accessi-area-clienti §5.10.5, punto 3, 2026-12-04).
+    """
+
+    def __init__(self) -> None:
+        self._repo = EmittentiFiscaliPorteRepository()
+        self._parent = EmittentiFiscaliService()
+
+    # Scopo: La pagina della lista delle porte dell'azienda (116), accese e
+    #        spente; senza ordinamento chiesto, per chiave.
+    def list_porte(
+        self,
+        emittente_id: int,
+        *,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int = DEFAULT_LIMIT,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        return self._repo.list_by_emittente(
+            soggetto_ruolo_id,
+            search=search, order_by=order_by, order_dir=order_dir,
+            limit=limit, offset=offset,
+        )
+
+    # Scopo: Apre una porta (accesa) dell'azienda; ritorna l'id.
+    def crea_porta(self, emittente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=_CREA_PORTA_KEYS, message="Payload porta non valido.",
+        )
+        indirizzo = _V.require_string(payload, "indirizzo", max_len=PORTA_URL_MAX_LEN)
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        with self._verbo_tradotto(emittente_id=emittente_id):
+            porta_id = self._repo.crea_porta(soggetto_ruolo_id, indirizzo)
+        return {"id": porta_id}
+
+    # Scopo: Corregge l'indirizzo, accende o spegne una porta, ne decide il
+    #        titolo di principale (delta: la chiave assente resta com'e').
+    #        Il verbo vuole indirizzo e stato: quello che manca si prende
+    #        dalla riga. `principale` assente lascia il titolo al DB (`NULL`):
+    #        spegnere la principale glielo toglie da se'.
+    def modifica_porta(self, emittente_id: int, porta_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=_MODIFICA_PORTA_KEYS, message="Payload porta non valido.",
+        )
+        _V.require_campi_da_aggiornare(payload)
+        soggetto_ruolo_id = self._parent._resolve_soggetto_ruolo_id(emittente_id)
+        # ⛔ Prima del verbo: su un id sconosciuto il DB risponde come a una
+        #    chiamata sbagliata (`E_SCRIPT_CHIAMATA_NON_VALIDA`), e la porta di
+        #    un'altra azienda il verbo la modificherebbe. Qui e' un 404.
+        porta = require_found(
+            self._repo.get_porta(porta_id, soggetto_ruolo_id),
+            "Porta non trovata per l'azienda indicata.",
+        )
+        # ⛔ L'url, non la chiave: la chiave rimandata al verbo diventerebbe
+        #    l'url pubblico senza `www.` e senza la porta TCP (§5.14, K-1).
+        indirizzo = (
+            _V.require_string(payload, "indirizzo", max_len=PORTA_URL_MAX_LEN)
+            if "indirizzo" in payload else str(porta["url"])
+        )
+        attivo = (
+            _V.require_bool(payload, "attivo")
+            if "attivo" in payload else bool(porta["attivo"])
+        )
+        principale = _V.require_bool(payload, "principale") if "principale" in payload else None
+        # Una porta spenta non e' principale: il verbo lo rifiuta come una
+        # chiamata sbagliata, qui e' un dato da correggere, sul suo campo.
+        ErrorManager.require(
+            not (principale and not attivo),
+            code=E_ANAG_VALIDAZIONE,
+            message="Una porta spenta non puo' essere la principale: va accesa.",
+            context={"porta_id": porta_id, "field": "principale"},
+        )
+        with self._verbo_tradotto(porta_id=porta_id):
+            self._repo.modifica_porta(porta_id, indirizzo, attivo, principale)
+        return {"updated": True}
+
+    # Scopo: I rifiuti dei verbi delle porte, coi loro codici (il DB li
+    #        dichiara: vincono sul ripiego).
+    @staticmethod
+    def _verbo_tradotto(**context: Any):
+        return translate_db_errors(
+            context=context,
+            fallback_code=E_ANAG_VALIDAZIONE,
+            fallback_message="Dati della porta non validi.",
+        )

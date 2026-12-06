@@ -161,7 +161,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_get_or_create_indirizzo_dettaglio(p_stradario_id integer, p_civico integer, p_estensione_civico character varying, p_palazzina character varying, p_scala character varying, p_piano character varying, p_interno character varying)
-IS 'Building block: trova o crea l''indirizzo dettaglio (una riga per indirizzo fisico) e ne restituisce l''id, mai NULL. La chiave sono i valori come li salva il trigger (anagrafiche.fn_build_indirizzo_normalizzato), confrontati IS NOT DISTINCT FROM come l''indice uq_indirizzi_dettaglio_norm_v2. Via non risolta in script.vw_indirizzo_completo: E_INDIRIZZO_VIA_NON_RISOLTA. Riga trovata ma disattivata: si riattiva. Corsa concorrente: unique_violation e ri-lettura; ri-lettura vuota: E_INDIRIZZO_DETTAGLIO_NON_RILETTO. Rev 2026-10-25 (20261025-25, brief-db-unicita-civico-indirizzi-dettaglio D1, D4, D5).';
+IS 'Building block: trova o crea l''indirizzo dettaglio (una riga per indirizzo fisico) e ne restituisce l''id, mai NULL. La chiave sono i valori come li salva il trigger (anagrafiche.fn_build_indirizzo_normalizzato), confrontati IS NOT DISTINCT FROM come l''indice uq_indirizzi_dettaglio_norm_v2. Via non risolta in script.vw_indirizzo_completo: E_INDIRIZZO_VIA_NON_RISOLTA. Riga trovata ma disattivata: si riattiva. Corsa concorrente: unique_violation e ri-lettura; ri-lettura vuota: E_INDIRIZZO_DETTAGLIO_NON_RILETTO.';
 ```
 
 </div>

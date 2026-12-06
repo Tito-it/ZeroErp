@@ -292,8 +292,10 @@ Vincoli:
   payload è un `400` della whitelist
 - `pagina_dimensione` (int o `null` = «il default») — una delle misure del
   catalogo `ui.misure_pagina`. Il backend ne controlla solo la forma: una
-  misura fuori catalogo la rifiuta il DB (guard + FK) con
-  `400 E_UI_MISURA_PAGINA_NON_AMMESSA`. ⛔ Fino al 2026-09-30 il service
+  misura fuori catalogo la rifiuta il DB prima della FK con
+  `400 E_PADRE_INESISTENTE`, campo `pagina_dimensione` (dal 2026-12-03, Q-PI-1
+  (a) di brief-db-padre-inesistente-prima-della-fk; prima
+  `E_UI_MISURA_PAGINA_NON_AMMESSA`, che resta alla preferenza dell'utente). ⛔ Fino al 2026-09-30 il service
   applicava un suo tetto a `500`. Il drawer la sceglie da un `Select` sulle
   misure del catalogo, e la manda sempre (anche `null`: e' il modo di tornare
   al default)
@@ -687,7 +689,7 @@ Lo status segue la classe a catalogo (`error_policies_generated.py`):
 | `E_UI_LISTA_COLONNE_ORFANE` | 400 | guard DB su `vista_sql`: colonne `VISTA` senza il loro campo nella relazione nuova |
 | `E_UI_LISTA_CODICE_IMMUTABILE` · `E_UI_COLONNA_CODICE_IMMUTABILE` | 409 | lucchetti DB sul codice (il BE lo rifiuta prima, sul campo) |
 | `E_UI_LISTA_DICHIARAZIONE_NON_SCRIVIBILE` | 403 | guard DB: una dichiarazione della lista (`multi_emittente`, `perimetro_emittente`, `legge_lineage`) non si scrive da qui; il messaggio nomina la colonna. Sostituisce `E_UI_MULTI_EMITTENTE_NON_SCRIVIBILE`, ritirato il 2026-11-21 |
-| `E_UI_MISURA_PAGINA_NON_AMMESSA` | 400 | guard DB: `pagina_dimensione` del preset fuori dal catalogo `ui.misure_pagina` |
+| `E_PADRE_INESISTENTE` | 400 | `pagina_dimensione` del preset fuori dal catalogo `ui.misure_pagina` (campo `pagina_dimensione`, dal 2026-12-03); una colonna della composizione che non esiste (campo `colonne`) |
 | `E_UI_CONFIGURAZIONE_FORMA` | 400 | guard DB sulla forma della configurazione |
 | `E_UI_PRESET_POSTO_IMMUTABILE` | 409 | lucchetto DB sul posto del preset (lista, ambito, profilo, emittente) |
 | `E_SEED_RIGA_NON_CANCELLABILE` | 409 | guard DB: una riga nata dal seed di primo impianto si spegne, non si cancella |

@@ -27,7 +27,7 @@ import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { DRAWER_WIDTH, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate, displayTimestamp } from '../../core/utils/date'
-import { etichettaRuoloApplicativo } from '../../core/utils/i18nLabel'
+import { etichettaVeste } from '../../core/utils/i18nLabel'
 import { statoVesteSeverity } from '../../core/utils/severity'
 import { vesteFermaOggi } from '../../core/utils/veste'
 import { useEliminaCredenziale } from '../composables/useEliminaCredenziale'
@@ -104,7 +104,8 @@ function elimina() {
       <ul v-else class="app-accessi-vesti">
         <li v-for="veste in riga.vesti" :key="veste.identita_id">
           <div class="app-accessi-veste-testa">
-            <Tag :value="etichettaRuoloApplicativo(t, te, veste.ruolo_applicativo)" severity="info" />
+            <!-- Il tipo e, per la veste CLIENTE, l'azienda (BB `etichettaVeste`). -->
+            <Tag :value="etichettaVeste(t, te, veste)" severity="info" />
             <Tag :value="t(`auth.stato_veste.${veste.stato}`)" :severity="statoVesteSeverity(veste.stato)" />
             <span>{{ veste.soggetto }}</span>
           </div>

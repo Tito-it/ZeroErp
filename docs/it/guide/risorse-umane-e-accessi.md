@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -12,7 +12,7 @@
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — i ruoli del soggetto (es. RIS_UMANA)
 > * [anagrafiche.gestori](/dbzero/anagrafiche/tabelle/gestori) — il soggetto gestore (l'azienda)
 > * [anagrafiche.vw_accessi_sistema](/dbzero/anagrafiche/views/vw_accessi_sistema) — la lista degli accessi di sistema (processi e client API)
-> * [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) — la lista degli altri accessi (portale, shop, credenziali senza veste)
+> * [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) — la lista degli altri accessi (clienti e fornitori, credenziali senza veste)
 > * [config.qualifiche](/dbzero/config/tabelle/qualifiche) — mansioni e posizioni
 > * [config.unita_organizzative](/dbzero/config/tabelle/unita_organizzative) — reparti e uffici
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — i binding profilo ↔ identità, fra cui `SUPER_ADMIN`
@@ -28,13 +28,15 @@
 > * [anagrafiche.fn_crea_indirizzi_operatore](/dbzero/anagrafiche/funzioni/fn_crea_indirizzi_operatore) — residenza e domicilio fiscale dell'operatore
 > * [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) — crea la risorsa umana e, se c'è la credenziale, la veste `OPERATORE`
 > * [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) — crea la credenziale Django quando l'email non ne ha una
-> * [anagrafiche.fn_crea_veste_portale](/dbzero/anagrafiche/funzioni/fn_crea_veste_portale) — crea una veste di portale o di shop
+> * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'amministratore invita una credenziale: la veste del cliente o del fornitore nasce spenta, per il cliente con l'azienda
+> * [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — la madre delle vesti esterne, riservata: la chiamano il verbo dell'invito e i dati di sviluppo
 > * [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) — accende una veste (l'attivazione dell'invito)
 > * [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) — l'amministratore revoca una veste: la spegne e ci lascia il segno
 > * [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) — il nuovo invito toglie il segno della revoca
 > * [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) — la mail dell'invito è partita
 > * [dbops.fn_pgtap_imposta_veste](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste) — la fixture dei test che mette una veste nello stato del caso
-> * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi può revocare una veste, per tipo di veste
+> * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi può invitare e revocare una veste, per tipo di veste e per azienda
+> * [anagrafiche.trgfn_identita_digitali_guard_conto_azienda](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_conto_azienda) — la veste del cliente vuole un conto del cliente con la sua azienda
 > * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
 > * [script.fn_stato_veste](/dbzero/script/funzioni/fn_stato_veste) — lo stato di una veste per le liste: accesa, revocata, invito pendente, invito non spedito, spenta
@@ -108,25 +110,27 @@ Campi chiave:
 
 E il ponte tra una persona e un account Django. Non tutte le risorse lo hanno — solo quelle che devono accedere al software.
 
-**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE_PORTALE` verso il portale. Ogni veste e un record a se. L'unicita dipende dal tipo, con indici parziali sulle vesti accese e non con un vincolo unico globale: l'`OPERATORE` (e l'`API_CLIENT`) e uno per credenziale e uno per persona; sui portali la regola e una veste accesa per credenziale, soggetto e tipo, quindi un cliente puo avere piu referenti e un referente puo entrare per piu soggetti. Chi ha piu vesti sulla stessa porta sceglie al login per chi entrare, e dalla scheda dell'utente puo entrare per un altro soggetto con una sessione nuova ([Architettura Multi-Face Auth §7.3](/guide/architettura-multi-face-auth#73-login-per-porta)).
+**Un account puo portare piu vesti attive contemporaneamente**: la stessa persona puo essere `OPERATORE` verso l'ERP e, con lo stesso login, `CLIENTE` di un'azienda. Ogni veste e un record a se. L'unicita dipende dal tipo, con indici parziali sulle vesti accese e non con un vincolo unico globale: l'`OPERATORE` (e l'`API_CLIENT`) e uno per credenziale e uno per persona; per il cliente e il fornitore la regola e una veste accesa per credenziale, soggetto, tipo e **azienda**, quindi un cliente puo avere piu referenti, un referente puo entrare per piu soggetti, e lo stesso cliente ha una veste per ogni azienda da cui entra. Chi ha piu vesti sulla stessa porta sceglie al login per chi entrare ([Architettura Multi-Face Auth](/guide/architettura-multi-face-auth#73-login-per-porta)).
+
+**La veste del cliente e di un'azienda.** Il cliente non ha una veste per canale (portale, negozio): ne ha una sola, `CLIENTE`, e la veste porta l'azienda da cui entra (`emittente_soggetto_ruolo_id`). L'azienda e obbligatoria per il cliente e vuota per ogni altro tipo, e il cliente deve avere almeno un conto con quell'azienda alla fine della transazione in cui la veste nasce o cambia (`E_VESTE_AZIENDA_SENZA_CONTO`). Dalla veste su un'azienda il cliente vede i suoi conti con quell'azienda, e solo quelli ([Contratto GUC](/guide/contratto-guc-app)). La veste del fornitore non ha azienda.
 
 Le vesti ammesse (`config.ruolo_applicativo`):
 
 | Ruolo applicativo   | Chi e                                                  | Cosa vede                                                    |
 | ------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
 | `OPERATORE`         | Persona interna: dipendente, consulente, collaboratore | L'ERP, con i permessi del reparto e gli override individuali |
-| `CLIENTE_PORTALE`   | Il cliente che entra dal portale                       | Il perimetro del portale                                     |
+| `CLIENTE`           | Il cliente, che entra dalla porta di un'azienda         | I suoi conti con l'azienda della veste                       |
 | `FORNITORE_PORTALE` | Il fornitore che entra dal portale                     | Il perimetro del portale                                     |
-| `SHOP_CUSTOMER`     | Chi acquista dallo shop                                | Il perimetro dello shop                                      |
 | `API_CLIENT`        | Integrazione macchina-macchina                         | Il perimetro dell'integrazione                               |
 
-Una veste sospesa **resta del suo tipo** e ha `attivo = false`. Il tipo `config.ruolo_applicativo` porta ancora il valore `DISABILITATO`, ma la tabella lo rifiuta: lo ferma il guard di coerenza con `E_RUOLO_APPLICATIVO_RITIRATO`, e dietro di lui il CHECK `chk_identita_digitali_ruolo_non_ritirato`.
+Una veste sospesa **resta del suo tipo** e ha `attivo = false`. Il tipo `config.ruolo_applicativo` porta ancora i valori ritirati `DISABILITATO`, `CLIENTE_PORTALE` e `SHOP_CUSTOMER`, ma la tabella li rifiuta: li ferma il guard di coerenza con `E_RUOLO_APPLICATIVO_RITIRATO`, e dietro di lui il CHECK `chk_identita_digitali_ruolo_non_ritirato`. Le vesti del portale e del negozio di un cliente sono diventate la veste unica `CLIENTE`.
 
 Campi chiave:
 
 * `soggetto_ruolo_id`: il ruolo del soggetto a cui la veste appartiene — per un operatore e il ruolo RIS_UMANA della risorsa umana
 * `auth_user_id`: l'account Django (`django.auth_user`, tabella creata e gestita dal migratore Django, non documentata in `dbzero`)
 * `ruolo_applicativo`: la veste (tabella sopra)
+* `emittente_soggetto_ruolo_id`: l'azienda della veste del cliente (il ruolo del soggetto emittente); vuota per gli altri tipi
 * `attivo`, `valido_dal`, `valido_al`: se la veste e accesa, e da quando a quando vale (l'inizio, se non lo si dice, e il giorno operativo). Una veste **nasce spenta** se chi la crea non dice altro: la accendono l'invito, la conferma o un verbo che lo dichiara, come quello dell'utente tecnico
 * `invito_inviato_at`: quando è partito l'ultimo invito della veste (vedi [Primo accesso e gestione credenziali](#primo-accesso-e-gestione-credenziali)); lo scrive [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato), dopo l'invio, col permesso di chi ha invitato. Tentativi falliti, blocco e cambio password obbligatorio **non** sono della veste: sono della credenziale (`config.credenziali`), perché la password è una sola
 * `tecnica`: `false` per una persona, `true` per un **processo automatico** che opera nel sistema come utente ([R4](#r4--collegamento-a-django-solo-persona-fisica-pura), [R6](#r6--persona-o-macchina))
@@ -175,7 +179,9 @@ imposta nel dettaglio dell'operatore e quella del rapporto, e chiude l'accesso d
 dopo; svuotata, il rapporto torna senza scadenza. La regola
 completa sta in un posto solo, [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile),
 e «oggi» vi e il giorno operativo del sistema. La chiedono il login, ogni richiesta, il rinnovo della sessione, il
-secondo passo del secondo fattore e il cambio password: una veste che esce dalle sue date
+secondo passo del secondo fattore e il cambio password (a sessione aperta attraverso
+[script.fn_veste_della_sessione](/dbzero/script/funzioni/fn_veste_della_sessione), che la legge prima che la sessione
+abbia un utente: [Contratto GUC §3](/guide/contratto-guc-app#3-chi-popola-cosa-quando)): una veste che esce dalle sue date
 a sessione aperta perde la sessione alla richiesta successiva, e al login nuovo riceve lo
 stesso rifiuto di una veste spenta.
 
@@ -189,7 +195,7 @@ Il collegamento a `django.auth_user` e consentito **solo** per soggetti **person
 
 ⚠️ **L'eccezione sono le identita tecniche.** Un processo automatico che opera nel sistema (flag `tecnica = true`) non e una persona e non ha codice fiscale: il suo soggetto-ruolo e di tipo `PROC_AUTO`, e le due condizioni qui sopra non si applicano. Il verso opposto non passa: marcare `tecnica = true` l'identita di una persona viene rifiutato, perche il guard pretende la coerenza fra il flag e il tipo di soggetto-ruolo.
 
-Il vincolo vale per la veste `OPERATORE` persona. Portale e shop **non** lo hanno: un cliente persona giuridica puo avere la sua identita digitale; il guard chiede solo che la veste stia sul ruolo giusto (cliente per `CLIENTE_PORTALE` e `SHOP_CUSTOMER`, fornitore per `FORNITORE_PORTALE`). La veste `API_CLIENT` non ha vincolo di coerenza col soggetto-ruolo, ma rispetta [R6](#r6--persona-o-macchina).
+Il vincolo vale per la veste `OPERATORE` persona. Il cliente e il fornitore **non** lo hanno: un cliente persona giuridica puo avere la sua identita digitale; il guard chiede solo che la veste stia sul ruolo giusto (cliente per `CLIENTE`, fornitore per `FORNITORE_PORTALE`) e che l'azienda ci sia solo sul cliente (`E_VESTE_AZIENDA_INCOERENTE`). La veste `API_CLIENT` non ha vincolo di coerenza col soggetto-ruolo, ma rispetta [R6](#r6--persona-o-macchina).
 
 L'azienda dell'operatore ("per quale emittente lavora?") **non** fa parte di questo vincolo: la riga di `config.user_emittenti_fiscali` chiede un `auth_user_id`, che esiste solo dopo la creazione dell'identità, e si scrive dopo, dal `SUPER_ADMIN`. La fa valere il database, con le policy e i guard di scope: senza la riga l'operatore non vede nessun emittente (vedi [Assegnazione emittente fiscale](#assegnazione-emittente-fiscale-scope-operativo)).
 
@@ -282,7 +288,9 @@ L'area Accessi divide le credenziali in tre liste, secondo [script.fn_categoria_
 | -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Di sistema     | le credenziali di macchina ([R6](#r6--persona-o-macchina)): processi automatici e client API | [anagrafiche.vw_accessi_sistema](/dbzero/anagrafiche/views/vw_accessi_sistema) |
 | Operatori      | le persone con almeno una veste `OPERATORE`                                                  | la lista degli operatori del backend                                           |
-| Altri accessi  | le persone senza veste operatore (portale, shop) e le credenziali senza nessuna veste        | [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri)     |
+| Altri accessi  | le persone senza veste operatore (clienti e fornitori) e le credenziali senza nessuna veste  | [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri)     |
+
+**Ogni operatore vede la sua azienda.** Le vesti `CLIENTE` sono sotto la RLS dello scope emittente: l'operatore di un'azienda vede in «Altri accessi» le credenziali con una veste sulla sua azienda, e di ciascuna solo le vesti che vede; ogni voce porta l'azienda della veste. Le credenziali **senza nessuna veste** le vede solo il `SUPER_ADMIN`, che vede tutte le vesti e le elimina: a un operatore non si distinguerebbero da quelle con vesti su un'altra azienda. Le vesti degli operatori e dei processi le vedono tutti. Le regole che decidono su **tutte** le vesti di una credenziale (la [sincronizzazione](#sync-is-active), la natura della credenziale, il conto del cliente) girano coi diritti del proprietario: l'operatore di un'azienda che spegne una veste non spegne la credenziale che un'altra azienda tiene aperta.
 
 Ogni credenziale cade in una lista sola: la natura di macchina vince, poi la veste operatore. In «Altri accessi» ogni veste porta il suo stato ([sopra](#lo-stato-della-veste)), anche se spenta, e la credenziale ha lo stato migliore fra le sue vesti, in quest'ordine: accesa, invito pendente, invito non spedito, spenta, revocata. Una credenziale è quindi «revocata» solo quando tutte le sue vesti lo sono: basta una veste spenta senza segno, che un invito qualunque riapre, perché risulti «spenta».
 
@@ -316,7 +324,7 @@ Le tabelle coinvolte:
 
 **Permessi e scope non sono la stessa cosa.** I permessi dicono *cosa* l'utente puo fare; lo **scope** dice *su quali righe*. Lo scope si esprime con policy dichiarative che il DB applica da solo — `BA_OWNERSHIP` (i billing account dell'utente), `FORNITORE_OWNERSHIP`, `EF_WHITELIST` (il perimetro degli emittenti) — tramite funzioni `script.fn_scope_*` pensate per essere risolte inline dal pianificatore.
 
-**Row Level Security.** Sul branch dello scope operatore la RLS e **attiva** sulle tabelle del perimetro (fatture, scadenze, lotti, ordini, preventivi, contratti, offerte, documenti generati, pratiche, billing account): la copertura include la scrittura, e i processi batch che girano come utente `postgres` ne sono esenti per costruzione. Il branch portale e shop e invece ancora **spento** — si accende insieme alle rispettive API di dominio.
+**Row Level Security.** Sul branch dello scope operatore la RLS e **attiva** sulle tabelle del perimetro (fatture, scadenze, lotti, ordini, preventivi, contratti, offerte, documenti generati, pratiche, billing account): la copertura include la scrittura, e i processi batch che girano come utente `postgres` ne sono esenti per costruzione. Il cliente ha le sue policy, una per tabella del perimetro: dalla veste `CLIENTE` vede le righe dei suoi conti con l'azienda della veste.
 
 > Per il modello dati completo, le policy di scope, lo stato della RLS e l'enforcement Django:
 > vedi [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni).
@@ -335,11 +343,11 @@ Una persona entra nell'organico attraverso le **funzioni di creazione** del DB, 
 | Risorsa umana, con o senza credenziale | [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) | Il ruolo `RIS_UMANA` ([R1](#r1--ruolo-corretto)), la risorsa (che nasce attiva) e, se riceve la credenziale, la veste `OPERATORE` e l'eventuale binding `SUPER_ADMIN`. È il passo interno della funzione dell'operatore, e l'applicazione non la chiama da sola |
 | Credenziale nuova | [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) | Crea l'utente Django; rifiuta uno username o un'email gia presenti. È un passo interno: la chiama la funzione dell'operatore solo quando l'email non ha ancora una credenziale |
 | Profilo di un'identità o di un reparto | [config.fn_lega_profilo_identita](/dbzero/config/funzioni/fn_lega_profilo_identita) / [config.fn_lega_profilo_reparto](/dbzero/config/funzioni/fn_lega_profilo_reparto) e i loro contrari | Solo dal `SUPER_ADMIN`. Il contenuto del profilo (aree e azioni) lo scrive [config.fn_scrivi_profilo_accesso](/dbzero/config/funzioni/fn_scrivi_profilo_accesso), anch'esso solo dal `SUPER_ADMIN` |
-| Veste di portale o di shop | [anagrafiche.fn_crea_veste_portale](/dbzero/anagrafiche/funzioni/fn_crea_veste_portale) | Crea una veste `CLIENTE_PORTALE`, `FORNITORE_PORTALE` o `SHOP_CUSTOMER` su una credenziale; chi la chiama dice sempre se nasce accesa o spenta |
+| Veste del cliente o del fornitore | [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) | L'amministratore invita una credenziale su un ruolo: la veste nasce **spenta** e la accende il link. `CLIENTE` sull'azienda di lavoro dell'operatore, `FORNITORE_PORTALE` senza azienda. Il permesso guarda il tipo e l'azienda ([La revoca](#la-revoca)). La veste `CLIENTE` vuole che l'azienda abbia una porta principale, da cui parte il link: senza, `E_AZIENDA_SENZA_PORTA` ([Emittenti fiscali §Le porte](/guide/emittenti-fiscali)). La veste la scrive la madre, [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste), che l'applicazione non esegue: la chiamano solo il verbo dell'invito e i dati di sviluppo |
 | Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: e il gesto dell'attivazione dell'invito. Non chiede permessi, perché la chiamano richieste senza un amministratore: il link dell'invito, che è anonimo e porta il token, e la persona che accende una propria veste. Una veste revocata la ferma il guard della tabella |
 | Invito spedito | [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) | Segna sulla veste che la mail dell'invito è partita, col permesso del tipo di veste, come la revoca |
 | Revoca di una veste | [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) | L'amministratore spegne la veste e ci scrive quando e chi ([La revoca](#la-revoca)) |
-| Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link |
+| Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link. Come l'invito, per una veste `CLIENTE` vuole la porta principale dell'azienda (`E_AZIENDA_SENZA_PORTA`) |
 
 La creazione dell'operatore segue due strade sul soggetto: una persona nuova (nasce persona fisica privata, con codice fiscale e sesso obbligatori) o un soggetto persona fisica che esiste gia. Sulla credenziale vale «una persona, un accesso»: se l'email ha gia una credenziale si **riusa**, ma solo con il consenso esplicito di chi crea (`E_CREDENZIALE_DA_CONFERMARE` finche non lo dichiara), e mai se la credenziale e di un'altra persona fisica (`E_CREDENZIALE_ALTRA_PERSONA`) o porta gia una veste operatore (`E_CREDENZIALE_GIA_OPERATORE`, il rimedio e il reinvito). Una persona che e gia risorsa umana riceve `E_RISORSA_UMANA_GIA_PRESENTE` ([R5](#r5--unicita-per-persona)).
 
@@ -430,15 +438,15 @@ L'interruttore «Accesso attivo» del drawer spegne soltanto: da spento resta fe
 ### La revoca
 <a id="la-revoca"></a>
 
-Una veste spenta dall'amministratore **ricorda di essere stata revocata**: [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) la spegne e ci scrive quando (`revocata_at`) e chi (`revocata_da_user_id`, l'utente della sessione). Il segno lo mette anche su una veste mai accesa con l'invito ancora pendente. Vale per tutte le vesti: operatore, portale, shop, utente tecnico.
+Una veste spenta dall'amministratore **ricorda di essere stata revocata**: [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) la spegne e ci scrive quando (`revocata_at`) e chi (`revocata_da_user_id`, l'utente della sessione). Il segno lo mette anche su una veste mai accesa con l'invito ancora pendente. Vale per tutte le vesti: operatore, cliente, fornitore, utente tecnico.
 
-Finché il segno c'è, la veste **non si riaccende** da nessuna strada: né dal link di un invito vecchio, né da una scrittura diretta, né creando un'altra veste accesa sulla stessa coppia di credenziale, ruolo anagrafico e tipo di veste. Lo impedisce il guard della tabella, [trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca), con `E_VESTE_REVOCATA`. Lo stato della veste è `REVOCATA`.
+Finché il segno c'è, la veste **non si riaccende** da nessuna strada: né dal link di un invito vecchio, né da una scrittura diretta, né creando un'altra veste accesa sulla stessa **quaterna**: credenziale, ruolo anagrafico, tipo di veste e azienda. L'azienda conta anche quando è vuota: la revoca della veste di un cliente su un'azienda non ferma la sua veste su un'altra. Lo impedisce il guard della tabella, [trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca), con `E_VESTE_REVOCATA`. Lo stato della veste è `REVOCATA`.
 
-Si torna **solo con un nuovo invito dell'amministratore**: [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste), chiamata nella transazione del token, toglie il segno dalla coppia, e il link accende. Per un utente tecnico il gesto è la riattivazione, [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico), che toglie il segno con lo stesso verbo.
+Si torna **solo con un nuovo invito dell'amministratore**: [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste), chiamata nella transazione del token, toglie il segno dalla quaterna, e il link accende. La revoca su un'azienda non si toglie da un'altra. Per un utente tecnico il gesto è la riattivazione, [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico), che toglie il segno con lo stesso verbo.
 
-I due verbi controllano il permesso dall'utente della sessione, con [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste): `SUPER_ADMIN` per una veste operatore o tecnica, il livello `TUTTO` su clienti o fornitori per le vesti dei portali e dello shop. Il segno non si scrive né si cancella in altro modo: chi prova a scriverlo direttamente, o a cancellare una veste revocata, riceve `E_VESTE_REVOCA_SOLO_DAL_VERBO`.
+I due verbi controllano il permesso dall'utente della sessione, con [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste): `SUPER_ADMIN` per una veste operatore o tecnica, il livello `TUTTO` sui fornitori per la veste del fornitore, il livello `TUTTO` sui clienti **e l'azienda della veste nel perimetro di chi agisce** per la veste del cliente: l'operatore di un'azienda non invita, non revoca e non reinvita la veste di un cliente su un'altra (`E_SCOPE_EMITTENTE`). Lo stesso guard lo chiedono l'invito e l'invito spedito. Il segno non si scrive né si cancella in altro modo: chi prova a scriverlo direttamente, o a cancellare una veste revocata, riceve `E_VESTE_REVOCA_SOLO_DAL_VERBO`.
 
-Il backend passa dai due verbi in un punto solo per ciascuno. «Disabilita» dell'operatore (anche dall'interruttore «Accesso attivo») e «Disattiva» di portale e shop **revocano**, anche una veste già spenta con l'invito pendente, e nella stessa transazione chiudono gli inviti e le sessioni di quella veste. Ogni invito o reinvito dell'amministratore, per ogni porta, toglie il segno nella transazione del token. Un'accensione che non nasce da un invito, come il pulsante «Attiva shop» del cliente del portale, su una veste revocata si ferma con `E_VESTE_REVOCATA`.
+Il backend passa dai due verbi in un punto solo per ciascuno. «Disabilita» dell'operatore (anche dall'interruttore «Accesso attivo») e «Disattiva» del cliente e del fornitore **revocano**, anche una veste già spenta con l'invito pendente, e nella stessa transazione chiudono gli inviti e le sessioni di quella veste. Ogni invito o reinvito dell'amministratore, per ogni porta, toglie il segno nella transazione del token. Un'accensione che non nasce da un invito, su una veste revocata, si ferma con `E_VESTE_REVOCATA`.
 
 **Perche questo ordine?** E il verso inverso della cessazione, e la ragione e la stessa: la veste attiva e cio che tiene in piedi l'accesso, la risorsa attiva e cio che la rende sensata. Riaprendo prima la risorsa si evita la finestra in cui la veste risulta attiva su una persona non ancora in forza.
 
@@ -508,7 +516,7 @@ successivi li crea un SUPER_ADMIN, con l'invito qui sotto.
 
 ### Invito operatore
 
-L'invito è lo stesso per ogni veste (operatore, portale, shop): cambia solo la **porta** —
+L'invito è lo stesso per ogni veste (operatore, cliente, fornitore): cambia solo la **porta** —
 il link, il template dell'email, i tipi di token. Per l'operatore:
 
 ```text
@@ -516,8 +524,8 @@ il link, il template dell'email, i tipi di token. Per l'operatore:
    soggetto) nella ricerca che si apre subito, poi nome utente, email
    (proposta da quella del soggetto), qualifica
    - la veste OPERATORE nasce SPENTA: nessuno entra prima di aver accettato
-   - se l'email è già di un account (la persona è, per esempio, cliente del
-     portale) si usa QUELL'account: una persona, un accesso. Il pannello lo
+   - se l'email è già di un account (la persona è, per esempio, un cliente)
+     si usa QUELL'account: una persona, un accesso. Il pannello lo
      dice, con il nome utente che vale
    |
 2. Dettaglio operatore → «Invia invito» (compare quando il sistema lo ammette:
@@ -889,8 +897,9 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | -------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trgfn_risorse_umane_guard_ruolo`                  | BEFORE INSERT/UPDATE su `risorse_umane`                | Verifica che il ruolo sia RIS_UMANA e che il soggetto coincida con quello del ruolo ([R1](#r1--ruolo-corretto), [R2](#r2--coerenza-soggetto))               |
 | `trgfn_risorse_umane_guard_identita_attiva`        | BEFORE UPDATE di `attivo` su `risorse_umane`           | Rifiuta di spegnere una risorsa che ha ancora una veste `OPERATORE` accesa (`E_RISORSA_UMANA_IDENTITA_ATTIVA`)                                                |
-| `trgfn_identita_digitali_guard_coerenza`           | BEFORE INSERT/UPDATE su `identita_digitali`            | Rifiuta il tipo ritirato `DISABILITATO`, verifica la coerenza fra veste e tipo di soggetto-ruolo, e la persona fisica pura per `OPERATORE` persona ([R4](#r4--collegamento-a-django-solo-persona-fisica-pura)) |
-| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE/DELETE su `identita_digitali`     | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia coppia; nessuna veste accesa sulla coppia di una veste revocata ([La revoca](#la-revoca)) |
+| `trgfn_identita_digitali_guard_coerenza`           | BEFORE INSERT/UPDATE su `identita_digitali`            | Rifiuta i tipi ritirati (`DISABILITATO`, `CLIENTE_PORTALE`, `SHOP_CUSTOMER`), verifica la coerenza fra veste e tipo di soggetto-ruolo, l'azienda solo sul cliente, e la persona fisica pura per `OPERATORE` persona ([R4](#r4--collegamento-a-django-solo-persona-fisica-pura)) |
+| `trgfn_identita_digitali_guard_conto_azienda`      | AFTER INSERT/UPDATE su `identita_digitali`, differito a fine transazione | La veste `CLIENTE` vuole almeno un conto del suo cliente con la sua azienda (`E_VESTE_AZIENDA_SENZA_CONTO`) |
+| `trgfn_identita_digitali_guard_revoca`             | BEFORE INSERT/UPDATE/DELETE su `identita_digitali`     | Il segno della revoca si scrive solo dai verbi; una veste revocata non si cancella né cambia quaterna; nessuna veste accesa sulla quaterna di una veste revocata ([La revoca](#la-revoca)) |
 | `trgfn_identita_digitali_guard_natura_credenziale` | BEFORE INSERT/UPDATE di `auth_user_id`, `ruolo_applicativo`, `tecnica` su `identita_digitali` | Rifiuta di mescolare vesti di persona e di macchina sulla stessa credenziale ([R6](#r6--persona-o-macchina)) |
 | `trgfn_identita_digitali_guard_ultimo_super_admin` | AFTER UPDATE su `identita_digitali`, quando cambiano `attivo` o le date | Presidia l'ultimo `SUPER_ADMIN` **senza scadenza** ([sopra](#lultimo-amministratore-non-scade)) dal lato della veste |
 | `trgfn_risorse_umane_guard_ultimo_super_admin`     | AFTER UPDATE su `risorse_umane`, quando cambiano `attivo`, le date o il soggetto-ruolo | Lo stesso dal lato del **rapporto** |

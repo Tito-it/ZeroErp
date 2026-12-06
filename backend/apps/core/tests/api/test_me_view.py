@@ -265,7 +265,7 @@ class UserProfileViewTests(TestCase):
         # 1) Cio' che il DB dice arriva intatto, anche quando e' «no».
         profile = dict(_PROFILE_FULL)
         profile["is_super_admin"] = False
-        profile["ruolo_applicativo"] = "CLIENTE_PORTALE"
+        profile["ruolo_applicativo"] = "CLIENTE"
         mock_repo = MagicMock()
         mock_repo.get_user_profile.return_value = profile
         MockRepo.return_value = mock_repo
@@ -273,7 +273,7 @@ class UserProfileViewTests(TestCase):
             UserProfileView().get(request)
         profile_arg = mock_resp.call_args[0][0]
         self.assertFalse(profile_arg["is_super_admin"])
-        self.assertEqual(profile_arg["ruolo_applicativo"], "CLIENTE_PORTALE")
+        self.assertEqual(profile_arg["ruolo_applicativo"], "CLIENTE")
         self.assertNotIn("ruolo_sistema", profile_arg)
 
         # 2) Il contrario del ripiego tolto: se il DB NON emette i due campi,

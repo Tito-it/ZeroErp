@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
 E_VENDITE_NOT_FOUND = "E_VENDITE_NOT_FOUND"
-E_VENDITE_FK = "E_VENDITE_FK"
 
 # ⛔ QUI C'ERA `_FAMIGLIA_FISCALE = "FATTURA"`, ED E' STATO TOLTO IL 2026-09-02
 #    (§11.10 BE-F2). Era il secondo di due letterali paralleli — l'altro viveva
@@ -117,17 +116,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple] = {
 }
 
 _FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_registri_fatturazione_famiglia": (
-        E_VENDITE_FK,
-        "Famiglia documento non valida.",
-        "famiglia_documento",
-    ),
-    "fk_registri_fatturazione_emitt": (E_VENDITE_FK, "Emittente fiscale non valido."),
-    "fk_registri_fatturazione_utility": (
-        E_VENDITE_FK,
-        "Utility non valida.",
-        "utility_id",
-    ),
     # L'utility che l'azienda del registro non gestisce (D-BE-1, BB
     # `utility_gestita`). La FK e' differita: risponde all'uscita
     # dell'`atomic`, che il `try` dei due verbi avvolge.
@@ -261,8 +249,8 @@ class RegistriService:
     #        i tre campi condizionati.
     # ⚠️ Famiglia SCONOSCIUTA -> `False`, e quindi i tre campi si azzerano: e'
     #    la risposta prudente, e non nasconde niente — a rifiutare la famiglia
-    #    inesistente e' la FK `fk_registri_fatturazione_famiglia`, un attimo
-    #    dopo e col suo messaggio. Ripiegare su `True` avrebbe fatto arrivare al
+    #    inesistente e' il DB, un attimo dopo, prima della FK
+    #    (`E_PADRE_INESISTENTE` sul campo `famiglia_documento`). Ripiegare su `True` avrebbe fatto arrivare al
     #    database dei valori che il CHECK respinge, con un errore che parla di
     #    un campo invece che della famiglia.
     def _famiglia_ammette_regole_fiscali(self, codice_interno: str) -> bool:

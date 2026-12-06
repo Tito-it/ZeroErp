@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Relazione tra soggetti e ruoli assegnati
+> I ruoli di un soggetto: uno per tipo (uq_soggetto_ruolo), con il tipo da config.tipi_ruoli (cliente, fornitore, emittente fiscale, gestore, vettore, reseller, banca...). Soggetto e tipo non cambiano dopo la nascita (E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE, E_SOGGETTO_RUOLO_TIPO_IMMUTABILE). Le tabelle di dominio nominano la controparte col ruolo, non col soggetto; ogni ruolo d'impresa ha la sua specializzazione (anagrafiche.fornitori, anagrafiche.emittenti_fiscali, anagrafiche.vettori...).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -36,9 +36,11 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_soggetti_ruoli_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE', 'tipo_ruolo_id', 'E_SOGGETTO_RUOLO_TIPO_IMMUTABILE')` |
+| trg_soggetti_ruoli_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_soggetti_ruoli_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_soggetti_ruoli_a10_guard_indirizzi_required_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required()` |
 | trg_soggetti_ruoli_a10_guard_natura_ammessa_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa()` |
-| trg_soggetti_ruoli_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE', 'tipo_ruolo_id', 'E_SOGGETTO_RUOLO_TIPO_IMMUTABILE')` |
 | trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'soggetti', 'attivo', 'soggetto_id', 'id')` |
 | trg_soggetti_ruoli_a10_soggetti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'soggetti', 'attivo', 'soggetto_id', 'id')` |
 | trg_soggetti_ruoli_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

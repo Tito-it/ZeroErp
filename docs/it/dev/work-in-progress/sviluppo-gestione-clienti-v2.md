@@ -180,7 +180,7 @@ Gli endpoint clienti usano `DomainAPIView` con `ZeroERPPermission` sull'area `an
 
 ## 6. S1 — la data di chiusura e il giorno senza cliente (dalla revisione di `anagrafiche`, 2026-11-30)
 
-Portata qui da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §7 e §33. Riallineata il 2026-11-30
+Portata qui da [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §7 e §33. Riallineata il 2026-11-30
 con la decisione di Tid D-T3-9.
 
 * **Il modello (Tid, 2026-11-30).** La data di chiusura è **inclusiva**: il cliente è attivo fino alle 23:59 di quel

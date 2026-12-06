@@ -120,6 +120,11 @@ SUFFISSI_AUTOMAZIONE = (
     # Automazione CODICE_MAIUSCOLO (2026-11-04): nasce in 90_end (20261104-08),
     # dopo ogni changeSet di 00_schema e 20_code, anche su un database da zero.
     "_a15_codice_maiuscolo_ins_upd",
+    # ...e dal 2026-12-05 due montaggi: la forma in a01, il giudizio in a15.
+    "_a01_codice_maiuscolo_ins_upd",
+    # Automazione PADRI_ESISTENTI (2026-12-03): nasce in 90_end (20261202-17),
+    # dopo ogni changeSet di 00_schema e 20_code, anche su un database da zero.
+    "_a09_padri_esistenti_ins_upd",
 )
 
 # ⭐ Le funzioni-trigger che il framework MONTA, lette dalle `fn_run_automations_*`
@@ -132,6 +137,7 @@ TRGFN_AUTOMAZIONE = (
     "child_requires_active_parent",
     "codice_maiuscolo",
     "lock_columns",
+    "padri_esistenti",
     "prevent_deactivate_if_children",
     "storico_generic",
     "tx_id_managed",

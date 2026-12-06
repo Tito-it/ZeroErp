@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_vettori_gen_codice`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,10 +48,10 @@ prossima scrittura della riga, che lo ricrea dal modello.
 
 ### Il codice generato non si cambia
 
-Il lock della colonna (`trg_vettori_a10_lock_columns_upd`) rifiuta ogni modifica del codice con
-`E_CODICE_NON_MODIFICABILE`. I trigger della stessa fase girano in ordine di nome, e il generatore viene prima del
-lock: una modifica che svuota il codice ne riceve uno nuovo, e il lock la rifiuta come cambio. Il codice si salva in
-maiuscolo, dal trigger della fase successiva.
+Il lock della colonna (`trg_vettori_a03_lock_columns_upd`) rifiuta ogni modifica del codice con
+`E_CODICE_NON_MODIFICABILE`. Il lock è in fase `a03` e gira prima del generatore (`a10`): una modifica che svuota
+il codice la rifiuta il lock, e il generatore non arriva a scriverne uno nuovo. Il codice si salva in maiuscolo: quello
+scritto dalla forma di CODICE_MAIUSCOLO (`a01`), quello generato dal suo giudizio (`a15`).
 
 ---
 

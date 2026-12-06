@@ -21,6 +21,16 @@
 #        esso stesso sotto prova. Per scrivere il soggetto serve il contesto
 #        operatore (RLS): l'amministratore si costruisce
 #        (`apri_super_admin_costruito`, D-AH 2026-11-27).
+#
+#        ⭐ LA PORTA DEL PORTALE (dal 2026-12-04, brief-db-accessi-area-clienti
+#        §5.10.5 punti 3-4): il login del portale offre le vesti CLIENTE
+#        dell'azienda della porta, che il DB risolve dall'indirizzo della
+#        richiesta (`script.fn_vesti_della_porta`). Il test apre una porta su
+#        un host suo (`_apri_porta`, un nome nuovo a ogni giro: l'indirizzo e'
+#        unico fra tutte le porte) e chiama con quell'host. La veste CLIENTE e'
+#        per azienda e vuole un conto del cliente con l'azienda: nasce da
+#        `dbops.fn_pgtap_crea_veste` su un cliente del mondo
+#        (`dbops.fn_pgtap_crea_mondo_cliente`).
 # ------------------------------------------------------------
 
 """
@@ -47,10 +57,11 @@ Indice test eseguiti:
 11) CicloOperatoreDbTests.test_disabilitato_si_riattiva_col_reinvio_e_rientra
    (D-3: interruttore 400, rotta ritirata 404, reinvio che riapre il rapporto
     e non la porta, attivazione con un clic, rientro; valido_dal intatto)
-12) CicloOperatoreDbTests.test_operatore_disabilitato_entra_ancora_come_cliente_shop
-   (M-5 sul login: porta admin 403 E_VESTE_NON_ATTIVA, porta shop 200 con l'email, L-4)
+12) (ritirato il 2026-12-04: il giro dalla porta shop. SHOP_CUSTOMER e' ritirata e la
+   porta shop non apre a nessuna veste finche' D2 non decide, brief-db-accessi-area-clienti §5.10.5)
 13) CicloOperatoreDbTests.test_operatore_disabilitato_entra_ancora_come_cliente_portale
-   (lo stesso giro con la veste CLIENTE_PORTALE: porta portale 200)
+   (M-5 sul login: porta admin 403 E_VESTE_NON_ATTIVA, porta portale 200 con l'email
+    e la veste CLIENTE dell'azienda della porta, L-4)
 14) CicloOperatoreDbTests.test_veste_scaduta_non_entra_e_chiude_la_sessione_aperta
    (L-6, brief-db-veste-utilizzabile §6: la richiesta dopo e' 401, il refresh e'
     rifiutato — dopo uno riuscito, a veste valida —, il login 403
@@ -63,6 +74,12 @@ Indice test eseguiti:
     sessione l'altra veste si offre, il cambio apre una sessione nuova e chiude la
     vecchia, il cui refresh non rinnova piu'; l'access della vecchia non apre un
     altro cambio, 404 E_SESSIONE_NOT_FOUND)
+18) CicloOperatoreDbTests.test_la_porta_apre_le_sole_vesti_cliente_della_sua_azienda
+   (§5.10.5 punto 4: la porta di A apre la veste CLIENTE di A; la porta di B 403
+    E_VESTE_NON_ATTIVA; un indirizzo che non e' una porta 404 E_PORTA_NON_TROVATA)
+19) CicloOperatoreDbTests.test_la_porta_con_un_percorso_si_riconosce_dalla_pagina
+   (P-PERCORSO: la porta `host/rossi` si apre dalla pagina `/rossi/…`, non dal
+    percorso dell'API; senza pagina, o da un'altra, 404 E_PORTA_NON_TROVATA)
 """
 
 from __future__ import annotations
@@ -85,6 +102,7 @@ from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.tests.db_e2e import apri_super_admin_costruito, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.services.auth_constants import PORTA_LOGIN_ADMIN
 
 _PASSWORD = "Giusta-Per-Il-Test-2026!"
 _URL_LOGIN = "/api/v1/admin/token/"
@@ -107,6 +125,15 @@ def _parametri() -> dict[str, int]:
         cur.execute("SELECT * FROM script.fn_login_parametri()")
         cols = [c.name for c in cur.description]
         return dict(zip(cols, cur.fetchone(), strict=True))
+
+
+# Scopo: Apre una porta del portale per l'azienda `azienda_sr_id` su un host
+# nuovo, col verbo vero del super admin (serve il suo contesto aperto).
+# Ritorna l'host, da usare come `HTTP_HOST` delle chiamate al portale.
+def _apri_porta(cur, azienda_sr_id: int) -> str:
+    host = f"porta-{uuid.uuid4().hex[:12]}.test"
+    cur.execute("SELECT anagrafiche.fn_crea_porta_emittente(%s, %s)", [azienda_sr_id, host])
+    return host
 
 
 # Scopo: Credenziale fabbricata, senza nessuna veste: conta anch'essa (brief §3.1).
@@ -261,9 +288,18 @@ class RepositoryCredenzialeDbTests(_TransazioneAnnullata):
 # la usano il login e il ciclo dell'operatore.
 class _ViewVere(_TransazioneAnnullata):
 
+    # L'host della porta del portale aperta dal test (`_apri_porta`), o None.
+    host_porta: str | None = None
+    # Il percorso della pagina da cui si entra (`X-Pagina-Percorso`), o None.
+    percorso_pagina: str | None = None
+
     def setUp(self) -> None:
         super().setUp()
-        self.enterContext(override_settings(TRUSTED_PROXY_COUNT=0, REQUEST_LOG_ENABLED=False))
+        # Gli host delle porte dei test (`*.test`) sono ammessi come il
+        # `testserver` del client.
+        self.enterContext(override_settings(
+            TRUSTED_PROXY_COUNT=0, REQUEST_LOG_ENABLED=False, ALLOWED_HOSTS=[".test", "testserver"],
+        ))
         self.enterContext(patch.object(LoginRateThrottle, "allow_request", return_value=True))
 
     # Scopo: POST a una view vera da una provenienza. Si conferma il savepoint
@@ -272,9 +308,14 @@ class _ViewVere(_TransazioneAnnullata):
     # guasto (500) lasciano la transazione interrotta, e confermarla farebbe
     # fallire le asserzioni successive con un errore che non e' il loro.
     # `client`: per chi deve portare un cookie (il refresh); di norma uno nuovo.
+    # `host_porta`: le chiamate vanno all'host della porta, se il test l'ha
+    # aperta (il portale sceglie le vesti dall'indirizzo).
     def _post(self, url: str, dati: dict, ip: str = "198.51.100.99", client: APIClient | None = None):
         sid = transaction.savepoint_create()
-        risposta = (client or APIClient()).post(url, dati, format="json", REMOTE_ADDR=ip)
+        extra = {"HTTP_HOST": self.host_porta} if self.host_porta else {}
+        if self.percorso_pagina:
+            extra["HTTP_X_PAGINA_PERCORSO"] = self.percorso_pagina
+        risposta = (client or APIClient()).post(url, dati, format="json", REMOTE_ADDR=ip, **extra)
         if risposta.status_code in (200, 401):
             transaction.savepoint_commit(sid)
         else:
@@ -286,6 +327,16 @@ class _ViewVere(_TransazioneAnnullata):
 
 
 class LoginViewDbTests(_ViewVere):
+
+    # La porta del portale: senza, una credenziale giusta riceverebbe
+    # `E_PORTA_NON_TROVATA` invece del rifiuto della veste.
+    def setUp(self) -> None:
+        super().setUp()
+        with connection.cursor() as cur:
+            cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente()")
+            azienda = cur.fetchone()[0]
+            apri_super_admin_costruito(cur, etichetta="login porta admin")
+            self.host_porta = _apri_porta(cur, azienda)
 
     def test_password_sbagliata_401_poi_freno_403_solo_da_quella_provenienza(self):
         user = _nuova_credenziale()
@@ -433,12 +484,17 @@ class CicloOperatoreDbTests(_ViewVere):
     # I test che vogliono il ruolo cliente (CL) di un'azienda, preparato
     # prima del contesto operatore.
     _CON_RUOLO_CLIENTE = frozenset({
-        "test_operatore_disabilitato_entra_ancora_come_cliente_shop",
         "test_operatore_disabilitato_entra_ancora_come_cliente_portale",
         "test_veste_scaduta_non_entra_e_chiude_la_sessione_aperta",
         "test_scaduta_e_valida_sulla_stessa_porta_entra_la_valida",
         "test_rapporto_chiuso_dal_drawer_non_entra",
         "test_referente_di_due_clienti_sceglie_per_chi_entra",
+        "test_la_porta_apre_le_sole_vesti_cliente_della_sua_azienda",
+        "test_la_porta_con_un_percorso_si_riconosce_dalla_pagina",
+    })
+    # Quelli che vogliono una SECONDA azienda con la sua porta.
+    _CON_SECONDA_AZIENDA = frozenset({
+        "test_la_porta_apre_le_sole_vesti_cliente_della_sua_azienda",
     })
     # Quelli che vogliono un SECONDO cliente (CL), per il referente di due.
     _CON_SECONDO_CLIENTE = frozenset({
@@ -460,21 +516,32 @@ class CicloOperatoreDbTests(_ViewVere):
             #    obbligatorio la ferma): il ruolo cliente lo prepara qui chi
             #    lo dichiara.
             self.ruolo_cliente = None
+            self.azienda = None
             if self._testMethodName in self._CON_RUOLO_CLIENTE:
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente shop di un operatore')")
-                cliente = cur.fetchone()[0]
-                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [cliente])
-                self.ruolo_cliente = cur.fetchone()[0]
                 if self._testMethodName in self._CON_RUOLO_FORNITORE:
                     cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Fornitore portale')")
                     fornitore = cur.fetchone()[0]
                     cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'FO')", [fornitore])
                     self.ruolo_fornitore = cur.fetchone()[0]
+                # ⭐ Il cliente col conto con l'azienda (2026-12-04): la veste
+                #    CLIENTE e' per azienda. Il mondo apre il contesto sul suo
+                #    operatore, e il secondo cliente nasce li', nella stessa
+                #    azienda.
+                cur.execute(
+                    "SELECT emittente_soggetto_ruolo_id, cliente_soggetto_ruolo_id "
+                    "FROM dbops.fn_pgtap_crea_mondo_cliente('Cliente di un operatore')"
+                )
+                self.azienda, self.ruolo_cliente = cur.fetchone()
                 if self._testMethodName in self._CON_SECONDO_CLIENTE:
-                    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Secondo cliente del referente')")
-                    secondo = cur.fetchone()[0]
-                    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [secondo])
+                    cur.execute(
+                        "SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_cliente_ba("
+                        "'Secondo cliente del referente', NULL, %s)",
+                        [self.azienda],
+                    )
                     self.ruolo_secondo_cliente = cur.fetchone()[0]
+                if self._testMethodName in self._CON_SECONDA_AZIENDA:
+                    cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente()")
+                    self.seconda_azienda = cur.fetchone()[0]
                 # ⚠️ Il builder chiude la sua saga con i controlli IMMEDIATE, e
                 #    il modo vale per il resto della transazione: la madre che
                 #    crea l'operatore verrebbe controllata a meta' della sua
@@ -487,6 +554,10 @@ class CicloOperatoreDbTests(_ViewVere):
             #    ai rimandati, come dopo i builder dei soggetti.
             self.admin_id = apri_super_admin_costruito(cur, etichetta="ciclo operatore admin")
             cur.execute("SET CONSTRAINTS ALL DEFERRED")
+            if self.azienda is not None:
+                self.host_porta = _apri_porta(cur, self.azienda)
+            if self._testMethodName in self._CON_SECONDA_AZIENDA:
+                self.host_seconda_porta = _apri_porta(cur, self.seconda_azienda)
             cur.execute("SELECT id FROM config.qualifiche WHERE codice = 'DIPENDENTE'")
             self.qualifica_id = cur.fetchone()[0]
         # ⭐ La SESSIONE vera dell'amministratore (2026-11-27): il token lo
@@ -514,7 +585,7 @@ class CicloOperatoreDbTests(_ViewVere):
             impronte_recupero=[totp_service.impronta_codice_recupero(c) for c in totp_service.nuovi_codici_recupero()],
         )
         secondo_fattore.conferma_device(self.admin_id, passo=totp_service.passo_corrente())
-        vesti_admin = AuthRepository().list_vesti_utilizzabili_per_ruoli(self.admin_id, ["OPERATORE"])
+        vesti_admin = AuthRepository().list_vesti_della_porta(self.admin_id, PORTA_LOGIN_ADMIN, "")
         assert len(vesti_admin) == 1, f"l'amministratore costruito {self.admin_id}: vesti OPERATORE utilizzabili {vesti_admin}"
         veste_admin = vesti_admin[0]
         self.admin_access = str(emetti_refresh_veste(User.objects.get(id=self.admin_id), veste_admin).access_token)
@@ -684,11 +755,11 @@ class CicloOperatoreDbTests(_ViewVere):
         self.assertEqual(self._login(nome, _PASSWORD, "198.51.100.32").status_code, 200)
 
     # Scopo: Un operatore attivato (madre + invito), che e' anche cliente:
-    # la veste `ruolo_applicativo` sulla stessa credenziale (D-6), sul ruolo
-    # cliente (CL) di un'azienda preparato dal setUp. La veste del cliente
+    # la veste CLIENTE sulla stessa credenziale (D-6), sul ruolo cliente (CL)
+    # e sull'azienda preparati dal setUp. La veste del cliente
     # tiene accesa la credenziale, cosi' un rifiuto alla porta admin e'
     # quello della VESTE operatore, non della password. Ritorna (nome, uid).
-    def _operatore_anche_cliente(self, ruolo_applicativo: str, ip: str) -> tuple[str, int]:
+    def _operatore_anche_cliente(self, ip: str) -> tuple[str, int]:
         nome = f"op_{uuid.uuid4().hex[:10]}"
         uid = self._crea(email=f"{nome}@example.invalid", username=nome)["auth_user_id"]
         r = self._post("/api/v1/auth/attivazione/", {
@@ -697,10 +768,8 @@ class CicloOperatoreDbTests(_ViewVere):
         self.assertEqual(r.status_code, 200, r.content)
         with connection.cursor() as cur:
             cur.execute(
-                "INSERT INTO anagrafiche.identita_digitali "
-                "(soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo) "
-                "VALUES (%s, %s, %s, true)",
-                [self.ruolo_cliente, uid, ruolo_applicativo],
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [uid, self.ruolo_cliente, self.azienda],
             )
         return nome, uid
 
@@ -719,15 +788,15 @@ class CicloOperatoreDbTests(_ViewVere):
         self.assertEqual(r.status_code, 200, r.content)
 
     # Scopo: ⭐ M-5 visto da chi entra (2026-10-04). Un operatore che e' anche
-    # cliente (dello shop o del portale), con UNA credenziale (D-6):
+    # cliente (del portale), con UNA credenziale (D-6):
     # disabilitato come operatore, dalla porta admin non entra piu', dalla
     # porta del cliente SI'. Il DB lo dice gia' (la veste del cliente resta
     # accesa, `is_active` e' l'OR delle vesti); qui lo si prova sul login,
     # che e' l'esito che conta per la persona. Prima di M-5 disabilitare
     # l'operatore toglieva l'accesso anche come cliente.
-    def _disabilitato_entra_ancora_come_cliente(self, ruolo_applicativo: str, url_porta: str) -> None:
+    def _disabilitato_entra_ancora_come_cliente(self, url_porta: str) -> None:
         ip = "198.51.100.33"
-        nome, uid = self._operatore_anche_cliente(ruolo_applicativo, ip)
+        nome, uid = self._operatore_anche_cliente(ip)
         self.assertEqual(self._login(nome, _PASSWORD, ip).status_code, 200)
         # La porta del cliente si apre con l'EMAIL (L-4), senza badare alle
         # maiuscole; il nome utente non e' il suo contratto (400, non un tentativo).
@@ -745,11 +814,8 @@ class CicloOperatoreDbTests(_ViewVere):
 
         self._porta_admin_chiusa_porta_cliente_aperta(nome, url_porta, ip, email=email)
 
-    def test_operatore_disabilitato_entra_ancora_come_cliente_shop(self):
-        self._disabilitato_entra_ancora_come_cliente("SHOP_CUSTOMER", _URL_LOGIN_SHOP)
-
     def test_operatore_disabilitato_entra_ancora_come_cliente_portale(self):
-        self._disabilitato_entra_ancora_come_cliente("CLIENTE_PORTALE", _URL_LOGIN_PORTALE)
+        self._disabilitato_entra_ancora_come_cliente(_URL_LOGIN_PORTALE)
 
     # Scopo: ⭐ L-6 (brief-db-veste-utilizzabile §6). Una veste ACCESA ma uscita
     # dalle sue date non vale: la sessione aperta si chiude alla richiesta
@@ -758,7 +824,7 @@ class CicloOperatoreDbTests(_ViewVere):
     # solo `attivo`, e una veste scaduta entrava.
     def test_veste_scaduta_non_entra_e_chiude_la_sessione_aperta(self):
         ip = "198.51.100.50"
-        nome, uid = self._operatore_anche_cliente("SHOP_CUSTOMER", ip)
+        nome, uid = self._operatore_anche_cliente(ip)
         r = self._login(nome, _PASSWORD, ip)
         self.assertEqual(r.status_code, 200, r.content)
         access = r.json()["access"]
@@ -795,7 +861,7 @@ class CicloOperatoreDbTests(_ViewVere):
         r = self._post(_URL_REFRESH, {}, ip, client=client_refresh)
         self.assertEqual(r.status_code, 401, r.content)
 
-        self._porta_admin_chiusa_porta_cliente_aperta(nome, _URL_LOGIN_SHOP, ip)
+        self._porta_admin_chiusa_porta_cliente_aperta(nome, _URL_LOGIN_PORTALE, ip)
 
     # Scopo: Due vesti della STESSA porta (portale), la piu' vecchia scaduta e
     # l'altra valida: entra la valida. Il login prende la prima UTILIZZABILE,
@@ -807,16 +873,19 @@ class CicloOperatoreDbTests(_ViewVere):
         persona = User.objects.create_user(username=email, email=email, password=_PASSWORD)
         with connection.cursor() as cur:
             cur.execute(
-                "INSERT INTO anagrafiche.identita_digitali "
-                "(soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo, valido_dal, valido_al) "
-                "VALUES (%s, %s, 'CLIENTE_PORTALE', true, script.fn_data_operativa() - 10, script.fn_data_operativa() - 1)",
-                [self.ruolo_cliente, persona.id],
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [persona.id, self.ruolo_cliente, self.azienda],
+            )
+            scaduta = cur.fetchone()[0]
+            cur.execute(
+                "SELECT dbops.fn_pgtap_imposta_veste(%s, jsonb_build_object("
+                "  'valido_dal', script.fn_data_operativa() - 10,"
+                "  'valido_al', script.fn_data_operativa() - 1))",
+                [scaduta],
             )
             cur.execute(
-                "INSERT INTO anagrafiche.identita_digitali "
-                "(soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo) "
-                "VALUES (%s, %s, 'FORNITORE_PORTALE', true) RETURNING id",
-                [self.ruolo_fornitore, persona.id],
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'FORNITORE_PORTALE', NULL, true)",
+                [persona.id, self.ruolo_fornitore],
             )
             valida = cur.fetchone()[0]
 
@@ -828,8 +897,9 @@ class CicloOperatoreDbTests(_ViewVere):
 
     # Scopo: ⭐ B5 (D-BE4-1, D-B5-2): una persona referente di DUE clienti sul
     #        portale (D-M8, l'indice del giro 4 lo ammette). Il caso si
-    #        costruisce: due vesti `CLIENTE_PORTALE` accese, una per cliente,
-    #        sulla stessa credenziale. Senza secondo fattore.
+    #        costruisce: due vesti `CLIENTE` accese, una per cliente, della
+    #        stessa azienda (quella della porta), sulla stessa credenziale.
+    #        Senza secondo fattore.
     def test_referente_di_due_clienti_sceglie_per_chi_entra(self):
         from rest_framework_simplejwt.tokens import AccessToken
 
@@ -840,10 +910,8 @@ class CicloOperatoreDbTests(_ViewVere):
         with connection.cursor() as cur:
             for ruolo in (self.ruolo_cliente, self.ruolo_secondo_cliente):
                 cur.execute(
-                    "INSERT INTO anagrafiche.identita_digitali "
-                    "(soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo) "
-                    "VALUES (%s, %s, 'CLIENTE_PORTALE', true) RETURNING id",
-                    [ruolo, persona.id],
+                    "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                    [persona.id, ruolo, self.azienda],
                 )
                 vesti[ruolo] = cur.fetchone()[0]
         prima, seconda = vesti[self.ruolo_cliente], vesti[self.ruolo_secondo_cliente]
@@ -868,7 +936,8 @@ class CicloOperatoreDbTests(_ViewVere):
 
         # 3. In sessione l'altra veste si offre; il cambio apre una sessione
         #    NUOVA sull'altra (sid diverso) e chiude quella di prima.
-        bearer = APIClient(REMOTE_ADDR=ip)
+        # Sull'host della porta: le altre vesti le dice la porta.
+        bearer = APIClient(REMOTE_ADDR=ip, HTTP_HOST=self.host_porta)
         bearer.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         r = bearer.get(_URL_VESTE_DI_SESSIONE)
         self.assertEqual(r.status_code, 200, r.content)
@@ -909,7 +978,7 @@ class CicloOperatoreDbTests(_ViewVere):
     # admin no.
     def test_rapporto_chiuso_dal_drawer_non_entra(self):
         ip = "198.51.100.52"
-        nome, uid = self._operatore_anche_cliente("SHOP_CUSTOMER", ip)
+        nome, uid = self._operatore_anche_cliente(ip)
         self.assertEqual(self._login(nome, _PASSWORD, ip).status_code, 200)
 
         # Il rapporto comincia prima, cosi' la sua fine puo' essere ieri.
@@ -928,7 +997,7 @@ class CicloOperatoreDbTests(_ViewVere):
         self.assertEqual(str(self._rapporto(uid)[2]), ieri)
         self.assertIs(self._veste_attiva(uid), True)
 
-        self._porta_admin_chiusa_porta_cliente_aperta(nome, _URL_LOGIN_SHOP, ip)
+        self._porta_admin_chiusa_porta_cliente_aperta(nome, _URL_LOGIN_PORTALE, ip)
 
     # Scopo: T-2. Il login a due passi per intero, sulle view e sul DB veri.
     def test_login_a_due_passi_col_secondo_fattore_attivo(self):
@@ -1055,3 +1124,80 @@ class CicloOperatoreDbTests(_ViewVere):
         # Entra con la SUA password: nessuno l'ha toccata (A-1).
         r = self._login(persona.username, _PASSWORD, "198.51.100.31")
         self.assertEqual(r.status_code, 200, r.content)
+
+    # Scopo: ⭐ La porta dell'azienda sul login vero (§5.10.5 punto 4 di
+    #        brief-db-accessi-area-clienti, 2026-12-04). Il backend passa al DB
+    #        l'indirizzo della RICHIESTA (`indirizzo_della_richiesta`) e non
+    #        filtra da se': la stessa credenziale, con una veste CLIENTE
+    #        sull'azienda A, entra dalla porta di A; dalla porta di B la
+    #        password e' giusta ma la veste non c'e' (403 E_VESTE_NON_ATTIVA,
+    #        non un tentativo fallito); da un indirizzo che non e' la porta di
+    #        nessuno il DB risponde E_PORTA_NON_TROVATA, tradotto (404), non un
+    #        guasto. Senza l'host della richiesta il test non distingue niente:
+    #        le tre chiamate differiscono solo per l'host.
+    def test_la_porta_apre_le_sole_vesti_cliente_della_sua_azienda(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        ip = "198.51.100.53"
+        email = f"porta_{uuid.uuid4().hex[:10]}@example.invalid"
+        persona = User.objects.create_user(username=email, email=email, password=_PASSWORD)
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [persona.id, self.ruolo_cliente, self.azienda],
+            )
+            veste = cur.fetchone()[0]
+        corpo = {"email": email, "password": _PASSWORD}
+        porta_a = self.host_porta
+
+        self.host_porta = self.host_seconda_porta
+        r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()["error"]["code"], "E_VESTE_NON_ATTIVA")
+
+        self.host_porta = f"nessuna-porta-{uuid.uuid4().hex[:12]}.test"
+        r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+        self.assertEqual(r.status_code, 404, r.content)
+        self.assertEqual(r.json()["error"]["code"], "E_PORTA_NON_TROVATA")
+
+        self.host_porta = porta_a
+        r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+        self.assertEqual(r.status_code, 200, r.content)
+        claims = AccessToken(r.json()["access"])
+        self.assertEqual(claims["identita_id"], veste)
+        self.assertEqual(claims["ruolo_applicativo"], "CLIENTE")
+
+    # Scopo: ⭐ P-PERCORSO (Tid, 2026-12-04): una porta con un percorso
+    #        (`host/rossi`, la guida `emittenti-fiscali`) si riconosce dalla
+    #        PAGINA da cui la persona entra (`X-Pagina-Percorso`), non dal
+    #        percorso della chiamata API (`/api/v1/portale/token/`), che fino ad
+    #        allora il backend passava e che non combaciava mai. L'host non ha
+    #        una porta sua: senza pagina, o da una pagina di un altro percorso,
+    #        nessuna porta combacia.
+    def test_la_porta_con_un_percorso_si_riconosce_dalla_pagina(self):
+        ip = "198.51.100.54"
+        host = f"condiviso-{uuid.uuid4().hex[:12]}.test"
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT anagrafiche.fn_crea_porta_emittente(%s, %s)", [self.azienda, f"{host}/rossi"],
+            )
+        email = f"percorso_{uuid.uuid4().hex[:10]}@example.invalid"
+        persona = User.objects.create_user(username=email, email=email, password=_PASSWORD)
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [persona.id, self.ruolo_cliente, self.azienda],
+            )
+        corpo = {"email": email, "password": _PASSWORD}
+        self.host_porta = host
+
+        for pagina in (None, "/bianchi/login"):
+            self.percorso_pagina = pagina
+            r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+            self.assertEqual(r.status_code, 404, (pagina, r.content))
+            self.assertEqual(r.json()["error"]["code"], "E_PORTA_NON_TROVATA")
+
+        self.percorso_pagina = "/rossi/login"
+        r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+        self.assertEqual(r.status_code, 200, r.content)
+

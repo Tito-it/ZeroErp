@@ -8,11 +8,15 @@
 --            -54 (fn_revoca_veste), -55 (fn_togli_revoca_veste),
 --            -57 (fn_stato_veste); 90_end/20261127-09 (l'app non aggiorna e non
 --            cancella le vesti: 4, 13, 16)
--- Brief: brief-db-accessi-area-clienti, giro 1
+-- Brief: brief-db-accessi-area-clienti, giro 1; §5.14 (la porta principale
+--   dell'azienda per il nuovo invito, D-PO-3)
 --
 -- Gira come l'applicazione (runner di default): ogni caso passa dalle porte
--- che l'app ha davvero. Le vesti cliente le scrive l'app, come le scrive oggi
--- il backend; gli operatori nascono dal percorso di produzione.
+-- che l'app ha davvero. Le vesti cliente nascono dalla fixture
+-- dbops.fn_pgtap_crea_veste (con l'azienda del conto del cliente); i casi
+-- 5, 14 e 15 provano l'INSERT diretto dell'app, con l'azienda. Gli operatori
+-- nascono dal percorso di produzione; quello col livello TUTTO lavora
+-- sull'azienda del cliente (il permesso guarda anche l'azienda della veste).
 --
 -- Elenco test (plan 24):
 --   La forma
@@ -72,6 +76,18 @@ SELECT dbops.fn_pgtap_concedi_livello_area((SELECT auth_user_id FROM _ana), 'ana
 -- Un ruolo cliente su cui appoggiare le vesti.
 CREATE TEMP TABLE _cli AS
 SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('revoca') c;
+-- L'azienda del conto del cliente: la veste CLIENTE la porta, e l'operatore
+-- col livello TUTTO ci lavora.
+CREATE TEMP TABLE _azienda AS
+SELECT script.fn_get_ba_emittente_sr_id_installazione(ba.id) AS sr_id,
+       (SELECT ef.id FROM anagrafiche.emittenti_fiscali ef
+         WHERE ef.soggetto_ruolo_id = script.fn_get_ba_emittente_sr_id_installazione(ba.id)) AS ef_id
+  FROM anagrafiche.billing_account ba
+ WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _cli);
+SELECT dbops.fn_pgtap_sposta_scope_operatore((SELECT auth_user_id FROM _ana), (SELECT ef_id FROM _azienda));
+-- Il nuovo invito di una veste CLIENTE vuole la porta principale dell'azienda
+--   (20261204-32): la fixture ne apre una (principale se l'azienda non ne ha).
+SELECT dbops.fn_pgtap_crea_porta((SELECT sr_id FROM _azienda));
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- Una credenziale nuda, con un nome che non collide.
@@ -87,9 +103,9 @@ BEGIN
     RETURN v_id;
 END $$;
 
--- Le credenziali: c1 cliente portale accesa (la revoca del super admin),
--- c2 cliente portale spenta con l'invito pendente, c3 shop accesa (la revoca
--- col livello d'area).
+-- Le credenziali: c1 cliente accesa (la revoca del super admin), c2 cliente
+-- spenta con l'invito pendente, c3 cliente accesa (la revoca col livello
+-- d'area).
 CREATE TEMP TABLE _c (nome text PRIMARY KEY, auth_user_id integer, identita_id bigint);
 INSERT INTO _c (nome, auth_user_id)
 SELECT n, pg_temp.credenziale(n) FROM unnest(ARRAY['c1','c2','c3']) n;
@@ -98,16 +114,15 @@ CREATE OR REPLACE FUNCTION pg_temp.veste(p_nome text, p_ruolo text, p_attivo boo
 LANGUAGE plpgsql AS $$
 DECLARE v_id anagrafiche.identita_digitali.id%TYPE;
 BEGIN
-    INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = p_nome),
-            p_ruolo::config.ruolo_applicativo, p_attivo)
-    RETURNING id INTO v_id;
+    v_id := dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _c WHERE nome = p_nome),
+                                      (SELECT sr_id FROM _cli), p_ruolo::config.ruolo_applicativo,
+                                      NULL, p_attivo);
     UPDATE _c SET identita_id = v_id WHERE nome = p_nome;
 END $$;
 
-SELECT pg_temp.veste('c1', 'CLIENTE_PORTALE', true);
-SELECT pg_temp.veste('c2', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c3', 'SHOP_CUSTOMER',   true);
+SELECT pg_temp.veste('c1', 'CLIENTE', true);
+SELECT pg_temp.veste('c2', 'CLIENTE', false);
+SELECT pg_temp.veste('c3', 'CLIENTE', true);
 
 -- L'invito pendente di c2: identita_id nel meta, come lo scrive l'emissione.
 INSERT INTO config.token_monouso (token_hash, tipo, auth_user_id, scadenza, utilizzato, meta)
@@ -199,10 +214,11 @@ SELECT is(
 SELECT is(
     pg_temp.codice(format(
         $$INSERT INTO anagrafiche.identita_digitali
-              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo, revocata_at, revocata_da_user_id)
-          VALUES (%s, %s, 'SHOP_CUSTOMER', false, now(), %s)$$,
+              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id,
+               attivo, revocata_at, revocata_da_user_id)
+          VALUES (%s, %s, 'CLIENTE', %s, false, now(), %s)$$,
         (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c3'),
-        (SELECT auth_user_id FROM _sa))),
+        (SELECT sr_id FROM _azienda), (SELECT auth_user_id FROM _sa))),
     'E_VESTE_REVOCA_SOLO_DAL_VERBO',
     '5) l''app che inserisce una veste col segno e'' rifiutata');
 
@@ -265,14 +281,18 @@ SELECT is(
 
 SELECT is(
     pg_temp.codice(format(
-        $$INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-          VALUES (%s, %s, 'CLIENTE_PORTALE', true)$$,
-        (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'))),
+        $$INSERT INTO anagrafiche.identita_digitali
+              (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo)
+          VALUES (%s, %s, 'CLIENTE', %s, true)$$,
+        (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'),
+        (SELECT sr_id FROM _azienda))),
     'E_VESTE_REVOCATA',
     '14) una riga nuova accesa sulla stessa coppia e'' rifiutata');
 
-INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'), 'CLIENTE_PORTALE', false);
+INSERT INTO anagrafiche.identita_digitali
+    (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id, attivo)
+VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c1'), 'CLIENTE',
+        (SELECT sr_id FROM _azienda), false);
 CREATE TEMP TABLE _nuova AS
 SELECT max(id) AS id FROM anagrafiche.identita_digitali
  WHERE auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c1');

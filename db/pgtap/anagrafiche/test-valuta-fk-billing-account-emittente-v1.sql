@@ -9,12 +9,13 @@
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - billing_account.valuta_id ed emittenti_fiscali.valuta_id puntano a
 --     config.valute(id), come le gemelle di fornitori e gestori;
---   - una valuta che non esiste e' rifiutata dal vincolo (23503).
+--   - una valuta che non esiste e' rifiutata prima del vincolo, con E_PADRE_INESISTENTE
+--     (dal 2026-12-03 il trigger dell'automazione PADRI_ESISTENTI).
 --
 -- Elenco test (plan 3):
 --   1) le due FK esistono e puntano a config.valute(id)
---   2) un billing account con una valuta inesistente -> 23503
---   3) un emittente con una valuta inesistente -> 23503
+--   2) un billing account con una valuta inesistente -> E_PADRE_INESISTENTE
+--   3) un emittente con una valuta inesistente -> E_PADRE_INESISTENTE
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -44,20 +45,26 @@ SELECT results_eq(
              ('fk_emittenti_fiscali_valute', true)$$,
     '1) le due FK della valuta puntano a config.valute');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($$UPDATE anagrafiche.billing_account SET valuta_id = %s WHERE id = %s$$,
-           (SELECT valuta_inesistente FROM _t_ref), (SELECT billing_account_id FROM _t_mondo)),
-    '23503',
-    NULL,
-    '2) un billing account con una valuta inesistente -> 23503');
+           (SELECT valuta_inesistente FROM _t_ref), (SELECT billing_account_id FROM _t_mondo))),
+    'E_PADRE_INESISTENTE',
+    '2) un billing account con una valuta inesistente -> E_PADRE_INESISTENTE');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($$UPDATE anagrafiche.emittenti_fiscali SET valuta_id = %s
               WHERE soggetto_ruolo_id = %s$$,
-           (SELECT valuta_inesistente FROM _t_ref), (SELECT emittente_soggetto_ruolo_id FROM _t_mondo)),
-    '23503',
-    NULL,
-    '3) un emittente fiscale con una valuta inesistente -> 23503');
+           (SELECT valuta_inesistente FROM _t_ref), (SELECT emittente_soggetto_ruolo_id FROM _t_mondo))),
+    'E_PADRE_INESISTENTE',
+    '3) un emittente fiscale con una valuta inesistente -> E_PADRE_INESISTENTE');
 
 SELECT * FROM finish();
 ROLLBACK;

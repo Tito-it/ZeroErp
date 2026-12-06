@@ -62,7 +62,7 @@ search:
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
-- [fn_check_fattura_eliminabile_da_lotto](funzioni/fn_check_fattura_eliminabile_da_lotto.md) — (latest review 04-08-2026) Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura si può togliere.
+- [fn_check_fattura_eliminabile_da_lotto](funzioni/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura si può togliere.
 - [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — (rev 2026-10-22, D-3 di Tid)
 - [fn_check_fatture_con_plafond_consumato](funzioni/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
 - [fn_check_fatture_con_rettifiche](funzioni/fn_check_fatture_con_rettifiche.md)
@@ -74,9 +74,9 @@ search:
 - [fn_check_listino_documento](funzioni/fn_check_listino_documento.md)
 - [fn_check_listino_riga_rettificabile](funzioni/fn_check_listino_riga_rettificabile.md)
 - [fn_check_listino_riga_scrivibile](funzioni/fn_check_listino_riga_scrivibile.md)
-- [fn_check_lotto_annullabile](funzioni/fn_check_lotto_annullabile.md) — (latest review 04-08-2026) Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando l'annullamento è lecito.
+- [fn_check_lotto_annullabile](funzioni/fn_check_lotto_annullabile.md) — Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando l'annullamento è lecito.
 - [fn_check_lotto_fatture_pre_fiscali](funzioni/fn_check_lotto_fatture_pre_fiscali.md) — (latest review 12-11-2026) Dice se le fatture di un lotto sono ancora **demolibili**, cioè se nessuna ha superato lo stato pre-fiscale. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando tutte le fatture del lotto sono pre-fiscali.
-- [fn_check_lotto_riportabile_a_draft](funzioni/fn_check_lotto_riportabile_a_draft.md) — (latest review 04-08-2026) Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando il ritorno è lecito.
+- [fn_check_lotto_riportabile_a_draft](funzioni/fn_check_lotto_riportabile_a_draft.md) — Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando il ritorno è lecito.
 - [fn_check_offerta_annullabile](funzioni/fn_check_offerta_annullabile.md)
 - [fn_check_offerta_kit_con_componenti](funzioni/fn_check_offerta_kit_con_componenti.md)
 - [fn_check_operatore_invitabile](funzioni/fn_check_operatore_invitabile.md)
@@ -108,7 +108,7 @@ search:
 - [fn_check_sorgente_chiudibile](funzioni/fn_check_sorgente_chiudibile.md) — Elenca i **motivi che impediscono di chiudere** (annullare) un documento che ha spinto righe in commessa. Funzione **pura**: non scrive e non solleva errori di dominio; ritorna un elenco vuoto quando il documento si può chiudere.
 - [fn_check_totp_recovery_hash](funzioni/fn_check_totp_recovery_hash.md) — (scritta il 29-09-2026)
 - [fn_check_ultimo_super_admin_attivo](funzioni/fn_check_ultimo_super_admin_attivo.md)
-- [fn_check_user_can_create_ba](funzioni/fn_check_user_can_create_ba.md)
+- [fn_check_user_can_create_ba](funzioni/fn_check_user_can_create_ba.md) — `script.fn_check_user_can_create_ba` dice se un utente può creare un billing account: chi lavora per un'azienda sì, un amministratore globale no, finché nel sistema c'è almeno un'azienda accesa.
 - [fn_check_user_emittente_scope](funzioni/fn_check_user_emittente_scope.md) — (latest review 08-03-2026) La funzione **`script.fn_check_user_emittente_scope`** verifica se un utente ha accesso a uno specifico emittente fiscale. Pensata per i trigger defense-in-depth su tabelle operative (fatture, pagamenti).
 - [fn_check_utility_istanza_coerenza](funzioni/fn_check_utility_istanza_coerenza.md)
 - [fn_check_versione_listino_attivabile](funzioni/fn_check_versione_listino_attivabile.md)
@@ -120,7 +120,9 @@ search:
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
 - [fn_codice_normalizzato](funzioni/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
 - [fn_colonne_audit](funzioni/fn_colonne_audit.md)
+- [fn_colonne_fuori_confronto](funzioni/fn_colonne_fuori_confronto.md)
 - [fn_colonne_tecniche](funzioni/fn_colonne_tecniche.md)
+- [fn_conti_soggetto_ruolo_azienda](funzioni/fn_conti_soggetto_ruolo_azienda.md)
 - [fn_crea_utente_tecnico](funzioni/fn_crea_utente_tecnico.md) — (latest review 04-09-2026)
 - [fn_credenziale_ha_vesti](funzioni/fn_credenziale_ha_vesti.md) — (scritta il 06-10-2026)
 - [fn_credenziali](funzioni/fn_credenziali.md)
@@ -128,6 +130,7 @@ search:
 - [fn_current_identita_context](funzioni/fn_current_identita_context.md) — (latest review 19-04-2026)
 - [fn_data_consegna_ammessa](funzioni/fn_data_consegna_ammessa.md) — (nata il 2026-10-13, dal collaudo)
 - [fn_data_operativa](funzioni/fn_data_operativa.md) — Risponde a una domanda sola: **che giorno è, per l'azienda?**
+- [fn_denominazione_della_credenziale](funzioni/fn_denominazione_della_credenziale.md)
 - [fn_disdetta_cliente](funzioni/fn_disdetta_cliente.md) — (rev 2026-08-21)
 - [fn_doc_azione_passaggio](funzioni/fn_doc_azione_passaggio.md)
 - [fn_doc_azioni_permesse](funzioni/fn_doc_azioni_permesse.md)
@@ -159,7 +162,7 @@ search:
 - [fn_get_auth_user_id_for_email](funzioni/fn_get_auth_user_id_for_email.md)
 - [fn_get_auth_user_id_for_risorsa_umana](funzioni/fn_get_auth_user_id_for_risorsa_umana.md) — (nata il 12-09-2026, `20_code/script/20260912-17`)
 - [fn_get_auth_user_stato](funzioni/fn_get_auth_user_stato.md) — Dire, per un utente dell'anagrafica di Django, **come si chiama** e **se è attivo**. Nient'altro.
-- [fn_get_ba_emittente_sr_id](funzioni/fn_get_ba_emittente_sr_id.md) — Risponde a una domanda sola, e la mette per la prima volta in forma di **nome** invece che di sì/no:
+- [fn_get_ba_emittente_sr_id](funzioni/fn_get_ba_emittente_sr_id.md) — `script.fn_get_ba_emittente_sr_id` risponde a «quale azienda fattura questo billing account?»: restituisce il ruolo dell'azienda (`soggetto_ruolo_id`), oppure niente se non si risolve.
 - [fn_get_ba_emittente_sr_id_installazione](funzioni/fn_get_ba_emittente_sr_id_installazione.md) — Risponde a: **di quale azienda è questo billing account, per l'installazione?**
 - [fn_get_ba_id_da_coppia](funzioni/fn_get_ba_id_da_coppia.md) — (nata il 2026-10-21, `20261021-24`)
 - [fn_get_ba_nuovo_emittente_sr_id](funzioni/fn_get_ba_nuovo_emittente_sr_id.md) — Risponde a una domanda:
@@ -175,6 +178,7 @@ search:
 - [fn_get_emittenti_scope_sr_ids](funzioni/fn_get_emittenti_scope_sr_ids.md) — (latest review 02-05-2026 — wrapper su `_pk_ids`)
 - [fn_get_entita_ruolo_detail](funzioni/fn_get_entita_ruolo_detail.md) — * **Dati entita' per ruolo**: dato un `soggetto_ruolo_id`, recupera automaticamente il tipo ruolo e interroga la tabella/vista configurata in `tipi_ruoli.entita_tabella`.
 - [fn_get_fattura_intestazione](funzioni/fn_get_fattura_intestazione.md) — (rev 2026-08-22)
+- [fn_get_identita_ba_perimetro](funzioni/fn_get_identita_ba_perimetro.md)
 - [fn_get_identita_sr_perimetro](funzioni/fn_get_identita_sr_perimetro.md) — (nata il 2026-10-21, `20261021-29`)
 - [fn_get_indirizzi_by_ruolo](funzioni/fn_get_indirizzi_by_ruolo.md) — (latest review 25-03-26) Restituisce gli **indirizzi** associati a uno specifico `soggetto_ruolo`, con filtro opzionale per **istanza utility**, producendo per ciascuno:
 - [fn_get_indirizzi_by_soggetto](funzioni/fn_get_indirizzi_by_soggetto.md) — (latest review 15-02-26) Restituisce tutti gli **indirizzi** associati direttamente a un **soggetto** (`anagrafiche.indirizzi_soggetti`), utilizzando come sorgente la vista `anagrafiche.vw_indirizzi_resolved_soggetto` per ottenere un output **uniforme e human-readable**.
@@ -262,14 +266,17 @@ search:
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)
 - [fn_pgtap_set_contesto_operatore](funzioni/fn_pgtap_set_contesto_operatore.md) — (rev 2026-08-21)
+- [fn_porta_dell_indirizzo](funzioni/fn_porta_dell_indirizzo.md)
+- [fn_porta_indirizzo_canonico](funzioni/fn_porta_indirizzo_canonico.md)
 - [fn_porta_manutenzione_aperta](funzioni/fn_porta_manutenzione_aperta.md) — Risponde a una domanda sola: **la porta di manutenzione `p_chiave` è aperta per questa sessione?** Una porta di manutenzione è una GUC che un trigger di protezione riconosce, per lasciar passare a mano una correzione che il dominio rifiuta: una bonifica, un refuso, una cancellazione forward-only. La funzione è il punto unico in cui si decide chi la può aprire e in cui resta la traccia di ciò che ha forzato.
+- [fn_porta_url_canonico](funzioni/fn_porta_url_canonico.md)
 - [fn_predicato_soggetto_ruolo_visibile](funzioni/fn_predicato_soggetto_ruolo_visibile.md) — (latest review 10-10-2026)
 - [fn_prima_chiave_estranea](funzioni/fn_prima_chiave_estranea.md)
 - [fn_raise_primo_motivo_se_presente](funzioni/fn_raise_primo_motivo_se_presente.md)
 - [fn_regime_fiscale_documento](funzioni/fn_regime_fiscale_documento.md)
 - [fn_registra_tentativo_login](funzioni/fn_registra_tentativo_login.md) — (riscritta il 25-09-2026)
 - [fn_resolve_codice_postale](funzioni/fn_resolve_codice_postale.md) — Risolve il `codice_postale_id` con logica di fallback a due livelli. Unica source of truth per la logica CAP (prima nel watcher Vue).
-- [fn_resolve_controparte_sr_id](funzioni/fn_resolve_controparte_sr_id.md) — (nata il 2026-10-21, `20261021-30`)
+- [fn_resolve_controparte_ba_id](funzioni/fn_resolve_controparte_ba_id.md)
 - [fn_resolve_emittente_fiscale_id](funzioni/fn_resolve_emittente_fiscale_id.md) — Risponde a **una** domanda di fatto, *«di chi è questa riga?»*, **fuori dalla row security**: dato un modo e un valore, restituisce l'id dell'emittente fiscale, oppure `NULL` se il riferimento non porta a nessun emittente.
 - [fn_resolve_emittente_for_user](funzioni/fn_resolve_emittente_for_user.md)
 - [fn_resolve_emittente_sr_id](funzioni/fn_resolve_emittente_sr_id.md) — La stessa domanda del gemello fiscale, *«di chi è questa riga?»*, **fuori dalla row security**, con la risposta nell'altra convenzione: il **soggetto-ruolo** dell'emittente, oppure `NULL` se il riferimento non porta a nessun emittente. Il doppio binario fra id dell'emittente fiscale e soggetto-ruolo è una scelta dichiarata del progetto.
@@ -279,7 +286,8 @@ search:
 - [fn_riattiva_utente_tecnico](funzioni/fn_riattiva_utente_tecnico.md)
 - [fn_ricalcola_prezzo_padre_da_componenti](funzioni/fn_ricalcola_prezzo_padre_da_componenti.md)
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
-- [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — (latest review 20-04-2026 — ruolo-aware)
+- [fn_scope_ba_ownership](funzioni/fn_scope_ba_ownership.md) — La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope `BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può vedere uno specifico conto (`billing_account`).
+- [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md)
 - [fn_scope_coda_lavori_perimetro](funzioni/fn_scope_coda_lavori_perimetro.md) — **Chi guarda può vedere questo lavoro della coda?** È la regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`, e ne è la sede unica:
 - [fn_scope_ef_perimetro](funzioni/fn_scope_ef_perimetro.md) — (nata il 2026-10-18; firma attuale da `20261018-24`)
 - [fn_scope_ef_whitelist](funzioni/fn_scope_ef_whitelist.md) — (rev 2026-06-01 — refactor RLS: delega alla canonica)
@@ -323,7 +331,6 @@ search:
 - [fn_scope_note_cliente_perimetro](funzioni/fn_scope_note_cliente_perimetro.md)
 - [fn_scope_note_ef_perimetro](funzioni/fn_scope_note_ef_perimetro.md)
 - [fn_scope_note_magazzino_ef_perimetro](funzioni/fn_scope_note_magazzino_ef_perimetro.md) — (rev 2026-10-21, `20261021-25`)
-- [fn_scope_note_shop_perimetro](funzioni/fn_scope_note_shop_perimetro.md)
 - [fn_scope_sr_perimetro](funzioni/fn_scope_sr_perimetro.md)
 - [fn_scrivi_riga_da_jsonb](funzioni/fn_scrivi_riga_da_jsonb.md)
 - [fn_search_soggetti_universale](funzioni/fn_search_soggetti_universale.md) — * **Ricerca per tipo ruolo**: il parametro `p_tipo_ruolo_id` e' obbligatorio. Il dropdown frontend mostra solo i ruoli accessibili all'utente corrente.
@@ -366,14 +373,17 @@ search:
 - [fn_totp_registra_uso](funzioni/fn_totp_registra_uso.md) — (scritta il 29-09-2026)
 - [fn_totp_ricifra_segreto](funzioni/fn_totp_ricifra_segreto.md) — (scritta il 01-10-2026)
 - [fn_totp_rigenera_recovery](funzioni/fn_totp_rigenera_recovery.md) — (scritta il 29-09-2026)
+- [fn_url_porta_principale](funzioni/fn_url_porta_principale.md)
 - [fn_utente_di_sessione](funzioni/fn_utente_di_sessione.md) — Dà l'utente della richiesta: l'id che il backend scrive nella sessione (`app.current_user_id`) a ogni chiamata autenticata. Ogni funzione, vista e policy RLS del database che ha bisogno di sapere chi sta agendo lo legge da qui, invece di convertire il valore da sé.
 - [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — * **Validazione formale** del Codice Fiscale (CF) calcolando e confrontando il carattere di controllo. * **Supporto omocodici**, garantendo validità anche per CF derivati con omolettere. * **Delegare al backend** i controlli di congruenza con data di nascita, sesso e luogo di nascita per mantenere flessibilità applicativa.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md)
+- [fn_veste_della_sessione](funzioni/fn_veste_della_sessione.md)
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md)
 - [fn_veste_di_sistema](funzioni/fn_veste_di_sistema.md)
 - [fn_veste_utilizzabile](funzioni/fn_veste_utilizzabile.md)
+- [fn_vesti_della_porta](funzioni/fn_vesti_della_porta.md)
 - [log](funzioni/log.md) — (rev 2026-08-21)
 - [trgfn_audit_data_user_generic](funzioni/trgfn_audit_data_user_generic.md) — * **Audit automatico su INSERT e UPDATE**   Assicura che ogni inserimento e modifica sia registrato con timestamp (`data_update`) e utente reale (`user_update` / `user_insert`). * **Centralizzare la logica di audit**   Un'unica trigger function per tutte le tabelle, evitando duplicazione di logica. * **Tracciare l'utente reale (JWT)**   Utilizza la GUC `app.jwt_user` impostata dal middleware Django per registrare   l'utente che ha effettuato la chiamata API, non il ruolo DB della connessione.
 - [trgfn_canale_origine_immutable](funzioni/trgfn_canale_origine_immutable.md) — (latest review 20-04-2026)
@@ -405,6 +415,7 @@ search:
 - [trgfn_lock_columns](funzioni/trgfn_lock_columns.md) — La trigger function generica che **impedisce di cambiare le colonne protette** di una tabella: per ogni colonna che un UPDATE modifica, rifiuta con il codice d'errore dichiarato per quella colonna.
 - [trgfn_note_validate_generic](funzioni/trgfn_note_validate_generic.md) — La trigger function `script.trgfn_note_validate_generic` valida le note ancorate a una riga di documento (`anchor_tipo = 'RIGA'`): la riga indicata da `target_riga_id` deve appartenere davvero alla testata indicata da `target_id`.
 - [trgfn_notify_permessi_catalogo](funzioni/trgfn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
+- [trgfn_padri_esistenti](funzioni/trgfn_padri_esistenti.md)
 - [trgfn_prevent_modification_generic](funzioni/trgfn_prevent_modification_generic.md) — Il building block «rifiuta sempre»: montato su una tabella, vieta le operazioni del suo evento a chiunque, owner compreso. Non decide niente: la sola presenza del trigger è la regola.
 - [trgfn_qta_from_operativa](funzioni/trgfn_qta_from_operativa.md) — Calcola la quantità base di una riga di documento di vendita: la quantità operativa, scritta nell'unità che l'operatore ha scelto, per il fattore verso l'unità base dell'articolo. `quantita` è una colonna calcolata: la scrive solo questo trigger.
 - [trgfn_righe_default_erogazione_da_articolo](funzioni/trgfn_righe_default_erogazione_da_articolo.md)

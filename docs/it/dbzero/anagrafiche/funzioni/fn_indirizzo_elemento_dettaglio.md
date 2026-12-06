@@ -62,7 +62,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_indirizzo_elemento_dettaglio(p_el jsonb)
-IS 'BB: l''indirizzo normalizzato di un elemento letto da anagrafiche.fn_indirizzo_elemento. Indirizzo libero (indirizzo_libero non vuoto): NULL. indirizzo_dettaglio_id: quello. Nessuna chiave di una via (stradario_id, toponomastica_id, descrizione_via): NULL, la riga e'' libera e il guard della forma (anagrafiche.trgfn_indirizzi_guard_forma_libera) dice che cosa manca, anche per un elemento vuoto. Altrimenti la via (stradario_id, oppure toponomastica_id + descrizione_via + comune_id + codice_postale_id) e il civico, risolti da anagrafiche.fn_create_indirizzo, idempotente, che valida la via nuova (E_INDIRIZZO_VIA_NUOVA_INCOMPLETA). Chiamanti: anagrafiche.fn_crea_indirizzi_ruolo e fn_crea_indirizzo_soggetto.';
+IS 'Building block: l''indirizzo normalizzato di un elemento letto da anagrafiche.fn_indirizzo_elemento. Indirizzo libero (indirizzo_libero non vuoto): NULL. indirizzo_dettaglio_id: quello. Nessuna chiave di una via (stradario_id, toponomastica_id, descrizione_via): NULL, la riga e'' libera e il guard della forma (anagrafiche.trgfn_indirizzi_guard_forma_libera) dice che cosa manca, anche per un elemento vuoto. Altrimenti la via (stradario_id, oppure toponomastica_id + descrizione_via + comune_id + codice_postale_id) e il civico, risolti da anagrafiche.fn_create_indirizzo, idempotente, che valida la via nuova (E_INDIRIZZO_VIA_NUOVA_INCOMPLETA). La chiamano anagrafiche.fn_crea_indirizzo_ruolo, fn_crea_indirizzo_soggetto e fn_crea_indirizzi_ruolo.';
 ```
 
 </div>

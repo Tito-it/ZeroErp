@@ -57,7 +57,7 @@ BEGIN
                                'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
                                'soggetto_id', NEW.soggetto_id,
                                'soggetto_id_ruolo', v_soggetto_ruolo),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.soggetto_ruolo_id::text);
     END IF;
 
@@ -79,7 +79,7 @@ BEGIN
                                'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
                                'soggetto_id', NEW.soggetto_id,
                                'soggetto_id_istanza', v_soggetto_istanza),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_codice_istanza::text, NEW.istanza_utility_id::text));
     END IF;
 
@@ -88,7 +88,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()
-IS 'Guard (2026-10-19) di anagrafiche.contatti: il ruolo (soggetto_ruolo_id) e l''istanza (istanza_utility_id) del contatto sono del suo soggetto (soggetto_id). BEFORE INSERT OR UPDATE in fascia a10; in UPDATE esce se soggetto, ruolo e istanza non cambiano. Rifiuti DATO_ERRATO col campo: E_RUOLO_ALTRO_SOGGETTO (soggetto_ruolo_id, dal BB anagrafiche.fn_ruolo_di_altro_soggetto), poi E_ISTANZA_ALTRO_SOGGETTO (istanza_utility_id, dal BB anagrafiche.fn_istanza_di_altro_soggetto). R-BE-15, D-17a e D-17c di Tid, brief-db-processi-accensione-per-ambiente §6.17.1.';
+IS 'Guard di anagrafiche.contatti: il ruolo (soggetto_ruolo_id) e l''istanza (istanza_utility_id) del contatto sono del suo soggetto (soggetto_id). BEFORE INSERT OR UPDATE in fascia a10; in UPDATE esce se soggetto, ruolo e istanza non cambiano. Rifiuti DATO_ERRATO col campo: E_RUOLO_ALTRO_SOGGETTO (soggetto_ruolo_id, dal building block anagrafiche.fn_ruolo_di_altro_soggetto), poi E_ISTANZA_ALTRO_SOGGETTO (istanza_utility_id, dal building block anagrafiche.fn_istanza_di_altro_soggetto).';
 ```
 
 </div>

@@ -20,9 +20,9 @@
 --  5) le tre FK esistono, su codice_interno, RESTRICT in update e delete
 --  6) i tre CHECK sono ritirati: la FK e' la sede unica
 --  7) una versione nata coi DEFAULT di colonna passa: i default sono a catalogo
---  8) page_format fuori catalogo (A5) -> 23503
---  9) formato_template fuori catalogo (MARKDOWN) -> 23503
--- 10) page_orientation fuori catalogo -> 23503
+--  8) page_format fuori catalogo (A5) -> E_PADRE_INESISTENTE
+--  9) formato_template fuori catalogo (MARKDOWN) -> E_PADRE_INESISTENTE
+-- 10) page_orientation fuori catalogo -> E_PADRE_INESISTENTE
 -- 11) gli altri valori a catalogo passano (HTML_MARKDOWN_BLOCKS, A3, LANDSCAPE)
 -- 12) i tre vocabolari sono nel lookup e non nel pannello
 -- 13) etichetta_key = documenti.<tabella>.<codice_interno minuscolo>
@@ -155,26 +155,35 @@ SELECT is(
 -- ============================================================
 -- 8-11) Il cancello e' la FK
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($q$UPDATE documenti.template_documenti_versioni SET page_format = 'A5' WHERE id = %s$q$,
-           (SELECT id FROM tmp_dvv_v)),
-    '23503',
-    NULL,
-    '8) page_format A5, fuori catalogo: rifiutato dalla FK');
+           (SELECT id FROM tmp_dvv_v))),
+    'E_PADRE_INESISTENTE',
+    '8) page_format A5, fuori catalogo: rifiutato dalla FK (E_PADRE_INESISTENTE, prima della FK)');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($q$UPDATE documenti.template_documenti_versioni SET formato_template = 'MARKDOWN' WHERE id = %s$q$,
-           (SELECT id FROM tmp_dvv_v)),
-    '23503',
-    NULL,
-    '9) formato_template MARKDOWN, fuori catalogo: rifiutato dalla FK');
+           (SELECT id FROM tmp_dvv_v))),
+    'E_PADRE_INESISTENTE',
+    '9) formato_template MARKDOWN, fuori catalogo: rifiutato dalla FK (E_PADRE_INESISTENTE, prima della FK)');
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format($q$UPDATE documenti.template_documenti_versioni SET page_orientation = 'PGTAP_OBLIQUO' WHERE id = %s$q$,
-           (SELECT id FROM tmp_dvv_v)),
-    '23503',
-    NULL,
-    '10) page_orientation fuori catalogo: rifiutato dalla FK');
+           (SELECT id FROM tmp_dvv_v))),
+    'E_PADRE_INESISTENTE',
+    '10) page_orientation fuori catalogo: rifiutato dalla FK (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT lives_ok(
     format($q$UPDATE documenti.template_documenti_versioni

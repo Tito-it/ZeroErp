@@ -49,16 +49,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
     ),
 }
 
-_FK_CONSTRAINTS: dict[str, tuple[str, str]] = {
-    "fk_lista_colonna_permesso_lista_colonna": (
-        E_PERMESSO_VALIDATION,
-        "colonna_id non valido (FK su ui.lista_colonna).",
-    ),
-    "fk_lista_colonna_permesso_profili_accesso": (
-        E_PERMESSO_VALIDATION,
-        "profilo_accesso_id non valido (FK su config.profili_accesso).",
-    ),
-}
 
 
 class ListaColonnaPermessoAdminService:
@@ -124,7 +114,6 @@ class ListaColonnaPermessoAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_PERMESSO_VALIDATION,
                 fallback_message="Violazione vincolo DB su permesso colonna.",
                 context={

@@ -751,8 +751,8 @@ class PortaleBasePermission(BasePermission):
     """Permission class per endpoint `/api/portale/*` (clienti + fornitori).
 
     Richiede autenticazione JWT. Il ruolo applicativo dell'identita
-    deve appartenere a `RUOLI_PORTALE`. Gli operatori interni e shop
-    customer sono respinti con 403.
+    deve appartenere a `RUOLI_PORTALE` (CLIENTE, FORNITORE_PORTALE). Gli
+    operatori interni sono respinti con 403.
 
     Non applica scope dati (RLS + `script.fn_scope_*` lato DB sono i
     guardiani autorevoli). Non verifica livello area: il set di
@@ -784,7 +784,9 @@ class ShopBasePermission(BasePermission):
     """Permission class per endpoint `/api/shop/*` (negozio online).
 
     Ammette utenti anonimi (catalogo pubblico) e utenti autenticati
-    con ruolo applicativo `SHOP_CUSTOMER`. Altri ruoli applicativi
+    con ruolo applicativo in `RUOLI_SHOP`. ⏸️ Dal 2026-12-04 l'insieme e'
+    vuoto: SHOP_CUSTOMER e' ritirata, e chi entra autenticato nel negozio
+    lo decide Tid (D2). Altri ruoli applicativi
     autenticati vengono respinti per evitare che un operatore o un
     cliente portale usi per errore gli endpoint shop.
 
@@ -793,7 +795,7 @@ class ShopBasePermission(BasePermission):
     `request.user.is_authenticated` esplicitamente.
     """
 
-    # Scopo: Ammette anonimo OR SHOP_CUSTOMER. Altri ruoli -> 403.
+    # Scopo: Ammette anonimo OR un ruolo di `RUOLI_SHOP`. Altri ruoli -> 403.
     def has_permission(self, request: Request, view: Any) -> bool:
         user = request.user
         if not user or not user.is_authenticated:

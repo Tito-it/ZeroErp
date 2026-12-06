@@ -58,7 +58,7 @@ BEGIN
             'riga_id',     NEW.id,
             v_col_padre,   v_riga -> v_col_padre,
             'articolo_id', NEW.articolo_id),
-        NEW.tx_id,
+        NULL::uuid,
         VARIADIC ARRAY[]::text[]);
 
     RETURN NEW;

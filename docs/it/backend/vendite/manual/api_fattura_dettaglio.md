@@ -1,5 +1,7 @@
 # API dettaglio fattura (Django)
 
+> **Ultimo aggiornamento**: 4 dicembre 2026
+
 ## Scopo
 
 Esporre via HTTP il **documento fattura completo** per la consultazione a video:
@@ -140,8 +142,10 @@ Nessuna modifica applicativa è stata necessaria: il percorso operatore legge gl
 > continuare a decidere **dalla testata**: la chiave è `fattura_id`, risolta
 > col modo `fattura` dei risolutori — `script.fn_resolve_emittente_fiscale_id`
 > sotto `script.fn_scope_ef_perimetro` (operatore) e
-> `script.fn_resolve_controparte_sr_id` sotto `script.fn_scope_sr_perimetro`
-> (portale). Forma in vigore dal 2026-10-21; fino ad allora erano gli
+> `script.fn_resolve_controparte_ba_id` sotto `script.fn_scope_ba_perimetro`
+> (la veste `CLIENTE`, sui conti della sua azienda, dal 2026-12-04; dal
+> 2026-10-21 era il soggetto, con `fn_resolve_controparte_sr_id`, ritirata).
+> Forma in vigore dal 2026-10-21; fino ad allora erano gli
 > adattatori `fn_scope_ef_whitelist_via_fattura` e
 > `fn_scope_ba_ownership_via_fattura` (quest'ultimo ritirato con 20261021-40).
 > È ciò che rende il filtro **tutto-o-niente per fattura** e tiene completi il

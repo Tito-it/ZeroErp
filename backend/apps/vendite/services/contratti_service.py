@@ -468,44 +468,20 @@ _CHECK_CONSTRAINTS: dict[str, tuple] = {
     **check_campi_canone("contratti", E_VENDITE_VALIDATION),
 }
 _FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_contratti_righe_periodicita": (
-        E_VENDITE_FK, "Periodicità inesistente.", "periodicita",
-    ),
-    "fk_contratti_billing_account": (E_VENDITE_FK, "Billing account inesistente."),
     # FK composta (billing_account_id, istanza_utility_id, utility_id) verso il
-    # BA della coppia, dal 2026-10-08 (brief-db-istanza-nasce-col-ba, R-2): la
-    # semplice qui sopra resta accanto, e dice solo «non esiste».
+    # BA della coppia, dal 2026-10-08 (brief-db-istanza-nasce-col-ba, R-2). Il BA
+    # che non esiste lo dice prima il DB (`E_PADRE_INESISTENTE`); questa voce
+    # resta per il BA che esiste ma non e' della coppia.
     "fk_contratti_ba_coppia": (
         E_VENDITE_FK,
         _MSG_BA_FUORI_COPPIA,
         "billing_account_id",
     ),
-    "fk_contratti_istanza": (E_VENDITE_FK, "Istanza utility inesistente."),
-    "fk_contratti_utility": (E_VENDITE_FK, "Utility inesistente."),
-    "fk_contratti_listino": (E_VENDITE_FK, "Listino inesistente."),
+    # L'autoriferimento: la `a09` del DB tace sulle FK verso la propria tabella
+    # (Q-PI-3 (a) di brief-db-padre-inesistente-prima-della-fk), e qui parla
+    # ancora la FK. Le altre FK di una colonna non hanno voci: la chiave che il
+    # padre non ha la rifiuta il DB prima, `E_PADRE_INESISTENTE` col campo.
     "fk_contratti_parent": (E_VENDITE_FK, "Contratto padre inesistente."),
-    "fk_v_contratti_stato_ddt": (E_VENDITE_FK, "Stato documento inesistente."),
-    "fk_contrighe_articoli": (E_VENDITE_FK, "Articolo inesistente."),
-    "fk_contrighe_contratti": (E_VENDITE_FK, "Contratto inesistente."),
-    "fk_contratti_righe_uom_operativa_id": (E_VENDITE_FK, "UoM operativa inesistente."),
-    "fk_contratti_utilities_classi_utenze": (E_VENDITE_FK, "Classe utenza inesistente."),
-    "fk_contratti_utilities_tipo_utenza": (E_VENDITE_FK, "Tipo utenza inesistente."),
-    "fk_contratti_utilities_istanze_utilities": (E_VENDITE_FK, "Istanza utility inesistente."),
-    "fk_contratti_utilities_istanze_dati_precontrattuali": (
-        E_VENDITE_FK,
-        "Istanza dati precontrattuali inesistente.",
-    ),
-    "fk_contratti_utilities_contratti": (E_VENDITE_FK, "Contratto inesistente."),
-    # FK creata con REFERENCES inline: PG auto-genera il nome. Mappiamo sia
-    # la convenzione progetto (fk_*) sia il formato PG ({table}_{col}_fkey).
-    "fk_contratti_categoria_cliente_snapshot": (
-        E_VENDITE_FK,
-        "Categoria cliente (snapshot) inesistente.",
-    ),
-    "contratti_categoria_cliente_id_snapshot_fkey": (
-        E_VENDITE_FK,
-        "Categoria cliente (snapshot) inesistente.",
-    ),
 }
 
 
@@ -2217,7 +2193,8 @@ class ContrattiService:
                 data["attivo"] = value
         # I codici a vocabolario della riga: la lettura e' del BB di vendite
         # `normalizza_codici_riga` (stessa forma sull'offerta); il dominio lo
-        # dice il DB (CHECK/FK), tradotto sul campo da `_FK_CONSTRAINTS`.
+        # dice il DB: il codice fuori vocabolario e' `E_PADRE_INESISTENTE` col
+        # campo, detto prima della FK.
         codici = normalizza_codici_riga(self._v, payload)
         for field in CAMPI_CODICE_RIGA:
             if field in codici:

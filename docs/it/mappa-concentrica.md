@@ -631,7 +631,6 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
 
 | Cosa | Dove sta | Stato |
 | --- | --- | --- |
-| **Revisione dello schema `anagrafiche`** | [brief DB](dev/work-in-progress/brief-db-revisione-anagrafiche.md) | Un giro di codice per tema. ✅ Lo storico continuo degli indirizzi, il soggetto, indirizzi e contatti, l'azienda del billing account, ruoli d'impresa, emittente, conti bancari, l'azienda che si ritira. ⚠️ **Aperto**: la gestione di vettori e PSP (T13), T3, T10, T11 e il brief nuovo di T6, coi collaudi a video — guida: [soggetti e ruoli](guide/soggetti-e-ruoli-anagrafici.md), [emittenti fiscali](guide/emittenti-fiscali.md) |
 | **Il reseller** | [brief DB](dev/work-in-progress/brief-db-reseller.md) | Aperto, non iniziato: il codice senza generatore, il legame col billing account senza periodo, il reseller della fattura preso dal legame più vecchio. Aspetta la decisione di Tid su che cosa serve oggi (D-R-0) |
 
 #### Fatturazione elettronica, interfaccia e AI
@@ -699,8 +698,10 @@ operativo può prenderle al posto di una persona.
   building block. ⛔ Il presidio a
   un numero solo non sa distinguerli: finché resta così, misura la crescita del
   frontend più del debito
-- **Collaudi in-app aperti**: **due copioni** scritti e da eseguire — il giro
+- **Collaudi in-app aperti**: **tre copioni** scritti e da eseguire — il giro
   incassi ([ultimo giro](dev/work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md)),
+  la [restituzione del plafond IVA](dev/work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md)
+  (la nota di credito che rende il plafond al titolo, 2026-12-02),
   il [magazzino](dev/work-in-progress/collaudo-in-app-magazzino.md)
   (il FE del magazzino non è mai stato aperto in-app: inventario e rettifica, poi bolla e reso dei Lotti 3 e
   3-bis, §4 del [piano](dev/work-in-progress/piano-be-fe-magazzino-lotto-3.md)) —

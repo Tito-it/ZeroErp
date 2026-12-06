@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Automazione PADRI_ESISTENTI — dbops.fn_trigger_padri_mancanti legge le FK da
+#   giudicare da dbops.fn_padri_esistenti_fk (20261204-20), e non ripete piu'
+#   la regola (regola del 2, Q-BE-1 a).
+#
+#   Corpo dalla doc auto-generata (rigenerata dopo 20261203-05); firma, RETURNS,
+#   VOLATILE, SECURITY DEFINER e search_path invariati. Cambia solo il ciclo:
+#   le FK con tace NULL del BB, nello stesso ordine (prima colonna, nome). I
+#   due controlli del proprietario (privilegio, row security del padre) ora li
+#   fa il BB per ogni FK della tabella, non solo per la chiave cambiata: letture
+#   di catalogo, il costo cresce col numero delle FK (brief §6.9).
+#   Comportamento invariato: i pgTAP dbops/test-padri-esistenti-v1 e quelli dei
+#   casi (autoriferimento, padre sotto FORCE) lo provano.
+#   Brief: brief-db-padre-inesistente-prima-della-fk §6.9.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261204-21-update-fn-trigger-padri-mancanti-legge-padri-esistenti-fk-mctit.yaml
+
+  - changeSet:
+      id: 20261204-21-update-fn-trigger-padri-mancanti-legge-padri-esistenti-fk
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_trigger_padri_mancanti giudica le FK che dbops.fn_padri_esistenti_fk non fa
+        tacere, invece di ripetere la regola della forma della FK e del padre.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_trigger_padri_mancanti(
+                  p_tabella pg_catalog.pg_trigger.tgrelid%TYPE,
+                  p_trigger pg_catalog.pg_trigger.tgname%TYPE,
+                  -- la riga nuova (to_jsonb(NEW)): valori, non nomi
+                  p_nuova   jsonb,
+                  -- la riga di prima (to_jsonb(OLD)) all'UPDATE, NULL all'INSERT
+                  p_vecchia jsonb
+              )
+              RETURNS TABLE(
+                  fk_col    pg_catalog.pg_attribute.attname%TYPE,
+                  -- schema.tabella del padre, composto per il contesto: testo
+                  padre     text,
+                  ref_col   pg_catalog.pg_attribute.attname%TYPE,
+                  -- la chiave come la scrive la figlia: testo
+                  ref_val   text,
+                  -- non NULL: la lettura non e' configurata (il motivo); il codice lo sceglie il trigger
+                  dettaglio text
+              )
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi    CONSTANT dbops.error_log.function_name%TYPE := 'dbops.fn_trigger_padri_mancanti';
+                  v_fk     record;  -- riga di dbops.fn_padri_esistenti_fk
+                  v_t      record;  -- riga di dbops.fn_padre_trovato
+                  -- la chiave come la scrive la figlia: testo, il tipo lo da' la colonna del padre
+                  v_val    text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La prima FK della tabella, fra quelle che
+                  --   dbops.fn_padri_esistenti_fk non fa tacere, la cui
+                  --   chiave, scritta all'INSERT o cambiata all'UPDATE, il
+                  --   padre non ha. Zero righe: tutte le chiavi esistono (o
+                  --   la FK tace).
+                  --
+                  -- Uso (dalla funzione trigger):
+                  --   SELECT * FROM dbops.fn_trigger_padri_mancanti(
+                  --       TG_RELID, TG_NAME, to_jsonb(NEW), to_jsonb(OLD) | NULL);
+                  --
+                  -- Tace (la FK parla da se'): chiave NULL, chiave invariata
+                  -- all'UPDATE, e ogni FK per cui il BB da' un motivo.
+                  -- Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non e' del
+                  -- BB o la tabella non e' del proprietario.
+                  -- =========================================================
+
+                  PERFORM dbops.fn_trigger_lettura_ammessa(
+                              v_chi, p_tabella, p_trigger,
+                              ARRAY['script.trgfn_padri_esistenti'],
+                              'un trigger PADRI_ESISTENTI');
+
+                  FOR v_fk IN
+                      SELECT f.fk_col, f.padre, f.padre_nome, f.ref_col
+                        FROM dbops.fn_padri_esistenti_fk(p_tabella) AS f
+                       WHERE f.tace IS NULL
+                       ORDER BY f.fk_attnum, f.vincolo
+                  LOOP
+                      v_val := p_nuova ->> v_fk.fk_col;
+
+                      CONTINUE WHEN v_val IS NULL;
+                      CONTINUE WHEN p_vecchia IS NOT NULL
+                                AND (p_vecchia ->> v_fk.fk_col) IS NOT DISTINCT FROM v_val;
+
+                      SELECT * INTO v_t
+                        FROM dbops.fn_padre_trovato(v_chi, v_fk.padre, v_fk.ref_col, v_val, NULL);
+
+                      IF NOT v_t.configurato THEN
+                          RETURN QUERY SELECT v_fk.fk_col, v_fk.padre_nome, v_fk.ref_col, v_val, v_t.dettaglio;
+                          RETURN;
+                      END IF;
+
+                      IF NOT v_t.trovato THEN
+                          RETURN QUERY SELECT v_fk.fk_col, v_fk.padre_nome, v_fk.ref_col, v_val, NULL::text;
+                          RETURN;
+                      END IF;
+                  END LOOP;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_trigger_padri_mancanti(pg_catalog.pg_trigger.tgrelid%TYPE, pg_catalog.pg_trigger.tgname%TYPE, jsonb, jsonb) IS
+                  'Per il trigger dell''automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): la prima FK della tabella, in ordine di colonna, fra quelle che dbops.fn_padri_esistenti_fk non fa tacere (sede della regola: di una colonna, non differibile, non verso la propria tabella o la radice della partizionata, padre che il proprietario legge per intero), la cui chiave scritta all''INSERT o cambiata all''UPDATE il padre non ha. Restituisce la colonna, il padre (schema.tabella), la colonna referenziata (anche una UNIQUE che non e'' la chiave primaria) e il valore; dettaglio non NULL se la lettura non e'' configurata. Zero righe se ogni chiave esiste. Le FK le legge dal catalogo a ogni chiamata, quindi una FK nuova e'' coperta senza rigenerare niente. Tace anche sulla chiave NULL e su quella invariata all''UPDATE. VOLATILE: vede le righe gia'' scritte dall''istruzione in corso; non quelle che scrivera'' dopo. Fuori dalla row security, come la FK: DEFINER del proprietario, risponde solo per il trigger del BB su una tabella del proprietario (dbops.fn_trigger_lettura_ammessa); il padre lo legge dbops.fn_padre_trovato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Nessun ritorno: la versione precedente sta nel changeSet 20261203-05
+              -- e si riprende dalla doc auto-generata. Rollback no-op dichiarato.
+              SELECT 1;

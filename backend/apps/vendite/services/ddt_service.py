@@ -93,7 +93,6 @@ logger = logging.getLogger(__name__)
 # sollevati dai guard DB sono estratti via regex dal MESSAGE del RAISE.
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
-E_VENDITE_FK = "E_VENDITE_FK"
 
 # Mappe vincolo DB -> (codice, messaggio) per map_integrity_error (frammento
 # nome vincolo). Minime: i casi non mappati cadono su E_VENDITE_VALIDATION.
@@ -108,11 +107,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, str]] = {
     ),
 }
 _FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_ddt_vendita_r_articolo": (E_VENDITE_FK, "Articolo non valido."),
-    "fk_ddt_v_billing_account": (E_VENDITE_FK, "Cliente (billing account) non valido."),
-    "fk_ddt_vendita_destinatario_ruolo": (E_VENDITE_FK, "Destinatario non valido."),
-    "fk_ddt_vendita_r_iva": (E_VENDITE_FK, "Aliquota IVA non valida."),
-    "fk_ddt_v_emittente_fiscale": (E_VENDITE_FK, "Emittente fiscale non valido."),
     # Rete sotto il BB `fn_cliente_dal_billing_account` (che risponde prima,
     # col suo codice): destinatario o utility diversi da quelli del BA.
     "fk_ddt_ba_cliente": FK_CLIENTE_DIVERSO_DA_BA,

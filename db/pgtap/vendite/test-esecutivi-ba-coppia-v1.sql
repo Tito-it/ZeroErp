@@ -395,7 +395,7 @@ SELECT is(
                                     WHERE n % 2 = 1 ORDER BY x), ',')
        FROM pg_trigger t
       WHERE t.tgrelid = 'anagrafiche.clienti'::regclass
-        AND t.tgname = 'trg_clienti_a10_lock_columns_upd'),
+        AND t.tgname = 'trg_clienti_a03_lock_columns_upd'),
     'billing_account_id,istanza_utility_id,soggetto_ruolo_id,utility_id',
     '24) il lock del cliente copre le quattro colonne della fornitura (D-7)');
 
@@ -415,7 +415,7 @@ SELECT is(
       WHERE tgrelid = 'anagrafiche.billing_account'::regclass
         AND tgname LIKE 'trg_billing_account_a%_guard_soggetto_coerenza_istanza_ins_upd'),
     'trg_billing_account_a20_guard_soggetto_coerenza_istanza_ins_upd',
-    '26) il guard del ruolo del BA sta in fascia _a20_: dopo trg_billing_account_a10_lock_columns_upd');
+    '26) il guard del ruolo del BA sta in fascia _a20_: dopo trg_billing_account_a03_lock_columns_upd');
 
 -- ============================================================
 -- PUSH
@@ -448,8 +448,8 @@ SELECT is(
                        ',' ORDER BY t.tgname)
        FROM pg_trigger t
       WHERE t.tgrelid = 'vendite.preventivi'::regclass
-        AND t.tgname IN ('trg_preventivi_a05_lock_fuori_bozza_upd', 'trg_preventivi_a10_lock_columns_upd')),
-    'trg_preventivi_a05_lock_fuori_bozza_upd:true,trg_preventivi_a10_lock_columns_upd:false',
+        AND t.tgname IN ('trg_preventivi_a05_lock_fuori_bozza_upd', 'trg_preventivi_a03_lock_columns_upd')),
+    'trg_preventivi_a03_lock_columns_upd:false,trg_preventivi_a05_lock_fuori_bozza_upd:true',
     '30) preventivo: l''emittente sta nel BB fuori bozza, non piu'' nel lock assoluto (codice dell''operatore)');
 
 -- ============================================================

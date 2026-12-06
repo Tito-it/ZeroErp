@@ -119,24 +119,9 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
 # `formati_pagina`, `orientamenti_pagina`, chiave `codice_interno`).
 # ⛔ Nessuna copia dell'insieme qui: fino al 2026-10-04 erano tre `frozenset`
 #    accanto ai CHECK, e la copia del frontend era gia' divergente
-#    (brief-db-vocabolari-versione-template §2). Il rifiuto lo da' la FK.
-_FK_CONSTRAINTS: dict[str, tuple[str, str, str]] = {
-    "fk_template_documenti_versioni_formati_template": (
-        E_VALIDATION,
-        "Formato template non valido.",
-        "formato_template",
-    ),
-    "fk_template_documenti_versioni_formati_pagina": (
-        E_VALIDATION,
-        "Formato pagina non valido.",
-        "page_format",
-    ),
-    "fk_template_documenti_versioni_orientamenti_pagina": (
-        E_VALIDATION,
-        "Orientamento pagina non valido.",
-        "page_orientation",
-    ),
-}
+#    (brief-db-vocabolari-versione-template §2). Il rifiuto lo da' il DB prima
+#    della FK: `E_PADRE_INESISTENTE` col campo (dal 2026-12-03, D-BE-1 di
+#    brief-db-padre-inesistente-prima-della-fk).
 
 
 # Mapping CHECK constraint del DDL -> codici applicativi (frammento case-insensitive).
@@ -224,7 +209,6 @@ class TemplateVersioniAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code=E_VALIDATION,
                 fallback_message="Violazione vincolo DB su versione template.",
@@ -272,7 +256,6 @@ class TemplateVersioniAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code=E_VALIDATION,
                 fallback_message="Violazione vincolo DB su versione template.",
@@ -403,7 +386,6 @@ class TemplateVersioniAdminService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 check_constraints=_CHECK_CONSTRAINTS,
                 fallback_code=E_VALIDATION,
                 fallback_message="Violazione vincolo DB nel clone versione.",
@@ -474,7 +456,6 @@ class TemplateVersioniAdminService:
                 map_integrity_error(
                     exc,
                     unique_constraints=_UNIQUE_CONSTRAINTS,
-                    fk_constraints=_FK_CONSTRAINTS,
                     check_constraints=_CHECK_CONSTRAINTS,
                     fallback_code=E_VALIDATION,
                     fallback_message="Violazione vincolo DB in pubblicazione versione.",

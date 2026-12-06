@@ -67,7 +67,7 @@ BEGIN
                 'stato_da',    v_codice_da,
                 'stato_a',     v_codice_a
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.id::text,
             coalesce(v_codice_da, 'NULL'),
             coalesce(v_codice_a,  'NULL')
@@ -96,7 +96,7 @@ BEGIN
             'database', TG_NAME::text,
             v_motivi,
             NULL,
-            NEW.tx_id,
+            NULL::uuid,
             jsonb_build_object(
                 'commessa_id', NEW.id,
                 'codice',      NEW.codice,

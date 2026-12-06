@@ -5,7 +5,7 @@
 CREATE FUNCTION fn_sync_auth_user_is_active(p_auth_user_id integer)
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION fn_sync_auth_user_is_active(p_auth_user_id integer)
 CREATE OR REPLACE FUNCTION anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id integer)
  RETURNS boolean
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_should_active   boolean;  -- esito di un EXISTS: nessuna colonna dietro
@@ -25,11 +27,11 @@ DECLARE
     v_rows_updated    integer := 0;  -- ROW_COUNT: un conteggio
 BEGIN
     -- ============================================================
-    -- Funzione: anagrafiche.fn_sync_auth_user_is_active (v4 OR)
+    -- Funzione: anagrafiche.fn_sync_auth_user_is_active
     -- Scopo:
     --   Sincronizza django.auth_user.is_active in base a OR
-    --   logico sulle N identita_digitali dello stesso auth_user.
-    --   Modello SSO multi-veste post 20-04-2026.
+    --   logico sulle vesti (identita_digitali) della credenziale:
+    --   una credenziale, piu' vesti.
     -- Ritorna true se ha eseguito un UPDATE su auth_user,
     -- false altrimenti (incluso utente orfano o stato gia'
     -- allineato).
@@ -51,14 +53,10 @@ BEGIN
     END IF;
 
     -- 2) Calcolo OR: esiste almeno una identita utilizzabile?
-    --    ⭐ Rev 2026-10-07 (brief-db-veste-utilizzabile): «utilizzabile»
-    --    lo decide script.fn_veste_utilizzabile (accesa, nelle sue date,
-    --    soggetto attivo; per l'operatore umano anche il rapporto). Prima
-    --    la regola era ricopiata qui, senza il rapporto.
-    --    ⭐ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): «spenta» si
-    --    legge SOLO da attivo. Il secondo controllo (ruolo <> DISABILITATO)
-    --    e' caduto: DISABILITATO non e' piu' un tipo di veste, la tabella
-    --    viva lo rifiuta (chk_identita_digitali_ruolo_non_ritirato).
+    --    «Utilizzabile» lo decide script.fn_veste_utilizzabile (accesa,
+    --    nelle sue date, soggetto attivo; per l'operatore umano anche il
+    --    rapporto): la regola sta li' e non si ricopia qui. Una veste spenta
+    --    si legge da attivo = false e tiene il suo tipo.
     SELECT EXISTS (
         SELECT 1
           FROM anagrafiche.identita_digitali id
@@ -98,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_sync_auth_user_is_active(p_auth_user_id integer)
-IS 'Sincronizza django.auth_user.is_active via OR sulle N identita digitali dello stesso auth_user (modello SSO multi-veste post 20-04-2026). is_active=true se almeno una identita e'' utilizzabile (attiva, finestra valida, soggetto attivo). Return true se ha modificato auth_user. Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): spenta si legge solo da attivo, il controllo su DISABILITATO e'' caduto con il tipo (chk_identita_digitali_ruolo_non_ritirato). Rev 2026-10-07 (brief-db-veste-utilizzabile): «utilizzabile» si legge da script.fn_veste_utilizzabile, che per l''operatore umano guarda anche il rapporto: la fine del rapporto scritta dal drawer spegne la credenziale se non resta un''altra veste utilizzabile.';
+IS 'Allinea django.auth_user.is_active della credenziale alle sue vesti: accesa se almeno una veste, di qualunque azienda, e'' utilizzabile (script.fn_veste_utilizzabile: accesa, nelle sue date, soggetto attivo; per l''operatore umano anche il rapporto), spenta altrimenti. Scrive solo se lo stato cambia, e ritorna true quando ha scritto. Credenziale inesistente, o schema django assente: false, senza scrivere. Id non positivo o NULL: E_PARAMETRO_INVALIDO. La chiamano i trigger di sincronizzazione di identita_digitali, risorse_umane e soggetti, e anagrafiche.fn_sync_auth_user_expired per le date che arrivano. SECURITY DEFINER: le vesti sono sotto la row level security dello scope emittente, e la regola guarda tutte quelle della credenziale, non solo quelle che vede chi agisce.';
 ```
 
 </div>

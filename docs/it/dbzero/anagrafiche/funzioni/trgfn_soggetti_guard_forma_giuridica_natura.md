@@ -64,7 +64,7 @@ BEGIN
                                'forma_giuridica_id', v_forma_id,
                                'soggetto_stato_id',  v_sogg_stato_id,
                                'forma_stato_id',     v_forma_stato_id),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_forma, v_forma_id::text),
             COALESCE(v_paese, v_sogg_stato_id::text));
     END IF;
@@ -86,7 +86,7 @@ BEGIN
                            'soggetto_id',                NEW.id,
                            'tipo_soggetto_dettaglio_id', v_natura_id,
                            'forma_giuridica_id',         v_forma_id),
-        NEW.tx_id,
+        NULL::uuid,
         v_natura,
         COALESCE(v_forma, v_forma_id::text));
 

@@ -22,7 +22,7 @@
 --  7) ...e fuori scope non tocca niente
 --  8) ⭐ La WITH CHECK legge da NEW: un INSERT in scope PASSA
 --  9) ...e un INSERT fuori scope e' rifiutato dalla policy (42501)
--- 10) veste CLIENTE_PORTALE non proprietaria -> NON visibile
+-- 10) veste CLIENTE non proprietaria -> NON visibile
 -- 11) ⭐ il ruolo del giro notturno ha BYPASSRLS: la RLS non lo ferma
 --
 -- PERCHE' FUNZIONALE E NON STRUTTURALE. Un test strutturale direbbe che le due
@@ -44,7 +44,7 @@
 -- e lo guarda da due operatori di due emittenti diversi.
 --
 -- ⚠️ LIMITE DICHIARATO. Di ba_ownership si prova la sola direzione di NEGAZIONE
--- (test 10): una veste CLIENTE_PORTALE che non possiede il billing account non
+-- (test 10): una veste CLIENTE che non possiede il billing account non
 -- vede l'atto. La direzione di CONCESSIONE pretende un'identita' portale legata
 -- a quel billing account — fixture pesante, da aggiungere quando nascera' il
 -- primo endpoint portale. E' la direzione meno critica: un falso negativo nega
@@ -372,7 +372,7 @@ SELECT is(
 -- ---- Caso 9: la WITH CHECK rifiuta fuori scope ----
 -- 🔴 IL CONTESTO SI RIMETTE QUI, E NON E' PIGRIZIA. Alla prima stesura questo
 --   blocco stava in fondo al file, dopo il caso 10 — che lascia la sessione in
---   veste CLIENTE_PORTALE. L'INSERT falliva davvero, ma per il ruolo sbagliato:
+--   veste CLIENTE. L'INSERT falliva davvero, ma per il ruolo sbagliato:
 --   il test era VERDE e collaudava una cosa diversa da quella che dichiarava.
 --   Con `set_op('other')` l'operatore c'e', ed e' l'EMITTENTE a non tornare.
 -- ⚠️ throws_ok con lo SQLSTATE: 42501 e' il rifiuto della POLICY. Senza,
@@ -395,11 +395,11 @@ SELECT throws_ok(
 );
 
 
--- ---- Caso 10: veste CLIENTE_PORTALE non proprietaria ----
+-- ---- Caso 10: veste CLIENTE non proprietaria ----
 DO $c10$
 BEGIN
     IF NOT (SELECT prereq FROM _flags) THEN RETURN; END IF;
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id', (SELECT identita_id FROM _op)::text, true);
     INSERT INTO _res SELECT 'c10', EXISTS (
         SELECT 1 FROM vendite.fatture_fondi_fattura_source
@@ -409,7 +409,7 @@ END $c10$;
 
 SELECT is(
   (SELECT esito FROM _res WHERE caso = 'c10'), false,
-  '10) veste CLIENTE_PORTALE non proprietaria: NON visibile'
+  '10) veste CLIENTE non proprietaria: NON visibile'
 );
 
 -- ---- Caso 11: il giro notturno attraversa ----

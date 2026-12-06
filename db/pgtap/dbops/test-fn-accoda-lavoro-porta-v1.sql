@@ -194,7 +194,7 @@ SELECT CASE WHEN (SELECT da_app FROM _k) THEN
 END;
 
 CREATE TEMP TABLE _scope_io AS SELECT dbops.fn_pgtap_scope_operatore() AS s;
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 
 SELECT CASE WHEN (SELECT da_app FROM _k) THEN
     is(pg_temp.codice_di(format(

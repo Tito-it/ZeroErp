@@ -1,0 +1,94 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I CONTI DI UN SOGGETTO-RUOLO CON UN'AZIENDA — script.fn_conti_soggetto_ruolo_azienda
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punti 2 e 4, §5.11.5, §5.13
+#   (lotto A); decisioni D-VC-3, D-VC-8 (Tid, 2026-12-03)
+#
+# ── PERCHE' UN BUILDING BLOCK ────────────────────────────────────
+#   La stessa domanda ha due lettori in questo giro:
+#   - il controllo differito di D-VC-8 (20261203-27): la veste CLIENTE vuole
+#     almeno un conto del suo soggetto-ruolo con la sua azienda;
+#   - il perimetro della veste (D-VC-3, lotto B): il cliente vede i conti
+#     del suo soggetto-ruolo con l'azienda della veste.
+#   Regola del 2: nasce una volta, qui. L'azienda di un conto la dice il
+#   lettore unico, script.fn_get_ba_emittente_sr_id_installazione (il
+#   collegamento del conto, o il gestore globale se il conto non ne ha uno).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   SECURITY DEFINER con search_path fissato: la leggono un trigger e una
+#   policy, e nessuno dei due deve rispondere sotto la RLS di chi scrive o
+#   legge (linee-guida-trigger, «un guard che decide su una riga correlata»;
+#   dentro una policy di billing_account una lettura sotto RLS ricorrerebbe
+#   su se stessa). Risponde il minimo: gli id dei conti.
+#   BEGIN ATOMIC (linee-guida-sql §5c): legge tabelle sotto RLS, e le
+#   dipendenze stanno in pg_depend. COMMENT in un secondo sql:.
+#   Ritorna un array, vuoto se non ci sono conti: chi lo legge lo usa con
+#   = ANY (perimetro) o con cardinality (D-VC-8).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-26-create-fn-conti-soggetto-ruolo-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-26-create-fn-conti-soggetto-ruolo-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_conti_soggetto_ruolo_azienda: i conti di un soggetto-ruolo con un'azienda. Building
+        block del controllo D-VC-8 e del perimetro della veste CLIENTE.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto A).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_conti_soggetto_ruolo_azienda';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_conti_soggetto_ruolo_azienda(
+                  p_soggetto_ruolo_id           anagrafiche.billing_account.soggetto_ruolo_id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS bigint[]  -- gli id di anagrafiche.billing_account: %TYPE[] non e' ammesso nel RETURNS
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO pg_catalog, pg_temp
+              BEGIN ATOMIC
+                  SELECT COALESCE(array_agg(ba.id ORDER BY ba.id), '{}'::bigint[])
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.soggetto_ruolo_id = p_soggetto_ruolo_id
+                     AND script.fn_get_ba_emittente_sr_id_installazione(ba.id) = p_emittente_soggetto_ruolo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_conti_soggetto_ruolo_azienda(bigint, bigint) IS
+                  'I conti (anagrafiche.billing_account) di un soggetto-ruolo con un''azienda, in ordine di id; '
+                  'un array vuoto se non ce ne sono, o se uno dei due argomenti e'' vuoto. L''azienda di un '
+                  'conto la dice script.fn_get_ba_emittente_sr_id_installazione. E'' la sede unica della '
+                  'domanda: la leggono il controllo «la veste CLIENTE ha un conto con la sua azienda» '
+                  '(anagrafiche.trgfn_identita_digitali_guard_conto_azienda) e il perimetro della veste '
+                  'CLIENTE. SECURITY DEFINER: risponde senza la RLS di chi la chiama, e rende solo gli id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_conti_soggetto_ruolo_azienda(bigint, bigint);

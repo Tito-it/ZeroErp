@@ -12,7 +12,8 @@
 -- 4)  Seed D1: ANNULLATO -> fase CHIUSO,    esito NEGATIVO, terminale true
 -- 5)  Invariante mappa: nessuno stato terminale fuori da fase CHIUSO
 -- 6)  is_verdetto: i 4 esiti strutturali sono verdetti
--- 7)  Guard verdetto: esito inesistente -> errore parlante
+-- 7)  esito inesistente -> E_PADRE_INESISTENTE (la a09 PADRI_ESISTENTI, prima del
+--     guard verdetto e della FK)
 -- 8)  Guard verdetto: esito di instradamento (MERCE_PRESENTE) -> errore
 --     (skip se il dominio non ha ancora seedato l'esito)
 -- 9)  vw_stato_sorgente: riga per il preventivo EMESSO, risolto=true
@@ -233,8 +234,10 @@ SELECT throws_like(
   $$UPDATE config.stati_doc_preventivi
        SET esito = 'ESITO_INESISTENTE_PGTAP'
      WHERE codice_interno = 'ACCETTATO'$$,
-  '%verdetto%',
-  'Guard verdetto: esito inesistente bloccato con errore parlante'
+  -- dal 2026-12-03 la chiave che il catalogo non ha la dice la a09
+  -- (brief-db-padre-inesistente-prima-della-fk); il guard resta all'esito non verdetto (8, 22-24)
+  '%La riga a cui si collega non esiste%',
+  '7) esito inesistente: E_PADRE_INESISTENTE, prima del guard verdetto'
 );
 
 SELECT CASE
@@ -412,30 +415,50 @@ SELECT is(
 
 -- ============================================================
 -- 22-24) Guard verdetto agganciato ai 3 domini (esito non-verdetto -> errore)
+-- Un esito che ESISTE e non e' un verdetto: con uno inesistente parlerebbe
+-- prima la a09 PADRI_ESISTENTI, e il guard non sarebbe provato.
 -- ============================================================
-SELECT throws_like(
-  $$UPDATE config.stati_doc_offerte
-       SET esito = 'ESITO_INESISTENTE_PGTAP'
-     WHERE codice_interno = 'ACCETTATA'$$,
-  '%verdetto%',
-  '22) Guard verdetto attivo su stati_doc_offerte'
-);
+CREATE TEMP TABLE _esito_non_verdetto ON COMMIT DROP AS
+SELECT e.codice_interno
+  FROM config.esiti_flussi_pratiche e
+ WHERE e.is_verdetto IS NOT TRUE
+ ORDER BY e.codice_interno
+ LIMIT 1;
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM _esito_non_verdetto)
+  THEN throws_like(
+    $$UPDATE config.stati_doc_offerte
+         SET esito = (SELECT codice_interno FROM _esito_non_verdetto)
+       WHERE codice_interno = 'ACCETTATA'$$,
+    '%verdetto%',
+    '22) Guard verdetto attivo su stati_doc_offerte'
+  )
+  ELSE skip('nessun esito non verdetto a catalogo in questo DB', 1)
+END;
 
-SELECT throws_like(
-  $$UPDATE config.stati_doc_ordini
-       SET esito = 'ESITO_INESISTENTE_PGTAP'
-     WHERE codice_interno = 'EVASO'$$,
-  '%verdetto%',
-  '23) Guard verdetto attivo su stati_doc_ordini'
-);
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM _esito_non_verdetto)
+  THEN throws_like(
+    $$UPDATE config.stati_doc_ordini
+         SET esito = (SELECT codice_interno FROM _esito_non_verdetto)
+       WHERE codice_interno = 'EVASO'$$,
+    '%verdetto%',
+    '23) Guard verdetto attivo su stati_doc_ordini'
+  )
+  ELSE skip('nessun esito non verdetto a catalogo in questo DB', 1)
+END;
 
-SELECT throws_like(
-  $$UPDATE config.stati_doc_contratti
-       SET esito = 'ESITO_INESISTENTE_PGTAP'
-     WHERE codice_interno = 'CESSATO'$$,
-  '%verdetto%',
-  '24) Guard verdetto attivo su stati_doc_contratti'
-);
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM _esito_non_verdetto)
+  THEN throws_like(
+    $$UPDATE config.stati_doc_contratti
+         SET esito = (SELECT codice_interno FROM _esito_non_verdetto)
+       WHERE codice_interno = 'CESSATO'$$,
+    '%verdetto%',
+    '24) Guard verdetto attivo su stati_doc_contratti'
+  )
+  ELSE skip('nessun esito non verdetto a catalogo in questo DB', 1)
+END;
 
 -- ============================================================
 -- Fixture per vw_pratica_doc_sorgente (regola d'ancora R1, §5b).

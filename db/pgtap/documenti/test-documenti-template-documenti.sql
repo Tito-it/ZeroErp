@@ -154,7 +154,7 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'documenti'
       AND c.relname = 'template_documenti'
-      AND t.tgname = 'trg_template_documenti_a10_lock_columns_upd'
+      AND t.tgname = 'trg_template_documenti_a03_lock_columns_upd'
       AND NOT t.tgisinternal
   ),
   'Lock columns: trigger su template_documenti presente'

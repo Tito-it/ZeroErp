@@ -34,6 +34,7 @@ Indice test eseguiti:
 17) test_utilities_post_missing_required — POST senza campi obbligatori
 18) test_utilities_patch_ok — PATCH aggiorna record
 19) test_utilities_delete_ok — DELETE record
+20) test_porte_list_pagina — GET porte: la pagina della lista 116, ricerca e ordine al service
 """
 
 import json
@@ -51,6 +52,7 @@ _PERM = "apps.core.api.permissions.IsAdminZeroERP.has_permission"
 _SVC = "apps.anagrafiche.api.views_emittenti_fiscali.EmittentiFiscaliService"
 _BA_SVC = "apps.anagrafiche.api.views_emittenti_fiscali.EmittentiFiscaliBillingAccountService"
 _UT_SVC = "apps.anagrafiche.api.views_emittenti_fiscali.EmittentiFiscaliUtilitiesService"
+_PORTE_SVC = "apps.anagrafiche.api.views_emittenti_fiscali.EmittentiFiscaliPorteService"
 
 
 class TestEmittentiFiscaliGetApi(JwtMockedApiTest):
@@ -473,3 +475,38 @@ class TestEmittentiFiscaliUtilitiesApi(JwtMockedApiTest):
         mock_svc_cls.return_value.elimina_record.return_value = {"deleted": True}
         resp = self.client.delete("/api/v1/anagrafiche/emittenti-fiscali/1/utilities/5/")
         self.assertEqual(resp.status_code, 200)
+
+
+class TestEmittentiFiscaliPorteApi(JwtMockedApiTest):
+    """Le porte dell'azienda: dal 2026-12-04 una lista a catalogo (116,
+    brief-db-accessi-area-clienti §5.14.6 punto 2), paginata."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.client = ClientApi()
+        cache.clear()
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_PERM, return_value=True)
+    @patch(_PORTE_SVC)
+    def test_porte_list_pagina(self, mock_svc_cls, _perm, _auth):
+        """GET la pagina: ricerca, ordine e finestra passano al service."""
+        mock_svc_cls.return_value.list_porte.return_value = (
+            [{"id": 1, "url": "https://clienti.rossi.it", "indirizzo": "clienti.rossi.it",
+              "principale": True, "attivo": True}],
+            1,
+        )
+        resp = self.client.get(
+            "/api/v1/anagrafiche/emittenti-fiscali/3/porte/"
+            "?search=rossi&order_by=url&order_dir=desc&limit=10&offset=0",
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()["data"]
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["results"][0]["url"], "https://clienti.rossi.it")
+        args, kwargs = mock_svc_cls.return_value.list_porte.call_args
+        self.assertEqual(args, (3,))
+        self.assertEqual(
+            (kwargs["search"], kwargs["order_by"], kwargs["order_dir"], kwargs["limit"], kwargs["offset"]),
+            ("rossi", "url", "desc", 10, 0),
+        )

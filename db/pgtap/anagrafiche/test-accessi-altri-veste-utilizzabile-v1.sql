@@ -9,9 +9,10 @@
 --            20261127-44 (il COMMENT di fn_veste_utilizzabile)
 -- Brief: brief-db-accessi-area-clienti, giro 3 (S64)
 --
--- Gira come l'applicazione (runner di default). Le vesti le inserisce l'app
--- spente, come il backend; le accende e le data la fixture
--- dbops.fn_pgtap_imposta_veste, l'unica strada dell'app dopo il 20261127-09.
+-- Gira come l'applicazione (runner di default). Le vesti nascono spente dalla
+-- fixture dbops.fn_pgtap_crea_veste (la veste CLIENTE prende l'azienda dal
+-- conto del cliente); le accende e le data dbops.fn_pgtap_imposta_veste,
+-- l'unica strada dell'app dopo il 20261127-09.
 --
 -- ⚠️ Due condizioni della regola non si costruiscono qui, e si dichiarano:
 --   - il soggetto spento: un soggetto che ha un soggetto_ruolo non si
@@ -41,8 +42,8 @@ SELECT plan(6);
 -- ============================================================
 -- Fixture
 -- ============================================================
--- Due ruoli cliente: una veste accesa per ruolo e tipo
--- (uq_identita_digitali_sr_ruolo_attivo).
+-- Due ruoli cliente, ognuno col suo conto sull'azienda del contesto: la
+-- veste CLIENTE vede i conti con la sua azienda.
 CREATE TEMP TABLE _cli1 AS
 SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('g3-s64') c;
 CREATE TEMP TABLE _cli2 AS
@@ -73,21 +74,19 @@ DECLARE
     v_auth anagrafiche.identita_digitali.auth_user_id%TYPE := pg_temp.credenziale(p_nome);
     v_id   anagrafiche.identita_digitali.id%TYPE;
 BEGIN
-    INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    VALUES (p_sr, v_auth, p_ruolo::config.ruolo_applicativo, false)
-    RETURNING id INTO v_id;
+    v_id := dbops.fn_pgtap_crea_veste(v_auth, p_sr, p_ruolo::config.ruolo_applicativo, NULL, false);
     PERFORM dbops.fn_pgtap_imposta_veste(v_id, p_campi);
     INSERT INTO _v VALUES (p_nome, v_auth, v_id);
 END $$;
 
-SELECT pg_temp.veste('ok', (SELECT sr_id FROM _cli1), 'CLIENTE_PORTALE',
+SELECT pg_temp.veste('ok', (SELECT sr_id FROM _cli1), 'CLIENTE',
     jsonb_build_object('attivo', true, 'valido_dal', script.fn_data_operativa() - 10, 'valido_al', NULL));
-SELECT pg_temp.veste('scaduta', (SELECT sr_id FROM _cli2), 'CLIENTE_PORTALE',
+SELECT pg_temp.veste('scaduta', (SELECT sr_id FROM _cli2), 'CLIENTE',
     jsonb_build_object('attivo', true, 'valido_dal', script.fn_data_operativa() - 10,
                        'valido_al', script.fn_data_operativa() - 1));
-SELECT pg_temp.veste('futura', (SELECT sr_id FROM _cli1), 'SHOP_CUSTOMER',
+SELECT pg_temp.veste('futura', (SELECT sr_id FROM _cli1), 'CLIENTE',
     jsonb_build_object('attivo', true, 'valido_dal', script.fn_data_operativa() + 1, 'valido_al', NULL));
-SELECT pg_temp.veste('spenta', (SELECT sr_id FROM _cli2), 'SHOP_CUSTOMER',
+SELECT pg_temp.veste('spenta', (SELECT sr_id FROM _cli2), 'CLIENTE',
     jsonb_build_object('valido_dal', script.fn_data_operativa() - 10, 'valido_al', NULL));
 
 -- La voce della veste nella vista, e la riga della sua credenziale.

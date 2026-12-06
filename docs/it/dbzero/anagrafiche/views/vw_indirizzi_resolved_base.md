@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_indirizzi_resolved_base.md" %}
 # 🔍 View `vw_indirizzi_resolved_base`
 
+> 📝 **Descrizione**
+>
+> Tutti gli indirizzi, dei ruoli (anagrafiche.indirizzi, scope RUOLO) e dei soggetti (anagrafiche.indirizzi_soggetti, scope SOGGETTO), in una forma sola: il tipo, il testo da mostrare (indirizzo_display: l'indirizzo normalizzato, o il libero, o le sue parti), comune, CAP, provincia, regione e stato risolti sia dal dettaglio sia dalla forma libera, il punto (quello del civico, poi della via, poi della riga). Per un indirizzo di soggetto soggetto_ruolo_id e istanza_utility_id sono NULL. Le tre viste vw_indirizzi_resolved_all, _ruolo e _soggetto ne sono proiezioni.
+
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
 <div data-search-exclude markdown>

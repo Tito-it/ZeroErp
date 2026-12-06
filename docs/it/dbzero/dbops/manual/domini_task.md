@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.domini_task`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,7 +51,7 @@ libera, oggi vuota.
 ### ⛔ Il `codice` non si cambia
 
 Il `codice` di un dominio è una chiave di sistema: il backend risolve il dominio per codice.
-Una modifica la rifiuta il trigger `trg_domini_task_a10_lock_columns_upd`, su
+Una modifica la rifiuta il trigger `trg_domini_task_a03_lock_columns_upd`, su
 `script.trgfn_lock_columns`, con `E_CODICE_NON_MODIFICABILE`.
 
 ⚠️ Il lock **lo monta una migrazione**, non il giro delle automazioni. La tabella è fuori

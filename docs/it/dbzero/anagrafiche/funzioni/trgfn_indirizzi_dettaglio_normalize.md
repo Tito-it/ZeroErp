@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_indirizzi_dettaglio_normalize()
-IS 'Trigger wrapper: chiama fn_build_indirizzo_normalizzato e assegna tutti i campi calcolati. Zero logica — tutta centralizzata nella funzione.';
+IS 'Normalize di anagrafiche.indirizzi_dettaglio: chiama anagrafiche.fn_build_indirizzo_normalizzato e scrive sulla riga il dettaglio normalizzato, via_norm, civico_norm e indirizzo_normalizzato, a ogni INSERT e UPDATE. Via non risolta: via_norm NULL, e la rifiuta il guard della chiave che gira dopo (z10).';
 ```
 
 </div>

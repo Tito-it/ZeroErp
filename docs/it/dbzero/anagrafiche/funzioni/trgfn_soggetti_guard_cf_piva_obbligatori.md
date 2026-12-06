@@ -47,7 +47,7 @@ BEGIN
                 'soggetto_id',                NEW.id,
                 'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                 'codice_interno',             v_cod_int),
-            NEW.tx_id,
+            NULL::uuid,
             v_natura);
     END IF;
 
@@ -61,7 +61,7 @@ BEGIN
                 'soggetto_id',                NEW.id,
                 'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                 'codice_interno',             v_cod_int),
-            NEW.tx_id,
+            NULL::uuid,
             v_natura);
     END IF;
 

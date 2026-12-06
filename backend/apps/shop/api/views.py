@@ -22,7 +22,8 @@ from apps.core.api.error_responses import exception_to_error_response
 from apps.core.services.service_errors import ServiceError
 
 
-# Scopo: Helper per stub residui shop (oggi: ShopRegisterCheckEmailView).
+# Scopo: Helper per stub residui shop (oggi: ShopRegisterCheckEmailView, e
+#        activate-shop del portale, spento il 2026-12-04).
 # Centralizza il codice errore + conversione in envelope. Eliminare quando
 # il flusso self-register §5.6 sostituira' anche questo stub.
 # Post B1 §13.7: ShopActivateView e ProfileActivateShopView non sono piu'
@@ -34,9 +35,9 @@ def shop_not_available_response(message: str) -> JsonResponse:
     ))
 
 
-# Scopo: Schema response comune agli stub 501 — serializer inline
+# Scopo: Schema response comune agli stub 501 (anche activate-shop del portale) — serializer inline
 # centralizzato per non duplicarlo in ogni @extend_schema.
-_STUB_RESPONSE_SCHEMA = inline_serializer(
+SHOP_STUB_RESPONSE_SCHEMA = inline_serializer(
     name="ShopStubResp",
     fields={
         "error": inline_serializer(
@@ -69,7 +70,7 @@ class ShopRegisterCheckEmailView(APIView):
             name="ShopRegisterCheckEmailReq",
             fields={"email": serializers.EmailField()},
         ),
-        responses={501: _STUB_RESPONSE_SCHEMA},
+        responses={501: SHOP_STUB_RESPONSE_SCHEMA},
     )
     def post(self, request: Request) -> JsonResponse:
         return shop_not_available_response(

@@ -1,0 +1,1861 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CATALOGO, I GUARD LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§3, giro dei cinque schemi).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, un OLD.tx_id o il tx_id letto da una riga e' la
+#   scrittura PRECEDENTE di quella riga: un guard che scatta prima del trigger
+#   del tx_id vede ancora il valore vecchio, e «Giornale di questa transazione»
+#   porta all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento della funzione di log NULL::uuid al posto di NEW.tx_id
+#     o OLD.tx_id;
+#   · in trgfn_articoli_uom_operativa_guard_base al posto di v_riga.tx_id (v_riga resta:
+#     serve ai controlli); in trgfn_uom_guard_listini_attivi e trgfn_uom_guard_storia al posto
+#     di (v_old ->> 'tx_id')::uuid e (v_new ->> 'tx_id')::uuid (v_old e v_new restano);
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (9):
+#   trgfn_articoli_componenti_block_modifica_struttura, trgfn_articoli_componenti_guard_componente,
+#   trgfn_articoli_guard_flags_struttura_bom_attiva, trgfn_articoli_guard_iva_bom_attiva,
+#   trgfn_articoli_guard_onere_natura, trgfn_articoli_guard_struttura_se_usato,
+#   trgfn_articoli_uom_operativa_guard_base, trgfn_uom_guard_listini_attivi,
+#   trgfn_uom_guard_storia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261204-07-update-trgfn-guard-catalogo-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-07-update-trgfn-guard-catalogo-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo: i guard passano NULL come tx_id alla funzione di log, e il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "9"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('catalogo', 'trgfn_articoli_componenti_block_modifica_struttura'), ('catalogo', 'trgfn_articoli_componenti_guard_componente'), ('catalogo', 'trgfn_articoli_guard_flags_struttura_bom_attiva'), ('catalogo', 'trgfn_articoli_guard_iva_bom_attiva'), ('catalogo', 'trgfn_articoli_guard_onere_natura'), ('catalogo', 'trgfn_articoli_guard_struttura_se_usato'), ('catalogo', 'trgfn_articoli_uom_operativa_guard_base'), ('catalogo', 'trgfn_uom_guard_listini_attivi'), ('catalogo', 'trgfn_uom_guard_storia'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_componenti_block_modifica_struttura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_oggi     date := script.fn_data_operativa();
+                  v_min_al   catalogo.articoli_componenti.valido_al%TYPE;
+                  -- I motivi: il valore di ritorno di una fn_check_*, nessuna colonna dietro.
+                  v_motivi   jsonb;
+                  -- Conteggi di righe: nessuna colonna dietro.
+                  v_prezzi   integer;
+                  v_versioni integer;
+                  v_kit        catalogo.articoli.codice%TYPE;
+                  v_componente catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La distinta e' una storia: un legame non si cancella e la sua
+                  --   struttura non cambia (si chiude e se ne inserisce uno nuovo),
+                  --   e la sua fine non cambia i giorni gia' passati.
+                  -- Regole:
+                  --   1. DELETE -> E_BOM_MODIFICA_VIETATA, sempre.
+                  --   2. UPDATE di prodotto_id, componente_id, coeff_qta, obbligatorio,
+                  --      esposizione_in_fattura, valido_dal -> E_BOM_MODIFICA_VIETATA.
+                  --      validita e' generata: PostgreSQL rifiuta da se' la scrittura.
+                  --   3. UPDATE di valido_al:
+                  --      a. legame la cui fine e' gia' passata (valido_al < oggi): la
+                  --         fine non si cambia piu' -> E_BOM_LEGAME_CHIUSO. Rimettere
+                  --         il componente nella distinta e' un legame nuovo;
+                  --      b. altrimenti la fine nuova e' vuota oppure da ieri in avanti:
+                  --         prima di ieri toglierebbe al legame giorni gia' passati ->
+                  --         E_BOM_CHIUSURA_RETROATTIVA. Chiudere a ieri lascia la storia
+                  --         com'era, e permette a una versione nuova di valere da oggi;
+                  --      c. una fine che lascia fuori dei prezzi bundle del legame: prima
+                  --         cio' che vieta (script.fn_check_legame_distinta_chiudibile);
+                  --      d. poi l'avviso E_BOM_CHIUSURA_CON_PREZZI: i prezzi si chiudono
+                  --         col legame, con la conferma, dal verbo
+                  --         catalogo.fn_chiudi_legame_distinta.
+                  --      Una fine che precede valido_dal non si giudica qui: e' la regola
+                  --      del periodo (script.trgfn_guard_date_validita, E_DATA_AL_MINORE_DAL).
+                  --   4. UPDATE di attivo, note, meta, audit -> ammesso.
+                  -- =========================================================
+
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          TG_NAME::text,
+                          'E_BOM_MODIFICA_VIETATA',
+                          jsonb_build_object(
+                              'operazione',    'DELETE',
+                              'hint',          'Chiudi la riga impostando valido_al invece di eliminarla.',
+                              'prodotto_id',   OLD.prodotto_id,
+                              'componente_id', OLD.componente_id,
+                              'riga_id',       OLD.id
+                          ),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  IF NEW.prodotto_id               IS DISTINCT FROM OLD.prodotto_id
+                     OR NEW.componente_id          IS DISTINCT FROM OLD.componente_id
+                     OR NEW.coeff_qta              IS DISTINCT FROM OLD.coeff_qta
+                     OR NEW.obbligatorio           IS DISTINCT FROM OLD.obbligatorio
+                     OR NEW.esposizione_in_fattura IS DISTINCT FROM OLD.esposizione_in_fattura
+                     OR NEW.valido_dal             IS DISTINCT FROM OLD.valido_dal
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          TG_NAME::text,
+                          'E_BOM_MODIFICA_VIETATA',
+                          jsonb_build_object(
+                              'operazione',    'UPDATE_STRUTTURA',
+                              'hint',          'Chiudi questa riga (imposta valido_al) e inserisci una nuova riga con i valori aggiornati.',
+                              'prodotto_id',   OLD.prodotto_id,
+                              'componente_id', OLD.componente_id,
+                              'riga_id',       OLD.id
+                          ),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  IF NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND (NEW.valido_al IS NULL OR NEW.valido_al >= NEW.valido_dal) THEN
+
+                      IF OLD.valido_al < v_oggi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_LEGAME_CHIUSO',
+                              jsonb_build_object(
+                                  'campo',         'valido_al',
+                                  'prodotto_id',   OLD.prodotto_id,
+                                  'componente_id', OLD.componente_id,
+                                  'riga_id',       OLD.id,
+                                  'valido_al',     OLD.valido_al
+                              ),
+                              NULL::uuid,
+                              to_char(OLD.valido_al, 'DD/MM/YYYY')
+                          );
+                      END IF;
+
+                      v_min_al := v_oggi - 1;
+                      IF NEW.valido_al < v_min_al THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_CHIUSURA_RETROATTIVA',
+                              jsonb_build_object(
+                                  'campo',         'valido_al',
+                                  'prodotto_id',   OLD.prodotto_id,
+                                  'componente_id', OLD.componente_id,
+                                  'riga_id',       OLD.id,
+                                  'valido_al',     NEW.valido_al,
+                                  'valido_al_min', v_min_al
+                              ),
+                              NULL::uuid,
+                              to_char(v_min_al, 'DD/MM/YYYY')
+                          );
+                      END IF;
+
+                      IF NEW.valido_al IS NOT NULL THEN
+                          -- 3c. Prima cio' che vieta.
+                          v_motivi := script.fn_check_legame_distinta_chiudibile(OLD.id, NEW.valido_al);
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'catalogo', 'catalogo.trgfn_articoli_componenti_block_modifica_struttura',
+                              v_motivi,
+                              'valido_al',
+                              NULL::uuid,
+                              jsonb_build_object('legame_id', OLD.id));
+
+                          -- 3d. Poi l'avviso: i prezzi che la chiusura chiude o toglie.
+                          SELECT count(*)::integer,
+                                 count(DISTINCT r.listino_versione_id)::integer
+                            INTO v_prezzi, v_versioni
+                            FROM vendite.fn_prezzi_legame_oltre_la_fine(OLD.id, NEW.valido_al) r
+                           WHERE r.esito IN ('CHIUDE', 'TOGLIE');
+
+                          IF v_prezzi > 0 THEN
+                              SELECT p.codice, c.codice
+                                INTO v_kit, v_componente
+                                FROM catalogo.articoli p, catalogo.articoli c
+                               WHERE p.id = OLD.prodotto_id
+                                 AND c.id = OLD.componente_id;
+
+                              PERFORM script.fn_log_and_raise_error(
+                                  'catalogo',
+                                  'catalogo.trgfn_articoli_componenti_block_modifica_struttura',
+                                  'E_BOM_CHIUSURA_CON_PREZZI',
+                                  jsonb_build_object(
+                                      'campo',     'valido_al',
+                                      'legame_id', OLD.id,
+                                      'valido_al', NEW.valido_al,
+                                      'prezzi',    v_prezzi,
+                                      'versioni',  v_versioni,
+                                      'bersaglio', jsonb_build_array(
+                                          jsonb_build_object('tipo', 'ARTICOLO', 'id', OLD.prodotto_id::text))),
+                                  NULL::uuid,
+                                  v_componente,
+                                  v_kit,
+                                  v_prezzi::text,
+                                  v_versioni::text
+                              );
+                          END IF;
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_componenti_guard_componente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_motivi jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Rifiutare una composizione che la distinta non ammette:
+                  --   solleva il primo motivo di script.fn_check_articolo_riga
+                  --   (documento ARTICOLO, padre = prodotto_id). Il lato documento
+                  --   della check rifiuta un padre non composito
+                  --   (E_ARTICOLO_NON_COMPOSITO); i motivi giudicano il componente.
+                  --   BEFORE INSERT OR UPDATE OF componente_id, prodotto_id,
+                  --   attivo, valido_al.
+                  -- Una composizione nuova e': un legame attivo che nasce, che si
+                  --   attiva, che cambia componente o padre, o la cui fine si
+                  --   allontana (valido_al tolto o spostato in avanti). Chiudere
+                  --   un legame, o anticiparne la fine, non compone niente e non
+                  --   si giudica: un legame si chiude sempre.
+                  -- =========================================================
+                  IF NOT NEW.attivo THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.attivo
+                     AND NEW.componente_id IS NOT DISTINCT FROM OLD.componente_id
+                     AND NEW.prodotto_id   IS NOT DISTINCT FROM OLD.prodotto_id
+                     AND NOT (OLD.valido_al IS NOT NULL
+                              AND (NEW.valido_al IS NULL OR NEW.valido_al > OLD.valido_al)) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- p_scelta_nuova = true: qui arriva solo una composizione nuova,
+                  -- quindi un componente ritirato e' un motivo.
+                  v_motivi := script.fn_check_articolo_riga(
+                      'ARTICOLO', NULL, NEW.componente_id, NULL, NULL, NEW.prodotto_id, true);
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'catalogo', TG_NAME::text,
+                      v_motivi,
+                      COALESCE(v_motivi -> 0 -> 'dettaglio' ->> 'campo', 'componente_id'),
+                      NULL::uuid,
+                      jsonb_build_object('legame_id', NEW.id, 'prodotto_id', NEW.prodotto_id));
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: blocca i cambi dei flag di struttura (is_composito,
+              -- is_solo_componente, requires_serial) che renderebbero incoerente
+              -- una distinta. Tre check, ognuno col SUO predicato catalogo.fn_*,
+              -- lo stesso che chiama la regola gemella del form in
+              -- dbops.lock_columns_conditional:
+              --   1. is_composito / requires_serial: padre di una distinta in
+              --      vigore o futura (fn_articolo_padre_di_distinta_da_oggi);
+              --   2. is_solo_componente: componente di una distinta in vigore
+              --      (fn_articolo_componente_di_distinta_in_vigore);
+              --   3. is_composito false -> true: componente di una distinta in
+              --      vigore o futura (fn_articolo_primo_padre_da_oggi): la
+              --      distinta ha un livello solo.
+              -- Se il valore non cambia il predicato non si chiama.
+              DECLARE
+                  v_codice_padre     catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- Check 1: is_composito e/o requires_serial cambiano, e
+                  -- l'articolo e' padre di una distinta in vigore o futura.
+                  IF OLD.is_composito IS DISTINCT FROM NEW.is_composito
+                     OR OLD.requires_serial IS DISTINCT FROM NEW.requires_serial THEN
+
+                      IF catalogo.fn_articolo_padre_di_distinta_da_oggi(NEW.id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_MODIFICA_VIETATA',
+                              jsonb_build_object(
+                                  'articolo_id', NEW.id,
+                                  'hint', 'is_composito e requires_serial non modificabili: '
+                                       || 'articolo padre di una distinta in vigore o futura.'
+                              ),
+                              NULL::uuid,
+                              NEW.id::text
+                          );
+                      END IF;
+                  END IF;
+
+                  -- Check 2: is_solo_componente cambia, e l'articolo e'
+                  -- componente di una distinta in vigore.
+                  IF OLD.is_solo_componente IS DISTINCT FROM NEW.is_solo_componente THEN
+
+                      IF catalogo.fn_articolo_componente_di_distinta_in_vigore(NEW.id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_MODIFICA_VIETATA',
+                              jsonb_build_object(
+                                  'articolo_id', NEW.id,
+                                  'hint', 'is_solo_componente non modificabile: '
+                                       || 'articolo componente di una distinta in vigore.'
+                              ),
+                              NULL::uuid,
+                              NEW.id::text
+                          );
+                      END IF;
+                  END IF;
+
+                  -- Check 3: l'articolo diventa composito (false -> true) ed e'
+                  -- componente di una distinta in vigore o futura. Il padre nel
+                  -- messaggio e' il primo per codice: uno basta a dire dove guardare.
+                  IF NEW.is_composito AND NOT OLD.is_composito THEN
+
+                      v_codice_padre := catalogo.fn_articolo_primo_padre_da_oggi(NEW.id);
+
+                      IF v_codice_padre IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_COMPONENTE_DIVENTA_COMPOSITO',
+                              jsonb_build_object(
+                                  'campo',        'is_composito',
+                                  'articolo_id',  NEW.id,
+                                  'codice_padre', v_codice_padre),
+                              NULL::uuid,
+                              NEW.codice,
+                              v_codice_padre
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_iva_bom_attiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_oggi         date := script.fn_data_operativa();
+                  v_codice       catalogo.articoli.codice%TYPE;
+                  v_iva          catalogo.articoli.iva_id%TYPE;
+                  v_iva_pct      text;
+                  v_codice_altro catalogo.articoli.codice%TYPE;
+                  v_iva_altro    catalogo.articoli.iva_id%TYPE;
+                  v_altro_pct    text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: un kit e i suoi componenti hanno la stessa IVA, sui
+                  --   legami attivi da oggi in poi. CONSTRAINT TRIGGER AFTER
+                  --   UPDATE OF iva_id, differito: si giudica lo stato di fine
+                  --   transazione, quindi l'IVA di adesso dell'articolo e dei
+                  --   partner (non NEW, che puo' essere stato superato).
+                  --   A: l'articolo e' padre -> un componente con IVA diversa.
+                  --   B: l'articolo e' componente -> un padre con IVA diversa.
+                  -- =========================================================
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice, v_iva
+                    FROM catalogo.articoli a
+                   WHERE a.id = NEW.id;
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  v_iva_pct := COALESCE((SELECT i.aliquota_iva::text
+                                           FROM config.iva i WHERE i.id = v_iva), '—');
+
+                  -- A: l'articolo e' il padre.
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice_altro, v_iva_altro
+                    FROM catalogo.articoli_componenti ac
+                    JOIN catalogo.articoli a ON a.id = ac.componente_id
+                   WHERE ac.prodotto_id = NEW.id
+                     AND ac.attivo
+                     AND ac.validita && daterange(v_oggi, NULL, '[]')
+                     AND a.iva_id IS DISTINCT FROM v_iva
+                   ORDER BY a.codice
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      v_altro_pct := COALESCE((SELECT i.aliquota_iva::text
+                                                 FROM config.iva i WHERE i.id = v_iva_altro), '—');
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_articoli_guard_iva_bom_attiva', 'E_BOM_IVA_DISCORDANTE',
+                          jsonb_build_object(
+                              'campo',           'iva_id',
+                              'prodotto_id',     NEW.id,
+                              'iva_padre',       v_iva,
+                              'iva_padre_pct',   v_iva_pct,
+                              'codice_figlio',   v_codice_altro,
+                              'iva_figlio',      v_iva_altro,
+                              'iva_figlio_pct',  v_altro_pct),
+                          NULL::uuid,
+                          v_codice,
+                          v_iva_pct,
+                          v_codice_altro,
+                          v_altro_pct);
+                  END IF;
+
+                  -- B: l'articolo e' un componente.
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice_altro, v_iva_altro
+                    FROM catalogo.articoli_componenti ac
+                    JOIN catalogo.articoli a ON a.id = ac.prodotto_id
+                   WHERE ac.componente_id = NEW.id
+                     AND ac.attivo
+                     AND ac.validita && daterange(v_oggi, NULL, '[]')
+                     AND a.iva_id IS DISTINCT FROM v_iva
+                   ORDER BY a.codice
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      v_altro_pct := COALESCE((SELECT i.aliquota_iva::text
+                                                 FROM config.iva i WHERE i.id = v_iva_altro), '—');
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_articoli_guard_iva_bom_attiva', 'E_BOM_IVA_DISCORDANTE',
+                          jsonb_build_object(
+                              'campo',            'iva_id',
+                              'componente_id',    NEW.id,
+                              'iva_figlio',       v_iva,
+                              'iva_figlio_pct',   v_iva_pct,
+                              'codice_padre',     v_codice_altro,
+                              'iva_padre',        v_iva_altro,
+                              'iva_padre_pct',    v_altro_pct),
+                          NULL::uuid,
+                          v_codice_altro,
+                          v_altro_pct,
+                          v_codice,
+                          v_iva_pct);
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_onere_natura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_natura        config.nature_vendita.descrizione%TYPE;
+                  -- Il nome di una colonna di catalogo.articoli: nessuna colonna
+                  -- ne e' il riflesso (come in trgfn_articoli_guard_struttura_se_usato).
+                  v_campo         text;
+                  v_causale       config.causali_onere.descrizione%TYPE;
+                  v_altro         catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un articolo-onere (causale_onere_id valorizzato) e' un
+                  --   addebito, non un bene:
+                  --   0. la sua causale non e' gia' di un altro articolo (il
+                  --      legame e' 1:1, uq_articoli_causale_onere: l'indice resta
+                  --      la rete per due scritture concorrenti);
+                  --   1. la sua natura non e' merce (script.fn_natura_e_merce);
+                  --   2. non e' gestito a magazzino, non e' composito, non e' a
+                  --      lotti ne' a matricola.
+                  --   BEFORE INSERT OR UPDATE OF natura_vendita_id,
+                  --   causale_onere_id, gestito_a_magazzino, is_composito,
+                  --   requires_lotto, requires_serial su catalogo.articoli. Un
+                  --   UPDATE che non cambia nessuna delle sei colonne non si
+                  --   rigiudica.
+                  -- =========================================================
+                  IF NEW.causale_onere_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.natura_vendita_id   IS NOT DISTINCT FROM OLD.natura_vendita_id
+                     AND NEW.causale_onere_id    IS NOT DISTINCT FROM OLD.causale_onere_id
+                     AND NEW.gestito_a_magazzino IS NOT DISTINCT FROM OLD.gestito_a_magazzino
+                     AND NEW.is_composito        IS NOT DISTINCT FROM OLD.is_composito
+                     AND NEW.requires_lotto      IS NOT DISTINCT FROM OLD.requires_lotto
+                     AND NEW.requires_serial     IS NOT DISTINCT FROM OLD.requires_serial THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 0. La causale gia' data a un altro articolo. Si giudica solo
+                  --    quando la causale e' scritta (INSERT) o cambia: le altre
+                  --    righe si leggono per causale, mai la riga che cambia.
+                  IF TG_OP = 'INSERT'
+                     OR NEW.causale_onere_id IS DISTINCT FROM OLD.causale_onere_id THEN
+                      SELECT a.codice
+                        INTO v_altro
+                        FROM catalogo.articoli a
+                       WHERE a.causale_onere_id = NEW.causale_onere_id
+                         AND a.id <> NEW.id
+                       LIMIT 1;
+
+                      IF FOUND THEN
+                          SELECT COALESCE(co.descrizione, co.codice)
+                            INTO v_causale
+                            FROM config.causali_onere co
+                           WHERE co.id = NEW.causale_onere_id;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', TG_NAME::text, 'E_ARTICOLO_CAUSALE_ONERE_GIA_USATA',
+                              jsonb_build_object(
+                                  'campo',            'causale_onere_id',
+                                  'articolo_id',      NEW.id,
+                                  'causale_onere_id', NEW.causale_onere_id),
+                              NULL::uuid,
+                              NEW.codice,
+                              v_causale,
+                              v_altro);
+                      END IF;
+                  END IF;
+
+                  -- 1. La natura. Natura assente: il BB da' NULL, parla la FK.
+                  IF script.fn_natura_e_merce(NEW.natura_vendita_id) IS TRUE THEN
+                      SELECT COALESCE(nv.descrizione, nv.codice)
+                        INTO v_natura
+                        FROM config.nature_vendita nv
+                       WHERE nv.id = NEW.natura_vendita_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_ONERE_NATURA_MERCE',
+                          jsonb_build_object(
+                              'campo',             'natura_vendita_id',
+                              'articolo_id',       NEW.id,
+                              'causale_onere_id',  NEW.causale_onere_id,
+                              'natura_vendita_id', NEW.natura_vendita_id),
+                          NULL::uuid,
+                          NEW.codice,
+                          v_natura);
+                  END IF;
+
+                  -- 2. La struttura: la prima caratteristica da bene, in
+                  --    quest'ordine (magazzino, distinta, lotto, matricola).
+                  v_campo := CASE
+                      WHEN NEW.gestito_a_magazzino IS TRUE THEN 'gestito_a_magazzino'
+                      WHEN NEW.is_composito        IS TRUE THEN 'is_composito'
+                      WHEN NEW.requires_lotto      IS TRUE THEN 'requires_lotto'
+                      WHEN NEW.requires_serial     IS TRUE THEN 'requires_serial'
+                  END;
+
+                  IF v_campo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_ONERE_STRUTTURA',
+                          jsonb_build_object(
+                              'campo',            v_campo,
+                              'articolo_id',      NEW.id,
+                              'causale_onere_id', NEW.causale_onere_id),
+                          NULL::uuid,
+                          NEW.codice,
+                          catalogo.fn_articolo_flag_etichetta(v_campo));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_struttura_se_usato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- Il nome di una colonna di catalogo.articoli: nessuna colonna ne
+                  -- e' il riflesso, quindi text.
+                  v_colonna   text;
+                  v_campo     text;
+                  v_nuovo     jsonb := to_jsonb(NEW);
+                  v_vecchio   jsonb := to_jsonb(OLD);
+                  v_porta     text := COALESCE(current_setting('zeroerp.articolo_correggi_struttura', true), '');
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un articolo usato (catalogo.fn_articolo_usato) non cambia
+                  --   le colonne strutturali (catalogo.fn_articolo_colonne_struttura).
+                  --   BEFORE UPDATE OF le stesse colonne.
+                  -- =========================================================
+                  -- La prima colonna cambiata, nell'ordine della dichiarazione.
+                  FOREACH v_colonna IN ARRAY catalogo.fn_articolo_colonne_struttura() LOOP
+                      IF v_nuovo -> v_colonna IS DISTINCT FROM v_vecchio -> v_colonna THEN
+                          v_campo := v_colonna;
+                          EXIT;
+                      END IF;
+                  END LOOP;
+
+                  IF v_campo IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La porta amministratore: solo dal verbo (GUC + proprietario).
+                  IF v_porta = OLD.id::text
+                     AND script.fn_is_proprietario_tabella('catalogo.articoli'::regclass) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF catalogo.fn_articolo_usato(OLD.id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_USATO_STRUTTURA_IMMUTABILE',
+                          jsonb_build_object(
+                              'campo',       v_campo,
+                              'articolo_id', OLD.id),
+                          NULL::uuid,
+                          OLD.codice,
+                          catalogo.fn_articolo_flag_etichetta(v_campo));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_uom_articolo  catalogo.articoli.uom_id%TYPE;
+                  v_codice        catalogo.articoli.codice%TYPE;
+                  v_uom_codice    catalogo.unita_misura.codice%TYPE;
+                  v_riga          catalogo.articoli_uom_operativa%ROWTYPE;
+                  -- Il nome della colonna da evidenziare nel form: nessuna colonna ne
+                  -- porta il tipo, e' il nome di una colonna di questa tabella.
+                  v_campo         text := 'uom_id';
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga dell'unita' base segue l'articolo: sta sull'unita'
+                  --   dell'articolo, non si sposta, non smette di essere la base,
+                  --   non si toglie, nasce attiva e non si spegne. Fattore 1 e
+                  --   nessuna data li tiene il CHECK chk_articoli_uom_operativa_base_fissa.
+                  --   La riaccensione di una base spenta passa.
+                  -- Eventi: INSERT; UPDATE OF articolo_id, uom_id, is_base, attivo; DELETE.
+                  -- =========================================================
+                  IF TG_OP = 'DELETE' THEN
+                      IF NOT OLD.is_base THEN
+                          RETURN OLD;
+                      END IF;
+                      SELECT a.codice INTO v_codice
+                        FROM catalogo.articoli a
+                       WHERE a.id = OLD.articolo_id;
+                      -- Articolo che non c'e' piu': e' la sua cancellazione, e la riga
+                      -- base va con lui (ON DELETE CASCADE).
+                      IF NOT FOUND THEN
+                          RETURN OLD;
+                      END IF;
+                      v_riga := OLD;
+                  ELSIF TG_OP = 'UPDATE' THEN
+                      IF NEW.is_base IS DISTINCT FROM OLD.is_base
+                         OR (OLD.is_base AND (NEW.uom_id IS DISTINCT FROM OLD.uom_id
+                                              OR NEW.articolo_id IS DISTINCT FROM OLD.articolo_id)) THEN
+                          v_campo := 'uom_id';
+                      ELSIF OLD.is_base AND OLD.attivo IS TRUE AND NEW.attivo IS NOT TRUE THEN
+                          v_campo := 'attivo';
+                      ELSE
+                          RETURN NEW;
+                      END IF;
+                      v_riga := OLD;
+                  ELSE
+                      IF NOT NEW.is_base THEN
+                          RETURN NEW;
+                      END IF;
+                      SELECT a.uom_id INTO v_uom_articolo
+                        FROM catalogo.articoli a
+                       WHERE a.id = NEW.articolo_id;
+                      -- Articolo inesistente: parla la FK.
+                      IF NOT FOUND THEN
+                          RETURN NEW;
+                      END IF;
+                      IF NEW.uom_id IS DISTINCT FROM v_uom_articolo THEN
+                          v_campo := 'uom_id';
+                      ELSIF NEW.attivo IS NOT TRUE THEN
+                          v_campo := 'attivo';
+                      ELSE
+                          RETURN NEW;
+                      END IF;
+                      v_riga := NEW;
+                  END IF;
+
+                  SELECT a.codice, u.codice INTO v_codice, v_uom_codice
+                    FROM catalogo.articoli a
+                    LEFT JOIN catalogo.unita_misura u ON u.id = a.uom_id
+                   WHERE a.id = v_riga.articolo_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'catalogo', 'catalogo.trgfn_articoli_uom_operativa_guard_base',
+                      'E_UOM_RIGA_BASE_IMMUTABILE',
+                      jsonb_build_object(
+                          'campo',       v_campo,
+                          'operazione',  TG_OP,
+                          'articolo_id', v_riga.articolo_id,
+                          'riga_id',     v_riga.id,
+                          'bersaglio',   jsonb_build_array(
+                                             jsonb_build_object('tipo', 'ARTICOLO', 'id', v_riga.articolo_id::text))),
+                      NULL::uuid,
+                      COALESCE(v_uom_codice, '—'), COALESCE(v_codice, '—'));
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_uom_guard_listini_attivi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- La riga come jsonb: una funzione sola su due tabelle.
+                  v_old       jsonb := to_jsonb(OLD);
+                  v_articolo  catalogo.articoli.id%TYPE;
+                  v_uom       catalogo.unita_misura.id%TYPE;
+                  v_uom_altra catalogo.unita_misura.id%TYPE;
+                  v_oggetto   text;
+                  -- Conteggi di righe: nessuna colonna dietro.
+                  v_prezzi    integer;
+                  v_altre     integer;
+                  v_primo     date;
+                  v_dettaglio jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una conversione che si chiude, si spegne o si toglie
+                  --   non lascia un listino ATTIVO con un prezzo scoperto.
+                  --   Constraint trigger differito: lo stato di fine transazione.
+                  -- =========================================================
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' THEN
+                      IF (v_old ->> 'is_base')::boolean THEN
+                          RETURN NULL;
+                      END IF;
+                      v_articolo  := (v_old ->> 'articolo_id')::uuid;
+                      v_uom       := (v_old ->> 'uom_id')::bigint;
+                      v_oggetto   := catalogo.fn_uom_conversione_nome(v_articolo, v_uom, NULL);
+                  ELSE
+                      v_uom       := (v_old ->> 'uom_from_id')::bigint;
+                      v_uom_altra := (v_old ->> 'uom_to_id')::bigint;
+                      v_oggetto   := catalogo.fn_uom_conversione_nome(NULL, v_uom, v_uom_altra);
+                  END IF;
+                  -- L'articolo o l'unita' non c'e' piu': i suoi prezzi se ne sono
+                  -- andati con lui, o parla la FK.
+                  IF v_oggetto IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT count(*),
+                         count(*) FILTER (WHERE NOT x.nel_perimetro),
+                         min(x.primo_giorno),
+                         COALESCE(jsonb_agg(jsonb_build_object('riga_id', x.riga_id,
+                                                               'listino_versione_id', x.listino_versione_id,
+                                                               'listino_id', x.listino_id))
+                                      FILTER (WHERE x.nel_perimetro), '[]'::jsonb)
+                    INTO v_prezzi, v_altre, v_primo, v_dettaglio
+                    FROM vendite.fn_listini_attivi_uom_non_convertibili(v_articolo, v_uom, v_uom_altra) x;
+
+                  IF v_prezzi > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_uom_guard_listini_attivi', 'E_UOM_CHIUSURA_CON_LISTINI_ATTIVI',
+                          jsonb_build_object(
+                              'campo',        CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE 'valido_al' END,
+                              'tabella',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'riga_id',      v_old -> 'id',
+                              'operazione',   TG_OP,
+                              'prezzi',       v_dettaglio,
+                              'primo_giorno', v_primo)
+                          || CASE WHEN v_articolo IS NULL THEN '{}'::jsonb
+                                  ELSE jsonb_build_object('articolo_id', v_articolo,
+                                                          'bersaglio', jsonb_build_array(
+                                                              jsonb_build_object('tipo', 'ARTICOLO', 'id', v_articolo::text)))
+                             END,
+                          NULL::uuid,
+                          v_oggetto,
+                          v_prezzi::text,
+                          to_char(v_primo, 'DD/MM/YYYY'),
+                          v_altre::text);
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_uom_guard_storia()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- La riga come jsonb: una funzione sola su due tabelle.
+                  v_old      jsonb := to_jsonb(OLD);
+                  v_new      jsonb;
+                  -- L'inizio: NULL vuol dire «da sempre» sulla mappatura. Tipo nudo
+                  -- DICHIARATO: la colonna e' di due tabelle diverse.
+                  v_dal      date := COALESCE((to_jsonb(OLD) ->> 'valido_dal')::date, '-infinity'::date);
+                  v_al_old   date := (to_jsonb(OLD) ->> 'valido_al')::date;
+                  v_al_new   date;
+                  -- Che cosa si puo' fare sulla riga, dalle sue date di prima: lo stesso
+                  -- giudizio che le viste di dettaglio pubblicano.
+                  v_cap      record;
+                  -- La conversione nei valori dei messaggi, e il contesto.
+                  v_oggetto  text;
+                  v_contesto jsonb;
+                  v_articolo catalogo.articoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una conversione gia' scritta non riscrive i giorni
+                  --   passati: si spegne o si cancella solo senza giorni passati, e
+                  --   la fine si sposta solo in avanti da ieri.
+                  -- Eventi: UPDATE OF attivo, valido_al; DELETE.
+                  -- ⛔ Le colonne che fanno la conversione (unita', articolo,
+                  --   fattore, inizio) non passano di qui: le blocca
+                  --   script.trgfn_lock_columns (dbops.automation_lock_columns),
+                  --   che il form legge in dbops.vw_non_editable_fields.
+                  -- =========================================================
+
+                  -- La riga base della mappatura e' ferma altrove.
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' AND (v_old ->> 'is_base')::boolean THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  -- La conversione, per le frasi; e se l'articolo o l'unita' non c'e'
+                  -- piu', e' la sua cancellazione che porta via la riga.
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' THEN
+                      v_articolo := (v_old ->> 'articolo_id')::uuid;
+                      v_oggetto  := catalogo.fn_uom_conversione_nome(v_articolo, (v_old ->> 'uom_id')::bigint, NULL);
+                  ELSE
+                      v_oggetto  := catalogo.fn_uom_conversione_nome(NULL, (v_old ->> 'uom_from_id')::bigint,
+                                                                     (v_old ->> 'uom_to_id')::bigint);
+                  END IF;
+                  IF v_oggetto IS NULL THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  SELECT * INTO v_cap
+                    FROM catalogo.fn_uom_conversione_capability((v_old ->> 'valido_dal')::date, v_al_old);
+
+                  v_contesto := jsonb_build_object(
+                      'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                      'riga_id', v_old -> 'id',
+                      'operazione', TG_OP);
+                  IF v_articolo IS NOT NULL THEN
+                      v_contesto := v_contesto
+                          || jsonb_build_object('articolo_id', v_articolo,
+                                                'bersaglio', jsonb_build_array(
+                                                    jsonb_build_object('tipo', 'ARTICOLO', 'id', v_articolo::text)));
+                  END IF;
+
+                  -- 1 (DELETE). Solo una riga senza giorni passati.
+                  IF TG_OP = 'DELETE' THEN
+                      IF NOT v_cap.puo_eliminarsi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
+                              v_contesto,
+                              NULL::uuid,
+                              v_oggetto);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  v_new := to_jsonb(NEW);
+
+                  -- 1 (UPDATE). Spegnere o riaccendere: solo senza giorni passati.
+                  IF (v_new -> 'attivo') IS DISTINCT FROM (v_old -> 'attivo') AND NOT v_cap.puo_cambiare_attivo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
+                          v_contesto || jsonb_build_object('campo', 'attivo'),
+                          NULL::uuid,
+                          v_oggetto);
+                  END IF;
+
+                  -- 2. La fine. Una fine prima dell'inizio la giudica
+                  --    script.trgfn_guard_date_validita.
+                  v_al_new := (v_new ->> 'valido_al')::date;
+                  IF v_al_new IS DISTINCT FROM v_al_old
+                     AND (v_al_new IS NULL OR v_al_new >= v_dal) THEN
+                      IF NOT v_cap.puo_chiudersi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSA',
+                              v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_old),
+                              NULL::uuid,
+                              v_oggetto, to_char(v_al_old, 'DD/MM/YYYY'));
+                      END IF;
+                      IF v_al_new < v_cap.data_min_chiusura THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSURA_RETROATTIVA',
+                              v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_new,
+                                                               'valido_al_min', v_cap.data_min_chiusura),
+                              NULL::uuid,
+                              v_oggetto, to_char(v_cap.data_min_chiusura, 'DD/MM/YYYY'));
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_componenti_block_modifica_struttura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_oggi     date := script.fn_data_operativa();
+                  v_min_al   catalogo.articoli_componenti.valido_al%TYPE;
+                  -- I motivi: il valore di ritorno di una fn_check_*, nessuna colonna dietro.
+                  v_motivi   jsonb;
+                  -- Conteggi di righe: nessuna colonna dietro.
+                  v_prezzi   integer;
+                  v_versioni integer;
+                  v_kit        catalogo.articoli.codice%TYPE;
+                  v_componente catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La distinta e' una storia: un legame non si cancella e la sua
+                  --   struttura non cambia (si chiude e se ne inserisce uno nuovo),
+                  --   e la sua fine non cambia i giorni gia' passati.
+                  -- Regole:
+                  --   1. DELETE -> E_BOM_MODIFICA_VIETATA, sempre.
+                  --   2. UPDATE di prodotto_id, componente_id, coeff_qta, obbligatorio,
+                  --      esposizione_in_fattura, valido_dal -> E_BOM_MODIFICA_VIETATA.
+                  --      validita e' generata: PostgreSQL rifiuta da se' la scrittura.
+                  --   3. UPDATE di valido_al:
+                  --      a. legame la cui fine e' gia' passata (valido_al < oggi): la
+                  --         fine non si cambia piu' -> E_BOM_LEGAME_CHIUSO. Rimettere
+                  --         il componente nella distinta e' un legame nuovo;
+                  --      b. altrimenti la fine nuova e' vuota oppure da ieri in avanti:
+                  --         prima di ieri toglierebbe al legame giorni gia' passati ->
+                  --         E_BOM_CHIUSURA_RETROATTIVA. Chiudere a ieri lascia la storia
+                  --         com'era, e permette a una versione nuova di valere da oggi;
+                  --      c. una fine che lascia fuori dei prezzi bundle del legame: prima
+                  --         cio' che vieta (script.fn_check_legame_distinta_chiudibile);
+                  --      d. poi l'avviso E_BOM_CHIUSURA_CON_PREZZI: i prezzi si chiudono
+                  --         col legame, con la conferma, dal verbo
+                  --         catalogo.fn_chiudi_legame_distinta.
+                  --      Una fine che precede valido_dal non si giudica qui: e' la regola
+                  --      del periodo (script.trgfn_guard_date_validita, E_DATA_AL_MINORE_DAL).
+                  --   4. UPDATE di attivo, note, meta, audit -> ammesso.
+                  -- =========================================================
+
+                  IF TG_OP = 'DELETE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          TG_NAME::text,
+                          'E_BOM_MODIFICA_VIETATA',
+                          jsonb_build_object(
+                              'operazione',    'DELETE',
+                              'hint',          'Chiudi la riga impostando valido_al invece di eliminarla.',
+                              'prodotto_id',   OLD.prodotto_id,
+                              'componente_id', OLD.componente_id,
+                              'riga_id',       OLD.id
+                          ),
+                          OLD.tx_id,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  IF NEW.prodotto_id               IS DISTINCT FROM OLD.prodotto_id
+                     OR NEW.componente_id          IS DISTINCT FROM OLD.componente_id
+                     OR NEW.coeff_qta              IS DISTINCT FROM OLD.coeff_qta
+                     OR NEW.obbligatorio           IS DISTINCT FROM OLD.obbligatorio
+                     OR NEW.esposizione_in_fattura IS DISTINCT FROM OLD.esposizione_in_fattura
+                     OR NEW.valido_dal             IS DISTINCT FROM OLD.valido_dal
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          TG_NAME::text,
+                          'E_BOM_MODIFICA_VIETATA',
+                          jsonb_build_object(
+                              'operazione',    'UPDATE_STRUTTURA',
+                              'hint',          'Chiudi questa riga (imposta valido_al) e inserisci una nuova riga con i valori aggiornati.',
+                              'prodotto_id',   OLD.prodotto_id,
+                              'componente_id', OLD.componente_id,
+                              'riga_id',       OLD.id
+                          ),
+                          NEW.tx_id,
+                          VARIADIC ARRAY[]::text[]
+                      );
+                  END IF;
+
+                  IF NEW.valido_al IS DISTINCT FROM OLD.valido_al
+                     AND (NEW.valido_al IS NULL OR NEW.valido_al >= NEW.valido_dal) THEN
+
+                      IF OLD.valido_al < v_oggi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_LEGAME_CHIUSO',
+                              jsonb_build_object(
+                                  'campo',         'valido_al',
+                                  'prodotto_id',   OLD.prodotto_id,
+                                  'componente_id', OLD.componente_id,
+                                  'riga_id',       OLD.id,
+                                  'valido_al',     OLD.valido_al
+                              ),
+                              NEW.tx_id,
+                              to_char(OLD.valido_al, 'DD/MM/YYYY')
+                          );
+                      END IF;
+
+                      v_min_al := v_oggi - 1;
+                      IF NEW.valido_al < v_min_al THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_CHIUSURA_RETROATTIVA',
+                              jsonb_build_object(
+                                  'campo',         'valido_al',
+                                  'prodotto_id',   OLD.prodotto_id,
+                                  'componente_id', OLD.componente_id,
+                                  'riga_id',       OLD.id,
+                                  'valido_al',     NEW.valido_al,
+                                  'valido_al_min', v_min_al
+                              ),
+                              NEW.tx_id,
+                              to_char(v_min_al, 'DD/MM/YYYY')
+                          );
+                      END IF;
+
+                      IF NEW.valido_al IS NOT NULL THEN
+                          -- 3c. Prima cio' che vieta.
+                          v_motivi := script.fn_check_legame_distinta_chiudibile(OLD.id, NEW.valido_al);
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'catalogo', 'catalogo.trgfn_articoli_componenti_block_modifica_struttura',
+                              v_motivi,
+                              'valido_al',
+                              NEW.tx_id,
+                              jsonb_build_object('legame_id', OLD.id));
+
+                          -- 3d. Poi l'avviso: i prezzi che la chiusura chiude o toglie.
+                          SELECT count(*)::integer,
+                                 count(DISTINCT r.listino_versione_id)::integer
+                            INTO v_prezzi, v_versioni
+                            FROM vendite.fn_prezzi_legame_oltre_la_fine(OLD.id, NEW.valido_al) r
+                           WHERE r.esito IN ('CHIUDE', 'TOGLIE');
+
+                          IF v_prezzi > 0 THEN
+                              SELECT p.codice, c.codice
+                                INTO v_kit, v_componente
+                                FROM catalogo.articoli p, catalogo.articoli c
+                               WHERE p.id = OLD.prodotto_id
+                                 AND c.id = OLD.componente_id;
+
+                              PERFORM script.fn_log_and_raise_error(
+                                  'catalogo',
+                                  'catalogo.trgfn_articoli_componenti_block_modifica_struttura',
+                                  'E_BOM_CHIUSURA_CON_PREZZI',
+                                  jsonb_build_object(
+                                      'campo',     'valido_al',
+                                      'legame_id', OLD.id,
+                                      'valido_al', NEW.valido_al,
+                                      'prezzi',    v_prezzi,
+                                      'versioni',  v_versioni,
+                                      'bersaglio', jsonb_build_array(
+                                          jsonb_build_object('tipo', 'ARTICOLO', 'id', OLD.prodotto_id::text))),
+                                  NEW.tx_id,
+                                  v_componente,
+                                  v_kit,
+                                  v_prezzi::text,
+                                  v_versioni::text
+                              );
+                          END IF;
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_componenti_guard_componente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_motivi jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Rifiutare una composizione che la distinta non ammette:
+                  --   solleva il primo motivo di script.fn_check_articolo_riga
+                  --   (documento ARTICOLO, padre = prodotto_id). Il lato documento
+                  --   della check rifiuta un padre non composito
+                  --   (E_ARTICOLO_NON_COMPOSITO); i motivi giudicano il componente.
+                  --   BEFORE INSERT OR UPDATE OF componente_id, prodotto_id,
+                  --   attivo, valido_al.
+                  -- Una composizione nuova e': un legame attivo che nasce, che si
+                  --   attiva, che cambia componente o padre, o la cui fine si
+                  --   allontana (valido_al tolto o spostato in avanti). Chiudere
+                  --   un legame, o anticiparne la fine, non compone niente e non
+                  --   si giudica: un legame si chiude sempre.
+                  -- =========================================================
+                  IF NOT NEW.attivo THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF TG_OP = 'UPDATE'
+                     AND OLD.attivo
+                     AND NEW.componente_id IS NOT DISTINCT FROM OLD.componente_id
+                     AND NEW.prodotto_id   IS NOT DISTINCT FROM OLD.prodotto_id
+                     AND NOT (OLD.valido_al IS NOT NULL
+                              AND (NEW.valido_al IS NULL OR NEW.valido_al > OLD.valido_al)) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- p_scelta_nuova = true: qui arriva solo una composizione nuova,
+                  -- quindi un componente ritirato e' un motivo.
+                  v_motivi := script.fn_check_articolo_riga(
+                      'ARTICOLO', NULL, NEW.componente_id, NULL, NULL, NEW.prodotto_id, true);
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'catalogo', TG_NAME::text,
+                      v_motivi,
+                      COALESCE(v_motivi -> 0 -> 'dettaglio' ->> 'campo', 'componente_id'),
+                      NEW.tx_id,
+                      jsonb_build_object('legame_id', NEW.id, 'prodotto_id', NEW.prodotto_id));
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: blocca i cambi dei flag di struttura (is_composito,
+              -- is_solo_componente, requires_serial) che renderebbero incoerente
+              -- una distinta. Tre check, ognuno col SUO predicato catalogo.fn_*,
+              -- lo stesso che chiama la regola gemella del form in
+              -- dbops.lock_columns_conditional:
+              --   1. is_composito / requires_serial: padre di una distinta in
+              --      vigore o futura (fn_articolo_padre_di_distinta_da_oggi);
+              --   2. is_solo_componente: componente di una distinta in vigore
+              --      (fn_articolo_componente_di_distinta_in_vigore);
+              --   3. is_composito false -> true: componente di una distinta in
+              --      vigore o futura (fn_articolo_primo_padre_da_oggi): la
+              --      distinta ha un livello solo.
+              -- Se il valore non cambia il predicato non si chiama.
+              DECLARE
+                  v_codice_padre     catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- Check 1: is_composito e/o requires_serial cambiano, e
+                  -- l'articolo e' padre di una distinta in vigore o futura.
+                  IF OLD.is_composito IS DISTINCT FROM NEW.is_composito
+                     OR OLD.requires_serial IS DISTINCT FROM NEW.requires_serial THEN
+
+                      IF catalogo.fn_articolo_padre_di_distinta_da_oggi(NEW.id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_MODIFICA_VIETATA',
+                              jsonb_build_object(
+                                  'articolo_id', NEW.id,
+                                  'hint', 'is_composito e requires_serial non modificabili: '
+                                       || 'articolo padre di una distinta in vigore o futura.'
+                              ),
+                              NEW.tx_id,
+                              NEW.id::text
+                          );
+                      END IF;
+                  END IF;
+
+                  -- Check 2: is_solo_componente cambia, e l'articolo e'
+                  -- componente di una distinta in vigore.
+                  IF OLD.is_solo_componente IS DISTINCT FROM NEW.is_solo_componente THEN
+
+                      IF catalogo.fn_articolo_componente_di_distinta_in_vigore(NEW.id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_MODIFICA_VIETATA',
+                              jsonb_build_object(
+                                  'articolo_id', NEW.id,
+                                  'hint', 'is_solo_componente non modificabile: '
+                                       || 'articolo componente di una distinta in vigore.'
+                              ),
+                              NEW.tx_id,
+                              NEW.id::text
+                          );
+                      END IF;
+                  END IF;
+
+                  -- Check 3: l'articolo diventa composito (false -> true) ed e'
+                  -- componente di una distinta in vigore o futura. Il padre nel
+                  -- messaggio e' il primo per codice: uno basta a dire dove guardare.
+                  IF NEW.is_composito AND NOT OLD.is_composito THEN
+
+                      v_codice_padre := catalogo.fn_articolo_primo_padre_da_oggi(NEW.id);
+
+                      IF v_codice_padre IS NOT NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              TG_NAME::text,
+                              'E_BOM_COMPONENTE_DIVENTA_COMPOSITO',
+                              jsonb_build_object(
+                                  'campo',        'is_composito',
+                                  'articolo_id',  NEW.id,
+                                  'codice_padre', v_codice_padre),
+                              NEW.tx_id,
+                              NEW.codice,
+                              v_codice_padre
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_iva_bom_attiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_oggi         date := script.fn_data_operativa();
+                  v_codice       catalogo.articoli.codice%TYPE;
+                  v_iva          catalogo.articoli.iva_id%TYPE;
+                  v_iva_pct      text;
+                  v_codice_altro catalogo.articoli.codice%TYPE;
+                  v_iva_altro    catalogo.articoli.iva_id%TYPE;
+                  v_altro_pct    text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: un kit e i suoi componenti hanno la stessa IVA, sui
+                  --   legami attivi da oggi in poi. CONSTRAINT TRIGGER AFTER
+                  --   UPDATE OF iva_id, differito: si giudica lo stato di fine
+                  --   transazione, quindi l'IVA di adesso dell'articolo e dei
+                  --   partner (non NEW, che puo' essere stato superato).
+                  --   A: l'articolo e' padre -> un componente con IVA diversa.
+                  --   B: l'articolo e' componente -> un padre con IVA diversa.
+                  -- =========================================================
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice, v_iva
+                    FROM catalogo.articoli a
+                   WHERE a.id = NEW.id;
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  v_iva_pct := COALESCE((SELECT i.aliquota_iva::text
+                                           FROM config.iva i WHERE i.id = v_iva), '—');
+
+                  -- A: l'articolo e' il padre.
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice_altro, v_iva_altro
+                    FROM catalogo.articoli_componenti ac
+                    JOIN catalogo.articoli a ON a.id = ac.componente_id
+                   WHERE ac.prodotto_id = NEW.id
+                     AND ac.attivo
+                     AND ac.validita && daterange(v_oggi, NULL, '[]')
+                     AND a.iva_id IS DISTINCT FROM v_iva
+                   ORDER BY a.codice
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      v_altro_pct := COALESCE((SELECT i.aliquota_iva::text
+                                                 FROM config.iva i WHERE i.id = v_iva_altro), '—');
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_articoli_guard_iva_bom_attiva', 'E_BOM_IVA_DISCORDANTE',
+                          jsonb_build_object(
+                              'campo',           'iva_id',
+                              'prodotto_id',     NEW.id,
+                              'iva_padre',       v_iva,
+                              'iva_padre_pct',   v_iva_pct,
+                              'codice_figlio',   v_codice_altro,
+                              'iva_figlio',      v_iva_altro,
+                              'iva_figlio_pct',  v_altro_pct),
+                          NEW.tx_id,
+                          v_codice,
+                          v_iva_pct,
+                          v_codice_altro,
+                          v_altro_pct);
+                  END IF;
+
+                  -- B: l'articolo e' un componente.
+                  SELECT a.codice, a.iva_id
+                    INTO v_codice_altro, v_iva_altro
+                    FROM catalogo.articoli_componenti ac
+                    JOIN catalogo.articoli a ON a.id = ac.prodotto_id
+                   WHERE ac.componente_id = NEW.id
+                     AND ac.attivo
+                     AND ac.validita && daterange(v_oggi, NULL, '[]')
+                     AND a.iva_id IS DISTINCT FROM v_iva
+                   ORDER BY a.codice
+                   LIMIT 1;
+
+                  IF FOUND THEN
+                      v_altro_pct := COALESCE((SELECT i.aliquota_iva::text
+                                                 FROM config.iva i WHERE i.id = v_iva_altro), '—');
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_articoli_guard_iva_bom_attiva', 'E_BOM_IVA_DISCORDANTE',
+                          jsonb_build_object(
+                              'campo',            'iva_id',
+                              'componente_id',    NEW.id,
+                              'iva_figlio',       v_iva,
+                              'iva_figlio_pct',   v_iva_pct,
+                              'codice_padre',     v_codice_altro,
+                              'iva_padre',        v_iva_altro,
+                              'iva_padre_pct',    v_altro_pct),
+                          NEW.tx_id,
+                          v_codice_altro,
+                          v_altro_pct,
+                          v_codice,
+                          v_iva_pct);
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_onere_natura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_natura        config.nature_vendita.descrizione%TYPE;
+                  -- Il nome di una colonna di catalogo.articoli: nessuna colonna
+                  -- ne e' il riflesso (come in trgfn_articoli_guard_struttura_se_usato).
+                  v_campo         text;
+                  v_causale       config.causali_onere.descrizione%TYPE;
+                  v_altro         catalogo.articoli.codice%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un articolo-onere (causale_onere_id valorizzato) e' un
+                  --   addebito, non un bene:
+                  --   0. la sua causale non e' gia' di un altro articolo (il
+                  --      legame e' 1:1, uq_articoli_causale_onere: l'indice resta
+                  --      la rete per due scritture concorrenti);
+                  --   1. la sua natura non e' merce (script.fn_natura_e_merce);
+                  --   2. non e' gestito a magazzino, non e' composito, non e' a
+                  --      lotti ne' a matricola.
+                  --   BEFORE INSERT OR UPDATE OF natura_vendita_id,
+                  --   causale_onere_id, gestito_a_magazzino, is_composito,
+                  --   requires_lotto, requires_serial su catalogo.articoli. Un
+                  --   UPDATE che non cambia nessuna delle sei colonne non si
+                  --   rigiudica.
+                  -- =========================================================
+                  IF NEW.causale_onere_id IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.natura_vendita_id   IS NOT DISTINCT FROM OLD.natura_vendita_id
+                     AND NEW.causale_onere_id    IS NOT DISTINCT FROM OLD.causale_onere_id
+                     AND NEW.gestito_a_magazzino IS NOT DISTINCT FROM OLD.gestito_a_magazzino
+                     AND NEW.is_composito        IS NOT DISTINCT FROM OLD.is_composito
+                     AND NEW.requires_lotto      IS NOT DISTINCT FROM OLD.requires_lotto
+                     AND NEW.requires_serial     IS NOT DISTINCT FROM OLD.requires_serial THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- 0. La causale gia' data a un altro articolo. Si giudica solo
+                  --    quando la causale e' scritta (INSERT) o cambia: le altre
+                  --    righe si leggono per causale, mai la riga che cambia.
+                  IF TG_OP = 'INSERT'
+                     OR NEW.causale_onere_id IS DISTINCT FROM OLD.causale_onere_id THEN
+                      SELECT a.codice
+                        INTO v_altro
+                        FROM catalogo.articoli a
+                       WHERE a.causale_onere_id = NEW.causale_onere_id
+                         AND a.id <> NEW.id
+                       LIMIT 1;
+
+                      IF FOUND THEN
+                          SELECT COALESCE(co.descrizione, co.codice)
+                            INTO v_causale
+                            FROM config.causali_onere co
+                           WHERE co.id = NEW.causale_onere_id;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', TG_NAME::text, 'E_ARTICOLO_CAUSALE_ONERE_GIA_USATA',
+                              jsonb_build_object(
+                                  'campo',            'causale_onere_id',
+                                  'articolo_id',      NEW.id,
+                                  'causale_onere_id', NEW.causale_onere_id),
+                              NEW.tx_id,
+                              NEW.codice,
+                              v_causale,
+                              v_altro);
+                      END IF;
+                  END IF;
+
+                  -- 1. La natura. Natura assente: il BB da' NULL, parla la FK.
+                  IF script.fn_natura_e_merce(NEW.natura_vendita_id) IS TRUE THEN
+                      SELECT COALESCE(nv.descrizione, nv.codice)
+                        INTO v_natura
+                        FROM config.nature_vendita nv
+                       WHERE nv.id = NEW.natura_vendita_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_ONERE_NATURA_MERCE',
+                          jsonb_build_object(
+                              'campo',             'natura_vendita_id',
+                              'articolo_id',       NEW.id,
+                              'causale_onere_id',  NEW.causale_onere_id,
+                              'natura_vendita_id', NEW.natura_vendita_id),
+                          NEW.tx_id,
+                          NEW.codice,
+                          v_natura);
+                  END IF;
+
+                  -- 2. La struttura: la prima caratteristica da bene, in
+                  --    quest'ordine (magazzino, distinta, lotto, matricola).
+                  v_campo := CASE
+                      WHEN NEW.gestito_a_magazzino IS TRUE THEN 'gestito_a_magazzino'
+                      WHEN NEW.is_composito        IS TRUE THEN 'is_composito'
+                      WHEN NEW.requires_lotto      IS TRUE THEN 'requires_lotto'
+                      WHEN NEW.requires_serial     IS TRUE THEN 'requires_serial'
+                  END;
+
+                  IF v_campo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_ONERE_STRUTTURA',
+                          jsonb_build_object(
+                              'campo',            v_campo,
+                              'articolo_id',      NEW.id,
+                              'causale_onere_id', NEW.causale_onere_id),
+                          NEW.tx_id,
+                          NEW.codice,
+                          catalogo.fn_articolo_flag_etichetta(v_campo));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_guard_struttura_se_usato()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- Il nome di una colonna di catalogo.articoli: nessuna colonna ne
+                  -- e' il riflesso, quindi text.
+                  v_colonna   text;
+                  v_campo     text;
+                  v_nuovo     jsonb := to_jsonb(NEW);
+                  v_vecchio   jsonb := to_jsonb(OLD);
+                  v_porta     text := COALESCE(current_setting('zeroerp.articolo_correggi_struttura', true), '');
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un articolo usato (catalogo.fn_articolo_usato) non cambia
+                  --   le colonne strutturali (catalogo.fn_articolo_colonne_struttura).
+                  --   BEFORE UPDATE OF le stesse colonne.
+                  -- =========================================================
+                  -- La prima colonna cambiata, nell'ordine della dichiarazione.
+                  FOREACH v_colonna IN ARRAY catalogo.fn_articolo_colonne_struttura() LOOP
+                      IF v_nuovo -> v_colonna IS DISTINCT FROM v_vecchio -> v_colonna THEN
+                          v_campo := v_colonna;
+                          EXIT;
+                      END IF;
+                  END LOOP;
+
+                  IF v_campo IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La porta amministratore: solo dal verbo (GUC + proprietario).
+                  IF v_porta = OLD.id::text
+                     AND script.fn_is_proprietario_tabella('catalogo.articoli'::regclass) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF catalogo.fn_articolo_usato(OLD.id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', TG_NAME::text, 'E_ARTICOLO_USATO_STRUTTURA_IMMUTABILE',
+                          jsonb_build_object(
+                              'campo',       v_campo,
+                              'articolo_id', OLD.id),
+                          NEW.tx_id,
+                          OLD.codice,
+                          catalogo.fn_articolo_flag_etichetta(v_campo));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_articoli_uom_operativa_guard_base()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_uom_articolo  catalogo.articoli.uom_id%TYPE;
+                  v_codice        catalogo.articoli.codice%TYPE;
+                  v_uom_codice    catalogo.unita_misura.codice%TYPE;
+                  v_riga          catalogo.articoli_uom_operativa%ROWTYPE;
+                  -- Il nome della colonna da evidenziare nel form: nessuna colonna ne
+                  -- porta il tipo, e' il nome di una colonna di questa tabella.
+                  v_campo         text := 'uom_id';
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La riga dell'unita' base segue l'articolo: sta sull'unita'
+                  --   dell'articolo, non si sposta, non smette di essere la base,
+                  --   non si toglie, nasce attiva e non si spegne. Fattore 1 e
+                  --   nessuna data li tiene il CHECK chk_articoli_uom_operativa_base_fissa.
+                  --   La riaccensione di una base spenta passa.
+                  -- Eventi: INSERT; UPDATE OF articolo_id, uom_id, is_base, attivo; DELETE.
+                  -- =========================================================
+                  IF TG_OP = 'DELETE' THEN
+                      IF NOT OLD.is_base THEN
+                          RETURN OLD;
+                      END IF;
+                      SELECT a.codice INTO v_codice
+                        FROM catalogo.articoli a
+                       WHERE a.id = OLD.articolo_id;
+                      -- Articolo che non c'e' piu': e' la sua cancellazione, e la riga
+                      -- base va con lui (ON DELETE CASCADE).
+                      IF NOT FOUND THEN
+                          RETURN OLD;
+                      END IF;
+                      v_riga := OLD;
+                  ELSIF TG_OP = 'UPDATE' THEN
+                      IF NEW.is_base IS DISTINCT FROM OLD.is_base
+                         OR (OLD.is_base AND (NEW.uom_id IS DISTINCT FROM OLD.uom_id
+                                              OR NEW.articolo_id IS DISTINCT FROM OLD.articolo_id)) THEN
+                          v_campo := 'uom_id';
+                      ELSIF OLD.is_base AND OLD.attivo IS TRUE AND NEW.attivo IS NOT TRUE THEN
+                          v_campo := 'attivo';
+                      ELSE
+                          RETURN NEW;
+                      END IF;
+                      v_riga := OLD;
+                  ELSE
+                      IF NOT NEW.is_base THEN
+                          RETURN NEW;
+                      END IF;
+                      SELECT a.uom_id INTO v_uom_articolo
+                        FROM catalogo.articoli a
+                       WHERE a.id = NEW.articolo_id;
+                      -- Articolo inesistente: parla la FK.
+                      IF NOT FOUND THEN
+                          RETURN NEW;
+                      END IF;
+                      IF NEW.uom_id IS DISTINCT FROM v_uom_articolo THEN
+                          v_campo := 'uom_id';
+                      ELSIF NEW.attivo IS NOT TRUE THEN
+                          v_campo := 'attivo';
+                      ELSE
+                          RETURN NEW;
+                      END IF;
+                      v_riga := NEW;
+                  END IF;
+
+                  SELECT a.codice, u.codice INTO v_codice, v_uom_codice
+                    FROM catalogo.articoli a
+                    LEFT JOIN catalogo.unita_misura u ON u.id = a.uom_id
+                   WHERE a.id = v_riga.articolo_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'catalogo', 'catalogo.trgfn_articoli_uom_operativa_guard_base',
+                      'E_UOM_RIGA_BASE_IMMUTABILE',
+                      jsonb_build_object(
+                          'campo',       v_campo,
+                          'operazione',  TG_OP,
+                          'articolo_id', v_riga.articolo_id,
+                          'riga_id',     v_riga.id,
+                          'bersaglio',   jsonb_build_array(
+                                             jsonb_build_object('tipo', 'ARTICOLO', 'id', v_riga.articolo_id::text))),
+                      v_riga.tx_id,
+                      COALESCE(v_uom_codice, '—'), COALESCE(v_codice, '—'));
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_uom_guard_listini_attivi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- La riga come jsonb: una funzione sola su due tabelle.
+                  v_old       jsonb := to_jsonb(OLD);
+                  v_articolo  catalogo.articoli.id%TYPE;
+                  v_uom       catalogo.unita_misura.id%TYPE;
+                  v_uom_altra catalogo.unita_misura.id%TYPE;
+                  v_oggetto   text;
+                  -- Conteggi di righe: nessuna colonna dietro.
+                  v_prezzi    integer;
+                  v_altre     integer;
+                  v_primo     date;
+                  v_dettaglio jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una conversione che si chiude, si spegne o si toglie
+                  --   non lascia un listino ATTIVO con un prezzo scoperto.
+                  --   Constraint trigger differito: lo stato di fine transazione.
+                  -- =========================================================
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' THEN
+                      IF (v_old ->> 'is_base')::boolean THEN
+                          RETURN NULL;
+                      END IF;
+                      v_articolo  := (v_old ->> 'articolo_id')::uuid;
+                      v_uom       := (v_old ->> 'uom_id')::bigint;
+                      v_oggetto   := catalogo.fn_uom_conversione_nome(v_articolo, v_uom, NULL);
+                  ELSE
+                      v_uom       := (v_old ->> 'uom_from_id')::bigint;
+                      v_uom_altra := (v_old ->> 'uom_to_id')::bigint;
+                      v_oggetto   := catalogo.fn_uom_conversione_nome(NULL, v_uom, v_uom_altra);
+                  END IF;
+                  -- L'articolo o l'unita' non c'e' piu': i suoi prezzi se ne sono
+                  -- andati con lui, o parla la FK.
+                  IF v_oggetto IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT count(*),
+                         count(*) FILTER (WHERE NOT x.nel_perimetro),
+                         min(x.primo_giorno),
+                         COALESCE(jsonb_agg(jsonb_build_object('riga_id', x.riga_id,
+                                                               'listino_versione_id', x.listino_versione_id,
+                                                               'listino_id', x.listino_id))
+                                      FILTER (WHERE x.nel_perimetro), '[]'::jsonb)
+                    INTO v_prezzi, v_altre, v_primo, v_dettaglio
+                    FROM vendite.fn_listini_attivi_uom_non_convertibili(v_articolo, v_uom, v_uom_altra) x;
+
+                  IF v_prezzi > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_uom_guard_listini_attivi', 'E_UOM_CHIUSURA_CON_LISTINI_ATTIVI',
+                          jsonb_build_object(
+                              'campo',        CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE 'valido_al' END,
+                              'tabella',      TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'riga_id',      v_old -> 'id',
+                              'operazione',   TG_OP,
+                              'prezzi',       v_dettaglio,
+                              'primo_giorno', v_primo)
+                          || CASE WHEN v_articolo IS NULL THEN '{}'::jsonb
+                                  ELSE jsonb_build_object('articolo_id', v_articolo,
+                                                          'bersaglio', jsonb_build_array(
+                                                              jsonb_build_object('tipo', 'ARTICOLO', 'id', v_articolo::text)))
+                             END,
+                          (v_old ->> 'tx_id')::uuid,
+                          v_oggetto,
+                          v_prezzi::text,
+                          to_char(v_primo, 'DD/MM/YYYY'),
+                          v_altre::text);
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION catalogo.trgfn_uom_guard_storia()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- La riga come jsonb: una funzione sola su due tabelle.
+                  v_old      jsonb := to_jsonb(OLD);
+                  v_new      jsonb;
+                  -- L'inizio: NULL vuol dire «da sempre» sulla mappatura. Tipo nudo
+                  -- DICHIARATO: la colonna e' di due tabelle diverse.
+                  v_dal      date := COALESCE((to_jsonb(OLD) ->> 'valido_dal')::date, '-infinity'::date);
+                  v_al_old   date := (to_jsonb(OLD) ->> 'valido_al')::date;
+                  v_al_new   date;
+                  -- Che cosa si puo' fare sulla riga, dalle sue date di prima: lo stesso
+                  -- giudizio che le viste di dettaglio pubblicano.
+                  v_cap      record;
+                  -- La conversione nei valori dei messaggi, e il contesto.
+                  v_oggetto  text;
+                  v_contesto jsonb;
+                  v_articolo catalogo.articoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: una conversione gia' scritta non riscrive i giorni
+                  --   passati: si spegne o si cancella solo senza giorni passati, e
+                  --   la fine si sposta solo in avanti da ieri.
+                  -- Eventi: UPDATE OF attivo, valido_al; DELETE.
+                  -- ⛔ Le colonne che fanno la conversione (unita', articolo,
+                  --   fattore, inizio) non passano di qui: le blocca
+                  --   script.trgfn_lock_columns (dbops.automation_lock_columns),
+                  --   che il form legge in dbops.vw_non_editable_fields.
+                  -- =========================================================
+
+                  -- La riga base della mappatura e' ferma altrove.
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' AND (v_old ->> 'is_base')::boolean THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  -- La conversione, per le frasi; e se l'articolo o l'unita' non c'e'
+                  -- piu', e' la sua cancellazione che porta via la riga.
+                  IF TG_TABLE_NAME = 'articoli_uom_operativa' THEN
+                      v_articolo := (v_old ->> 'articolo_id')::uuid;
+                      v_oggetto  := catalogo.fn_uom_conversione_nome(v_articolo, (v_old ->> 'uom_id')::bigint, NULL);
+                  ELSE
+                      v_oggetto  := catalogo.fn_uom_conversione_nome(NULL, (v_old ->> 'uom_from_id')::bigint,
+                                                                     (v_old ->> 'uom_to_id')::bigint);
+                  END IF;
+                  IF v_oggetto IS NULL THEN
+                      RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+                  END IF;
+
+                  SELECT * INTO v_cap
+                    FROM catalogo.fn_uom_conversione_capability((v_old ->> 'valido_dal')::date, v_al_old);
+
+                  v_contesto := jsonb_build_object(
+                      'tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                      'riga_id', v_old -> 'id',
+                      'operazione', TG_OP);
+                  IF v_articolo IS NOT NULL THEN
+                      v_contesto := v_contesto
+                          || jsonb_build_object('articolo_id', v_articolo,
+                                                'bersaglio', jsonb_build_array(
+                                                    jsonb_build_object('tipo', 'ARTICOLO', 'id', v_articolo::text)));
+                  END IF;
+
+                  -- 1 (DELETE). Solo una riga senza giorni passati.
+                  IF TG_OP = 'DELETE' THEN
+                      IF NOT v_cap.puo_eliminarsi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
+                              v_contesto,
+                              (v_old ->> 'tx_id')::uuid,
+                              v_oggetto);
+                      END IF;
+                      RETURN OLD;
+                  END IF;
+
+                  v_new := to_jsonb(NEW);
+
+                  -- 1 (UPDATE). Spegnere o riaccendere: solo senza giorni passati.
+                  IF (v_new -> 'attivo') IS DISTINCT FROM (v_old -> 'attivo') AND NOT v_cap.puo_cambiare_attivo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_IN_VIGORE',
+                          v_contesto || jsonb_build_object('campo', 'attivo'),
+                          (v_new ->> 'tx_id')::uuid,
+                          v_oggetto);
+                  END IF;
+
+                  -- 2. La fine. Una fine prima dell'inizio la giudica
+                  --    script.trgfn_guard_date_validita.
+                  v_al_new := (v_new ->> 'valido_al')::date;
+                  IF v_al_new IS DISTINCT FROM v_al_old
+                     AND (v_al_new IS NULL OR v_al_new >= v_dal) THEN
+                      IF NOT v_cap.puo_chiudersi THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSA',
+                              v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_old),
+                              (v_new ->> 'tx_id')::uuid,
+                              v_oggetto, to_char(v_al_old, 'DD/MM/YYYY'));
+                      END IF;
+                      IF v_al_new < v_cap.data_min_chiusura THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo', 'catalogo.trgfn_uom_guard_storia', 'E_UOM_STORIA_CHIUSURA_RETROATTIVA',
+                              v_contesto || jsonb_build_object('campo', 'valido_al', 'valido_al', v_al_new,
+                                                               'valido_al_min', v_cap.data_min_chiusura),
+                              (v_new ->> 'tx_id')::uuid,
+                              v_oggetto, to_char(v_cap.data_min_chiusura, 'DD/MM/YYYY'));
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;

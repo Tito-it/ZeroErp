@@ -38,7 +38,7 @@
 --    8) A non puo' scrivere sul magazzino di B (WITH CHECK): un'ubicazione su quel magazzino e' rifiutata
 --    9) un trasferimento dal magazzino di A a quello di B e' rifiutato dal guard (il magazzino di B non si vede)
 --   Le altre vesti:
---   10) CLIENTE_PORTALE vede zero su tutte e 13 (il magazzino e' interno)
+--   10) CLIENTE vede zero su tutte e 13 (il magazzino e' interno)
 --   11) senza veste: zero su tutte e 13 (fail-closed)
 --   Lo smistatore:
 --   12) i rami di fn_scope_note_magazzino_ef_perimetro (rev 2026-10-21, 20261021-25) sono esattamente i confini delle
@@ -259,8 +259,8 @@ BEGIN
         INSERT INTO _esiti VALUES ('trasf_a_b', 'RIFIUTATO_DALLA_POLICY');
     END;
 
-    -- ---- CLIENTE_PORTALE ----
-    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+    -- ---- CLIENTE ----
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
     PERFORM set_config('app.current_identita_id', v_ident_a::text, true);
     v_tot := 0;
     FOR i IN 1..13 LOOP
@@ -303,7 +303,7 @@ SELECT is((SELECT valore FROM _esiti WHERE chiave = 'scrittura_b'), 'RIFIUTATA',
 SELECT matches((SELECT valore FROM _esiti WHERE chiave = 'trasf_a_b'), '^RIFIUTATO:',
           '9) un trasferimento dal magazzino di A a quello di B e'' rifiutato dal guard: il magazzino di B non si vede');
 SELECT is((SELECT valore FROM _esiti WHERE chiave = 'cliente_portale'), '0',
-          '10) CLIENTE_PORTALE vede zero su tutte e 13: il magazzino e'' interno');
+          '10) CLIENTE vede zero su tutte e 13: il magazzino e'' interno');
 SELECT is((SELECT valore FROM _esiti WHERE chiave = 'senza_veste'), '0',
           '11) senza veste applicativa: zero su tutte e 13, fail-closed');
 

@@ -142,7 +142,7 @@ SELECT ok(
 SELECT ok(
   (SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t
     WHERE t.tgrelid = 'documenti.template_documenti'::regclass
-      AND t.tgname = 'trg_template_documenti_a10_lock_columns_upd')
+      AND t.tgname = 'trg_template_documenti_a03_lock_columns_upd')
   LIKE '%''standard'', ''E_COLONNA_NON_MODIFICABILE''%',
   '5) il lock di colonna copre standard');
 

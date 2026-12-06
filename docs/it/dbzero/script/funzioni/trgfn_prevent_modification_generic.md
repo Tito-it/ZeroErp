@@ -48,7 +48,6 @@ DECLARE
   v_tipo    pg_catalog.pg_attribute.atttypid%TYPE;
   -- tipo esplicito: il valore di una colonna qualunque, come testo
   v_valore  text;
-  v_tx_id   dbops.transaction_ids.id%TYPE;
   -- tipo esplicito: un indice di TG_ARGV, non il riflesso di una colonna
   i         integer;
 BEGIN
@@ -98,8 +97,6 @@ BEGIN
     v_valori := array_append(v_valori, v_valore);
   END LOOP;
 
-  v_tx_id := (v_riga ->> 'tx_id')::uuid;
-
   PERFORM script.fn_log_and_raise_error(
     TG_TABLE_SCHEMA::text, TG_NAME::text, v_codice,
     jsonb_build_object(
@@ -107,7 +104,7 @@ BEGIN
       'operazione', TG_OP,
       'id',         v_riga -> 'id'
     ),
-    v_tx_id,
+    NULL::uuid,
     VARIADIC v_valori
   );
 

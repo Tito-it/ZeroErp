@@ -355,7 +355,7 @@ esistente solo da quei due dati fa vedere i documenti di un'azienda a chiunque n
 
 | # | Decisione |
 | --- | --- |
-| R-1 | **Iscrizione libera per il cliente nuovo**, privato (shop) o con partita IVA (portale): nascono soggetto, ruolo cliente, billing account del canale e veste **spenta**. L'email di conferma la accende al primo accesso. Nessun intervento dell'operatore |
+| R-1 | **Iscrizione libera per il cliente nuovo**, privato (shop) o con partita IVA (portale): nascono soggetto, ruolo cliente, billing account del canale e veste **spenta**. L'email di conferma la accende al primo accesso. Nessun intervento dell'operatore. ⚠️ **Rivista da D-IS-3** (Tid, 2026-12-03, brief-db-accessi-area-clienti §5.6.5): le stesse cose nascono **alla conferma**; prima la domanda aspetta in una tabella a parte, e quella mai confermata scade senza lasciare niente in anagrafica |
 | R-2 | **Cliente già in anagrafica**: si aggancia da solo **solo se** l'email dell'iscrizione è già fra i contatti email di quel cliente, e allora basta la conferma. Altrimenti l'iscrizione diventa una **richiesta**, che l'operatore approva con l'invito di oggi |
 | R-3 | **La partita IVA iscritta da sé resta «da completare»** (dati per la fattura elettronica, sede, regime) e non si fattura finché un operatore non la verifica |
 
@@ -415,6 +415,7 @@ registrazione.
 | Data | Che cosa |
 | --- | --- |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |
+| 2026-12-03 | §3.6: R-1 rivista da D-IS-3 (l'anagrafica nasce alla conferma) |
 | 2026-11-28 | §3.6: la domanda sull'emittente del cliente iscritto da sé rimanda alla proposta del brief DB accessi §5.6 |
 | 2026-11-25 | §3.6: le decisioni di Tid sulla registrazione da sé (privati e partite IVA, R-1 … R-3) e le due aperte (D-R6, D-R3); §2.3: `activate-shop` non è più uno stub |
 | 2026-09-12 | Integrato il merge DB #1563: benchmark RLS **ritirato** (§1.2, §2.9), storico-scope **applicato** (§1.4) |

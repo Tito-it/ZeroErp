@@ -36,15 +36,17 @@
 --      (il lock non deve intralciare l'ereditarieta')
 --  11) ... e la natura si riallinea da sola all'articolo nuovo
 --
--- ⚠️ I test 9 e 10 dipendono dal trigger trg_preventivi_righe_a10_lock_columns_upd,
+-- ⚠️ I test 9 e 10 dipendono dal trigger trg_preventivi_righe_a03_lock_columns_upd,
 --    che NON e' scritto a mano: lo genera l'automazione LOCK_COLUMNS
 --    (dbops.fn_run_automations_lock_columns) dalla riga aggiunta il 2026-08-21 a
 --    dbops.automation_lock_columns. Finche' quella migrazione non e' applicata e
 --    l'automazione non e' passata, il test 9 e' ROSSO: e' atteso, non e' una
 --    regressione.
 --
--- ⚠️ Il test 10 e' il presidio dell'ORDINE ALFABETICO fra i due BEFORE ROW.
---    `trg_preventivi_righe_a10_lock_columns_upd` precede
+-- ⚠️ Il test 10 e' il presidio dell'ORDINE ALFABETICO fra i due BEFORE ROW
+--    (dal 2026-12-05 il lucchetto e' in a03, la fase dei lucchetti di colonna:
+--    l'ordine resta quello che il test vuole).
+--    `trg_preventivi_righe_a03_lock_columns_upd` precede
 --    `trg_preventivi_righe_a10_natura_vendita_ins_upd`, quindi il lock legge
 --    la natura NON ancora riscritta dall'ereditarieta' e il cambio articolo passa.
 --    Se qualcuno rinominasse i due trigger invertendone l'ordine, il lock
@@ -259,7 +261,7 @@ SELECT throws_like(
 -- ============================================================
 -- 10) UPDATE OF articolo_id verso articolo NON ricorrente -> AMMESSO
 --     Presidio dell'ordine alfabetico fra i due BEFORE ROW: il lock
---     (trg_..._a10_lock_columns_upd) gira PRIMA dell'ereditarieta'
+--     (trg_..._a03_lock_columns_upd) gira PRIMA dell'ereditarieta'
 --     (trg_..._a10_natura_vendita_ins_upd), quindi legge la natura non
 --     ancora riscritta e non vede nessuna modifica. Invertire i due nomi
 --     bloccherebbe il cambio articolo legittimo, e questo e' il solo test che

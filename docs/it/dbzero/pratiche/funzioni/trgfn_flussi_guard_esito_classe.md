@@ -89,7 +89,7 @@ BEGIN
         'modalita_esito',     v_modalita,
         'esito',              NEW.esito
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.esito,
       COALESCE(v_template_codice, NEW.id::text),
       'ramo (calcolato dal dominio)'
@@ -110,7 +110,7 @@ BEGIN
         'modalita_esito',     v_modalita,
         'esito',              NEW.esito
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.esito,
       COALESCE(v_template_codice, NEW.id::text),
       'verdetto'

@@ -1,6 +1,6 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-03
 
 **Riparte: la sessione DB**, col via di Tid, nel [brief DB unico](brief-db-accessi-area-clienti.md) (aperto il
 2026-11-25), R-4 come primo giro: le decisioni della revoca (D-R1, D-R2, D-R4, D-R5 di
@@ -62,7 +62,7 @@ prese il 2026-11-25 sono al §2 e al §7.
 >   da §3.3 e §3.4 di questa analisi, da marcare al primo giro che li riprende;
 > - [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md): R-4 resta valida; A-6 si chiude
 >   per ritiro del pulsante (§8);
-> - [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, T9: S67 è superata da questa analisi
+> - [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1, T9: S67 è superata da questa analisi
 >   (§8); S64 no;
 > - [piano-autenticazione-provider-esterni-oauth](piano-autenticazione-provider-esterni-oauth.md): l'accesso con
 >   Google, Microsoft, Apple. Le sue Q-8 (registrazione autonoma via provider) e Q-9 (il secondo fattore dopo il
@@ -130,6 +130,9 @@ come un operatore sceglie l'azienda. Da lì vede solo i dati di quel soggetto.
 
 - La **visibilità** la decide il soggetto della veste scelta: tutto ciò che è suo, da qualunque parte sia nato
   (dall'operatore, dall'area clienti, dal negozio).
+  ⚠️ **Corretta da D-IS-4** (Tid, 2026-12-03): con una porta per azienda (D-IS-1-bis) il cliente vede solo ciò che è
+  suo **presso l'azienda della porta**. Se l'azienda stia sulla veste o solo sulla porta è D-VA-1, aperta:
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.9.
 - Il **negozio** (catalogo, carrello, ordine) è una funzione dell'area clienti, non una porta. Quali clienti la
   vedono è D-M6.
 - I **fornitori** restano una porta a sé: è un altro rapporto, con altri dati. La stessa generalizzazione (un
@@ -166,6 +169,12 @@ Un meccanismo solo, per privati e partite IVA:
 
 6. DOPO            azienda: l'operatore verifica i dati → fatturabile
 ```
+
+⚠️ **I passi 3 e 4 si fanno alla conferma** (D-IS-3, Tid, 2026-12-03,
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5): fino al clic la domanda aspetta in una
+tabella a parte, che non è anagrafica, e quella mai confermata scade senza lasciare niente. Così un'email scritta
+male, un robot o un estraneo che scrive il codice fiscale di un altro non lasciano soggetti né conti, che non si
+cancellano.
 
 - **L'email già nota** non crea una seconda credenziale: si aggiunge solo la veste, e il link la accende senza
   chiedere una password nuova. È lo stesso «un clic» che l'invito fa già oggi.
@@ -287,7 +296,7 @@ dei tentativi, che sono della credenziale; la porta dei fornitori; la porta degl
 - [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md): **R-4 resta**, e vale per la
   veste cliente unica e per l'iscrizione. **A-6 si chiude per ritiro**: il pulsante che riaccendeva lo shop non
   esisterà più. Le decisioni D-R1, D-R2, D-R4, D-R5 restano; D-R3 e D-R6 sono assorbite dal §3.3.
-- [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §17.1, T9: S67 chiusa da questa analisi
+- [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §17.1, T9: S67 chiusa da questa analisi
   (§4). Il brief DB degli accessi (T9) e il brief DB del modello sono **un brief solo** (Tid, 2026-11-25), con R-4
   come primo giro.
 - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6: rimanda qui per il modello.

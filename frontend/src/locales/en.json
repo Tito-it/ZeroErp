@@ -876,36 +876,13 @@
       "ruolo": "Role",
       "accessi_title": "Access",
       "accesso_portale": "Portal access",
-      "accesso_shop": "Shop access",
       "stato_attivo": "Active",
-      "stato_non_attivo": "Inactive",
-      "activate_shop_btn": "Activate shop access",
-      "activate_shop_hint": "With the same account you will also be able to access the online shop.",
-      "activate_shop_success": "Shop access activated. Log in from the shop channel with the same credentials.",
-      "activate_shop_error": "Unable to activate shop access. Please try again later."
+      "stato_non_attivo": "Inactive"
     },
     "referenti_nessuno": "No contact person invited.",
     "btn_invita_referente": "Invite a contact person to the portal"
   },
   "shop": {
-    "accesso_shop_title": "Shop access",
-    "accesso_shop_help": "Send the customer a shop activation link. Same account as the portal: with the same email they'll be able to access both portal and shop.",
-    "btn_invia_invito": "Send shop invite",
-    "btn_reinvia_invito": "Resend shop invite",
-    "btn_disattiva": "Disable shop access",
-    "invio_confirm_title": "Confirm shop invite",
-    "invio_confirm_msg": "A shop activation email will be sent to {email}.",
-    "reinvio_confirm_title": "Confirm shop invite resend",
-    "reinvio_confirm_msg": "The previous shop token will be invalidated. A new email will be sent to {email}.",
-    "disattiva_confirm_title": "Confirm shop access disable",
-    "disattiva_confirm_msg": "{email} will no longer be able to access the shop for this customer. Pending activation tokens will be invalidated. Access can be restored with a new invitation.",
-    "invito_inviato": "Shop invite sent",
-    "invito_reinviato": "Shop invite resent",
-    "invito_errore": "Error sending shop invite",
-    "invito_confermato": "Shop invite sent to {email}",
-    "invito_pending_info": "Shop invite sent, awaiting activation. The link will expire automatically.",
-    "disattivato_ok": "Shop access disabled",
-    "disattivato_errore": "Error disabling shop access",
     "activation_title": "Shop account activation",
     "activation_welcome": "Set your password to complete the shop account activation.",
     "activation_success": "Shop account activated: log in with your email. Redirecting to login...",
@@ -913,8 +890,7 @@
     "activate_btn": "Activate shop account",
     "activation_cross_welcome": "You're about to activate shop access with your existing credentials. No new password required.",
     "activate_cross_btn": "Activate shop access",
-    "activation_cross_success": "Shop access activated: log in to the shop with your email and the password you already have.",
-    "btn_invita_referente": "Invite a contact person to the shop"
+    "activation_cross_success": "Shop access activated: log in to the shop with your email and the password you already have."
   },
   "auth": {
     "username": "Username",
@@ -931,9 +907,10 @@
     "veste_non_attiva": "This user has no access to this channel.",
     "ruolo_applicativo": {
       "OPERATORE": "Operator",
-      "CLIENTE_PORTALE": "Client (portal)",
+      "CLIENTE": "Client",
+      "CLIENTE_PORTALE": "Portal client (retired)",
       "FORNITORE_PORTALE": "Supplier (portal)",
-      "SHOP_CUSTOMER": "Shop customer",
+      "SHOP_CUSTOMER": "Shop customer (retired)",
       "API_CLIENT": "API client",
       "DISABILITATO": "Disabled"
     },
@@ -1780,7 +1757,30 @@
       "ba_rendi_predefinita": "Make default",
       "ba_predefinita_ritiro": "The company has a retirement date: the global manager does not move onto it.",
       "ba_rendi_predefinita_confirm": "Make this company the default? From now on customers created without a company in session will be born here; existing customers keep their company.",
-      "ba_predefinita_impostata": "Default company set."
+      "ba_predefinita_impostata": "Default company set.",
+      "action_porte": "Portal doors",
+      "porte": {
+        "drawer_title": "Portal doors",
+        "help": "The addresses from which this company's customers enter the portal: a host (\"customers.company.com\") or a host with a path (\"company.com/customers\"). Invitations leave from the main door. A door is never deleted: it is switched off, and its address stays taken.",
+        "new": "New door",
+        "form_title_create": "New door",
+        "form_title_edit": "Correct the address",
+        "campo_indirizzo": "Address",
+        "campo_indirizzo_placeholder": "https://customers.company.com",
+        "campo_indirizzo_hint": "It is the address of the links sent to customers: with \"https://\" (the default when missing), with \"www.\" if the site uses it, with the network port if it is not the usual one.",
+        "esito_crea": "Door opened",
+        "esito_modifica": "Address corrected",
+        "conferma_disattiva_title": "Switch the door off?",
+        "conferma_disattiva": "Customers will no longer enter from {codice}. The address stays taken.",
+        "conferma_riattiva_title": "Switch the door back on?",
+        "conferma_riattiva": "Customers will be able to enter from {codice} again.",
+        "esito_disattiva": "Door switched off",
+        "esito_riattiva": "Door switched back on",
+        "action_principale": "Make main",
+        "conferma_principale_title": "Make this the main door?",
+        "conferma_principale": "Customer invitations will leave from {codice}. The previous main door loses the title.",
+        "esito_principale": "Main door changed"
+      }
     },
     "permessi_nota": "All entries are listed: with no override, the value inherited from the profile applies. An override that repeats the inherited value is pointless, and from then on the entry no longer follows the profile.",
     "ereditato_default": "default (no profile)",
@@ -3779,7 +3779,7 @@
         "stato_non_pre_fiscale": "The batch is beyond the pre-fiscal stage: it cannot return to processing.",
         "fatture_non_pre_fiscali": "The batch contains invoices beyond the pre-fiscal stage: they cannot be deleted.",
         "fatture_numerate": "The batch contains already numbered invoices: deleting them would leave a gap in the fiscal numbering.",
-        "plafond_consumato": "The batch contains invoices that have already used the allowance of a declaration of intent: they cannot be undone. Move the batch forward: finalising it does not use the allowance twice.",
+        "plafond_consumato": "The batch contains documents that have already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): they cannot be undone. Move the batch forward: finalising it does not move the allowance twice.",
         "lotto_non_pre_fiscale": "The batch is beyond the pre-fiscal stage: nothing can be removed from it any more, neither invoices nor documents.",
         "documento_senza_esito": "This document is not part of this run: reload the batch.",
         "documento_gia_uscito": "This document has already been removed from this run.",
@@ -3787,7 +3787,7 @@
         "fattura_non_collegata": "The invoice does not belong to this batch.",
         "fattura_non_pre_fiscale": "The invoice is beyond the pre-fiscal stage: it cannot be deleted.",
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
-        "fattura_plafond_consumato": "The invoice has already used the allowance of a declaration of intent: it cannot be deleted. Move the batch forward: finalising it does not use the allowance twice.",
+        "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
         "righe_rettificate": "This batch contains rows that rectify another invoice: the credit is already recorded and cannot be undone from here."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
@@ -6672,6 +6672,12 @@
       "rendi_predefinito": "Make default",
       "predefinito_cambiato": "Default contact changed",
       "gestisci_contatti": "Manage contacts"
+    },
+    "emittenti_fiscali_porte": {
+      "col_url": "Address",
+      "col_indirizzo": "Key",
+      "col_principale": "Main",
+      "col_attivo": "On"
     }
   },
   "ui": {

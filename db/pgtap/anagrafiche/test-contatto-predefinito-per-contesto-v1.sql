@@ -45,7 +45,9 @@
 --   16) ... la frase dice il livello                                (rosso)
 --   17) il tipo non numerico: E_CONTATTO_INCOMPLETO, campo tipo_contatto_id
 --                                                                   (rosso)
---   18) il tipo che non esiste: E_TIPO_CONTATTO_NON_TROVATO          (rosso)
+--   18) il tipo che non esiste: E_PADRE_INESISTENTE sul campo del tipo,
+--       dal trigger dell'automazione PADRI_ESISTENTI (dal 2026-12-03 il
+--       verbo non lo controlla piu': brief-db-padre-inesistente-prima-della-fk)
 --   19) default_context passato: E_CAMPO_NON_AMMESSO                (rosso)
 --   il cambio di contesto
 --   20) il predefinito unico del suo contesto che passa a un ruolo
@@ -306,8 +308,8 @@ SELECT is(
         (SELECT soggetto_id FROM _f),
         jsonb_build_object('tipo_contatto_id', (SELECT max(t.id) + 1000 FROM config.tipi_contatti t),
                            'nominativo', 'Tipo che non esiste'))),
-    'E_TIPO_CONTATTO_NON_TROVATO/tipo_contatto_id',
-    '18) il tipo che non esiste: E_TIPO_CONTATTO_NON_TROVATO sul campo del tipo');
+    'E_PADRE_INESISTENTE/tipo_contatto_id',
+    '18) il tipo che non esiste: E_PADRE_INESISTENTE sul campo del tipo, dal trigger PADRI_ESISTENTI');
 
 SELECT is(
     pg_temp.esito(format(

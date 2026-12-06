@@ -25,7 +25,7 @@ BEGIN
          WHERE sr.soggetto_id = NEW.id
          ORDER BY sr.id
     LOOP
-        PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NEW.tx_id);
+        PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NULL::uuid);
     END LOOP;
 
     RETURN NULL;

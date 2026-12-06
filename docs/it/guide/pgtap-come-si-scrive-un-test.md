@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -149,15 +149,18 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | un **listino** con una versione ATTIVA, dell'azienda di chi agisce (contesto aperto prima) | `dbops.fn_pgtap_crea_listino(<utility_id>[, '<etichetta>'[, valido_dal[, valido_al]]])` |
 | l'utente tecnico di un processo, a roster | `dbops.fn_pgtap_crea_roster_processo('<processo>')` |
 | un cliente fatturabile (soggetto → CL → istanza → BA); senza utility, la prima che l'azienda del BA gestisce | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>'[, utility, emittente_sr])` |
+| un **conto in più** sullo stesso cliente, su un'altra azienda (la veste `CLIENTE` per azienda): col suo operatore in contesto | `dbops.fn_pgtap_crea_cliente_ba('<etichetta>', NULL, <emittente_sr>, <soggetto_ruolo_id>)` |
 | un soggetto con un ruolo e basta (CL, FO, BANK_B…) | `dbops.fn_pgtap_crea_soggetto_pg(...)` + `fn_pgtap_crea_soggetto_ruolo(..., 'CL')` |
 | una **persona fisica** già valida — privato o ditta individuale, con i suoi indirizzi obbligatori — **senza** risorsa umana né identità | `dbops.fn_pgtap_crea_soggetto_pf('<cognome>'[, '<nome>'[, <natura_id>]])` |
 | un **super admin** (senza azienda, come in produzione) | `dbops.fn_pgtap_crea_operatore_umano('<etichetta>', p_super_admin := true)` — sotto, §«Un super admin non ha un'azienda» |
 | **un profilo di accesso**, con le sue aree e azioni, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_scrivi_profilo_accesso('<tipo>', '<codice>', '<descrizione>'[, <aree>[, <azioni>[, <campi>]]])` — gli argomenti del verbo `config.fn_scrivi_profilo_accesso` |
 | **un profilo legato a un'identità**, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_lega_profilo_identita(<profilo_id>, <identita_id>)` |
 | **l'azienda di un operatore**, o il passaggio a un'altra, dal verbo vero | `dbops.fn_pgtap_sposta_scope_operatore(<auth_user_id>, <emittente_id>)` |
-| **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo o ruolo), senza scriverla direttamente: l'app inserisce le vesti ma non le aggiorna. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |
+| **una veste esterna che nasce** (`CLIENTE` con la sua azienda, `FORNITORE_PORTALE` senza), accesa o spenta, dalla madre delle vesti e senza permesso: una veste `CLIENTE` con l'azienda `NULL` prende quella dei conti del ruolo, se è una sola (il cliente appena nato dai builder). La usano anche i test Django sul database vero; la nascita col permesso è il verbo dell'invito | `dbops.fn_pgtap_crea_veste(<auth_user_id>, <soggetto_ruolo_id>, 'CLIENTE', NULL, true)` |
+| **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo, ruolo o azienda), senza scriverla direttamente: l'app inserisce le vesti ma non le aggiorna. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |
 | **togliere una veste** per costruire il caso dopo: l'app non cancella le vesti, e una revocata non si toglie | `dbops.fn_pgtap_cancella_veste(<identita_id>)` |
 | **entrare come super admin** per chiamare un verbo che lo chiede, e rimettere il contesto | `v_prima := dbops.fn_pgtap_entra_come_super_admin('<etichetta>')`, poi `dbops.fn_pgtap_rimetti_contesto(v_prima)`, anche in errore |
+| **una porta principale per un'azienda**, perché l'invito di una veste `CLIENTE` la vuole: la apre il verbo del super admin, su un indirizzo casuale sotto `.test`, principale se l'azienda non ne ha, e il contesto torna com'era. La usano anche i test Django sul database vero | `dbops.fn_pgtap_crea_porta(<emittente_soggetto_ruolo_id>)` |
 | **un articolo** del test, costruito intero con la struttura che il test sceglie: non gestito a magazzino se il test non misura il magazzino; kit, solo componente, lotto e seriale a richiesta | `dbops.fn_pgtap_crea_articolo('<codice>'[, <gestito>[, …]])` |
 | cambiare la **struttura di un articolo già usato**, dalla porta vera e come super admin costruito | `dbops.fn_pgtap_articolo_correggi_struttura(<articolo_id>, <campi>)` |
 | **articoli dentro una versione di listino**: una riga attiva per articolo, con prezzo e periodicità (va chiamato prima di usare l'articolo: ne allinea la tipologia) | `dbops.fn_pgtap_listino_aggiungi_articoli(<versione_id>, ARRAY[<articolo_id>, …][, <prezzo>[, '<periodicita>']])` |
@@ -310,7 +313,7 @@ cancello del preambolo riconosce il contesto da quella chiamata, e una riga
 dichiarata dice a chi legge su quale operatore gira il file.
 
 ⚠️ **L'operatore di `fn_pgtap_crea_emittente_operatore` ha la credenziale di un
-processo.** Una veste di persona (cliente del portale, cliente dello shop) su
+processo.** Una veste di persona (la veste `CLIENTE`) su
 quella credenziale è rifiutata dal guard sulla natura: un'identità di persona
 nasce su un utente suo.
 
@@ -833,6 +836,16 @@ ammesse e — soprattutto — **l'elenco di cosa il criterio esclude** stanno
 nell'intestazione di `scripts/testpgtap.sh`.
 
 **In una riga: se l'applicazione quella cosa la fa, il marcatore è sbagliato.**
+
+⛔ **Il `FORCE ROW LEVEL SECURITY` locale non sostituisce il runner applicativo
+quando una policy passa da una `SECURITY DEFINER`.** La `DEFINER` ferma la
+catena delle policy perché il proprietario salta la RLS; con il `FORCE` ci
+rientra, e la catena può ricominciare da capo: «superato il limite di profondità
+dello stack». Se ricomincia o no dipende dal piano, cioè dall'ordine in cui
+l'`OR` delle policy permissive valuta i suoi rami: lo stesso file è verde su un
+database e rosso su un altro. Un test RLS su tabelle così gira come
+applicazione, con le fixture dai builder `dbops.fn_pgtap_*`. Esempi:
+`rls/test-rls-pagamenti-perimetro`, `rls/test-rls-legami-della-veste-v1`.
 
 Tre casi in cui il soggetto è davvero fuori dalla portata dell'applicazione:
 

@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SEGNO «DA VERIFICARE» SI SCRIVE SOLO DAI VERBI
+#   anagrafiche.trgfn_soggetti_guard_da_verificare
+#   trg_soggetti_a05_guard_da_verificare_ins_upd
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P1), §5.15 (L3)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Un soggetto che nasce col segno acceso, o un segno che cambia, li scrive
+#   solo il proprietario della tabella (script.fn_is_proprietario_tabella):
+#   la conferma dell'iscrizione, che lo accende, e
+#   anagrafiche.fn_verifica_soggetto, che lo spegne, entrambe SECURITY
+#   DEFINER; e il migrate. Ogni altra strada (il DML dell'app, il salvataggio
+#   del form) riceve E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO. E' la forma del segno
+#   della revoca delle vesti (anagrafiche.trgfn_identita_digitali_guard_revoca).
+#
+# ── IL MONTAGGIO ─────────────────────────────────────────────────
+#   BEFORE INSERT OR UPDATE, senza WHEN: il WHEN di un trigger che serve
+#   anche l'INSERT non puo' nominare OLD, e il confronto sta nel corpo. Un
+#   salvataggio che riscrive tutta la riga col segno di prima passa: conta il
+#   valore, non la menzione. Nessun altro trigger della tabella scrive la
+#   colonna.
+#   Fase a05, non a10: e' una regola di strada («solo dal verbo, solo dal
+#   proprietario», linee-guida-trigger, tabella delle fasi), e parla prima dei
+#   guard di valore dei soggetti: un'app che crea col segno acceso un soggetto
+#   senza codice fiscale legge «il segno si scrive solo dal verbo», non che
+#   manca il codice fiscale.
+#   Nessun seed di 80_data scrive anagrafiche.soggetti con la colonna.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-41-create-trgfn-soggetti-guard-da-verificare-mctit.yaml
+
+  - changeSet:
+      id: 20261204-41-create-trgfn-soggetti-guard-da-verificare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard: il segno anagrafiche.soggetti.da_verificare lo scrivono solo i verbi, proprietari della tabella
+        (E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO). Brief: brief-db-accessi-area-clienti §5.15 (L3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_guard_da_verificare';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.soggetti'::regclass
+                 AND a.attname = 'da_verificare'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_soggetti_guard_da_verificare()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  IF ((TG_OP = 'INSERT' AND NEW.da_verificare)
+                      OR (TG_OP = 'UPDATE' AND NEW.da_verificare IS DISTINCT FROM OLD.da_verificare))
+                     AND NOT script.fn_is_proprietario_tabella(TG_RELID)
+                  THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_soggetti_guard_da_verificare',
+                          'E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO',
+                          jsonb_build_object('campo',      'da_verificare',
+                                             'operazione', TG_OP,
+                                             'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          TG_OP::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_da_verificare() IS
+                  'Guard di anagrafiche.soggetti: il segno da_verificare lo scrive solo il proprietario della '
+                  'tabella (script.fn_is_proprietario_tabella), cioe'' la conferma dell''iscrizione che lo accende e '
+                  'anagrafiche.fn_verifica_soggetto che lo spegne, verbi SECURITY DEFINER. Un soggetto che nasce '
+                  'col segno, o un segno che cambia, da ogni altra strada: E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO, '
+                  'campo da_verificare. Un salvataggio che riscrive il segno com''era passa.';
+
+              CREATE TRIGGER trg_soggetti_a05_guard_da_verificare_ins_upd
+                  BEFORE INSERT OR UPDATE ON anagrafiche.soggetti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_da_verificare();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_a05_guard_da_verificare_ins_upd ON anagrafiche.soggetti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_soggetti_guard_da_verificare();

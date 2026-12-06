@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt_righe`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -83,7 +83,7 @@ Le righe DDT sono utilizzate in molteplici processi del ciclo vendite:
   `natura_vendita_id` (NOT NULL) è la natura con cui la riga è stata venduta. La scrive
   [`script.trgfn_righe_natura_vendita`](/dbzero/script/manual/trgfn_righe_natura_vendita) (`…_a10_natura_vendita_ins_upd`, modo CHIAMANTE): quella portata dal verbo che
   copia la riga, `fn_genera_ddt_da_ordine` quella della riga d'ordine che evade e `fn_genera_ddt_riconsegna` quella della riga di bolla resa, altrimenti quella dell'articolo; si riscrive solo quando cambia
-  l'articolo. A mano non si cambia (`…_a10_lock_columns_upd`, generato da
+  l'articolo. A mano non si cambia (`…_a03_lock_columns_upd`, generato da
   `dbops.automation_lock_columns`, `E_RIGA_NATURA_VENDITA_IMMUTABILE`).
 
 * `trg_a10_ins_upd_ddt_righe_qta_from_operativa`

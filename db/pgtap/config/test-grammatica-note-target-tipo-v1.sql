@@ -160,14 +160,26 @@ SELECT throws_ok(
     '9) dal padre, il codice ritirato DDT non ha partizione: rifiutato dal routing');
 
 -- 10) la frase per l'operatore
---   Una nota ancorata a una riga che non esiste: il validatore (BEFORE ROW) parla prima di FK
---   e policy. La parola e' config.sorgenti.etichetta di ORDINE_VENDITA («Ordine»), non il codice.
+--   Una nota ancorata alla riga di UN ALTRO ordine: il validatore (BEFORE ROW) parla prima di
+--   FK e policy. La parola e' config.sorgenti.etichetta di ORDINE_VENDITA («Ordine»), non il codice.
+--   ⚠️ Ordine e riga ESISTONO, costruiti: fino al 2026-12-03 erano id finti (-1), ma una chiave
+--   che non esiste la dice prima la a09 PADRI_ESISTENTI (brief-db-padre-inesistente-prima-della-fk),
+--   e il validatore non sarebbe provato.
 --   ⚠️ Sugli ordini e non sul DDT: l'etichetta del DDT e' «DDT», cioe' proprio il vecchio terzo
 --   argomento del trigger, e il test sarebbe verde anche col validatore di prima (coincidenza
 --   testuale, provato sul dump di dbdev il 2026-10-25). «Ordine» non e' ne' ORDINE ne' ORDINE_VENDITA.
+CREATE TEMP TABLE _ord_a ON COMMIT DROP AS
+SELECT o.ordine_id, o.ordine_riga_id, o.billing_account_id
+  FROM dbops.fn_pgtap_crea_ordine_con_righe('note grammatica A', 'DRAFT') o;
+CREATE TEMP TABLE _ord_b ON COMMIT DROP AS
+SELECT o.ordine_id
+  FROM dbops.fn_pgtap_crea_ordine('note grammatica B', 'DRAFT', (SELECT billing_account_id FROM _ord_a)) o;
+
 SELECT throws_like(
     format($$INSERT INTO vendite.note_ordini (target_tipo, target_id, target_riga_id, anchor_tipo, posizione, testo, id_stile)
-             VALUES ('ORDINE_VENDITA', -1, -1, 'RIGA', 'BEFORE', 'riga che non c''e''', %s)$$,
+             VALUES ('ORDINE_VENDITA', %s, %s, 'RIGA', 'BEFORE', 'riga di un altro ordine', %s)$$,
+           (SELECT ordine_id FROM _ord_b),
+           (SELECT ordine_riga_id FROM _ord_a),
            (SELECT s.id FROM config.note_stili s WHERE s.codice_interno = 'NORMALE')),
     format('%%al documento di dominio %s indicato%%',
            (SELECT s.etichetta FROM config.sorgenti s WHERE s.codice_interno = 'ORDINE_VENDITA')),

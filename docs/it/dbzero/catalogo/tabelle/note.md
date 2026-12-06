@@ -43,5 +43,11 @@
 | ix_note_render_order | `CREATE INDEX ix_note_render_order ON ONLY catalogo.note USING btree (target_tipo, target_id, anchor_tipo, posizione, seq)` |
 | pk_note | `CREATE UNIQUE INDEX pk_note ON ONLY catalogo.note USING btree (target_tipo, id)` |
 
+## 🚨 Trigger
+| Nome | Timing | Evento | Azione |
+|------|--------|--------|--------|
+| trg_note_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_note_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+
 ---
 {% include-markdown "signature-core.md" %}

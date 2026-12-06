@@ -21,7 +21,7 @@
 -- 11) ⭐ due titoli RISTRETTI, livelli DIVERSI -> PASSA (D13 li risolve, non e' pareggio)
 -- 12) ⭐ il lato che si dimentica: allargare il PERIODO del padre fa scattare il guard
 -- 13) il registro alimenta l'accumulatore
--- 14) la nota di credito RESTITUISCE plafond        (P4)
+-- 14) un movimento negativo riduce il plafond usato (la NC: test-titoli-iva-restituzione-plafond-v1)
 -- 15) somma sotto zero                              -> E_TITOLO_IVA_UTILIZZATO_NEGATIVO
 -- 16) forzatura senza motivo                        -> il CHECK morde
 -- 17) forzatura che nomina una fattura              -> il CHECK morde
@@ -386,10 +386,24 @@ SELECT f.fattura_id AS id
            'titoli IVA', 'DRAFT',
            (SELECT m.billing_account_id FROM tmp_tiva_mondo m)) f;
 
+-- ⭐ rev 2026-12-02 (brief-db-titoli-iva-restituzione-plafond, D-T10-9): un
+--   movimento di documento nomina la sua riga, lo dice il guard del registro
+--   (20261201-36). Prima il FATTURA nominava solo la fattura.
+CREATE TEMP TABLE tmp_tiva_riga_400 AS
+WITH ins AS (
+  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+         qta, prezzo_unitario, iva_id, competenza_dal, competenza_al)
+  SELECT (SELECT id FROM tmp_tiva_fattura), 10, r.articolo_id, 'Riga 10',
+         (SELECT u.id FROM catalogo.unita_misura u WHERE u.attivo IS TRUE ORDER BY u.id LIMIT 1),
+         1, 400.00, r.iva_id, script.fn_data_operativa(), script.fn_data_operativa()
+    FROM tmp_tiva_refs r
+  RETURNING id)
+SELECT id FROM ins;
+
 INSERT INTO anagrafiche.soggetti_titoli_iva_movimenti
-    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id)
+    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id, fattura_riga_id)
 SELECT (SELECT id FROM tmp_tiva_intento), 'FATTURA', 400.00, DATE '2026-06-15',
-       (SELECT id FROM tmp_tiva_fattura);
+       (SELECT id FROM tmp_tiva_fattura), (SELECT id FROM tmp_tiva_riga_400);
 
 SELECT is(
     (SELECT imponibile_utilizzato FROM anagrafiche.soggetti_titoli_iva
@@ -398,18 +412,24 @@ SELECT is(
     'Un movimento di FATTURA alimenta imponibile_utilizzato: la colonna e'' la somma del registro'
   );
 
--- P4: la nota di credito restituisce plafond, e lo fa in ARITMETICA — nessun
--- caso speciale, e' un movimento con il segno opposto.
+-- L'accumulatore somma in ARITMETICA — nessun caso speciale per il verso: un
+-- movimento negativo riduce il plafond usato.
+-- ⭐ rev 2026-12-02: qui era una NOTA_CREDITO scritta a mano sulla fattura
+--   stessa, che il guard del registro ora rifiuta (una restituzione nomina una
+--   riga di rettifica di una nota di credito, D-T10-4). La restituzione vera, con
+--   la sua madre e i suoi tetti, la prova
+--   anagrafiche/test-titoli-iva-restituzione-plafond-v1; qui resta l'aritmetica,
+--   con una forzatura negativa.
 INSERT INTO anagrafiche.soggetti_titoli_iva_movimenti
-    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id)
-SELECT (SELECT id FROM tmp_tiva_intento), 'NOTA_CREDITO', -150.00, DATE '2026-07-01',
-       (SELECT id FROM tmp_tiva_fattura);
+    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, motivo)
+SELECT (SELECT id FROM tmp_tiva_intento), 'FORZATURA', -150.00, DATE '2026-07-01',
+       'pgTAP: riduzione del plafond usato';
 
 SELECT is(
     (SELECT imponibile_utilizzato FROM anagrafiche.soggetti_titoli_iva
       WHERE id = (SELECT id FROM tmp_tiva_intento)),
     250.00::numeric,
-    'La nota di credito RESTITUISCE plafond (P4), per somma algebrica'
+    'Un movimento negativo riduce il plafond usato, per somma algebrica'
   );
 
 SELECT throws_ok(

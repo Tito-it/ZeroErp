@@ -1,0 +1,227 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# fn_update_cliente: IL COMMENTO SOPRA LE CHIAVI AMMESSE AL PRESENTE
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; R-BE-T3-1, D-MD-3).
+#
+#   Il commento sopra c_ammesse diceva che le chiavi sono quelle del backend
+#   (CLIENTE_UPDATE_ALLOWED): il backend ha ritirato quella costante, e la lista
+#   delle chiavi ammesse sta solo qui, controllata da script.fn_guard_campi_ammessi.
+#   Il codice e' identico (controllato togliendo i commenti); funzione dal
+#   changeSet 20261129-25, corpo verificato uguale al vivo il 2026-12-04, firma
+#   coi suoi %TYPE.
+#   Rollback: il corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-16-replace-fn-update-cliente-commento-c-ammesse-mctit.yaml
+
+  - changeSet:
+      id: 20261203-16-replace-fn-update-cliente-commento-c-ammesse
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_update_cliente: il commento sopra le chiavi ammesse al presente (la lista sta qui, non nel backend); il codice non cambia. Brief: brief-db-revisione-anagrafiche §36 (R-BE-T3-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # i corpi sono ancora quelli di prima
+            expectedResult: 1
+            sql: >
+              SELECT count(*)
+                FROM pg_catalog.pg_proc
+               WHERE oid IN ('anagrafiche.fn_update_cliente(bigint,smallint,jsonb)'::regprocedure)
+                 AND strpos(prosrc, 'CLIENTE_UPDATE_ALLOWED') > 0
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_update_cliente(
+                  p_cliente_id              anagrafiche.clienti.id%TYPE,
+                  p_ba_categoria_cliente_id anagrafiche.billing_account.categoria_cliente_id%TYPE DEFAULT NULL,
+                  p_cliente_fields          jsonb DEFAULT '{}'::jsonb)   -- delta: un oggetto di chiavi ammesse
+              RETURNS TABLE(
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  categoria_aggiornata boolean,   -- esito, non una colonna
+                  campi_aggiornati     boolean)   -- esito, non una colonna
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_ba_id           anagrafiche.clienti.billing_account_id%TYPE;
+                  v_fields          jsonb   := COALESCE(p_cliente_fields, '{}'::jsonb);
+                  v_has_fields      boolean;
+                  v_ba_changed      boolean := false;
+                  v_cliente_changed boolean := false;
+                  -- I campi del cliente che il verbo scrive: una chiave fuori da
+                  -- questa lista la rifiuta script.fn_guard_campi_ammessi. La lista
+                  -- sta qui sola.
+                  c_ammesse         CONSTANT text[] := ARRAY[
+                      'modalita_pagamento_id', 'termine_pagamento_id',
+                      'servizio_da_fatturare',
+                      'garanzia_tipo', 'garanzia_importo'];
+              BEGIN
+                  -- 0) Il delta: un oggetto, con le sole chiavi ammesse.
+                  PERFORM script.fn_guard_campi_ammessi(
+                      v_fields, c_ammesse,
+                      'anagrafiche', 'anagrafiche.fn_update_cliente',
+                      jsonb_build_object('cliente_id', p_cliente_id));
+
+                  -- 1) Esistenza cliente + risoluzione del suo BA.
+                  SELECT c.billing_account_id
+                    INTO v_ba_id
+                    FROM anagrafiche.clienti c
+                   WHERE c.id = p_cliente_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.fn_update_cliente',
+                          'E_CLIENTE_NON_TROVATO',
+                          jsonb_build_object('cliente_id', p_cliente_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[p_cliente_id::text]
+                      );
+                  END IF;
+
+                  -- 2) Categoria sul BA: solo se fornita (mai a NULL), e
+                  --    aggiornata solo se cambia.
+                  IF p_ba_categoria_cliente_id IS NOT NULL THEN
+                      UPDATE anagrafiche.billing_account ba
+                         SET categoria_cliente_id = p_ba_categoria_cliente_id
+                       WHERE ba.id = v_ba_id
+                         AND ba.categoria_cliente_id IS DISTINCT FROM p_ba_categoria_cliente_id;
+                      v_ba_changed := FOUND;
+                  END IF;
+
+                  -- 3) Campi editabili del cliente: si scrive solo se il delta
+                  --    ne porta almeno uno, per non generare UPDATE e storico a
+                  --    vuoto.
+                  v_has_fields := v_fields <> '{}'::jsonb;
+
+                  IF v_has_fields THEN
+                      UPDATE anagrafiche.clienti c
+                         SET modalita_pagamento_id = CASE WHEN jsonb_exists(v_fields, 'modalita_pagamento_id')
+                                           THEN (v_fields->>'modalita_pagamento_id')::integer
+                                           ELSE c.modalita_pagamento_id END,
+                             termine_pagamento_id = CASE WHEN jsonb_exists(v_fields, 'termine_pagamento_id')
+                                           THEN (v_fields->>'termine_pagamento_id')::bigint
+                                           ELSE c.termine_pagamento_id END,
+                             servizio_da_fatturare = CASE WHEN jsonb_exists(v_fields, 'servizio_da_fatturare')
+                                           THEN (v_fields->>'servizio_da_fatturare')::boolean
+                                           ELSE c.servizio_da_fatturare END,
+                             garanzia_tipo = CASE WHEN jsonb_exists(v_fields, 'garanzia_tipo')
+                                           THEN (v_fields->>'garanzia_tipo')
+                                           ELSE c.garanzia_tipo END,
+                             garanzia_importo = CASE WHEN jsonb_exists(v_fields, 'garanzia_importo')
+                                           THEN (v_fields->>'garanzia_importo')::numeric
+                                           ELSE c.garanzia_importo END
+                       WHERE c.id = p_cliente_id;
+
+                      v_cliente_changed := true;
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT p_cliente_id, v_ba_changed, v_cliente_changed;
+              END
+              $fn$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_update_cliente(
+                  p_cliente_id              anagrafiche.clienti.id%TYPE,
+                  p_ba_categoria_cliente_id anagrafiche.billing_account.categoria_cliente_id%TYPE DEFAULT NULL,
+                  p_cliente_fields          jsonb DEFAULT '{}'::jsonb)   -- delta: un oggetto di chiavi ammesse
+              RETURNS TABLE(
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  categoria_aggiornata boolean,   -- esito, non una colonna
+                  campi_aggiornati     boolean)   -- esito, non una colonna
+              LANGUAGE plpgsql
+              AS $fn$
+              DECLARE
+                  v_ba_id           anagrafiche.clienti.billing_account_id%TYPE;
+                  v_fields          jsonb   := COALESCE(p_cliente_fields, '{}'::jsonb);
+                  v_has_fields      boolean;
+                  v_ba_changed      boolean := false;
+                  v_cliente_changed boolean := false;
+                  -- Le chiavi del backend (CLIENTE_UPDATE_ALLOWED): i campi
+                  -- editabili del cliente.
+                  c_ammesse         CONSTANT text[] := ARRAY[
+                      'modalita_pagamento_id', 'termine_pagamento_id',
+                      'servizio_da_fatturare',
+                      'garanzia_tipo', 'garanzia_importo'];
+              BEGIN
+                  -- 0) Il delta: un oggetto, con le sole chiavi ammesse.
+                  PERFORM script.fn_guard_campi_ammessi(
+                      v_fields, c_ammesse,
+                      'anagrafiche', 'anagrafiche.fn_update_cliente',
+                      jsonb_build_object('cliente_id', p_cliente_id));
+
+                  -- 1) Esistenza cliente + risoluzione del suo BA.
+                  SELECT c.billing_account_id
+                    INTO v_ba_id
+                    FROM anagrafiche.clienti c
+                   WHERE c.id = p_cliente_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'anagrafiche.fn_update_cliente',
+                          'E_CLIENTE_NON_TROVATO',
+                          jsonb_build_object('cliente_id', p_cliente_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[p_cliente_id::text]
+                      );
+                  END IF;
+
+                  -- 2) Categoria sul BA: solo se fornita (mai a NULL), e
+                  --    aggiornata solo se cambia.
+                  IF p_ba_categoria_cliente_id IS NOT NULL THEN
+                      UPDATE anagrafiche.billing_account ba
+                         SET categoria_cliente_id = p_ba_categoria_cliente_id
+                       WHERE ba.id = v_ba_id
+                         AND ba.categoria_cliente_id IS DISTINCT FROM p_ba_categoria_cliente_id;
+                      v_ba_changed := FOUND;
+                  END IF;
+
+                  -- 3) Campi editabili del cliente: si scrive solo se il delta
+                  --    ne porta almeno uno, per non generare UPDATE e storico a
+                  --    vuoto.
+                  v_has_fields := v_fields <> '{}'::jsonb;
+
+                  IF v_has_fields THEN
+                      UPDATE anagrafiche.clienti c
+                         SET modalita_pagamento_id = CASE WHEN jsonb_exists(v_fields, 'modalita_pagamento_id')
+                                           THEN (v_fields->>'modalita_pagamento_id')::integer
+                                           ELSE c.modalita_pagamento_id END,
+                             termine_pagamento_id = CASE WHEN jsonb_exists(v_fields, 'termine_pagamento_id')
+                                           THEN (v_fields->>'termine_pagamento_id')::bigint
+                                           ELSE c.termine_pagamento_id END,
+                             servizio_da_fatturare = CASE WHEN jsonb_exists(v_fields, 'servizio_da_fatturare')
+                                           THEN (v_fields->>'servizio_da_fatturare')::boolean
+                                           ELSE c.servizio_da_fatturare END,
+                             garanzia_tipo = CASE WHEN jsonb_exists(v_fields, 'garanzia_tipo')
+                                           THEN (v_fields->>'garanzia_tipo')
+                                           ELSE c.garanzia_tipo END,
+                             garanzia_importo = CASE WHEN jsonb_exists(v_fields, 'garanzia_importo')
+                                           THEN (v_fields->>'garanzia_importo')::numeric
+                                           ELSE c.garanzia_importo END
+                       WHERE c.id = p_cliente_id;
+
+                      v_cliente_changed := true;
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT p_cliente_id, v_ba_changed, v_cliente_changed;
+              END
+              $fn$;

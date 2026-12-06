@@ -372,17 +372,19 @@ CREATE TEMP TABLE tmp_uo_senza AS
 SELECT o.auth_user_id AS user_id
   FROM dbops.fn_pgtap_crea_operatore_umano('user-overrides-senza-azienda', false) o;
 
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     format(
         $$INSERT INTO config.user_emittenti_fiscali
               (auth_user_id, emittente_fiscale_id)
           VALUES (%s, 999999)$$,
         (SELECT user_id FROM tmp_uo_senza)
-    ),
-    '23503',
-    NULL,
-    'user_emittenti_fiscali: FK emittente_fiscale_id invalida bloccata'
-);
+    )),
+    'E_PADRE_INESISTENTE',
+    'user_emittenti_fiscali: FK emittente_fiscale_id invalida bloccata (E_PADRE_INESISTENTE, prima della FK)');
 
 SELECT * FROM finish();
 

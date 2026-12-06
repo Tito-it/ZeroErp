@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    63,
+    64,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -401,7 +401,12 @@ SELECT is(
     --   solleva il primo motivo di anagrafiche.fn_check_ba_padre (nata nello
     --   stesso changeSet, brief §24.5) sul cambio del padre. Il numero era
     --   rimasto a 62: rosso nella baseline del 2026-11-28.
-    'le sessantatre funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-05: da 63 a 64. Un sito NUOVO sull'helper col lotto L3 di
+    --   brief-db-accessi-area-clienti (§5.15): il verbo
+    --   anagrafiche.fn_verifica_soggetto (20261204-46), che solleva il primo
+    --   motivo di anagrafiche.fn_check_verifica_soggetto (-45), la stessa check
+    --   da cui il backend propone o nasconde la verifica.
+    'le sessantaquattro funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

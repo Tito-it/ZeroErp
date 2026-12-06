@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Dati societari estesi per i soggetti di tipo aziendali
+> I dati societari di un soggetto: forma giuridica, REA, capitale, socio unico, liquidazione, canale e recapito della fattura elettronica, data di costituzione. Una riga per soggetto (uq_ds_soggetto), che non passa a un altro (E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE). Se esistono, se sono obbligatori e quali campi pretendono lo dicono la natura (dati_societari_policy) e la forma giuridica (rea_policy, capitale_sociale_policy). L'applicazione li scrive col verbo anagrafiche.fn_scrivi_dati_societari.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -52,18 +52,20 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_dati_societari_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE')` |
 | trg_dati_societari_a05_guard_tipo_soggetto_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_tipo_soggetto()` |
+| trg_dati_societari_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_dati_societari_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_dati_societari_a10_forme_giuridiche_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'forme_giuridiche', 'attivo', 'forma_giuridica_id', 'id')` |
 | trg_dati_societari_a10_forme_giuridiche_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'forme_giuridiche', 'attivo', 'forma_giuridica_id', 'id')` |
 | trg_dati_societari_a10_guard_canale_fe_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_canale_fe()` |
 | trg_dati_societari_a10_guard_canale_fe_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_canale_fe()` |
-| trg_dati_societari_a10_guard_forma_giuridica_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_forma_giuridica()` |
 | trg_dati_societari_a10_guard_forma_giuridica_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_forma_giuridica()` |
-| trg_dati_societari_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_id', 'E_DATI_SOCIETARI_SOGGETTO_IMMUTABILE')` |
+| trg_dati_societari_a10_guard_forma_giuridica_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_dati_societari_guard_forma_giuridica()` |
 | trg_dati_societari_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_dati_societari_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_dati_societari_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_dati_societari_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_dati_societari_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_dati_societari_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('dati_societari_id')` |
 | trg_dati_societari_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('dati_societari_id')` |
 

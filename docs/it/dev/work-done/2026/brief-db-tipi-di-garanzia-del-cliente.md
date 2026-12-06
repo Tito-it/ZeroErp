@@ -6,7 +6,7 @@
 parametro `GARANZIA_TIPO_PROPOSTO`; il guard dice col codice il valore che non esiste anche per termine, modalità e
 stato del cliente. I due giri DB e il giro BE/FE sono committati; la sessione DB ha verificato il ritorno BE/FE (§4.1,
 «La verifica della sessione DB»). V-1 è decisa (a) e la domanda generale è in
-[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 V-2 è decisa: nessun cambio (§3.11).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -41,7 +41,7 @@ Il brief è nato in `391cce1a8`.
 > come R-DB-T3-2 e spostata qui il 2026-12-01 (Tid: un tema, un brief; la revisione torna alla documentazione).
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief tratta il tipo di garanzia del cliente.
 > [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) è sul cliente ma tiene subentro e disdetta: altri
-> oggetti. [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) ne ha solo il rimando (§32).
+> oggetti. [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) ne ha solo il rimando (§32).
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.clienti anagrafiche.fn_update_cliente`,
 > 2026-12-01: nove guide e la nota `_emittente-del-billing-account`): nessuna descrive `garanzia_tipo`. La richiesta
 > colma un vuoto e non contraddice nessuna guida; la guida che la riceve è
@@ -407,7 +407,7 @@ rifiuta. I due pgTAP nuovi costruiscono i loro casi.
   -09, -10 e -14.
 
 **Da decidere (Tid).** ✅ Decise il 2026-12-01: V-1 **(a)**, e la domanda (b) in
-[brief-db-padre-inesistente-prima-della-fk](../../work-in-progress/brief-db-padre-inesistente-prima-della-fk.md);
+[brief-db-padre-inesistente-prima-della-fk](brief-db-padre-inesistente-prima-della-fk.md);
 V-2 **nessun cambio**: il fail-loud resta, come deciso nel §3.7-bis.
 
 * **V-1 — il padre che non esiste, detto prima della FK.** Il guard dei cataloghi scrive tre volte (termine,

@@ -224,7 +224,11 @@ SELECT throws_like(
 );
 
 SELECT throws_like(
-    $q$SELECT pg_temp.fn_dvc_stampa('{"tot": 1}'::jsonb, 999999999)$q$,
+    -- Un tipo che ESISTE e non e' quello del modello: con un id inesistente
+    -- parlerebbe prima la a09 PADRI_ESISTENTI (dal 2026-12-03,
+    -- brief-db-padre-inesistente-prima-della-fk), e la coerenza non sarebbe provata.
+    $q$SELECT pg_temp.fn_dvc_stampa('{"tot": 1}'::jsonb,
+        (SELECT t.id FROM documenti.tipi_documento_output t WHERE t.codice_interno = 'CONTRATTO'))$q$,
     -- La frase della coerenza copre anche la stampabilita' (20261116-07).
     '%La stampa non si registra: il modello o la versione indicati non vanno bene%',
     '13) tipo output incoerente E contesto senza forma: parla la coerenza, che viene prima'

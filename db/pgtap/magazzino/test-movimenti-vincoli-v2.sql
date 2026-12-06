@@ -32,7 +32,8 @@
 -- Elenco test (plan 16):
 --   La sorgente e' obbligatoria e a catalogo (D-1, D-6, D-9):
 --    1) senza sorgente_tipo_id -> 23502 (NOT NULL)
---    2) sorgente_tipo_id inesistente -> il guard unico (E_SORG_CONF), non la FK
+--    2) sorgente_tipo_id inesistente -> E_PADRE_INESISTENTE (la a09 PADRI_ESISTENTI,
+--       prima del guard unico e della FK; E_SORG_CONF resta alla sorgente spenta)
 --    3) un documento che non c'e' -> E_SORG_NOT_FOUND
 --    4) nessuna chiave -> E_SORG_CHIAVE_NON_CONFORME (il BEFORE ROW oscura il CHECK)
 --    5) entrambe le chiavi -> E_SORG_CHIAVE_NON_CONFORME (il guard, prima del CHECK)
@@ -151,8 +152,9 @@ SELECT throws_ok(
 SELECT throws_like(
     $$ INSERT INTO magazzino.movimenti (articolo_id, magazzino_id, causale_id, qta, sorgente_tipo_id, sorgente_id, sorgente_riga)
        SELECT art, mag_a, cau_inv, 5, 999999, inv, inv_riga FROM _fix $$,
-    '%Configurazione sorgente mancante%',
-    '2) sorgente_tipo_id inesistente: parla il guard unico (E_SORG_CONF), prima della FK');
+    -- dal 2026-12-03 parla la a09 (brief-db-padre-inesistente-prima-della-fk)
+    '%La riga a cui si collega non esiste%',
+    '2) sorgente_tipo_id inesistente: E_PADRE_INESISTENTE, prima del guard unico e della FK');
 
 SELECT throws_like(
     $$ INSERT INTO magazzino.movimenti (articolo_id, magazzino_id, causale_id, qta, sorgente_tipo_id, sorgente_id, sorgente_riga)

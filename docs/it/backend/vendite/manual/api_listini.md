@@ -129,7 +129,7 @@ Una chiave fuori dall'elenco del body → `400 E_VENDITE_VALIDATION`.
   - chiave fuori elenco
   - Combinazione `(utility_id, tipologia_id)` non ammessa dalla matrice `config.listini_tipologie_utilities`
   - payload JSON non coerente
-- `400` `E_VENDITE_FK`: `utility_id` / `tipologia_id` non esistenti (FK violation)
+- `400` `E_PADRE_INESISTENTE`: `utility_id` / `tipologia_id` non esistenti, col campo (lo dice il DB prima della FK, dal 2026-12-03; prima `E_VENDITE_FK`)
 - `400` `E_UTILITY_NON_GESTITA`: l'azienda del listino non gestisce l'utility (`fk_listini_utility_gestita`, campo `utility_id`; dal 2026-11-29), in creazione e in modifica
 - `409` `E_VENDITE_DUPLICATO`: codice listino duplicato (`uq_listini_codice`)
 

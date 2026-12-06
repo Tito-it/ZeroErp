@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associazione billing_account -&gt; reseller (ruolo), con validita' temporale.
+> Quale reseller porta un billing account, e in quale periodo: valido_dal e valido_al compresi (chk_resellers_ba_validita), riassunti nella colonna generata validita. Il reseller si nomina col suo ruolo.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -36,6 +36,8 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_resellers_billing_account_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_resellers_billing_account_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_resellers_billing_account_a10_date_validita_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
 | trg_resellers_billing_account_a10_date_validita_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
 | trg_resellers_billing_account_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

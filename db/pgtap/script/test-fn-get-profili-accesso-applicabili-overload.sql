@@ -23,7 +23,7 @@
 --       no errore "function not unique"
 --    4. Chiamata 2-arg esplicita (NULL) equivalente alla 1-arg (count)
 --    5. Chiamata 2-arg con ruolo specifico filtra correttamente
---       (CLIENTE_PORTALE su auth_user orfano -> zero righe)
+--       (CLIENTE su auth_user orfano -> zero righe)
 --
 -- BEGIN; + ROLLBACK finale.
 -- ------------------------------------------------------------
@@ -144,10 +144,10 @@ SELECT is(
     (SELECT COUNT(*)::int
        FROM script.fn_get_profili_accesso_applicabili(
            (SELECT auth_user_id FROM _t_au_orfano),
-           'CLIENTE_PORTALE'::config.ruolo_applicativo
+           'CLIENTE'::config.ruolo_applicativo
        )),
     0,
-    '5. Chiamata 2-arg con p_ruolo_applicativo=CLIENTE_PORTALE su orfano -> 0 righe'
+    '5. Chiamata 2-arg con p_ruolo_applicativo=CLIENTE su orfano -> 0 righe'
 );
 
 SELECT * FROM finish();

@@ -48,13 +48,16 @@ from apps.core.api.jwt_audit_authentication import E_JWT_SENZA_SID
 from apps.core.services.auth_constants import (
     JWT_CLAIM_RUOLO_APPLICATIVO,
     JWT_CLAIM_SID,
+    PORTA_LOGIN_ADMIN,
+    PORTA_LOGIN_PORTALE,
+    PORTA_LOGIN_SHOP,
     porta_di_login,
-    ruoli_della_porta,
 )
 from apps.core.services.auth_helpers import extract_identita_id_from_request
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.request_context import (
+    indirizzo_della_richiesta,
     provenienza_obbligatoria,
     richiesta_django,
     sid_corrente,
@@ -86,11 +89,17 @@ _VOCE_VESTE = inline_serializer(
 
 
 # Scopo: La veste `identita_id` fra le vesti UTILIZZABILI di `auth_user_id`
-#        sulla porta, oppure None. Una lettura sola (`list_vesti_…`): la
-#        veste vale se e' della credenziale, della porta e utilizzabile
-#        adesso, cioe' se sta nell'elenco che il login avrebbe mostrato.
-def _veste_della_porta(auth_user_id: int, porta: str, identita_id: int) -> dict[str, Any] | None:
-    vesti = _auth_repo.list_vesti_utilizzabili_per_ruoli(auth_user_id, ruoli_della_porta(porta))
+#        sulla porta, oppure None. Una lettura sola (`list_vesti_della_porta`,
+#        con l'indirizzo della richiesta): la veste vale se e' della
+#        credenziale, della porta e utilizzabile adesso, cioe' se sta
+#        nell'elenco che il login avrebbe mostrato. Per il portale lo decide il
+#        DB (`script.fn_vesti_della_porta`): il backend non filtra da se'.
+def _veste_della_porta(
+    auth_user_id: int, porta: str, identita_id: int, request: Any,
+) -> dict[str, Any] | None:
+    vesti = _auth_repo.list_vesti_della_porta(
+        auth_user_id, porta, indirizzo_della_richiesta(request),
+    )
     return next((v for v in vesti if int(v["id"]) == identita_id), None)
 
 
@@ -146,7 +155,7 @@ class AuditSceltaVesteTokenView(APIView):
             # Un blocco dell'amministratore arrivato dopo la password (o dopo
             # il codice) vale anche qui: si ricontrolla come al secondo passo.
             _auth_repo.check_blocco_login(user.id, nome_digest=digest, provenienza=provenienza)
-            veste = _veste_della_porta(user.id, self.porta, identita_id)
+            veste = _veste_della_porta(user.id, self.porta, identita_id, django_request)
             if veste is None:
                 raise sfida_superata("veste scelta non fra quelle utilizzabili della porta")
             return apri_sessione(
@@ -166,19 +175,19 @@ class AdminSceltaVesteTokenView(AuditSceltaVesteTokenView):
     credenziale (indice del giro 4), quindi la scelta qui non nasce: la
     rotta c'e' perche' le porte sono simmetriche, e la regola sta nel DB."""
 
-    porta = "admin"
+    porta = PORTA_LOGIN_ADMIN
 
 
 class PortaleSceltaVesteTokenView(AuditSceltaVesteTokenView):
     """Scelta della veste di /api/v1/portale/token/."""
 
-    porta = "portale"
+    porta = PORTA_LOGIN_PORTALE
 
 
 class ShopSceltaVesteTokenView(AuditSceltaVesteTokenView):
-    """Scelta della veste di /api/v1/shop/token/."""
+    """Scelta della veste di /api/v1/shop/token/ (⏸️ nessuna veste, D2)."""
 
-    porta = "shop"
+    porta = PORTA_LOGIN_SHOP
 
 
 class VesteDiSessioneView(DomainAPIView):
@@ -298,7 +307,9 @@ class VesteDiSessioneView(DomainAPIView):
     # Scopo: Le vesti utilizzabili della credenziale sulla porta della veste
     #        di sessione, tolta quella di sessione. La porta si legge dalla
     #        veste del token (`ruolo_applicativo`): una sessione resta sulla
-    #        sua porta. Una veste che non entra da nessuna porta non ha altre.
+    #        sua porta, e sul portale dentro l'azienda dell'indirizzo della
+    #        richiesta (lo decide il DB). Una veste che non entra da nessuna
+    #        porta non ha altre.
     @staticmethod
     def _altre_vesti(auth_user_id: int, request: Request, attuale: int | None) -> list[dict[str, Any]]:
         auth = getattr(request, "auth", None)
@@ -306,5 +317,7 @@ class VesteDiSessioneView(DomainAPIView):
         porta = porta_di_login(ruolo)
         if porta is None:
             return []
-        vesti = _auth_repo.list_vesti_utilizzabili_per_ruoli(auth_user_id, ruoli_della_porta(porta))
+        vesti = _auth_repo.list_vesti_della_porta(
+            auth_user_id, porta, indirizzo_della_richiesta(request),
+        )
         return [v for v in vesti if int(v["id"]) != attuale]

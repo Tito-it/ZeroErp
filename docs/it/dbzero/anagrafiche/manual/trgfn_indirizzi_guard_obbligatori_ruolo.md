@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,8 +37,8 @@ toccato, se si cancella il suo indirizzo o gliene si cambia il tipo. Questo cons
   indirizzo è bloccato prima (`E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE`). Quando passa, il ruolo di prima si
   giudica come dopo una cancellazione.
 * Cancellare l'indirizzo del tipo quando il ruolo ha quello del ripiego passa: il requisito resta soddisfatto.
-* **Si giudica ciò che l'indirizzo dava**: il trigger passa al guard il tipo che esce e il `tx_id` della riga, che
-  va al log del rifiuto. Si giudicano solo le righe obbligatorie che quel tipo soddisfaceva, come tipo o come
+* **Si giudica ciò che l'indirizzo dava**: il trigger passa al guard il tipo che esce, e `NULL`
+  come `tx_id`: il log del rifiuto prende la transazione in corso. Si giudicano solo le righe obbligatorie che quel tipo soddisfaceva, come tipo o come
   ripiego: un ruolo a cui una riga obbligatoria nata dopo chiede un indirizzo che non ha mai avuto può comunque
   cancellare un indirizzo che nessuno chiede.
 
@@ -71,6 +71,8 @@ toccato, se si cancella il suo indirizzo o gliene si cambia il tipo. Questo cons
 * 2026-11-17 — nasce per la strada della cancellazione e del cambio di tipo, che prima nessuno controllava.
 * 2026-11-24 — passa al guard il tipo che esce e il `tx_id` della riga: prima il guard rigiudicava tutto il titolare,
   e il log del rifiuto non diceva la transazione.
+* 2026-12-04 — passa `NULL` come `tx_id`, e il log del rifiuto prende la transazione in corso: il `tx_id` della
+  riga cancellata è la sua scrittura precedente, non la transazione che cancella (linee guida SQL §5).
 
 ---
 

@@ -115,7 +115,6 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_AI_QUERY_EMPTY": "highlight_form_fields",  # classe DATO_ERRATO
     "E_AI_QUERY_TOO_LONG": "highlight_form_fields",  # classe DATO_ERRATO
     "E_AMM_VALIDAZIONE": "highlight_form_fields",  # classe DATO_ERRATO
-    "E_ANAG_FK": "highlight_form_fields",  # classe DATO_ERRATO
     "E_ANAG_VALIDAZIONE": "highlight_form_fields",  # classe DATO_ERRATO
     # ══════════════════════════════════════════════════════════════════
     # TERZO LATO — lotto 5A: i 26 raggiunti dal backend (2026-08-07)
@@ -177,7 +176,6 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_COMMESSA_NON_TROVATA": "show_error_banner",  # classe NON_TROVATO
     "E_COMMESSA_PUSH_PARZIALE_VIETATO": "show_toast_error",  # classe NON_ESEGUIBILE
     "E_COMMESSA_VALIDATION": "highlight_form_fields",  # classe DATO_ERRATO
-    "E_CONFIG_MATRICE_FK": "highlight_form_fields",  # classe DATO_ERRATO
     "E_CONFIG_VALIDATION": "highlight_form_fields",  # classe DATO_ERRATO
     # Sollevato dal classify centralizzato apps/anagrafiche/services/
     # contatti_service.py::classify_contatto_payload quando il payload
@@ -430,7 +428,6 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     # non deve svuotarsi — la ragione per cui il codice andava spezzato.
     "E_NAZIONE_NON_TROVATA": "highlight_form_fields",  # classe DATO_ERRATO
     "E_NOTA_CHECK_VIOLATION": "highlight_form_fields",  # classe DATO_ERRATO
-    "E_NOTA_FK": "highlight_form_fields",  # classe DATO_ERRATO
     # Codici cross-area: il service in apps/core/ scrive su qualunque partizione
     # di vendite.note (PREVENTIVO/CONTRATTO/ORDINE_VENDITA/DDT_VENDITA/
     # OFFERTA_COMMERCIALE/FATTURA/ATTIVITA) e in

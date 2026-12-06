@@ -43,12 +43,12 @@ Trigger `trg_offerte_commerciali_a10_gen_codice_ins_upd` — fase `_a10_`,
 
 ### Il codice è immutabile — ma lo è solo dal 2026-08-21
 
-Accanto a questo trigger agisce `trg_offerte_commerciali_a10_lock_columns_upd`
+Accanto a questo trigger agisce `trg_offerte_commerciali_a03_lock_columns_upd`
 (`script.trgfn_lock_columns('codice', 'CODICE_NON_MODIFICABILE')`), generato
 dall'automazione `LOCK_COLUMNS` dalla riga `vendite / offerte_commerciali / codice` di
-`dbops.automation_lock_columns`. I `BEFORE ROW` scattano in **ordine alfabetico**, quindi
-`gen_codice` gira *prima* di `lock_columns`: chi azzera `codice` in un `UPDATE` ne ottiene
-uno nuovo, che il lock intercetta subito dopo come modifica e rifiuta.
+`dbops.automation_lock_columns`. I `BEFORE ROW` scattano in **ordine alfabetico**, e il lock
+(fase `a03`) gira *prima* di `gen_codice` (`a10`): chi azzera `codice` in un `UPDATE` riceve il
+rifiuto del lock, e il generatore non arriva a scriverne uno nuovo.
 
 ⚠️ **Fino al 2026-08-21 quel lock non c'era**, ed è l'unico motivo per cui vale la pena
 raccontarlo qui. Questa tabella aveva il `gen_codice` agganciato anche in `UPDATE` ma nessun

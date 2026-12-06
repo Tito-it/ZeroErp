@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -122,7 +122,8 @@ arriva come violazione del vincolo, col suo nome.
 Un contatto nasce con [anagrafiche.fn_crea_contatto](/dbzero/anagrafiche/funzioni/fn_crea_contatto): il soggetto,
 il ruolo (vuoto per un contatto del soggetto) e i campi del contatto, in un elenco chiuso. Un contatto senza
 nominativo o senza tipo, o con un tipo che non è un numero intero positivo, è rifiutato (`E_CONTATTO_INCOMPLETO`,
-col campo che manca); un tipo che il catalogo non ha è `E_TIPO_CONTATTO_NON_TROVATO`; una chiave fuori elenco è
+col campo che manca); un tipo che il catalogo non ha è `E_PADRE_INESISTENTE`, col campo del tipo, alla nascita come in
+modifica ([Automazione DB §4.10](/guide/automazione-db)); una chiave fuori elenco è
 rifiutata col suo nome (`E_CAMPO_NON_AMMESSO`). `default_context` non è fra le chiavi: lo scrive il database.
 
 È la sede unica: la usano i verbi di nascita del soggetto, che creano il suo primo contatto nella stessa

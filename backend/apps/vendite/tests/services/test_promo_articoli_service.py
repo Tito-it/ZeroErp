@@ -35,8 +35,6 @@ Indice test eseguiti:
 20) test_create_valido_al_required             — valido_al mancante -> VALIDATION
 21) test_create_duplicate_codice               — UNIQUE codice -> DUPLICATO
 22) test_create_overlap                        — ExclusionViolation -> PROMO_OVERLAP
-23) test_create_fk_articolo                    — FK articolo -> VENDITE_FK
-24) test_create_fk_uom                         — FK uom -> VENDITE_FK
 25) test_update_descrizione_ok                 — PATCH descrizione OK
 26) test_update_codice_rifiutato               — PATCH codice -> VALIDATION (immutabile)
 27) test_update_articolo_rifiutato             — PATCH articolo_id -> VALIDATION
@@ -397,24 +395,6 @@ class TestCreate(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             PromoArticoliService().create_promo(_base_payload())
         self.assertEqual(ctx.exception.code, "E_VENDITE_PROMO_OVERLAP")
-
-    @patch(_REPO, autospec=True)
-    def test_create_fk_articolo(self, mock_repo):
-        mock_repo.return_value.create_promo.side_effect = IntegrityError(
-            'foreign key constraint "fk_promo_articoli_articolo"'
-        )
-        with self.assertRaises(ServiceError) as ctx:
-            PromoArticoliService().create_promo(_base_payload())
-        self.assertEqual(ctx.exception.code, "E_VENDITE_FK")
-
-    @patch(_REPO, autospec=True)
-    def test_create_fk_uom(self, mock_repo):
-        mock_repo.return_value.create_promo.side_effect = IntegrityError(
-            'foreign key constraint "fk_promo_articoli_uom"'
-        )
-        with self.assertRaises(ServiceError) as ctx:
-            PromoArticoliService().create_promo(_base_payload())
-        self.assertEqual(ctx.exception.code, "E_VENDITE_FK")
 
 
 class TestUpdate(TestCase):

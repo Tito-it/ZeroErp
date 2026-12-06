@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_indirizzi_dettaglio.md" %}
 # 🔍 View `vw_indirizzi_dettaglio`
 
+> 📝 **Descrizione**
+>
+> Gli indirizzi fisici di anagrafiche.indirizzi_dettaglio con la via, il comune, il CAP e la provincia letti da config.stradario e script.vw_indirizzo_completo; un indirizzo la cui via non si risolve non compare. indirizzo_normalizzato e' la colonna generata della tabella.
+
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
 <div data-search-exclude markdown>

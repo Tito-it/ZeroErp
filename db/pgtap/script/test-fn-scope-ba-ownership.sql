@@ -20,8 +20,8 @@
 --
 -- Indice test (1..6):
 --    1. Precondizione: due billing_account di clienti distinti (costruiti)
---    2. Setup: identita CLIENTE_PORTALE attiva per cliente 1
---              + identita CLIENTE_PORTALE inattiva per cliente 2
+--    2. Setup: identita CLIENTE attiva per cliente 1
+--              + identita CLIENTE inattiva per cliente 2
 --    3. Identita inesistente -> false
 --    4. Identita inattiva -> false
 --    5. Identita cliente 1 su BA cliente 1 -> true
@@ -85,7 +85,7 @@ SELECT ok(
 );
 
 -- =========================================================
--- 2) Setup: 2 auth_user + 2 identita CLIENTE_PORTALE
+-- 2) Setup: 2 auth_user + 2 identita CLIENTE
 -- =========================================================
 CREATE TEMP TABLE _t_au (idx int, auth_user_id int);
 DO $$
@@ -109,19 +109,19 @@ $$;
 -- Identita attiva per cliente 1 (rn=1)
 CREATE TEMP TABLE _t_id (idx int, identita_id bigint);
 WITH ins_a AS (
-    SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au WHERE idx = 1), b.sr_id, 'CLIENTE_PORTALE', true) AS id FROM _t_bas b WHERE b.rn = 1)
+    SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au WHERE idx = 1), b.sr_id, 'CLIENTE', NULL, true) AS id FROM _t_bas b WHERE b.rn = 1)
 INSERT INTO _t_id (idx, identita_id)
 SELECT 1, id FROM ins_a;
 
 -- Identita inattiva per cliente 2 (rn=2)
 WITH ins_i AS (
-    SELECT anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au WHERE idx = 2), b.sr_id, 'CLIENTE_PORTALE', false) AS id FROM _t_bas b WHERE b.rn = 2)
+    SELECT dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au WHERE idx = 2), b.sr_id, 'CLIENTE', NULL, false) AS id FROM _t_bas b WHERE b.rn = 2)
 INSERT INTO _t_id (idx, identita_id)
 SELECT 2, id FROM ins_i;
 
 SELECT ok(
     (SELECT count(*) FROM _t_id) = 2,
-    '2. Setup: 2 identita CLIENTE_PORTALE create (1 attiva, 1 inattiva)'
+    '2. Setup: 2 identita CLIENTE create (1 attiva, 1 inattiva)'
 );
 
 -- =========================================================

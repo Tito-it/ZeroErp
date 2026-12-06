@@ -42,7 +42,9 @@ BEGIN
     --   - nominativo e tipo di contatto obbligatori, non vuoti,
     --     il tipo un intero positivo: E_CONTATTO_INCOMPLETO col
     --     primo campo che manca;
-    --   - il tipo esiste nel catalogo: E_TIPO_CONTATTO_NON_TROVATO;
+    --   - il tipo che il catalogo non ha lo rifiuta il trigger
+    --     dell'automazione PADRI_ESISTENTI (E_PADRE_INESISTENTE, campo
+    --     tipo_contatto_id), alla nascita come in modifica;
     --   - un contatto per tipo nel contesto (i tre indici
     --     uq_contatti_*): E_CONTATTO_TIPO_DUPLICATO.
     -- =========================================================
@@ -78,15 +80,6 @@ BEGIN
             v_manca);
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM config.tipi_contatti t WHERE t.id = v_tipo) THEN
-        PERFORM script.fn_log_and_raise_error(
-            'anagrafiche', v_chi, 'E_TIPO_CONTATTO_NON_TROVATO',
-            jsonb_build_object('campo', 'tipo_contatto_id', 'soggetto_id', p_soggetto_id,
-                               'tipo_contatto_id', v_tipo),
-            NULL::uuid,
-            v_tipo::text);
-    END IF;
-
     BEGIN
         RETURN script.fn_scrivi_riga_da_jsonb(
                    'anagrafiche.contatti'::regclass,
@@ -118,7 +111,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_contatto(p_soggetto_id uuid, p_soggetto_ruolo_id bigint, p_campi jsonb)
-IS 'BB: crea un contatto del soggetto (p_soggetto_ruolo_id NULL) o di un suo ruolo, con le chiavi di p_campi: tipo_contatto_id, nominativo, email, telefono, cellulare, pec, note, is_default, titolo_cortesia_id, unita_organizzativa_id, istanza_utility_id (le assenti al DEFAULT). Chiave estranea: E_CAMPO_NON_AMMESSO. Nominativo e tipo di contatto obbligatori e non vuoti, il tipo un intero positivo: E_CONTATTO_INCOMPLETO col campo sul canale COLUMN. Il tipo che il catalogo config.tipi_contatti non ha: E_TIPO_CONTATTO_NON_TROVATO (campo tipo_contatto_id). Un secondo contatto dello stesso tipo nello stesso contesto (gli indici uq_contatti_soggetto_tipo, uq_contatti_ruolo_tipo_no_istanza, uq_contatti_ruolo_istanza_tipo, riconosciuti per nome): E_CONTATTO_TIPO_DUPLICATO (campo tipo_contatto_id, il tipo e il livello nella frase); ogni altra violazione risale com''e''. Soggetto mancante o campi non oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA. Ritorna la riga creata (jsonb). Scrive con script.fn_scrivi_riga_da_jsonb; i trigger della tabella (coerenza col ruolo e l''istanza, contatto predefinito) scattano come sempre. Non controlla il permesso (dominio anagrafiche, B-5). INVOKER. Regola del 2: sede unica dell''INSERT di un contatto, per le madri anagrafiche.fn_crea_soggetto_pf, fn_crea_soggetto_pg, script.fn_crea_utente_tecnico, per dbops.fn_pgtap_crea_soggetto_pg e per il backend.';
+IS 'Building block: crea un contatto del soggetto (p_soggetto_ruolo_id NULL) o di un suo ruolo, con le chiavi di p_campi: tipo_contatto_id, nominativo, email, telefono, cellulare, pec, note, is_default, titolo_cortesia_id, unita_organizzativa_id, istanza_utility_id (le assenti al DEFAULT). Chiave estranea: E_CAMPO_NON_AMMESSO. Nominativo e tipo di contatto obbligatori e non vuoti, il tipo un intero positivo: E_CONTATTO_INCOMPLETO col campo sul canale COLUMN. Il tipo che il catalogo config.tipi_contatti non ha lo rifiuta il trigger dell''automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti): E_PADRE_INESISTENTE col campo tipo_contatto_id, alla nascita come in modifica. Un secondo contatto dello stesso tipo nello stesso contesto (gli indici uq_contatti_soggetto_tipo, uq_contatti_ruolo_tipo_no_istanza, uq_contatti_ruolo_istanza_tipo, riconosciuti per nome): E_CONTATTO_TIPO_DUPLICATO (campo tipo_contatto_id, il tipo e il livello nella frase); ogni altra violazione risale com''e''. Soggetto mancante o campi non oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA. Ritorna la riga creata (jsonb). Scrive con script.fn_scrivi_riga_da_jsonb; i trigger della tabella (coerenza col ruolo e l''istanza, contatto predefinito, chiavi inesistenti) scattano come sempre. Non controlla il permesso del dominio anagrafiche. INVOKER. Sede unica dell''INSERT di un contatto: la chiamano le madri anagrafiche.fn_crea_soggetto_pf, fn_crea_soggetto_pg, fn_crea_specializzazione_ruolo, fn_crea_cliente e script.fn_applica_crea_utente_tecnico, e il backend.';
 ```
 
 </div>

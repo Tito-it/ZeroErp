@@ -21,7 +21,7 @@
 --  3) Azione 'documenti_asset_manage' presente, attiva, pericolosa=false
 --  4) Le 2 azioni puntano alla stessa area 'documenti'
 --  5) UNIQUE permission_codename: duplicato 'documenti_template_manage' rifiutato
---  6) FK area_id: INSERT azione con area_id inesistente -> 23503
+--  6) FK area_id: INSERT azione con area_id inesistente -> E_PADRE_INESISTENTE
 --  7) Ordinamento area >= 100 (consistenza con seed pratiche=110)
 -- ------------------------------------------------------------
 
@@ -114,15 +114,17 @@ SELECT throws_ok(
 -- ============================================================
 -- 6) FK area_id
 -- ============================================================
-SELECT throws_ok(
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
   $$INSERT INTO config.azioni_processo (
       area_id, permission_codename, descrizione, pericolosa, attivo, meta
     )
-    VALUES (999999, 'pgtap_fake_action', 'fk fail', false, true, '{}'::jsonb)$$,
-  '23503',
-  NULL,
-  'FK area_id: area_id inesistente -> 23503'
-);
+    VALUES (999999, 'pgtap_fake_action', 'fk fail', false, true, '{}'::jsonb)$$),
+    'E_PADRE_INESISTENTE',
+    'FK area_id: area_id inesistente -> E_PADRE_INESISTENTE');
 
 -- ============================================================
 -- 7) Ordinamento area >= 100 (coerente con seed pratiche=110)

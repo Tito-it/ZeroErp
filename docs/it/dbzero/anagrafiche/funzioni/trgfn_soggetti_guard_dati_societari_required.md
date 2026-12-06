@@ -55,7 +55,7 @@ BEGIN
                 'tipo_soggetto_dettaglio_id', NEW.tipo_soggetto_dettaglio_id,
                 'codice_interno', v_cod_int_tipo
             ),
-            new.tx_id,
+            NULL::uuid,
             NEW.id::text,
             COALESCE(v_cod_int_tipo, '<NULL>')
         );
@@ -85,7 +85,7 @@ BEGIN
                 'codice_interno', v_cod_int_tipo,
                 'dati_societari_policy', v_policy
             ),
-            new.tx_id,
+            NULL::uuid,
             NEW.id::text,
             v_cod_int_tipo
         );
@@ -96,16 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_dati_societari_required()
-IS '
-Constraint trigger function (DEFERRABLE) su anagrafiche.soggetti che verifica,
-a fine transazione, che per i soggetti il cui tipo_soggetto_dettaglio ha
-dati_societari_policy = ''REQUIRED'' esista una riga in anagrafiche.dati_societari.
-
-In caso di violazione utilizza script.fn_log_and_raise_error con codice
-E_DATI_SOCIETARI_REQUIRED_MANCANTI.
-Rev 20261009-21 (brief-db-sesso-senza-default): la variabile della policy segue la colonna
-(%TYPE), come codice_interno, non il tipo, che e'' passato al generico config.presenza_policy_enum.
-';
+IS 'Constraint trigger function (DEFERRABLE) su anagrafiche.soggetti: a fine transazione un soggetto la cui natura ha dati_societari_policy = REQUIRED ha la sua riga in anagrafiche.dati_societari, altrimenti E_DATI_SOCIETARI_REQUIRED_MANCANTI. Al COMMIT perche'' soggetto e dati societari nascono in due istruzioni.';
 ```
 
 </div>

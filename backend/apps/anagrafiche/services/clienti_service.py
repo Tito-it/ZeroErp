@@ -56,9 +56,9 @@ _LETTURA_CAMPI_CLIENTE: dict[str, Callable[[dict[str, Any], str], Any]] = {
     "garanzia_importo": _V.optional_decimal,
     # Solo la FORMA: una stringa, col tetto della colonna. Il valore e' il
     # `codice_interno` di `config.tipi_garanzia`, e la sua forma la decide il
-    # catalogo. ⛔ I valori ammessi NON si copiano qui: li giudica il DB
-    # (`anagrafiche.trgfn_clienti_guard_cataloghi`,
-    # `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` col campo). Vuoto → None.
+    # catalogo. ⛔ I valori ammessi NON si copiano qui: li giudica il DB prima
+    # della FK (`E_PADRE_INESISTENTE` col campo, dal 2026-12-03; prima il guard
+    # dei cataloghi del cliente, ritirato). Vuoto → None.
     # ⛔ Fino al 2026-12-01 la lettura voleva un carattere e lo portava in
     #    maiuscolo: era la forma del `character(1)` col CHECK `IN ('D','F')`, non
     #    del modello (D-3 di brief-db-tipi-di-garanzia-del-cliente).

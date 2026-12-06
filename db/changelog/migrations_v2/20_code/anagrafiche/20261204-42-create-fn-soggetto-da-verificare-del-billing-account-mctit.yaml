@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SOGGETTO DA VERIFICARE DI UN CONTO
+#   anagrafiche.fn_soggetto_da_verificare_del_billing_account
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 3 (D-P6, D-P10), §5.15 (L3)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il soggetto del conto (billing_account -> soggetti_ruoli -> soggetti),
+#   se porta il segno da_verificare; NULL se e' verificato, se il conto non
+#   c'e' o se l'id e' NULL. E' la domanda dei due freni: la fattura
+#   (script.fn_check_fattura_emettibile) e la ricevuta dello shop
+#   (shop.trgfn_ricevute_guard_soggetto_da_verificare). Regola del 2: la
+#   strada dal conto al soggetto e' scritta una volta.
+#   Rende l'id e non un booleano: chi frena nomina il cliente nella frase.
+#
+# ── SECURITY DEFINER ─────────────────────────────────────────────
+#   billing_account e' sotto RLS: un guard che legge il conto da invocante
+#   tace sul conto che non vede (linee-guida-trigger, «Un guard che decide su
+#   una riga correlata»). Risponde il minimo: l'id del soggetto, e solo
+#   quando e' da verificare. Forma di anagrafiche.fn_utility_del_billing_account.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-42-create-fn-soggetto-da-verificare-del-billing-account-mctit.yaml
+
+  - changeSet:
+      id: 20261204-42-create-fn-soggetto-da-verificare-del-billing-account
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_soggetto_da_verificare_del_billing_account: il soggetto da verificare di un conto, per i
+        freni di fattura e ricevuta. Brief: brief-db-accessi-area-clienti §5.15 (L3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_soggetto_da_verificare_del_billing_account';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.soggetti'::regclass
+                 AND a.attname = 'da_verificare'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS anagrafiche.soggetti.id%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT s.id
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                    JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   WHERE ba.id = p_billing_account_id
+                     AND s.da_verificare;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_da_verificare_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                  'Il soggetto del billing account, se porta il segno da_verificare '
+                  '(anagrafiche.soggetti.da_verificare); NULL se e'' verificato, se il conto non c''e'' o se l''id '
+                  'e'' NULL. Pura, non solleva. La leggono i freni dei documenti fiscali: '
+                  'script.fn_check_fattura_emettibile e shop.trgfn_ricevute_guard_soggetto_da_verificare. '
+                  'SECURITY DEFINER: legge anche il conto fuori dal perimetro di chi chiama, e risponde solo l''id '
+                  'del soggetto da verificare.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_soggetto_da_verificare_del_billing_account(bigint);

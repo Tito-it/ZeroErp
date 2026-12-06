@@ -71,6 +71,11 @@ _ESENZIONI: dict[str, str] = {
     "anagrafiche.categorie_clienti": "AdminAPIView — configurazione anagrafica",
     "anagrafiche.categorie_clienti_listini": "AdminAPIView — configurazione pricing",
     "anagrafiche.emittente_billing_account": "AdminAPIView — configura la mappatura BA→emittente",
+    # ⭐ Le porte dell'azienda (116, brief-db-accessi-area-clienti §5.14.6,
+    #    2026-12-04): `perimetro_emittente = t`, ma l'azienda e' nel percorso
+    #    della view e il drawer la passa alla configurazione come emittente
+    #    esplicito, come `emittente_billing_account`.
+    "anagrafiche.emittenti_fiscali_porte": "AdminAPIView — le porte dell'azienda del drawer: l'azienda e' nel path, emittente esplicito nel FE",
     # ⭐ D-1 (Tid, 2026-09-18): l'elenco degli emittenti e' un registro
     #    GLOBALE — la riga non appartiene a un'azienda, la riga E' l'azienda.
     #    Non c'e' niente da scegliere prima di entrare, e dal 18-09 il seed lo

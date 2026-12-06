@@ -193,19 +193,25 @@ def set_jwt_gucs(
             # spento fino alla scadenza dell'access token. Lo SCOPE invece non
             # si rivalida qui: ci pensa il DB a ogni chiamata, e un claim fuori
             # perimetro produce insieme vuoto (fail-closed), non accesso.
-            # ⭐ `id_row` chiede «la veste vale oggi?» al building block DB
-            #    `script.fn_veste_utilizzabile` (accesa, nelle sue date,
-            #    rapporto per l'operatore: brief-db-veste-utilizzabile), lo
-            #    stesso che leggono login, refresh, secondo fattore e cambio
-            #    password (`AuthRepository`). Una condizione nuova si scrive
-            #    nel building block, non qui.
+            # ⭐ `id_row` chiede «la veste e' della credenziale e vale oggi?»
+            #    al DB, `script.fn_veste_della_sessione` (sopra
+            #    `script.fn_veste_utilizzabile`: accesa, nelle sue date,
+            #    rapporto per l'operatore), la stessa che leggono refresh,
+            #    secondo fattore e cambio password (`AuthRepository.
+            #    get_veste_utilizzabile`). Una condizione nuova si scrive nel
+            #    DB, non qui.
+            # ⛔ Mai dalla tabella delle vesti: e' sotto la row level security
+            #    (dal 2026-12-03), e in questa istruzione le GUC che la policy
+            #    legge sono ancora quelle azzerate dal middleware. La veste
+            #    CLIENTE non si troverebbe, e ogni richiesta del cliente
+            #    tornerebbe 401. La funzione risponde coi diritti del
+            #    proprietario (punto 11 del §5.10.5 di
+            #    brief-db-accessi-area-clienti, contratto-guc-app §3).
             cursor.execute(
                 """
                 WITH id_row AS (
-                    SELECT id, ruolo_applicativo, soggetto_ruolo_id
-                      FROM anagrafiche.identita_digitali
-                     WHERE id = %s AND auth_user_id = %s
-                       AND script.fn_veste_utilizzabile(id)
+                    SELECT identita_id AS id, ruolo_applicativo, soggetto_ruolo_id
+                      FROM script.fn_veste_della_sessione(%s::bigint, %s::integer)
                 ), ef_row AS (
                     SELECT ef.id
                       FROM anagrafiche.emittenti_fiscali ef

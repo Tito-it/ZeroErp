@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/anagrafiche/manual/vw_indirizzi_resolved_ruolo.md" %}
 # 🔍 View `vw_indirizzi_resolved_ruolo`
 
+> 📝 **Descrizione**
+>
+> Gli indirizzi dei ruoli (scope RUOLO) di anagrafiche.vw_indirizzi_resolved_base, con le stesse colonne: indirizzo_id e' l'id di anagrafiche.indirizzi.
+
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 
 <div data-search-exclude markdown>

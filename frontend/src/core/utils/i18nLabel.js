@@ -16,7 +16,7 @@ export function labelOrCode(t, te, key, fallback, params) {
 }
 
 // Scopo: L'etichetta di un RUOLO APPLICATIVO (la veste: OPERATORE,
-//        CLIENTE_PORTALE, ...), dalla chiave `auth.ruolo_applicativo.<CODICE>`;
+//        CLIENTE, ...), dalla chiave `auth.ruolo_applicativo.<CODICE>`;
 //        chiave mancante ⇒ il codice (fail-visible, `labelOrCode`); codice
 //        assente ⇒ '' (il segnaposto a video lo sceglie il chiamante).
 //        Estratto 2026-09-27 (regola del 2, ok Tid): la regola era scritta tre
@@ -26,6 +26,20 @@ export function labelOrCode(t, te, key, fallback, params) {
 export function etichettaRuoloApplicativo(t, te, codice) {
   if (!codice) return ''
   return labelOrCode(t, te, `auth.ruolo_applicativo.${codice}`, codice)
+}
+
+// Scopo: Il NOME DI UNA VESTE in una riga o in un tag: il tipo
+//        (`etichettaRuoloApplicativo`) e, quando la veste ne ha una,
+//        l'azienda (`azienda`, il codice dell'emittente) — «Cliente · AZ1».
+//        La veste CLIENTE e' per azienda dal 2026-12-04, e la stessa persona
+//        ne puo' avere una per azienda: senza l'azienda due vesti si leggono
+//        uguali. Il fornitore e l'operatore non hanno azienda: il solo tipo.
+//        Estratto 2026-12-04 (regola del 2, ok Tid, brief-db-accessi-area-
+//        clienti §5.10.5): stava in `AccessiAltriTab` (badge e kebab) e, come
+//        due tag affiancati, in `AccessoAltroDrawer`.
+export function etichettaVeste(t, te, veste) {
+  const tipo = etichettaRuoloApplicativo(t, te, veste?.ruolo_applicativo)
+  return veste?.azienda ? `${tipo} · ${veste.azienda}` : tipo
 }
 
 // Scopo: Il NOME del soggetto di una veste (`denominazione` delle vesti di

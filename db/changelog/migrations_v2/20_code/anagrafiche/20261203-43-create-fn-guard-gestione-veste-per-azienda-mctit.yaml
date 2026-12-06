@@ -1,0 +1,141 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERMESSO SULLA VESTE, PER AZIENDA — anagrafiche.fn_guard_gestione_veste(utente, tipo, azienda)
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 6, §5.10.3 GR-5,
+#   §5.11.1 A1, §5.13 (lotto D); decisione D-VC-5
+#
+# ── CHE COSA CAMBIA ──────────────────────────────────────────────
+#   Il guard guarda la veste, non solo il tipo: per la veste CLIENTE chiede
+#   il livello TUTTO sul cliente E l'azienda della veste nel perimetro di
+#   chi agisce, col controllo canonico dello scope emittente
+#   (script.fn_scope_ef_whitelist_via_sr). L'operatore di X non revoca, non
+#   rinvita e non crea una veste su Y (GR-5: si restringe).
+#   La veste si dice con la terna (chi agisce, tipo, azienda) e non con l'id:
+#   lo chiama anche il verbo dell'invito (20261203-49), quando la veste non
+#   c'e' ancora.
+#   Fornitore e operatore come prima: il fornitore non ha un'azienda
+#   (D-VC-2), l'operatore lo gestisce il super admin.
+#
+# ── LA FORMA (linee-guida-sql §5f) ───────────────────────────────
+#   La firma prende un argomento: e' una funzione nuova accanto alla vecchia
+#   (integer, ruolo_applicativo). I tre verbi passano alla nuova con
+#   20261203-44 … -46; la vecchia si toglie con 20261203-47. INVOKER, come
+#   la predecessora: la chiamano verbi DEFINER.
+#   Azienda fuori perimetro: E_SCOPE_EMITTENTE, il codice del perimetro
+#   dell'operatore (lo stesso di script.trgfn_guard_emittente_scope).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-43-create-fn-guard-gestione-veste-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261203-43-create-fn-guard-gestione-veste-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_guard_gestione_veste con l'azienda della veste: per la veste CLIENTE livello TUTTO sul
+        cliente e azienda nel perimetro di chi agisce. Brief: brief-db-accessi-area-clienti §5.13 (lotto D).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_guard_gestione_veste'
+                 AND p.pronargs = 3;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_guard_gestione_veste(
+                  p_auth_user_id                anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  p_ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_codice anagrafiche.emittenti_fiscali.codice%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: chi agisce (p_auth_user_id, letto dalla sessione
+                  --   dal chiamante) puo' gestire la veste di tipo
+                  --   p_ruolo_applicativo sull'azienda
+                  --   p_emittente_soggetto_ruolo_id? No -> E_PERMESSO_NEGATO
+                  --   (il livello) o E_SCOPE_EMITTENTE (l'azienda).
+                  -- =========================================================
+                  IF p_ruolo_applicativo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_guard_gestione_veste', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('auth_user_id', p_auth_user_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_guard_gestione_veste',
+                          'tipo di veste mancante');
+                  END IF;
+
+                  CASE p_ruolo_applicativo
+                      WHEN 'CLIENTE' THEN
+                          -- La veste del cliente e' per azienda: senza l'azienda non
+                          --   c'e' una veste da giudicare.
+                          IF p_emittente_soggetto_ruolo_id IS NULL THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'anagrafiche', 'anagrafiche.fn_guard_gestione_veste', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                                  jsonb_build_object('auth_user_id', p_auth_user_id,
+                                                     'ruolo_applicativo', p_ruolo_applicativo),
+                                  NULL::uuid,
+                                  'anagrafiche.fn_guard_gestione_veste',
+                                  'azienda mancante per la veste CLIENTE');
+                          END IF;
+                          PERFORM script.fn_guard_livello(p_auth_user_id, 'anagrafiche', 'cliente', 'TUTTO');
+                          -- Il perimetro canonico dell'operatore; NULL vale no.
+                          IF NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
+                                              p_auth_user_id, p_emittente_soggetto_ruolo_id), false) THEN
+                              SELECT ef.codice INTO v_codice
+                                FROM anagrafiche.emittenti_fiscali ef
+                               WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id;
+                              PERFORM script.fn_log_and_raise_error(
+                                  'anagrafiche', 'anagrafiche.fn_guard_gestione_veste', 'E_SCOPE_EMITTENTE',
+                                  jsonb_build_object('campo',                       'emittente_soggetto_ruolo_id',
+                                                     'auth_user_id',                p_auth_user_id,
+                                                     'emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                                  NULL::uuid,
+                                  coalesce(v_codice::text, p_emittente_soggetto_ruolo_id::text));
+                          END IF;
+                      WHEN 'FORNITORE_PORTALE' THEN
+                          PERFORM script.fn_guard_livello(p_auth_user_id, 'anagrafiche', 'fornitore', 'TUTTO');
+                      ELSE
+                          -- OPERATORE, e ogni veste senza una porta di gestione
+                          PERFORM script.fn_guard_super_admin(p_auth_user_id);
+                  END CASE;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_gestione_veste(integer, config.ruolo_applicativo, bigint) IS
+                  'Guard: chi agisce (p_auth_user_id, dalla sessione del chiamante) puo'' gestire la veste di '
+                  'tipo p_ruolo_applicativo sull''azienda p_emittente_soggetto_ruolo_id (crearla con '
+                  'l''invito, revocarla, toglierne la revoca, segnarne l''invito)? CLIENTE: livello TUTTO su '
+                  'anagrafiche.cliente (script.fn_guard_livello) e l''azienda della veste nel perimetro di chi '
+                  'agisce (script.fn_scope_ef_whitelist_via_sr, il controllo canonico dello scope emittente: '
+                  'E_SCOPE_EMITTENTE); azienda NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. FORNITORE_PORTALE: livello '
+                  'TUTTO su anagrafiche.fornitore, senza azienda. OPERATORE e ogni altro tipo: SUPER_ADMIN '
+                  '(script.fn_guard_super_admin). Livello mancante o utente NULL: E_PERMESSO_NEGATO. Tipo '
+                  'NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Prende la terna e non l''id: l''invito la chiama prima '
+                  'che la veste nasca. INVOKER: la chiamano i verbi DEFINER della veste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_guard_gestione_veste(integer, config.ruolo_applicativo, bigint);

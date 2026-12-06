@@ -21,7 +21,7 @@
 """
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) CommessaTestataDbTests.test_responsabile_disattivato — E_ATTIVO_PADRE_NON_ATTIVO, 409, campo responsabile_risorsa_umana_id
-2) CommessaTestataDbTests.test_responsabile_inesistente — la FK: E_VENDITE_FK col campo
+2) CommessaTestataDbTests.test_responsabile_inesistente — E_PADRE_INESISTENTE col campo, prima della FK
 3) CommessaTestataDbTests.test_responsabile_attivo_si_scrive — il caso buono, dal DB
 """
 from __future__ import annotations
@@ -114,8 +114,10 @@ class CommessaTestataDbTests(unittest.TestCase):
             cur.execute("SELECT coalesce(max(id), 0) + 1000 FROM anagrafiche.risorse_umane")
             inesistente = int(cur.fetchone()[0])
         errore = self._rifiuto(inesistente)
-        self.assertEqual(errore.code, "E_VENDITE_FK")
-        self.assertEqual(errore.context.get("field"), "responsabile_risorsa_umana_id")
+        # Dal 2026-12-03 lo dice il DB prima della FK, col campo (fase `a09`,
+        # brief-db-padre-inesistente-prima-della-fk): il service non traduce.
+        self.assertEqual(errore.code, "E_PADRE_INESISTENTE")
+        self.assertIn("responsabile_risorsa_umana_id", errore.fields or ())
 
     def test_responsabile_attivo_si_scrive(self) -> None:
         self._immediati()

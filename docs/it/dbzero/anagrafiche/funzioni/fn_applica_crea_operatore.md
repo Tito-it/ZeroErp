@@ -36,25 +36,22 @@ BEGIN
     --   chiamano anche il primo amministratore, il provisioning
     --   di sviluppo e la fixture dei pgTAP.
     --   Due flussi sul soggetto (A: nuovo / B: esistente).
-    --   ⭐ Rev 20260925-42 (brief-db-blocco-login-per-credenziale §5.2):
-    --   - la credenziale dell'email, se c'e', si RIUSA (D-6):
-    --     password, username e nome restano i suoi;
+    --   - la credenziale dell'email, se c'e', si RIUSA: password,
+    --     username e nome restano i suoi;
     --   - la veste OPERATORE nasce SPENTA, sempre: la accende
-    --     l'attivazione dell'invito (regola unica, R-2);
+    --     l'attivazione dell'invito;
     --   - una credenziale che ha gia' una veste OPERATORE (attiva
-    --     o spenta) si rifiuta: il rimedio e' il (re)invito.
-    --   ⭐ Rev 20260925-51 (§12.7 del brief), il riuso non e' piu' silenzioso:
+    --     o spenta) si rifiuta: il rimedio e' il (re)invito;
     --   - se la credenziale ha una veste su una PERSONA FISICA diversa
     --     dall'operatore, e' un'altra persona: E_CREDENZIALE_ALTRA_PERSONA;
     --   - negli altri casi il riuso vuole il CONSENSO: p_riusa_auth_user_id
     --     deve dichiarare la credenziale trovata, altrimenti
-    --     E_CREDENZIALE_DA_CONFERMARE: username e vesti li legge
-            --     script.fn_get_credenziale_per_email, come il dialog (rev 20260927-41).
-    --   ⭐ Rev 20261009-27 (brief-db-sesso-senza-default): p_sesso senza
-    --   default ('M' prima); nel flusso A il soggetto nasce PRIVATO (PR),
-    --   chiesto per nome a fn_crea_soggetto_pf, che non lo cabla piu'. Il
-    --   sesso del PR e' obbligatorio: lo rifiuta il guard
-    --   trgfn_soggetti_guard_sesso_policy, prima dello step 2-bis.
+    --     E_CREDENZIALE_DA_CONFERMARE; username e vesti li legge
+    --     script.fn_get_credenziale_per_email, come il dialog;
+    --   - p_sesso non ha default: nel flusso A il soggetto nasce
+    --     PRIVATO (PR), chiesto per nome a fn_crea_soggetto_pf, e il
+    --     sesso del PR e' obbligatorio (lo rifiuta il guard
+    --     trgfn_soggetti_guard_sesso_policy, prima dello step 2-bis).
     -- Ritorna: la credenziale, il suo username EFFETTIVO, e se e'
     --   stata riusata (allora la password passata e' ignorata).
     -- =========================================================
@@ -83,7 +80,7 @@ BEGIN
 
     -- ============ Step 1: la credenziale — riusata o creata ============
     -- La regola «quale credenziale ha questa email» sta in un posto
-    -- solo, senza distinguere maiuscole e minuscole (D-9).
+    -- solo, senza distinguere maiuscole e minuscole.
     v_auth_user_id := script.fn_get_auth_user_id_for_email(p_email);
 
     IF v_auth_user_id IS NOT NULL THEN
@@ -96,8 +93,7 @@ BEGIN
 
         -- ⛔ Gia' operatore (attiva o spenta): con la veste che nasce
         --   spenta l'unique WHERE attivo qui non scatterebbe mai, e il
-        --   duplicato scoppierebbe all'attivazione. DISABILITATO non
-        --   conta: si ritira (R-5).
+        --   duplicato scoppierebbe all'attivazione.
         SELECT bool_or(idg.attivo)
           INTO v_veste_attiva
           FROM anagrafiche.identita_digitali idg
@@ -115,7 +111,7 @@ BEGIN
                 TRIM(p_email));
         END IF;
 
-        -- ⛔ Rev 20260925-51 — ALTRA PERSONA, dove il modello lo sa dire: una
+        -- ⛔ ALTRA PERSONA, dove il modello lo sa dire: una
         --   veste della credenziale sta su un soggetto PERSONA FISICA che non
         --   e' l'operatore (flusso B: un altro soggetto; flusso A: un altro
         --   codice fiscale). Con lo STESSO codice fiscale nel flusso A non si
@@ -219,7 +215,7 @@ BEGIN
             );
         END IF;
 
-        -- ⭐ Rev 20261009-27: l'operatore e' una persona fisica PRIVATA
+        -- ⭐ L'operatore e' una persona fisica PRIVATA
         --   (PF pura: niente P.IVA, cfr. script.fn_guard_soggetto_pf_pura).
         SELECT tsd.id
           INTO v_dettaglio_pr
@@ -248,17 +244,17 @@ BEGIN
         ) INTO v_soggetto_id;
     END IF;
 
-    -- ============ Step 2-bis: il CONSENSO al riuso (rev 20260925-51) ============
+    -- ============ Step 2-bis: il CONSENSO al riuso ============
     -- ⭐ Dopo il soggetto, e non prima: i rifiuti definitivi (flusso A
     --   incompleto, CF gia' presente, soggetto non PF) parlano per primi, e
     --   l'admin non conferma qualcosa che verrebbe rifiutato comunque.
     -- La dichiarazione deve dire la credenziale che c'e' (stampo della
-    --   dichiarazione di pagamenti.fn_posta_contabile, D13): NULL se l'email
+    --   dichiarazione di pagamenti.fn_posta_contabile): NULL se l'email
     --   e' nuova, l'id trovato se esiste. Qualunque differenza — nessun
     --   consenso, un'altra credenziale, una credenziale sparita nel frattempo —
     --   ferma PRIMA che il riuso diventi definitivo.
     IF p_riusa_auth_user_id IS DISTINCT FROM v_trovata THEN
-        -- ⭐ Rev 20260927-41 (§17 del brief): username e vesti dal building
+        -- ⭐ Username e vesti dal building
         --   block che legge anche il dialog di conferma del backend: rifiuto e
         --   dialog mostrano la stessa cosa (regola del 2). Zero righe se l'email
         --   non ha credenziale (v_trovata NULL): SELECT INTO azzera le variabili,
@@ -282,7 +278,7 @@ BEGIN
     END IF;
 
     -- ============ Step 3: risorsa umana + veste OPERATORE SPENTA ============
-    -- ⭐ p_attivo := false, sempre (R-2): la veste la accende
+    -- ⭐ p_attivo := false, sempre: la veste la accende
     --   l'attivazione dell'invito. La risorsa umana nasce attiva.
     SELECT anagrafiche.fn_crea_risorsa_umana(
         p_soggetto_id            := v_soggetto_id,

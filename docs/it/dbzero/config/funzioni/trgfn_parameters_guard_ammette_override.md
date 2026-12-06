@@ -49,7 +49,7 @@ BEGIN
             'code',         OLD.code,
             'campo',        'ammette_override',
             'n_override',   v_n),
-        NEW.tx_id,
+        NULL::uuid,
         OLD.code::text,
         v_n::text);
     RETURN NEW;

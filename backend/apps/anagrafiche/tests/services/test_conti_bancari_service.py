@@ -543,13 +543,6 @@ class TestVincoliLegame(TestCase):
 
     @patch(_CB_REPO, autospec=True)
     @patch(_SOG_REPO, autospec=True)
-    def test_fk_istanza_ruolo(self, _sog, mock_cb):
-        err = self._crea_ruolo_con_istanza(mock_cb, "fk_src_bancari_istanze_utilities")
-        self.assertEqual(err.code, "E_ANAG_FK")
-        self.assertEqual(err.context.get("field"), "istanza_utility_id")
-
-    @patch(_CB_REPO, autospec=True)
-    @patch(_SOG_REPO, autospec=True)
     def test_secondo_predefinito_ruolo(self, _sog, mock_cb):
         err = self._aggiorna_ruolo(mock_cb, "ex_src_bancari_predefinito_no_istanza_periodo")
         self.assertEqual(err.code, "E_CONTO_PREDEFINITO_SOVRAPPOSTO")

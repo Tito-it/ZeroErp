@@ -67,7 +67,7 @@ BEGIN
                 'componente_id', OLD.componente_id,
                 'riga_id',       OLD.id
             ),
-            OLD.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]
         );
     END IF;
@@ -90,7 +90,7 @@ BEGIN
                 'componente_id', OLD.componente_id,
                 'riga_id',       OLD.id
             ),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]
         );
     END IF;
@@ -110,7 +110,7 @@ BEGIN
                     'riga_id',       OLD.id,
                     'valido_al',     OLD.valido_al
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 to_char(OLD.valido_al, 'DD/MM/YYYY')
             );
         END IF;
@@ -129,7 +129,7 @@ BEGIN
                     'valido_al',     NEW.valido_al,
                     'valido_al_min', v_min_al
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 to_char(v_min_al, 'DD/MM/YYYY')
             );
         END IF;
@@ -141,7 +141,7 @@ BEGIN
                 'catalogo', 'catalogo.trgfn_articoli_componenti_block_modifica_struttura',
                 v_motivi,
                 'valido_al',
-                NEW.tx_id,
+                NULL::uuid,
                 jsonb_build_object('legame_id', OLD.id));
 
             -- 3d. Poi l'avviso: i prezzi che la chiusura chiude o toglie.
@@ -170,7 +170,7 @@ BEGIN
                         'versioni',  v_versioni,
                         'bersaglio', jsonb_build_array(
                             jsonb_build_object('tipo', 'ARTICOLO', 'id', OLD.prodotto_id::text))),
-                    NEW.tx_id,
+                    NULL::uuid,
                     v_componente,
                     v_kit,
                     v_prezzi::text,

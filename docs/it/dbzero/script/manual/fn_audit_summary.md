@@ -1,6 +1,6 @@
 # fn_audit_summary
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 
 ### Scopo
 
@@ -63,10 +63,18 @@ script.fn_audit_summary(
 
 ### Esclusioni dal `diff`
 
-Sono escluse dal diff le **colonne tecniche**, che il database riscrive a ogni salvataggio:
-`data_update`, `user_update`, `tx_id`. L'elenco si legge da
-[script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche), lo stesso che lo
-storico usa per decidere se scrivere una versione. Il momento e l'autore della versione stanno
+Sono escluse dal diff le **colonne fuori dal confronto** della tabella di origine, lette da
+[script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto), lo stesso
+elenco dei guard che confrontano la riga:
+
+* le **colonne tecniche**, che il database riscrive a ogni salvataggio: `data_update`,
+  `user_update`, `tx_id`;
+* le **colonne generate**: una versione scritta da un trigger `BEFORE` le porta vuote, una scritta
+  `AFTER` calcolate, e fra le due non c'è un cambio. Una generata deriva dalle altre colonne della
+  riga, che il diff mostra.
+
+La tabella di origine si ricava dalla versione: lo schema da `origine_schema`, il nome dalla tabella
+di storico, che ha il nome della madre. Se la madre non esiste più restano fuori le sole tecniche. Il momento e l'autore della versione stanno
 nelle colonne della tabella di storico (`valid_from`, `user_insert`).
 
 `data_insert` e `user_insert` della riga **non** sono escluse: nessun trigger le riscrive, e un loro

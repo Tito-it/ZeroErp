@@ -36,9 +36,9 @@ Indice test eseguiti:
 16) RefreshCrossNamespaceGuardTests.test_admin_refresh_rifiuta_claim_assente
 17) RefreshCrossNamespaceGuardTests.test_portale_refresh_rifiuta_operatore
 18) RefreshCrossNamespaceGuardTests.test_shop_refresh_rifiuta_portale
-17) NamespaceRefreshViewConcreteTests.test_admin_refresh_expected_ruoli
-18) NamespaceRefreshViewConcreteTests.test_portale_refresh_expected_ruoli
-19) NamespaceRefreshViewConcreteTests.test_shop_refresh_expected_ruoli
+17) NamespaceRefreshViewConcreteTests.test_admin_refresh_porta
+18) NamespaceRefreshViewConcreteTests.test_portale_refresh_porta
+19) NamespaceRefreshViewConcreteTests.test_shop_refresh_porta_senza_vesti
 20) RefreshCookieTests.test_refresh_senza_header_anti_csrf_rifiuta
 21) RefreshCookieTests.test_refresh_senza_cookie_e_401
 22) RefreshCookieTests.test_refresh_riuscito_ruota_il_cookie_e_toglie_il_corpo
@@ -84,10 +84,13 @@ from apps.core.api.refresh_cookie import (
     REFRESH_COOKIE_NAME,
 )
 from apps.core.services.auth_constants import (
-    RUOLO_APPLICATIVO_CLIENTE_PORTALE,
+    PORTA_LOGIN_ADMIN,
+    PORTA_LOGIN_PORTALE,
+    PORTA_LOGIN_SHOP,
+    RUOLO_APPLICATIVO_CLIENTE,
     RUOLO_APPLICATIVO_FORNITORE_PORTALE,
     RUOLO_APPLICATIVO_OPERATORE,
-    RUOLO_APPLICATIVO_SHOP_CUSTOMER,
+    ruoli_della_porta,
 )
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.service_errors import ServiceError
@@ -709,7 +712,7 @@ class AuditAuthViewsTests(TestCase):
 
 class RefreshCrossNamespaceGuardTests(TestCase):
     """Guard §8.3.5: la view refresh concreta rifiuta il refresh di un
-    token la cui veste non rientra in `expected_ruoli_applicativi`.
+    token la cui veste non rientra nella sua `porta` (`ruoli_della_porta`).
     Impedisce che un refresh portale venga girato su /admin/token/refresh/
     e viceversa (rumore semantico cross-path)."""
 
@@ -722,7 +725,7 @@ class RefreshCrossNamespaceGuardTests(TestCase):
         (AuditTokenObtainPairView). Previene che qualcuno registri la
         base direttamente in urls, bypassando il guard cross-namespace."""
         view = AuditTokenRefreshView()
-        self.assertEqual(tuple(view.expected_ruoli_applicativi), ())
+        self.assertEqual(view.porta, "")
         request = _richiesta_refresh("r.x.y")
         with self.assertRaises(RuntimeError) as ctx:
             view.post(request)
@@ -745,7 +748,7 @@ class RefreshCrossNamespaceGuardTests(TestCase):
     def test_admin_refresh_rifiuta_portale(self, mock_super, mock_extract):
         """Token portale inviato a /admin/token/refresh/ → VesteNonAttivaError
         (403) SENZA arrivare a super().post(): non diamo feedback al client."""
-        mock_extract.return_value = {"ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE}
+        mock_extract.return_value = {"ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE}
         view = AdminTokenRefreshView()
         request = _richiesta_refresh("r.portale.token")
         with self.assertRaises(VesteNonAttivaError):
@@ -778,9 +781,10 @@ class RefreshCrossNamespaceGuardTests(TestCase):
     @patch(_CLAIMS)
     @patch(_RINNOVA)
     def test_shop_refresh_rifiuta_portale(self, mock_super, mock_extract):
-        """Token CLIENTE_PORTALE inviato a /shop/token/refresh/ → rifiutato.
-        Assicura che shop namespace sia strictamente isolato da portale."""
-        mock_extract.return_value = {"ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE_PORTALE}
+        """Token CLIENTE inviato a /shop/token/refresh/ → rifiutato.
+        ⏸️ Dal 2026-12-04 la porta shop non fa entrare nessuna veste (D2):
+        la veste CLIENTE e' fuori porta come ogni altra."""
+        mock_extract.return_value = {"ruolo_applicativo": RUOLO_APPLICATIVO_CLIENTE}
         view = ShopTokenRefreshView()
         request = _richiesta_refresh("r.portale.token")
         with self.assertRaises(VesteNonAttivaError):
@@ -792,26 +796,23 @@ class NamespaceRefreshViewConcreteTests(TestCase):
     """Invariante di configurazione: le 3 subclass refresh espongono il
     subset atteso di ruoli — stesso contratto delle subclass Token (§8.3.3)."""
 
-    def test_admin_refresh_expected_ruoli(self):
-        self.assertEqual(
-            tuple(AdminTokenRefreshView.expected_ruoli_applicativi),
-            (RUOLO_APPLICATIVO_OPERATORE,),
-        )
+    def test_admin_refresh_porta(self):
+        self.assertEqual(AdminTokenRefreshView.porta, PORTA_LOGIN_ADMIN)
+        self.assertEqual(ruoli_della_porta(PORTA_LOGIN_ADMIN), (RUOLO_APPLICATIVO_OPERATORE,))
 
-    def test_portale_refresh_expected_ruoli(self):
-        ruoli = set(PortaleTokenRefreshView.expected_ruoli_applicativi)
+    def test_portale_refresh_porta(self):
+        self.assertEqual(PortaleTokenRefreshView.porta, PORTA_LOGIN_PORTALE)
+        ruoli = set(ruoli_della_porta(PORTA_LOGIN_PORTALE))
         self.assertEqual(
             ruoli,
-            {RUOLO_APPLICATIVO_CLIENTE_PORTALE, RUOLO_APPLICATIVO_FORNITORE_PORTALE},
+            {RUOLO_APPLICATIVO_CLIENTE, RUOLO_APPLICATIVO_FORNITORE_PORTALE},
         )
         self.assertNotIn(RUOLO_APPLICATIVO_OPERATORE, ruoli)
-        self.assertNotIn(RUOLO_APPLICATIVO_SHOP_CUSTOMER, ruoli)
 
-    def test_shop_refresh_expected_ruoli(self):
-        self.assertEqual(
-            tuple(ShopTokenRefreshView.expected_ruoli_applicativi),
-            (RUOLO_APPLICATIVO_SHOP_CUSTOMER,),
-        )
+    # ⏸️ D2: la porta shop non fa entrare nessuno.
+    def test_shop_refresh_porta_senza_vesti(self):
+        self.assertEqual(ShopTokenRefreshView.porta, PORTA_LOGIN_SHOP)
+        self.assertEqual(tuple(ruoli_della_porta(PORTA_LOGIN_SHOP)), ())
 
 
 class RefreshCookieTests(TestCase):
@@ -919,7 +920,7 @@ class RefreshCookieTests(TestCase):
         from rest_framework_simplejwt.tokens import RefreshToken
 
         token = RefreshToken()
-        token["ruolo_applicativo"] = RUOLO_APPLICATIVO_CLIENTE_PORTALE
+        token["ruolo_applicativo"] = RUOLO_APPLICATIVO_CLIENTE
         with self.assertRaises(VesteNonAttivaError):
             AdminTokenRefreshView().post(_richiesta_refresh(str(token)))
         mock_rinnova.assert_not_called()
@@ -963,6 +964,10 @@ class RefreshCookieTests(TestCase):
         fe = (repo_root() / "frontend/src/core/api.js").read_text(encoding="utf-8")
         self.assertIn(f"const ANTI_CSRF_HEADER = '{ANTI_CSRF_HEADER}'", fe)
         self.assertIn(f"const ANTI_CSRF_VALORE = '{ANTI_CSRF_VALORE}'", fe)
+        # L'header col percorso della pagina (P-PERCORSO, 2026-12-04): un nome
+        # diverso nel FE e il backend vedrebbe il solo host, senza errore.
+        from apps.core.services.request_context import HEADER_PERCORSO_PAGINA
+        self.assertIn(f"const HEADER_PERCORSO_PAGINA = '{HEADER_PERCORSO_PAGINA}'", fe)
 
     # Scopo: `handle_post_json_con_refresh`: dati nel corpo, refresh nel cookie.
     def test_post_con_refresh_riuscito_scrive_il_cookie(self):

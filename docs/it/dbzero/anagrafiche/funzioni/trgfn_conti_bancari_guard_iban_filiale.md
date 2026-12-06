@@ -48,7 +48,7 @@ BEGIN
                                'tabella', 'anagrafiche.conti_bancari',
                                'conto_bancario_id', NEW.id,
                                'bank_branch_id', NEW.bank_branch_id),
-            NEW.tx_id,
+            NULL::uuid,
             v_banca::text, v_filiale::text);
     END IF;
     RETURN NEW;

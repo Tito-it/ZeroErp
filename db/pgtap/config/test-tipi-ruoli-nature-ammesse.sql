@@ -187,23 +187,31 @@ SELECT throws_like(
 -- =========================================================
 -- 11) FK: tipo_ruolo_id invalido bloccato
 -- =========================================================
-SELECT throws_ok(
-    $$
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$
       INSERT INTO config.tipi_ruoli_nature_ammesse (id, tipo_ruolo_id, tipo_soggetto_id)
       VALUES ((SELECT MAX(id) + 1002 FROM config.tipi_ruoli_nature_ammesse), 9999, 'PG');
-    $$,
-    '23503'
+    $$),
+    'E_PADRE_INESISTENTE',
+    '11) FK: tipo_ruolo_id invalido bloccato (E_PADRE_INESISTENTE, prima della FK)'
 );
 
 -- =========================================================
 -- 12) FK: tipo_soggetto_id invalido bloccato
 -- =========================================================
-SELECT throws_ok(
-    $$
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$
       INSERT INTO config.tipi_ruoli_nature_ammesse (tipo_ruolo_id, tipo_soggetto_id)
       VALUES (1, 'INVALIDO');
-    $$,
-    '23503'
+    $$),
+    'E_PADRE_INESISTENTE',
+    '12) FK: tipo_soggetto_id invalido bloccato (E_PADRE_INESISTENTE, prima della FK)'
 );
 
 -- Fine test

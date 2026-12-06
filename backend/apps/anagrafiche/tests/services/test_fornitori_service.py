@@ -18,15 +18,12 @@ Indice test eseguiti:
  6) test_crea_fornitore_missing_soggetto — soggetto_id mancante → E_ANAG_VALIDAZIONE
  7) test_crea_fornitore_duplicato — IntegrityError UNIQUE ruolo → E_ANAG_DUPLICATO
  7b) test_crea_fornitore_duplicato_codice — UNIQUE codice → messaggio 'codice' (no mascheramento)
- 7c) test_crea_fornitore_integrity_non_mappato_rilancia — vincolo non mappato → rilanciato
+ 7c) test_crea_fornitore_integrity_non_mappato_ripiego — unicita' non mappata → ripiego del fornitore (Q-BE-2)
  8) test_update_fornitore_ok — aggiorna campi editabili
  9) test_update_fornitore_not_found — id inesistente → E_ANAG_NOT_FOUND
  9b) test_update_fornitore_vuoto_e_400 — PATCH vuoto su fornitore esistente → 400, non 404 (2026-10-14)
  9c) test_update_fornitore_campi_del_soggetto_sono_400 — i doppioni usciti il 2026-11-21 → 400, nessuna scrittura
 10) test_crea_fornitore_regime_alla_madre — `regime_fiscale_rf` arriva alla madre col suo nome
-10b) test_crea_fornitore_regime_fuori_catalogo_e_400 — FK `fk_fornitori_regimi_fiscali` → 400 sul campo
-10c) test_crea_fornitore_altra_fk_rilancia — un'altra FK non e' un errore di regime: rilanciata
-10d) test_update_fornitore_regime_fuori_catalogo_e_400 — la stessa FK nella PATCH → 400 sul campo
 11) test_crea_fornitore_chiavi_ignote_sono_400 — `regime_fiscale` e i doppioni → 400, la madre non parte
 11b) test_crea_fornitore_payload_del_drawer_ammesso — le chiavi che il drawer manda passano tutte
 """
@@ -197,14 +194,18 @@ class TestFornitoriCreazione(TestCase):
         self.assertNotIn("soggetto", ctx.exception.message)
 
     @patch(NASCITA_REPO, autospec=True)
-    def test_crea_fornitore_integrity_non_mappato_rilancia(self, mock_repo):
-        """IntegrityError su vincolo non mappato (es. uid) → RILANCIATO, non mascherato."""
-        mock_repo.return_value.crea.side_effect = IntegrityError(
-            'duplicate key value violates unique constraint "uq_fornitori_uid"'
+    def test_crea_fornitore_integrity_non_mappato_ripiego(self, mock_repo):
+        """Unicita' su vincolo non mappato (es. uid) → il ripiego del fornitore, 400
+        `E_ANAG_DUPLICATO` (dal 2026-12-03, Q-BE-2: prima si rilanciava, per far
+        arrivare la FK del regime a `regime_nel_catalogo`, ritirato)."""
+        mock_repo.return_value.crea.side_effect = make_integrity_error(
+            "23505", vincolo="uq_fornitori_uid",
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
-        with self.assertRaises(IntegrityError):
+        with self.assertRaises(ServiceError) as ctx:
             FornitoriService().crea_fornitore(_base_payload())
+        self.assertEqual(ctx.exception.code, "E_ANAG_DUPLICATO")
+        self.assertEqual(ctx.exception.message, "Esiste gia' un fornitore con questi dati.")
 
     @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_regime_alla_madre(self, mock_repo):
@@ -216,19 +217,6 @@ class TestFornitoriCreazione(TestCase):
         campi = mock_repo.return_value.crea.call_args.args[1]
         self.assertEqual(campi["regime_fiscale_rf"], "RF19")
         self.assertNotIn("regime_fiscale", campi)
-
-    @patch(NASCITA_REPO, autospec=True)
-    def test_crea_fornitore_regime_fuori_catalogo_e_400(self, mock_repo):
-        """⛔ Un codice fuori da config.regimi_fiscali: 400 sul campo, non 500 ne' «riferimento
-        non valido» senza campo."""
-        mock_repo.return_value.crea.side_effect = make_integrity_error(
-            "23503", vincolo="fk_fornitori_regimi_fiscali",
-        )
-        from apps.anagrafiche.services.fornitori_service import FornitoriService
-        with self.assertRaises(ServiceError) as ctx:
-            FornitoriService().crea_fornitore(_base_payload(regime_fiscale_rf="RF99"))
-        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        self.assertEqual(ctx.exception.context.get("field"), "regime_fiscale_rf")
 
     @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_chiavi_ignote_sono_400(self, mock_repo):
@@ -258,16 +246,6 @@ class TestFornitoriCreazione(TestCase):
             contatto=None, indirizzi=[],
         ))
         mock_repo.return_value.crea.assert_called_once()
-
-    @patch(NASCITA_REPO, autospec=True)
-    def test_crea_fornitore_altra_fk_rilancia(self, mock_repo):
-        """La traduzione del regime riconosce la SUA FK: un'altra si rilancia com'e'."""
-        mock_repo.return_value.crea.side_effect = make_integrity_error(
-            "23503", vincolo="fk_fornitori_valute",
-        )
-        from apps.anagrafiche.services.fornitori_service import FornitoriService
-        with self.assertRaises(IntegrityError):
-            FornitoriService().crea_fornitore(_base_payload(valuta_id=999))
 
 
 # =================================================================
@@ -326,19 +304,6 @@ class TestFornitoriUpdate(TestCase):
                 self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
         mock_repo.return_value.update_fornitore.assert_not_called()
 
-
-    @patch(FORN_REPO, autospec=True)
-    def test_update_fornitore_regime_fuori_catalogo_e_400(self, mock_repo):
-        """La stessa FK nella PATCH: 400 sul campo `regime_fiscale_rf`."""
-        mock_repo.return_value.get_fornitore.return_value = _fornitore_detail()
-        mock_repo.return_value.update_fornitore.side_effect = make_integrity_error(
-            "23503", vincolo="fk_fornitori_regimi_fiscali",
-        )
-        from apps.anagrafiche.services.fornitori_service import FornitoriService
-        with self.assertRaises(ServiceError) as ctx:
-            FornitoriService().update_fornitore(1, {"regime_fiscale_rf": "RF99"})
-        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
-        self.assertEqual(ctx.exception.context.get("field"), "regime_fiscale_rf")
 
 
 class TestResolveFiltriExportLabel(TestCase):

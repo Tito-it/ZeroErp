@@ -28,6 +28,7 @@ Indice test eseguiti:
 10) secondo passo con più vesti → la scelta e i codici di recupero rimasti, nessun access
 11) scegliVeste → il percorso della scelta del canale, access in memoria, profilo
 12) cambiaVeste → access nuovo in memoria, le altre schede avvisate, si riparte dal boot
+    della porta (la base del router, P-PERCORSO-2)
 13) cambiaEmittenteAttivo / cambiaVeste senza access nella risposta → errore, nessun boot
     (`adottaSessioneRiscritta`, una sede per i due cambi)
 */
@@ -56,6 +57,7 @@ vi.mock('../core/sessione', async importOriginal => ({
 }))
 
 const { useAuthStore } = await import('./auth')
+const { registraRouter } = await import('../core/routerApp')
 const { EVENTO_SESSIONE, MOTIVO_USCITA, getAccessToken, azzeraAccess } = await import('../core/sessione')
 
 // Un access dall'aspetto di un JWT, non scaduto (exp fra un'ora).
@@ -190,8 +192,8 @@ describe("l'emittente di scrittura dal profilo (brief-db-emittente-del-super-adm
 
 describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () => {
   const VESTI = [
-    { identita_id: 7, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Alfa Srl' },
-    { identita_id: 8, ruolo_applicativo: 'CLIENTE_PORTALE', denominazione: 'Beta Spa' },
+    { identita_id: 7, ruolo_applicativo: 'CLIENTE', denominazione: 'Alfa Srl' },
+    { identita_id: 8, ruolo_applicativo: 'CLIENTE', denominazione: 'Beta Spa' },
   ]
 
   it('9) login con più vesti → la scelta, nessun access, nessun profilo', async () => {
@@ -233,6 +235,10 @@ describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () =
     apiPost.mockResolvedValue({ data: { data: { access } } })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
+    // ⭐ Il boot riparte dalla BASE del router, cioe' dalla porta da cui si e'
+    //    entrati (P-PERCORSO-2, 2026-12-04): il cliente di Rossi resta su
+    //    `/Rossi/`. Il router finto risolve `/` come quello vero con la base.
+    registraRouter({ resolve: (percorso) => ({ href: `/Rossi${percorso}` }) })
     try {
       await useAuthStore().cambiaVeste(8)
     } finally {
@@ -240,7 +246,7 @@ describe('login «per chi» (B5 di brief-db-accessi-area-clienti §5.5.8)', () =
     }
     expect(apiPost).toHaveBeenCalledWith('/core/me/veste/', { identita_id: 8 })
     expect(getAccessToken()).toBe(access)
-    expect(assign).toHaveBeenCalledWith('/')
+    expect(assign).toHaveBeenCalledWith('/Rossi/')
   })
 
   it('13) i due cambi senza access nella risposta → errore, la sessione resta e niente boot', async () => {

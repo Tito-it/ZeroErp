@@ -252,8 +252,9 @@ solleva con la frase a catalogo),
 (evasione), `E_INDIRIZZO_DOC_OBBLIGATORIO` (emissione senza CON),
 `E_TIPO_INDIRIZZO` (whitelist), `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` (404),
 `E_DDT_NESSUNA_RIGA` (409, push senza righe eleggibili), `E_VENDITE_DUPLICATO`
-(409, vincolo unico), `E_VENDITE_FK` (400, riferimento non valido: articolo,
-cliente, destinatario, IVA, emittente), `E_VENDITE_VALIDATION` (400, ripiego
+(409, vincolo unico), `E_PADRE_INESISTENTE` (400 col campo, riferimento che
+non esiste: articolo, cliente, destinatario, IVA, emittente; lo dice il DB prima
+della FK dal 2026-12-03, prima `E_VENDITE_FK`), `E_VENDITE_VALIDATION` (400, ripiego
 dei vincoli DB non mappati e regole dei prelievi), `E_PERMESSO_NEGATO` (403,
 permesso di processo verificato dal DB nel cambio stato),
 `E_PRICING_OVERRIDE_NON_AUTORIZZATO` (403, prezzo manuale sul componente),

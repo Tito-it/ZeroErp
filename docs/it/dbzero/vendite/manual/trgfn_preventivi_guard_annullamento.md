@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_preventivi_guard_annullamento()`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -98,7 +98,7 @@ per primo: l'utente riceve il codice del motivo di non-annullabilità, mai
 
 Variabili: il codice è quello del primo motivo restituito da
 `script.fn_check_preventivo_annullabile`. Sollevato via `script.fn_log_and_raise_error`
-con `NEW.tx_id` propagato; nel context finiscono `preventivo_id`, `numero`, `stato_a` e
+con il `tx_id` a `NULL` (il log prende la transazione in corso); nel context finiscono `preventivo_id`, `numero`, `stato_a` e
 l'**array completo** dei motivi.
 
 ---

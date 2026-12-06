@@ -17,6 +17,7 @@ Indice test:
 5) test_patch_descrizione_vuota_arriva_null — la rifiuta il NOT NULL del DB
 6) test_patch_specializzazione_inesistente_e_404
 7) test_view_con_lista_di_un_altra_specializzazione_esplode_all_import
+8) test_ogni_specializzazione_ha_il_ripiego_d_integrita — 2026-12-03 (Q-BE-2): un'integrita' non mappata e' un 400 del dominio, anche per il fornitore
 """
 
 from unittest import TestCase
@@ -105,3 +106,19 @@ class TestViews(TestCase):
             type("ListaSbagliata", (SpecializzazioneListaView,), {
                 "lista_codice": "anagrafiche.vettori", "spec": SPEC_PSP,
             })
+
+
+class TestRipiegoIntegrita(TestCase):
+    # 8. Le tre specializzazioni traducono un'integrita' non mappata: al
+    #    fornitore il ripiego mancava per far arrivare la FK del regime a
+    #    `regime_nel_catalogo`, ritirato il 2026-12-03 (Q-BE-2 di
+    #    brief-db-padre-inesistente-prima-della-fk).
+    def test_ogni_specializzazione_ha_il_ripiego_d_integrita(self):
+        from apps.anagrafiche.services.specializzazioni_service import (
+            SPEC_FORNITORE,
+            SPEC_PSP,
+            SPEC_VETTORE,
+        )
+        for spec in (SPEC_FORNITORE, SPEC_VETTORE, SPEC_PSP):
+            with self.subTest(spec=spec.nome):
+                self.assertTrue(spec.ripiego_integrita)

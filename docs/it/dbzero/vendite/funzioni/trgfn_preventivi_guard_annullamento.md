@@ -68,7 +68,7 @@ BEGIN
                 'stato_a',       v_codice_a,
                 'motivi',        v_motivi
             ),
-            NEW.tx_id,
+            NULL::uuid,
             coalesce(NEW.numero, NEW.id::text),
             coalesce(v_motivi -> 0 ->> 'dettaglio', '0')
         );

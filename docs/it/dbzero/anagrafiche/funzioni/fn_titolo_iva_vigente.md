@@ -24,7 +24,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_titolo_iva_vigente(p_attivo boolean, p_valido_al date, p_oggi date)
-IS 'Un titolo IVA e'' VIGENTE se e'' attivo e la sua finestra arriva almeno a oggi: attivo AND (valido_al IS NULL OR valido_al >= oggi). Il criterio e'' la validita'', non il solo attivo (D-5): un titolo con movimenti non si disattiva mai, e uno scaduto non blocca niente; si esce chiudendo valido_al. Un titolo che comincia domani e'' vigente. Sui VALORI: oggi lo passa chi chiama (script.fn_giorno_operativo(now())), quindi IMMUTABLE e indipendente dal fuso della sessione. Non STRICT. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (Parte D).';
+IS 'Un titolo IVA e'' VIGENTE se e'' attivo e la sua finestra arriva almeno a oggi: attivo AND (valido_al IS NULL OR valido_al >= oggi). Il criterio e'' la validita'', non il solo attivo: un titolo con movimenti non si spegne, e uno scaduto non blocca niente; si esce chiudendo valido_al. Un titolo che comincia domani e'' vigente. Lavora sui valori: oggi lo passa chi chiama (script.fn_giorno_operativo(now())), quindi IMMUTABLE e indipendente dal fuso della sessione. Non STRICT.';
 ```
 
 </div>

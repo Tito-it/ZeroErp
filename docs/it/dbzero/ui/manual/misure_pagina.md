@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `ui.misure_pagina`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,8 +69,9 @@ vuoto: un uso senza riga è un catalogo rotto, e la funzione solleva.
 
 ### Chi cita il catalogo, e come
 
-* **Il preset di una lista** ha una FK verso la misura, e un guard che rifiuta prima della FK con un
-  codice parlante. Nessuna misura vuol dire «il default».
+* **Il preset di una lista** ha una FK verso la misura: una misura che il catalogo non ha la rifiuta
+  prima della FK l'[automazione PADRI_ESISTENTI](/guide/automazione-db#410-padri_esistenti-la-chiave-che-il-padre-non-ha-detta-prima-della-fk), con `E_PADRE_INESISTENTE` e il campo. Nessuna misura vuol dire
+  «il default».
 * **La preferenza di una persona** porta la misura dentro un campo JSONB: una FK non ci arriva, e la
   controlla alla scrittura il guard di forma della preferenza
   ([trgfn_preferenza_guard_forma](/dbzero/ui/funzioni/trgfn_preferenza_guard_forma)). Quando una
@@ -111,8 +112,9 @@ per il preset e per la preferenza, lo dice [fn_dimensione_max_ammessa](/dbzero/u
 
 ### Codici errore
 
-* `E_UI_MISURA_PAGINA_NON_AMMESSA` — un preset o una preferenza con una misura fuori catalogo, o con
-  un valore che non è un numero intero.
+* `E_UI_MISURA_PAGINA_NON_AMMESSA` — una preferenza con una misura fuori catalogo, o con un valore
+  che non è un numero intero.
+* `E_PADRE_INESISTENTE` — un preset con una misura fuori catalogo.
 * `E_UI_MISURA_PAGINA_DEFAULT_MANCANTE` — il catalogo non ha il default chiesto: alla lettura, o a
   fine transazione quando una scrittura lascia un uso senza default.
 * `E_UI_MISURA_PAGINA_IMMUTABILE` — si riscrive una misura.

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associa a un soggetto/ruolo un indirizzo di un certo tipo, normalizzato o libero, con supporto internazionale
+> Gli indirizzi di un ruolo (soggetti_ruoli), sul ruolo stesso o su una sua istanza (istanza_utility_id): uno per tipo sulla chiave (ruolo, istanza), con gli indici uq_indirizzi_ruolo_tipo_no_istanza e uq_indirizzi_ruolo_istanza_tipo. L'indirizzo e' normalizzato (indirizzo_dettaglio_id, una riga dello stradario) oppure libero (indirizzo_libero con stato, comune e CAP o localita'), mai tutti e due (chk_indirizzi_xor_norm_libero). Il tipo lo ammettono il tipo di ruolo e la natura del soggetto; i tipi obbligatori del ruolo li tengono i guard differiti. Il ruolo titolare non cambia. Gli indirizzi del soggetto, fuori dai ruoli, stanno in anagrafiche.indirizzi_soggetti.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -60,21 +60,23 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_indirizzi_a10_guard_istanza_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_guard_istanza_del_ruolo()` |
+| trg_indirizzi_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_ruolo_id', 'E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE')` |
+| trg_indirizzi_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_indirizzi_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_indirizzi_a10_guard_istanza_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_guard_istanza_del_ruolo()` |
+| trg_indirizzi_a10_guard_istanza_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_guard_istanza_del_ruolo()` |
 | trg_indirizzi_a10_guard_obbligatori_ruolo_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo()` |
 | trg_indirizzi_a10_guard_obbligatori_ruolo_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo()` |
 | trg_indirizzi_a10_guard_tipo_ruolo_tipi_indirizzo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo()` |
 | trg_indirizzi_a10_guard_tipo_ruolo_tipi_indirizzo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo()` |
 | trg_indirizzi_a10_indirizzi_dettaglio_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'indirizzi_dettaglio', 'attivo', 'indirizzo_dettaglio_id', 'id')` |
 | trg_indirizzi_a10_indirizzi_dettaglio_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'indirizzi_dettaglio', 'attivo', 'indirizzo_dettaglio_id', 'id')` |
-| trg_indirizzi_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('soggetto_ruolo_id', 'E_INDIRIZZO_RUOLO_TITOLARE_IMMUTABILE')` |
 | trg_indirizzi_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_indirizzi_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_indirizzi_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_indirizzi_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_indirizzi_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_base_normalize()` |
 | trg_indirizzi_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_base_normalize()` |
+| trg_indirizzi_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_base_normalize()` |
 | trg_indirizzi_z10_guard_forma_libera_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_forma_libera()` |
 | trg_indirizzi_z10_guard_forma_libera_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_indirizzi_guard_forma_libera()` |
 | trg_indirizzi_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('indirizzi_id')` |

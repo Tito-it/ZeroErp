@@ -80,7 +80,7 @@ BEGIN
             'bersaglio', jsonb_build_array(
                 jsonb_build_object('tipo', 'FATTURA',
                                    'id',   OLD.id::text))),
-        NEW.tx_id,
+        NULL::uuid,
         OLD.numero::text);
 
     RETURN NEW;

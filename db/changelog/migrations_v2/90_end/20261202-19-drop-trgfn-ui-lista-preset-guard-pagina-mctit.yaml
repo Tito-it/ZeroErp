@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Ritiro di ui.trgfn_ui_lista_preset_guard_pagina_dimensione e del suo trigger
+#   trg_ui_lista_preset_a10_guard_pagina_ins_upd; i COMMENT che li nominavano.
+#
+# ── PERCHE' (Tid, 2026-12-03, Q-PI-1 (a), come D-PI-3) ───────────────
+#   Il guard aveva un ramo solo: la misura che il catalogo ui.misure_pagina non
+#   ha. Sulla FK fk_lista_preset_misure_pagina quel caso lo dice prima, in fase
+#   a09, il trigger dell'automazione PADRI_ESISTENTI (E_PADRE_INESISTENTE, campo
+#   pagina_dimensione); NULL passava gia'. Il guard non puo' piu' parlare: e' una
+#   copia, si ritira. ui.fn_guard_misura_pagina resta: la chiama il guard di
+#   forma delle preferenze (jsonb, senza FK), dove E_UI_MISURA_PAGINA_NON_AMMESSA
+#   e' ancora la frase.
+#
+# ⚠️ Perche' in 90_end: il trigger nasce in 90_end (20260930-12, che da zero
+#   pretende la funzione viva). Tolta in 20_code, quella precondizione
+#   fermerebbe un database da zero. I COMMENT della colonna e della FK li
+#   scrive per ultimo 90_end 20261121-37: questo gira dopo.
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261202-19-drop-trgfn-ui-lista-preset-guard-pagina-mctit.yaml
+
+  - changeSet:
+      id: 20261202-19-drop-trgfn-ui-lista-preset-guard-pagina
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira ui.trgfn_ui_lista_preset_guard_pagina_dimensione e il suo trigger: la misura
+        fuori catalogo del preset la dice l'automazione PADRI_ESISTENTI. Riscrive i COMMENT
+        della colonna, della FK, del catalogo e di ui.fn_guard_misura_pagina.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'ui.lista_preset'::regclass
+                 AND conname  = 'fk_lista_preset_misure_pagina'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_ui_lista_preset_a10_guard_pagina_ins_upd ON ui.lista_preset;
+              DROP FUNCTION IF EXISTS ui.trgfn_ui_lista_preset_guard_pagina_dimensione();
+
+              COMMENT ON COLUMN ui.lista_preset.pagina_dimensione IS
+                  'Righe per pagina del preset: una misura del catalogo ui.misure_pagina (FK fk_lista_preset_misure_pagina). Una misura che il catalogo non ha la rifiuta prima della FK il trigger dell''automazione PADRI_ESISTENTI, con E_PADRE_INESISTENTE e il campo pagina_dimensione. NULL = lo standard: il default dell''uso della lista (ui.lista_definizione.uso_misura), che risponde ui.fn_resolve_lista_config. Nessun default di colonna: un preset che non dice la misura segue il catalogo.';
+
+              COMMENT ON CONSTRAINT fk_lista_preset_misure_pagina ON ui.lista_preset IS
+                  'La misura del preset è una misura del catalogo, citata per numero (ui.misure_pagina.misura, la chiave naturale). Una misura che il catalogo non ha la rifiuta prima il trigger dell''automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti), con E_PADRE_INESISTENTE e il campo pagina_dimensione.';
+
+              COMMENT ON TABLE ui.misure_pagina IS
+                  'Il catalogo delle misure «righe per pagina» ammesse e dei loro default, uno per uso (ui.uso_misura_pagina). Le citano ui.lista_preset.pagina_dimensione (con la FK) e le preferenze di lista (guard di forma); il resolver delle liste non risponde mai una misura che non sta qui. L''applicazione lo legge con ui.fn_get_misure_pagina e non lo scrive: le righe le porta il CSV del seed.';
+
+              COMMENT ON FUNCTION ui.fn_guard_misura_pagina(jsonb) IS
+                  'Rifiuta un valore «righe per pagina» che non è un numero intero del catalogo ui.misure_pagina: E_UI_MISURA_PAGINA_NON_AMMESSA (DATO_ERRATO), con il valore e l''elenco delle misure ammesse nella frase, campo = pagina_dimensione. NULL e null jsonb passano (sono il default). Riceve il valore com''è scritto (jsonb): nella preferenza utente può non essere un numero, e il rifiuto parte da un punto solo. Che il valore sia un intero lo dice ui.fn_intero_da_jsonb, la stessa domanda dei resolver: la stringa "25" è rifiutata. Lo chiama il trigger di forma delle preferenze (ui.trgfn_preferenza_guard_forma); sul preset, dove la misura è una FK, la misura fuori catalogo la dice l''automazione PADRI_ESISTENTI. INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Nessun ritorno: la funzione e il trigger stanno in 20260930-07 e
+              -- 20260930-12, i COMMENT di prima nominano il guard ritirato.
+              SELECT 1;

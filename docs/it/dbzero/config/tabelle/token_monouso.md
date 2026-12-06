@@ -35,5 +35,11 @@
 | token_monouso_pkey | `CREATE UNIQUE INDEX token_monouso_pkey ON config.token_monouso USING btree (id)` |
 | uq_token_monouso_token_hash | `CREATE UNIQUE INDEX uq_token_monouso_token_hash ON config.token_monouso USING btree (token_hash)` |
 
+## 🚨 Trigger
+| Nome | Timing | Evento | Azione |
+|------|--------|--------|--------|
+| trg_token_monouso_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_token_monouso_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+
 ---
 {% include-markdown "signature-core.md" %}

@@ -23,7 +23,8 @@
 --  9)  ⭐ il controesempio: col parametro a F il cliente nasce F (non una costante)
 --  10) override per funzione (la colonna): il cliente nasce col tipo dell'override
 --  -- il valore che non esiste: il codice, col campo, prima della FK --
---  11) fn_update_cliente con un tipo che non esiste: E_CLIENTE_GARANZIA_TIPO_INESISTENTE
+--  11) fn_update_cliente con un tipo che non esiste: E_PADRE_INESISTENTE (dal 2026-12-03:
+--      il codice proprio e' ritirato, brief-db-padre-inesistente-prima-della-fk D-PI-3)
 --  12) ... col campo garanzia_tipo
 --  13) fn_crea_cliente con un tipo che non esiste (la strada dell'INSERT): idem
 --  14) un termine di pagamento che non esiste: E_PADRE_INESISTENTE
@@ -49,8 +50,11 @@
 --  - i clienti e i tipi li costruisce il test (regola zero): nessuna riga di oggi;
 --  - 9 e' il controesempio della correzione: fino al 2026-12-01 il DEFAULT era la
 --    costante 'D', e un parametro a F lo distingue;
---  - 11-17 e 19-21: senza il guard BEFORE la FK risponderebbe 23503 (E_DATABASE, senza
---    campo): il codice e il campo lo distinguono;
+--  - 11-17 e 19-21: senza un controllo BEFORE la FK risponderebbe 23503 (E_DATABASE, senza
+--    campo): il codice e il campo lo distinguono. Dal 2026-12-03 lo dice il trigger
+--    dell'automazione PADRI_ESISTENTI (script.trgfn_padri_esistenti), che ha preso il
+--    posto del guard dei cataloghi del cliente; la garanzia, chiave per codice_interno,
+--    la copre perche' il trigger legge la colonna referenziata dalla FK;
 --  - 25-26 provano i trigger ATTIVO che il framework genera dalla FK (ci_apply, o
 --    il giro delle automazioni del migrate).
 --  - Gira come app: l'app scrive config.parameters, parameter_overrides e i
@@ -206,8 +210,8 @@ SELECT is(
     dbops.fn_pgtap_codice_errore(format(
         $q$SELECT * FROM anagrafiche.fn_update_cliente(%s, NULL, '{"garanzia_tipo": "PGTAPNONE"}'::jsonb)$q$,
         (SELECT cliente_id FROM _a))),
-    'E_CLIENTE_GARANZIA_TIPO_INESISTENTE',
-    '11) fn_update_cliente con un tipo che non esiste: E_CLIENTE_GARANZIA_TIPO_INESISTENTE, non 23503');
+    'E_PADRE_INESISTENTE',
+    '11) fn_update_cliente con un tipo che non esiste: E_PADRE_INESISTENTE, non 23503');
 
 SELECT is(
     pg_temp.campo_errore(format(
@@ -227,7 +231,7 @@ SELECT is(
                p_campi              := '{"garanzia_tipo": "PGTAPNONE"}'::jsonb,
                p_billing_account_id := %s)$q$,
         (SELECT soggetto_id FROM _ba), (SELECT billing_account_id FROM _ba))),
-    'E_CLIENTE_GARANZIA_TIPO_INESISTENTE',
+    'E_PADRE_INESISTENTE',
     '13) fn_crea_cliente con un tipo che non esiste: lo stesso codice sulla strada dell''INSERT');
 
 SELECT is(

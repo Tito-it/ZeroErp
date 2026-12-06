@@ -23,7 +23,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(p_tipo_soggetto_dettaglio_id bigint, p_tipo_indirizzo_id integer, p_oggi date)
-IS 'Vero se il tipo di indirizzo e'' obbligatorio per la natura, il giorno dato: e'' uno dei tipi che il requisito della natura chiede (anagrafiche.fn_indirizzi_obbligatori_natura: la riga della natura col flag obbligatorio, attiva e valida). Natura NULL: falso. Il ripiego della riga non conta qui: sta nel requisito. Lo leggono la madre plurale anagrafiche.fn_crea_indirizzi_soggetto, i picker anagrafiche.fn_tipi_indirizzo_proponibili_natura e _soggetto, i builder dbops.fn_pgtap_crea_soggetto_pf e _pg e anagrafiche.fn_provisiona_dati_di_sviluppo. Gemella di anagrafiche.fn_tipo_indirizzo_obbligatorio_per_ruolo. STABLE, SECURITY INVOKER.';
+IS 'Vero se il tipo di indirizzo e'' obbligatorio per la natura, il giorno dato: e'' uno dei tipi che il requisito della natura chiede (anagrafiche.fn_indirizzi_obbligatori_natura: la riga della natura col flag obbligatorio, attiva e valida). Natura NULL: falso. Il ripiego della riga non conta qui: sta nel requisito. Lo leggono i picker anagrafiche.fn_tipi_indirizzo_proponibili_natura e _soggetto (la colonna obbligatorio), i builder dbops.fn_pgtap_crea_soggetto_pf e _pg e anagrafiche.fn_provisiona_dati_di_sviluppo. Gemella di anagrafiche.fn_tipo_indirizzo_obbligatorio_per_ruolo. STABLE, SECURITY INVOKER.';
 ```
 
 </div>

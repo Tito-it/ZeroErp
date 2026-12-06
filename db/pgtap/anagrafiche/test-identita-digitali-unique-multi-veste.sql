@@ -4,11 +4,13 @@
 --
 -- Test: l'unicita' delle vesti accese su anagrafiche.identita_digitali
 -- ChangeSet: 20261127-48 (una veste accesa per credenziale, soggetto e tipo;
---            i due indici di prima ristretti a OPERATORE e API_CLIENT)
+--            i due indici di prima ristretti a OPERATORE e API_CLIENT),
+--            20261203-25 (la chiave prende l'azienda della veste)
 -- Brief: brief-db-accessi-area-clienti, giro 4 (D-M7, D-M8, D-G4-1)
 --
 -- Il modello:
---   - per i portali, una veste accesa per (credenziale, ruolo anagrafico, tipo):
+--   - per i portali, una veste accesa per (credenziale, ruolo anagrafico, tipo,
+--     azienda): la veste CLIENTE e' per azienda, quella del fornitore non ne ha;
 --     un cliente o un fornitore ha piu' referenti (D-M7), un referente entra
 --     per piu' soggetti (D-M8);
 --   - per l'operatore, una veste accesa per credenziale e una per persona,
@@ -20,9 +22,10 @@
 --   dice CHI lo rifiuta: dbops.fn_pgtap_codice_errore rende il nome dell'indice
 --   violato, o NULL se l'istruzione passa.
 --
--- Gira come l'applicazione (runner di default). Le vesti le inserisce l'app
--- spente, come il backend; le accende la fixture dbops.fn_pgtap_imposta_veste,
--- l'unica strada dell'app dopo il 20261127-09.
+-- Gira come l'applicazione (runner di default). Le vesti nascono spente: la
+-- veste CLIENTE dalla fixture dbops.fn_pgtap_crea_veste (con l'azienda del
+-- conto del cliente, o quella data), le altre dall'INSERT dell'app; le accende
+-- dbops.fn_pgtap_imposta_veste, l'unica strada dell'app dopo il 20261127-09.
 --
 -- Elenco test (plan 9):
 --    1) forma: i tre indici unici e le loro colonne
@@ -30,10 +33,10 @@
 --    3) una persona referente di due clienti: passa (D-M8)
 --    4) la porta dei fornitori, stessa regola: due fornitori per una persona,
 --       due persone per un fornitore (D-M8)
---    5) la stessa persona due volte sullo stesso cliente e tipo: la rifiuta
---       uq_identita_digitali_credenziale_sr_ruolo_attivo
+--    5) la stessa persona due volte sullo stesso cliente e la stessa azienda:
+--       la rifiuta uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo
 --    6) ...spenta invece passa: le vesti spente non contano
---    7) due tipi diversi sullo stesso cliente e la stessa persona: passa
+--    7) la stessa persona sullo stesso cliente con un'altra azienda: passa
 --    8) un operatore e' uno per credenziale: la seconda veste OPERATORE accesa
 --       la rifiuta uq_identita_digitali_auth_user_ruolo_attivo
 --    9) un operatore e' uno per persona: una seconda credenziale sulla stessa
@@ -86,15 +89,21 @@ BEGIN
 END $$;
 
 -- Una veste: nasce spenta, come dal backend, e la fixture la accende.
-CREATE OR REPLACE FUNCTION pg_temp.veste(p_auth integer, p_sr bigint, p_ruolo text, p_accesa boolean)
+CREATE OR REPLACE FUNCTION pg_temp.veste(p_auth integer, p_sr bigint, p_ruolo text, p_accesa boolean,
+                                         p_azienda bigint DEFAULT NULL)
 RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
     v_id anagrafiche.identita_digitali.id%TYPE;
 BEGIN
-    INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    VALUES (p_sr, p_auth, p_ruolo::config.ruolo_applicativo, false)
-    RETURNING id INTO v_id;
+    IF p_ruolo = 'CLIENTE' THEN
+        -- Senza azienda, quella del conto del cliente.
+        v_id := dbops.fn_pgtap_crea_veste(p_auth, p_sr, 'CLIENTE', p_azienda, false);
+    ELSE
+        INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
+        VALUES (p_sr, p_auth, p_ruolo::config.ruolo_applicativo, false)
+        RETURNING id INTO v_id;
+    END IF;
     IF p_accesa THEN
         PERFORM dbops.fn_pgtap_imposta_veste(v_id, jsonb_build_object('attivo', true));
     END IF;
@@ -106,7 +115,7 @@ LANGUAGE sql AS $$ SELECT COALESCE(dbops.fn_pgtap_codice_errore(p_sql), 'passa')
 
 -- Mario e' gia' referente del cliente 1.
 SELECT pg_temp.veste((SELECT auth_user_id FROM _c WHERE nome = 'mario'),
-                     (SELECT sr_id FROM _sr WHERE nome = 'cli1'), 'CLIENTE_PORTALE', true);
+                     (SELECT sr_id FROM _sr WHERE nome = 'cli1'), 'CLIENTE', true);
 
 -- ============================================================
 -- 1 La forma
@@ -123,22 +132,22 @@ SELECT is(
         AND i.indisunique
         AND i.indpred IS NOT NULL),
     'uq_identita_digitali_auth_user_ruolo_attivo(auth_user_id,ruolo_applicativo) '
-    || 'uq_identita_digitali_credenziale_sr_ruolo_attivo(auth_user_id,soggetto_ruolo_id,ruolo_applicativo) '
+    || 'uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo(auth_user_id,soggetto_ruolo_id,ruolo_applicativo,emittente_soggetto_ruolo_id) '
     || 'uq_identita_digitali_sr_ruolo_attivo(soggetto_ruolo_id,ruolo_applicativo)',
-    '1) forma: una veste accesa per credenziale, soggetto e tipo; per credenziale e per soggetto solo l''operatore');
+    '1) forma: una veste accesa per credenziale, soggetto, tipo e azienda; per credenziale e per soggetto solo l''operatore');
 
 -- ============================================================
 -- 2-4 Piu' referenti, piu' soggetti
 -- ============================================================
 SELECT is(
-    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE_PORTALE', true)$$,
+    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE', true)$$,
                          (SELECT auth_user_id FROM _c WHERE nome = 'anna'),
                          (SELECT sr_id FROM _sr WHERE nome = 'cli1'))),
     'passa',
     '2) due referenti dello stesso cliente: Anna accanto a Mario');
 
 SELECT is(
-    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE_PORTALE', true)$$,
+    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE', true)$$,
                          (SELECT auth_user_id FROM _c WHERE nome = 'mario'),
                          (SELECT sr_id FROM _sr WHERE nome = 'cli2'))),
     'passa',
@@ -159,25 +168,33 @@ SELECT is(
 -- 5-7 La chiave: persona, soggetto, tipo
 -- ============================================================
 SELECT is(
-    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE_PORTALE', true)$$,
+    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE', true)$$,
                          (SELECT auth_user_id FROM _c WHERE nome = 'mario'),
                          (SELECT sr_id FROM _sr WHERE nome = 'cli1'))),
-    'uq_identita_digitali_credenziale_sr_ruolo_attivo',
-    '5) Mario due volte sul cliente 1 con lo stesso tipo: una veste accesa per persona, soggetto e tipo');
+    'uq_identita_digitali_credenziale_sr_ruolo_azienda_attivo',
+    '5) Mario due volte sul cliente 1 con la stessa azienda: una veste accesa per persona, soggetto, tipo e azienda');
 
 SELECT is(
-    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE_PORTALE', false)$$,
+    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE', false)$$,
                          (SELECT auth_user_id FROM _c WHERE nome = 'mario'),
                          (SELECT sr_id FROM _sr WHERE nome = 'cli1'))),
     'passa',
     '6) ...una seconda veste spenta invece passa: le vesti spente non contano');
 
+-- 7) Un'altra azienda. ⚠️ Il cliente 1 non ha un conto con lei: il controllo
+--    differito del conto (D-VC-8, trg_identita_digitali_a10_guard_conto_azienda)
+--    non e' l'oggetto di questo test, e da qui resta differito fino al ROLLBACK.
+CREATE TEMP TABLE _azienda_b AS
+SELECT e.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_emittente('UNQB') e;
+SET CONSTRAINTS anagrafiche.trg_identita_digitali_a10_guard_conto_azienda_ins_upd DEFERRED;
+
 SELECT is(
-    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'SHOP_CUSTOMER', true)$$,
+    pg_temp.esito(format($$SELECT pg_temp.veste(%s, %s, 'CLIENTE', true, %s)$$,
                          (SELECT auth_user_id FROM _c WHERE nome = 'mario'),
-                         (SELECT sr_id FROM _sr WHERE nome = 'cli1'))),
+                         (SELECT sr_id FROM _sr WHERE nome = 'cli1'),
+                         (SELECT sr_id FROM _azienda_b))),
     'passa',
-    '7) due tipi diversi sullo stesso cliente e la stessa persona: passa');
+    '7) la stessa persona sullo stesso cliente con un''altra azienda: passa');
 
 -- ============================================================
 -- 8-9 L'operatore, come prima

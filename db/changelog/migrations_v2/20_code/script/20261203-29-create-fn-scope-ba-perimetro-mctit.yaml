@@ -1,0 +1,82 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTO DELLA RIGA E' NEL PERIMETRO? — script.fn_scope_ba_perimetro
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.13 (lotto B);
+#   decisione D-VC-3 (Tid, 2026-12-03)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La funzione di scope delle policy della veste CLIENTE (linee-guida-sql
+#   §10.3): il conto della riga sta fra i conti della veste? Il perimetro
+#   glielo passa la policy, gia' calcolato da
+#   script.fn_get_identita_ba_perimetro (20261203-28). Sorella di
+#   script.fn_scope_sr_perimetro (il fornitore) e di
+#   script.fn_scope_ef_perimetro (l'operatore).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Pura, IMMUTABLE, corpo a stringa: il pianificatore la incorpora e per
+#   riga resta un confronto, come fn_scope_sr_perimetro. Non legge tabelle,
+#   quindi niente BEGIN ATOMIC e niente COST 5000; entra nell'elenco delle
+#   funzioni misurate economiche del presidio
+#   script/test-policy-funzioni-cost-v1 (lotto G).
+#   ⚠️ Perimetro NULL o vuoto = nessuno, come per la controparte: al
+#   contrario del perimetro dell'operatore, dove NULL vuol dire tutti.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-29-create-fn-scope-ba-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261203-29-create-fn-scope-ba-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_ba_perimetro: la funzione di scope delle policy della veste CLIENTE, il conto della
+        riga sta fra i conti della veste. Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_scope_ba_perimetro';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_ba_perimetro(
+                  p_perimetro          bigint[],  -- gli id di anagrafiche.billing_account: %TYPE[] non e' sintassi in firma
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Il conto della riga sta fra i conti della veste? COALESCE:
+                  --   perimetro NULL o conto NULL -> false, non NULL.
+                  SELECT coalesce(p_billing_account_id = ANY (p_perimetro), false)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_ba_perimetro(bigint[], bigint) IS
+                  'Funzione di scope delle policy della veste CLIENTE: il conto della riga sta nel perimetro '
+                  'della veste? Il perimetro lo passa la policy, calcolato una volta per istruzione da '
+                  'script.fn_get_identita_ba_perimetro in una sottoquery non correlata. Pura e incorporata dal '
+                  'pianificatore: per riga resta COALESCE(conto = ANY(perimetro), false). Perimetro NULL o vuoto '
+                  '(nessun conto) o conto NULL -> false. Il conto della riga e'' una sua colonna, o lo dice '
+                  'script.fn_resolve_controparte_ba_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_ba_perimetro(bigint[], bigint);

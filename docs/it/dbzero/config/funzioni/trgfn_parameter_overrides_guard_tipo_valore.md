@@ -59,7 +59,7 @@ BEGIN
                 'code',         v_code,
                 'tipo_valore',  v_tipo,
                 'valore',       NEW.overridden_value),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.overridden_value::text, v_code::text, v_forma);
     END IF;
 

@@ -307,10 +307,10 @@ SELECT is(
 -- ============================================================
 -- 10) Il lato della riga di listino: identita' immutabile
 -- ============================================================
--- Dal 20261115-65 una riga di una versione ATTIVA non si scrive, e il guard di
--- stato (a10_guard_stato) parla prima del lock (a10_lock_columns): il lock si
--- prova su una riga di una versione in bozza, dove il guard di stato la lascia
--- passare.
+-- Dal 20261115-65 una riga di una versione ATTIVA non si scrive (a10_guard_stato).
+-- Il lock di colonna (a03_lock_columns) parla prima del guard di stato, ma il
+-- test lo prova su una riga di una versione in bozza, dove nessuno dei due
+-- rifiuti dipende dall'altro: resta valido in qualunque ordine.
 -- ⚠️ La versione e la riga in due istruzioni: la policy delle righe rilegge la
 --   versione, e un INSERT nella stessa istruzione (CTE) non la vede ancora. Da
 --   proprietario la RLS non c'e', e la CTE passava.

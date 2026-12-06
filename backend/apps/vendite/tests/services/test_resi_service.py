@@ -73,7 +73,6 @@ ResiChiusuraRiconsegnaTests (chiudi/riapri ri-consegna — l'altra uscita)
 24l) test_nessun_atomic_extra             — nessun transaction.atomic extra
 
 ResiDbErrorsTests
-25) test_integrity_error_fk_mappato       — E_VENDITE_FK
 26) test_integrity_error_fallback         — E_VENDITE_VALIDATION
 27) test_database_error_trigger_code      — E_RESO_QTA_SUPERA_CONSEGNATO
 28) test_filtro_ddt_passthrough            — ddt_id arriva al repository
@@ -1107,15 +1106,6 @@ class ResiAnnulloAccreditoTests(SimpleTestCase):
 
 class ResiDbErrorsTests(SimpleTestCase):
     """Traduzione errori DB di _db_errors (gemello DdtDbErrorsTests)."""
-
-    def test_integrity_error_fk_mappato(self) -> None:
-        with self.assertRaises(ServiceError) as cm:
-            with _db_errors("test"):
-                raise IntegrityError(
-                    'insert or update on table "resi_righe" violates foreign '
-                    'key constraint "fk_resi_righe_tipo_reso"',
-                )
-        self.assertEqual(cm.exception.code, "E_VENDITE_FK")
 
     def test_integrity_error_fallback(self) -> None:
         with self.assertRaises(ServiceError) as cm:

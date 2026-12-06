@@ -46,7 +46,7 @@ CREATE SCHEMA pgtap_nef;
 CREATE TABLE pgtap_nef.t (id bigint PRIMARY KEY, codice_interno text, a int, b int);
 INSERT INTO pgtap_nef.t VALUES (1, 'X', 1, 1);
 
-CREATE TRIGGER trg_t_a10_lock_columns_upd
+CREATE TRIGGER trg_t_a03_lock_columns_upd
     BEFORE UPDATE OF a, codice_interno ON pgtap_nef.t
     FOR EACH ROW EXECUTE FUNCTION script.trgfn_lock_columns(
         'codice_interno', 'E_CODICE_NON_MODIFICABILE', 'a', 'E_COLONNA_NON_MODIFICABILE');
@@ -88,7 +88,7 @@ SELECT lives_ok(
     $$ UPDATE pgtap_nef.t SET b = 2 WHERE id = 1 $$,
     '8) b non e'' elencata, e l''UPDATE la accetta');
 
-ALTER TABLE pgtap_nef.t DISABLE TRIGGER trg_t_a10_lock_columns_upd;
+ALTER TABLE pgtap_nef.t DISABLE TRIGGER trg_t_a03_lock_columns_upd;
 
 SELECT is(
     (SELECT count(*)::int FROM dbops.vw_non_editable_fields

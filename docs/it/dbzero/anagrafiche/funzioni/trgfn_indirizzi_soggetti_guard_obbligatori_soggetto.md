@@ -25,7 +25,7 @@ BEGIN
 
     -- Si giudica solo cio' che l'indirizzo che esce soddisfaceva (D-T7a-1).
     PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_soggetto(
-        OLD.soggetto_id, OLD.tx_id, OLD.tipo_indirizzo_id);
+        OLD.soggetto_id, NULL::uuid, OLD.tipo_indirizzo_id);
 
     RETURN NULL;
 END;

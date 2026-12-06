@@ -17,28 +17,17 @@ CREATE OR REPLACE FUNCTION script.fn_scope_ba_ownership(p_identita_id bigint, p_
  LANGUAGE sql
  STABLE COST 5000
 AS $function$
-    -- Scopo: l'identita' (veste di cliente, CLIENTE_PORTALE o SHOP_CUSTOMER,
-    --   utilizzabile oggi) e' il cliente del billing account? Fail-closed:
-    --   identita' o BA NULL o inesistenti -> false.
-    -- Il filtro canale_origine resta alle policy (portale senza, shop con SHOP).
-    -- ⭐ Rev 2026-10-21 (20261021-31, giro 2 di brief-db-perimetro-una-volta-
-    --   famiglie-residue): la regola BA_OWNERSHIP e' scritta UNA volta, nei
-    --   building block delle policy: il perimetro dell'identita'
-    --   (script.fn_get_identita_sr_perimetro: veste di cliente, utilizzabile
-    --   oggi), il cliente della riga (script.fn_resolve_controparte_sr_id,
-    --   DEFINER: niente policy del padre rieseguita) e il confronto
-    --   (script.fn_scope_sr_perimetro). Questa resta per la domanda su UNA
-    --   riga (catalogo config.scope_policy, adattatori che la chiamano); le
-    --   policy del portale non passano piu' di qui (20261021-32).
-    SELECT script.fn_scope_sr_perimetro(
-        script.fn_get_identita_sr_perimetro(
-            p_identita_id,
-            ARRAY['CLIENTE_PORTALE', 'SHOP_CUSTOMER']::config.ruolo_applicativo[]),
-        script.fn_resolve_controparte_sr_id('billing_account', p_billing_account_id))
+    -- L'identita' (veste CLIENTE utilizzabile oggi) vede il conto? La
+    --   domanda su UNA riga, con la regola delle policy: il conto sta fra
+    --   i conti della veste. Fail-closed: identita' o conto NULL o
+    --   inesistenti, o un'altra veste -> false.
+    SELECT script.fn_scope_ba_perimetro(
+        script.fn_get_identita_ba_perimetro(p_identita_id),
+        p_billing_account_id)
 $function$
 
 COMMENT ON FUNCTION script.fn_scope_ba_ownership(p_identita_id bigint, p_billing_account_id bigint)
-IS 'Scope policy BA_OWNERSHIP ruolo-aware (post 20-04-2026): true se l''identita e'' in veste cliente (CLIENTE_PORTALE o SHOP_CUSTOMER) attiva e condivide il soggetto_ruolo col BA. Il filtro canale_origine e'' demandato alle policy RLS (portale B2B senza filtro, shop con canale=SHOP). STABLE, inlineable, fail-closed. Rev 2026-10-07 (brief-db-veste-utilizzabile): «attiva» e'' diventata «utilizzabile oggi» (script.fn_veste_utilizzabile): una veste scaduta non vede piu'' i suoi dati. Rev 2026-10-21 (20261021-31, giro 2 di brief-db-perimetro-una-volta-famiglie-residue): la regola e'' scritta una volta nei building block delle policy (script.fn_get_identita_sr_perimetro, script.fn_resolve_controparte_sr_id, script.fn_scope_sr_perimetro) e questa li compone per la domanda su una riga; le policy del portale non passano piu'' di qui. Pretende la veste di cliente (CLIENTE_PORTALE o SHOP_CUSTOMER).';
+IS 'La regola BA_OWNERSHIP (catalogo config.scope_policy) per un conto: true se l''identita'' e'' una veste CLIENTE utilizzabile oggi e il conto e'' fra i suoi conti, cioe'' i conti del cliente con l''azienda della veste. Compone i building block delle policy (script.fn_get_identita_ba_perimetro, script.fn_scope_ba_perimetro); le policy non passano di qui, calcolano il perimetro una volta per istruzione. Fail-closed: identita'' o conto NULL o inesistenti, o un''altra veste, danno false. STABLE, COST 5000.';
 ```
 
 </div>

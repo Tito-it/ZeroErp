@@ -7,8 +7,8 @@
 --
 -- Contesto:
 --   Fix bug §13.7 pr-b-shop-b2c: utente multi-veste
---   (OPERATORE + CLIENTE_PORTALE) loggato su canale portale
---   riceveva top-level='OPERATORE' invece di 'CLIENTE_PORTALE'
+--   (OPERATORE + CLIENTE) loggato su canale portale
+--   riceveva top-level='OPERATORE' invece di 'CLIENTE'
 --   perche' il campo veniva popolato dall'identita OPERATORE
 --   caricata dalla query iniziale, ignorando il contesto di sessione.
 --   Post-fix il top-level legge app.ruolo_applicativo con fallback
@@ -22,7 +22,7 @@
 --     (comportamento pre-fix preservato)
 --
 -- Indice test (1..4):
---    1. Multi-veste + GUC=CLIENTE_PORTALE -> top-level=CLIENTE_PORTALE
+--    1. Multi-veste + GUC=CLIENTE -> top-level=CLIENTE
 --    2. GUC vuota + user con identita OPERATORE -> top-level=OPERATORE
 --    3. Single-veste OPERATORE + GUC=OPERATORE -> top-level=OPERATORE
 --    4. Regressione: GUC vuota + user senza OPERATORE -> raise
@@ -31,9 +31,9 @@
 -- Fixture (rev 2026-09-23): un operatore UMANO costruito
 -- (dbops.fn_pgtap_crea_operatore_umano) e due clienti costruiti, i cui
 -- ruoli CL non hanno nessuna identita' per costruzione. Per il caso
--- multi-veste aggiungo all'operatore un'identita' CLIENTE_PORTALE sul
+-- multi-veste aggiungo all'operatore un'identita' CLIENTE sul
 -- primo; per il caso 4 creo un fresh auth_user + identita'
--- CLIENTE_PORTALE (senza OPERATORE) sul secondo.
+-- CLIENTE (senza OPERATORE) sul secondo.
 -- ⛔ Prima: l'utente 1 («tid», che in CI non esiste) e «un SR-CL libero»
 --   pescato fra i clienti, con due rami `skip` se non ce n'erano.
 --
@@ -71,7 +71,7 @@ SELECT ou.auth_user_id
   FROM dbops.fn_pgtap_crea_operatore_umano('profilo GUC') ou;
 
 -- Due clienti: i loro ruoli CL non hanno identita' per costruzione, e sono
--- quelli su cui nascono le vesti CLIENTE_PORTALE dei casi 1 e 4. Il contesto
+-- quelli su cui nascono le vesti CLIENTE dei casi 1 e 4. Il contesto
 -- e' aperto dalla riga sopra: il primo lo da' il mondo (ramo B), il secondo il
 -- builder atomico.
 CREATE TEMP TABLE _t_mondo AS
@@ -83,27 +83,27 @@ SELECT * FROM dbops.fn_pgtap_crea_cliente_ba('profilo GUC 2');
 CREATE TEMP TABLE _t_sr_cl_libero AS
 SELECT m.cliente_soggetto_ruolo_id AS sr_id FROM _t_mondo m;
 
--- Aggiungo all'operatore un'identita' CLIENTE_PORTALE (setup multi-veste).
+-- Aggiungo all'operatore un'identita' CLIENTE (setup multi-veste).
 -- L'insert scatta il guard coerenza: il ruolo CL e' di un cliente vero.
 -- La veste dal BB anagrafiche.fn_crea_veste_portale (rev 2026-10-18,
 -- brief-db-processi-accensione-per-ambiente 2b-1 lotto 6).
 DO $veste$
 BEGIN
     PERFORM 1 FROM (
-        SELECT anagrafiche.fn_crea_veste_portale(t.auth_user_id, (SELECT sr_id FROM _t_sr_cl_libero), 'CLIENTE_PORTALE', true) FROM _t_tid t
+        SELECT dbops.fn_pgtap_crea_veste(t.auth_user_id, (SELECT sr_id FROM _t_sr_cl_libero), 'CLIENTE', NULL, true) FROM _t_tid t
     ) AS v;
 END
 $veste$;
 
 -- =========================================================
--- 1) Multi-veste + GUC=CLIENTE_PORTALE -> top-level=CLIENTE_PORTALE
+-- 1) Multi-veste + GUC=CLIENTE -> top-level=CLIENTE
 -- =========================================================
-SET LOCAL app.ruolo_applicativo = 'CLIENTE_PORTALE';
+SET LOCAL app.ruolo_applicativo = 'CLIENTE';
 
 SELECT is(
     (script.fn_get_user_profile((SELECT auth_user_id FROM _t_tid)) ->> 'ruolo_applicativo'),
-    'CLIENTE_PORTALE',
-    '1. Multi-veste + GUC=CLIENTE_PORTALE -> top-level=CLIENTE_PORTALE'
+    'CLIENTE',
+    '1. Multi-veste + GUC=CLIENTE -> top-level=CLIENTE'
 );
 
 -- =========================================================
@@ -121,14 +121,14 @@ SELECT is(
 -- =========================================================
 -- 3) Single-veste OPERATORE + GUC=OPERATORE -> top-level=OPERATORE
 -- =========================================================
--- Rimuovo l'identita CLIENTE_PORTALE aggiunta dal setup per simulare
+-- Rimuovo l'identita CLIENTE aggiunta dal setup per simulare
 -- single-veste (solo OPERATORE). DELETE perche' UPDATE attivo=false
 -- scatenerebbe altro trigger; in transazione BEGIN il DELETE e'
 -- rollbackato.
 SELECT dbops.fn_pgtap_cancella_veste(idg.id)
   FROM anagrafiche.identita_digitali idg
  WHERE idg.auth_user_id = (SELECT auth_user_id FROM _t_tid)
-   AND idg.ruolo_applicativo = 'CLIENTE_PORTALE'::config.ruolo_applicativo;
+   AND idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo;
 
 SET LOCAL app.ruolo_applicativo = 'OPERATORE';
 
@@ -142,7 +142,7 @@ SELECT is(
 -- 4) Regressione: GUC vuota + user senza identita OPERATORE
 --    -> raise E_ADMIN_VALIDAZIONE (guard invariato).
 -- =========================================================
--- Creo fresh auth_user + identita CLIENTE_PORTALE (senza OPERATORE),
+-- Creo fresh auth_user + identita CLIENTE (senza OPERATORE),
 -- sul ruolo CL del secondo cliente costruito.
 CREATE TEMP TABLE _t_sr_cl_libero_2 AS
 SELECT c.soggetto_ruolo_id AS sr_id FROM _t_cli_2 c;
@@ -163,7 +163,7 @@ BEGIN
          '!', true, false, false, '', '', '', now())
     RETURNING id INTO v_au;
 
-    PERFORM anagrafiche.fn_crea_veste_portale(v_au, v_sr_cl, 'CLIENTE_PORTALE', true);
+    PERFORM dbops.fn_pgtap_crea_veste(v_au, v_sr_cl, 'CLIENTE', NULL, true);
 
     INSERT INTO _t_au_portale_only (auth_user_id) VALUES (v_au);
 END

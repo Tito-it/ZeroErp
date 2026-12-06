@@ -78,7 +78,7 @@ class AccessiListeTests(_Base):
         self.repo.list_accessi_altri.return_value = ([{"auth_user_id": 7, "vesti": []}], 31)
         resp = self.client.get(
             "/api/v1/amm-software/accessi/altri/",
-            {"ruolo_applicativo": "shop_customer", "stato_accesso": "pending",
+            {"ruolo_applicativo": "cliente", "stato_accesso": "pending",
              "nessun_accesso": "false", "bloccata": "true", "limit": "10", "offset": "20",
              "order_by": "ultimo_accesso", "order_dir": "desc"},
         )
@@ -86,7 +86,7 @@ class AccessiListeTests(_Base):
         data = resp.json()["data"]
         self.assertEqual((data["count"], len(data["results"])), (31, 1))
         kw = self.repo.list_accessi_altri.call_args.kwargs
-        self.assertEqual(kw["ruolo_applicativo"], "SHOP_CUSTOMER")
+        self.assertEqual(kw["ruolo_applicativo"], "CLIENTE")
         self.assertEqual(kw["stato_accesso"], "PENDING")
         self.assertIs(kw["nessun_accesso"], False)
         self.assertIs(kw["bloccata"], True)

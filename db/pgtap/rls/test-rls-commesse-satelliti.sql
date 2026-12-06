@@ -305,13 +305,15 @@ SELECT is(
 );
 
 -- ⭐ LA DECISIONE, pinnata dove vive. `anagrafiche.billing_account` ha quattro
---   policy; il suo satellite ne ha UNA, ed e' OPERATORE. Aggiungere una veste
---   al portale o allo shop deve far cadere questa riga.
+--   policy; il suo satellite ne ha UNA, ed e' OPERATORE. Aggiungere la veste
+--   del cliente deve far cadere questa riga. Dal 20261203-25 la veste del
+--   cliente e' una, CLIENTE (fino ad allora CLIENTE_PORTALE e SHOP_CUSTOMER):
+--   si cerca il letterale col suo apice, perche' «cliente» minuscolo sta nei
+--   nomi delle colonne.
 SELECT is(
     (SELECT count(*)::int || '/' || count(*) FILTER (
                 WHERE p.qual LIKE '%OPERATORE%'
-                  AND p.qual NOT LIKE '%CLIENTE_PORTALE%'
-                  AND p.qual NOT LIKE '%SHOP_CUSTOMER%')::int
+                  AND p.qual NOT LIKE '%''CLIENTE''%')::int
        FROM pg_policies p
       WHERE p.schemaname = 'vendite' AND p.tablename = 'attivita_consumi'),
     '1/1',

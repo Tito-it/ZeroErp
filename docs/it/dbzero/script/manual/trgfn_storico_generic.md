@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_storico_generic()`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 2 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,7 +37,9 @@ scrive anche lo stato di prima.
 
 ⚠️ Montata `BEFORE` (la finestra fra il migrate che porta la funzione e il giro delle automazioni
 che rimonta il trigger, o un montaggio a mano) la funzione si comporta come prima: le colonne
-generate restano fuori dal confronto e sono vuote nella versione. Lo segnala il pgTAP
+generate restano fuori dal confronto e sono vuote nella versione. Le colonne fuori dal confronto
+le dà [script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto),
+lo stesso elenco dei guard `BEFORE` che confrontano la riga. Lo segnala il pgTAP
 `storico/test-storico-dopo-la-scrittura-v1`.
 
 ⚠️ Una cancellazione a cascata storicizza la figlia **dopo** il padre: le azioni delle FK accodano

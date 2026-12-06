@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_identita_digitali_guard_natura_credenziale()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_identita_digitali_guard_natura_credenziale()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_di_sistema  boolean;   -- la natura della riga che passa (calcolata)
@@ -76,7 +78,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_identita_digitali_guard_natura_credenziale()
-IS 'Guard a10 su anagrafiche.identita_digitali (BEFORE INSERT / UPDATE OF auth_user_id, ruolo_applicativo, tecnica): tutte le vesti di una credenziale, anche spente, hanno la stessa natura, persona o macchina (script.fn_veste_di_sistema). Altrimenti E_CREDENZIALE_PERSONA_E_SISTEMA. Una credenziale e'' una password per tutte le porte, e le sue azioni (blocco, secondo fattore) sono di tutte le sue vesti: su una credenziale mista bloccare la persona fermerebbe il processo. Rende univoca la categoria script.fn_categoria_accesso. Le righe gia'' scritte, e la gara fra due transazioni concorrenti, le segnala il presidio dbops.vw_credenziali_da_sanare. Brief: brief-db-be-fe-area-accessi (R-DB-A1).';
+IS 'Guard a10 su anagrafiche.identita_digitali (BEFORE INSERT / UPDATE OF auth_user_id, ruolo_applicativo, tecnica): tutte le vesti di una credenziale, anche spente e di qualunque azienda, hanno la stessa natura, persona o macchina (script.fn_veste_di_sistema). Altrimenti E_CREDENZIALE_PERSONA_E_SISTEMA. Una credenziale e'' una password per tutte le porte, e le sue azioni (blocco, secondo fattore) sono di tutte le sue vesti: su una credenziale mista bloccare la persona fermerebbe il processo. Rende univoca la categoria script.fn_categoria_accesso. Le righe gia'' scritte, e la gara fra due transazioni concorrenti, le segnala il presidio dbops.vw_credenziali_da_sanare. SECURITY DEFINER: le vesti sono sotto la row level security dello scope emittente, e il guard le guarda tutte.';
 ```
 
 </div>

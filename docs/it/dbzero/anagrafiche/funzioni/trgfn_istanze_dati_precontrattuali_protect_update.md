@@ -29,14 +29,15 @@ BEGIN
 
     -- Un UPDATE che non cambia niente di dominio passa: il blocco
     -- giudica i valori, non la menzione. Audit e tx_id li scrivono
-    -- trigger che vengono dopo.
+    -- trigger che vengono dopo; le generate sono vuote in NEW. Fuori
+    -- dal confronto le une e le altre (script.fn_colonne_fuori_confronto).
     IF TG_OP = 'UPDATE' THEN
         SELECT n.key
           INTO v_campo
           FROM jsonb_each(to_jsonb(NEW)) n
           JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
          WHERE n.value IS DISTINCT FROM o.value
-           AND NOT (n.key = ANY (script.fn_colonne_tecniche()))
+           AND NOT (n.key = ANY (script.fn_colonne_fuori_confronto(TG_RELID)))
          ORDER BY n.key
          LIMIT 1;
 

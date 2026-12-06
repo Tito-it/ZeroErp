@@ -41,7 +41,7 @@ BEGIN
             v_col_padre,      to_jsonb(NEW) -> v_col_padre,
             'articolo_id',    NEW.articolo_id,
             'tipo_eccezione', NEW.tipo_eccezione),
-        NEW.tx_id,
+        NULL::uuid,
         VARIADIC ARRAY[]::text[]);
 
     RETURN NEW;

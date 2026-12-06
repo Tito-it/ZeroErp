@@ -3,7 +3,11 @@
 ## Scopo
 
 Documenta i flussi end-to-end di **onboarding self-service** delle vesti
-non-operatore (`CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`).
+non-operatore (`CLIENTE`, per azienda, e `FORNITORE_PORTALE`).
+⚠️ Aggiornato al 2026-12-04 (brief-db-accessi-area-clienti §5.10.5): le vesti
+`CLIENTE_PORTALE` e `SHOP_CUSTOMER` sono confluite in `CLIENTE`, l'invito dello
+shop e l'attivazione dello shop dal portale sono ritirati; i token shop gia'
+emessi si attivano ancora (`PORTA_SHOP`).
 L'admin invia un invito email partendo dal cliente o fornitore
 anagrafico; l'utente clicca il link e attiva la propria veste — il flow
 distingue automaticamente:
@@ -26,15 +30,16 @@ attivazione sono il building block `apps/core/services/invito_veste.py`, lo stes
 dell'operatore ([api_invito_operatore.md](api_invito_operatore.md)); fra le vesti
 cambia solo la **porta** (`PORTA_PORTALE`, `PORTA_SHOP`).
 
-Esiste anche un endpoint **autenticato cross-veste** che consente a un
-`CLIENTE_PORTALE` gia' loggato di aggiungersi la veste `SHOP_CUSTOMER`
-sullo stesso `auth_user`, senza email/token.
+L'endpoint **autenticato cross-veste** (`activate-shop`), che aggiungeva a un
+cliente del portale la veste `SHOP_CUSTOMER`, dal 2026-12-04 risponde 501
+«registrazione chiusa» (sotto).
 
 ## Contesto
 
 | Building block | Note |
 | --- | --- |
-| `InvitoPortaleService` (gestisce tutte e 3 le vesti) | Parte della veste: entità → `soggetto_ruolo_id`, credenziale e veste spenta |
+| `InvitoPortaleService` (cliente e fornitore) | Parte della veste: entità → `soggetto_ruolo_id`, l'azienda della veste `CLIENTE` (quella di lavoro dell'operatore, BB `emittente_per_scrivere`), credenziale e veste spenta |
+| `PortaleRepository.invita_veste` | Il verbo `anagrafiche.fn_invita_veste`: crea la veste spenta, col permesso sul tipo e sull'azienda (`E_PERMESSO_NEGATO`, `E_SCOPE_EMITTENTE`) |
 | `InvitoVeste` · `attiva_veste` · `PORTA_PORTALE` / `PORTA_SHOP` | Building block unico (`apps/core/services/invito_veste.py`): token, reinvio, email, attivazione; la porta porta tipi token, template, link, codici |
 | `TokenService` | Token monouso tipo `INVITO_PORTALE` / `ATTIVAZIONE_PORTALE_CROSS` / `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`, scadenza 72h |
 | `EmailDispatchService` | Template `INVITO_PORTALE` (clienti/fornitori) e `INVITO_SHOP` (shop customer); nel flusso CROSS `INVITO_PORTALE_CROSS` / `INVITO_SHOP_CROSS` |
@@ -42,8 +47,6 @@ sullo stesso `auth_user`, senza email/token.
 | `AuthRepository.auth_user_ha_password` | Discriminante dei due flussi: l'`auth_user` ha una password utilizzabile? |
 | `AuthRepository.attiva_identita` | UPDATE `attivo=true` su `identita_digitali` al consumo del token (entrambi i flussi), col guard su credenziale e porta |
 | `AuthRepository.find_auth_user_id_per_email` (dal 2026-10-06; prima `PortaleRepository.find_auth_user_by_email`) | `script.fn_get_auth_user_id_for_email`: la credenziale dell'email senza maiuscole (P-2); email doppie → `E_CREDENZIALE_EMAIL_AMBIGUA` |
-| `PermissionResolver.get_ruolo_applicativo` | Filtro veste corrente per `ProfileActivateShopView` |
-| GUC `app.soggetto_ruolo_id` | Letto da `ProfileActivateShopView` per legare la nuova identita allo stesso `soggetto_ruolo` del portale corrente |
 
 ---
 
@@ -51,7 +54,11 @@ sullo stesso `auth_user`, senza email/token.
 
 ### POST `/api/v1/anagrafiche/clienti/{cliente_id}/invita-portale/`
 
-Invita il cliente come `CLIENTE_PORTALE`. Auth: JWT operatore con livello
+Invita il cliente con una veste `CLIENTE` sull'**azienda di lavoro
+dell'operatore** (BB `emittente_per_scrivere`: senza un'azienda risolta, 400
+`E_EMITTENTE_NON_RISOLTO`, «scegli l'azienda in alto»). Il cliente senza un
+conto con quell'azienda lo rifiuta il DB a fine transazione
+(`E_VESTE_AZIENDA_SENZA_CONTO`). Auth: JWT operatore con livello
 area `anagrafiche` = `TUTTO`; la view dichiara `model_permission =
 ("anagrafiche", "cliente")` (`("anagrafiche", "fornitore")` per gli endpoint
 fornitore), e il POST senza `post_permission` chiede `METHOD_REQUIRES['POST'] =
@@ -72,7 +79,7 @@ accettavano anche stringhe).
 ```
 
 **Chi e' invitato** lo dice l'email: la veste si cerca per (credenziale
-dell'email, ruolo anagrafico, tipo), dal 2026-11-28 (giro 4 del
+dell'email, ruolo anagrafico, tipo, azienda; l'azienda dal 2026-12-04), dal 2026-11-28 (giro 4 del
 brief-db-accessi-area-clienti, D-M7). Un'email nuova sullo stesso cliente
 aggiunge un **referente**, con la sua veste spenta; l'email di un referente gia'
 invitato e' il suo reinvio; una veste gia' **accesa** di quella credenziale e'
@@ -101,9 +108,11 @@ L'invalidazione dei token precedenti e la ri-emissione identita/token avvengono 
 **stessa** transazione (`transaction.atomic()`): se la ri-emissione fallisce, anche
 l'invalidazione rolla → l'utente **conserva i token vecchi** e non resta mai senza
 alcun token valido (prima l'invalidazione era una scrittura separata committata prima).
-L'invio email resta **fuori** dalla transazione, best-effort. Vale su **tutte e tre le
-vesti** — CLIENTE_PORTALE, FORNITORE_PORTALE e **SHOP_CUSTOMER** (simmetria ripristinata:
-lo shop aveva ancora l'invalidazione fuori-atomic).
+L'invio email resta **fuori** dalla transazione, best-effort. Vale su **ogni
+veste** (allora anche lo shop, che aveva ancora l'invalidazione fuori-atomic).
+⭐ Dal 2026-12-04 l'invalidazione prende i token di **ogni porta che apre la
+veste** (`_token_tipi_delle_vesti`): una veste `CLIENTE` puo' avere ancora un
+link shop emesso prima, che restando vivo la riaccenderebbe.
 
 **Response**:
 
@@ -144,7 +153,11 @@ Simmetrico al precedente per `FORNITORE_PORTALE`.
 
 ---
 
-### POST `/api/v1/anagrafiche/clienti/{cliente_id}/invita-shop/`
+### ~~POST `/api/v1/anagrafiche/clienti/{cliente_id}/invita-shop/`~~ — Ritirato
+
+⛔ Ritirato il 2026-12-04 (brief-db-accessi-area-clienti §5.10.5): la veste
+`SHOP_CUSTOMER` non c'è più, e che cosa diventa lo shop è la decisione D2.
+Il testo sotto resta come storia.
 
 Invita il cliente come `SHOP_CUSTOMER` (B1 §13.7). Riusa lo stesso flow
 del portale ma con tipi token `INVITO_SHOP` / `ATTIVAZIONE_SHOP_CROSS`,
@@ -161,9 +174,12 @@ consumer per design, non di pertinenza dei fornitori.
 
 ### GET `/api/v1/anagrafiche/clienti/{cliente_id}/stato-accessi/`
 
-I **referenti** del cliente, per tipo di veste: `portale` (`CLIENTE_PORTALE`) e
-`shop` (`SHOP_CUSTOMER`), ciascuno un elenco con una voce per veste, anche spenta,
-in ordine di nascita. Elenco vuoto: nessuno invitato. Usato dall'admin UI per
+I **referenti** del cliente: `portale`, un elenco con una voce per veste
+`CLIENTE`, anche spenta, in ordine di nascita, con l'azienda della veste
+(`emittente_soggetto_ruolo_id` e `azienda`, il codice dell'emittente). Le vesti
+`CLIENTE` sono sotto la row level security: l'operatore vede quelle della sua
+azienda, il SUPER_ADMIN tutte. ⚠️ Fino al 2026-12-04 c'era anche l'elenco
+`shop` (vesti `SHOP_CUSTOMER`). Elenco vuoto: nessuno invitato. Usato dall'admin UI per
 proporre, per referente, invia / reinvia / disattiva, e l'invito di un referente
 in piu'. Auth: JWT operatore area anagrafiche ≥ LETTURA.
 
@@ -204,7 +220,6 @@ veste per tipo, e lo stato `NESSUNO` lo scriveva il BE.
         "token_scade_at": "2026-12-01T09:00:00Z"
       }
     ],
-    "shop": [],
     "email_suggerita": "mario.rossi@example.com"
   }
 }
@@ -216,7 +231,7 @@ apre la porta. Lo stato e `utilizzabile` rispondono a due domande (D-G3-1,
 `utilizzabile = false`, e il pannello lo dice sotto il referente.
 
 `email_suggerita`: l'email con cui il pannello precompila l'invito — il primo
-referente che ne ha una (per il cliente prima il portale, poi lo shop), poi il
+referente che ne ha una, poi il
 contatto PRINCIPALE del ruolo, poi il predefinito; o `null`.
 
 `stato` ∈ `{PENDING, NON_SPEDITO, ATTIVO, REVOCATA, DISATTIVO}`, di
@@ -263,7 +278,7 @@ Simmetrico al precedente ma per fornitori: restituisce solo l'elenco
 ### POST disattivazione veste (3 endpoint simmetrici)
 
 - `POST /api/v1/anagrafiche/clienti/{cliente_id}/disattiva-portale/`
-- `POST /api/v1/anagrafiche/clienti/{cliente_id}/disattiva-shop/`
+- ~~`POST /api/v1/anagrafiche/clienti/{cliente_id}/disattiva-shop/`~~ — ritirato il 2026-12-04, con la veste `SHOP_CUSTOMER`
 - `POST /api/v1/anagrafiche/fornitori/{fornitore_id}/disattiva-portale/`
 
 Revoca della veste di **un referente**, dal verbo del DB `anagrafiche.fn_revoca_veste`
@@ -413,9 +428,15 @@ non fa danni e non fa niente.
 
 ## Endpoint cross-veste autenticato
 
-### POST `/api/v1/portale/profile/activate-shop/`
+### POST `/api/v1/portale/profile/activate-shop/` — ⏸️ spento
 
-Permette a un utente loggato `CLIENTE_PORTALE` di **aggiungersi la veste
+⏸️ Dal 2026-12-04 risponde **501 `E_SHOP_NON_DISPONIBILE`** («registrazione
+chiusa»: brief-db-accessi-area-clienti §5.10.5 punto 7, D-VC-7 b): creava una
+veste `SHOP_CUSTOMER`, tipo ritirato. Il ritiro del codice e' del passo dopo
+l'iscrizione; che cosa diventa lo shop e' la decisione D2. Il testo sotto resta
+come storia.
+
+Permetteva a un utente loggato `CLIENTE_PORTALE` di **aggiungersi la veste
 `SHOP_CUSTOMER`** sullo stesso `auth_user`, **immediatamente attiva**
 (no email, no token: il consenso e' implicito nel click).
 
@@ -469,7 +490,10 @@ credenziali del portale (stesso `auth_user`).
 | `E_VESTE_NON_TROVATA` | 404 | Disattivazione: l'`identita_id` del corpo non e' una veste di questo soggetto e di questo tipo |
 | `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente/invalido/scaduto, password mismatch, meta senza identita_id, riga identita rimossa tra invio e conferma |
 | `E_ATTIVAZIONE_SHOP` | 400 | Stesso perimetro di `E_ATTIVAZIONE_PORTALE` per i 2 endpoint shop |
-| `E_ATTIVAZIONE_SHOP_CROSS` | 400 | Cross-veste self-service: ruolo non CLIENTE_PORTALE, GUC vuota |
+| ~~`E_ATTIVAZIONE_SHOP_CROSS`~~ | — | Ritirato il 2026-12-04 con il gesto cross-veste (ora 501 `E_SHOP_NON_DISPONIBILE`) |
+| `E_EMITTENTE_NON_RISOLTO` | 400 | Invito di un cliente senza un'azienda di lavoro risolta |
+| `E_VESTE_AZIENDA_SENZA_CONTO` | 409 | Il cliente non ha un conto con l'azienda di lavoro dell'operatore (DB, a fine transazione) |
+| `E_SCOPE_EMITTENTE` | 403 | Revoca, nuovo invito o invito segnato di una veste di un'altra azienda (DB) |
 
 ---
 
@@ -479,8 +503,8 @@ credenziali del portale (stesso `auth_user`).
 | --- | --- | --- | --- |
 | `INVITO_PORTALE` | 72h | `invia_invito_cliente/fornitore` (email NUOVA) | `AttivazionePortaleView` flow INVITO |
 | `ATTIVAZIONE_PORTALE_CROSS` | 72h | `invia_invito_cliente/fornitore` (email ESISTENTE) | `AttivazionePortaleView` flow CROSS |
-| `INVITO_SHOP` | 72h | `invia_invito_shop_customer` (email NUOVA) | `AttivazioneShopView` flow INVITO |
-| `ATTIVAZIONE_SHOP_CROSS` | 72h | `invia_invito_shop_customer` (email ESISTENTE) | `AttivazioneShopView` flow CROSS |
+| `INVITO_SHOP` | 72h | nessuno dal 2026-12-04 (era `invia_invito_shop_customer`, email NUOVA) | `AttivazioneShopView` flow INVITO (i token gia' emessi) |
+| `ATTIVAZIONE_SHOP_CROSS` | 72h | nessuno dal 2026-12-04 (era `invia_invito_shop_customer`, email ESISTENTE) | `AttivazioneShopView` flow CROSS (i token gia' emessi) |
 
 I 4 tipi sono **mutuamente esclusivi**: lo stesso `token_hash` non puo'
 esistere su 2 tipi grazie al `UNIQUE (token_hash)` su
@@ -494,7 +518,7 @@ in anticipo: `risolvi_token(porta, token)` prova i due tipi della porta.
 In [invito_veste.py](../../../../../backend/apps/core/services/invito_veste.py)
 ogni porta dice cio' che distingue un invito dall'altro:
 
-| Campo | `PORTA_PORTALE` (CLIENTE_ e FORNITORE_PORTALE) | `PORTA_SHOP` (SHOP_CUSTOMER) |
+| Campo | `PORTA_PORTALE` (CLIENTE e FORNITORE_PORTALE) | `PORTA_SHOP` (CLIENTE: solo l'attivazione dei token gia' emessi) |
 | --- | --- | --- |
 | `token_invito` | `INVITO_PORTALE` | `INVITO_SHOP` |
 | `token_cross` | `ATTIVAZIONE_PORTALE_CROSS` | `ATTIVAZIONE_SHOP_CROSS` |
@@ -503,6 +527,14 @@ ogni porta dice cio' che distingue un invito dall'altro:
 | `link_path` | `/attivazione-portale` | `/attivazione-shop` |
 | `codice_invito` / `codice_attivazione` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_PORTALE` | `E_INVITO_PORTALE` / `E_ATTIVAZIONE_SHOP` |
 | `scadenza_ore` | 72 | 72 |
+
+⭐ **La base del link** (2026-12-04, brief-db-accessi-area-clienti §5.14.6 punto 3): il
+link è `{base}{link_path}/{token}`. Per la veste `CLIENTE` la base è l'`url` della **porta
+principale** della sua azienda (`script.fn_url_porta_principale`, via
+`InvitoVeste.spedisci(…, emittente_soggetto_ruolo_id=)`); senza porta principale l'invito
+non parte, `E_AZIENDA_SENZA_PORTA` (409, col suo messaggio), anche al reinvio. Per il
+fornitore, che un'azienda non ha, la base è `FRONTEND_URL`. Fino ad allora era sempre
+`FRONTEND_URL`.
 
 **Aggiungere una veste** = un ruolo in una porta esistente, o una porta nuova
 (con le sue due view, sottoclassi di `AttivazioneVesteValidateView` /

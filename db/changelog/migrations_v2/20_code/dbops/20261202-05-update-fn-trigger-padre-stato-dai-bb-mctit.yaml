@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_trigger_padre_stato: lo stesso contratto, coi due building block
+#   estratti in questo giro al posto delle copie.
+#
+# ── CHE COSA CAMBIA (regola del 2, D-PI-4) ───────────────────────────
+#   - il controllo «il trigger e' un require ATTIVO, la tabella e' del
+#     proprietario» passa a dbops.fn_trigger_lettura_ammessa (20261202-03);
+#   - la lettura del padre (tipo della colonna referenziata, colonna di stato,
+#     row security, EXECUTE) passa a dbops.fn_padre_trovato (20261202-04).
+#   Risultato, codici e frasi restano. Il contesto dell'errore «padre sotto
+#   row security» porta il padre, non piu' tabella e trigger: e' il padre la
+#   cosa da guardare.
+#
+# Corpo dal catalogo (pg_get_functiondef), testata ri-ancorata con %TYPE come
+# nel changeSet di nascita (20261107-21). SECURITY DEFINER e search_path
+# ripetuti (linee-guida-sql §13.7).
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261202-05-update-fn-trigger-padre-stato-dai-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261202-05-update-fn-trigger-padre-stato-dai-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_trigger_padre_stato: il controllo del montaggio da
+        dbops.fn_trigger_lettura_ammessa e la lettura del padre da dbops.fn_padre_trovato.
+        Stesso contratto.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_trigger_padre_stato(
+                  p_tabella pg_catalog.pg_trigger.tgrelid%TYPE,
+                  p_trigger pg_catalog.pg_trigger.tgname%TYPE,
+                  -- text: la chiave del padre come la scrive la figlia (to_jsonb(NEW)->>fk_col),
+                  -- castata qui al tipo della colonna referenziata
+                  p_valore  text
+              )
+              RETURNS TABLE(
+                  configurato boolean,
+                  trovato     boolean,
+                  -- jsonb: la colonna di stato la nomina il montaggio (boolean o date)
+                  valore      jsonb,
+                  dettaglio   text
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi   CONSTANT dbops.error_log.function_name%TYPE := 'dbops.fn_trigger_padre_stato';
+                  v_m     record;  -- riga di dbops.fn_trigger_lettura_ammessa
+                  v_g     record;  -- riga di dbops.fn_trigger_attivo_argomenti
+                  v_padre pg_catalog.pg_class.oid%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Lo stato del padre di un trigger require (la colonna che il
+                  --   montaggio dichiara: attivo, oppure obsoleto_dal), e se la
+                  --   riga padre esiste, letti fuori dalla row security.
+                  --
+                  -- Uso (dalla funzione trigger):
+                  --   SELECT * FROM dbops.fn_trigger_padre_stato(TG_RELID, TG_NAME, v_fk);
+                  --
+                  -- configurato = false (con dettaglio): il montaggio nomina una
+                  --   tabella o una colonna che non c'e'; il trigger sceglie il codice.
+                  -- Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non e' un
+                  --   require, se la sua tabella non e' del proprietario
+                  --   (dbops.fn_trigger_lettura_ammessa), o se il padre e' sotto
+                  --   row security anche per il proprietario (dbops.fn_padre_trovato).
+                  -- =========================================================
+
+                  SELECT * INTO v_m
+                    FROM dbops.fn_trigger_lettura_ammessa(
+                             v_chi, p_tabella, p_trigger,
+                             ARRAY['dbops.trgfn_child_requires_active_parent',
+                                   'dbops.trgfn_child_requires_non_obsolete_parent'],
+                             'un trigger require ATTIVO');
+
+                  SELECT * INTO v_g
+                    FROM dbops.fn_trigger_attivo_argomenti(v_m.funzione, dbops.fn_trigger_argomenti(v_m.tgargs));
+
+                  IF NOT v_g.valido THEN
+                      RETURN QUERY SELECT false, NULL::boolean, NULL::jsonb, v_g.dettaglio;
+                      RETURN;
+                  END IF;
+
+                  SELECT c.oid
+                    INTO v_padre
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                   WHERE n.nspname = v_g.padre_schema
+                     AND c.relname = v_g.padre_tabella
+                     AND c.relkind IN ('r', 'p');
+
+                  IF v_padre IS NULL THEN
+                      RETURN QUERY SELECT false, NULL::boolean, NULL::jsonb,
+                          format('la tabella padre %s.%s non esiste', v_g.padre_schema, v_g.padre_tabella);
+                      RETURN;
+                  END IF;
+
+                  RETURN QUERY
+                      SELECT t.configurato, t.trovato, t.valore, t.dettaglio
+                        FROM dbops.fn_padre_trovato(v_chi, v_padre, v_g.ref_col, p_valore, v_g.stato_col) AS t;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_trigger_padre_stato(pg_catalog.pg_trigger.tgrelid%TYPE, pg_catalog.pg_trigger.tgname%TYPE, text) IS
+                'Lo stato del padre di un trigger require ATTIVO (dbops.trgfn_child_requires_active_parent, dbops.trgfn_child_requires_non_obsolete_parent), letto fuori dalla row security: configurato, trovato, valore (jsonb: la colonna di stato che il montaggio dichiara, attivo o obsoleto_dal) e dettaglio. Riceve il trigger (tabella e nome) e la chiave del padre come la scrive la figlia; gli argomenti li legge dal montaggio con dbops.fn_trigger_attivo_argomenti, mai dal chiamante. configurato = false, con il motivo in dettaglio, se il montaggio nomina una tabella o una colonna che non esiste: il codice lo sceglie il trigger. trovato = false se nessuna riga padre ha quella chiave (possibile solo dove il collegamento non e'' una FK). Solleva E_DBOPS_CHIAMATA_NON_VALIDA se il trigger non e'' un require ATTIVO o se la sua tabella non e'' del proprietario di questa funzione (dbops.fn_trigger_lettura_ammessa: gli argomenti devono averli scritti le migrazioni), o se il padre e'' sotto row security anche per il proprietario (dbops.fn_padre_trovato, che fa anche la lettura). 🔴 Fuori dalla row security perche'' lo stato di un padre non dipende da chi guarda, e il require differito legge al commit, col contesto di chi chiude la transazione. ⚠️ DEFINER del PROPRIETARIO, non di un superuser: attraversa la row security perche'' il proprietario delle tabelle e'' anche il suo, con la RLS abilitata e non forzata; lo presidia dbops/test-guard-attivo-occhi-del-proprietario-v1.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Nessun ritorno: la versione precedente sta nel changeSet 20261107-21
+              -- e si riprende dalla doc auto-generata. Rollback no-op dichiarato.
+              SELECT 1;

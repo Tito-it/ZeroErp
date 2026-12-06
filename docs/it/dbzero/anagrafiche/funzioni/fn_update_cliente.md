@@ -22,8 +22,9 @@ DECLARE
     v_has_fields      boolean;
     v_ba_changed      boolean := false;
     v_cliente_changed boolean := false;
-    -- Le chiavi del backend (CLIENTE_UPDATE_ALLOWED): i campi
-    -- editabili del cliente.
+    -- I campi del cliente che il verbo scrive: una chiave fuori da
+    -- questa lista la rifiuta script.fn_guard_campi_ammessi. La lista
+    -- sta qui sola.
     c_ammesse         CONSTANT text[] := ARRAY[
         'modalita_pagamento_id', 'termine_pagamento_id',
         'servizio_da_fatturare',

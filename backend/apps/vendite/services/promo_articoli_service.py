@@ -38,7 +38,6 @@ from apps.vendite.db.promo_articoli_repository import (
 E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 E_VENDITE_NOT_FOUND = "E_VENDITE_NOT_FOUND"
 E_VENDITE_DUPLICATO = "E_VENDITE_DUPLICATO"
-E_VENDITE_FK = "E_VENDITE_FK"
 E_VENDITE_PROMO_OVERLAP = "E_VENDITE_PROMO_OVERLAP"
 # Guard Profilo A promo data-driven (vedi error_policies.py + brief DB
 # trigger guard). Stato derivato dalle date correnti, non da una colonna stato.
@@ -129,16 +128,6 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple[str, ...]] = {
         "Esiste gia' una promo attiva per questo (articolo, uom) nel periodo indicato.",
     ),
 }
-_FK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
-    "fk_promo_articoli_articolo": (
-        E_VENDITE_FK,
-        "Articolo inesistente.",
-    ),
-    "fk_promo_articoli_uom": (
-        E_VENDITE_FK,
-        "Unita' di misura inesistente.",
-    ),
-}
 
 
 class PromoArticoliService:
@@ -225,7 +214,6 @@ class PromoArticoliService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_VENDITE_VALIDATION,
                 fallback_message="Violazione vincolo DB su promo.",
                 context={"codice": data.get("codice")},
@@ -279,7 +267,6 @@ class PromoArticoliService:
             map_integrity_error(
                 exc,
                 unique_constraints=_UNIQUE_CONSTRAINTS,
-                fk_constraints=_FK_CONSTRAINTS,
                 fallback_code=E_VENDITE_VALIDATION,
                 fallback_message="Violazione vincolo DB su promo.",
                 context={"record_id": record_id},

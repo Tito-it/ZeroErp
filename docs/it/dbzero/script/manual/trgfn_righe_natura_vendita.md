@@ -49,11 +49,11 @@ Un modo diverso dai due solleva `E_TRIGGER_ARGOMENTI_INVALIDI`.
 ### Chi rifiuta la natura scritta a mano
 
 Non questa funzione: il **lock di colonna** generato da `dbops.automation_lock_columns`
-(`…_a10_lock_columns_upd`, codice `E_RIGA_NATURA_VENDITA_IMMUTABILE`). Il lock viene **prima**
+(`…_a03_lock_columns_upd`, codice `E_RIGA_NATURA_VENDITA_IMMUTABILE`). Il lock viene **prima**
 di questo trigger nell'ordine dei nomi, e l'ordine è portante:
 
 ```
-…_a10_lock_columns_upd          giudica il valore di chi scrive
+…_a03_lock_columns_upd          giudica il valore di chi scrive
 …_a10_natura_vendita_ins_upd    questo: scrive la natura (nascita, cambio di articolo)
 …_a10_regole_articolo_ins_upd  il guard delle regole sulle righe, legge la natura
 ```

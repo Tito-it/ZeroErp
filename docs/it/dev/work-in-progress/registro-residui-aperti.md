@@ -9,8 +9,10 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-01 (lo storico: il brief chiuso, i residui restano qui; l'unità catastale lasciata da
-> un'istanza cancellata, da D-SP-4).
+> Ultima revisione: 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
+> D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
+> lasciata da un'istanza cancellata, da D-SP-4).
 
 - **Briciole lasciate aperte da brief chiusi** (raccolte il 2026-11-11, quando le voci dei cantieri chiusi sono
   uscite da § «Altri cantieri aperti»; il dettaglio è nel documento citato):
@@ -60,6 +62,24 @@
   chiusura, §11.5.4 e riga 10; il giro degli smoke su `dev.smoke`, B-11, è fatto, confermato da Tid il 2026-11-29):
   - **`vendite.fatture.utility_id NOT NULL`** (§10.9, facoltativa): l'unico creatore applicativo la
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
+- **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
+  chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
+  - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre
+    specializzazioni oggi sono scrivibili dall'app; T13 non le porta al modello «una scrittura = un verbo» (D-T13-11 a,
+    Tid, 2026-11-29, storia §31.5.2). DB + BE;
+  - **le pagine delle tre ombre di `storico`** (`storico/manual/indirizzi.md`, `indirizzi_dettaglio.md`,
+    `stradario.md`): nel formato vecchio, e dicono cose non vere sullo storico (per esempio «il trigger logga
+    l'eccezione senza bloccare»: la solleva). Con la revisione dello schema `storico` (storia §18.4). Doc;
+  - **l'indice `"uq:codice"`** di `anagrafiche.emittenti_fiscali` (la sigla dell'emittente), coi due punti nel nome:
+    da rinominare in un giro di forma (§36.6). DB;
+  - **la descrizione di `sync_auth_user_expired_daily` nel seed `80_data/sql/dbops/processi.csv`**: dice «disattiva
+    gli utenti Django la cui identita e scaduta», mentre il job riallinea nei due versi; la riga ritirata
+    `sync_auth_user_active` porta il nome di un brief (§36.6). DB;
+  - **i collaudi a video** dei giri BE/FE chiusi: il ritiro dell'emittente (T12, storia §27.8.3), il giro di §30
+    (`f698949ec`, storia §30.3), T13 (`9b268af15`, PR #312, storia §31.9.2); e, se Tid vuole confermarla, la
+    baseline B-7 di Q-BE-4 (attesa: niente da allineare, storia §29.4). Di Tid;
+  - **i 466 conti di prova sulla filiale 6** «Banca Zero - Filiale Test pgTAP» su dbdev, con IBAN sintetici che non
+    portano i codici della filiale: la filiale non potrà cambiare codici (storia §25.11). Di Tid, a mano, se vuole.
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`** (dalla chiusura del giro 2,
   2026-11-30, §5.2.2 e §5.7.2; il brief è chiuso il 2026-12-01, e i giri 3-5 sono in
   `work-done/2026/brief-db-storico-documenti-dall-emissione.md`, chiuso il 2026-12-02, e `work-done/2026/brief-db-storico-continuo-versioni-e-tabelle.md`, chiuso il 2026-12-01), nessuno bloccante:
@@ -92,6 +112,36 @@
     modifica il guard li rifiuta;
   - **`SGT-0000121` con `cliente_pa = 'S'`** (§8.1): un privato, il caso della segnalazione. Il guard lo rifiuterà
     alla prossima modifica dei flag o della natura. Da riportare a `N` a mano (Tid).
+- **Residui di `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`** (ereditati il 2026-12-02 dalla
+  chiusura, §4 D-T10-3-bis e §4-bis D-T10-12). Tutti e due stanno sullo stesso bordo: **la nota di credito, per un
+  cliente con dichiarazione d'intento, su operazioni che il titolo aveva coperto**. Il giro dei titoli IVA li ha lasciati
+  fuori apposta, perché la risposta è una regola di vendite e non del registro del plafond. Decide Tid, poi team DB:
+  - **la nota di credito «dal segno» esce ad aliquota ordinaria** (D-T10-3-bis). `vendite.fn_lotto_natura_dal_segno` fa
+    nota di credito un gruppo di attività a somma negativa, per esempio lo storno di un canone anticipato quando il
+    contratto cessa a metà periodo. Le righe di quella nota sono righe normali, **senza** `riga_rettificata_id`. Nel
+    passo `consuma_plafond_lotto` passano quindi dal risolutore come quelle di una fattura. Sotto un titolo con tetto, la
+    madre del consumo le copre per **zero**, perché nella nota non c'è un positivo da nettare, e le righe vanno
+    all'**ordinaria**. Ne escono due effetti:
+    1. la nota storna ad aliquota piena un'operazione che la fattura aveva emesso non imponibile, quindi l'IVA della nota
+       non è quella dell'operazione che corregge;
+    2. il plafond che la fattura stornata aveva consumato **non torna** al titolo.
+
+    Il giro non restituisce, perché senza una riga rettificata si dovrebbe scegliere da quale fattura togliere, ed è
+    proprio ciò che la decisione C ha escluso. Una strada da valutare è già nel modello: la nota dal segno **cita** le
+    fatture che storna. Dallo storno si risale al pezzo addebitato, alla sua riga di fattura e alla fattura
+    (`fn_popola_fatture_rettifiche`, `DatiFattureCollegate`). Se lo storno di un pezzo già fatturato diventasse una
+    **rettifica di riga**, prenderebbe l'IVA della riga (N-1) e restituirebbe il plafond dalla madre che c'è già, entro
+    i due tetti. La domanda per vendite è se lo storno di un pezzo fatturato sia, nel modello, una rettifica di riga;
+  - **la rettifica di uno sconto non muove il plafond** (D-T10-12). Una riga negativa della fattura, uno sconto, ha un
+    movimento `FATTURA` negativo: restituisce dentro il netto della fattura (decisione C). La nota che la rettifica ha
+    una riga **positiva**: toglie lo sconto, e l'operazione coperta torna più grande. Un movimento `NOTA_CREDITO` però
+    è solo negativo, e il tetto di D-T10-2 su un consumo minore o uguale a zero è zero, quindi il plafond non si muove.
+    Quando la stessa nota rettifica anche la merce (il reso di tutta la fattura), il tetto per fattura (D-T10-13) dà
+    comunque il numero giusto. Quando invece la rettifica positiva dello sconto **non** è compensata da rettifiche
+    della merce nella stessa nota, sul titolo restano operazioni non imponibili senza il plafond che consumano. La
+    domanda per vendite è se quella riga debba **consumare** come una fattura (un movimento `FATTURA` su una nota di
+    credito, oggi rifiutato dal guard del registro) o se una nota di credito non debba poter togliere uno sconto da
+    sola.
 - **La commessa vuota lasciata dal push batch** (DB + BE, ereditata il 2026-10-13 dalla chiusura di
   `work-done/2026/brief-db-annullo-a-valle-riapre-a-monte.md` §10.8): nel push batch (`pr_run_commesse_push`,
   best-effort per riga) la commessa nasce prima che il batch delle righe le accetti; se una riga e'
@@ -108,7 +158,9 @@
   controlla solo `SoggettiService._valida_cf_congruenza`, e solo nella **creazione** di una persona fisica.
   Una modifica (`PATCH`) di sesso o CF, o chi scrive senza passare dal BE, può mettere un CF da donna con
   sesso `M`. `X` e i CF esteri non si possono confrontare. Da decidere, di Tid: se la regola scende nel
-  guard del DB, o resta nel BE estesa alla modifica.
+  guard del DB, o resta nel BE estesa alla modifica. ✅ **Decisa da Tid il 2026-12-03 (D-IC-1)**: scende nel guard del DB, su
+  tutti i dati che compongono il codice fiscale, e la copia del BE si ritira. Si costruisce col giro dell'iscrizione:
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.5, punto 1. Si toglie da qui alla chiusura di quel giro.
 - **La corsa appesa non è «in corso» nella liveness del BE** (BE/FE, ereditata il 2026-10-10 dalla chiusura
   di `work-done/2026/brief-db-corsa-saltata-non-e-una-corsa.md` §8.7): una corsa col processo vivo che tiene il
   lock, seguita da skip, ha come riga più recente la skip, chiusa; `job_liveness`/`list_job_summary` dicono
@@ -131,18 +183,17 @@
   - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
     dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
 - **Le colonne «predefinito» delle liste col `formato = predefinito`** (richiesta al team DB, 2026-11-26, nata
-  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»):
-  le quattro righe di `ui.lista_colonna` che dicono quale voce è la predefinita passano a `formato = predefinito`
-  (seed `80_data/sql/ui/lista_colonna.csv`):
-  - 269, lista 19, `is_default` (billing account dell'emittente), oggi `yesno`;
-  - 311, lista 24, `is_default` (modelli di documento), oggi senza formato;
-  - 665, lista 58, `is_default` (preset), oggi senza formato e spenta;
-  - 902, lista 80, `predefinito` (magazzini), oggi `yesno`.
+  dall'estrazione del BB FE `PredefinitoSegno`, frontend-standards §«Predefinito — la voce scelta fra le altre»).
+  La parte DB è fatta il 2026-12-04: nel seed `80_data/sql/ui/lista_colonna.csv` passano a `formato = predefinito`
+  le righe 269 (lista 19, `is_default` del billing account), 311 (lista 24, modelli di documento), 665 (lista 58,
+  preset, spenta), 902 (lista 80, magazzini) e 1193 (lista 116, `principale` delle porte dell'azienda: la porta
+  principale è la voce scelta fra le altre, una per azienda; decisione di Tid, 2026-12-04). Applicate (Tid) il
+  2026-12-04, dal mirror `runOnChange` del CSV.
 
-  Chi cambia per primo: il FE, già fatto (`CellaConfigurabile` rende il formato, e
-  `test_liste_configurabili_seed` 9 lo trova nel sorgente). Dopo il seed il FE toglie i tre slot
-  `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`, `TemplateDocumentiSearchTable`
-  e `MagazziniSearchTable`, che oggi rendono già il BB. L'export non cambia: il booleano resta «Sì»/«No».
+  Resta al FE: togliere i tre slot `#cell-is_default` / `#cell-predefinito` di `EmittenteFiscaleBillingAccountTab`,
+  `TemplateDocumentiSearchTable` e `MagazziniSearchTable`, che rendono già il BB. La lista 116 non ha slot. Il
+  tooltip della puntina dice «Predefinito» anche sulla colonna «Principale»: accettato. L'export non cambia: il
+  booleano resta «Sì»/«No».
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
   dalla chiusura di `work-done/2026/brief-db-vocabolari-versione-template.md` §5.6): il valore sta nel
   vocabolario `documenti.formati_template` (la Decisione 4, «markdown solo per blocchi controllati»),
@@ -409,16 +460,6 @@
   `config.stradario` e `magazzino.assets` sono nullable ma con `DEFAULT now()`. È un tema di famiglia: Tid ha scelto di deciderlo a parte
   (2026-11-12). Da decidere: `NOT NULL DEFAULT now()` su tutte, col censimento dalla doc auto-generata. Gemella
   della voce qui sopra su `user_update`
-- **Il `tx_id` che un guard dà all'errore: 151 funzioni lo prendono dalla riga** (DB, aperta il 2026-11-29 con D-7
-  di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §5, elenco al §8). La regola decisa da Tid: il
-  `tx_id` di un errore è la transazione in cui succede, e chi chiama una funzione di log gli passa `NULL::uuid`
-  (`linee-guida-sql` §5, guida degli errori). Le funzioni vive che passano `NEW.tx_id`, `OLD.tx_id` o il `tx_id`
-  letto da una riga registrano l'errore di una modifica con la scrittura **precedente** della riga, e il passaggio
-  «Giornale di questa transazione» porta all'operazione sbagliata. Censite il 2026-11-29 su dbdev 151 funzioni in
-  nove schemi (vendite 60, anagrafiche 34, script 15, pratiche 11, catalogo 9, pagamenti 8, config 7, magazzino 5,
-  documenti 2). **Si correggono per famiglia, quando un cantiere le riapre**: il cancello
-  `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, ferma dal `20261128-34` un changeSet che
-  ne ricrea una senza correggerla. Una bonifica d'insieme, se Tid la vuole, è un brief suo
 - **I lettori applicativi del `tx_id` contano sulla nascita della riga?** (BE/FE, ereditata il 2026-11-29 dalla
   chiusura di `work-done/2026/brief-db-tx-id-segue-ultima-modifica.md` §4.2 e §9). Da `20261128-33` il `tx_id` di
   una riga è la transazione della sua **ultima** scrittura, non più quella della nascita. Richiesta al team BE/FE:

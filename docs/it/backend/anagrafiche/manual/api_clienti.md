@@ -26,9 +26,9 @@ un'altra entità, legata via `soggetti_ruoli`).
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
 | `GET` | `/api/v1/anagrafiche/clienti/export/?formato=csv\|xlsx` | Export lista (DEF-1) |
 
-> Gli endpoint di invito/accesso portale e shop
-> (`/{id}/invita-portale/`, `/{id}/invita-shop/`, `/{id}/stato-accessi/`,
-> `/{id}/disattiva-portale/`, `/{id}/disattiva-shop/`) sono documentati in
+> Gli endpoint di invito/accesso portale
+> (`/{id}/invita-portale/`, `/{id}/stato-accessi/`, `/{id}/disattiva-portale/`;
+> quelli dello shop sono ritirati il 2026-12-04) sono documentati in
 > [api_invito_portale_shop.md](/backend/core/manual/api_invito_portale_shop). La **categoria
 > cliente** (lookup per il pricing) è in [api_categorie_clienti.md](/backend/anagrafiche/manual/api_categorie_clienti).
 
@@ -108,8 +108,7 @@ una scelta che non aveva effetto.
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); utility con PDP in creazione manuale |
-| `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` | 400 | `garanzia_tipo` non è un tipo del catalogo (col campo; dal 2026-12-01, prima `E_DATABASE`) |
-| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id` o `modalita_pagamento_id` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id`, `modalita_pagamento_id`, `stato_cliente_id` o `garanzia_tipo` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`; per `garanzia_tipo` dal 2026-12-03, prima `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, ritirato) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |
 | `E_ANAG_NOT_FOUND` | 404 | `istanza_utility_id` pre-esistente non trovato |
 | `E_BILLING_ACCOUNT_NOT_FOUND` | 404 | `billing_account_id` pre-esistente inesistente o fuori perimetro (dal 2026-11-27, il codice del DB per lo stesso caso; prima `E_ANAG_NOT_FOUND`) |
@@ -184,8 +183,7 @@ vuote sono **normalizzate a NULL** lato BE per i campi che lo ammettono.
 | --- | --- | --- |
 | `E_ANAG_NOT_FOUND` | 404 | Cliente inesistente o fuori scope emittente |
 | `E_ANAG_VALIDAZIONE` | 400 | `ba_categoria_cliente_id` non intero positivo; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); **oppure nessun campo da aggiornare** (il cliente esiste → validazione, non not-found)⁴ |
-| `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` | 400 | `garanzia_tipo` non è un tipo del catalogo (col campo; dal 2026-12-01, prima `E_DATABASE`) |
-| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id` o `modalita_pagamento_id` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`) |
+| `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id`, `modalita_pagamento_id`, `stato_cliente_id` o `garanzia_tipo` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`; per `garanzia_tipo` dal 2026-12-03, prima `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, ritirato) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |
 | `E_CAMPO_NON_AMMESSO` | 400 | Chiave fuori dai campi editabili: la rifiuta `anagrafiche.fn_update_cliente` (dal 2026-12-01; prima `E_ANAG_VALIDAZIONE` dal service) |
 

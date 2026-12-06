@@ -26,7 +26,6 @@ DECLARE
     v_id          bigint;
     v_stato       text;
     v_bloccata    boolean;
-    v_tx_id       uuid;
 BEGIN
     -- Scopo: le righe di un documento interno si scrivono con la testata in
     --   DRAFT; in CONFIRM scrive solo l'operazione (la GUC che fissa
@@ -36,16 +35,13 @@ BEGIN
     --   assente» = cascata gia' decisa a monte (DELETE solo in DRAFT): passa.
     IF TG_OP = 'DELETE' THEN
         v_ids   := ARRAY[(to_jsonb(OLD) ->> v_col_fk)::bigint];
-        v_tx_id := OLD.tx_id;
     ELSIF TG_OP = 'INSERT' THEN
         v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
-        v_tx_id := NEW.tx_id;
     ELSE
         v_ids   := ARRAY[(to_jsonb(NEW) ->> v_col_fk)::bigint];
         IF (to_jsonb(OLD) ->> v_col_fk)::bigint IS DISTINCT FROM v_ids[1] THEN
             v_ids := v_ids || (to_jsonb(OLD) ->> v_col_fk)::bigint;
         END IF;
-        v_tx_id := NEW.tx_id;
     END IF;
 
     FOREACH v_id IN ARRAY v_ids LOOP
@@ -73,7 +69,7 @@ BEGIN
                                    'testata', v_testata, 'documento_id', v_id,
                                    'stato', v_stato, 'operazione', TG_OP,
                                    'db_user', current_user),
-                v_tx_id,
+                NULL::uuid,
                 v_stato);
         END IF;
     END LOOP;

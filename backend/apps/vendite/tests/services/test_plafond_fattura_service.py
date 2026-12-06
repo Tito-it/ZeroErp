@@ -44,6 +44,11 @@ Indice test eseguiti:
 33) PlafondKitTests.test_titoli_consumati_in_ordine_di_id
 34) PlafondKitTests.test_quota_assente_si_ferma
 35) PlafondFatturaServiceTests.test_prezzo_assente_si_ferma_invece_di_valere_zero
+36) PlafondRestituzioneTests.test_la_nota_chiama_la_madre_con_la_sua_data
+37) PlafondRestituzioneTests.test_la_fattura_non_restituisce
+38) PlafondRestituzioneTests.test_la_nota_restituisce_nel_suo_posto_dell_ordine
+39) PlafondRestituzioneTests.test_si_contano_i_soli_movimenti
+40) PlafondRestituzioneTests.test_le_righe_dal_segno_della_nota_restano_al_consumo
 """
 
 from contextlib import nullcontext
@@ -111,8 +116,16 @@ def _quota(coperta, frazione, movimento=5):
 # Scopo: repository fittizio — registra ciò che il servizio scrive, così ogni
 # caso può interrogare l'esito invece del percorso.
 class _RepoMock:
-    def __init__(self, *, fatture=None, righe=None, esiti=None, senza_emittente=False):
+    def __init__(self, *, fatture=None, righe=None, esiti=None, senza_emittente=False,
+                 note=(), restituzioni=None):
         self._fatture = fatture if fatture is not None else [500]
+        # Le note di credito del lotto, e cio' che la madre della restituzione
+        # risponde per ciascuna (le righe di rettifica con plafond a monte).
+        self._note = set(note)
+        self._restituzioni = restituzioni or {}
+        self.restituite = []
+        # Il giro nell'ordine in cui il servizio chiama le due madri.
+        self.eventi = []
         self._righe = righe if righe is not None else {500: [_riga()]}
         # esito della madre per riga_id: la ripartizione SOTTO LOCK. Senza
         # esito dichiarato: copertura piena (quota = imponibile, frazione 1).
@@ -132,9 +145,15 @@ class _RepoMock:
                 "billing_account_id": 200,
                 "emittente_fiscale_id": None if self._senza_emittente else 77,
                 "data_riferimento": date(2026, 1, 31),
+                "is_nota_credito": fid in self._note,
             }
             for fid in fattura_ids
         }
+
+    def restituisci_plafond_nota_credito(self, *, fattura_id, data_movimento):
+        self.restituite.append((fattura_id, data_movimento))
+        self.eventi.append(("restituzione", fattura_id))
+        return list(self._restituzioni.get(fattura_id, []))
 
     def list_righe_per_plafond(self, fattura_id):
         return list(self._righe.get(fattura_id, []))
@@ -145,6 +164,7 @@ class _RepoMock:
         self.consumi.append(
             (fattura_id, titolo_iva_id, list(fattura_riga_ids), list(imponibili))
         )
+        self.eventi.append(("consumo", fattura_id))
         esiti = []
         for rid, imp in zip(fattura_riga_ids, imponibili, strict=True):
             e = dict(self._esiti.get(rid, _quota(imp, "1")))
@@ -227,7 +247,8 @@ class PlafondFatturaServiceTests(SimpleTestCase):
     def test_lotto_senza_fatture_non_fa_niente(self):
         repo = _RepoMock(fatture=[])
         esito, _ = _consuma(repo)
-        self.assertEqual(esito, {"fatture": 0, "righe_spezzate": 0, "movimenti": 0})
+        self.assertEqual(esito, {"fatture": 0, "righe_spezzate": 0, "movimenti": 0,
+                                 "restituzioni": 0})
         self.assertEqual(repo.consumi, [])
 
     # Scopo: ⛔ `P3`. La funzione DB è `SECURITY INVOKER` e legge una tabella con
@@ -734,3 +755,70 @@ class PlafondNettoTests(SimpleTestCase):
         self.assertEqual(esito["movimenti"], 0)
         self.assertEqual(repo.parti_inserite, [])
         self.assertEqual(repo.capofila_aggiornate[0]["iva_id"], IVA_ORD)
+
+
+# Scopo: una riga di esito della madre della restituzione.
+def _restituita(nc_riga_id, restituito, movimento=None):
+    return {"fattura_riga_id": nc_riga_id, "riga_rettificata_id": nc_riga_id + 100,
+            "titolo_iva_id": 7, "restituito": Decimal(restituito),
+            "movimento_id": movimento}
+
+
+class PlafondRestituzioneTests(SimpleTestCase):
+    """P4 (brief-db-titoli-iva-restituzione-plafond §6): la nota di credito
+    restituisce il plafond dal passo `consuma_plafond_lotto`."""
+
+    # Scopo: la nota chiama la madre con il suo id e la SUA data (D-T10-3),
+    # cioe' la stessa data con cui il giro consuma. Il titolo non lo sceglie
+    # il backend: non c'e' nemmeno un parametro per passarlo.
+    def test_la_nota_chiama_la_madre_con_la_sua_data(self):
+        repo = _RepoMock(fatture=[501], righe={501: []}, note={501})
+        _consuma(repo)
+        self.assertEqual(repo.restituite, [(501, date(2026, 1, 31))])
+
+    # Scopo: ⛔ il gemello negativo. Una fattura non passa dalla restituzione:
+    # la madre la rifiuterebbe (`E_TITOLO_IVA_RESTITUZIONE_NON_INVOCABILE`) e
+    # fermerebbe tutto il lotto.
+    def test_la_fattura_non_restituisce(self):
+        repo = _RepoMock()
+        _consuma(repo)
+        self.assertEqual(repo.restituite, [])
+
+    # Scopo: ⭐ la nota restituisce NEL SUO POSTO dell'ordine fiscale: il plafond
+    # che rende e' capienza per le fatture che la seguono. Un giro delle note
+    # tutto prima, o tutto dopo, darebbe a una fattura anteriore una capienza
+    # che alla sua data non c'era (o la toglierebbe a una posteriore).
+    def test_la_nota_restituisce_nel_suo_posto_dell_ordine(self):
+        repo = _RepoMock(
+            fatture=[500, 501, 502],
+            righe={500: [_riga(riga_id=1)], 501: [], 502: [_riga(riga_id=3)]},
+            note={501},
+        )
+        _consuma(repo)
+        self.assertEqual(
+            repo.eventi,
+            [("consumo", 500), ("restituzione", 501), ("consumo", 502)],
+        )
+
+    # Scopo: il conteggio del diario sono i MOVIMENTI: una rettifica che non ha
+    # niente da rendere (zero, il tetto gia' raggiunto) torna senza movimento e
+    # non si conta.
+    def test_si_contano_i_soli_movimenti(self):
+        repo = _RepoMock(
+            fatture=[501], righe={501: []}, note={501},
+            restituzioni={501: [_restituita(11, "-40.00", 90),
+                                _restituita(12, "0", None)]},
+        )
+        esito, _ = _consuma(repo)
+        self.assertEqual(esito["restituzioni"], 1)
+        self.assertEqual(esito["movimenti"], 0)
+
+    # Scopo: le righe «dal segno» di una nota (negative, senza riga rettificata)
+    # restano alla madre del consumo, come oggi (D-T10-3-bis: non restituiscono).
+    # La restituzione viene prima, e non le sostituisce.
+    def test_le_righe_dal_segno_della_nota_restano_al_consumo(self):
+        sconto = _riga(riga_id=5, qta="1", prezzo="-30.00", imponibile="-30.00")
+        repo = _RepoMock(fatture=[501], righe={501: [sconto]}, note={501},
+                         esiti={5: _quota("0", "0", None)})
+        _consuma(repo)
+        self.assertEqual(repo.eventi, [("restituzione", 501), ("consumo", 501)])

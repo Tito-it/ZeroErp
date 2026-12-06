@@ -32,7 +32,7 @@ BEGIN
       PERFORM script.fn_log_and_raise_error(
         'database','trgfn_resi_righe_guard_quantita','E_QTA_NON_POSITIVA',
         jsonb_build_object('campo', 'quantita', 'quantita', NEW.quantita),
-        NEW.tx_id, NEW.quantita::text);
+        NULL::uuid, NEW.quantita::text);
     END IF;
 
     -- 1) Lock riga DDT sorgente + gruppo resi_righe sulla stessa
@@ -65,7 +65,7 @@ BEGIN
                            'gia_reso', v_gia_reso,
                            'qta_nuova', NEW.quantita,
                            'residuo', v_residuo),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.ddt_riga_id::text, v_consegnato::text,
         v_gia_reso::text, NEW.quantita::text, v_residuo::text);
     END IF;

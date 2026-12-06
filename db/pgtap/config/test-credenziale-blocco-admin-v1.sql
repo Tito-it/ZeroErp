@@ -23,7 +23,7 @@
 --   Il permesso (D-B1)
 --    1) chi agisce non e' SUPER_ADMIN -> E_PERMESSO_NEGATO
 --    2) nessun utente in sessione -> E_PERMESSO_NEGATO (fail-closed)
---    3) SUPER_ADMIN ma in veste CLIENTE_PORTALE -> E_PERMESSO_NEGATO (gate della regola)
+--    3) SUPER_ADMIN ma in veste CLIENTE -> E_PERMESSO_NEGATO (gate della regola)
 --   Validazione
 --    4) motivo vuoto -> E_CREDENZIALE_MOTIVO_OBBLIGATORIO
 --    5) credenziale inesistente -> E_CREDENZIALE_NON_TROVATA
@@ -87,11 +87,11 @@ SELECT throws_like(
     '2) nessun utente in sessione: E_PERMESSO_NEGATO (fail-closed)');
 
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
-SELECT set_config('app.ruolo_applicativo', 'CLIENTE_PORTALE', true);
+SELECT set_config('app.ruolo_applicativo', 'CLIENTE', true);
 SELECT throws_like(
     $$ SELECT script.fn_blocca_credenziale((SELECT bersaglio FROM _t), 'prova') $$,
     '%Non hai i permessi per questa operazione%',
-    '3) SUPER_ADMIN in veste CLIENTE_PORTALE: negato (il gate di contesto e'' di fn_is_super_admin)');
+    '3) SUPER_ADMIN in veste CLIENTE: negato (il gate di contesto e'' di fn_is_super_admin)');
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
 
 -- ============================================================

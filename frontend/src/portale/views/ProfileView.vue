@@ -1,24 +1,24 @@
 <script setup>
 // Scopo: Profilo portale (§8.6.1). Visualizza i dati base dell'utente
-// portale corrente e lo stato dei suoi accessi:
-//   - Portale:  sempre ATTIVO (l'utente e' atterrato qui dopo login portale).
-//   - Shop:     NON ATTIVO per ora (MVP PR-C), con pulsante di attivazione
-//               che oggi chiama lo stub 501 §8.4.3.
+// portale corrente e lo stato del suo accesso al portale (sempre ATTIVO:
+// l'utente e' atterrato qui dopo il login del portale).
+// ⏸️ Dal 2026-12-04 niente riga «Shop» ne' pulsante «Attiva accesso shop»: la
+//    veste SHOP_CUSTOMER e' ritirata, il gesto risponde «registrazione chiusa»
+//    (brief-db-accessi-area-clienti §5.10.5 punto 7), e che cosa diventa lo
+//    shop e' la decisione D2 di Tid.
 //
 // Nota: il namespace guard del router garantisce che solo vesti
-// CLIENTE_PORTALE/FORNITORE_PORTALE raggiungano questa rotta.
+// CLIENTE/FORNITORE_PORTALE raggiungano questa rotta.
 //
 // Building block riusati:
 //   - useAuthStore: `displayName`, `ruoloApplicativo`, `user`
-//   - AttivaAccessoShopButton: orchestrazione stub activate-shop
-//   - Tag (PrimeVue) per badge stato
+//   - AttivoTag per badge stato
 
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Card from 'primevue/card'
 import AttivoTag from '../../core/components/AttivoTag.vue'
 import { useAuthStore } from '../../stores/auth'
-import AttivaAccessoShopButton from '../components/AttivaAccessoShopButton.vue'
 import { etichettaRuoloApplicativo } from '../../core/utils/i18nLabel'
 
 const { t, te } = useI18n()
@@ -28,29 +28,15 @@ const emailAccount = computed(() => auth.user?.utente?.email || '')
 const username = computed(() => auth.user?.utente?.username || '')
 const ruoloLabel = computed(() => etichettaRuoloApplicativo(t, te, auth.ruoloApplicativo))
 
-// Lista righe "stato accessi" per la card Accessi. Usare un array reso
-// il template v-for-friendly ed elimina duplicazione visuale.
-// - portale: ATTIVO per costruzione (siamo loggati come portale user).
-// - shop:    NON ATTIVO per ora — il /me/ espone solo la veste del JWT
-//            corrente (§8.3.6), quindi non possiamo scoprire una eventuale
-//            veste SHOP_CUSTOMER secondaria finche' PR-C non aggiunge
-//            l'elenco "vesti" al profilo. Flag hardcoded temporaneo.
-const accessi = computed(() => [
+// Le righe "stato accessi" della card Accessi: il portale, ATTIVO per
+// costruzione (siamo loggati come portale user).
+const accessi = [
   {
     key: 'portale',
     labelKey: 'portale.profile.accesso_portale',
     attivo: true
-  },
-  {
-    key: 'shop',
-    labelKey: 'portale.profile.accesso_shop',
-    attivo: false
   }
-])
-
-const shopAttivo = computed(
-  () => accessi.value.find(a => a.key === 'shop')?.attivo === true
-)
+]
 </script>
 
 <template>
@@ -93,13 +79,6 @@ const shopAttivo = computed(
             :inactive-label="t('portale.profile.stato_non_attivo')"
             inactive-severity="secondary"
           />
-        </div>
-
-        <div v-if="!shopAttivo" class="portale-profile__actions">
-          <AttivaAccessoShopButton />
-          <p class="portale-profile__hint">
-            {{ t('portale.profile.activate_shop_hint') }}
-          </p>
         </div>
       </template>
     </Card>
@@ -152,18 +131,5 @@ const shopAttivo = computed(
 .portale-profile__accesso-label {
   min-width: 150px;
   font-weight: 500;
-}
-
-.portale-profile__actions {
-  margin-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.portale-profile__hint {
-  margin: 0;
-  font-size: var(--app-font-size-sm, 0.85rem);
-  color: var(--app-text-muted, inherit);
 }
 </style>

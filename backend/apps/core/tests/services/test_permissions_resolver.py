@@ -12,8 +12,7 @@ Indice test eseguiti:
  2) test_super_admin_false
  3) test_super_admin_no_row_false
  4) test_ruolo_applicativo_da_guc
- 5) test_ruolo_applicativo_fallback_query
- 5a) test_ruolo_applicativo_no_identita
+ 5) test_ruolo_applicativo_senza_guc_nessun_ruolo
  6) test_area_tutto
  7) test_area_lettura
  8) test_area_bloccato
@@ -131,7 +130,7 @@ class PermissionResolverIsSuperAdminTests(TestCase):
 
 
 class PermissionResolverRuoloApplicativoTests(TestCase):
-    """Test per get_ruolo_applicativo — GUC-first con fallback query."""
+    """Test per get_ruolo_applicativo — la sola GUC della sessione."""
 
     # Scopo: GUC popolato ritorna il valore senza query identita.
     @patch(_CONN)
@@ -143,35 +142,16 @@ class PermissionResolverRuoloApplicativoTests(TestCase):
         # il valore gia' popolato, fallback non eseguito.
         self.assertEqual(cursor.execute.call_count, 1)
 
-    # Scopo: GUC vuoto -> fallback query identita_digitali, sulle sole vesti
-    #        utilizzabili (building block DB).
+    # Scopo: GUC vuota -> None, e nessuna seconda domanda al DB: il ripiego
+    #        sulla tabella delle vesti e' ritirato (2026-12-04). Senza sessione
+    #        non c'e' un ruolo da indovinare.
     @patch(_CONN)
-    def test_ruolo_applicativo_fallback_query(self, mock_conn):
-        cursor = MagicMock()
-        # Sequenza: primo fetchone restituisce ('',) GUC vuoto;
-        # secondo fetchone la riga identita.
-        cursor.fetchone.side_effect = [(None,), ("CLIENTE_PORTALE",)]
-        mock_conn.cursor.return_value.__enter__ = MagicMock(return_value=cursor)
-        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
-        result = PermissionResolver.get_ruolo_applicativo(_mock_user())
-        self.assertEqual(result, "CLIENTE_PORTALE")
-        self.assertEqual(cursor.execute.call_count, 2)
-        # La regola «utilizzabile» la decide il DB, come per la GUC: il
-        # fallback non la riscrive con `attivo`.
-        sql = cursor.execute.call_args_list[1][0][0]
-        self.assertIn("script.fn_veste_utilizzabile(id)", sql)
-        self.assertNotIn("attivo = true", sql)
-        self.assertIn("ORDER BY id", sql)
-
-    # Scopo: Nessuna identita -> None.
-    @patch(_CONN)
-    def test_ruolo_applicativo_no_identita(self, mock_conn):
-        cursor = MagicMock()
-        cursor.fetchone.side_effect = [(None,), None]
-        mock_conn.cursor.return_value.__enter__ = MagicMock(return_value=cursor)
-        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=False)
+    def test_ruolo_applicativo_senza_guc_nessun_ruolo(self, mock_conn):
+        cursor = _setup_cursor(mock_conn, (None,))
         result = PermissionResolver.get_ruolo_applicativo(_mock_user())
         self.assertIsNone(result)
+        self.assertEqual(cursor.execute.call_count, 1)
+        self.assertNotIn("identita_digitali", cursor.execute.call_args_list[0][0][0])
 
 
 # ── Livello area ──────────────────────────────────────────

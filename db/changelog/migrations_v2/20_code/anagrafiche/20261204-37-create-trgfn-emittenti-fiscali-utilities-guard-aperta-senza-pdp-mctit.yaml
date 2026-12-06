@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN'UTILITY COL PDP NON SI APRE ALL'ISCRIZIONE (verso della riga)
+#   anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp
+#   trg_emittenti_fiscali_utilities_a10_aperta_senza_pdp_ins_upd
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 2 (D-IS-2-bis), §5.15 (L2)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   aperta_iscrizione = true su un'utility con richiede_pdp: rifiutato,
+#   E_UTILITY_PDP_NON_APRIBILE (campo aperta_iscrizione). Chi si iscrive da
+#   se' non ha un PDP, e trgfn_clienti_sync_pdp rifiuterebbe il suo cliente
+#   alla conferma: l'iscrizione si chiude prima, dove l'azienda la apre.
+#   L'altro verso (richiede_pdp acceso su un'utility gia' aperta) e' il
+#   guard di config.utilities, 20261204-38.
+#
+# ── IL MONTAGGIO ─────────────────────────────────────────────────
+#   BEFORE INSERT OR UPDATE, senza OF: la colonna la scrive solo chi scrive
+#   la riga, ma il WHEN sul valore nuovo copre anche un salvataggio che
+#   riscrive tutta la riga. utility_id e' sotto lucchetto (a10_lock_columns)
+#   e la sua esistenza la dice a09_padri_esistenti, che viene prima.
+#   INVOKER: config.utilities non ha RLS.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-37-create-trgfn-emittenti-fiscali-utilities-guard-aperta-senza-pdp-mctit.yaml
+
+  - changeSet:
+      id: 20261204-37-create-trgfn-emittenti-fiscali-utilities-guard-aperta-senza-pdp
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard: un'utility che chiede il PDP non si apre all'iscrizione (E_UTILITY_PDP_NON_APRIBILE). Brief:
+        brief-db-accessi-area-clienti §5.15 (L2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                 AND a.attname = 'aperta_iscrizione'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_pdp         config.utilities.richiede_pdp%TYPE;
+                  v_descrizione config.utilities.descrizione%TYPE;
+              BEGIN
+                  SELECT u.richiede_pdp, u.descrizione
+                    INTO v_pdp, v_descrizione
+                    FROM config.utilities u
+                   WHERE u.id = NEW.utility_id;
+
+                  IF v_pdp THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp',
+                          'E_UTILITY_PDP_NON_APRIBILE',
+                          jsonb_build_object('campo', 'aperta_iscrizione',
+                                             'utility_id', NEW.utility_id,
+                                             'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          v_descrizione::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp() IS
+                  'Guard di anagrafiche.emittenti_fiscali_utilities: un''utility che chiede il PDP '
+                  '(config.utilities.richiede_pdp) non si apre all''iscrizione, perche'' chi si iscrive da se'' non '
+                  'ne ha uno e il suo cliente non potrebbe nascere. E_UTILITY_PDP_NON_APRIBILE, campo '
+                  'aperta_iscrizione, con la descrizione dell''utility. L''altro verso, il PDP chiesto da '
+                  'un''utility gia'' aperta, lo ferma config.trgfn_utilities_guard_pdp_su_aperta.';
+
+              CREATE TRIGGER trg_emittenti_fiscali_utilities_a10_aperta_senza_pdp_ins_upd
+                  BEFORE INSERT OR UPDATE ON anagrafiche.emittenti_fiscali_utilities
+                  FOR EACH ROW
+                  WHEN (NEW.aperta_iscrizione)
+                  EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_utilities_a10_aperta_senza_pdp_ins_upd
+                  ON anagrafiche.emittenti_fiscali_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp();

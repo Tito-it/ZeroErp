@@ -64,7 +64,7 @@ BEGIN
                 'numero',   NEW.numero,
                 'ambito',   'DDT_VENDITA',
                 'mancanti', v_mancanti),
-            NEW.tx_id,
+            NULL::uuid,
             'DDT',
             NEW.id::text,
             array_to_string(v_mancanti, ', ')
@@ -87,7 +87,7 @@ BEGIN
                 'ddt_id', NEW.id,
                 'numero', NEW.numero,
                 'tipi',   v_motivo->'dettaglio'->'tipi'),
-            NEW.tx_id,
+            NULL::uuid,
             v_motivo->'valori'->>0
         );
     END IF;

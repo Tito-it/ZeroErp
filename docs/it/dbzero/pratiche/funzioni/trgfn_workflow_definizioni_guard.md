@@ -36,7 +36,7 @@ BEGIN
           'stato_da',       OLD.stato,
           'stato_a',        NEW.stato
         ),
-        NEW.tx_id,
+        NULL::uuid,
         OLD.stato,
         NEW.stato
       );
@@ -59,7 +59,7 @@ BEGIN
         'definizione_id', NEW.id,
         'stato',          OLD.stato
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.id::text,
       OLD.stato
     );

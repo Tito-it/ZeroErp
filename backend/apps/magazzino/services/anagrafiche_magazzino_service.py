@@ -104,10 +104,7 @@ _UNIQUE_CONSTRAINTS: dict[str, tuple] = {
     ),
 }
 _FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_magazzini_indirizzo_dettaglio": (E_VALIDAZIONE, "Indirizzo non valido.", "indirizzo_dettaglio_id"),
-    "fk_mag_tipi_ubicazione_magazzino": (E_VALIDAZIONE, "Tipo di ubicazione non valido.", "tipo_id"),
     "fk_mag_ubicazioni_parent": (E_VALIDAZIONE, "Ubicazione padre non valida.", "parent_id"),
-    "fk_mag_lotti_articolo": (E_VALIDAZIONE, "Articolo non valido.", "articolo_id"),
 }
 _CHECK_CONSTRAINTS: dict[str, tuple] = {
     "chk_magazzini_codice_nonvuoto": (E_VALIDAZIONE, "Il codice del magazzino non puo' essere vuoto.", "codice"),

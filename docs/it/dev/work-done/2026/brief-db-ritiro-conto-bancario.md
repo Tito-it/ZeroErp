@@ -21,7 +21,7 @@ che un legame, anche chiuso, nomina non si spegne, ed è il modello; quello che 
 l'IBAN, al posto di `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` (§4, «Le scelte del giro»).
 **Da committare:** l'archiviazione di questo brief.
 
-> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](../../work-in-progress/brief-db-revisione-anagrafiche.md) (T8a, i conti
+> **Brief vicini verificati:** [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) (T8a, i conti
 > bancari, chiuso il 2026-11-27: non tratta il ritiro, e la revisione ha già in coda T12, T3, T10, T11; Tid ha scelto
 > un brief a parte, 2026-11-28); [brief-incassi-riconciliazione-rate-promemoria](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md)
 > (legge i conti per gli incassi, non ne tocca il ciclo di vita; il ritiro che nomina è di `STORNATA`, un altro

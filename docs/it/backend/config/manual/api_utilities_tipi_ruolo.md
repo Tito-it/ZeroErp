@@ -163,7 +163,7 @@ emittenti per ruoli diversi da Emittente Fiscale).
 | `E_CONFIG_VALIDATION` | 400 | Payload non valido (chiavi sconosciute, FK negative, attivo non bool, tentativo modifica FK) |
 | `E_CONFIG_MATRICE_NOT_FOUND` | 404 | Riga matrice inesistente (get/patch/usage) |
 | `E_CONFIG_MATRICE_DUPLICATA` | 409 | Coppia gia' presente (UNIQUE) |
-| `E_CONFIG_MATRICE_FK` | 400 | `utility_id` o `tipo_ruolo_id` non esistente. Messaggio distingue la FK violata (mapping per nome vincolo DB via `map_integrity_error`). |
+| `E_PADRE_INESISTENTE` | 400 | `utility_id` o `tipo_ruolo_id` non esistente, col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_CONFIG_MATRICE_FK`, tradotto dal service). |
 
 Codici registrati in `apps.core.services.error_policies.ErrorPolicyRegistry`.
 

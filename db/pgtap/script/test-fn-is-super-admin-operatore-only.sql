@@ -11,17 +11,20 @@
 --   su un'identita non-OPERATORE (scenario patologico) non attiva il
 --   bypass.
 --
--- Strategia: riusa user esistenti nel DB per i casi 2 e 3 (evita la
--- creazione di soggetti ex-novo che collide con CF fissi gia' presenti
--- nel seed). Solo il test 4 crea un'identita nuova su un SR CL libero.
--- Ogni test e' skip-safe se la precondizione non e' disponibile.
+-- ⭐ I soggetti si COSTRUISCONO (regola zero; rev 2026-12-04, brief
+--   brief-db-accessi-area-clienti §5.13, G6): il SUPER_ADMIN e l'operatore
+--   dai builder dbops.fn_pgtap_crea_operatore_umano (persone: un tecnico non
+--   e' mai SUPER_ADMIN), il cliente da dbops.fn_pgtap_crea_cliente_ba, la sua
+--   veste da dbops.fn_pgtap_crea_veste. Fino al 2026-12-04 li cercava nei dati
+--   e saltava il caso se non li trovava: su un database ricostruito da zero
+--   il file passava per skip().
 --
 -- Indice test (1..4):
---    1. Precondizione: cerca fixture esistenti + prepara SR CL libero
---    2. User con OPERATORE + binding SUPER_ADMIN attivo (da seed)
+--    1. Precondizione: i soggetti costruiti
+--    2. User con OPERATORE + binding SUPER_ADMIN attivo (dal builder)
 --       -> fn_is_super_admin = true
 --    3. User OPERATORE senza binding SUPER_ADMIN -> fn_is_super_admin = false
---    4. User con sola identita CLIENTE_PORTALE: il binding SUPER_ADMIN su
+--    4. User con sola identita CLIENTE: il binding SUPER_ADMIN su
 --       quella veste non nasce (E_PROFILO_PERSONALE_SOLO_OPERATORE)
 --
 -- ⚠️ Rev 2026-11-29: fino al 20261127-49 il caso 4 costruiva il binding
@@ -57,65 +60,16 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(4);
 
 -- =========================================================
--- 1) Precondizione: fixture lookup
---    a) user super-admin esistente (seed tid post-cutover o simile)
---    b) user operatore non-super-admin esistente
---    c) 1 SR CL libero (no identita attive) per test 4
---    d) 1 auth_user pool per test 4
+-- 1) I soggetti, costruiti
 -- =========================================================
 CREATE TEMP TABLE _t_ctx AS
-WITH super_admin_user AS (
-    -- Cerco il primo user che ha binding SUPER_ADMIN attivo su
-    -- identita OPERATORE attiva (come seed tid).
-    SELECT id.auth_user_id
-      FROM anagrafiche.identita_digitali       id
-      JOIN config.profili_accesso_bindings     pab ON pab.identita_digitale_id = id.id
-      JOIN config.profili_accesso              pa  ON pa.id = pab.profilo_accesso_id
-     WHERE id.attivo            = true
-       AND id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
-       AND pab.attivo           = true
-       AND pa.attivo            = true
-       AND pa.tipo              = 'SUPER_ADMIN'::config.tipo_profilo_accesso
-     ORDER BY id.auth_user_id
-     LIMIT 1
-), op_non_admin_user AS (
-    -- Cerco un user con OPERATORE attiva MA senza binding SUPER_ADMIN.
-    SELECT id.auth_user_id
-      FROM anagrafiche.identita_digitali id
-     WHERE id.attivo            = true
-       AND id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
-       AND NOT EXISTS (
-           SELECT 1
-             FROM config.profili_accesso_bindings pab
-             JOIN config.profili_accesso          pa  ON pa.id = pab.profilo_accesso_id
-            WHERE pab.identita_digitale_id = id.id
-              AND pab.attivo = true
-              AND pa.attivo  = true
-              AND pa.tipo    = 'SUPER_ADMIN'::config.tipo_profilo_accesso
-       )
-     ORDER BY id.auth_user_id
-     LIMIT 1
-), sr_cl_libero AS (
-    SELECT DISTINCT sr.id AS sr_id
-      FROM anagrafiche.clienti        c
-      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
-      JOIN anagrafiche.soggetti       s  ON s.id = sr.soggetto_id
-     WHERE s.attivo = true
-       AND NOT EXISTS (
-           SELECT 1 FROM anagrafiche.identita_digitali id
-            WHERE id.soggetto_ruolo_id = sr.id
-              AND id.attivo = true
-       )
-     ORDER BY sr.id
-     LIMIT 1
-)
-SELECT
-    (SELECT auth_user_id FROM super_admin_user)    AS super_admin_user_id,
-    (SELECT auth_user_id FROM op_non_admin_user)   AS op_non_admin_user_id,
-    (SELECT sr_id        FROM sr_cl_libero)        AS sr_cl_libero_id;
+SELECT (SELECT o.auth_user_id FROM dbops.fn_pgtap_crea_operatore_umano('SA operatore-only', true) o)  AS super_admin_user_id,
+       (SELECT o.auth_user_id FROM dbops.fn_pgtap_crea_operatore_umano('Op operatore-only', false) o) AS op_non_admin_user_id,
+       (SELECT c.soggetto_ruolo_id FROM dbops.fn_pgtap_crea_cliente_ba('SA operatore-only') c)         AS sr_cl_id;
+SET CONSTRAINTS ALL IMMEDIATE;
 
--- Pool di 1 auth_user per test 4 (identita CLIENTE_PORTALE).
-CREATE TEMP TABLE _t_au_pool (idx int, auth_user_id int);
+-- La credenziale del cliente, con la sola veste CLIENTE (l'azienda dal conto).
+CREATE TEMP TABLE _t_veste_cl (identita_id bigint);
 DO $$
 DECLARE v_id int;
 BEGIN
@@ -128,74 +82,49 @@ BEGIN
         '!', false, false, false, '', '', '', now()
     )
     RETURNING id INTO v_id;
-    INSERT INTO _t_au_pool (idx, auth_user_id) VALUES (1, v_id);
+    INSERT INTO _t_veste_cl (identita_id)
+    VALUES (dbops.fn_pgtap_crea_veste(v_id, (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE'::config.ruolo_applicativo, NULL, true));
 END
 $$;
 
-SELECT ok(
-    (SELECT count(*) FROM _t_ctx) = 1,
-    '1. Precondizione: fixture lookup completata (super_admin / op_non_admin / SR CL libero — i singoli test skippano se NULL)'
+SELECT is(
+    (SELECT num_nulls(super_admin_user_id, op_non_admin_user_id, sr_cl_id) FROM _t_ctx)
+    + (SELECT (count(*) FILTER (WHERE identita_id IS NULL))::int FROM _t_veste_cl),
+    0,
+    '1. Precondizione: SUPER_ADMIN, operatore, cliente e la sua veste costruiti'
 );
 
 -- =========================================================
--- 2) User super-admin esistente -> fn_is_super_admin = true
+-- 2) Il SUPER_ADMIN -> fn_is_super_admin = true
 -- =========================================================
-SELECT CASE
-    WHEN (SELECT super_admin_user_id FROM _t_ctx) IS NOT NULL THEN
-        is(
-            script.fn_is_super_admin(
-                (SELECT super_admin_user_id FROM _t_ctx)
-            ),
-            true,
-            '2. User OPERATORE con binding SUPER_ADMIN -> fn_is_super_admin=true'
-        )
-    ELSE skip('Nessun super_admin seedato nel DB: test 2 skippato', 1)
-END;
+SELECT is(
+    script.fn_is_super_admin((SELECT super_admin_user_id FROM _t_ctx)),
+    true,
+    '2. User OPERATORE con binding SUPER_ADMIN -> fn_is_super_admin=true'
+);
 
 -- =========================================================
 -- 3) User OPERATORE senza binding SUPER_ADMIN
 --    -> fn_is_super_admin = false
 -- =========================================================
-SELECT CASE
-    WHEN (SELECT op_non_admin_user_id FROM _t_ctx) IS NOT NULL THEN
-        is(
-            script.fn_is_super_admin(
-                (SELECT op_non_admin_user_id FROM _t_ctx)
-            ),
-            false,
-            '3. User OPERATORE senza binding SUPER_ADMIN -> fn_is_super_admin=false'
-        )
-    ELSE skip('Nessun operatore non-admin nel DB: test 3 skippato', 1)
-END;
+SELECT is(
+    script.fn_is_super_admin((SELECT op_non_admin_user_id FROM _t_ctx)),
+    false,
+    '3. User OPERATORE senza binding SUPER_ADMIN -> fn_is_super_admin=false'
+);
 
 -- =========================================================
--- 4) User con sola identita CLIENTE_PORTALE: il binding SUPER_ADMIN su
+-- 4) User con sola identita CLIENTE: il binding SUPER_ADMIN su
 --    quella veste si ferma (E_PROFILO_PERSONALE_SOLO_OPERATORE).
---    Crea la veste on-the-fly se il SR CL libero e' disponibile.
 -- =========================================================
-CREATE TEMP TABLE _t_veste_cl (identita_id bigint);
-
-DO $$
-BEGIN
-    IF (SELECT sr_cl_libero_id FROM _t_ctx) IS NOT NULL THEN
-        INSERT INTO _t_veste_cl (identita_id)
-        VALUES (anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_cl_libero_id FROM _t_ctx), 'CLIENTE_PORTALE'::config.ruolo_applicativo, true));
-    END IF;
-END
-$$;
-
-SELECT CASE
-    WHEN (SELECT sr_cl_libero_id FROM _t_ctx) IS NOT NULL THEN
-        is(
-            dbops.fn_pgtap_codice_errore(format(
-                'SELECT dbops.fn_pgtap_lega_profilo_identita(%s, %s)',
-                (SELECT pa.id FROM config.profili_accesso pa WHERE pa.codice = 'SUPER_ADMIN'),
-                (SELECT identita_id FROM _t_veste_cl))),
-            'E_PROFILO_PERSONALE_SOLO_OPERATORE',
-            '4. CLIENTE_PORTALE + binding SUPER_ADMIN -> rifiutato (E_PROFILO_PERSONALE_SOLO_OPERATORE)'
-        )
-    ELSE skip('Nessun SR CL libero: test 4 skippato', 1)
-END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'SELECT dbops.fn_pgtap_lega_profilo_identita(%s, %s)',
+        (SELECT pa.id FROM config.profili_accesso pa WHERE pa.codice = 'SUPER_ADMIN'),
+        (SELECT identita_id FROM _t_veste_cl))),
+    'E_PROFILO_PERSONALE_SOLO_OPERATORE',
+    '4. CLIENTE + binding SUPER_ADMIN -> rifiutato (E_PROFILO_PERSONALE_SOLO_OPERATORE)'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

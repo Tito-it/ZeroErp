@@ -56,7 +56,7 @@ BEGIN
                 'flusso_pratica_id', v_flusso_pratica_id,
                 'ruolo_link', NEW.ruolo_link
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.flusso_id::text
         );
     END IF;

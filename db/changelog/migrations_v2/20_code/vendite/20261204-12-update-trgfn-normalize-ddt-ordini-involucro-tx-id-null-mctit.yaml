@@ -1,0 +1,468 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VENDITE, I NORMALIZE DI DDT E ORDINI PASSANO NULL COME TX_ID ALL'INVOLUCRO
+#   Brief: brief-db-tx-id-dei-guard (§3.3, D-TG-2 a).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). script.fn_cliente_dal_billing_account e' un involucro: riceve
+#   p_tx_id e lo inoltra al log. Chi lo chiama con NEW.tx_id registra l'errore
+#   con la scrittura PRECEDENTE della riga, come un guard che lo passa al log
+#   direttamente. Il giro di vendite (20261204-01 … -03) contava solo le
+#   chiamate dirette: questi due erano rimasti fuori.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · all'ultimo argomento di script.fn_cliente_dal_billing_account NULL::uuid
+#     al posto di NEW.tx_id;
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04, uguale alla doc
+#     auto-generata): resta tutto il resto. CREATE OR REPLACE: firma,
+#     volatilita', sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (2):
+#   trgfn_ddt_normalize, trgfn_ordini_normalize.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261204-12-update-trgfn-normalize-ddt-ordini-involucro-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-12-update-trgfn-normalize-ddt-ordini-involucro-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite: trgfn_ddt_normalize e trgfn_ordini_normalize passano NULL come tx_id a
+        script.fn_cliente_dal_billing_account, che lo inoltra al log: il log prende la
+        transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('vendite', 'trgfn_ddt_normalize'), ('vendite', 'trgfn_ordini_normalize'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                -- Il BA cambia su questo UPDATE: le copie non toccate dal
+                -- chiamante seguono il BA nuovo.
+                v_ba_cambiato boolean;
+              BEGIN
+                -- =========================================================
+                -- Scopo: normalizzazione DDT su INSERT/UPDATE.
+                --   1. anno/data se numero presente (INSERT).
+                --   2. eredita billing/utility/valuta/emittente dall'ordine
+                --      sorgente (ORDINE_VENDITA, lookup per codice_interno) su
+                --      INSERT se non gia' valorizzati.
+                --   3. fallback emittente da billing_account (standalone).
+                --   2-bis. (rev 2026-10-10) destinatario e utility dal BA, col BB
+                --      script.fn_cliente_dal_billing_account (INSERT e cambio in
+                --      bozza di BA, destinatario o utility).
+                -- =========================================================
+                -- 1. anno/data
+                IF TG_OP = 'INSERT' AND (NEW.numero IS NOT NULL AND btrim(NEW.numero) <> '') THEN
+                  IF NEW.anno IS NULL OR NEW.anno = 0 THEN
+                    NEW.anno := EXTRACT(YEAR FROM script.fn_data_operativa())::smallint;
+                  END IF;
+                  IF NEW.data IS NULL THEN
+                    NEW.data := script.fn_data_operativa();
+                  END IF;
+                END IF;
+                -- 2. eredita billing/utility/valuta/emittente da ordine sorgente
+                IF TG_OP = 'INSERT'
+                   AND NEW.sorgente_tipo_id IS NOT NULL
+                   AND (NEW.sorgente_id IS NOT NULL OR NEW.sorgente_uid IS NOT NULL)
+                   AND (NEW.billing_account_id IS NULL
+                        OR NEW.utility_id IS NULL
+                        OR NEW.valuta_id IS NULL
+                        OR NEW.emittente_fiscale_id IS NULL)
+                THEN
+                  IF EXISTS (
+                    SELECT 1 FROM config.sorgenti
+                    WHERE id = NEW.sorgente_tipo_id AND codice_interno = 'ORDINE_VENDITA'
+                  ) THEN
+                    SELECT
+                      COALESCE(NEW.billing_account_id, o.billing_account_id),
+                      COALESCE(NEW.utility_id, ba.utility_id),
+                      COALESCE(NEW.valuta_id, o.valuta_id),
+                      COALESCE(NEW.emittente_fiscale_id, o.emittente_fiscale_id)
+                    INTO
+                      NEW.billing_account_id,
+                      NEW.utility_id,
+                      NEW.valuta_id,
+                      NEW.emittente_fiscale_id
+                    FROM vendite.ordini o
+                    LEFT JOIN anagrafiche.billing_account ba
+                      ON ba.id = o.billing_account_id
+                    WHERE (o.id = NEW.sorgente_id OR o.uid = NEW.sorgente_uid)
+                    LIMIT 1;
+                  END IF;
+                END IF;
+                -- 2-bis. Destinatario e utility (rev 2026-10-10,
+                --   brief-db-esecutivi-ba-coppia §10.2 domanda 2, regola del 2): col
+                --   BA sono COPIE di cio' che il BA dice. Cosa valgono lo dice il BB
+                --   (le scrive se mancano, E_DOC_CLIENTE_DIVERSO_DA_BA se
+                --   dissentono); QUANDO, lo dice il DDT:
+                --   * su INSERT;
+                --   * su un UPDATE che tocca BA, destinatario o utility (in bozza:
+                --     fuori le blocca trg_ddt_a05_lock_fuori_bozza_upd). Se il BA
+                --     cambia, la copia che il chiamante non ha toccato va al BB come
+                --     NULL e segue il BA nuovo.
+                --   Un BA tolto toglie la utility (CHECK «tutti e due o nessuno») e
+                --   lascia il destinatario, che senza BA e' libero.
+                IF NEW.billing_account_id IS NOT NULL THEN
+                  IF TG_OP = 'INSERT'
+                     OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id
+                     OR NEW.destinatario_soggetto_ruolo_id IS DISTINCT FROM OLD.destinatario_soggetto_ruolo_id
+                     OR NEW.utility_id IS DISTINCT FROM OLD.utility_id
+                  THEN
+                    v_ba_cambiato := TG_OP = 'UPDATE'
+                                     AND NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id;
+                    SELECT f.soggetto_ruolo_id, f.utility_id
+                      INTO NEW.destinatario_soggetto_ruolo_id, NEW.utility_id
+                      FROM script.fn_cliente_dal_billing_account(
+                               NEW.billing_account_id,
+                               CASE WHEN v_ba_cambiato
+                                         AND NEW.destinatario_soggetto_ruolo_id IS NOT DISTINCT FROM OLD.destinatario_soggetto_ruolo_id
+                                    THEN NULL ELSE NEW.destinatario_soggetto_ruolo_id END,
+                               CASE WHEN v_ba_cambiato
+                                         AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id
+                                    THEN NULL ELSE NEW.utility_id END,
+                               'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text),
+                               'destinatario_soggetto_ruolo_id',
+                               NULL::uuid) f;
+                  END IF;
+                ELSIF TG_OP = 'UPDATE'
+                      AND OLD.billing_account_id IS NOT NULL
+                      AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id THEN
+                  NEW.utility_id := NULL;
+                END IF;
+                -- 3. fallback standalone: emittente da billing_account (convenzione PK).
+                IF TG_OP = 'INSERT'
+                   AND NEW.emittente_fiscale_id IS NULL
+                   AND NEW.billing_account_id IS NOT NULL
+                THEN
+                  NEW.emittente_fiscale_id :=
+                    anagrafiche.fn_get_emittente_fiscale_pk(NEW.billing_account_id);
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ordini_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_fatturazione_ordini anagrafiche.billing_account.fatturazione_ordini%TYPE;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Normalizzazione campi ordine.
+                --
+                -- Regole:
+                --   1. Imposta anno/data se numero presente e valori mancanti.
+                --   2. fatturazione_trigger: la TESTATA ha la precedenza; il
+                --      billing_account e' il ripiego. SOLO su INSERT.
+                --   3. ruolo del cliente e utility dal billing account (BB
+                --      script.fn_cliente_dal_billing_account, rev 2026-10-10):
+                --      su INSERT e su un UPDATE che tocca la utility.
+                --
+                -- Nota (DB-ORD-LOCK 2026-06-04): billing_account_id e'
+                --   immutabile su UPDATE (automation_lock_columns ->
+                --   script.trgfn_lock_columns, codice E_ORD_CLIENTE_IMMUTABILE).
+                --   Non esiste piu' un "cambio BA su UPDATE" da propagare, quindi
+                --   il vecchio ramo UPDATE e' stato rimosso (era irraggiungibile:
+                --   il lock in fase a10 scatta prima di questo trigger).
+                -- =========================================================
+                IF TG_OP = 'INSERT' THEN
+                  ----------------------------------------------------------------
+                  -- 1. Imposta anno/data se numero e' presente e anno/data mancanti
+                  IF NEW.numero IS NOT NULL AND btrim(NEW.numero) <> '' THEN
+                    IF NEW.anno IS NULL OR NEW.anno = 0 THEN
+                      NEW.anno := EXTRACT(YEAR FROM script.fn_data_operativa())::smallint;
+                    END IF;
+                    IF NEW.data IS NULL THEN
+                      NEW.data := script.fn_data_operativa();
+                    END IF;
+                  END IF;
+                  ----------------------------------------------------------------
+                  -- 2. fatturazione_trigger (rev 2026-08-17): eredita dal billing
+                  --    account SOLO se la testata non ha scelto.
+                  --
+                  --    ⚠️ Il NULL qui e' portante e non e' un caso da difendere: e'
+                  --    il modo in cui il chiamante DICE «non ho scelto». Regge
+                  --    perche' il changeSet -02 toglie il DEFAULT dalla colonna —
+                  --    con il default in piedi qui non arriverebbe mai un NULL e
+                  --    l'eredita' dal BA non scatterebbe mai.
+                  --
+                  --    Il NOT NULL della colonna resta soddisfatto: i vincoli si
+                  --    valutano dopo i BEFORE ROW, e il COALESCE chiude comunque
+                  --    su 'CONFERMATO' (il valore che prima metteva il DEFAULT).
+                  IF NEW.fatturazione_trigger IS NULL
+                     AND NEW.billing_account_id IS NOT NULL THEN
+                    SELECT ba.fatturazione_ordini
+                      INTO v_fatturazione_ordini
+                      FROM anagrafiche.billing_account ba
+                     WHERE ba.id = NEW.billing_account_id;
+                  END IF;
+                  NEW.fatturazione_trigger := COALESCE(NEW.fatturazione_trigger,
+                                                       v_fatturazione_ordini,
+                                                       'CONFERMATO');
+                END IF;
+                ----------------------------------------------------------------
+                -- 3. Ruolo del cliente e utility (rev 2026-10-10,
+                --    brief-db-esecutivi-ba-coppia §10.2 domanda 2): sono COPIE di
+                --    cio' che il billing account gia' dice. Le scrive o le rifiuta
+                --    il BB, con E_DOC_CLIENTE_DIVERSO_DA_BA (prima: la utility qui,
+                --    il dissenso col 23503 della FK).
+                --    ⚠️ Il NOT NULL si controlla dopo i BEFORE ROW: qui il BA puo'
+                --    ancora essere NULL (e l'INSERT fallira' sul NOT NULL); il BB
+                --    allora rende le copie come sono.
+                IF TG_OP = 'INSERT'
+                   OR NEW.utility_id         IS DISTINCT FROM OLD.utility_id
+                   OR NEW.soggetto_ruolo_id  IS DISTINCT FROM OLD.soggetto_ruolo_id
+                   OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id THEN
+                  SELECT f.soggetto_ruolo_id, f.utility_id
+                    INTO NEW.soggetto_ruolo_id, NEW.utility_id
+                    FROM script.fn_cliente_dal_billing_account(
+                             NEW.billing_account_id,
+                             NEW.soggetto_ruolo_id,
+                             NEW.utility_id,
+                             'Ordine ' || COALESCE(NEW.numero, '#' || NEW.id::text),
+                             'soggetto_ruolo_id',
+                             NULL::uuid) f;
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                -- Il BA cambia su questo UPDATE: le copie non toccate dal
+                -- chiamante seguono il BA nuovo.
+                v_ba_cambiato boolean;
+              BEGIN
+                -- =========================================================
+                -- Scopo: normalizzazione DDT su INSERT/UPDATE.
+                --   1. anno/data se numero presente (INSERT).
+                --   2. eredita billing/utility/valuta/emittente dall'ordine
+                --      sorgente (ORDINE_VENDITA, lookup per codice_interno) su
+                --      INSERT se non gia' valorizzati.
+                --   3. fallback emittente da billing_account (standalone).
+                --   2-bis. (rev 2026-10-10) destinatario e utility dal BA, col BB
+                --      script.fn_cliente_dal_billing_account (INSERT e cambio in
+                --      bozza di BA, destinatario o utility).
+                -- =========================================================
+                -- 1. anno/data
+                IF TG_OP = 'INSERT' AND (NEW.numero IS NOT NULL AND btrim(NEW.numero) <> '') THEN
+                  IF NEW.anno IS NULL OR NEW.anno = 0 THEN
+                    NEW.anno := EXTRACT(YEAR FROM script.fn_data_operativa())::smallint;
+                  END IF;
+                  IF NEW.data IS NULL THEN
+                    NEW.data := script.fn_data_operativa();
+                  END IF;
+                END IF;
+                -- 2. eredita billing/utility/valuta/emittente da ordine sorgente
+                IF TG_OP = 'INSERT'
+                   AND NEW.sorgente_tipo_id IS NOT NULL
+                   AND (NEW.sorgente_id IS NOT NULL OR NEW.sorgente_uid IS NOT NULL)
+                   AND (NEW.billing_account_id IS NULL
+                        OR NEW.utility_id IS NULL
+                        OR NEW.valuta_id IS NULL
+                        OR NEW.emittente_fiscale_id IS NULL)
+                THEN
+                  IF EXISTS (
+                    SELECT 1 FROM config.sorgenti
+                    WHERE id = NEW.sorgente_tipo_id AND codice_interno = 'ORDINE_VENDITA'
+                  ) THEN
+                    SELECT
+                      COALESCE(NEW.billing_account_id, o.billing_account_id),
+                      COALESCE(NEW.utility_id, ba.utility_id),
+                      COALESCE(NEW.valuta_id, o.valuta_id),
+                      COALESCE(NEW.emittente_fiscale_id, o.emittente_fiscale_id)
+                    INTO
+                      NEW.billing_account_id,
+                      NEW.utility_id,
+                      NEW.valuta_id,
+                      NEW.emittente_fiscale_id
+                    FROM vendite.ordini o
+                    LEFT JOIN anagrafiche.billing_account ba
+                      ON ba.id = o.billing_account_id
+                    WHERE (o.id = NEW.sorgente_id OR o.uid = NEW.sorgente_uid)
+                    LIMIT 1;
+                  END IF;
+                END IF;
+                -- 2-bis. Destinatario e utility (rev 2026-10-10,
+                --   brief-db-esecutivi-ba-coppia §10.2 domanda 2, regola del 2): col
+                --   BA sono COPIE di cio' che il BA dice. Cosa valgono lo dice il BB
+                --   (le scrive se mancano, E_DOC_CLIENTE_DIVERSO_DA_BA se
+                --   dissentono); QUANDO, lo dice il DDT:
+                --   * su INSERT;
+                --   * su un UPDATE che tocca BA, destinatario o utility (in bozza:
+                --     fuori le blocca trg_ddt_a05_lock_fuori_bozza_upd). Se il BA
+                --     cambia, la copia che il chiamante non ha toccato va al BB come
+                --     NULL e segue il BA nuovo.
+                --   Un BA tolto toglie la utility (CHECK «tutti e due o nessuno») e
+                --   lascia il destinatario, che senza BA e' libero.
+                IF NEW.billing_account_id IS NOT NULL THEN
+                  IF TG_OP = 'INSERT'
+                     OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id
+                     OR NEW.destinatario_soggetto_ruolo_id IS DISTINCT FROM OLD.destinatario_soggetto_ruolo_id
+                     OR NEW.utility_id IS DISTINCT FROM OLD.utility_id
+                  THEN
+                    v_ba_cambiato := TG_OP = 'UPDATE'
+                                     AND NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id;
+                    SELECT f.soggetto_ruolo_id, f.utility_id
+                      INTO NEW.destinatario_soggetto_ruolo_id, NEW.utility_id
+                      FROM script.fn_cliente_dal_billing_account(
+                               NEW.billing_account_id,
+                               CASE WHEN v_ba_cambiato
+                                         AND NEW.destinatario_soggetto_ruolo_id IS NOT DISTINCT FROM OLD.destinatario_soggetto_ruolo_id
+                                    THEN NULL ELSE NEW.destinatario_soggetto_ruolo_id END,
+                               CASE WHEN v_ba_cambiato
+                                         AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id
+                                    THEN NULL ELSE NEW.utility_id END,
+                               'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text),
+                               'destinatario_soggetto_ruolo_id',
+                               NEW.tx_id) f;
+                  END IF;
+                ELSIF TG_OP = 'UPDATE'
+                      AND OLD.billing_account_id IS NOT NULL
+                      AND NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id THEN
+                  NEW.utility_id := NULL;
+                END IF;
+                -- 3. fallback standalone: emittente da billing_account (convenzione PK).
+                IF TG_OP = 'INSERT'
+                   AND NEW.emittente_fiscale_id IS NULL
+                   AND NEW.billing_account_id IS NOT NULL
+                THEN
+                  NEW.emittente_fiscale_id :=
+                    anagrafiche.fn_get_emittente_fiscale_pk(NEW.billing_account_id);
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ordini_normalize()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                v_fatturazione_ordini anagrafiche.billing_account.fatturazione_ordini%TYPE;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Normalizzazione campi ordine.
+                --
+                -- Regole:
+                --   1. Imposta anno/data se numero presente e valori mancanti.
+                --   2. fatturazione_trigger: la TESTATA ha la precedenza; il
+                --      billing_account e' il ripiego. SOLO su INSERT.
+                --   3. ruolo del cliente e utility dal billing account (BB
+                --      script.fn_cliente_dal_billing_account, rev 2026-10-10):
+                --      su INSERT e su un UPDATE che tocca la utility.
+                --
+                -- Nota (DB-ORD-LOCK 2026-06-04): billing_account_id e'
+                --   immutabile su UPDATE (automation_lock_columns ->
+                --   script.trgfn_lock_columns, codice E_ORD_CLIENTE_IMMUTABILE).
+                --   Non esiste piu' un "cambio BA su UPDATE" da propagare, quindi
+                --   il vecchio ramo UPDATE e' stato rimosso (era irraggiungibile:
+                --   il lock in fase a10 scatta prima di questo trigger).
+                -- =========================================================
+                IF TG_OP = 'INSERT' THEN
+                  ----------------------------------------------------------------
+                  -- 1. Imposta anno/data se numero e' presente e anno/data mancanti
+                  IF NEW.numero IS NOT NULL AND btrim(NEW.numero) <> '' THEN
+                    IF NEW.anno IS NULL OR NEW.anno = 0 THEN
+                      NEW.anno := EXTRACT(YEAR FROM script.fn_data_operativa())::smallint;
+                    END IF;
+                    IF NEW.data IS NULL THEN
+                      NEW.data := script.fn_data_operativa();
+                    END IF;
+                  END IF;
+                  ----------------------------------------------------------------
+                  -- 2. fatturazione_trigger (rev 2026-08-17): eredita dal billing
+                  --    account SOLO se la testata non ha scelto.
+                  --
+                  --    ⚠️ Il NULL qui e' portante e non e' un caso da difendere: e'
+                  --    il modo in cui il chiamante DICE «non ho scelto». Regge
+                  --    perche' il changeSet -02 toglie il DEFAULT dalla colonna —
+                  --    con il default in piedi qui non arriverebbe mai un NULL e
+                  --    l'eredita' dal BA non scatterebbe mai.
+                  --
+                  --    Il NOT NULL della colonna resta soddisfatto: i vincoli si
+                  --    valutano dopo i BEFORE ROW, e il COALESCE chiude comunque
+                  --    su 'CONFERMATO' (il valore che prima metteva il DEFAULT).
+                  IF NEW.fatturazione_trigger IS NULL
+                     AND NEW.billing_account_id IS NOT NULL THEN
+                    SELECT ba.fatturazione_ordini
+                      INTO v_fatturazione_ordini
+                      FROM anagrafiche.billing_account ba
+                     WHERE ba.id = NEW.billing_account_id;
+                  END IF;
+                  NEW.fatturazione_trigger := COALESCE(NEW.fatturazione_trigger,
+                                                       v_fatturazione_ordini,
+                                                       'CONFERMATO');
+                END IF;
+                ----------------------------------------------------------------
+                -- 3. Ruolo del cliente e utility (rev 2026-10-10,
+                --    brief-db-esecutivi-ba-coppia §10.2 domanda 2): sono COPIE di
+                --    cio' che il billing account gia' dice. Le scrive o le rifiuta
+                --    il BB, con E_DOC_CLIENTE_DIVERSO_DA_BA (prima: la utility qui,
+                --    il dissenso col 23503 della FK).
+                --    ⚠️ Il NOT NULL si controlla dopo i BEFORE ROW: qui il BA puo'
+                --    ancora essere NULL (e l'INSERT fallira' sul NOT NULL); il BB
+                --    allora rende le copie come sono.
+                IF TG_OP = 'INSERT'
+                   OR NEW.utility_id         IS DISTINCT FROM OLD.utility_id
+                   OR NEW.soggetto_ruolo_id  IS DISTINCT FROM OLD.soggetto_ruolo_id
+                   OR NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id THEN
+                  SELECT f.soggetto_ruolo_id, f.utility_id
+                    INTO NEW.soggetto_ruolo_id, NEW.utility_id
+                    FROM script.fn_cliente_dal_billing_account(
+                             NEW.billing_account_id,
+                             NEW.soggetto_ruolo_id,
+                             NEW.utility_id,
+                             'Ordine ' || COALESCE(NEW.numero, '#' || NEW.id::text),
+                             'soggetto_ruolo_id',
+                             NEW.tx_id) f;
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;

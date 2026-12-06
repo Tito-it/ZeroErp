@@ -1,0 +1,230 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DELL'AREA D DI anagrafiche, AL PRESENTE
+#   Brief: brief-db-revisione-anagrafiche (§36, il giro dei metadati; D-MD-1, D-MD-2).
+#
+# Area D: i ruoli d'impresa (emittenti_fiscali, emittenti_fiscali_utilities,
+#   fornitori, gestori, resellers, resellers_billing_account, vettori, psp) e le
+#   banche (bank_branches, conti_bancari, i due legami dei conti), con le viste e
+#   le funzioni che le servono.
+# Che cosa si riscrive (linee-guida-sql §5d):
+#   - i COMMENT con le marche del presidio dbops/test-comment-al-presente-v1, e quelli
+#     con date, sigle di decisione o di cantiere che il presidio non conta;
+#   - i COMMENT falsi, letti sul catalogo e sui corpi di dbdev il 2026-12-03: M6
+#     (il ruolo dei reseller e' RE, non RES), M14 (il guard di ruolo della banca
+#     nominava anagrafiche.bank, che non esiste; i sette guard di ruolo verificano
+#     soltanto, con script.fn_guard_soggetto_ruolo);
+#   - i COMMENT che mancano: le colonne di audit di psp, gestori ed
+#     emittenti_fiscali_utilities (D-MD-2).
+# Fuori da qui: i COMMENT di anagrafiche.trgfn_fornitori_gen_codice, trgfn_vettori_gen_codice
+#   e trgfn_psp_gen_codice. Non le crea un changeSet: le crea
+#   script.trgfn_config_sistema_codici_sync_gen_codice quando il seed di 80_data scrive
+#   config.sistema_codici, e in 20_code non esistono ancora. Il loro COMMENT lo scrive
+#   il generatore (20261204-19, 20_code/config).
+# Fuori da qui: emittenti_fiscali.regime_fiscale_rf, che 80_data/20261001-17
+#   riscrive su un database nuovo, va in 90_end/20261203-12.
+# Nessun comportamento cambia. Rollback: i COMMENT di prima (NULL dove non c'erano),
+#   letti dal catalogo di dbdev il 2026-12-03.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-10-comment-anagrafiche-area-d-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-10-comment-anagrafiche-area-d-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche, area D (ruoli d'impresa e banche): i COMMENT al presente; nessun comportamento cambia. Brief: brief-db-revisione-anagrafiche (§36, giro dei metadati).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 38
+            sql: >
+              SELECT (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.fornitori')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.resellers')) + (SELECT count(*) FROM pg_class WHERE oid = to_regclass('anagrafiche.resellers_billing_account')) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.resellers'::regclass AND attname = 'soggetto_ruolo_id' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.resellers_billing_account'::regclass AND attname = 'validita' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali'::regclass AND attname = 'regime_fiscale_confermato_il' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.psp'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.psp'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.psp'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.psp'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.gestori'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.gestori'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass AND attname = 'data_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass AND attname = 'user_insert' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass AND attname = 'data_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_attribute WHERE attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass AND attname = 'user_update' AND NOT attisdropped) + (SELECT count(*) FROM pg_constraint WHERE conname = 'chk_emittenti_fiscali_codice_forma' AND conrelid = to_regclass('anagrafiche.emittenti_fiscali')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'uq_gestori_soggetto_ruolo' AND conrelid = to_regclass('anagrafiche.gestori')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'ex_scb_conto_incasso_un_solo_soggetto' AND conrelid = to_regclass('anagrafiche.soggetti_conti_bancari')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'ex_src_bancari_conto_incasso_un_solo_soggetto' AND conrelid = to_regclass('anagrafiche.soggetti_ruoli_conti_bancari')) + (SELECT count(*) FROM pg_constraint WHERE conname = 'chk_emittenti_fiscali_utilities_soglie_coppia' AND conrelid = to_regclass('anagrafiche.emittenti_fiscali_utilities')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_emittenti_fiscali_a05_guard_codice_forma_ins_upd' AND tgrelid = to_regclass('anagrafiche.emittenti_fiscali')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.fn_crea_emittente_fiscale(uuid,character varying,jsonb)')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_bank_guard_ruolo_bank_branches()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_fornitori_guard_ruolo_fornitore()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_gestori_guard_ruolo_gestore()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_psp_guard_ruolo_psp()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_resellers_guard_ruolo_reseller()')) + (SELECT count(*) FROM pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_vettori_guard_ruolo_vettore()')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_bank_branches_a20_guard_ruolo_ins_upd' AND tgrelid = to_regclass('anagrafiche.bank_branches')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_emittenti_fiscali_guard_ruolo_emi_fis_ins_upd' AND tgrelid = to_regclass('anagrafiche.emittenti_fiscali')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_fornitori_guard_ruolo_fornitore_ins_upd' AND tgrelid = to_regclass('anagrafiche.fornitori')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_gestori_guard_ruolo_gestore_ins_upd' AND tgrelid = to_regclass('anagrafiche.gestori')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_psp_guard_ruolo_psp_ins_upd' AND tgrelid = to_regclass('anagrafiche.psp')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_resellers_guard_ruolo_reseller_ins_upd' AND tgrelid = to_regclass('anagrafiche.resellers')) + (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_vettori_guard_ruolo_vettore_ins_upd' AND tgrelid = to_regclass('anagrafiche.vettori'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.fornitori IS
+                  'Il fornitore: la specializzazione del ruolo FO di un soggetto, una per ruolo (uq_fornitori_soggetto_ruolo_id). Porta il codice (unico; se manca lo genera il database), lo stato operativo (stato_fornitore_id, config.stati_fornitore), la base commerciale (valuta, modalita'' e termine di pagamento), la ritenuta d''acconto, il regime fiscale e la qualifica (rating, scadenza). Split payment e instradamento FE sono del soggetto. Nasce da anagrafiche.fn_crea_fornitore.';
+              COMMENT ON TABLE anagrafiche.resellers IS
+                  'Il reseller (rivenditore): la specializzazione del ruolo RE di un soggetto, una per ruolo (uq_resellers_ruolo), con codice unico (uq_resellers_codice), descrizione e attivo. I billing account che porta stanno in anagrafiche.resellers_billing_account; un reseller con collegamenti non si spegne (E_RESELLER_DISATTIVAZIONE_BLOCCATA).';
+              COMMENT ON TABLE anagrafiche.resellers_billing_account IS
+                  'Quale reseller porta un billing account, e in quale periodo: valido_dal e valido_al compresi (chk_resellers_ba_validita), riassunti nella colonna generata validita. Il reseller si nomina col suo ruolo.';
+              COMMENT ON COLUMN anagrafiche.resellers.soggetto_ruolo_id IS
+                  'Il ruolo RE del soggetto (anagrafiche.soggetti_ruoli), uno per reseller; lo verifica anagrafiche.trgfn_resellers_guard_ruolo_reseller.';
+              COMMENT ON COLUMN anagrafiche.resellers_billing_account.validita IS
+                  'Il periodo di validita'' come intervallo con gli estremi compresi, da valido_dal e valido_al (NULL = senza limite): colonna generata.';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.regime_fiscale_confermato_il IS
+                  'Quando qualcuno ha dichiarato il regime fiscale di questo emittente. La scrive il database (anagrafiche.trgfn_emittenti_fiscali_regime_conferma) a ogni UPDATE che nomina regime_fiscale_rf, anche con lo stesso valore; da fuori non si scrive (E_EMITTENTE_REGIME_CONFERMA_DERIVATA). NULL = nessuno l''ha mai dichiarato: il regime e'' quello della creazione o il default RF01, ed e'' cio'' che mostra il presidio dbops.vw_emittenti_regime_non_confermato. In coppia con regime_fiscale_confermato_da.';
+              COMMENT ON COLUMN anagrafiche.psp.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.psp.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.psp.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.psp.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON COLUMN anagrafiche.gestori.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.gestori.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.data_insert IS
+                  'Quando la riga e'' nata (audit).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.user_insert IS
+                  'Il ruolo del database che ha creato la riga (audit).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.data_update IS
+                  'L''ultima modifica della riga (audit).';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.user_update IS
+                  'Il ruolo del database che ha modificato la riga per ultimo (audit).';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_codice_forma ON anagrafiche.emittenti_fiscali IS
+                  'La sigla dell''emittente e'' fatta di maiuscole e cifre, da 2 a 10 caratteri. La sigla sta dentro il codice commessa (CMM-<sigla>-<anno>-<9 cifre>), che si legge separando sul trattino: una sigla col trattino darebbe codici illeggibili per sempre, perche'' il codice e'' immutabile, e nessun indice se ne accorgerebbe. Il tetto a 10 tiene il codice commessa leggibile, il pavimento a 2 evita la sigla di un carattere. La frase col codice E_EMITTENTE_CODICE_FORMA_NON_VALIDA la da'' il guard anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma, che alza anche il minuscolo; questo vincolo e'' la rete che nessuno aggira, e il guard va tenuto identico o piu'' stretto.';
+              COMMENT ON CONSTRAINT uq_gestori_soggetto_ruolo ON anagrafiche.gestori IS
+                  'Un gestore per ruolo, come le altre specializzazioni dei ruoli.';
+              COMMENT ON CONSTRAINT ex_scb_conto_incasso_un_solo_soggetto ON anagrafiche.soggetti_conti_bancari IS
+                  'Un conto di INCASSO appartiene a un solo soggetto: e'' la garanzia da cui il perimetro dei pagamenti ricava di chi sono i soldi arrivati prima che esista una fattura. Gemello di ex_src_bancari_conto_incasso_un_solo_soggetto, che presidia i legami dei ruoli ed e'' piu'' stretto: nomina il ruolo, quindi rifiuta lo stesso IBAN di incasso su due ruoli dello stesso soggetto. Ciascuno presidia la sua tabella: il perimetro legge solo i legami dei ruoli (pagamenti.enti_incasso -> anagrafiche.soggetti_ruoli_conti_bancari), e una riga a livello soggetto non gli puo'' mentire. Non e'' un UNIQUE: lo stesso conto sullo stesso soggetto resta ammesso (validita'' o intestazioni diverse); il filtro parziale lascia un conto di PAGAMENTO su piu'' soggetti.';
+              COMMENT ON CONSTRAINT ex_src_bancari_conto_incasso_un_solo_soggetto ON anagrafiche.soggetti_ruoli_conti_bancari IS
+                  'Lo stesso conto con uso INCASSO non appartiene a due soggetti-ruolo diversi. Regge il perimetro degli incassi: quando il denaro arriva in banca non ha ancora una fattura, e chi ne sia il padrone lo dice il conto; due aziende sullo stesso conto vedrebbero i soldi l''una dell''altra senza nessun errore. E'' un''esclusione e non un indice unico sul conto: lo stesso conto sullo stesso ruolo, a livello di ruolo e per un''istanza, resta ammesso (uq_src_bancari_ruolo_conto_uso_no_istanza, uq_src_bancari_ruolo_istanza_conto_uso). Il periodo di validita'' non entra nel vincolo: un IBAN non passa di mano, e la domanda «di chi sono questi soldi?» ha una risposta sola, in ogni giorno.';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_utilities_soglie_coppia ON anagrafiche.emittenti_fiscali_utilities IS
+                  'Le due soglie del minimo si dichiarano insieme: tutte e due vuote = il meccanismo del fondo fattura e'' spento (il default), tutte e due valorizzate = attivo sulla banda [min, max], una sola = errore di configurazione. Senza questo vincolo una configurazione incompleta spalancherebbe il meccanismo: la condizione di vendite.fn_ricalcola_totali_fattura e'' (min non NULL e totale >= min) e (max NULL o totale <= max), e col solo minimo ogni fattura sopra il minimo ne sarebbe toccata. L''ordine (min <= max) lo tiene chk_emittenti_fiscali_utilities_soglie.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_a05_guard_codice_forma_ins_upd ON anagrafiche.emittenti_fiscali IS
+                  'Alza la sigla a maiuscolo e ne verifica la forma: maiuscole e cifre, da 2 a 10 (anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma). Fase a05 e non a10: sui BEFORE ROW l''ordine e'' alfabetico sul nome, e la forma canonica va scritta prima che gli altri guard leggano il valore.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_emittente_fiscale(uuid,character varying,jsonb) IS
+                  'Madre: crea l''emittente fiscale di un soggetto, cioe'' il ruolo EF (script.fn_get_or_create_soggetto_ruolo) e la riga di anagrafiche.emittenti_fiscali, in una sola istruzione. p_campi: le chiavi facoltative attivo, regime_fiscale_rf, bollo_auto, bollo_soglia, rounding_policy, valuta_id (le assenti al DEFAULT; una chiave estranea: E_CAMPO_NON_AMMESSO, col campo). Un regime dichiarato e'' confermato: dopo la INSERT, un UPDATE del regime (la INSERT non conferma mai). Registri di numerazione e mapping di default nascono dai trigger. Duplicati (gli indici uq_emittenti_fiscali_ruolo e "uq:codice") e regime fuori catalogo (fk_emittenti_fiscali_regimi_fiscali) escono dai vincoli, che il backend traduce per nome. Non controlla la partita IVA del soggetto ne'' il permesso del dominio anagrafiche. INVOKER. Ritorna (emittente_fiscale_id, soggetto_ruolo_id).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma() IS
+                  'Guard a10 su anagrafiche.emittenti_fiscali (BEFORE INSERT / UPDATE OF regime_fiscale_confermato_il, regime_fiscale_confermato_da): le due colonne della conferma del regime non si scrivono da fuori. Rifiuta una INSERT che le valorizza (la INSERT non conferma mai) e un UPDATE che le cambia (il valore, non la menzione: riscriverle uguali passa). Le deriva il trigger a20 anagrafiche.trgfn_emittenti_fiscali_regime_conferma da un UPDATE OF regime_fiscale_rf, e parla dopo questo guard: e'' l''ordine a10 < a20 che separa lo scrittore esterno dalla derivazione. Errore: E_EMITTENTE_REGIME_CONFERMA_DERIVATA (TECNICO).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_guard_ruolo_bank_branches() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.bank_branches: soggetto_ruolo_id e'' un ruolo BANK_B (la banca), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.emittenti_fiscali: soggetto_ruolo_id e'' un ruolo EF (l''emittente fiscale), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_fornitori_guard_ruolo_fornitore() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.fornitori: soggetto_ruolo_id e'' un ruolo FO (il fornitore), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.gestori: soggetto_ruolo_id e'' un ruolo GE (il gestore), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_psp_guard_ruolo_psp() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.psp: soggetto_ruolo_id e'' un ruolo PSP (il payment service provider), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_resellers_guard_ruolo_reseller() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.resellers: soggetto_ruolo_id e'' un ruolo RE (il reseller), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_vettori_guard_ruolo_vettore() IS
+                  'Guard BEFORE INSERT OR UPDATE di anagrafiche.vettori: soggetto_ruolo_id e'' un ruolo VT (il vettore), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
+              COMMENT ON TRIGGER trg_bank_branches_a20_guard_ruolo_ins_upd ON anagrafiche.bank_branches IS
+                  'Il ruolo della riga e'' un ruolo BANK_B: lo verifica anagrafiche.trgfn_bank_guard_ruolo_bank_branches (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_guard_ruolo_emi_fis_ins_upd ON anagrafiche.emittenti_fiscali IS
+                  'Il ruolo della riga e'' un ruolo EF: lo verifica anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_fornitori_guard_ruolo_fornitore_ins_upd ON anagrafiche.fornitori IS
+                  'Il ruolo della riga e'' un ruolo FO: lo verifica anagrafiche.trgfn_fornitori_guard_ruolo_fornitore (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_gestori_guard_ruolo_gestore_ins_upd ON anagrafiche.gestori IS
+                  'Il ruolo della riga e'' un ruolo GE: lo verifica anagrafiche.trgfn_gestori_guard_ruolo_gestore (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_psp_guard_ruolo_psp_ins_upd ON anagrafiche.psp IS
+                  'Il ruolo della riga e'' un ruolo PSP: lo verifica anagrafiche.trgfn_psp_guard_ruolo_psp (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_resellers_guard_ruolo_reseller_ins_upd ON anagrafiche.resellers IS
+                  'Il ruolo della riga e'' un ruolo RE: lo verifica anagrafiche.trgfn_resellers_guard_ruolo_reseller (E_SOGGETTI_RUOLI), senza crearlo.';
+              COMMENT ON TRIGGER trg_vettori_guard_ruolo_vettore_ins_upd ON anagrafiche.vettori IS
+                  'Il ruolo della riga e'' un ruolo VT: lo verifica anagrafiche.trgfn_vettori_guard_ruolo_vettore (E_SOGGETTI_RUOLI), senza crearlo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE anagrafiche.fornitori IS
+                  'Master FORNITORE (1:1 con soggetti_ruoli): configurazione fiscale, operativa e qualità.';
+              COMMENT ON TABLE anagrafiche.resellers IS
+                  'Ruolo RES (rivenditori/reseller). Metadati generici, FK 1:1 al soggetto_ruolo.';
+              COMMENT ON TABLE anagrafiche.resellers_billing_account IS
+                  'Associazione billing_account -> reseller (ruolo), con validita'' temporale.';
+              COMMENT ON COLUMN anagrafiche.resellers.soggetto_ruolo_id IS
+                  'FK → anagrafiche.soggetti_ruoli.id (ruolo atteso: RES).';
+              COMMENT ON COLUMN anagrafiche.resellers_billing_account.validita IS
+                  'Range calcolato da valido_dal/valido_al. GENERATED ALWAYS STORED. rev 2026-05-14.';
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.regime_fiscale_confermato_il IS
+                  'Quando qualcuno ha dichiarato il regime fiscale di questo emittente. La scrive il database (trgfn_emittenti_fiscali_regime_conferma) a ogni UPDATE che nomina regime_fiscale_rf, anche con lo stesso valore; da fuori non si scrive (E_EMITTENTE_REGIME_CONFERMA_DERIVATA). NULL = nessuno l''ha mai dichiarato: il regime e'' quello della creazione o del default RF01 (D-1), ed e'' cio'' che mostra il presidio dbops.vw_emittenti_regime_non_confermato. In coppia con regime_fiscale_confermato_da. Brief: brief-db-esigibilita-iva-per-cassa-emittente (D-11, sezione 10).';
+              COMMENT ON COLUMN anagrafiche.psp.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.psp.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.psp.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.psp.user_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.gestori.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.gestori.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.data_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.user_insert IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.data_update IS
+                  NULL;
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.user_update IS
+                  NULL;
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_codice_forma ON anagrafiche.emittenti_fiscali IS
+                  'La sigla dell''emittente e'' fatta di MAIUSCOLE e CIFRE, da 2 a 10 caratteri. ⛔ Esiste perche'' dal 2026-08-31 quella sigla sta DENTRO il codice commessa — CMM-<sigla>-<anno>-<9 cifre> — che si legge separando sul trattino: una sigla che contiene un trattino produce cinque pezzi invece di quattro, e non si capisce piu'' dove finisca. ⚠️ E il difetto sarebbe MUTO: uq_commesse_codice regge lo stesso, non nascono duplicati e non si solleva niente — cambia solo che quell''emittente ha codici illeggibili, per sempre, perche'' il codice e'' immutabile. ⭐ Il divieto del TRATTINO e'' il cuore della regola: un separatore che puo'' comparire dentro un campo non separa niente. ⚠️ Il tetto a 10 non e'' estetica: con 10 il codice commessa arriva a 29 caratteri e resta leggibile a colpo d''occhio, con i 32 che il tipo ammette arriverebbe a 51. ⚠️ Il pavimento a 2 evita la sigla di un carattere, che non distingue niente in una installazione che cresce. ⭐ La frase leggibile non la da'' questo vincolo ma il guard gemello anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma (E_EMITTENTE_CODICE_FORMA_NON_VALIDA), che alza anche il minuscolo a maiuscolo invece di rifiutarlo: qui resta la RETE, che nessuno aggira nemmeno da uno script. ⚠️ Se i due dovessero mai dissentire vince questo, quindi il guard va tenuto identico o piu'' stretto. Bonifica del pregresso: stesso changeSet (20260831-22). Piano: brief-db-registri-di-numerazione-emittente-e-trasloco, §5.4.';
+              COMMENT ON CONSTRAINT uq_gestori_soggetto_ruolo ON anagrafiche.gestori IS
+                  'Un gestore per ruolo, come le altre specializzazioni dei ruoli (decisione di Tid del 2026-10-08). Brief: brief-db-istanza-nasce-col-ba (R-9).';
+              COMMENT ON CONSTRAINT ex_scb_conto_incasso_un_solo_soggetto ON anagrafiche.soggetti_conti_bancari IS
+                  'Un conto dichiarato di INCASSO appartiene a UN SOLO soggetto. ⭐ E'' la garanzia da cui il perimetro dei pagamenti ricava DI CHI SONO i soldi arrivati prima che esista una fattura: quando il denaro atterra su un IBAN, quell''IBAN deve avere un padrone solo. Gemello di ex_src_bancari_conto_incasso_un_solo_soggetto (2026-08-22), che presidia la porta dei RUOLI: fino al 2026-08-25 questa porta non aveva nessun vincolo, e lo stesso conto poteva essere dichiarato di incasso per due aziende diverse senza che niente lo impedisse. ⚠️ Il gemello nomina il ruolo e questo il soggetto, quindi il gemello e'' piu'' stretto: lo stesso IBAN come INCASSO su due RUOLI dello stesso soggetto oggi e'' rifiutato la'', pur essendo la stessa azienda — allentarlo e'' una decisione di dominio, non una rifinitura. ⚠️ I due EXCLUDE presidiano ciascuno la propria tabella: una garanzia CROCIATA vorrebbe due trigger, e non si costruisce perche'' il perimetro legge SOLO la porta dei ruoli (enti_incasso -> soggetti_ruoli_conti_bancari), quindi una riga a livello soggetto non puo'' mentirgli. ⛔ NON e'' un UNIQUE: lo stesso conto sullo STESSO soggetto resta legittimo (validita'' o intestazioni diverse), a essere vietato e'' il soggetto DIVERSO. Il filtro parziale e'' cio'' che lo rende scrivibile: un conto di PAGAMENTO puo'' stare su piu'' soggetti.';
+              COMMENT ON CONSTRAINT ex_src_bancari_conto_incasso_un_solo_soggetto ON anagrafiche.soggetti_ruoli_conti_bancari IS
+                  'Lo stesso conto con uso INCASSO non puo'' appartenere a due soggetti-ruolo diversi. ⭐ E'' IL PEZZO CHE REGGE IL PERIMETRO degli incassi (D5): quando il denaro arriva in banca non ha ancora una fattura, e chi sia il suo padrone lo dice il CONTO. La regola e'' vera nel mondo — due partite IVA, due conti correnti — ma il database non la sapeva, e finche'' quel legame serviva solo a stampare un IBAN l''ambiguita'' era un fastidio: appoggiandoci la sicurezza diventa un varco, e un varco silenzioso (due aziende sullo stesso conto vedono i soldi l''una dell''altra senza nessun errore). ⚠️ ESCLUSIONE e non indice unico su (conto) WHERE uso=INCASSO: quello vieterebbe anche lo stesso conto sullo STESSO soggetto una volta a livello di ruolo e una per istanza utility, che uq_src_bancari_ruolo_conto_uso_no_istanza e uq_src_bancari_ruolo_istanza_conto_uso dichiarano legittimo. La regola nomina DUE colonne: stesso conto E soggetto diverso. ⛔ Il periodo di validita'' NON entra nel vincolo di proposito: un IBAN non passa di mano, e ammettere la sovrapposizione nel tempo costringerebbe il perimetro a risolvere il conto ALLA DATA — cioe'' a rispondere in modo diverso ieri e oggi alla domanda «di chi sono questi soldi?».';
+              COMMENT ON CONSTRAINT chk_emittenti_fiscali_utilities_soglie_coppia ON anagrafiche.emittenti_fiscali_utilities IS
+                  'Le due soglie del minimo si dichiarano insieme: entrambe vuote = meccanismo del fondo fattura SPENTO (default), entrambe valorizzate = attivo sulla banda [min, max], una sola = errore di configurazione. Senza questo vincolo una configurazione incompleta non spegne il meccanismo ma lo SPALANCA: la condizione di fn_ricalcola_totali_fattura ha la forma (min NON NULL AND totale >= min) AND (max IS NULL OR totale <= max), quindi con il solo minimo valorizzato la seconda meta'' e'' vera per ogni fattura e l''intero fatturato diventa «di minimo». Distinto da chk_emittenti_fiscali_utilities_soglie, che presidia l''ordine (min <= max) e la coppia incompleta la ammette. D-0 di brief-db-fondo-fattura-ricalcolo-e-governo §8.2.';
+              COMMENT ON TRIGGER trg_emittenti_fiscali_a05_guard_codice_forma_ins_upd ON anagrafiche.emittenti_fiscali IS
+                  'Alza la sigla a maiuscolo e ne verifica la forma (MAIUSCOLE e cifre, 2..10). ⚠️ Prefisso a05 e non a10: sui BEFORE ROW l''ordine di scatto e'' alfabetico sul nome, e la forma canonica va applicata PRIMA che gli altri guard leggano il valore. Piano: brief-db-registri-di-numerazione-emittente-e-trasloco, §5.4.';
+              COMMENT ON FUNCTION anagrafiche.fn_crea_emittente_fiscale(uuid,character varying,jsonb) IS
+                  'Madre (2026-10-17): crea l''emittente fiscale di un soggetto, cioe'' il ruolo EF (script.fn_get_or_create_soggetto_ruolo) e la riga di anagrafiche.emittenti_fiscali, in una sola istruzione. p_campi: le chiavi opzionali attivo, regime_fiscale_rf, bollo_auto, bollo_soglia, rounding_policy, valuta_id (le assenti al DEFAULT; una chiave estranea: E_CAMPO_NON_AMMESSO, col campo). Un regime dichiarato e'' CONFERMATO: dopo la INSERT, un UPDATE del regime (la INSERT non conferma mai). Registri di numerazione e mapping di default nascono dai trigger. Duplicati (uq_emittenti_fiscali_ruolo, uq:codice) e regime fuori catalogo (fk_emittenti_fiscali_regimi_fiscali) escono dai vincoli, che il backend traduce per nome. Non controlla la partita IVA del soggetto (pre-check del backend, debito dichiarato) ne'' il permesso (dominio anagrafiche: al backend, precedente B-5). INVOKER. Ritorna (emittente_fiscale_id, soggetto_ruolo_id). Prende il posto di EmittentiFiscaliService.crea_emittente (2b-2) e dell''INSERT di dbops.fn_pgtap_crea_emittente. Brief: brief-db-processi-accensione-per-ambiente (2b-1).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma() IS
+                  'Guard a10 su anagrafiche.emittenti_fiscali (BEFORE INSERT / UPDATE OF regime_fiscale_confermato_il, regime_fiscale_confermato_da): le due colonne della conferma del regime non si scrivono da fuori. Rifiuta una INSERT che le valorizza (la INSERT non conferma mai) e un UPDATE che le cambia (il valore, non la menzione: riscriverle uguali passa). Le deriva il trigger a20 trgfn_emittenti_fiscali_regime_conferma da un UPDATE OF regime_fiscale_rf, e parla dopo questo guard: e'' l''ordine a10 < a20 che separa lo scrittore esterno dalla derivazione. Errore: E_EMITTENTE_REGIME_CONFERMA_DERIVATA (TECNICO). Brief: brief-db-esigibilita-iva-per-cassa-emittente (sezione 10).';
+              COMMENT ON FUNCTION anagrafiche.trgfn_bank_guard_ruolo_bank_branches() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.bank,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''BANK_B'').';
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.emittenti_fiscali,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''EF'').';
+              COMMENT ON FUNCTION anagrafiche.trgfn_fornitori_guard_ruolo_fornitore() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.fornitori,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''FO'').';
+              COMMENT ON FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.gestori,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''GE'').';
+              COMMENT ON FUNCTION anagrafiche.trgfn_psp_guard_ruolo_psp() IS
+                  'Valida che soggetto_ruolo_id sia coerente con il ruolo PSP.';
+              COMMENT ON FUNCTION anagrafiche.trgfn_resellers_guard_ruolo_reseller() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.resellers,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''RE'').';
+              COMMENT ON FUNCTION anagrafiche.trgfn_vettori_guard_ruolo_vettore() IS
+                  'Trigger che, prima di inserire/aggiornare in anagrafiche.vettori,
+              chiama fn_guard_soggetto_ruolo per validare il legame
+              soggetto→ruolo (cd_int_ruolo = ''VT'').';
+              COMMENT ON TRIGGER trg_bank_branches_a20_guard_ruolo_ins_upd ON anagrafiche.bank_branches IS
+                  NULL;
+              COMMENT ON TRIGGER trg_emittenti_fiscali_guard_ruolo_emi_fis_ins_upd ON anagrafiche.emittenti_fiscali IS
+                  'Controlla il ruolo dell''emittente fiscale prima di inserire o aggiornare. Se non esiste lo genera tramite la funzione script.fn_check_ins_soggetto_ruolo.';
+              COMMENT ON TRIGGER trg_fornitori_guard_ruolo_fornitore_ins_upd ON anagrafiche.fornitori IS
+                  'Controlla il ruolo del fornitore prima di inserire o aggiornare.
+                  Se non esiste lo genera tramite la funzione script.fn_guard_soggetto_ruolo.';
+              COMMENT ON TRIGGER trg_gestori_guard_ruolo_gestore_ins_upd ON anagrafiche.gestori IS
+                  NULL;
+              COMMENT ON TRIGGER trg_psp_guard_ruolo_psp_ins_upd ON anagrafiche.psp IS
+                  'Controlla il ruolo PSP prima di insert/update.';
+              COMMENT ON TRIGGER trg_resellers_guard_ruolo_reseller_ins_upd ON anagrafiche.resellers IS
+                  'Controlla il ruolo del reseller prima di inserire o aggiornare.
+                  Se non esiste lo genera tramite la funzione script.fn_guard_soggetto_ruolo.';
+              COMMENT ON TRIGGER trg_vettori_guard_ruolo_vettore_ins_upd ON anagrafiche.vettori IS
+                  'Controlla il ruolo del vettore prima di inserire o aggiornare.
+                  Se non esiste lo genera tramite la funzione script.fn_guard_soggetto_ruolo.';

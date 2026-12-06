@@ -1,0 +1,116 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD D'AMBITO DEL TITOLO NON ACCENDE PIU' LA DATA
+#   anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito: il campo e' quello del
+#   motivo (20261201-42), non 'valido_al' fisso; l'errore porta tx_id NULL.
+#   Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-7).
+#
+#   Codice e frase invariati: cambia il campo acceso, da valido_al ad ambito
+#   (richiesta al BE/FE nel §6 del brief). Il rollback e' il corpo vivo e il
+#   suo COMMENT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261201-43-update-trgfn-titoli-iva-guard-ambito-senza-campo-fisso-mctit.yaml
+
+  - changeSet:
+      id: 20261201-43-update-trgfn-titoli-iva-guard-ambito-senza-campo-fisso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito: nessun campo fisso, vale quello del motivo;
+        tx_id NULL. Brief: brief-db-titoli-iva-restituzione-plafond §4 (D-T10-7).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: la stessa regola dell'ambito, applicata quando a cambiare
+              --   e' il TITOLO e non le sue righe. Due titoli diventano
+              --   sovrapposti anche allargando `valido_al`, riattivando un
+              --   titolo spento o cambiandone il tipo: in nessuno di quei casi
+              --   la tabella figlia viene toccata, quindi il guard sulle figlie
+              --   non scatta. Chiama la stessa fn_check.
+              DECLARE
+                  -- ⛔ NUDI, e non per fretta: `v_motivi` e' il valore di ritorno di una
+                  --   fn_check_* (nessuna colonna dietro). Non c'e' niente da ancorare.
+                  v_motivi jsonb;
+              BEGIN
+                  v_motivi := anagrafiche.fn_check_titolo_iva_ambito(NEW.id);
+
+                  -- ⭐ La coda sta in un posto solo (20260908-17): quale motivo si solleva,
+                  --   come si spacchettano i valori e come si compone il contesto li decide
+                  --   l'helper. Qui resta la TESTA — quale check chiamare, su cosa.
+                  -- ⭐ Nessun campo fisso (D-T10-7, brief-db-titoli-iva-restituzione-plafond):
+                  --   ogni motivo porta il suo nel dettaglio, e l'helper usa quello. Prima
+                  --   qui c'era 'valido_al' per ogni motivo, e il frontend accendeva la data
+                  --   anche su un elenco di voci di troppo.
+                  -- ⚠️ tx_id NULL: e' la transazione in corso a parlare (linee-guida-sql §5).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', 'trgfn_soggetti_titoli_iva_guard_ambito',
+                      v_motivi,
+                      NULL,
+                      NULL::uuid);
+
+                  -- ⭐ Ora raggiungibile: l'helper tace se non c'e' nessun motivo.
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito() IS
+                  'La stessa regola dell''ambito, applicata quando a cambiare e'' il TITOLO invece delle sue righe. ⭐ Non e'' un doppione del guard sulle figlie: due titoli diventano sovrapposti anche allargando valido_al, riattivando un titolo spento o cambiandone il tipo — e in nessuno di quei casi la tabella figlia viene toccata, quindi quel guard non scatta. Chiama la stessa anagrafiche.fn_check_titolo_iva_ambito: la regola e'' scritta in un posto solo. ⚠️ AFTER UPDATE, perche'' la fn_check legge la riga com''e'' DOPO la modifica. Il campo acceso e'' quello del motivo (ambito), non piu'' valido_al fisso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: la stessa regola dell'ambito, applicata quando a cambiare
+              --   e' il TITOLO e non le sue righe. Due titoli diventano
+              --   sovrapposti anche allargando `valido_al`, riattivando un
+              --   titolo spento o cambiandone il tipo: in nessuno di quei casi
+              --   la tabella figlia viene toccata, quindi il guard sulle figlie
+              --   non scatta. Chiama la stessa fn_check.
+              DECLARE
+                  -- ⛔ NUDI, e non per fretta: `v_motivi` e' il valore di ritorno di una
+                  --   fn_check_* (nessuna colonna dietro). Non c'e' niente da ancorare.
+                  v_motivi jsonb;
+              BEGIN
+                  v_motivi := anagrafiche.fn_check_titolo_iva_ambito(NEW.id);
+
+                  -- ⭐ La coda sta in un posto solo (20260908-17): quale motivo si solleva,
+                  --   come si spacchettano i valori e come si compone il contesto li decide
+                  --   l'helper. Qui resta la TESTA — quale check chiamare, su cosa.
+                  -- ⚠️ `NEW.tx_id`: trigger `_z90_` **AFTER**, i BEFORE sono gia' passati.
+                  -- ⚠️ Anche qui l'ordine di fusione si inverte e `campo` vince: nessuna
+                  --   check del database mette `campo` dentro `dettaglio` (misurato
+                  --   2026-09-08), quindi e' una regola che si unifica senza cambiare nulla.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', 'trgfn_soggetti_titoli_iva_guard_ambito',
+                      v_motivi,
+                      'valido_al',
+                      NEW.tx_id);
+
+                  -- ⭐ Ora raggiungibile: l'helper tace se non c'e' nessun motivo.
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_titoli_iva_guard_ambito() IS
+                  'La stessa regola dell''ambito, applicata quando a cambiare e'' il TITOLO invece delle sue righe. ⭐ Non e'' un doppione del guard sulle figlie: due titoli diventano sovrapposti anche allargando valido_al, riattivando un titolo spento o cambiandone il tipo — e in nessuno di quei casi la tabella figlia viene toccata, quindi quel guard non scatta. Chiama la stessa anagrafiche.fn_check_titolo_iva_ambito: la regola e'' scritta in un posto solo. ⚠️ AFTER UPDATE, perche'' la fn_check legge la riga com''e'' DOPO la modifica. I7 di brief-db-be-iva-risolutore-e-regime-cliente.';

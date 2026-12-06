@@ -50,7 +50,7 @@
 | trg_lista_definizione_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,descrizione,schema_dati,vista_sql,multi_emittente,perimetro_emittente,uso_misura,legge_lineage', 'note,attivo,ricerca_min_caratteri')` |
 | trg_lista_definizione_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,descrizione,schema_dati,vista_sql,multi_emittente,perimetro_emittente,uso_misura,legge_lineage', 'note,attivo,ricerca_min_caratteri')` |
 | trg_lista_definizione_a00_seed_primo_impianto_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_seed_primo_impianto('COLONNA', 'codice,descrizione,schema_dati,vista_sql,multi_emittente,perimetro_emittente,uso_misura,legge_lineage', 'note,attivo,ricerca_min_caratteri')` |
-| trg_lista_definizione_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice', 'E_UI_LISTA_CODICE_IMMUTABILE')` |
+| trg_lista_definizione_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('codice', 'E_UI_LISTA_CODICE_IMMUTABILE')` |
 | trg_lista_definizione_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_lista_definizione_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_ui_lista_definizione_a10_guard_dichiarazioni_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION ui.trgfn_lista_definizione_guard_dichiarazioni()` |

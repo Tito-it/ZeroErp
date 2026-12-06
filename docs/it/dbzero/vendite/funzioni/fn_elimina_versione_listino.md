@@ -19,7 +19,6 @@ AS $function$
 DECLARE
     v_listino_id vendite.listini_versioni.listino_id%TYPE;
     v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
-    v_tx_id      vendite.listini_versioni.tx_id%TYPE;
     -- CONTEGGI delle righe cancellate.
     v_righe      integer;
     v_componenti integer;
@@ -40,8 +39,8 @@ BEGIN
             'p_versione_id (obbligatorio, maggiore di zero)');
     END IF;
 
-    SELECT lv.listino_id, s.codice_interno, lv.tx_id
-      INTO v_listino_id, v_stato, v_tx_id
+    SELECT lv.listino_id, s.codice_interno
+      INTO v_listino_id, v_stato
       FROM vendite.listini_versioni lv
       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
      WHERE lv.id = p_versione_id
@@ -60,7 +59,7 @@ BEGIN
         'vendite', 'vendite.fn_elimina_versione_listino',
         script.fn_check_versione_listino_eliminabile(p_versione_id),
         NULL,
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('versione_id', p_versione_id,
                            'listino_id', v_listino_id, 'stato', v_stato));
 

@@ -10,8 +10,13 @@
 #       (`ui/test-misure-pagina-v1`); qui si prova il TRASPORTO: il 2026-09-30
 #       i due tetti del backend (`MAX_LIMIT`, `_MAX_PAGINA_DIMENSIONE`) sono
 #       stati ritirati, e al loro posto l'operatore deve ricevere il rifiuto
-#       del DB — codice `E_UI_MISURA_PAGINA_NON_AMMESSA`, status 400 — passando
-#       da `ErrorTranslator.to_api_error`, lo stesso punto del middleware.
+#       del DB, status 400, passando da `ErrorTranslator.to_api_error`, lo
+#       stesso punto del middleware. ⭐ Dal 2026-12-03 i codici sono due (Q-PI-1
+#       (a) di brief-db-padre-inesistente-prima-della-fk): sul preset la misura
+#       e' una FK verso il catalogo, e la rifiuta il DB prima della FK
+#       (`E_PADRE_INESISTENTE`, campo `pagina_dimensione`); sulla preferenza e'
+#       una chiave di un jsonb, senza FK, e resta il guard
+#       (`E_UI_MISURA_PAGINA_NON_AMMESSA`).
 #       ⚠️ La misura rifiutata si COSTRUISCE dal catalogo (la massima + 1),
 #       non si scrive: un numero fisso smetterebbe di essere «fuori» il giorno
 #       in cui il CSV lo aggiunge. Tutto in transazione ANNULLATA.
@@ -33,7 +38,8 @@ from apps.core.tests.db_e2e import Annulla, richiedi_db_provvisto
 from apps.ui.db.ui_repository import UiRepository
 from apps.ui.services.lista_preset_admin_service import ListaPresetAdminService
 
-_CODICE = "E_UI_MISURA_PAGINA_NON_AMMESSA"
+_CODICE_PREFERENZA = "E_UI_MISURA_PAGINA_NON_AMMESSA"
+_CODICE_PRESET = "E_PADRE_INESISTENTE"
 
 
 class MisurePaginaDbTests(unittest.TestCase):
@@ -49,14 +55,14 @@ class MisurePaginaDbTests(unittest.TestCase):
         assert riga is not None and riga[0] is not None, "catalogo misure vuoto"
         return int(riga[0])
 
-    def _rifiuto(self, esegui) -> None:
+    def _rifiuto(self, esegui, codice: str) -> None:
         with self.assertRaises(Annulla):
             with transaction.atomic():
                 with self.assertRaises(Exception) as ctx:
                     with transaction.atomic():
                         esegui()
                 api_error = ErrorTranslator.to_api_error(ctx.exception)
-                self.assertEqual(api_error.code, _CODICE)
+                self.assertEqual(api_error.code, codice)
                 self.assertEqual(ErrorTranslator.get_http_status(api_error), 400)
                 raise Annulla
 
@@ -88,7 +94,8 @@ class MisurePaginaDbTests(unittest.TestCase):
         self._rifiuto(
             lambda: ListaPresetAdminService().update_preset(
                 preset_id, {"pagina_dimensione": misura},
-            )
+            ),
+            _CODICE_PRESET,
         )
 
     def test_preferenza_con_misura_fuori_catalogo_400(self) -> None:
@@ -110,4 +117,4 @@ class MisurePaginaDbTests(unittest.TestCase):
                 preset_base_id=None,
             )
 
-        self._rifiuto(esegui)
+        self._rifiuto(esegui, _CODICE_PREFERENZA)

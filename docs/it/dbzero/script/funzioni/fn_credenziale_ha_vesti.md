@@ -23,7 +23,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_credenziale_ha_vesti(p_auth_user_id integer)
-IS 'true se la credenziale (django.auth_user.id) ha almeno una veste in anagrafiche.identita_digitali, anche spenta. La regola UNICA di «credenziale senza veste»: la leggono anagrafiche.vw_accessi_altri (nessun_accesso, da cui il motivo NESSUNA_VESTE di dbops.vw_credenziali_da_sanare) e script.fn_check_credenziale_eliminabile (motivo CON_VESTI). Una credenziale con sole vesti spente ha vesti: e'' una persona disattivata (V-3). NULL in ingresso -> false. STABLE, SECURITY INVOKER, corpo BEGIN ATOMIC. Brief: brief-db-elimina-credenziale-senza-veste (D-1).';
+IS 'true se la credenziale (django.auth_user.id) ha almeno una veste in anagrafiche.identita_digitali, anche spenta, fra quelle che chi chiama vede: le vesti sono sotto la row level security dello scope emittente. La regola unica di «credenziale senza veste»: la leggono anagrafiche.vw_accessi_altri (nessun_accesso, da cui il motivo NESSUNA_VESTE di dbops.vw_credenziali_da_sanare) e script.fn_check_credenziale_eliminabile (motivo CON_VESTI, da proprietario: tutte le vesti). Per il SUPER_ADMIN, che vede tutte le vesti, la risposta e'' esatta. Una credenziale con sole vesti spente ha vesti: e'' una persona disattivata. NULL in ingresso -> false. STABLE, INVOKER, corpo BEGIN ATOMIC.';
 ```
 
 </div>

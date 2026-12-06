@@ -42,9 +42,12 @@ BEGIN
   END IF;
 
   -- ── L'aggancio al log: passa ──────────────────────────
+  -- Fuori dal confronto, oltre a email_log_id, le tecniche e le
+  -- generate (vuote in NEW, in un BEFORE): script.fn_colonne_fuori_confronto.
   IF TG_OP = 'UPDATE'
      AND NEW.email_log_id IS NOT NULL
-     AND (to_jsonb(NEW) - 'email_log_id') = (to_jsonb(OLD) - 'email_log_id') THEN
+     AND (to_jsonb(NEW) - 'email_log_id' - script.fn_colonne_fuori_confronto(TG_RELID))
+       = (to_jsonb(OLD) - 'email_log_id' - script.fn_colonne_fuori_confronto(TG_RELID)) THEN
     RETURN NEW;
   END IF;
 

@@ -39,14 +39,14 @@ BEGIN
     IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
       PERFORM script.fn_log_and_raise_error(
         'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
-        jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NEW.tx_id, NEW.qta::text);
+        jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NULL::uuid, NEW.qta::text);
     END IF;
 
     IF NEW.qta_partita IS NULL OR NEW.qta_partita <= 0 THEN
       PERFORM script.fn_log_and_raise_error(
         'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
         jsonb_build_object('campo', 'qta_partita', 'qta_partita', NEW.qta_partita),
-        NEW.tx_id, NEW.qta_partita::text);
+        NULL::uuid, NEW.qta_partita::text);
     END IF;
 
     -- 1) Lock: la riga di reso padre e il gruppo di accrediti
@@ -84,7 +84,7 @@ BEGIN
                            'qta_riga_fattura', v_qta_riga,
                            'gia_accreditato',  v_gia_riga,
                            'qta_nuova',        NEW.qta),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.fattura_riga_rettificata_id::text, v_qta_riga::text,
         v_gia_riga::text, NEW.qta::text);
     END IF;

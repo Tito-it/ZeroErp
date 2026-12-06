@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Associazione billing_account -&gt; emittente fiscale (ruolo). Prevede un default globale.
+> L'azienda (emittente fiscale) che fattura un billing account: una riga per billing account (uq_emittenti_fiscali_ba), piu' la riga predefinita, senza billing account e una sola (uq_emittenti_fiscali_ba_default), che risponde per chi un billing account non ce l'ha. La riga di un billing account nasce con lui (anagrafiche.trgfn_billing_account_link_ef), non si cancella e non passa a un altro billing account; l'azienda si cambia finche' il billing account non ha documenti (anagrafiche.trgfn_efba_guard_storia_emittente). La utility della riga e' quella del billing account, e l'azienda la gestisce (fk_emittenti_fiscali_ba_utility_gestita). L'albero di un billing account e la sua istanza restano di un'azienda sola.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -43,33 +43,35 @@
 |------|--------|--------|--------|
 | trg_emittenti_fiscali_ba_a05_block_delete_dlt | BEFORE | DELETE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic('E_BA_COLLEGAMENTO_NON_SI_TOGLIE')` |
 | trg_emittenti_fiscali_ba_a05_block_sposta_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_prevent_modification_generic('E_BA_COLLEGAMENTO_NON_SI_SPOSTA')` |
-| trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
 | trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
+| trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
 | trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_default_guard()` |
 | trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent('anagrafiche', 'emittenti_fiscali', 'obsoleto_dal', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
-| trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
-| trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
+| trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
 | trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
+| trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_storia_emittente()` |
 | trg_emittenti_fiscali_ba_a20_set_utility_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_ba_set_utility()` |
 | trg_emittenti_fiscali_ba_z60_ricalcola_catena_istanze_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_ricalcola_catena_istanze()` |
 | trg_emittenti_fiscali_ba_z60_ricalcola_catena_istanze_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_ricalcola_catena_istanze()` |
-| trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
 | trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
+| trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
 | trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
-| trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
+| trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
+| trg_emittenti_fiscali_billing_account_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('utility_id', 'E_CODICE_NON_MODIFICABILE')` |
+| trg_emittenti_fiscali_billing_account_a09_padri_esistent_61870e | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_emittenti_fiscali_billing_account_a09_padri_esistent_61870e | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_emittenti_fiscali_billing_account_a10_emittenti_fisc_5f60fb | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
 | trg_emittenti_fiscali_billing_account_a10_emittenti_fisc_5f60fb | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'emittenti_fiscali', 'attivo', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
-| trg_emittenti_fiscali_billing_account_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('utility_id', 'E_CODICE_NON_MODIFICABILE')` |
-| trg_emittenti_fiscali_billing_account_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_emittenti_fiscali_billing_account_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_emittenti_fiscali_billing_account_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 
 ---
 {% include-markdown "signature-core.md" %}

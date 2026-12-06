@@ -118,7 +118,7 @@ BEGIN
                     'operazione',        TG_OP,
                     'reason',            'DISTINTA_ANNULLATA'
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 COALESCE(v_codice, OLD.contabile_id::text)
             );
         END IF;
@@ -209,7 +209,7 @@ BEGIN
             'diventa_pronta',    COALESCE(v_diventa_pronta, false),
             'operazione',        TG_OP
         ),
-        NEW.tx_id,
+        NULL::uuid,
         COALESCE(v_codice, NEW.contabile_id::text),
         CASE WHEN v_stato = 'ANNULLATA' THEN 'annullata' ELSE 'chiusa' END
     );

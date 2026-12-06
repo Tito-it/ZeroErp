@@ -14,7 +14,7 @@
 --   3) * soggetti diversi, ENTRAMBI senza CF   -> E_PARENT_SOGGETTO_DIVERSO
 --   4) * STESSO soggetto, senza CF             -> PASSA (il falso positivo evitato)
 --   5) * padre fuori dal perimetro RLS         -> E_PARENT_NON_RAGGIUNGIBILE
---   6) padre inesistente                       -> E_PARENT_NON_RAGGIUNGIBILE
+--   6) padre inesistente                       -> E_PARENT_NON_RAGGIUNGIBILE (la a09 tace sull'autoriferimento)
 --
 -- Scopo:
 --  - 3 e' IL buco chiuso: `NULL IS DISTINCT FROM NULL` e' falso, quindi due BA
@@ -256,13 +256,21 @@ SELECT throws_like($$
 $$, '%non rientra nel tuo perimetro%',
     '5. * padre fuori dal perimetro RLS -> E_PARENT_NON_RAGGIUNGIBILE (era E_ID_FISCALI_DIVERSI) (rosso da owner, che salta la RLS; verde come app)');
 
--- 6) Padre inesistente: stesso codice, e il guard BEFORE arriva prima della FK.
-SELECT throws_like($$
+-- 6) Padre inesistente: lo dice il guard z10, come il padre che non si vede (il 5).
+--    parent_account_id punta alla stessa tabella, e sull'autoriferimento la a09
+--    PADRI_ESISTENTI tace (20261203-05, Q-PI-3 (a) di
+--    brief-db-padre-inesistente-prima-della-fk): la FK giudica a fine istruzione, e
+--    un controllo riga per riga rifiuterebbe un albero scritto in un'istruzione sola.
+--    Il guard legge il padre con la RLS di chi scrive: inesistente e fuori perimetro
+--    restano una risposta sola.
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$
     UPDATE anagrafiche.billing_account
        SET parent_account_id = (SELECT COALESCE(MAX(id), 0) + 1000000 FROM anagrafiche.billing_account)
      WHERE id = (SELECT ba_id FROM _t_ba WHERE etichetta = 'figlio_b')
-$$, '%non rientra nel tuo perimetro%',
-    '6. padre inesistente -> E_PARENT_NON_RAGGIUNGIBILE (il guard BEFORE precede la FK)');
+$$),
+    'E_PARENT_NON_RAGGIUNGIBILE',
+    '6. padre inesistente -> E_PARENT_NON_RAGGIUNGIBILE (sull''autoriferimento la a09 tace)');
 
 -- ============================================================
 -- Chiusura

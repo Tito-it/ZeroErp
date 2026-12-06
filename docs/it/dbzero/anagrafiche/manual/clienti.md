@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.clienti`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,7 +29,7 @@
 > * [anagrafiche.fn_guard_cliente_chiave_unica](/dbzero/anagrafiche/funzioni/fn_guard_cliente_chiave_unica) — la chiave unica del cliente manuale
 > * [anagrafiche.trgfn_clienti_guard_stato_date](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_stato_date) — stati e date
 > * [anagrafiche.trgfn_clienti_set_periodo](/dbzero/anagrafiche/funzioni/trgfn_clienti_set_periodo) — il periodo del cliente
-> * [anagrafiche.trgfn_clienti_guard_cataloghi](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_cataloghi) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono
+> * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono (l'automazione della chiave inesistente)
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
 > * [anagrafiche.trgfn_clienti_sync_utility_from_ba](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) — ruolo e utility copiati dal billing account, e il PDP
 >
@@ -153,9 +153,9 @@ passano da funzioni `SECURITY DEFINER`.
   (`E_CLIENTE_STATO_TRANSIZIONE_INVALIDA`, `E_CLIENTE_STATO_SENZA_DATA`, `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`,
   `E_DATA_CHIUSURA`), la fornitura (`E_DOC_CLIENTE_DIVERSO_DA_BA`, `E_PDP_OBBLIGATORIO`,
   `E_PDP_UTILITY_MISMATCH`), la chiave del cliente manuale (`E_CLIENTE_STESSA_CHIAVE`).
-* `E_CLIENTE_GARANZIA_TIPO_INESISTENTE` — il tipo di garanzia non è nel catalogo; `E_PADRE_INESISTENTE` — il termine
-  o la modalità di pagamento, o lo stato, non esistono. Li dice `trg_clienti_a10_guard_cataloghi_ins_upd`, col campo, prima della
-  chiave esterna. Un tipo di garanzia ritirato o spento: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, `E_ATTIVO_PADRE_NON_ATTIVO`.
+* `E_PADRE_INESISTENTE` — il tipo di garanzia, il termine o la modalità di pagamento, o lo stato, non esistono nel
+  loro catalogo. Lo dice `trg_clienti_a09_padri_esistenti_ins_upd`, il trigger che il framework monta su ogni tabella
+  con una chiave esterna ([Automazione DB §4.10](/guide/automazione-db)), col campo, prima della chiave esterna. Un tipo di garanzia ritirato o spento: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, `E_ATTIVO_PADRE_NON_ATTIVO`.
 
 ---
 

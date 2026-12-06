@@ -1,0 +1,76 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RITIRO DEI PEZZI DEL CLIENTE PER SOGGETTO
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 4, §5.10.3 GR-1 e GR-3,
+#   §5.13 (lotto B); regola del 2 (le copie si ritirano nello stesso giro)
+#
+# ── CHE COSA SI TOGLIE ───────────────────────────────────────────
+#   - script.fn_resolve_controparte_sr_id(text, bigint): il soggetto della
+#     riga. I modi cliente hanno l'erede nel conto della riga
+#     (script.fn_resolve_controparte_ba_id, 20261203-30); i tre *_shop non ne
+#     hanno (GR-1); il fornitore non lo usava (le sue policy passano la
+#     colonna).
+#   - script.fn_scope_note_cliente_perimetro(bigint, varchar, bigint): la
+#     firma vecchia, sul soggetto; resta quella sui conti (20261203-31).
+#   - script.fn_scope_note_shop_perimetro(bigint, varchar, bigint): la
+#     policy rls_note_shop e' tolta da 20261203-32.
+#   Le preCondition chiedono che nessuna policy e nessun'altra funzione le
+#   nomini (pg_policies, pg_get_functiondef): un corpo a stringa non lascia
+#   dipendenze in pg_depend, e il DROP non le vedrebbe. Il BE le nomina solo
+#   in commenti (richiesta del §5.10.5); i pgTAP che le esercitano li porta il
+#   lotto G.
+#   Restano al fornitore script.fn_get_identita_sr_perimetro e
+#   script.fn_scope_sr_perimetro.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-34-drop-fn-controparte-cliente-per-soggetto-mctit.yaml
+
+  - changeSet:
+      id: 20261203-34-drop-fn-controparte-cliente-per-soggetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Si ritirano script.fn_resolve_controparte_sr_id, la firma sul soggetto di
+        script.fn_scope_note_cliente_perimetro e script.fn_scope_note_shop_perimetro.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE coalesce(qual, '') || coalesce(with_check, '')
+                     ~ '(fn_resolve_controparte_sr_id|fn_scope_note_shop_perimetro|fn_scope_note_cliente_perimetro\(\( SELECT script\.fn_get_identita_sr_perimetro)';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                 AND p.prokind IN ('f', 'p')
+                 AND p.proname NOT IN ('fn_resolve_controparte_sr_id', 'fn_scope_note_shop_perimetro', 'fn_scope_note_cliente_perimetro')
+                 AND pg_catalog.pg_get_functiondef(p.oid) ~ '(fn_resolve_controparte_sr_id|fn_scope_note_shop_perimetro)';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_scope_note_shop_perimetro(bigint, character varying, bigint);
+              DROP FUNCTION script.fn_scope_note_cliente_perimetro(bigint, character varying, bigint);
+              DROP FUNCTION script.fn_resolve_controparte_sr_id(text, bigint);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: i corpi di prima sono in 20261021-37 e 20261025-63/-64

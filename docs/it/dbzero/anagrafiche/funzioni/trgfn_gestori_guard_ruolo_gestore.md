@@ -17,13 +17,13 @@ CREATE OR REPLACE FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore()
  LANGUAGE plpgsql
 AS $function$
 BEGIN
-    -- FUNCTION: 
-    --   Ogni volta che inserisco/aggiorno in gestori, gestisco la
-    --   verifica della riga corrispondente in soggetti_ruoli.
-    --   alimentando poi in NEW.soggetto_ruolo_id il record finale.
-
-    -- Sostituisco NEW.soggetto_ruolo_id con l'ID vero (nuovo o esistente),
-    -- delegando completamente alla funzione generica:
+    -- Scopo:
+    --   BEFORE INSERT OR UPDATE su anagrafiche.gestori: soggetto_ruolo_id
+    --   e' un ruolo GE (il gestore). Lo verifica
+    --   script.fn_guard_soggetto_ruolo (E_SOGGETTI_RUOLI se manca, non e'
+    --   positivo o e' di un altro tipo).
+    --   Verifica soltanto: il ruolo non lo crea, e la funzione ritorna
+    --   l'id che riceve, quindi il valore scritto resta quello.
     NEW.soggetto_ruolo_id := script.fn_guard_soggetto_ruolo(
                             p_soggetto_id       := NULL,
                             p_soggetto_ruolo_id := NEW.soggetto_ruolo_id,
@@ -35,9 +35,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_gestori_guard_ruolo_gestore()
-IS 'Trigger che, prima di inserire/aggiornare in anagrafiche.gestori,
-chiama fn_guard_soggetto_ruolo per validare il legame
-soggetto→ruolo (cd_int_ruolo = ''GE'').';
+IS 'Guard BEFORE INSERT OR UPDATE di anagrafiche.gestori: soggetto_ruolo_id e'' un ruolo GE (il gestore), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
 ```
 
 </div>

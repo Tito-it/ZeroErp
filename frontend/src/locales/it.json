@@ -876,36 +876,13 @@
       "ruolo": "Ruolo",
       "accessi_title": "Accessi",
       "accesso_portale": "Accesso portale",
-      "accesso_shop": "Accesso shop",
       "stato_attivo": "Attivo",
-      "stato_non_attivo": "Non attivo",
-      "activate_shop_btn": "Attiva accesso shop",
-      "activate_shop_hint": "Con lo stesso account potrai accedere anche al negozio online.",
-      "activate_shop_success": "Accesso shop attivato. Effettua il login dal canale shop con le stesse credenziali.",
-      "activate_shop_error": "Impossibile attivare l'accesso shop. Riprova più tardi."
+      "stato_non_attivo": "Non attivo"
     },
     "referenti_nessuno": "Nessun referente invitato.",
     "btn_invita_referente": "Invita un referente al portale"
   },
   "shop": {
-    "accesso_shop_title": "Accesso shop",
-    "accesso_shop_help": "Invia al cliente un link di attivazione shop. Stesso account del portale: con la stessa email potrà accedere sia al portale sia allo shop.",
-    "btn_invia_invito": "Invia invito shop",
-    "btn_reinvia_invito": "Reinvia invito shop",
-    "btn_disattiva": "Disattiva accesso shop",
-    "invio_confirm_title": "Conferma invio invito shop",
-    "invio_confirm_msg": "Verrà inviata un'email di attivazione shop a {email}.",
-    "reinvio_confirm_title": "Conferma reinvio invito shop",
-    "reinvio_confirm_msg": "Il token shop precedente verrà invalidato. Verrà inviata una nuova email a {email}.",
-    "disattiva_confirm_title": "Conferma disattivazione accesso shop",
-    "disattiva_confirm_msg": "{email} non potrà più accedere allo shop per questo cliente. I token di attivazione pendenti verranno invalidati. L'accesso potrà essere ripristinato con un nuovo invito.",
-    "invito_inviato": "Invito shop inviato",
-    "invito_reinviato": "Invito shop reinviato",
-    "invito_errore": "Errore durante l'invio dell'invito shop",
-    "invito_confermato": "Invito shop inviato a {email}",
-    "invito_pending_info": "Invito shop inviato, in attesa di attivazione. Il link scadrà automaticamente.",
-    "disattivato_ok": "Accesso shop disattivato",
-    "disattivato_errore": "Errore durante la disattivazione dell'accesso shop",
     "activation_title": "Attivazione account shop",
     "activation_welcome": "Imposta la tua password per completare l'attivazione dell'account shop.",
     "activation_success": "Account shop attivato: accedi con la tua email. Reindirizzamento al login...",
@@ -913,8 +890,7 @@
     "activate_btn": "Attiva account shop",
     "activation_cross_welcome": "Stai per attivare l'accesso allo shop con le tue credenziali esistenti. Non è richiesta una nuova password.",
     "activate_cross_btn": "Attiva accesso shop",
-    "activation_cross_success": "Accesso shop attivato: accedi allo shop con la tua email e la password che hai già.",
-    "btn_invita_referente": "Invita un referente allo shop"
+    "activation_cross_success": "Accesso shop attivato: accedi allo shop con la tua email e la password che hai già."
   },
   "auth": {
     "username": "Username",
@@ -931,9 +907,10 @@
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {
       "OPERATORE": "Operatore",
-      "CLIENTE_PORTALE": "Cliente (portale)",
+      "CLIENTE": "Cliente",
+      "CLIENTE_PORTALE": "Cliente portale (ritirata)",
       "FORNITORE_PORTALE": "Fornitore (portale)",
-      "SHOP_CUSTOMER": "Cliente shop",
+      "SHOP_CUSTOMER": "Cliente shop (ritirata)",
       "API_CLIENT": "Client API",
       "DISABILITATO": "Disabilitato"
     },
@@ -1780,7 +1757,30 @@
       "ba_rendi_predefinita": "Rendi predefinita",
       "ba_predefinita_ritiro": "L'azienda ha una data di ritiro: il gestore globale non ci si sposta.",
       "ba_rendi_predefinita_confirm": "Rendere questa azienda la predefinita? Da ora i clienti creati senza un'azienda in sessione nasceranno qui; i clienti che esistono non cambiano azienda.",
-      "ba_predefinita_impostata": "Azienda predefinita impostata."
+      "ba_predefinita_impostata": "Azienda predefinita impostata.",
+      "action_porte": "Porte del portale",
+      "porte": {
+        "drawer_title": "Porte del portale",
+        "help": "Gli indirizzi da cui i clienti di questa azienda entrano nel portale: un host («clienti.azienda.it») o un host con un percorso («azienda.it/clienti»). Dalla porta principale partono gli inviti. Una porta non si cancella: si spegne, e il suo indirizzo resta occupato.",
+        "new": "Nuova porta",
+        "form_title_create": "Nuova porta",
+        "form_title_edit": "Correggi l'indirizzo",
+        "campo_indirizzo": "Indirizzo",
+        "campo_indirizzo_placeholder": "https://clienti.azienda.it",
+        "campo_indirizzo_hint": "È l'indirizzo dei link mandati ai clienti: con «https://» (se manca, vale quello), con «www.» se il sito lo usa, con la porta di rete se non è quella solita.",
+        "esito_crea": "Porta aperta",
+        "esito_modifica": "Indirizzo corretto",
+        "conferma_disattiva_title": "Spegnere la porta?",
+        "conferma_disattiva": "Dalla porta {codice} i clienti non entreranno più. L'indirizzo resta occupato.",
+        "conferma_riattiva_title": "Riaccendere la porta?",
+        "conferma_riattiva": "Dalla porta {codice} i clienti potranno di nuovo entrare.",
+        "esito_disattiva": "Porta spenta",
+        "esito_riattiva": "Porta riaccesa",
+        "action_principale": "Rendi principale",
+        "conferma_principale_title": "Rendere principale la porta?",
+        "conferma_principale": "Gli inviti ai clienti partiranno da {codice}. La porta principale di prima perde il titolo.",
+        "esito_principale": "Porta principale cambiata"
+      }
     },
     "permessi_nota": "Sono elencate tutte le voci: se non hai impostato un override vale il valore ereditato dal profilo. Un override che ripete l'ereditato non serve, e da quel momento la voce non segue più il profilo.",
     "ereditato_default": "default (nessun profilo)",
@@ -3779,7 +3779,7 @@
         "stato_non_pre_fiscale": "Il lotto è oltre lo stato pre-fiscale: non può tornare in lavorazione.",
         "fatture_non_pre_fiscali": "Il lotto contiene fatture oltre lo stato pre-fiscale: non possono essere eliminate.",
         "fatture_numerate": "Il lotto contiene fatture già numerate: eliminarle aprirebbe un buco nella numerazione fiscale.",
-        "plafond_consumato": "Il lotto contiene fatture che hanno già consumato il plafond di una dichiarazione d'intento: non si possono disfare. Porta avanti il lotto: il passaggio a definitiva non consuma il plafond due volte.",
+        "plafond_consumato": "Il lotto contiene documenti che hanno già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si possono disfare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "lotto_non_pre_fiscale": "Il lotto è oltre lo stato pre-fiscale: non se ne può più togliere niente, né fatture né documenti.",
         "documento_senza_esito": "Questo documento non risulta lavorato da questo giro: ricarica il lotto.",
         "documento_gia_uscito": "Questo documento è già stato tolto da questo giro.",
@@ -3787,7 +3787,7 @@
         "fattura_non_collegata": "La fattura non appartiene a questo lotto.",
         "fattura_non_pre_fiscale": "La fattura è oltre lo stato pre-fiscale: non può essere eliminata.",
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
-        "fattura_plafond_consumato": "La fattura ha già consumato il plafond di una dichiarazione d'intento: non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non consuma il plafond due volte.",
+        "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "righe_rettificate": "Il lotto contiene righe che rettificano un'altra fattura: l'accredito è già registrato e non si disfa da qui."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
@@ -6672,6 +6672,12 @@
       "rendi_predefinito": "Rendi predefinito",
       "predefinito_cambiato": "Contatto predefinito cambiato",
       "gestisci_contatti": "Gestisci contatti"
+    },
+    "emittenti_fiscali_porte": {
+      "col_url": "Indirizzo",
+      "col_indirizzo": "Chiave",
+      "col_principale": "Principale",
+      "col_attivo": "Attiva"
     }
   },
   "ui": {

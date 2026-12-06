@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.billing_account`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -158,7 +158,6 @@ Il padre **non si toglie né si cambia** finché il figlio ha attività fatturab
 ### ⚠️ Che cosa oggi non copre
 
 * **Il COMMENT della tabella** («storico dei codici cliente definitivi per utility») non descrive la tabella.
-* **Tre trigger senza fascia nel nome** (`trg_billing_account_guard_normalize_ins_upd`, l'audit, la transazione).
 
 ---
 

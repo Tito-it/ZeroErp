@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE UTILITY APERTE ALL'ISCRIZIONE DI UN'AZIENDA
+#   anagrafiche.fn_utility_aperte_iscrizione
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 2 (D-IS-2-bis), §5.15 (L2)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Le utility fra cui sceglie chi si iscrive da se' dalle porte di
+#   un'azienda: le righe di emittenti_fiscali_utilities con
+#   aperta_iscrizione. Nessuna riga: l'iscrizione e' chiusa; una: e' quella.
+#   La leggono il modulo d'iscrizione (il backend, da una sessione senza
+#   utente, dopo script.fn_porta_dell_indirizzo) e il verbo d'iscrizione.
+#
+#   Il PDP non si filtra: i due guard di 20261204-37 e -38 garantiscono che
+#   un'utility aperta non lo chieda.
+#   INVOKER: le due tabelle non hanno RLS.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261204-39-create-fn-utility-aperte-iscrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261204-39-create-fn-utility-aperte-iscrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_utility_aperte_iscrizione: le utility che un'azienda apre a chi si iscrive da se'. Brief:
+        brief-db-accessi-area-clienti §5.15 (L2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_utility_aperte_iscrizione';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                 AND a.attname = 'aperta_iscrizione'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_utility_aperte_iscrizione(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS TABLE (
+                  utility_id  anagrafiche.emittenti_fiscali_utilities.utility_id%TYPE,
+                  codice      config.utilities.codice%TYPE,
+                  descrizione config.utilities.descrizione%TYPE)
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              BEGIN
+                  IF p_emittente_soggetto_ruolo_id IS NULL OR p_emittente_soggetto_ruolo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_utility_aperte_iscrizione', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_utility_aperte_iscrizione',
+                          'azienda mancante');
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT efu.utility_id, u.codice, u.descrizione
+                    FROM anagrafiche.emittenti_fiscali_utilities efu
+                    JOIN config.utilities u ON u.id = efu.utility_id
+                   WHERE efu.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                     AND efu.aperta_iscrizione
+                   ORDER BY u.descrizione, efu.utility_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_utility_aperte_iscrizione(bigint) IS
+                  'Le utility che un''azienda apre a chi si iscrive da se'' dalle sue porte '
+                  '(anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione), in ordine di descrizione: nessuna '
+                  'riga vuol dire iscrizione chiusa, una sola e'' l''utility del conto senza scelta. Nessuna chiede '
+                  'il PDP, per i guard della riga e dell''utility. Azienda NULL o non positiva: '
+                  'E_SCRIPT_CHIAMATA_NON_VALIDA. Si chiama anche da una sessione senza utente, come il modulo '
+                  'd''iscrizione, dopo script.fn_porta_dell_indirizzo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_utility_aperte_iscrizione(bigint);

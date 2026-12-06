@@ -20,7 +20,6 @@ CREATE OR REPLACE FUNCTION vendite.fn_varia_prezzi_versione_listino(p_listino_ve
 AS $function$
 DECLARE
     v_utente  config.user_override_azioni.auth_user_id%TYPE;
-    v_tx_id   vendite.listini_versioni.tx_id%TYPE;
     -- Tipo esplicito: un conteggio di righe.
     v_n       integer;
     -- Gli intervalli: una costante sola, letta dal controllo e dal
@@ -62,12 +61,12 @@ BEGIN
     -- 2. La versione, nel perimetro. Nel gesto vero FOR UPDATE: fra la
     --    check e la scrittura la versione non cambia stato.
     IF p_dry_run THEN
-        SELECT lv.tx_id INTO v_tx_id
+        PERFORM 1
           FROM vendite.listini_versioni lv
          WHERE lv.id = p_listino_versione_id
            AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id);
     ELSE
-        SELECT lv.tx_id INTO v_tx_id
+        PERFORM 1
           FROM vendite.listini_versioni lv
          WHERE lv.id = p_listino_versione_id
            AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
@@ -89,7 +88,7 @@ BEGIN
         'vendite', 'vendite.fn_varia_prezzi_versione_listino',
         script.fn_check_listino_riga_scrivibile(p_listino_versione_id, NULL, 'UPDATE'),
         NULL,
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('listino_versione_id', p_listino_versione_id,
                            'variazione_pct', p_variazione_pct,
                            'dry_run', p_dry_run));
@@ -107,7 +106,7 @@ BEGIN
                                'listino_versione_id', p_listino_versione_id,
                                'variazione_pct', p_variazione_pct,
                                'decimali', p_decimali),
-            v_tx_id,
+            NULL::uuid,
             c_pct_min::text, c_pct_max::text, c_dec_min::text, c_dec_max::text);
     END IF;
 

@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FIXTURE CHE APRE UNA PORTA — dbops.fn_pgtap_crea_porta
+#   Brief: brief-db-accessi-area-clienti §5.14 (D-PO-3)
+#
+# Il perche': dal 20261204-31 l'invito di una veste CLIENTE vuole la porta
+#   principale dell'azienda, e le aziende delle fixture non hanno porte. I
+#   pgTAP dell'invito (anagrafiche/test-fn-crea-veste-e-invito-v1,
+#   test-veste-guard-per-azienda-v1, test-veste-revocata-v1) e i test Django
+#   sul database vero che invitano devono aprirne una: regola del 2, una
+#   fixture.
+# Come: entra come SUPER_ADMIN di fixture (dbops.fn_pgtap_entra_come_super_admin),
+#   apre la porta col verbo (anagrafiche.fn_crea_porta_emittente) e rimette
+#   il contesto di prima, anche se il verbo fallisce. Passa dal verbo e non
+#   dalla tabella: le regole della porta (forma, principale se l'azienda non
+#   ne ha) restano scritte una volta. L'indirizzo porta una chiave casuale
+#   sotto .test (RFC 2606), e non incontra le porte dei dati di sviluppo.
+# INVOKER, come le due fixture del contesto che usa.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261204-33-create-fn-pgtap-crea-porta-mctit.yaml
+
+  - changeSet:
+      id: 20261204-33-create-fn-pgtap-crea-porta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_crea_porta: la fixture dei test che apre una porta (principale se l'azienda non ne ha)
+        dal verbo del super admin. Brief: brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops'
+                 AND p.proname = 'fn_pgtap_crea_porta';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops'
+                 AND p.proname = 'fn_pgtap_entra_come_super_admin';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION dbops.fn_pgtap_crea_porta(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_porte.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS anagrafiche.emittenti_fiscali_porte.id%TYPE
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_prima jsonb;  -- il contesto da rimettere
+                  v_id    anagrafiche.emittenti_fiscali_porte.id%TYPE;
+              BEGIN
+                  v_prima := dbops.fn_pgtap_entra_come_super_admin('porta pgTAP');
+                  BEGIN
+                      v_id := anagrafiche.fn_crea_porta_emittente(
+                          p_emittente_soggetto_ruolo_id,
+                          'https://pgtap-' || substring(md5(clock_timestamp()::text || random()::text) from 1 for 12)
+                              || '.test');
+                  EXCEPTION WHEN OTHERS THEN
+                      PERFORM dbops.fn_pgtap_rimetti_contesto(v_prima);
+                      RAISE;
+                  END;
+                  PERFORM dbops.fn_pgtap_rimetti_contesto(v_prima);
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_pgtap_crea_porta(bigint) IS
+                  'Fixture dei test (pgTAP e test Django sul database vero): apre una porta accesa per l''azienda, '
+                  'su un indirizzo casuale sotto .test, col verbo del super admin (anagrafiche.fn_crea_porta_emittente, '
+                  'da un SUPER_ADMIN di fixture: dbops.fn_pgtap_entra_come_super_admin), e ne rende l''id. La porta e'' '
+                  'principale se l''azienda non ne ha una: e'' la regola del verbo. Rimette il contesto di sessione di '
+                  'prima, anche quando il verbo fallisce. Serve ai test che invitano una veste CLIENTE '
+                  '(anagrafiche.fn_invita_veste vuole la porta principale dell''azienda).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_pgtap_crea_porta(bigint);

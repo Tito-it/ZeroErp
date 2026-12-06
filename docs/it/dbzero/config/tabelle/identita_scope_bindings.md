@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Binding identita_digitale &lt;-&gt; scope_policy (§4.4 WIP multi-face-auth). Un'identita puo avere piu policy concorrenti. UNIQUE garantisce una sola riga per coppia (identita, policy). La logica di risoluzione e' nelle funzioni script.fn_scope_* puntate da scope_policy.funzione_db.
+> Binding identita_digitale &lt;-&gt; scope_policy. Un'identita puo avere piu policy concorrenti. UNIQUE garantisce una sola riga per coppia (identita, policy). La logica di risoluzione e' nelle funzioni script.fn_scope_* puntate da scope_policy.funzione_db. Row level security: il legame lo vede chi vede la veste (rls_identita_scope_bindings_via_veste).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -37,14 +37,16 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_identita_scope_bindings_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_identita_scope_bindings_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_identita_scope_bindings_a10_identita_digitali_requir_23cc8c | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'identita_digitali', 'attivo', 'identita_digitale_id', 'id')` |
 | trg_identita_scope_bindings_a10_identita_digitali_requir_23cc8c | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'identita_digitali', 'attivo', 'identita_digitale_id', 'id')` |
 | trg_identita_scope_bindings_a10_scope_policy_require_att_bf4c7c | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'scope_policy', 'attivo', 'scope_policy_id', 'id')` |
 | trg_identita_scope_bindings_a10_scope_policy_require_att_bf4c7c | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'scope_policy', 'attivo', 'scope_policy_id', 'id')` |
 | trg_identita_scope_bindings_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_identita_scope_bindings_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_identita_scope_bindings_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_identita_scope_bindings_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
 | trg_identita_scope_bindings_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('identita_scope_bindings_id')` |
 

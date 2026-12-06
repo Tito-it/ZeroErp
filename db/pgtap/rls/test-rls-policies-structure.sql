@@ -90,21 +90,21 @@ SELECT is(
     '3. rls_fatture_ba_ownership: permissive (OR-combinazione con EF whitelist)'
 );
 
--- Post 20-04-2026 (migration 20260420-08-03): la policy ammette solo
--- CLIENTE_PORTALE (lo shop non vede fatture B2B — vede solo
--- shop.ricevute). Il gate SHOP_CUSTOMER originale e' stato rimosso.
+-- La veste del cliente e' una, CLIENTE, per azienda: il gate e' quello, e
+-- nessun tipo ritirato resta nel predicato.
 SELECT ok(
     (SELECT qual FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'fatture'
-        AND policyname = 'rls_fatture_ba_ownership') ~ 'fn_scope_sr_perimetro\(\( SELECT (script\.)?fn_get_identita_sr_perimetro\(.*fn_resolve_controparte_sr_id\(''billing_account'''
+          WHERE schemaname = 'vendite' AND tablename = 'fatture'
+            AND policyname = 'rls_fatture_ba_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
-            AND policyname = 'rls_fatture_ba_ownership') ~ 'CLIENTE_PORTALE'
+            AND policyname = 'rls_fatture_ba_ownership') ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
-            AND policyname = 'rls_fatture_ba_ownership') !~ 'SHOP_CUSTOMER',
-    -- Rev 2026-10-21 (20261021-32): la regola BA_OWNERSHIP nella forma col perimetro.
-    '4. rls_fatture_ba_ownership: USING perimetro del cliente + cliente del BA della riga, gate solo CLIENTE_PORTALE (no SHOP_CUSTOMER post 20-04-2026)'
+            AND policyname = 'rls_fatture_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
+    --   della veste CLIENTE, per azienda.
+    '4. rls_fatture_ba_ownership: USING perimetro dei conti della veste + conto della riga, gate solo CLIENTE'
 );
 
 -- =========================================================
@@ -177,13 +177,17 @@ SELECT is(
 
 SELECT ok(
     (SELECT qual FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'ordini'
-        AND policyname = 'rls_ordini_cliente_ownership') ~ 'fn_scope_sr_perimetro\(\( SELECT (script\.)?fn_get_identita_sr_perimetro\(.*, soggetto_ruolo_id\)'
+          WHERE schemaname = 'vendite' AND tablename = 'ordini'
+            AND policyname = 'rls_ordini_cliente_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
-            AND policyname = 'rls_ordini_cliente_ownership') ~ 'CLIENTE_PORTALE',
-    -- Rev 2026-10-21 (20261021-35): la forma col perimetro; l'ordine porta il suo cliente.
-    '12. rls_ordini_cliente_ownership: USING perimetro del cliente + soggetto dell''ordine, gate CLIENTE_PORTALE'
+            AND policyname = 'rls_ordini_cliente_ownership') ~ '= ''CLIENTE''::text'
+    AND (SELECT qual FROM pg_policies
+          WHERE schemaname = 'vendite' AND tablename = 'ordini'
+            AND policyname = 'rls_ordini_cliente_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
+    --   della veste CLIENTE, per azienda.
+    '12. rls_ordini_cliente_ownership: USING perimetro dei conti della veste + conto dell''ordine, gate CLIENTE'
 );
 
 -- =========================================================
@@ -216,10 +220,17 @@ SELECT is(
 
 SELECT ok(
     (SELECT qual FROM pg_policies
-      WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
-        AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ 'fn_scope_sr_perimetro\(\( SELECT (script\.)?fn_get_identita_sr_perimetro\(.*fn_resolve_controparte_sr_id\(''fattura''',
-    -- Rev 2026-10-21 (20261021-32): era fn_scope_ba_ownership_via_fattura.
-    '16. rls_fatture_scadenze_ba_ownership: USING perimetro del cliente + cliente della fattura della riga'
+          WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
+            AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*fn_resolve_controparte_ba_id\(''fattura'''
+    AND (SELECT qual FROM pg_policies
+          WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
+            AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ '= ''CLIENTE''::text'
+    AND (SELECT qual FROM pg_policies
+          WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
+            AND policyname = 'rls_fatture_scadenze_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
+    --   della veste CLIENTE, per azienda.
+    '16. rls_fatture_scadenze_ba_ownership: USING perimetro dei conti della veste + conto della fattura della riga'
 );
 
 -- =========================================================
@@ -331,21 +342,22 @@ SELECT is(
     '27. rls_billing_account_self_ownership: permissive'
 );
 
--- Post 20-04-2026 (migration 20260420-08-01): solo CLIENTE_PORTALE.
--- Lo shop ha policy dedicata rls_billing_account_shop (20260420-07-02)
+-- La veste CLIENTE vede i conti del suo cliente con la sua azienda: la
+-- policy shop del conto non c'e' piu' (20261203-32).
 -- con filtro canale_origine=SHOP.
 SELECT ok(
     (SELECT qual FROM pg_policies
-      WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-        AND policyname = 'rls_billing_account_self_ownership') ~ 'fn_scope_sr_perimetro\(\( SELECT (script\.)?fn_get_identita_sr_perimetro\(.*, soggetto_ruolo_id\)'
+          WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
+            AND policyname = 'rls_billing_account_self_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-            AND policyname = 'rls_billing_account_self_ownership') ~ 'CLIENTE_PORTALE'
+            AND policyname = 'rls_billing_account_self_ownership') ~ '= ''CLIENTE''::text'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-            AND policyname = 'rls_billing_account_self_ownership') !~ 'SHOP_CUSTOMER',
-    -- Rev 2026-10-21 (20261021-32): il BA e' la riga, il suo cliente e' la sua colonna.
-    '28. rls_billing_account_self_ownership: USING perimetro del cliente + soggetto del BA, gate solo CLIENTE_PORTALE (no SHOP_CUSTOMER post 20-04-2026)'
+            AND policyname = 'rls_billing_account_self_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+    -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
+    --   della veste CLIENTE, per azienda.
+    '28. rls_billing_account_self_ownership: USING perimetro dei conti della veste + il conto stesso, gate solo CLIENTE'
 );
 
 SELECT * FROM finish();

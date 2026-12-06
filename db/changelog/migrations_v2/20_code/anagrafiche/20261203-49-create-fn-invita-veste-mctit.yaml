@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO DELL'INVITO — anagrafiche.fn_invita_veste
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punti 6 e 7, §5.11.1 A1,
+#   §5.12 E-3, §5.13 (lotto D); decisione D-VC-5
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   L'amministratore invita una credenziale su un ruolo: nasce la veste
+#   spenta (la accende il link dell'invito, anagrafiche.fn_accendi_veste).
+#   Prima il permesso, col guard per azienda (20261203-43): per la veste
+#   CLIENTE livello TUTTO sul cliente e l'azienda nel perimetro di chi
+#   invita, cosi' l'operatore di X non crea una veste su Y (A1). Poi la madre
+#   (20261203-48).
+#   L'azienda la passa il backend: e' l'azienda di lavoro dell'operatore
+#   (§5.10.5); il guard rifiuta quella fuori dal suo perimetro.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   SECURITY DEFINER, search_path fissato come i verbi sorelle (revoca, togli
+#   revoca, invito segnato): la madre non e' eseguibile dall'applicazione.
+#   Prende il posto, lato backend, di fn_crea_veste_portale (richiesta al
+#   team BE/FE).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-49-create-fn-invita-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261203-49-create-fn-invita-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_invita_veste: l'invito crea la veste spenta dopo il guard per azienda. Brief:
+        brief-db-accessi-area-clienti §5.13 (lotto D).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_invita_veste';
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND ((p.proname = 'fn_crea_veste')
+                      OR (p.proname = 'fn_guard_gestione_veste' AND p.pronargs = 3));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_invita_veste(
+                  p_auth_user_id                anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  p_soggetto_ruolo_id           anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE,
+                  p_ruolo_applicativo           anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE)
+              RETURNS anagrafiche.identita_digitali.id%TYPE
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente anagrafiche.identita_digitali.revocata_da_user_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: l'amministratore invita la credenziale
+                  --   p_auth_user_id sul ruolo p_soggetto_ruolo_id con la
+                  --   veste p_ruolo_applicativo (CLIENTE sull'azienda
+                  --   p_emittente_soggetto_ruolo_id, o FORNITORE_PORTALE).
+                  --   La veste nasce spenta. Ritorna il suo id.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_invita_veste');
+
+                  -- Il permesso, prima di scrivere: il tipo e l'azienda della veste.
+                  PERFORM anagrafiche.fn_guard_gestione_veste(v_utente, p_ruolo_applicativo,
+                                                              p_emittente_soggetto_ruolo_id);
+
+                  -- La veste dell'invito e' spenta: la accende il link.
+                  RETURN anagrafiche.fn_crea_veste(p_auth_user_id, p_soggetto_ruolo_id, p_ruolo_applicativo,
+                                                   p_emittente_soggetto_ruolo_id, false);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_invita_veste(integer, bigint, config.ruolo_applicativo, bigint) IS
+                  'Verbo: l''amministratore invita una credenziale su un ruolo. Crea la veste spenta (la accende '
+                  'il link dell''invito, anagrafiche.fn_accendi_veste) e ne rende l''id: CLIENTE sull''azienda '
+                  'p_emittente_soggetto_ruolo_id, che il backend prende dall''azienda di lavoro dell''operatore, '
+                  'o FORNITORE_PORTALE senza azienda. Permesso: anagrafiche.fn_guard_gestione_veste sul tipo e '
+                  'sull''azienda, dall''utente della sessione (E_PERMESSO_NEGATO, E_SCOPE_EMITTENTE): '
+                  'l''operatore di un''azienda non crea una veste su un''altra. Il resto lo dice la madre, '
+                  'anagrafiche.fn_crea_veste, coi guard della tabella. SECURITY DEFINER, search_path fissato: '
+                  'la madre non e'' eseguibile dall''applicazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_invita_veste(integer, bigint, config.ruolo_applicativo, bigint);

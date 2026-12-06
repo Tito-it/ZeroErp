@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_billing_account_guard_normalize`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,9 @@ cliente e per azienda, porta una data d'inizio, e non si toglie né si cambia fi
 fatturare.
 
 Nonostante il nome non normalizza niente: non tocca il codice né altre colonne, e restituisce la riga com'è.
-Gira prima di ogni inserimento e modifica del billing account.
+Gira prima di ogni inserimento e modifica del billing account, montata da `trg_billing_account_z10_guard_normalize_ins_upd`.
+La fase `z10` la mette dopo gli altri trigger `BEFORE` della tabella: quando rifiuta, il codice del billing account
+e l'identificativo della transazione sono già scritti.
 
 ---
 
@@ -69,8 +71,10 @@ Il controllo impedisce di appendere un billing account sotto quello di un'altra 
 soggetto di ciascuno dei due si legge **dall'istanza** del billing account, e si procede in tre gradini:
 
 * **il padre non si raggiunge** → `E_PARENT_NON_RAGGIUNGIBILE`. La lettura passa dalla RLS di chi scrive
-  (la funzione non è privilegiata): un padre che non esiste e un padre fuori dal perimetro danno lo stesso
-  rifiuto, perché il trigger non li può distinguere;
+  (la funzione non è privilegiata): il padre sta fuori dal perimetro di chi scrive, o non esiste, e la
+  risposta è una sola. Il trigger dell'automazione PADRI_ESISTENTI, che dice prima della FK la chiave
+  inesistente, qui tace: `parent_account_id` punta alla stessa tabella
+  ([automazione-db](/guide/automazione-db) §4.10);
 * **manca il codice fiscale da una delle due parti** → il codice non vale come prova, e si confronta il
   soggetto: due billing account dello stesso soggetto senza codice fiscale passano, di soggetti diversi no
   (`E_PARENT_SOGGETTO_DIVERSO`);
@@ -89,18 +93,12 @@ intestata al padre, e il distacco o il cambio le farebbe uscire con un'altra int
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Il nome del trigger non ha fascia** (`trg_billing_account_guard_normalize_ins_upd`): gira, per ordine
-  alfabetico, dopo i guard di fascia `a` e prima di quelli di fascia `z`.
-
----
-
 ### Codici errore
 
 * `E_PARENT_SELF` — il padre è il billing account stesso.
 * `E_VALORE_MANCANTE` — con un padre manca `valido_dal`, o c'è `valido_al` senza `valido_dal`.
-* `E_PARENT_NON_RAGGIUNGIBILE` — il padre non esiste o non è visibile a chi scrive.
+* `E_PARENT_NON_RAGGIUNGIBILE` — il padre non è visibile a chi scrive, perché sta fuori dal suo perimetro o
+  perché non esiste.
 * `E_PARENT_SOGGETTO_DIVERSO` — manca un codice fiscale e i soggetti sono diversi.
 * `E_ID_FISCALI_DIVERSI` — i due codici fiscali sono diversi.
 * `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE` — da `anagrafiche.fn_check_ba_padre`.

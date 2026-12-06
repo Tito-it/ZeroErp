@@ -203,6 +203,49 @@ def richiesta_django(request: Any) -> HttpRequest:
     return getattr(request, "_request", request)
 
 
+# L'header col percorso della PAGINA da cui la persona entra (`location.pathname`):
+# lo manda l'intercettore di `frontend/src/core/api.js` (`HEADER_PERCORSO_PAGINA`,
+# lo stesso nome: lo confronta `test_auth_views`).
+HEADER_PERCORSO_PAGINA = "X-Pagina-Percorso"
+_META_PERCORSO_PAGINA = "HTTP_" + HEADER_PERCORSO_PAGINA.upper().replace("-", "_")
+
+
+# Scopo: L'indirizzo della PORTA dell'azienda da cui arriva una richiesta: l'host
+#        della richiesta (validato da Django contro `ALLOWED_HOSTS`: gli host
+#        ammessi li decide il backend) piu' il percorso della PAGINA
+#        (`X-Pagina-Percorso`). Senza header, il solo host. Lo si passa al DB
+#        com'e': la forma canonica (schema, `www.`, porta TCP, barra finale,
+#        query) la decide `script.fn_porta_indirizzo_canonico`, e quale porta
+#        (con la sua azienda) gli corrisponde `script.fn_porta_dell_indirizzo`,
+#        che accetta un prefisso (`portale.it/rossi` combacia con
+#        `portale.it/rossi/portale/profile`). Fino al 2026-12-04 era
+#        `script.fn_azienda_della_porta`, ritirata (brief-db-accessi-area-
+#        clienti §5.14, D-PO-4). Una sede sola: la leggono il login, la scelta
+#        della veste, il secondo passo, il cambio di veste in sessione e il BB
+#        `porta_della_richiesta` (la base della pagina, il link del reset).
+# ⭐ Il percorso e' della PAGINA, non della chiamata (P-PERCORSO di brief-db-
+#    accessi-area-clienti, Tid 2026-12-04): fino ad allora era il percorso
+#    dell'API (`/api/v1/portale/token/`), e una porta con un percorso
+#    (`portale.it/rossi`, la guida `emittenti-fiscali`) non combaciava mai.
+#    Dichiararlo il client va bene: la porta non apre niente, sceglie fra le
+#    vesti che la credenziale ha gia', e un percorso falso porta solo a un'altra
+#    porta accesa dello STESSO host, cioe' a una pagina che chiunque apre.
+# ⛔ L'host mai dal client: resta quello della richiesta. Per questo il
+#    percorso deve cominciare con «/» — concatenato, `.b.it/` cambierebbe
+#    l'host (`a.it.b.it/`) — e un percorso che non lo fa e' una chiamata non
+#    valida, non un header da ignorare.
+def indirizzo_della_richiesta(request: Any) -> str:
+    django_request = richiesta_django(request)
+    percorso = django_request.META.get(_META_PERCORSO_PAGINA, "")
+    if percorso and not percorso.startswith("/"):
+        raise ServiceError(
+            code="E_AUTH_CHIAMATA_NON_VALIDA",
+            message="Chiamata non valida: il percorso della pagina non comincia con «/».",
+            detail=f"Header {HEADER_PERCORSO_PAGINA}: un percorso, senza schema ne' host.",
+        )
+    return f"{django_request.get_host()}{percorso}"
+
+
 # Scopo: Il `sid` (la sessione) del JWT della richiesta corrente; None se la
 #        richiesta non porta un token (una `HttpRequest` di Django, un test).
 #        ⭐ Regola del 2 (2026-10-03): era `_get_current_sid` di

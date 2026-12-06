@@ -27,9 +27,9 @@ AS $function$
 DECLARE
     v_porta    text := COALESCE(current_setting('zeroerp.legame_distinta_chiudi', true), '');
     -- Nomi di colonna della tabella: la chiusura del legame cambia la
-    --   sola valido_al; validita e' generata, le altre tre le scrivono
-    --   i trigger generati.
-    v_chiusura text[] := ARRAY['valido_al', 'validita']::text[] || script.fn_colonne_tecniche();
+    --   sola valido_al; fuori dal confronto anche le tecniche e le
+    --   generate, validita compresa (script.fn_colonne_fuori_confronto).
+    v_chiusura text[] := ARRAY['valido_al']::text[] || script.fn_colonne_fuori_confronto(TG_RELID);
 BEGIN
     -- La porta della chiusura del legame: solo la fine, solo piu'
     -- corta, solo per il legame della riga, solo dal verbo.

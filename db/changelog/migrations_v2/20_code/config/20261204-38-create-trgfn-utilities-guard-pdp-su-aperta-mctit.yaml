@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN'UTILITY APERTA ALL'ISCRIZIONE NON CHIEDE IL PDP (verso dell'utility)
+#   config.trgfn_utilities_guard_pdp_su_aperta
+#   trg_utilities_a10_pdp_su_aperta_upd
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 2 (D-IS-2-bis), §5.15 (L2)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   richiede_pdp che passa a true su un'utility che almeno un'azienda ha
+#   aperto all'iscrizione: rifiutato, E_UTILITY_APERTA_ISCRIZIONE (campo
+#   richiede_pdp), col numero delle aziende. Prima si chiude l'utility
+#   all'iscrizione, poi le si chiede il PDP. E' il verso gemello di
+#   20261204-37: insieme garantiscono che nessuna utility aperta chieda il
+#   PDP, e chi legge le utility aperte non ripete il filtro.
+#
+# ── IL MONTAGGIO ─────────────────────────────────────────────────
+#   BEFORE UPDATE, WHEN sul cambio di valore: nessun altro trigger della
+#   tabella scrive richiede_pdp. All'INSERT un'utility nuova non e' ancora
+#   gestita da nessuno. INVOKER: anagrafiche.emittenti_fiscali_utilities
+#   non ha RLS, e il conteggio vede tutte le aziende.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261204-38-create-trgfn-utilities-guard-pdp-su-aperta-mctit.yaml
+
+  - changeSet:
+      id: 20261204-38-create-trgfn-utilities-guard-pdp-su-aperta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard: un'utility aperta all'iscrizione in qualche azienda non passa a chiedere il PDP
+        (E_UTILITY_APERTA_ISCRIZIONE). Brief: brief-db-accessi-area-clienti §5.15 (L2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname = 'trgfn_utilities_guard_pdp_su_aperta';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                 AND a.attname = 'aperta_iscrizione'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.trgfn_utilities_guard_pdp_su_aperta()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  -- integer nudo: un conteggio, non il riflesso di una colonna
+                  v_aziende integer;
+              BEGIN
+                  SELECT count(*)
+                    INTO v_aziende
+                    FROM anagrafiche.emittenti_fiscali_utilities efu
+                   WHERE efu.utility_id = NEW.id
+                     AND efu.aperta_iscrizione;
+
+                  IF v_aziende > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config',
+                          'config.trgfn_utilities_guard_pdp_su_aperta',
+                          'E_UTILITY_APERTA_ISCRIZIONE',
+                          jsonb_build_object('campo', 'richiede_pdp',
+                                             'utility_id', NEW.id),
+                          NULL::uuid,
+                          NEW.descrizione::text,
+                          v_aziende::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.trgfn_utilities_guard_pdp_su_aperta() IS
+                  'Guard di config.utilities: un''utility che almeno un''azienda apre all''iscrizione '
+                  '(anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione) non passa a chiedere il PDP, perche'' '
+                  'chi si iscrive da se'' non ne ha uno. E_UTILITY_APERTA_ISCRIZIONE, campo richiede_pdp, con la '
+                  'descrizione dell''utility e il numero delle aziende che la tengono aperta: prima si chiude, poi '
+                  'si chiede il PDP. Il verso gemello e'' '
+                  'anagrafiche.trgfn_emittenti_fiscali_utilities_guard_aperta_senza_pdp.';
+
+              CREATE TRIGGER trg_utilities_a10_pdp_su_aperta_upd
+                  BEFORE UPDATE ON config.utilities
+                  FOR EACH ROW
+                  WHEN (NEW.richiede_pdp AND OLD.richiede_pdp IS DISTINCT FROM NEW.richiede_pdp)
+                  EXECUTE FUNCTION config.trgfn_utilities_guard_pdp_su_aperta();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_utilities_a10_pdp_su_aperta_upd ON config.utilities;
+              DROP FUNCTION IF EXISTS config.trgfn_utilities_guard_pdp_su_aperta();

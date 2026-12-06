@@ -1,0 +1,3326 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VENDITE, I GUARD DI DDT E RESI LOGGANO I LORO ERRORI COL TX_ID A NULL
+#   Brief: brief-db-tx-id-dei-guard (§2, giro vendite).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il tx_id di un errore e' la transazione in cui l'errore succede, e lo prende
+#   il log quando riceve NULL (linee-guida-sql §5, guida degli errori; Tid,
+#   2026-11-29). Un NEW.tx_id, o il tx_id letto da una riga, e' la scrittura
+#   PRECEDENTE di quella riga: un guard che scatta prima del trigger del tx_id
+#   vede ancora il valore vecchio, e «Giornale di questa transazione» porta
+#   all'operazione sbagliata. Il cancello guardrail_forme_changeset
+#   (log-tx-id-della-riga) ferma dal 20261128-34 chi ricrea una di queste
+#   funzioni senza correggerla; qui si correggono i corpi vivi.
+#
+# -- COSA CAMBIA, COSA NO -------------------------------------------------
+#   · al quinto argomento di fn_log_and_raise_error NULL::uuid al posto di
+#     NEW.tx_id; in trgfn_ddt_riga_legame_guard al posto del tx_id letto
+#     dalla riga di prima ((v_vecchia ->> 'tx_id')::uuid);
+#   · corpo dal vivo (pg_proc.prosrc su dbdev, 2026-12-04): resta tutto il resto,
+#     codici, frasi, contesto, rami. CREATE OR REPLACE: firma, volatilita',
+#     sicurezza, proprietario, GRANT e COMMENT invariati;
+#   · il rollback riporta i corpi di prima.
+# Funzioni (20):
+#   trgfn_ddt_guard_causale_emissione, trgfn_ddt_guard_cliente_sorgente,
+#   trgfn_ddt_guard_indirizzi_obbligatori, trgfn_ddt_guard_magazzino, trgfn_ddt_guard_transizione,
+#   trgfn_ddt_guard_transizione_approvazione, trgfn_ddt_riga_legame_guard,
+#   trgfn_ddt_righe_guard_riga_evasa, trgfn_ddt_righe_prelievi_guard, trgfn_resi_accrediti_guard,
+#   trgfn_resi_guard_cliente_ddt, trgfn_resi_guard_magazzino, trgfn_resi_guard_transizione,
+#   trgfn_resi_riconsegne_guard, trgfn_resi_righe_guard_origine_coerente,
+#   trgfn_resi_righe_guard_quantita, trgfn_resi_righe_rientri_guard, trgfn_resi_rinunce_guard,
+#   trgfn_v_ddt_protect_num, trgfn_v_resi_protect_num.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261204-01-update-trgfn-guard-ddt-resi-log-tx-id-null-mctit.yaml
+
+  - changeSet:
+      id: 20261204-01-update-trgfn-guard-ddt-resi-log-tx-id-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite: i guard di ddt e resi passano NULL come tx_id alla funzione di log, e il log prende
+        la transazione in corso. Brief: brief-db-tx-id-dei-guard.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "20"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('vendite', 'trgfn_ddt_guard_causale_emissione'), ('vendite', 'trgfn_ddt_guard_cliente_sorgente'), ('vendite', 'trgfn_ddt_guard_indirizzi_obbligatori'), ('vendite', 'trgfn_ddt_guard_magazzino'), ('vendite', 'trgfn_ddt_guard_transizione'), ('vendite', 'trgfn_ddt_guard_transizione_approvazione'), ('vendite', 'trgfn_ddt_riga_legame_guard'), ('vendite', 'trgfn_ddt_righe_guard_riga_evasa'), ('vendite', 'trgfn_ddt_righe_prelievi_guard'), ('vendite', 'trgfn_resi_accrediti_guard'), ('vendite', 'trgfn_resi_guard_cliente_ddt'), ('vendite', 'trgfn_resi_guard_magazzino'), ('vendite', 'trgfn_resi_guard_transizione'), ('vendite', 'trgfn_resi_riconsegne_guard'), ('vendite', 'trgfn_resi_righe_guard_origine_coerente'), ('vendite', 'trgfn_resi_righe_guard_quantita'), ('vendite', 'trgfn_resi_righe_rientri_guard'), ('vendite', 'trgfn_resi_rinunce_guard'), ('vendite', 'trgfn_v_ddt_protect_num'), ('vendite', 'trgfn_v_resi_protect_num'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_causale_emissione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: gate all'emissione (EMESSO) di un DDT sul VALORE DELLA
+              --   RIGA, in tre facce (brief-db-fatturazione-ddt-resi §4a, DL-28):
+              --     1. la causale di trasporto e' dichiarata;
+              --     2. se e' fatturabile, ogni riga attiva ha un prezzo
+              --        risolvibile (proprio o ereditato dalla riga d'ordine);
+              --     3. ogni riga attiva CHE PORTA UN PREZZO ha anche l'aliquota.
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-08-28 (brief-db-ddt-riconsegna-eredita-testata, Fase C):
+              --   + E_DDT_RIGA_IVA_MANCANTE.
+              --   rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-2):
+              --   + E_DDT_CLIENTE_OBBLIGATORIO (la causale vuole un cliente e il
+              --   billing account manca).
+              --   rev 2026-11-03 (20261103-42, brief-db-addebito-trasporto-ordine §8.3):
+              --   + E_DDT_EMISSIONE_SOLO_ONERI (righe, ma nessuna di merce: K-2) e
+              --   + E_DDT_ONERE_NON_FATTURABILE (un onere che non verrebbe mai
+              --   fatturato: causale non fatturabile, o onere senza legame su una bolla
+              --   di un ordine che fattura alla conferma).
+              --
+              -- ⚠️ IL NOME NOMINA LA SOLA CAUSALE, ed e' rimasto quello di quando
+              --   il motivo era uno. Non si rinomina — costerebbe il trigger, ogni
+              --   doc auto-gen e ogni pgTAP che la citano, per sola leggibilita' —
+              --   ma chi legge non deve dedurlo: e' scritto qui.
+              --
+              -- ⚠️ Il LOOP non ha un ELSE: i motivi che questa funzione non
+              --   riconosce li solleva un altro dei quattro guard di emissione. Un
+              --   catch-all qui farebbe sollevare a QUESTO trigger anche gli
+              --   indirizzi mancanti, con l'area e il nome sbagliati nel log.
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivo        jsonb;
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  FOR v_motivo IN
+                      SELECT jsonb_array_elements(script.fn_check_ddt_emittibile(NEW))
+                  LOOP
+                      IF v_motivo->>'codice' = 'E_DDT_CAUSALE_OBBLIGATORIA' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_CAUSALE_OBBLIGATORIA',
+                              jsonb_build_object(
+                                  'ddt_id', NEW.id,
+                                  'numero', NEW.numero),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text)
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_CLIENTE_OBBLIGATORIO' THEN
+                          -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-2): la
+                          --   causale manda merce a un cliente e il billing account
+                          --   manca. Nel VARIADIC il documento e il CODICE della causale
+                          --   (la cosa che l'operatore ha scelto e riconosce); il campo
+                          --   da accendere e' il billing account — ma il codice e'
+                          --   CONFLITTO_STATO come i fratelli: la richiesta e' «emetti».
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_CLIENTE_OBBLIGATORIO',
+                              jsonb_build_object(
+                                  'ddt_id',  NEW.id,
+                                  'numero',  NEW.numero,
+                                  'causale', v_motivo->'dettaglio'->>'causale'),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'causale', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_PREZZO_NON_RISOLVIBILE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_PREZZO_NON_RISOLVIBILE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_id', 'NULL')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_RIGA_IVA_MANCANTE' THEN
+                          -- ⚠️ Nel VARIADIC va il NUMERO di riga, non l'id: quel
+                          --   valore riempie i %s, cioe' compone la frase che una
+                          --   persona legge, e un id tecnico non si cerca a mano
+                          --   sul documento. L'id viaggia nel context, che e' il
+                          --   canale di chi diagnostica.
+                          -- ⛔ E nessuna chiave `campo`: il codice e'
+                          --   CONFLITTO_STATO, non DATO_ERRATO — la richiesta e'
+                          --   «porta il DDT a EMESSO», e non c'e' un campo di
+                          --   QUELLA richiesta da accendere.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_RIGA_IVA_MANCANTE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_EMISSIONE_SOLO_ONERI' THEN
+                          -- rev 2026-11-03 (K-2): la bolla ha righe, ma nessuna di merce.
+                          --   VARIADIC: il documento. CONFLITTO_STATO come i fratelli: la
+                          --   richiesta e' «emetti», nessun campo da accendere.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_EMISSIONE_SOLO_ONERI',
+                              jsonb_build_object(
+                                  'ddt_id', NEW.id,
+                                  'numero', NEW.numero),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text)
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_ONERE_NON_FATTURABILE' THEN
+                          -- rev 2026-11-03 (§8.3, K-7/K-8): la riga-onere che non verrebbe
+                          --   mai fatturata. VARIADIC: documento e NUMERO di riga (la frase
+                          --   la legge una persona); l'id resta nel context.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_ONERE_NON_FATTURABILE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_TRASPORTO_NON_DOVUTO' THEN
+                          -- rev 2026-11-03 (20261103-48, T-3 bis): l'onere di trasporto su
+                          --   una bolla in porto assegnato o con addebito a terzi. VARIADIC:
+                          --   documento, NUMERO di riga, modalita' leggibile; l'id resta nel
+                          --   context. CONFLITTO_STATO come i fratelli.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_TRASPORTO_NON_DOVUTO',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer,
+                                  'modalita', v_motivo->'dettaglio'->>'modalita'),
+                              NULL::uuid,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?'),
+                              COALESCE(v_motivo->'dettaglio'->>'modalita_descrizione', v_motivo->'dettaglio'->>'modalita', '?')
+                          );
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_cliente_sorgente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il DDT ha il billing account del documento da cui
+              --   nasce (D-6 di brief-db-esecutivi-ba-coppia): «un esecutivo
+              --   derivato ha il BA della sua sorgente».
+              --   1. sorgente di testata ORDINE_VENDITA -> BA dell'ordine;
+              --      RESO_VENDITA -> BA del reso (NULL compreso). Una sorgente
+              --      di quei due tipi che non si trova (o non si vede) e' un
+              --      errore (rev 2026-10-10, domanda 3 del §10.2);
+              --   2. su UPDATE, il BA non cambia se il DDT evade gia' righe
+              --      d'ordine (la terza porta, il fulfillment, ha il guard in
+              --      vendite.trgfn_ordini_ful_guard_consistenza).
+              --   ⭐ rev 2026-10-11 (brief-db-testata-dopo-emissione §11,
+              --   R-DB-1): i vincoli li dice vendite.fn_ddt_vincoli_cliente,
+              --   la stessa funzione da cui la capability spegne il campo.
+              --   Qui si solleva soltanto.
+              -- Uso: BEFORE INSERT OR UPDATE, fascia _z10_ (dopo il normalize).
+              DECLARE
+                  v_ba_cambia  boolean;
+                  v_vincolo    record;
+                  v_doc_label  text;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.billing_account_id IS NOT DISTINCT FROM OLD.billing_account_id
+                     AND NEW.sorgente_tipo_id   IS NOT DISTINCT FROM OLD.sorgente_tipo_id
+                     AND NEW.sorgente_uid       IS NOT DISTINCT FROM OLD.sorgente_uid
+                     AND NEW.sorgente_id        IS NOT DISTINCT FROM OLD.sorgente_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_doc_label := 'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text);
+                  v_ba_cambia := TG_OP = 'UPDATE'
+                                 AND NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id;
+
+                  -- Il fulfillment conta solo se il BA cambia su UPDATE: l'id
+                  -- si passa solo allora (su INSERT non ci sono righe evase).
+                  FOR v_vincolo IN
+                      SELECT v.vincolo, v.sorgente, v.billing_account_id, v.etichetta
+                        FROM vendite.fn_ddt_vincoli_cliente(
+                               CASE WHEN v_ba_cambia THEN NEW.id END,
+                               NEW.sorgente_tipo_id,
+                               NEW.sorgente_uid,
+                               NEW.sorgente_id) AS v
+                  LOOP
+                      -- 1. La sorgente di testata.
+                      IF v_vincolo.vincolo = 'SORGENTE' THEN
+                          -- Dichiarata e non trovata, o invisibile sotto RLS: fail-
+                          -- closed (rev 2026-10-10). Prima passava «niente da
+                          -- confrontare», e una bolla poteva nascere dall'ordine di un
+                          -- altro emittente col BA del proprio.
+                          IF v_vincolo.etichetta IS NULL THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'vendite', TG_NAME::text, 'E_DOC_SORGENTE_NON_TROVATA',
+                                  jsonb_build_object(
+                                      'campo',        'sorgente_uid',
+                                      'ddt_id',       NEW.id,
+                                      'sorgente',     v_vincolo.sorgente,
+                                      'sorgente_uid', NEW.sorgente_uid,
+                                      'sorgente_id',  NEW.sorgente_id),
+                                  NULL::uuid,
+                                  v_doc_label,
+                                  CASE v_vincolo.sorgente WHEN 'ORDINE_VENDITA' THEN 'ordine' ELSE 'reso' END);
+                          END IF;
+
+                          IF v_vincolo.billing_account_id IS DISTINCT FROM NEW.billing_account_id THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                                  jsonb_build_object(
+                                      'campo',              'billing_account_id',
+                                      'ddt_id',             NEW.id,
+                                      'billing_account_id', NEW.billing_account_id,
+                                      'sorgente',           v_vincolo.sorgente,
+                                      'sorgente_uid',       NEW.sorgente_uid,
+                                      'sorgente_id',        NEW.sorgente_id,
+                                      'billing_account_sorgente', v_vincolo.billing_account_id),
+                                  NULL::uuid,
+                                  v_doc_label,
+                                  v_vincolo.etichetta);
+                          END IF;
+                      END IF;
+
+                      -- 2. Il BA di un DDT che evade gia' righe d'ordine non cambia:
+                      --    quelle righe hanno il BA di prima.
+                      IF v_vincolo.vincolo = 'FULFILLMENT' AND v_ba_cambia THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                              jsonb_build_object(
+                                  'campo',                 'billing_account_id',
+                                  'ddt_id',                NEW.id,
+                                  'billing_account_id_da', OLD.billing_account_id,
+                                  'billing_account_id_a',  NEW.billing_account_id,
+                                  'regola',                'DDT_CHE_EVADE_ORDINI'),
+                              NULL::uuid,
+                              v_doc_label,
+                              v_vincolo.etichetta);
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_indirizzi_obbligatori()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-10-20 (20261020-60, brief-db-grammatica-unica-documenti, 2d G-6):
+              --   l'ambito degli indirizzi DDT diventa DDT_VENDITA, il codice della
+              --   sorgente.
+              -- Scopo: bloccare l'emissione (EMESSO) di un DDT privo degli
+              --   indirizzi marcati obbligatori per l'ambito DDT, o con un
+              --   indirizzo d'anagrafica che non e' del suo cliente.
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-10-11 (brief-db-indirizzi-documento-seguono-il-cliente,
+              --   D-3): + E_INDIRIZZO_DOC_NON_DEL_CLIENTE (punto 4-bis della check).
+              -- ⚠️ v_motivi e v_motivo nudi: l'array dei motivi di una check e un
+              --   suo elemento, jsonb senza colonna da ancorare.
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivi       jsonb;
+                  v_motivo       jsonb;
+                  v_mancanti     text[];
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_motivi := script.fn_check_ddt_emittibile(NEW);
+
+                  -- 1. Indirizzi obbligatori mancanti.
+                  SELECT m INTO v_motivo
+                    FROM jsonb_array_elements(v_motivi) AS m
+                   WHERE m->>'codice' = 'E_INDIRIZZO_DOC_OBBLIGATORIO'
+                   LIMIT 1;
+
+                  IF v_motivo IS NOT NULL THEN
+                      SELECT array_agg(x) INTO v_mancanti
+                        FROM jsonb_array_elements_text(v_motivo->'dettaglio'->'mancanti') AS x;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_INDIRIZZO_DOC_OBBLIGATORIO',
+                          jsonb_build_object(
+                              'ddt_id',   NEW.id,
+                              'numero',   NEW.numero,
+                              'ambito',   'DDT_VENDITA',
+                              'mancanti', v_mancanti),
+                          NULL::uuid,
+                          'DDT',
+                          NEW.id::text,
+                          array_to_string(v_mancanti, ', ')
+                      );
+                  END IF;
+
+                  -- 2. Un indirizzo d'anagrafica che non e' del cliente della bolla
+                  --    (rev 2026-10-11). La frase: il tipo leggibile, dal motivo.
+                  v_motivo := NULL;
+                  SELECT m INTO v_motivo
+                    FROM jsonb_array_elements(v_motivi) AS m
+                   WHERE m->>'codice' = 'E_INDIRIZZO_DOC_NON_DEL_CLIENTE'
+                   LIMIT 1;
+
+                  IF v_motivo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_INDIRIZZO_DOC_NON_DEL_CLIENTE',
+                          jsonb_build_object(
+                              'campo',  'tipo_indirizzo_id',
+                              'ddt_id', NEW.id,
+                              'numero', NEW.numero,
+                              'tipi',   v_motivo->'dettaglio'->'tipi'),
+                          NULL::uuid,
+                          v_motivo->'valori'->>0
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_magazzino()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: le regole del magazzino della bolla che un CHECK non vede
+              --   (D-L3-a): arrivo solo per la bolla di trasferimento e diverso
+              --   dalla partenza, magazzini dell'emittente della bolla. Un solo
+              --   codice per le regole di coerenza: la frase la compone il
+              --   VARIADIC, che dice quale.
+              -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, regola del 2):
+              --   «immutabili fuori bozza» non e' piu' qui. Lo dice il BB
+              --   vendite.trgfn_doc_testata_lock_fuori_bozza
+              --   (trg_ddt_a05_lock_fuori_bozza_upd), con lo stesso codice
+              --   E_DDT_MAGAZZINO_IMMUTABILE e la stessa frase, e parla prima.
+              DECLARE
+                  v_causale   config.causali_trasporto.causale_magazzino%TYPE;
+                  v_mag_id    magazzino.magazzini.id%TYPE;
+              BEGIN
+                  -- 1. L'arrivo: solo la bolla di trasferimento, e un ALTRO magazzino.
+                  IF NEW.magazzino_arrivo_id IS NOT NULL THEN
+                      v_causale := vendite.fn_ddt_causale_magazzino(NEW);
+                      IF v_causale IS DISTINCT FROM 'TRASF_OUT' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_SOLO_TRASFERIMENTO',
+                                                 'causale_magazzino', v_causale),
+                              NULL::uuid,
+                              'il magazzino di arrivo lo indica solo una bolla di trasferimento fra depositi');
+                      END IF;
+                      IF NEW.magazzino_arrivo_id = NEW.magazzino_id THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_UGUALE_PARTENZA',
+                                                 'magazzino_id', NEW.magazzino_id),
+                              NULL::uuid,
+                              'il magazzino di arrivo coincide con quello di partenza');
+                      END IF;
+                  END IF;
+
+                  -- 2. Dell'emittente della bolla (M-6). La regola sta nel BB
+                  --    script.fn_magazzino_dell_emittente (rev 2026-09-28, regola del 2:
+                  --    il reso e' la seconda occorrenza): letta sotto RLS, un magazzino di
+                  --    un altro emittente non si vede, e la frase e' la stessa.
+                  FOREACH v_mag_id IN ARRAY ARRAY[NEW.magazzino_id, NEW.magazzino_arrivo_id] LOOP
+                      CONTINUE WHEN v_mag_id IS NULL;
+                      IF NOT script.fn_magazzino_dell_emittente(v_mag_id, NEW.emittente_fiscale_id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'EMITTENTE',
+                                                 'magazzino_id', v_mag_id,
+                                                 'emittente_ddt', NEW.emittente_fiscale_id),
+                              NULL::uuid,
+                              'il magazzino indicato non appartiene all''azienda che emette la bolla');
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: enforcement DB-first del grafo transizioni stato DDT.
+              --   La transizione (OLD.stato -> NEW.stato) e' ammessa solo se
+              --   presente e attiva in config.transizioni_stati_ddt.
+              --   Letto dalla matrice (no grafo hardcodato). Mirror del guard
+              --   ordini (trgfn_ordini_guard_transizione).
+              --   rev 2026-07-19: la Regola 2 (righe) delega a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-10-25 (20261025-22: i segnaposto della frase; 20261025-14, brief-modello-documento-vendita §7):
+              --   la Regola 3 (porta del registro) si ritira; ogni cambio di stato
+              --   della bolla passa dalla porta comune
+              --   script.trgfn_doc_stato_solo_dal_verbo (trg_ddt_a05_stato_solo_dal_verbo_upd).
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6d): la Regola 2 dallo stato
+              --   iniziale allo stato di emissione, dal vocabolario. Dove sopra si legge
+              --   DRAFT o EMESSO, vale lo stato che il vocabolario marca.
+              DECLARE
+                  v_codice_da config.stati_doc_ddt.codice_interno%TYPE;
+                  v_codice_a  config.stati_doc_ddt.codice_interno%TYPE;
+                  -- Il significato della partenza e della destinazione, dal vocabolario.
+                  v_iniziale_da config.stati_doc_ddt.iniziale%TYPE;
+                  v_emissione_a config.stati_doc_ddt.emissione%TYPE;
+                  v_ammessa   boolean := false;
+              BEGIN
+                  -- No-op se lo stato non cambia davvero (UPDATE su altre colonne).
+                  IF NEW.stato_doc_ddt_id IS NOT DISTINCT FROM OLD.stato_doc_ddt_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT
+                      max(CASE WHEN id = OLD.stato_doc_ddt_id THEN codice_interno END),
+                      max(CASE WHEN id = NEW.stato_doc_ddt_id THEN codice_interno END),
+                      bool_or(iniziale)  FILTER (WHERE id = OLD.stato_doc_ddt_id),
+                      bool_or(emissione) FILTER (WHERE id = NEW.stato_doc_ddt_id)
+                    INTO v_codice_da, v_codice_a, v_iniziale_da, v_emissione_a
+                    FROM config.stati_doc_ddt
+                   WHERE id IN (OLD.stato_doc_ddt_id, NEW.stato_doc_ddt_id);
+
+                  -- Regola 1: la transizione deve esistere ed essere attiva in matrice.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_ddt t
+                       WHERE t.stato_da_id = OLD.stato_doc_ddt_id
+                         AND t.stato_a_id  = NEW.stato_doc_ddt_id
+                         AND t.attivo IS TRUE
+                  ) INTO v_ammessa;
+
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_STATO_DDT_TRANSIZIONE_NON_VALIDA',
+                          jsonb_build_object(
+                              'ddt_id',   NEW.id,
+                              'numero',   NEW.numero,
+                              'stato_da', v_codice_da,
+                              'stato_a',  v_codice_a
+                          ),
+                          NULL::uuid,
+                          -- La frase ha due segnaposto (da, a): fino al 2026-10-25 qui c'era
+                          -- anche NEW.id, e a video usciva «da <id> a <stato da>». L'id resta
+                          -- nel contesto.
+                          coalesce(v_codice_da, 'NULL'),
+                          coalesce(v_codice_a,  'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 2: DRAFT->EMESSO richiede almeno una riga attiva.
+                  -- Zero righe = niente da trasportare. Il "DDT solo trasporto"
+                  -- resta possibile: e' righe senza prezzo, non zero righe.
+                  -- Verdetto dalla single source (fn_check_ddt_emittibile).
+                  IF v_iniziale_da AND v_emissione_a
+                     AND script.fn_check_ddt_emittibile(NEW)
+                         @> '[{"codice": "E_DDT_EMISSIONE_SENZA_RIGHE"}]'::jsonb THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_DDT_EMISSIONE_SENZA_RIGHE',
+                          jsonb_build_object(
+                              'ddt_id', NEW.id,
+                              'numero', NEW.numero
+                          ),
+                          NULL::uuid,
+                          NEW.id::text,
+                          coalesce(NEW.numero, 'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 3 — RITIRATA (rev 2026-10-25, 20261025-14). La porta del
+                  --   registro (solo i passaggi di magazzino delle bolle che muovono
+                  --   merce) e' contenuta nella porta comune
+                  --   script.trgfn_doc_stato_solo_dal_verbo, che chiude ogni cambio di
+                  --   stato della bolla al suo verbo (E_DOC_STATO_SOLO_DAL_VERBO).
+
+                  -- Regola 4 — RITIRATA (rev 2026-10-11, D-4 di
+                  --   brief-db-annullo-documento-con-legami). L'avviso dell'annullo con
+                  --   legami vale per bolla, ordine, preventivo e contratto, e sta nel BB
+                  --   vendite.trgfn_doc_guard_annullo_con_legami (trg_ddt_m10_guard_annullo_
+                  --   con_legami_upd), che conta i legami da vendite.fn_documento_legami
+                  --   (anche le righe di commessa NON_EMESSA) e solleva
+                  --   E_DOC_ANNULLO_CON_LEGAMI. Una regola, una sede.
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_transizione_approvazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: blocca la transizione a EMESSO di un DDT con componenti
+              --   BoM CASO A in workflow approvazione prezzo (PENDING) o con
+              --   prezzo_unitario IS NULL (pending valorizzazione).
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-09-24: i motivi del prezzo non autorizzato sono ora
+              --   E_DOC_PREZZO_PENDENTE ed E_DOC_PREZZO_RIFIUTATO (building block
+              --   script.fn_check_prezzi_autorizzati), non piu' E_COMPONENTE_PREZZO_PENDENTE
+              --   (brief-db-preventivi-congelamento-pricing, D-6).
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivo       jsonb;
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  FOR v_motivo IN
+                      SELECT jsonb_array_elements(script.fn_check_ddt_emittibile(NEW))
+                  LOOP
+                      -- ⚠️ rev 2026-09-24: i due motivi del prezzo non autorizzato. La
+                      --   frase porta il CONTEGGIO, che la check emette in `valori`; la
+                      --   riga e il componente viaggiano nel contesto, per chi diagnostica.
+                      IF v_motivo->>'codice' = 'E_DOC_PREZZO_PENDENTE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_PREZZO_PENDENTE',
+                              jsonb_build_object('ddt_id', NEW.id)
+                                  || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
+                              NULL::uuid, v_motivo->'valori'->>0
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DOC_PREZZO_RIFIUTATO' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_PREZZO_RIFIUTATO',
+                              jsonb_build_object('ddt_id', NEW.id)
+                                  || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
+                              NULL::uuid, v_motivo->'valori'->>0
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE',
+                              jsonb_build_object('ddt_id', NEW.id,
+                                  'hint', 'Uno o piu'' componenti BoM CASO A hanno prezzo non valorizzato. '
+                                       || 'Valorizzare tutti i prezzi prima di emettere il DDT.'),
+                              NULL::uuid, NEW.id::text
+                          );
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_riga_legame_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: il legame di una riga di DDT con la sua origine (riga
+              --   d'ordine, riga di reso da ri-consegnare) non si scrive a mano
+              --   (D-2, D-3, D-4, D-7 di brief-db-ddt-righe-evase-dall-ordine).
+              --   UPDATE della quantita': solo dal verbo
+              --     vendite.fn_ddt_riga_correggi_qta_evasa (GUC
+              --     zeroerp.ddt_riga_correggi_qta = ddt_riga_id E proprietario).
+              --   UPDATE dei due capi: mai.
+              --   DELETE: solo dal ritiro (vendite.fn_ddt_riga_ritira_legami: GUC
+              --     zeroerp.ddt_riga_ritira_legame = ddt_riga_id), e solo con la bolla
+              --     in bozza (D-3) o dentro l'annullo confermato (la porta del ritiro
+              --     dei legami, vendite.fn_doc_porta_ritiro_ammette: D-8, e D-4 di
+              --     brief-db-annullo-documento-con-legami, rev 2026-10-11).
+              -- Argomenti: [0] colonna della quantita', [1] colonna del capo a
+              --   monte. Il capo a valle e' ddt_riga_id.
+              -- Uso: BEFORE UPDATE OR DELETE FOR EACH ROW, fascia _a05_.
+              -- =========================================================
+              DECLARE
+                  -- Nomi di colonna dal montaggio, e la riga come jsonb: due
+                  -- tabelle diverse, nessuna colonna da ancorare.
+                  v_col_qta      text;
+                  v_col_capo     text;
+                  v_vecchia      jsonb;
+                  v_nuova        jsonb;
+                  v_ddt_riga_id  vendite.ddt_righe.id%TYPE;
+                  v_porta_aperta boolean;
+                  v_origine      text;
+                  v_ddt_id       vendite.ddt.id%TYPE;
+                  -- Lo stato dal lettore del lock (RETURNS TABLE di text).
+                  v_stato_ddt    text;
+              BEGIN
+                  v_col_qta  := TG_ARGV[0];
+                  v_col_capo := TG_ARGV[1];
+                  v_vecchia  := to_jsonb(OLD);
+                  v_nuova    := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(NEW) END;
+
+                  -- Montaggio: due argomenti, due colonne che la riga ha.
+                  IF TG_NARGS <> 2
+                     OR NOT (v_vecchia ? v_col_qta)
+                     OR NOT (v_vecchia ? v_col_capo)
+                     OR NOT (v_vecchia ? 'ddt_riga_id') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('trigger', TG_NAME,
+                                             'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'tg_argv', TG_ARGV),
+                          NULL::uuid, 'vendite.trgfn_ddt_riga_legame_guard',
+                          'montaggio: [0] colonna della quantita'', [1] colonna del capo a monte, e la riga deve avere ddt_riga_id');
+                  END IF;
+
+                  v_ddt_riga_id := (v_vecchia ->> 'ddt_riga_id')::bigint;
+
+                  IF TG_OP = 'DELETE' THEN
+                      -- La porta del ritiro (vendite.fn_ddt_riga_ritira_legami) e', in
+                      -- piu', una di queste due (D-8, rev 2026-10-11):
+                      --   * la bolla della riga e' in bozza, o non c'e' piu' (cascade
+                      --     dalla testata, che si elimina solo in bozza): D-3;
+                      --   * fuori bozza, la porta del ritiro dei legami della bolla
+                      --     (vendite.fn_doc_porta_ritiro_ammette: GUC
+                      --     zeroerp.doc_ritira_legami = 'DDT:<id>', aperta dal BB
+                      --     vendite.fn_documento_ritira_legami dopo la conferma, dal
+                      --     proprietario): D-8. rev 2026-10-11, D-4 di
+                      --     brief-db-annullo-documento-con-legami: la GUC della sola bolla
+                      --     (zeroerp.ddt_annullo) diventa la porta comune.
+                      -- Stato e testata dai lettori DEFINER: righe e testate hanno RLS.
+                      v_porta_aperta := COALESCE(current_setting('zeroerp.ddt_riga_ritira_legame', true), '')
+                                        = v_ddt_riga_id::text;
+                      IF v_porta_aperta THEN
+                          v_ddt_id := script.fn_get_testata_id_di_riga('DDT_VENDITA', v_ddt_riga_id);
+                          SELECT t.stato INTO v_stato_ddt
+                            FROM script.fn_get_stato_testata_documento('DDT_VENDITA', v_ddt_id) AS t;
+                          v_porta_aperta :=
+                                 v_ddt_id IS NULL
+                              OR v_stato_ddt IS NULL
+                              -- La bozza e' lo stato iniziale del vocabolario (rev 2026-11-14,
+                              -- giro 6d): il lettore della testata rende il codice.
+                              OR v_stato_ddt = script.fn_doc_stato_codice(
+                                                   'vendite.ddt'::regclass,
+                                                   script.fn_doc_stato_iniziale_id('vendite.ddt'::regclass))
+                              OR vendite.fn_doc_porta_ritiro_ammette('DDT_VENDITA', v_ddt_id, TG_RELID::regclass);
+                      END IF;
+                  ELSIF (v_nuova -> v_col_capo)      IS DISTINCT FROM (v_vecchia -> v_col_capo)
+                     OR (v_nuova -> 'ddt_riga_id')   IS DISTINCT FROM (v_vecchia -> 'ddt_riga_id') THEN
+                      -- I due capi non si spostano: nessuna porta.
+                      v_porta_aperta := false;
+                  ELSIF (v_nuova -> v_col_qta) IS DISTINCT FROM (v_vecchia -> v_col_qta) THEN
+                      v_porta_aperta := COALESCE(current_setting('zeroerp.ddt_riga_correggi_qta', true), '')
+                                        = v_ddt_riga_id::text
+                                        AND script.fn_is_proprietario_tabella(TG_RELID);
+                  ELSE
+                      -- Note, meta: libere.
+                      RETURN NEW;
+                  END IF;
+
+                  IF NOT v_porta_aperta THEN
+                      v_origine := CASE TG_TABLE_NAME
+                                     WHEN 'ordini_righe_fulfillment' THEN 'riga d''ordine '
+                                     WHEN 'resi_righe_riconsegne'    THEN 'riga di reso '
+                                     ELSE TG_TABLE_NAME || ' '
+                                   END || (v_vecchia ->> v_col_capo);
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DDT_LEGAME_EVASIONE_SOLO_DA_VERBO',
+                          jsonb_build_object('table',       TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'id',          v_vecchia ->> 'id',
+                                             'ddt_riga_id', v_ddt_riga_id,
+                                             v_col_capo,    v_vecchia -> v_col_capo,
+                                             'operazione',  TG_OP),
+                          NULL::uuid,
+                          v_ddt_riga_id::text,
+                          v_origine);
+                  END IF;
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_righe_guard_riga_evasa()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: su una riga di DDT EVASA (vendite.fn_ddt_riga_evasa)
+              --   articolo, UoM, fattore e quantita' non cambiano (D-1 di
+              --   brief-db-ddt-righe-evase-dall-ordine). La quantita' passa solo
+              --   dal verbo vendite.fn_ddt_riga_correggi_qta_evasa: GUC
+              --   transazionale zeroerp.ddt_riga_correggi_qta = id della riga E
+              --   chi scrive e' il proprietario della tabella.
+              -- Uso: BEFORE UPDATE FOR EACH ROW, fascia _a10_.
+              -- =========================================================
+              DECLARE
+                  -- Le colonne ferme che questo UPDATE cambia: nomi, non valori.
+                  v_cambiate   text[];
+                  v_dal_verbo  boolean;
+                  -- La frase del rifiuto (script.fn_get_stato_testata_documento):
+                  -- composta, nessuna colonna di cui sia il riflesso.
+                  v_etichetta  text;
+              BEGIN
+                  v_cambiate := array_remove(ARRAY[
+                      CASE WHEN NEW.articolo_id      IS DISTINCT FROM OLD.articolo_id      THEN 'articolo_id'      END,
+                      CASE WHEN NEW.uom_operativa_id IS DISTINCT FROM OLD.uom_operativa_id THEN 'uom_operativa_id' END,
+                      CASE WHEN NEW.factor_to_base   IS DISTINCT FROM OLD.factor_to_base   THEN 'factor_to_base'   END,
+                      CASE WHEN NEW.qta_operativa    IS DISTINCT FROM OLD.qta_operativa    THEN 'qta_operativa'    END,
+                      CASE WHEN NEW.quantita         IS DISTINCT FROM OLD.quantita         THEN 'quantita'         END
+                  ], NULL);
+
+                  -- Nessuna colonna ferma cambia: niente da guardare.
+                  IF cardinality(v_cambiate) = 0 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Una riga a mano: resta libera.
+                  IF NOT vendite.fn_ddt_riga_evasa(OLD.id) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La porta del verbo: la sola quantita', per QUESTA riga, dal
+                  -- proprietario della tabella.
+                  v_dal_verbo := COALESCE(current_setting('zeroerp.ddt_riga_correggi_qta', true), '') = OLD.id::text
+                                 AND script.fn_is_proprietario_tabella(TG_RELID);
+                  IF v_dal_verbo
+                     AND v_cambiate <@ ARRAY['qta_operativa', 'quantita']::text[] THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT t.etichetta
+                    INTO v_etichetta
+                    FROM script.fn_get_stato_testata_documento('DDT_VENDITA', OLD.ddt_id) AS t;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'vendite', TG_NAME::text, 'E_DDT_RIGA_EVASA_FERMA',
+                      jsonb_build_object('ddt_riga_id', OLD.id,
+                                         'ddt_id',      OLD.ddt_id,
+                                         'colonne',     to_jsonb(v_cambiate),
+                                         'dal_verbo',   v_dal_verbo),
+                      NULL::uuid,
+                      OLD.riga_nr::text,
+                      COALESCE(v_etichetta, 'DDT #' || OLD.ddt_id::text));
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: i prelievi rispettano la regola del kit (D-L3-f). Vedi
+              --   l'intestazione del changeSet.
+              -- ⭐ rev 2026-10-08: la regola «solo con la bolla in bozza, salvo
+              --   l'ubicazione di arrivo in EMESSO/SPEDITO» non sta piu' qui. La dice
+              --   il building block vendite.trgfn_doc_righe_lock_fuori_bozza, montato
+              --   in fascia _a05_ con un nome minore di questo
+              --   (trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < ..._a05_guard_...):
+              --   parla prima, come parlava il ramo che c'era qui.
+              DECLARE
+                  v_ddt_id        vendite.ddt_righe.ddt_id%TYPE;
+                  v_riga_nr       vendite.ddt_righe.riga_nr%TYPE;
+                  v_riga_gestita  catalogo.articoli.gestito_a_magazzino%TYPE;
+                  v_comp_riga_id  vendite.ddt_righe_componenti.riga_ddt_id%TYPE;
+                  v_comp_gestito  catalogo.articoli.gestito_a_magazzino%TYPE;
+                  v_regola        text;
+              BEGIN
+                  -- Sul DELETE la regola del kit non ha niente da dire.
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  -- La riga, sotto RLS. Assente = cascata dalla riga o dalla testata,
+                  -- oppure fuori perimetro, che il WITH CHECK della policy rifiuta
+                  -- comunque.
+                  SELECT dr.ddt_id, dr.riga_nr, a.gestito_a_magazzino
+                    INTO v_ddt_id, v_riga_nr, v_riga_gestita
+                    FROM vendite.ddt_righe dr
+                    JOIN catalogo.articoli a ON a.id = dr.articolo_id
+                   WHERE dr.id = NEW.ddt_riga_id;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La coerenza con la regola del kit (D-L3-f).
+                  IF TG_OP = 'UPDATE'
+                     AND (NEW.ddt_riga_id <> OLD.ddt_riga_id
+                          OR NEW.ddt_riga_componente_id IS DISTINCT FROM OLD.ddt_riga_componente_id) THEN
+                      v_regola := 'un prelievo non cambia riga ne'' componente: toglierlo e scriverne un altro';
+                  ELSIF NEW.ddt_riga_componente_id IS NULL THEN
+                      IF NOT v_riga_gestita THEN
+                          v_regola := 'l''articolo della riga non e'' gestito a magazzino, quindi non si preleva';
+                      END IF;
+                  ELSE
+                      SELECT drc.riga_ddt_id, c.gestito_a_magazzino
+                        INTO v_comp_riga_id, v_comp_gestito
+                        FROM vendite.ddt_righe_componenti drc
+                        JOIN catalogo.articoli c ON c.id = drc.componente_id
+                       WHERE drc.id = NEW.ddt_riga_componente_id;
+                      IF v_comp_riga_id IS DISTINCT FROM NEW.ddt_riga_id THEN
+                          v_regola := 'il componente indicato non appartiene a questa riga';
+                      ELSIF v_riga_gestita THEN
+                          v_regola := 'l''articolo della riga e'' gestito a magazzino: si preleva la riga, non i suoi componenti';
+                      ELSIF NOT v_comp_gestito THEN
+                          v_regola := 'il componente non e'' gestito a magazzino, quindi non si preleva';
+                      END IF;
+                  END IF;
+
+                  IF v_regola IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_ddt_righe_prelievi_guard',
+                          'E_DDT_PRELIEVO_INCOERENTE',
+                          jsonb_build_object('ddt_id', v_ddt_id, 'riga_id', NEW.ddt_riga_id,
+                                             'componente_id', NEW.ddt_riga_componente_id),
+                          NULL::uuid,
+                          v_riga_nr::text, v_regola);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_accrediti_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il tetto del DOCUMENTO sul ponte accrediti.
+              --   Sigma qta per riga di FATTURA <= qta della riga.
+              --   E' il limite che parla la lingua del documento: «questa riga
+              --   di fattura ha fatturato 10 pezzi, non se ne possono
+              --   accreditare 11». Prima non esisteva: l'unico limite
+              --   all'accredito era il conto della merce.
+              -- ⚠️ Il tetto della MERCE non sta qui, e non e' una dimenticanza:
+              --   si misura in unita' PADRE, e su un articolo composito tre
+              --   righe di ponte valgono UNA unita' di merce. Sommarle riga per
+              --   riga direbbe «3» dove la merce dice «1» e rifiuterebbe il
+              --   secondo componente. Lo tiene vendite.fn_accredita_riga_reso,
+              --   come uguaglianza (D-NC-6), che e' anche piu' forte.
+              -- Mirror di trgfn_resi_riconsegne_guard e trgfn_resi_rinunce_guard.
+              DECLARE
+                  -- %TYPE anche nel DECLARE (linee-guida-sql §5b): la variabile
+                  -- segue la colonna che la riempie.
+                  v_qta_riga   vendite.fatture_righe.qta%TYPE;
+                  v_gia_riga   vendite.resi_righe_accrediti.qta%TYPE;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NULL::uuid, NEW.qta::text);
+                  END IF;
+
+                  IF NEW.qta_partita IS NULL OR NEW.qta_partita <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta_partita', 'qta_partita', NEW.qta_partita),
+                      NULL::uuid, NEW.qta_partita::text);
+                  END IF;
+
+                  -- 1) Lock: la riga di reso padre e il gruppo di accrediti
+                  --    della stessa riga di fattura. Serializza due resi
+                  --    DIVERSI che accreditano la stessa riga di fattura in
+                  --    momenti diversi — che e' il caso che il tetto del
+                  --    documento esiste per fermare. Nessun advisory lock: il
+                  --    FOR UPDATE basta, come nelle due sorelle.
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_accrediti a
+                    WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
+                    FOR UPDATE;
+
+                  -- 2) Il tetto, letto sopra la RLS (vedi nota in testa).
+                  SELECT t.qta_riga_fattura
+                    INTO v_qta_riga
+                    FROM vendite.fn_resi_riga_tetti_accredito(
+                             NEW.resi_riga_id, NEW.fattura_riga_rettificata_id) t;
+
+                  -- 3) TETTO DEL DOCUMENTO. La stessa riga di fattura puo'
+                  --    essere accreditata da RESI DIVERSI in momenti diversi:
+                  --    la somma e' per riga di fattura, non per riga di reso.
+                  --    Esclude la riga corrente in UPDATE.
+                  SELECT COALESCE(SUM(a.qta), 0)
+                    INTO v_gia_riga
+                    FROM vendite.resi_righe_accrediti a
+                   WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
+                     AND (TG_OP <> 'UPDATE' OR a.id <> NEW.id);
+
+                  IF v_gia_riga + NEW.qta > v_qta_riga THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA',
+                      jsonb_build_object('resi_riga_id',     NEW.resi_riga_id,
+                                         'fattura_riga_id',  NEW.fattura_riga_rettificata_id,
+                                         'qta_riga_fattura', v_qta_riga,
+                                         'gia_accreditato',  v_gia_riga,
+                                         'qta_nuova',        NEW.qta),
+                      NULL::uuid,
+                      NEW.fattura_riga_rettificata_id::text, v_qta_riga::text,
+                      v_gia_riga::text, NEW.qta::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_cliente_ddt()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il reso nasce da una bolla di vendita, e ha il billing
+              --   account di quella bolla, NULL compreso.
+              --   Su INSERT e su ogni UPDATE che tocca billing account o sorgente,
+              --   in qualunque stato: il billing account della bolla e' bloccato
+              --   fuori bozza, quindi quello del reso non cambia mai.
+              --   Una provenienza di un altro tipo e' E_RESO_SORGENTE_NON_DDT; una
+              --   bolla che non si trova (o non si vede) e' E_DOC_SORGENTE_NON_TROVATA.
+              --   La bolla ha chiave id: si cerca per sorgente_id (chk_resi_sorgente_forma
+              --   vuole sorgente_uid vuota).
+              -- Uso: BEFORE INSERT OR UPDATE, fascia _z10_ (dopo il normalize).
+              DECLARE
+                  v_ba_ddt   vendite.ddt.billing_account_id%TYPE;
+                  v_ddt_lbl  text;
+                  v_reso_lbl text;
+                  v_tipo     config.sorgenti.codice_interno%TYPE;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.billing_account_id IS NOT DISTINCT FROM OLD.billing_account_id
+                     AND NEW.sorgente_tipo_id   IS NOT DISTINCT FROM OLD.sorgente_tipo_id
+                     AND NEW.sorgente_uid       IS NOT DISTINCT FROM OLD.sorgente_uid
+                     AND NEW.sorgente_id        IS NOT DISTINCT FROM OLD.sorgente_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_reso_lbl := 'reso ' || COALESCE(NEW.numero, '#' || NEW.id::text);
+
+                  SELECT s.codice_interno INTO v_tipo
+                    FROM config.sorgenti s
+                   WHERE s.id = NEW.sorgente_tipo_id;
+
+                  IF v_tipo IS DISTINCT FROM 'DDT_VENDITA' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_RESO_SORGENTE_NON_DDT',
+                          jsonb_build_object(
+                              'campo',            'sorgente_tipo_id',
+                              'reso_id',          NEW.id,
+                              'sorgente_tipo_id', NEW.sorgente_tipo_id,
+                              'sorgente',         v_tipo),
+                          NULL::uuid,
+                          v_reso_lbl,
+                          COALESCE(v_tipo, '#' || COALESCE(NEW.sorgente_tipo_id::text, '?')));
+                  END IF;
+
+                  SELECT d.billing_account_id, 'DDT ' || COALESCE(d.numero, '#' || d.id::text)
+                    INTO v_ba_ddt, v_ddt_lbl
+                    FROM vendite.ddt d
+                   WHERE d.id = NEW.sorgente_id;
+
+                  -- Bolla dichiarata e non trovata, o invisibile sotto RLS: fail-closed.
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DOC_SORGENTE_NON_TROVATA',
+                          jsonb_build_object(
+                              'campo',        'sorgente_id',
+                              'reso_id',      NEW.id,
+                              'sorgente',     'DDT_VENDITA',
+                              'sorgente_id',  NEW.sorgente_id),
+                          NULL::uuid,
+                          v_reso_lbl,
+                          'DDT');
+                  END IF;
+
+                  IF v_ba_ddt IS DISTINCT FROM NEW.billing_account_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                          jsonb_build_object(
+                              'campo',                  'billing_account_id',
+                              'reso_id',                NEW.id,
+                              'billing_account_id',     NEW.billing_account_id,
+                              'sorgente_id',            NEW.sorgente_id,
+                              'billing_account_ddt',    v_ba_ddt),
+                          NULL::uuid,
+                          v_reso_lbl,
+                          v_ddt_lbl);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_magazzino()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la regola del magazzino di rientro che un CHECK non vede
+              --   (D-3b-a): il magazzino e' dell'emittente del reso.
+              -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, regola del 2):
+              --   «immutabile fuori bozza» non e' piu' qui. Lo dice il BB
+              --   vendite.trgfn_doc_testata_lock_fuori_bozza
+              --   (trg_resi_a05_lock_fuori_bozza_upd), con lo stesso codice
+              --   E_RESO_MAGAZZINO_IMMUTABILE e la stessa frase, e parla prima.
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.magazzino_id IS NOT DISTINCT FROM OLD.magazzino_id
+                     AND NEW.emittente_fiscale_id IS NOT DISTINCT FROM OLD.emittente_fiscale_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Dell'emittente del reso (M-6), dal BB: letto sotto RLS, un
+                  -- magazzino di un altro emittente non si vede, e la frase e' la stessa.
+                  IF NEW.magazzino_id IS NOT NULL
+                     AND NOT script.fn_magazzino_dell_emittente(NEW.magazzino_id, NEW.emittente_fiscale_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_resi_guard_magazzino',
+                          'E_RESO_MAGAZZINO_INCOERENTE',
+                          jsonb_build_object('reso_id', NEW.id, 'magazzino_id', NEW.magazzino_id,
+                                             'emittente_reso', NEW.emittente_fiscale_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: enforcement DB-first del grafo transizioni stato reso.
+              --   La transizione (OLD.stato -> NEW.stato) e' ammessa solo se
+              --   presente e attiva in config.transizioni_stati_reso (no grafo
+              --   hardcodato). Mirror di trgfn_ddt_guard_transizione.
+              --   rev 2026-10-25 (20261025-22: i segnaposto della frase; 20261025-15, brief-modello-documento-vendita §7):
+              --   la Regola 2 (porta del registro) si ritira; ogni cambio di stato
+              --   del reso passa dalla porta comune
+              --   script.trgfn_doc_stato_solo_dal_verbo (trg_resi_a05_stato_solo_dal_verbo_upd).
+              DECLARE
+                  v_codice_da config.stati_doc_reso.codice_interno%TYPE;
+                  v_codice_a  config.stati_doc_reso.codice_interno%TYPE;
+                  v_ammessa   boolean := false;
+              BEGIN
+                  -- No-op se lo stato non cambia davvero (UPDATE su altre colonne).
+                  IF NEW.stato_doc_reso_id IS NOT DISTINCT FROM OLD.stato_doc_reso_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT
+                      max(CASE WHEN id = OLD.stato_doc_reso_id THEN codice_interno END),
+                      max(CASE WHEN id = NEW.stato_doc_reso_id THEN codice_interno END)
+                    INTO v_codice_da, v_codice_a
+                    FROM config.stati_doc_reso
+                   WHERE id IN (OLD.stato_doc_reso_id, NEW.stato_doc_reso_id);
+
+                  -- La transizione deve esistere ed essere attiva in matrice.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_reso t
+                       WHERE t.stato_da_id = OLD.stato_doc_reso_id
+                         AND t.stato_a_id  = NEW.stato_doc_reso_id
+                         AND t.attivo IS TRUE
+                  ) INTO v_ammessa;
+
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_STATO_RESO_TRANSIZIONE_NON_VALIDA',
+                          jsonb_build_object(
+                              'reso_id',  NEW.id,
+                              'numero',   NEW.numero,
+                              'stato_da', v_codice_da,
+                              'stato_a',  v_codice_a
+                          ),
+                          NULL::uuid,
+                          -- La frase ha due segnaposto (da, a): fino al 2026-10-25 qui c'era
+                          -- anche NEW.id, e a video usciva «da <id> a <stato da>». L'id resta
+                          -- nel contesto.
+                          coalesce(v_codice_da, 'NULL'),
+                          coalesce(v_codice_a,  'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 2 — RITIRATA (rev 2026-10-25, 20261025-15). La porta del
+                  --   registro (solo conferma e annullo del confermato dei resi che
+                  --   fanno rientrare merce) e' contenuta nella porta comune
+                  --   script.trgfn_doc_stato_solo_dal_verbo, che chiude ogni cambio di
+                  --   stato del reso ai suoi verbi (E_DOC_STATO_SOLO_DAL_VERBO).
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_riconsegne_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: consistenza ponte ri-consegna. Tipo ri-consegna
+              --   obbligatorio; Sigma qta <= qta_resa; lock anti-concorrenza.
+              -- rev 2026-07-26: il residuo sottrae ANCHE le rinunce
+              --   (resi_righe_rinunce). Senza, su una riga da 10 con 7 rinunciati
+              --   il guard vedrebbe residuo=10 e lascerebbe ri-spedire 10:
+              --   Sigma ric + Sigma rin = 17 > 10. Le due uscite condividono la
+              --   stessa copertura, quindi lo stesso invariante.
+              DECLARE
+                  v_qta_resa vendite.resi_righe.quantita%TYPE;
+                  v_riapre   config.tipi_reso.riapre_residuo%TYPE;
+                  v_gia_ric  numeric;
+                  v_gia_rin  numeric;
+                  v_residuo  numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NULL::uuid, NEW.qta::text);
+                  END IF;
+
+                  -- 1) Lock riga reso + gruppo riconsegne + gruppo rinunce
+                  --    (rev 2026-07-26: anche le rinunce, stessa copertura).
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_riconsegne q
+                    WHERE q.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_rinunce r
+                    WHERE r.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+
+                  -- 2) Riga reso: qta_resa + tipo ri-consegna.
+                  SELECT rr.quantita, tr.riapre_residuo
+                    INTO v_qta_resa, v_riapre
+                    FROM vendite.resi_righe rr
+                    JOIN config.tipi_reso tr ON tr.id = rr.tipo_reso_id
+                   WHERE rr.id = NEW.resi_riga_id;
+
+                  IF v_riapre IS DISTINCT FROM true THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_RESO_RICONSEGNA_TIPO_NON_VALIDO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id),
+                      NULL::uuid, NEW.resi_riga_id::text);
+                  END IF;
+
+                  -- 3) Copertura residua = qta_resa - Sigma ric - Sigma rin
+                  --    (escl. riga corrente in UPDATE sul proprio ponte).
+                  SELECT COALESCE(SUM(q.qta), 0)
+                    INTO v_gia_ric
+                    FROM vendite.resi_righe_riconsegne q
+                   WHERE q.resi_riga_id = NEW.resi_riga_id
+                     AND (TG_OP <> 'UPDATE' OR q.id <> NEW.id);
+
+                  SELECT COALESCE(SUM(r.qta), 0)
+                    INTO v_gia_rin
+                    FROM vendite.resi_righe_rinunce r
+                   WHERE r.resi_riga_id = NEW.resi_riga_id;
+
+                  v_residuo := v_qta_resa - v_gia_ric - v_gia_rin;
+
+                  IF NEW.qta > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_RESO_RICONSEGNA_SUPERA_RESO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id,
+                                         'qta_resa', v_qta_resa,
+                                         'gia_riconsegnato', v_gia_ric,
+                                         'gia_rinunciato', v_gia_rin,
+                                         'qta_nuova', NEW.qta,
+                                         'residuo', v_residuo),
+                      NULL::uuid,
+                      NEW.resi_riga_id::text, v_qta_resa::text,
+                      v_gia_ric::text, NEW.qta::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_guard_origine_coerente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: coerenza fra il riferimento all'ordine portato dalla riga
+              --   di reso e il fulfillment della riga di DDT da cui la merce e'
+              --   tornata. `ordine_riga_id` e' una denormalizzazione, e un
+              --   riferimento che non descrive la merce lascia il residuo
+              --   dell'ordine non riaperto (fn_ordine_riga_qta_riconsegna).
+              -- rev 2026-11-03 (20261103-31, brief-db-addebito-trasporto-ordine §8.1):
+              --   prima di tutto, la riga resa deve essere MERCE: un onere della bolla
+              --   (trasporto, spese) non torna indietro (E_RESO_RIGA_ONERE).
+              DECLARE
+                  v_n_origini  integer;
+                  v_combacia   boolean;
+                  v_natura     vendite.ddt_righe.natura_vendita_id%TYPE;
+                  v_riga_nr    vendite.ddt_righe.riga_nr%TYPE;
+                  v_ddt_id     vendite.ddt_righe.ddt_id%TYPE;
+                  v_articolo   catalogo.articoli.codice%TYPE;
+                  -- Etichetta dal lettore del lock (script.fn_get_stato_testata_documento,
+                  -- RETURNS TABLE di text): composta, nessuna colonna di cui sia il riflesso.
+                  v_etichetta  text;
+              BEGIN
+                  -- 0. Un onere non si rende (rev 2026-11-03). La natura e' quella
+                  --    CONGELATA della riga di bolla; il predicato e' il building block
+                  --    script.fn_natura_e_merce. Riga non visibile (NULL): decidono i
+                  --    guard di esistenza del padre, non questo.
+                  SELECT dr.natura_vendita_id, dr.riga_nr, dr.ddt_id, a.codice
+                    INTO v_natura, v_riga_nr, v_ddt_id, v_articolo
+                    FROM vendite.ddt_righe dr
+                    LEFT JOIN catalogo.articoli a ON a.id = dr.articolo_id
+                   WHERE dr.id = NEW.ddt_riga_id;
+
+                  IF script.fn_natura_e_merce(v_natura) IS FALSE THEN
+                    SELECT t.etichetta INTO v_etichetta
+                      FROM script.fn_get_stato_testata_documento('DDT_VENDITA', v_ddt_id) AS t;
+                    PERFORM script.fn_log_and_raise_error(
+                      'vendite','trgfn_resi_righe_guard_origine_coerente','E_RESO_RIGA_ONERE',
+                      jsonb_build_object('campo',       'ddt_riga_id',
+                                         'ddt_riga_id', NEW.ddt_riga_id,
+                                         'bersaglio',   jsonb_build_array(
+                                             jsonb_build_object('tipo', 'RESO_VENDITA', 'id', NEW.reso_id::text),
+                                             jsonb_build_object('tipo', 'DDT_VENDITA',  'id', v_ddt_id::text))),
+                      NULL::uuid,
+                      v_riga_nr::text, COALESCE(v_etichetta, v_ddt_id::text), COALESCE(v_articolo, ''));
+                  END IF;
+
+                  -- Quante righe d'ordine sono evase da questa riga di DDT, e se
+                  -- il valore proposto e' fra quelle. Una sola scansione.
+                  SELECT COUNT(*),
+                         COALESCE(bool_or(f.ordine_riga_id = NEW.ordine_riga_id), false)
+                    INTO v_n_origini, v_combacia
+                    FROM vendite.ordini_righe_fulfillment f
+                   WHERE f.ddt_riga_id = NEW.ddt_riga_id;
+
+                  -- Riga di merce ORDER-BACKED: il riferimento va valorizzato, e
+                  -- dev'essere UNA delle origini. Non «la prima»: il fulfillment
+                  -- ne ammette piu' di una, e scegliere sarebbe arbitrio.
+                  IF v_n_origini > 0 AND NOT v_combacia THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_origine_coerente','E_RESO_ORIGINE_INCOERENTE',
+                      jsonb_build_object('ddt_riga_id',    NEW.ddt_riga_id,
+                                         'ordine_riga_id', NEW.ordine_riga_id,
+                                         'origini_valide', v_n_origini,
+                                         'motivo',         CASE WHEN NEW.ordine_riga_id IS NULL
+                                                                THEN 'mancante su merce ordinata'
+                                                                ELSE 'non fra le origini della riga DDT' END),
+                      NULL::uuid,
+                      -- ⚠️ Il valore VARIADIC non e' decorativo: senza almeno un
+                      -- argomento la risoluzione dell'overload fallisce e l'errore
+                      -- che esce e' «la funzione non esiste» (42883) invece del
+                      -- codice di dominio. Un `throws_ok` senza SQLSTATE lo
+                      -- accetterebbe, e il guard sembrerebbe funzionare.
+                      NEW.ddt_riga_id::text, NEW.ordine_riga_id::text);
+                  END IF;
+
+                  -- Riga di merce SENZA ordine (standalone, o aggiunta a mano):
+                  -- un riferimento qui riaprirebbe il residuo di un ordine che
+                  -- non ha spedito questa merce.
+                  IF v_n_origini = 0 AND NEW.ordine_riga_id IS NOT NULL THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_origine_coerente','E_RESO_ORIGINE_INCOERENTE',
+                      jsonb_build_object('ddt_riga_id',    NEW.ddt_riga_id,
+                                         'ordine_riga_id', NEW.ordine_riga_id,
+                                         'origini_valide', 0,
+                                         'motivo',         'valorizzato su merce senza ordine'),
+                      NULL::uuid,
+                      NEW.ddt_riga_id::text, NEW.ordine_riga_id::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_guard_quantita()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6e): i resi non annullati dalla
+              --   colonna is_abortito, non dal codice.
+              -- Scopo: guardia over-return su resi_righe. Sigma quantita (base)
+              --   dei resi non annullati (non nello stato di annullo: la colonna
+              --   is_abortito del vocabolario) sulla stessa ddt_riga_id <= consegnato
+              --   (ddt_righe.quantita). Lock FOR UPDATE anti-concorrenza.
+              DECLARE
+                  v_consegnato vendite.ddt_righe.quantita%TYPE;
+                  v_gia_reso   numeric;
+                  v_residuo    numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.quantita IS NULL OR NEW.quantita <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_quantita','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'quantita', 'quantita', NEW.quantita),
+                      NULL::uuid, NEW.quantita::text);
+                  END IF;
+
+                  -- 1) Lock riga DDT sorgente + gruppo resi_righe sulla stessa
+                  --    ddt_riga (serializza over-return concorrente).
+                  PERFORM 1 FROM vendite.ddt_righe WHERE id = NEW.ddt_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe q WHERE q.ddt_riga_id = NEW.ddt_riga_id FOR UPDATE;
+
+                  -- 2) Quantita consegnata di quella riga DDT (base).
+                  SELECT quantita INTO v_consegnato
+                    FROM vendite.ddt_righe WHERE id = NEW.ddt_riga_id;
+
+                  -- 3) Somma resa sulla stessa riga DDT dai resi non annullati
+                  --    (esclusa la riga corrente in UPDATE).
+                  SELECT COALESCE(SUM(rr.quantita), 0)
+                    INTO v_gia_reso
+                    FROM vendite.resi_righe rr
+                    JOIN vendite.resi r          ON r.id = rr.reso_id
+                    JOIN config.stati_doc_reso s ON s.id = r.stato_doc_reso_id
+                   WHERE rr.ddt_riga_id = NEW.ddt_riga_id
+                     AND s.is_abortito IS NOT TRUE
+                     AND (TG_OP <> 'UPDATE' OR rr.id <> NEW.id);
+
+                  v_residuo := v_consegnato - v_gia_reso;
+
+                  IF NEW.quantita > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_quantita','E_RESO_QTA_SUPERA_CONSEGNATO',
+                      jsonb_build_object('ddt_riga_id', NEW.ddt_riga_id,
+                                         'consegnato', v_consegnato,
+                                         'gia_reso', v_gia_reso,
+                                         'qta_nuova', NEW.quantita,
+                                         'residuo', v_residuo),
+                      NULL::uuid,
+                      NEW.ddt_riga_id::text, v_consegnato::text,
+                      v_gia_reso::text, NEW.quantita::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_rientri_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un rientro nomina un prelievo della riga di bolla da cui la
+              --   riga di reso viene, e non cambia riga ne' prelievo (D-3b-b).
+              --   «Solo in bozza» NON sta qui: lo dice il building block
+              --   vendite.trgfn_doc_righe_lock_fuori_bozza a livello RIGA (rev
+              --   2026-10-05), montato prima di questo guard.
+              DECLARE
+                  v_reso_id     vendite.resi_righe.reso_id%TYPE;
+                  v_riga_nr     vendite.resi_righe.riga_nr%TYPE;
+                  v_ddt_riga_id vendite.resi_righe.ddt_riga_id%TYPE;
+                  v_prel_riga   vendite.ddt_righe_prelievi.ddt_riga_id%TYPE;
+                  v_regola      text;     -- frase composta qui, nessuna colonna
+              BEGIN
+                  -- La riga di reso, sotto RLS. Assente = fuori perimetro, che il
+                  -- WITH CHECK della policy rifiuta comunque, o FK che parlera'.
+                  SELECT rr.reso_id, rr.riga_nr, rr.ddt_riga_id
+                    INTO v_reso_id, v_riga_nr, v_ddt_riga_id
+                    FROM vendite.resi_righe rr
+                   WHERE rr.id = NEW.resi_riga_id;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Il prelievo e' della riga di bolla da cui viene la riga di reso.
+                  IF TG_OP = 'UPDATE'
+                     AND (NEW.resi_riga_id <> OLD.resi_riga_id
+                          OR NEW.ddt_riga_prelievo_id <> OLD.ddt_riga_prelievo_id) THEN
+                      v_regola := 'un rientro non cambia riga ne'' prelievo: toglierlo e scriverne un altro';
+                  ELSE
+                      SELECT p.ddt_riga_id INTO v_prel_riga
+                        FROM vendite.ddt_righe_prelievi p
+                       WHERE p.id = NEW.ddt_riga_prelievo_id;
+                      IF v_prel_riga IS DISTINCT FROM v_ddt_riga_id THEN
+                          v_regola := 'il prelievo indicato non e'' della riga di bolla da cui viene la riga di reso';
+                      END IF;
+                  END IF;
+
+                  IF v_regola IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_resi_righe_rientri_guard',
+                          'E_RESO_RIENTRO_INCOERENTE',
+                          jsonb_build_object('reso_id', v_reso_id, 'resi_riga_id', NEW.resi_riga_id,
+                                             'ddt_riga_prelievo_id', NEW.ddt_riga_prelievo_id,
+                                             'ddt_riga_id_attesa', v_ddt_riga_id),
+                          NULL::uuid,
+                          v_riga_nr::text, v_regola);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_rinunce_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: consistenza ponte RINUNCE. Tipo ri-consegna obbligatorio;
+              --   Sigma riconsegnate + Sigma rinunciate <= qta_resa;
+              --   lock anti-concorrenza. Mirror di trgfn_resi_riconsegne_guard.
+              DECLARE
+                  v_qta_resa vendite.resi_righe.quantita%TYPE;
+                  v_riapre   config.tipi_reso.riapre_residuo%TYPE;
+                  v_gia_ric  numeric;
+                  v_gia_rin  numeric;
+                  v_residuo  numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NULL::uuid, NEW.qta::text);
+                  END IF;
+
+                  -- 1) Lock riga reso + ENTRAMBI i gruppi (serializza rinuncia e
+                  --    ri-consegna concorrenti: condividono la stessa copertura).
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_riconsegne q
+                    WHERE q.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_rinunce r
+                    WHERE r.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+
+                  -- 2) Riga reso: qta_resa + tipo ri-consegna.
+                  SELECT rr.quantita, tr.riapre_residuo
+                    INTO v_qta_resa, v_riapre
+                    FROM vendite.resi_righe rr
+                    JOIN config.tipi_reso tr ON tr.id = rr.tipo_reso_id
+                   WHERE rr.id = NEW.resi_riga_id;
+
+                  -- Si rinuncia solo a merce rientrata PER essere ri-consegnata:
+                  -- su una riga A_CREDITO non c'e' nulla da ri-consegnare, quindi
+                  -- nulla a cui rinunciare. Riuso del codice del gemello (533).
+                  IF v_riapre IS DISTINCT FROM true THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_RESO_RICONSEGNA_TIPO_NON_VALIDO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id),
+                      NULL::uuid, NEW.resi_riga_id::text);
+                  END IF;
+
+                  -- 3) Copertura residua = qta_resa - Sigma ric - Sigma rin
+                  --    (esclusa la riga corrente in UPDATE).
+                  SELECT COALESCE(SUM(q.qta), 0)
+                    INTO v_gia_ric
+                    FROM vendite.resi_righe_riconsegne q
+                   WHERE q.resi_riga_id = NEW.resi_riga_id;
+
+                  SELECT COALESCE(SUM(r.qta), 0)
+                    INTO v_gia_rin
+                    FROM vendite.resi_righe_rinunce r
+                   WHERE r.resi_riga_id = NEW.resi_riga_id
+                     AND (TG_OP <> 'UPDATE' OR r.id <> NEW.id);
+
+                  v_residuo := v_qta_resa - v_gia_ric - v_gia_rin;
+
+                  IF NEW.qta > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_RESO_RINUNCIA_SUPERA_RESO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id,
+                                         'qta_resa', v_qta_resa,
+                                         'gia_riconsegnato', v_gia_ric,
+                                         'gia_rinunciato', v_gia_rin,
+                                         'qta_nuova', NEW.qta,
+                                         'residuo', v_residuo),
+                      NULL::uuid,
+                      NEW.resi_riga_id::text, v_qta_resa::text,
+                      v_gia_ric::text, v_gia_rin::text,
+                      NEW.qta::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_v_ddt_protect_num()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: rende ddt.numero immutabile UNA VOLTA assegnato (a EMESSO),
+              --   ma consente la prima valorizzazione (NULL->valore). Eccezione al
+              --   lock framework (disabilitato per vendite.ddt.numero) necessaria
+              --   perche' il numero si assegna a EMESSO, non in DRAFT (C6).
+              BEGIN
+                  IF OLD.numero IS NOT NULL
+                     AND NEW.numero IS DISTINCT FROM OLD.numero THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_CODICE_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'column',    'numero',
+                              'old_value', OLD.numero,
+                              'new_value', NEW.numero
+                          ),
+                          NULL::uuid,
+                          'numero'
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_v_resi_protect_num()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: rende resi.numero immutabile UNA VOLTA assegnato (a
+              --   CONFERMATO), ma consente la prima valorizzazione (NULL->valore).
+              BEGIN
+                  IF OLD.numero IS NOT NULL
+                     AND NEW.numero IS DISTINCT FROM OLD.numero THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_CODICE_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'column',    'numero',
+                              'old_value', OLD.numero,
+                              'new_value', NEW.numero
+                          ),
+                          NULL::uuid,
+                          'numero'
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_causale_emissione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: gate all'emissione (EMESSO) di un DDT sul VALORE DELLA
+              --   RIGA, in tre facce (brief-db-fatturazione-ddt-resi §4a, DL-28):
+              --     1. la causale di trasporto e' dichiarata;
+              --     2. se e' fatturabile, ogni riga attiva ha un prezzo
+              --        risolvibile (proprio o ereditato dalla riga d'ordine);
+              --     3. ogni riga attiva CHE PORTA UN PREZZO ha anche l'aliquota.
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-08-28 (brief-db-ddt-riconsegna-eredita-testata, Fase C):
+              --   + E_DDT_RIGA_IVA_MANCANTE.
+              --   rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-2):
+              --   + E_DDT_CLIENTE_OBBLIGATORIO (la causale vuole un cliente e il
+              --   billing account manca).
+              --   rev 2026-11-03 (20261103-42, brief-db-addebito-trasporto-ordine §8.3):
+              --   + E_DDT_EMISSIONE_SOLO_ONERI (righe, ma nessuna di merce: K-2) e
+              --   + E_DDT_ONERE_NON_FATTURABILE (un onere che non verrebbe mai
+              --   fatturato: causale non fatturabile, o onere senza legame su una bolla
+              --   di un ordine che fattura alla conferma).
+              --
+              -- ⚠️ IL NOME NOMINA LA SOLA CAUSALE, ed e' rimasto quello di quando
+              --   il motivo era uno. Non si rinomina — costerebbe il trigger, ogni
+              --   doc auto-gen e ogni pgTAP che la citano, per sola leggibilita' —
+              --   ma chi legge non deve dedurlo: e' scritto qui.
+              --
+              -- ⚠️ Il LOOP non ha un ELSE: i motivi che questa funzione non
+              --   riconosce li solleva un altro dei quattro guard di emissione. Un
+              --   catch-all qui farebbe sollevare a QUESTO trigger anche gli
+              --   indirizzi mancanti, con l'area e il nome sbagliati nel log.
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivo        jsonb;
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  FOR v_motivo IN
+                      SELECT jsonb_array_elements(script.fn_check_ddt_emittibile(NEW))
+                  LOOP
+                      IF v_motivo->>'codice' = 'E_DDT_CAUSALE_OBBLIGATORIA' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_CAUSALE_OBBLIGATORIA',
+                              jsonb_build_object(
+                                  'ddt_id', NEW.id,
+                                  'numero', NEW.numero),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text)
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_CLIENTE_OBBLIGATORIO' THEN
+                          -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-2): la
+                          --   causale manda merce a un cliente e il billing account
+                          --   manca. Nel VARIADIC il documento e il CODICE della causale
+                          --   (la cosa che l'operatore ha scelto e riconosce); il campo
+                          --   da accendere e' il billing account — ma il codice e'
+                          --   CONFLITTO_STATO come i fratelli: la richiesta e' «emetti».
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_CLIENTE_OBBLIGATORIO',
+                              jsonb_build_object(
+                                  'ddt_id',  NEW.id,
+                                  'numero',  NEW.numero,
+                                  'causale', v_motivo->'dettaglio'->>'causale'),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'causale', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_PREZZO_NON_RISOLVIBILE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_PREZZO_NON_RISOLVIBILE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_id', 'NULL')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_RIGA_IVA_MANCANTE' THEN
+                          -- ⚠️ Nel VARIADIC va il NUMERO di riga, non l'id: quel
+                          --   valore riempie i %s, cioe' compone la frase che una
+                          --   persona legge, e un id tecnico non si cerca a mano
+                          --   sul documento. L'id viaggia nel context, che e' il
+                          --   canale di chi diagnostica.
+                          -- ⛔ E nessuna chiave `campo`: il codice e'
+                          --   CONFLITTO_STATO, non DATO_ERRATO — la richiesta e'
+                          --   «porta il DDT a EMESSO», e non c'e' un campo di
+                          --   QUELLA richiesta da accendere.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_RIGA_IVA_MANCANTE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_EMISSIONE_SOLO_ONERI' THEN
+                          -- rev 2026-11-03 (K-2): la bolla ha righe, ma nessuna di merce.
+                          --   VARIADIC: il documento. CONFLITTO_STATO come i fratelli: la
+                          --   richiesta e' «emetti», nessun campo da accendere.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_EMISSIONE_SOLO_ONERI',
+                              jsonb_build_object(
+                                  'ddt_id', NEW.id,
+                                  'numero', NEW.numero),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text)
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_ONERE_NON_FATTURABILE' THEN
+                          -- rev 2026-11-03 (§8.3, K-7/K-8): la riga-onere che non verrebbe
+                          --   mai fatturata. VARIADIC: documento e NUMERO di riga (la frase
+                          --   la legge una persona); l'id resta nel context.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_ONERE_NON_FATTURABILE',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?')
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DDT_TRASPORTO_NON_DOVUTO' THEN
+                          -- rev 2026-11-03 (20261103-48, T-3 bis): l'onere di trasporto su
+                          --   una bolla in porto assegnato o con addebito a terzi. VARIADIC:
+                          --   documento, NUMERO di riga, modalita' leggibile; l'id resta nel
+                          --   context. CONFLITTO_STATO come i fratelli.
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DDT_TRASPORTO_NON_DOVUTO',
+                              jsonb_build_object(
+                                  'ddt_id',   NEW.id,
+                                  'numero',   NEW.numero,
+                                  'riga_id',  (v_motivo->'dettaglio'->>'riga_id')::bigint,
+                                  'riga_nr',  (v_motivo->'dettaglio'->>'riga_nr')::integer,
+                                  'modalita', v_motivo->'dettaglio'->>'modalita'),
+                              NEW.tx_id,
+                              COALESCE(NEW.numero, NEW.id::text),
+                              COALESCE(v_motivo->'dettaglio'->>'riga_nr', '?'),
+                              COALESCE(v_motivo->'dettaglio'->>'modalita_descrizione', v_motivo->'dettaglio'->>'modalita', '?')
+                          );
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_cliente_sorgente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il DDT ha il billing account del documento da cui
+              --   nasce (D-6 di brief-db-esecutivi-ba-coppia): «un esecutivo
+              --   derivato ha il BA della sua sorgente».
+              --   1. sorgente di testata ORDINE_VENDITA -> BA dell'ordine;
+              --      RESO_VENDITA -> BA del reso (NULL compreso). Una sorgente
+              --      di quei due tipi che non si trova (o non si vede) e' un
+              --      errore (rev 2026-10-10, domanda 3 del §10.2);
+              --   2. su UPDATE, il BA non cambia se il DDT evade gia' righe
+              --      d'ordine (la terza porta, il fulfillment, ha il guard in
+              --      vendite.trgfn_ordini_ful_guard_consistenza).
+              --   ⭐ rev 2026-10-11 (brief-db-testata-dopo-emissione §11,
+              --   R-DB-1): i vincoli li dice vendite.fn_ddt_vincoli_cliente,
+              --   la stessa funzione da cui la capability spegne il campo.
+              --   Qui si solleva soltanto.
+              -- Uso: BEFORE INSERT OR UPDATE, fascia _z10_ (dopo il normalize).
+              DECLARE
+                  v_ba_cambia  boolean;
+                  v_vincolo    record;
+                  v_doc_label  text;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.billing_account_id IS NOT DISTINCT FROM OLD.billing_account_id
+                     AND NEW.sorgente_tipo_id   IS NOT DISTINCT FROM OLD.sorgente_tipo_id
+                     AND NEW.sorgente_uid       IS NOT DISTINCT FROM OLD.sorgente_uid
+                     AND NEW.sorgente_id        IS NOT DISTINCT FROM OLD.sorgente_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_doc_label := 'DDT ' || COALESCE(NEW.numero, '#' || NEW.id::text);
+                  v_ba_cambia := TG_OP = 'UPDATE'
+                                 AND NEW.billing_account_id IS DISTINCT FROM OLD.billing_account_id;
+
+                  -- Il fulfillment conta solo se il BA cambia su UPDATE: l'id
+                  -- si passa solo allora (su INSERT non ci sono righe evase).
+                  FOR v_vincolo IN
+                      SELECT v.vincolo, v.sorgente, v.billing_account_id, v.etichetta
+                        FROM vendite.fn_ddt_vincoli_cliente(
+                               CASE WHEN v_ba_cambia THEN NEW.id END,
+                               NEW.sorgente_tipo_id,
+                               NEW.sorgente_uid,
+                               NEW.sorgente_id) AS v
+                  LOOP
+                      -- 1. La sorgente di testata.
+                      IF v_vincolo.vincolo = 'SORGENTE' THEN
+                          -- Dichiarata e non trovata, o invisibile sotto RLS: fail-
+                          -- closed (rev 2026-10-10). Prima passava «niente da
+                          -- confrontare», e una bolla poteva nascere dall'ordine di un
+                          -- altro emittente col BA del proprio.
+                          IF v_vincolo.etichetta IS NULL THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'vendite', TG_NAME::text, 'E_DOC_SORGENTE_NON_TROVATA',
+                                  jsonb_build_object(
+                                      'campo',        'sorgente_uid',
+                                      'ddt_id',       NEW.id,
+                                      'sorgente',     v_vincolo.sorgente,
+                                      'sorgente_uid', NEW.sorgente_uid,
+                                      'sorgente_id',  NEW.sorgente_id),
+                                  NEW.tx_id,
+                                  v_doc_label,
+                                  CASE v_vincolo.sorgente WHEN 'ORDINE_VENDITA' THEN 'ordine' ELSE 'reso' END);
+                          END IF;
+
+                          IF v_vincolo.billing_account_id IS DISTINCT FROM NEW.billing_account_id THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                                  jsonb_build_object(
+                                      'campo',              'billing_account_id',
+                                      'ddt_id',             NEW.id,
+                                      'billing_account_id', NEW.billing_account_id,
+                                      'sorgente',           v_vincolo.sorgente,
+                                      'sorgente_uid',       NEW.sorgente_uid,
+                                      'sorgente_id',        NEW.sorgente_id,
+                                      'billing_account_sorgente', v_vincolo.billing_account_id),
+                                  NEW.tx_id,
+                                  v_doc_label,
+                                  v_vincolo.etichetta);
+                          END IF;
+                      END IF;
+
+                      -- 2. Il BA di un DDT che evade gia' righe d'ordine non cambia:
+                      --    quelle righe hanno il BA di prima.
+                      IF v_vincolo.vincolo = 'FULFILLMENT' AND v_ba_cambia THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                              jsonb_build_object(
+                                  'campo',                 'billing_account_id',
+                                  'ddt_id',                NEW.id,
+                                  'billing_account_id_da', OLD.billing_account_id,
+                                  'billing_account_id_a',  NEW.billing_account_id,
+                                  'regola',                'DDT_CHE_EVADE_ORDINI'),
+                              NEW.tx_id,
+                              v_doc_label,
+                              v_vincolo.etichetta);
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_indirizzi_obbligatori()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-10-20 (20261020-60, brief-db-grammatica-unica-documenti, 2d G-6):
+              --   l'ambito degli indirizzi DDT diventa DDT_VENDITA, il codice della
+              --   sorgente.
+              -- Scopo: bloccare l'emissione (EMESSO) di un DDT privo degli
+              --   indirizzi marcati obbligatori per l'ambito DDT, o con un
+              --   indirizzo d'anagrafica che non e' del suo cliente.
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-10-11 (brief-db-indirizzi-documento-seguono-il-cliente,
+              --   D-3): + E_INDIRIZZO_DOC_NON_DEL_CLIENTE (punto 4-bis della check).
+              -- ⚠️ v_motivi e v_motivo nudi: l'array dei motivi di una check e un
+              --   suo elemento, jsonb senza colonna da ancorare.
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivi       jsonb;
+                  v_motivo       jsonb;
+                  v_mancanti     text[];
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_motivi := script.fn_check_ddt_emittibile(NEW);
+
+                  -- 1. Indirizzi obbligatori mancanti.
+                  SELECT m INTO v_motivo
+                    FROM jsonb_array_elements(v_motivi) AS m
+                   WHERE m->>'codice' = 'E_INDIRIZZO_DOC_OBBLIGATORIO'
+                   LIMIT 1;
+
+                  IF v_motivo IS NOT NULL THEN
+                      SELECT array_agg(x) INTO v_mancanti
+                        FROM jsonb_array_elements_text(v_motivo->'dettaglio'->'mancanti') AS x;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_INDIRIZZO_DOC_OBBLIGATORIO',
+                          jsonb_build_object(
+                              'ddt_id',   NEW.id,
+                              'numero',   NEW.numero,
+                              'ambito',   'DDT_VENDITA',
+                              'mancanti', v_mancanti),
+                          NEW.tx_id,
+                          'DDT',
+                          NEW.id::text,
+                          array_to_string(v_mancanti, ', ')
+                      );
+                  END IF;
+
+                  -- 2. Un indirizzo d'anagrafica che non e' del cliente della bolla
+                  --    (rev 2026-10-11). La frase: il tipo leggibile, dal motivo.
+                  v_motivo := NULL;
+                  SELECT m INTO v_motivo
+                    FROM jsonb_array_elements(v_motivi) AS m
+                   WHERE m->>'codice' = 'E_INDIRIZZO_DOC_NON_DEL_CLIENTE'
+                   LIMIT 1;
+
+                  IF v_motivo IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_INDIRIZZO_DOC_NON_DEL_CLIENTE',
+                          jsonb_build_object(
+                              'campo',  'tipo_indirizzo_id',
+                              'ddt_id', NEW.id,
+                              'numero', NEW.numero,
+                              'tipi',   v_motivo->'dettaglio'->'tipi'),
+                          NEW.tx_id,
+                          v_motivo->'valori'->>0
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_magazzino()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: le regole del magazzino della bolla che un CHECK non vede
+              --   (D-L3-a): arrivo solo per la bolla di trasferimento e diverso
+              --   dalla partenza, magazzini dell'emittente della bolla. Un solo
+              --   codice per le regole di coerenza: la frase la compone il
+              --   VARIADIC, che dice quale.
+              -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, regola del 2):
+              --   «immutabili fuori bozza» non e' piu' qui. Lo dice il BB
+              --   vendite.trgfn_doc_testata_lock_fuori_bozza
+              --   (trg_ddt_a05_lock_fuori_bozza_upd), con lo stesso codice
+              --   E_DDT_MAGAZZINO_IMMUTABILE e la stessa frase, e parla prima.
+              DECLARE
+                  v_causale   config.causali_trasporto.causale_magazzino%TYPE;
+                  v_mag_id    magazzino.magazzini.id%TYPE;
+              BEGIN
+                  -- 1. L'arrivo: solo la bolla di trasferimento, e un ALTRO magazzino.
+                  IF NEW.magazzino_arrivo_id IS NOT NULL THEN
+                      v_causale := vendite.fn_ddt_causale_magazzino(NEW);
+                      IF v_causale IS DISTINCT FROM 'TRASF_OUT' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_SOLO_TRASFERIMENTO',
+                                                 'causale_magazzino', v_causale),
+                              NEW.tx_id,
+                              'il magazzino di arrivo lo indica solo una bolla di trasferimento fra depositi');
+                      END IF;
+                      IF NEW.magazzino_arrivo_id = NEW.magazzino_id THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'ARRIVO_UGUALE_PARTENZA',
+                                                 'magazzino_id', NEW.magazzino_id),
+                              NEW.tx_id,
+                              'il magazzino di arrivo coincide con quello di partenza');
+                      END IF;
+                  END IF;
+
+                  -- 2. Dell'emittente della bolla (M-6). La regola sta nel BB
+                  --    script.fn_magazzino_dell_emittente (rev 2026-09-28, regola del 2:
+                  --    il reso e' la seconda occorrenza): letta sotto RLS, un magazzino di
+                  --    un altro emittente non si vede, e la frase e' la stessa.
+                  FOREACH v_mag_id IN ARRAY ARRAY[NEW.magazzino_id, NEW.magazzino_arrivo_id] LOOP
+                      CONTINUE WHEN v_mag_id IS NULL;
+                      IF NOT script.fn_magazzino_dell_emittente(v_mag_id, NEW.emittente_fiscale_id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'vendite.trgfn_ddt_guard_magazzino',
+                              'E_DDT_MAGAZZINO_INCOERENTE',
+                              jsonb_build_object('ddt_id', NEW.id, 'regola', 'EMITTENTE',
+                                                 'magazzino_id', v_mag_id,
+                                                 'emittente_ddt', NEW.emittente_fiscale_id),
+                              NEW.tx_id,
+                              'il magazzino indicato non appartiene all''azienda che emette la bolla');
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: enforcement DB-first del grafo transizioni stato DDT.
+              --   La transizione (OLD.stato -> NEW.stato) e' ammessa solo se
+              --   presente e attiva in config.transizioni_stati_ddt.
+              --   Letto dalla matrice (no grafo hardcodato). Mirror del guard
+              --   ordini (trgfn_ordini_guard_transizione).
+              --   rev 2026-07-19: la Regola 2 (righe) delega a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-10-25 (20261025-22: i segnaposto della frase; 20261025-14, brief-modello-documento-vendita §7):
+              --   la Regola 3 (porta del registro) si ritira; ogni cambio di stato
+              --   della bolla passa dalla porta comune
+              --   script.trgfn_doc_stato_solo_dal_verbo (trg_ddt_a05_stato_solo_dal_verbo_upd).
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6d): la Regola 2 dallo stato
+              --   iniziale allo stato di emissione, dal vocabolario. Dove sopra si legge
+              --   DRAFT o EMESSO, vale lo stato che il vocabolario marca.
+              DECLARE
+                  v_codice_da config.stati_doc_ddt.codice_interno%TYPE;
+                  v_codice_a  config.stati_doc_ddt.codice_interno%TYPE;
+                  -- Il significato della partenza e della destinazione, dal vocabolario.
+                  v_iniziale_da config.stati_doc_ddt.iniziale%TYPE;
+                  v_emissione_a config.stati_doc_ddt.emissione%TYPE;
+                  v_ammessa   boolean := false;
+              BEGIN
+                  -- No-op se lo stato non cambia davvero (UPDATE su altre colonne).
+                  IF NEW.stato_doc_ddt_id IS NOT DISTINCT FROM OLD.stato_doc_ddt_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT
+                      max(CASE WHEN id = OLD.stato_doc_ddt_id THEN codice_interno END),
+                      max(CASE WHEN id = NEW.stato_doc_ddt_id THEN codice_interno END),
+                      bool_or(iniziale)  FILTER (WHERE id = OLD.stato_doc_ddt_id),
+                      bool_or(emissione) FILTER (WHERE id = NEW.stato_doc_ddt_id)
+                    INTO v_codice_da, v_codice_a, v_iniziale_da, v_emissione_a
+                    FROM config.stati_doc_ddt
+                   WHERE id IN (OLD.stato_doc_ddt_id, NEW.stato_doc_ddt_id);
+
+                  -- Regola 1: la transizione deve esistere ed essere attiva in matrice.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_ddt t
+                       WHERE t.stato_da_id = OLD.stato_doc_ddt_id
+                         AND t.stato_a_id  = NEW.stato_doc_ddt_id
+                         AND t.attivo IS TRUE
+                  ) INTO v_ammessa;
+
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_STATO_DDT_TRANSIZIONE_NON_VALIDA',
+                          jsonb_build_object(
+                              'ddt_id',   NEW.id,
+                              'numero',   NEW.numero,
+                              'stato_da', v_codice_da,
+                              'stato_a',  v_codice_a
+                          ),
+                          NEW.tx_id,
+                          -- La frase ha due segnaposto (da, a): fino al 2026-10-25 qui c'era
+                          -- anche NEW.id, e a video usciva «da <id> a <stato da>». L'id resta
+                          -- nel contesto.
+                          coalesce(v_codice_da, 'NULL'),
+                          coalesce(v_codice_a,  'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 2: DRAFT->EMESSO richiede almeno una riga attiva.
+                  -- Zero righe = niente da trasportare. Il "DDT solo trasporto"
+                  -- resta possibile: e' righe senza prezzo, non zero righe.
+                  -- Verdetto dalla single source (fn_check_ddt_emittibile).
+                  IF v_iniziale_da AND v_emissione_a
+                     AND script.fn_check_ddt_emittibile(NEW)
+                         @> '[{"codice": "E_DDT_EMISSIONE_SENZA_RIGHE"}]'::jsonb THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_DDT_EMISSIONE_SENZA_RIGHE',
+                          jsonb_build_object(
+                              'ddt_id', NEW.id,
+                              'numero', NEW.numero
+                          ),
+                          NEW.tx_id,
+                          NEW.id::text,
+                          coalesce(NEW.numero, 'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 3 — RITIRATA (rev 2026-10-25, 20261025-14). La porta del
+                  --   registro (solo i passaggi di magazzino delle bolle che muovono
+                  --   merce) e' contenuta nella porta comune
+                  --   script.trgfn_doc_stato_solo_dal_verbo, che chiude ogni cambio di
+                  --   stato della bolla al suo verbo (E_DOC_STATO_SOLO_DAL_VERBO).
+
+                  -- Regola 4 — RITIRATA (rev 2026-10-11, D-4 di
+                  --   brief-db-annullo-documento-con-legami). L'avviso dell'annullo con
+                  --   legami vale per bolla, ordine, preventivo e contratto, e sta nel BB
+                  --   vendite.trgfn_doc_guard_annullo_con_legami (trg_ddt_m10_guard_annullo_
+                  --   con_legami_upd), che conta i legami da vendite.fn_documento_legami
+                  --   (anche le righe di commessa NON_EMESSA) e solleva
+                  --   E_DOC_ANNULLO_CON_LEGAMI. Una regola, una sede.
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_guard_transizione_approvazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: blocca la transizione a EMESSO di un DDT con componenti
+              --   BoM CASO A in workflow approvazione prezzo (PENDING) o con
+              --   prezzo_unitario IS NULL (pending valorizzazione).
+              --   rev 2026-07-19: valutazione delegata a
+              --   script.fn_check_ddt_emittibile — single source con la capability.
+              --   rev 2026-09-24: i motivi del prezzo non autorizzato sono ora
+              --   E_DOC_PREZZO_PENDENTE ed E_DOC_PREZZO_RIFIUTATO (building block
+              --   script.fn_check_prezzi_autorizzati), non piu' E_COMPONENTE_PREZZO_PENDENTE
+              --   (brief-db-preventivi-congelamento-pricing, D-6).
+              DECLARE
+                  -- La bolla e' nello stato di emissione? Dal vocabolario.
+                  v_emissione    config.stati_doc_ddt.emissione%TYPE;
+                  v_motivo       jsonb;
+              BEGIN
+                  SELECT sdd.emissione INTO v_emissione
+                    FROM config.stati_doc_ddt sdd
+                   WHERE sdd.id = NEW.stato_doc_ddt_id;
+
+                  -- rev 2026-11-14 (giro 6d): lo stato di emissione, la colonna del
+                  -- vocabolario. Uno stato che non si legge non e' l'emissione.
+                  IF v_emissione IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  FOR v_motivo IN
+                      SELECT jsonb_array_elements(script.fn_check_ddt_emittibile(NEW))
+                  LOOP
+                      -- ⚠️ rev 2026-09-24: i due motivi del prezzo non autorizzato. La
+                      --   frase porta il CONTEGGIO, che la check emette in `valori`; la
+                      --   riga e il componente viaggiano nel contesto, per chi diagnostica.
+                      IF v_motivo->>'codice' = 'E_DOC_PREZZO_PENDENTE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_PREZZO_PENDENTE',
+                              jsonb_build_object('ddt_id', NEW.id)
+                                  || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
+                              NEW.tx_id, v_motivo->'valori'->>0
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DOC_PREZZO_RIFIUTATO' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_PREZZO_RIFIUTATO',
+                              jsonb_build_object('ddt_id', NEW.id)
+                                  || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
+                              NEW.tx_id, v_motivo->'valori'->>0
+                          );
+                      ELSIF v_motivo->>'codice' = 'E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', TG_NAME, 'E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE',
+                              jsonb_build_object('ddt_id', NEW.id,
+                                  'hint', 'Uno o piu'' componenti BoM CASO A hanno prezzo non valorizzato. '
+                                       || 'Valorizzare tutti i prezzi prima di emettere il DDT.'),
+                              NULL::uuid, NEW.id::text
+                          );
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_riga_legame_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: il legame di una riga di DDT con la sua origine (riga
+              --   d'ordine, riga di reso da ri-consegnare) non si scrive a mano
+              --   (D-2, D-3, D-4, D-7 di brief-db-ddt-righe-evase-dall-ordine).
+              --   UPDATE della quantita': solo dal verbo
+              --     vendite.fn_ddt_riga_correggi_qta_evasa (GUC
+              --     zeroerp.ddt_riga_correggi_qta = ddt_riga_id E proprietario).
+              --   UPDATE dei due capi: mai.
+              --   DELETE: solo dal ritiro (vendite.fn_ddt_riga_ritira_legami: GUC
+              --     zeroerp.ddt_riga_ritira_legame = ddt_riga_id), e solo con la bolla
+              --     in bozza (D-3) o dentro l'annullo confermato (la porta del ritiro
+              --     dei legami, vendite.fn_doc_porta_ritiro_ammette: D-8, e D-4 di
+              --     brief-db-annullo-documento-con-legami, rev 2026-10-11).
+              -- Argomenti: [0] colonna della quantita', [1] colonna del capo a
+              --   monte. Il capo a valle e' ddt_riga_id.
+              -- Uso: BEFORE UPDATE OR DELETE FOR EACH ROW, fascia _a05_.
+              -- =========================================================
+              DECLARE
+                  -- Nomi di colonna dal montaggio, e la riga come jsonb: due
+                  -- tabelle diverse, nessuna colonna da ancorare.
+                  v_col_qta      text;
+                  v_col_capo     text;
+                  v_vecchia      jsonb;
+                  v_nuova        jsonb;
+                  v_ddt_riga_id  vendite.ddt_righe.id%TYPE;
+                  v_porta_aperta boolean;
+                  v_origine      text;
+                  v_ddt_id       vendite.ddt.id%TYPE;
+                  -- Lo stato dal lettore del lock (RETURNS TABLE di text).
+                  v_stato_ddt    text;
+              BEGIN
+                  v_col_qta  := TG_ARGV[0];
+                  v_col_capo := TG_ARGV[1];
+                  v_vecchia  := to_jsonb(OLD);
+                  v_nuova    := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(NEW) END;
+
+                  -- Montaggio: due argomenti, due colonne che la riga ha.
+                  IF TG_NARGS <> 2
+                     OR NOT (v_vecchia ? v_col_qta)
+                     OR NOT (v_vecchia ? v_col_capo)
+                     OR NOT (v_vecchia ? 'ddt_riga_id') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('trigger', TG_NAME,
+                                             'table',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'tg_argv', TG_ARGV),
+                          NULL::uuid, 'vendite.trgfn_ddt_riga_legame_guard',
+                          'montaggio: [0] colonna della quantita'', [1] colonna del capo a monte, e la riga deve avere ddt_riga_id');
+                  END IF;
+
+                  v_ddt_riga_id := (v_vecchia ->> 'ddt_riga_id')::bigint;
+
+                  IF TG_OP = 'DELETE' THEN
+                      -- La porta del ritiro (vendite.fn_ddt_riga_ritira_legami) e', in
+                      -- piu', una di queste due (D-8, rev 2026-10-11):
+                      --   * la bolla della riga e' in bozza, o non c'e' piu' (cascade
+                      --     dalla testata, che si elimina solo in bozza): D-3;
+                      --   * fuori bozza, la porta del ritiro dei legami della bolla
+                      --     (vendite.fn_doc_porta_ritiro_ammette: GUC
+                      --     zeroerp.doc_ritira_legami = 'DDT:<id>', aperta dal BB
+                      --     vendite.fn_documento_ritira_legami dopo la conferma, dal
+                      --     proprietario): D-8. rev 2026-10-11, D-4 di
+                      --     brief-db-annullo-documento-con-legami: la GUC della sola bolla
+                      --     (zeroerp.ddt_annullo) diventa la porta comune.
+                      -- Stato e testata dai lettori DEFINER: righe e testate hanno RLS.
+                      v_porta_aperta := COALESCE(current_setting('zeroerp.ddt_riga_ritira_legame', true), '')
+                                        = v_ddt_riga_id::text;
+                      IF v_porta_aperta THEN
+                          v_ddt_id := script.fn_get_testata_id_di_riga('DDT_VENDITA', v_ddt_riga_id);
+                          SELECT t.stato INTO v_stato_ddt
+                            FROM script.fn_get_stato_testata_documento('DDT_VENDITA', v_ddt_id) AS t;
+                          v_porta_aperta :=
+                                 v_ddt_id IS NULL
+                              OR v_stato_ddt IS NULL
+                              -- La bozza e' lo stato iniziale del vocabolario (rev 2026-11-14,
+                              -- giro 6d): il lettore della testata rende il codice.
+                              OR v_stato_ddt = script.fn_doc_stato_codice(
+                                                   'vendite.ddt'::regclass,
+                                                   script.fn_doc_stato_iniziale_id('vendite.ddt'::regclass))
+                              OR vendite.fn_doc_porta_ritiro_ammette('DDT_VENDITA', v_ddt_id, TG_RELID::regclass);
+                      END IF;
+                  ELSIF (v_nuova -> v_col_capo)      IS DISTINCT FROM (v_vecchia -> v_col_capo)
+                     OR (v_nuova -> 'ddt_riga_id')   IS DISTINCT FROM (v_vecchia -> 'ddt_riga_id') THEN
+                      -- I due capi non si spostano: nessuna porta.
+                      v_porta_aperta := false;
+                  ELSIF (v_nuova -> v_col_qta) IS DISTINCT FROM (v_vecchia -> v_col_qta) THEN
+                      v_porta_aperta := COALESCE(current_setting('zeroerp.ddt_riga_correggi_qta', true), '')
+                                        = v_ddt_riga_id::text
+                                        AND script.fn_is_proprietario_tabella(TG_RELID);
+                  ELSE
+                      -- Note, meta: libere.
+                      RETURN NEW;
+                  END IF;
+
+                  IF NOT v_porta_aperta THEN
+                      v_origine := CASE TG_TABLE_NAME
+                                     WHEN 'ordini_righe_fulfillment' THEN 'riga d''ordine '
+                                     WHEN 'resi_righe_riconsegne'    THEN 'riga di reso '
+                                     ELSE TG_TABLE_NAME || ' '
+                                   END || (v_vecchia ->> v_col_capo);
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DDT_LEGAME_EVASIONE_SOLO_DA_VERBO',
+                          jsonb_build_object('table',       TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                             'id',          v_vecchia ->> 'id',
+                                             'ddt_riga_id', v_ddt_riga_id,
+                                             v_col_capo,    v_vecchia -> v_col_capo,
+                                             'operazione',  TG_OP),
+                          (v_vecchia ->> 'tx_id')::uuid,
+                          v_ddt_riga_id::text,
+                          v_origine);
+                  END IF;
+
+                  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_righe_guard_riga_evasa()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: su una riga di DDT EVASA (vendite.fn_ddt_riga_evasa)
+              --   articolo, UoM, fattore e quantita' non cambiano (D-1 di
+              --   brief-db-ddt-righe-evase-dall-ordine). La quantita' passa solo
+              --   dal verbo vendite.fn_ddt_riga_correggi_qta_evasa: GUC
+              --   transazionale zeroerp.ddt_riga_correggi_qta = id della riga E
+              --   chi scrive e' il proprietario della tabella.
+              -- Uso: BEFORE UPDATE FOR EACH ROW, fascia _a10_.
+              -- =========================================================
+              DECLARE
+                  -- Le colonne ferme che questo UPDATE cambia: nomi, non valori.
+                  v_cambiate   text[];
+                  v_dal_verbo  boolean;
+                  -- La frase del rifiuto (script.fn_get_stato_testata_documento):
+                  -- composta, nessuna colonna di cui sia il riflesso.
+                  v_etichetta  text;
+              BEGIN
+                  v_cambiate := array_remove(ARRAY[
+                      CASE WHEN NEW.articolo_id      IS DISTINCT FROM OLD.articolo_id      THEN 'articolo_id'      END,
+                      CASE WHEN NEW.uom_operativa_id IS DISTINCT FROM OLD.uom_operativa_id THEN 'uom_operativa_id' END,
+                      CASE WHEN NEW.factor_to_base   IS DISTINCT FROM OLD.factor_to_base   THEN 'factor_to_base'   END,
+                      CASE WHEN NEW.qta_operativa    IS DISTINCT FROM OLD.qta_operativa    THEN 'qta_operativa'    END,
+                      CASE WHEN NEW.quantita         IS DISTINCT FROM OLD.quantita         THEN 'quantita'         END
+                  ], NULL);
+
+                  -- Nessuna colonna ferma cambia: niente da guardare.
+                  IF cardinality(v_cambiate) = 0 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Una riga a mano: resta libera.
+                  IF NOT vendite.fn_ddt_riga_evasa(OLD.id) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La porta del verbo: la sola quantita', per QUESTA riga, dal
+                  -- proprietario della tabella.
+                  v_dal_verbo := COALESCE(current_setting('zeroerp.ddt_riga_correggi_qta', true), '') = OLD.id::text
+                                 AND script.fn_is_proprietario_tabella(TG_RELID);
+                  IF v_dal_verbo
+                     AND v_cambiate <@ ARRAY['qta_operativa', 'quantita']::text[] THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT t.etichetta
+                    INTO v_etichetta
+                    FROM script.fn_get_stato_testata_documento('DDT_VENDITA', OLD.ddt_id) AS t;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'vendite', TG_NAME::text, 'E_DDT_RIGA_EVASA_FERMA',
+                      jsonb_build_object('ddt_riga_id', OLD.id,
+                                         'ddt_id',      OLD.ddt_id,
+                                         'colonne',     to_jsonb(v_cambiate),
+                                         'dal_verbo',   v_dal_verbo),
+                      NEW.tx_id,
+                      OLD.riga_nr::text,
+                      COALESCE(v_etichetta, 'DDT #' || OLD.ddt_id::text));
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_ddt_righe_prelievi_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: i prelievi rispettano la regola del kit (D-L3-f). Vedi
+              --   l'intestazione del changeSet.
+              -- ⭐ rev 2026-10-08: la regola «solo con la bolla in bozza, salvo
+              --   l'ubicazione di arrivo in EMESSO/SPEDITO» non sta piu' qui. La dice
+              --   il building block vendite.trgfn_doc_righe_lock_fuori_bozza, montato
+              --   in fascia _a05_ con un nome minore di questo
+              --   (trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt < ..._a05_guard_...):
+              --   parla prima, come parlava il ramo che c'era qui.
+              DECLARE
+                  v_ddt_id        vendite.ddt_righe.ddt_id%TYPE;
+                  v_riga_nr       vendite.ddt_righe.riga_nr%TYPE;
+                  v_riga_gestita  catalogo.articoli.gestito_a_magazzino%TYPE;
+                  v_comp_riga_id  vendite.ddt_righe_componenti.riga_ddt_id%TYPE;
+                  v_comp_gestito  catalogo.articoli.gestito_a_magazzino%TYPE;
+                  v_regola        text;
+              BEGIN
+                  -- Sul DELETE la regola del kit non ha niente da dire.
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+
+                  -- La riga, sotto RLS. Assente = cascata dalla riga o dalla testata,
+                  -- oppure fuori perimetro, che il WITH CHECK della policy rifiuta
+                  -- comunque.
+                  SELECT dr.ddt_id, dr.riga_nr, a.gestito_a_magazzino
+                    INTO v_ddt_id, v_riga_nr, v_riga_gestita
+                    FROM vendite.ddt_righe dr
+                    JOIN catalogo.articoli a ON a.id = dr.articolo_id
+                   WHERE dr.id = NEW.ddt_riga_id;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- La coerenza con la regola del kit (D-L3-f).
+                  IF TG_OP = 'UPDATE'
+                     AND (NEW.ddt_riga_id <> OLD.ddt_riga_id
+                          OR NEW.ddt_riga_componente_id IS DISTINCT FROM OLD.ddt_riga_componente_id) THEN
+                      v_regola := 'un prelievo non cambia riga ne'' componente: toglierlo e scriverne un altro';
+                  ELSIF NEW.ddt_riga_componente_id IS NULL THEN
+                      IF NOT v_riga_gestita THEN
+                          v_regola := 'l''articolo della riga non e'' gestito a magazzino, quindi non si preleva';
+                      END IF;
+                  ELSE
+                      SELECT drc.riga_ddt_id, c.gestito_a_magazzino
+                        INTO v_comp_riga_id, v_comp_gestito
+                        FROM vendite.ddt_righe_componenti drc
+                        JOIN catalogo.articoli c ON c.id = drc.componente_id
+                       WHERE drc.id = NEW.ddt_riga_componente_id;
+                      IF v_comp_riga_id IS DISTINCT FROM NEW.ddt_riga_id THEN
+                          v_regola := 'il componente indicato non appartiene a questa riga';
+                      ELSIF v_riga_gestita THEN
+                          v_regola := 'l''articolo della riga e'' gestito a magazzino: si preleva la riga, non i suoi componenti';
+                      ELSIF NOT v_comp_gestito THEN
+                          v_regola := 'il componente non e'' gestito a magazzino, quindi non si preleva';
+                      END IF;
+                  END IF;
+
+                  IF v_regola IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_ddt_righe_prelievi_guard',
+                          'E_DDT_PRELIEVO_INCOERENTE',
+                          jsonb_build_object('ddt_id', v_ddt_id, 'riga_id', NEW.ddt_riga_id,
+                                             'componente_id', NEW.ddt_riga_componente_id),
+                          NEW.tx_id,
+                          v_riga_nr::text, v_regola);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_accrediti_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il tetto del DOCUMENTO sul ponte accrediti.
+              --   Sigma qta per riga di FATTURA <= qta della riga.
+              --   E' il limite che parla la lingua del documento: «questa riga
+              --   di fattura ha fatturato 10 pezzi, non se ne possono
+              --   accreditare 11». Prima non esisteva: l'unico limite
+              --   all'accredito era il conto della merce.
+              -- ⚠️ Il tetto della MERCE non sta qui, e non e' una dimenticanza:
+              --   si misura in unita' PADRE, e su un articolo composito tre
+              --   righe di ponte valgono UNA unita' di merce. Sommarle riga per
+              --   riga direbbe «3» dove la merce dice «1» e rifiuterebbe il
+              --   secondo componente. Lo tiene vendite.fn_accredita_riga_reso,
+              --   come uguaglianza (D-NC-6), che e' anche piu' forte.
+              -- Mirror di trgfn_resi_riconsegne_guard e trgfn_resi_rinunce_guard.
+              DECLARE
+                  -- %TYPE anche nel DECLARE (linee-guida-sql §5b): la variabile
+                  -- segue la colonna che la riempie.
+                  v_qta_riga   vendite.fatture_righe.qta%TYPE;
+                  v_gia_riga   vendite.resi_righe_accrediti.qta%TYPE;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NEW.tx_id, NEW.qta::text);
+                  END IF;
+
+                  IF NEW.qta_partita IS NULL OR NEW.qta_partita <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta_partita', 'qta_partita', NEW.qta_partita),
+                      NEW.tx_id, NEW.qta_partita::text);
+                  END IF;
+
+                  -- 1) Lock: la riga di reso padre e il gruppo di accrediti
+                  --    della stessa riga di fattura. Serializza due resi
+                  --    DIVERSI che accreditano la stessa riga di fattura in
+                  --    momenti diversi — che e' il caso che il tetto del
+                  --    documento esiste per fermare. Nessun advisory lock: il
+                  --    FOR UPDATE basta, come nelle due sorelle.
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_accrediti a
+                    WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
+                    FOR UPDATE;
+
+                  -- 2) Il tetto, letto sopra la RLS (vedi nota in testa).
+                  SELECT t.qta_riga_fattura
+                    INTO v_qta_riga
+                    FROM vendite.fn_resi_riga_tetti_accredito(
+                             NEW.resi_riga_id, NEW.fattura_riga_rettificata_id) t;
+
+                  -- 3) TETTO DEL DOCUMENTO. La stessa riga di fattura puo'
+                  --    essere accreditata da RESI DIVERSI in momenti diversi:
+                  --    la somma e' per riga di fattura, non per riga di reso.
+                  --    Esclude la riga corrente in UPDATE.
+                  SELECT COALESCE(SUM(a.qta), 0)
+                    INTO v_gia_riga
+                    FROM vendite.resi_righe_accrediti a
+                   WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
+                     AND (TG_OP <> 'UPDATE' OR a.id <> NEW.id);
+
+                  IF v_gia_riga + NEW.qta > v_qta_riga THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_accrediti_guard','E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA',
+                      jsonb_build_object('resi_riga_id',     NEW.resi_riga_id,
+                                         'fattura_riga_id',  NEW.fattura_riga_rettificata_id,
+                                         'qta_riga_fattura', v_qta_riga,
+                                         'gia_accreditato',  v_gia_riga,
+                                         'qta_nuova',        NEW.qta),
+                      NEW.tx_id,
+                      NEW.fattura_riga_rettificata_id::text, v_qta_riga::text,
+                      v_gia_riga::text, NEW.qta::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_cliente_ddt()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: il reso nasce da una bolla di vendita, e ha il billing
+              --   account di quella bolla, NULL compreso.
+              --   Su INSERT e su ogni UPDATE che tocca billing account o sorgente,
+              --   in qualunque stato: il billing account della bolla e' bloccato
+              --   fuori bozza, quindi quello del reso non cambia mai.
+              --   Una provenienza di un altro tipo e' E_RESO_SORGENTE_NON_DDT; una
+              --   bolla che non si trova (o non si vede) e' E_DOC_SORGENTE_NON_TROVATA.
+              --   La bolla ha chiave id: si cerca per sorgente_id (chk_resi_sorgente_forma
+              --   vuole sorgente_uid vuota).
+              -- Uso: BEFORE INSERT OR UPDATE, fascia _z10_ (dopo il normalize).
+              DECLARE
+                  v_ba_ddt   vendite.ddt.billing_account_id%TYPE;
+                  v_ddt_lbl  text;
+                  v_reso_lbl text;
+                  v_tipo     config.sorgenti.codice_interno%TYPE;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.billing_account_id IS NOT DISTINCT FROM OLD.billing_account_id
+                     AND NEW.sorgente_tipo_id   IS NOT DISTINCT FROM OLD.sorgente_tipo_id
+                     AND NEW.sorgente_uid       IS NOT DISTINCT FROM OLD.sorgente_uid
+                     AND NEW.sorgente_id        IS NOT DISTINCT FROM OLD.sorgente_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_reso_lbl := 'reso ' || COALESCE(NEW.numero, '#' || NEW.id::text);
+
+                  SELECT s.codice_interno INTO v_tipo
+                    FROM config.sorgenti s
+                   WHERE s.id = NEW.sorgente_tipo_id;
+
+                  IF v_tipo IS DISTINCT FROM 'DDT_VENDITA' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_RESO_SORGENTE_NON_DDT',
+                          jsonb_build_object(
+                              'campo',            'sorgente_tipo_id',
+                              'reso_id',          NEW.id,
+                              'sorgente_tipo_id', NEW.sorgente_tipo_id,
+                              'sorgente',         v_tipo),
+                          NEW.tx_id,
+                          v_reso_lbl,
+                          COALESCE(v_tipo, '#' || COALESCE(NEW.sorgente_tipo_id::text, '?')));
+                  END IF;
+
+                  SELECT d.billing_account_id, 'DDT ' || COALESCE(d.numero, '#' || d.id::text)
+                    INTO v_ba_ddt, v_ddt_lbl
+                    FROM vendite.ddt d
+                   WHERE d.id = NEW.sorgente_id;
+
+                  -- Bolla dichiarata e non trovata, o invisibile sotto RLS: fail-closed.
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DOC_SORGENTE_NON_TROVATA',
+                          jsonb_build_object(
+                              'campo',        'sorgente_id',
+                              'reso_id',      NEW.id,
+                              'sorgente',     'DDT_VENDITA',
+                              'sorgente_id',  NEW.sorgente_id),
+                          NEW.tx_id,
+                          v_reso_lbl,
+                          'DDT');
+                  END IF;
+
+                  IF v_ba_ddt IS DISTINCT FROM NEW.billing_account_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DOC_CLIENTE_DIVERSO_DA_SORGENTE',
+                          jsonb_build_object(
+                              'campo',                  'billing_account_id',
+                              'reso_id',                NEW.id,
+                              'billing_account_id',     NEW.billing_account_id,
+                              'sorgente_id',            NEW.sorgente_id,
+                              'billing_account_ddt',    v_ba_ddt),
+                          NEW.tx_id,
+                          v_reso_lbl,
+                          v_ddt_lbl);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_magazzino()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la regola del magazzino di rientro che un CHECK non vede
+              --   (D-3b-a): il magazzino e' dell'emittente del reso.
+              -- rev 2026-10-09 (brief-db-esecutivi-ba-coppia, regola del 2):
+              --   «immutabile fuori bozza» non e' piu' qui. Lo dice il BB
+              --   vendite.trgfn_doc_testata_lock_fuori_bozza
+              --   (trg_resi_a05_lock_fuori_bozza_upd), con lo stesso codice
+              --   E_RESO_MAGAZZINO_IMMUTABILE e la stessa frase, e parla prima.
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.magazzino_id IS NOT DISTINCT FROM OLD.magazzino_id
+                     AND NEW.emittente_fiscale_id IS NOT DISTINCT FROM OLD.emittente_fiscale_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Dell'emittente del reso (M-6), dal BB: letto sotto RLS, un
+                  -- magazzino di un altro emittente non si vede, e la frase e' la stessa.
+                  IF NEW.magazzino_id IS NOT NULL
+                     AND NOT script.fn_magazzino_dell_emittente(NEW.magazzino_id, NEW.emittente_fiscale_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_resi_guard_magazzino',
+                          'E_RESO_MAGAZZINO_INCOERENTE',
+                          jsonb_build_object('reso_id', NEW.id, 'magazzino_id', NEW.magazzino_id,
+                                             'emittente_reso', NEW.emittente_fiscale_id),
+                          NEW.tx_id,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_guard_transizione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: enforcement DB-first del grafo transizioni stato reso.
+              --   La transizione (OLD.stato -> NEW.stato) e' ammessa solo se
+              --   presente e attiva in config.transizioni_stati_reso (no grafo
+              --   hardcodato). Mirror di trgfn_ddt_guard_transizione.
+              --   rev 2026-10-25 (20261025-22: i segnaposto della frase; 20261025-15, brief-modello-documento-vendita §7):
+              --   la Regola 2 (porta del registro) si ritira; ogni cambio di stato
+              --   del reso passa dalla porta comune
+              --   script.trgfn_doc_stato_solo_dal_verbo (trg_resi_a05_stato_solo_dal_verbo_upd).
+              DECLARE
+                  v_codice_da config.stati_doc_reso.codice_interno%TYPE;
+                  v_codice_a  config.stati_doc_reso.codice_interno%TYPE;
+                  v_ammessa   boolean := false;
+              BEGIN
+                  -- No-op se lo stato non cambia davvero (UPDATE su altre colonne).
+                  IF NEW.stato_doc_reso_id IS NOT DISTINCT FROM OLD.stato_doc_reso_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT
+                      max(CASE WHEN id = OLD.stato_doc_reso_id THEN codice_interno END),
+                      max(CASE WHEN id = NEW.stato_doc_reso_id THEN codice_interno END)
+                    INTO v_codice_da, v_codice_a
+                    FROM config.stati_doc_reso
+                   WHERE id IN (OLD.stato_doc_reso_id, NEW.stato_doc_reso_id);
+
+                  -- La transizione deve esistere ed essere attiva in matrice.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.transizioni_stati_reso t
+                       WHERE t.stato_da_id = OLD.stato_doc_reso_id
+                         AND t.stato_a_id  = NEW.stato_doc_reso_id
+                         AND t.attivo IS TRUE
+                  ) INTO v_ammessa;
+
+                  IF NOT v_ammessa THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          TG_NAME::text,
+                          'E_STATO_RESO_TRANSIZIONE_NON_VALIDA',
+                          jsonb_build_object(
+                              'reso_id',  NEW.id,
+                              'numero',   NEW.numero,
+                              'stato_da', v_codice_da,
+                              'stato_a',  v_codice_a
+                          ),
+                          NEW.tx_id,
+                          -- La frase ha due segnaposto (da, a): fino al 2026-10-25 qui c'era
+                          -- anche NEW.id, e a video usciva «da <id> a <stato da>». L'id resta
+                          -- nel contesto.
+                          coalesce(v_codice_da, 'NULL'),
+                          coalesce(v_codice_a,  'NULL')
+                      );
+                  END IF;
+
+                  -- Regola 2 — RITIRATA (rev 2026-10-25, 20261025-15). La porta del
+                  --   registro (solo conferma e annullo del confermato dei resi che
+                  --   fanno rientrare merce) e' contenuta nella porta comune
+                  --   script.trgfn_doc_stato_solo_dal_verbo, che chiude ogni cambio di
+                  --   stato del reso ai suoi verbi (E_DOC_STATO_SOLO_DAL_VERBO).
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_riconsegne_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: consistenza ponte ri-consegna. Tipo ri-consegna
+              --   obbligatorio; Sigma qta <= qta_resa; lock anti-concorrenza.
+              -- rev 2026-07-26: il residuo sottrae ANCHE le rinunce
+              --   (resi_righe_rinunce). Senza, su una riga da 10 con 7 rinunciati
+              --   il guard vedrebbe residuo=10 e lascerebbe ri-spedire 10:
+              --   Sigma ric + Sigma rin = 17 > 10. Le due uscite condividono la
+              --   stessa copertura, quindi lo stesso invariante.
+              DECLARE
+                  v_qta_resa vendite.resi_righe.quantita%TYPE;
+                  v_riapre   config.tipi_reso.riapre_residuo%TYPE;
+                  v_gia_ric  numeric;
+                  v_gia_rin  numeric;
+                  v_residuo  numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NEW.tx_id, NEW.qta::text);
+                  END IF;
+
+                  -- 1) Lock riga reso + gruppo riconsegne + gruppo rinunce
+                  --    (rev 2026-07-26: anche le rinunce, stessa copertura).
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_riconsegne q
+                    WHERE q.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_rinunce r
+                    WHERE r.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+
+                  -- 2) Riga reso: qta_resa + tipo ri-consegna.
+                  SELECT rr.quantita, tr.riapre_residuo
+                    INTO v_qta_resa, v_riapre
+                    FROM vendite.resi_righe rr
+                    JOIN config.tipi_reso tr ON tr.id = rr.tipo_reso_id
+                   WHERE rr.id = NEW.resi_riga_id;
+
+                  IF v_riapre IS DISTINCT FROM true THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_RESO_RICONSEGNA_TIPO_NON_VALIDO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id),
+                      NEW.tx_id, NEW.resi_riga_id::text);
+                  END IF;
+
+                  -- 3) Copertura residua = qta_resa - Sigma ric - Sigma rin
+                  --    (escl. riga corrente in UPDATE sul proprio ponte).
+                  SELECT COALESCE(SUM(q.qta), 0)
+                    INTO v_gia_ric
+                    FROM vendite.resi_righe_riconsegne q
+                   WHERE q.resi_riga_id = NEW.resi_riga_id
+                     AND (TG_OP <> 'UPDATE' OR q.id <> NEW.id);
+
+                  SELECT COALESCE(SUM(r.qta), 0)
+                    INTO v_gia_rin
+                    FROM vendite.resi_righe_rinunce r
+                   WHERE r.resi_riga_id = NEW.resi_riga_id;
+
+                  v_residuo := v_qta_resa - v_gia_ric - v_gia_rin;
+
+                  IF NEW.qta > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_riconsegne_guard','E_RESO_RICONSEGNA_SUPERA_RESO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id,
+                                         'qta_resa', v_qta_resa,
+                                         'gia_riconsegnato', v_gia_ric,
+                                         'gia_rinunciato', v_gia_rin,
+                                         'qta_nuova', NEW.qta,
+                                         'residuo', v_residuo),
+                      NEW.tx_id,
+                      NEW.resi_riga_id::text, v_qta_resa::text,
+                      v_gia_ric::text, NEW.qta::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_guard_origine_coerente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: coerenza fra il riferimento all'ordine portato dalla riga
+              --   di reso e il fulfillment della riga di DDT da cui la merce e'
+              --   tornata. `ordine_riga_id` e' una denormalizzazione, e un
+              --   riferimento che non descrive la merce lascia il residuo
+              --   dell'ordine non riaperto (fn_ordine_riga_qta_riconsegna).
+              -- rev 2026-11-03 (20261103-31, brief-db-addebito-trasporto-ordine §8.1):
+              --   prima di tutto, la riga resa deve essere MERCE: un onere della bolla
+              --   (trasporto, spese) non torna indietro (E_RESO_RIGA_ONERE).
+              DECLARE
+                  v_n_origini  integer;
+                  v_combacia   boolean;
+                  v_natura     vendite.ddt_righe.natura_vendita_id%TYPE;
+                  v_riga_nr    vendite.ddt_righe.riga_nr%TYPE;
+                  v_ddt_id     vendite.ddt_righe.ddt_id%TYPE;
+                  v_articolo   catalogo.articoli.codice%TYPE;
+                  -- Etichetta dal lettore del lock (script.fn_get_stato_testata_documento,
+                  -- RETURNS TABLE di text): composta, nessuna colonna di cui sia il riflesso.
+                  v_etichetta  text;
+              BEGIN
+                  -- 0. Un onere non si rende (rev 2026-11-03). La natura e' quella
+                  --    CONGELATA della riga di bolla; il predicato e' il building block
+                  --    script.fn_natura_e_merce. Riga non visibile (NULL): decidono i
+                  --    guard di esistenza del padre, non questo.
+                  SELECT dr.natura_vendita_id, dr.riga_nr, dr.ddt_id, a.codice
+                    INTO v_natura, v_riga_nr, v_ddt_id, v_articolo
+                    FROM vendite.ddt_righe dr
+                    LEFT JOIN catalogo.articoli a ON a.id = dr.articolo_id
+                   WHERE dr.id = NEW.ddt_riga_id;
+
+                  IF script.fn_natura_e_merce(v_natura) IS FALSE THEN
+                    SELECT t.etichetta INTO v_etichetta
+                      FROM script.fn_get_stato_testata_documento('DDT_VENDITA', v_ddt_id) AS t;
+                    PERFORM script.fn_log_and_raise_error(
+                      'vendite','trgfn_resi_righe_guard_origine_coerente','E_RESO_RIGA_ONERE',
+                      jsonb_build_object('campo',       'ddt_riga_id',
+                                         'ddt_riga_id', NEW.ddt_riga_id,
+                                         'bersaglio',   jsonb_build_array(
+                                             jsonb_build_object('tipo', 'RESO_VENDITA', 'id', NEW.reso_id::text),
+                                             jsonb_build_object('tipo', 'DDT_VENDITA',  'id', v_ddt_id::text))),
+                      NEW.tx_id,
+                      v_riga_nr::text, COALESCE(v_etichetta, v_ddt_id::text), COALESCE(v_articolo, ''));
+                  END IF;
+
+                  -- Quante righe d'ordine sono evase da questa riga di DDT, e se
+                  -- il valore proposto e' fra quelle. Una sola scansione.
+                  SELECT COUNT(*),
+                         COALESCE(bool_or(f.ordine_riga_id = NEW.ordine_riga_id), false)
+                    INTO v_n_origini, v_combacia
+                    FROM vendite.ordini_righe_fulfillment f
+                   WHERE f.ddt_riga_id = NEW.ddt_riga_id;
+
+                  -- Riga di merce ORDER-BACKED: il riferimento va valorizzato, e
+                  -- dev'essere UNA delle origini. Non «la prima»: il fulfillment
+                  -- ne ammette piu' di una, e scegliere sarebbe arbitrio.
+                  IF v_n_origini > 0 AND NOT v_combacia THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_origine_coerente','E_RESO_ORIGINE_INCOERENTE',
+                      jsonb_build_object('ddt_riga_id',    NEW.ddt_riga_id,
+                                         'ordine_riga_id', NEW.ordine_riga_id,
+                                         'origini_valide', v_n_origini,
+                                         'motivo',         CASE WHEN NEW.ordine_riga_id IS NULL
+                                                                THEN 'mancante su merce ordinata'
+                                                                ELSE 'non fra le origini della riga DDT' END),
+                      NEW.tx_id,
+                      -- ⚠️ Il valore VARIADIC non e' decorativo: senza almeno un
+                      -- argomento la risoluzione dell'overload fallisce e l'errore
+                      -- che esce e' «la funzione non esiste» (42883) invece del
+                      -- codice di dominio. Un `throws_ok` senza SQLSTATE lo
+                      -- accetterebbe, e il guard sembrerebbe funzionare.
+                      NEW.ddt_riga_id::text, NEW.ordine_riga_id::text);
+                  END IF;
+
+                  -- Riga di merce SENZA ordine (standalone, o aggiunta a mano):
+                  -- un riferimento qui riaprirebbe il residuo di un ordine che
+                  -- non ha spedito questa merce.
+                  IF v_n_origini = 0 AND NEW.ordine_riga_id IS NOT NULL THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_origine_coerente','E_RESO_ORIGINE_INCOERENTE',
+                      jsonb_build_object('ddt_riga_id',    NEW.ddt_riga_id,
+                                         'ordine_riga_id', NEW.ordine_riga_id,
+                                         'origini_valide', 0,
+                                         'motivo',         'valorizzato su merce senza ordine'),
+                      NEW.tx_id,
+                      NEW.ddt_riga_id::text, NEW.ordine_riga_id::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_guard_quantita()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6e): i resi non annullati dalla
+              --   colonna is_abortito, non dal codice.
+              -- Scopo: guardia over-return su resi_righe. Sigma quantita (base)
+              --   dei resi non annullati (non nello stato di annullo: la colonna
+              --   is_abortito del vocabolario) sulla stessa ddt_riga_id <= consegnato
+              --   (ddt_righe.quantita). Lock FOR UPDATE anti-concorrenza.
+              DECLARE
+                  v_consegnato vendite.ddt_righe.quantita%TYPE;
+                  v_gia_reso   numeric;
+                  v_residuo    numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.quantita IS NULL OR NEW.quantita <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_quantita','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'quantita', 'quantita', NEW.quantita),
+                      NEW.tx_id, NEW.quantita::text);
+                  END IF;
+
+                  -- 1) Lock riga DDT sorgente + gruppo resi_righe sulla stessa
+                  --    ddt_riga (serializza over-return concorrente).
+                  PERFORM 1 FROM vendite.ddt_righe WHERE id = NEW.ddt_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe q WHERE q.ddt_riga_id = NEW.ddt_riga_id FOR UPDATE;
+
+                  -- 2) Quantita consegnata di quella riga DDT (base).
+                  SELECT quantita INTO v_consegnato
+                    FROM vendite.ddt_righe WHERE id = NEW.ddt_riga_id;
+
+                  -- 3) Somma resa sulla stessa riga DDT dai resi non annullati
+                  --    (esclusa la riga corrente in UPDATE).
+                  SELECT COALESCE(SUM(rr.quantita), 0)
+                    INTO v_gia_reso
+                    FROM vendite.resi_righe rr
+                    JOIN vendite.resi r          ON r.id = rr.reso_id
+                    JOIN config.stati_doc_reso s ON s.id = r.stato_doc_reso_id
+                   WHERE rr.ddt_riga_id = NEW.ddt_riga_id
+                     AND s.is_abortito IS NOT TRUE
+                     AND (TG_OP <> 'UPDATE' OR rr.id <> NEW.id);
+
+                  v_residuo := v_consegnato - v_gia_reso;
+
+                  IF NEW.quantita > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_righe_guard_quantita','E_RESO_QTA_SUPERA_CONSEGNATO',
+                      jsonb_build_object('ddt_riga_id', NEW.ddt_riga_id,
+                                         'consegnato', v_consegnato,
+                                         'gia_reso', v_gia_reso,
+                                         'qta_nuova', NEW.quantita,
+                                         'residuo', v_residuo),
+                      NEW.tx_id,
+                      NEW.ddt_riga_id::text, v_consegnato::text,
+                      v_gia_reso::text, NEW.quantita::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_righe_rientri_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un rientro nomina un prelievo della riga di bolla da cui la
+              --   riga di reso viene, e non cambia riga ne' prelievo (D-3b-b).
+              --   «Solo in bozza» NON sta qui: lo dice il building block
+              --   vendite.trgfn_doc_righe_lock_fuori_bozza a livello RIGA (rev
+              --   2026-10-05), montato prima di questo guard.
+              DECLARE
+                  v_reso_id     vendite.resi_righe.reso_id%TYPE;
+                  v_riga_nr     vendite.resi_righe.riga_nr%TYPE;
+                  v_ddt_riga_id vendite.resi_righe.ddt_riga_id%TYPE;
+                  v_prel_riga   vendite.ddt_righe_prelievi.ddt_riga_id%TYPE;
+                  v_regola      text;     -- frase composta qui, nessuna colonna
+              BEGIN
+                  -- La riga di reso, sotto RLS. Assente = fuori perimetro, che il
+                  -- WITH CHECK della policy rifiuta comunque, o FK che parlera'.
+                  SELECT rr.reso_id, rr.riga_nr, rr.ddt_riga_id
+                    INTO v_reso_id, v_riga_nr, v_ddt_riga_id
+                    FROM vendite.resi_righe rr
+                   WHERE rr.id = NEW.resi_riga_id;
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Il prelievo e' della riga di bolla da cui viene la riga di reso.
+                  IF TG_OP = 'UPDATE'
+                     AND (NEW.resi_riga_id <> OLD.resi_riga_id
+                          OR NEW.ddt_riga_prelievo_id <> OLD.ddt_riga_prelievo_id) THEN
+                      v_regola := 'un rientro non cambia riga ne'' prelievo: toglierlo e scriverne un altro';
+                  ELSE
+                      SELECT p.ddt_riga_id INTO v_prel_riga
+                        FROM vendite.ddt_righe_prelievi p
+                       WHERE p.id = NEW.ddt_riga_prelievo_id;
+                      IF v_prel_riga IS DISTINCT FROM v_ddt_riga_id THEN
+                          v_regola := 'il prelievo indicato non e'' della riga di bolla da cui viene la riga di reso';
+                      END IF;
+                  END IF;
+
+                  IF v_regola IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.trgfn_resi_righe_rientri_guard',
+                          'E_RESO_RIENTRO_INCOERENTE',
+                          jsonb_build_object('reso_id', v_reso_id, 'resi_riga_id', NEW.resi_riga_id,
+                                             'ddt_riga_prelievo_id', NEW.ddt_riga_prelievo_id,
+                                             'ddt_riga_id_attesa', v_ddt_riga_id),
+                          NEW.tx_id,
+                          v_riga_nr::text, v_regola);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_resi_rinunce_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: consistenza ponte RINUNCE. Tipo ri-consegna obbligatorio;
+              --   Sigma riconsegnate + Sigma rinunciate <= qta_resa;
+              --   lock anti-concorrenza. Mirror di trgfn_resi_riconsegne_guard.
+              DECLARE
+                  v_qta_resa vendite.resi_righe.quantita%TYPE;
+                  v_riapre   config.tipi_reso.riapre_residuo%TYPE;
+                  v_gia_ric  numeric;
+                  v_gia_rin  numeric;
+                  v_residuo  numeric;
+              BEGIN
+                  -- 0) qta > 0 (difesa oltre al CHECK).
+                  IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_QTA_NON_POSITIVA',
+                      jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NEW.tx_id, NEW.qta::text);
+                  END IF;
+
+                  -- 1) Lock riga reso + ENTRAMBI i gruppi (serializza rinuncia e
+                  --    ri-consegna concorrenti: condividono la stessa copertura).
+                  PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_riconsegne q
+                    WHERE q.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+                  PERFORM 1 FROM vendite.resi_righe_rinunce r
+                    WHERE r.resi_riga_id = NEW.resi_riga_id FOR UPDATE;
+
+                  -- 2) Riga reso: qta_resa + tipo ri-consegna.
+                  SELECT rr.quantita, tr.riapre_residuo
+                    INTO v_qta_resa, v_riapre
+                    FROM vendite.resi_righe rr
+                    JOIN config.tipi_reso tr ON tr.id = rr.tipo_reso_id
+                   WHERE rr.id = NEW.resi_riga_id;
+
+                  -- Si rinuncia solo a merce rientrata PER essere ri-consegnata:
+                  -- su una riga A_CREDITO non c'e' nulla da ri-consegnare, quindi
+                  -- nulla a cui rinunciare. Riuso del codice del gemello (533).
+                  IF v_riapre IS DISTINCT FROM true THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_RESO_RICONSEGNA_TIPO_NON_VALIDO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id),
+                      NEW.tx_id, NEW.resi_riga_id::text);
+                  END IF;
+
+                  -- 3) Copertura residua = qta_resa - Sigma ric - Sigma rin
+                  --    (esclusa la riga corrente in UPDATE).
+                  SELECT COALESCE(SUM(q.qta), 0)
+                    INTO v_gia_ric
+                    FROM vendite.resi_righe_riconsegne q
+                   WHERE q.resi_riga_id = NEW.resi_riga_id;
+
+                  SELECT COALESCE(SUM(r.qta), 0)
+                    INTO v_gia_rin
+                    FROM vendite.resi_righe_rinunce r
+                   WHERE r.resi_riga_id = NEW.resi_riga_id
+                     AND (TG_OP <> 'UPDATE' OR r.id <> NEW.id);
+
+                  v_residuo := v_qta_resa - v_gia_ric - v_gia_rin;
+
+                  IF NEW.qta > v_residuo THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database','trgfn_resi_rinunce_guard','E_RESO_RINUNCIA_SUPERA_RESO',
+                      jsonb_build_object('resi_riga_id', NEW.resi_riga_id,
+                                         'qta_resa', v_qta_resa,
+                                         'gia_riconsegnato', v_gia_ric,
+                                         'gia_rinunciato', v_gia_rin,
+                                         'qta_nuova', NEW.qta,
+                                         'residuo', v_residuo),
+                      NEW.tx_id,
+                      NEW.resi_riga_id::text, v_qta_resa::text,
+                      v_gia_ric::text, v_gia_rin::text,
+                      NEW.qta::text, v_residuo::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_v_ddt_protect_num()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: rende ddt.numero immutabile UNA VOLTA assegnato (a EMESSO),
+              --   ma consente la prima valorizzazione (NULL->valore). Eccezione al
+              --   lock framework (disabilitato per vendite.ddt.numero) necessaria
+              --   perche' il numero si assegna a EMESSO, non in DRAFT (C6).
+              BEGIN
+                  IF OLD.numero IS NOT NULL
+                     AND NEW.numero IS DISTINCT FROM OLD.numero THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_CODICE_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'column',    'numero',
+                              'old_value', OLD.numero,
+                              'new_value', NEW.numero
+                          ),
+                          NEW.tx_id,
+                          'numero'
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_v_resi_protect_num()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: rende resi.numero immutabile UNA VOLTA assegnato (a
+              --   CONFERMATO), ma consente la prima valorizzazione (NULL->valore).
+              BEGIN
+                  IF OLD.numero IS NOT NULL
+                     AND NEW.numero IS DISTINCT FROM OLD.numero THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', TG_NAME, 'E_CODICE_NON_MODIFICABILE',
+                          jsonb_build_object(
+                              'column',    'numero',
+                              'old_value', OLD.numero,
+                              'new_value', NEW.numero
+                          ),
+                          NEW.tx_id,
+                          'numero'
+                      );
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;

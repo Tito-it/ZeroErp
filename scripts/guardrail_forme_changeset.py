@@ -107,6 +107,14 @@
 #                          tx_id letto da una riga e' la scrittura precedente di
 #                          quella riga, non la transazione dell'errore
 #                          (linee-guida-sql §5, Messaggi di Errore)
+#   involucro-tx-id-della-riga  la stessa regola per chi chiama un involucro:
+#                          una funzione che riceve p_tx_id e lo passa come
+#                          tx_id a una funzione di log (script.fn_cliente_dal_
+#                          billing_account, anagrafiche.fn_guard_indirizzi_
+#                          obbligatori_*…). Gli involucri si riconoscono dalla
+#                          storia dei changelog, in ordine di applicazione: non
+#                          c'e' un elenco da tenere. Non vede un involucro che
+#                          inoltra p_tx_id a un altro involucro invece che al log
 #   pgtap-pgagent-owner  un pgTAP che legge `pgagent.*` senza
 #                          `-- pgtap-runner: owner` nelle prime 80 righe: il
 #                          runner lo esegue come applicazione, che sullo schema
@@ -315,6 +323,94 @@ def log_tx_id_della_riga(cs: dict, _percorso: Path) -> list[Violazione]:
             if not TX_AMMESSO_RE.match(quinto):
                 riga = testo.count("\n", 0, m.start()) + 1
                 fuori.append((f"sql, riga ~{riga}: {m.group(1)} riceve il tx_id «{quinto}»",
+                              " ".join(testo[m.start():m.start() + 150].split())))
+    return fuori
+
+
+# ── involucro-tx-id-della-riga: chi chiama un involucro del log ─────────
+
+# Gli involucri visti fin qui nella storia, in ordine di applicazione: nome
+# della funzione (senza schema) -> posizione di p_tx_id fra gli argomenti in
+# ingresso. Lo aggiorna main() file per file, prima delle regole, cosi' una
+# regola vede le funzioni come sono a quel punto della storia.
+INVOLUCRI: dict[str, int] = {}
+# Le funzioni di log hanno la loro regola (log-tx-id-della-riga), e anche loro
+# inoltrano p_tx_id l'una all'altra: qui non entrano. `log` e' script.log, che
+# non si cerca per nome nudo (e' anche il logaritmo).
+FUNZIONI_DI_LOG = frozenset({"fn_log_and_raise_error", "fn_log_error_only",
+                             "fn_raise_primo_motivo_se_presente", "fn_log", "log"})
+# La firma, non una chiamata: anche DROP FUNCTION IF EXISTS, che porta i tipi.
+FIRMA_PRIMA_RE = re.compile(r"\bFUNCTION\s+(?:IF\s+EXISTS\s+)?(?:\w+\.)?$", re.IGNORECASE)
+NOMINATO_TX_RE = re.compile(r"^p_tx_id\s*(?:=>|:=)\s*(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+# Scopo: le funzioni create in un blocco, come {nome senza schema: posizione di
+#        p_tx_id o None}. Un involucro riceve p_tx_id e lo passa come tx_id a
+#        una funzione di log; None dice che la funzione, ridefinita, non lo e'
+#        (piu'). Le voci OUT non contano: non si passano nella chiamata.
+def _involucri(sql: str) -> dict[str, int | None]:
+    fuori: dict[str, int | None] = {}
+    pulito = gc.spoglia(sql, prosa_dopo_is=True)
+    if not CREATE_FUNZIONE_NOME_RE.search(pulito):
+        return fuori
+    for a, b in gc.istruzioni(sql):
+        m = CREATE_FUNZIONE_NOME_RE.search(sql, a, b)
+        if not m or not CREATE_FUNZIONE_NOME_RE.match(gc.spoglia(sql[a:b]).lstrip()):
+            continue
+        nome = m.group(1).replace('"', "").lower().split(".")[-1]
+        posizione, ingressi = None, 0
+        voci, _dopo = _voci(sql, m.end() - 1)
+        for va, vb in voci:
+            parole = gc.spoglia(sql[va:vb], prosa_dopo_is=False).split()
+            if not parole or parole[0].upper() == "OUT":
+                continue
+            if parole[0].upper() in MODI:
+                parole = parole[1:]
+            if parole and parole[0].strip('"').lower() == "p_tx_id":
+                posizione = ingressi
+            ingressi += 1
+        inoltra = False
+        if posizione is not None:
+            corpo = gc.spoglia(sql[a:b], prosa_dopo_is=True)
+            for c in CHIAMATA_LOG_TX_RE.finditer(corpo):
+                argomenti = _argomenti(corpo, c.end() - 1)
+                if len(argomenti) >= 5 and " ".join(argomenti[4].split()).lower() == "p_tx_id":
+                    inoltra = True
+                    break
+        fuori[nome] = posizione if inoltra and nome not in FUNZIONI_DI_LOG else None
+    return fuori
+
+
+# Scopo: una chiamata a un involucro del log (INVOLUCRI) che gli passa come
+#        p_tx_id un tx_id di riga. L'involucro lo inoltra al log, quindi vale
+#        la regola di log-tx-id-della-riga: NULL, o il p_tx_id di un altro
+#        involucro. Riconosce l'argomento per posizione e per nome (=>, :=).
+def involucro_tx_id_della_riga(cs: dict, _percorso: Path) -> list[Violazione]:
+    fuori = []
+    if not INVOLUCRI:
+        return fuori
+    chiamata_re = re.compile(r"\b(" + "|".join(map(re.escape, INVOLUCRI)) + r")\s*\(",
+                             re.IGNORECASE)
+    for _sezione, sql in gc.blocchi_sql(cs):
+        if not chiamata_re.search(sql):
+            continue
+        testo = gc.spoglia(sql, prosa_dopo_is=True)
+        for m in chiamata_re.finditer(testo):
+            # La firma dell'involucro stesso (CREATE/COMMENT/DROP FUNCTION …).
+            if FIRMA_PRIMA_RE.search(testo[max(0, m.start() - 60):m.start()]):
+                continue
+            argomenti = [" ".join(a.split()) for a in _argomenti(testo, m.end() - 1)]
+            nominati = [NOMINATO_TX_RE.match(a) for a in argomenti]
+            valore = next((n.group(1).strip() for n in nominati if n), None)
+            if valore is None:
+                posizione = INVOLUCRI[m.group(1).lower()]
+                if len(argomenti) <= posizione or "=>" in argomenti[posizione] \
+                        or ":=" in argomenti[posizione]:
+                    continue
+                valore = argomenti[posizione]
+            if not TX_AMMESSO_RE.match(valore):
+                riga = testo.count("\n", 0, m.start()) + 1
+                fuori.append((f"sql, riga ~{riga}: l'involucro {m.group(1)} riceve il tx_id «{valore}»",
                               " ".join(testo[m.start():m.start() + 150].split())))
     return fuori
 
@@ -758,10 +854,14 @@ REGOLE_CHANGESET: list[tuple[str, Callable[[dict, Path], list[Violazione]], tupl
     # ⚠️ Parte dal giro 6 (20261115-62), che ritira l'ultima aritmetica dei
     #   mesi viva (fn_canone_periodi, -64); i changelog mergiati la portano.
     ("mesi-intervallo", mesi_intervallo, (20261115, 62)),
-    # ⚠️ Parte dal primo changeSet dopo D-7 (Tid 2026-11-29): i guard e i verbi
-    #   vivi che passano un tx_id di riga si correggono per famiglia, quando un
-    #   cantiere li riapre, e i changelog mergiati non si toccano.
+    # ⚠️ Parte dal primo changeSet dopo D-7 (Tid 2026-11-29): i changelog
+    #   mergiati non si toccano; i corpi vivi li ha corretti la bonifica
+    #   (brief-db-tx-id-dei-guard, chiusa il 2026-12-04).
     ("log-tx-id-della-riga", log_tx_id_della_riga, (20261128, 34)),
+    # ⚠️ Parte da 20261204-12, che corregge i primi chiamanti (D-TG-2 di
+    #   brief-db-tx-id-dei-guard): gli altri vivi li ha corretti il 20261204-16,
+    #   e i changelog mergiati non si toccano.
+    ("involucro-tx-id-della-riga", involucro_tx_id_della_riga, (20261204, 12)),
 ]
 
 # type-perso e id-senza-type partono da oggi: la storia ne ha centinaia.
@@ -892,6 +992,11 @@ def main() -> int:
             for cs in changeset:
                 for _sezione, sql in gc.blocchi_sql(cs):
                     firme_ora.update(_firme(sql))
+                    for nome, posizione in _involucri(sql).items():
+                        if posizione is None:
+                            INVOLUCRI.pop(nome, None)
+                        else:
+                            INVOLUCRI[nome] = posizione
             if in_esame:
                 esaminati += 1
                 if yaml_espliciti or tutto or (chiave is not None and chiave >= INIZIO_TYPE_PERSO):

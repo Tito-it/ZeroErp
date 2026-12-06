@@ -24,6 +24,17 @@
 # lanciano script del repo.
 # ⛔ L'action e' fissata allo SHA del commit (v2.6.1), non al tag: un tag si
 # puo' spostare, uno SHA no.
+# ⭐ FORK STEPSECURITY (2026-12-03): l'originale contributor-assistant/github-action
+# e' archiviata dal 23-03-2026 e gira su Node 20, che GitHub ritira. Il fork
+# step-security/contributor-assistant-github-action e' la stessa v2.6.1 su
+# Node 24, con gli stessi parametri: le firme di `cla-firme` restano valide.
+#
+# ⛔ POLICY DEGLI EVENTI (2026-12-03): dal 02-12-2026 GitHub blocca
+# `pull_request_target` sui repo pubblici; senza una policy che lo consenta il
+# run finisce in `startup_failure` e il merge resta bloccato. La policy del repo
+# (Settings → Actions → Policies, «CLA:pull_request_target») consente
+# `pull_request_target` e `issue_comment` SOLO a questo file: se il file cambia
+# nome, o si aggiunge un evento qui sotto, va aggiornata anche la policy.
 #
 # ⚠️ Il trigger `issue_comment` usa SEMPRE la versione del workflow sul branch
 # di default: la firma via commento funziona solo dopo il merge su `main`.
@@ -57,7 +68,7 @@ jobs:
               || github.event.comment.body == 'Ho letto il CLA e lo sottoscrivo / I have read the CLA Document and I hereby sign the CLA'))
     steps:
       - name: Verifica firme CLA
-        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        uses: step-security/contributor-assistant-github-action@b9bd60bf1b766fa48dae03427059187137236239 # v2.6.1 (node24)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

@@ -1,23 +1,25 @@
 # Brief DB · BE · FE — Il permesso sul sotto-oggetto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-02
+## ⏭️ Chi riparte — aggiornato al 2026-12-04
 
-**Riparte: Tid, con le decisioni D-SO-1 … D-SO-3 e il via** (aperto, non iniziato). Nasce dalla
-riscrittura di [permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente
-dal 2026-04-22 e archiviato il 2026-12-02: di quel documento resta vivo solo ciò che sta qui.
+**Riparte: Tid, con il via al giro e il range** (analisi fatta il 2026-12-04, §5; D-SO-10 … D-SO-15 decise lo
+stesso giorno, §5.5). D-SO-4, D-SO-5, D-SO-6, D-SO-8 e D-SO-9 sono decise il 2026-12-04 (§3-bis); D-SO-7 è caduta con D-SO-5 (a). D-SO-1 … D-SO-3 decise il 2026-12-04 (§3); l'analisi critica dello stesso giorno ha
+corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
+[permessi-e-autorizzazioni-v3](../work-done/2026/permessi-e-autorizzazioni-v3.md), dormiente dal
+2026-04-22 e archiviato il 2026-12-02: di quel documento resta vivo solo ciò che sta qui.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | D-SO-1 … D-SO-3; il via all'analisi | §3 | — |
-| 2 | sessione DB + backend | L'analisi: le porte di `indirizzo` e `contatto` (rotte, drawer, eventuali verbi), i padri da cui ciascuno si apre, guide con esito | §4 | 1 |
-| 3 | Tid | Le decisioni dell'analisi; il via al giro e il range | — | 2 |
-| 4 | sessione DB | La struttura padre/figlio, la risoluzione con il padre, pgTAP | §4 | 3 |
-| 5 | team BE/FE | Le rotte, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice | §4 | 4 |
-| 6 | sessione DB | Il sotto-oggetto entra a catalogo (CSV), per ultimo | §4 | 5 |
+| 1 | Tid | Il via all'analisi ✅ 2026-12-04 | — | — |
+| 2 | sessione DB + backend | L'analisi: le porte dei sotto-oggetti (rotte del §1, drawer, la nascita del padre), i padri di ciascuno nel modello, le guide e le note ancora senza esito (testata, «Guide verificate») ✅ 2026-12-04 | §5 | 1 |
+| 3 | Tid | D-SO-10 … D-SO-15 ✅ 2026-12-04; il via al giro e il range | §5.5 | 2 |
+| 4 | sessione DB | La tabella delle relazioni padre/figlio, vuota, con le FK verso il catalogo e i pgTAP con fixture costruite (D-SO-9 (a)); `%TYPE` in firme, `RETURNS TABLE` e variabili | §4 | 3 |
+| 5 | team BE/FE | Le rotte con `model_permission`, la lookup degli oggetti con il padre, il drawer figlio con scope proprio, il padre/figlio nella matrice | §4 | 4 |
+| 6 | sessione DB | `indirizzo` e `contatto` entrano a catalogo (CSV), per ultimi, insieme al seed delle relazioni (anche `conto_bancario`, D-SO-6) | §4 | 5 |
 | 7 | sessione DB | Verifica del ritorno BE/FE; archiviazione | — | 6 |
 
-**Decisioni aperte di Tid:** D-SO-1 … D-SO-3 (§3).
-**Da committare:** questo brief, l'archiviazione della v3, la §12 della guida.
+**Decisioni aperte di Tid:** nessuna (resta il via al giro, passo 3).
+**Da committare:** l'analisi critica e l'analisi del 2026-12-04 (questo brief, la riga di PROJECT_CONTEXT).
 
 > **Chi scrive:** sessione backend (`dev/backend-tid`), 2026-12-02. **A chi:** Tid; poi team DB e team BE/FE.
 >
@@ -38,6 +40,20 @@ dal 2026-04-22 e archiviato il 2026-12-02: di quel documento resta vivo solo ci�
 > * `pgtap-come-si-scrive-un-test`, `risorse-umane-e-accessi`: coerenti, non toccate.
 > * `script.fn_livello_con_tetto_area` non la cita nessuna guida: è un dettaglio interno della catena
 >   del §3, che la guida nomina dalle sue sedi (`fn_get_permessi_effettivi_*`). Non è una guida che manca.
+>
+> ⚠️ **Le due verifiche sopra precedono D-SO-3** (il perimetro dei tre sotto-oggetti, 2026-12-04).
+> Rilanciate il 2026-12-04 (analisi critica) con le tre tabelle:
+>
+> * **Brief vicini**: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) ora tocca
+>   `anagrafiche.contatti`: per GR-I-4 un'email fra i contatti di un privato verificato apre da sé un
+>   conto con un'altra azienda, cioè chi scrive un contatto concede di fatto un accesso. Il permesso
+>   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md)
+>   legge i contatti per i destinatari: solo lettura, nessun conflitto.
+> * **Guide e note senza esito**, da dare al passo 2: `gestione-degli-indirizzi`,
+>   `gestione-dei-contatti`, `soggetti-e-ruoli-anagrafici`, `automazione-db`; `_indirizzi-obbligatori`,
+>   `_indirizzo-libero-o-dettaglio`, `_tipo-indirizzo-ammesso`, `_contatto-predefinito`.
+>   `_indirizzi-obbligatori` e la regola «il soggetto nasce con almeno un contatto» sono già all'origine di D-SO-4.
+> * Orfano: `script.fn_get_user_object_permissions_map`, dettaglio interno della catena come sopra.
 
 ---
 
@@ -50,8 +66,47 @@ perché indirizzi e contatti non sono a catalogo e il loro drawer eredita lo sta
 Fatto al 2026-12-02: `IndirizziSoggettoDrawer` e `ContattiSoggettoDrawer` leggono il readonly con
 `useInjectReadonly` (ereditano). `IndirizziSoggettoDrawer` si apre da `SoggettoDrawer`,
 `SottoDrawerRuolo` (cliente, fornitore…), `SoggettiView`, `SoggettoPreviewBadges`, `MagazzinoDrawer`
-e `DocumentoIndirizziDrawer` (vendite). Le scritture di indirizzi e contatti non passano da un verbo
-DB con guard.
+e `DocumentoIndirizziDrawer` (vendite). (`TitoliIvaSoggettoDrawer`, aggiunto qui dall'analisi critica, lo cita
+solo in un commento: verificato nel §5.2.) Le scritture
+di indirizzi e contatti non passano da un verbo DB con guard: `anagrafiche` non è sul verbo (residuo nel
+registro), quindi il permesso sul figlio lo applicheranno solo BE e FE. È un limite noto, non un
+difetto di questo brief.
+
+Fatto al 2026-12-04 (struttura, dalla doc auto-generata e dal codice):
+
+* **Gli indirizzi sono due tabelle**, non un oggetto: `anagrafiche.indirizzi_soggetti` è del soggetto
+  (`soggetto_id NOT NULL`), `anagrafiche.indirizzi` è del ruolo (`soggetto_ruolo_id NOT NULL`: cliente,
+  fornitore…). `anagrafiche.contatti` è del soggetto (`soggetto_id NOT NULL`) e, se valorizzato, anche
+  del ruolo (`soggetto_ruolo_id` nullable). `IndirizziSoggettoDrawer` lavora su tutte e due le tabelle
+  di indirizzi.
+* ⚠️ *Superato: vedi il punto seguente (analisi critica, 2026-12-04).* ~~**Le rotte degli indirizzi
+  dichiarano la sola area**: `IndirizziView`, `IndirizziDetailView`, `IndirizziCheckDuplicatoView`
+  (`anagrafiche/api/views_indirizzi.py`) hanno `area_funzionale = "anagrafiche"` senza
+  `model_permission`, come le rotte dei contatti del ruolo (§4).~~
+* **Le rotte dei sotto-oggetti** (2026-12-04, dal codice). Le tre rotte di `api/v1/anagrafiche/indirizzi/`
+  citate sopra **non sono degli indirizzi di soggetto e ruolo**: lavorano su
+  `anagrafiche.indirizzi_dettaglio` (`IndirizziRepository.list_indirizzi_dettaglio`), lo stradario dei
+  civici condiviso da soggetti, ruoli, istanze, PDP, magazzini e catasto. **Restano fuori dal
+  perimetro**: un `BLOCCATO` sull'indirizzo del cliente non deve chiudere lo stradario. Le rotte vere:
+
+  | Rotte | Tabella | Dichiarano oggi |
+  | --- | --- | --- |
+  | `ruoli/<id>/indirizzi/…`: `RuoloIndirizziView`, `…DetailView`, `…TipiView`, `…CopiaView`, `RuoloIndirizziSoggettoCopiaView` | `indirizzi` | solo l'area |
+  | `soggetti/<id>/indirizzi/…`: `SoggettiIndirizziView`, `…DetailView`, `…TipiView`, `…CopiaView` | `indirizzi_soggetti` | `soggetto` |
+  | `soggetti/<id>/contatti/…`: `SoggettiContattiView`, `…DetailView`, `SoggettiContattoPredefinitoView` | `contatti` | `soggetto` |
+  | `ruoli/<id>/contatti/…`: `RuoloContattiView`, `…DetailView`, `RuoloContattoPredefinitoView` | `contatti` | solo l'area |
+
+  Le due rotte di copia leggono una tabella di indirizzi e scrivono l'altra: con l'oggetto unico
+  `indirizzo` (D-SO-5 (a)) toccano un oggetto solo. La nascita del
+  soggetto (`SoggettiService.create_soggetto`) e del ruolo (`assign_ruolo`, con la copia degli
+  obbligatori) scrivono gli indirizzi dalla rotta del padre (D-SO-4).
+* ⭐ **Il precedente: `anagrafiche.conto_bancario`**. È già un sotto-oggetto piatto a catalogo, con rotte
+  sotto `soggetti/<id>/` e `ruoli/<id>/`. In `backend/apps/core/tests/test_catalogo_oggetti_rotte.py` il
+  perimetro del `soggetto` lo esclude con un lookahead negativo, e il suo ha un perimetro proprio.
+  Indirizzi e contatti seguono lo stesso schema e lo stesso presidio: perimetri, `_IN_ATTESA_DI_CATALOGO`,
+  `READONLY_MODELS` del FE, test 0 … 6. Il test 5 confronta il FE solo per `model_name`.
+* ⚠️ Le «porte» da cui un figlio si apre (sopra: soggetto, ruolo, magazzino, documento) **non sono i
+  suoi padri**: con D-SO-1(b) il padre è quello del modello (la FK), e i drawer sono solo vie d'accesso.
 
 ## 2. Ciò che è già deciso e non si riapre
 
@@ -70,35 +125,363 @@ DB con guard.
 
 ## 3. Decisioni di Tid
 
-* **D-SO-1 — Gerarchia di permesso o solo di presentazione.**
-  (a) *Permesso*: il livello del figlio è anche limitato da quello del padre (un tetto in più, sotto
-  quello d'area); serve sapere da quale padre si arriva. (b) *Presentazione*: il figlio è un oggetto
-  piatto come gli altri, col solo tetto d'area; il padre serve a raggrupparlo nella matrice.
-  Con (a) la stessa rotta degli indirizzi risponde in modo diverso secondo il padre: rotte e drawer
-  devono portare il contesto del padre.
-* **D-SO-2 — Come si dichiara il legame.** (A) una colonna del padre su `config.area_model_overrides`:
-  un padre solo per figlio. (B) una tabella di relazione `config.area_model_relations` (padre, figlio):
-  più padri per figlio. Il modello ha già figli con più padri (§1).
-* **D-SO-3 — Il perimetro del primo giro.** Quali sotto-oggetti: `anagrafiche.indirizzo`,
-  `anagrafiche.contatto`, altri. E se, per un figlio che si apre anche da un'altra area (gli indirizzi
-  del magazzino, quelli del documento), il permesso è quello di `anagrafiche` o del padre.
+* ✅ **D-SO-1 — Gerarchia di presentazione, non di permesso** (Tid, 2026-12-04: opzione **b**).
+  Il figlio è un oggetto piatto come gli altri, con il suo override e il solo tetto d'area (guida §3);
+  il padre serve a raggrupparlo nella matrice. Un `BLOCCATO` sull'indirizzo vale da qualunque drawer
+  lo si apra.
+  Scartata (a), il padre come tetto in più: se il padre lo dichiara chi apre il drawer, la stessa riga
+  risponde in modo diverso secondo la porta, e il blocco si aggira aprendola da quella più permissiva
+  (contro la §3: l'area la decide `fn_area_di_oggetto`, mai il chiamante). La variante con il padre
+  letto dalla riga (indirizzo → `soggetto_ruolo` → tipo di ruolo) non ha quel difetto, ma porta la
+  risoluzione dall'oggetto alla riga: non è stata scelta.
+  Ne segue: niente contesto del padre su rotte, drawer e `permessi-effettivi`; la catena di
+  risoluzione resta com'è.
+* ✅ **D-SO-2 — Il legame in una tabella di relazione** (Tid, 2026-12-04: opzione **B**),
+  `config.area_model_relations` (padre, figlio), più padri per figlio. Scartata (A), la colonna su
+  `config.area_model_overrides`, che dà un padre solo. I padri sono quelli del modello (§1): un
+  indirizzo di ruolo sta sotto ogni oggetto di ruolo (cliente, fornitore…), un contatto sotto il
+  soggetto e il ruolo. Come `config.area_model_overrides`, la possiede il CSV.
+* ✅ **D-SO-3 — Il perimetro del primo giro: indirizzi e contatti insieme** (Tid, 2026-12-04).
+  Entrano i tre sotto-oggetti `anagrafiche.indirizzi_soggetti`, `anagrafiche.indirizzi` e
+  `anagrafiche.contatti`, in un giro solo: tabella delle relazioni, rotte, drawer e matrice si toccano
+  una volta. Scartati gli indirizzi senza i contatti (più giri sugli stessi punti) e un tipo di
+  indirizzo senza l'altro (lo stesso drawer applicherebbe due livelli diversi). Nessun altro figlio:
+  il billing account resta fuori (guida §4.3, il suo permesso è quello del cliente).
+  ⚠️ Precisato da D-SO-5 (a) e D-SO-6 (2026-12-04): le tre tabelle diventano **due oggetti** a catalogo,
+  `indirizzo` (le due tabelle di indirizzi) e `contatto`. Il conto bancario, già a catalogo, entra nella
+  tabella delle relazioni sotto soggetto e ruolo.
+  ⚠️ La seconda metà della domanda (per un figlio aperto da un'altra area, il permesso di `anagrafiche`
+  o del padre) è chiusa da D-SO-1(b): vale l'oggetto con il tetto della sua area, da qualunque area lo
+  si apra.
+
+## 3-bis. Domande aperte dall'analisi critica (2026-12-04)
+
+Le tre decisioni del §3 lasciano aperti dei punti di modello. Vanno chiusi prima dell'analisi del
+passo 2, perché ne cambiano il perimetro. Nessuna revoca D-SO-1 … D-SO-3.
+
+* ✅ **D-SO-4 — Il padre che nasce scrive i figli** (Tid, 2026-12-04: **(a)**). La rotta del soggetto nuovo scrive i suoi
+  indirizzi, quella del ruolo nuovo i suoi. Il DB pretende gli indirizzi obbligatori
+  (`_indirizzi-obbligatori`) e almeno un contatto (`trgfn_soggetti_guard_soggetto_contatti`, differito).
+  Con D-SO-1(b), un operatore con `TUTTO` sul cliente e `BLOCCATO` sui suoi indirizzi ricade in uno
+  di due casi:
+  * (a) **non crea il cliente**: la nascita chiede il livello di scrittura anche sui figli che scrive;
+  * (b) **la nascita scrive i figli a nome del padre**; dopo la nascita, ogni modifica passa dal livello
+    del figlio. Il caso è dichiarato e limitato a ciò che il padre deve avere per nascere.
+
+  (b) riapre per un momento solo il difetto per cui D-SO-1(a) è stata scartata (la porta del padre
+  scavalca il figlio). (a) è coerente con D-SO-1(b), ma lega la creazione del padre al livello del figlio.
+  ✅ **Deciso (a)**: il blocco sul figlio vale da qualunque porta, anche da quella della nascita. Chi non
+  può scrivere gli indirizzi (o i contatti) non crea il soggetto né il ruolo che li deve avere. Le rotte di
+  nascita verificano anche il livello di scrittura dei figli che scrivono.
+* ✅ **D-SO-5 — Gli indirizzi sono un oggetto o due?** (Tid, 2026-12-04: **(a)**). D-SO-3 scarta «un tipo di indirizzo senza
+  l'altro» perché «lo stesso drawer applicherebbe due livelli diversi». Ma con due oggetti distinti il
+  drawer, che lavora su tutte e due le tabelle, applica comunque due livelli.
+  * (a) **un oggetto `indirizzo`** sopra le due tabelle: il catalogo usa nomi di modello, non tabelle.
+    Un livello per drawer, e D-SO-7 sparisce;
+  * (b) **due oggetti** (`indirizzo_soggetto`, `indirizzo_ruolo`): il drawer applica un livello per sezione.
+
+  ✅ **Deciso (a)**: per chi assegna il permesso «gli indirizzi» sono una cosa sola. Con la
+  scelta va il nome a catalogo dei sotto-oggetti (proposti: `indirizzo`, `contatto`).
+* ✅ **D-SO-6 — Il conto bancario va sotto i suoi padri nella matrice?** (Tid, 2026-12-04: **sì**). È già un sotto-oggetto
+  piatto (§1). Se indirizzi e contatti si raggruppano sotto soggetto e ruolo e lui no, la matrice
+  mostra due schemi diversi per lo stesso caso. Entrare costa una riga di CSV in
+  `config.area_model_relations`, nessuna porta da toccare. Il billing account resta fuori (guida §4.3).
+  ✅ **Deciso: sì.** Le sue relazioni entrano nel seed del passo 6 con quelle di `indirizzo` e `contatto`.
+* ⚠️ **D-SO-7 — Le rotte di copia: caduta** (2026-12-04). Valeva solo con D-SO-5 (b): con l'oggetto unico
+  `indirizzo` le rotte di copia toccano un oggetto solo. Il testo resta come vicolo chiuso.
+  ~~(vale solo con D-SO-5 (b))~~ `SoggettiIndirizziCopiaView` e
+  `RuoloIndirizziSoggettoCopiaView` leggono un oggetto e ne scrivono un altro, mentre la permission class
+  conosce un oggetto per rotta. **Proposta**: la rotta dichiara l'oggetto che scrive e verifica la
+  `LETTURA` sull'altro.
+* ✅ **D-SO-8 — Quali FK fanno il padre** (Tid, 2026-12-04: **solo l'appartenenza**). «Il padre è la FK» (§1, D-SO-2) prende alla lettera
+  anche `istanza_utility_id` (indirizzi, contatti) e `unita_organizzativa_id` (contatti).
+  ✅ **Deciso**: il padre è la FK di **appartenenza** (`soggetto_id`, `soggetto_ruolo_id`). Siccome
+  `soggetto_ruolo_id` porta al ruolo e non a «cliente», i padri sono tutti gli oggetti di ruolo a
+  catalogo (oggi `cliente`, `fornitore`, `vettore`); un tipo di ruolo che entra a catalogo dopo porta con
+  sé le sue relazioni.
+* ✅ **D-SO-9 — Quando entra il seed delle relazioni** (Tid, 2026-12-04: **(a)**). Il passo 4 semina le relazioni prima che i figli
+  entrino a catalogo (passo 6). Se `config.area_model_relations` punta con FK a
+  `config.area_model_overrides`, il seed del passo 4 non trova le righe dei figli.
+  * (a) **la tabella nasce vuota al passo 4** (struttura, FK, pgTAP con fixture costruite), e il seed
+    entra al **passo 6** insieme alle righe di catalogo;
+  * (b) chiavi naturali `(app_label, model_name)` **senza FK**, seed al passo 4.
+
+  ✅ **Deciso (a)**: tiene la FK ed è coerente con «porte prima, catalogo dopo». ⛔ I changeSet e i pgTAP
+  del passo 4 usano `%TYPE` (`config.area_model_overrides.id%TYPE` e simili) in firme, `RETURNS TABLE` e
+  variabili, mai il tipo scritto a mano.
 
 ## 4. I lavori, per lato
 
-Si precisano dopo D-SO-1 … D-SO-3; qui c'è solo la mappa.
+Si precisano con l'analisi (passo 2); qui c'è solo la mappa.
 
-* **DB**: la struttura scelta in D-SO-2, con il seed delle relazioni nel CSV del catalogo; con D-SO-1(a),
-  la catena di risoluzione con il tetto del padre (oggi `fn_resolve_livello_oggetto`,
-  `fn_get_user_object_permissions_map`, `fn_get_permessi_effettivi_oggetti`) e i pgTAP; il catalogo
-  per ultimo (passo 6).
-* **BE**: `model_permission` su **tutte** le rotte che leggono o scrivono il sotto-oggetto;
-  `GET /api/v1/amm-software/lookup/model-overrides/` con il padre; `permessi-effettivi` dell'operatore
-  con il padre, se D-SO-1(a).
+* **DB**: la tabella `config.area_model_relations` (D-SO-2), con il seed delle relazioni nel CSV, e i
+  pgTAP; il catalogo per ultimo (passo 6). La catena di risoluzione (`fn_resolve_livello_oggetto`,
+  `fn_get_user_object_permissions_map`, `fn_get_permessi_effettivi_oggetti`) non cambia (D-SO-1(b)).
+* **BE**: `model_permission` su **tutte** le rotte che leggono o scrivono il sotto-oggetto, comprese
+  le rotte degli indirizzi (§1, la tabella del 2026-12-04: non le rotte di `indirizzi/`, che sono dello
+  stradario); `GET /api/v1/amm-software/lookup/model-overrides/` con il padre. I perimetri nuovi in
+  `test_catalogo_oggetti_rotte.py`, sul modello di `conto_bancario` (§1). La nascita del padre secondo
+  D-SO-4.
   ⚠️ Rilevato il 2026-12-02 (verifica di brief-db-spegnimento-del-soggetto): le tre rotte dei contatti del
   ruolo (`RuoloContattiView`, `RuoloContattiDetailView`, `RuoloContattoPredefinitoView`, in
   `anagrafiche/api/views_contatti_ruolo.py`) dichiarano la sola `area_funzionale`, senza `model_permission`:
   oggi le decide il livello dell'area `anagrafiche`, e un'eccezione d'oggetto non conta. Le rotte del
-  contatto del soggetto dichiarano `("anagrafiche", "soggetto")`. Quale oggetto dichiarare lo dice D-SO-2:
-  non si scrive prima.
+  contatto del soggetto dichiarano `("anagrafiche", "soggetto")`. Con D-SO-1(b) ogni rotta dichiara
+  l'oggetto che tocca (il contatto, non il soggetto né il ruolo). Il contatto è nel perimetro (D-SO-3):
+  si scrive con il giro, non prima.
 * **FE**: il drawer figlio passa da `useInjectReadonly` a `useReadonlyMode(area, oggetto)`; la matrice
   mostra il figlio sotto il padre.
+
+⚠️ La mappa sopra si precisa nel §5 (analisi del 2026-12-04): i lavori per lato stanno nel §5.6.
+
+## 5. L'analisi (passo 2, 2026-12-04)
+
+> **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04, col via di Tid. Le rotte, i drawer e le guide sono
+> letti dal codice e dalla doc del giorno; nessun file BE/FE toccato. Le decisioni nuove (D-SO-10 … D-SO-15) sono
+> nel §5.5.
+
+### 5.1 Le porte del backend
+
+Oggi nessuna rotta chiede `indirizzo` o `contatto`. Le rotte di `api/v1/anagrafiche/indirizzi/` restano fuori:
+sono dello stradario (`vw_indirizzi_dettaglio`, `fn_create_indirizzo`). C'è un'omonimia da sapere: la loro lista si
+chiama `anagrafiche.indirizzi` (`lista_codice`, `RicercaFull`).
+
+**(a) Le rotte del figlio.** Sono le 15 rotte della tabella del §1. Tutte passano a `indirizzo` o `contatto`
+(D-SO-5 (a)). Due letture attraversano le tabelle, ma senza cambiare oggetto:
+* `GET ruoli/<id>/indirizzi/`, al livello 3 della cascata, legge `vw_indirizzi_resolved_soggetto`;
+* `GET ruoli/<id>/contatti/` legge in cascata istanza → ruolo → soggetto.
+
+Con l'oggetto unico `indirizzo`, la copia `ruoli/<id>/indirizzi-soggetto/<isid>/copia/` tocca un oggetto solo.
+Debito trovato: il `DELETE` di `RuoloIndirizziDetailView` chiama il repository dalla view, senza passare dal service.
+
+**(b) Le rotte di nascita del padre** (D-SO-4 (a)):
+
+| Rotta | Dichiara | Figli che scrive |
+| --- | --- | --- |
+| `POST soggetti/` | `soggetto` | il contatto, **sempre** (il soggetto nasce con un contatto); gli indirizzi del soggetto |
+| `POST soggetti/<id>/ruoli/` | `soggetto` | gli indirizzi del ruolo (con la copia degli obbligatori) |
+| `PATCH soggetti/<id>/` | `soggetto` | gli indirizzi del soggetto e dei ruoli, **solo** col cambio di natura |
+| `POST clienti/`, `fornitori/`, `vettori/` | l'oggetto del ruolo | il contatto (se dato) e gli indirizzi del ruolo |
+| `POST api/v1/pagamenti/psp/` | `pagamenti.psp` | il contatto (se dato) e gli indirizzi del ruolo |
+| `POST amm-software/operatori/`, `…/processi/<codice>/identita/` | `AdminAPIView` | soggetto e contatto. Solo super admin, che scavalca i livelli: **nessun lavoro** |
+
+`fn_crea_emittente_fiscale` e `fn_crea_billing_account` non scrivono figli. Il comando `crea_primo_amministratore`
+e `fn_provisiona_dati_di_sviluppo` non hanno rotta.
+
+**(c) Le rotte del padre che restituiscono i figli:**
+* `GET soggetti/<id>/` porta `contatti` e `indirizzi` nel payload, come il suo gemello, il tool AI `dettaglio_soggetto`;
+* `POST soggetti/<id>/cambio-natura/motivi/` porta `indirizzi_mancanti`.
+
+Le schede di cliente, fornitore, vettore e PSP, le liste e gli export **non** portano figli.
+
+**(d) Gli altri domini che leggono i figli:**
+* `vendite`: le rotte degli indirizzi dei cinque documenti, che chiedono l'oggetto del documento, e
+  `riempi_indirizzo_default` alla nascita dei documenti. Leggono `anagrafiche.indirizzi` e fanno lo snapshot.
+  La pipeline dei lotti fa lo snapshot degli indirizzi della fattura come azione di processo;
+* `portale`: `GET clienti|fornitori/<id>/stato-accessi/` legge l'`email_suggerita` dai contatti;
+* shop, pratiche, documenti, ui, acquisti, catalogo e storico non leggono i figli. Magazzino usa solo lo stradario.
+
+**Come risolve la catena** (`core/api/permissions.py`, `ZeroERPPermission.valuta`). La classe ha **un solo**
+`model_permission`, e `<metodo>_permission` è un'azione di processo, non un oggetto. Non esiste un controllo «chiedi
+il livello X sull'oggetto Y». I mattoni ci sono già: `PermissionResolver.get_livello_oggetto` (che legge
+`script.fn_resolve_livello_oggetto`, col tetto) e `cache_permessi_richiesta(request)`. Un controllo scritto nel corpo
+della view non lo vedono né il presidio `_difetto` né il filtro dei tool AI (`valuta_accesso_endpoint`), che leggono
+solo gli attributi dichiarati: da qui D-SO-14.
+
+**Il presidio** (`test_catalogo_oggetti_rotte.py`). Il perimetro del `soggetto` cattura oggi
+`soggetti/<id>/contatti|indirizzi/…`, che passano perché chiedono `soggetto`. Nessun perimetro cattura invece
+`ruoli/<id>/indirizzi|indirizzi-soggetto|contatti/…`, ed è per questo che le rotte `Ruolo*` con la sola area passano
+in silenzio. Servono:
+* due perimetri nuovi, `^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)/(indirizzi|indirizzi-soggetto)/` e lo stesso con `contatti/`;
+* il lookahead del `soggetto` esteso a `contatti/` e `indirizzi/`;
+* le due voci in `_IN_ATTESA_DI_CATALOGO` fino al passo 6;
+* `INDIRIZZO` e `CONTATTO` in `READONLY_MODELS` (test 5).
+
+### 5.2 Le porte del frontend
+
+**I due drawer.**
+* `IndirizziSoggettoDrawer` e `ContattiSoggettoDrawer` leggono il readonly con `useInjectReadonly`.
+* Passano a `useReadonlyMode(ANAGRAFICHE, INDIRIZZO | CONTATTO)`, che fa l'OR con la catena: il figlio può solo
+  restringere rispetto alla scheda che lo apre, come il conto bancario.
+* ⚠️ **Trappola**: in `IndirizziSoggettoDrawer` il pulsante «Usa» (`:534`) e lo slot `extra-actions` (`:568`)
+  stanno sotto lo stesso `!isReadonly` delle scritture. Con il livello del figlio, un `indirizzo` in `LETTURA`
+  spegnerebbe la scelta dell'indirizzo in vendite e in magazzino. Il readonly del figlio (le scritture in
+  anagrafica) va separato da quello del chiamante (la scelta). Vedi D-SO-13.
+
+**Chi apre i drawer.**
+* `SoggettiView`, `SoggettoDrawer`, `SottoDrawerRuolo` (ereditano da Clienti, Fornitori, Vettori e `PspView`),
+  `SoggettoPreviewBadges`, `DocumentoIndirizziDrawer`, `MagazzinoDrawer`.
+* Le voci «Gestisci indirizzi» e «Gestisci contatti» di `SoggettoDrawer`, e «Contatti» e «Indirizzi» di
+  `useAzioniSottoDrawerRuolo`, non hanno un `disabled` sul blocco. Quella del conto bancario ce l'ha
+  (`auth.isObjectBlocked`).
+* `TitoliIvaSoggettoDrawer` cita il drawer degli indirizzi solo in un commento, e non scrive figli: ⚠️ il §1 va
+  letto così.
+
+**Le nascite** (D-SO-4 (a)). Con un figlio che non è `TUTTO`, il «Salva» in creazione va spento, con il motivo:
+* `SoggettoDrawer` in creazione (contatto obbligatorio, indirizzi) e in modifica col cambio di natura
+  (`IndirizziMancantiForm`);
+* le sue entrate da altre aree (`SoggettoResolver`, da cliente, fornitore, specializzazione, emittente, operatore e
+  `PraticaDrawer`);
+* la nascita dei ruoli (`useNascitaRuolo`, `NascitaRecapitiSezione`, in `ClienteDrawer`, `FornitoreDrawer` e
+  `SpecializzazioneDrawer`).
+
+**La matrice.**
+* `OperatorePermessiTab` legge `GET …/lookup/model-overrides/` (`{id, app_label, model_name, area_id, area_schema,
+  area_descrizione, can_override, reason}`, nessun padre).
+* Raggruppa solo per area (`oggettiPerArea`). Le righe di `MatriceOverride` / `MatriceCatalogo` sono piatte, senza
+  row-group.
+* La gerarchia si innesta lì (§2). Spec da estendere: `OperatorePermessiTab.spec.js`, `MatriceOverride.spec.js`.
+
+**Due difetti trovati.**
+* ⛔ `ContiBancariDrawer.vue:41` legge il blocco con `useInjectBlocked()`. Un `inject` non vede i `provide` dello
+  stesso componente, quindi `AccessoBloccatoPanel` reagisce al blocco della scheda che lo apre, non a quello di
+  `conto_bancario`. I pulsanti restano spenti (`isReadonly` comprende il blocco), ma i dati di un oggetto bloccato
+  si vedono. La correzione: `isBlocked` lo restituisce `useReadonlyMode`. Verificato sul codice, il 2026-12-04.
+  È lo schema che i due drawer nuovi copierebbero: si corregge **nello stesso giro**.
+* `IndirizziSoggettoDrawer.spec.js` monta con Pinia vera senza utente, che vale `BLOCCATO`: le spec su «Aggiungi»
+  diventano rosse appena il drawer legge lo store. Va preparato l'utente nella fixture.
+
+### 5.3 Il DB: la tabella delle relazioni
+
+Il precedente è `config.user_override_oggetti` (`20260928-02`): una FK composita
+`(app_label, model_name, riservato)` verso `uq_area_model_overrides_app_model_riservato`, con `riservato`
+**generata a `false`** nella figlia. È dichiarativa, senza trigger. La proposta per `config.area_model_relations`:
+
+* colonne:
+  * `padre_app_label`, `padre_model_name`, `padre_riservato` (`GENERATED ALWAYS AS (false) STORED`);
+  * le tre gemelle del figlio;
+  * l'audit del catalogo (`data_insert`, `user_insert`, `data_update`, `user_update`);
+  * le colonne testuali con il tipo del catalogo;
+* vincoli:
+  * due FK composite: padre e figlio sono tutti e due a catalogo e non riservati;
+  * `UNIQUE (padre, figlio)`;
+  * `CHECK` padre ≠ figlio;
+  * se D-SO-10 è (a), anche `area_id` nelle due FK: si aggiunge al catalogo
+    `UNIQUE (app_label, model_name, riservato, area_id)`;
+* il CSV ha **chiavi naturali, senza id**: `loadUpdateData` con `primaryKey` sulle quattro colonne. Una riga tolta
+  esce con un `DELETE` a parte, come nel catalogo;
+* il trigger `a09` dei padri esistenti salta le FK a più colonne (`dbops.fn_padri_esistenti_fk`: `PIU_COLONNE`).
+  Per una tabella scritta solo dal CSV basta la FK (`23503`), come per `user_override_oggetti`. Le due FK vanno in
+  `dbops.fk_index_policy` (`SENZA_INDICE`, come il precedente: catalogo di poche righe);
+* GRANT: solo `SELECT` per l'app, come il catalogo (guida §4.3: non si modifica dall'applicazione);
+* **nessuna notifica di cache** (il trigger `z90_notify_permessi` del catalogo): le relazioni non cambiano nessun
+  livello (D-SO-1 (b)), quindi la cache dei permessi del BE non le contiene;
+* lettore: la lookup BE dei model-overrides, che aggiunge a ogni riga i suoi `padri` (chiavi `app.model`). La
+  catena di risoluzione non cambia;
+* ⛔ `%TYPE` in firme, `RETURNS TABLE` e variabili di ogni funzione nuova (trigger di D-SO-11, fixture pgTAP).
+
+**Il seed del passo 6** (D-SO-6, D-SO-8):
+
+| Figlio | Padri |
+| --- | --- |
+| `indirizzo` | `soggetto`, `cliente`, `fornitore`, `vettore` |
+| `contatto` | `soggetto`, `cliente`, `fornitore`, `vettore` |
+| `conto_bancario` | `soggetto`, `cliente`, `fornitore`, `vettore` |
+
+Il `psp` non è padre: è in un'altra area (D-SO-10 (a)).
+
+⚠️ Il PSP è un ruolo come gli altri (`fn_crea_psp` → `fn_crea_specializzazione_ruolo`, con contatto e
+indirizzi), ma è nell'area **Pagamenti** (D-T13-10), mentre i tre figli sono in Anagrafiche: da qui D-SO-10.
+
+### 5.4 Le guide e le note: gli esiti
+
+| Documento | Esito | Che cosa si aggiorna (nel giro che costruisce) |
+| --- | --- | --- |
+| `architettura-permessi-e-autorizzazioni` §4.3 | guida indietro | Un §4.3-bis su `config.area_model_relations` (la possiede il CSV, raggruppa e non limita, più padri). La regola di D-SO-4: le porte sono le rotte e i pulsanti, **comprese le rotte di nascita del padre**. La riga nel «Vedi anche». Il billing account resta com'è |
+| idem §12 | guida indietro | «Permessi sotto-oggetti» esce dalle evoluzioni, perché è fatto. Si aggiorna la riga della dashboard sul padre/figlio |
+| idem §13.1 | guida indietro | Il caso diagnostico: `TUTTO` sul cliente e la creazione rifiutata, per `indirizzo` o `contatto` non in `TUTTO` |
+| idem §4.7, §7.4 | coerente | (§4.7: si può aggiungere l'esempio «`TUTTO` sul cliente, `BLOCCATO` sull'indirizzo») |
+| `gestione-degli-indirizzi` | guida indietro | §«Azioni UI per contesto e livello»: le scritture si accendono solo con `TUTTO` su `indirizzo`. §R9 «Quando si controlla»: la regola di D-SO-4. Una frase: niente verbo con guard, il livello lo applicano BE e FE |
+| `gestione-dei-contatti` | guida indietro | «Come nasce un contatto»: serve `TUTTO` su `contatto`. «Il soggetto ha almeno un contatto»: creare un soggetto chiede `TUTTO` su `contatto` |
+| `soggetti-e-ruoli-anagrafici` | guida indietro | «Nasce con un verbo» e «Come nasce una specializzazione»: la regola di D-SO-4. «Contatti, indirizzi e conti: due livelli»: i tre oggetti col loro livello, raggruppati sotto soggetto e ruoli, rimando al §4.3 |
+| `automazione-db`, `risorse-umane-e-accessi` | coerente | — |
+| `_indirizzi-obbligatori` | coerente | Consigliata, dopo la riga 104: chi crea il titolare deve poter scrivere gli indirizzi |
+| `_indirizzo-libero-o-dettaglio`, `_tipo-indirizzo-ammesso`, `_contatto-predefinito` | coerente | — |
+| `frontend-standards` §«Drawer autonomo vs drawer figlio puro» (fuori elenco, l'unico che dice «segue il padre») | indietro, al team BE/FE | Il drawer degli indirizzi e quello dei contatti passano da «figlio puro» ad «autonomo». `READONLY_MODELS` (`:4273`) |
+| `catalogo-building-block-frontend` (`useAzioniSottoDrawerRuolo`, `:920`) | indietro, al team BE/FE | Il blocco spegne anche «Contatti» e «Indirizzi» |
+
+Nessun documento è contraddetto: la §12 descriveva già questo sviluppo (decisione del 2026-09-05).
+
+### 5.5 Decisioni per Tid (passo 3)
+
+* ✅ **D-SO-10 — Padre e figlio nella stessa area?** (Tid, 2026-12-04: **(a)**). La matrice è un pannello per area. Il PSP (Pagamenti) è un
+  ruolo, padre per D-SO-8 di indirizzo, contatto e conto bancario (Anagrafiche).
+  * (a) **stessa area, imposta dalla FK** (`area_id` nelle due FK, §5.3): il PSP non è padre, e i figli si vedono
+    sotto soggetto, cliente, fornitore e vettore. Spostare un oggetto d'area con relazioni scritte ferma il seed,
+    e il raggruppamento si ripensa;
+  * (b) aree diverse ammesse: il figlio compare anche nel pannello Pagamenti, sotto il PSP, ma il suo tetto resta
+    quello di Anagrafiche. Il pannello di un'area mostrerebbe un livello che quell'area non governa.
+
+  ✅ **Deciso (a).** D-SO-8 si legge «gli oggetti di ruolo a catalogo **della stessa area**».
+* ✅ **D-SO-11 — Un livello solo?** (Tid, 2026-12-04: **sì**). Un figlio non è mai padre: la matrice ha due livelli, non un albero (§2).
+  ✅ **Deciso: sì**, con un trigger sulla tabella delle relazioni che rifiuta un padre che è figlio e un figlio che è
+  padre. Codice nuovo nel catalogo errori, pgTAP con i due casi costruiti.
+* ✅ **D-SO-12 — Il padre restituisce figli bloccati?** (Tid, 2026-12-04: **(a)**). `GET soggetti/<id>/` (e il tool AI) porta contatti e
+  indirizzi.
+  * (a) **la rotta del padre omette i figli** che per l'operatore sono `BLOCCATO`, con la chiave vuota;
+  * (b) li porta lo stesso: il blocco vale per il drawer ma non per la scheda, contro D-SO-1(b) («da qualunque
+    porta»).
+
+  ✅ **Deciso (a).** Lo stesso vale per `indirizzi_mancanti` del cambio di natura: con `indirizzo` bloccato il cambio
+  che li chiede non si può fare, per D-SO-4.
+* ✅ **D-SO-13 — La scelta dell'indirizzo in un altro dominio** (Tid, 2026-12-04: **(a)**). In vendite e magazzino l'operatore **sceglie** un
+  indirizzo dell'anagrafica («Usa»), e lo snapshot lo fa il DB per conto del documento.
+  * (a) **la scelta segue `LETTURA` su `indirizzo`**: con `LETTURA` si sceglie ma non si modifica, con `BLOCCATO`
+    il selettore è spento. L'indirizzo di default del documento lo mette comunque il DB alla nascita
+    (`fn_doc_indirizzo_default`), che è una scrittura del documento;
+  * (b) la scelta segue solo l'oggetto del documento: per chi ha il documento, l'indirizzo bloccato resta visibile
+    nel selettore.
+
+  ✅ **Deciso (a)**, coerente con D-SO-12. Anche l'`email_suggerita` di `stato-accessi` (portale) si omette con
+  `contatto` bloccato.
+* ✅ **D-SO-14 — La forma del controllo di nascita (D-SO-4)** (Tid, 2026-12-04: **(a)**).
+  * (a) **dichiarativa**: un attributo della view per metodo, per esempio
+    `post_figli_scritti = (("anagrafiche","indirizzo"), ("anagrafiche","contatto"))`, che `ZeroERPPermission`
+    controlla in `TUTTO`, e che leggono anche il presidio `_difetto` e il filtro dei tool AI. Vale **sempre**, anche
+    quando il payload non porta figli, perché la nascita del soggetto scrive sempre il contatto e quella del ruolo la
+    copia degli obbligatori. Fa eccezione la `PATCH soggetti/<id>/`, dove gli indirizzi si scrivono solo col cambio
+    di natura: lì il controllo è condizionato, con lo stesso BB;
+  * (b) un controllo nel corpo della view o del service, caso per caso.
+
+  ✅ **Deciso (a)**: si vede dove sta, e il presidio lo può pretendere.
+* ✅ **D-SO-15 — Il figlio con più padri nella matrice** (Tid, 2026-12-04: **(b)**). `indirizzo` ha quattro padri.
+  * (a) **la riga si ripete sotto ogni padre**: è la stessa voce, una modifica si vede in tutte le copie, e i
+    conteggi la contano una volta;
+  * (b) una riga sola, dopo i padri, con l'etichetta «di: soggetto, cliente, fornitore, vettore».
+
+  ✅ **Deciso (b).** È più semplice da leggere, non costringe a gestire copie della stessa voce e si innesta su
+  `MatriceOverride` senza row-group. Il «raggruppamento» di D-SO-1 diventa «accanto ai padri, con i padri nominati».
+
+### 5.6 I lavori, per lato (dopo il passo 3)
+
+**DB** (passo 4, poi 6):
+* passo 4: `config.area_model_relations` (§5.3), vuota, con i vincoli di D-SO-10 e il trigger di D-SO-11; i pgTAP
+  con fixture costruite (padre e figlio fuori catalogo, riservato, area diversa, autoriferimento, doppione, secondo
+  livello);
+* passo 6: le righe `indirizzo` e `contatto` nel CSV del catalogo (area Anagrafiche, `riservato = f`), e il seed
+  delle relazioni (§5.3);
+* le guide del §5.4 di competenza DB (permessi, indirizzi, contatti, soggetti e ruoli, `_indirizzi-obbligatori`),
+  nel giro che costruisce.
+
+**BE** (passo 5):
+* `model_permission` `indirizzo` o `contatto` sulle 15 rotte del §1;
+* il controllo di nascita (D-SO-14) sulle sette rotte del §5.1 (b), più il BB «livello su un oggetto» (regola del 2:
+  nascite e `PATCH`);
+* le omissioni di D-SO-12 e D-SO-13 (`SoggettiDetailView`, tool AI, `stato-accessi`);
+* la lookup con i `padri`;
+* il presidio: due perimetri, il lookahead del `soggetto`, `_IN_ATTESA_DI_CATALOGO`, la lettura dell'attributo di
+  D-SO-14 in `_difetto`;
+* debito: il `DELETE` di `RuoloIndirizziDetailView` passa dal service.
+
+**FE** (passo 5):
+* i due drawer su `useReadonlyMode`, con la scelta separata dalle scritture (D-SO-13);
+* `READONLY_MODELS`;
+* il `disabled` sul blocco per le voci di menu (`SoggettoDrawer`, `useAzioniSottoDrawerRuolo`);
+* il «Salva» delle nascite (§5.2);
+* la matrice coi padri (D-SO-15);
+* la correzione di `ContiBancariDrawer` (§5.2);
+* la fixture dell'utente nella spec;
+* `frontend-standards` e il catalogo BB FE (§5.4).
+
+**Limite noto**, da dire nelle guide: le scritture dei figli non passano da un verbo con guard (`anagrafiche` non è
+sul verbo, residuo nel registro). Il livello lo applicano solo le rotte e i pulsanti.

@@ -46,7 +46,7 @@ BEGIN
                    NEW.utility_id,
                    'Cliente #' || NEW.id::text,
                    'soggetto_ruolo_id',
-                   NEW.tx_id) f;
+                   NULL::uuid) f;
     END IF;
 
     -- 2. Policy richiede_pdp dalla utility
@@ -61,7 +61,7 @@ BEGIN
             'anagrafiche.trgfn_clienti_sync_utility_from_ba',
             'E_CODICE',
             jsonb_build_object('utility_id', NEW.utility_id),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.utility_id::text, 'config.utilities'
         );
     END IF;
@@ -75,7 +75,7 @@ BEGIN
                 'billing_account_id', NEW.billing_account_id,
                 'utility_id', NEW.utility_id
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.utility_id::text,
             coalesce(NEW.billing_account_id::text, 'NULL')
         );
@@ -99,7 +99,7 @@ BEGIN
                     'utility_da_billing', NEW.utility_id,
                     'utility_da_pdp', v_pdp_utility_id
                 ),
-                NEW.tx_id,
+                NULL::uuid,
                 coalesce(NEW.billing_account_id::text, 'NULL'),
                 coalesce(NEW.pdp_id::text, 'NULL'),
                 NEW.utility_id::text,
@@ -113,7 +113,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_clienti_sync_utility_from_ba()
-IS 'Fornitura e PDP del cliente: (1) ruolo e utility sono copie del billing account, scritte se mancano e rifiutate se dissentono dal BB script.fn_cliente_dal_billing_account (E_DOC_CLIENTE_DIVERSO_DA_BA), su INSERT e quando cambia una delle tre colonne (su UPDATE parla prima il lock E_CLIENTE_FORNITURA_IMMUTABILE); (2) policy richiede_pdp della utility (E_PDP_OBBLIGATORIO); (3) PDP della stessa utility (E_PDP_UTILITY_MISMATCH). rev 2026-10-10 (brief-db-esecutivi-ba-coppia §10.2 domanda 2, regola del 2): la copia passa al BB, anche per il ruolo; esce il ramo E_BILLING_ACCOUNT_UTILITY_NULL (billing_account.utility_id e'' NOT NULL); E_CLIENTE_UTILITY_MISMATCH_BA non e'' piu'' sollevato qui (resta a catalogo per fn_get_or_create_commessa).';
+IS 'La fornitura e il PDP del cliente: (1) ruolo e utility sono copie del billing account, scritte se mancano e rifiutate se dissentono dal building block script.fn_cliente_dal_billing_account (E_DOC_CLIENTE_DIVERSO_DA_BA), su INSERT e quando cambia una delle tre colonne (su UPDATE parla prima il lock E_CLIENTE_FORNITURA_IMMUTABILE); (2) se la utility lo richiede (config.utilities.richiede_pdp) il PDP e'' obbligatorio (E_PDP_OBBLIGATORIO); (3) il PDP e'' della stessa utility (E_PDP_UTILITY_MISMATCH). Un billing account o una utility che non si trovano: E_CODICE.';
 ```
 
 </div>

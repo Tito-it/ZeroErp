@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.resellers`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,6 @@
 >
 > * [anagrafiche.trgfn_resellers_guard_ruolo_reseller](/dbzero/anagrafiche/funzioni/trgfn_resellers_guard_ruolo_reseller) — il ruolo dev'essere `RE`
 > * [anagrafiche.trgfn_resellers_guard_attivo](/dbzero/anagrafiche/funzioni/trgfn_resellers_guard_attivo) — lo spegnimento col reseller in uso
-> * [anagrafiche.trgfn_resellers_normalize](/dbzero/anagrafiche/funzioni/trgfn_resellers_normalize) — il trigger che non fa niente
 > * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — chi legge il reseller per la fattura
 >
 > Guide:
@@ -65,7 +64,6 @@ ogni cancellazione lasciano la versione precedente.
   scheda del legame).
 * **Uno spegnimento impossibile.** Il guard conta anche i legami chiusi: un reseller che ha avuto clienti si spegne
   solo cancellandone la storia.
-* `anagrafiche.trgfn_resellers_normalize` scatta a ogni scrittura e non fa niente.
 
 ---
 

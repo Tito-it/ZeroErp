@@ -13,8 +13,10 @@
 -- Brief: brief-db-accessi-area-clienti, passo 3c-1
 --
 -- Gira come l'applicazione (runner di default): ogni caso passa dalle porte
--- che l'app ha davvero. Le vesti cliente le inserisce l'app, come le inserisce
--- oggi il backend (l'INSERT resta all'app fino al giro della veste cliente).
+-- che l'app ha davvero. Le vesti cliente nascono dalla fixture
+-- dbops.fn_pgtap_crea_veste, con l'azienda del conto del cliente; il caso 5
+-- prova l'INSERT diretto dell'app, che resta (nella sua azienda) fino al
+-- passo 3 del brief.
 --
 -- ⚠️ Il caso «PRODUZIONE» della fixture non si costruisce: l'ambiente sta in
 --   dbops.installazione, in sola lettura per l'app. Si prova che la fixture
@@ -80,6 +82,15 @@ SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('3c1') c
 -- accesa per ruolo e tipo (uq_identita_digitali_sr_ruolo_attivo).
 CREATE TEMP TABLE _cli2 AS
 SELECT c.soggetto_ruolo_id AS sr_id FROM dbops.fn_pgtap_crea_cliente_ba('3c1-bis') c;
+-- Il permesso sulla veste guarda anche l'azienda (anagrafiche.fn_guard_gestione_veste):
+-- l'operatore col livello TUTTO lavora sull'azienda dei conti dei clienti.
+SELECT dbops.fn_pgtap_sposta_scope_operatore(
+    (SELECT auth_user_id FROM _ana),
+    (SELECT ef.id
+       FROM anagrafiche.billing_account ba
+       JOIN anagrafiche.emittenti_fiscali ef
+         ON ef.soggetto_ruolo_id = script.fn_get_ba_emittente_sr_id_installazione(ba.id)
+      WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _cli2)));
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- Una credenziale nuda, con un nome che non collide.
@@ -107,11 +118,10 @@ RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE v_id anagrafiche.identita_digitali.id%TYPE;
 BEGIN
-    INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-    VALUES (CASE WHEN p_secondo_cliente THEN (SELECT sr_id FROM _cli2) ELSE (SELECT sr_id FROM _cli) END,
-            (SELECT auth_user_id FROM _c WHERE nome = p_cred),
-            p_ruolo::config.ruolo_applicativo, p_attivo)
-    RETURNING id INTO v_id;
+    v_id := dbops.fn_pgtap_crea_veste(
+                (SELECT auth_user_id FROM _c WHERE nome = p_cred),
+                CASE WHEN p_secondo_cliente THEN (SELECT sr_id FROM _cli2) ELSE (SELECT sr_id FROM _cli) END,
+                p_ruolo::config.ruolo_applicativo, NULL, p_attivo);
     INSERT INTO _v VALUES (p_veste, v_id);
 END $$;
 
@@ -119,15 +129,15 @@ CREATE OR REPLACE FUNCTION pg_temp.id(p_nome text) RETURNS bigint
 LANGUAGE sql AS $$ SELECT identita_id FROM _v WHERE nome = p_nome $$;
 
 -- c1: una veste spenta per l'accensione dal link.
-SELECT pg_temp.veste('c1', 'c1', 'CLIENTE_PORTALE', false);
--- c3: due vesti, tutte e due da revocare.
-SELECT pg_temp.veste('c3a', 'c3', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c3b', 'c3', 'SHOP_CUSTOMER',   false);
--- c4: una da revocare e una spenta senza segno.
-SELECT pg_temp.veste('c4a', 'c4', 'CLIENTE_PORTALE', false);
-SELECT pg_temp.veste('c4b', 'c4', 'SHOP_CUSTOMER',   false);
+SELECT pg_temp.veste('c1', 'c1', 'CLIENTE', false);
+-- c3: due vesti spente sullo stesso cliente, tutte e due da revocare.
+SELECT pg_temp.veste('c3a', 'c3', 'CLIENTE', false);
+SELECT pg_temp.veste('c3b', 'c3', 'CLIENTE', false);
+-- c4: due vesti spente, una da revocare e una senza segno.
+SELECT pg_temp.veste('c4a', 'c4', 'CLIENTE', false);
+SELECT pg_temp.veste('c4b', 'c4', 'CLIENTE', false);
 -- c5: la veste dell'invito spedito e della fixture.
-SELECT pg_temp.veste('c5', 'c5', 'CLIENTE_PORTALE', false, true);
+SELECT pg_temp.veste('c5', 'c5', 'CLIENTE', false, true);
 
 -- Chi agisce: il contesto operatore su un utente dato.
 CREATE OR REPLACE FUNCTION pg_temp.agisci(p_auth_user_id integer) RETURNS void
@@ -191,9 +201,12 @@ SELECT is(
 -- ============================================================
 -- 5-6 La nascita
 -- ============================================================
-INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo)
-VALUES ((SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c2'),
-        'CLIENTE_PORTALE'::config.ruolo_applicativo);
+INSERT INTO anagrafiche.identita_digitali
+    (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, emittente_soggetto_ruolo_id)
+SELECT (SELECT sr_id FROM _cli), (SELECT auth_user_id FROM _c WHERE nome = 'c2'),
+       'CLIENTE'::config.ruolo_applicativo, script.fn_get_ba_emittente_sr_id_installazione(ba.id)
+  FROM anagrafiche.billing_account ba
+ WHERE ba.soggetto_ruolo_id = (SELECT sr_id FROM _cli);
 SELECT is(
     (SELECT idg.attivo FROM anagrafiche.identita_digitali idg
       WHERE idg.auth_user_id = (SELECT auth_user_id FROM _c WHERE nome = 'c2')),
@@ -212,17 +225,22 @@ SELECT is(
 -- ============================================================
 -- Il ritorno si legge in un'istruzione, lo stato nella successiva: una
 -- sottoquery della stessa istruzione non vede la scrittura della funzione.
+-- ⚠️ Le due accensioni si fanno senza utente, come dal link; lo stato si rilegge
+--   dal contesto dell'operatore: le vesti CLIENTE sono sotto la RLS dello scope
+--   emittente, e una sessione senza utente non le vede (20261203-55).
 SELECT set_config('app.current_user_id', '', true);
 CREATE TEMP TABLE _acceso AS
 SELECT anagrafiche.fn_accendi_veste(pg_temp.id('c1'), (SELECT auth_user_id FROM _c WHERE nome = 'c1')) AS esito;
+CREATE TEMP TABLE _altrui AS
+SELECT anagrafiche.fn_accendi_veste(pg_temp.id('c5'), (SELECT auth_user_id FROM _c WHERE nome = 'c1')) AS esito;
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+
 SELECT is(
     format('%s|%s', (SELECT esito FROM _acceso),
            (SELECT idg.attivo FROM anagrafiche.identita_digitali idg WHERE idg.id = pg_temp.id('c1'))),
     't|t',
     '7) senza utente in sessione, come dal link dell''invito, la veste si accende');
 
-CREATE TEMP TABLE _altrui AS
-SELECT anagrafiche.fn_accendi_veste(pg_temp.id('c5'), (SELECT auth_user_id FROM _c WHERE nome = 'c1')) AS esito;
 SELECT is(
     format('%s|%s', (SELECT esito FROM _altrui),
            (SELECT idg.attivo FROM anagrafiche.identita_digitali idg WHERE idg.id = pg_temp.id('c5'))),
@@ -296,11 +314,13 @@ SELECT is(
 SELECT set_config('app.current_user_id', '', true);
 SELECT dbops.fn_pgtap_imposta_veste(pg_temp.id('c5'),
     '{"attivo": true, "valido_al": "2099-12-31", "invito_inviato_at": null}'::jsonb);
+-- Lo stato si rilegge dal contesto dell'operatore (vedi la nota del caso 7).
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT is(
     (SELECT format('%s|%s|%s|%s', idg.attivo, idg.valido_al, idg.invito_inviato_at IS NULL,
                    idg.ruolo_applicativo)
        FROM anagrafiche.identita_digitali idg WHERE idg.id = pg_temp.id('c5')),
-    't|2099-12-31|t|CLIENTE_PORTALE',
+    't|2099-12-31|t|CLIENTE',
     '16) la fixture cambia solo le colonne nominate, e una chiave a null porta a NULL');
 
 SELECT is(
@@ -332,7 +352,7 @@ SELECT ok(
 
 SELECT is(
     pg_temp.codice(format('SELECT dbops.fn_pgtap_imposta_veste(%s, %L::jsonb)',
-                          pg_temp.id('c3a'), '{"ruolo_applicativo": "SHOP_CUSTOMER"}')),
+                          pg_temp.id('c3a'), '{"ruolo_applicativo": "FORNITORE_PORTALE"}')),
     'E_VESTE_REVOCA_SOLO_DAL_VERBO',
     '21) una veste revocata non cambia tipo nemmeno dalla fixture');
 

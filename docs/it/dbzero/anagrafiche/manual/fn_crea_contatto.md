@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_contatto`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,8 +44,9 @@ Un contatto senza nominativo (o con un nominativo di soli spazi) o senza tipo è
 Un tipo che non è un intero positivo (un testo, lo zero) vale come tipo mancante: stesso codice, campo
 `tipo_contatto_id`.
 
-Un tipo che è un numero ma che il catalogo `config.tipi_contatti` non ha è rifiutato con
-`E_TIPO_CONTATTO_NON_TROVATO`, campo `tipo_contatto_id`.
+Un tipo che è un numero ma che il catalogo `config.tipi_contatti` non ha non lo controlla la funzione: lo rifiuta
+il trigger che il framework monta su ogni tabella con una chiave esterna, con `E_PADRE_INESISTENTE` e il campo
+`tipo_contatto_id`, alla nascita come in modifica ([Automazione DB §4.10](/guide/automazione-db)).
 
 ---
 
@@ -94,7 +95,8 @@ lo scrive il trigger, e chi lo passa riceve `E_CAMPO_NON_AMMESSO`.
 * `E_CAMPO_NON_AMMESSO` — una chiave fuori elenco fra i campi, col suo nome.
 * `E_CONTATTO_INCOMPLETO` — nominativo vuoto, o tipo di contatto mancante o che non è un intero positivo, col
   campo.
-* `E_TIPO_CONTATTO_NON_TROVATO` — il tipo di contatto non è nel catalogo; campo `tipo_contatto_id`.
+* `E_PADRE_INESISTENTE` — il tipo di contatto non è nel catalogo; campo `tipo_contatto_id`. Lo solleva il trigger
+  della chiave inesistente sulla tabella, non la funzione.
 * `E_CONTATTO_TIPO_DUPLICATO` — il contesto ha già un contatto di quel tipo; campo `tipo_contatto_id`, il tipo e
   il livello nel messaggio.
 

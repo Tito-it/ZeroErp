@@ -94,7 +94,7 @@ BEGIN
             'riga_id',     v_riga.id,
             'bersaglio',   jsonb_build_array(
                                jsonb_build_object('tipo', 'ARTICOLO', 'id', v_riga.articolo_id::text))),
-        v_riga.tx_id,
+        NULL::uuid,
         COALESCE(v_uom_codice, '—'), COALESCE(v_codice, '—'));
     RETURN NULL;
 END;

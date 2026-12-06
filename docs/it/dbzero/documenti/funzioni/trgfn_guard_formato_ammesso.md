@@ -75,7 +75,7 @@ BEGIN
         'mime_type', NEW.mime_type,
         'tipo', v_tipo
       ),
-      NEW.tx_id,
+      NULL::uuid,
       NEW.file_name, NEW.mime_type, v_tipo
     );
   END IF;

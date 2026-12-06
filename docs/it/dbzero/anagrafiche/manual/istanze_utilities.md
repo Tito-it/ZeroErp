@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.istanze_utilities`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 3 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -150,8 +150,6 @@ lo passa, si salva nella forma normalizzata (maiuscolo) ed è unico (`uq_istanze
 * **La cancellazione dell'istanza non tocca la sua unità catastale**, che resta senza nessuno che la nomini.
 * **Nessuno storico.** La tabella non ha il trigger di storico: una modifica dell'istanza (indirizzo, PDP,
   catena) non lascia la versione di prima.
-* **Un trigger che non fa niente.** `trgfn_istanze_utilities_normalize` scatta a ogni scrittura e restituisce
-  la riga com'è.
 * **Le chiavi esterne non dicono che cosa succede alla cancellazione.** Hanno solo `ON UPDATE CASCADE`: la
   cancellazione di un'istanza ancora nominata da un'altra tabella la ferma la chiave esterna della figlia,
   con un errore tecnico e non con un codice di catalogo.

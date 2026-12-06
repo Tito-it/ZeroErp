@@ -1,0 +1,334 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE POLICY DEL CLIENTE SUL PERIMETRO DEI CONTI; IL RITIRO DELLE POLICY SHOP
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punti 4 e 10, §5.10.3 GR-1 e
+#   GR-3, §5.13 (lotto B); decisioni D-VC-3, D-VC-6, D-M4 (Tid)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   - 23 policy della veste cliente (le 22 di CLIENTE_PORTALE e quella della
+#     ricevuta, D-VC-6) prendono il cancello 'CLIENTE' e il perimetro dei
+#     conti: script.fn_scope_ba_perimetro((SELECT
+#     script.fn_get_identita_ba_perimetro(<identita'>)), <conto della riga>).
+#     Il conto della riga e' la colonna billing_account_id (o id, sul conto),
+#     oppure script.fn_resolve_controparte_ba_id dalla testata, con lo stesso
+#     modo di prima. Il padre vendite.note passa allo smistatore con la firma
+#     nuova (20261203-31). Ogni policy prende un COMMENT al presente.
+#   - Le 9 policy SHOP_CUSTOMER rimaste si tolgono (GR-1): la visibilita' la
+#     decide il conto del cliente, non il canale da cui e' nata la riga (M-3).
+#     canale_origine resta come dato.
+#   Nome, comando (FOR SELECT), ruoli (public) e PERMISSIVE: invariati.
+#   ⚠️ Il cancello confronta il testo della GUC app.ruolo_applicativo: fino
+#   alla richiesta BE del §5.10.5 (il middleware imposta 'CLIENTE') una
+#   sessione cliente non vede niente. Il giro si applica tutto insieme.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   ALTER POLICY ... USING, generato dal testo vivo di dbdev (2026-12-03), con
+#   una mappa scritta policy per policy e il controllo che il secondo
+#   argomento di oggi sia quello atteso. Rollback: i testi di oggi, e le 9
+#   policy shop ricreate.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261203-32-alter-policy-cliente-perimetro-conti-mctit.yaml
+
+  - changeSet:
+      id: 20261203-32-alter-policy-cliente-perimetro-conti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le 23 policy della veste cliente sul cancello CLIENTE e sul perimetro dei conti della veste; le 9
+        policy SHOP_CUSTOMER si tolgono. Brief: brief-db-accessi-area-clienti §5.13 (lotto B).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "32"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_policies
+               WHERE qual ~ '''(CLIENTE_PORTALE|SHOP_CUSTOMER)''';
+        - sqlCheck:
+            expectedResult: "4"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND (p.proname IN ('fn_get_identita_ba_perimetro', 'fn_scope_ba_perimetro', 'fn_resolve_controparte_ba_id')
+                      OR (p.proname = 'fn_scope_note_cliente_perimetro' AND p.proargtypes[0] = 'bigint[]'::regtype));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER POLICY rls_billing_account_self_ownership ON anagrafiche.billing_account
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), id)));
+
+              ALTER POLICY rls_clienti_self_ownership ON anagrafiche.clienti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), billing_account_id)));
+
+              ALTER POLICY rls_shop_ricevute_self_ownership ON shop.ricevute
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), billing_account_id)));
+
+              ALTER POLICY rls_fatture_ba_ownership ON vendite.fatture
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), billing_account_id)));
+
+              ALTER POLICY rls_fatture_atti_ba_ownership ON vendite.fatture_atti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_fondi_fattura_ba_ownership ON vendite.fatture_fondi_fattura
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_fondi_fattura_source_ba_ownership ON vendite.fatture_fondi_fattura_source
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), billing_account_id)));
+
+              ALTER POLICY rls_fatture_indirizzi_ba_ownership ON vendite.fatture_indirizzi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_log_ba_ownership ON vendite.fatture_log
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_rettifiche_ba_ownership ON vendite.fatture_rettifiche
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_riepiloghi_iva_ba_ownership ON vendite.fatture_riepiloghi_iva
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_righe_ba_ownership ON vendite.fatture_righe
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_scadenze_ba_ownership ON vendite.fatture_scadenze
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_sdi_ba_ownership ON vendite.fatture_sdi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_sdi_eventi_ba_ownership ON vendite.fatture_sdi_eventi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura_sdi'::text, fattura_sdi_id))));
+
+              ALTER POLICY rls_note_fatture_ba_ownership ON vendite.note_fatture
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('fattura'::text, target_id))));
+
+              ALTER POLICY rls_note_ordini_cliente_ownership ON vendite.note_ordini
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('ordine'::text, target_id))));
+
+              ALTER POLICY rls_ordini_cliente_ownership ON vendite.ordini
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), billing_account_id)));
+
+              ALTER POLICY rls_ordini_indirizzi_cliente_ownership ON vendite.ordini_indirizzi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('ordine'::text, ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_cliente_ownership ON vendite.ordini_righe
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('ordine'::text, ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_componenti_cliente_ownership ON vendite.ordini_righe_componenti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('ordine_riga'::text, riga_ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_fulfillment_cliente_ownership ON vendite.ordini_righe_fulfillment
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_ba_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), script.fn_resolve_controparte_ba_id('ordine_riga'::text, ordine_riga_id))));
+
+              ALTER POLICY rls_note_cliente ON vendite.note
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE'::text) AND script.fn_scope_note_cliente_perimetro((SELECT script.fn_get_identita_ba_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint)), target_tipo, target_id)));
+
+              DROP POLICY rls_billing_account_shop ON anagrafiche.billing_account;
+
+              DROP POLICY rls_clienti_shop ON anagrafiche.clienti;
+
+              DROP POLICY rls_note_ordini_shop ON vendite.note_ordini;
+
+              DROP POLICY rls_note_shop ON vendite.note;
+
+              DROP POLICY rls_ordini_indirizzi_shop ON vendite.ordini_indirizzi;
+
+              DROP POLICY rls_ordini_righe_componenti_shop ON vendite.ordini_righe_componenti;
+
+              DROP POLICY rls_ordini_righe_fulfillment_shop ON vendite.ordini_righe_fulfillment;
+
+              DROP POLICY rls_ordini_righe_shop ON vendite.ordini_righe;
+
+              DROP POLICY rls_ordini_shop ON vendite.ordini;
+
+              COMMENT ON POLICY rls_billing_account_self_ownership ON anagrafiche.billing_account IS
+                  'Veste CLIENTE, in sola lettura: il conto si vede se e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_clienti_self_ownership ON anagrafiche.clienti IS
+                  'Veste CLIENTE, in sola lettura: la scheda cliente si vede se il suo conto (la colonna billing_account_id) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_shop_ricevute_self_ownership ON shop.ricevute IS
+                  'Veste CLIENTE, in sola lettura: la ricevuta del negozio si vede se il suo conto (la colonna billing_account_id) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_ba_ownership ON vendite.fatture IS
+                  'Veste CLIENTE, in sola lettura: la fattura si vede se il suo conto (la colonna billing_account_id) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_atti_ba_ownership ON vendite.fatture_atti IS
+                  'Veste CLIENTE, in sola lettura: l''atto della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_fondi_fattura_ba_ownership ON vendite.fatture_fondi_fattura IS
+                  'Veste CLIENTE, in sola lettura: il fondo della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_fondi_fattura_source_ba_ownership ON vendite.fatture_fondi_fattura_source IS
+                  'Veste CLIENTE, in sola lettura: l''atto di fondo si vede se il suo conto (la colonna billing_account_id) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_indirizzi_ba_ownership ON vendite.fatture_indirizzi IS
+                  'Veste CLIENTE, in sola lettura: l''indirizzo congelato sulla fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_log_ba_ownership ON vendite.fatture_log IS
+                  'Veste CLIENTE, in sola lettura: il registro della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_rettifiche_ba_ownership ON vendite.fatture_rettifiche IS
+                  'Veste CLIENTE, in sola lettura: la rettifica della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_riepiloghi_iva_ba_ownership ON vendite.fatture_riepiloghi_iva IS
+                  'Veste CLIENTE, in sola lettura: il riepilogo IVA della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_righe_ba_ownership ON vendite.fatture_righe IS
+                  'Veste CLIENTE, in sola lettura: la riga della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_scadenze_ba_ownership ON vendite.fatture_scadenze IS
+                  'Veste CLIENTE, in sola lettura: la scadenza della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_sdi_ba_ownership ON vendite.fatture_sdi IS
+                  'Veste CLIENTE, in sola lettura: l''invio SDI della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_fatture_sdi_eventi_ba_ownership ON vendite.fatture_sdi_eventi IS
+                  'Veste CLIENTE, in sola lettura: l''evento SDI si vede se il suo conto (il conto della fattura dell''invio, modo fattura_sdi) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_note_fatture_ba_ownership ON vendite.note_fatture IS
+                  'Veste CLIENTE, in sola lettura: la nota della fattura si vede se il suo conto (il conto della fattura, modo fattura) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_note_ordini_cliente_ownership ON vendite.note_ordini IS
+                  'Veste CLIENTE, in sola lettura: la nota dell''ordine si vede se il suo conto (il conto dell''ordine, modo ordine) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_ordini_cliente_ownership ON vendite.ordini IS
+                  'Veste CLIENTE, in sola lettura: l''ordine si vede se il suo conto (la colonna billing_account_id) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_ordini_indirizzi_cliente_ownership ON vendite.ordini_indirizzi IS
+                  'Veste CLIENTE, in sola lettura: l''indirizzo dell''ordine si vede se il suo conto (il conto dell''ordine, modo ordine) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_ordini_righe_cliente_ownership ON vendite.ordini_righe IS
+                  'Veste CLIENTE, in sola lettura: la riga dell''ordine si vede se il suo conto (il conto dell''ordine, modo ordine) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_ordini_righe_componenti_cliente_ownership ON vendite.ordini_righe_componenti IS
+                  'Veste CLIENTE, in sola lettura: il componente della riga d''ordine si vede se il suo conto (il conto dell''ordine della riga, modo ordine_riga) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_ordini_righe_fulfillment_cliente_ownership ON vendite.ordini_righe_fulfillment IS
+                  'Veste CLIENTE, in sola lettura: l''evasione della riga d''ordine si vede se il suo conto (il conto dell''ordine della riga, modo ordine_riga) e'' fra i conti della veste, cioe'' i conti del cliente con l''azienda della veste (script.fn_get_identita_ba_perimetro, calcolato una volta per istruzione, confrontato da script.fn_scope_ba_perimetro).';
+
+              COMMENT ON POLICY rls_note_cliente ON vendite.note IS
+                  'Veste CLIENTE sul padre partizionato, in sola lettura: la nota si vede se il conto della sua testata e'' fra i conti della veste (script.fn_scope_note_cliente_perimetro, col perimetro di script.fn_get_identita_ba_perimetro). Copre FATTURA e ORDINE_VENDITA, le famiglie che le partizioni concedono al cliente; le altre non le vede.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER POLICY rls_billing_account_self_ownership ON anagrafiche.billing_account
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), soggetto_ruolo_id)));
+
+              ALTER POLICY rls_clienti_self_ownership ON anagrafiche.clienti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('billing_account'::text, billing_account_id))));
+
+              ALTER POLICY rls_shop_ricevute_self_ownership ON shop.ricevute
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), soggetto_ruolo_id)));
+
+              ALTER POLICY rls_fatture_ba_ownership ON vendite.fatture
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('billing_account'::text, billing_account_id))));
+
+              ALTER POLICY rls_fatture_atti_ba_ownership ON vendite.fatture_atti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_fondi_fattura_ba_ownership ON vendite.fatture_fondi_fattura
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_fondi_fattura_source_ba_ownership ON vendite.fatture_fondi_fattura_source
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('billing_account'::text, billing_account_id))));
+
+              ALTER POLICY rls_fatture_indirizzi_ba_ownership ON vendite.fatture_indirizzi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_log_ba_ownership ON vendite.fatture_log
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_rettifiche_ba_ownership ON vendite.fatture_rettifiche
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_riepiloghi_iva_ba_ownership ON vendite.fatture_riepiloghi_iva
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_righe_ba_ownership ON vendite.fatture_righe
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_scadenze_ba_ownership ON vendite.fatture_scadenze
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_sdi_ba_ownership ON vendite.fatture_sdi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, fattura_id))));
+
+              ALTER POLICY rls_fatture_sdi_eventi_ba_ownership ON vendite.fatture_sdi_eventi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura_sdi'::text, fattura_sdi_id))));
+
+              ALTER POLICY rls_note_fatture_ba_ownership ON vendite.note_fatture
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('fattura'::text, target_id))));
+
+              ALTER POLICY rls_note_ordini_cliente_ownership ON vendite.note_ordini
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine'::text, target_id))));
+
+              ALTER POLICY rls_ordini_cliente_ownership ON vendite.ordini
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), soggetto_ruolo_id)));
+
+              ALTER POLICY rls_ordini_indirizzi_cliente_ownership ON vendite.ordini_indirizzi
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine'::text, ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_cliente_ownership ON vendite.ordini_righe
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine'::text, ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_componenti_cliente_ownership ON vendite.ordini_righe_componenti
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_riga'::text, riga_ordine_id))));
+
+              ALTER POLICY rls_ordini_righe_fulfillment_cliente_ownership ON vendite.ordini_righe_fulfillment
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_riga'::text, ordine_riga_id))));
+
+              ALTER POLICY rls_note_cliente ON vendite.note
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'CLIENTE_PORTALE'::text) AND script.fn_scope_note_cliente_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), target_tipo, target_id)));
+
+              CREATE POLICY rls_billing_account_shop ON anagrafiche.billing_account
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND (canale_origine = 'SHOP'::config.canale_origine) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), soggetto_ruolo_id)));
+
+              CREATE POLICY rls_clienti_shop ON anagrafiche.clienti
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('billing_account_shop'::text, billing_account_id))));
+
+              CREATE POLICY rls_note_ordini_shop ON vendite.note_ordini
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_shop'::text, target_id))));
+
+              CREATE POLICY rls_note_shop ON vendite.note
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_note_shop_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), target_tipo, target_id)));
+
+              CREATE POLICY rls_ordini_indirizzi_shop ON vendite.ordini_indirizzi
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_shop'::text, ordine_id))));
+
+              CREATE POLICY rls_ordini_righe_componenti_shop ON vendite.ordini_righe_componenti
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_riga_shop'::text, riga_ordine_id))));
+
+              CREATE POLICY rls_ordini_righe_fulfillment_shop ON vendite.ordini_righe_fulfillment
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_riga_shop'::text, ordine_riga_id))));
+
+              CREATE POLICY rls_ordini_righe_shop ON vendite.ordini_righe
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), script.fn_resolve_controparte_sr_id('ordine_shop'::text, ordine_id))));
+
+              CREATE POLICY rls_ordini_shop ON vendite.ordini
+                  AS PERMISSIVE FOR SELECT TO public
+                  USING (((current_setting('app.ruolo_applicativo'::text, true) = 'SHOP_CUSTOMER'::text) AND (canale_origine = 'SHOP'::config.canale_origine) AND script.fn_scope_sr_perimetro(( SELECT script.fn_get_identita_sr_perimetro((NULLIF(current_setting('app.current_identita_id'::text, true), ''::text))::bigint, ARRAY['SHOP_CUSTOMER'::config.ruolo_applicativo]) AS fn_get_identita_sr_perimetro), soggetto_ruolo_id)));

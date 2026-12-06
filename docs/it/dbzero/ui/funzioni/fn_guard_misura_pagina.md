@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION ui.fn_guard_misura_pagina(p_valore jsonb)
-IS 'Rifiuta un valore «righe per pagina» che non è un numero intero del catalogo ui.misure_pagina: E_UI_MISURA_PAGINA_NON_AMMESSA (DATO_ERRATO), con il valore e l''elenco delle misure ammesse nella frase, campo = pagina_dimensione. NULL e null jsonb passano (sono il default). Riceve il valore com''è scritto (jsonb): nella preferenza utente può non essere un numero, e il rifiuto parte da un punto solo; il preset gli passa to_jsonb(pagina_dimensione). Che il valore sia un intero lo dice ui.fn_intero_da_jsonb, la stessa domanda dei resolver: la stringa "25" è rifiutata. Lo chiamano il trigger della misura di ui.lista_preset (dove la FK resta come rete) e il trigger di forma delle preferenze (ui.trgfn_preferenza_guard_forma). INVOKER.';
+IS 'Rifiuta un valore «righe per pagina» che non è un numero intero del catalogo ui.misure_pagina: E_UI_MISURA_PAGINA_NON_AMMESSA (DATO_ERRATO), con il valore e l''elenco delle misure ammesse nella frase, campo = pagina_dimensione. NULL e null jsonb passano (sono il default). Riceve il valore com''è scritto (jsonb): nella preferenza utente può non essere un numero, e il rifiuto parte da un punto solo. Che il valore sia un intero lo dice ui.fn_intero_da_jsonb, la stessa domanda dei resolver: la stringa "25" è rifiutata. Lo chiama il trigger di forma delle preferenze (ui.trgfn_preferenza_guard_forma); sul preset, dove la misura è una FK, la misura fuori catalogo la dice l''automazione PADRI_ESISTENTI. INVOKER.';
 ```
 
 </div>

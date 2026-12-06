@@ -34,6 +34,8 @@ DECLARE
     --   Allowlist (modificabili in PENDING):
     --     stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
     --     meta, data_update, user_update (audit framework), tx_id.
+    --     Fuori dal confronto anche le colonne generate, vuote in NEW
+    --     (script.fn_colonne_fuori_confronto).
     --
     --   TG_ARGV[0]: nome colonna FK padre (es. 'preventivo_id',
     --     'contratto_id', 'offerta_id') — solo per contesto errore.
@@ -42,7 +44,7 @@ DECLARE
         'stato_approvazione_prezzo',
         'pratica_approvazione_prezzo_id',
         'meta'
-    ]::text[] || script.fn_colonne_tecniche();
+    ]::text[] || script.fn_colonne_fuori_confronto(TG_RELID);
     v_old_struct    jsonb;
     v_new_struct    jsonb;
     v_campi_mod     text[];
@@ -88,7 +90,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_righe_guard_pending()
-IS 'Guard L3 BEFORE UPDATE generico per tabelle RIGA-LEVEL approvazione prezzo (preventivi_righe, contratti_righe, offerte_commerciali_eccezioni). Blocca modifiche ai campi struttura quando stato_approvazione_prezzo=PENDING, via ALLOWLIST su to_jsonb (workflow/audit ammessi). TG_ARGV[0] = nome colonna FK padre per contesto errore. Raise E_RIGA_PREZZO_PENDENTE (390). Rev 2026-06-01 — estrazione di trgfn_{preventivi,contratti}_righe_guard_pending.';
+IS 'Guard generico BEFORE UPDATE per le righe con approvazione del prezzo (vendite.preventivi_righe, vendite.contratti_righe, vendite.offerte_commerciali_eccezioni). Quando la riga era in stato_approvazione_prezzo = PENDING blocca le modifiche ai campi di struttura: l''approvatore decide sulla riga esatta proposta. Allowlist su to_jsonb: passano stato_approvazione_prezzo, pratica_approvazione_prezzo_id, meta e le colonne fuori dal confronto (script.fn_colonne_fuori_confronto: le tecniche e le generate della tabella); ogni altra colonna, anche una nuova, è bloccata. TG_ARGV[0] = nome della colonna FK del padre, per il contesto dell''errore. Solleva E_RIGA_PREZZO_PENDENTE.';
 ```
 
 </div>

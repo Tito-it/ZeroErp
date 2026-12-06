@@ -25,6 +25,11 @@ AS $function$
 --   Brief: brief-db-be-iva-risolutore-e-regime-cliente, I7 / D10 / D13.
 -- Ritorna: [] se l'ambito e' coerente; altrimenti array ORDINATO
 --   di {codice, reason, dettaglio, valori}.
+-- ⭐ Ogni motivo porta il suo `campo` nel dettaglio (D-T10-7,
+--   brief-db-titoli-iva-restituzione-plafond): i guard non ne passano
+--   uno fisso, e l'helper usa questo. E' `ambito` per entrambi: anche
+--   quando la sovrapposizione nasce da una data, la riga d'ambito e' il
+--   punto che si corregge.
 DECLARE
     v_motivi     jsonb := '[]'::jsonb;
     v_titolo     record;
@@ -62,7 +67,8 @@ BEGIN
         v_motivi := v_motivi || jsonb_build_object(
             'codice',    'E_TITOLO_IVA_AMBITO_NON_AMMESSO',
             'reason',    'AMBITO_SU_TITOLO_TOTALE',
-            'dettaglio', jsonb_build_object('titolo_iva_id', p_titolo_iva_id,
+            'dettaglio', jsonb_build_object('campo', 'ambito',
+                                            'titolo_iva_id', p_titolo_iva_id,
                                             'righe_ambito', v_n_ambiti),
             'valori',    jsonb_build_array(v_titolo.tipo_descrizione));
         RETURN v_motivi;   -- gli altri motivi non hanno senso qui
@@ -114,6 +120,7 @@ BEGIN
                 'codice',    'E_TITOLO_IVA_AMBITO_SOVRAPPOSTO',
                 'reason',    'DUE_TITOLI_STESSA_SPECIFICITA',
                 'dettaglio', jsonb_build_object(
+                                 'campo',               'ambito',
                                  'titolo_iva_id',       v_titolo.id,
                                  'titolo_conflitto_id', v_conflitto.titolo_conflitto_id,
                                  'livello',             v_conflitto.livello),
@@ -130,7 +137,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_titolo_iva_ambito(p_titolo_iva_id bigint)
-IS 'Single source dei motivi per cui l''AMBITO di un titolo IVA non sta in piedi. Ritorna [] se coerente, altrimenti array ORDINATO di {codice, reason, dettaglio, valori}. PURA: non solleva e non scrive. La chiamano DUE trigger — quello sulle righe di ambito e quello sul padre — e li chiamano invece di riscrivere il predicato: un test che confrontasse due predicati proverebbe che OGGI coincidono, cosi'' invece non possono divergere (linee-guida-sql §12.5.2). ⭐ Il secondo trigger non e'' ridondanza: due titoli diventano sovrapposti anche quando cambia il PADRE — si allarga valido_al, si riattiva un titolo spento, si cambia il tipo — e in nessuno di quei casi la figlia viene toccata. Due motivi: (1) E_TITOLO_IVA_AMBITO_NON_AMMESSO, righe di ambito su un titolo che vale per TUTTO — una tabella che dice due cose opposte, di cui il risolutore ne leggerebbe una sola; (2) E_TITOLO_IVA_AMBITO_SOVRAPPOSTO, il PAREGGIO: due titoli attivi dello stesso soggetto verso lo stesso emittente, dello stesso tipo, con periodi che si toccano, sullo STESSO oggetto allo STESSO livello. ⚠️ Livelli diversi NON sono un pareggio e non si bloccano: D13 li risolve per specificita'' — articolo > categoria di merce > tutto, la stessa cascata degli indirizzi — e bloccarli rifiuterebbe una configurazione legittima. A parita'' di specificita'' invece non c''e'' niente da scegliere: e'' un errore di configurazione, e un''ambiguita'' che si risolve sull''ordine degli id e'' quello che AGENTS.md chiama un''ambiguita'' del modello. ⚠️ SECURITY INVOKER: il confronto e'' fra titoli verso lo STESSO emittente, quindi la policy RLS e'' la stessa per entrambi e non esiste il conflitto invisibile che renderebbe cieco il guard. I7 di brief-db-be-iva-risolutore-e-regime-cliente.';
+IS 'Sede unica dei motivi per cui l''ambito di un titolo IVA non sta in piedi. Ritorna [] se coerente, altrimenti un array ordinato di {codice, reason, dettaglio, valori}; non solleva e non scrive. La chiamano due trigger, quello sulle righe di ambito e quello sul titolo, invece di riscrivere il predicato. Il secondo serve: due titoli diventano sovrapposti anche quando cambia il titolo (si allarga valido_al, si riattiva, si cambia il tipo), senza toccare le righe di ambito. Due motivi: (1) E_TITOLO_IVA_AMBITO_NON_AMMESSO, righe di ambito su un titolo che vale per TUTTO, una tabella che direbbe due cose opposte; (2) E_TITOLO_IVA_AMBITO_SOVRAPPOSTO, il pareggio: due titoli attivi dello stesso soggetto verso la stessa azienda, dello stesso tipo, con periodi che si toccano, sullo stesso oggetto allo stesso livello. Livelli diversi non sono un pareggio: li arbitra il risolutore per specificita'' (articolo, poi categoria di merce, poi tutto); a parita'' di specificita'' non c''e'' niente da scegliere, ed e'' un errore di configurazione. SECURITY INVOKER: il confronto e'' fra titoli verso la stessa azienda, sotto la stessa policy. Ogni motivo porta campo = ambito nel dettaglio, e script.fn_raise_primo_motivo_se_presente usa quello.';
 ```
 
 </div>

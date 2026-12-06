@@ -710,6 +710,17 @@ FROM (VALUES ('config.storico_set_storicizza')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LE PORTE DELLE AZIENDE (dal 2026-12-04): brief brief-db-accessi-area-clienti
+--   §5.13, lotto C. `anagrafiche.emittenti_fiscali_porte` la scrivono solo i verbi
+--   DEFINER del super admin anagrafiche.fn_crea_porta_emittente e
+--   anagrafiche.fn_modifica_porta_emittente; nessun DELETE, la porta si spegne.
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del
+--   forward 90_end/20261203-42; il pgTAP di postura arriva col lotto G.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('anagrafiche.emittenti_fiscali_porte')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LE VESTI SI CAMBIANO DAI VERBI (dal 2026-11-27): brief
 --   brief-db-accessi-area-clienti, passo 3c. Su `anagrafiche.identita_digitali`
 --   l'applicazione legge e inserisce, ma non aggiorna e non cancella: accensione,
@@ -815,7 +826,11 @@ WHERE (n.nspname, p.proname) IN (
         -- ⭐ Dal 2026-11-29 il trigger dello storico: scrive le shadow come proprietario,
         --   e senza EXECUTE nessun altro ruolo lo monta. Forward 90_end/20261128-51;
         --   presidio storico/test-storico-scritto-dal-proprietario-v1.
-        ('script', 'trgfn_storico_generic'))
+        ('script', 'trgfn_storico_generic'),
+        -- ⭐ Dal 2026-12-04 la madre della veste: ci si arriva solo dal verbo dell'invito
+        --   anagrafiche.fn_invita_veste (guard per azienda). Forward 90_end/20261203-52;
+        --   il pgTAP di postura arriva col lotto G del brief degli accessi.
+        ('anagrafiche', 'fn_crea_veste'))
   AND p.prokind = 'f'
 \gexec
 

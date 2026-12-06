@@ -168,8 +168,12 @@ SELECT is(
     'Happy con-utility: riga contratti_utilities creata con param_2_txt');
 
 -- =========================================================
--- ATOMICITA': INSERT utility invalido (classe non ammessa per questa utility)
+-- ATOMICITA': INSERT utility invalido (una classe che non esiste)
 -- => l'intera fn fallisce e NON deve restare alcun contratto orfano.
+-- ⚠️ Il test prova l'atomicita', non il rifiuto: dal 2026-12-03 la classe che non
+--   esiste la dice la a09 PADRI_ESISTENTI (brief-db-padre-inesistente-prima-della-fk),
+--   prima del guard della dimensione tipo/classe. Il rifiuto arriva comunque dopo
+--   l'INSERT della testata, ed e' quello che conta qui.
 -- =========================================================
 CREATE TEMP TABLE tmp_cnt_before AS
 SELECT count(*)::int AS n FROM vendite.contratti
@@ -186,7 +190,7 @@ SELECT throws_like(
                'istanza_utility_id', (SELECT istanza_utility_id FROM tmp_ba),
                'utility_id',         (SELECT utility_id FROM tmp_ba),
                'classe_utenza_id',   999999)) $$,
-    '%senza dimensione tipo/classe%',
+    '%La riga a cui si collega non esiste%',
     'Atomicita'': INSERT utility invalido fa fallire l''intera chiamata');
 
 SELECT is(

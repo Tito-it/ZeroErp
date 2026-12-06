@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.trgfn_codice_maiuscolo`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,9 +41,17 @@ tranne le eccezioni.
 * **`BEFORE INSERT OR UPDATE`, senza `OF codice`.** Il codice lo scrivono anche altri trigger
   `BEFORE`: i generatori `a10_gen_codice` lo valorizzano quando arriva vuoto, e un `OF codice` non
   scatterebbe sulle loro scritture.
-* **Fase `a15`**, dopo i guard e i generatori `a10`: anche un codice generato si salva normalizzato.
-  Il guard di forma degli emittenti fiscali (`a05`) normalizza con la stessa funzione prima di
-  validare, e parla prima.
+* **Due montaggi, un argomento** (`forma` o `giudizio`; un altro valore solleva
+  `E_TRIGGER_ARGOMENTI_INVALIDI`):
+    * la **forma**, in fase `a01`: normalizza il codice scritto prima del lucchetto di colonna (`a03`)
+      e di ogni guard, così `acme` riscritto su `ACME` non è un cambio. Non solleva mai: un codice che
+      in maiuscolo non ci sta nella colonna lo lascia com'è;
+    * il **giudizio**, in fase `a15`, dopo i guard e i generatori `a10`: normalizza anche il codice
+      generato, e rifiuta quello che in maiuscolo non ci sta.
+
+  Un montaggio senza argomento è quello di prima dei due passaggi: vale `giudizio`, e il perimetro
+  lo rimonta. Il guard di forma degli emittenti fiscali (`a10`) non normalizza: giudica la forma
+  canonica.
 * **Un `UPDATE` che non cambia il codice non lo tocca.** Un salvataggio che riscrive tutta la riga
   non è una modifica del codice: su una tabella col lucchetto di colonna sarebbe un
   `E_CODICE_NON_MODIFICABILE` senza che l'operatore abbia cambiato niente.
@@ -56,9 +64,11 @@ tranne le eccezioni.
 
 In maiuscolo alcune lettere diventano due (`ß` → `SS`), quindi un codice può allungarsi. Su una
 colonna `varchar(n)`, un codice digitato di `n` caratteri ne avrebbe `n+1`, e PostgreSQL risponderebbe
-«valore troppo lungo» a chi ne ha scritti `n`. Il trigger lo dice prima, con
+«valore troppo lungo» a chi ne ha scritti `n`. Il giudizio lo dice prima, con
 `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`: il codice scritto, come diventa, e quanti caratteri ammette il
 campo (`campo` = `codice`). La lunghezza del campo si legge solo quando il codice si è allungato.
+Su una colonna col lucchetto, un codice che cambia lo rifiuta prima il lucchetto: la forma lo ha
+lasciato com'era, e il giudizio viene dopo.
 
 Le colonne non si allungano per questo (decisione del 4 novembre 2026): la lunghezza è un limite della
 tabella, e se una tabella ha davvero bisogno di più spazio lo si decide su quella.

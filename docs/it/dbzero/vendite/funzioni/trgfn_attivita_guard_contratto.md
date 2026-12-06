@@ -51,7 +51,7 @@ BEGIN
                 'id',           NEW.id,
                 'commessa_id',  NEW.commessa_id,
                 'contratto_id', NEW.contratto_id),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
 

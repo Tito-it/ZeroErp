@@ -62,7 +62,7 @@ BEGIN
                 'ba_soggetto_id',      v_soggetto_ruolo,
                 'istanza_soggetto_id', v_soggetto_istanza
             ),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.codice,
             v_soggetto_ruolo::text,
             v_soggetto_istanza::text
@@ -82,7 +82,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_soggetto_coerenza_istanza()
-IS 'Guard del ruolo del billing account: (1) soggetti_ruoli.soggetto_id = istanze_utilities.soggetto_id, E_BA_SOGGETTO_INCOERENTE_ISTANZA — rev 2026-10-19 (D-17b, brief-db-processi-accensione-per-ambiente §6.17.1): il confronto dal BB anagrafiche.fn_istanza_di_altro_soggetto, comune ai guard di indirizzi, contatti, conti del ruolo e pratiche (regola del 2); codice, contesto e frase invariati; (2) rev 2026-10-09 (brief-db-esecutivi-ba-coppia, D-7): il ruolo e'' di tipo CLIENTE, dal BB script.fn_guard_soggetto_ruolo(NULL, sr, ''CL''), E_SOGGETTI_RUOLI — prima un BA poteva nascere sul ruolo FORNITORE del soggetto giusto, perche'' si confrontava il soggetto e non il tipo. Trigger in fascia _a20_ (dal 20261009-69): dopo il lock di colonna, che su UPDATE del ruolo o dell''istanza deve parlare per primo.';
+IS 'Guard del ruolo del billing account: (1) il soggetto del ruolo e'' quello dell''istanza (E_BA_SOGGETTO_INCOERENTE_ISTANZA), col confronto del building block anagrafiche.fn_istanza_di_altro_soggetto, comune ai guard di indirizzi, contatti, conti del ruolo e pratiche; (2) il ruolo e'' di tipo CLIENTE (script.fn_guard_soggetto_ruolo, E_SOGGETTI_RUOLI), cosi'' un billing account non nasce sul ruolo FORNITORE del soggetto giusto. Il trigger sta in fascia a20, dopo il lock di colonna, che su UPDATE del ruolo o dell''istanza parla per primo.';
 ```
 
 </div>

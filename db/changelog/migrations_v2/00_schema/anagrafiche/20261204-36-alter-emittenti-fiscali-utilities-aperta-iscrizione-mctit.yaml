@@ -1,0 +1,80 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE UTILITY APERTE ALL'ISCRIZIONE
+#   anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 2 (D-IS-2-bis), §5.15 (L2)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Chi si iscrive da se' dalla porta di un'azienda sceglie l'utility del
+#   suo conto fra quelle che l'azienda apre all'iscrizione: una sola, e
+#   nasce su quella; nessuna, e l'iscrizione su quella porta e' chiusa.
+#   La riga e' gia' «l'utility che l'azienda gestisce»: il segno sta li'.
+#
+# ── IL PDP ───────────────────────────────────────────────────────
+#   Un'utility che chiede il PDP non si apre: chi si iscrive non ne ha uno,
+#   e il cliente senza PDP lo rifiuta trgfn_clienti_sync_pdp. Lo fanno
+#   valere due guard, uno per verso (20261204-37 sulla riga dell'azienda,
+#   20261204-38 su config.utilities.richiede_pdp).
+#
+#   Default false: le righe gia' scritte restano chiuse, l'apertura e' un
+#   gesto dell'azienda. Da zero la tabella si riempie dopo, coi suoi seed.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261204-36-alter-emittenti-fiscali-utilities-aperta-iscrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261204-36-alter-emittenti-fiscali-utilities-aperta-iscrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione: l'utility che l'azienda apre a chi si iscrive da
+        se'. Brief: brief-db-accessi-area-clienti §5.15 (L2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                 AND a.attname = 'aperta_iscrizione'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities
+                  ADD COLUMN aperta_iscrizione BOOLEAN NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.aperta_iscrizione IS
+                  'L''azienda apre l''utility a chi si iscrive da se'' dalle sue porte: il cliente sceglie l''utility '
+                  'del suo conto fra quelle aperte, e con una sola nasce su quella; senza nessuna l''iscrizione '
+                  'dalle porte dell''azienda e'' chiusa (anagrafiche.fn_utility_aperte_iscrizione). Un''utility che '
+                  'chiede il PDP (config.utilities.richiede_pdp) non si apre, perche'' chi si iscrive non ne ha '
+                  'uno: E_UTILITY_PDP_NON_APRIBILE.';
+
+              COMMENT ON TABLE anagrafiche.emittenti_fiscali_utilities IS
+                  'Le utility che ciascuna azienda (emittente fiscale) gestisce: una riga per coppia azienda e '
+                  'utility, e la riga presente vuol dire che l''azienda la gestisce. L''utility dev''essere ammessa '
+                  'per l''emittente fiscale nella matrice config.utilities_tipi_ruolo, e finche'' un''azienda la '
+                  'gestisce non ne esce (config.trgfn_utilities_tipi_ruolo_guard_uscita_ef). La riga non ha uno '
+                  'stato suo: attivo e'' sempre true, e un''azienda che gestisce un''utility non si spegne finche'' '
+                  'ha la sua riga. Sulla stessa riga i parametri d''importo dell''azienda per l''utility, tutti '
+                  'facoltativi: senza valore valgono la policy dell''emittente e quelli di sistema '
+                  '(anagrafiche.fn_parametri_importo_utility), e il segno aperta_iscrizione, le utility fra cui '
+                  'sceglie chi si iscrive da se''. Azienda e utility non si spostano.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities DROP COLUMN IF EXISTS aperta_iscrizione;

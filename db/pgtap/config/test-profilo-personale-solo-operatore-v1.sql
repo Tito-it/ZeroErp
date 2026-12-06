@@ -26,13 +26,13 @@
 --   prova il caso 6 con un legame acceso.
 --
 -- Elenco test (plan 6):
---    1) AD_HOC su una veste CLIENTE_PORTALE: E_PROFILO_PERSONALE_SOLO_OPERATORE
+--    1) AD_HOC su una veste CLIENTE: E_PROFILO_PERSONALE_SOLO_OPERATORE
 --    2) SUPER_ADMIN su una veste FORNITORE_PORTALE: lo stesso codice
---    3) AD_HOC su una veste SHOP_CUSTOMER spenta: lo stesso codice, la veste
+--    3) AD_HOC su una seconda veste CLIENTE, spenta: lo stesso codice, la veste
 --       spenta non cambia la regola
 --    4) AD_HOC su una veste OPERATORE: il legame nasce
 --    5) la frase: tipo del profilo e tipo della veste
---    6) la veste OPERATORE col legame AD_HOC che diventa CLIENTE_PORTALE: lo
+--    6) la veste OPERATORE col legame AD_HOC che diventa CLIENTE: lo
 --       stesso codice, dal guard della veste
 -- ------------------------------------------------------------
 BEGIN;
@@ -76,13 +76,18 @@ BEGIN
     RETURNING id INTO v_auth;
 
     FOR v_r IN
-        SELECT * FROM (VALUES ('cliente',   (SELECT cli FROM _sr), 'CLIENTE_PORTALE',   true),
+        SELECT * FROM (VALUES ('cliente',   (SELECT cli FROM _sr), 'CLIENTE',           true),
                               ('fornitore', (SELECT fo  FROM _sr), 'FORNITORE_PORTALE', true),
-                              ('shop',      (SELECT cli FROM _sr), 'SHOP_CUSTOMER',     false)) x(nome, sr, ruolo, accesa)
+                              ('spenta',    (SELECT cli FROM _sr), 'CLIENTE',           false)) x(nome, sr, ruolo, accesa)
     LOOP
-        INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
-        VALUES (v_r.sr, v_auth, v_r.ruolo::config.ruolo_applicativo, false)
-        RETURNING id INTO v_id;
+        IF v_r.ruolo = 'CLIENTE' THEN
+            -- La veste del cliente dalla fixture, con l'azienda del suo conto.
+            v_id := dbops.fn_pgtap_crea_veste(v_auth, v_r.sr, 'CLIENTE', NULL, false);
+        ELSE
+            INSERT INTO anagrafiche.identita_digitali (soggetto_ruolo_id, auth_user_id, ruolo_applicativo, attivo)
+            VALUES (v_r.sr, v_auth, v_r.ruolo::config.ruolo_applicativo, false)
+            RETURNING id INTO v_id;
+        END IF;
         IF v_r.accesa THEN
             PERFORM dbops.fn_pgtap_imposta_veste(v_id, jsonb_build_object('attivo', true));
         END IF;
@@ -108,7 +113,7 @@ SELECT is(
     dbops.fn_pgtap_codice_errore(format('SELECT config.fn_lega_profilo_identita(%s, %s)',
         (SELECT adh FROM _p), (SELECT identita_id FROM _v WHERE nome = 'cliente'))),
     'E_PROFILO_PERSONALE_SOLO_OPERATORE',
-    '1) un profilo AD_HOC su una veste CLIENTE_PORTALE si ferma');
+    '1) un profilo AD_HOC su una veste CLIENTE si ferma');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format('SELECT config.fn_lega_profilo_identita(%s, %s)',
@@ -118,9 +123,9 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format('SELECT config.fn_lega_profilo_identita(%s, %s)',
-        (SELECT adh FROM _p), (SELECT identita_id FROM _v WHERE nome = 'shop'))),
+        (SELECT adh FROM _p), (SELECT identita_id FROM _v WHERE nome = 'spenta'))),
     'E_PROFILO_PERSONALE_SOLO_OPERATORE',
-    '3) un profilo AD_HOC su una veste SHOP_CUSTOMER spenta si ferma: la veste spenta non cambia la regola');
+    '3) un profilo AD_HOC su una seconda veste CLIENTE, spenta, si ferma: la veste spenta non cambia la regola');
 
 CREATE TEMP TABLE _l AS
 SELECT config.fn_lega_profilo_identita((SELECT adh FROM _p), (SELECT identita_id FROM _op)) AS binding_id;
@@ -139,7 +144,7 @@ SELECT ok(
 SELECT throws_like(
     format('SELECT config.fn_lega_profilo_identita(%s, %s)',
            (SELECT adh FROM _p), (SELECT identita_id FROM _v WHERE nome = 'cliente')),
-    '%profilo AD_HOC si assegna solo a un operatore, non a una veste CLIENTE_PORTALE%',
+    '%profilo AD_HOC si assegna solo a un operatore, non a una veste CLIENTE%',
     '5) la frase dice il tipo del profilo e il tipo della veste');
 
 -- ============================================================
@@ -147,11 +152,14 @@ SELECT throws_like(
 -- ============================================================
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
-        $$SELECT dbops.fn_pgtap_imposta_veste(%s, jsonb_build_object('ruolo_applicativo', 'CLIENTE_PORTALE',
-                                                                     'soggetto_ruolo_id', %s))$$,
-        (SELECT identita_id FROM _op), (SELECT cli FROM _sr))),
+        $$SELECT dbops.fn_pgtap_imposta_veste(%s, jsonb_build_object('ruolo_applicativo', 'CLIENTE',
+                                                                     'soggetto_ruolo_id', %s,
+                                                                     'emittente_soggetto_ruolo_id', %s))$$,
+        (SELECT identita_id FROM _op), (SELECT cli FROM _sr),
+        (SELECT script.fn_get_ba_emittente_sr_id_installazione(ba.id)
+           FROM anagrafiche.billing_account ba WHERE ba.soggetto_ruolo_id = (SELECT cli FROM _sr)))),
     'E_PROFILO_PERSONALE_SOLO_OPERATORE',
-    '6) la veste OPERATORE col profilo AD_HOC che diventa CLIENTE_PORTALE si ferma, dal guard della veste');
+    '6) la veste OPERATORE col profilo AD_HOC che diventa CLIENTE si ferma, dal guard della veste');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Ritiro di anagrafiche.trgfn_clienti_guard_cataloghi e del suo trigger
+#   trg_clienti_a10_guard_cataloghi_ins_upd.
+#
+# ── PERCHE' (Tid, 2026-12-03, D-PI-3) ────────────────────────────────
+#   Il guard diceva a mano, per quattro colonne del cliente, cio' che
+#   l'automazione PADRI_ESISTENTI dice ora per ogni FK monocolonna
+#   (script.trgfn_padri_esistenti, fase a09, montato dalla convergenza 90_end
+#   20261202-17):
+#   - termine, modalita' di pagamento e stato: stesso codice
+#     (E_PADRE_INESISTENTE), stesso contesto. Copia: si ritira;
+#   - il tipo di garanzia: la FK fk_clienti_tipi_garanzia riferisce
+#     config.tipi_garanzia(codice_interno), e il BB legge la colonna
+#     referenziata dalla FK, non la chiave primaria: copre anche lei. Il
+#     codice proprio E_CLIENTE_GARANZIA_TIPO_INESISTENTE (nato il 2026-12-01)
+#     passa a E_PADRE_INESISTENTE: e' una REVOCA dichiarata di quella scelta,
+#     decisa da Tid. Il codice va obsoleto_dal nel catalogo degli errori.
+#
+# ⚠️ Fra questo changeSet e la convergenza 90_end dello stesso migrate il
+#   cliente risponde 23503: dentro lo stesso migrate, nessuna scrittura passa.
+# ⚠️ Il trigger ha avuto un nome solo (20261201-05, rimontato da 20261201-10):
+#   nessun nome storico da togliere.
+# Brief: brief-db-padre-inesistente-prima-della-fk.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261202-14-drop-trgfn-clienti-guard-cataloghi-mctit.yaml
+
+  - changeSet:
+      id: 20261202-14-drop-trgfn-clienti-guard-cataloghi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira anagrafiche.trgfn_clienti_guard_cataloghi e trg_clienti_a10_guard_cataloghi_ins_upd:
+        la chiave inesistente del cliente la dice l'automazione PADRI_ESISTENTI, anche per
+        il tipo di garanzia.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_clienti_a10_guard_cataloghi_ins_upd ON anagrafiche.clienti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_clienti_guard_cataloghi();
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Nessun ritorno: la funzione e il trigger stanno in 20261201-09 e
+              -- 20261201-10. Rollback no-op dichiarato.
+              SELECT 1;

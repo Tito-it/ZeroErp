@@ -1,0 +1,61 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TIPO DI VESTE CLIENTE — config.ruolo_applicativo
+#   Brief: brief-db-accessi-area-clienti §5.10.2 punto 1, §5.13 (lotto A);
+#   decisioni D-M4, D-VC-1 (Tid, 2026-11-25 e 2026-12-03)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   Il cliente ha oggi due tipi di veste, CLIENTE_PORTALE e SHOP_CUSTOMER,
+#   con lo stesso preset e due porte. Il modello dell'area clienti ha una
+#   porta sola per azienda (M-3, D-M4): la veste del cliente e' una, CLIENTE,
+#   e porta l'azienda. I due tipi vecchi si ritirano come DISABILITATO
+#   (D-VC-1: aggiungere e ritirare, non rinominare): chi li manda ancora
+#   riceve E_RUOLO_APPLICATIVO_RITIRATO, non un errore d'input dell'enum.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   ADD VALUE in un changeSet suo: il valore nuovo non si usa nella
+#   transazione che lo aggiunge (precedenti: 20260419-02, 20261029-36).
+#   Chi lo usa viene dopo: il guard di coerenza nel 20261203-23, la
+#   conversione delle vesti, i CHECK e il COMMENT del tipo nel 20261203-25.
+#   Rollback non supportato: PostgreSQL non toglie un valore da un enum.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261203-21-alter-ruolo-applicativo-add-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261203-21-alter-ruolo-applicativo-add-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.ruolo_applicativo: valore CLIENTE, la veste unica del cliente su un'azienda.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto A), D-VC-1.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_enum e
+               WHERE e.enumtypid = 'config.ruolo_applicativo'::regtype
+                 AND e.enumlabel = 'CLIENTE';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TYPE config.ruolo_applicativo ADD VALUE IF NOT EXISTS 'CLIENTE';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- PostgreSQL non toglie un valore da un enum: rollback non supportato.
+              SELECT 1;

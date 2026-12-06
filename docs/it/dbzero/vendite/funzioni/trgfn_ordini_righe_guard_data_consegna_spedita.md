@@ -28,7 +28,7 @@ BEGIN
         'vendite', TG_NAME::text,
         script.fn_check_ordine_riga_data_consegna_confermata(OLD.id),
         'data_consegna_confermata',
-        NEW.tx_id,
+        NULL::uuid,
         jsonb_build_object('ordine_riga_id', OLD.id,
                            'ordine_id',      OLD.ordine_id));
     RETURN NEW;

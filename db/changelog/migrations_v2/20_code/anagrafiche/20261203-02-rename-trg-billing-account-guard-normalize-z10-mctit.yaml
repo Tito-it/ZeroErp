@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL PADRE DEL BILLING ACCOUNT PRENDE LA SUA FASE: z10
+#   trg_billing_account_guard_normalize_ins_upd → trg_billing_account_z10_guard_normalize_ins_upd
+#   Brief: brief-db-revisione-anagrafiche §35.1 punto 2, D-T11-2 (a) (S21, T11; Tid 2026-12-03).
+#
+# ── ⭐ PERCHE' z10 ───────────────────────────────────────────────────
+#   Il nome senza fase non diceva il suo posto fra i trigger BEFORE della
+#   tabella. La fase si sceglie da chi scrive le colonne che il guard
+#   legge (linee-guida-trigger, «Chi legge una colonna gira dopo chi la
+#   risolve»): il corpo legge NEW.tx_id, che passa al rubinetto dei motivi
+#   di anagrafiche.fn_check_ba_padre, e NEW.codice, nei payload. Li
+#   scrivono trg_billing_account_gen_tx_id_ins_upd (generato),
+#   …_a10_gen_codice_ins_upd e …_a15_codice_maiuscolo_ins_upd. Una fase
+#   a10 farebbe girare il guard prima di gen_tx_id, e il rifiuto partirebbe
+#   col tx_id vuoto. z10 lo lascia dove scatta oggi: dopo tutti i BEFORE,
+#   prima degli AFTER z90/z95. Nessun comportamento cambia.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · stessi eventi (BEFORE INSERT OR UPDATE, senza OF) e stessa funzione,
+#     che conserva il suo nome (D-T11-2 a);
+#   · si tolgono con IF EXISTS il nome di oggi e quello storico
+#     (trg_billing_account_ins_upd_guard_normalize, rinominato da
+#     20251119-01): un trigger si rimonta per funzione, non per nome;
+#   · nessun pgTAP cerca il trigger per nome (2026-12-03): lo nomina solo
+#     l'intestazione di test-billing-account-guard-parent, aggiornata.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261203-02-rename-trg-billing-account-guard-normalize-z10-mctit.yaml
+
+  - changeSet:
+      id: 20261203-02-rename-trg-billing-account-guard-normalize-z10
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il trigger del guard del padre del billing account prende la fase z10, dopo gen_tx_id e i trigger del
+        codice di cui legge le colonne. brief-db-revisione-anagrafiche §35.1 (S21, T11, D-T11-2).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: billing_account
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_guard_normalize_ins_upd ON anagrafiche.billing_account;
+              DROP TRIGGER IF EXISTS trg_billing_account_ins_upd_guard_normalize ON anagrafiche.billing_account;
+              DROP TRIGGER IF EXISTS trg_billing_account_z10_guard_normalize_ins_upd ON anagrafiche.billing_account;
+
+              CREATE TRIGGER trg_billing_account_z10_guard_normalize_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.billing_account
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_normalize();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_z10_guard_normalize_ins_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_guard_normalize_ins_upd
+                BEFORE INSERT OR UPDATE ON anagrafiche.billing_account
+                FOR EACH ROW EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_normalize();

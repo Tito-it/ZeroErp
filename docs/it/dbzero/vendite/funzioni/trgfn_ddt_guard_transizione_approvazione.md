@@ -51,14 +51,14 @@ BEGIN
                 'database', TG_NAME, 'E_DOC_PREZZO_PENDENTE',
                 jsonb_build_object('ddt_id', NEW.id)
                     || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
-                NEW.tx_id, v_motivo->'valori'->>0
+                NULL::uuid, v_motivo->'valori'->>0
             );
         ELSIF v_motivo->>'codice' = 'E_DOC_PREZZO_RIFIUTATO' THEN
             PERFORM script.fn_log_and_raise_error(
                 'database', TG_NAME, 'E_DOC_PREZZO_RIFIUTATO',
                 jsonb_build_object('ddt_id', NEW.id)
                     || COALESCE(v_motivo->'dettaglio', '{}'::jsonb),
-                NEW.tx_id, v_motivo->'valori'->>0
+                NULL::uuid, v_motivo->'valori'->>0
             );
         ELSIF v_motivo->>'codice' = 'E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE' THEN
             PERFORM script.fn_log_and_raise_error(

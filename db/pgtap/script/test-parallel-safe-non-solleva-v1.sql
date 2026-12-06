@@ -12,10 +12,12 @@
 -- sicuro di loro. Il test conta i cattivi: zero. Se ne nasce uno, il nome e'
 -- nel messaggio del rosso.
 --
--- ⚠️ La ricerca e' sul testo del corpo (prosrc): un commento che nomina un
---   rubinetto accende il rosso anche senza chiamata. Un falso rosso si
---   corregge togliendo l'etichetta, che per una funzione che solleva e'
---   comunque sbagliata, non aggiungendo un'eccezione qui.
+-- ⚠️ La ricerca e' sul testo del corpo (prosrc), tolti i commenti `--` e
+--   `/* */`: un commento che nomina un rubinetto non e' una chiamata. Prima
+--   (fino al 2026-12-03) li contava, e script.fn_codice_dominio, che nomina
+--   fn_log_and_raise_error solo in un commento e non solleva, era finita
+--   PARALLEL UNSAFE per errore (brief-db-revisione-anagrafiche §35.1, D-T11-1).
+--   Un nome dentro un letterale resta contato: e' il lato prudente.
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -31,7 +33,8 @@ SELECT is(
        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
         AND p.proparallel IN ('s', 'r')
-        AND p.prosrc ~ '(fn_log_and_raise_error|fn_raise_primo_motivo_se_presente|fn_log_error_only)'),
+        AND regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', '', 'g'), '--[^\n]*', '', 'g')
+            ~ '(fn_log_and_raise_error|fn_raise_primo_motivo_se_presente|fn_log_error_only)'),
     NULL,
     'nessuna funzione PARALLEL SAFE o RESTRICTED chiama un rubinetto dell''errore');
 

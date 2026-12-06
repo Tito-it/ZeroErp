@@ -16,8 +16,10 @@ from rest_framework.request import Request
 
 from apps.anagrafiche.services.emittenti_fiscali_service import (
     EmittentiFiscaliBillingAccountService,
+    EmittentiFiscaliPorteService,
     EmittentiFiscaliService,
     EmittentiFiscaliUtilitiesService,
+    PORTA_URL_MAX_LEN,
 )
 from apps.core.api.base_views import AdminAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
@@ -324,3 +326,105 @@ class EmittentiFiscaliUtilitiesDetailView(AdminAPIView):
         return success_response(result)
 
 
+
+
+# =================================================================
+# Porte dell'azienda — sub-resource (solo SUPER_ADMIN)
+# =================================================================
+
+
+class EmittentiFiscaliPorteView(AdminAPIView):
+    """GET la pagina delle porte dell'azienda, POST apre una porta (solo SUPER_ADMIN)."""
+
+    # La lista a catalogo (116, brief-db-accessi-area-clienti §5.14.6 punto 2):
+    # ordinamento e misura di partenza dal preset. ⚠️ `perimetro_emittente = t`
+    # (le righe sono di un'azienda), ma su `AdminAPIView` il cancello di
+    # perimetro non si accende: l'azienda e' nel percorso, e il FE la passa
+    # alla configurazione come emittente esplicito.
+    lista_codice = "anagrafiche.emittenti_fiscali_porte"
+
+    is_search_endpoint = True
+
+    @extend_schema(
+        summary="Le porte dell'azienda",
+        description=(
+            "La pagina della lista `anagrafiche.emittenti_fiscali_porte`: gli "
+            "indirizzi da cui entrano i clienti dell'azienda nel portale, accesi "
+            "e spenti. `url` e' l'indirizzo pubblico (quello dei link), "
+            "`indirizzo` la chiave del confronto che ne deriva; `principale` la "
+            "porta da cui partono i link che non nascono da una richiesta."
+        ),
+        parameters=[
+            param_ricerca_full(),
+            OpenApiParameter(name="limit", type=int, required=False),
+            OpenApiParameter(name="offset", type=int, required=False),
+            *parametri_ordinamento(),
+        ],
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePorteListResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def get(self, request: Request, emittente_id: int) -> JsonResponse:
+        p = parse_list_params(request.query_params, default_order="")
+        results, total = EmittentiFiscaliPorteService().list_porte(
+            emittente_id,
+            search=p["search"],
+            order_by=p["order_by"], order_dir=p["order_dir"],
+            limit=p["limit"], offset=p["offset"],
+        )
+        return success_response(pagina_con_totale(results, total))
+
+    @extend_schema(
+        summary="Apre una porta dell'azienda",
+        description=(
+            "L'indirizzo e' l'url pubblico, com'e' scritto (senza schema vale "
+            "`https://`): la chiave del confronto ne deriva nel DB. La prima "
+            "porta dell'azienda, o la prima di un'azienda senza principale, "
+            "nasce principale. Rifiuti: `E_PORTA_INDIRIZZO_NON_VALIDO`, "
+            "`E_PORTA_INDIRIZZO_OCCUPATO` (anche di una porta spenta), campo "
+            "`indirizzo`."
+        ),
+        request=inline_serializer(name="EmittenteFiscalePortaCreateReq", fields={
+            "indirizzo": serializers.CharField(max_length=PORTA_URL_MAX_LEN),
+        }),
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePortaCreateResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def post(self, request: Request, emittente_id: int) -> JsonResponse:
+        result = EmittentiFiscaliPorteService().crea_porta(emittente_id, corpo_oggetto(request))
+        return success_response(result)
+
+
+class EmittentiFiscaliPorteDetailView(AdminAPIView):
+    """PATCH corregge l'indirizzo, accende o spegne una porta, ne decide il
+    titolo di principale (solo SUPER_ADMIN).
+
+    Una porta non si cancella: si spegne (`attivo = false`)."""
+
+    @extend_schema(
+        summary="Corregge, accende o spegne una porta dell'azienda",
+        description=(
+            "Delta: la chiave assente resta com'e'. `principale: true` da' il "
+            "titolo alla porta e lo toglie a quella che lo aveva; `false` lo "
+            "toglie. Spegnere la principale le toglie il titolo, e riaccenderla "
+            "non glielo rida'. Una porta spenta non e' principale: chiederle "
+            "insieme e' un 400 `E_ANAG_VALIDAZIONE`, campo `principale`."
+        ),
+        request=inline_serializer(name="EmittenteFiscalePortaUpdateReq", fields={
+            "indirizzo": serializers.CharField(max_length=PORTA_URL_MAX_LEN, required=False),
+            "attivo": serializers.BooleanField(required=False),
+            "principale": serializers.BooleanField(required=False),
+        }),
+        responses={200: inline_serializer(
+            name="EmittenteFiscalePortaUpdateResp",
+            fields={"data": serializers.DictField()},
+        )},
+    )
+    def patch(self, request: Request, emittente_id: int, porta_id: int) -> JsonResponse:
+        result = EmittentiFiscaliPorteService().modifica_porta(
+            emittente_id, porta_id, corpo_oggetto(request),
+        )
+        return success_response(result)

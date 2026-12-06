@@ -1,0 +1,56 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RITIRO DEL RISOLUTORE DELL'AZIENDA — script.fn_azienda_della_porta
+#   Brief: brief-db-accessi-area-clienti §5.14 (K-2, D-PO-4)
+#
+# La regola del confronto sta ora in script.fn_porta_dell_indirizzo
+#   (20261204-25), che rende la porta intera; il solo lettore,
+#   script.fn_vesti_della_porta, ci e' passato (20261204-26). Tenerla come
+#   involucro sarebbe un secondo nome per la stessa regola.
+# Censimento dei lettori (2026-12-04): nel corpo vivo delle funzioni solo
+#   fn_vesti_della_porta (gia' adeguata); nessun changeSet di 80_data o
+#   90_end la pretende; il pgTAP anagrafiche/test-porte-emittente-v1 si
+#   adegua nello stesso giro; nel backend la nomina un commento di
+#   core/services/request_context.py (richiesta al team BE/FE).
+# La preCondition ferma il ritiro se un'altra funzione la chiama ancora.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261204-27-drop-fn-azienda-della-porta-mctit.yaml
+
+  - changeSet:
+      id: 20261204-27-drop-fn-azienda-della-porta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritiro di script.fn_azienda_della_porta: la regola sta in script.fn_porta_dell_indirizzo. Brief:
+        brief-db-accessi-area-clienti §5.14.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.prosrc LIKE '%fn\_azienda\_della\_porta%'
+                 AND p.proname <> 'fn_azienda_della_porta';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_azienda_della_porta(text);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la funzione e' in 20261203-38

@@ -5,12 +5,15 @@
 >
 > Processi DOMINIO che non possono dire CHI agisce, guardati in tre versi: processo vivo (ritiro non raggiunto, script.fn_e_obsoleto) senza utente tecnico, utente tecnico senza identita' OPERATORE col flag tecnica, identita' col flag che nessun processo rivendica. DEVE restare VUOTA. Canali: PGAGENT, COMMAND e CODA_AUTOMATICA: un lavoro accodato da una macchina non ha un'identita' prestata da nessuno. I processi CODA restano esclusi: l'identita' la porta l'operatore che accoda, e dargliene una tecnica cancellerebbe il suo nome.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW dbops.vw_processi_dominio_senza_identita AS
+CREATE OR REPLACE VIEW dbops.vw_processi_dominio_senza_identita
+WITH (security_invoker=true) AS
 SELECT p.codice AS processo_codice,
     p.canale,
     NULL::integer AS auth_user_id,

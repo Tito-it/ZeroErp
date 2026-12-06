@@ -73,7 +73,7 @@ BEGIN
                         'sorgente',     v_vincolo.sorgente,
                         'sorgente_uid', NEW.sorgente_uid,
                         'sorgente_id',  NEW.sorgente_id),
-                    NEW.tx_id,
+                    NULL::uuid,
                     v_doc_label,
                     CASE v_vincolo.sorgente WHEN 'ORDINE_VENDITA' THEN 'ordine' ELSE 'reso' END);
             END IF;
@@ -89,7 +89,7 @@ BEGIN
                         'sorgente_uid',       NEW.sorgente_uid,
                         'sorgente_id',        NEW.sorgente_id,
                         'billing_account_sorgente', v_vincolo.billing_account_id),
-                    NEW.tx_id,
+                    NULL::uuid,
                     v_doc_label,
                     v_vincolo.etichetta);
             END IF;
@@ -106,7 +106,7 @@ BEGIN
                     'billing_account_id_da', OLD.billing_account_id,
                     'billing_account_id_a',  NEW.billing_account_id,
                     'regola',                'DDT_CHE_EVADE_ORDINI'),
-                NEW.tx_id,
+                NULL::uuid,
                 v_doc_label,
                 v_vincolo.etichetta);
         END IF;

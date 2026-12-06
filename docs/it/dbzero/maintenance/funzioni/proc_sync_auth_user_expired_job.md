@@ -26,7 +26,7 @@ END
 $procedure$
 
 COMMENT ON PROCEDURE maintenance.proc_sync_auth_user_expired_job()
-IS 'Wrapper del job sync_auth_user_expired_daily: disattiva le utenze scadute PASSANDO dal giornale. ⛔ Quel job girava dal principio con una SELECT diretta, quindi non ha MAI scritto una riga di corsa — non falliva, semplicemente non esisteva per chi guarda i presidi. L''ha trovato dbops.vw_processi_programmazione confrontando quello che pgAgent sa con quello che il giornale dice.';
+IS 'La procedura del job pgAgent sync_auth_user_expired_daily: esegue anagrafiche.fn_sync_auth_user_expired, che riallinea django.auth_user.is_active alle vesti utilizzabili oggi nei due versi, passando dal giornale (maintenance.fn_run_and_log): ogni corsa lascia la sua riga, e i presidi dei processi la vedono.';
 ```
 
 </div>

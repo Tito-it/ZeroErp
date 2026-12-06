@@ -484,15 +484,6 @@ def aggiorna_pratica(pratica_id: int, data: dict[str, Any]) -> None:
     except IntegrityError as exc:
         map_integrity_error(
             exc,
-            fk_constraints={
-                "fk_pratiche_soggetto": ("E_PRATICA_VALIDATION", "Soggetto inesistente.", "soggetto_id"),
-                "fk_pratiche_risorsa_umana": (
-                    "E_PRATICA_VALIDATION", "Risorsa umana inesistente.", "risorsa_umana_id",
-                ),
-                "fk_pratiche_unita_organizzativa": (
-                    "E_PRATICA_VALIDATION", "Unita' organizzativa inesistente.", "unita_organizzativa_id",
-                ),
-            },
             fallback_code="E_PRATICA_VALIDATION",
         )
 

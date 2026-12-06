@@ -50,7 +50,7 @@ BEGIN
                                'testata_id',         NEW.id,
                                'colonna_righe',      v_fuori.colonna,
                                'prima_data_consegna', v_fuori.data_consegna),
-            NEW.tx_id,
+            NULL::uuid,
             COALESCE(v_etichetta, initcap(v_documento) || ' #' || NEW.id::text),
             to_char(NEW.data,              'DD/MM/YYYY'),
             to_char(v_fuori.data_consegna, 'DD/MM/YYYY'));

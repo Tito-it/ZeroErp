@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Registro delle automazioni: si ricontrolla il CHECK della forma delle regole
+#   dopo che dbops.fn_regola_automazione_valida ha imparato il template a due nomi
+#   di CODICE_MAIUSCOLO (20_code 20261205-02).
+#   brief-db-immutabilita-parla-per-prima §8.1.
+#
+# ── ⚠️ PERCHE' QUI ──────────────────────────────────────────────────
+#   Una funzione IMMUTABLE cambiata non rivaluta il vincolo che la usa: lo si
+#   rimette, e PostgreSQL lo valida sulle righe che ci sono (come 20261109-93 e
+#   20261202-16). Sta in 90_end perche' deve venire DOPO il CSV del registro
+#   (80_data, mirror runOnChange 20250918-02), che porta la regola 27 col
+#   template nuovo: prima la riga vecchia, a un nome solo, lo farebbe fallire.
+#   Su un database da zero il CHECK nasce gia' dopo il CSV, con la funzione nuova.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261205-07-alter-registro-automazioni-ricontrolla-regola-valida-mctit.yaml
+
+  - changeSet:
+      id: 20261205-07-alter-registro-automazioni-ricontrolla-regola-valida
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Registro delle automazioni: CHECK chk_automation_rules_tbl_regola_valida rimesso, cosi' si rivaluta sulle
+        righe con la forma nuova del template di CODICE_MAIUSCOLO.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'dbops.automation_rules_tbl'::regclass
+                 AND conname = 'chk_automation_rules_tbl_regola_valida'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.automation_rules_tbl
+                  DROP CONSTRAINT chk_automation_rules_tbl_regola_valida,
+                  ADD CONSTRAINT chk_automation_rules_tbl_regola_valida
+                      CHECK (dbops.fn_regola_automazione_valida(rule_type, exec_mode, name_template, params));
+              COMMENT ON CONSTRAINT chk_automation_rules_tbl_regola_valida ON dbops.automation_rules_tbl IS
+                  'La regola e'' ben formata secondo dbops.fn_regola_automazione_valida: nome del trigger dichiarato (per ATTIVO e CODICE_MAIUSCOLO un oggetto JSON coi nomi dei montaggi), parametri del cleanup del tipo giusto e nessun altro, scadenza in AUTO.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- No-op dichiarato: il vincolo resta lo stesso, si era solo ricontrollato.
+              SELECT 1;

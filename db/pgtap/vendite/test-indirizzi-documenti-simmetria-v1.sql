@@ -100,10 +100,13 @@ $$, '6) FK ambito: accetta OFFERTA_COMMERCIALE/CONTRATTO/DDT_ACQUISTO');
 ROLLBACK TO SAVEPOINT sp_chk_ok;
 
 -- 7) La FK dell'ambito rifiuta un codice che non e' una sorgente.
-SELECT throws_ok($$
+-- Dal 2026-12-03 la chiave che il padre non ha la dice, prima della FK, il trigger
+-- dell'automazione PADRI_ESISTENTI: E_PADRE_INESISTENTE col campo, non 23503
+-- (brief-db-padre-inesistente-prima-della-fk).
+SELECT is(dbops.fn_pgtap_codice_errore($$
   INSERT INTO config.tipi_indirizzi_allowed (ambito, tipo_indirizzo_id)
   VALUES ('AMBITO_INESISTENTE', (SELECT id FROM config.tipi_indirizzi WHERE codice_interno='CON'))
-$$, '23503', NULL, '7) FK ambito: rifiuta un ambito che non e'' una sorgente');
+$$), 'E_PADRE_INESISTENTE', '7) FK ambito: rifiuta un ambito che non e'' una sorgente (E_PADRE_INESISTENTE, prima della FK)');
 
 -- 8) Helper: DDT senza CON -> mancante CON.
 SELECT is(

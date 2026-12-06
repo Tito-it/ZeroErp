@@ -30,7 +30,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_forma_giuridica_ammessa(p_forma_giuridica_id bigint, p_tipo_soggetto_dettaglio_id bigint, p_oggi date)
-IS 'La forma giuridica e'' ammessa dalla natura di dettaglio: true se esiste una riga ATTIVA e valida oggi (valido_dal/valido_al) di config.forme_giuridiche_tipi_soggetto_dettaglio per la coppia. Nessuna riga = false; forma o natura NULL = false. Oggi lo passa chi chiama (script.fn_giorno_operativo(now())). Sede unica della domanda: la chiamano il guard della forma su anagrafiche.dati_societari e il guard al COMMIT sul cambio di natura del soggetto. STABLE, LANGUAGE sql, non STRICT. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (C-1).';
+IS 'La forma giuridica e'' ammessa dalla natura di dettaglio: true se esiste una riga attiva e valida al giorno dato (valido_dal, valido_al) di config.forme_giuridiche_tipi_soggetto_dettaglio per la coppia. Nessuna riga, forma NULL o natura NULL: false. Il giorno lo passa chi chiama (script.fn_giorno_operativo(now())). Sede unica della domanda: la chiamano anagrafiche.trgfn_dati_societari_guard_forma_giuridica e il guard al COMMIT sul cambio di natura, anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura. STABLE, LANGUAGE sql, non STRICT.';
 ```
 
 </div>

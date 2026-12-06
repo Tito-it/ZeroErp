@@ -66,7 +66,7 @@ BEGIN
                 'articolo_id',         NEW.articolo_id,
                 'uom_id',              NEW.uom_id,
                 'listino_versione_id', v_versione_new),
-            NEW.tx_id,
+            NULL::uuid,
             NEW.listino_riga_id::text);
     ELSE
         -- Frase chiusa: il listino puo' essere di un'azienda che
@@ -82,7 +82,7 @@ BEGIN
                 'commessa_id',         NEW.commessa_id,
                 'listino_riga_id',     NEW.listino_riga_id,
                 'listino_versione_id', v_versione_new),
-            NEW.tx_id,
+            NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
 

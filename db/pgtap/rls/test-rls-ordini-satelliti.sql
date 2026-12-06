@@ -13,7 +13,7 @@
 --   Slice 20260909-33..35, brief brief-db-perimetro-emittente-righe-documento.md
 --
 -- Elenco test (plan 9):
---  1) struttura: i cinque satelliti hanno tutte e TRE le vesti della testata
+--  1) struttura: i cinque satelliti hanno tutte e DUE le vesti della testata
 --  2) struttura: e la RLS ACCESA — non basta che la policy esista
 --  3) l'operatore A vede la riga del PROPRIO ordine
 --  4) ⛔ e NON vede quella di B
@@ -22,18 +22,21 @@
 --  7) ⭐ il satellite non e' MAI piu' permissivo della testata: quello che
 --        l'operatore vede sulle righe e' un sottoinsieme di cio' che vede
 --        sulle testate
---  8) ⭐ la veste SHOP porta DUE condizioni: un ordine posseduto ma di canale
---        ADMIN non si vede
+--  8) ⭐ la veste CLIENTE: vede la riga del suo ordine (nato da ADMIN: il
+--        canale non conta), non quella dell'altro cliente, e nessuna riga il
+--        cui ordine non vede
 --  9) ⚠️ l'adattatore a DUE livelli (riga -> ordine) risale davvero
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' ORDINI HA UN TEST PIU' LUNGO DI PREVENTIVI.
---   La testata ha TRE policy invece di una, e i satelliti le rispecchiano
---   tutte. Il rischio nuovo non e' «vedo troppo poco»: e' che un satellite
---   risulti PIU' PERMISSIVO della propria testata — per esempio perche' la
---   veste SHOP sul satellite chiede la sola proprieta' e si dimentica il
---   canale. I test 7 e 8 sono li' per quello, e sono la ragione per cui questa
---   famiglia e' stata fatta subito dopo la piu' semplice.
+--   La testata ha DUE policy invece di una (l'operatore e il cliente), e i
+--   satelliti le rispecchiano tutte. Il rischio nuovo non e' «vedo troppo
+--   poco»: e' che un satellite risulti PIU' PERMISSIVO della propria testata.
+--   I test 7 e 8 sono li' per quello, uno per veste.
+--   rev 2026-12-04 (brief-db-accessi-area-clienti §5.13, lotto G): le policy
+--   erano tre, la terza della veste SHOP_CUSTOMER, che chiedeva anche il canale
+--   SHOP; la veste e' fusa in CLIENTE e il perimetro del cliente sono i conti
+--   del suo ruolo con l'azienda della veste, qualunque canale (20261203-32).
 --
 -- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca: due aziende con
 --   `dbops.fn_pgtap_crea_emittente_operatore()` e due clienti fatturabili con
@@ -62,8 +65,8 @@ SELECT m.lato, m.emittente_fiscale_id, c.*
   --   mondo. Il documento porta ora il BA, e il guard emittente <-> BA lo guarda.
   CROSS JOIN LATERAL dbops.fn_pgtap_crea_cliente_ba('RLS ordini ' || m.lato, NULL, m.soggetto_ruolo_id) c;
 
--- ⚠️ `canale_origine` resta il default ADMIN: serve al test 8, che verifica che
---   la veste SHOP non basti la proprieta'.
+-- ⚠️ `canale_origine` resta il default ADMIN: il test 8 prova che la veste
+--   CLIENTE vede il suo ordine anche se non e' nato dallo shop.
 -- ⛔ rev 2026-10-13 (brief-db-articoli-ammessi-per-documento, Lotto 3a): l'articolo
 --   si COSTRUISCE. Ordine e bolla ammettono solo merce non solo-componente, e
 --   su un database ricostruito il catalogo ha solo i cinque ONERE_* (servizi):
@@ -105,6 +108,26 @@ END $ctx_chiuso$;
 
 CREATE TEMP TABLE _righe AS SELECT o.lato, o.riga_id, o.ordine_id FROM _ordini o;
 
+-- La veste CLIENTE del cliente A (sull'azienda del suo conto), su una credenziale
+-- costruita: serve al test 8.
+CREATE TEMP TABLE _veste (auth_user_id int, identita_id bigint);
+DO $veste$
+DECLARE
+    v_au int;
+BEGIN
+    INSERT INTO django.auth_user (
+        username, password, is_active, is_staff, is_superuser,
+        first_name, last_name, email, date_joined)
+    VALUES ('_pgtap_ord_sat_' || substring(md5(clock_timestamp()::text) from 1 for 8),
+            '!', true, false, false, '', '', '', now())
+    RETURNING id INTO v_au;
+    INSERT INTO _veste
+    SELECT v_au, dbops.fn_pgtap_crea_veste(
+               v_au, (SELECT soggetto_ruolo_id FROM _clienti WHERE lato = 'A'),
+               'CLIENTE', NULL, true);
+END
+$veste$;
+
 -- ⛔ NESSUNA riga di `ordini_righe_componenti` nella fixture, ed e' una scelta.
 --   Un componente pretende `componente_id` verso `catalogo.articoli_componenti`,
 --   cioe' una distinta base: 25 righe su dbdev, ZERO su un database ricostruito
@@ -115,15 +138,15 @@ CREATE TEMP TABLE _righe AS SELECT o.lato, o.riga_id, o.ordine_id FROM _ordini o
 --   verificare. Non serve una riga per chiedere a una funzione se dice il vero.
 
 -- ============================================================
--- 1..2. La struttura: tre vesti per tabella, e l'armamento
+-- 1..2. La struttura: due vesti per tabella, e l'armamento
 -- ============================================================
 SELECT is(
     (SELECT count(*)::int FROM pg_policies
       WHERE schemaname = 'vendite'
         AND tablename IN ('ordini_righe', 'ordini_indirizzi', 'note_ordini',
                           'ordini_righe_componenti', 'ordini_righe_fulfillment')),
-    15,
-    '1. i cinque satelliti portano tutte e tre le vesti della testata'
+    10,
+    '1. i cinque satelliti portano tutte e due le vesti della testata'
 );
 
 -- ⛔ Non e' il doppione del test 1: una policy senza ENABLE sta in pg_policy e
@@ -194,18 +217,25 @@ BEGIN
         PERFORM set_config('pgtap.scrittura', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ La veste SHOP: proprietario dell'ordine, ma canale ADMIN.
-    --   La testata pretende ANCHE `canale_origine = 'SHOP'`, quindi il
-    --   satellite non deve farsi bastare la proprieta'.
-    PERFORM set_config('app.ruolo_applicativo', 'SHOP_CUSTOMER', true);
-    PERFORM set_config('app.current_identita_id', v_a.identita_id::text, true);
-    PERFORM set_config('app.current_user_id', '', true);
-    SELECT count(*) INTO v_n FROM vendite.ordini_righe r WHERE r.ordine_id = v_a.ordine_id;
-    PERFORM set_config('pgtap.shop_admin', v_n::text, true);
+    -- ⭐ La veste CLIENTE del cliente A, come la darebbe il middleware: la riga
+    --   del suo ordine (nato da ADMIN), non quella di B, e nessuna riga il cui
+    --   ordine le resta nascosto.
+    PERFORM set_config('app.ruolo_applicativo', 'CLIENTE', true);
+    PERFORM set_config('app.current_identita_id', (SELECT identita_id FROM _veste)::text, true);
+    PERFORM set_config('app.current_user_id', (SELECT auth_user_id FROM _veste)::text, true);
+    PERFORM set_config('pgtap.cliente',
+        (SELECT count(*) FROM vendite.ordini_righe r WHERE r.ordine_id = v_a.ordine_id)::text
+        || '/' ||
+        (SELECT count(*) FROM vendite.ordini_righe r WHERE r.ordine_id = v_b.ordine_id)::text
+        || '/' ||
+        (SELECT count(*) FROM vendite.ordini_righe r
+          WHERE NOT EXISTS (SELECT 1 FROM vendite.ordini o WHERE o.id = r.ordine_id))::text,
+        true);
 
     -- ⛔ Nessuna veste: fail-closed.
     PERFORM set_config('app.ruolo_applicativo', '', true);
     PERFORM set_config('app.current_identita_id', '', true);
+    PERFORM set_config('app.current_user_id', '', true);
     SELECT count(*) INTO v_n
       FROM vendite.ordini_righe r WHERE r.ordine_id IN (v_a.ordine_id, v_b.ordine_id);
     PERFORM set_config('pgtap.senza_veste', v_n::text, true);
@@ -231,8 +261,8 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
 SELECT is(current_setting('pgtap.orfane', true), '0',
           '7. nessuna riga visibile il cui ORDINE non lo e'': il satellite non e'' piu'' permissivo della testata');
 
-SELECT is(current_setting('pgtap.shop_admin', true), '0',
-          '8. veste SHOP su un ordine POSSEDUTO ma di canale ADMIN: non si vede');
+SELECT is(current_setting('pgtap.cliente', true), '1/0/0',
+          '8. la veste CLIENTE vede la riga del suo ordine nato da ADMIN, non quella di B, e nessuna riga il cui ordine non vede');
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
           '9. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');

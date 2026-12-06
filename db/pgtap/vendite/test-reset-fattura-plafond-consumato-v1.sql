@@ -100,10 +100,26 @@ WITH ins AS (
   RETURNING id)
 SELECT id FROM ins;
 
+-- ⭐ rev 2026-12-02 (brief-db-titoli-iva-restituzione-plafond, D-T10-9): un
+--   movimento di documento nomina la sua riga, lo dice il guard del registro
+--   (20261201-36). La riga si costruisce sulla prima fattura.
+CREATE TEMP TABLE tmp_rpc_riga AS
+WITH ins AS (
+  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+         qta, prezzo_unitario, iva_id, competenza_dal, competenza_al)
+  SELECT (SELECT fa FROM tmp_rpc_fatt), 1, dbops.fn_pgtap_crea_articolo('PGTAP-RPC-ART'),
+         'Riga reset plafond',
+         (SELECT u.id FROM catalogo.unita_misura u WHERE u.attivo IS TRUE ORDER BY u.id LIMIT 1),
+         1, 100,
+         (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1),
+         script.fn_data_operativa(), script.fn_data_operativa()
+  RETURNING id)
+SELECT id FROM ins;
+
 INSERT INTO anagrafiche.soggetti_titoli_iva_movimenti
-    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id)
+    (titolo_iva_id, tipo_movimento, imponibile, data_movimento, fattura_id, fattura_riga_id)
 SELECT (SELECT id FROM tmp_rpc_titolo), 'FATTURA', 100.00, DATE '2050-06-15',
-       (SELECT fa FROM tmp_rpc_fatt);
+       (SELECT fa FROM tmp_rpc_fatt), (SELECT id FROM tmp_rpc_riga);
 
 -- ============================================================
 -- 1..4 — la check
@@ -160,10 +176,12 @@ SELECT ok(
 -- ============================================================
 -- Il frammento e' la frase del messaggio: P0001 da solo passerebbe per
 -- qualunque errore di dominio, e un 23503 non avrebbe questa frase.
+-- ⭐ rev 2026-12-03: la frase dice «mosso il plafond» (una nota di credito lo
+--   restituisce); il frammento e' la parte che non dipende dal verbo.
 SELECT throws_like(
     format('SELECT * FROM vendite.fn_elimina_fattura_da_lotto(%s, %s)',
            (SELECT id FROM tmp_rpc_lotto), (SELECT fa FROM tmp_rpc_fatt)),
-    '%consumato il plafond%',
+    '%il plafond di una dichiarazione d''intento%',
     '8) la madre «elimina fattura» solleva E_FATTURE_PLAFOND_CONSUMATO invece di esplodere sulla FK');
 
 -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): la pulizia

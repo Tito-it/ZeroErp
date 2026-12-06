@@ -99,6 +99,7 @@ Indice test eseguiti:
 81) test_solo_chiavi_ammesse_*                 — 2026-10-20 (regola del 2, 11 copie): chiave ignota -> VALIDATION; ritorna il dict con vuoti a None; `colonne` tiene le sole colonne
 82) test_map_integrity_error_function_name_e_log_to_db — 2026-11-09: il chiamante li passa, il diario li riceve su match e fallback; senza, nessun log
 83) test_missing_conserva_identita_*             — 2026-11-29: `copy`, `deepcopy` e `pickle` restituiscono lo STESSO `MISSING` (la classe a mano ne faceva uno nuovo, e `is MISSING` mentiva)
+84) TestCampiNelPayload                         — 2026-12-03 (D-BE-2): `campi_payload` porta la colonna che il DB nomina sulla chiave del corpo, nel P0001 (`translate_db_errors`) e nel ripiego di `map_integrity_error`; senza mappa, e per una colonna che la mappa non nomina, il campo passa com'e'
 """
 
 import copy
@@ -1091,3 +1092,70 @@ class TestRequireCampiDaAggiornare(TestCase):
             )
         self.assertEqual(ctx.exception.message, "Payload riga non valido.")
         self.assertEqual(ctx.exception.context.get("op"), "x")
+
+
+from apps.core.services.payload_helpers import campi_nel_payload, translate_db_errors
+from apps.core.tests.db_error_fakes import SQLSTATE_NOT_NULL, make_integrity_error
+
+
+class TestCampiNelPayload(TestCase):
+    """La colonna che il DB nomina, sulla chiave del corpo (D-BE-2, 2026-12-03).
+
+    Il caso: `area_id` di una riga del profilo arriva dal corpo come voce di
+    `aree`. Senza la mappa il client riceve `area_id`, che la maschera non ha.
+    """
+
+    # Scopo: il P0001 della `a09` (codice in CONSTRAINT, colonna in COLUMN): il
+    #        codice resta quello del DB, il campo diventa la chiave del corpo.
+    def test_p0001_porta_la_colonna_sulla_chiave_del_corpo(self) -> None:
+        with self.assertRaises(ServiceError) as cm:
+            with translate_db_errors(
+                context={"op": "test"},
+                fallback_code="E_TEST_FALLBACK",
+                fallback_message="fallback",
+                campi_payload={"area_id": "aree"},
+            ):
+                raise make_db_error(
+                    "La riga a cui si collega non esiste.",
+                    codice="E_PADRE_INESISTENTE",
+                    campo="area_id",
+                )
+        self.assertEqual(cm.exception.code, "E_PADRE_INESISTENTE")
+        self.assertEqual(tuple(cm.exception.fields or ()), ("aree",))
+
+    # Scopo: una colonna che la mappa non nomina passa com'e', e senza mappa
+    #        il comportamento e' quello di prima.
+    def test_colonna_non_nominata_e_senza_mappa_passano(self) -> None:
+        for mappa in ({"azione_id": "azioni"}, None):
+            with self.subTest(mappa=mappa):
+                with self.assertRaises(ServiceError) as cm:
+                    with translate_db_errors(
+                        context={},
+                        fallback_code="E_TEST_FALLBACK",
+                        fallback_message="fallback",
+                        campi_payload=mappa,
+                    ):
+                        raise make_db_error("x", codice="E_PADRE_INESISTENTE", campo="area_id")
+                self.assertEqual(tuple(cm.exception.fields or ()), ("area_id",))
+
+    # Scopo: il ripiego di `map_integrity_error`, dove il campo lo nomina
+    #        PostgreSQL (NOT NULL, `column_name`): stessa traduzione.
+    def test_ripiego_del_not_null(self) -> None:
+        exc = make_integrity_error(SQLSTATE_NOT_NULL, colonna="colonna_id")
+        with self.assertRaises(ServiceError) as cm:
+            map_integrity_error(
+                exc,
+                fallback_code="E_TEST_FALLBACK",
+                campi_payload={"colonna_id": "colonne"},
+            )
+        self.assertEqual(tuple(cm.exception.fields or ()), ("colonne",))
+
+    # Scopo: due colonne sulla stessa chiave non la ripetono; il vuoto resta
+    #        vuoto.
+    def test_nessun_doppione_e_vuoto(self) -> None:
+        self.assertEqual(
+            campi_nel_payload(("area_id", "azione_id"), {"area_id": "voci", "azione_id": "voci"}),
+            ("voci",),
+        )
+        self.assertIsNone(campi_nel_payload(None, {"area_id": "aree"}))
+        self.assertIsNone(campi_nel_payload((), None))

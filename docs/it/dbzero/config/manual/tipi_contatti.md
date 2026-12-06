@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_contatti`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,7 +52,7 @@ che indica un codice assente da questa tabella.
 
 | Trigger | Quando | Che cosa fa |
 | --- | --- | --- |
-| `trg_tipi_contatti_a10_lock_columns_upd` | `BEFORE UPDATE OF codice_interno` | rifiuta la modifica del codice interno (`script.trgfn_lock_columns`, `E_CODICE_NON_MODIFICABILE`); la apre solo la porta di manutenzione del migratore |
+| `trg_tipi_contatti_a03_lock_columns_upd` | `BEFORE UPDATE OF codice_interno` | rifiuta la modifica del codice interno (`script.trgfn_lock_columns`, `E_CODICE_NON_MODIFICABILE`); la apre solo la porta di manutenzione del migratore |
 | `trg_tipi_contatti_a15_codice_maiuscolo_ins_upd` | `BEFORE INSERT OR UPDATE` | il codice in maiuscolo (`script.trgfn_codice_maiuscolo`) |
 | `trg_tipi_contatti_audit_data_user_upd` | `BEFORE INSERT OR UPDATE` | i campi di audit `data_*` e `user_*` (`script.trgfn_audit_data_user_generic`) |
 

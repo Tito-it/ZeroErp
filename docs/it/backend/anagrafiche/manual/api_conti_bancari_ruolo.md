@@ -229,7 +229,7 @@ fuori elenco → 400 `E_ANAG_VALIDAZIONE`, campo `uso`.
 | `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | il conto del registro è spento. Il controllo è **differito** alla chiusura della transazione (dal giro T8a, 2026-11-27; prima `E_CONTO_BANCARIO`, ritirato) | REQUIRE dell'automazione ATTIVO |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `conto_bancario_id` | il conto è **ritirato** (`obsoleto_dal` raggiunta alla data operativa): un legame nuovo non nasce. Il legame che c'era si modifica ancora. Nel contesto `parent_table` = `anagrafiche.conti_bancari` e `obsoleto_dal` | guard generico `dbops.trgfn_child_requires_non_obsolete_parent` |
 | `E_ANAG_DUPLICATO` | 409 | legame già presente per lo stesso ruolo/istanza/conto/uso; secondo predefinito per lo stesso uso (campo `predefinito`); conto di incasso già di un altro soggetto | mappa vincoli |
-| `E_ANAG_FK` | 400 | conto, ruolo o istanza inesistenti (campo `istanza_utility_id` sull'istanza) | mappa vincoli |
+| `E_PADRE_INESISTENTE` | 400 | conto, ruolo o istanza inesistenti, col campo | il DB, prima della FK (dal 2026-12-03; prima `E_ANAG_FK` dalla mappa vincoli) |
 | `E_ANAG_CONTO_NOT_FOUND` | 404 | `conto_bancario_id` non esiste nel registro | service |
 | `E_ANAG_NOT_FOUND` | 404 | PATCH: legame inesistente o di un altro ruolo | service |
 | `E_ANAG_CONTO_SOGGETTO_NOT_FOUND` | 404 | DELETE: legame inesistente o di un altro ruolo | service |

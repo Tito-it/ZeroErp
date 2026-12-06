@@ -31,7 +31,6 @@ Indice test eseguiti:
 19) test_create_valido_dal_formato_invalido       — data non ISO -> VALIDAZIONE
 20) test_create_valore_non_numerico               — valore_variazione string non numerica -> VALIDAZIONE
 21) test_create_duplicate_overlap                 — ExclusionViolation -> E_ANAG_MATRICE_OVERLAP
-22) test_create_fk_inesistente                    — ForeignKeyViolation -> E_ANAG_FK
 23) test_update_mutabile_ok                       — PATCH su campi mutabili OK
 24) test_update_immutabile_categoria_rifiutato    — categoria_cliente_id nel PATCH -> VALIDAZIONE
 25) test_update_immutabile_utility_rifiutato      — utility_id nel PATCH -> VALIDAZIONE
@@ -315,17 +314,6 @@ class TestCreate(TestCase):
         with self.assertRaises(ServiceError) as ctx:
             svc.create_matrice(_base_payload())
         self.assertEqual(ctx.exception.code, "E_ANAG_MATRICE_OVERLAP")
-
-    @patch(_REPO_PATH, autospec=True)
-    def test_create_fk_inesistente(self, mock_repo_cls):
-        mock_repo_cls.return_value.create_matrice.side_effect = IntegrityError(
-            'insert or update on table violates foreign key constraint '
-            '"fk_categ_cli_listini_listino"'
-        )
-        svc = CategorieClientiListiniService()
-        with self.assertRaises(ServiceError) as ctx:
-            svc.create_matrice(_base_payload())
-        self.assertEqual(ctx.exception.code, "E_ANAG_FK")
 
 
 class TestUpdate(TestCase):

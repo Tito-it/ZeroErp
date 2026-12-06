@@ -1,0 +1,71 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE PORTE DELLE AZIENDE IN SOLA LETTURA PER L'APPLICAZIONE
+#   Brief: brief-db-accessi-area-clienti §5.11.1 A4, §5.13 (lotto C)
+#
+# ── ⭐ COSA FA ───────────────────────────────────────────────────────
+#   anagrafiche.emittenti_fiscali_porte (20261203-37): all'applicazione SOLO
+#   SELECT. La scrivono soltanto i verbi del super admin
+#   anagrafiche.fn_crea_porta_emittente e anagrafiche.fn_modifica_porta_emittente
+#   (SECURITY DEFINER del proprietario, 20261203-39 e -40). Nessun DELETE:
+#   la porta si spegne.
+#
+# ── 🔴 TRE SEDI, COME OGNI POSTURA PIU' STRETTA (linee-guida §11.8) ──
+#   · QUESTO changeSet, che agisce subito su dev;
+#   · l'elenco v_tabelle_sola_lettura_app del loop 90_end/ci_apply/20260205-41;
+#   · il blocco «POSTURA DICHIARATA» di scripts/sql/provision_zeroerp.sql.
+#   Il pgTAP che le tiene allineate arriva col lotto G.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261203-42-revoke-app-scrittura-emittenti-fiscali-porte-mctit.yaml
+
+  - changeSet:
+      id: 20261203-42-revoke-app-scrittura-emittenti-fiscali-porte
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le porte delle aziende: a zeroerp_app SELECT soltanto su anagrafiche.emittenti_fiscali_porte.
+        Scrivono i verbi del super admin. Postura resa stabile dal loop 20260205-41 e dal provisioning.
+        Brief: brief-db-accessi-area-clienti §5.13 (lotto C).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname IN ('fn_crea_porta_emittente', 'fn_modifica_porta_emittente')
+                 AND p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porte delle aziende.';
+                      RETURN;
+                  END IF;
+
+                  -- L'applicazione legge; scrivono i verbi.
+                  GRANT  SELECT                 ON TABLE anagrafiche.emittenti_fiscali_porte TO   zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE anagrafiche.emittenti_fiscali_porte FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              GRANT INSERT, UPDATE, DELETE ON TABLE anagrafiche.emittenti_fiscali_porte TO zeroerp_app;

@@ -123,7 +123,7 @@ BEGIN
                                'ddt_riga_id', v_ddt_riga_id,
                                v_col_capo,    v_vecchia -> v_col_capo,
                                'operazione',  TG_OP),
-            (v_vecchia ->> 'tx_id')::uuid,
+            NULL::uuid,
             v_ddt_riga_id::text,
             v_origine);
     END IF;

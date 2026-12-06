@@ -54,14 +54,16 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_sepa_mandati_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_sepa_mandati_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
 | trg_sepa_mandati_a10_conto_non_ritirato_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_via_ponte('soggetto_ruolo_conto_id', 'anagrafiche', 'soggetti_ruoli_conti_bancari', 'id', 'conto_bancario_id', 'anagrafiche', 'conti_bancari', 'id', 'obsoleto_dal')` |
 | trg_sepa_mandati_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_sepa_mandati_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_sepa_mandati_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_sepa_mandati_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_sepa_mandati_guard_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()` |
 | trg_sepa_mandati_guard_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()` |
+| trg_sepa_mandati_guard_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()` |
 | trg_sepa_mandati_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('sepa_mandati_id')` |
 | trg_sepa_mandati_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('sepa_mandati_id')` |
 

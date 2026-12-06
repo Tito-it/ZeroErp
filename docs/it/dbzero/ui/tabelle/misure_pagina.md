@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il catalogo delle misure «righe per pagina» ammesse e dei loro default, uno per uso (ui.uso_misura_pagina). Le citano ui.lista_preset.pagina_dimensione (FK e guard) e le preferenze di lista (guard di forma); il resolver delle liste non risponde mai una misura che non sta qui. L'applicazione lo legge con ui.fn_get_misure_pagina e non lo scrive: le righe le porta il CSV del seed.
+> Il catalogo delle misure «righe per pagina» ammesse e dei loro default, uno per uso (ui.uso_misura_pagina). Le citano ui.lista_preset.pagina_dimensione (con la FK) e le preferenze di lista (guard di forma); il resolver delle liste non risponde mai una misura che non sta qui. L'applicazione lo legge con ui.fn_get_misure_pagina e non lo scrive: le righe le porta il CSV del seed.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -33,12 +33,12 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
+| trg_misure_pagina_a03_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('misura', 'E_UI_MISURA_PAGINA_IMMUTABILE')` |
 | trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | INSERT | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
+| trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
 | trg_misure_pagina_a10_guard_default_per_uso_ins_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_guard_default_per_uso()` |
-| trg_misure_pagina_a10_lock_columns_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_lock_columns('misura', 'E_UI_MISURA_PAGINA_IMMUTABILE')` |
-| trg_misure_pagina_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_misure_pagina_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_misure_pagina_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_misure_pagina_z10_ritira_dalle_preferenze_dlt | AFTER | DELETE | `EXECUTE FUNCTION ui.trgfn_misure_pagina_ritira_dalle_preferenze()` |
 
 ---

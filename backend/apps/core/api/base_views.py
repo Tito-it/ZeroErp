@@ -300,7 +300,7 @@ class PortaleAPIView(_ApiViewBase):
     """Base per view del portale clienti/fornitori (`/api/portale/*`).
 
     Richiede autenticazione JWT + `ruolo_applicativo` in
-    `RUOLI_PORTALE` (CLIENTE_PORTALE, FORNITORE_PORTALE).
+    `RUOLI_PORTALE` (CLIENTE, FORNITORE_PORTALE).
 
     Le view portale NON dichiarano `area_funzionale`: il set di
     endpoint portale e' deliberatamente ristretto (lettura propri
@@ -318,7 +318,7 @@ class ShopAPIView(_ApiViewBase):
     """Base per view del negozio online (`/api/shop/*`).
 
     Ammette richieste anonime (catalogo pubblico) e autenticate con
-    `ruolo_applicativo = SHOP_CUSTOMER`. Le view che richiedono
+    `ruolo_applicativo` in `RUOLI_SHOP` (⏸️ vuoto dal 2026-12-04, D2). Le view che richiedono
     autenticazione obbligatoria (checkout, ordini, profilo) devono
     verificare `request.user.is_authenticated` esplicitamente o usare
     un sotto-mixin dedicato.

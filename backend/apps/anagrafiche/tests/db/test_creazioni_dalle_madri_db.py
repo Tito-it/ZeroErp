@@ -30,8 +30,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 3e) IstanzaDelloStessoSoggettoDbTests.test_creare_con_l_istanza_di_un_altro_soggetto — 400
    `E_ISTANZA_ALTRO_SOGGETTO` sul campo `istanza_utility_id`; l'istanza dello stesso soggetto passa (R-DB-17a)
 3f) IstanzaDelloStessoSoggettoDbTests.test_spostare_sull_istanza_di_un_altro_soggetto — la modifica, lo stesso rifiuto
-4) VestePortaleDbTests.test_veste_portale_dalla_madre — spenta come la crea l'invito; una veste
-   OPERATORE non nasce da qui
+4) VestePortaleDbTests.test_veste_portale_dalla_madre — `fn_invita_veste`: CLIENTE spenta sull'azienda; senza porta principale
+   E_AZIENDA_SENZA_PORTA; una veste OPERATORE non nasce da qui; un'azienda senza conto del cliente: E_VESTE_AZIENDA_SENZA_CONTO
 5) PreferenzeDbTests.test_emittente_attivo_dalla_madre — la scelta e il suo cambio, una riga
 6) PreferenzeDbTests.test_override_valido_dal_null_resta_null — la chiave viaggia sempre: null e'
    «senza inizio», non il DEFAULT della data operativa
@@ -549,7 +549,8 @@ class IstanzaDelloStessoSoggettoDbTests(_MondoCostruito):
 
 
 class VestePortaleDbTests(unittest.TestCase):
-    """La veste dei portali dalla madre `fn_crea_veste_portale` (lotto 6)."""
+    """La veste esterna dal verbo dell'invito `fn_invita_veste` (dal 2026-12-04;
+    fino ad allora la madre `fn_crea_veste_portale`, lotto 6, ritirata)."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -558,34 +559,68 @@ class VestePortaleDbTests(unittest.TestCase):
     def setUp(self) -> None:
         apri_transazione_annullata(self)
 
+    # La veste CLIENTE nasce spenta sull'azienda indicata; un'azienda senza
+    # porta principale la rifiuta subito; un tipo che non e' una veste esterna
+    # si rifiuta; un'azienda con cui il cliente non ha un conto la rifiuta il
+    # vincolo differito, a fine transazione.
     def test_veste_portale_dalla_madre(self):
         from apps.portale.db.portale_repository import PortaleRepository
 
         with connection.cursor() as cur:
+            # ⚠️ I builder PRIMA del contesto: l'altra azienda, poi il mondo.
+            cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente()")
+            altra_azienda = int(cur.fetchone()[0])
             cur.execute(
-                "SELECT cliente_soggetto_ruolo_id FROM dbops.fn_pgtap_crea_mondo_cliente('MDVESTE')"
+                "SELECT emittente_soggetto_ruolo_id, cliente_soggetto_ruolo_id "
+                "FROM dbops.fn_pgtap_crea_mondo_cliente('MDVESTE')"
             )
-            sr_id = int(cur.fetchone()[0])
+            azienda, sr_id = (int(v) for v in cur.fetchone())
+            # ⭐ Dal 2026-12-04 l'invito CLIENTE vuole la porta principale
+            #    dell'azienda (brief-db-accessi-area-clienti §5.14.6 punto 8).
+            cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [azienda])
+            # Il verbo vuole il permesso sulla veste: un SUPER_ADMIN.
+            apri_super_admin_costruito(cur, etichetta="madri veste admin")
         utente = User.objects.create_user(username=f"e2e_veste_{uuid.uuid4().hex[:10]}")
         repo = PortaleRepository()
-        identita_id = repo.create_identita_portale(
+
+        # Un'azienda senza porta principale: l'invito non parte (D-PO-3).
+        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+            repo.invita_veste(
+                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
+                ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=altra_azienda,
+            )
+        self.assertEqual("E_AZIENDA_SENZA_PORTA", structured_db_error_code(ctx.exception))
+        with connection.cursor() as cur:
+            cur.execute("SELECT dbops.fn_pgtap_crea_porta(%s)", [altra_azienda])
+
+        identita_id = repo.invita_veste(
             auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-            ruolo_applicativo="CLIENTE_PORTALE", attivo=False,
+            ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=azienda,
         )
         with connection.cursor() as cur:
             cur.execute(
-                "SELECT auth_user_id, soggetto_ruolo_id, ruolo_applicativo::text, attivo"
+                "SELECT auth_user_id, soggetto_ruolo_id, ruolo_applicativo::text, "
+                "       emittente_soggetto_ruolo_id, attivo"
                 "  FROM anagrafiche.identita_digitali WHERE id = %s",
                 [identita_id],
             )
-            self.assertEqual((utente.id, sr_id, "CLIENTE_PORTALE", False), cur.fetchone())
+            self.assertEqual((utente.id, sr_id, "CLIENTE", azienda, False), cur.fetchone())
 
         with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
-            repo.create_identita_portale(
+            repo.invita_veste(
                 auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
-                ruolo_applicativo="OPERATORE", attivo=True,
+                ruolo_applicativo="OPERATORE", emittente_soggetto_ruolo_id=None,
             )
         self.assertEqual("E_SCRIPT_CHIAMATA_NON_VALIDA", structured_db_error_code(ctx.exception))
+
+        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+            repo.invita_veste(
+                auth_user_id=utente.id, soggetto_ruolo_id=sr_id,
+                ruolo_applicativo="CLIENTE", emittente_soggetto_ruolo_id=altra_azienda,
+            )
+            with connection.cursor() as cur:
+                cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        self.assertEqual("E_VESTE_AZIENDA_SENZA_CONTO", structured_db_error_code(ctx.exception))
 
 
 class PreferenzeDbTests(unittest.TestCase):

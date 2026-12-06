@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_flussi_guard_esito_completato`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -60,7 +60,7 @@ proiezione di uno stato documento sia un vero verdetto. I due si completano:
 ### Codici errore
 
 * `E_FLUSSI_ESITO_OBBLIGATORIO` — stato portato a `COMPLETATO` con l'esito vuoto. L'errore porta il
-  `tx_id` della riga, ed è correlabile alla transazione applicativa che l'ha causato.
+  `tx_id` della transazione in corso, ed è correlabile all'operazione che l'ha causato.
 
 ---
 

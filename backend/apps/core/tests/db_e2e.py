@@ -441,6 +441,56 @@ def apri_operatore_con_aree(cur, *, aree: tuple[str, ...]) -> int:
     return utente
 
 
+# Scopo: le chiavi di `crea_veste_cliente`: la veste, l'azienda (soggetto
+#        ruolo dell'emittente) col suo codice, e il ruolo cliente su cui la
+#        veste sta.
+@dataclass(frozen=True)
+class VesteCliente:
+    identita_id: int
+    azienda: int
+    azienda_codice: str
+    ruolo_cliente: int
+
+
+# Scopo: UNA VESTE CLIENTE COSTRUITA, sul cliente di un mondo nuovo:
+#        `crea_veste_cliente(cur, auth_user_id, *, etichetta, attiva=True) ->
+#        VesteCliente`. Il mondo (`dbops.fn_pgtap_crea_mondo_cliente`) da' un
+#        cliente col conto con la sua azienda; la veste
+#        (`dbops.fn_pgtap_crea_veste`) nasce su quel cliente e su quell'azienda.
+# ⭐ ESTRATTO IL 2026-12-04 (regola del 2, ok di Tid lo stesso giorno,
+#    brief-db-accessi-area-clienti §5.10.5): dal giorno in cui la veste del
+#    cliente e' CLIENTE, per azienda, la coppia «mondo + veste sull'azienda del
+#    mondo» era scritta a mano in `test_operatore_altre_vesti_db`,
+#    `test_accessi_db`, `test_revoca_veste_db` e `test_token_veste_db`.
+# ⚠️ Una veste CLIENTE senza conto fra il cliente e l'azienda la rifiuta la
+#    tabella (`E_VESTE_AZIENDA_SENZA_CONTO`): per questo il cliente viene dal
+#    mondo, e la veste prende l'azienda del mondo, non un'altra.
+# ⚠️ Il mondo APRE IL CONTESTO sul suo operatore, con `set_config` di
+#    sessione: chi costruisce altro (un SUPER_ADMIN, un secondo cliente) e
+#    vuole il contesto suo lo apre DOPO. Una seconda veste sullo stesso
+#    cliente (un secondo referente) si chiede alla fixture con
+#    `ruolo_cliente` e `azienda` del risultato.
+#    Va chiamata dentro una transazione annullata.
+def crea_veste_cliente(cur, auth_user_id: int, *, etichetta: str, attiva: bool = True) -> VesteCliente:
+    _richiedi_transazione("crea_veste_cliente")
+    cur.execute(
+        "SELECT emittente_soggetto_ruolo_id, emittente_codice, cliente_soggetto_ruolo_id "
+        "FROM dbops.fn_pgtap_crea_mondo_cliente(%s)",
+        [etichetta],
+    )
+    azienda, azienda_codice, ruolo_cliente = cur.fetchone()
+    cur.execute(
+        "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, %s)",
+        [auth_user_id, ruolo_cliente, azienda, attiva],
+    )
+    return VesteCliente(
+        identita_id=int(cur.fetchone()[0]),
+        azienda=int(azienda),
+        azienda_codice=azienda_codice,
+        ruolo_cliente=int(ruolo_cliente),
+    )
+
+
 # Scopo: apre la transazione di un test sul DB vero e ne REGISTRA l'annullo,
 #        che gira sempre: a test finito, fallito, saltato — e anche quando a
 #        interrompersi e' il `setUp` stesso. Da chiamare come prima istruzione
@@ -551,6 +601,49 @@ def valori_check(tabella: str, conname: str) -> set[str]:
     valori = set(_CHECK_LITERAL_RE.findall(blocco.group(1)))
     assert valori, f"CHECK {conname} senza letterali interpretabili: {definizione}"
     return valori
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  LE FK CHE LA `a09` NON COPRE — dove una mappa vincolo -> codice serve ancora
+# ══════════════════════════════════════════════════════════════════════
+#
+# ⭐ Dal 2026-12-03 la chiave che il padre non ha la rifiuta il DB prima della
+#    FK (`E_PADRE_INESISTENTE` col campo, automazione PADRI_ESISTENTI, fase
+#    `a09`): le FK che la `a09` copre non vogliono voci nelle mappe dei service.
+#    Le altre rispondono `23503` e una voce la vogliono.
+#
+# ⭐ LA DOMANDA LA FA IL DB, non questo modulo: `dbops.fn_padri_esistenti_fk`
+#    (brief-db-padre-inesistente-prima-della-fk §6.10) dà una riga per FK della
+#    tabella, col motivo per cui la `a09` tace (`tace`) e se il trigger c'e'
+#    (`trigger_vivo`). Fino al 2026-12-04 i due presidi ricopiavano la forma
+#    della FK da `pg_constraint`, e la copia aveva gia' perso due casi (il padre
+#    sotto FORCE fuori dal predicato, i cloni verso le partizioni di un padre
+#    partizionato letti come FK della figlia). Regola del 2 (ok di Tid,
+#    2026-12-04): il criterio «coperta» sta qui, una volta.
+#
+# ⚠️ `SECURITY DEFINER`: la risposta e' quella del proprietario, la stessa che
+#    da' la `a09`, anche se chi chiede e' il ruolo applicativo.
+
+_SQL_FK_NON_COPERTE = """
+    SELECT vincolo, COALESCE(tace, 'SENZA_TRIGGER')
+      FROM dbops.fn_padri_esistenti_fk(%s::regclass)
+     WHERE NOT (tace IS NULL AND trigger_vivo)
+"""
+
+
+# Scopo: le FK di `tabella` che la `a09` non copre, ciascuna col motivo:
+#        `tace` del BB (`PIU_COLONNE`, `DIFFERIBILE`, `AUTORIFERIMENTO`,
+#        `PADRE_NON_LEGGIBILE`, `PADRE_SOTTO_RLS`), oppure `SENZA_TRIGGER` se la
+#        `a09` la giudicherebbe ma la tabella non ha il trigger generato.
+# Param: `tabella` qualificata, o l'oid di una partizione.
+# ⭐ Il motivo serve al messaggio del rosso: dice perche' la voce della mappa
+#    serve ancora, o perche' la FK andrebbe riportata nella forma coperta.
+def fk_non_coperte_dalla_a09(tabella: str | int) -> dict[str, str]:
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute(_SQL_FK_NON_COPERTE, [tabella])
+        return dict(cur.fetchall())
 
 
 # ══════════════════════════════════════════════════════════════════════

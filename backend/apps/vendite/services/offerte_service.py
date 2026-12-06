@@ -232,12 +232,6 @@ _CHECK_CONSTRAINTS: dict[str, tuple] = {
 # FK constraints catalogati (best-effort: i nomi corrispondono a quelli
 # emessi da Postgres su violazione FK).
 _FK_CONSTRAINTS: dict[str, tuple] = {
-    "fk_offerte_commerciali_eccezioni_periodicita": (
-        E_VENDITE_FK, "Periodicità inesistente.", "periodicita",
-    ),
-    "fk_offerte_commerciali_billing_account": (
-        E_VENDITE_FK, "Billing account non trovato.",
-    ),
     # FK composta (billing_account_id, istanza_utility_id, utility_id) verso il
     # BA della coppia, dal 2026-10-08 (brief-db-istanza-nasce-col-ba, R-2): la
     # semplice qui sopra resta accanto, e dice solo «non esiste».
@@ -245,27 +239,6 @@ _FK_CONSTRAINTS: dict[str, tuple] = {
         E_VENDITE_FK,
         _MSG_BA_FUORI_COPPIA,
         "billing_account_id",
-    ),
-    "fk_offerte_commerciali_emittente_fiscale": (
-        E_VENDITE_FK, "Emittente fiscale non trovato.",
-    ),
-    "fk_offerte_commerciali_listino": (
-        E_VENDITE_FK, "Listino non trovato.",
-    ),
-    "fk_offerte_commerciali_listino_versione": (
-        E_VENDITE_FK, "Versione listino non trovata.",
-    ),
-    "fk_offerte_commerciali_istanza_utility": (
-        E_VENDITE_FK, "Istanza utility non trovata.",
-    ),
-    "fk_offerte_commerciali_utility": (
-        E_VENDITE_FK, "Utility non trovata.",
-    ),
-    "fk_offerte_eccezioni_articolo": (
-        E_VENDITE_FK, "Articolo non trovato.",
-    ),
-    "fk_offerte_eccezioni_offerta": (
-        E_VENDITE_FK, "Offerta non trovata.",
     ),
 }
 

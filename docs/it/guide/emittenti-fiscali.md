@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -15,6 +15,7 @@
 > * [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) — il catalogo dei regimi fiscali (RF01…RF19)
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — l'azienda dell'operatore: una al massimo
 > * [config.user_emittente_attivo](/dbzero/config/tabelle/user_emittente_attivo) — l'azienda di lavoro scelta dal super admin, riproposta al login
+> * [anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte) — le porte dell'azienda: gli indirizzi da cui entrano i suoi clienti
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
@@ -32,6 +33,7 @@
 > * [script.fn_e_obsoleto](/dbzero/script/funzioni/fn_e_obsoleto) — la data di ritiro confrontata con la data operativa
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi, con quelli dell'azienda
 > * [anagrafiche.fn_utilities_emittente](/dbzero/anagrafiche/funzioni/fn_utilities_emittente) — le utilities di un'azienda: ammesse, gestite, coi parametri effettivi
+> * [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione) — le utilities che l'azienda apre a chi si iscrive da sé
 > * [script.fn_guard_utility_tipo_ruolo](/dbzero/script/funzioni/fn_guard_utility_tipo_ruolo) e [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utilities ammesse per un ruolo nella scrittura, e quelle proponibili per un billing account
 > * [config.trgfn_utilities_tipi_ruolo_guard_uscita_ef](/dbzero/config/funzioni/trgfn_utilities_tipi_ruolo_guard_uscita_ef) — un'utility gestita resta ammessa per `EF`
 > * [anagrafiche.trgfn_emittenti_fiscali_ba_set_utility](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_ba_set_utility) — il collegamento del billing account porta la sua utility
@@ -58,6 +60,12 @@
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda su cui agisce chi lavora
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) — l'azienda di una riga nuova, presa da chi la scrive
 > * [script.fn_get_setup_status](/dbzero/script/funzioni/fn_get_setup_status) — i contatori del banner degli operatori
+> * [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) / [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) — i verbi del super admin che aprono, correggono, accendono e spengono una porta
+> * [script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico) — la forma canonica dell'indirizzo di una porta, quella del confronto
+> * [script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico) — la forma dell'indirizzo pubblico di una porta, quella dei link
+> * [script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo) — la porta da cui arriva una richiesta: l'azienda, l'indirizzo pubblico, il percorso
+> * [script.fn_url_porta_principale](/dbzero/script/funzioni/fn_url_porta_principale) — l'indirizzo della porta principale di un'azienda, da cui partono i link ai suoi clienti
+> * [script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta) — le vesti che una porta apre a chi entra
 > * [dbops.vw_emittenti_regime_non_confermato](/dbzero/dbops/views/vw_emittenti_regime_non_confermato) — le aziende attive col regime mai dichiarato
 > * [dbops.vw_operatori_senza_emittente](/dbzero/dbops/views/vw_operatori_senza_emittente) — gli operatori che non vedono nessuna azienda
 > * [dbops.vw_emittenti_non_serviti](/dbzero/dbops/views/vw_emittenti_non_serviti) — le aziende che un processo automatico non serve
@@ -74,7 +82,8 @@
 > * [Generazione di un Cliente](/guide/generazione-cliente) — l'emittente del cliente, che si sceglie una volta
 > * [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — il perimetro per azienda, le policy e i guard di scrittura
 > * [Contratto GUC applicativo](/guide/contratto-guc-app) — `app.current_emittente_id`, l'azienda della sessione
-> * [Risorse Umane e Accessi](/guide/risorse-umane-e-accessi) — il ciclo di vita dell'operatore e il primo amministratore
+> * [Risorse Umane e Accessi](/guide/risorse-umane-e-accessi) — il ciclo di vita dell'operatore e il primo amministratore; le vesti del cliente, una per azienda
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — il login del cliente dalla porta della sua azienda
 > * [Numerazione Documenti e Codici](/guide/numerazione-documenti-e-codici) — i registri per azienda e la sigla nei codici
 > * [Configurazione Liste](/guide/configurazione-liste) — le liste certificate «multi-emittente»
 > * [Configurazione e Gestione Parametri](/guide/configurazione-e-gestione-parametri) — i parametri per azienda
@@ -97,7 +106,7 @@ Due persone hanno a che fare con gli emittenti, in due modi diversi:
 **Cosa troverai in questa guida:**
 
 * che cos'è un emittente, e che cosa nasce con lui;
-* come il super admin lo definisce, lo collega ai clienti, lo spegne o lo ritira;
+* come il super admin lo definisce, lo collega ai clienti, gli apre le porte, lo spegne o lo ritira;
 * come il super admin assegna gli operatori;
 * l'emittente di lavoro: come lo vive l'operatore, come lo sceglie il super admin;
 * che cosa è rifiutato, e perché.
@@ -115,6 +124,7 @@ soggetto con partita IVA (chi è)
                     ├── emittenti_fiscali_billing_account   per quale azienda fattura ogni cliente
                     │       └── una riga «gestore globale» (is_default): l'azienda di riserva
                     ├── emittenti_fiscali_utilities          le utilities che l'azienda gestisce
+                    ├── emittenti_fiscali_porte              gli indirizzi da cui entrano i suoi clienti (accesi o spenti)
                     ├── registri di numerazione              uno per famiglia di documento
                     │
                     ├── user_emittenti_fiscali               l'operatore che lavora per quest'azienda (una per operatore)
@@ -124,6 +134,8 @@ soggetto con partita IVA (chi è)
 * **Emittente** = il ruolo `EF` di un soggetto, più le impostazioni dell'emissione. Il nome non è suo: è la ragione
   sociale del soggetto.
 * **Assegnazione** = l'unico emittente per cui un operatore lavora.
+* **Porta** = un indirizzo dell'azienda (per esempio `clienti.rossi.it` o `portale.it/rossi`) da cui i suoi clienti
+  entrano, nel portale come nel negozio. Il cliente che entra da lì vede i suoi dati con quell'azienda.
 * **Emittente di lavoro** = l'azienda della sessione. Per l'operatore è sempre la sua; il super admin la sceglie
   dalla barra in alto.
 
@@ -149,6 +161,7 @@ di fatturazione, che raccoglie clienti diversi) `fn_get_emittente_fiscale_id` ri
 | Vede la pagina **Amm. Software → Emittenti Fiscali** | sì | no: il menu non c'è, e la rotta porta a «accesso negato» |
 | Crea, modifica, spegne un emittente | sì | no |
 | Collega billing account e utilities a un emittente | sì | no |
+| Apre, corregge, accende o spegne una porta dell'emittente | sì | no |
 | Assegna un operatore a un emittente | sì | no |
 | Lavora dentro un emittente | in quello che sceglie, oppure in «Tutti gli emittenti» in sola lettura | sempre e solo nel suo |
 | Cambia l'emittente di lavoro | sì, dalla barra in alto | no: vede il nome del suo, come testo |
@@ -310,6 +323,69 @@ Sulla stessa riga il super admin può configurare i **parametri d'importo** dell
 facoltativi: i decimali degli importi (da 0 a 2), il metodo di arrotondamento, le soglie minima e massima di
 fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azienda e i parametri di sistema
 ([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
+
+**Le utilities aperte all'iscrizione.** Sulla stessa riga l'azienda dice se l'utility è **aperta** a chi si iscrive
+da sé dalle sue porte (`aperta_iscrizione`). Chi si iscrive sceglie l'utility del suo conto fra quelle aperte; se ne
+è aperta una sola nasce su quella, e se non ne è aperta nessuna l'iscrizione dalle porte dell'azienda è chiusa. Le
+legge [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione). Un'utility
+che chiede il PDP non si apre, perché chi si iscrive non ne ha ancora uno (`E_UTILITY_PDP_NON_APRIBILE`); e
+un'utility aperta in qualche azienda non passa a chiedere il PDP finché non la chiudono tutte
+(`E_UTILITY_APERTA_ISCRIZIONE`).
+
+### Le porte: da dove entrano i clienti dell'azienda
+
+Un cliente non sceglie l'azienda di cui è cliente: la dice l'indirizzo da cui entra. Ogni azienda ha le sue
+**porte**, uno o più indirizzi: un nome a sé (`clienti.rossi.it`) o un nome condiviso con un percorso
+(`portale.it/rossi`). Il portale e il negozio passano dalla stessa porta. Chi è cliente di due aziende ha una veste
+per ciascuna, ed entrando dalla porta di una vede solo quello che ha con lei: i suoi conti, i documenti, gli
+ordini di quell'azienda.
+
+Le regole della porta:
+
+* **Una porta ha due forme dello stesso indirizzo.** L'**indirizzo pubblico** è quello che il super admin scrive e
+  che va nei link mandati ai clienti: con `http://` o `https://` (se manca, vale `https://`), con `www.` se il sito
+  lo usa, con la porta di rete se non è quella solita
+  ([script.fn_porta_url_canonico](/dbzero/script/funzioni/fn_porta_url_canonico)). La **chiave del confronto** ne
+  deriva e non guarda maiuscole, schema, `www.` in testa, porta di rete e barra finale
+  ([script.fn_porta_indirizzo_canonico](/dbzero/script/funzioni/fn_porta_indirizzo_canonico)): `https://www.rossi.it`
+  e `http://rossi.it:8080/` sono lo stesso indirizzo. Uno che non ha la forma di un indirizzo web è rifiutato
+  (`E_PORTA_INDIRIZZO_NON_VALIDO`).
+* **Un indirizzo è di una sola azienda**, e resta suo anche spento: un indirizzo già usato, acceso o spento, non si
+  dà a un'altra porta (`E_PORTA_INDIRIZZO_OCCUPATO`).
+* **Una porta per azienda è la principale.** Da lì partono i link che non nascono da una richiesta del cliente, come
+  l'invito che l'operatore gli manda ([script.fn_url_porta_principale](/dbzero/script/funzioni/fn_url_porta_principale)).
+  La prima porta di un'azienda nasce principale, e lo diventa anche una porta nuova di un'azienda che non ne ha;
+  il super admin sposta il titolo su un'altra porta accesa. Una porta spenta non è principale: spegnere la
+  principale lascia l'azienda senza, finché il super admin non ne indica un'altra. Senza porta principale l'invito
+  di un cliente non parte (`E_AZIENDA_SENZA_PORTA`): il cliente non avrebbe da dove entrare.
+* **L'azienda della porta non cambia.** Una porta data all'azienda sbagliata si spegne, e se ne apre un'altra.
+* **Una porta non si cancella: si spegne.** Spenta, non apre più il login, e l'indirizzo resta occupato.
+* **La porta più precisa vince.** Fra `portale.it` e `portale.it/rossi`, chi entra da `portale.it/rossi/ordini` è
+  della seconda. Un percorso combacia solo a una barra: `portale.it/rossi` non apre `portale.it/rossini`.
+* **Le scrive solo il super admin**, con due verbi:
+  [anagrafiche.fn_crea_porta_emittente](/dbzero/anagrafiche/funzioni/fn_crea_porta_emittente) apre una porta
+  accesa, [anagrafiche.fn_modifica_porta_emittente](/dbzero/anagrafiche/funzioni/fn_modifica_porta_emittente) ne
+  corregge l'indirizzo, la accende o la spegne e ne decide il titolo di principale. L'applicazione le legge e basta.
+  A video stanno nella lista degli emittenti, voce **«Porte del portale»** del menu di riga
+  (`GET`/`POST /api/v1/anagrafiche/emittenti-fiscali/<id>/porte/`, `PATCH …/porte/<porta_id>/`): una lista a
+  catalogo (`anagrafiche.emittenti_fiscali_porte`) con l'indirizzo pubblico, la chiave del confronto, la
+  principale e lo stato, che si cerca sui due indirizzi. Il clic su una porta ne apre il modulo sotto la lista,
+  dove si scrive l'indirizzo pubblico; dal menu della riga si spegne, si riaccende e, su una porta accesa che non
+  lo è, si rende principale.
+
+Quale porta corrisponde a un indirizzo lo dice una regola sola
+([script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo)): rende la porta, la sua azienda,
+l'indirizzo pubblico e il percorso, scritto come nell'indirizzo pubblico (`/Rossi` anche per chi è arrivato da
+`/rossi`; vuoto per una porta che è solo un nome). Un link che nasce da una
+richiesta, come quello per reimpostare la password, si scrive con l'indirizzo pubblico della porta trovata, mai con
+l'indirizzo dichiarato da chi chiama. Lo stesso percorso è la base delle pagine del frontend, che la chiede
+all'avvio (`GET /api/v1/core/porta/`): `portale.it/Rossi/login` è la pagina di login della porta di Rossi. Al login il programma chiede al database quali vesti la porta apre a chi entra
+([script.fn_vesti_della_porta](/dbzero/script/funzioni/fn_vesti_della_porta)): le vesti cliente con l'azienda della
+porta, e le vesti del fornitore, che non hanno un'azienda e si aprono da ogni porta. L'operatore non entra da una
+porta. Un indirizzo che non è una porta accesa risponde `E_PORTA_NON_TROVATA`. Il percorso del login e la scelta
+della veste li racconta [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth).
+
+Le porte non hanno un perimetro per operatore: un indirizzo non è un dato del cliente.
 
 ### Spegnere o ritirare un emittente, mai cancellarlo
 
@@ -510,6 +586,12 @@ operatrice di BETA.
 | L'ultimo super admin assegnato a un'azienda | `E_PROFILO_ULTIMO_SUPER_ADMIN` |
 | L'assegnazione di un utente attivo cancellata fuori dal verbo | `E_USER_EMITTENTE_DELETE_VIETATO` |
 | Un emittente di lavoro spento o fuori dal perimetro dell'utente | `E_EMITTENTE_ATTIVO_NON_VALIDO` |
+| L'indirizzo di una porta senza la forma di un indirizzo | `E_PORTA_INDIRIZZO_NON_VALIDO` |
+| L'indirizzo di una porta già usato da un'altra porta, accesa o spenta | `E_PORTA_INDIRIZZO_OCCUPATO` |
+| Una porta aperta o modificata da chi non è super admin | `E_PERMESSO_NEGATO` |
+| Il login da un indirizzo che non è una porta accesa | `E_PORTA_NON_TROVATA` |
+| Una porta spenta e principale insieme, nella stessa modifica | `E_SCRIPT_CHIAMATA_NON_VALIDA` |
+| Il link o l'invito di un cliente su un'azienda senza porta principale | `E_AZIENDA_SENZA_PORTA` |
 
 I testi dei messaggi stanno in `config.messaggi_errore`
 ([Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log)).
@@ -571,6 +653,10 @@ I testi dei messaggi stanno in `config.messaggi_errore`
 * `db/pgtap/script/test-trgfn-default-emittente-fiscale-v1.sql` — l'azienda di una riga nuova, e il rifiuto in
   «tutti».
 * `db/pgtap/vendite/test-registri-per-emittente-v1.sql` — i registri per emittente.
+* `db/pgtap/anagrafiche/test-porte-emittente-v1.sql` — le porte: la forma dell'indirizzo, l'indirizzo occupato anche
+  da una porta spenta, i verbi del super admin, la porta più precisa che vince, le vesti che una porta apre.
+* `db/pgtap/anagrafiche/test-porte-url-principale-v1.sql` — l'indirizzo pubblico e la chiave che ne deriva, la porta
+  principale e le sue regole, la porta di un indirizzo col suo percorso, l'invito che senza porta principale non parte.
 
 ---
 

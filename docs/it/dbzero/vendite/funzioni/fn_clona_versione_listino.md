@@ -18,7 +18,6 @@ CREATE OR REPLACE FUNCTION vendite.fn_clona_versione_listino(p_sorgente_id bigin
 AS $function$
 DECLARE
     v_listino_id vendite.listini_versioni.listino_id%TYPE;
-    v_tx_id      vendite.listini_versioni.tx_id%TYPE;
     v_nuova_id   vendite.listini_versioni.id%TYPE;
     -- CONTEGGI delle righe copiate e dei componenti della sorgente.
     v_righe      integer;
@@ -59,8 +58,8 @@ BEGIN
             'p_valido_dal (obbligatorio)');
     END IF;
 
-    SELECT lv.listino_id, lv.tx_id
-      INTO v_listino_id, v_tx_id
+    SELECT lv.listino_id
+      INTO v_listino_id
       FROM vendite.listini_versioni lv
      WHERE lv.id = p_sorgente_id
        FOR KEY SHARE OF lv;
@@ -78,7 +77,7 @@ BEGIN
         'vendite', 'vendite.fn_clona_versione_listino',
         script.fn_check_versione_listino_clonabile(p_sorgente_id, p_valido_dal),
         'valido_dal',
-        v_tx_id,
+        NULL::uuid,
         jsonb_build_object('sorgente_id', p_sorgente_id,
                            'listino_id', v_listino_id,
                            'valido_dal', p_valido_dal));

@@ -34,7 +34,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_psp_guard_ruolo_psp()
-IS 'Valida che soggetto_ruolo_id sia coerente con il ruolo PSP.';
+IS 'Guard BEFORE INSERT OR UPDATE di anagrafiche.psp: soggetto_ruolo_id e'' un ruolo PSP (il payment service provider), verificato da script.fn_guard_soggetto_ruolo. Ruolo mancante, non positivo o di un altro tipo: E_SOGGETTI_RUOLI. Verifica soltanto: il ruolo non lo crea, e il valore resta quello scritto.';
 ```
 
 </div>

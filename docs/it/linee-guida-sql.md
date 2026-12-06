@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -296,14 +296,14 @@ diversi, e confonderli è il difetto più facile da non vedere:
 | `p_context ->> 'campo'` | il **frontend** (quale campo accendere) | il nome della colonna, mai il valore |
 | `p_context -> 'bersaglio'` | il **frontend** (dove portare l'operatore) | ⭐ **dal 2026-08-23** — array di `{tipo, id}`, **sempre**, anche con un elemento solo |
 | `VARIADIC p_valori` | **l'operatore** (la frase che legge) | ⛔ mai un nome di parametro o di colonna: la cosa che una persona riconosce |
-| `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro inoltra il suo `p_tx_id` |
+| `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro (una funzione che riceve `p_tx_id` e lo passa al log) inoltra il suo `p_tx_id`, e chi lo chiama gli passa `NULL::uuid`, come al log |
 
 ⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
 `fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
-argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, sui changeSet
-dal `20261128-34`. Le funzioni vive che passano ancora un `tx_id` di riga si correggono **per famiglia**,
-quando un cantiere le riapre: un changeSet che ricrea una di loro la corregge, altrimenti il cancello lo
-ferma.
+argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` (sui changeSet
+dal `20261128-34`) e `involucro-tx-id-della-riga` (dal `20261204-12`). Dal 2026-12-04 nessuna funzione viva
+passa più un `tx_id` di riga, né al log né a un involucro: la forma sbagliata può tornare solo con un
+changeSet nuovo, e il cancello la ferma.
 
 `fn_log_and_raise_error` registra **e solleva**: dopo il `PERFORM` non segue nessun `RAISE`, che
 sarebbe codice irraggiungibile e una seconda frase per lo stesso errore.
@@ -1758,10 +1758,12 @@ appartengono a piu' entita' distinte che non devono vedersi tra loro:
 
 * **Multi-tenant / multi-emittente**: tabelle con `emittente_soggetto_ruolo_id` o simili,
   dove un operatore e' limitato dalla whitelist `config.user_emittenti_fiscali`.
-* **Multi-cliente**: tabelle operazionali (fatture, scadenze, DDT) dove un
-  `CLIENTE_PORTALE` deve vedere solo i propri billing account.
-* **Multi-fornitore**: ordini ricevuti, pagamenti verso il fornitore.
-* **Self-ownership**: tabelle shop dove uno `SHOP_CUSTOMER` vede solo i propri dati.
+* **Multi-cliente**: tabelle operazionali (conti, fatture, scadenze, ordini) dove la
+  veste `CLIENTE` vede solo i conti del suo cliente **con l'azienda della veste**: la
+  veste del cliente è per azienda, e da quella su A non si vedono i conti su B.
+  L'area clienti è una porta sola: il canale da cui è nato il dato (portale o shop)
+  non cambia chi lo vede.
+* **Multi-fornitore**: ordini ricevuti, DDT del fornitore (veste `FORNITORE_PORTALE`).
 
 **Non** abilitare RLS su:
 
@@ -1856,18 +1858,10 @@ scope che **legge tabelle** dichiara anch'essa `COST 5000`. Il presidio lo
 ricava dai **piani** (test 4: `EXPLAIN` come app di ogni tabella sotto RLS),
 con un elenco delle funzioni misurate economiche, ognuna con la sua misura.
 
-Policy che la usa:
-
-```sql
-CREATE POLICY rls_fatture_ba_ownership ON vendite.fatture
-    FOR SELECT
-    USING (
-        script.fn_scope_ba_ownership(
-            current_setting('app.current_identita_id', true)::bigint,
-            billing_account_id
-        )
-    );
-```
+Così è fatta, per esempio, `script.fn_scope_ba_ownership`: la regola del catalogo
+`config.scope_policy` per **un** conto, chiamata da chi chiede di una riga sola. Le
+policy non la chiamano: calcolano il perimetro una volta per istruzione, nella forma
+qui sotto.
 
 ⭐ **Il perimetro dell'utente si calcola una volta per istruzione, non per riga**
 (rev 2026-10-18, `20261018-16…-21`). Ciò che dipende solo da **chi** guarda
@@ -1923,25 +1917,44 @@ e [`fn_scope_note_magazzino_ef_perimetro`](/dbzero/script/manual/fn_scope_note_m
 emittente (verbi, guard, backend), non nelle policy: il presidio (test 5) non ne
 ammette nessuno, e nemmeno uno smistatore che li chiami.
 
-⭐ **La stessa forma per le vesti di controparte** (cliente portale, shop, fornitore;
-rev 2026-10-21, `20261021-29…-32`). Il perimetro è il soggetto dell'identità, se è
-nella veste della policy ed è utilizzabile oggi; per riga, il soggetto della riga:
+⭐ **La stessa forma per le vesti di controparte** (rev 2026-10-21, `20261021-29…-32`;
+il cliente sui conti dal 2026-12-04, `20261203-28…-34`).
+
+Per la veste **`CLIENTE`** il perimetro sono i **conti**: quelli del suo cliente con
+l'azienda della veste, se la veste è utilizzabile oggi. Per riga, il conto della riga:
 
 ```sql
-USING ((current_setting('app.ruolo_applicativo', true) = 'CLIENTE_PORTALE')
+USING ((current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
+       AND script.fn_scope_ba_perimetro(
+               (SELECT script.fn_get_identita_ba_perimetro(
+                   NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
+               script.fn_resolve_controparte_ba_id('fattura', fattura_id)))
+```
+
+Il conto lo dà `script.fn_resolve_controparte_ba_id('<modo>', chiave)` (modi
+`fattura`, `fattura_sdi`, `ordine`, `ordine_riga`), `SECURITY DEFINER` come il
+risolutore dell'emittente; se la riga lo porta già (il conto, il cliente, l'ordine), si
+passa la colonna. Il canale da cui è nata la riga non conta: un ordine dello shop è del
+conto come un ordine del portale.
+
+Per la veste **`FORNITORE_PORTALE`** il perimetro è il soggetto dell'identità, e per riga
+il soggetto della riga, che le tabelle del fornitore portano in colonna (qui il DDT
+ricevuto, `acquisti.ddt`):
+
+```sql
+USING ((current_setting('app.ruolo_applicativo', true) = 'FORNITORE_PORTALE')
        AND script.fn_scope_sr_perimetro(
                (SELECT script.fn_get_identita_sr_perimetro(
                    NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
-                   ARRAY['CLIENTE_PORTALE'::config.ruolo_applicativo])),
-               script.fn_resolve_controparte_sr_id('fattura', fattura_id)))
+                   ARRAY['FORNITORE_PORTALE'::config.ruolo_applicativo])),
+               mittente_soggetto_ruolo_id))
 ```
 
-Il soggetto lo dà `script.fn_resolve_controparte_sr_id('<modo>', chiave)`,
-`SECURITY DEFINER` come il risolutore dell'emittente; se la riga lo porta già (il
-billing account), si passa la colonna. ⚠️ Qui il perimetro `NULL` vuol dire
-**nessuno**, non tutti. Pagine:
-[`fn_get_identita_sr_perimetro`](/dbzero/script/manual/fn_get_identita_sr_perimetro),
-[`fn_resolve_controparte_sr_id`](/dbzero/script/manual/fn_resolve_controparte_sr_id).
+⚠️ In tutte e due il perimetro `NULL` (o vuoto) vuol dire **nessuno**, non tutti.
+Pagine: [`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro),
+[`fn_scope_ba_perimetro`](/dbzero/script/funzioni/fn_scope_ba_perimetro),
+[`fn_resolve_controparte_ba_id`](/dbzero/script/funzioni/fn_resolve_controparte_ba_id),
+[`fn_get_identita_sr_perimetro`](/dbzero/script/manual/fn_get_identita_sr_perimetro).
 
 ⭐ **Quando chi guarda è più di un perimetro** (rev 2026-10-21, `20261021-41…-43`).
 La regola delle email dipende dall'ambito della riga e chiede quattro cose di chi
@@ -1970,7 +1983,7 @@ GUC di riferimento:
 | --- | --- |
 | `app.current_user_id` | `auth_user.id` Django dell'utente autenticato |
 | `app.current_identita_id` | id del record attivo in `anagrafiche.identita_digitali` |
-| `app.ruolo_applicativo` | ruolo applicativo corrente (OPERATORE, CLIENTE_PORTALE, ...) |
+| `app.ruolo_applicativo` | ruolo applicativo corrente (OPERATORE, CLIENTE, FORNITORE_PORTALE, ...) |
 | `app.soggetto_ruolo_id` | `soggetti_ruoli.id` dell'identita' corrente |
 
 La policy chiama la funzione passando i GUC, **mai** leggendoli dentro la funzione — questo

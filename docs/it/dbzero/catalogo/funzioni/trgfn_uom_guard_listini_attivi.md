@@ -77,7 +77,7 @@ BEGIN
                                             'bersaglio', jsonb_build_array(
                                                 jsonb_build_object('tipo', 'ARTICOLO', 'id', v_articolo::text)))
                END,
-            (v_old ->> 'tx_id')::uuid,
+            NULL::uuid,
             v_oggetto,
             v_prezzi::text,
             to_char(v_primo, 'DD/MM/YYYY'),

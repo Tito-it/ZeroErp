@@ -1,12 +1,12 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 4 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
 > **Vedi anche** — schemi DB:
 >
-> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — il ponte multi-veste: un account, piu' vesti attive
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — il ponte multi-veste: un account, piu' vesti attive; la veste del cliente porta la sua azienda
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) — i profili di accesso (REPARTO / PORTALE / AD_HOC / SUPER_ADMIN)
 > * [config.profili_accesso_aree](/dbzero/config/tabelle/profili_accesso_aree) / [config.profili_accesso_azioni](/dbzero/config/tabelle/profili_accesso_azioni) — cosa concede un profilo
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — a chi e' legato un profilo
@@ -19,6 +19,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il check di bypass
+> * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi puo' gestire una veste: il tipo e l'azienda della veste
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili applicabili a un utente
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) / [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — la catena risolta lato DB
 > * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) / [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena col tetto d'area, sede unica di resolver, mappe di `/me/` e pannello permessi
@@ -513,11 +514,15 @@ Il flusso di una richiesta attraversa, nell'ordine, cinque passaggi:
 ## 6. Enforcement Django
 
 > **L'enforcement non assume "un utente = un operatore interno".** Il sistema
-> riconosce cinque vesti applicative (operatore, cliente portale, fornitore
-> portale, cliente shop, api client) e determina la veste corrente dalla
-> **sessione JWT** (claim `identita_id`). La risoluzione dei permessi e' la stessa
-> per tutte le vesti, ma la **sorgente** del profilo di accesso cambia: reparto per
-> gli operatori, profilo preset per portale e shop.
+> riconosce quattro vesti applicative (operatore, cliente, fornitore portale,
+> api client) e determina la veste corrente dalla **sessione JWT** (claim
+> `identita_id`). La veste del cliente e' una sola, `CLIENTE`, che si entri dal
+> portale o dallo shop, e appartiene a un'azienda: chi e' cliente di due aziende ha
+> due vesti. I nomi di prima, `CLIENTE_PORTALE` e `SHOP_CUSTOMER`, restano nel tipo
+> ma sono ritirati: chi li scrive riceve `E_RUOLO_APPLICATIVO_RITIRATO`. La
+> risoluzione dei permessi e' la stessa per tutte le vesti, ma la **sorgente** del
+> profilo di accesso cambia: reparto per gli operatori, profilo preset per il
+> cliente e per il fornitore.
 > Riferimento: [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth).
 
 ### 6.1 Funzione di risoluzione permessi (cuore del sistema)
@@ -549,17 +554,20 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   sorgenti in ordine di priorita' (dal piu' specifico al piu' generale):
   1. **Binding AD_HOC**: un profilo agganciato direttamente alla
      specifica `identita_digitale` (override massima priorita'). ⛔ Solo
-     su una veste `OPERATORE`, come il `SUPER_ADMIN`: sui portali una
-     persona ha una veste per soggetto, e un profilo personale raccolto per
-     credenziale e tipo varrebbe per tutte (`E_PROFILO_PERSONALE_SOLO_OPERATORE`)
+     su una veste `OPERATORE`, come il `SUPER_ADMIN`: fuori dall'operatore una
+     persona ha una veste per soggetto e per azienda, e un profilo personale
+     raccolto per credenziale e tipo varrebbe per tutte
+     (`E_PROFILO_PERSONALE_SOLO_OPERATORE`)
   2. **Binding per reparto**: profilo ereditato dall'unita' organizzativa
      (solo per OPERATORE; richiede catena `identita → risorsa_umana → UO`)
   3. **Binding per ruolo applicativo**: profilo di default della veste
-     (es. `CLIENTE_PORTALE`, `FORNITORE_PORTALE`, `SHOP_CUSTOMER`; sulla
-     veste `OPERATORE`, un profilo base per tutti gli operatori)
+     (`CLIENTE_STANDARD` per `CLIENTE`, `FORNITORE_PORTALE_STANDARD` per
+     `FORNITORE_PORTALE`; sulla veste `OPERATORE`, un profilo base per tutti gli
+     operatori). Un ruolo ritirato non si lega a un profilo: lo rifiuta il
+     vincolo `chk_profili_accesso_bindings_ruolo_non_ritirato`
 
   Per i permessi da operatore contano solo i profili della veste
-  `OPERATORE`: un operatore che e' anche cliente shop non porta nei suoi
+  `OPERATORE`: un operatore che e' anche cliente non porta nei suoi
   permessi il profilo della veste cliente. Per ogni area e azione vince il
   profilo di priorita' piu' bassa, e sotto una veste ce n'e' al massimo uno
   per priorita'. La regola sta in `script.fn_get_permessi_ereditati_aree` /
@@ -717,7 +725,7 @@ class chiede il livello su quell'oggetto, in lettura e in scrittura, al posto
 dell'area fissa della classe. Valutata senza una richiesta (sulla sola classe,
 come fanno i tool dell'assistente) la view nega.
 
-### 6.3 Ambito dati: whitelist EF per operatori, RLS per portale/shop
+### 6.3 Ambito dati: whitelist EF per operatori, RLS per il cliente e il fornitore
 
 Il filtro "quali righe l'utente vede tra quelle dell'area" e' implementato
 in modo **diverso per veste**, ma tramite un meccanismo unificato (scope
@@ -744,14 +752,18 @@ perimetro. Su `billing_account` la policy di inserimento e'
 **gate-only**: verifica i permessi, senza decidere il contenuto della riga.
 
 **Un nome da non confondere.** `BA_OWNERSHIP` e `SELF_OWNERSHIP` sono la stessa
-policy: il ruolo anagrafico `CL` e' condiviso fra `CLIENTE_PORTALE` e
-`SHOP_CUSTOMER`, quindi tenerle unite evita due definizioni divergenti dello stesso
-concetto.
+regola: il cliente vede i suoi conti, e tenerle unite evita due definizioni
+divergenti dello stesso concetto.
 
-**Clienti portale.** Applica la scope policy `BA_OWNERSHIP` (il cliente
-vede solo i propri billing account) oppure `CLIENTE_OWNERSHIP` (per dati
-legati al SR-CL direttamente). Il filtro non e' nel repository: e' **nel DB
-tramite Row Level Security** (cfr. §7.1 e §7.2 per la difesa DB e [Multi-Face
+**Clienti.** Il perimetro della veste `CLIENTE` sono **i conti del suo soggetto
+con l'azienda della veste** (scope policy `BA_OWNERSHIP`). Ogni riga che il
+cliente puo' vedere arriva a un conto (la fattura, l'ordine, le loro righe, le
+note), e la policy chiede che quel conto sia nel perimetro: una regola sola per
+tutte le tabelle del cliente, col cancello `app.ruolo_applicativo = 'CLIENTE'`. Il
+canale da cui e' nato un documento non conta: il portale e lo shop vedono le
+stesse cose. Dalla veste su un'azienda non si vedono i conti dell'altra. Il filtro
+non e' nel repository: e' **nel DB tramite Row Level Security** (cfr. §7.1 e §7.2
+per la difesa DB e [Multi-Face
 Auth §6](/guide/architettura-multi-face-auth#6-row-level-security-la-difesa-al-livello-giusto)
 per il dettaglio). Il backend non filtra a mano: la policy RLS lo fa per
 tutte le query.
@@ -759,16 +771,24 @@ tutte le query.
 **Fornitori portale.** Scope policy `FORNITORE_OWNERSHIP`, stesso
 meccanismo RLS.
 
-**Shop customer.** Scope policy `CLIENTE_OWNERSHIP` + filtro aggiuntivo
-`canale_origine = 'SHOP'` dentro la policy RLS, cosi' il consumer B2C
-non vede gli acquisti B2B della sua azienda.
+**Le vesti stesse sono nel perimetro dell'azienda.** La veste del cliente e' un
+dato dell'azienda a cui appartiene: l'operatore la vede, la scrive e la gestisce
+solo se quell'azienda e' nel suo perimetro, e la persona vede le proprie. Le vesti
+degli operatori e dei processi le vedono tutti. La stessa regola segue i legami
+della veste (il profilo personale e le regole di scope legate a una veste): si
+vedono e si scrivono se si vede la loro veste. Le regole che decidono su **tutte**
+le vesti di una credenziale (se l'account resta acceso, se una credenziale e' di
+una persona o di un sistema) girano coi diritti del proprietario: un operatore di
+un'azienda che spegne una veste non spegne la credenziale che un'altra azienda
+tiene aperta. Il dettaglio delle vesti e dei loro stati sta in [Risorse umane e
+accessi](/guide/risorse-umane-e-accessi).
 
 **Superuser Django.** Nessun trattamento a parte: il perimetro lo decide il
 profilo. Chi deve vedere tutte le aziende è `SUPER_ADMIN` con lo scope globale.
 
 L'effetto e' trasparente: la view non deve sapere dello scope — gli
-basta (per operatori) dichiarare il campo emittente, e per portale/shop
-non deve fare **nulla**, la RLS applica i filtri automaticamente a
+basta (per operatori) dichiarare il campo emittente, e per il cliente e il
+fornitore non deve fare **nulla**, la RLS applica i filtri automaticamente a
 ogni SELECT.
 
 ### 6.4 Propagazione identita al DB: JWT + GUC
@@ -785,7 +805,7 @@ l'enforcement al livello piu' basso dello stack.
 | ------------------------- | ------------------------------------------------ | --------------------------------------------- |
 | `app.current_user_id`     | `auth_user.id` del JWT                           | Verbi, trigger di scope, viste e policy RLS, attraverso `script.fn_utente_di_sessione` |
 | `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS, scope policy                      |
-| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS, discriminazione portale/shop |
+| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`) |
 | `app.soggetto_ruolo_id`   | `identita_digitali.soggetto_ruolo_id` della riga | Helper scope (quando serve il SR dell'utente) |
 | `app.jwt_user`            | Username Django                                  | Audit log legacy                              |
 
@@ -972,6 +992,22 @@ lettura di `app.current_user_id`), la regola la decide la funzione
 di risoluzione che usa anche il backend, e il rifiuto e' `E_PERMESSO_NEGATO`,
 lo stesso codice del backend — anche quando l'utente manca (fail-closed).
 
+**Il permesso sulla veste guarda l'azienda.** I verbi che gestiscono la veste di
+un'altra persona (l'invito, la revoca, il ritiro della revoca, l'invito segnato
+come spedito) chiedono il permesso a
+[`anagrafiche.fn_guard_gestione_veste`](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste),
+che guarda la veste e non solo il suo tipo. Per una veste `CLIENTE` chiede il
+livello `TUTTO` sul cliente **e** l'azienda della veste nel perimetro di chi agisce
+(la stessa regola di §7.1): l'operatore di un'azienda non tocca la veste che il
+cliente ha su un'altra, e lo dice `E_SCOPE_EMITTENTE`. Per il fornitore chiede
+`TUTTO` sul fornitore; per l'operatore e le altre vesti, il `SUPER_ADMIN`. La
+veste nasce da una funzione sola,
+[`anagrafiche.fn_crea_veste`](/dbzero/anagrafiche/funzioni/fn_crea_veste), che non
+controlla il permesso ed e' riservata al proprietario: l'applicazione ci arriva
+dal verbo dell'invito,
+[`anagrafiche.fn_invita_veste`](/dbzero/anagrafiche/funzioni/fn_invita_veste), che
+chiede prima il permesso.
+
 ⚠️ **Un verbo senza guard, dichiarato: il primo amministratore.**
 [`anagrafiche.fn_crea_primo_amministratore`](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore)
 gira come proprietario e non chiama nessun guard, perche' sul primo impianto non c'e'
@@ -995,7 +1031,9 @@ l'iscrizione da se'.
 e [`dbops.fn_pgtap_fixture_crea_utente_tecnico`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_utente_tecnico)
 creano un operatore (anche SUPER_ADMIN) o un utente tecnico con le regole dei loro
 verbi, senza il loro permesso: il primo SUPER_ADMIN di un test non ha nessuno da cui
-farsi creare. [`dbops.fn_pgtap_imposta_veste`](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste)
+farsi creare. [`dbops.fn_pgtap_crea_veste`](/dbzero/dbops/funzioni/fn_pgtap_crea_veste)
+fa nascere una veste dalla funzione che la crea, senza l'invito;
+[`dbops.fn_pgtap_imposta_veste`](/dbzero/dbops/funzioni/fn_pgtap_imposta_veste)
 e [`dbops.fn_pgtap_cancella_veste`](/dbzero/dbops/funzioni/fn_pgtap_cancella_veste)
 mettono una veste nello stato del caso, o la tolgono, dove l'applicazione non aggiorna
 e non cancella le vesti; una veste revocata non la toccano. Girano come proprietario e l'applicazione le esegue. Al posto del guard
@@ -1312,11 +1350,12 @@ erDiagram
 
 `auth_user` e' collegato al resto del modello tramite il bridge **generico**
 `identita_digitali`: un `auth_user` puo' avere N identita attive, una per
-`ruolo_applicativo`. Ogni identita si aggancia a un `soggetti_ruoli` (dipendente,
-cliente, fornitore, shop customer). Il profilo di accesso si ottiene tramite
-`profili_accesso_bindings`, che ammette tre modalita' di aggancio: diretta
-all'identita (AD_HOC), per ruolo applicativo (preset portale/shop), per unita'
-organizzativa (ereditarieta' reparto per operatori).
+`ruolo_applicativo` (e, per il cliente, una per azienda). Ogni identita si aggancia
+a un `soggetti_ruoli` (dipendente, cliente, fornitore); quella del cliente porta
+anche l'azienda (`emittente_soggetto_ruolo_id`). Il profilo di accesso si ottiene
+tramite `profili_accesso_bindings`, che ammette tre modalita' di aggancio: diretta
+all'identita (AD_HOC), per ruolo applicativo (il preset del cliente e del
+fornitore), per unita' organizzativa (ereditarieta' reparto per operatori).
 
 Il bridge non ha alternative: `risorse_umane_auth_user`, la tabella che teneva il
 ponte "solo dipendenti", **non esiste in nessuna forma**. Tutti i lettori passano da
@@ -1337,6 +1376,7 @@ erDiagram
         bigint soggetto_ruolo_id FK
         int auth_user_id FK
         enum ruolo_applicativo
+        bigint emittente_soggetto_ruolo_id FK
         boolean attivo
         date valido_dal
         date valido_al
@@ -1417,10 +1457,11 @@ erDiagram
 > `profili_accesso_bindings(per UO)` → profilo reparto (diagramma 9.1). Se
 > esistono override individuali sull'`auth_user`, hanno priorita' massima.
 >
-> Per un cliente portale: `auth_user` → `identita_digitali(CLIENTE_PORTALE)`
-> → `profili_accesso_bindings(per ruolo_applicativo=CLIENTE_PORTALE)` →
-> profilo preset `CLIENTE_PORTALE`. Nessuna catena verso `risorse_umane` ne'
-> `unita_organizzative`: il portale non ha reparto.
+> Per un cliente: `auth_user` → `identita_digitali(CLIENTE, azienda)`
+> → `profili_accesso_bindings(per ruolo_applicativo=CLIENTE)` →
+> profilo preset `CLIENTE_STANDARD`. Nessuna catena verso `risorse_umane` ne'
+> `unita_organizzative`: il cliente non ha reparto. Il preset e' lo stesso su
+> ogni azienda; cio' che cambia da una veste all'altra e' il perimetro (§6.3).
 >
 > Per SUPER_ADMIN: `auth_user` → `identita_digitali(OPERATORE)` →
 > `profili_accesso_bindings(AD_HOC, identita_digitale_id=X, profilo=9100)`.
@@ -1501,7 +1542,7 @@ erDiagram
 
 **Modello identita:**
 
-* **Bridge identita** → `anagrafiche.identita_digitali` (1 auth_user ↔ N vesti attive), con `ruolo_applicativo` per ogni identita
+* **Bridge identita** → `anagrafiche.identita_digitali` (1 auth_user ↔ N vesti attive), con `ruolo_applicativo` per ogni identita e l'azienda sulla veste del cliente; le vesti del cliente sono sotto il perimetro dell'azienda
 * **Bypass SUPER_ADMIN** → binding AD_HOC al profilo `SUPER_ADMIN` (id 9100) + helper `script.fn_is_super_admin`; il resolver ritorna TUTTO su ogni area/azione
 * **Propagazione identita** → `JwtAuditAuthentication` + JWT claim `identita_id`; popola GUC `app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id` (tripla tutto-o-niente)
 
@@ -1514,7 +1555,7 @@ erDiagram
 **Scope dati:**
 
 * **Ambito operatore** → `config.user_emittenti_fiscali` + scope policy `EF_WHITELIST`, **fail-closed**: senza righe non si vede nessun emittente
-* **Ambito portale/shop** → `config.scope_policy` + policy `BA_OWNERSHIP` / `CLIENTE_OWNERSHIP` / `FORNITORE_OWNERSHIP` (RLS nativa PostgreSQL, no filtro manuale lato BE)
+* **Ambito cliente e fornitore** → `config.scope_policy` + policy `BA_OWNERSHIP` (i conti del soggetto con l'azienda della veste) / `FORNITORE_OWNERSHIP` (RLS nativa PostgreSQL, no filtro manuale lato BE)
 
 **Enforcement:**
 
@@ -1552,14 +1593,17 @@ coerente con la filosofia di Zero ERP.
 
 - **Row-Level Security (RLS):** attiva per lo **scope emittente degli operatori** su
   fatture, scadenze, lotti, ordini, preventivi, contratti, offerte, documenti
-  generati, pratiche e billing account. Per **portale e shop** le policy sono
-  scritte ma **non ancora attive**: si accendono insieme alle rispettive API di
-  dominio.
-- **Permessi sotto-oggetti:** i model sono flat. La gerarchia padre/figlio (es.
-  "TUTTO su cliente, BLOCCATO sugli indirizzi del cliente") e' un'evoluzione
-  prevista, non ancora disponibile; se arriva, si innesta sulla matrice del
-  pannello per area, non su una schermata ad albero (scartata il 2026-09-05).
-  Le decisioni aperte stanno in `work-in-progress/brief-db-be-fe-permessi-sotto-oggetti.md`.
+  generati, pratiche e billing account. Le policy del **cliente** (la veste
+  `CLIENTE`, sui conti della sua azienda) stanno sulle stesse tabelle e si aprono
+  solo a una sessione con quella veste; le vesti e i loro legami sono sotto il
+  perimetro dell'azienda (§6.3).
+- **Permessi sotto-oggetti:** oggi indirizzi e contatti non sono a catalogo e
+  valgono come la loro area. L'evoluzione prevista li porta a catalogo come
+  oggetti con un permesso proprio (es. "TUTTO su cliente, BLOCCATO sugli
+  indirizzi"), che vale da qualunque scheda li si apra e resta sotto il tetto
+  della sua area. Il padre non limita il figlio: serve a mostrarlo raggruppato
+  sotto di lui nella matrice del pannello per area, non su una schermata ad
+  albero (scartata il 2026-09-05). Un figlio puo' avere piu' padri.
 - **Ambito per unita' organizzativa sui dati:** limitare la visibilita' delle righe
   per reparto.
 - **Workflow permissions:** stati avanzati (es. transizione BOZZA → EMESSA) come
@@ -1612,8 +1656,8 @@ diagnosticarli:
   `E_PROFILO_ULTIMO_SUPER_ADMIN`. Il sistema non resta senza amministratori
   raggiungibili.
 * **Piu' vesti, un solo accesso.** Un `auth_user` puo' avere insieme un'identita'
-  `OPERATORE` e una `CLIENTE_PORTALE` attive (es. un dipendente che e' anche cliente
-  B2B della sua azienda). Il login resta possibile finche' **almeno una** veste e'
+  `OPERATORE` e una `CLIENTE` attive (es. un dipendente che e' anche cliente
+  B2B della sua azienda), o due vesti `CLIENTE` su due aziende. Il login resta possibile finche' **almeno una** veste e'
   utilizzabile: la veste disattivata viene bloccata dalle policy, senza spegnere
   l'account.
 

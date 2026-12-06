@@ -51,6 +51,9 @@ riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 | 6.2 | `POST` | `/emittenti-fiscali/<id>/utilities/` | Attiva un'utility per l'azienda |
 | 6.3 | `PATCH` | `/emittenti-fiscali/<id>/utilities/<record_id>/` | I parametri d'importo |
 | 6.4 | `DELETE` | `/emittenti-fiscali/<id>/utilities/<record_id>/` | Toglie l'utility all'azienda (se non in uso) |
+| 8.1 | `GET` | `/emittenti-fiscali/<id>/porte/` | Le porte del portale dell'azienda, accese e spente (SUPER_ADMIN) |
+| 8.2 | `POST` | `/emittenti-fiscali/<id>/porte/` | Apre una porta nuova (SUPER_ADMIN) |
+| 8.3 | `PATCH` | `/emittenti-fiscali/<id>/porte/<porta_id>/` | Corregge l'indirizzo, spegne/riaccende la porta, la rende principale (SUPER_ADMIN) |
 | 7 | `GET` | `/api/v1/anagrafiche/billing-account/<id>/utilities/` | Utility guidate dall'emittente per un billing account (non admin, vedi §7) |
 
 ## Codici errore (envelope `{"error": {"code", "message"}}`)
@@ -85,7 +88,6 @@ riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 | `config.valute` | Tabella | Lookup valuta (display ISO) |
 | `script.fn_get_or_create_soggetto_ruolo` | Funzione | Crea ruolo `EF` se non esiste |
 | `anagrafiche.trgfn_emittenti_fiscali_default_bootstrap` | Trigger | Inserisce default mapping `is_default=true, billing_account_id=NULL` alla creazione del primo emittente |
-| `anagrafiche.trgfn_emittenti_fiscali_normalize` | Trigger | Normalizzazione INSERT/UPDATE |
 | `anagrafiche.trgfn_emittenti_fiscali_guard_ruolo_emi_fis` | Trigger | Coerenza ruolo `EF` |
 | `dbops.trgfn_prevent_deactivate_if_children` | Trigger (uno per FK figlia) | Blocca la disattivazione se esistono figli. Un trigger **per tabella figlia** generato dall'automazione ATTIVO. Il messaggio **non nomina tabelle**: dal 2026-11-11 (S-BE-1 di brief-db-revisione-dbops) la frase è per l'operatore, e quale tabella figlia blocca sta nel contesto del registro errori (`dbops.error_log`), per chi ripara il dato. Dal changeSet `20260820-08` i codici sono **due**, scelti dal guard secondo la tabella figlia: `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` dove le righe collegate si **disattivano** (la figlia ha la colonna `attivo`) e `E_ATTIVO_BLOCK_CHILDREN_EXIST` dove si **tolgono** (la figlia non ce l'ha). Prima era un codice solo e la parola «attive» era falsa per 181 trigger su 349. Copertura reale (letta dagli argomenti dei trigger, non dai loro nomi troncati): `anagrafiche.emittenti_fiscali_billing_account`, `anagrafiche.emittenti_fiscali_utilities`, `config.parameter_overrides`, `config.user_emittente_attivo`, `config.user_emittenti_fiscali`, `documenti.documenti_generati`, `documenti.template_asset`, `documenti.template_documenti`, `pratiche.pratiche`, `pratiche.workflow_definizioni`, `vendite.contratti`, `vendite.ddt`, `vendite.offerte_commerciali`, `vendite.ordini`, `vendite.preventivi`, `vendite.resi`.<br>⚠️ Sostituisce `anagrafiche.trgfn_emittenti_fiscali_guard_attivo`, **droppato** il 2026-08-20 (changeSet `20260820-02`): era un doppione che copriva **il solo** mapping billing account — non i quattro figli che questa riga gli attribuiva — e non veniva nemmeno più raggiunto, perché i BEFORE ROW scattano in ordine alfabetico e il generico viene prima. Il suo codice `E_EMITTENTE_DISATTIVAZIONE_BLOCCATA` è **ritirato**. |
 | `anagrafiche.trgfn_emittenti_fiscali_default_guard` | Trigger | Garantisce un solo default globale in `emittenti_fiscali_billing_account` |
@@ -822,6 +824,58 @@ globale), con i parametri di `emittenti_fiscali_utilities` quando esistono
 | `E_PERMESSO_NEGATO` | 403 | Billing account di un emittente diverso da quello dell'operatore |
 
 ---
+
+## 8. Sub-resource: le porte del portale dell'azienda
+
+Gli indirizzi (host, o host più percorso) da cui i clienti dell'azienda entrano
+nel portale: la porta dice al login **di quale azienda** è la veste `CLIENTE`
+(brief-db-accessi-area-clienti §5.10.5, punto 3). Tabella
+`anagrafiche.emittenti_fiscali_porte`; le scritture passano dai verbi del DB
+`anagrafiche.fn_crea_porta_emittente` e `anagrafiche.fn_modifica_porta_emittente`
+(solo SUPER_ADMIN). A video: «Porte del portale» nel menu di riga della lista
+emittenti.
+
+⛔ Una porta **non si cancella**: si spegne. Un indirizzo resta occupato anche
+da una porta spenta (`E_PORTA_INDIRIZZO_OCCUPATO`).
+⭐ Una porta ha due forme dello stesso indirizzo (§5.14, 2026-12-04): `url`,
+l'indirizzo **pubblico**, com'è scritto (`https://www.x.it/clienti`, senza la
+barra finale; senza schema vale `https://`), che va nei link ai clienti
+(`script.fn_porta_url_canonico`); e `indirizzo`, la **chiave del confronto** che
+ne deriva (`x.it/clienti`: niente schema, `www.`, porta TCP, barra finale;
+`script.fn_porta_indirizzo_canonico`, max 255).
+⭐ Una porta per azienda è la **principale** (`principale`): da lì partono i link
+che non nascono da una richiesta, come l'invito del cliente. La prima porta
+dell'azienda, o la prima di un'azienda che non ne ha, nasce principale.
+
+### 8.1 Lista — `GET /emittenti-fiscali/<id>/porte/`
+
+`<id>` è la PK dell'emittente. Dal 2026-12-04 è la pagina della lista a catalogo
+`anagrafiche.emittenti_fiscali_porte` (116): `search` (su `url` e `indirizzo`),
+`order_by` (`url`, `indirizzo`, `principale`, `attivo`; senza, l'ordinamento del
+preset, per indirizzo), `order_dir`, `limit`, `offset`. Risposta
+`{"count", "results": [{"id", "url", "indirizzo", "principale", "attivo",
+"data_insert", "data_update"}]}`. Un `order_by` fuori elenco è 400. Fino ad
+allora la collezione intera, senza `url` né `principale`.
+
+### 8.2 Apre una porta — `POST /emittenti-fiscali/<id>/porte/`
+
+Body `{"indirizzo": "..."}`: l'indirizzo **pubblico**, com'è scritto, al massimo
+300 caratteri, la misura della colonna `url` (`PORTA_URL_MAX_LEN`; anche nella
+`PATCH`). ⚠️ Fino al 2026-12-04 il limite era 255, la misura della chiave: un
+url valido più lungo della sua chiave era rifiutato prima del DB. Il rifiuto
+(indirizzo non valido, occupato) arriva dal DB con il campo `indirizzo` in
+`error.fields`.
+
+### 8.3 Corregge, spegne, rende principale — `PATCH /emittenti-fiscali/<id>/porte/<porta_id>/`
+
+Body con `indirizzo` (correzione dell'indirizzo pubblico), `attivo`
+(spegnere/riaccendere), `principale`: le chiavi assenti restano com'erano.
+`principale: true` dà il titolo alla porta e lo toglie a quella che lo aveva;
+spegnere la principale le toglie il titolo, e riaccenderla non glielo ridà. Una
+porta spenta non è principale: chiederlo è 400 `E_ANAG_VALIDAZIONE`, campo
+`principale`. ⚠️ Senza `indirizzo` il service rimanda al verbo l'`url` della
+porta, non la chiave: la chiave riscriverebbe l'indirizzo pubblico senza `www.`
+e senza la porta TCP.
 
 ## File del modulo
 

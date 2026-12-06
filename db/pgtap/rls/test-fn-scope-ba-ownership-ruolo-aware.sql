@@ -13,16 +13,17 @@
 -- Test: script.fn_scope_ba_ownership ruolo-aware
 -- Riferimento: migration 20260420-09 (§6.3 guida permessi).
 --
--- Post 20-04-2026 la fn filtra internamente
---   id.ruolo_applicativo IN ('CLIENTE_PORTALE', 'SHOP_CUSTOMER')
+-- La fn guarda solo la veste del cliente: dal 20261203-33 il conto deve stare
+--   fra i conti della veste CLIENTE utilizzabile (script.fn_get_identita_ba_perimetro).
+--   Prima CLIENTE_PORTALE e SHOP_CUSTOMER, fusi in CLIENTE dal 20261203-25.
 -- Difesa-in-profondita: se un'identita non-cliente avesse per errore
 -- un SR comune al BA, la fn deve restituire comunque false.
 --
 -- Scenari testabili senza conflitti col guard di coerenza su
 -- identita_digitali (che impone OPERATORE su RIS_UMANA e
 -- FORNITORE_PORTALE su FO):
---   - CLIENTE_PORTALE su SR_CL -> ammesso dal guard
---   - SHOP_CUSTOMER su SR_CL -> ammesso
+--   - CLIENTE su SR_CL -> ammesso dal guard (dalla fixture
+--     dbops.fn_pgtap_crea_veste, con l'azienda del conto)
 --   - API_CLIENT su SR_CL -> ammesso (early-exit guard)
 --     ⚠️ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): era
 --     DISABILITATO, che la tabella viva ora rifiuta. API_CLIENT e' l'unico
@@ -32,17 +33,18 @@
 --
 -- Indice test (1..5):
 --    1. Precondizione: cliente con SR + BA (costruito)
---    2. fn(identita CLIENTE_PORTALE attiva, BA) -> true
---    3. fn(identita SHOP_CUSTOMER attiva, BA) -> true
---       (test chiave: multi-canale sullo stesso SR)
+--    2. fn(identita CLIENTE attiva, BA) -> true
+--    3. fn(seconda identita CLIENTE attiva, altra persona, stesso SR) -> true
+--       (due persone dello stesso cliente; fino al 2026-12-03 era la veste
+--       SHOP_CUSTOMER accanto alla CLIENTE_PORTALE, il «multi-canale»)
 --    4. fn(identita API_CLIENT attiva, BA) -> false
 --       (filtro ruolo-aware esclude non-cliente)
---    5. fn(identita CLIENTE_PORTALE con attivo=false, BA) -> false
+--    5. fn(identita CLIENTE con attivo=false, BA) -> false
 --       (fail-closed su identita inattiva)
 --
 -- Nota: per testare ogni caso su stesso SR servono auth_user
--- diversi (uq_sr_ruolo_attivo limita a 1 attiva per ruolo).
--- I test 2 e 3 usano lo stesso SR per esercitare multi-canale.
+-- diversi (l'indice per quaterna limita a 1 attiva per credenziale,
+-- ruolo, tipo e azienda).
 --
 -- BEGIN; + rollback implicito.
 -- ------------------------------------------------------------
@@ -115,13 +117,13 @@ SELECT ok(
 );
 
 -- =========================================================
--- 2) CLIENTE_PORTALE attiva + BA stesso SR -> true
+-- 2) CLIENTE attiva + BA stesso SR -> true
 -- =========================================================
 DO $$
 DECLARE
     v_id bigint;
 BEGIN
-    v_id := anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE_PORTALE', true);
+    v_id := dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 1), (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE', NULL, true);
 
     PERFORM set_config('zeroerp.test_id_1', v_id::text, true);
 END
@@ -133,18 +135,18 @@ SELECT is(
         (SELECT ba_id FROM _t_ctx)
     ),
     true,
-    '2. CLIENTE_PORTALE attiva + BA stesso SR -> true'
+    '2. CLIENTE attiva + BA stesso SR -> true'
 );
 
 -- =========================================================
--- 3) SHOP_CUSTOMER attiva su stesso SR (user diverso) + BA -> true
---    Multi-canale: la stessa policy scope ammette entrambe.
+-- 3) Una seconda veste CLIENTE sullo stesso SR (altra persona) + BA -> true
+--    Due persone dello stesso cliente: il perimetro e' del conto, non della persona.
 -- =========================================================
 DO $$
 DECLARE
     v_id bigint;
 BEGIN
-    v_id := anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_cl_id FROM _t_ctx), 'SHOP_CUSTOMER', true);
+    v_id := dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 2), (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE', NULL, true);
 
     PERFORM set_config('zeroerp.test_id_2', v_id::text, true);
 END
@@ -156,12 +158,12 @@ SELECT is(
         (SELECT ba_id FROM _t_ctx)
     ),
     true,
-    '3. SHOP_CUSTOMER attiva + BA stesso SR -> true (multi-canale)'
+    '3. seconda veste CLIENTE (altra persona) + BA stesso SR -> true'
 );
 
 -- =========================================================
 -- 4) API_CLIENT attiva + BA stesso SR -> false
---    La fn filtra id.ruolo_applicativo IN (CLIENTE_PORTALE, SHOP_CUSTOMER)
+--    La fn guarda solo la veste CLIENTE (il perimetro dei conti)
 --    -> API_CLIENT non passa anche se l'identita e' attiva e il
 --    SR coincide.
 -- =========================================================
@@ -191,13 +193,13 @@ SELECT is(
 );
 
 -- =========================================================
--- 5) CLIENTE_PORTALE con attivo=false -> false (fail-closed)
+-- 5) CLIENTE con attivo=false -> false (fail-closed)
 -- =========================================================
 DO $$
 DECLARE
     v_id bigint;
 BEGIN
-    v_id := anagrafiche.fn_crea_veste_portale((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE_PORTALE', false);
+    v_id := dbops.fn_pgtap_crea_veste((SELECT auth_user_id FROM _t_au_pool WHERE idx = 4), (SELECT sr_cl_id FROM _t_ctx), 'CLIENTE', NULL, false);
 
     PERFORM set_config('zeroerp.test_id_4', v_id::text, true);
 END
@@ -209,7 +211,7 @@ SELECT is(
         (SELECT ba_id FROM _t_ctx)
     ),
     false,
-    '5. CLIENTE_PORTALE con attivo=false + BA -> false (fail-closed su attivo)'
+    '5. CLIENTE con attivo=false + BA -> false (fail-closed su attivo)'
 );
 
 SELECT * FROM finish();

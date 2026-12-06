@@ -1607,6 +1607,9 @@ def _validate_uom_order(
 
 
 # Scopo: Traduce errori DB attesi nella scrittura UoM in ServiceError leggibili.
+#        Il tipo UoM che il catalogo non ha lo rifiuta il DB prima della FK
+#        (`E_PADRE_INESISTENTE` sul campo `tipo_uom_id`, dal 2026-12-03): passa
+#        intatto dal `raise exc` finale.
 def _raise_uom_write_error(
     exc: DatabaseError,
     *,
@@ -1614,16 +1617,6 @@ def _raise_uom_write_error(
     context: dict[str, Any],
 ) -> NoReturn:
     msg = str(exc).lower()
-    if "fk_unita_misura_tipo_uom" in msg:
-        ErrorManager.raise_error(
-            code="E_CATALOGO_VALIDATION",
-            message="Tipo UoM non valido.",
-            detail="tipo_uom_id non esiste in catalogo.uom_tipi.",
-            context=context,
-            function_name=function_name,
-            log_to_db=True,
-            cause=exc,
-        )
     if "cambio tipo uom non ammesso" in msg:
         ErrorManager.raise_error(
             code="E_CATALOGO_VALIDATION",
@@ -2122,10 +2115,6 @@ _CONVERSIONE_MSG_GENERICO = "Dati conversione non validi."
 _CONVERSIONE_CHECK: dict[str, tuple] = {
     "chk_uom_conv_no_self": ("E_CATALOGO_VALIDATION", "UoM Da e UoM A devono essere diverse."),
 }
-_CONVERSIONE_FK: dict[str, tuple] = {
-    "fk_uom_conv_from": ("E_CATALOGO_VALIDATION", "Unita' di misura non trovata.", "uom_from_id"),
-    "fk_uom_conv_to": ("E_CATALOGO_VALIDATION", "Unita' di misura non trovata.", "uom_to_id"),
-}
 
 
 # Scopo: Traduce gli errori DB delle conversioni in messaggi utente.
@@ -2148,7 +2137,6 @@ def _translate_conversione_integrity_error(exc: DatabaseError, *, function_name:
         map_integrity_error(
             exc,
             unique_constraints=_CONVERSIONE_EXCLUDE,
-            fk_constraints=_CONVERSIONE_FK,
             check_constraints=_CONVERSIONE_CHECK,
             fallback_code="E_CATALOGO_VALIDATION",
             fallback_message=_CONVERSIONE_MSG_GENERICO,

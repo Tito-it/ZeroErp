@@ -25,7 +25,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo(p_tipo_ruolo_id integer, p_tipo_indirizzo_id integer, p_oggi date)
-IS 'Il tipo di ruolo ammette il tipo di indirizzo, secondo config.tipi_ruolo_tipi_indirizzo: vero se il tipo di ruolo e'' NULL o non ha nessuna riga di matrice (fallback permissivo: indirizzi liberi), altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Il giorno lo passa il chiamante. Sede unica del predicato sul layer RUOLO: la leggono anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo (quando si scrive un indirizzo del ruolo), anagrafiche.fn_check_tipo_indirizzo_ruolo_su_contesto e anagrafiche.fn_crea_indirizzi_ruolo (gli obbligatori da copiare). Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_natura, che giudica il layer SOGGETTO su un''altra matrice.';
+IS 'Il tipo di ruolo ammette il tipo di indirizzo, secondo config.tipi_ruolo_tipi_indirizzo: vero se il tipo di ruolo e'' NULL o non ha nessuna riga di matrice (la matrice non vincola), altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Il giorno lo passa il chiamante. Sede unica del predicato del layer RUOLO: lo leggono il guard anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo, la check anagrafiche.fn_check_tipo_indirizzo_ruolo_su_contesto e il requisito anagrafiche.fn_indirizzi_obbligatori_ruolo. Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_natura, che giudica il layer SOGGETTO su un''altra matrice.';
 ```
 
 </div>

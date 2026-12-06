@@ -24,8 +24,9 @@ DECLARE
     v_ammesse   text[] := ARRAY[
         'stato', 'motivo', 'data_esecuzione', 'user_esecuzione',
         'fondo_source_id', 'meta']::text[]
-        -- tecniche: le scrivono i trigger di audit e di tx_id
-        || script.fn_colonne_tecniche();
+        -- fuori dal confronto: le tecniche (le scrivono i trigger di
+        -- audit e di tx_id) e le generate, vuote in NEW
+        || script.fn_colonne_fuori_confronto(TG_RELID);
     v_varco     boolean;
 BEGIN
     -- =========================================================

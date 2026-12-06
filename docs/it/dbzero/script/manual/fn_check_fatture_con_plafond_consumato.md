@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fatture_con_plafond_consumato`
 
+> **Ultimo aggiornamento**: 3 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > • [anagrafiche.soggetti_titoli_iva_movimenti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_movimenti) — il registro che legge
@@ -12,28 +14,33 @@
 
 (funzione nata il 2026-10-04, `20261004-07`)
 
-Dice se delle fatture hanno già **consumato il plafond** di una dichiarazione d'intento,
-cioè se nel registro dei movimenti c'è almeno una riga che le nomina.
+Dice se delle fatture hanno già **mosso il plafond** di una dichiarazione d'intento,
+cioè se nel registro dei movimenti c'è almeno una riga che le nomina. Una fattura lo
+consuma; una nota di credito che la rettifica lo restituisce
+([fn_restituisci_plafond_nota_credito](/dbzero/anagrafiche/funzioni/fn_restituisci_plafond_nota_credito)),
+e conta allo stesso modo. Il nome della funzione e del codice dice «consumato», la frase
+all'operatore dice tutti e due i casi.
 
-Risponde `[]` se nessuna ha consumato; altrimenti un motivo solo:
+Risponde `[]` se nessuna ha mosso il plafond; altrimenti un motivo solo:
 
 | `codice` | `reason` | `dettaglio` |
 | --- | --- | --- |
-| `E_FATTURE_PLAFOND_CONSUMATO` | `PLAFOND_CONSUMATO` | **quante fatture** hanno consumato |
+| `E_FATTURE_PLAFOND_CONSUMATO` | `PLAFOND_CONSUMATO` | **quanti documenti** (fatture e note di credito) hanno mosso il plafond |
 
 ---
 
-### ⭐ Perché consumato vuol dire «non si torna indietro»
+### ⭐ Perché un movimento vuol dire «non si torna indietro»
 
-Il plafond si consuma all'**emissione**, nel passaggio a definitiva, **prima** che la
-fattura prenda il numero. Il movimento scritto nel registro è un fatto contabile: il
+Il plafond si consuma, o una nota di credito lo restituisce, all'**emissione**, nel
+passaggio a definitiva, **prima** che il documento prenda il numero. Il movimento scritto nel registro è un fatto contabile: il
 registro è **solo aggiunte**, e le sue chiavi verso la fattura e la riga sono fatte
 apposta per non lasciar cancellare il documento.
 
 Disfare la fattura vorrebbe dire cancellare quel fatto. E uno storno non basterebbe:
-anche lo storno nominerebbe la fattura. Quindi una fattura che ha consumato plafond si
+anche lo storno nominerebbe la fattura. Quindi un documento che ha mosso il plafond si
 tratta come una fattura numerata: **il lotto va avanti**. Il passaggio a definitiva
-riprende fattura per fattura, e il consumo non si ripete (è idempotente).
+riprende fattura per fattura, e né il consumo né la restituzione si ripetono (sono
+idempotenti).
 
 Decisione di Tid del 2026-10-04 (`brief-db-bom-flag-quantita-e-kit-in-fattura` §14,
 strada A).

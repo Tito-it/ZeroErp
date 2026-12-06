@@ -57,6 +57,15 @@
 --   forma delle vesti di CONTROPARTE (cliente, shop, fornitore): il perimetro
 --   e' il soggetto dell'identita' (fn_get_identita_sr_perimetro), per riga il
 --   soggetto della riga (fn_resolve_controparte_sr_id).
+--   Rev 2026-12-04 (brief-db-accessi-area-clienti §5.13, lotto G7): la veste
+--   CLIENTE e' per azienda, e il suo perimetro sono i CONTI
+--   (20261203-28 … -34): fn_scope_ba_perimetro riceve in sottoquery
+--   fn_get_identita_ba_perimetro, e per riga il conto della riga
+--   (fn_resolve_controparte_ba_id); lo smistatore delle note del cliente lo
+--   riceve uguale. ⛔ Prima di questa revisione la regex non conosceva `ba`, e
+--   le 22 policy del cliente stavano fuori dai test 1, 3 e 4 senza che niente lo
+--   dicesse. fn_scope_note_shop_perimetro e' ritirata (20261203-34): esce
+--   dalla regex; il test 6 continua a rifiutarne il nome.
 --
 -- Elenco test (plan 6):
 --  1) la derivazione non e' cieca: ci sono policy che chiamano una funzione
@@ -92,7 +101,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(6);
 
 -- La funzione di scope col perimetro, in tutte le sue forme (vedi testata).
-CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|note_cliente|note_shop|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
+CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
 
 -- ⚠️ Il DEBITO di controparte (test 6): le funzioni di scope che calcolano
 --   ancora il perimetro dell'identita' per riga, curate dai giri successivi
@@ -181,7 +190,8 @@ SELECT is(
                OR bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_emittenti_scope_pk_ids\(|fn_get_emittenti_scope_sr_ids\(|fn_check_user_emittente_scope\(')
                -- La catena di controparte (giro 2), salvo sulle tabelle con una
                --   policy nel debito dichiarato: li' e' ancora per riga, ed e' detto.
-               OR (bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_identita_sr_perimetro\(|fn_veste_utilizzabile\(')
+               --   Rev 2026-12-04: e quella del cliente sui conti (fn_get_identita_ba_perimetro).
+               OR (bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_identita_sr_perimetro\(|fn_get_identita_ba_perimetro\(|fn_veste_utilizzabile\(')
                    AND NOT EXISTS (SELECT 1 FROM _pol p, _debito_controparte d
                                     WHERE p.rel = tabella AND p.testo ~ (d.nome || '\(')))) x),
   '',

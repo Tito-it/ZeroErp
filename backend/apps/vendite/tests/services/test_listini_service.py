@@ -53,7 +53,6 @@ Indice test eseguiti:
     sono regole del verbo DB, prove nel pgTAP vendite/test-listino-rettifica-riga-v1)
 43) ListiniServiceTests.test_create_listino_missing_utility_id
 44) ListiniServiceTests.test_create_listino_missing_tipologia_id
-45) ListiniServiceTests.test_create_listino_invalid_tipologia_fk
 46) ListiniServiceTests.test_update_listino_accepts_tipologia_id
 47) ListiniServiceTests.test_list_listini_tipologia_id_invalid
 48) ListiniServiceTests.test_list_listini_propaga_tipologia_id
@@ -64,7 +63,6 @@ Indice test eseguiti:
 53) ListiniServiceTests.test_create_listino_utility_id_bool
 54) ListiniServiceTests.test_update_listino_tipologia_id_null
 55) ListiniServiceTests.test_update_listino_empty_payload
-56) ListiniServiceTests.test_translate_integrity_fk_tipologia
 57) ListiniServiceTests.test_translate_integrity_fk_listrighe_comp_temporal
 """
 
@@ -144,29 +142,6 @@ class ListiniServiceTests(TestCase):
                 {"codice": "LIST-X", "descrizione": "X", "utility_id": 1}
             )
         self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
-
-    # Scopo: Verifica traduzione FK tipologia non valida dal DB.
-    #        FK constraint → E_VENDITE_FK (HTTP 400) via map_integrity_error.
-    @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
-    def test_create_listino_invalid_tipologia_fk(self, mock_repo_cls):
-        from apps.vendite.services.listini_service import fn_create_listino
-
-        mock_repo_cls.return_value.create_listino.side_effect = IntegrityError(
-            'insert or update on table "listini" violates foreign key constraint '
-            '"listini_tipologia_id_fkey"'
-        )
-
-        with self.assertRaises(ServiceError) as ctx:
-            fn_create_listino(
-                {
-                    "codice": "LIST-X",
-                    "descrizione": "X",
-                    "utility_id": 1,
-                    "tipologia_id": 999,
-                    "emittente_soggetto_ruolo_id": 1,
-                }
-            )
-        self.assertEqual(ctx.exception.code, "E_VENDITE_FK")
 
     # Scopo: Verifica update listino accetta tipologia_id (passaggio al repository).
     @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
@@ -294,30 +269,6 @@ class ListiniServiceTests(TestCase):
             fn_update_listino(10, {})
         self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
         mock_repo_cls.return_value.update_listino.assert_not_called()
-
-    # Scopo: Verifica traduzione FK tipologia in messaggio applicativo.
-    #        FK constraint → E_VENDITE_FK (HTTP 400) via map_integrity_error.
-    @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
-    def test_translate_integrity_fk_tipologia(self, mock_repo_cls):
-        from apps.vendite.services.listini_service import fn_create_listino
-
-        mock_repo_cls.return_value.create_listino.side_effect = IntegrityError(
-            'insert or update on table "listini" violates foreign key constraint '
-            '"listini_tipologia_id_fkey"'
-        )
-
-        with self.assertRaises(ServiceError) as ctx:
-            fn_create_listino(
-                {
-                    "codice": "L",
-                    "descrizione": "X",
-                    "utility_id": 1,
-                    "tipologia_id": 999,
-                    "emittente_soggetto_ruolo_id": 1,
-                }
-            )
-        self.assertEqual(ctx.exception.code, "E_VENDITE_FK")
-        self.assertIn("tipologia", (ctx.exception.message or "").lower())
 
     # Scopo: Verifica not found su dettaglio versione.
     @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)

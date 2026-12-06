@@ -30,7 +30,7 @@ BEGIN
     IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
       PERFORM script.fn_log_and_raise_error(
         'database','trgfn_resi_rinunce_guard','E_QTA_NON_POSITIVA',
-        jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NEW.tx_id, NEW.qta::text);
+        jsonb_build_object('campo', 'qta', 'qta', NEW.qta), NULL::uuid, NEW.qta::text);
     END IF;
 
     -- 1) Lock riga reso + ENTRAMBI i gruppi (serializza rinuncia e
@@ -55,7 +55,7 @@ BEGIN
       PERFORM script.fn_log_and_raise_error(
         'database','trgfn_resi_rinunce_guard','E_RESO_RICONSEGNA_TIPO_NON_VALIDO',
         jsonb_build_object('resi_riga_id', NEW.resi_riga_id),
-        NEW.tx_id, NEW.resi_riga_id::text);
+        NULL::uuid, NEW.resi_riga_id::text);
     END IF;
 
     -- 3) Copertura residua = qta_resa - Sigma ric - Sigma rin
@@ -82,7 +82,7 @@ BEGIN
                            'gia_rinunciato', v_gia_rin,
                            'qta_nuova', NEW.qta,
                            'residuo', v_residuo),
-        NEW.tx_id,
+        NULL::uuid,
         NEW.resi_riga_id::text, v_qta_resa::text,
         v_gia_ric::text, v_gia_rin::text,
         NEW.qta::text, v_residuo::text);

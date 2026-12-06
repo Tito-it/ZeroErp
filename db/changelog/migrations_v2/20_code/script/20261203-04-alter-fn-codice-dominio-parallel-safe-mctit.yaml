@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_codice_dominio TORNA PARALLEL SAFE
+#   Brief: brief-db-revisione-anagrafiche §35.1 punto 5, D-T11-1 (T11; Tid 2026-12-03).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   20261129-28 (D-T3-7) l'ha marcata PARALLEL UNSAFE fra le sei funzioni
+#   che chiamano i rubinetti dell'errore. Era un falso positivo: il corpo
+#   e' un CASE su due parametri, non chiama nessuna funzione e non solleva.
+#   Nomina script.fn_log_and_raise_error solo in un commento, e la ricerca
+#   (come il presidio script/test-parallel-safe-non-solleva-v1) guardava il
+#   testo del corpo, commenti compresi. La funzione e' nata IMMUTABLE
+#   PARALLEL SAFE (20261112-25), ed era giusto: torna com'era. IMMUTABLE
+#   non cambia. Le altre cinque funzioni di D-T3-7 chiamano davvero un
+#   rubinetto, e restano UNSAFE.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · ALTER FUNCTION, il corpo non si tocca;
+#   · nello stesso giro il presidio cerca i rubinetti nel corpo senza i
+#     commenti: con l'etichetta da sola sarebbe rosso;
+#   · un CREATE OR REPLACE futuro della funzione riscrive PARALLEL SAFE: il
+#     default e' UNSAFE (linee-guida-sql §13.7).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261203-04-alter-fn-codice-dominio-parallel-safe-mctit.yaml
+
+  - changeSet:
+      id: 20261203-04-alter-fn-codice-dominio-parallel-safe
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_codice_dominio torna PARALLEL SAFE: non chiama nessuna funzione e non solleva; il PARALLEL UNSAFE
+        di 20261129-28 era un falso positivo. brief-db-revisione-anagrafiche §35.1 (T11, D-T11-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('script.fn_codice_dominio(text,text)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION script.fn_codice_dominio(text, text) PARALLEL SAFE;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER FUNCTION script.fn_codice_dominio(text, text) PARALLEL UNSAFE;

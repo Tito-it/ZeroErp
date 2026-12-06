@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Contatti generici e specifici (soggetto/ruolo/servizio)
+> I contatti di un soggetto (nominativo, email, telefono, cellulare, PEC) in uno di tre contesti: il soggetto, un suo ruolo (soggetto_ruolo_id), un'istanza di quel ruolo (istanza_utility_id, col ruolo: chk_contatti_istanza_con_ruolo). Ruolo e istanza sono del soggetto del contatto. Uno per tipo di contatto in ogni contesto (uq_contatti_soggetto_tipo, uq_contatti_ruolo_tipo_no_istanza, uq_contatti_ruolo_istanza_tipo), e un predefinito per contesto (is_default, uq_contatti_predefinito_contesto). Un soggetto ha sempre almeno un contatto. Si scrive con anagrafiche.fn_crea_contatto.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -59,8 +59,10 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
-| trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
+| trg_contatti_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_contatti_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
+| trg_contatti_a10_guard_contesto_soggetto_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_contesto_soggetto()` |
 | trg_contatti_a10_guard_predefinito_upd_dlt | BEFORE | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_predefinito()` |
 | trg_contatti_a10_guard_predefinito_upd_dlt | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_predefinito()` |
 | trg_contatti_a10_unita_organizzative_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'unita_organizzative', 'attivo', 'unita_organizzativa_id', 'id')` |
@@ -71,8 +73,8 @@
 | trg_contatti_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()` |
 | trg_contatti_def_guard_soggetto_senza_contatti_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()` |
-| trg_contatti_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_contatti_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
+| trg_contatti_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 
 ---
 {% include-markdown "signature-core.md" %}
