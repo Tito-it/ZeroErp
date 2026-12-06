@@ -145,6 +145,12 @@ Il significato dello stato (iniziale, annullo) si legge dal vocabolario, non dal
 > bozza), seguite da quelle che il lock blocca nello stato. Fuori bozza `can_edit_testata` è vero
 > negli stati in cui una colonna resta aperta (le note di un documento vivo, `valido_al` e
 > CIG/CUP del contratto attivo), falso a documento chiuso. La tabella resta per la storia.
+>
+> 🔄 **rev 2026-12-06** (brief `brief-db-immutabilita-parla-per-prima` §10.3): la lista del
+> cliente scritta nella funzione è ritirata. Le colonne ferme anche in bozza le legge
+> `script.fn_doc_testata_in_stato` dal lucchetto di colonna vivo (`dbops.vw_non_editable_fields`):
+> in `DRAFT` `non_editable_fields` è l'elenco del lucchetto di `vendite.ordini`, cliente e numero
+> compresi.
 
 | Stato | `can_edit_testata` | `can_edit_righe` | `non_editable_fields` |
 |---|:---:|:---:|---|

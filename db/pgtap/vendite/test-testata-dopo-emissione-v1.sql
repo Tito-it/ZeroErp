@@ -44,7 +44,8 @@
 --      ci sono data e termine ma non le note
 --  24) ordine ANNULLATO: can_edit_testata falso, e le note sono fra i non modificabili
 --  25) preventivo ACCETTATO: competenza_mese modificabile, il cliente no; in testa la prima colonna
---      del montaggio (rev 2026-10-18: la lista «sempre» del preventivo e' ritirata)
+--      del lucchetto di colonna (rev 2026-10-18: la lista «sempre» del preventivo e' ritirata;
+--      2026-12-06: il lucchetto viene prima del montaggio)
 --  26) nessuna capability porta piu' una lista scritta a mano dei campi bloccati fuori bozza
 --
 -- Scopo:
@@ -66,9 +67,10 @@ SELECT plan(26);
 -- =========================================================
 -- Le decisioni del brief, scritte dal test (non lette dal montaggio):
 --   una riga per colonna nominata, con gli stati (oltre alla bozza) in cui
---   resta aperta. Vuoto = bloccata fuori bozza. '-' = ferma sempre, bozza
---   compresa (rev 2026-10-18: utility ed emittente di preventivo, offerta e
---   contratto, §8.7 di brief-db-indirizzi-documento-seguono-il-cliente).
+--   resta aperta. Vuoto = bloccata fuori bozza. Utility ed emittente di
+--   preventivo, offerta e contratto, ferme sempre, non sono nel montaggio: dal
+--   2026-12-06 le ferma il lucchetto di colonna (brief-db-immutabilita-parla-per-
+--   prima §10, D-IM-2-bis), e le prova test-doc-emittente-utility-fermi-v1.
 -- =========================================================
 CREATE TEMP TABLE _atteso (tabella text, colonna text, aperta_in text);
 INSERT INTO _atteso VALUES
@@ -96,14 +98,14 @@ INSERT INTO _atteso VALUES
   ('ordini','meta','ALLOCATO,CONFERMATO,CONSEGNATO,EVASO,PARZIALMENTE_EVASO,SPEDITO'),
   -- preventivo (D-3, D-6, D-7, D-9, D-10)
   ('preventivi','data',''),('preventivi','valuta_id',''),('preventivi','rev',''),
-  ('preventivi','billing_account_id',''),('preventivi','istanza_utility_id',''),('preventivi','utility_id','-'),
-  ('preventivi','emittente_fiscale_id','-'),('preventivi','termine_pagamento_id',''),
+  ('preventivi','billing_account_id',''),('preventivi','istanza_utility_id',''),
+  ('preventivi','termine_pagamento_id',''),
   ('preventivi','validita_dal',''),('preventivi','validita_al',''),
   ('preventivi','competenza_mese','ACCETTATO,EMESSO'),('preventivi','meta','ACCETTATO,EMESSO'),
   -- offerta (D-3, D-6, D-7, D-10)
   ('offerte_commerciali','valuta_id',''),('offerte_commerciali','billing_account_id',''),
-  ('offerte_commerciali','istanza_utility_id',''),('offerte_commerciali','utility_id','-'),
-  ('offerte_commerciali','emittente_fiscale_id','-'),('offerte_commerciali','listino_id',''),
+  ('offerte_commerciali','istanza_utility_id',''),
+  ('offerte_commerciali','listino_id',''),
   ('offerte_commerciali','listino_versione_id',''),('offerte_commerciali','tipo_variazione_globale',''),
   ('offerte_commerciali','valore_variazione_globale',''),('offerte_commerciali','validita_dal',''),
   ('offerte_commerciali','validita_al',''),
@@ -113,7 +115,7 @@ INSERT INTO _atteso VALUES
   ('offerte_commerciali','meta','ACCETTATA,EMESSA'),('offerte_commerciali','motivazione_rifiuto','ACCETTATA,EMESSA'),
   -- contratto (D-3, D-5, D-6, D-7, D-10; sorgente_id dal giro T.3 di brief-db-sorgente-documento-e-riga)
   ('contratti','data',''),('contratti','valuta_id',''),('contratti','billing_account_id',''),
-  ('contratti','istanza_utility_id',''),('contratti','utility_id','-'),('contratti','emittente_fiscale_id','-'),
+  ('contratti','istanza_utility_id',''),
   ('contratti','listino_id',''),('contratti','listino_versione_id',''),('contratti','tipo_variazione_globale',''),
   ('contratti','valore_variazione_globale',''),('contratti','ambito',''),('contratti','valido_dal',''),
   ('contratti','parent_contratto_id',''),('contratti','categoria_cliente_id_snapshot',''),('contratti','sorgente_tipo_id',''),
@@ -168,11 +170,10 @@ SELECT is(
        JOIN _stati s ON s.tabella = a.tabella
        JOIN (SELECT DISTINCT tabella, bozza FROM _nominate) b ON b.tabella = a.tabella
       WHERE script.fn_doc_colonna_modificabile(('vendite.' || a.tabella)::regclass, a.colonna::name, s.stato)
-            IS DISTINCT FROM (a.aperta_in IS DISTINCT FROM '-'
-                              AND (s.stato = b.bozza
-                                   OR coalesce(s.stato = ANY (string_to_array(nullif(a.aperta_in, ''), ',')), false)))),
+            IS DISTINCT FROM (s.stato = b.bozza
+                              OR coalesce(s.stato = ANY (string_to_array(nullif(a.aperta_in, ''), ',')), false))),
     NULL,
-    '3) la matrice: ogni colonna nominata, in ogni stato del catalogo, e'' aperta solo in bozza e negli stati decisi (§9.2); le ferme sempre in nessuno'
+    '3) la matrice: ogni colonna nominata, in ogni stato del catalogo, e'' aperta solo in bozza e negli stati decisi (§9.2)'
 );
 
 SELECT is(
@@ -429,10 +430,12 @@ SELECT is(
             || (c -> 'non_editable_fields' ? 'billing_account_id')::text
        FROM (SELECT script.fn_available_actions_preventivo(pg_temp.doc('PREV')) AS c) x),
     -- rev 2026-10-18: la capability del preventivo non ha piu' colonne
-    --   «sempre» sue (20261018-68): la utility ferma la dice il montaggio, e
-    --   in testa c'e' la prima colonna del montaggio, la data.
-    'true|data|false|true',
-    '25) preventivo ACCETTATO: competenza_mese modificabile (D-9), il cliente no; in testa la prima colonna del montaggio'
+    --   «sempre» sue (20261018-68).
+    -- 2026-12-06 (brief-db-immutabilita-parla-per-prima §10.3): prima del
+    --   montaggio vengono le colonne del lucchetto di colonna, per nome; la
+    --   prima e' emittente_fiscale_id (con numero e utility_id).
+    'true|emittente_fiscale_id|false|true',
+    '25) preventivo ACCETTATO: competenza_mese modificabile (D-9), il cliente no; in testa la prima colonna del lucchetto'
 );
 
 SELECT is(

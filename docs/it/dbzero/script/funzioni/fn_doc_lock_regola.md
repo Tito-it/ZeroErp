@@ -127,10 +127,10 @@ BEGIN
     -- (D-8 e D-10, rev 2026-10-10). Le colonne che il montaggio non
     -- nomina sono libere: le scrive il database (totali, istantanee,
     -- date dei cambi di stato, lo stato stesso).
-    -- rev 2026-10-18: '-' al posto degli stati = la colonna e' ferma
-    -- sempre, anche in bozza (ferma_sempre): si sceglie alla nascita
-    -- e non si cambia piu'. Il '-' sta da solo: mescolato a degli
-    -- stati e' un montaggio sbagliato.
+    -- Una colonna ferma in ogni stato, bozza compresa, non sta qui: sta
+    -- nel lucchetto di colonna (dbops.automation_lock_columns). Un '-' al
+    -- posto degli stati e' un montaggio sbagliato: letto come lo stato
+    -- '-', lascerebbe la colonna aperta in bozza senza errore.
     IF n < 5
        OR (n - 2) % 3 <> 0
        OR NULLIF(a[1], '') IS NULL
@@ -139,15 +139,14 @@ BEGIN
                     FROM generate_series(3, n, 3) AS g(k)
                    WHERE NULLIF(btrim(a[k]), '') IS NULL
                       OR NULLIF(btrim(a[k + 1]), '') IS NULL
-                      OR (SELECT bool_or(btrim(x) = '-') AND count(*) > 1
-                            FROM unnest(string_to_array(COALESCE(a[k + 2], ''), ',')) AS x
-                           WHERE btrim(x) <> '')) THEN
+                      OR '-' = ANY (SELECT btrim(x)
+                                      FROM unnest(string_to_array(COALESCE(a[k + 2], ''), ',')) AS x)) THEN
       RETURN jsonb_build_object(
         'building_block', 'TESTATA',
         'documento',      NULLIF(a[1], ''),
         'stato_bozza',    v_bozza,
         'colonne',        '[]'::jsonb,
-        'errore',         'attesi: tipo documento, codice dello stato bozza, e terne (colonna, codice errore, stati in cui resta aperta fuori bozza, vuoto, o - se e'' ferma anche in bozza)');
+        'errore',         'attesi: tipo documento, codice dello stato bozza, e terne (colonna, codice errore, stati in cui resta aperta fuori bozza, o vuoto); una colonna ferma anche in bozza si dichiara nel lucchetto di colonna, non con -');
     END IF;
 
     IF v_bozza IS NULL THEN
@@ -166,9 +165,7 @@ BEGIN
       v_colonne := v_colonne || jsonb_build_array(jsonb_build_object(
         'colonna',       btrim(a[i]),
         'codice',        btrim(a[i + 1]),
-        'ferma_sempre',  v_stati = ARRAY['-'],
-        'stati_ammessi', CASE WHEN v_stati = ARRAY['-'] THEN '[]'::jsonb
-                              ELSE to_jsonb(v_stati) END));
+        'stati_ammessi', to_jsonb(v_stati)));
     END LOOP;
 
     RETURN jsonb_build_object(
@@ -188,7 +185,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_lock_regola(p_building_block text, p_argomenti text[])
-IS 'La grammatica dei montaggi dei due building block «si tocca solo in bozza»: dagli argomenti di un trigger (TG_ARGV, o pg_trigger.tgargs letto da dbops.fn_trigger_argomenti; qualunque primo indice) alla regola che dicono, in jsonb. stato_bozza e'' il codice dello stato iniziale del vocabolario del documento: dal tipo documento (primo argomento) alla testata (config.sorgenti.target_table), al vocabolario (script.fn_doc_stato_modello), allo stato con iniziale = true (script.fn_stato_iniziale_id). L''argomento dello stato bozza resta nella grammatica, nella sua posizione, e non si legge. p_building_block = RIGHE (vendite.trgfn_doc_righe_lock_fuori_bozza): documento, colonna_fk, stato_bozza, livello (default TESTATA), colonne_ammesse e stati_ammessi (argomenti [4] e [5], liste separate da virgola), codice (argomento [6], default E_RIGA_DOC_NON_BOZZA; i satelliti del documento, indirizzi e fornitura, montano un codice la cui frase non parla di righe), colonne_tecniche. TESTATA (vendite.trgfn_doc_testata_lock_fuori_bozza): documento, stato_bozza, colonne = [{colonna, codice, ferma_sempre, stati_ammessi}] dalle terne degli argomenti (colonna, codice, stati in cui resta aperta fuori bozza: vuoto = bloccata fuori bozza, ''-'' = ferma anche in bozza). errore: NULL, o la frase di un montaggio sbagliato (argomenti mancanti o in eccesso, una terna incompleta, un ''-'' mescolato a degli stati, un tipo documento che non porta a uno stato iniziale), che il chiamante solleva con E_DOC_RIGHE_LOCK_MONTAGGIO. La chiamano i due building block e il lettore script.fn_doc_lock_montaggi: trigger e capability non possono capire gli argomenti in due modi. La decisione per colonna e stato e'' script.fn_doc_lock_colonna_bloccata.';
+IS 'La grammatica dei montaggi dei due building block «si tocca solo in bozza»: dagli argomenti di un trigger (TG_ARGV, o pg_trigger.tgargs letto da dbops.fn_trigger_argomenti; qualunque primo indice) alla regola che dicono, in jsonb. stato_bozza e'' il codice dello stato iniziale del vocabolario del documento: dal tipo documento (primo argomento) alla testata (config.sorgenti.target_table), al vocabolario (script.fn_doc_stato_modello), allo stato con iniziale = true (script.fn_stato_iniziale_id). L''argomento dello stato bozza resta nella grammatica, nella sua posizione, e non si legge. p_building_block = RIGHE (vendite.trgfn_doc_righe_lock_fuori_bozza): documento, colonna_fk, stato_bozza, livello (default TESTATA), colonne_ammesse e stati_ammessi (argomenti [4] e [5], liste separate da virgola), codice (argomento [6], default E_RIGA_DOC_NON_BOZZA; i satelliti del documento, indirizzi e fornitura, montano un codice la cui frase non parla di righe), colonne_tecniche. TESTATA (vendite.trgfn_doc_testata_lock_fuori_bozza): documento, stato_bozza, colonne = [{colonna, codice, stati_ammessi}] dalle terne degli argomenti (colonna, codice, stati in cui resta aperta fuori bozza: vuoto = bloccata fuori bozza). Una colonna ferma in ogni stato, bozza compresa, non si monta qui: si dichiara nel lucchetto di colonna (dbops.automation_lock_columns). errore: NULL, o la frase di un montaggio sbagliato (argomenti mancanti o in eccesso, una terna incompleta, un ''-'' fra gli stati, un tipo documento che non porta a uno stato iniziale), che il chiamante solleva con E_DOC_RIGHE_LOCK_MONTAGGIO. La chiamano i due building block e il lettore script.fn_doc_lock_montaggi: trigger e capability non possono capire gli argomenti in due modi. La decisione per colonna e stato e'' script.fn_doc_lock_colonna_bloccata.';
 ```
 
 </div>

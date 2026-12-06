@@ -4,20 +4,23 @@
 --
 -- Test: emittente e utility di preventivo, offerta e contratto non si
 --   cambiano, nemmeno in bozza: in bozza si cambia il cliente, dentro la
---   stessa utility (B-4 ed E-3 di Tid). Lo dice il montaggio del lock di
---   testata con una terna «ferma sempre» ('-'), e la capability lo legge da li'.
---   Brief: docs/it/dev/work-in-progress/brief-db-indirizzi-documento-seguono-il-cliente.md (§8.7)
---   ChangeSet 20261018-65 … -68.
+--   stessa utility (B-4 ed E-3 di Tid, brief-db-indirizzi-documento-seguono-il-
+--   cliente §8.7, changeSet 20261018-65 … -68).
+--   Dal 2026-12-06 la regola sta nel lucchetto di colonna (D-IM-2-bis), non piu'
+--   nella terna '-' del montaggio dei documenti; il '-' e' un montaggio sbagliato
+--   (D-IM-10); le capability leggono il lucchetto. Brief:
+--   docs/it/dev/work-in-progress/brief-db-immutabilita-parla-per-prima.md (§10),
+--   changeSet 20261206-27 … -35. Riscritti 1-4 e 14-18; aggiunti 19-21.
 --
--- Elenco test (plan 18):
---  LA GRAMMATICA E LA DECISIONE
---   1) una terna con '-' e' ferma sempre (stati vuoti); le altre no
---   2) '-' insieme a degli stati e' un montaggio sbagliato; ' - ' da solo no
---   3) la decisione: la colonna ferma sempre si ferma anche in bozza; le altre in bozza passano,
---      fuori bozza come prima; con lo stato NULL si ferma ogni colonna nominata
---  I MONTAGGI
---   4) le colonne ferme sempre delle sei testate: utility ed emittente di preventivo, offerta e
---      contratto, coi due codici nuovi; DDT, reso e ordine nessuna
+-- Elenco test (plan 21):
+--  LA GRAMMATICA SENZA '-'
+--   1) le terne diventano {colonna, codice, stati_ammessi}: nessuna chiave ferma_sempre
+--   2) un '-' fra gli stati, da solo o con degli stati, e' un montaggio sbagliato
+--   3) la decisione: in bozza tutto passa; fuori bozza la prima colonna non aperta
+--      nell'ordine del montaggio; con lo stato NULL si ferma ogni colonna nominata
+--  IL REGISTRO, NON IL MONTAGGIO
+--   4) nessun montaggio del lock di testata porta un '-', e quelli di preventivo, offerta e
+--      contratto non nominano utility ne' emittente; il lucchetto vivo le blocca, coi due codici
 --  IN BOZZA, SUI DOCUMENTI VERI
 --   5) preventivo: il cliente passa su un'altra utility -> E_DOC_UTILITY_IMMUTABILE
 --   6) preventivo: un altro emittente -> E_DOC_EMITTENTE_IMMUTABILE, prima del guard emittente/BA
@@ -28,12 +31,18 @@
 --  11) preventivo: il cliente cambia dentro la stessa utility, e passa
 --  12) offerta: idem
 --  13) contratto: idem, e riscrivere utility ed emittente allo stesso valore passa
---  LA CAPABILITY LEGGE IL MONTAGGIO
+--  LE CAPABILITY LEGGONO IL LUCCHETTO
 --  14) preventivo in bozza: testata modificabile, utility ed emittente fra i non modificabili, il cliente no
 --  15) offerta in bozza: idem
 --  16) contratto in bozza: idem
---  17) la capability del preventivo non porta piu' la sua lista «sempre»
---  18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio
+--  17) le capability non ricopiano il registro: preventivo senza lista, ordine senza c_non_edit_cliente,
+--      offerta senza codice e revisione_padre_id nella sua
+--  18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio senza segnaposto
+--  19) la capability per colonna: utility e numero del contratto non modificabili in bozza, il cliente si'
+--  20) la frase che l'operatore legge e' quella del catalogo (il lucchetto passa il nome della colonna,
+--      che la frase non usa)
+--  21) il lucchetto parla prima del lock di testata: fuori bozza la utility riceve ancora
+--      E_DOC_UTILITY_IMMUTABILE, non «fuori bozza»
 --
 -- Scopo:
 --  - ⭐ i documenti si COSTRUISCONO (tre clienti fabbricati: A e B sulla stessa
@@ -41,14 +50,14 @@
 --  - i rifiuti si leggono dal canale CONSTRAINT (P0001 + codice);
 --  - ⚠️ 6, 8, 10 usano un emittente che non esiste (-1): e' il punto. Se a
 --    parlare fosse il guard emittente/BA (_a10_) o la FK, il codice sarebbe un
---    altro; il lock _a05_ parla prima di tutti.
+--    altro; il lucchetto _a03_ parla prima di tutti (anche della _a09_).
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(21);
 
 -- ============================================================
 -- FIXTURE
@@ -163,57 +172,75 @@ LANGUAGE sql IMMUTABLE AS $f$
 $f$;
 
 -- ============================================================
--- 1-3) LA GRAMMATICA E LA DECISIONE
+-- 1-3) LA GRAMMATICA SENZA '-'
 -- ============================================================
 -- Il tipo documento e' uno vero (PREVENTIVO): la regola ne legge la bozza dal
 -- vocabolario, e l'argomento dello stato bozza ('B') non si legge. La
 -- decisione «in bozza» si chiede quindi con lo stato_bozza della regola.
 CREATE TEMP TABLE _r AS
 SELECT script.fn_doc_lock_regola('TESTATA',
-         ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '', 'b', 'E_B', '-', 'c', 'E_C', 'S1']) AS regola;
+         ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '', 'c', 'E_C', 'S1']) AS regola;
 
 SELECT is(
     (SELECT regola -> 'colonne' FROM _r),
     jsonb_build_array(
-        jsonb_build_object('colonna', 'a', 'codice', 'E_A', 'ferma_sempre', false, 'stati_ammessi', '[]'::jsonb),
-        jsonb_build_object('colonna', 'b', 'codice', 'E_B', 'ferma_sempre', true,  'stati_ammessi', '[]'::jsonb),
-        jsonb_build_object('colonna', 'c', 'codice', 'E_C', 'ferma_sempre', false, 'stati_ammessi', jsonb_build_array('S1'))),
-    '1) la terna con ''-'' e'' ferma sempre, con gli stati vuoti; le altre no');
+        jsonb_build_object('colonna', 'a', 'codice', 'E_A', 'stati_ammessi', '[]'::jsonb),
+        jsonb_build_object('colonna', 'c', 'codice', 'E_C', 'stati_ammessi', jsonb_build_array('S1'))),
+    '1) le terne diventano {colonna, codice, stati_ammessi}: la chiave ferma_sempre non c''e'' piu''');
 
+-- ⛔ Il caso che il ritiro non deve aprire: un '-' rimasto, letto come lo stato
+--   '-', lascerebbe la colonna ferma fuori bozza e aperta in bozza senza errore.
 SELECT is(
-    ARRAY[(script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '-,S1']) ->> 'errore') IS NOT NULL,
+    ARRAY[(script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '-'])    ->> 'errore') IS NOT NULL,
+          (script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', ' - '])  ->> 'errore') IS NOT NULL,
+          (script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '-,S1']) ->> 'errore') IS NOT NULL,
           (script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', 'S1, -']) ->> 'errore') IS NOT NULL,
-          (script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', ' - ']) -> 'colonne' -> 0 ->> 'ferma_sempre')::boolean],
-    ARRAY[true, true, true],
-    '2) ''-'' mescolato a degli stati e'' un montaggio sbagliato; '' - '' da solo e'' una colonna ferma sempre');
+          script.fn_doc_lock_colonna_bloccata(
+              script.fn_doc_lock_regola('TESTATA', ARRAY['PREVENTIVO', 'B', 'a', 'E_A', '-']),
+              'DRAFT', ARRAY['a']) = '*'],
+    ARRAY[true, true, true, true, true],
+    '2) un ''-'' fra gli stati, da solo o con degli stati, e'' un montaggio sbagliato: la decisione non lascia passare niente');
 
 SELECT is(
     (SELECT concat_ws(' ; ',
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, regola ->> 'stato_bozza', ARRAY['a', 'b', 'c']), 'NULL'),
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, regola ->> 'stato_bozza', ARRAY['a', 'c']),      'NULL'),
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S1', ARRAY['c']),           'NULL'),
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S1', ARRAY['b', 'c']),      'NULL'),
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S2', ARRAY['c', 'a']),      'NULL'),
-              coalesce(script.fn_doc_lock_colonna_bloccata(regola, NULL, ARRAY['c']),           'NULL'))
+              coalesce(script.fn_doc_lock_colonna_bloccata(regola, regola ->> 'stato_bozza', ARRAY['a', 'c']), 'NULL'),
+              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S1', ARRAY['c']),      'NULL'),
+              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S1', ARRAY['a', 'c']), 'NULL'),
+              coalesce(script.fn_doc_lock_colonna_bloccata(regola, 'S2', ARRAY['c', 'a']), 'NULL'),
+              coalesce(script.fn_doc_lock_colonna_bloccata(regola, NULL, ARRAY['c']),      'NULL'))
        FROM _r),
-    'b ; NULL ; NULL ; b ; a ; c',
-    '3) in bozza si ferma solo la colonna ferma sempre; fuori bozza come prima (la prima nell''ordine del montaggio); lo stato NULL ferma tutto');
+    'NULL ; NULL ; a ; a ; c',
+    '3) in bozza tutto passa; fuori bozza la prima colonna non aperta, nell''ordine del montaggio; lo stato NULL ferma tutto');
 
 -- ============================================================
--- 4) I MONTAGGI
+-- 4) IL REGISTRO, NON IL MONTAGGIO
 -- ============================================================
 SELECT is(
-    (SELECT string_agg(x.tabella || '.' || (e ->> 'colonna') || '=' || (e ->> 'codice'), ', '
-                       ORDER BY x.tabella, e ->> 'colonna')
-       FROM (VALUES ('ddt'), ('resi'), ('ordini'), ('preventivi'), ('offerte_commerciali'), ('contratti')) AS x(tabella)
-       CROSS JOIN LATERAL script.fn_doc_lock_montaggi(('vendite.' || x.tabella)::regclass) AS m
-       CROSS JOIN LATERAL jsonb_array_elements(m.regola -> 'colonne') AS e
-      WHERE m.regola ->> 'building_block' = 'TESTATA'
-        AND (e ->> 'ferma_sempre')::boolean),
+    (SELECT count(*)::integer
+       FROM pg_trigger t
+      WHERE t.tgfoid = 'vendite.trgfn_doc_testata_lock_fuori_bozza()'::regprocedure
+        AND '-' = ANY (SELECT btrim(x)
+                         FROM unnest(dbops.fn_trigger_argomenti(t.tgargs)) a,
+                              unnest(string_to_array(a, ',')) x))
+    || '|' ||
+    coalesce((SELECT string_agg(x.tabella || '.' || (e ->> 'colonna'), ', ' ORDER BY 1)
+                FROM (VALUES ('preventivi'), ('offerte_commerciali'), ('contratti')) AS x(tabella)
+                CROSS JOIN LATERAL script.fn_doc_lock_montaggi(('vendite.' || x.tabella)::regclass) AS m
+                CROSS JOIN LATERAL jsonb_array_elements(m.regola -> 'colonne') AS e
+               WHERE m.regola ->> 'building_block' = 'TESTATA'
+                 AND e ->> 'colonna' IN ('utility_id', 'emittente_fiscale_id')), '-')
+    || '|' ||
+    (SELECT string_agg(f.target_table || '.' || f.column_name || '=' || f.error_code, ', '
+                       ORDER BY f.target_table, f.column_name)
+       FROM dbops.vw_non_editable_fields f
+      WHERE f.target_schema = 'vendite'
+        AND f.target_table IN ('preventivi', 'offerte_commerciali', 'contratti')
+        AND f.column_name IN ('utility_id', 'emittente_fiscale_id')),
+    '0|-|'
     'contratti.emittente_fiscale_id=E_DOC_EMITTENTE_IMMUTABILE, contratti.utility_id=E_DOC_UTILITY_IMMUTABILE, '
     'offerte_commerciali.emittente_fiscale_id=E_DOC_EMITTENTE_IMMUTABILE, offerte_commerciali.utility_id=E_DOC_UTILITY_IMMUTABILE, '
     'preventivi.emittente_fiscale_id=E_DOC_EMITTENTE_IMMUTABILE, preventivi.utility_id=E_DOC_UTILITY_IMMUTABILE',
-    '4) ferme sempre: utility ed emittente di preventivo, offerta e contratto, coi codici nuovi; DDT, reso e ordine nessuna');
+    '4) nessun montaggio porta un ''-''; utility ed emittente delle tre testate non sono nel montaggio e il lucchetto vivo le blocca, coi due codici');
 
 -- ============================================================
 -- 5-13) IN BOZZA, SUI DOCUMENTI VERI
@@ -258,11 +285,11 @@ SELECT is(pg_temp.esito(pg_temp.sposta('contratti', pg_temp.doc('CON'), 'B'))
           '13) contratto in bozza: il cliente cambia dentro la stessa utility; utility ed emittente riscritti uguali passano (il lock guarda il cambio)');
 
 -- ============================================================
--- 14-18) LA CAPABILITY LEGGE IL MONTAGGIO
+-- 14-21) LE CAPABILITY LEGGONO IL LUCCHETTO
 -- ============================================================
 SELECT is(pg_temp.cap(script.fn_available_actions_preventivo(pg_temp.doc('PREV'))),
           'true|true|true|false|false',
-          '14) preventivo in bozza: testata modificabile; utility ed emittente non modificabili, il cliente si''');
+          '14) preventivo in bozza: testata modificabile; utility ed emittente non modificabili (dal lucchetto), il cliente si''');
 
 SELECT is(pg_temp.cap(script.fn_available_actions_offerta(pg_temp.doc('OFF'))),
           'true|true|true|false|false',
@@ -272,21 +299,68 @@ SELECT is(pg_temp.cap(script.fn_available_actions_contratto(pg_temp.doc('CON')))
           'true|true|true|false|false',
           '16) contratto in bozza: idem');
 
+-- I commenti si tolgono: le note nel corpo nominano le liste ritirate.
 SELECT is(
-    -- commenti tolti: la nota di revisione nel corpo nomina la lista ritirata
-    (SELECT regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'c_sempre_non_edit'
+    (SELECT string_agg(p.proname || '=' || (regexp_replace(p.prosrc, '--[^\n]*', '', 'g')
+                                            ~ CASE p.proname
+                                                WHEN 'fn_available_actions_preventivo' THEN 'c_sempre_non_edit'
+                                                WHEN 'fn_available_actions_ordine'     THEN 'c_non_edit_cliente'
+                                                ELSE '"(codice|revisione_padre_id)"'
+                                              END)::text, ',' ORDER BY p.proname)
        FROM pg_proc p
-      WHERE p.oid = 'script.fn_available_actions_preventivo'::regproc),
-    false,
-    '17) la capability del preventivo non porta piu'' la sua lista «sempre»: la utility ferma la dice il montaggio');
+      WHERE p.oid IN ('script.fn_available_actions_preventivo'::regproc,
+                      'script.fn_available_actions_ordine'::regproc,
+                      'script.fn_available_actions_offerta'::regproc)),
+    'fn_available_actions_offerta=false,fn_available_actions_ordine=false,fn_available_actions_preventivo=false',
+    '17) le capability non ricopiano il registro dei lucchetti: le colonne ferme sempre le legge script.fn_doc_testata_in_stato');
 
 SELECT is(
-    (SELECT string_agg(c.codice || ':' || c.classe || ':' || (m.messaggio IS NOT NULL)::text, ',' ORDER BY c.codice)
+    (SELECT string_agg(c.codice || ':' || c.classe || ':' || (m.messaggio IS NOT NULL)::text
+                       || ':' || (m.messaggio ~ '%')::text, ',' ORDER BY c.codice)
        FROM config.codici_errore c
        LEFT JOIN config.messaggi_errore m ON m.codice = c.codice AND m.lingua = 'it'
       WHERE c.codice IN ('E_DOC_EMITTENTE_IMMUTABILE', 'E_DOC_UTILITY_IMMUTABILE')),
-    'E_DOC_EMITTENTE_IMMUTABILE:CONFLITTO_STATO:true,E_DOC_UTILITY_IMMUTABILE:CONFLITTO_STATO:true',
-    '18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio');
+    'E_DOC_EMITTENTE_IMMUTABILE:CONFLITTO_STATO:true:false,E_DOC_UTILITY_IMMUTABILE:CONFLITTO_STATO:true:false',
+    '18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio senza segnaposto');
+
+SELECT is(
+    ARRAY[script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'utility_id', 'DRAFT'),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'emittente_fiscale_id', 'DRAFT'),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'numero', 'DRAFT'),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'billing_account_id', 'DRAFT')],
+    ARRAY[false, false, false, true],
+    '19) la capability per colonna legge anche il lucchetto: utility, emittente e numero del contratto fermi in bozza, il cliente no');
+
+-- La frase resa: il lucchetto passa il nome della colonna, la frase non lo usa.
+CREATE FUNCTION pg_temp.frase(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $f$
+DECLARE v_m text;
+BEGIN
+    BEGIN
+        EXECUTE p_sql;
+        RETURN 'PASSA';
+    EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_m = MESSAGE_TEXT;
+        RETURN v_m;
+    END;
+END
+$f$;
+
+SELECT is(
+    pg_temp.frase(format('UPDATE vendite.preventivi SET utility_id = %s WHERE id = %s',
+                         (SELECT seconda FROM _u), pg_temp.doc('PREV'))),
+    (SELECT m.messaggio FROM config.messaggi_errore m
+      WHERE m.codice = 'E_DOC_UTILITY_IMMUTABILE' AND m.lingua = 'it'),
+    '20) la frase che l''operatore legge e'' quella del catalogo, intera');
+
+-- Fuori bozza: due blocchi possibili sulla stessa colonna; parla il lucchetto.
+SELECT is(
+    pg_temp.esito(format(
+        'UPDATE vendite.contratti SET stato_doc_contratto_id = (SELECT s.id FROM config.stati_doc_contratti s '
+        'WHERE s.codice_interno = ''ANNULLATO''), utility_id = %s WHERE id = %s',
+        (SELECT seconda FROM _u), pg_temp.doc('CON'))),
+    'E_DOC_UTILITY_IMMUTABILE',
+    '21) il lucchetto (_a03_) parla prima di ogni altro guard: la utility riceve «non si cambia» anche in un UPDATE che cambia lo stato');
 
 SELECT * FROM finish();
 ROLLBACK;

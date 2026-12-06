@@ -2,7 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: Tid**, col via del giro 3. Il passo 6-bis del team BE (§9.9, con D-IM-9 decisa (a) e costruita) è
+**Riparte: il team BE/FE con la richiesta del giro 3 (§10.6), e Tid col via e il range del giro 3-bis** (§10.12:
+D-IM-11-a … -c decise il 2026-12-06 come proposto). Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
+sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
+`-36`): range **`20261206-27` … `-40`**, usati `-27` … `-36`, `-37` … `-40` riservati alle correzioni. Le garanzie ritirate sono al §10.9. D-IM-10 confermata da Tid lo stesso giorno; il giro 3 è allargato al lettore del montaggio e al ritiro
+delle copie (§10.3). L'analisi della ripartenza è il §10 (2026-12-06). Il passo 6-bis del team BE (§9.9, con D-IM-9 decisa (a) e costruita) è
 committato il 2026-12-06 (`15a25ccd8`, #369) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 2 (`20261206-01` … `-06`) è
 chiuso sul DB il 2026-12-06: scritto, provato, verificato (§9.6, §9.8), applicato, pgTAP verdi sul runner, doc
 rigenerata (Tid), committato. Restano poi il giro 3 (D-IM-2-bis, con la richiesta al BE/FE del §7.6) e il giro 4 (D-IM-4, col §7.4 scritto
@@ -44,15 +48,20 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-quinquies | Tid | ✅ 2026-12-06 Apply del giro 2, pgTAP verdi sul runner, doc rigenerata; committato | §9.6, §9.8 | 4-quater |
 | 6-bis | team BE | ✅ 2026-12-06 La richiesta del giro 2: policy rigenerate, censimento della frase; un caso (D-IM-9) | §9.7, §9.9 | 4-quinquies |
 | 6-ter | Tid, team BE | ✅ 2026-12-06 D-IM-9 (a): sull'esclusione del contratto parla il lucchetto del DB; committata (`15a25ccd8`, #369) | §9.9 | 6-bis |
-| 4-sexies | sessione DB | Giri 3 e 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 4-quinquies |
+| 4-septies | sessione DB | ✅ 2026-12-06 Analisi della ripartenza: il lettore vero è `fn_doc_testata_in_stato`; il reso coerente | §10 | 6-ter |
+| 4-octies | Tid | ✅ 2026-12-06 D-IM-10 confermata; il via al giro 3, range `20261206-27` … `-40` | §10.5, §10.8 | 4-septies |
+| 4-sexies | sessione DB | Giro 3 ✅ 2026-12-06 scritto e provato (§10.10), ✅ 2026-12-06 verificato (§10.11), applicato, pgTAP verdi, doc rigenerata, committato; giro 4 col suo via, dopo il commit di L5 e L6 | §6.8, §7.7, §10 | 4-octies |
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
 | 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
+| 4-novies | Tid | ✅ 2026-12-06 D-IM-11: il building block del lucchetto, le regole condizionali nella capability; ✅ 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a); restano il via e il range | §10.12 | 4-sexies |
+| 4-undecies | team BE/FE | La richiesta del giro 3: `non_editable_fields` più larghe, payload e frasi dei due codici, policy, porta di manutenzione | §10.6 | 4-sexies |
+| 4-decies | sessione DB | Giro 3-bis: il building block, le due funzioni della testata con la riga, i chiamanti | §10.12 | 4-novies |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
-**Decisioni aperte di Tid:** nessuna (D-IM-9 decisa (a) il 2026-12-06, §9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
+**Decisioni aperte di Tid:** nessuna di progetto; il via e il range del giro 3-bis, dopo l'apply e il commit del giro 3. D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** nulla. Il giro 2 DB è committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del
-team BE lo stesso giorno (`15a25ccd8`, #369).
+**Da committare:** nulla. Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
+committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >
@@ -563,6 +572,9 @@ lettori») vuole la sezione col censimento dei lettori DB che contano su quella 
 ricopiano l'emittente o la utility dalla testata), e la richiesta al BE nella forma «censisci chi conta su …».
 
 ### 7.6 La richiesta al BE/FE (§5.4) è indietro su D-IM-2-bis
+
+> ⚠️ **Riscritta dal §10.6 (2026-12-06):** il lettore che il form usa è `script.fn_doc_testata_in_stato`, non
+> `script.fn_doc_colonna_modificabile` (§10.2).
 
 * L'ultimo capoverso del §5.4 («cambiano anche i codici … `E_ORD_CLIENTE_IMMUTABILE` → il codice del montaggio dei
   documenti») descrive D-IM-2, superata: con D-IM-2-bis i **codici restano**. Va marcato ⚠️.
@@ -1114,3 +1126,370 @@ dbops.fn_pgtap_cf_libero script.fn_check_codice_fiscale_coerente`, 2026-12-06): 
 **guida indietro** sullo stato (la regola dell'esclusione ora dice «in ogni stato», corretta nello stesso giro);
 `pgtap-come-si-scrive-un-test` (§ builder liberi) e `soggetti-e-ruoli-anagrafici` (§ coerenza del CF) coerenti con
 `cf_libero`.
+
+## 10. Analisi della ripartenza: giri 3 e 4 (sessione DB, 2026-12-06)
+
+Fatti letti il 2026-12-06 sul catalogo di dbdev (`zeroerp_owner`, transazione `READ ONLY`) e nel codice FE; niente
+eseguito. I numeri sono datati e non decidono niente. Il §6.8 e il §7.6, per il giro 3, si leggono con questo
+paragrafo.
+
+### 10.1 Lo stato vivo del giro 3 (D-IM-2-bis)
+
+* **Il montaggio dei documenti.** `trg_{preventivi, offerte_commerciali, contratti}_a05_lock_fuori_bozza_upd` portano
+  `utility_id` (`E_DOC_UTILITY_IMMUTABILE`) ed `emittente_fiscale_id` (`E_DOC_EMITTENTE_IMMUTABILE`) con la terna `-`:
+  sono le sole sei colonne che la usano. Su ordini, DDT e resi le stesse colonne si riaprono in bozza: fuori dal giro.
+* **Il registro.** `dbops.automation_lock_columns` ha già la riga `vendite.preventivi.emittente_fiscale_id`, **spenta**
+  il 2026-10-09 (brief-db-esecutivi-ba-coppia §9.9, decisione di Tid) perché il suo codice,
+  `E_EMITTENTE_NON_MODIFICABILE`, parlava di operatori. Il giro la **riaccende sull'id** col codice
+  `E_DOC_EMITTENTE_IMMUTABILE`, non ne aggiunge una seconda.
+* **La storia.** Il `-` nasce il 2026-10-18 (B-4 ed E-3 di Tid, brief-db-indirizzi-documento-seguono-il-cliente §8.7);
+  D-IM-2-bis (2026-12-04) è successiva e vince. Cambia la **sede** della regola, non la regola: le due colonne restano
+  ferme sempre, bozza compresa.
+* **Il segnaposto.** `script.trgfn_lock_columns` passa un solo argomento alla frase, il **nome della colonna**
+  (contesto: `campo`, `column`, `old_value`, `new_value`). Le frasi dei due codici oggi aspettano lo **stato** («Il
+  documento e' in stato %s: …»): si riscrivono col nome della colonna, o senza segnaposto se la frase regge da sola
+  (da provare sul formattatore, prima del CSV).
+
+### 10.2 ⛔ Chi legge davvero «colonna bloccata»: il buco del piano
+
+Il §6.8 e il §7.6 portano la lettura del lucchetto in `script.fn_doc_colonna_modificabile`. Sul catalogo vivo quella
+funzione ha **un** lettore, `script.fn_check_ordine_data_consegna_confermata`, e nessun drawer la usa.
+
+I drawer di contratto, preventivo e offerta leggono `non_editable_fields` da `script.fn_available_actions_*`, che lo
+costruisce con `script.fn_doc_testata_in_stato(tabella, stato, p_sempre)`: legge **solo il montaggio**, più una lista
+`p_sempre` scritta a mano in ogni capability. Contratto e preventivo passano `p_sempre` vuota: tolte dal montaggio,
+utility ed emittente **sparirebbero** da `non_editable_fields`, e il form le offrirebbe in bozza a un database che le
+rifiuta. Il commento di `PreventiviDrawer.vue` (`handleSave`) conta proprio su questo.
+
+Le liste `p_sempre` sono, in parte, **copie del registro** (regola del 2):
+
+| Capability | `p_sempre` | Di LOCK_COLUMNS | Il resto |
+| --- | --- | --- | --- |
+| ordine | `billing_account_id`, `soggetto_ruolo_id` | tutte e due (righe accese, `E_ORD_CLIENTE_IMMUTABILE`) | — |
+| offerta | `codice`, `uid`, `revisione_numero`, `revisione_padre_id`, `stato_doc_offerta_id`, quattro date | `codice`, `revisione_padre_id` | scritte dai verbi o dal database |
+| DDT | `numero`, `sorgente_*`, `billing_account_id` se la bolla ha vincoli | nessuna (la riga di `numero` è spenta) | `numero`: lo protegge un altro guard; il cliente è condizionale |
+| reso | `numero`, `sorgente_*`, `billing_account_id`, `emittente_fiscale_id` | nessuna (la riga di `numero` è spenta) | derivate: §10.4 |
+| contratto, preventivo | vuota | — | — |
+
+Fuori dalle liste resta un buco di oggi, già scritto al §6.4: il `numero` di contratto e preventivo è in LOCK_COLUMNS
+e non arriva a `non_editable_fields`.
+
+### 10.3 La forma: il lettore del montaggio legge anche il lucchetto (deciso da Tid, 2026-12-06)
+
+* `script.fn_doc_testata_in_stato` aggiunge sempre a `non_modificabili` le colonne di `dbops.vw_non_editable_fields`
+  della tabella (il lucchetto **vivo**, come vuole `automazione-db` §4.1), dopo `p_sempre` e senza doppioni.
+  `script.fn_doc_colonna_modificabile` risponde `false` sulle stesse. Così form, capability e trigger leggono la stessa
+  sede.
+* Le voci di `p_sempre` che copiano una riga accesa del registro **si ritirano** nello stesso giro: tutta la lista
+  dell'ordine, `codice` e `revisione_padre_id` dell'offerta. Restano a mano solo le colonne che il registro non
+  conosce, ciascuna col suo perché nel COMMENT della capability.
+* ✅ **Tid, 2026-12-06: il giro 3 si allarga a `fn_doc_testata_in_stato` e al ritiro delle copie.**
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti` sui due building block del lock, le due capability, la vista, le
+capability di preventivo, contratto e offerta, 2026-12-06): `modello-documento-di-vendita` e `gestione-contratti`
+**indietro** (la sede delle colonne ferme sempre); `automazione-db` §4.1 **coerente** (è la guida che il giro
+applica); `gestione-preventivi`, `gestione-offerte-commerciali`, `generazione-cliente`, `gestione-degli-indirizzi`
+**coerenti**; `gestione-ordini` (§«Capability», `non_editable_fields` con cliente e numero) e
+`presidi-e-registri-del-debito` (il controllo (H), i codici vivi del registro) **coerenti**, aggiunte dalla
+`/verifica-db` del 2026-12-06 (§10.11). Nessuna contraddetta. Orfano `script.fn_doc_testata_in_stato`: dopo il giro è il punto in cui il form
+legge, entra nel «Vedi anche» di `modello-documento-di-vendita`.
+
+Cambio di comportamento da dichiarare: `numero` di contratto e preventivo, `codice` e `revisione_radice_id`
+dell'offerta, e ogni colonna in LOCK_COLUMNS di quelle testate, compaiono in `non_editable_fields` anche dove oggi
+non ci sono.
+
+### 10.4 La divergenza dell'emittente del reso: verificata, non c'è
+
+La capability del reso dichiara `emittente_fiscale_id` e `billing_account_id` fermi anche in bozza; il montaggio
+riapre l'emittente in bozza (`E_DOC_EMITTENTE_FUORI_BOZZA`). Sul catalogo (2026-12-06), il database li tiene fermi
+lo stesso, con due guard di valore:
+
+* `vendite.trgfn_resi_guard_cliente_ddt` (`z10`, ogni `INSERT` e ogni `UPDATE` che tocca cliente o sorgente, in
+  qualunque stato): il billing account del reso è quello della bolla d'origine;
+* `script.trgfn_doc_guard_emittente_ba` (`z10`): l'emittente è quello che il billing account risolve
+  (`anagrafiche.fn_get_emittente_fiscale_pk`, dal collegamento del billing account, che non si sposta:
+  `E_BA_COLLEGAMENTO_NON_SI_SPOSTA`).
+
+Cliente fisso e emittente funzione del cliente: l'emittente del reso non cambia in nessuno stato, e la capability
+dice il vero. In bozza un cambio riceve `E_DOC_EMITTENTE_BA_INCOERENTE` (una frase di valore), fuori bozza
+`E_DOC_EMITTENTE_FUORI_BOZZA`. **Esito: coerente nel comportamento.** Le due voci della lista del reso non sono copie
+del registro ma derivate da due regole: restano a mano, e il COMMENT della capability dice da quali guard vengono.
+
+### 10.5 La grammatica `-`: che cosa comporta ritirarla
+
+Dopo il giro nessun montaggio usa il `-`. Funzionalmente non cambia niente: è codice senza utenti. Ritirarla tocca:
+
+* `script.fn_doc_lock_regola`: il ramo che valida il `-` (da solo, mai mescolato a degli stati) e la chiave
+  `ferma_sempre`;
+* `script.fn_doc_lock_colonna_bloccata`: la condizione `ferma_sempre`; la decisione torna «aperta in bozza o negli stati
+  della terna»;
+* i COMMENT di quelle due funzioni e di `vendite.trgfn_doc_testata_lock_fuori_bozza` (la rev 2026-10-18), la guida
+  `modello-documento-di-vendita` («Alcune colonne della testata sono ferme sempre…»);
+* i pgTAP: `script/test-doc-lock-montaggio-v1` (la grammatica) e `vendite/test-doc-emittente-utility-fermi-v1`, che
+  passa a verificare il lucchetto; gli altri tre che citano i codici (`test-fornitura-documento-segue-cliente-v1`,
+  `test-testata-dopo-emissione-v1`, `test-testata-dopo-emissione-rdb-v1`) si rileggono.
+
+⛔ **La trappola.** Tolto il ramo e basta, un `-` rimasto in un montaggio (un ripristino, un changeSet scritto a mano)
+si leggerebbe come uno **stato chiamato `-`**: la colonna sarebbe ferma fuori bozza e **aperta in bozza**. Una garanzia
+che sparisce senza errore. Il ritiro deve far diventare il `-` un **montaggio sbagliato**
+(`E_DOC_RIGHE_LOCK_MONTAGGIO`, come ogni argomento che la grammatica non conosce), e un pgTAP lo presidia.
+
+→ **D-IM-10, il `-` si ritira nel giro 3**, come montaggio sbagliato, dopo che i tre montaggi l'hanno lasciato.
+**Proposta: sì**: una forma senza utenti è una seconda strada per la stessa regola, e la sede ora è il registro.
+Tid, 2026-12-06: «si può pensare a ritirarla». ✅ **Confermata da Tid, 2026-12-06.**
+
+### 10.6 La richiesta al BE/FE del giro 3 (riscrive il §7.6)
+
+* **`non_editable_fields`** delle capability di contratto, preventivo e offerta si allarga alle colonne del lucchetto
+  (§10.3): il form le blocca da sé. Da censire chi la legge e se un campo che oggi si abilita smette di esserlo.
+* **Il payload dell'errore** su `utility_id` ed `emittente_fiscale_id` delle tre testate: il contesto diventa quello di
+  `script.trgfn_lock_columns` (`campo`, `column`, `old_value`, `new_value`), e l'argomento della frase è il nome della
+  colonna, non lo stato. I codici restano.
+* **Le policy degli errori**, rigenerate per le frasi nuove.
+* **Il commento di `PreventiviDrawer.vue`** (`handleSave`): la fonte non è più il montaggio dei documenti.
+* **La porta di manutenzione** (§7.5, §10.9): censisci chi conta su «non cambia nemmeno dalla manutenzione» per
+  `utility_id` ed `emittente_fiscale_id` di preventivo, offerta e contratto (il lato DB è censito al §10.9).
+* **`error_messages_fallback`**: le due frasi sono nuove e senza segnaposto (§10.10); il fallback del BE, se le
+  ricopia, si riallinea.
+* **`rifiuta_colonne_ferme`** (`services/_cliente_coppia_documento.py`): la frase la legge già da `ErrorPolicyRegistry`
+  e non cambia forma; il catalogo BB citava il «ferma sempre» del montaggio ed è corretto dalla sessione DB
+  (§10.10). Da verificare solo che il 400 sul campo resti identico con la frase nuova.
+
+### 10.7 Il giro 4 (D-IM-4): stato
+
+* Le funzioni miste sono **13**: le 8 del §6.1 e le 5 del §9.1. In più c'è il debito «guard di valore sotto la `a09`»
+  (5 funzioni, una mista: `vendite.trgfn_ddt_righe_prelievi_guard`).
+* Il §7.4 (per ogni funzione: quali `RETURN` anticipati diventano condizioni duplicate, e se ne esce un building block
+  di stato) **non è scritto**: è il primo passo del giro, prima del codice. Dove dividere costa più di quel che vale,
+  l'eccezione dichiarata si ripropone a Tid caso per caso.
+* ⚠️ Fra le miste c'è `anagrafiche.trgfn_identita_digitali_guard_revoca`, e il lotto L6 di
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) tocca `identita_digitali` e non è ancora
+  committato: il giro 4 parte dopo il commit di L5 e L6.
+
+### 10.8 Il piano
+
+- [x] 2026-12-06 L'analisi della ripartenza (§10.1 … §10.7); la divergenza del reso verificata (§10.4)
+- [x] 2026-12-06 Il perimetro del giro 3 allargato a `fn_doc_testata_in_stato` e al ritiro delle copie (Tid)
+- [x] 2026-12-06 D-IM-10 confermata (Tid); il range del giro 3: `20261206-27` … `-40`
+- [x] 2026-12-06 La sezione «Garanzie ritirate» (§10.9): i lettori DB di utility ed emittente delle tre testate
+- [x] 2026-12-06 Giro 3 scritto e provato sullo scratch (§10.10): il registro (la riga del preventivo riaccesa sulla
+      sua chiave, le altre cinque nuove); i tre montaggi senza le colonne `-`; le frasi dei due codici;
+      `fn_doc_testata_in_stato` e `fn_doc_colonna_modificabile` che leggono il lucchetto; le copie di `p_sempre`
+      ritirate; il `-` ritirato (D-IM-10); i COMMENT; i pgTAP; le guide e le pagine manual; la richiesta al BE/FE
+      (§10.6)
+- [x] 2026-12-06 Giro 3: `/verifica-db` in una sessione nuova (§10.11): il `-36` per i COMMENT delle capability, due pagine manual, due guide coerenti in più
+- [x] 2026-12-06 Giro 3: migrazione, runner, pgTAP sul runner, doc rigenerata (Tid), commit (§10.10)
+- [x] 2026-12-06 D-IM-11 (Tid): il building block del lucchetto e le regole condizionali nella capability; l'analisi (§10.12)
+- [x] 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a), come proposto (Tid, §10.12.4)
+- [ ] Il via e il range del giro 3-bis (Tid), dopo il commit del giro 3
+- [ ] Giro 3-bis: scritto e provato, `/verifica-db`, apply, commit; la richiesta al BE/FE (§10.12.5)
+- [ ] Giro 3: la richiesta al BE/FE (§10.6), dopo il commit DB
+- [ ] Giro 4: prima il §7.4 per le 13 funzioni, poi il codice col suo via (dopo il commit di L5 e L6)
+- [ ] L'archiviazione
+
+### 10.9 Garanzie ritirate (2026-12-06)
+
+Con D-IM-2-bis utility ed emittente di preventivo, offerta e contratto passano dal montaggio del lock di testata al
+lucchetto di colonna. La regola per l'applicazione non cambia (non si cambiano, nemmeno in bozza), ma il lucchetto ha
+una **porta di manutenzione** che il montaggio non aveva: `zeroerp.allow_lock_columns_override`, aperta solo dal
+migratore con la GUC accesa, e registrata in `dbops.porte_manutenzione_passaggi`.
+
+**La garanzia ritirata**: «utility ed emittente delle tre testate non cambiano mai, nemmeno dalla manutenzione».
+Resta: «non cambiano per l'applicazione; dalla manutenzione cambiano solo dal migratore, e il passaggio resta scritto».
+
+Il censimento dei lettori DB (`pg_depend`, corpi delle funzioni, pgTAP), con l'esito per ciascuno:
+
+| Lettore | Conta sulla garanzia? | Perché |
+| --- | --- | --- |
+| Satelliti della utility (`contratti_utilities`, `offerte_commerciali_utilities`) | no | Il trigger `m50` `vendite.trgfn_doc_fornitura_segue_cliente` rifà la scheda a ogni cambio della coppia; fuori bozza il lock dei satelliti ferma il rifacimento (fail-closed) |
+| `vendite.trgfn_doc_guard_listino_documento` | no | Rigiudica listino e documento a ogni cambio di utility o emittente |
+| Lettori al momento (`fn_get_contratto_attivo`, `fn_contratto_sovrapposto`, gli addebiti maturati, le `list_*_da_pushare`, `fn_resolve_emittente_*`, `fn_riga_documento_emittente`) | no | Leggono il valore di oggi a ogni chiamata |
+| Capability (`fn_available_actions_*`, `fn_doc_testata_in_stato`, `fn_doc_colonna_modificabile`) | no | Adeguate in questo giro: leggono il lucchetto vivo |
+| Righe e componenti risolti con la utility al momento della scrittura (`fn_*_riga_componenti_init`, `fn_resolve_prezzo_listino_v2_esito`, `fn_check_riga_erogazione`) | **sì** | Una utility cambiata lascia le righe risolte con quella vecchia |
+| Il numero già assegnato dal registro dell'emittente vecchio; `fn_ricalcola_riepilogo_iva_preventivo` | **sì** | Il numero resta del registro di prima; il riepilogo IVA non si ricalcola da sé |
+| Documenti generati e revisioni che copiano i valori (`fn_push_offerta_a_contratto`, `fn_push_preventivo_a_ordine`, `fn_genera_pratica_da_preventivo`, `fn_genera_ordine_da_offerta`, `fn_crea_revisione_preventivo`, `fn_crea_revisione_offerta`) | **sì** | La copia resta col valore vecchio |
+
+Fuori dal censimento, perché scrittori e non lettori: i costruttori dei pgTAP e `fn_provisiona_dati_di_sviluppo`.
+Nessuna FK con `ON UPDATE CASCADE` porta le due colonne altrove.
+
+**Esito**: chi conta sulla garanzia non si adegua; il limite si **dichiara sulla porta**: chi la apre su utility o
+emittente di una delle tre testate corregge anche righe, numero, riepilogo IVA e documenti generati. Il changeSet
+`20261206-35` lo segnala e rimanda qui. Il lato BE si censisce con la richiesta del §10.6.
+
+⚠️ Debito minore, fuori dal giro: il COMMENT di `vendite.trgfn_doc_fornitura_segue_cliente` dice «la coppia si cambia
+solo in bozza (lock di testata)». È ancora vero per `istanza_utility_id`; la utility non si cambia mai, e la ferma il
+lucchetto. Si corregge al prossimo giro che ricrea la funzione.
+
+### 10.10 Giro 3: fatto (2026-12-06, scritto e provato sullo scratch)
+
+Range occupato `20261206-27` … `-40`; usati **`-27` … `-36`** (il `-36` dalla verifica, §10.11); `-37` … `-40`
+restano riservati alle correzioni del giro.
+
+| changeSet | Che cosa |
+| --- | --- |
+| `20_code/script/20261206-27` | `script.fn_doc_testata_in_stato` legge il lucchetto vivo: `non_modificabili` = `p_sempre`, poi il lucchetto per nome, poi il montaggio, senza doppioni. BEGIN ATOMIC |
+| `20_code/script/20261206-28` | `script.fn_doc_colonna_modificabile` risponde false anche sulle colonne del lucchetto. BEGIN ATOMIC |
+| `20_code/script/20261206-29` | `script.fn_available_actions_ordine` senza `c_non_edit_cliente` |
+| `20_code/script/20261206-30` | `script.fn_available_actions_offerta`: `codice` e `revisione_padre_id` escono da `c_sempre_non_edit` |
+| `20_code/vendite/20261206-31` | I tre trigger `a05` di preventivo, contratto e offerta rimontati senza le due terne `-` |
+| `20_code/script/20261206-32` | `script.fn_doc_lock_regola`: il `-` fra gli stati è un montaggio sbagliato; via la chiave `ferma_sempre` |
+| `20_code/script/20261206-33` | `script.fn_doc_lock_colonna_bloccata`: via il ramo «ferma sempre» |
+| `20_code/vendite/20261206-34` | Il COMMENT di `vendite.trgfn_doc_testata_lock_fuori_bozza` |
+| `90_end/20261206-35` | Il runner dei lock su `vendite`, con le preCondition sulle sei righe e sui due codici |
+
+CSV: `dbops/automation_lock_columns.csv` (la riga `preventivi.emittente_fiscale_id` riaccesa sulla sua chiave col
+codice dei documenti, cinque righe nuove); `config/codici_errore.csv` (le note dei due codici: li alza il lucchetto,
+l'argomento è il nome della colonna); `config/messaggi_errore.csv` (le due frasi senza segnaposto).
+
+⚠️ **Finestra dichiarata**: fra il `20_code` `-31` e il `90_end` `-35`, dentro la stessa migrazione, utility ed
+emittente delle tre testate non sono ferme. Non c'è una scrittura applicativa in mezzo.
+
+pgTAP: riscritto `vendite/test-doc-emittente-utility-fermi-v1` (21 test: la grammatica senza `-`, il lucchetto, le
+capability senza copie, le frasi, il lucchetto che parla per primo anche col cambio di stato nello stesso UPDATE);
+adeguati `script/test-doc-lock-montaggio-v1`, `vendite/test-testata-dopo-emissione-v1`,
+`script/test-fn-available-actions-ordine-v1`, `vendite/test-esecutivi-ba-coppia-v1` (test 30 e 38), e il commento di
+`vendite/test-fornitura-documento-segue-cliente-v1`.
+
+**Prova** (`scripts/prova_changeset.py`, con la simulazione dei CSV): estratto eseguito per intero, catalogo identico
+dopo il `ROLLBACK`. Verdi: fermi 21/21, testata-dopo-emissione 26/26, available-actions-ordine 10/10,
+doc-lock-montaggio, esecutivi-ba-coppia 38/39 (il 39 è rosso per costruzione da owner, test di perimetro, rosso anche
+prima); invariati verdi rdb, offerta, preventivo, fornitura, lock-columns-convergenza, immutabilita-parla-per-prima,
+padri-esistenti, comment-al-presente, catalogo-messaggi, rls-viste, contratti-step23, ddt-causale, offerta-guard,
+ordini-riepilogo, sorgente-testate, colonne-tecniche, riferimenti-morti. Cancelli puliti: comment_al_presente,
+forme_changeset, sql_letterali, timestamp_senza_fuso, pgtap_testo_catalogo, ddl_su_trigger_automazione,
+run_on_change, precondition_seed, v1_congelato.
+
+Documentazione: guide `modello-documento-di-vendita` (ciò che non cambia mai non sta nel montaggio) e
+`gestione-contratti` (§6.1); pagine manual di `fn_doc_lock_regola`, `fn_doc_lock_colonna_bloccata`,
+`trgfn_doc_testata_lock_fuori_bozza`, `fn_doc_testata_in_stato`, `fn_doc_colonna_modificabile`,
+`fn_available_actions_ordine`, `fn_available_actions_offerta`; una riga del catalogo BB backend
+(`rifiuta_colonne_ferme`), indice rigenerato.
+
+**L'ordine per Tid**: ~~`/verifica-db` in una sessione nuova~~ (fatta, §10.11) → ~~migrazione → runner dei lock (lo
+fa già il `-35`) → pgTAP sul runner → doc rigenerata → commit~~ (fatti il 2026-12-06: i dieci changeSet `EXECUTED` su
+dbdev, i tre `trg_*_a03_lock_columns_upd` bloccano le sei colonne) → la richiesta al BE/FE (§10.6).
+
+### 10.11 La verifica del giro 3 (`/verifica-db`, sessione nuova, 2026-12-06)
+
+Fatti letti sul catalogo di dbdev (`zeroerp_owner`, `READ ONLY`) e sullo scratch, 2026-12-06. `-27` … `-35` non
+applicati su dbdev.
+
+**Controllato e coerente**: i corpi di `-29`, `-30`, `-32`, `-33` confrontati con `pg_get_functiondef` vivo (cambiano
+solo le righe dichiarate; volatilità, firma e sicurezza ripetute); i tre montaggi del `-31` confrontati con
+`pg_get_triggerdef`: identici meno le sei terne `-`; numeri senza doppi; fra i file pushati cambiano solo i tre CSV
+(caricatori `runOnChange`); i CSV con lo stesso numero di campi prima e dopo; nessuna colonna sta oggi sia nel
+lucchetto sia in un montaggio delle sei testate (la frase di `modello-documento-di-vendita` regge); il pgTAP dei fermi
+costruisce i suoi documenti e non itera sui dati.
+
+**Corretto**:
+
+* ⛔ **I COMMENT delle sei capability** (`fn_available_actions_{ordine, offerta, contratto, preventivo, reso, ddt}`)
+  dicevano «`non_editable_fields` dal montaggio del lock di testata»: dal `-27` la lista viene anche dal lucchetto.
+  Nuovo `20_code/script/20261206-36`, solo COMMENT, il resto del testo vivo invariato; quello del reso dice ora da quali
+  guard vengono le due colonne passate a mano (§10.4 lo dava già per fatto), quello dell'ordine nomina il numero. Le
+  testate di `-29` e `-30` («il COMMENT resta») rimandano al `-36`.
+* **Le pagine manual** di `fn_available_actions_preventivo` (la fonte era «il montaggio», l'esempio in bozza senza
+  `numero`) e `fn_available_actions_contratto` (in `DRAFT` `non_editable_fields` non è più vuoto), con la data.
+* **Le note dei CSV** (`codici_errore`, `automation_lock_columns`): «D-IM-2-bis» scritto due volte nella stessa frase.
+* Le guide `gestione-ordini` e `presidi-e-registri-del-debito`, trovate dallo script e assenti dal §10.3: coerenti.
+
+**Prova** (`scripts/prova_changeset.py` `-27` … `-34`, `-36`, la SIMULAZIONE dei due CSV, `-35`): estratto eseguito per
+intero, catalogo identico dopo il `ROLLBACK`. Verdi: fermi 21/21, testata-dopo-emissione 26/26, rdb 37/37,
+available-actions-ordine v1 10/10 e v2 9/9, offerta 19/19, preventivo 8/8, pdf 5/5, doc-lock-montaggio 30/30,
+ddt-read-side 17/17, sorgente-testate 20/20, contratti-step23 13/13, comment-al-presente 8/8, catalogo-messaggi 7/7,
+lock-columns-convergenza 30/30, immutabilita-parla-per-prima 9/9; esecutivi-ba-coppia 38/39 (il 39 è rosso per
+costruzione da owner). `pre-commit` sui file del perimetro: pulito.
+
+**Debito dichiarato, fuori dal giro** (non si ricrea una capability per un commento):
+
+* i commenti **nel corpo** di `fn_available_actions_{contratto, preventivo, reso, ddt}` dicono ancora «letta dal
+  montaggio del lock di testata»; quello del preventivo «comprese quelle ferme sempre (rev 2026-10-18)». Si correggono
+  al prossimo giro che ricrea ciascuna funzione, come il COMMENT di `vendite.trgfn_doc_fornitura_segue_cliente` (§10.9).
+
+**Per Tid** (non corretto, aspetta una decisione):
+
+* **Regola del 2.** «Le colonne del lucchetto vivo di una tabella» è scritto due volte nel giro, in due forme (`-27`
+  con una CTE su `pg_class`/`pg_namespace`, `-28` con un join), e una terza in `dbops.fn_non_editable_fields`, per
+  schema e nome. È un filtro su una vista, non una regola: proposta **lasciarlo**, salvo che Tid voglia un building
+  block (`dbops.fn_lucchetto_colonne(regclass)`), che sarebbe un oggetto nuovo.
+* **Le regole condizionali** (`dbops.lock_columns_conditional`, lette da `dbops.fn_non_editable_fields`) non arrivano
+  a `fn_doc_testata_in_stato`, che non riceve l'id della riga: una regola condizionale su una testata di vendita
+  resterebbe fuori da `non_editable_fields`. Oggi non ce ne sono su `vendite` (fatto datato, 2026-12-06, non un
+  motivo); era così anche prima del giro. Chiuderlo cambia la firma: decide Tid se e quando.
+  → **Decise da Tid lo stesso giorno, tutte e due: D-IM-11, §10.12.**
+
+### 10.12 D-IM-11: il building block del lucchetto e le regole condizionali (analisi, 2026-12-06)
+
+✅ **Tid, 2026-12-06**: «il filtro "colonne del lucchetto di una tabella": fare BB»; «le regole condizionali: chiudere
+il buco; se serve un parametro in più nella firma si aggiunge sempre alla fine, come descritto nelle linee guida SQL»
+(§5f). Analisi sul catalogo di dbdev (`READ ONLY`), nessuno sviluppo: aspetta il via e il range.
+
+#### 10.12.1 Che cosa c'è (fatti letti il 2026-12-06)
+
+| Oggetto | Fatto | Che cosa vuol dire |
+| --- | --- | --- |
+| `dbops.fn_non_editable_fields(text, text, text)` | plpgsql, **VOLATILE**; lucchetto vivo (`vw_non_editable_fields`) **più** le regole condizionali attive di `dbops.lock_columns_conditional` valutate sulla riga (`EXECUTE … USING p_record_id`); array ordinato senza doppioni | È già la regola intera, ma per schema e nome. La chiamano il BE (`core/db/lock_columns_repository.py`, `ui/db/ui_admin_repository.py` con `id::text`) e 7 pgTAP. **La firma non si tocca** |
+| `lock_columns_conditional.condition_expr` | 15 regole, su `anagrafiche.soggetti` e `catalogo.articoli`; `$1` è l'`id` della riga come testo, il cast lo scrive l'espressione (`$1::uuid`) | Una regola su una testata di vendita scriverebbe `$1::bigint`: la chiave passa come testo, senza cambiare il registro |
+| I predicati delle regole | tutti **STABLE** (`fn_articolo_usato`, `fn_soggetto_id_fiscale_bloccato`, …) | Il motore può essere STABLE: dentro una funzione non volatile PostgreSQL rifiuta da sé un `INSERT`/`UPDATE`/`DELETE` eseguito da un'espressione (presidio gratuito) |
+| `script.fn_doc_testata_in_stato(regclass, text, jsonb DEFAULT '[]')` (dopo il `-27`) | BEGIN ATOMIC, STABLE; nessuna riga | 6 chiamanti, le capability `fn_available_actions_{ordine, offerta, contratto, preventivo, reso, ddt}`, plpgsql: tutte hanno l'id del documento |
+| `script.fn_doc_colonna_modificabile(regclass, name, text)` (dopo il `-28`) | BEGIN ATOMIC, STABLE; nessuna riga | Un chiamante, `script.fn_check_ordine_data_consegna_confermata`, che chiede di **tutte** le righe di un ordine (una domanda sullo stato, senza una riga), e 5 pgTAP che chiedono la matrice per stato |
+| `catalogo.trgfn_uom_guard_storia` | nomina `vw_non_editable_fields` in un commento, non la legge | Non è una copia |
+
+#### 10.12.2 La forma proposta
+
+* **Il building block**: `dbops.fn_lucchetto_colonne(p_tabella regclass, p_id text)` → `text[]` ordinato e senza
+  doppioni: le colonne del lucchetto vivo della tabella, più quelle delle regole condizionali attive che valgono per la
+  riga `p_id`. plpgsql (serve `EXECUTE`), **STABLE**, INVOKER. È il corpo di oggi di `dbops.fn_non_editable_fields`,
+  con la tabella per `regclass` (il filtro per tabella scritto una volta).
+* **`dbops.fn_non_editable_fields(text, text, text)`** resta con la sua firma (BE) e diventa l'adattatore:
+  `to_regclass(format('%I.%I', p_schema, p_table))`; tabella che non esiste → array vuoto, come oggi. La copia del
+  corpo si ritira nello stesso giro (regola del 2). Passa da VOLATILE a STABLE (D-IM-11-b).
+* **`script.fn_doc_colonna_modificabile`** + `p_id text`, **in coda e senza DEFAULT** (§5f: il comportamento di prima,
+  ignorare le regole condizionali, è il difetto). `DROP` + `CREATE`. Legge il building block. I chiamanti si adeguano
+  tutti: `fn_check_ordine_data_consegna_confermata` passa `NULL` (domanda sullo stato), i 5 pgTAP pure.
+* **`script.fn_doc_testata_in_stato`** + `p_id text` in coda. ⚠️ Qui il DEFAULT è **obbligato dalla sintassi**: dopo
+  `p_sempre jsonb DEFAULT '[]'` PostgreSQL non accetta un parametro senza default. Si dichiara `DEFAULT NULL`, e le sei
+  capability lo passano **sempre** (l'id del documento). `DROP` + `CREATE`.
+* Le due funzioni della testata restano BEGIN ATOMIC e STABLE: chiamano un building block STABLE (`pg_depend` lo vede).
+
+#### 10.12.3 Che cosa tocca (per il range)
+
+Il building block; `dbops.fn_non_editable_fields`; le due funzioni della testata (`DROP` + `CREATE`);
+`fn_check_ordine_data_consegna_confermata`; le **sei** capability (passano l'id). Ricreare contratto, preventivo, reso
+e DDT chiude anche il debito dei commenti nel corpo (§10.11). Circa **11 changeSet**: più dei 4 liberi del range
+(`-37` … `-40`).
+
+pgTAP: un test nuovo che **costruisce** una regola condizionale su una testata di vendita (riga del registro nella
+transazione, predicato su `$1::bigint`) e vede la colonna in `non_editable_fields` per il documento che la soddisfa e
+non per l'altro; i 5 pgTAP che chiamano `fn_doc_colonna_modificabile` per posizione; i presidi di
+`fn_non_editable_fields` (`dbops/test-fn-non-editable-fields-conditional`, `dbops/test-non-editable-fields-dal-lock-vivo-v1`)
+restano invariati e diventano la prova dell'adattatore.
+
+#### 10.12.4 Le decisioni prima del codice
+
+✅ **Tid, 2026-12-06: D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a), come proposto.**
+
+* **D-IM-11-a, quando.** (a) Il giro 3 si applica com'è, verificato e verde, e il giro 3-bis segue con un range
+  nuovo; (b) si rifà il giro 3 prima dell'apply: il building block deve nascere **prima** del `-27` e del `-28`
+  (BEGIN ATOMIC), quindi i due file si rinumerano, e i numeri liberi non bastano. **Proposta: (a)**: non si
+  riapre un lavoro verificato; il costo è ricreare una volta di più due funzioni piccole. ✅ **Decisa (a)**: il
+  giro 3-bis parte dopo l'apply e il commit del giro 3, con un range suo.
+* **D-IM-11-b, volatilità.** Il building block e l'adattatore **STABLE** (proposta: i predicati di oggi lo sono, e una
+  scrittura dentro un'espressione la rifiuta PostgreSQL) oppure VOLATILE come oggi, e allora anche le due funzioni
+  della testata e le capability diventano VOLATILE. **Proposta: STABLE**, con la regola nel COMMENT del registro
+  («una `condition_expr` legge e non scrive»). ✅ **Decisa: STABLE**, il building block e l'adattatore; le due
+  funzioni della testata e le capability restano STABLE.
+* **D-IM-11-c, la domanda senza riga** (`p_id` NULL: il chiamante dell'ordine, le matrici dei pgTAP, e il DEFAULT
+  forzato di `fn_doc_testata_in_stato`). Una regola condizionale senza riga non ha risposta. (a) **conta come
+  bloccata** (il form spegne la colonna; il database potrebbe accettarla: l'errore va dalla parte sicura); (b) non
+  conta (il comportamento di oggi, il difetto); (c) errore se la tabella ha regole condizionali attive su quella
+  colonna. **Proposta: (a)**. Oggi su `vendite` non ci sono regole condizionali: niente cambia per i chiamanti
+  attuali (fatto datato, non un motivo). ✅ **Decisa (a)**: senza riga, una regola condizionale attiva sulla colonna
+  la conta come bloccata; un pgTAP lo costruisce (la regola nella transazione, `p_id` NULL).
+
+#### 10.12.5 Per il team BE/FE (da consolidare dopo il giro)
+
+Nessuna firma che il BE chiama cambia: `dbops.fn_non_editable_fields(text, text, text)` resta, e
+`fn_doc_testata_in_stato` / `fn_doc_colonna_modificabile` non le chiama il BE (cercato in `backend/`, 2026-12-06). Da
+dire: se D-IM-11-b passa a STABLE, la volatilità di `fn_non_editable_fields` cambia (nessun effetto sulle chiamate);
+le capability dei documenti cominciano a rispettare le regole condizionali, quando ce ne saranno.

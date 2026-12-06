@@ -530,9 +530,10 @@ tutto. Utility e azienda che emette non si cambiano nemmeno in bozza: in bozza
 si cambia il cliente, dentro la stessa utility. Il rifiuto dice quale famiglia
 di dati si è toccata (`E_DOC_IDENTITA_FUORI_BOZZA`, `E_DOC_CONDIZIONI_FUORI_BOZZA`,
 `E_DOC_CLIENTE_FUORI_BOZZA`, `E_DOC_SORGENTE_FUORI_BOZZA`, `E_DOC_CHIUSO`,
-`E_DOC_UTILITY_IMMUTABILE`, `E_DOC_EMITTENTE_IMMUTABILE`). La
-regola sta nel montaggio del lock di testata, e da lì la legge anche la
-capability del contratto per spegnere i campi nel form. Fino al 10 ottobre 2026 i
+`E_DOC_UTILITY_IMMUTABILE`, `E_DOC_EMITTENTE_IMMUTABILE`). Le colonne
+che si riaprono fuori bozza le dice il montaggio del lock di testata; utility
+e azienda che emette, ferme in ogni stato, le ferma il lucchetto di colonna.
+La capability del contratto li legge tutti e due per spegnere i campi nel form. Fino al 10 ottobre 2026 i
 quattro dati di pricing li fermava un controllo a parte, solo in ATTIVO
 (`E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE`, ritirato).
 

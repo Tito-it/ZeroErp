@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_doc_colonna_modificabile LEGGE ANCHE IL LUCCHETTO DI COLONNA
+#   Brief: brief-db-immutabilita-parla-per-prima §6.4, §10.3 (giro 3, D-IM-2-bis,
+#   Tid 2026-12-06).
+#
+#   La capability per colonna leggeva solo i montaggi dei lock dei documenti: sul
+#   numero di un ordine diceva «modificabile», e il lucchetto di colonna lo
+#   rifiutava (§6.4). Con D-IM-2-bis anche utility ed emittente di preventivo,
+#   offerta e contratto stanno nel lucchetto: senza questa lettura la capability
+#   le direbbe modificabili.
+#
+#   false se la colonna e' nel lucchetto vivo della tabella
+#   (dbops.vw_non_editable_fields, codice interno compreso), oppure se un montaggio
+#   «si tocca solo in bozza» la ferma in p_stato; true altrimenti. Lo stesso
+#   filtro per tabella di script.fn_doc_testata_in_stato (20261206-27).
+#
+#   LANGUAGE sql BEGIN ATOMIC (linee-guida-sql §5c): ora legge una vista. Da sola
+#   nel suo sql:, il COMMENT nel secondo. Stessa firma (tipi nudi dichiarati),
+#   STABLE, INVOKER.
+#   Unico lettore oggi: script.fn_check_ordine_data_consegna_confermata, su
+#   data_consegna_confermata, che nessun lucchetto nomina: per lei non cambia
+#   niente.
+#
+# Ritorno indietro: il corpo di prima (20261010-63), a stringa, col suo COMMENT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-28-update-fn-doc-colonna-modificabile-legge-lucchetto-mctit.yaml
+
+  - changeSet:
+      id: 20261206-28-update-fn-doc-colonna-modificabile-legge-lucchetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_doc_colonna_modificabile risponde false anche sulle colonne del lucchetto vivo della tabella
+        (dbops.vw_non_editable_fields). BEGIN ATOMIC. brief-db-immutabilita-parla-per-prima §10.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_doc_colonna_modificabile(
+                  p_tabella regclass,
+                  p_colonna pg_catalog.pg_attribute.attname%TYPE,
+                  p_stato   text)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT NOT EXISTS (
+                           SELECT 1
+                             FROM dbops.vw_non_editable_fields f
+                             JOIN pg_catalog.pg_namespace n ON n.nspname::text = f.target_schema
+                             JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                           AND c.relname::text = f.target_table
+                            WHERE c.oid = p_tabella
+                              AND f.column_name = p_colonna::text)
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(regclass, name, text)
+                IS 'Check generica: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna passa i blocchi di p_tabella? false se la colonna e'' nel lucchetto di colonna vivo della tabella (dbops.vw_non_editable_fields, ferma in ogni stato, codice_interno compreso) o se un montaggio «si tocca solo in bozza» la ferma in p_stato (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata); true altrimenti, e una tabella senza blocchi risponde true, come il database. Nessuna regola scritta qui: la capability specchia i trigger. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_doc_colonna_modificabile(p_tabella regclass, p_colonna name, p_stato text)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  -- Scopo: con il documento in p_stato (codice_interno), un
+                  --   UPDATE che cambia SOLO p_colonna passa i lock «si tocca
+                  --   solo in bozza» di p_tabella? Dal montaggio
+                  --   (script.fn_doc_lock_montaggi), con la decisione del
+                  --   trigger (script.fn_doc_lock_colonna_bloccata).
+                  -- ⚠️ p_stato nudo: e' il codice_interno di sei vocabolari
+                  --   di stato diversi (polimorfo).
+                  -- Nessun lock sulla tabella: true, come il database.
+                  SELECT NOT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(regclass, name, text)
+                IS 'Check generica (2026-10-10, brief-db-testata-dopo-emissione fase 1, R-1): con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna passa i lock «si tocca solo in bozza» di p_tabella? Legge il montaggio (script.fn_doc_lock_montaggi) e decide con la funzione del trigger (script.fn_doc_lock_colonna_bloccata): nessuna regola scritta qui, la capability specchia il lock. true se nessun lock ferma la colonna; una tabella senza lock risponde true, come il database. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma); servira'' ai prelievi della bolla e alla testata della fase 2.';
