@@ -1,0 +1,310 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DOMANDE D'ISCRIZIONE — anagrafiche.iscrizioni
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 5, §5.15.10 (lotto L5);
+#   decisioni D-IS-3 (b), D-P5, D-P7, B4, Q-IS-1 (la pulizia con cleanup_at)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Chi si iscrive da se' lascia una domanda, non un'anagrafica: soggetto,
+#   cliente, credenziale e veste nascono alla conferma (D-IS-3 b). La domanda
+#   porta la porta e la sua azienda, l'utility scelta, l'email, la natura, lo
+#   stato e l'identificativo dichiarati, gli altri dati con i nomi degli
+#   argomenti di anagrafiche.fn_crea_soggetto_pf / _pg, e l'esito.
+#
+# ── GLI STATI ────────────────────────────────────────────────────
+#   IN_ATTESA -> CONFERMATA | RICHIESTA | RIFIUTATA; RICHIESTA -> CONFERMATA |
+#   RIFIUTATA (l'operatore). I passaggi li fanno i verbi del lotto L8.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   - la porta con la sua azienda (FK composita verso la chiave nuova di
+#     20261206-13) e l'utility gestita da quell'azienda (FK composita verso
+#     emittenti_fiscali_utilities): due chiavi che il modello garantisce, non
+#     il verbo. Che l'utility sia APERTA all'iscrizione lo dice il verbo
+#     (L8): un'utility che si chiude non deve rendere invalide le domande
+#     gia' scritte;
+#   - l'email minuscola e senza spazi; l'identificativo nella forma di
+#     script.fn_identificativo_fiscale_forma (20261206-11), almeno uno dei
+#     due: e' la chiave di D-P7 e il confronto col soggetto alla conferma;
+#   - una domanda IN_ATTESA per porta, email e identificativo (D-P7): indice
+#     unico parziale, NULLS NOT DISTINCT (linee-guida-sql §8.4-bis);
+#   - l'esito: soggetto, cliente, chi ha deciso, quando, il motivo del
+#     rifiuto. I CHECK legano esito e stato.
+#
+# ── LA PULIZIA (Q-IS-1, Tid 2026-12-06) ─────────────────────────
+#   Il framework CLEANUP, non un job suo: cleanup_at, la regola CLEANUP_AT
+#   della tabella (base esito_at, CSV automation_rules_tbl) e il giro
+#   settimanale che c'e' gia'. IN_ATTESA scade col suo token (la scadenza la
+#   scrive il verbo, L8); CONFERMATA e RIFIUTATA N giorni dopo l'esito;
+#   RICHIESTA non scade (base vuota, e il CHECK lo vuole). Niente trigger
+#   alla nascita: sovrascriverebbe la scadenza della domanda in attesa,
+#   che non si conta da una colonna della riga.
+#
+# ── CHI SCRIVE, CHI LEGGE ────────────────────────────────────────
+#   Scrivono solo i verbi (L8); all'applicazione SELECT (90_end 20261206-17,
+#   il loop dei grant, il provisioning). L'operatore legge le domande delle
+#   aziende del suo perimetro (RLS, 20261206-15).
+#
+# ── STORICO ──────────────────────────────────────────────────────
+#   Classe «nessuno»: e' un dato di lavoro (storicizzazione-tabelle, «Il
+#   registro»), fuori da config.storico_set_storicizza e dalla mappa dello
+#   scope. L'anagrafica che nasce alla conferma ha lo storico suo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-14-create-table-iscrizioni-mctit.yaml
+
+  - changeSet:
+      id: 20261206-14-create-table-iscrizioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.iscrizioni: le domande d'iscrizione, con lo stato, i dati dichiarati e l'esito; la
+        scadenza dal framework CLEANUP. Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'anagrafiche' AND c.relname = 'iscrizioni';
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE (conrelid, conname) IN (
+                       ('anagrafiche.emittenti_fiscali_porte'::regclass, 'uq_emittenti_fiscali_porte_id_emittente'),
+                       ('anagrafiche.emittenti_fiscali_utilities'::regclass, 'uq_emittenti_fiscali_utilities_emittente_utility'));
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_identificativo_fiscale_forma';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TABLE anagrafiche.iscrizioni (
+                  id                          BIGINT       GENERATED BY DEFAULT AS IDENTITY,
+                  -- Dove: la porta, la sua azienda, l'utility scelta.
+                  porta_id                    BIGINT       NOT NULL,
+                  emittente_soggetto_ruolo_id BIGINT       NOT NULL,
+                  utility_id                  INTEGER      NOT NULL,
+                  -- Chi: l'email, la natura, lo stato e l'identificativo dichiarati.
+                  email                       VARCHAR(254) NOT NULL,
+                  tipo_soggetto_dettaglio_id  BIGINT       NOT NULL,
+                  stato_id                    INTEGER      NOT NULL,
+                  codice_fiscale              TEXT,
+                  partita_iva                 TEXT,
+                  -- Gli altri dati dichiarati, coi nomi di fn_crea_soggetto_pf / _pg.
+                  cognome                     TEXT,
+                  nome                        TEXT,
+                  sesso                       VARCHAR(1),
+                  data_nascita                DATE,
+                  comune_nascita_id           INTEGER,
+                  ragione_sociale             TEXT,
+                  referente                   TEXT,
+                  forma_giuridica_id          BIGINT,
+                  id_prov_iscri_rea           INTEGER,
+                  iscrizione_rea              VARCHAR(30),
+                  capitale_sociale            NUMERIC(15,2),
+                  socio_unico                 anagrafiche.socio_unico_enum,
+                  liquidazione                anagrafiche.liquidazione_enum,
+                  destinatario_fe             VARCHAR(1),
+                  pec_fatturazione            VARCHAR(100),
+                  codice_sdi                  VARCHAR(7),
+                  data_costituzione           DATE,
+                  -- La domanda e il suo esito.
+                  stato                       VARCHAR(20)  NOT NULL DEFAULT 'IN_ATTESA',
+                  soggetto_id                 UUID,
+                  cliente_id                  BIGINT,
+                  esito_at                    TIMESTAMPTZ,
+                  esito_da_user_id            INTEGER,
+                  motivo                      TEXT,
+                  cleanup_at                  TIMESTAMPTZ,
+                  tx_id                       UUID,
+                  data_insert                 TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                  user_insert                 TEXT         NOT NULL DEFAULT CURRENT_USER,
+                  data_update                 TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                  user_update                 TEXT         NOT NULL DEFAULT CURRENT_USER,
+                  CONSTRAINT pk_iscrizioni PRIMARY KEY (id),
+                  CONSTRAINT fk_iscrizioni_porta_dell_azienda
+                      FOREIGN KEY (porta_id, emittente_soggetto_ruolo_id)
+                      REFERENCES anagrafiche.emittenti_fiscali_porte (id, emittente_soggetto_ruolo_id),
+                  CONSTRAINT fk_iscrizioni_utility_dell_azienda
+                      FOREIGN KEY (emittente_soggetto_ruolo_id, utility_id)
+                      REFERENCES anagrafiche.emittenti_fiscali_utilities (emittente_soggetto_ruolo_id, utility_id),
+                  CONSTRAINT fk_iscrizioni_tipo_soggetto_dettaglio
+                      FOREIGN KEY (tipo_soggetto_dettaglio_id) REFERENCES config.tipi_soggetto_dettaglio (id),
+                  CONSTRAINT fk_iscrizioni_stato
+                      FOREIGN KEY (stato_id) REFERENCES config.stati (id),
+                  CONSTRAINT fk_iscrizioni_comune_nascita
+                      FOREIGN KEY (comune_nascita_id) REFERENCES config.comuni (id),
+                  CONSTRAINT fk_iscrizioni_forma_giuridica
+                      FOREIGN KEY (forma_giuridica_id) REFERENCES config.forme_giuridiche (id),
+                  CONSTRAINT fk_iscrizioni_prov_iscri_rea
+                      FOREIGN KEY (id_prov_iscri_rea) REFERENCES config.province (id),
+                  CONSTRAINT fk_iscrizioni_soggetto
+                      FOREIGN KEY (soggetto_id) REFERENCES anagrafiche.soggetti (id),
+                  CONSTRAINT fk_iscrizioni_cliente
+                      FOREIGN KEY (cliente_id) REFERENCES anagrafiche.clienti (id),
+                  CONSTRAINT chk_iscrizioni_stato
+                      CHECK (stato IN ('IN_ATTESA', 'RICHIESTA', 'CONFERMATA', 'RIFIUTATA')),
+                  CONSTRAINT chk_iscrizioni_email_forma
+                      CHECK (email::text = lower(btrim(email::text)) AND email::text <> ''),
+                  CONSTRAINT chk_iscrizioni_identificativo_presente
+                      CHECK (num_nonnulls(codice_fiscale, partita_iva) >= 1),
+                  CONSTRAINT chk_iscrizioni_identificativo_forma
+                      CHECK (codice_fiscale IS NOT DISTINCT FROM script.fn_identificativo_fiscale_forma(codice_fiscale)
+                             AND partita_iva IS NOT DISTINCT FROM script.fn_identificativo_fiscale_forma(partita_iva)),
+                  CONSTRAINT chk_iscrizioni_capitale_sociale_finito
+                      CHECK (capitale_sociale > '-Infinity'::numeric AND capitale_sociale < 'Infinity'::numeric),
+                  CONSTRAINT chk_iscrizioni_esito_decisa
+                      CHECK ((stato IN ('CONFERMATA', 'RIFIUTATA')) = (esito_at IS NOT NULL)),
+                  CONSTRAINT chk_iscrizioni_esito_chi
+                      CHECK (esito_da_user_id IS NULL OR esito_at IS NOT NULL),
+                  CONSTRAINT chk_iscrizioni_confermata_soggetto
+                      CHECK (stato <> 'CONFERMATA' OR soggetto_id IS NOT NULL),
+                  CONSTRAINT chk_iscrizioni_motivo_rifiuto
+                      CHECK ((stato = 'RIFIUTATA') = (motivo IS NOT NULL)),
+                  CONSTRAINT chk_iscrizioni_scadenza
+                      CHECK (CASE stato
+                                 WHEN 'IN_ATTESA' THEN cleanup_at IS NOT NULL
+                                 WHEN 'RICHIESTA' THEN cleanup_at IS NULL
+                                 ELSE true
+                             END)
+              );
+
+              -- D-P7: una domanda in attesa per porta, email e identificativo.
+              CREATE UNIQUE INDEX uq_iscrizioni_in_attesa
+                  ON anagrafiche.iscrizioni (porta_id, email, stato_id, codice_fiscale, partita_iva)
+                  NULLS NOT DISTINCT
+                  WHERE stato = 'IN_ATTESA';
+
+              -- La lista dell'operatore: le domande di un'azienda per stato.
+              CREATE INDEX ix_iscrizioni_emittente_stato
+                  ON anagrafiche.iscrizioni (emittente_soggetto_ruolo_id, stato);
+
+              COMMENT ON TABLE anagrafiche.iscrizioni IS
+                  'Le domande d''iscrizione: chi si iscrive da se'' su una porta lascia una domanda, e soggetto, '
+                  'cliente, credenziale e veste nascono alla conferma. Una domanda porta la porta e la sua azienda, '
+                  'l''utility gestita da quell''azienda, l''email, la natura, lo stato e l''identificativo dichiarati, '
+                  'gli altri dati coi nomi degli argomenti di anagrafiche.fn_crea_soggetto_pf / _pg, e l''esito. '
+                  'Stati: IN_ATTESA, poi CONFERMATA, RICHIESTA (all''operatore) o RIFIUTATA; RICHIESTA, poi '
+                  'CONFERMATA o RIFIUTATA. Una domanda IN_ATTESA per porta, email e identificativo '
+                  '(uq_iscrizioni_in_attesa). Scade col framework CLEANUP (cleanup_at, regola CLEANUP_AT della '
+                  'tabella con base esito_at): la domanda in attesa col suo token, la confermata e la rifiutata dopo '
+                  'il termine della regola, quella in richiesta mai. La scrivono solo i verbi; l''applicazione legge, '
+                  'e l''operatore vede le domande delle aziende del suo perimetro (row level security). Dato di '
+                  'lavoro: fuori dallo storico.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.id IS
+                  'Chiave della domanda.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.porta_id IS
+                  'La porta da cui e'' arrivata la domanda (anagrafiche.emittenti_fiscali_porte): da li'' partono i '
+                  'link della conferma.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.emittente_soggetto_ruolo_id IS
+                  'L''azienda della porta: il cliente nasce sotto di lei, e il perimetro dell''operatore legge questa '
+                  'colonna. La FK composita fk_iscrizioni_porta_dell_azienda vuole che sia l''azienda della porta.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.utility_id IS
+                  'L''utility scelta: una di quelle gestite dall''azienda (FK composita verso '
+                  'anagrafiche.emittenti_fiscali_utilities). Che sia aperta all''iscrizione lo controlla il verbo '
+                  'che scrive la domanda.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.email IS
+                  'L''email dichiarata, minuscola e senza spazi: e'' la chiave della credenziale e diventa il contatto '
+                  'del soggetto alla conferma.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.tipo_soggetto_dettaglio_id IS
+                  'La natura dichiarata (config.tipi_soggetto_dettaglio): sceglie la porta di creazione del soggetto '
+                  'e i dati che pretende.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.stato_id IS
+                  'Lo stato dell''identificativo dichiarato (config.stati): con codice fiscale e partita IVA fa la '
+                  'chiave con cui alla conferma si cerca il soggetto.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.codice_fiscale IS
+                  'Il codice fiscale dichiarato, nella forma di script.fn_identificativo_fiscale_forma.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.partita_iva IS
+                  'La partita IVA dichiarata, nella forma di script.fn_identificativo_fiscale_forma.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.cognome IS 'Il cognome dichiarato (persona fisica).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.nome IS 'Il nome dichiarato (persona fisica).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.sesso IS 'Il sesso dichiarato (persona fisica).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.data_nascita IS 'La data di nascita dichiarata (persona fisica).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.comune_nascita_id IS
+                  'Il comune di nascita dichiarato (config.comuni, italiano o estero; persona fisica).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.ragione_sociale IS 'La ragione sociale dichiarata (societa'', ente).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.referente IS
+                  'Il nominativo del contatto che nasce con l''email confermata: il referente che la societa'' indica; '
+                  'per una persona fisica vuoto, e il nominativo e'' la persona.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.forma_giuridica_id IS 'La forma giuridica dichiarata (config.forme_giuridiche).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.id_prov_iscri_rea IS 'La provincia d''iscrizione al REA dichiarata (config.province).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.iscrizione_rea IS 'Il numero REA dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.capitale_sociale IS 'Il capitale sociale dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.socio_unico IS 'Il socio unico dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.liquidazione IS 'Lo stato di liquidazione dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.destinatario_fe IS 'Il destinatario della fattura elettronica dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.pec_fatturazione IS 'La PEC per la fatturazione dichiarata.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.codice_sdi IS 'Il codice destinatario SDI dichiarato.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.data_costituzione IS 'La data di costituzione dichiarata.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.stato IS
+                  'Lo stato della domanda: IN_ATTESA (aspetta la conferma dell''email), RICHIESTA (aspetta '
+                  'l''operatore), CONFERMATA, RIFIUTATA. Lo cambiano solo i verbi.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.soggetto_id IS
+                  'L''esito: il soggetto creato o agganciato. C''e'' sempre sulla domanda CONFERMATA.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.cliente_id IS
+                  'L''esito: il cliente creato, quando la conferma ne crea uno (anagrafiche.clienti).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.esito_at IS
+                  'Quando la domanda e'' stata confermata o rifiutata: valorizzata se e solo se lo stato e'' '
+                  'CONFERMATA o RIFIUTATA. E'' la base della scadenza (regola CLEANUP_AT della tabella).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.esito_da_user_id IS
+                  'La credenziale (django.auth_user.id) dell''operatore che ha approvato o rifiutato; vuota quando '
+                  'la domanda l''ha confermata chi si iscrive.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.motivo IS
+                  'Il motivo del rifiuto: valorizzato se e solo se lo stato e'' RIFIUTATA.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.cleanup_at IS
+                  'Quando la domanda si cancella (framework CLEANUP, giro settimanale). IN_ATTESA: la scadenza del '
+                  'suo token, scritta dal verbo, sempre presente. CONFERMATA e RIFIUTATA: esito_at piu'' il termine '
+                  'della regola CLEANUP_AT. RICHIESTA: vuota, la domanda aspetta l''operatore e non scade.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.tx_id IS
+                  'La transazione che ha scritto la riga (framework di automazione, regola TX_ID).';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.data_insert IS 'Quando la domanda e'' nata.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.user_insert IS 'Il ruolo del database che l''ha creata.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.data_update IS 'L''ultima modifica.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.user_update IS 'Il ruolo del database dell''ultima modifica.';
+              COMMENT ON CONSTRAINT fk_iscrizioni_porta_dell_azienda ON anagrafiche.iscrizioni IS
+                  'La porta e la sua azienda: la coppia deve essere quella della porta '
+                  '(uq_emittenti_fiscali_porte_id_emittente). FK multicolonna: la regola ATTIVO non la lega, e una '
+                  'porta con domande si spegne.';
+              COMMENT ON CONSTRAINT fk_iscrizioni_utility_dell_azienda ON anagrafiche.iscrizioni IS
+                  'L''utility scelta e'' gestita dall''azienda della porta.';
+              COMMENT ON CONSTRAINT chk_iscrizioni_identificativo_presente ON anagrafiche.iscrizioni IS
+                  'Almeno uno fra codice fiscale e partita IVA: l''identificativo e'' la chiave della domanda in '
+                  'attesa e del confronto col soggetto alla conferma.';
+              COMMENT ON CONSTRAINT chk_iscrizioni_identificativo_forma ON anagrafiche.iscrizioni IS
+                  'Codice fiscale e partita IVA nella forma di script.fn_identificativo_fiscale_forma, la stessa del '
+                  'soggetto: la chiave si confronta senza normalizzare.';
+              COMMENT ON CONSTRAINT chk_iscrizioni_esito_decisa ON anagrafiche.iscrizioni IS
+                  'La data dell''esito c''e'' se e solo se la domanda e'' CONFERMATA o RIFIUTATA.';
+              COMMENT ON CONSTRAINT chk_iscrizioni_scadenza ON anagrafiche.iscrizioni IS
+                  'La domanda IN_ATTESA scade sempre (col suo token); quella in RICHIESTA non scade finche'' '
+                  'l''operatore non decide.';
+              COMMENT ON INDEX anagrafiche.uq_iscrizioni_in_attesa IS
+                  'Una domanda IN_ATTESA per porta, email e identificativo (stato, codice fiscale, partita IVA; '
+                  'NULLS NOT DISTINCT): una domanda nuova sulla stessa chiave riscrive la vecchia.';
+              COMMENT ON INDEX anagrafiche.ix_iscrizioni_emittente_stato IS
+                  'Le domande di un''azienda per stato: la lista delle richieste dell''operatore, e la FK '
+                  'composita verso le utility gestite.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TABLE IF EXISTS anagrafiche.iscrizioni;

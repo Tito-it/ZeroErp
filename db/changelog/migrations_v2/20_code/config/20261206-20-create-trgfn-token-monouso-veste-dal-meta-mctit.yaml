@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PONTE DEL JSON — config.trgfn_token_monouso_veste_dal_meta
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6), Q-TK-2 (Tid).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il backend scrive oggi la veste dell'invito in meta.identita_id, non nella
+#   colonna. Il trigger, in fase a01 (la forma del valore, prima di chiunque
+#   la giudichi), copia la chiave del JSON in identita_id quando la colonna e'
+#   vuota. Non solleva (linee-guida-trigger, «a01»): un JSON che non porta un
+#   numero lascia la colonna vuota, e lo rifiuta chk_token_monouso_veste_come_meta;
+#   una veste che non e' della credenziale la rifiuta la FK composita.
+#
+# ── QUANDO SI RITIRA ─────────────────────────────────────────────
+#   E' un ponte, e un debito dichiarato: quando il backend scrive la colonna e
+#   smette di scrivere la chiave nel JSON, il trigger, la funzione e il CHECK
+#   del ponte si tolgono in un changeSet, e la chiave esce dalle righe.
+#
+# ── GLI SCRITTORI (cercati il 2026-12-06) ───────────────────────
+#   Nel database nessuno scrive la tabella. Nel backend TokenRepository:
+#   create (INSERT col meta), consume e i due invalidate (UPDATE di utilizzato
+#   e utilizzato_at, che il trigger lascia com'e'). Nessun seed di 80_data.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261206-20-create-trgfn-token-monouso-veste-dal-meta-mctit.yaml
+
+  - changeSet:
+      id: 20261206-20-create-trgfn-token-monouso-veste-dal-meta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.trgfn_token_monouso_veste_dal_meta e il trigger a01: la veste dell'invito dal JSON del backend
+        alla colonna identita_id, finche' il backend non scrive la colonna. Brief:
+        brief-db-accessi-area-clienti §5.15.11 (lotto L6, Q-TK-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute
+               WHERE attrelid = 'config.token_monouso'::regclass
+                 AND attname = 'identita_id'
+                 AND NOT attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_token_monouso_veste_dal_meta()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  -- La veste dell'invito dal JSON, se la colonna e' vuota e la chiave
+                  -- porta un numero. Non solleva: il resto lo giudicano il CHECK del
+                  -- ponte e la FK composita.
+                  IF NEW.identita_id IS NULL
+                     AND NEW.meta ->> 'identita_id' ~ '^[0-9]{1,18}$' THEN
+                      NEW.identita_id := (NEW.meta ->> 'identita_id')::bigint;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.trgfn_token_monouso_veste_dal_meta() IS
+                  'Il ponte col backend su config.token_monouso, fase a01: copia meta.identita_id nella colonna '
+                  'identita_id quando la colonna e'' vuota e la chiave porta un numero. Non solleva: una chiave che '
+                  'non e'' un numero la rifiuta chk_token_monouso_veste_come_meta, una veste che non e'' della '
+                  'credenziale la FK composita. Si ritira, col CHECK, quando il backend scrive la colonna.';
+
+              DROP TRIGGER IF EXISTS trg_token_monouso_a01_veste_dal_meta_ins_upd ON config.token_monouso;
+              CREATE TRIGGER trg_token_monouso_a01_veste_dal_meta_ins_upd
+                  BEFORE INSERT OR UPDATE ON config.token_monouso
+                  FOR EACH ROW
+                  EXECUTE FUNCTION config.trgfn_token_monouso_veste_dal_meta();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_token_monouso_a01_veste_dal_meta_ins_upd ON config.token_monouso;
+              DROP FUNCTION IF EXISTS config.trgfn_token_monouso_veste_dal_meta();

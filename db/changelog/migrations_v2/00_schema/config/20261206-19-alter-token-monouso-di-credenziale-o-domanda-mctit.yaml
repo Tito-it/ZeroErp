@@ -1,0 +1,216 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TOKEN IN UNA SEDE SOLA — config.token_monouso
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 6, §5.15.11 (lotto L6);
+#   decisioni D-P4, E-4, Q-TK-1, Q-TK-2 (Tid).
+#
+# ── CHE COSA CAMBIA ──────────────────────────────────────────────
+#   1. auth_user_id diventa facoltativo: il token e' di una credenziale O di
+#      una domanda d'iscrizione (iscrizione_id), mai di tutte e due ne' di
+#      nessuna (chk_token_monouso_di_chi).
+#   2. iscrizione_id -> anagrafiche.iscrizioni, ON DELETE CASCADE: il token
+#      cade con la sua domanda. Una FK che rifiuta la cancellazione fermerebbe
+#      il giro CLEANUP sull'intera tabella delle domande (automazione-db §4.5).
+#   3. identita_id, la veste dell'invito, che oggi sta in meta (E-4): FK
+#      composita (identita_id, auth_user_id) -> identita_digitali (id,
+#      auth_user_id), cosi' la veste e' della credenziale del token. Composita
+#      anche perche' il motore ATTIVO non lega le FK multicolonna: la veste
+#      dell'invito nasce spenta. ON DELETE CASCADE: un token senza la sua veste
+#      non vale niente, come senza la sua credenziale.
+#   4. cleanup_at (Q-TK-1): la scadenza della riga col framework CLEANUP; la
+#      regola e' nel CSV automation_rules_tbl, il trigger alla nascita in
+#      20261206-21. Le righe di oggi le riempie il giro delle scadenze.
+#   5. IL PONTE (Q-TK-2): il backend scrive oggi la veste in meta.identita_id.
+#      Il trigger a01 di 20261206-20 la copia nella colonna;
+#      chk_token_monouso_veste_come_meta tiene uguali i due valori finche' la
+#      chiave del JSON esiste. Si ritirano tutti e due quando il backend scrive
+#      la colonna (debito nel brief, §5.15.11).
+#
+# ── LE RIGHE DI OGGI ─────────────────────────────────────────────
+#   identita_id si riporta da meta dove la veste esiste ed e' della credenziale
+#   del token. Una riga col JSON che punta altrove non si riporta, e il CHECK
+#   del ponte la rifiuterebbe: si segna usata (cioe' invalidata, come fa il
+#   backend) e la chiave esce dal JSON, prima del vincolo. Il conteggio va nel
+#   NOTICE.
+#
+# ⛔ Un token in chiaro non passa mai di qui: la colonna e' l'hash (D-IC-2).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261206-19-alter-token-monouso-di-credenziale-o-domanda-mctit.yaml
+
+  - changeSet:
+      id: 20261206-19-alter-token-monouso-di-credenziale-o-domanda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.token_monouso: il token di una credenziale o di una domanda d'iscrizione (iscrizione_id, FK in
+        cascata), la veste in colonna (identita_id, FK composita con la credenziale), cleanup_at; il ponte col
+        JSON del backend. Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                { schemaName: anagrafiche, tableName: iscrizioni }
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_constraint
+                   WHERE conrelid = 'anagrafiche.identita_digitali'::regclass
+                     AND conname = 'uq_identita_digitali_id_credenziale';
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_attribute
+                   WHERE attrelid = 'config.token_monouso'::regclass
+                     AND attname IN ('iscrizione_id', 'identita_id', 'cleanup_at')
+                     AND NOT attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.token_monouso
+                  ALTER COLUMN auth_user_id DROP NOT NULL,
+                  ADD COLUMN iscrizione_id bigint,
+                  ADD COLUMN identita_id bigint,
+                  ADD COLUMN cleanup_at timestamptz;
+
+              -- Le righe di oggi: la veste dal JSON, dove e' della credenziale del token.
+              DO $riporto$
+              DECLARE
+                  v_riportate integer;
+                  v_invalidate integer;
+              BEGIN
+                  UPDATE config.token_monouso t
+                     SET identita_id = idg.id
+                    FROM anagrafiche.identita_digitali idg
+                   WHERE t.meta ->> 'identita_id' ~ '^[0-9]{1,18}$'
+                     AND idg.id = (t.meta ->> 'identita_id')::bigint
+                     AND idg.auth_user_id = t.auth_user_id;
+                  GET DIAGNOSTICS v_riportate = ROW_COUNT;
+
+                  UPDATE config.token_monouso t
+                     SET utilizzato    = true,
+                         utilizzato_at = COALESCE(t.utilizzato_at, now()),
+                         meta          = t.meta - 'identita_id'
+                   WHERE t.meta -> 'identita_id' IS NOT NULL
+                     AND t.identita_id IS NULL;
+                  GET DIAGNOSTICS v_invalidate = ROW_COUNT;
+
+                  RAISE NOTICE 'token_monouso: veste riportata dal JSON su % righe; % righe col JSON verso una veste che non e'' della credenziale, invalidate',
+                      v_riportate, v_invalidate;
+              END
+              $riporto$;
+
+              ALTER TABLE config.token_monouso
+                  ADD CONSTRAINT fk_token_monouso_iscrizione
+                      FOREIGN KEY (iscrizione_id)
+                      REFERENCES anagrafiche.iscrizioni (id)
+                      ON UPDATE CASCADE ON DELETE CASCADE,
+                  ADD CONSTRAINT fk_token_monouso_veste_della_credenziale
+                      FOREIGN KEY (identita_id, auth_user_id)
+                      REFERENCES anagrafiche.identita_digitali (id, auth_user_id)
+                      ON UPDATE CASCADE ON DELETE CASCADE,
+                  ADD CONSTRAINT chk_token_monouso_di_chi
+                      CHECK (num_nonnulls(auth_user_id, iscrizione_id) = 1),
+                  ADD CONSTRAINT chk_token_monouso_veste_con_credenziale
+                      CHECK (identita_id IS NULL OR auth_user_id IS NOT NULL),
+                  ADD CONSTRAINT chk_token_monouso_veste_come_meta
+                      -- ⚠️ Niente operatore jsonb «esiste la chiave» fuori da un blocco $…$: il driver JDBC di
+                      --   Liquibase lo prende per un segnaposto e lo scrive $1. `->` rende
+                      --   NULL solo se la chiave manca: e' lo stesso test.
+                      CHECK (meta -> 'identita_id' IS NULL
+                             OR identita_id::text IS NOT DISTINCT FROM (meta ->> 'identita_id'));
+
+              CREATE INDEX ix_token_monouso_iscrizione_id
+                  ON config.token_monouso (iscrizione_id)
+                  WHERE iscrizione_id IS NOT NULL;
+              CREATE INDEX ix_token_monouso_identita_id
+                  ON config.token_monouso (identita_id, auth_user_id)
+                  WHERE identita_id IS NOT NULL;
+
+              COMMENT ON TABLE config.token_monouso IS
+                  'Il token monouso, in una sede sola: l''invito di una veste, il reset della password, la conferma di '
+                  'una domanda d''iscrizione. Si conserva solo l''hash (token_hash): il token in chiaro lo genera il '
+                  'backend e non passa per il database. Un token e'' di una credenziale (auth_user_id) o di una domanda '
+                  'd''iscrizione (iscrizione_id), mai di tutte e due (chk_token_monouso_di_chi), e cade con chi lo '
+                  'possiede. Si consuma con config.fn_consuma_token (non usato, non scaduto, una volta sola), che '
+                  'chiamano i verbi: anagrafiche.fn_accetta_invito_veste e la conferma della domanda. Scade con '
+                  'cleanup_at, col framework CLEANUP.';
+              COMMENT ON COLUMN config.token_monouso.token_hash IS
+                  'L''hash SHA-256 del token, in esadecimale. Il token in chiaro non si salva e non passa per il database.';
+              COMMENT ON COLUMN config.token_monouso.tipo IS
+                  'Il flusso del token: INVITO_OPERATORE, INVITO_PORTALE, RESET_PASSWORD, ATTIVAZIONE_*_CROSS, la '
+                  'conferma della domanda. Testo libero: lo sceglie chi scrive il token, e chi lo consuma dice quali tipi accetta.';
+              COMMENT ON COLUMN config.token_monouso.auth_user_id IS
+                  'La credenziale del token (django.auth_user). NULL solo sul token di una domanda d''iscrizione, che '
+                  'una credenziale non ce l''ha ancora (chk_token_monouso_di_chi).';
+              COMMENT ON COLUMN config.token_monouso.iscrizione_id IS
+                  'La domanda d''iscrizione del token di conferma (anagrafiche.iscrizioni). Il token cade con la domanda '
+                  '(ON DELETE CASCADE): la pulizia delle domande non si ferma sui loro token.';
+              COMMENT ON COLUMN config.token_monouso.identita_id IS
+                  'La veste dell''invito: la FK composita con auth_user_id la vuole della credenziale del token. '
+                  'Il token cade con la veste. Finche'' il backend scrive la veste in meta.identita_id, il trigger '
+                  'a01 la copia qui e chk_token_monouso_veste_come_meta tiene uguali i due valori: il ponte si ritira '
+                  'quando il backend scrive la colonna.';
+              COMMENT ON COLUMN config.token_monouso.scadenza IS
+                  'Fin quando il token vale. Dopo, chi lo consuma risponde come per un token usato o inesistente.';
+              COMMENT ON COLUMN config.token_monouso.utilizzato IS
+                  'Il token e'' stato consumato o invalidato: non vale piu''.';
+              COMMENT ON COLUMN config.token_monouso.utilizzato_at IS
+                  'Quando il token e'' stato consumato o invalidato.';
+              COMMENT ON COLUMN config.token_monouso.ip_utilizzo IS
+                  'L''indirizzo da cui il token e'' stato consumato, se chi consuma lo passa.';
+              COMMENT ON COLUMN config.token_monouso.meta IS
+                  'I dati del flusso che non sono chiavi: chi ha invitato, chi ha chiesto il reset. La veste non sta '
+                  'qui ma in identita_id (la chiave meta.identita_id regge solo il ponte col backend).';
+              COMMENT ON COLUMN config.token_monouso.cleanup_at IS
+                  'Quando la riga scade. La scrive all''INSERT dbops.trgfn_cleanup_at_alla_nascita, dalla scadenza del '
+                  'token e dal termine della regola CLEANUP_AT della tabella; il purge delle automazioni cancella le '
+                  'righe scadute. NULL solo sulle righe nate prima del trigger, che il giro delle scadenze riempie.';
+              COMMENT ON CONSTRAINT chk_token_monouso_di_chi ON config.token_monouso IS
+                  'Il token e'' di una credenziale o di una domanda d''iscrizione: esattamente uno dei due.';
+              COMMENT ON CONSTRAINT chk_token_monouso_veste_con_credenziale ON config.token_monouso IS
+                  'La veste solo sul token di una credenziale: con auth_user_id NULL la FK composita non '
+                  'controllerebbe niente.';
+              COMMENT ON CONSTRAINT chk_token_monouso_veste_come_meta ON config.token_monouso IS
+                  'Il ponte col backend: finche'' il JSON porta identita_id, e'' la stessa veste della colonna. '
+                  'Si ritira col trigger a01 del ponte, quando il backend scrive la colonna.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I token di una domanda non hanno una credenziale: senza la colonna non
+              -- possono esistere.
+              DELETE FROM config.token_monouso WHERE auth_user_id IS NULL;
+              ALTER TABLE config.token_monouso
+                  DROP CONSTRAINT IF EXISTS chk_token_monouso_veste_come_meta,
+                  DROP CONSTRAINT IF EXISTS chk_token_monouso_veste_con_credenziale,
+                  DROP CONSTRAINT IF EXISTS chk_token_monouso_di_chi,
+                  DROP CONSTRAINT IF EXISTS fk_token_monouso_veste_della_credenziale,
+                  DROP CONSTRAINT IF EXISTS fk_token_monouso_iscrizione;
+              DROP INDEX IF EXISTS config.ix_token_monouso_iscrizione_id;
+              DROP INDEX IF EXISTS config.ix_token_monouso_identita_id;
+              ALTER TABLE config.token_monouso
+                  DROP COLUMN IF EXISTS cleanup_at,
+                  DROP COLUMN IF EXISTS identita_id,
+                  DROP COLUMN IF EXISTS iscrizione_id,
+                  ALTER COLUMN auth_user_id SET NOT NULL;
+              COMMENT ON TABLE config.token_monouso IS
+                  'Token monouso generico con hash SHA-256, scadenza e tracciamento utilizzo.';
+              COMMENT ON COLUMN config.token_monouso.token_hash IS
+                  'SHA-256 del token. Il token in chiaro NON viene salvato.';
+              COMMENT ON COLUMN config.token_monouso.tipo IS
+                  'Tipo token: INVITO_OPERATORE, RESET_PASSWORD, CONFERMA_EMAIL, ecc.';
+              COMMENT ON COLUMN config.token_monouso.auth_user_id IS
+                  'FK utente Django associato al token.';

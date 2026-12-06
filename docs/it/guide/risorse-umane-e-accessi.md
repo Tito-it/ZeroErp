@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -18,7 +18,7 @@
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — i binding profilo ↔ identità, fra cui `SUPER_ADMIN`
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti fiscali di un operatore
-> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — i token di invito e reset password
+> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — i token monouso, in una sede sola: invito, reset password, conferma di una domanda d'iscrizione
 > * [config.email_account](/dbzero/config/tabelle/email_account) — gli account SMTP per l'invio email
 >
 > **Vedi anche** — funzioni e trigger DB:
@@ -275,7 +275,7 @@ Sul soggetto la sync scatta quando si spegne o si riaccende, e guarda ogni crede
 | `NON_SPEDITO` | spenta, con un invito pendente la cui email non e partita                   |
 | `DISATTIVO`   | spenta, senza inviti pendenti                                               |
 
-Un invito e pendente quando un token di `config.token_monouso` della veste non e usato e non e scaduto. Insieme allo stato la funzione da la scadenza del token pendente.
+Un invito e pendente quando un token di `config.token_monouso` della veste (la colonna `identita_id`) non e usato e non e scaduto. Insieme allo stato la funzione da la scadenza del token pendente.
 
 `ATTIVO` legge solo `attivo`: una veste accesa ma fuori dalle sue date, o con il rapporto chiuso, è `ATTIVO` anche se non apre la porta. Lo stato racconta il ciclo di vita della veste (l'invito, l'accensione, la revoca), non la porta: le due domande restano separate. Per questo la lista «Altri accessi» ([anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri)) mette accanto allo stato di ogni veste anche `utilizzabile`, letto da `fn_veste_utilizzabile`. Una veste `ATTIVO` con `utilizzabile` falso è accesa ma oggi non lascia entrare. La scheda accessi del cliente e del fornitore fa lo stesso per ogni referente. La porta la decide sempre `fn_veste_utilizzabile`.
 
@@ -344,7 +344,8 @@ Una persona entra nell'organico attraverso le **funzioni di creazione** del DB, 
 | Credenziale nuova | [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) | Crea l'utente Django; rifiuta uno username o un'email gia presenti. È un passo interno: la chiama la funzione dell'operatore solo quando l'email non ha ancora una credenziale |
 | Profilo di un'identità o di un reparto | [config.fn_lega_profilo_identita](/dbzero/config/funzioni/fn_lega_profilo_identita) / [config.fn_lega_profilo_reparto](/dbzero/config/funzioni/fn_lega_profilo_reparto) e i loro contrari | Solo dal `SUPER_ADMIN`. Il contenuto del profilo (aree e azioni) lo scrive [config.fn_scrivi_profilo_accesso](/dbzero/config/funzioni/fn_scrivi_profilo_accesso), anch'esso solo dal `SUPER_ADMIN` |
 | Veste del cliente o del fornitore | [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) | L'amministratore invita una credenziale su un ruolo: la veste nasce **spenta** e la accende il link. `CLIENTE` sull'azienda di lavoro dell'operatore, `FORNITORE_PORTALE` senza azienda. Il permesso guarda il tipo e l'azienda ([La revoca](#la-revoca)). La veste `CLIENTE` vuole che l'azienda abbia una porta principale, da cui parte il link: senza, `E_AZIENDA_SENZA_PORTA` ([Emittenti fiscali §Le porte](/guide/emittenti-fiscali)). La veste la scrive la madre, [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste), che l'applicazione non esegue: la chiamano solo il verbo dell'invito e i dati di sviluppo |
-| Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: e il gesto dell'attivazione dell'invito. Non chiede permessi, perché la chiamano richieste senza un amministratore: il link dell'invito, che è anonimo e porta il token, e la persona che accende una propria veste. Una veste revocata la ferma il guard della tabella |
+| Il link dell'invito | [anagrafiche.fn_accetta_invito_veste](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste) | Consuma il token dell'invito e accende la sua veste, nella stessa transazione: credenziale e veste vengono dal token, non da chi chiama. Non chiede permessi: la richiesta è anonima, e il permesso è il token. Un token che non vale, o la cui veste non è fra quelle della porta, risponde `E_TOKEN`, sempre uguale. La password dell'invito resta del backend, nella stessa transazione |
+| Accensione di una veste | [anagrafiche.fn_accendi_veste](/dbzero/anagrafiche/funzioni/fn_accendi_veste) | Accende la veste di una credenziale: la chiama il verbo del link dell'invito, dopo aver consumato il token. Non chiede permessi. Una veste revocata la ferma il guard della tabella. ⚠️ Oggi il backend la chiama ancora da sé, dopo aver consumato il token con un suo `UPDATE`: quando passa dal verbo del link, l'applicazione non la esegue più |
 | Invito spedito | [anagrafiche.fn_segna_invito_inviato](/dbzero/anagrafiche/funzioni/fn_segna_invito_inviato) | Segna sulla veste che la mail dell'invito è partita, col permesso del tipo di veste, come la revoca |
 | Revoca di una veste | [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) | L'amministratore spegne la veste e ci scrive quando e chi ([La revoca](#la-revoca)) |
 | Nuovo invito su una veste revocata | [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) | Toglie il segno della revoca: la veste resta spenta e la accende il link. Come l'invito, per una veste `CLIENTE` vuole la porta principale dell'azienda (`E_AZIENDA_SENZA_PORTA`) |
@@ -643,16 +644,18 @@ e riduce il carico sul sistema email.
 
 ### Token monouso
 
-Sia l'invito che il reset password usano lo stesso meccanismo di **token monouso generico**
-(`config.token_monouso`):
+L'invito, il reset password e la conferma di una domanda d'iscrizione usano la stessa sede,
+`config.token_monouso`. Un token è di una credenziale oppure di una domanda d'iscrizione, e il token
+dell'invito porta la sua veste. Il manuale della tabella dice il resto: di chi è un token, il consumo,
+il ciclo di vita.
 
 | Caratteristica | Valore                                                                               |
 | -------------- | ------------------------------------------------------------------------------------ |
 | Lunghezza      | 32 bytes casuali → 64 caratteri hex                                                  |
 | Storage        | Solo hash SHA-256 in DB — il token in chiaro **non e' recuperabile**                 |
 | Invalidazione  | Alla creazione, tutti i token precedenti dello stesso tipo/utente vengono invalidati |
-| Consumo        | Registra IP e timestamp                                                              |
-| Pulizia        | `config.fn_cleanup_token_scaduti()` — job pgAgent periodico                          |
+| Consumo        | [config.fn_consuma_token](/dbzero/config/funzioni/fn_consuma_token): una volta sola, con IP e ora; la chiamano i verbi, non l'app |
+| Pulizia        | La riga scade 30 giorni dopo la scadenza del token (`cleanup_at`), e la cancella il purge delle automazioni ([Automazione DB §4.5](/guide/automazione-db)) |
 
 Il token in chiaro viaggia **solo** nell'email di invito o reset. Non e' mai salvato
 in DB, non e' mai visibile nell'API, non e' mai loggato.

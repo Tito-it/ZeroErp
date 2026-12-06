@@ -2,7 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: la sessione DB, col lotto L5 (§5.15, la tabella dei lotti). L4, la finestra di correzione
+**Riparte: la sessione DB, con L7.** L5 e L6 sono committati il 2026-12-06. L6, il token in una sede sola, è applicato il
+2026-12-06 (§5.15.11: `20261206-18` … `-26` e il CSV; `-19` al secondo tentativo, dopo la correzione dell'operatore
+`?` che il driver JDBC leggeva come segnaposto), verde col runner, con la doc auto-generata rigenerata. Q-TK-1 … Q-TK-3
+decise il 2026-12-06 come proposto: la pulizia dei token col framework CLEANUP, il ponte del JSON nel DB, il verbo del
+link dell'invito in L6. L5, la domanda d'iscrizione, è applicato e verde col runner il 2026-12-06 (§5.15.10: `20261206-11` … `-17` e tre CSV,
+doc auto-generata); il termine delle domande decise è di 30 giorni. Q-IS-1 decisa il 2026-12-06: la pulizia delle
+domande è il framework CLEANUP. L4, la finestra di correzione
 dell'identificativo, è chiuso il 2026-12-06: `20261205-16` … `-24`, i due CSV e la correzione della verifica
 `20261206-07` … `-10` sono applicati, verdi col runner, documentati e committati (§5.15.7 … §5.15.9). V-L4-3 (il
 «secondo padre») è un limite dichiarato, col suo debito (§5.15.8); l'analisi e Q-FI-1 … Q-FI-4 (come proposto) sono del 2026-12-06 (§5.15.6). I lotti L1, L2 e L3 sono applicati, verdi col runner, documentati e committati: L2 e L3 il 2026-12-05
@@ -62,12 +68,20 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-quater-septies | ~~sessione DB~~ | ~~V-L4-1 e V-L4-2: la correzione~~ (`20261206-07` … `-10`), scritta e provata, 2026-12-06 | §5.15.9 | — |
 | 7-quater-nonies | ~~Tid~~ | ~~L'apply di `20261206-07` … `-10`, il runner, la doc auto-generata, il commit di L4~~: 2026-12-06 | §5.15.9 | — |
 | 7-quater-octies | ~~Tid~~ | ~~V-L4-3, il «secondo padre»~~: (b) limite dichiarato, scritto in guida e nota, 2026-12-06 | §5.15.8 | — |
+| 7-quater-decies | ~~Tid~~ | ~~Q-IS-1, la pulizia delle domande~~: il framework CLEANUP, 2026-12-06 | §5.15.10 | — |
+| 7-quater-undecies | ~~sessione DB~~ | ~~L5, la domanda d'iscrizione~~: scritto e provato, 2026-12-06 | §5.15.10 | — |
+| 7-quater-duodecies | Tid | ~~L'apply di L5, il runner, la doc auto-generata~~ (verdi, 30 giorni confermati), ~~il commit~~ (con L6), 2026-12-06 | §5.15.10, «Per Tid» | — |
+| 7-quater-terdecies | ~~sessione DB~~ | ~~L6, il token in una sede sola~~: Q-TK-1 … Q-TK-3 (Tid), scritto e provato, 2026-12-06 | §5.15.11 | — |
+| 7-quater-quaterdecies | Tid | ~~L'apply di L6, il runner, la doc auto-generata, il commit (con L5)~~: 2026-12-06 | §5.15.11, «Per Tid» | — |
+| 7-quater-quindecies | sessione DB | L7, la madre della credenziale del cliente | §5.6.5 punto 7, §5.15.1 | 7-quater-quaterdecies |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: §5.13, «Il G6», in fondo); il giro di S-T5-a (§5.7); D-M6, che aspetta il cantiere del negozio
 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
+**Da committare:** nulla. **Committati il 2026-12-06:** i lotti L5 (§5.15.10) e L6 (§5.15.11), applicati, verdi col
+runner, con la doc auto-generata.
 **Committato il 2026-12-04:** tutto il giro «la veste cliente per azienda» fino al G6, insieme (Tid, 2026-12-03: la documentazione si
 committa con il giro). I changeSet `20261203-21` … `-62`, `20261204-04`, `20261204-05`; i CSV di `80_data` e il loop
 dei grant (`20260205-41`); il provisioning; i pgTAP dei lotti G1 … G6; la doc auto-generata; le guide corrette
@@ -156,8 +170,14 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] L4: V-L4-3 limite dichiarato, in guida e nota (§5.15.8) — 2026-12-06
   - [x] L4: V-L4-1 e V-L4-2, la correzione scritta e provata (§5.15.9) — 2026-12-06
   - [x] L4: apply della correzione, verde col runner, doc auto-generata, verifica, committato (Tid) — 2026-12-06
-  - [ ] L5, la tabella delle domande, il parametro e il job della pulizia (punto 5)
-  - [ ] L6, il token in una sede sola e il verbo che lo consuma (punto 6)
+  - [x] L5: Q-IS-1, la pulizia col framework CLEANUP (Tid, §5.15.10) — 2026-12-06
+  - [x] L5, la tabella delle domande e la sua scadenza (punto 5): scritto e provato (§5.15.10) — 2026-12-06
+  - [x] L5: apply (Tid), pgTAP col runner, doc auto-generata — 2026-12-06
+  - [x] L5: commit (con L6) — 2026-12-06
+  - [x] L6: Q-TK-1 … Q-TK-3 come proposto (Tid, §5.15.11) — 2026-12-06
+  - [x] L6, il token in una sede sola e il verbo che lo consuma (punto 6): scritto e provato (§5.15.11) — 2026-12-06
+  - [x] L6: apply (Tid), pgTAP col runner, doc auto-generata — 2026-12-06
+  - [x] L6: commit (con L5) — 2026-12-06
   - [ ] L7, la madre della credenziale del cliente (punto 7)
   - [ ] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8)
   - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
@@ -186,7 +206,9 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
 > **Guide verificate:** gli esiti dei giri chiusi sono nell'archivio (§3.3); quelli dell'iscrizione al §5.6.5;
 > quelli di D-VA-1 al §5.9; quelli del giro «la veste cliente per azienda» ai §5.10.4, §5.12 e nei paragrafi «lascia
 > al lotto H» del §5.13, più le quattro trovate dalla `/verifica-db` del 2026-12-04 (§5.13, in fondo); quelli del giro
-> delle porte al §5.14.3 e §5.14.5, più le cinque trovate dalla sua `/verifica-db` (§5.14.5, «La verifica»).
+> delle porte al §5.14.3 e §5.14.5, più le cinque trovate dalla sua `/verifica-db` (§5.14.5, «La verifica»); quelli
+> dei lotti L5 e L6 al §5.15.10 e §5.15.11, più quelle trovate dalla `/verifica-db` del 2026-12-06 (§5.15.11, «La
+> verifica»).
 
 ---
 
@@ -2407,8 +2429,8 @@ il successivo parte dal catalogo vivo.
 | L2 | 2 | `aperta_iscrizione` sulle utility gestite, i due guard, «le utility aperte di un'azienda» | — |
 | L3 | 3 | `soggetti.da_verificare`, `fn_verifica_soggetto`, il motivo nuovo dell'emissione, la ricevuta | — |
 | L4 | 4 | La finestra di correzione dell'identificativo (D-P8, D-P12 c) | L3 |
-| L5 | 5 | `anagrafiche.iscrizioni`, il parametro della conservazione, il job della pulizia | L2 |
-| L6 | 6 | Il token di una credenziale o di una domanda, `identita_id`, il verbo che lo consuma | L5 |
+| L5 | 5 | `anagrafiche.iscrizioni` e la sua scadenza (Q-IS-1: il framework CLEANUP, non un parametro e un job suoi) | L2 |
+| L6 | 6 | Il token di una credenziale o di una domanda, `identita_id`, il verbo che lo consuma, il link dell'invito (Q-TK-3), la pulizia col framework CLEANUP (Q-TK-1) | L5 |
 | L7 | 7 | La madre della credenziale del cliente | — |
 | L8 | 8 | Il freno per provenienza, `fn_registra_iscrizione`, `fn_conferma_iscrizione`, la madre interna, approva e rifiuta | L1 … L7 |
 | L9 | 9 | I codici che restano, i pgTAP trasversali, le guide del §5.6.5; la richiesta al team BE/FE | L8 |
@@ -2936,6 +2958,248 @@ auto-generata, il commit di L4.
 runner; la doc auto-generata rigenerata; la verifica eseguita; L4 committato. Restano aperti, fuori da L4: la
 richiesta BE/FE (§5.15.7 e il punto in più qui sopra, consolidata al lotto L9; `check-i18n-keys` resta rosso finché
 il BE non scrive le `reason_key` di L3 e L4) e il debito di V-L4-3 (§5.15.8).
+
+#### 5.15.10 Il lotto L5: la domanda d'iscrizione (2026-12-06) — applicato e verde
+
+Il punto 5 del §5.6.5: la tabella delle domande, la sua scadenza, la lettura dell'operatore. Letto sul catalogo di
+dbdev il 2026-12-06.
+
+**Che cosa dice il catalogo, e che cosa ne segue**
+
+- **La pulizia c'è già, ed è comune.** Il framework CLEANUP (`automazione-db` §4.5) porta la scadenza di una riga in
+  una colonna `cleanup_at`, il termine in una regola `CLEANUP_AT` per tabella (`ttl_days`, `base_ts_column`) e la
+  cancellazione nel giro settimanale `automations_cleanup_weekly`, già nel registro dei processi e `SECURITY DEFINER`
+  del proprietario (quindi sopra la RLS). Lo usano già il freno del login e i giornali. Il punto 5 chiedeva un
+  parametro in `config.parameters` e un job suo: sarebbe stata una seconda sede per «quando scade una riga».
+  → **Q-IS-1**, decisa da Tid il 2026-12-06: **il framework CLEANUP**. Corregge la *forma* di D-P5 e B4, non la
+  sostanza: il termine resta della tabella, e non quello dei token. Diventa una regola del seed, e cambia con una
+  migrazione, non dal pannello.
+- **La pulizia dei token non la chiama nessuno.** `config.fn_cleanup_token_scaduti` esiste, ma nessun job e nessuna
+  funzione la chiamano (letto il 2026-12-06): i token scaduti restano. Il «parametro della pulizia dei token» di D-P5
+  non esiste: è un default di 30 giorni scritto nell'argomento. È un fatto per L6, che rifà la sede del token (sotto,
+  «Per L6»).
+- **La normalizzazione dell'identificativo era scritta una volta sola**, dentro `trgfn_soggetti_normalize`. La domanda
+  la usa per la seconda volta (regola del 2): diventa il building block `script.fn_identificativo_fiscale_forma`, e il
+  trigger del soggetto lo chiama nello stesso lotto.
+- **La regola ATTIVO lega ogni FK monocolonna** verso un padre con `attivo`. Una tabella senza `attivo` conta ogni sua
+  riga, quindi una porta, una forma giuridica o un soggetto con una domanda non si spegnerebbero più. Le FK
+  multicolonna il motore le esclude (`fn_run_automations_attivo`): porta e azienda, azienda e utility vanno su FK
+  composite e non creano blocchi. Le due FK semplici verso padri con `attivo` (`soggetto_id`, `forma_giuridica_id`)
+  sono eccezioni «solo blocco»: il require resta.
+- ⚠️ **L'id 29 di `automation_rules_tbl` non è libero dappertutto.** `PADRI_ESISTENTI` nasce in `90_end/20261202-16`
+  dall'identity: sullo scratch, costruito da zero dopo il 2026-12-02, ha preso il 29 (su dbdev il 1468). La regola
+  nuova col 29 l'avrebbe sovrascritta al mirror del CSV, e la prova l'ha trovato. La regola nuova ha l'id 30.
+
+**Che cosa si è scritto**
+
+| ChangeSet / file | Che cosa |
+| --- | --- |
+| `20_code/script/20261206-11` | `script.fn_identificativo_fiscale_forma(text)`: maiuscole, senza spazi, vuoto → `NULL`; `IMMUTABLE` |
+| `20_code/anagrafiche/20261206-12` | `trgfn_soggetti_normalize` chiama il building block (corpo e COMMENT dal catalogo; comportamento uguale) |
+| `00_schema/anagrafiche/20261206-13` | `emittenti_fiscali_porte`: `UNIQUE (id, emittente_soggetto_ruolo_id)`, la chiave della FK composita |
+| `00_schema/anagrafiche/20261206-14` | `anagrafiche.iscrizioni` (sotto) |
+| `00_schema/anagrafiche/20261206-15` | RLS: `rls_iscrizioni_ef_whitelist`, `FOR SELECT`, il predicato della veste CLIENTE |
+| `90_end/20261206-16` | FK `esito_da_user_id` → `django.auth_user`, ponte con `onFail: CONTINUE` (§11.13) |
+| `90_end/20261206-17` | all'app solo `SELECT`; le altre due sedi: il loop `20260205-41` e il provisioning |
+| CSV `automation_rules_tbl` | id 30: `CLEANUP_AT` della tabella, 30 giorni, base `esito_at` |
+| CSV `automazione_attivo_eccezioni` | `soggetto_id`, `forma_giuridica_id`: solo blocco |
+| CSV `stati_check_dichiarazioni` | `RICHIESTA`, `CONFERMATA`, `RIFIUTATA` `ESENTE`: li scrivono i verbi di L8, e allora le righe si tolgono (CSV più `DELETE` in avanti) |
+| `db/pgtap/anagrafiche/test-iscrizioni-tabella-v1.sql` | 15 test, runner owner con `FORCE` locale |
+| guide | `automazione-db` §4.5 (la tabella di lavoro che scade per stato); nota `_identificativo-fiscale` (il building block) |
+
+**La tabella.** La porta e la sua azienda (FK composita); l'utility gestita dall'azienda (FK composita verso
+`emittenti_fiscali_utilities`; che sia **aperta** lo controlla il verbo, perché un'utility che si chiude non deve
+invalidare le domande già scritte); l'email minuscola e senza spazi; natura, stato e identificativo (almeno uno fra
+codice fiscale e partita IVA, nella forma del building block); gli altri dati coi nomi degli argomenti di
+`fn_crea_soggetto_pf` / `_pg`, più `referente`, il nominativo del contatto per la società (P-7); lo stato, con
+`IN_ATTESA` di default; l'esito (`soggetto_id`, `cliente_id`, `esito_at`, `esito_da_user_id`, `motivo`);
+`cleanup_at`. I `CHECK` legano stato ed esito (la data dell'esito c'è se e solo se la domanda è decisa; la
+confermata ha il soggetto; la rifiutata il motivo) e stato e scadenza (la domanda in attesa scade sempre, quella in
+richiesta mai). Una domanda in attesa per porta, email e identificativo: `uq_iscrizioni_in_attesa`, parziale e
+`NULLS NOT DISTINCT`. Fuori dallo storico (classe «nessuno»).
+
+**La scadenza, per stato.** In attesa: la scadenza del suo token, scritta dal verbo (L8). Confermata o rifiutata:
+`esito_at` + 30 giorni, scritta dal verbo o, sul pregresso, dal giro. In richiesta: nessuna. Niente trigger alla
+nascita, che sovrascriverebbe la scadenza della domanda in attesa.
+
+**La prova** (scratch, 2026-12-06). L'estratto gira intero. Il test nuovo è verde, 15 su 15, con la regola del CSV
+simulata. Sono verdi anche `test-numerici-finiti-v1`, `test-postura-proprietario-rls-v1`,
+`test-marcatori-automazione-senza-esecutore-v1`, `test-definer-senza-public-v1`,
+`anagrafiche/test-soggetto-natura-identificativo-ruoli-v1` (32 su 32, la normalizzazione col building block). Tre
+presidi sono rossi senza i pezzi che la prova non estrae, e verdi con quei pezzi simulati da uno YAML: le righe dei
+CSV (`test-stati-check-scrittori-v1` test 2, `test-automazione-attivo-senza-filtro-nome-v1` test 1) e la FK verso
+Django (`config/test-fk-auth-user-ponte-django-v1` test 1, `addForeignKeyConstraint`). Il runner su dbdev resta di
+Tid, dopo l'apply.
+
+**Le guide** (`scripts/guide_coinvolte.py`, 2026-12-06)
+
+| Guida o nota | Esito |
+| --- | --- |
+| `automazione-db` | **indietro, aggiornata**: §4.5, la tabella di lavoro che scade per stato, senza trigger alla nascita |
+| `_identificativo-fiscale` | **indietro, aggiornata**: la forma nel building block, e la domanda che la pretende |
+| `storicizzazione-tabelle` | coerente: la domanda è un dato di lavoro, classe «nessuno», fuori dal registro |
+| `audit-e-tracciabilita`, `messaggi-audit`, `tx_id_implementation_guide`, `presidi-e-registri-del-debito` | coerenti: la regola e il registro degli stati si usano come descrivono |
+| `architettura-multi-face-auth`, `emittenti-fiscali`, `risorse-umane-e-accessi` | indietro al giro, già dichiarate (§5.6.5): si riscrivono con L9 |
+| `_note-partizioni` | coerente: non riguarda la tabella |
+
+**Per L6** (il token in una sede sola). La FK `token_monouso.iscrizione_id` deve lasciar cadere il token con la
+domanda (`ON DELETE CASCADE`): una FK che rifiuta la cancellazione ferma il giro CLEANUP sull'intera tabella
+(`automazione-db` §4.5, «Un guard che rifiuta una riga…»). E la pulizia dei token che nessuno chiama si decide lì.
+
+**Per Tid**
+- ~~l'apply di `20261206-11` … `-17` e dei tre CSV; la doc auto-generata (la pagina nuova di `iscrizioni` e del building
+  block; il link della guida `automazione-db` la aspetta); il runner su `anagrafiche/test-iscrizioni-tabella-v1` e
+  sui tre presidi sopra~~: applicato, doc rigenerata, verdi col runner (Tid, 2026-12-06). Su dbdev la regola 30
+  porta `ttl_days` 30, e i changeSet `20261206-11` … `-17` sono nel registro;
+- ~~il termine di 30 giorni per le domande decise è una proposta~~: confermato con l'apply del CSV così com'era
+  (2026-12-06);
+- il commit del lotto.
+
+#### 5.15.11 Il lotto L6: il token in una sede sola (2026-12-06) — applicato e verde
+
+Letto sul catalogo di dbdev il 2026-12-06.
+
+Il punto 6 del §5.6.5, con D-P4, E-4, D-QBE3 (b) e la nota «Per L6» del §5.15.10.
+
+**Che cosa c'è**
+
+| Oggetto | Fatto | Che cosa vuol dire per L6 |
+| --- | --- | --- |
+| `config.token_monouso` | `token_hash` unico, `tipo` libero, `auth_user_id NOT NULL` (FK Django `ON DELETE CASCADE`), `scadenza`, `utilizzato`/`utilizzato_at`/`ip_utilizzo`, `meta`; niente RLS; l'app ha tutto il DML | la tabella resta la sede; cambia chi la possiede |
+| `meta ->> 'identita_id'` | lo scrive il BE per gli inviti delle vesti (`InvitoVesteService`), lo leggono `script.fn_stato_veste` (l'invito pendente) e il BE (`invalidate_for_identita`, `attiva_veste`). Sulle righe di dbdev la credenziale del token e quella della veste coincidono sempre (fatto datato) | la colonna `identita_id` prende il posto della chiave del JSON (E-4) |
+| `script.fn_stato_veste` | `BEGIN ATOMIC`; il join al token è su credenziale **e** `meta ->> 'identita_id'` | si adegua: legge la colonna |
+| `anagrafiche.fn_accendi_veste` | `DEFINER`, accende la veste che il BE le passa, senza token: il limite di D-3c-1 (a). Il solo chiamante BE è `attiva_veste`, che valida il token, lo consuma con un `UPDATE` suo e poi accende | il verbo che consuma il token e accende in un'istruzione chiude il limite (era l'opzione (c) di D-3c-1, rimandata «al giro dell'iscrizione») |
+| `config.fn_cleanup_token_scaduti` | nessun job e nessuna funzione la chiamano; il termine è un default di 30 giorni nell'argomento. La guida `risorse-umane-e-accessi` dice «job pgAgent periodico»: **non è vero** | i token non si cancellano mai: si decide qui (Q-TK-1) |
+| `E_TOKEN` | a catalogo: «Token non valido, scaduto o gia' utilizzato.» | il codice unico del punto 9 c'è già: si riusa |
+| `anagrafiche.identita_digitali` | ha `attivo`; nessun vincolo d'unicità su `(id, auth_user_id)` | una FK semplice verso la veste la legherebbe sull'ATTIVO: la veste dell'invito nasce spenta, e il *require* rifiuterebbe il token (il caso di `profili_accesso_bindings`, eccezione del 2026-09-25) |
+
+**Che cosa ne segue, senza decisioni nuove**
+- `auth_user_id` facoltativo; `iscrizione_id` → `anagrafiche.iscrizioni` `ON DELETE CASCADE` (§5.15.10, «Per L6»: altrimenti
+  una domanda con un token ferma il giro CLEANUP dell'intera tabella).
+- `identita_id` con una **FK composita** `(identita_id, auth_user_id)` → `identita_digitali (id, auth_user_id)` (un `UNIQUE`
+  nuovo sulla veste, come la porta in L5): il token di una veste è della credenziale di quella veste, e il motore
+  ATTIVO non lega le FK multicolonna, quindi niente eccezione. `ON DELETE CASCADE`: un token senza la sua veste non
+  vale niente, come senza la sua credenziale.
+- `CHECK`: il token è di una credenziale **o** di una domanda (`num_nonnulls(auth_user_id, iscrizione_id) = 1`); la
+  veste solo col token di una credenziale.
+- Un building block interno che consuma: per hash e tipi ammessi, non usato e non scaduto, lo segna usato in un
+  `UPDATE … RETURNING` (due conferme insieme: una sola vince) e rende la riga; nessuna riga se non vale, e il verbo
+  che lo chiama risponde `E_TOKEN`, la stessa risposta per scaduto, usato e inesistente. Senza `EXECUTE` per l'app:
+  lo chiamano i verbi (questo lotto e L8).
+
+**Decisioni per Tid**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-TK-1 | **La pulizia dei token.** Oggi non la fa nessuno | **Il framework CLEANUP**, come Q-IS-1: `cleanup_at`, una regola `CLEANUP_AT` della tabella (base `scadenza`, 30 giorni), il trigger alla nascita (la scadenza è nota all'`INSERT`); `config.fn_cleanup_token_scaduti` e il suo pgTAP si ritirano (regola del 2). Un token usato o invalidato si cancella 30 giorni dopo la **scadenza** e non dopo l'uso: si conserva un po' di più, mai di meno ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-TK-2 | **Il ponte del JSON.** Il BE scrive oggi `meta.identita_id`, non la colonna | Un trigger di normalizzazione (fase `a01`) riempie `identita_id` dal JSON quando la colonna è vuota, e rifiuta i due valori diversi; le righe di oggi si riportano nel changeSet. È un debito dichiarato, con la richiesta al BE (scrivere la colonna): quando il BE la scrive, il trigger si ritira e la chiave sparisce dal JSON. Così `fn_stato_veste` legge solo la colonna da subito ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-TK-3 | **L'accettazione dell'invito.** Il punto 6 la vuole sul verbo del token | **In L6**: `anagrafiche.fn_accetta_invito_veste(hash, tipi, ip)`, `DEFINER`, anonimo come `fn_accendi_veste`: consuma il token e accende la sua veste (credenziale e veste dalle colonne del token) in una transazione. Chiude D-3c-1. Al BE: `attiva_veste` lo chiama al posto di `consume` + `attiva_identita`; dopo, l'`EXECUTE` di `fn_accendi_veste` all'app si ritira. La password resta del BE, nella stessa transazione, come oggi ✅ **Tid, 2026-12-06: come proposto.** |
+
+**Che cosa si è scritto** (2026-12-06; scritto e provato, non applicato)
+
+| ChangeSet / file | Che cosa |
+| --- | --- |
+| `00_schema/anagrafiche/20261206-18` | `identita_digitali`: `UNIQUE (id, auth_user_id)`, la chiave della FK composita |
+| `00_schema/config/20261206-19` | `token_monouso`: `auth_user_id` facoltativo; `iscrizione_id` (FK `ON DELETE CASCADE`), `identita_id` (FK composita con la credenziale, in cascata), `cleanup_at`; i tre `CHECK` (di chi, la veste con la credenziale, il ponte); due indici parziali; le righe di oggi riportate dal JSON (quelle che puntano a una veste non della credenziale si invalidano, col conteggio nel `NOTICE`) |
+| `20_code/config/20261206-20` | il ponte, `trgfn_token_monouso_veste_dal_meta` in `a01`: la veste dal JSON alla colonna, senza sollevare |
+| `20_code/config/20261206-21` | il trigger alla nascita `m50`: `cleanup_at` = scadenza + 30 giorni |
+| `20_code/script/20261206-22` | `fn_stato_veste`: il token pendente per `identita_id` |
+| `20_code/config/20261206-23` | `config.fn_consuma_token(hash, tipi, ip)`: un `UPDATE … RETURNING`, zero righe se il token non vale |
+| `20_code/anagrafiche/20261206-24` | `anagrafiche.fn_accetta_invito_veste(hash, tipi, vesti, ip)`, `DEFINER`, senza PUBLIC: consuma e accende; `E_TOKEN`, la stessa risposta per ogni rifiuto |
+| `20_code/config/20261206-25` | ritiro di `config.fn_cleanup_token_scaduti`; il suo pgTAP `config/test-fn-cleanup-token-scaduti.sql` è cancellato |
+| `90_end/20261206-26` | `fn_consuma_token` riservata; le altre due sedi: `v_fn_riservate` nel loop `20260205-41` e il provisioning |
+| CSV `automation_rules_tbl` | id 31: `CLEANUP_AT` di `config.token_monouso`, 30 giorni, base `scadenza` (31 è libero su scratch e dbdev, letto il 2026-12-06) |
+| `db/pgtap/config/test-token-sede-unica-v1.sql` | 18 test (il 18 dalla verifica), runner owner |
+| `db/pgtap/anagrafiche/test-area-accessi-v1.sql` | la fixture del test 9 riscritta: il token con la veste di un'altra credenziale non si scrive più (la FK composita); il caso resta, con un token della credenziale che non è della veste |
+| guide e manuali | `risorse-umane-e-accessi`, `architettura-permessi-e-autorizzazioni`, `architettura-multi-face-auth`; il manuale di `token_monouso` riscritto, quello di `fn_cleanup_token_scaduti` cancellato; i manuali BE `api_token_cambio_password` e `api_email` (la pulizia) |
+
+**Senza eccezione ATTIVO.** La veste è legata dalla FK composita, che il motore ATTIVO non tratta: niente
+riga in `automazione_attivo_eccezioni`, e `test-automazione-attivo-senza-filtro-nome-v1` resta verde.
+
+**La prova** (scratch, 2026-12-06). L'estratto dei nove changeSet gira intero, con la regola 31 simulata da uno YAML.
+`config/test-token-sede-unica-v1` è verde, 17 su 17, anche col `search_path` del runner; il cancello
+`guardrail_pgtap_testo_catalogo.py` passa. Verdi anche `anagrafiche/test-area-accessi-v1` (18, con la fixture
+riscritta), `anagrafiche/test-veste-accensione-invito-fixture-v1` (24), `config/test-fk-auth-user-ponte-django-v1`,
+`dbops/test-definer-senza-public-v1` (rosso alla prima corsa: mancava il `REVOKE … FROM PUBLIC` del verbo, aggiunto),
+`test-security-definer-search-path-v1`, `test-riferimenti-morti-v1`, `test-postura-proprietario-rls-v1`,
+`test-numerici-finiti-v1`, `test-marcatori-automazione-senza-esecutore-v1`,
+`test-automazione-attivo-senza-filtro-nome-v1`. ⚠️ `anagrafiche/test-veste-revocata-v1` gira come app, e da
+proprietario si ferma allo stesso punto con e senza l'estratto: la prova non lo giudica, lo giudica il runner.
+
+**Le guide** (`scripts/guide_coinvolte.py`, 2026-12-06)
+
+| Guida o nota | Esito |
+| --- | --- |
+| `risorse-umane-e-accessi` | **indietro, aggiornata**: la sede unica, il verbo del link, il consumo, la pulizia (diceva «job pgAgent periodico», che non c'era) |
+| `architettura-permessi-e-autorizzazioni` | **indietro, aggiornata**: il verbo senza guard dell'accensione, col verbo del link e il limite che resta finché il BE non passa da lì |
+| `architettura-multi-face-auth` | **indietro, aggiornata**: l'attivazione dal verbo del link; il resto (§8.2) si riscrive con L9 |
+| `automazione-db` | coerente: il token è un registro che scade coi quattro pezzi di §4.5 |
+| `contratto-guc-app` | coerente: la richiesta anonima chiede al DB, e il verbo non legge GUC d'identità |
+| `soggetti-e-ruoli-anagrafici`, `storicizzazione-tabelle`, `processi-pgagent-funzionali`, `pgtap-come-si-scrive-un-test`, `_sincronizzazione-accesso`, `_ultimo-super-admin`, `_identificativo-fiscale` | coerenti: nominano la veste o la domanda per regole che il lotto non tocca |
+| `audit-e-tracciabilita` (dalla verifica) | coerente: nomina `trgfn_cleanup_at_alla_nascita` e `fn_cleanup_at_regola` per il framework CLEANUP, che il token usa come descritto |
+| `emittenti-fiscali`, `gestione-commesse`, `generazione-cliente`, `gestione-delle-istanze-utility`, `gestione-dei-pagamenti`, `configurazione-e-gestione-parametri`, `Messaggi-di-Errore-e-Generazione-Log`, `analisi-tracciamento-processi-e-job`, `fatturazione`, `presidi-e-registri-del-debito`, `_emittente-del-billing-account`, `_chiave-unica-cliente`, `_dati-societari` (dalla verifica) | non riguardate: le trova la fixture del pgTAP (`billing_account`, `emittenti_fiscali_utilities`, `tipi_soggetto_dettaglio`, `fn_get_ba_emittente_sr_id_installazione`) o `script.fn_log_and_raise_error` |
+
+**Debito dichiarato: il ponte del JSON** (Q-TK-2). Il trigger `a01`, la funzione e
+`chk_token_monouso_veste_come_meta` si ritirano in un changeSet quando il backend scrive `identita_id` e smette di
+scrivere la chiave nel JSON; nello stesso changeSet la chiave esce dalle righe.
+
+**Debito residuo: chi consuma ancora da sé.** Il reset della password consuma il token con l'`UPDATE` del
+backend, e l'app ha ancora tutto il DML della tabella. Il consumo in un punto solo vale per l'invito (con la
+richiesta qui sotto) e per la conferma della domanda (L8); il reset ha bisogno di un suo verbo, che decide Tid
+quando chiudere il DML dell'app.
+
+**Richiesta al team BE/FE** (L6; si consolida con L9, come L1 … L3)
+- `apps/core/services/invito_veste.py`, `attiva_veste`: al posto di `svc.consume` + `repo.attiva_identita`
+  (`apps/core/db/auth_repository.py`), `SELECT * FROM anagrafiche.fn_accetta_invito_veste(<hash>, <porta.token_tipi>,
+  <porta.ruoli>, <ip>)`, nella stessa `transaction.atomic()` della password. La validazione prima del consumo resta
+  (una password rifiutata non brucia il link). Il verbo risponde `E_TOKEN` per ogni rifiuto: il BE sceglie se
+  rimapparlo sul codice della porta.
+- `apps/core/db/token_repository.py`: `create` scrive `identita_id` in colonna e non più in `meta`;
+  `invalidate_for_identita` filtra su `identita_id`; `extract_identita_id_from_token_meta`
+  (`apps/core/services/auth_helpers.py`) si ritira. Dopo, il DB ritira il ponte.
+- GR-I-2: censire chi conta su «ogni token ha una credenziale» (`TokenService.validate`, `consume`, i lettori di
+  `auth_user_id`). Il token di una domanda lo scrive solo il DB (L8), con un tipo suo.
+- Quando `attiva_veste` passa dal verbo, il DB toglie all'app l'`EXECUTE` di `anagrafiche.fn_accendi_veste`.
+- La nota di `E_TOKEN` in `config/codici_errore.csv` è quella di un codice AI ritirato, e la copia
+  `error_policies_generated.py`: va riscritta («il token monouso non vale: scaduto, usato, inesistente o di un altro
+  tipo; la risposta non dice quale») e il file rigenerato, nello stesso giro.
+
+**La verifica** (`/verifica-db`, sessione nuova, 2026-12-06). I nove changeSet riletti sul catalogo di dbdev: il
+corpo di `fn_stato_veste` è quello vivo salvo il join, le proprietà ripetute; l'ordine del migrate regge le
+`preConditions` (`-24` dopo `-23`: conta `YYYYMMDD-NN`, non la cartella); i lettori di `token_monouso` lato DB sono
+`fn_stato_veste` e la pulizia ritirata, nient'altro (`pg_depend`, `prosrc`, viewdef). Corretto:
+- **un pgTAP mancante**: il `COMMENT` del verbo promette che la veste revocata risponde `E_VESTE_REVOCATA` e lascia
+  il token da usare, e nessun test lo costruiva (`test-veste-revocata-v1` prova `fn_accendi_veste`, non il verbo
+  del link). È il caso 18 di `config/test-token-sede-unica-v1`;
+- **un manuale indietro**: `script/manual/fn_stato_veste.md` cercava l'invito pendente in `meta.identita_id`; ora la
+  colonna, con lo stato `REVOCATA` che mancava nella tabella;
+- la data di revisione sul manuale di `token_monouso`; due paragrafi doppi in `PROJECT_CONTEXT` (da un merge).
+- **l'apply di `-19` fallito** (Tid, 2026-12-06): l'operatore jsonb `?` nel `CHECK` del ponte, fuori da un blocco
+  `$…$`, il driver JDBC di Liquibase lo legge come segnaposto e lo manda come `$1` (errore di sintassi). `-19` è
+  tornato indietro per intero (`-18` resta applicato); il `CHECK` e il riporto ora usano `meta -> 'identita_id' IS
+  NULL` / `IS NOT NULL`, lo stesso test. La prova con psql non lo vede: lo vede solo il migrate.
+
+La prova (scratch): l'estratto dei nove changeSet, con la regola 31 simulata, gira intero;
+`config/test-token-sede-unica-v1` 18 su 18 (e il cancello `guardrail_pgtap_testo_catalogo.py` passa);
+`anagrafiche/test-area-accessi-v1` 18, `anagrafiche/test-veste-accensione-invito-fixture-v1` 24 e
+`dbops/test-definer-senza-public-v1` 5, uguali con e senza l'estratto.
+
+Fatto datato, per Tid: le dieci FK di `anagrafiche.iscrizioni` (L5) sono senza decisione in `dbops.fk_index_policy`
+(letto su dbdev il 2026-12-06): nove `DA_DECIDERE`, come circa cinquecento altre della politica, e quella verso
+Django senza riga. Nessuna ha una riga nel CSV. Le due FK nuove del
+token sono coperte dai loro indici parziali (§8.7: predicato `IS NOT NULL` sulle colonne della FK).
+
+**Per Tid**
+- ~~l'apply di `20261206-18` … `-26` e del CSV; la doc auto-generata (le pagine di `fn_consuma_token` e
+  `fn_accetta_invito_veste`; quella di `fn_cleanup_token_scaduti` deve sparire); il runner su
+  `config/test-token-sede-unica-v1`, `anagrafiche/test-area-accessi-v1`, `anagrafiche/test-veste-revocata-v1`,
+  `anagrafiche/test-veste-accensione-invito-fixture-v1` e `dbops/test-definer-senza-public-v1`~~: applicato (`-18`
+  alle 15:52, `-19` … `-26` alle 15:54, dopo la correzione del `?`), verdi col runner, doc rigenerata (Tid,
+  2026-12-06). Su dbdev la regola 31 porta `ttl_days` 30 e base `scadenza`;
+- il `NOTICE` del `-19`: letto dopo l'apply, `config.token_monouso` su dbdev ha **zero righe** (2026-12-06), mentre
+  l'analisi ne contava 3 da riportare. Fatto datato, senza conseguenze sul lotto (nessuna riga col JSON resta fuori
+  dalla colonna); quante ne ha riportate il `NOTICE` lo sa solo il log dell'apply;
+- ~~il commit di L5 e di L6~~: 2026-12-06.
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

@@ -1,0 +1,58 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO — anagrafiche.iscrizioni.esito_da_user_id -> django.auth_user.id
+#   Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5)
+#
+#   Una FK nuova del ponte: nasce nel suo changeSet con onFail CONTINUE
+#   (linee-guida-sql §11.13, Tid 2026-11-29). Su un database nuovo la tabella
+#   di Django arriva dopo Liquibase: il changeSet si salta senza segnarsi e
+#   nasce al primo migrate dopo `manage.py migrate`. ON DELETE NO ACTION:
+#   chi ha deciso una domanda non si cancella finche' la domanda c'e' (la
+#   domanda decisa scade col framework CLEANUP, e allora il legame cade).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-16-fk-anagrafiche-iscrizioni-esito-da-user-id-django-auth-user-mctit.yaml
+
+  - changeSet:
+      id: 20261206-16-fk-anagrafiche-iscrizioni-esito-da-user-id-django-auth-user
+      author: mctit
+      comment: >
+        FK anagrafiche.iscrizioni.esito_da_user_id -> django.auth_user.id, ON DELETE NO ACTION. Ponte
+        django con onFail CONTINUE (linee-guida-sql §11.13). Brief: brief-db-accessi-area-clienti §5.15.10.
+      preConditions:
+        - onFail: CONTINUE
+        - and:
+            - tableExists:
+                schemaName: django
+                tableName: auth_user
+            - columnExists:
+                schemaName: anagrafiche
+                tableName: iscrizioni
+                columnName: esito_da_user_id
+            - not:
+                - foreignKeyConstraintExists:
+                    schemaName: anagrafiche
+                    foreignKeyName: fk_iscrizioni_esito_da_auth_user
+      changes:
+        - addForeignKeyConstraint:
+            baseTableSchemaName: anagrafiche
+            baseTableName: iscrizioni
+            baseColumnNames: esito_da_user_id
+            constraintName: fk_iscrizioni_esito_da_auth_user
+            referencedTableSchemaName: django
+            referencedTableName: auth_user
+            referencedColumnNames: id
+            onUpdate: CASCADE
+            onDelete: NO ACTION
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: anagrafiche
+            baseTableName: iscrizioni
+            constraintName: fk_iscrizioni_esito_da_auth_user

@@ -56,7 +56,7 @@ Dipende da cosa sei venuto a fare:
 - **PostgreSQL**: estensioni in uso, parametri personalizzati (GUC), pgAgent,
   dblink, pgcrypto, aggiornamento di versione
 
-### DB Zero — la struttura viva del database
+### DB — la struttura viva del database
 
 Una scheda **auto-generata** per ogni tabella, vista e funzione, schema per
 schema (anagrafiche, catalogo, vendite, acquisti, magazzino, pagamenti,
@@ -68,7 +68,7 @@ contabilità, pratiche, documenti, config, ui, storico, script, dbops…).
 - ⭐ È **la fonte** per capire o modificare un oggetto esistente — non gli YAML di
   migrazione, che sono quasi sempre superati da revisioni successive
 
-### Backend (Django)
+### Backend
 
 Il contratto di ogni endpoint, area per area: scopo, input, output, regole,
 dipendenze DB. Struttura standard, così due manuali si confrontano a colpo

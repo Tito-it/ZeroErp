@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: Tid**, col commit del passo 6-bis (§9.9, con D-IM-9 decisa (a) e costruita il 2026-12-06); poi il via del
-giro 3. Il giro 2 (`20261206-01` … `-06`) è
+**Riparte: Tid**, col via del giro 3. Il passo 6-bis del team BE (§9.9, con D-IM-9 decisa (a) e costruita) è
+committato il 2026-12-06 (`15a25ccd8`, #369) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 2 (`20261206-01` … `-06`) è
 chiuso sul DB il 2026-12-06: scritto, provato, verificato (§9.6, §9.8), applicato, pgTAP verdi sul runner, doc
 rigenerata (Tid), committato. Restano poi il giro 3 (D-IM-2-bis, con la richiesta al BE/FE del §7.6) e il giro 4 (D-IM-4, col §7.4 scritto
 prima), ciascuno col suo via, e l'archiviazione.
@@ -43,7 +43,7 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-quater | sessione DB nuova | ✅ 2026-12-06 `/verifica-db` sul giro 2: nessun difetto | §9.8 | 4-bis |
 | 4-quinquies | Tid | ✅ 2026-12-06 Apply del giro 2, pgTAP verdi sul runner, doc rigenerata; committato | §9.6, §9.8 | 4-quater |
 | 6-bis | team BE | ✅ 2026-12-06 La richiesta del giro 2: policy rigenerate, censimento della frase; un caso (D-IM-9) | §9.7, §9.9 | 4-quinquies |
-| 6-ter | Tid, team BE | ✅ 2026-12-06 D-IM-9 (a): sull'esclusione del contratto parla il lucchetto del DB; costruita, da committare | §9.9 | 6-bis |
+| 6-ter | Tid, team BE | ✅ 2026-12-06 D-IM-9 (a): sull'esclusione del contratto parla il lucchetto del DB; committata (`15a25ccd8`, #369) | §9.9 | 6-bis |
 | 4-sexies | sessione DB | Giri 3 e 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 4-quinquies |
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
 | 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
@@ -51,8 +51,8 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 
 **Decisioni aperte di Tid:** nessuna (D-IM-9 decisa (a) il 2026-12-06, §9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** il passo 6-bis del team BE (§9.9, `dev/backend-tid`); il giro 2 DB è committato il 2026-12-06,
-insieme a `gestione-contratti`.
+**Da committare:** nulla. Il giro 2 DB è committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del
+team BE lo stesso giorno (`15a25ccd8`, #369).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >

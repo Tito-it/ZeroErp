@@ -1,0 +1,145 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_stato_veste: l'invito pendente dalla colonna, non dal JSON.
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6), E-4, GR-I-2.
+#
+# ── CHE COSA CAMBIA ──────────────────────────────────────────────
+#   Il token della veste si trova per config.token_monouso.identita_id
+#   (20261206-19), non piu' per credenziale e meta ->> 'identita_id'. La FK
+#   composita vuole la veste della credenziale del token, quindi il confronto
+#   sulla credenziale non serve piu'; l'indice ix_token_monouso_identita_id lo
+#   serve. I token che il backend scrive ancora col solo JSON li porta nella
+#   colonna il ponte a01 (20261206-20): lo stato non cambia per nessuno.
+#   GR-I-2 («ogni token ha una credenziale»): la funzione non ne dipende, il
+#   token di una domanda non ha una veste.
+#
+#   Forma: BEGIN ATOMIC come il 20261125-57, da sola nel primo sql: e il COMMENT
+#   nel secondo (linee-guida-sql §5c). Firma e RETURNS TABLE invariati:
+#   CREATE OR REPLACE, GRANT invariati; anagrafiche.vw_accessi_altri resta in
+#   piedi. Corpo = il vivo (pg_get_functiondef su dbdev, 2026-12-06) con il solo
+#   filtro del token cambiato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-22-update-fn-stato-veste-token-in-colonna-mctit.yaml
+
+  - changeSet:
+      id: 20261206-22-update-fn-stato-veste-token-in-colonna
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_stato_veste: il token pendente della veste per config.token_monouso.identita_id, non per il
+        JSON. Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute
+               WHERE attrelid = 'config.token_monouso'::regclass
+                 AND attname = 'identita_id'
+                 AND NOT attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_stato_veste(
+                  p_identita_id anagrafiche.identita_digitali.id%TYPE)
+              RETURNS TABLE(
+                  stato          text,   -- codice calcolato: ATTIVO / REVOCATA / PENDING / NON_SPEDITO / DISATTIVO
+                  token_scade_at config.token_monouso.scadenza%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT CASE
+                             WHEN idg.attivo
+                                 THEN 'ATTIVO'
+                             -- revocata dall'amministratore: un token in volo non la apre
+                             WHEN idg.revocata_at IS NOT NULL
+                                 THEN 'REVOCATA'
+                             WHEN tk.scade_at IS NULL
+                                 THEN 'DISATTIVO'
+                             -- ⭐ l'email di QUESTO token e' partita: >= perche'
+                             --   emissione e spedizione possono condividere now()
+                             WHEN idg.invito_inviato_at IS NOT NULL
+                                  AND idg.invito_inviato_at >= tk.emesso_at
+                                 THEN 'PENDING'
+                             ELSE 'NON_SPEDITO'
+                         END,
+                         tk.scade_at
+                    FROM anagrafiche.identita_digitali idg
+                    LEFT JOIN LATERAL (
+                        -- Il token della VESTE, non della credenziale: cliente e
+                        -- fornitore portale della stessa persona condividono i tipi
+                        -- di token. La FK composita lo vuole della credenziale della veste.
+                        SELECT max(t.scadenza)    AS scade_at,
+                               max(t.data_insert) AS emesso_at
+                          FROM config.token_monouso t
+                         WHERE t.identita_id = idg.id
+                           AND NOT t.utilizzato
+                           AND t.scadenza > now()
+                    ) tk ON true
+                   WHERE idg.id = p_identita_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_stato_veste(anagrafiche.identita_digitali.id%TYPE) IS
+                  'Lo stato di UNA veste, calcolato solo a DB: ATTIVO (accesa), REVOCATA (spenta '
+                  'dall''amministratore, porta il segno revocata_at: non si riaccende finche'' un nuovo '
+                  'invito non toglie il segno, anche se un token e'' in volo), PENDING (spenta, invito '
+                  'pendente e la sua email partita: invito_inviato_at >= emissione del token), '
+                  'NON_SPEDITO (spenta, invito pendente, email di quel token non partita), DISATTIVO '
+                  '(spenta, nessun invito pendente). Invito pendente = token di config.token_monouso della '
+                  'veste (identita_id) non usato e non scaduto; con piu'' token vale il MAX di scadenza ed '
+                  'emissione. token_scade_at = scadenza del token pendente piu'' lontano, anche per una veste '
+                  'REVOCATA. Zero righe per un id assente; NESSUNO (nessuna veste) resta a chi cerca la veste. '
+                  'La leggono anagrafiche.vw_accessi_altri e lo stato accessi della scheda di cliente e fornitore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_stato_veste(
+                  p_identita_id anagrafiche.identita_digitali.id%TYPE)
+              RETURNS TABLE(
+                  stato          text,
+                  token_scade_at config.token_monouso.scadenza%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT CASE
+                             WHEN idg.attivo THEN 'ATTIVO'
+                             WHEN idg.revocata_at IS NOT NULL THEN 'REVOCATA'
+                             WHEN tk.scade_at IS NULL THEN 'DISATTIVO'
+                             WHEN idg.invito_inviato_at IS NOT NULL
+                                  AND idg.invito_inviato_at >= tk.emesso_at THEN 'PENDING'
+                             ELSE 'NON_SPEDITO'
+                         END,
+                         tk.scade_at
+                    FROM anagrafiche.identita_digitali idg
+                    LEFT JOIN LATERAL (
+                        SELECT max(t.scadenza)    AS scade_at,
+                               max(t.data_insert) AS emesso_at
+                          FROM config.token_monouso t
+                         WHERE t.auth_user_id = idg.auth_user_id
+                           AND t.meta ->> 'identita_id' = idg.id::text
+                           AND NOT t.utilizzato
+                           AND t.scadenza > now()
+                    ) tk ON true
+                   WHERE idg.id = p_identita_id;
+              END;

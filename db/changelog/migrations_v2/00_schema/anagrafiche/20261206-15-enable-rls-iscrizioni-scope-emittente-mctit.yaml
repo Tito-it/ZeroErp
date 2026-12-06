@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DOMANDE D'ISCRIZIONE SOTTO LO SCOPE EMITTENTE — anagrafiche.iscrizioni
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 5, §5.15.10 (lotto L5)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La sessione OPERATORE legge le domande delle aziende del suo perimetro:
+#   la lista delle richieste. Una policy sola, FOR SELECT: l'applicazione
+#   non scrive (20261206-17), scrivono i verbi DEFINER del proprietario, che
+#   non subisce la RLS (linee-guida-sql §10.5). Il predicato e' quello della
+#   veste CLIENTE (rls_identita_digitali_ef_whitelist, 20261203-55): la
+#   stessa colonna, emittente_soggetto_ruolo_id, e lo scope una volta per
+#   istruzione. Le altre sessioni (cliente, portale) non vedono niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-15-enable-rls-iscrizioni-scope-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261206-15-enable-rls-iscrizioni-scope-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.iscrizioni in RLS: la sessione OPERATORE legge le domande delle aziende del suo
+        perimetro. Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = 'anagrafiche.iscrizioni'::regclass
+                 AND c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_iscrizioni_ef_whitelist ON anagrafiche.iscrizioni
+                  FOR SELECT
+                  USING (
+                      (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.iscrizioni.rls_iscrizioni_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.iscrizioni ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_iscrizioni_ef_whitelist ON anagrafiche.iscrizioni IS
+                  'La sessione OPERATORE legge le domande d''iscrizione delle aziende del suo perimetro '
+                  '(emittente_soggetto_ruolo_id in script.fn_get_emittenti_scope_sr_ids, calcolato una volta per '
+                  'istruzione; il SUPER_ADMIN le ha tutte, l''azienda di lavoro le restringe). Solo lettura: '
+                  'scrivono i verbi. Le altre sessioni non vedono nessuna domanda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.iscrizioni DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_iscrizioni_ef_whitelist ON anagrafiche.iscrizioni;

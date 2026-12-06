@@ -93,9 +93,11 @@ prevedere e che rifiuta il guard. Il registro, da solo, non blocca niente: a blo
 #### ⭐ La forma che il database confronta
 
 Codice fiscale, partita IVA e P.IVA di gruppo si scrivono in **una forma sola**: maiuscole, nessuno spazio,
-e un campo vuoto è `NULL`. La dà il database a ogni scrittura, da qualunque strada arrivi, col trigger
+e un campo vuoto è `NULL`. La regola sta in un building block, `script.fn_identificativo_fiscale_forma`;
+la applica il database a ogni scrittura, da qualunque strada arrivi, col trigger
 `trg_soggetti_a01_normalize_ins_upd` (`anagrafiche.trgfn_soggetti_normalize`), che gira prima di tutti i
-guard. Per questo:
+guard. La domanda d'iscrizione (`anagrafiche.iscrizioni`) salva l'identificativo dichiarato nella stessa
+forma, e un vincolo lo pretende: alla conferma la chiave si confronta senza normalizzare. Per questo:
 
 * lo stesso CF scritto in minuscolo urta l'indice come quello in maiuscolo;
 * riscrivere in minuscolo un CF scritto non è un cambio, e passa anche a chi non può cambiarlo;

@@ -1021,11 +1021,14 @@ questo: e' l'unico caso in cui chi agisce, per costruzione, non esiste.
 [`anagrafiche.fn_accendi_veste`](/dbzero/anagrafiche/funzioni/fn_accendi_veste)
 gira come proprietario e non chiama nessun guard, perche' la chiamano richieste senza
 un amministratore: il link dell'invito, che e' anonimo (nessuna GUC d'identita') e
-porta il token che il backend consuma nella stessa transazione, e la persona che
-accende una propria veste. Il limite e' dichiarato: la funzione accende la veste
-spenta che il backend le passa, purche' sia di quella credenziale. Una veste revocata
-la ferma il guard della tabella. Il verbo che consumera' il token a DB nasce con
-l'iscrizione da se'.
+porta il token, e la persona che accende una propria veste. Una veste revocata la
+ferma il guard della tabella. Il verbo del link c'e':
+[`anagrafiche.fn_accetta_invito_veste`](/dbzero/anagrafiche/funzioni/fn_accetta_invito_veste)
+consuma il token e accende la veste che il token porta, nella stessa transazione, e
+anche lui non ha guard: il permesso e' il token. ⚠️ Il limite resta finche' il backend
+non passa dal verbo: oggi consuma il token da se' e chiama `fn_accendi_veste`, che
+accende la veste spenta che le passa, purche' sia di quella credenziale. Dopo,
+l'applicazione non la esegue piu'.
 
 ⚠️ **Funzioni senza guard per i test, dichiarate: le fixture dei pgTAP.**
 [`dbops.fn_pgtap_fixture_crea_operatore`](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore)

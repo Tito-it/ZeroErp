@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DOMANDE D'ISCRIZIONE IN SOLA LETTURA PER L'APPLICAZIONE
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 5, §5.15.10 (lotto L5)
+#
+# ── ⭐ COSA FA ───────────────────────────────────────────────────────
+#   anagrafiche.iscrizioni (20261206-14): all'applicazione SOLO SELECT. La
+#   scrivono i verbi dell'iscrizione (lotto L8), SECURITY DEFINER del
+#   proprietario; la cancella il giro CLEANUP.
+#
+# ── 🔴 TRE SEDI, COME OGNI POSTURA PIU' STRETTA (linee-guida §11.8) ──
+#   · QUESTO changeSet, che agisce subito su dev;
+#   · l'elenco v_tabelle_sola_lettura_app del loop 90_end/ci_apply/20260205-41;
+#   · il blocco «POSTURA DICHIARATA» di scripts/sql/provision_zeroerp.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-17-revoke-app-scrittura-iscrizioni-mctit.yaml
+
+  - changeSet:
+      id: 20261206-17-revoke-app-scrittura-iscrizioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le domande d'iscrizione: a zeroerp_app SELECT soltanto su anagrafiche.iscrizioni. Scrivono i
+        verbi. Postura resa stabile dal loop 20260205-41 e dal provisioning. Brief:
+        brief-db-accessi-area-clienti §5.15.10 (lotto L5).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: iscrizioni
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $iscrizioni$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip domande d''iscrizione.';
+                      RETURN;
+                  END IF;
+
+                  -- L'applicazione legge; scrivono i verbi.
+                  GRANT  SELECT                 ON TABLE anagrafiche.iscrizioni TO   zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE anagrafiche.iscrizioni FROM zeroerp_app;
+              END
+              $iscrizioni$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              GRANT INSERT, UPDATE, DELETE ON TABLE anagrafiche.iscrizioni TO zeroerp_app;

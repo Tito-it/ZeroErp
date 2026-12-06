@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# RITIRO di config.fn_cleanup_token_scaduti
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6), Q-TK-1 (Tid,
+#   2026-12-06): la pulizia dei token e' il framework CLEANUP.
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   La funzione cancellava i token scaduti o usati da piu' di N giorni, ma
+#   nessun job e nessuna funzione la chiamavano (letto su dbdev il
+#   2026-12-06): i token non si cancellavano mai. Da 20261206-21 la scadenza
+#   della riga nasce col token (cleanup_at, regola CLEANUP_AT 31) e il purge
+#   settimanale delle automazioni la cancella. Tenerla sarebbe una seconda
+#   sede per «quando scade un token» (regola del 2).
+#
+# ── CHI LA NOMINAVA ──────────────────────────────────────────────
+#   Nel database nessuno (pg_depend e corpi, 2026-12-06). Il suo pgTAP,
+#   db/pgtap/config/test-fn-cleanup-token-scaduti.sql, si ritira nello stesso
+#   giro; la guida risorse-umane-e-accessi si corregge.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261206-25-drop-fn-cleanup-token-scaduti-mctit.yaml
+
+  - changeSet:
+      id: 20261206-25-drop-fn-cleanup-token-scaduti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritiro di config.fn_cleanup_token_scaduti: la pulizia dei token e' il framework CLEANUP (Q-TK-1). Brief:
+        brief-db-accessi-area-clienti §5.15.11 (lotto L6).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_cleanup_token_scaduti(integer);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_cleanup_token_scaduti(p_giorni_retention integer DEFAULT 30)
+               RETURNS integer
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_deleted integer;
+              BEGIN
+                  IF p_giorni_retention IS NULL OR p_giorni_retention < 0 THEN
+                      p_giorni_retention := 30;
+                  END IF;
+
+                  DELETE FROM config.token_monouso
+                  WHERE (scadenza < now() - make_interval(days => p_giorni_retention))
+                     OR (utilizzato = true
+                         AND utilizzato_at < now() - make_interval(days => p_giorni_retention));
+
+                  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+                  RETURN v_deleted;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_cleanup_token_scaduti(integer) IS
+                  'Pulizia periodica token monouso scaduti/utilizzati. Default retention 30 giorni. Ritorna numero record eliminati.';
