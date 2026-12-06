@@ -133,7 +133,7 @@
 > (2026-11-25).
 > **Brief vicini verificati:** i tre dell'origine, che rimandano qui per il lavoro DB;
 > [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) §3.6 (la registrazione da sé: il giro
-> dell'iscrizione la costruisce qui); [sviluppo-portale-shop](../../work-in-progress/sviluppo-portale-shop.md) §1.4 e §3.2 (superati
+> dell'iscrizione la costruisce qui); [sviluppo-portale-shop](sviluppo-portale-shop.md) §1.4 e §3.2 (superati
 > dall'analisi, si marcano al giro dell'iscrizione).
 > **Guide verificate:** gli esiti di partenza al §3.3; la Fase 1 li completa.
 
