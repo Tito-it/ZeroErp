@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VESTE CON LA SUA CREDENZIALE, COME CHIAVE — anagrafiche.identita_digitali
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un vincolo d'unicita' su (id, auth_user_id). Su id e' gia' unico: il
+#   vincolo non stringe niente, ma e' la chiave che una FK composita puo'
+#   riferire. Il token dell'invito di una veste (config.token_monouso,
+#   20261206-19) porta la veste e la credenziale, e la FK composita garantisce
+#   che sia la credenziale di QUELLA veste.
+#
+# ── PERCHE' COMPOSITA E NON SEMPLICE ────────────────────────────
+#   La veste ha `attivo`: una FK semplice verso di lei la legherebbe sulla
+#   regola ATTIVO, e il require rifiuterebbe il token della veste spenta, cioe'
+#   l'invito (la veste nasce spenta e la accende il link). Il motore ATTIVO
+#   non lega le FK multicolonna.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-18-alter-identita-digitali-chiave-con-credenziale-mctit.yaml
+
+  - changeSet:
+      id: 20261206-18-alter-identita-digitali-chiave-con-credenziale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.identita_digitali: UNIQUE (id, auth_user_id), la chiave della FK composita del token
+        dell'invito. Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'anagrafiche.identita_digitali'::regclass
+                 AND conname = 'uq_identita_digitali_id_credenziale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.identita_digitali
+                  ADD CONSTRAINT uq_identita_digitali_id_credenziale
+                  UNIQUE (id, auth_user_id);
+
+              COMMENT ON CONSTRAINT uq_identita_digitali_id_credenziale ON anagrafiche.identita_digitali IS
+                  'La veste con la sua credenziale: id e'' gia'' unico, il vincolo e'' la chiave che riferisce la '
+                  'FK composita di config.token_monouso (fk_token_monouso_veste_della_credenziale), perche'' il '
+                  'token di una veste sia della credenziale di quella veste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.identita_digitali
+                  DROP CONSTRAINT IF EXISTS uq_identita_digitali_id_credenziale;

@@ -55,7 +55,6 @@ PostgreSQL                 — email_account, email_template, email_log, email_o
 | --- | --- |
 | `config.fn_resolve_email_account(uo_id)` | Fallback: reparto → SISTEMA |
 | `config.fn_resolve_email_template(codice, uo_id, tipo_prest_id, lingua)` | Fallback 5 livelli |
-| `config.fn_cleanup_token_scaduti(giorni)` | Pulizia periodica token scaduti |
 
 ---
 

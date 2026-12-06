@@ -1,0 +1,61 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PORTA CON LA SUA AZIENDA, COME CHIAVE — anagrafiche.emittenti_fiscali_porte
+#   Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un vincolo d'unicita' su (id, emittente_soggetto_ruolo_id). Su id e' gia'
+#   unico: il vincolo non stringe niente, ma e' la chiave che una FK
+#   composita puo' riferire. La domanda d'iscrizione (20261206-14) porta la
+#   porta e l'azienda della porta, e la FK composita garantisce che siano la
+#   porta e la SUA azienda: il perimetro dell'operatore legge l'azienda, e
+#   un'azienda diversa da quella della porta aprirebbe la domanda all'operatore
+#   sbagliato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-13-alter-emittenti-fiscali-porte-chiave-con-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261206-13-alter-emittenti-fiscali-porte-chiave-con-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali_porte: UNIQUE (id, emittente_soggetto_ruolo_id), la chiave della FK
+        composita della domanda d'iscrizione. Brief: brief-db-accessi-area-clienti §5.15.10 (lotto L5).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'anagrafiche.emittenti_fiscali_porte'::regclass
+                 AND conname = 'uq_emittenti_fiscali_porte_id_emittente';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_porte
+                  ADD CONSTRAINT uq_emittenti_fiscali_porte_id_emittente
+                  UNIQUE (id, emittente_soggetto_ruolo_id);
+
+              COMMENT ON CONSTRAINT uq_emittenti_fiscali_porte_id_emittente ON anagrafiche.emittenti_fiscali_porte IS
+                  'La porta con la sua azienda: id e'' gia'' unico, il vincolo e'' la chiave che riferisce la FK '
+                  'composita di anagrafiche.iscrizioni (fk_iscrizioni_porta_dell_azienda), perche'' una domanda '
+                  'porti la porta e l''azienda di quella porta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_porte
+                  DROP CONSTRAINT IF EXISTS uq_emittenti_fiscali_porte_id_emittente;

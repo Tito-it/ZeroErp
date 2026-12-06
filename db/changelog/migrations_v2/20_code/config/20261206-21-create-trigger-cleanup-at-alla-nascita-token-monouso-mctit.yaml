@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.token_monouso SCADE: trenta giorni dopo la scadenza del token
+#   Brief: brief-db-accessi-area-clienti §5.15.11 (lotto L6), Q-TK-1 (Tid):
+#   la pulizia dei token e' il framework CLEANUP, e config.fn_cleanup_token_scaduti
+#   (che nessun job chiamava) si ritira in 20261206-25.
+#
+# ── ⭐ I QUATTRO PEZZI DELLA SCADENZA, nello stesso giro ────────────
+#     1. la colonna cleanup_at      — 20261206-19;
+#     2. la regola CLEANUP_AT       — 31 in automation_rules_tbl.csv: 30 giorni,
+#                                     base scadenza;
+#     3. il trigger alla nascita    — QUESTO changeSet: la scadenza del token e'
+#                                     nota all'INSERT, e non cambia;
+#     4. un guard sul DELETE         — nessuno: la tabella non ne ha.
+#   config e' nell'ambito delle automazioni (automation_scope.csv, config,*all).
+#
+# ⭐ Un token usato o invalidato si cancella 30 giorni dopo la SCADENZA, non
+#   dopo l'uso: si conserva un po' di piu' di prima, mai di meno (un token si
+#   consuma o si invalida solo prima di scadere).
+#
+# Fase _m50_ come gli altri registri.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261206-21-create-trigger-cleanup-at-alla-nascita-token-monouso-mctit.yaml
+
+  - changeSet:
+      id: 20261206-21-create-trigger-cleanup-at-alla-nascita-token-monouso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Trigger trg_token_monouso_m50_cleanup_at_ins (BEFORE INSERT, dbops.trgfn_cleanup_at_alla_nascita): la
+        scadenza della riga nasce con il token, dalla regola CLEANUP_AT 31 (30 giorni dalla scadenza). Brief:
+        brief-db-accessi-area-clienti §5.15.11 (lotto L6, Q-TK-1).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_attribute
+                   WHERE attrelid = 'config.token_monouso'::regclass
+                     AND attname = 'cleanup_at'
+                     AND NOT attisdropped;
+            - sqlCheck:
+                expectedResult: "1"
+                sql: >
+                  SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'dbops' AND p.proname = 'trgfn_cleanup_at_alla_nascita';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_token_monouso_m50_cleanup_at_ins ON config.token_monouso;
+              CREATE TRIGGER trg_token_monouso_m50_cleanup_at_ins
+                  BEFORE INSERT ON config.token_monouso
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_cleanup_at_alla_nascita();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_token_monouso_m50_cleanup_at_ins ON config.token_monouso;

@@ -27,6 +27,7 @@
 | CHECK | chk_emittenti_fiscali_porte_url_canonico |  |
 | FOREIGN KEY | fk_emittenti_fiscali_porte_emittente | emittente_soggetto_ruolo_id |
 | PRIMARY KEY | pk_emittenti_fiscali_porte | id |
+| UNIQUE | uq_emittenti_fiscali_porte_id_emittente | id, emittente_soggetto_ruolo_id |
 | UNIQUE | uq_emittenti_fiscali_porte_indirizzo | indirizzo |
 
 ## 📑 Indici
@@ -35,6 +36,7 @@
 | ix_emittenti_fiscali_porte_emittente | `CREATE INDEX ix_emittenti_fiscali_porte_emittente ON anagrafiche.emittenti_fiscali_porte USING btree (emittente_soggetto_ruolo_id)` |
 | ix_emittenti_fiscali_porte_emittente_principale | `CREATE UNIQUE INDEX ix_emittenti_fiscali_porte_emittente_principale ON anagrafiche.emittenti_fiscali_porte USING btree (emittente_soggetto_ruolo_id) WHERE principale` |
 | pk_emittenti_fiscali_porte | `CREATE UNIQUE INDEX pk_emittenti_fiscali_porte ON anagrafiche.emittenti_fiscali_porte USING btree (id)` |
+| uq_emittenti_fiscali_porte_id_emittente | `CREATE UNIQUE INDEX uq_emittenti_fiscali_porte_id_emittente ON anagrafiche.emittenti_fiscali_porte USING btree (id, emittente_soggetto_ruolo_id)` |
 | uq_emittenti_fiscali_porte_indirizzo | `CREATE UNIQUE INDEX uq_emittenti_fiscali_porte_indirizzo ON anagrafiche.emittenti_fiscali_porte USING btree (indirizzo)` |
 
 ## 🚨 Trigger

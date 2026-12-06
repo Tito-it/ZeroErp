@@ -40,7 +40,7 @@
 --    8) ATTIVO, DISATTIVO, PENDING (>= anche a pari now()), NON_SPEDITO (email
 --       mai partita), NON_SPEDITO (email di un invito precedente), DISATTIVO
 --       (token scaduto o usato)
---    9) il token di un'ALTRA veste della stessa credenziale non conta
+--    9) il token della credenziale che non e' della veste non conta
 --   10) token_scade_at = la scadenza del token pendente, NULL senza
 --   Le viste
 --   11) «Altri accessi»: la credenziale senza vesti c'e', nessun_accesso,
@@ -159,10 +159,15 @@ UPDATE anagrafiche.identita_digitali SET invito_inviato_at = now() - interval '3
 -- c6: un token scaduto e uno usato: nessuno e' pendente.
 SELECT pg_temp.token(auth_user_id, identita_id, now() - interval '1 hour', false) FROM _c WHERE nome = 'c6';
 SELECT pg_temp.token(auth_user_id, identita_id, now() + interval '2 days', true)  FROM _c WHERE nome = 'c6';
--- c2: un token pendente sulla credenziale, ma di un'ALTRA veste (c3).
-SELECT pg_temp.token((SELECT auth_user_id FROM _c WHERE nome = 'c2'),
-                     (SELECT identita_id FROM _c WHERE nome = 'c3'),
-                     now() + interval '2 days', false);
+-- c2: un token pendente della credenziale, ma non della sua veste (un reset).
+-- ⚠️ Riscritto il 2026-12-06 (brief-db-accessi-area-clienti §5.15.11, L6): fino
+--   ad allora il token portava la credenziale di c2 e la veste di c3 nel JSON.
+--   Dal 20261206-19 la FK composita vuole la veste della credenziale del token,
+--   e quel token non si scrive piu'; il caso che il test 9 guarda resta: un
+--   token della credenziale che non e' della veste non la fa pendente.
+INSERT INTO config.token_monouso (token_hash, tipo, auth_user_id, scadenza, utilizzato)
+VALUES (md5(random()::text || clock_timestamp()::text), 'RESET_PASSWORD',
+        (SELECT auth_user_id FROM _c WHERE nome = 'c2'), now() + interval '2 days', false);
 
 -- ============================================================
 -- 1-3. La categoria
@@ -250,7 +255,7 @@ SELECT is(
     (SELECT s.stato FROM _c c CROSS JOIN LATERAL script.fn_stato_veste(c.identita_id) s
       WHERE c.nome = 'c2'),
     'DISATTIVO',
-    '9) il token di un''altra veste della stessa credenziale non conta');
+    '9) il token della credenziale che non e'' della veste non conta');
 
 SELECT is(
     (SELECT (s3.token_scade_at > now())::text || '|' || COALESCE(s2.token_scade_at::text, 'NULL')

@@ -26,6 +26,7 @@ search:
 - [indirizzi](tabelle/indirizzi.md) — `anagrafiche.indirizzi` tiene gli indirizzi di un ruolo di un soggetto (il cliente, il fornitore, il gestore…): uno per tipo, più, quando serve, uno per tipo specifico di un'istanza di servizio.
 - [indirizzi_dettaglio](tabelle/indirizzi_dettaglio.md) — `anagrafiche.indirizzi_dettaglio` è il civico: una via dello stradario con numero, estensione, palazzina, scala, piano e interno. Ogni indirizzo fisico è una riga sola, e la puntano tutti quelli che lo usano: gli indirizzi dei ruoli e dei soggetti, i punti di fornitura, le istanze, i magazzini, le unità catastali.
 - [indirizzi_soggetti](tabelle/indirizzi_soggetti.md) — `anagrafiche.indirizzi_soggetti` tiene gli indirizzi che appartengono al soggetto in sé, qualunque ruolo abbia: la residenza, il domicilio fiscale, la sede legale. Uno per tipo (`uq_indirizzi_soggetti_soggetto_tipo`).
+- [iscrizioni](tabelle/iscrizioni.md)
 - [istanze_dati_precontrattuali](tabelle/istanze_dati_precontrattuali.md) — `anagrafiche.istanze_dati_precontrattuali` raccoglie i dati tecnici di una fornitura per una sua utility: la classe d'utenza, due parametri di uso comune e le estensioni proprie della utility. Il contratto o l'offerta li leggono e, da quel momento, non si cambiano più.
 - [istanze_utilities](tabelle/istanze_utilities.md) — `anagrafiche.istanze_utilities` registra una fornitura: un soggetto, in un luogo, con una o più utility. È il punto di giunzione a cui si agganciano billing account, clienti, dati precontrattuali, indirizzi, contatti, conti, pratiche e documenti di vendita.
 - [pdp](tabelle/pdp.md) — `anagrafiche.pdp` registra i punti di prelievo: punti fisici ancorati a un indirizzo, con un codice univoco globale (POD, PDR o altro), una utility e uno stato tecnico. Il PDP esiste prima dei clienti e dopo di loro.
@@ -44,6 +45,7 @@ search:
 
 ## ⚙️ Funzioni
 - [fn_accendi_veste](funzioni/fn_accendi_veste.md) — `anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
+- [fn_accetta_invito_veste](funzioni/fn_accetta_invito_veste.md)
 - [fn_annulla_movimento_titolo_iva](funzioni/fn_annulla_movimento_titolo_iva.md) — `anagrafiche.fn_annulla_movimento_titolo_iva` annulla una forzatura del registro del plafond scrivendo il contro-movimento di segno opposto, e ne restituisce l'identificativo. È la porta dell'annullo: chi chiama dice quale riga e perché.
 - [fn_applica_crea_operatore](funzioni/fn_applica_crea_operatore.md) — Crea un operatore in una transazione: la credenziale (o il riuso col consenso), il soggetto, la risorsa umana, la veste `OPERATORE` spenta, il legame SUPER_ADMIN se richiesto, gli indirizzi. Ha tutte le regole della creazione, raccontate nella pagina del verbo [fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore), ma **non chiede permessi**: il verbo chiede il SUPER_ADMIN, e poi chiama lei.
 - [fn_aziende_dei_conti_del_soggetto](funzioni/fn_aziende_dei_conti_del_soggetto.md)

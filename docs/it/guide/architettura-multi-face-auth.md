@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -11,7 +11,7 @@
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
 > * [config.scope_policy](/dbzero/config/tabelle/scope_policy) · [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il registro delle regole di scope
-> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset
+> * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset, conferma di una domanda d'iscrizione
 >
 > **Vedi anche** — funzioni DB:
 >
@@ -148,7 +148,9 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   credenziale cambiata nel frattempo ferma di nuovo. Se la credenziale è di un'altra persona fisica, il
   riuso è rifiutato (`E_CREDENZIALE_ALTRA_PERSONA`: l'email è sbagliata).
 * ⭐ **La veste che passa dall'invito nasce spenta** e la accende l'**attivazione**
-  (`anagrafiche.fn_accendi_veste`): nessuno entra da una porta prima di averla accettata. Se la
+  (`anagrafiche.fn_accetta_invito_veste`, che consuma il token e accende la veste che il token porta;
+  oggi il backend consuma da sé e chiama `anagrafiche.fn_accendi_veste`): nessuno entra da una porta
+  prima di averla accettata. Se la
   credenziale ha già una password, l'attivazione è un clic; altrimenti chiede di sceglierla. Per
   l'operatore è la regola sempre: `anagrafiche.fn_crea_operatore` crea la veste `OPERATORE` spenta,
   senza eccezioni. Una veste esterna nasce dalla **madre** `anagrafiche.fn_crea_veste`, che controlla

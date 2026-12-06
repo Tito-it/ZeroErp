@@ -37,7 +37,7 @@ config.token_monouso (tabella DB)
 - In DB si salva solo l'hash SHA-256 — il token in chiaro **non e' recuperabile**
 - Alla creazione, tutti i token precedenti dello stesso tipo/utente vengono invalidati
 - Il consumo registra IP e timestamp
-- Token scaduti vengono puliti periodicamente da `config.fn_cleanup_token_scaduti()`
+- La riga di un token scade 30 giorni dopo la scadenza del token (`cleanup_at`), e la cancella il purge delle automazioni del DB
 
 ### API interna (Python, non esposta come REST)
 
@@ -242,7 +242,7 @@ Con i nuovi token, tutte le API sono di nuovo accessibili.
 | Oggetto | Scopo |
 | --- | --- |
 | `config.token_monouso` | Tabella token con hash SHA-256, scadenza, consumo |
-| `config.fn_cleanup_token_scaduti(giorni)` | Job pulizia periodica |
+| `config.token_monouso.cleanup_at` | Scadenza della riga (30 giorni dopo la scadenza del token): la cancella il purge delle automazioni |
 | `config.credenziali.deve_cambiare_password` | Flag cambio password della credenziale (fino al 2026-09-25 stava su ogni riga di `identita_digitali`) |
 | `script.fn_get_deve_cambiare_password` / `fn_imposta_deve_cambiare_password` | Unica lettura e scrittura del flag |
 | `script.fn_get_user_profile()` | Include `deve_cambiare_password` nel JSONB profilo (letto dalla credenziale) |
