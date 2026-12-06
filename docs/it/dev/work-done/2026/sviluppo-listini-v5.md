@@ -1466,7 +1466,7 @@ Sprint C e Sprint E sono indipendenti tra loro. Sprint E dipende da Sprint D
 
 > **Archiviato il 2026-04-23** — tutti gli sprint v5 (A originale, B originale, A nuovo, C, D, E) chiusi end-to-end (DB+BE+FE+DOC). Sprint F cleanup completato in pari data (audit residui FE zero, doc API estesa, archiviazione WIP).
 >
-> Per validazione UI end-to-end vedi: [`sviluppo-listini-v5-test-ui.md`](../../work-in-progress/sviluppo-listini-v5-test-ui.md) (WIP attivo).
+> Per validazione UI end-to-end vedi: [`sviluppo-listini-v5-test-ui.md`](sviluppo-listini-v5-test-ui.md) (WIP attivo).
 >
 > Per riferimenti operativi v5 in produzione vedi:
 >

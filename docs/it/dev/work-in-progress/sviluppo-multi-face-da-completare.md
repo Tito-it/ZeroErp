@@ -19,7 +19,7 @@
 > - [sviluppo-multi-face-auth.md](../work-done/2026/sviluppo-multi-face-auth.md) (in
 >   `work-done` ma con checklist ancora aperte — è il vero WIP appeso)
 > - [sviluppo-portale-shop.md](../work-done/2026/sviluppo-portale-shop.md)
-> - [smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md)
+> - [smoke-b1-invito-shop-checklist.md](../work-done/2026/smoke-b1-invito-shop-checklist.md)
 > - **RLS, tre documenti di riferimento**:
 >   [analisi-attivazione-rls-operatori.md](../work-done/2026/analisi-attivazione-rls-operatori.md)
 >   (le decisioni, §11) ·
@@ -285,6 +285,14 @@ il 2026-09-11**.
       per il **dominio** non è registrata da nessuna parte. Sblocca il resto.
 - [x] Store auth: `ruoloApplicativo`, `isSuperAdmin`, router guard per
       namespace (PR-B3).
+- [ ] **Il cliente entra dal form di login** (rilevato il 2026-12-06): `LoginView.vue`
+      forza il canale `ADMIN` e non monta il selettore, quindi dalla pagina di una porta
+      il form chiama `/api/v1/admin/token/` e il cliente riceve «nessun accesso a questo
+      canale». Lo store sa già chiamare la porta del portale (scelta «per chi» e secondo
+      fattore compresi): il form deve usarla quando la pagina sta sotto la base di una
+      porta. Il collaudo
+      [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
+      §4 lo prova dalla console finché non c'è.
 - [x] Admin: pannello accessi web su Cliente/Fornitore
       (`PortaleAccessoPanel.vue`, `WebAccessiDrawer.vue`,
       `portaleAdminApi.js`: invito, stato, reinvia, disattiva veste).

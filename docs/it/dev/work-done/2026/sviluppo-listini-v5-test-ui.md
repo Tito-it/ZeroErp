@@ -1,5 +1,12 @@
 # Test UI listini v5 — Piano operativo
 
+> ⛔ **Archiviato il 2026-12-06** (Tid): sostituito dal copione
+> [collaudo-in-app-listini-e-prezzi](../../work-in-progress/collaudo-in-app-listini-e-prezzi.md), riletto
+> sul codice di oggi. Qui restano le spunte di aprile e maggio (Scenari 1, 2, 3.1-3.3) e la storia dei
+> bug trovati. Non si esegue da qui: il contratto non ha più la scelta A/B/C, la distinta non ha più la
+> rotta di PATCH e DELETE della singola riga (le prove del §3.3 e del §5 dalla console darebbero 404), e
+> il §4.2 è passato il 2026-10-24 in un altro collaudo.
+
 > WIP creato il 2026-04-23 a chiusura Sprint v5.
 > Scopo: piano test UI strutturato per validare end-to-end il modello v5
 > (categorie + contratti + promo + BoM + L1+L2+L3) prima di considerare
@@ -8,7 +15,7 @@
 ## Stato del modello
 
 Tutti gli sprint v5 sono **chiusi end-to-end** (DB+BE+FE+DOC). Vedi
-[sviluppo-listini-v5.md §14.9](../work-done/2026/sviluppo-listini-v5) per il tracking
+[sviluppo-listini-v5.md §14.9](sviluppo-listini-v5) per il tracking
 completo. La presente checklist è il complemento operativo che esercita
 le funzionalità in UI.
 
@@ -55,7 +62,7 @@ istanziarli per i test, evitando ambiguita' su come assegnare i permessi.
 
 ### Azioni di processo coinvolte
 
-Gia' presenti nel seed [azioni_processo.csv](../../../../db/changelog/migrations_v2/80_data/sql/config/azioni_processo.csv):
+Gia' presenti nel seed [azioni_processo.csv](../../../../../db/changelog/migrations_v2/80_data/sql/config/azioni_processo.csv):
 
 | id  | codename                  | area    | Concede di…                                                                                       |
 | --- | ------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
@@ -281,7 +288,7 @@ Atteso: HTTP **409**, body `error.code = "E_BOM_MODIFICA_VIETATA"`,
 
 > **Bug fix 2026-05-10**: la prima esecuzione di questo test ha rilevato
 > che la policy `E_BOM_MODIFICA_VIETATA` mancava in
-> [error_policies.py](../../../../backend/apps/core/services/error_policies.py),
+> [error_policies.py](../../../../../backend/apps/core/services/error_policies.py),
 > per cui il middleware cadeva sul fallback HTTP 400 invece di 409. Policy
 > aggiunta esplicitamente con `http_status=409` + `user_message`. Vedi
 > tabella "Bug trovati" in fondo al documento.
@@ -309,15 +316,15 @@ Perche' i codici `E_*` arrivano dal DB ma escono come 4xx puliti: i trigger
 BoM sollevano P0001 via `script.fn_log_and_raise_error`. Lato Django,
 anche se `fn_update_componente` non cattura esplicitamente la
 `DatabaseError` (cattura solo `IntegrityError`), il middleware globale
-[`ErrorTranslator._from_database_error`](../../../../backend/apps/core/services/error_translator.py)
+[`ErrorTranslator._from_database_error`](../../../../../backend/apps/core/services/error_translator.py)
 estrae il codice `E_*` dal `message_primary` della DatabaseError e applica
 la policy registrata in `error_policies.py` (HTTP status + user_message).
 Funziona quindi senza translator dedicato lato service.
 
 ### 3.4 Espansione compositi — modello unificato (riscritto 2026-05-13)
 
-> **Riferimenti**: [`manual/modello-componenti-bom.md`](../manual/modello-componenti-bom.md),
-> [refactor-componenti.md](../work-done/2026/refactor-componenti.md) §2 Fase F
+> **Riferimenti**: [`manual/modello-componenti-bom.md`](../../manual/modello-componenti-bom.md),
+> [refactor-componenti.md](refactor-componenti.md) §2 Fase F
 > (⛔ documento storico superato: resta valido solo l'elenco dei 4 scenari).
 >
 > **Pre-requisito**: migration `20260513-01..32` applicate su `dev/db-tid`
@@ -644,7 +651,7 @@ Chiavi i18n nuove introdotte da Sprint C+D+E sono ~38; lista completa in
 - **Sintomo**: PATCH `coeff_qta` su una riga BoM ritornava `HTTP 400`, mentre il test plan attendeva `HTTP 409`. Il body era già parlante (codice `E_BOM_MODIFICA_VIETATA`, message + hint dal seed `messaggi_errore`), solo lo status era off.
 - **Codice errore**: `E_BOM_MODIFICA_VIETATA`
 - **Causa**: la policy non era registrata in
-  [apps/core/services/error_policies.py](../../../../backend/apps/core/services/error_policies.py)
+  [apps/core/services/error_policies.py](../../../../../backend/apps/core/services/error_policies.py)
   per cui il middleware cadeva sul fallback generico `http_status=400` per
   qualunque codice `E_*` non noto.
 - **Workaround**: nessuno — il codice e il message arrivavano comunque corretti, ma il toast UI veniva classificato come "validazione" invece che come "conflitto".
@@ -654,13 +661,13 @@ Chiavi i18n nuove introdotte da Sprint C+D+E sono ~38; lista completa in
 
 - **Sintomo**: click su "Push commessa" da `PreventiviIntegrazione.vue` → toast errore con `error.code = "E_IDEMPOTENCY_KEY_REQUIRED"`, body `detail = "Header Idempotency-Key mancante."`
 - **Codice errore**: `E_IDEMPOTENCY_KEY_REQUIRED`
-- **Causa**: in [preventiviApi.js](../../../../frontend/src/vendite/preventivi/api/preventiviApi.js)
+- **Causa**: in [preventiviApi.js](../../../../../frontend/src/vendite/preventivi/api/preventiviApi.js)
   le funzioni `pushCommessa` e `generaPratica` chiamano endpoint BE con
   `require_idempotency_key=True` ma non inviavano l'header.
 - **Workaround**: nessuno.
 - **Status**: **Fixato 2026-05-10**. Entrambe le funzioni usano ora il
   helper centralizzato `generateIdempotencyKey()` da
-  [core/utils/idempotency.js](../../../../frontend/src/core/utils/idempotency.js)
+  [core/utils/idempotency.js](../../../../../frontend/src/core/utils/idempotency.js)
   (con fallback per non-secure context). Build vite verde.
 
 ### Pattern emerso
