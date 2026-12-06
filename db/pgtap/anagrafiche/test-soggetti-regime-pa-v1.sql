@@ -155,14 +155,14 @@ SELECT lives_ok(
 -- ============================================================
 CREATE TEMP TABLE _pr AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Regime', p_nome := 'Privato', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Regime', p_nome := 'Privato', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Regime', 'Privato', 'F'),
            p_email := 'pgtap.regime.pr@example.com', p_sesso := 'F',
            p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                              WHERE codice_interno = 'PR')) AS id;
 
 CREATE TEMP TABLE _di AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Regime', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Regime', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Regime', 'Ditta'),
            p_email := 'pgtap.regime.di@example.com',
            p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                              WHERE codice_interno = 'DI'),

@@ -92,8 +92,9 @@ SELECT is(
 );
 
 -- ============================================================
--- Fixture: un operatore VERO, costruito dalla madre. CF valido gia' in uso
--- nei test di anagrafiche (LCCRLD80A01L736X); username univoco per corsa.
+-- Fixture: un operatore VERO, costruito dalla madre. CF libero e coerente
+-- coi dati della persona (rev 2026-12-05, lotto L1 dell'iscrizione);
+-- username univoco per corsa.
 -- ⭐ Rev 2026-09-25 (brief-db-blocco-login-per-credenziale §12, 20260925-42):
 --   la madre ritorna una TABLE (si legge con FROM) e crea la veste OPERATORE
 --   SPENTA; in esercizio la accende l'attivazione dell'invito (il backend).
@@ -105,7 +106,7 @@ SELECT m.auth_user_id
   FROM dbops.fn_pgtap_fixture_crea_operatore(
         p_cognome                := 'Guard',
         p_nome                   := 'Prova',
-        p_codice_fiscale         := 'LCCRLD80A01L736X',
+        p_codice_fiscale         := dbops.fn_pgtap_cf_libero('Guard', 'Prova', 'M', DATE '1980-01-01'),
         p_username               := 'pgtap_guard_ru_' || floor(random() * 1000000)::text,
         p_email                  := 'pgtap_guard_ru_' || floor(random() * 1000000)::text || '@test.local',
         p_password_hash          := 'pbkdf2_sha256$600000$test$hash_placeholder==',

@@ -62,8 +62,9 @@ CREATE TEMP TABLE tmp_run_sfx AS
 --   uq_soggetto_idstato_id_fiscale_univoco non perdona.
 -- rev 2026-11-04: upper() sul suffisso: il codice si salva in maiuscolo (automazione CODICE_MAIUSCOLO), e la ricerca per valore deve ricomporlo uguale.
 SELECT upper(substr(md5(clock_timestamp()::text), 1, 8)) AS sfx,
-       dbops.fn_pgtap_piva_libera() AS piva_libera,
-       dbops.fn_pgtap_cf_libero()   AS cf_libero;
+       dbops.fn_pgtap_piva_libera() AS piva_libera;
+-- rev 2026-12-05: il codice fiscale non sta piu' qui: dal lotto L1 dell'iscrizione e'
+--   coerente col cognome e il nome di ciascun soggetto, e si chiede nell'INSERT.
 
 -- =========================================================
 -- 0) Precondizioni
@@ -157,7 +158,7 @@ SELECT lives_ok(
           -- sesso 'M': per un privato e' obbligatorio, e qui la causa
           --   sotto prova dev'essere una sola (il codice fiscale)
           'TST-CFPIVA-PR-OK-' || (SELECT sfx FROM tmp_run_sfx), 'Test', 'ConCF', 'M', (SELECT stato_id FROM tmp_stato_test),
-          (SELECT cf_libero FROM tmp_run_sfx), NULL,
+          dbops.fn_pgtap_cf_libero('Test', 'ConCF', 'M'), NULL,
           (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_pr)
       );
       INSERT INTO anagrafiche.contatti (
@@ -192,7 +193,7 @@ SELECT throws_ok(
           codice_fiscale, partita_iva, tipo_soggetto_dettaglio_id
       ) VALUES (
           'TST-CFPIVA-DI-ERR1-' || (SELECT sfx FROM tmp_run_sfx), 'Test', 'NoPIVA', (SELECT stato_id FROM tmp_stato_test),
-          (SELECT cf_libero FROM tmp_run_sfx), NULL,
+          dbops.fn_pgtap_cf_libero('Test', 'NoPIVA'), NULL,
           (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_di)
       );
     $$,
@@ -233,7 +234,7 @@ SELECT lives_ok(
           codice_fiscale, partita_iva, tipo_soggetto_dettaglio_id
       ) VALUES (
           'TST-CFPIVA-DI-OK-' || (SELECT sfx FROM tmp_run_sfx), 'Test', 'ConTutto', (SELECT stato_id FROM tmp_stato_test),
-          (SELECT cf_libero FROM tmp_run_sfx), (SELECT piva_libera FROM tmp_run_sfx),
+          dbops.fn_pgtap_cf_libero('Test', 'ConTutto'), (SELECT piva_libera FROM tmp_run_sfx),
           (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_di)
       );
       INSERT INTO anagrafiche.contatti (

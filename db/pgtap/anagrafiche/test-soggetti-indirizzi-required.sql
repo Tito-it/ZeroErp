@@ -180,7 +180,8 @@ WITH ins AS (
       'PR ERR',
       'M',
       (SELECT stato_id FROM tmp_stato_test),
-      'QMMTPK69T01G127B',
+      -- rev 2026-12-05: coerente col soggetto (lotto L1 dell'iscrizione)
+      dbops.fn_pgtap_cf_libero('Test', 'PR ERR', 'M'),
       NULL,
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_pr),
       TRUE
@@ -252,7 +253,8 @@ WITH ins AS (
       'PR OK',
       'M',
       (SELECT stato_id FROM tmp_stato_test),
-      'QMMTPK69T01G127B',
+      -- rev 2026-12-05: coerente col soggetto (lotto L1 dell'iscrizione)
+      dbops.fn_pgtap_cf_libero('Test', 'PR OK', 'M'),
       NULL,
       (SELECT tipo_soggetto_dettaglio_id FROM tmp_tipo_pr),
       TRUE

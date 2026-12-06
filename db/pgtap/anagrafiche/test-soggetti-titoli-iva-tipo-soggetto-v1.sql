@@ -242,7 +242,7 @@ SELECT throws_like(
 -- ============================================================
 CREATE TEMP TABLE _pr AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Titoli', p_nome := 'Privato', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Titoli', p_nome := 'Privato', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Titoli', 'Privato', 'F'),
            p_email := 'pgtap.titoli.pr@example.com', p_sesso := 'F',
            p_tipo_soggetto_dettaglio_id := (SELECT pr FROM _ref)) AS id;
 

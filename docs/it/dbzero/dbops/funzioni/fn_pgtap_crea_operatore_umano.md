@@ -43,7 +43,9 @@ BEGIN
     -- Libero ADESSO: si chiede qui, subito prima di scriverlo, e
     -- una volta sola (due chiamate prima della scrittura
     -- rispondono lo stesso numero).
-    v_cf := dbops.fn_pgtap_cf_libero();
+    -- Coerente col cognome, il nome e il sesso scritti qui sotto
+    --   (lotto L1 dell'iscrizione).
+    v_cf := dbops.fn_pgtap_cf_libero('Operatore ' || p_etichetta, 'pgTAP', 'M');
 
     SELECT q.id INTO v_qualifica
       FROM config.qualifiche q

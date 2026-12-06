@@ -59,7 +59,7 @@ SELECT upper(substr(md5(clock_timestamp()::text), 1, 8)) AS sfx,
        --   l'una e l'altra non c'e' nessun insert a occuparlo.
        dbops.fn_pgtap_piva_libera(0) AS piva_pg,
        dbops.fn_pgtap_piva_libera(1) AS piva_enc,
-       dbops.fn_pgtap_cf_libero()   AS cf_pf;
+       dbops.fn_pgtap_cf_libero('Rossi', 'Mario', 'M') AS cf_pf;  -- rev 2026-12-05: coerente col soggetto (lotto L1)
 -- =========================================================
 -- 0) Precondizioni: stato, tipo_contatto
 -- =========================================================

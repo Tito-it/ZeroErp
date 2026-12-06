@@ -114,7 +114,7 @@ LANGUAGE sql AS $$
                p_soggetto_id                  := p_soggetto,
                p_cognome                      := p_cognome,
                p_nome                         := 'pgTAP',
-               p_codice_fiscale               := COALESCE(p_cf, dbops.fn_pgtap_cf_libero()),
+               p_codice_fiscale               := COALESCE(p_cf, dbops.fn_pgtap_cf_libero(p_cognome, 'pgTAP', 'M')),
                p_username                     := p_username,
                p_email                        := p_email,
                p_password_hash                := 'hash-scelto-dall-admin',

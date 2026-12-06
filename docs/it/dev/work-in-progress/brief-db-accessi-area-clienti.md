@@ -1,10 +1,11 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: la sessione DB, col giro dell'iscrizione (via di Tid, 2026-12-04): il lotto L2 è applicato (Tid,
-2026-12-05); il lotto L3 è verificato (`/verifica-db`), applicato, verde col runner, documentato e committato (§5.15.4,
-2026-12-05); il prossimo è il lotto L1, con le risposte di Tid (Q-CF-1 … Q-CF-3 come proposto, 2026-12-05).** Il formato `predefinito` della colonna `principale` della lista
+**Riparte: la sessione DB, col lotto L4 del giro dell'iscrizione (la finestra di correzione dell'identificativo,
+§5.15.1). I lotti L1, L2 e L3 sono applicati, verdi col runner, documentati e committati: L2 e L3 il 2026-12-05
+(§5.15.3, §5.15.4), L1, il codice fiscale coerente con la persona, il 2026-12-06 (§5.15.5). Il team BE/FE ha già
+richieste di L1 … L3 nei loro paragrafi, ma si consolidano al lotto L9.** Il formato `predefinito` della colonna `principale` della lista
 116, con le quattro righe della voce del registro dei residui, è applicato (Tid, 2026-12-04). Il BE/FE del §5.14.6 è fatto, verificato e
 committato il 2026-12-04 sulla sessione `dev/backend-tid` (nove punti su nove, più le due correzioni della verifica:
 §5.14.6, «Avanzamento BE/FE»). Il giro delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col
@@ -131,7 +132,8 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] Il via di Tid — 2026-12-04
   - [x] Il piano a lotti e le domande del lotto L1 (§5.15) — 2026-12-04
   - [x] Q-CF-1 … Q-CF-3 come proposto (Tid, §5.15.2) — 2026-12-05
-  - [ ] L1, la coerenza del codice fiscale (punto 1)
+  - [x] L1, la coerenza del codice fiscale (punto 1): scritto e provato (§5.15.5) — 2026-12-05
+  - [x] L1: apply (Tid), pgTAP verdi col runner, doc auto-generata, commit — 2026-12-06
   - [x] L2, le utility aperte all'iscrizione (punto 2): scritto e provato (§5.15.3) — 2026-12-04
   - [x] L2: apply (Tid) — 2026-12-05
   - [x] L2: doc auto-generata, pgTAP verdi col runner (Tid) — 2026-12-05
@@ -2515,7 +2517,9 @@ nomina la check, che è il concetto; il trigger resta un dettaglio.
 `fn_check_verifica_soggetto` e nascosto senza il livello `TUTTO`, che chiama `fn_verifica_soggetto`; la proposta
 della verifica quando l'operatore crea un cliente su un soggetto da verificare; i quattro codici nuovi; la pipeline
 del lotto, che regge il rifiuto di una fattura (GR-I-3); chi scrive `shop.ricevute`, quando ci sarà, riceve
-`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`.
+`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`. ⚠️ (2026-12-06, dal pre-commit del lotto L1): la chiave
+`anagrafiche.soggetti.verifica_reason.senza_conto_azienda`, che `fn_check_verifica_soggetto` emette, manca dai
+locales `it.json`/`en.json`: `check-i18n-keys` è rosso finché il FE non la aggiunge.
 
 **La verifica** (`/verifica-db`, sessione nuova, 2026-12-05, insieme al giro 1 di
 [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) §8.10):
@@ -2535,6 +2539,100 @@ del lotto, che regge il rifiuto di una fattura (GR-I-3); chi scrive `shop.ricevu
 **L'esito** (Tid, 2026-12-05): `20261204-40` … `-47` e i due CSV applicati, i pgTAP verdi col runner (anche i test
 4, 7 e 19, che la prova da proprietario non poteva vedere), la doc auto-generata rigenerata. Committato insieme al
 lotto L2 e al formato `predefinito` delle liste.
+
+#### 5.15.5 Il lotto L1: il codice fiscale coerente con la persona (2026-12-05) — applicato, verde, committato
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261205-08` | Le quattro parti del codice fiscale, building block di dominio: `script.fn_codice_fiscale_cognome`, `_nome` (consonanti e vocali, tolti accenti con `unaccent`, apostrofi e spazi), `_data` (anno, lettera del mese, giorno +40 per `F`), `_luogo` (il codice catastale del comune se italiano, quello del suo stato se estero, Q-CF-1) |
+| `20261205-09` | La check pura `script.fn_check_codice_fiscale_coerente(cf, cognome, nome, data, sesso, comune)`: i motivi `E_CF_INCOERENTE_COGNOME`, `_NOME`, `_DATA_NASCITA`, `_SESSO`, `_LUOGO_NASCITA`, ciascuno col suo `campo`. Scioglie l'omocodia; un codice non di forma rende `[]` (la forma la giudica `a10_valida_cf_piva`); sesso `X` o assente e data o comune assenti non si confrontano; il luogo solo se il codice letto è nel catalogo (Q-CF-2) |
+| `20261205-10` | Il guard `trg_soggetti_a11_guard_cf_coerente_ins` / `_upd`: dopo i guard di forma e di sesso (`a10`); solo stato `IT` e formato `ALFANUM_16` (PR, DI); all'`UPDATE` solo se cambia uno degli otto campi che compongono o scelgono la regola; il SUPER_ADMIN passa (Q-CF-3), senza utente di sessione (migrate, iscrizione anonima) giudica |
+| `20261205-11` | La fixture `dbops.fn_pgtap_cf_libero(cognome, nome, sesso, data, comune)`: un codice libero e coerente, composto con le stesse quattro parti (varia la data se non è data, l'omocodia se lo è) |
+| `20261205-12` … `-14` | I tre chiamanti del database passano i dati della persona: `dbops.fn_pgtap_crea_soggetto_pf`, `dbops.fn_pgtap_crea_operatore_umano`, `anagrafiche.fn_provisiona_dati_di_sviluppo` (corpi dal changeSet precedente, verificati uguali al vivo) |
+| `20261205-15` | Si ritira `dbops.fn_pgtap_cf_libero()` senza argomenti: rendeva sempre `TST?P?80A01H501`, che il guard rifiuta. Precondizione: nessun corpo vivo la chiama |
+| CSV | I cinque codici in `codici_errore.csv` (DATO_ERRATO) e `messaggi_errore.csv` (id 1604 … 1608) |
+| pgTAP | Nuovo `anagrafiche/test-soggetti-cf-coerente-v1` (22). `dbops/test-character-n-v1`: tre funzioni nuove col `sesso` (bpchar) in firma nel registro. Adeguati 23 file che scrivono persone: 13 dalla fixture senza argomenti, 3 coi codici precalcolati in una tabella temporanea, 7 coi codici scritti a mano (sotto) |
+
+**Scelte di costruzione.**
+- **La fase `a11`**, non `a10`: la coerenza presuppone la forma (`a10_valida_cf_piva`) e il sesso ammesso
+  (`a10_guard_sesso_policy`); l'ordine alfabetico dei nomi la mette dopo, e il messaggio che arriva è quello più
+  vicino all'errore.
+- **Le parti sono di dominio, non della fixture** (regola del 2): la check e la fixture compongono il codice con
+  le stesse quattro funzioni, e un test non può avere una regola diversa da quella che il guard applica.
+- **Il primo motivo**, nell'ordine cognome, nome, data, sesso, luogo, con `dettaglio.campo` che porta il BE sulla
+  colonna giusta (`script.fn_raise_primo_motivo_se_presente`).
+- **La data senza giorno-di-donna**: il giorno si confronta modulo 40; il sesso lo giudica il suo motivo, così
+  una donna col sesso `M` riceve «sesso», non «data».
+- **La fixture vecchia si ritira, non resta accanto**: un test che la chiama ancora fallisce con «la funzione non
+  esiste», invece di un rifiuto del guard da decifrare.
+
+**I pgTAP adeguati.** Tre schemi di rottura, tutti nel test, nessuno nella regola:
+- la fixture senza argomenti (13 file): la chiamata coi dati della persona che il test scrive;
+- i codici precalcolati nella tabella del suffisso (`test-soggetti-ruoli-guard-natura-ammessa`,
+  `test-soggetti-guard-cf-piva-obbligatori`, `test-dati-societari-policy`): coerenti col soggetto, e in
+  `cf-piva-obbligatori` uno per `INSERT`, perché i tre soggetti hanno nomi diversi;
+- i codici scritti a mano di un'altra persona (`test-identita-digitali-guard-coerenza`,
+  `test-risorse-umane-guard-identita-attiva-v1`, `script/test-fn-guard-soggetto-pf-pura`,
+  `test-fn-crea-indirizzo-soggetto`, `test-fn-crea-risorsa-umana`, `test-fn-crea-soggetto-pf`,
+  `test-soggetti-indirizzi-required`): la fixture coi dati. In `test-fn-crea-soggetto-pf` il test 5 (codice
+  duplicato) ora ripete **la stessa persona** del test 1: il guard della coerenza parla prima dell'indice, e il
+  codice di Ponzi su Bianchi Anna sarebbe «incoerente», non «duplicato».
+
+Restano scritti a mano i codici dei test che si fermano prima del guard (cognome vuoto, email assente, unità
+organizzativa assente): non arrivano alla riga.
+
+**La prova** (`scripts/prova_changeset.py`, sullo scratch, 2026-12-05): estratto per intero, catalogo identico
+prima e dopo; i cinque codici simulati (YAML nello scratchpad). 56 pgTAP: i 54 file che scrivono soggetti o leggono
+le funzioni toccate, più i presidi. Verdi: il pgTAP nuovo (22 su 22), `dbops/test-character-n-v1`,
+`script/test-rubinetto-primo-motivo-v1` (da 64 a 65: il guard è un sito nuovo dell'helper),
+`script/test-catalogo-messaggi-errore-completo`, `dbops/test-comment-al-presente-v1`, `dbops/test-riferimenti-morti-v1`,
+`script/test-colonne-fuori-confronto-v1`, `dbops/test-vw-codici-errore-motivo-nominato`,
+`dbops/test-definer-senza-public-v1` e tutti i file adeguati. Restano rossi, **uguali** con la versione di `HEAD` e
+senza il lotto: `config/test-porta-tabelle-accesso-v1` 5, 6, 7 (la porta delle tabelle, da proprietario) e 12
+(`E_UTENTE_TECNICO_GIA_ESISTE`, i dati dello scratch); `anagrafiche/test-identita-digitali-guard-coerenza` 1 e 9
+(le fixture dello scratch); i rossi già presenti di `test-billing-account-guard-cf-confrontabile-v1`,
+`test-soggetti-titoli-iva-tipo-soggetto-v1`, `test-soggetto-natura-identificativo-ruoli-v1`;
+`test-clienti-garanzia-tipo-catalogo-v1` si interrompe anche senza il lotto. ⛔ **Non provato**:
+`anagrafiche/test-soggetti-indirizzi-required` apre quattro transazioni sue (il guard `DEFERRABLE`) e la prova non lo
+lancia: lo decide il runner. Cancelli: `guardrail_forme_changeset`, `_comment_al_presente`, `_sql_letterali`,
+`_timestamp_senza_fuso`, `_pgtap_preambolo`, `_pgtap_testo_catalogo` verdi.
+
+**Le garanzie ritirate.** Dal lotto **ogni** scrittore di una persona italiana col codice fiscale passa il
+confronto: il BE, le madri, le fixture, il provisioning, il migrate. Un codice incoerente già scritto resta: il
+guard dell'`UPDATE` lo giudica solo quando cambia uno dei campi che lo compongono, e allora va corretto insieme.
+I test Django e le fixture del BE che creano o modificano persone con codici di un'altra persona si rompono
+(richiesta sotto).
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del lotto, 2026-12-05)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **indietro, aggiornata nel lotto**: il terzo punto di controllo, «Il codice fiscale corrisponde alla persona», l'ordine dei controlli, la check, il guard e le quattro parti nel «Vedi anche» |
+| [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **indietro, aggiornata nel lotto**: la firma della fixture, §«Il codice fiscale di una persona è coerente coi suoi dati» |
+| `_identificativo-fiscale` | coerente: la forma e la chiave dell'identificativo non cambiano |
+| `gestione-degli-indirizzi`, `configurazione-e-gestione-parametri`, `gestione-conti-bancari`, `riclassificazione-vie`, `_indirizzo-libero`, `risorse-umane-e-accessi` | coerenti: nominano i soggetti o i comuni con regole che il lotto non cambia |
+
+`script.fn_valida_codice_fiscale` e il dispatch della forma restano interni: la guida descrive la forma.
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9):
+- **si ritira la copia del BE** (D-IC-1): `SoggettiService._valida_cf_congruenza` (`soggetti_service.py`, la
+  creazione) e il ramo `valida_cf_congruenza_it` della validazione dei campi nello stesso service; poi
+  `cf_validator_it.valida_cf_congruenza_it`, se non ha altri chiamanti;
+- i cinque codici nuovi, ciascuno col `campo` (`cognome`, `nome`, `data_nascita`, `sesso`, `comune_id`) da mettere
+  sul campo del modulo; la classe è `DATO_ERRATO`;
+- il censimento dei test e delle fixture Django che creano o modificano persone fisiche italiane con un codice
+  fiscale scritto a mano (otto file in `tests/db/`, più i `services` e le `api` di anagrafiche, amm_software,
+  portale, core): ciascuno prende un codice coerente;
+- `cf_validator_it.genera_cf_it` (il calcolo proposto nel modulo) è una seconda copia della regola delle quattro
+  parti: da decidere col BE se legge le funzioni del DB.
+
+**L'esito** (Tid, 2026-12-06): `20261205-08` … `-15` e i due CSV applicati, i pgTAP verdi col runner (anche
+`anagrafiche/test-soggetti-indirizzi-required`, che la prova non lanciava), la doc auto-generata rigenerata.
+Prima della corsa, Tid ha riportato rosso il test 1 di `anagrafiche/test-soggetto-natura-identificativo-ruoli-v1`:
+non era del lotto (lo stesso rosso c'era senza), ma del montaggio `a01` di CODICE_MAIUSCOLO del giro 1
+dell'immutabilità. È corretto lì, insieme al test 7 di `script/test-trgfn-doc-stato-iniziale-v1`
+([brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) §8.11). Il `/verifica-db` del lotto
+non è stato fatto in una sessione a parte. Committato il 2026-12-06.
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

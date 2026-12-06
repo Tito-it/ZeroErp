@@ -1,9 +1,12 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
 **Riparte: Tid**, col commit del giro 1. Poi il **team BE/FE** (passo 6, §8.8) e, col via di Tid, la sessione DB
 col giro 2 (§7.7).
+
+Il 2026-12-06 sono corretti due pgTAP che chiedevano «il primo trigger» e non sapevano del montaggio `a01` del
+maiuscolo (§8.11), verdi e committati.
 
 Il giro 1 è chiuso sul DB il 2026-12-05: `/verifica-db` fatta (§8.10), migrazione applicata, pgTAP verdi, doc
 rigenerata (Tid, §8.9).
@@ -732,3 +735,19 @@ Sessione nuova, insieme al lotto L3 dell'area clienti (`20261204-40` … `-47`),
 * **Guardato e coerente**: il perimetro senza regola accesa ora vuole `RIGENERA` dove prima taceva; la convergenza
   del migrate si ferma con la frase che chiede la regola accesa in `AUTO`, come già per `CREA`. Non è una garanzia
   ritirata: è lo stesso contratto «la regola è l'interruttore» (test 23-24 verdi).
+
+### 8.11 Due pgTAP che misuravano «il primo trigger» (2026-12-06)
+
+Dopo il commit, la corsa di Tid su `anagrafiche/test-soggetto-natura-identificativo-ruoli-v1` dà rosso il test 1. Il
+test chiedeva che `trg_soggetti_a01_normalize_ins_upd` fosse il **primo** trigger BEFORE dei soggetti, ma il montaggio
+`a01` di CODICE_MAIUSCOLO (§8.1), `trg_soggetti_a01_codice_maiuscolo_ins_upd`, viene prima nell'alfabeto. Il censimento
+delle asserzioni dello stesso tipo ne trova una seconda: `script/test-trgfn-doc-stato-iniziale-v1` test 7, la nascita
+come «primo BEFORE INSERT» di ogni testata, che su `vendite.offerte_commerciali` ha davanti
+`trg_offerte_commerciali_a01_codice_maiuscolo_ins_upd`. Le altre quattro sono coerenti col giro:
+`config/test-seed-primo-impianto-installazione-v1` (il seed in `a00`), `vendite/test-righe-gemelle-secondo-giro-v1`,
+`magazzino/test-lotto-dell-azienda-v1` e `anagrafiche/test-cambio-natura-soggetto-v1` (il primo fra gli `a10`), dove
+le loro tabelle non hanno il montaggio `a01`.
+
+Corrette tutte e due su ciò che conta: **nessun trigger fuori dalla fase `a01`** parla prima. Due `a01` non hanno un
+ordine che conti, perché toccano colonne diverse e nessuno legge lo stato. `test-soggetto-natura-identificativo-ruoli-v1`
+è verde con `scripts/testpgtap.sh` (32/32, 2026-12-06). `test-trgfn-doc-stato-iniziale-v1` è verde nella corsa di Tid (2026-12-06). Committati il 2026-12-06 col lotto L1 dell'area clienti.

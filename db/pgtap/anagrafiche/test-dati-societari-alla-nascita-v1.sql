@@ -175,7 +175,7 @@ SELECT lives_ok(
                  p_forma_giuridica_id := %s, p_destinatario_fe := 'P',
                  p_pec_fatturazione := 'ditta.pgtap@pec.example.com',
                  p_data_costituzione := DATE '2010-11-12')$$,
-           dbops.fn_pgtap_cf_libero(), (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(23),
+           dbops.fn_pgtap_cf_libero('Nascita', 'Ditta'), (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(23),
            (SELECT forma_di FROM _ref)),
     '10. una ditta individuale con forma, canale P, PEC e data nasce');
 
@@ -189,7 +189,7 @@ SELECT is(
 
 CREATE TEMP TABLE _di_vuota AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Nascita', p_nome := 'Senza sezione', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Nascita', p_nome := 'Senza sezione', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Nascita', 'Senza sezione'),
            p_email := 'pgtap.nascita.ds.di.vuota@example.com',
            p_tipo_soggetto_dettaglio_id := (SELECT di FROM _ref),
            p_partita_iva := dbops.fn_pgtap_piva_libera(24)) AS id;
@@ -204,7 +204,7 @@ SELECT is(
 
 CREATE TEMP TABLE _di_bianca AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Nascita', p_nome := 'Sezione bianca', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Nascita', p_nome := 'Sezione bianca', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Nascita', 'Sezione bianca'),
            p_email := 'pgtap.nascita.ds.di.bianca@example.com',
            p_tipo_soggetto_dettaglio_id := (SELECT di FROM _ref),
            p_partita_iva := dbops.fn_pgtap_piva_libera(25),
@@ -216,7 +216,7 @@ SELECT is(
     0,
     '13. testi vuoti e il solo socio unico: la sezione non c''e'', nessuna riga');
 
-CREATE TEMP TABLE _cf_atomico AS SELECT dbops.fn_pgtap_cf_libero() AS cf;
+CREATE TEMP TABLE _cf_atomico AS SELECT dbops.fn_pgtap_cf_libero('Nascita', 'Canale C') AS cf;
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
@@ -242,7 +242,7 @@ SELECT is(
                p_email := 'pgtap.nascita.ds.di.forma@example.com',
                p_tipo_soggetto_dettaglio_id := %s, p_partita_iva := %L,
                p_destinatario_fe := 'P', p_pec_fatturazione := 'senza.forma@pec.example.com')$$,
-           dbops.fn_pgtap_cf_libero(), (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(27))),
+           dbops.fn_pgtap_cf_libero('Nascita', 'Senza forma'), (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(27))),
     'E_DATI_SOCIETARI_FORMA_GIURIDICA_OBBLIGATORIA',
     '16. la sezione senza forma -> E_DATI_SOCIETARI_FORMA_GIURIDICA_OBBLIGATORIA, come in modifica (C-2)');
 
@@ -259,13 +259,13 @@ SELECT is(
               p_email := 'pgtap.nascita.ds.pr@example.com', p_sesso := 'F',
               p_tipo_soggetto_dettaglio_id := %s,
               p_data_costituzione := DATE '2015-01-01')$$,
-        dbops.fn_pgtap_cf_libero(), (SELECT pr FROM _ref))),
+        dbops.fn_pgtap_cf_libero('Nascita', 'Privato', 'F'), (SELECT pr FROM _ref))),
     'E_DATI_SOCIETARI_TIPO_SOGGETTO_NON_AMMESSO',
     '17. un privato (NONE) con la sezione -> E_DATI_SOCIETARI_TIPO_SOGGETTO_NON_AMMESSO: rifiutata, non scartata');
 
 CREATE TEMP TABLE _pr AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Nascita', p_nome := 'Privato senza', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Nascita', p_nome := 'Privato senza', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Nascita', 'Privato senza', 'M'),
            p_email := 'pgtap.nascita.ds.pr.vuoto@example.com', p_sesso := 'M',
            p_tipo_soggetto_dettaglio_id := (SELECT pr FROM _ref)) AS id;
 

@@ -204,7 +204,7 @@ SET CONSTRAINTS ALL DEFERRED;
 
 CREATE TEMP TABLE _di AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Natura', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Natura', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Natura', 'Ditta', 'M'),
            p_email := 'pgtap.cambio.natura.di@example.com', p_sesso := 'M',
            p_tipo_soggetto_dettaglio_id := (SELECT di FROM _ref),
            p_partita_iva := dbops.fn_pgtap_piva_libera()) AS id;
