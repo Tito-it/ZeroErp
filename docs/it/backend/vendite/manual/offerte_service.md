@@ -88,8 +88,10 @@ del building block note partizionate sul nuovo target `OFFERTA`.
   flusso a 2 round-trip.
 - `aggiorna_offerta(offerta_id, payload) -> OffertaRow` — nessun guard di
   stato: quali colonne si cambiano in quale stato lo decide il lock di testata
-  del DB (`trgfn_doc_testata_lock_fuori_bozza`, 409 `E_DOC_*` propagato); la
-  scheda utility la ferma fuori bozza il lock dei satelliti
+  del DB (`trgfn_doc_testata_lock_fuori_bozza`, 409 `E_DOC_*` propagato),
+  quelle ferme sempre il lucchetto di colonna (`utility_id` ed
+  `emittente_fiscale_id` il BE le rifiuta prima, 400 sul campo con
+  `rifiuta_colonne_ferme`); la scheda utility la ferma fuori bozza il lock dei satelliti
   (`E_DOC_DATI_COLLEGATI_NON_BOZZA`). Chiavi fuori `UPDATE_KEYS_OFFERTA` -> 400.
   **Sub-oggetto opzionale `utility`** (D7, simmetria col create):
   `_upsert_utility_inline` distingue create vs update via

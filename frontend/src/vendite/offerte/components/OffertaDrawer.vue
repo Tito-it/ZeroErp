@@ -376,8 +376,8 @@ function onListinoChange(nuovoListinoId) {
   }
 }
 
-// ⛔ In modifica la utility dell'offerta non si cambia (E-3 di Tid, lock del DB
-//    «ferma sempre»): il cliente si cambia DENTRO la stessa utility, che filtra
+// ⛔ In modifica la utility dell'offerta non si cambia (E-3 di Tid, lucchetto
+//    di colonna del DB): il cliente si cambia DENTRO la stessa utility, che filtra
 //    il lookup. Fino al 2026-10-19 qui si riscriveva sempre: pulito il cliente,
 //    il filtro passava alla utility di default e si poteva scegliere un cliente
 //    che il backend rifiuta. Come il ContrattoDrawer.
@@ -506,7 +506,7 @@ function buildPayload() {
   if (isEdit.value && !testata.modificabile.value) return {}
   return {
     // Emittente e utility SOLO in CREATE: si scelgono alla nascita e non si
-    // cambiano, nemmeno in bozza (lock del DB «ferma sempre»); in EDIT il BE
+    // cambiano, nemmeno in bozza (lucchetto di colonna del DB); in EDIT il BE
     // le rifiuta sul campo (R-BE-9, brief-db-indirizzi-documento-seguono-il-
     // cliente §8.7.3). Come il ContrattoDrawer.
     ...(isEdit.value ? {} : {

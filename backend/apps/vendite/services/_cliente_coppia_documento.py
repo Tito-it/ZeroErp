@@ -142,10 +142,11 @@ def coppia_cambiata(payload: Mapping[str, Any], attuale: Mapping[str, Any]) -> b
 # Le colonne della testata che si scelgono alla creazione e non si cambiano,
 # nemmeno in bozza: si cambia il cliente, dentro la stessa utility e dello
 # stesso emittente (B-4 di Tid per preventivo e contratto, E-3 per l'offerta).
-# La regola e' del DB, per ogni scrittore: il lock di testata «ferma sempre»
-# (`vendite.trgfn_doc_testata_lock_fuori_bozza`, brief-db-indirizzi-documento-
-# seguono-il-cliente §8.7.4), coi suoi codici. Valore = il codice del DB, da cui
-# si prende la frase: il testo non si ricopia.
+# La regola e' del DB, per ogni scrittore: il lucchetto di colonna
+# (LOCK_COLUMNS, `trg_<doc>_a03_lock_columns_upd`), coi suoi codici. Dal
+# 2026-12-06 (D-IM-2-bis, brief-db-immutabilita-parla-per-prima §10) e' la sua
+# sede: prima era la terna «ferma sempre» del lock di testata, ritirata. Valore
+# = il codice del DB, da cui si prende la frase: il testo non si ricopia.
 COLONNE_FERME_IN_MODIFICA: dict[str, str] = {
     "utility_id": "E_DOC_UTILITY_IMMUTABILE",
     "emittente_fiscale_id": "E_DOC_EMITTENTE_IMMUTABILE",

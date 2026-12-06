@@ -145,7 +145,7 @@ permessi — colonne nascoste escluse, ordine utente rispettato).
 | `can_push_commessa` | bool | `true` per ACCETTATO (push verso commesse) |
 | `can_push_commessa_reason` | string\|null | Codice tecnico ostativo (es. `PREVENTIVO_NON_ACCETTATO`) |
 | `can_push_commessa_reason_key` | string\|null | Chiave i18n pronta da tradurre, es. `preventivi.push_commessa_reason.non_accettato` |
-| `non_editable_fields[]` | string[] | Whitelist campi immutabili nello stato corrente. **`utility_id` sempre incluso** (regola di dominio: utility immutabile post-create) |
+| `non_editable_fields[]` | string[] | Le colonne ferme nello stato corrente, da `script.fn_doc_testata_in_stato`: **`utility_id`, `emittente_fiscale_id` e `numero` in ogni stato, bozza compresa** (lucchetto di colonna del DB, `trg_preventivi_a03_lock_columns_upd`, dal 2026-12-06), più quelle che il montaggio del lock di testata ferma nello stato |
 
 Il frontend (`PreventiviDrawer.vue`) consuma questi metadata direttamente: niente `if (stato === 'DRAFT')` cablato.
 
@@ -168,8 +168,8 @@ tutti ritirati
 
 - Metodo: `PATCH`
 - Path: `/api/v1/vendite/preventivi/{id}/`
-- Body JSON: campi modificabili — **`billing_account_id`**, `istanza_utility_id`, `valuta_id`, `termine_pagamento_id`, `validita_dal`, `validita_al`, `competenza_mese`, `fatturazione_immediata`, `meta`. Passare `null` per azzerare campi nullable. **`utility_id` non e' aggiornabile** (regola di dominio, vedi `non_editable_fields` nel detail).
-- Regole: **nessun guard di stato nel service**: quali colonne si cambiano in quale stato lo decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`: in bozza tutto, in EMESSO/ACCETTATO note e competenza), il cui 409 `E_DOC_*` passa com'è. `utility_id` ed `emittente_fiscale_id` → 400 `E_PREV_VALIDAZIONE` sul campo (colonne ferme); ogni altra chiave ignota → 400. BA e istanza si cambiano per coppia
+- Body JSON: campi modificabili — **`billing_account_id`**, `istanza_utility_id`, `valuta_id`, `termine_pagamento_id`, `validita_dal`, `validita_al`, `competenza_mese`, `fatturazione_immediata`, `meta`. Passare `null` per azzerare campi nullable. **`utility_id` ed `emittente_fiscale_id` non sono aggiornabili** (si scelgono alla creazione, B-4 di Tid; vedi `non_editable_fields` nel detail).
+- Regole: **nessun guard di stato nel service**: quali colonne si cambiano in quale stato lo decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`: in bozza tutto, in EMESSO/ACCETTATO note e competenza), il cui 409 `E_DOC_*` passa com'è; quelle ferme sempre il lucchetto di colonna (`utility_id`, `emittente_fiscale_id`, `numero`). `utility_id` ed `emittente_fiscale_id` → 400 `E_PREV_VALIDAZIONE` sul campo (colonne ferme, `rifiuta_colonne_ferme`, con la frase di `E_DOC_UTILITY_IMMUTABILE` / `E_DOC_EMITTENTE_IMMUTABILE`); ogni altra chiave ignota → 400. BA e istanza si cambiano per coppia
 - Output `200`: `{ "data": { "status": "ok", "preventivo_id": 1 } }`
 - Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400), `E_DOC_*` (409, lock di testata)
 

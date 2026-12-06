@@ -71,6 +71,13 @@ Riferimento: [refactor-contratti-modalita.md](/dev/work-done/2026/refactor-contr
     2026-10-10 al posto di `trgfn_contratti_lock_post_attivazione`) — quali
     colonne della testata si cambiano fuori bozza, colonna per colonna e per
     stato (vedi §PATCH testata)
+  - `script.trgfn_lock_columns` (lucchetto di colonna generato,
+    `trg_contratti_a03_lock_columns_upd`, dal 2026-12-06 al posto della terna
+    «ferma sempre» del lock di testata) — `utility_id`, `emittente_fiscale_id`
+    e `numero` non si cambiano in nessuno stato, bozza compresa
+    (`E_DOC_UTILITY_IMMUTABILE`, `E_DOC_EMITTENTE_IMMUTABILE`,
+    `E_CODICE_NON_MODIFICABILE`, 409). Il BE le ferma prima: nel payload della
+    PATCH sono un 400 sul campo
   - `trgfn_doc_righe_lock_fuori_bozza` (building block, dal 2026-09-22, al
     posto di `trgfn_contratti_righe_lock_post_attivazione`) — eccezioni
     immutabili dopo l'attivazione del contratto padre: la stessa regola «le
@@ -216,8 +223,9 @@ Note (refactor 2026-05-15):
   `tipo_variazione_globale`, `valore_variazione_globale`,
   `categoria_cliente_id_snapshot`, `fatturazione_immediata` (booleano JSON),
   `valuta_id`, i riferimenti dell'atto `codice_cig` / `codice_cup` (max 15) e
-  `codice_commessa` (max 100), `meta`, `utility`. Ogni altra chiave → `400
-  E_VENDITE_VALIDATION`. La risposta è il dettaglio completo.
+  `codice_commessa` (max 100), `generazione_canone`, `mese_partenza_canone`,
+  `meta`, `utility`. Ogni altra chiave → `400 E_VENDITE_VALIDATION`. La
+  risposta è il dettaglio completo.
 - `tipo_variazione_globale` ammette solo `PERCENTUALE`: `VALORE_FISSO` → `400
   E_VENDITE_VALIDATION` (per un prezzo fisso su un articolo si usa una riga
   OVERRIDE).
@@ -266,7 +274,7 @@ Le chiavi di `capabilities`:
 | `can_change_state` | bool | `true` se almeno un'azione manuale disponibile |
 | `can_edit_testata` | bool | `true` in DRAFT e in ATTIVO (`valido_al`, riferimenti dell'atto, `meta`); `false` in CESSATO e ANNULLATO |
 | `can_edit_righe` | bool | `true` solo in DRAFT |
-| `non_editable_fields[]` | string[] | Le colonne che il lock di testata DB (`trgfn_doc_testata_lock_fuori_bozza`) blocca nello stato corrente, calcolate da `script.fn_available_actions_contratto`. Il service non ne ha più una tabella sua (`_CONTRATTO_PATCH_ALLOWED_BY_STATE` ritirata il 2026-10-10) |
+| `non_editable_fields[]` | string[] | Le colonne ferme nello stato corrente, calcolate da `script.fn_available_actions_contratto` (`script.fn_doc_testata_in_stato`): `utility_id`, `emittente_fiscale_id` e `numero` in ogni stato, bozza compresa (lucchetto di colonna, `trg_contratti_a03_lock_columns_upd`, dal 2026-12-06), più quelle che il lock di testata DB (`trgfn_doc_testata_lock_fuori_bozza`) blocca nello stato. Il service non ne ha più una tabella sua (`_CONTRATTO_PATCH_ALLOWED_BY_STATE` ritirata il 2026-10-10) |
 
 Il frontend (`ContrattoDrawer.vue`) usa `default_date`/`min_date` dell'azione
 `cessa` per pre-popolare il dialog di cessazione: niente `new Date()` cablato.
@@ -278,9 +286,13 @@ Chiavi ammesse (`UPDATE_KEYS_CONTRATTO`): `billing_account_id`,
 `parent_contratto_id`, `data`, `listino_id`, `tipo_variazione_globale`,
 `valore_variazione_globale`, `categoria_cliente_id_snapshot`,
 `fatturazione_immediata` (booleano JSON), `codice_cig`, `codice_cup`,
-`codice_commessa`, `meta` e la scheda `utility` inline. Ogni altra chiave →
-`400 E_VENDITE_VALIDATION`; `numero`, `stato_doc_contratto_id`, `utility_id`,
-`valuta_id`, `emittente_fiscale_id` non si cambiano. Corpo senza campi → 400.
+`codice_commessa`, `generazione_canone`, `mese_partenza_canone`, `meta` e la
+scheda `utility` inline. Ogni altra chiave → `400 E_VENDITE_VALIDATION`;
+`numero`, `stato_doc_contratto_id`, `utility_id`, `valuta_id`,
+`emittente_fiscale_id` non si cambiano (`utility_id` ed `emittente_fiscale_id`:
+400 sul campo con la frase di `E_DOC_UTILITY_IMMUTABILE` /
+`E_DOC_EMITTENTE_IMMUTABILE`, `rifiuta_colonne_ferme`; per gli altri scrittori
+le ferma il lucchetto di colonna del DB). Corpo senza campi → 400.
 Risposta: il dettaglio completo.
 
 - **Cliente in bozza**: `billing_account_id` e `istanza_utility_id` si cambiano

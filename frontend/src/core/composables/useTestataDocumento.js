@@ -11,8 +11,9 @@
 //
 // ⭐ LA REGOLA, del database e non del drawer: il lock di testata
 //    (`vendite.trgfn_doc_testata_lock_fuori_bozza`) dice colonna per colonna
-//    in quali stati una colonna si cambia, e la capability lo porta al form:
-//    `can_edit_testata` («almeno una colonna si cambia») e
+//    in quali stati una colonna si cambia, il lucchetto di colonna
+//    (LOCK_COLUMNS) quali non si cambiano mai; la capability li porta tutti e
+//    due al form: `can_edit_testata` («almeno una colonna si cambia») e
 //    `non_editable_fields` (quelle ferme). Qui si legge, non si deduce.
 //
 // ⚠️ `can_edit_testata` conta TUTTE le colonne della testata, anche quelle
