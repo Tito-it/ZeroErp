@@ -1,5 +1,13 @@
 # Smoke e2e B1 §13.7 — Invito shop admin-driven + regression multi-veste
 
+> ⛔ **Archiviato il 2026-12-06** (Tid): superato. Sostituito dal copione
+> [collaudo-in-app-accessi-clienti-invito-e-porta](../../work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md).
+> Provava un modello ritirato il 2026-12-03/04: portale e shop come due porte, le vesti `CLIENTE_PORTALE` e
+> `SHOP_CUSTOMER` (oggi una sola, `CLIENTE`, per azienda), l'invito allo shop e il pulsante «Attiva accesso
+> shop» (ritirati). Non si esegue da qui.
+>
+> ---
+>
 > Checklist operativa post-B1 (sessione 21-04 PM). Valida end-to-end:
 >
 > 1. Guard FE portale multi-veste (i 7 check skipped in §8.3.9)

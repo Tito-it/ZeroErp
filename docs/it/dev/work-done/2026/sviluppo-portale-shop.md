@@ -86,7 +86,7 @@ con checklist dedicata). Include:
 - [sviluppo-multi-face-auth.md](sviluppo-multi-face-auth.md) — architettura, storico modifiche, blocker risolti
 
 **Smoke e2e** in corso — checklist operativa in
-[smoke-b1-invito-shop-checklist.md](../../work-in-progress/smoke-b1-invito-shop-checklist.md).
+[smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md).
 
 ---
 
@@ -227,7 +227,7 @@ Riferimento: `sviluppo-multi-face-auth.md §5.10` + `§4.9.7-9.9` (RLS).
       (CSP restrittivo, no-cache documenti sensibili — §5.10.5)
 - [ ] 2.5 Smoke test `smoke-test-multi-face-auth.sh` end-to-end con 3
       utenti fixture (operatore, portale, shop) — oggi abbiamo checklist
-      manuale [smoke-b1-invito-shop-checklist.md](../../work-in-progress/smoke-b1-invito-shop-checklist.md),
+      manuale [smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md),
       automazione in sprint dedicato
 
 ---
