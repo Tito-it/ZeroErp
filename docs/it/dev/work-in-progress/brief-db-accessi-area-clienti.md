@@ -2,15 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: Tid, col via e il range di L7** (§5.15.12): l'analisi di L7, la madre della
-credenziale del cliente, è fatta il 2026-12-06 sul catalogo di dbdev, e Q-CR-1 … Q-CR-4 sono decise lo stesso giorno
-come proposto (Q-CR-3: (a), il consenso anche nell'invito del cliente). Con Q-CR-2 entra in L7 anche S-T5-a (§5.7).
-La verifica dell'analisi, lo stesso giorno, ha confermato i fatti sul catalogo, ha aggiunto le correzioni al §5.15.12 e
-tre domande nuove, decise come proposto lo stesso giorno: Q-CR-5 (l'«altra persona» nella conferma), Q-CR-6 (la
-persona senza codice fiscale), Q-CR-7 (lo username di default). Col via e il range, la sessione DB costruisce L7.
+**Riparte: Tid, col commit di L7; poi la sessione DB con L8** (§5.6.5, §5.15.13). L7, la madre della credenziale
+(`20261206-37` … `48`, il `48` è Q-CR-8 dalla verifica), è applicato su dbdev il 2026-12-06, verde col runner
+(compreso il test 14 di `test-credenziale-dell-email-v1`, il lucchetto con `dblink`), con la doc auto-generata
+rigenerata: manca solo il commit. Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
 
 L'iscrizione si costruisce a lotti (§5.15.1): L1 … L6 sono applicati, verdi col runner, documentati e committati
-(L6 e L5 il 2026-12-06); restano L7, L8 e L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
+(L6 e L5 il 2026-12-06); L7 è applicato, verde e documentato, da committare; restano L8 e L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
 le note per L8, i debiti aperti) è raccolto al §5.15.13.
 
 Il 2026-12-06 il lavoro chiuso è passato nell'archivio
@@ -24,20 +22,21 @@ a quei paragrafi vanno all'archivio.
 | --- | --- | --- | --- | --- |
 | 1 | ~~sessione DB~~ | ~~Lo spostamento del lavoro chiuso nell'archivio~~ (Tid: sì), 2026-12-06 | archivio | — |
 | 2 | ~~sessione DB~~ | ~~L7, l'analisi sul catalogo~~: Q-CR-1 … Q-CR-4, 2026-12-06 | §5.15.12 | — |
-| 3 | Tid | ~~Q-CR-1 … Q-CR-4 (con Q-CR-2, S-T5-a)~~: come proposto, 2026-12-06; ~~Q-CR-5 … Q-CR-7~~ (dalla verifica): come proposto, 2026-12-06; il via e il range di L7 | §5.15.12 | 2 |
-| 4 | sessione DB | La costruzione di L7, la madre della credenziale del cliente; la prova | §5.15.12 | 3 |
-| 5 | Tid | L'apply di L7, il runner, la doc auto-generata, il commit | — | 4 |
-| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5) | §5.6.5, §5.15.13 | 5 |
+| 3 | ~~Tid~~ | ~~Q-CR-1 … Q-CR-4 (con Q-CR-2, S-T5-a)~~: come proposto, 2026-12-06; ~~Q-CR-5 … Q-CR-7~~ (dalla verifica): come proposto, 2026-12-06; ~~il via e il range di L7~~, 2026-12-06 | §5.15.12 | — |
+| 4 | ~~sessione DB~~ | ~~La costruzione di L7, la madre della credenziale del cliente; la prova~~: `20261206-37` … `47`, 2026-12-06; ~~`/verifica-db`, Q-CR-8~~: `20261206-48`, 2026-12-06 | §5.15.12 | — |
+| 5 | Tid | ~~L'apply di L7, il runner, la doc auto-generata~~, 2026-12-06; il commit | — | — |
+| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5) | §5.6.5, §5.15.13 | 5 (il commit) |
 | 7 | sessione DB | L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata | §5.6.5, §5.15.13 | 6 |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | archivio §5.3.6 | 7 e il via di Tid |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
 | 10 | sessione DB | Archiviazione in `work-done/` | — | 7, 8 |
 
-**Decisioni aperte di Tid:** il via e il range di L7 (Q-CR-1 … Q-CR-7 decise il 2026-12-06, §5.15.12; S-T5-a va
-in L7); se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
+**Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** l'analisi di L7 (§5.15.12) con la sua verifica, e lo spostamento nell'archivio del 2026-12-06, solo documenti.
+**Da committare:** L7, applicato e verde (`20261206-37` … `48`, i due CSV, `provision_zeroerp.sql`, il loop
+`20260205-41`, tre pgTAP, le pagine manuali, le due guide, la doc auto-generata e questo brief); l'analisi di L7 e lo
+spostamento nell'archivio, se non già committati.
 
 ---
 
@@ -52,8 +51,11 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] L7: Q-CR-1 … Q-CR-4 come proposto, Q-CR-3 (a) (Tid, §5.15.12) — 2026-12-06
   - [x] L7: la verifica dell'analisi sul catalogo; le correzioni al §5.15.12, Q-CR-5 … Q-CR-7 — 2026-12-06
   - [x] L7: Q-CR-5 … Q-CR-7 come proposto (Tid, §5.15.12) — 2026-12-06
-  - [ ] L7: il via e il range (Tid)
-  - [ ] L7, la madre della credenziale del cliente (punto 7): scritta e provata
+  - [x] L7: il via e il range (Tid) — 2026-12-06
+  - [x] L7, la madre della credenziale del cliente (punto 7): scritta e provata, `20261206-37` … `47` (§5.15.12, «L7 costruito») — 2026-12-06
+  - [x] L7: `/verifica-db`; Q-CR-8 (1 + (a), Tid) costruita, `20261206-48` — 2026-12-06
+  - [x] L7: apply (Tid), pgTAP col runner verdi (il test 14 col lucchetto vero), doc auto-generata — 2026-12-06
+  - [ ] L7: il commit (Tid)
   - [ ] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8)
   - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
   - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
@@ -64,7 +66,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 - **S-T5-a**, il confronto di `E_CREDENZIALE_ALTRA_PERSONA` (§5.7)
   - [x] Arrivata dalla revisione di `anagrafiche` §32 (Tid) — 2026-12-01
   - [x] In quale giro: L7, con Q-CR-2 (Tid) — 2026-12-06
-  - [ ] Costruito con L7
+  - [x] Costruito con L7 (`20261206-39`, `-40`, `-43`), applicato e verde col runner — 2026-12-06
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-25; riorganizzato il 2026-12-03 e il 2026-12-06 (il lavoro chiuso nell'archivio). **A chi:** Tid; il team BE/FE
 > per le richieste dei giri.
@@ -455,8 +457,9 @@ Il punto 7 del §5.6.5, con D-QBE3 (b) e la domanda R-BE6 del team BE (§5.6.6).
   **ogni** veste invitata, non solo del cliente, e vale per tutte e due.
 - Con Q-CR-2 e Q-CR-3 (a) l'invito ha **due rifiuti nuovi**, `E_CREDENZIALE_ALTRA_PERSONA` ed
   `E_CREDENZIALE_DA_CONFERMARE`: sono regole nuove, non garanzie ritirate, e vanno nella richiesta al team BE/FE.
-- Nell'operatore cambia l'ordine dei rifiuti: oggi `E_CREDENZIALE_GIA_OPERATORE` viene prima di
-  `E_CREDENZIALE_ALTRA_PERSONA`, con la madre viene dopo. Una credenziale che le ha tutte e due cambia risposta.
+- ~~Nell'operatore cambia l'ordine dei rifiuti~~ ⚠️ *Corretto alla costruzione, 2026-12-06*: con Q-CR-5 l'«altra
+  persona» non sta nella madre, e l'operatore chiama il suo guard dopo `E_CREDENZIALE_GIA_OPERATORE`, come oggi.
+  L'ordine dei rifiuti non cambia (`E_CREDENZIALE_GIA_OPERATORE`, `E_CREDENZIALE_ALTRA_PERSONA`, il consenso).
 - La conferma dell'iscrizione (L8) **non** chiede il consenso: il token prova che l'email è di chi conferma, e il
   consenso è il suo (punto 7: «se l'email ha già una credenziale, la conferma la usa»).
 
@@ -483,8 +486,8 @@ Il punto 7 del §5.6.5, con D-QBE3 (b) e la domanda R-BE6 del team BE (§5.6.6).
 
 | Guida o nota | Esito |
 | --- | --- |
-| `risorse-umane-e-accessi` | **indietro al lotto**: `fn_crea_auth_user` «la chiama solo la funzione dell'operatore»; la madre, l'invito che riceve l'email, `E_CREDENZIALE_ALTRA_PERSONA` sul codice fiscale |
-| `architettura-multi-face-auth` | §3.1 (il consenso per ogni veste): **coerente** per l'invito, con Q-CR-3 (a) decisa il 2026-12-06; **indietro per L8**: la conferma dell'iscrizione riusa la credenziale senza consenso (punto 7 del §5.6.5, il token prova l'email), e la guida lo dirà come eccezione; §8.1 punto 2 («crea o riusa la credenziale»): **indietro**, ora lo fa il DB, anche per il fornitore |
+| `risorse-umane-e-accessi` | **indietro al lotto**: `fn_crea_auth_user` «la chiama solo la funzione dell'operatore»; la madre, l'invito che riceve l'email, `E_CREDENZIALE_ALTRA_PERSONA` sul codice fiscale. ✅ *Aggiornata con L7, 2026-12-06* |
+| `architettura-multi-face-auth` | §3.1 (il consenso per ogni veste): **coerente** per l'invito, con Q-CR-3 (a) decisa il 2026-12-06; **indietro per L8**: la conferma dell'iscrizione riusa la credenziale senza consenso (punto 7 del §5.6.5, il token prova l'email), e la guida lo dirà come eccezione; §8.1 punto 2 («crea o riusa la credenziale»): **indietro**, ora lo fa il DB, anche per il fornitore. ✅ *§3.1 e §8.1 aggiornati con L7, 2026-12-06* (l'eccezione della conferma si scrive con L8) |
 | `architettura-permessi-e-autorizzazioni` | coerente: l'invito resta il verbo col guard, prima di scrivere; la madre è interna come `fn_crea_veste` |
 | `_ultimo-super-admin` | non riguardata: nomina `config.credenziali` per il blocco, che la madre non tocca |
 
@@ -535,6 +538,66 @@ nessuno si ritira.
 - Vale per il cliente **e per il fornitore**: censire chi conta su «la credenziale di una veste invitata la crea il
   BE» e sullo username che il BE sceglie oggi.
 - Per Q-CR-7: il login delle porte usa lo username o l'email?
+
+**L7 costruito** (2026-12-06, range `20261206-37` … `47`, l'altra sessione ferma)
+
+| changeSet | Che cosa |
+| --- | --- |
+| `20_code/script/…-37` | `script.fn_password_inutilizzabile()`: la convenzione di Django, «`!`» e un valore a caso |
+| `20_code/script/…-38` | `script.fn_username_di_default(email)`: l'email minuscola se entra nei 150 caratteri ed è libera; altrimenti l'email tagliata a 141 con `-` e 8 caratteri di md5, fino a 100 tentativi (Q-CR-7) |
+| `20_code/anagrafiche/…-39` | `anagrafiche.fn_credenziale_di_altra_persona(auth_user, soggetto, codice fiscale)`: il predicato; codice fiscale se ce l'hanno tutte e due le persone, altrimenti il soggetto (Q-CR-2, Q-CR-6) |
+| `…-40` | `anagrafiche.fn_guard_credenziale_stessa_persona(…, email, porta)`: `E_CREDENZIALE_ALTRA_PERSONA` (Q-CR-5) |
+| `…-41` | `anagrafiche.fn_guard_riuso_credenziale_confermato(email, trovata, riusa, porta)`: il blocco del consenso, spostato com'era dall'operatore (Q-CR-3 a) |
+| `…-42` | la madre `anagrafiche.fn_applica_credenziale_dell_email(email, username, hash, nome, cognome)` → `(auth_user_id, riusata)`: lucchetto advisory sull'email normalizzata, `FOR UPDATE` sulla credenziale trovata, `fn_crea_auth_user` coi default (Q-CR-1, Q-CR-4) |
+| `…-43` | `fn_applica_crea_operatore`: il passo 1 dalla madre, i due guard; le copie ritirate (`v_vesti`, il blocco del consenso). Gli id della credenziale su `identita_digitali.auth_user_id%TYPE` |
+| `…-44` | `anagrafiche.fn_invita_veste(email, soggetto_ruolo, ruolo, emittente, riusa, nome, cognome)` → `(identita_id, auth_user_id, riusata)`, DEFINER, accanto alla firma di oggi (sette argomenti, senza DEFAULT: nessuna chiamata ambigua) |
+| `20_code/script/…-45`, `20_code/anagrafiche/…-46` | `fn_applica_crea_utente_tecnico` e `fn_provisiona_dati_di_sviluppo` sulla password inutilizzabile (le copie ritirate) |
+| `90_end/…-47` | la madre riservata: le tre sedi (questo forward, `v_fn_riservate` nel loop `20260205-41`, `provision_zeroerp.sql`) |
+
+Anche: le note dei due codici in `codici_errore.csv` e i testi italiani in `messaggi_errore.csv` (generali, non più
+«come operatore»); il pgTAP nuovo `anagrafiche/test-credenziale-dell-email-v1` (17 test: nuova e riusata, il consenso
+dell'invito, l'altra persona, la ditta individuale, la persona senza codice fiscale su soggetti diversi e sullo stesso,
+username e password di default, il lucchetto con `dblink`, la postura); `script/test-fn-get-credenziale-per-email-v1`
+adeguato (il presidio sul testo ora guarda il guard, chiamato da operatore e invito); le pagine manuali di
+`fn_crea_operatore`, `fn_applica_crea_operatore`, `fn_crea_auth_user`, `fn_get_credenziale_per_email`; le due guide.
+
+**La prova** (`scripts/prova_changeset.py`, scratch, 2026-12-06): gli undici changeSet in testa, catalogo uguale prima e
+dopo il `ROLLBACK`; il test nuovo 17/17, ma il test 14 (il lucchetto) sullo scratch si salta, perché manca
+`myapp.dblink_log_connection`: si prova davvero su dbdev col runner. Verdi coi changeSet in testa i vicini:
+riusa-credenziale (20), fn-crea-auth-user (7), credenziale-email-unica (9), crea-veste-e-invito (15),
+fn-crea-operatore (12), primo-amministratore (18), area-accessi (18), vesti-sync (14), risorsa-umana-gia-presente (8),
+processo-vivo (26), definer-senza-public (5), porte-url-principale (22), fn-get-credenziale-per-email (9).
+`test-credenziale-di-sistema-v1`: due rossi preesistenti, uguali senza e con L7. I quattro test che l'analisi dava da
+adeguare sono verdi senza modifiche: il comportamento dell'operatore non cambia.
+
+**L'apply** (Tid, 2026-12-06): `20261206-37` … `48` applicati su dbdev; pgTAP verdi col runner, compreso il test 14
+di `test-credenziale-dell-email-v1` (il lucchetto con `dblink`, che sullo scratch si saltava) e
+`test-crea-primo-amministratore-v1` 21/21; doc auto-generata rigenerata (le sei pagine nuove: la madre, i due guard,
+il predicato, username e password di default). Resta il commit.
+
+**Da aggiungere alla richiesta al team BE/FE** (dalla costruzione)
+- Le note di `E_CREDENZIALE_ALTRA_PERSONA` ed `E_CREDENZIALE_DA_CONFERMARE` sono cambiate in `codici_errore.csv`: si
+  rigenera `error_policies_generated.py`.
+- La firma vecchia di `fn_invita_veste` (quattro argomenti, la credenziale) si ritira in L9, quando il BE è passato.
+
+**Dalla verifica di L7** (`/verifica-db`, 2026-12-06)
+- **Q-CR-8 — il primo amministratore senza password.** Con Q-CR-4 `fn_applica_crea_operatore` non rifiuta più
+  username e password mancanti su un'email nuova: la madre mette lo username di default e una password
+  inutilizzabile. Per l'operatore va bene (la veste nasce spenta e la accende l'invito). Ma
+  `fn_crea_primo_amministratore` passa dalla stessa primitiva e **accende subito** la veste, senza invito: chiamato
+  senza `p_password_hash` crea un SUPER_ADMIN che non può entrare, e il verbo non si riapre più
+  (`E_PRIMO_AMMINISTRATORE_GIA_PRESENTE`). Il reset della password di Django salta le credenziali con password
+  inutilizzabile. Prima di L7 lo fermava `fn_crea_auth_user` (`E_ADMIN_VALIDAZIONE`). Q-CR-4 diceva «l'operatore
+  continua a passare il suo», e la costruzione ha esteso il default a tutti i chiamanti della primitiva. Proposta:
+  il verbo del primo amministratore chiede username e password da sé, prima della primitiva (`E_ADMIN_VALIDAZIONE`,
+  com'era), con un pgTAP che costruisce la chiamata senza password; l'operatore resta col default. Da decidere: se
+  vale anche per l'operatore (cioè il default della password solo per l'invito, come diceva Q-CR-4).
+  ✅ **Tid, 2026-12-06: 1 + (a)**: il primo amministratore li esige, l'operatore resta col default (la password la
+  sceglie dal link dell'invito). Costruita in `20_code/anagrafiche/20261206-48`: il controllo sta **dopo** la
+  primitiva, sul suo esito `riusata` (deciso dalla madre sotto il lucchetto), e vale solo per la credenziale nuova;
+  su quella riusata la password non serve. pgTAP `test-crea-primo-amministratore-v1` 19-21 (senza password, senza
+  username, non nasce niente) e il 17 che riusa senza password; rossi con L7 senza il `48`, verdi con. Pagina
+  manuale e `risorse-umane-e-accessi` §Il primo amministratore aggiornate.
 
 #### 5.15.13 Ciò che i lotti chiusi lasciano a L8 e L9 (raccolto il 2026-12-06)
 

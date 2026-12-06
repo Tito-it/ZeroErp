@@ -333,7 +333,7 @@ BEGIN
                        p_username                     := v_el ->> 'username',
                        p_email                        := (v_el ->> 'username') || '@sviluppo.invalid',
                        p_password_hash                := COALESCE(v_hash ->> (v_el ->> 'username'),
-                                                                  '!sviluppo-senza-password'),
+                                                                  script.fn_password_inutilizzabile()),
                        p_qualifica_id                 := v_qualifica,
                        p_is_super_admin               := (v_el ->> 'super_admin')::boolean,
                        p_indirizzo_resid_dettaglio_id := v_det) m;
@@ -483,7 +483,7 @@ BEGIN
                         p_username      := v_el ->> 'username',
                         p_email         := (v_el ->> 'username') || '@sviluppo.invalid',
                         p_password_hash := COALESCE(v_hash ->> (v_el ->> 'username'),
-                                                    '!sviluppo-senza-password'),
+                                                    script.fn_password_inutilizzabile()),
                         p_first_name    := 'Dev',
                         p_last_name     := initcap(substr(v_el ->> 'username', 5)));
             INSERT INTO dbops.credenziali_di_prova (auth_user_id, chiave) VALUES (v_au, v_el ->> 'username');

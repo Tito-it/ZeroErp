@@ -844,7 +844,11 @@ WHERE (n.nspname, p.proname) IN (
         -- ⭐ Dal 2026-12-06 il consumo del token: ci si arriva solo dai verbi DEFINER
         --   (anagrafiche.fn_accetta_invito_veste, la conferma della domanda). Forward
         --   90_end/20261206-26; presidio config/test-token-sede-unica-v1.
-        ('config', 'fn_consuma_token'))
+        ('config', 'fn_consuma_token'),
+        -- ⭐ Dal 2026-12-06 la madre della credenziale: ci si arriva solo dai verbi
+        --   (operatore, invito, conferma dell'iscrizione). Forward 90_end/20261206-47;
+        --   presidio anagrafiche/test-credenziale-dell-email-v1.
+        ('anagrafiche', 'fn_applica_credenziale_dell_email'))
   AND p.prokind = 'f'
 \gexec
 

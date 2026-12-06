@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_primo_amministratore`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -81,6 +81,16 @@ Quali indirizzi siano obbligatori lo dice la configurazione dei tipi d'indirizzo
 scattano alla chiusura della transazione: la funzione non lo ricopia. Riceve l'hash della password calcolato da
 Django: il database non lo calcola.
 
+### ⛔ La credenziale nuova vuole username e password
+
+La primitiva, se username o password mancano, dà alla credenziale nuova lo username di default e una password con
+cui non si entra: all'operatore va bene, perché la password la sceglie dal link dell'invito. Il primo amministratore
+un invito non lo riceve, e la sua veste si accende subito: senza password nascerebbe un amministratore che non può
+entrare, e questa funzione non si riaprirebbe più. Per questo, quando la credenziale è nuova, la funzione rifiuta
+username o password mancanti con `E_ADMIN_VALIDAZIONE`, e non nasce niente. Il controllo guarda l'esito della
+primitiva («credenziale nuova o riusata»), che lo decide sotto il lucchetto sull'email. Su una credenziale riusata
+username e password non servono: la persona entra con i suoi.
+
 ---
 
 ### Tutto o niente
@@ -96,6 +106,7 @@ transazione, non nasce niente.
 | --- | --- |
 | `E_PRIMO_AMMINISTRATORE_GIA_PRESENTE` | una veste ha già un legame verso un profilo SUPER_ADMIN, acceso o spento |
 | `E_CODICE` | la qualifica AMMINISTRATORE manca o è spenta |
+| `E_ADMIN_VALIDAZIONE` | la credenziale è nuova e manca lo username o la password |
 
 Più quelli di `fn_crea_operatore` (fra gli altri `E_CREDENZIALE_DA_CONFERMARE`, `E_ADMIN_CF_DUPLICATO`,
 `E_SESSO_OBBLIGATORIO`), di `fn_crea_indirizzi_operatore` e `fn_crea_indirizzo_soggetto`, e dei guard del soggetto
@@ -109,7 +120,8 @@ sugli indirizzi obbligatori.
   vuoto, costruito spegnendo i guard dell'ultimo SUPER_ADMIN nella transazione, nasce un amministratore che entra
   (veste accesa, SUPER_ADMIN senza scadenza, tutti gli emittenti, privato con la qualifica AMMINISTRATORE, i due
   indirizzi); il rifiuto alla seconda chiamata e con soli legami spenti, senza che nasca niente; il riuso di una
-  credenziale, senza e col consenso.
+  credenziale, senza e col consenso (col consenso anche senza password); sul vuoto, la credenziale nuova senza
+  password o senza username, rifiutata senza che nasca niente.
 * Non provata, perché in una sessione sola non si può: la concorrenza di due chiamate. La presidia il blocco sulla
   tabella dei legami.
 
@@ -118,6 +130,8 @@ sugli indirizzi obbligatori.
 ### Note di migrazione
 
 * 2026-11-25 — nasce: il primo SUPER_ADMIN di un'installazione nuova.
+* 2026-12-06 — la credenziale nuova vuole username e password: la primitiva, da allora, li riempie di default, e
+  un primo amministratore con la password di default non entrerebbe.
 
 ---
 

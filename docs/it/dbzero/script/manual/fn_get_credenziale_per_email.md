@@ -3,15 +3,19 @@
 ### Scopo
 
 Dice **quale credenziale porta un'email, con il suo username e le sue vesti**.
-Serve all'amministratore che sta creando un operatore e deve decidere se
-**riusare** l'accesso che quella persona ha già, per esempio come cliente del
-portale o dello shop.
+Serve all'amministratore che sta creando un operatore, o invitando una persona
+sul portale, e deve decidere se **riusare** l'accesso che quella persona ha già,
+per esempio come cliente del portale o dello shop.
 
 È la sede unica di questa lettura (regola del 2, dal 2026-09-27,
 brief-db-blocco-login-per-credenziale §17). La leggono:
 
-- la madre [`fn_crea_operatore`](/dbzero/anagrafiche/manual/fn_crea_operatore),
-  quando rifiuta il riuso non confermato (`E_CREDENZIALE_DA_CONFERMARE`);
+- il guard del consenso
+  [`fn_guard_riuso_credenziale_confermato`](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato),
+  quando rifiuta il riuso non confermato (`E_CREDENZIALE_DA_CONFERMARE`): lo
+  chiamano la creazione dell'operatore
+  ([`fn_crea_operatore`](/dbzero/anagrafiche/manual/fn_crea_operatore)) e
+  l'invito di una veste con l'email (`anagrafiche.fn_invita_veste`);
 - il backend, per il dialog di conferma che mostra all'amministratore la
   credenziale trovata.
 

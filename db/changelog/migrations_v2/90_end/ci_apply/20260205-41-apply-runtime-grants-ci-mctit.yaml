@@ -290,6 +290,14 @@
 #   DEFINER (fn_accetta_invito_veste, la conferma della domanda). Forward su
 #   dev `90_end/20261206-26`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/config/test-token-sede-unica-v1.sql`.
+#
+# ── ⭐ LA MADRE DELLA CREDENZIALE (dal 2026-12-06) ───────────────────────────
+#   Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7)
+#   `anagrafiche.fn_applica_credenziale_dell_email` entra in `v_fn_riservate`:
+#   trova o crea una credenziale senza permesso, e l'app ci arriva solo dai
+#   verbi (la creazione dell'operatore, l'invito della veste, la conferma
+#   dell'iscrizione). Forward su dev `90_end/20261206-47`; terza sede il blocco
+#   del provisioning; pgTAP `db/pgtap/anagrafiche/test-credenziale-dell-email-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -416,7 +424,11 @@ databaseChangeLog:
                   --   fare cio' che promette; l'app ci arriva solo dai verbi DEFINER
                   --   (anagrafiche.fn_accetta_invito_veste, la conferma della domanda).
                   --   Brief: brief-db-accessi-area-clienti §5.15.11, lotto L6 (90_end/20261206-26).
-                  'config.fn_consuma_token'
+                  'config.fn_consuma_token',
+                  -- ⭐ Dal 2026-12-06 la madre della credenziale: trova o crea una
+                  --   credenziale senza permesso; l'app ci arriva solo dai verbi.
+                  --   Brief: brief-db-accessi-area-clienti §5.15.12, lotto L7 (90_end/20261206-47).
+                  'anagrafiche.fn_applica_credenziale_dell_email'
                 ];
                 -- ⭐ Schemi in SOLA LETTURA per l'applicazione: le shadow di storico le
                 --   scrive solo il trigger, SECURITY DEFINER del proprietario; la

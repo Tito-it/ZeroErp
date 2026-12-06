@@ -268,6 +268,7 @@ search:
 - [fn_notify_permessi_catalogo](funzioni/fn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
 - [fn_parameter_fk_surrogate_regola](funzioni/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
 - [fn_parametro_obbligatorio_di_sessione](funzioni/fn_parametro_obbligatorio_di_sessione.md) — **Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code` con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito), col contesto preso dalla sessione, come [`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione). In più, non accetta un valore che manca.
+- [fn_password_inutilizzabile](funzioni/fn_password_inutilizzabile.md)
 - [fn_pgtap_emittente_operatore](funzioni/fn_pgtap_emittente_operatore.md) — Restituisce l'**emittente fiscale su cui l'operatore del contesto può scrivere**.
 - [fn_pgtap_emittente_sr_operatore](funzioni/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_registro_fattura](funzioni/fn_pgtap_registro_fattura.md)
@@ -380,6 +381,7 @@ search:
 - [fn_totp_ricifra_segreto](funzioni/fn_totp_ricifra_segreto.md) — (scritta il 01-10-2026)
 - [fn_totp_rigenera_recovery](funzioni/fn_totp_rigenera_recovery.md) — (scritta il 29-09-2026)
 - [fn_url_porta_principale](funzioni/fn_url_porta_principale.md)
+- [fn_username_di_default](funzioni/fn_username_di_default.md)
 - [fn_utente_di_sessione](funzioni/fn_utente_di_sessione.md) — Dà l'utente della richiesta: l'id che il backend scrive nella sessione (`app.current_user_id`) a ogni chiamata autenticata. Ogni funzione, vista e policy RLS del database che ha bisogno di sapere chi sta agendo lo legge da qui, invece di convertire il valore da sé.
 - [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — * **Validazione formale** del Codice Fiscale (CF) calcolando e confrontando il carattere di controllo. * **Supporto omocodici**, garantendo validità anche per CF derivati con omolettere. * **Delegare al backend** i controlli di congruenza con data di nascita, sesso e luogo di nascita per mantenere flessibilità applicativa.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:

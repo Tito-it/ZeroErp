@@ -47,7 +47,8 @@ search:
 - [fn_accendi_veste](funzioni/fn_accendi_veste.md) — `anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
 - [fn_accetta_invito_veste](funzioni/fn_accetta_invito_veste.md)
 - [fn_annulla_movimento_titolo_iva](funzioni/fn_annulla_movimento_titolo_iva.md) — `anagrafiche.fn_annulla_movimento_titolo_iva` annulla una forzatura del registro del plafond scrivendo il contro-movimento di segno opposto, e ne restituisce l'identificativo. È la porta dell'annullo: chi chiama dice quale riga e perché.
-- [fn_applica_crea_operatore](funzioni/fn_applica_crea_operatore.md) — Crea un operatore in una transazione: la credenziale (o il riuso col consenso), il soggetto, la risorsa umana, la veste `OPERATORE` spenta, il legame SUPER_ADMIN se richiesto, gli indirizzi. Ha tutte le regole della creazione, raccontate nella pagina del verbo [fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore), ma **non chiede permessi**: il verbo chiede il SUPER_ADMIN, e poi chiama lei.
+- [fn_applica_crea_operatore](funzioni/fn_applica_crea_operatore.md) — Crea un operatore in una transazione: la credenziale (dalla madre della credenziale, o il riuso col consenso), il soggetto, la risorsa umana, la veste `OPERATORE` spenta, il legame SUPER_ADMIN se richiesto, gli indirizzi. Ha tutte le regole della creazione, raccontate nella pagina del verbo [fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore), ma **non chiede permessi**: il verbo chiede il SUPER_ADMIN, e poi chiama lei.
+- [fn_applica_credenziale_dell_email](funzioni/fn_applica_credenziale_dell_email.md)
 - [fn_aziende_dei_conti_del_soggetto](funzioni/fn_aziende_dei_conti_del_soggetto.md)
 - [fn_ba_ha_storia_emittente](funzioni/fn_ba_ha_storia_emittente.md) — `anagrafiche.fn_ba_ha_storia_emittente` risponde sì o no: questo billing account ha già almeno un documento, di qualunque famiglia e in qualunque stato, anche in bozza? È la definizione di «storia» che impedisce di cambiargli l'azienda.
 - [fn_build_indirizzo_normalizzato](funzioni/fn_build_indirizzo_normalizzato.md) — `anagrafiche.fn_build_indirizzo_normalizzato` dice come si salva un civico: riceve la via e i valori del dettaglio come li scrive una persona, e restituisce i valori normalizzati e le tre stringhe derivate. È la sola sede di queste regole.
@@ -97,6 +98,7 @@ search:
 - [fn_crea_veste](funzioni/fn_crea_veste.md)
 - [fn_crea_vettore](funzioni/fn_crea_vettore.md) — Fa di un soggetto **esistente** un vettore, in un'operazione sola: il ruolo `VT` (creato se manca, riusato se c'è già senza la sua riga), la riga di `anagrafiche.vettori`, accesa, il contatto e gli indirizzi del ruolo. Restituisce la riga e il ruolo. Il soggetto nuovo nasce dalla sua schermata, prima. Persone fisiche e società possono essere vettori.
 - [fn_create_indirizzo](funzioni/fn_create_indirizzo.md) — `anagrafiche.fn_create_indirizzo` risolve un indirizzo normalizzato in un'istruzione sola: la via, se è nuova, e il civico su quella via. Restituisce il dettaglio dell'indirizzo, trovato o creato.
+- [fn_credenziale_di_altra_persona](funzioni/fn_credenziale_di_altra_persona.md)
 - [fn_dati_precontrattuali_nominati_da](funzioni/fn_dati_precontrattuali_nominati_da.md)
 - [fn_elimina_dati_societari](funzioni/fn_elimina_dati_societari.md) — `anagrafiche.fn_elimina_dati_societari` è la porta di eliminazione dei dati societari di un soggetto: cancella la sua riga, se la natura non la pretende. Restituisce vero se ha cancellato, falso se non c'era niente da cancellare, e il falso non è un errore.
 - [fn_filiale_stessi_codici](funzioni/fn_filiale_stessi_codici.md)
@@ -111,6 +113,7 @@ search:
 - [fn_guard_ba_cambio_emittente](funzioni/fn_guard_ba_cambio_emittente.md) — `anagrafiche.fn_guard_ba_cambio_emittente` impedisce di cambiare l'azienda di un billing account che ha già una storia, cioè almeno un documento di qualunque famiglia e in qualunque stato, anche in bozza, e lo ferma con `E_BA_EMITTENTE_CON_STORIA`.
 - [fn_guard_cliente_chiave_unica](funzioni/fn_guard_cliente_chiave_unica.md) — `anagrafiche.fn_guard_cliente_chiave_unica` è il controllo della chiave unica su **un** cliente: rifiuta il cliente se un altro cliente con lo stesso soggetto, servizio e azienda occupa la stessa fornitura in un periodo che si sovrappone al suo.
 - [fn_guard_clienti_chiave_unica_di](funzioni/fn_guard_clienti_chiave_unica_di.md) — `anagrafiche.fn_guard_clienti_chiave_unica_di` applica il controllo della chiave unica a tutti i clienti di un billing account o di un'istanza: serve quando a cambiare non è il cliente ma un dato da cui la sua chiave dipende.
+- [fn_guard_credenziale_stessa_persona](funzioni/fn_guard_credenziale_stessa_persona.md)
 - [fn_guard_fornitore_attivo](funzioni/fn_guard_fornitore_attivo.md) — `anagrafiche.fn_guard_fornitore_attivo` ferma l'operazione quando un fornitore non si può usare: non esiste, è spento, o il suo stato blocca gli ordini. Se il fornitore si può usare non restituisce niente e non scrive niente.
 - [fn_guard_gestione_veste](funzioni/fn_guard_gestione_veste.md)
 - [fn_guard_indirizzi_obbligatori_ruolo](funzioni/fn_guard_indirizzi_obbligatori_ruolo.md) — `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo` rifiuta un ruolo che non ha tutti gli indirizzi che il suo tipo di ruolo chiede sulla natura del soggetto, nel giorno aziendale. È la sede unica del controllo del livello ruolo.
@@ -120,6 +123,7 @@ search:
 - [fn_guard_istanza_ha_ba](funzioni/fn_guard_istanza_ha_ba.md) — `anagrafiche.fn_guard_istanza_ha_ba` rifiuta un'istanza utility che esiste e non ha nessun billing account.
 - [fn_guard_istanza_pdp_con_cliente](funzioni/fn_guard_istanza_pdp_con_cliente.md)
 - [fn_guard_pdp_in_servizio](funzioni/fn_guard_pdp_in_servizio.md)
+- [fn_guard_riuso_credenziale_confermato](funzioni/fn_guard_riuso_credenziale_confermato.md)
 - [fn_ha_livello_correzione_id_fiscale](funzioni/fn_ha_livello_correzione_id_fiscale.md)
 - [fn_iban_coerente_con_filiale](funzioni/fn_iban_coerente_con_filiale.md)
 - [fn_id_fiscale_bloccato](funzioni/fn_id_fiscale_bloccato.md) — `anagrafiche.fn_id_fiscale_bloccato` dice se un codice fiscale o una partita IVA, dato il loro valore attuale, sono bloccati: è la regola «CF e P.IVA già scritti non si cambiano», in un posto solo.

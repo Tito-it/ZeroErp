@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_applica_crea_operatore`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,8 @@
 >
 > * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — il verbo che la chiama, col permesso
 > * [anagrafiche.fn_crea_primo_amministratore](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore) / [anagrafiche.fn_provisiona_dati_di_sviluppo](/dbzero/anagrafiche/funzioni/fn_provisiona_dati_di_sviluppo) / [dbops.fn_pgtap_fixture_crea_operatore](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore) — gli altri chiamanti
-> * [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) / [anagrafiche.fn_crea_auth_user](/dbzero/anagrafiche/funzioni/fn_crea_auth_user) — i passi interni
+> * [anagrafiche.fn_crea_risorsa_umana](/dbzero/anagrafiche/funzioni/fn_crea_risorsa_umana) / [anagrafiche.fn_applica_credenziale_dell_email](/dbzero/anagrafiche/funzioni/fn_applica_credenziale_dell_email) — i passi interni: il rapporto e la credenziale
+> * [anagrafiche.fn_guard_credenziale_stessa_persona](/dbzero/anagrafiche/funzioni/fn_guard_credenziale_stessa_persona) / [anagrafiche.fn_guard_riuso_credenziale_confermato](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato) — l'altra persona e il consenso, condivisi con l'invito
 >
 > Guide:
 >
@@ -19,7 +20,7 @@
 
 ### 🎯 Scopo Principale
 
-Crea un operatore in una transazione: la credenziale (o il riuso col consenso), il soggetto, la risorsa umana,
+Crea un operatore in una transazione: la credenziale (dalla madre della credenziale, o il riuso col consenso), il soggetto, la risorsa umana,
 la veste `OPERATORE` spenta, il legame SUPER_ADMIN se richiesto, gli indirizzi. Ha tutte le regole della
 creazione, raccontate nella pagina del verbo
 [fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore), ma **non chiede permessi**: il verbo chiede
