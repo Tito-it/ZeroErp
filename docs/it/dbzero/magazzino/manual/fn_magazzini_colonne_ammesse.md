@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_magazzini_colonne_ammesse`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,6 +31,15 @@ Alla nascita: codice, descrizione, indirizzo, predefinito, note strutturate e us
 ### ⭐ Una lista sola per tre lettori
 
 La nascita, il verbo di modifica e il form del backend leggono la stessa lista: una colonna nuova si aggiunge qui, e il form la vede senza che nessuno ricopi un elenco. Fuori lista restano sempre l'identificativo, le colonne di audit e quelle che scrive il sistema.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Il codice è nella lista «modifica», ma non si cambia.** Il codice di un magazzino, una
+volta scritto, è bloccato dalla tabella: il form lo propone in modifica e ogni valore diverso
+fallisce con `E_CODICE_NON_MODIFICABILE`. La correzione prevista toglie `codice` dalla lista
+«modifica».
 
 ---
 

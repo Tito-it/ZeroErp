@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_modifica_magazzino`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,17 @@ Il gesto «modifica il magazzino» dell'operatore: controlla il permesso, trova 
 
 Il magazzino si individua col suo id.
 
-Si spegne con la modifica dello stato attivo: non c'è un verbo che elimina.
+Si spegne con la modifica dello stato attivo: non c'è un verbo che elimina. Lo spegnimento,
+l'uso delle ubicazioni e il codice li giudicano poi i controlli della tabella.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Il codice è fra le colonne ammesse, ma non si cambia.** La lista «modifica» contiene
+`codice`, e il verbo lo accetta; il lucchetto della tabella rifiuta poi ogni codice diverso
+con `E_CODICE_NON_MODIFICABILE`. La correzione prevista toglie `codice` dalla lista di
+modifica, così il verbo lo rifiuta come campo non ammesso e il form non lo propone.
 
 ---
 

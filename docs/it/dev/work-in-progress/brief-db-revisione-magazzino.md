@@ -1,25 +1,25 @@
 # Brief DB — Revisione dello schema `magazzino`: la documentazione, le segnalazioni di codice, i metadati
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: Tid**, con le decisioni Q1 … Q8 (§8) e l'ordine dei giri (§9). Il censimento in sola lettura è
-fatto: la forma delle pagine è quasi a posto; il contenuto ha pagine da ritoccare in tutte e tre le aree,
-quattro pagine mancano, e la lettura contro il codice ha trovato segnalazioni di codice che in parte sono
-domande di modello. Nessun changeSet è stato scritto.
+**Riparte: sessione DB**, col giro 1 (il registro, §9), quando Tid dà il range dei changeSet. Tutte le
+decisioni Q1 … Q9 sono prese (§8). Tid ha deciso il 2026-12-06 Q1 … Q7 come raccomandato e
+l'ordine dei giri del §9. Il giro 0 (la documentazione) è fatto, la doc rigenerata da Tid e committato il 2026-12-06 (§9.1). Nessun changeSet è stato
+scritto.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Il censimento: forma, contenuto per area, pagine mancanti, guide, segnalazioni di codice, metadati (2026-12-05) | §2-§7 | — |
-| 2 | **Tid** ⏭️ | Le decisioni Q1 … Q8; l'ordine dei giri | §8, §9 | 1 |
-| 3 | sessione DB | Giro 0: la documentazione (pagine, pagine nuove, note di dominio), senza changeSet | §9 | 2 |
-| 4 | Tid | Rigenerazione della doc auto-generata dopo il giro 0 | — | 3 |
-| 5 | sessione DB | I giri di codice, nell'ordine deciso; per ognuno il range da Tid | §9 | 2 |
+| 2 | ✅ Tid | Le decisioni Q1 … Q7; l'ordine dei giri (2026-12-06). Q8 aperta | §8, §9 | 1 |
+| 3 | ✅ sessione DB | Giro 0: la documentazione (pagine, pagine nuove, note di dominio), senza changeSet (2026-12-06) | §9.1 | 2 |
+| 4 | ✅ Tid | Rigenerazione della doc auto-generata dopo il giro 0 (2026-12-06) | — | 3 |
+| 5 | **sessione DB** ⏭️ | I giri di codice, nell'ordine deciso; per ognuno il range da Tid | §9 | 2 |
 | 6 | sessione DB | Il giro dei metadati (COMMENT) | §7, §9 | 5 |
 | 7 | sessione DB | La guida del magazzino (decisione di Tid, 2026-12-05) | §5.1 | 5, 6 |
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
-**Decisioni aperte di Tid:** Q1 … Q8 (§8).
-**Da committare:** questo brief.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente (giro 0 committato il 2026-12-06).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -54,15 +54,16 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Le segnalazioni di codice, le più gravi riverificate sul catalogo (2026-12-05)
   * [x] I metadati (2026-12-05)
 * **Fase 2 — Le decisioni** (§8)
-  * [ ] Q1 … Q8 (Tid)
-  * [ ] L'ordine dei giri (Tid, §9)
+  * [x] Q1 … Q7 (Tid, 2026-12-06: come raccomandato)
+  * [x] Q8 (Tid, 2026-12-06: (a), il trasferimento a video) e Q9 (Tid, 2026-12-06: (a))
+  * [x] L'ordine dei giri (Tid, 2026-12-06: quello del §9)
 * **Fase 3 — Il giro 0, la documentazione** (§9)
-  * [ ] Pagine da ritoccare e da riscrivere, area per area
-  * [ ] Le quattro pagine nuove (§4)
-  * [ ] Le due pagine di `script` ferme a due famiglie (§4)
-  * [ ] Le note di dominio `_dominio-magazzino`, `_documenti-interni`, `_verbi-di-scrittura`, `_note-partizioni`
-  * [ ] La guida dei permessi §7.4: la porta dei documenti interni (§5)
-  * [ ] Rigenerazione della doc (Tid)
+  * [x] Pagine da ritoccare e da riscrivere, area per area (2026-12-06)
+  * [x] Le quattro pagine nuove (§4) (2026-12-06)
+  * [x] Le due pagine di `script` ferme a due famiglie (§4), più `script.fn_check_disponibilita_uscita` (2026-12-06)
+  * [x] Le note di dominio `_dominio-magazzino`, `_documenti-interni`, `_verbi-di-scrittura`, `_note-partizioni` (2026-12-06)
+  * [x] La guida dei permessi §7.4: la porta dei documenti interni (§5) (2026-12-06)
+  * [x] Rigenerazione della doc (Tid, 2026-12-06)
 * **Fase 4 — I giri di codice** (§6, §9): uno per tema, nell'ordine deciso
 * **Fase 5 — Il giro dei metadati** (§7)
 * **Fase 6 — La guida del magazzino** (§5.1)
@@ -245,7 +246,7 @@ caso costruito prima di scriverne la correzione. Quelle che sono domande di mode
 | S-B5 | La «gemella» dell'arrivo è la prima uscita dello stesso articolo col `transfer_uid` (`ORDER BY id LIMIT 1`) | Con più righe dello stesso articolo (lotti diversi) ogni arrivo prende il costo della prima uscita. Oggi le uscite stanno alla stessa media e la differenza è d'arrotondamento, ma la regola scritta non è quella letta | **Codice**: la gemella per `sorgente_riga` e `sorgente_dettaglio`; doc allineata |
 | S-B6 | `vendite.fn_cambia_stato_ddt` storna solo se lo stato di partenza è quello di emissione | Anche spedito e consegnato hanno movimenti (la bolla di trasferimento consegnata ha gli arrivi). Accendere una transizione «consegnato → annullato» lascerebbe il registro falso senza errore | **Codice**: il predicato è «il documento ha movimenti non stornati», non lo stato |
 | S-B7 | `fn_ricalcola_valore_giacenza` non prende lucchetti; il `DELETE` delle copie orfane non passa dal guard di scope | Una scrittura concorrente perde il suo incremento: lo strumento di riparazione crea la divergenza che ripara | **Codice** (gravità bassa): lo stesso lucchetto advisory della primitiva, per (magazzino, articolo) |
-| S-B9 | La porta accetta `STORNO_POS`/`STORNO_NEG` senza `p_storno_di_movimento_id`; la posizione del seriale (9-bis) si controlla **prima** del lucchetto | Uno «storno» senza originale è un movimento qualunque; due uscite concorrenti dello stesso seriale passano entrambe | **Codice**: la causale di storno pretende l'originale; il controllo del seriale dentro il lucchetto |
+| S-B9 | La porta accetta `STORNO_POS`/`STORNO_NEG` senza `p_storno_di_movimento_id`; la posizione del seriale (9-bis) si controlla **prima** del lucchetto | Uno «storno» senza originale è un movimento qualunque. Giro 0: la corsa di due uscite dello stesso seriale **non regge** in generale, perché dentro il lucchetto `fn_check_disponibilita_uscita` rilegge il fisico alla grana del seriale; resta aperta con una causale che consente lo stock negativo, che non chiama la check | **Codice**: la causale di storno pretende l'originale; il controllo del seriale dentro il lucchetto |
 | S-B10 | `STORNO_NEG` ha `is_rettifica = false`: lo storno di un'entrata passa dai blocchi | Un blocco altrui può impedire di annullare un fatto: la promessa vince sul fatto, il contrario del principio del controllo | **Codice**: nel ramo storno il controllo ignora i blocchi (`p_ignora_blocchi`) |
 | S-B11 | L'identità del movimento non ha versione: dopo lo storno le stesse righe danno `E_MAG_MOVIMENTO_GIA_REGISTRATO` | Oggi nessun percorso lo provoca (annullato è terminale) | **Doc**: si scrive, così chi aprirà «riapri dopo l'annullo» lo trova |
 
@@ -336,6 +337,12 @@ riapre. `eventi_assets.asset_id` (FK con `ON DELETE CASCADE`) senza indice: da v
 Le domande di modello. Per ognuna la raccomandazione della sessione DB e, dove c'è, la decisione esistente che
 tocca.
 
+**Deciso da Tid, 2026-12-06:** «da Q1 a Q8 come raccomandato». Valgono quindi **Q1 (a)**, **Q2 (a) + (c)**,
+**Q3 (a)**, **Q4 (a) + il lucchetto per magazzino**, **Q5 (b)**, **Q6 (a)**, **Q7 (a)**. **Q8**, che non aveva
+una raccomandazione, Tid l'ha decisa il 2026-12-06: **(a)**, il trasferimento si porta a video; il giro 5 scrive
+l'involucro di capability e la richiesta al BE/FE (§10). **Q9 (a)** decisa da Tid il 2026-12-06, come
+raccomandato: entra nel giro 4.
+
 | # | Domanda | Strade | Raccomandazione |
 | --- | --- | --- | --- |
 | **Q1** | Che cosa vuol dire spegnere un'anagrafica di magazzino che ha una storia (S-A2)? | (a) come gli articoli: un magazzino, un lotto, un'ubicazione, un asset usati **non si spengono, si ritirano** (`obsoleto_dal`), e il ritiro chiede saldo zero e nessun documento aperto; (b) lo spegnimento resta, ma il blocco conta solo i figli «vivi» (saldo non zero, documenti non chiusi, attese aperte): un guard di dominio al posto del generico; (c) com'è oggi, dichiarato nelle pagine | **(a)**: è il modello già scritto in [uso-di-obsoleto](/guide/uso-di-obsoleto) per gli articoli, e un ledger non perde mai il padre. In ogni strada le note escono dai blocchi |
@@ -346,6 +353,7 @@ tocca.
 | **Q6** | La matricola è unica dove (S-A7)? | (a) per (azienda, articolo, matricola), come il lotto; (b) su tutto il database, scritto il perché | **(a)**: nessuna operazione attraversa due aziende, e il rifiuto oggi rivela un dato di un'altra azienda |
 | **Q7** | `causali.is_installazione_asset` senza lettori (S-A11) | (a) esce, come diceva il suo COMMENT; (b) resta per gli eventi degli asset | **(a)**: rientrerà con il suo consumatore |
 | **Q8** | Il trasferimento interno senza strada dall'applicazione (S-C4) | (a) l'involucro di capability nel giro dei documenti interni, e la richiesta al BE/FE; (b) resta solo DB finché non serve | Decide Tid sulla priorità: lato DB l'involucro è piccolo; il lato BE/FE è una famiglia nuova di drawer |
+| **Q9** | Una **causale** usata si può spegnere? (emersa nel giro 0: Q1 nomina magazzini, lotti, ubicazioni, asset; oggi `trgfn_prevent_deactivate_if_children` blocca anche la causale citata da un movimento) | (a) sì: una causale è un vocabolario, spenta vuol dire «non per movimenti nuovi», e il blocco non conta le righe del registro; (b) come Q1, con un ritiro; (c) com'è oggi | **(a)**: una causale non ha saldo né documenti aperti, e Q5 tiene `attivo` scrivibile dal pannello proprio per spegnerla. Le causali di sistema lette per codice (`SCARICO_VEN`, gli storni) restano protette da `codice_interno` |
 
 Senza decisione (correzioni del codice): S-B3, S-B5, S-B6, S-B7, S-B9, S-B10, S-A3, S-A4, S-A5, S-A6, S-A8, S-A9,
 S-C2, S-C3, S-C7, S-C8, S-C9, P1. Solo documentazione: S-B11, S-C5, S-C6, S-C10, S-A12 (il messaggio).
@@ -359,9 +367,48 @@ S-C2, S-C3, S-C7, S-C8, S-C9, P1. Solo documentazione: S-B11, S-C5, S-C6, S-C10,
 | 2 | **Il blocco**: Q2 | Dipende dal giro 1 (stessa check, stessa primitiva) |
 | 3 | **L'inventario**: Q4 | Indipendente; la regola più grave dei documenti interni |
 | 4 | **Le anagrafiche**: Q1, Q5, Q6, Q7, S-A3, S-A4, S-A5, S-A6, S-A8, S-A9 | Q1 è il tema più largo; S-A5 dopo il giro 2 dell'immutabilità |
-| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C8, S-C9, P1, e Q8 se (a) | Lucchetti e simmetria delle famiglie |
+| 5 | **I documenti interni**: S-C2, S-C3, S-C7, S-C8, S-C9, P1, Q8 (a) | Lucchetti e simmetria delle famiglie |
 | 6 | **I metadati** (§7) | Si riscrivono una volta sola, dopo i giri di codice |
 | 7 | **La guida del magazzino** (§5.1) | Descrive il modello corretto |
+
+### 9.1 Il giro 0 — fatto il 2026-12-06
+
+Quattro parti in parallelo, ciascuna verificata sul corpo (doc auto-generata e catalogo in sola lettura); il
+controllo di forma è vuoto su tutte le pagine di `magazzino` e sulle tre di `script` toccate; nel corpo nessuna
+sigla del brief, nessun nome di cantiere.
+
+* **Area A** (22 pagine): le tabelle delle anagrafiche, i `fn_crea_*`, le liste di colonne, i due guard, le note
+  di asset ed eventi, `vw_note`; `E_EMITTENTE_NON_RISOLTO` nei verbi di nascita di magazzino, lotto, asset (lo
+  solleva il trigger di default dell'emittente; `fn_aggiungi_ubicazione` no, l'ubicazione non ha emittente suo).
+* **Area B** (10 pagine e 3 nuove: `fn_apri_blocco`, `fn_libera_blocco`, `fn_storna_movimenti_sorgente`;
+  `movimenti_attesi` riscritta; `script.fn_check_disponibilita_uscita` riportata alla cornice).
+* **Area C** (24 pagine e una nuova, `fn_posta_trasferimento`; le due pagine di `script` riscritte per tre
+  famiglie e alla cornice; i refusi di `fn_aggiungi_rettifica` e `fn_aggiungi_inventario`).
+* **Note di dominio** (le quattro) e **guida dei permessi** §7.4 (la porta dei documenti interni e la regola
+  «una porta che un verbo può ereditare si spegne»).
+
+Ogni difetto di codice sta nella pagina in una sezione «⚠️ Che cosa oggi non copre», con «È deciso che …» dove
+Tid ha deciso: si toglie quando il giro che lo corregge è applicato (§11).
+
+**Che cosa il giro 0 ha corretto del censimento:**
+
+* `fn_assets_colonne_ammesse` ha **un** lettore (`fn_crea_asset`), non due: il BE non la legge.
+* `fn_crea_magazzino` la chiamano anche `fn_provisiona_dati_di_sviluppo` e sei pgTAP; gli altri `fn_crea_*`
+  solo il loro verbo.
+* S-B9: la corsa del seriale, vedi la tabella del §6.1.
+
+**Emerso nel giro 0, da portare nei giri di codice:**
+
+| Giro | Che cosa |
+| --- | --- |
+| 1 | S-B7: il lucchetto della primitiva c'è solo in uscita; il ricalcolo va chiuso anche contro le entrate (un lucchetto per (magazzino, articolo) preso dal ricalcolo e da **ogni** scrittura del valore) |
+| 2 | Q2 (c): oggi `fn_apri_blocco` giudica la posizione con `fn_check_riga_magazzino`, che **pretende** lotto o ubicazione dove l'articolo o il magazzino li vogliono. Rifiutare lotto, seriale e ubicazione vuol dire togliere anche quel controllo dal verbo |
+| 4 | Q9 (le causali usate) |
+| 5 | S-C8 si allarga: `zeroerp_app` ha `EXECUTE` anche su `fn_documento_interno_famiglia` e sui quattro `fn_crea_*` (INVOKER, oggi innocui: l'app non scrive le tabelle); `script.fn_check_disponibilita_uscita` è eseguibile da `PUBLIC`. Un solo giro dei grant |
+| 4 | Guida dei permessi §7.5: con Q5 (b) la frase «fuori dal pannello i vocabolari di sistema che il codice interpreta per codice» non descrive più le causali; quando il giro è applicato, la §7.5 prevede la forma «nel pannello con le sole colonne di presentazione, senza nascita» |
+
+`magazzini` e `lotti` hanno due trigger del codice in maiuscolo (`a01_…` e `a15_…`): è la scelta «in due
+passaggi» del giro 1 del [brief dell'immutabilità](brief-db-immutabilita-parla-per-prima.md), non un doppione.
 
 ## 10. Ricadute su BE e FE
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.ubicazioni`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,7 +28,9 @@ viene da `config.tipi_ubicazione` (`PICK`, `STORAGE`, `STAGING`, `BUFFER`, `IN_T
 contengono scaffali.
 
 `tipo_id` è obbligatorio, `parent_id` no (le ubicazioni di primo livello non hanno padre).
-Il codice è unico dentro il magazzino.
+Il codice è unico dentro il magazzino e si salva in maiuscolo, senza spazi ai bordi, come
+ogni codice dell'operatore. A differenza del codice del magazzino, si può cambiare: i
+movimenti nominano l'ubicazione per id.
 
 ---
 
@@ -42,7 +44,8 @@ ubicazioni del magazzino: rispecchia la regola, non la sostituisce.
 
 **`magazzino_id` non si cambia** dopo la creazione (lock delle colonne): un'ubicazione è una
 posizione *dentro* un magazzino, e le figlie e i movimenti registrati la nominano insieme a
-lui. Per spostarla si disattiva e se ne crea una nel magazzino giusto.
+lui. Per spostarla se ne crea una nel magazzino giusto, e quella vecchia si disattiva se
+nessuna riga la nomina.
 
 ---
 
@@ -55,8 +58,10 @@ dall'una e un'entrata nell'altra, e
 in ciascuna. Che l'ubicazione appartenga al magazzino della riga lo controlla la primitiva di
 scrittura. Un asset non porta la propria ubicazione: dove si trova lo dice il registro.
 
-Un'ubicazione nominata da movimenti, attese, righe di inventario o di rettifica, prelievi o
-rientri, o che ha figlie, non si spegne.
+Un'ubicazione nominata da movimenti, attese, righe di inventario, di rettifica o di
+trasferimento (in partenza o in arrivo), prelievi (come ubicazione o come arrivo) o rientri,
+o che ha figlie attive, non si spegne. Per le figlie contano solo quelle attive; per tutte le
+altre conta ogni riga, a qualunque stato.
 
 ---
 
@@ -69,7 +74,17 @@ magazzino). Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida
 
 ### Chi scrive
 
-L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_ubicazione](/dbzero/magazzino/funzioni/fn_aggiungi_ubicazione) e si modifica con [fn_modifica_ubicazione](/dbzero/magazzino/funzioni/fn_modifica_ubicazione). Non si elimina: si disattiva con la modifica.
+L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_ubicazione](/dbzero/magazzino/funzioni/fn_aggiungi_ubicazione) e si modifica con [fn_modifica_ubicazione](/dbzero/magazzino/funzioni/fn_modifica_ubicazione). Non si elimina: si disattiva con la modifica, finché nessuna riga la nomina.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Un'ubicazione usata non si spegne più.** Il blocco allo spegnimento conta ogni riga che la
+nomina, anche a saldo zero e con i documenti chiusi: uno scaffale che ha ospitato merce una
+volta resta attivo per sempre. È deciso che un'ubicazione con una storia non si spenga ma si
+ritiri con la data di ritiro (`obsoleto_dal`), come gli articoli, e che il ritiro chieda saldo
+zero e nessun documento aperto.
 
 ---
 
@@ -78,7 +93,9 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO` — il padre sta in un altro magazzino (campo
   `parent_id`);
 * `E_MAG_UBICAZIONE_PADRE_CICLICO` — il padre scelto chiuderebbe un ciclo (campo `parent_id`);
-* `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE` — si prova a cambiare `magazzino_id`.
+* `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE` — si prova a cambiare `magazzino_id`;
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere
+  un'ubicazione che altre righe nominano (il secondo per le figlie attive).
 
 ---
 

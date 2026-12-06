@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_costo_medio_globale`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,6 +41,10 @@ scritto qui. Meccanismo comune:
   stock negativo una somma può scendere sotto zero.
 * Un valore anomalo su un singolo deposito qui si diluisce: per trovarlo si guarda la vista
   per magazzino.
+* Un magazzino **senza riga di valore** porta la sua quantità e nessun valore: abbassa la media
+  globale senza che niente lo segnali. La vista per magazzino lo mostra con il costo vuoto.
+* Entrano **anche i magazzini a quantità negativa**: la loro quantità riduce il totale e il loro
+  valore si somma agli altri, così la media globale può essere un numero che nessun magazzino ha.
 
 ---
 

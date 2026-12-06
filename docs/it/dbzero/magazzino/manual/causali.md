@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.causali`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,7 +24,7 @@
 ammette lo **stock negativo** (`consente_stock_negativo`). È uno dei due cataloghi che
 guidano la primitiva di scrittura; l'altro è l'articolo (lotto, seriale, gestito a magazzino).
 
-Sedici righe, caricate dal seed (`causali.csv`), uguali su ogni installazione:
+Il seed (`causali.csv`) carica sedici righe, le stesse su ogni installazione:
 
 | Codice | Verso | Che cosa registra |
 |---|---:|---|
@@ -50,7 +50,8 @@ rifiuta un movimento (e un atteso) la cui quantità non ha il segno della causal
 fermato.
 
 Lo `0` non esiste: il CHECK ammette solo `−1` e `+1`, e la colonna non ha default — chi
-crea una causale dice il verso.
+crea una causale dice il verso. Il guard giudica il movimento quando nasce: un verso cambiato
+dopo non tocca i movimenti già scritti.
 
 ---
 
@@ -69,8 +70,8 @@ ignorare i blocchi (una rettifica registra un fatto, un blocco è una promessa: 
 il fisico resta), `consente_stock_negativo` per esonerare dal controllo di disponibilità.
 Nessuna causale del seed consente lo stock negativo: il pgTAP costruisce il caso.
 
-`is_installazione_asset` è la sola marca che lega la causale al ciclo di vita dell'asset; oggi
-nessuna funzione la legge, e il suo consumatore nascerà con le operazioni sugli eventi asset.
+`is_installazione_asset` vorrebbe legare la causale al ciclo di vita dell'asset, ma non la
+legge nessuno, né il database né l'applicazione.
 
 ⛔ **Una regola per causale, non un asse in più.** La valorizzazione è **una** (media
 ponderata, ri-somma dei costi scritti) e non dipende dalla causale; lotto e seriale li
@@ -84,11 +85,41 @@ letto dalla primitiva.
 
 La tabella è **fuori dal perimetro RLS**: le causali sono parte del contratto del software e
 valgono identiche per ogni emittente. `codice_interno` è la chiave su cui il codice confronta
-ed è immutabile; una causale con movimenti o attese non si spegne.
+ed è immutabile, anche da vuoto: una causale nata senza codice interno non lo prende più. Una
+causale con movimenti o attese, a qualunque stato, o nominata da una causale di trasporto
+attiva ([config.causali_trasporto](/dbzero/config/tabelle/causali_trasporto)) non si spegne.
+
+L'applicazione la legge e la scrive dal **pannello di configurazione**, che crea righe nuove e
+modifica ogni colonna che non sia di sistema: anche `segno`, `is_rettifica`,
+`consente_stock_negativo` e `codice_interno`.
 
 Le colonne di audit hanno la forma di `linee-guida-sql` §7: `user_insert` è `NOT NULL DEFAULT
 CURRENT_USER`, e chi inserisce senza dichiararla (il seed, il pannello di configurazione) scrive il
 ruolo che inserisce. Il CSV del seed non porta `user_insert` né `user_update`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Il pannello scrive ciò che il codice interpreta.** Cambiare `segno` su una causale usata
+  lascia il registro in contrasto col verso, che il guard giudica solo sui movimenti nuovi;
+  accendere `consente_stock_negativo` su una causale di scarico spegne il controllo di
+  disponibilità per tutti; una causale nata dal pannello non ha il codice interno che la
+  primitiva cerca. È deciso che le causali restino nel pannello con solo descrizione, ordine e
+  stato attivo scrivibili, e che non si creino dal pannello: le causali nuove nascono dal
+  seed.
+* **Una causale usata non si spegne più.** Il blocco conta ogni movimento e ogni attesa, anche
+  chiusi.
+* **`is_installazione_asset` non ha lettori.** È deciso che la colonna esca; rientrerà con le
+  operazioni sugli asset, se le servirà.
+
+---
+
+### Codici errore
+
+* `E_CODICE_NON_MODIFICABILE` — si prova a cambiare `codice_interno`;
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere una
+  causale usata (il secondo per le causali di trasporto attive).
 
 ---
 

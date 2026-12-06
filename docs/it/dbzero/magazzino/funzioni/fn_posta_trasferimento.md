@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/magazzino/manual/fn_posta_trasferimento.md" %}
 # ⚙️ Funzione `fn_posta_trasferimento`
 
 ```sql

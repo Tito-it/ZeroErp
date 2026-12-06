@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### 🗒️ Le partizioni di note in `magazzino`
 
@@ -8,7 +8,8 @@ oggetto che si può annotare. Non è una tabella a sé: struttura, ancoraggio (t
 posizionamento, ordinamento di rendering e regole comuni sono quelli del meccanismo note del
 progetto, documentato per intero in **[vendite.note](/dbzero/vendite/tabelle/note)**.
 
-Qui non si documentano le colonne una per una: sono quelle del padre.
+Qui non si documentano le colonne una per una: sono quelle del padre. Oggi nessun verbo
+scrive le note di `magazzino`: l'applicazione le legge soltanto.
 
 ---
 
@@ -21,6 +22,10 @@ esistere: il bersaglio cambia natura da una partizione all'altra.
 Conseguenza pratica: **le note seguono il ciclo di vita di ciò che annotano**. Se si cancella
 l'oggetto annotato, le sue note se ne vanno con lui; una nota di riga se ne va anche quando si
 cancella il documento a cui la riga appartiene.
+
+⚠️ Lo **spegnimento** invece non le segue: una nota su un asset o su un evento di un asset
+impedisce di spegnerlo. È deciso che le note non impediscano più lo spegnimento, né il ritiro
+che lo sostituirà per le anagrafiche usate.
 
 ---
 

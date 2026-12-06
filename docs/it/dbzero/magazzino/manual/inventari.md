@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.inventari`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,7 +42,8 @@ inventario è una scrittura tracciata.
 ### Gli stati: bozza, conferma, registrazione
 
 Il documento nasce in `DRAFT`, passa a `CONFIRM` e da lì a `POSTED`; da `DRAFT` o da
-`CONFIRM` si può annullare (`CANCEL`). `POSTED` e `CANCEL` sono definitivi. Da `CONFIRM` si
+`CONFIRM` si può annullare (`CANCEL`). `POSTED` e `CANCEL` sono definitivi: un inventario
+registrato non si storna, e un conteggio sbagliato si corregge con un documento nuovo. Da `CONFIRM` si
 può anche **tornare in bozza**: il piano si legge in `CONFIRM`, e se mostra un errore le righe
 si correggono in `DRAFT`.
 
@@ -79,17 +80,19 @@ posting, con un errore che racconta un'altra storia
 (`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`). Se il magazzino è sbagliato il conteggio si
 annulla e se ne apre uno dove la merce sta davvero.
 
-⚠️ La **`data`** invece resta modificabile, ed è una decisione esplicita: il database non
-congela la testata oltre il magazzino. Il trigger del blocco non lo scrive un changeSet: lo
-**genera l'automazione** dalla riga in
+⚠️ La **`data`** e la **`descrizione`** si cambiano solo **in bozza**: il verbo di modifica
+della testata rifiuta un delta non vuoto fuori da `DRAFT`
+(`E_MAG_DOCUMENTO_TESTATA_CONGELATA`). La tabella, da sé, non le congela: il blocco di colonna
+riguarda solo il magazzino. Il trigger del blocco non è scritto a mano: lo **genera l'automazione** dalla riga in
 [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns).
 
 ---
 
-### Chi può vedere e scrivere
+### Chi può vedere
 
-Un operatore vede e scrive gli inventari dei magazzini del **proprio emittente**
+Un operatore vede gli inventari dei magazzini del **proprio emittente**
 (`rls_inventari_ef_whitelist`, via magazzino); le righe e le note risalgono alla testata.
+L'applicazione ha sulla tabella il solo `SELECT`: le scritture passano dai verbi (sotto).
 Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
 
 ---
@@ -122,9 +125,30 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **Il conteggio non è datato.** Il piano confronta il contato con tutto il registro del
+  magazzino nel momento della registrazione, non con il registro fino alla `data`, e la
+  registrazione non blocca il magazzino (il dettaglio in
+  [fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano)). È deciso che il piano
+  conti il registro fino alla data dell'inventario, lasciando fuori i movimenti successivi, e
+  che la registrazione prenda un lucchetto per magazzino.
+* **La provenienza si fissa solo nel verbo.** Il verbo di modifica della testata non accetta le
+  colonne della sorgente, ma la tabella non ha un blocco di colonna su di esse, come invece ha sul
+  magazzino: una scrittura che non passa dal verbo le cambierebbe. È prevista la correzione: il
+  blocco di colonna anche sulla provenienza.
+* **Il tipo della sorgente non segue i rinumeri.** La chiave esterna verso
+  [config.sorgenti](/dbzero/config/tabelle/sorgenti) rifiuta il cambio dell'id del tipo
+  (`ON UPDATE RESTRICT`), mentre quelle di rettifiche e trasferimenti lo seguono (`CASCADE`):
+  un'asimmetria senza ragione di dominio. È prevista la correzione: una forma sola per le tre
+  famiglie.
+
+---
+
 ### Codici errore
 
 * `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`: si prova a cambiare il magazzino della testata.
+* `E_MAG_DOCUMENTO_TESTATA_CONGELATA`: il verbo di modifica riceve un delta con il documento fuori da `DRAFT`.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`: un cambio di stato fuori dalla matrice.
 * `E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`: `POSTED` scritto senza passare dall'operazione.
 * `E_MAG_DOCUMENTO_NON_ELIMINABILE`: cancellazione di un documento non in `DRAFT`.

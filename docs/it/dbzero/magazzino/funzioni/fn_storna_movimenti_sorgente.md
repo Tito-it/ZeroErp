@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/magazzino/manual/fn_storna_movimenti_sorgente.md" %}
 # ⚙️ Funzione `fn_storna_movimenti_sorgente`
 
 ```sql

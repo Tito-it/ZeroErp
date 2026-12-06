@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/magazzino/manual/fn_libera_blocco.md" %}
 # ⚙️ Funzione `fn_libera_blocco`
 
 ```sql

@@ -1,4 +1,4 @@
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### 📋 I documenti interni di magazzino — la famiglia
 
@@ -22,13 +22,18 @@ da lì: un nome di tabella non arriva mai da chi chiama.
 * **Modifica, eliminazione, stato, righe** hanno un verbo comune alle tre famiglie.
 * **Le colonne** che ogni gesto accetta stanno in una funzione sola
   (`magazzino.fn_documento_interno_colonne_ammesse`), per famiglia, parte e gesto. La
-  provenienza del documento si sceglie alla nascita e poi non cambia, come il magazzino. Lo
-  stato non è mai un campo: ha il suo verbo.
+  provenienza del documento si sceglie alla nascita, come il magazzino (partenza e arrivo, per
+  il trasferimento): il verbo di modifica non le accetta. Del magazzino di inventario e
+  rettifica il cambio lo rifiuta anche la tabella; la provenienza delle tre famiglie e i due
+  magazzini del trasferimento li tiene fermi solo la lista del verbo. Lo stato non è mai un
+  campo: ha il suo verbo.
 
 ### ⭐ Lo stato lo decidono i controlli della tabella
 
 * La **matrice** degli stati: dalla bozza si va a confermato o annullato, da confermato si
   torna in bozza o si annulla; annullato e registrato non si lasciano.
+* **Un documento registrato non si storna**: i suoi movimenti restano. Un errore si corregge
+  con un documento nuovo: una rettifica, un altro inventario, il trasferimento inverso.
 * **Registrato** lo scrive solo l'operazione di registrazione: chiesto al verbo dello stato è
   rifiutato (`E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`).
 * **Le righe** si scrivono solo con la testata in bozza (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`),
@@ -52,10 +57,17 @@ stato è la bozza. Qui lo stato è un testo con un controllo della tabella: i tr
 passano allo storico dall'emissione quando il dominio porterà il loro stato in un vocabolario.
 La regola è nella guida [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle).
 
+### Le note
+
+Testate e righe delle tre famiglie hanno le loro partizioni di note, ma oggi nessun verbo le
+scrive, e nessun controllo guarda lo stato del documento annotato.
+
 ### ⚠️ La registrazione apre le porte, nessun altro
 
-La registrazione accende una variabile di transazione con l'id del documento, e i controlli
-della tabella aprono le due porte («registrato» e le righe fuori dalla bozza) solo quando c'è
-la variabile **e** scrive il proprietario delle tabelle. I verbi girano come il proprietario:
+La registrazione accende una variabile di transazione con l'id del documento (una per
+famiglia, `zeroerp.magazzino_posting_inventario`, `_rettifica`, `_trasferimento`), e i
+controlli della tabella aprono le due porte («registrato» e le righe fuori dalla bozza) solo
+quando la variabile porta l'id di **quel** documento **e** scrive il proprietario delle
+tabelle. Prima di uscire la registrazione la spegne. I verbi girano come il proprietario:
 per questo ogni verbo su un documento che esiste **spegne la variabile della sua famiglia**
 prima di scrivere. Accesa dall'applicazione davanti a un verbo, non apre niente.

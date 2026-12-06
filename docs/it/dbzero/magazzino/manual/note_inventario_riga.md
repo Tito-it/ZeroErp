@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.note_inventario_riga`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,24 @@
 ### 🎯 Scopo Principale
 
 La partizione delle note di riga di un inventario ([magazzino.inventari_righe](/dbzero/magazzino/tabelle/inventari_righe)): la nota vale per una singola voce del conteggio, dentro la sua testata.
+
+---
+
+### Oggi nessuno le scrive
+
+Nessun verbo scrive le note di un inventario, e l'applicazione ha sulla tabella il solo `SELECT`: la
+partizione esiste e si legge, ma non ha una strada per essere scritta finché non nascerà il verbo delle note. Nessun
+controllo guarda lo stato del documento: la tabella, da sé, accetterebbe una nota anche su un
+documento registrato o annullato.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+La nota di riga porta la testata e la riga in due colonne, ciascuna con la sua chiave esterna,
+ma nessun controllo verifica che la riga appartenga a quella testata: una nota potrebbe stare
+sotto la testata di un documento e nominare la riga di un altro. È prevista la correzione
+quando nascerà il verbo delle note.
 
 ---
 

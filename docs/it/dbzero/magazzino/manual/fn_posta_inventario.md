@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_posta_inventario`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,9 +26,10 @@
 ### 🎯 Scopo Principale
 
 **Registra un inventario confermato.** Legge il [piano](/dbzero/magazzino/funzioni/fn_inventario_piano),
-scrive su ogni riga la quantità che il registro diceva (`qta_sistema`: la fotografia contro cui
-il conteggio è stato posto, e resta), posta con la primitiva ogni riga con differenza, porta la
-testata a `POSTED`. Ritorna, riga per riga, il movimento scritto.
+scrive su ogni riga la quantità che il registro diceva nel momento della registrazione
+(`qta_sistema`: la giacenza contro cui la differenza è stata calcolata, e resta), posta con la
+primitiva ogni riga con differenza, porta la testata a `POSTED`. Ritorna, riga per riga, il
+movimento scritto.
 
 È **una transazione sola** per costruzione: se una riga è rifiutata (la merce non c'è,
 l'articolo non è gestito), non resta niente e il documento resta `CONFIRM`.
@@ -81,12 +82,29 @@ la pretende per ammettere lo stato, e le righe in `CONFIRM` la accettano per las
 
 La testata si blocca in scrittura **prima** di ogni domanda: è il lock che serializza due
 registrazioni dello stesso documento (la check, che si limita a leggere, non può prenderlo).
-Il secondo trova `POSTED`.
+Il secondo trova `POSTED`. Il lock prende la sola testata: il magazzino resta libero, per gli
+altri documenti e per gli altri inventari.
 
 Poiché la funzione gira da proprietario, la sicurezza di riga qui non vale: il perimetro
 dell'operatore lo rimette lo stesso predicato della policy, applicato alla lettura della
 testata. Fuori perimetro il documento **non c'è** (`E_MAG_DOCUMENTO_NON_TROVATO`, lo stesso
 «non trovato» di un id inesistente), e non si prende nessun lock.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Il piano conta tutto il registro, non il registro fino alla data dell'inventario.** La
+quantità a registro di ogni posizione è la somma di **tutti** i movimenti del magazzino per
+quell'articolo, di qualunque data, e si calcola di nuovo nel momento in cui si registra;
+la registrazione blocca la sola testata, non il magazzino. Ne seguono tre effetti: un
+inventario datato ieri, registrato dopo movimenti di oggi, posta con la data di ieri una
+differenza calcolata sulla giacenza di oggi; fra la conferma e la registrazione bolle e
+rettifiche cambiano la differenza; due inventari dello stesso magazzino registrati insieme
+possono postare due volte la stessa correzione.
+
+È deciso che il piano conti il registro **fino alla data dell'inventario**, lasciando fuori i
+movimenti successivi, e che la registrazione prenda un **lucchetto per magazzino**.
 
 ---
 

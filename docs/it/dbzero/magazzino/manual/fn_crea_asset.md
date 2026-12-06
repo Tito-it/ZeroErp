@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_crea_asset`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,7 +19,7 @@
 
 ### 🎯 Scopo Principale
 
-**Far nascere un seriale** in una sola istruzione: la sede unica della creazione, che usano il verbo dell'operatore e, senza un operatore, il provisioning dei dati di sviluppo.
+**Far nascere un seriale** in una sola istruzione: la sede unica della creazione. Oggi la chiama solo il verbo di nascita dell'operatore; anche le fixture dei test passano dal verbo.
 
 ---
 

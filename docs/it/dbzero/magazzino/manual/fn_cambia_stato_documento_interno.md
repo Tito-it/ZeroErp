@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_cambia_stato_documento_interno`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,7 +30,7 @@ Il gesto «conferma, riapri, annulla» di un documento interno, comune alle tre 
 
 ### Regole
 
-Scrive sulla testata lo stato che riceve: il verbo non tiene un elenco suo, la matrice la fanno rispettare i controlli della tabella. Lo stato uguale a quello di oggi non scrive niente. Ritorna lo stato scritto.
+Scrive sulla testata lo stato che riceve: il verbo non tiene un elenco suo, la matrice la fanno rispettare i controlli della tabella. Lo stato uguale a quello di oggi non è un errore: il controllo della matrice lo lascia passare, ma la scrittura parte lo stesso, e la testata registra di nuovo chi l'ha toccata e quando. Ritorna lo stato scritto.
 
 «Registrato» non si chiede: lo scrive solo la registrazione.
 

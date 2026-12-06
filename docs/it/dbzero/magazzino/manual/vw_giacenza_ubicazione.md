@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_giacenza_ubicazione`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,6 +34,15 @@ magazzino non cambia), qui si vede.
 La vista è `security_invoker`: la row level security del registro e dei magazzini passa
 attraverso, e un operatore vede i magazzini del **proprio emittente**. Meccanismo comune:
 [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Quantità negative per ubicazione.** Il controllo di uscita guarda il fisico dell'articolo, del
+  lotto o del seriale nel magazzino, mai dell'ubicazione: un'uscita da uno scaffale vuoto passa se
+  la merce c'è altrove nel magazzino, e qui quello scaffale va sotto zero mentre la giacenza del
+  magazzino resta giusta. La correzione prevista: il controllo di uscita riceve l'ubicazione.
 
 ---
 
