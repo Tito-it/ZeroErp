@@ -58,7 +58,7 @@ prese il 2026-11-25 sono al §2 e al §7.
 > - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): ha la registrazione (§2.3) e le
 >   decisioni di dominio (§3). Il §3.6 tiene R-1 … R-3; questa analisi è il modello che le contiene, e il §3.6 la
 >   rimanda. Il resto del documento (API di dominio, RLS del fornitore) resta lì;
-> - [sviluppo-portale-shop](sviluppo-portale-shop.md) §1.4 (registrazione dello shop) e §3.2 (checkout): superati
+> - [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md) §1.4 (registrazione dello shop) e §3.2 (checkout): superati
 >   da §3.3 e §3.4 di questa analisi, da marcare al primo giro che li riprende;
 > - [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md): R-4 resta valida; A-6 si chiude
 >   per ritiro del pulsante (§8);
@@ -300,7 +300,7 @@ dei tentativi, che sono della credenziale; la porta dei fornitori; la porta degl
   (§4). Il brief DB degli accessi (T9) e il brief DB del modello sono **un brief solo** (Tid, 2026-11-25), con R-4
   come primo giro.
 - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6: rimanda qui per il modello.
-- [sviluppo-portale-shop](sviluppo-portale-shop.md) §1.4 e §3.2: superati dal §3.3 e dal §3.4.
+- [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md) §1.4 e §3.2: superati dal §3.3 e dal §3.4.
 
 ## 9. Rischi
 

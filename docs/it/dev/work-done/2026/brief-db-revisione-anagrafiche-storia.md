@@ -207,7 +207,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
 > **Brief vicini verificati:**
 > [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
-> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
+> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
 > [analisi-critiche-modello-clienti-utilities-catasto-v2](../../work-in-progress/analisi-critiche-modello-clienti-utilities-catasto-v2.md)
 > parla dell'orchestratore Django del cliente, che la guida `generazione-cliente` dà ancora per «previsto» (§6).
@@ -4854,7 +4854,7 @@ contesto cadono sempre sul ripiego.
 ## 33. T3 — il cliente e il PDP (2026-11-30: analisi letta sul catalogo di dbdev, decisioni per Tid)
 
 Via di Tid all'analisi: 2026-11-30. Le segnalazioni del tema (§17): S14, S16 (prima metà), S17, S34, S35, S36,
-S37 (`vw_pdp`), e il ritiro di `vw_pdp` (R-BE1). S1 va in [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) (§17.1).
+S37 (`vw_pdp`), e il ritiro di `vw_pdp` (R-BE1). S1 va in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) (§17.1).
 Ogni fatto è letto sul catalogo di dbdev (`pg_get_functiondef`, `pg_get_triggerdef`, `pg_constraint`, privilegi)
 il 2026-11-30. Nessun changeSet scritto: aspetta le decisioni e poi il via.
 
@@ -4862,7 +4862,7 @@ il 2026-11-30. Nessun changeSet scritto: aspetta le decisioni e poi il via.
 
 | # | Esito sul catalogo | Dove va |
 | --- | --- | --- |
-| S1 | ✏️ **Ribaltata il 2026-11-30 (D-T3-9).** Il modello è la chiusura **inclusiva** (Tid): `fn_subentro_cliente` («attivazione nuova − 1») è giusta, i COMMENT M1 sono giusti, ed è sbagliato il corpo di `trgfn_clienti_set_periodo`, che esclude il giorno di chiusura. Il giorno senza cliente nasce da lì | Si corregge **in questo giro** (D-T3-9). [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) §6 riallineato lo stesso giorno |
+| S1 | ✏️ **Ribaltata il 2026-11-30 (D-T3-9).** Il modello è la chiusura **inclusiva** (Tid): `fn_subentro_cliente` («attivazione nuova − 1») è giusta, i COMMENT M1 sono giusti, ed è sbagliato il corpo di `trgfn_clienti_set_periodo`, che esclude il giorno di chiusura. Il giorno senza cliente nasce da lì | Si corregge **in questo giro** (D-T3-9). [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 riallineato lo stesso giorno |
 | S14 | Regge, ed è più larga: `pdp.cliente_id` non lo scrive **nessuno** (né il DB, né il BE, R-BE2) e non lo legge nessuno, salvo `vw_pdp`, che non ha lettori (R-BE1). Il COMMENT promette «timeline completa nello storico»: l'ombra `storico.pdp` è a `snapshot`, e lì il valore è sempre NULL | D-T3-1 |
 | S14 (i due presidi) | Regge. `trg_pdp_a10_guard_upd` e `trg_pdp_a10_lock_columns_upd` bloccano tutti e due `pdp`; il guard parla per primo (per nome), quindi il lock non parla mai. **Nuovo:** `pdp.utility_id` non è bloccato da nessuno dei due, e la guida delle istanze dice «il PDP non cambia utility» | D-T3-2 |
 | S16 (prima metà) | Regge, ridotta: `vw_istanze_dati_precontrattuali_dettaglio` espone la utility della riga (`istanza_dati_utility_id`, solo l'id) e chiama `utility_id`, `utility_codice`, `utility_descrizione` quelle del **PDP** (da `vw_istanze_utilities_dettaglio`). Un'istanza ha più utility (`uq_istanze_dati_precontrattuali_id_utility_id`), un PDP una | D-T3-10 |
@@ -5139,7 +5139,7 @@ Attributi delle funzioni ricreate (§13.7): tutti di default prima e dopo.
 * `DTEC` e `DISM` non li scrive oggi nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di
   D-T3-3-bis presidia uno stato che si scrive a mano, finché lo sviluppo utility non porta i processi della rete;
 * `script.fn_subentro_cliente`, `fn_disdetta_cliente`: corretti dal periodo, non toccati; il resto di S1 è di
-  [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) §6.
+  [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6.
 
 **Per Tid, all'apply** (tutti fatti il 2026-12-01; commit `c252dffb4`, PR #315):
 

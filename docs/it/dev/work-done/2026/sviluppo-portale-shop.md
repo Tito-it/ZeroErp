@@ -1,5 +1,19 @@
 # Sviluppo Portale + Shop — continuazione post "predisposizione utenti"
 
+> ⛔ **Archiviato il 2026-12-06** (Tid): superato. Non si riprende da qui.
+>
+> * Le voci di §1, §2 e §3 le ha riassorbite, sullo stato reale,
+>   [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md);
+>   l'ultima voce rimasta solo qui (§1.6.7, il drawer degli accessi dalle liste) è passata nel suo §2.6.
+> * La RLS non è «da accendere» (§2.1, §3.4, §4): è accesa dal 2026-06-01.
+> * Il modello di portale e shop come due porte, la registrazione del solo shop (§1.4) e la ricevuta come
+>   unico documento dello shop (§3.2) sono revocati dalle decisioni dell'area clienti del 2026-11-25
+>   ([analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §2 e §4).
+> * §1.6.5 (chiudere le sessioni) e §1.6.6 (`en.json`) sono chiusi: le sessioni per veste dal 2026-10-02,
+>   le chiavi inglesi ci sono.
+>
+> ---
+>
 > Questo WIP raccoglie il lavoro residuo dopo la chiusura dello scope
 > **"predisposizione utenti/operatori per i 3 ambiti: operatore, portale,
 > shop"** (completato 2026-04-21). Contiene **dominio applicativo**
@@ -61,18 +75,18 @@ con checklist dedicata). Include:
 
 **Manual di riferimento attivi** (restano validi):
 
-- [api.md](../api.md) + [api_invito_portale_shop.md](../../backend/core/manual/api_invito_portale_shop.md)
-- [api_multi_veste_token.md](../../backend/core/manual/api_multi_veste_token.md)
-- [catalogo-building-block-backend.md](../backend/catalogo-building-block-backend.md) sezione "Portale + Shop — Invito veste"
-- [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md)
+- [api.md](../../api.md) + [api_invito_portale_shop.md](../../../backend/core/manual/api_invito_portale_shop.md)
+- [api_multi_veste_token.md](../../../backend/core/manual/api_multi_veste_token.md)
+- [catalogo-building-block-backend.md](../../backend/catalogo-building-block-backend.md) sezione "Portale + Shop — Invito veste"
+- [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md)
 
-**WIP originali archiviati in** [work-done/](../work-done/2026/):
+**WIP originali archiviati in** [work-done/](./):
 
-- [pr-b-shop-b2c-cambio-modello.md](../work-done/2026/pr-b-shop-b2c-cambio-modello.md) — piano sprint PR-B + changelog §8.9
-- [sviluppo-multi-face-auth.md](../work-done/2026/sviluppo-multi-face-auth.md) — architettura, storico modifiche, blocker risolti
+- [pr-b-shop-b2c-cambio-modello.md](pr-b-shop-b2c-cambio-modello.md) — piano sprint PR-B + changelog §8.9
+- [sviluppo-multi-face-auth.md](sviluppo-multi-face-auth.md) — architettura, storico modifiche, blocker risolti
 
 **Smoke e2e** in corso — checklist operativa in
-[smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md).
+[smoke-b1-invito-shop-checklist.md](../../work-in-progress/smoke-b1-invito-shop-checklist.md).
 
 ---
 
@@ -213,7 +227,7 @@ Riferimento: `sviluppo-multi-face-auth.md §5.10` + `§4.9.7-9.9` (RLS).
       (CSP restrittivo, no-cache documenti sensibili — §5.10.5)
 - [ ] 2.5 Smoke test `smoke-test-multi-face-auth.sh` end-to-end con 3
       utenti fixture (operatore, portale, shop) — oggi abbiamo checklist
-      manuale [smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md),
+      manuale [smoke-b1-invito-shop-checklist.md](../../work-in-progress/smoke-b1-invito-shop-checklist.md),
       automazione in sprint dedicato
 
 ---

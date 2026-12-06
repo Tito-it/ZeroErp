@@ -40,7 +40,7 @@ Il brief è nato in `391cce1a8`.
 > [brief-db-revisione-anagrafiche-storia](brief-db-revisione-anagrafiche-storia.md) §33.7 punto 12
 > come R-DB-T3-2 e spostata qui il 2026-12-01 (Tid: un tema, un brief; la revisione torna alla documentazione).
 > **Brief vicini verificati** (2026-12-01): in `work-in-progress/` nessun brief tratta il tipo di garanzia del cliente.
-> [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) è sul cliente ma tiene subentro e disdetta: altri
+> [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) è sul cliente ma tiene subentro e disdetta: altri
 > oggetti. [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) ne ha solo il rimando (§32).
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.clienti anagrafiche.fn_update_cliente`,
 > 2026-12-01: nove guide e la nota `_emittente-del-billing-account`): nessuna descrive `garanzia_tipo`. La richiesta
