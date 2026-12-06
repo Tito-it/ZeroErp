@@ -1,7 +1,24 @@
 # Piano di Sviluppo v2 — Integrazione AI in ZeroERP (Evoluzione)
 
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
+
+**Riparte: team BE**, quando Tid dà la priorità al cantiere AI: prima le tre voci «Alta» di §Priorità, poi
+i debiti dei tool. Nessuna voce è in corso.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | team BE | Test con provider reale, a partire dai thinking blocks in un giro multi-tool | §Test con provider reale | `AI_PROVIDER=anthropic` e credito API; il perimetro dei dati inviati al fornitore (§Priorità, guida AI §9) |
+| 2 | team BE | Le conversazioni in cache, come le conferme pendenti | §Durabilità conversazioni | — |
+| 3 | team BE | I debiti dei tool: la soglia della ricerca dalla lista, l'elenco delle nature | §Debiti dei tool esistenti | per le nature, la scelta fra le due strade (Tid) |
+| 4 | team BE/FE | Tool nuovi, rendering del widget, `ai_initiated`, RAG, prefill: incrementali, ciascuno al suo «Quando» | sezioni omonime | la sezione «Quando» di ognuno |
+
+**Decisioni aperte di Tid:** le nature del soggetto, (1) togliere `enum` o (2) schema costruito a runtime
+(§Le nature del soggetto); il perimetro dei dati verso il fornitore, prima di qualunque installazione con un
+provider esterno.
+**Da committare:** questo documento, riallineato il 2026-12-06.
+
 **Stato:** WIP
-**Data:** 2026-03-31 · **riletto sul codice il 2026-09-25** · aggiornato il 2026-09-26
+**Data:** 2026-03-31 · **riletto sul codice il 2026-09-25** · aggiornato il 2026-09-26 · **riletto sul codice il 2026-12-06**
 **Autore:** Michele Carlo / Claude Code
 **Prerequisito:** [integrazione-ai-sviluppo.md](../work-done/2026/integrazione-ai-sviluppo.md) (v1 completato)
 
@@ -24,9 +41,11 @@ Due cantieri successivi hanno cambiato le regole con cui si aggiunge un tool:
   decidere e scrivere per nome in `_SENZA_GEMELLO`
   (`test_tool_endpoint_gemello.py`).
 * ✅ **Area `ai_assistant` a catalogo** (2026-09-25, stesso brief §4): l'uso
-  dell'assistente si concede agli operatori dal pannello dei profili. Il
-  significato dei tre livelli sull'area (§5.3 di quel brief) è ancora da fare
-  lato backend.
+  dell'assistente si concede agli operatori dal pannello dei profili.
+* ✅ **I livelli sull'area `ai_assistant`** (stesso brief §5.3, verificato sul codice il 2026-12-06): `LETTURA`
+  consulta, `TUTTO` anche agisce. È il terzo filtro di `is_tool_allowed_for_user`
+  (`services/tool_registry.py`): il livello sull'assistente si chiede col tipo di accesso del **tool** (`view`
+  se legge, quello del gemello se scrive), e vale sempre il più stretto fra assistente e dominio.
 
 ---
 
@@ -259,7 +278,6 @@ Sta nella guida AI §9 (requisito R7 di
 
 | Priorità | Attività | Perché |
 |---|---|---|
-| Alta | Livelli dell'area `ai_assistant` (brief-db-area-funzionale-assistente-ai §5.3) | Senza, `LETTURA` sull'assistente non ha un significato |
 | Alta | Test con provider reale, a partire dai thinking blocks | Il tool loop può rompersi al primo giro multi-tool reale, e con il mock non si vede |
 | Alta | Conversazioni in cache | Con più worker il multi-turno si perde |
 | Media | Debiti dei tool esistenti (soglia della lista, nature) | Il guard sulla soglia oggi legge la costante di progetto: su una lista a soglia diversa rifiuta o lascia passare il termine sbagliato |
@@ -280,6 +298,7 @@ Sta nella guida AI §9 (requisito R7 di
 | 2026-07-26 | Nota sui thinking blocks dopo il passaggio a Opus 5 |
 | 2026-09-25 | Riletto sul codice: tolti i numeri della v1 e la ricetta vecchia per aggiungere un tool (area/livello dichiarati), riscritti tool e RAG sulla regola del gemello, segnate ✅ le voci fatte, priorità riordinate |
 | 2026-09-26 | Aggiunti i «Debiti dei tool esistenti»: soglia della ricerca dal catalogo della lista, elenco delle nature copiato dall'enum (dalla chiusura di brief-db-be-fe-ricerca-soglia-per-lista) |
+| 2026-12-06 | Riletto sul codice. Fatti: i livelli dell'area `ai_assistant` (terzo filtro di `is_tool_allowed_for_user`), segnati ✅ nel Contesto e tolti dalle priorità. Ancora aperti e verificati: conversazioni in memoria per processo, thinking blocks non riproposti, soglia della ricerca dalla costante di progetto, enum delle nature copiato, RAG e tool nuovi assenti, `ai_initiated` assente. Aggiunto il blocco «⏭️ Chi riparte» |
 
 ---
 

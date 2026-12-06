@@ -24,7 +24,9 @@ riapre due, Q3 e Q9 (§12). Il giro 0 (la documentazione) è fatto, la doc rigen
 | 8 | team BE/FE | Le ricadute dei giri di codice | §10 | 5 |
 
 **Decisioni aperte di Tid:** nessuna. Il giro 1+2 aspetta il via e il range.
-**Da committare:** questo brief (l'analisi critica e le decisioni Q10 … Q14, §12).
+**Da committare:** questo brief (l'analisi critica e le decisioni Q10 … Q14, §12; il riscontro con le
+decisioni del 2026-09-02, §12.4) e
+[analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md), riallineata il 2026-12-06.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-05. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-05: una revisione dello schema `magazzino` sullo stile di
@@ -355,7 +357,7 @@ raccomandato: entra nel giro 4.
 | # | Domanda | Strade | Raccomandazione |
 | --- | --- | --- | --- |
 | **Q1** | Che cosa vuol dire spegnere un'anagrafica di magazzino che ha una storia (S-A2)? | (a) come gli articoli: un magazzino, un lotto, un'ubicazione, un asset usati **non si spengono, si ritirano** (`obsoleto_dal`), e il ritiro chiede saldo zero e nessun documento aperto; (b) lo spegnimento resta, ma il blocco conta solo i figli «vivi» (saldo non zero, documenti non chiusi, attese aperte): un guard di dominio al posto del generico; (c) com'è oggi, dichiarato nelle pagine | **(a)**: è il modello già scritto in [uso-di-obsoleto](/guide/uso-di-obsoleto) per gli articoli, e un ledger non perde mai il padre. In ogni strada le note escono dai blocchi |
-| **Q2** | Il blocco manuale: per chi vale, quando si chiude, a che grana (S-B1, S-B2)? | Beneficiario: (a) il blocco non ferma l'uscita verso il suo soggetto, e l'uscita lo consuma; (b) il blocco ferma tutti e si libera solo a mano, e la doc lo dice. Grana: (c) solo articolo, il verbo rifiuta lotto, seriale, ubicazione; (d) il controllo somma i blocchi alla grana dell'uscita | **(a) + (c)**: è ciò che pagina e messaggio promettono («per altri»); la grana fine si apre quando un lettore la chiederà. (a) tocca la decisione M-3 (2026-09-02: «fisico meno blocchi espliciti altrui») e la **completa**: oggi «altrui» non è implementato |
+| **Q2** | Il blocco manuale: per chi vale, quando si chiude, a che grana (S-B1, S-B2)? | Beneficiario: (a) il blocco non ferma l'uscita verso il suo soggetto, e l'uscita lo consuma; (b) il blocco ferma tutti e si libera solo a mano, e la doc lo dice. Grana: (c) solo articolo, il verbo rifiuta lotto, seriale, ubicazione; (d) il controllo somma i blocchi alla grana dell'uscita | **(a) + (c)**: è ciò che pagina e messaggio promettono («per altri»); la grana fine si apre quando un lettore la chiederà. (a) tocca la decisione M-3 (2026-09-02: «fisico meno blocchi espliciti altrui») e la **completa**: oggi «altrui» non è implementato. ⚠️ *Corretto il 2026-12-06*: (a) **revoca in parte** la regola «si libera esplicitamente, non si consuma da sé» della stessa decisione (§12.4, «Le decisioni del 2026-09-02») |
 | **Q3** ⚠️ riaperta da Q10 (§12) | Il valore a giacenza zero (S-B4, S-B8) | (a) la primitiva azzera il valore quando la quantità arriva a zero (la differenza va nel movimento che ci arriva); (b) si dichiara il residuo e si lascia | **(a)**: completa M-8 (lo storno al costo originale resta) senza revocarla; la spia della divergenza vede il caso. Il valore negativo a quantità positiva dopo lo storno di un carico resta possibile ed è da scrivere: è l'effetto del costo medio con lo storno all'originale |
 | **Q4** | L'inventario e il tempo (S-C1) | (a) il piano conta il registro **fino alla data** dell'inventario, e i movimenti dopo restano; (b) un inventario confermato **blocca** il magazzino (nessun movimento fino alla registrazione); in tutte e due, un lucchetto per magazzino alla registrazione | **(a) + il lucchetto**: (b) ferma bolle e resi di un magazzino intero; (a) è il conteggio datato che il documento dichiara già |
 | **Q5** | Le causali nel pannello (S-A1) | (a) escono dal pannello; (b) restano, con solo descrizione, ordine e attivo scrivibili, senza nascita | **(b)**: §7.5 della guida dei permessi; le causali nuove nascono dal seed, con il codice interno che il codice legge |
@@ -435,6 +437,11 @@ Prevedibili, da scrivere come richieste nel giro che le produce:
 Ogni segnalazione chiusa aggiorna la sua pagina `manual/` (togliendo la sezione «⚠️ Che cosa oggi non copre») e
 la nota di dominio. La suite pgTAP intera si lancia una volta, prima di spostare il brief in `work-done/`; i
 residui vanno nel [registro](registro-residui-aperti.md), con la loro riga in `PROJECT_CONTEXT.md`.
+
+Scritta la guida del magazzino (§5.1), si archivia in `work-done/` anche
+[analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md): il modello è passato nella
+guida, e ciò che resta suo (lotti 4 e 5, eventi asset, vista del portale) ha sede nelle analisi di acquisti e
+produzione, o va nel brief nuovo dei residui. Chi lo archivia aggiorna i rimandi che puntano lì.
 
 ## 12. Analisi critica prima del giro 1 — 2026-12-06
 
@@ -519,7 +526,7 @@ fatto che oggi le due entrate non capitano, non sul modello (un seriale in due m
 
 | # | Che cosa |
 | --- | --- |
-| G1-a | **Il lucchetto su ogni scrittura.** S-B7 (il ricalcolo) e Q10 (l'entrata che porta a zero da negativo legge la quantità) chiedono tutti e due che anche le **entrate** prendano il lucchetto (magazzino, articolo). Oggi lo prendono solo le uscite, e due trasferimenti incrociati non si incastrano; con il lucchetto in entrata, A→B e B→A dello stesso articolo vanno in **deadlock**. I posting (`fn_posta_*`, `vendite.fn_posta_ddt`, lo storno) prendono prima tutti i lucchetti delle coppie che toccano, **in ordine** (magazzino, articolo), con un building block di `magazzino`; i lucchetti advisory di transazione sono rientranti, e quello della porta diventa un no-op. pgTAP: due trasferimenti incrociati non si bloccano (o, se non si prova la concorrenza in pgTAP, l'ordine si asserisce sul corpo) |
+| G1-a | **Il lucchetto su ogni scrittura.** S-B7 (il ricalcolo) e Q10 (l'entrata che porta a zero da negativo legge la quantità) chiedono tutti e due che anche le **entrate** prendano il lucchetto (magazzino, articolo). Oggi lo prendono solo le uscite, e due trasferimenti incrociati non si incastrano; con il lucchetto in entrata, A→B e B→A dello stesso articolo vanno in **deadlock**. I posting (`fn_posta_*`, `vendite.fn_posta_ddt`, lo storno) prendono prima tutti i lucchetti delle coppie che toccano, **in ordine** (magazzino, articolo), con un building block di `magazzino`; i lucchetti advisory di transazione sono rientranti, e quello della porta diventa un no-op. pgTAP: due trasferimenti incrociati non si bloccano (o, se non si prova la concorrenza in pgTAP, l'ordine si asserisce sul corpo). ⚠️ *2026-12-06*: è la **revoca parziale** di M-2 («solo in uscita», 2026-09-02); vedi §12.4, «Le decisioni del 2026-09-02» |
 | G1-b | **S-B5, la gemella.** Non per `sorgente_riga` e `sorgente_dettaglio` soltanto: per l'intera provenienza dell'arrivo (tipo, documento, riga, dettaglio), lotto e seriale, più `transfer_uid` e articolo. Ne deve esistere **una** sola: senza `LIMIT 1`; più di una è un chiamante rotto (`E_MAG_GEMELLA_NON_TROVATA` o un codice nuovo) |
 | G1-c | **S-B6, l'annullo della bolla.** `fn_storna_movimenti_sorgente` è già idempotente (salta storni e stornati): il verbo storna **sempre** all'annullo di una bolla che muove merce, senza guardare lo stato di partenza. Nessun predicato nuovo da scrivere |
 | G1-d | **S-B3, la firma della check.** Il parametro nuovo cambia la firma: `DROP` + `CREATE`, e la funzione rinasce con `EXECUTE` a `PUBLIC` (il default). Il `REVOKE` da `PUBLIC` che il §9.1 rimandava al giro 5 si fa **qui**, nello stesso changeSet. Da definire la regola: a grana ubicazione il fisico si conta per (ubicazione, e lotto o seriale se c'è); i blocchi restano per articolo (Q2 (c)) |
@@ -544,6 +551,19 @@ Tid, 2026-12-06: Q10 … Q14 come raccomandato; nello sviluppo la soluzione migl
 | Q12 | Giri 1 e 2 fusi, una sola firma nuova di `script.fn_check_disponibilita_uscita` (ubicazione e beneficiario). Le tre risposte su Q2 (a): **(1)** il beneficiario è il ruolo del soggetto che il blocco porta (`soggetto_ruolo_id`), non il soggetto: lo stesso soggetto in un altro ruolo non consuma il blocco; **(2)** il blocco lo chiude il posting dell'uscita (`vendite.fn_posta_ddt`) attraverso un verbo di `magazzino`, nella stessa transazione; **(3)** un consumo parziale chiude il blocco e ne apre uno nuovo per il residuo, con lo stesso beneficiario (un'attesa non si modifica) | Giro 1+2 |
 | Q13 | L'inventario vale **alla chiusura** del suo giorno: il piano conta i movimenti fino alla fine del giorno, e la registrazione scrive a fine giornata; dopo un inventario registrato al giorno D il magazzino rifiuta movimenti con data ≤ D (la data di chiusura); il valore resta alla media corrente, scritto | Giro 3 |
 | Q14 | Un lucchetto per seriale, in entrata e in uscita, prima del 9-bis; **D-L2-e** (Lotto 2, la corsa «benigna» delle entrate) è revocata | Giro 1+2 |
+
+**Le decisioni del 2026-09-02 che il giro 1+2 revoca o completa** (riscontro del 2026-12-06 con
+[analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md), la sede di M-1 … M-9, ora
+marcata nelle sezioni toccate). Il §8 e il §12.3 le presentavano come «completa» o «non chiede una decisione»:
+due sono revoche parziali, e si dichiarano come tali.
+
+| Decisione esistente | Che cosa ne fa il giro 1+2 | Natura |
+| --- | --- | --- |
+| M-2, §5-bis «Il blocco contro la giacenza negativa» (02-09): il lucchetto (magazzino, articolo) **solo in uscita**, perché in entrata due trasferimenti incrociati vanno in deadlock | G1-a: il lucchetto anche in entrata; il deadlock si evita prendendo i lucchetti in ordine | **Revoca parziale**: la ragione del «solo in uscita» (il deadlock) è risolta in altro modo, non smentita. Granularità, momento e durata restano |
+| M-3, §7-bis «E si libera esplicitamente, non si consuma da sé» (Tid, 02-09: «un blocco messo da una persona lo toglie una persona») e «Che cosa ne discende»: esclusi i blocchi «di questo documento» per identità della sorgente | Q2 (a) e Q12: l'uscita verso il beneficiario non è fermata e chiude il blocco; consumo parziale = blocco nuovo per il residuo | **Revoca parziale**: verso chiunque altro il blocco ferma e lo libera una persona, come prima; verso il beneficiario si consuma. L'esclusione per sorgente cade: un blocco manuale non ha documento (S-B1) |
+| M-4, §7-ter punti 3-4 (02-09 e 04-09): l'accumulatore ri-somma `qta × costo_unitario` | Q10: la colonna `valore` sul movimento, e si somma quella | **Completa**: la verità resta il registro, il ricalcolo resta una ri-somma |
+| M-8, §7-quinquies (02-09): lo storno al costo originale | Q10 (a giacenza ≤ 0 il valore è zero), S-B10, G1-f | **Completa**: il costo originale resta |
+| M-5, §7-ter punto 4: «la retrodatazione smette di essere un problema» | Q13: dopo l'inventario del giorno D, nessun movimento con data ≤ D (giro 3) | **Completa**: un vincolo in più, il ricalcolo resta |
 
 Prima dei changeSet del giro 1+2 si scrive qui il disegno: firma della check e della porta, colonna `valore` e
 ricalcolo, il building block dei lucchetti in ordine (G1-a), il verbo che consuma il blocco, i codici errore,
