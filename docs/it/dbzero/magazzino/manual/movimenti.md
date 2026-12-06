@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.movimenti`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -79,6 +79,13 @@ OUT/IN di un trasferimento no (causali diverse) e N tranche dello stesso ricevim
 (lotti diversi). ⭐ La causale è il *verbo* dell'operazione: non serve una colonna che lo
 ripeta.
 
+L'identità **non contiene il magazzino**: la stessa provenienza con la stessa causale e la stessa
+tranche è lo stesso movimento, in qualunque magazzino. E **non ha una versione**: lo storno ha una
+causale sua e non libera l'identità dell'originale, quindi un documento stornato non si
+ri-registra — le stesse righe ritrovano il movimento originale e la primitiva risponde
+`E_MAG_MOVIMENTO_GIA_REGISTRATO`. Oggi nessun percorso lo chiede: un documento annullato non torna
+indietro.
+
 ---
 
 ### Lotto, seriale, posizione
@@ -92,6 +99,11 @@ a rifiutare un movimento senza.
 `ubicazione_id` è **una sola** posizione per riga: uno spostamento dentro lo stesso magazzino
 sono due righe, un'uscita dall'una e un'entrata nell'altra.
 
+Lotto e seriale devono essere dell'**azienda del magazzino**: lo controllano due guard di
+riferimento montati sulla tabella, oltre alla primitiva. Articolo, magazzino, causale, lotto,
+seriale, ubicazione e tipo di sorgente devono essere **attivi**: il controllo è differito alla fine
+della transazione.
+
 ---
 
 ### Un ledger non si spegne: si storna
@@ -102,18 +114,23 @@ annullare un'uscita, `STORNO_NEG` per un'entrata). Il legame è unico: un movime
 una volta sola. Lo storno è lo specchio esatto dell'originale — stesso articolo, magazzino,
 sorgente e posizione, quantità opposta, costo dell'originale — e lo scrive
 [fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente), che
-storna tutti i movimenti di un documento, o solo di alcune sue righe (per esempio all'annullo
-di una bolla emessa), passando dalla primitiva.
+storna i movimenti di un documento passando dalla primitiva. Oggi lo chiamano l'annullo di una
+bolla emessa e l'annullo di un reso confermato, e tutti e due stornano il documento intero.
+
+Lo storno vale per bolle e resi. Un documento interno registrato (inventario, rettifica,
+trasferimento) non si storna: si corregge con un documento nuovo.
 
 ---
 
 ### Il costo
 
-`costo_unitario` ha tre significati, e vanno tenuti distinti: in **entrata** da documento è
-un dato in ingresso (il prezzo della riga d'acquisto, il costo di produzione); in **uscita** è
-un dato calcolato — la media ponderata corrente dell'articolo in quel magazzino; nella riga
-IN di un trasferimento è **ereditato** dalla riga OUT gemella. Uno storno porta il costo
-dell'originale. [magazzino.valore_giacenza](/dbzero/magazzino/tabelle/valore_giacenza) è la
+`costo_unitario` ha più significati, e vanno tenuti distinti: in **entrata** da documento è
+un dato in ingresso (il prezzo della riga d'acquisto, il costo di produzione), oppure, se il
+documento non lo dice, la media corrente; in **uscita** è un dato calcolato — la media ponderata
+corrente dell'articolo in quel magazzino; nella riga IN di un trasferimento è **ereditato** dalla
+riga OUT gemella. Il carico da **reso** porta il costo dell'uscita della bolla da cui la merce
+torna (la media, se quell'uscita non ha costo): un andata e ritorno non sposta la media. Uno
+**storno** porta il costo dell'originale. [magazzino.valore_giacenza](/dbzero/magazzino/tabelle/valore_giacenza) è la
 somma di questi valori, e si ricostruisce da qui.
 
 ---
@@ -148,7 +165,7 @@ senza identità in sessione.
   guard della sorgente e del verso), provati con scritture dirette dal proprietario;
 * `db/pgtap/magazzino/test-fn-scrivi-movimento-*.sql` — il comportamento della primitiva;
 * `db/pgtap/magazzino/test-porta-ledger-v1.sql` — la porta: l'app legge e non scrive, e le
-  tre sedi della postura (il changeSet di chiusura, il loop di `ci_apply`, il provisioning)
+  tre sedi della postura (la migrazione di chiusura, il loop di `ci_apply`, il provisioning)
   restano allineate.
 
 ---

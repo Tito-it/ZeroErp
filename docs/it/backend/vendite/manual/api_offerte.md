@@ -1030,7 +1030,9 @@ Vincoli (CHECK DB `chk_offerte_eccezioni_*` + UNIQUE):
   (400, campo in `error.fields`); CHECK `chk_offerte_eccezioni_esclusione_senza_dati` come rete.
 - **Le stesse regole del contratto** (2026-10-04): righe solo in bozza
   (`trgfn_doc_righe_lock_fuori_bozza` → `E_RIGA_DOC_NON_BOZZA`), l'esclusione non si
-  modifica (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`), AGGIUNTA fuori listino
+  modifica (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`, in ogni stato: fuori bozza parla
+  prima del lock della bozza, e il contratto risponde lo stesso codice, D-IM-9 del
+  2026-12-06), AGGIUNTA fuori listino
   (`E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO`), esclusione del componente di un bundle
   vietata, tipo immutabile (lock di colonna). I codici dicono «CONTRATTO» per storia,
   i messaggi sono neutri

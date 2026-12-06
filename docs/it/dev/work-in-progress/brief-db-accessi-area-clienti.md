@@ -1,10 +1,13 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: la sessione DB, col giro dell'iscrizione (via di Tid, 2026-12-04): il lotto L2 è applicato (Tid,
-2026-12-05); il lotto L3 è verificato (`/verifica-db`), applicato, verde col runner, documentato e committato (§5.15.4,
-2026-12-05); il prossimo è il lotto L1, con le risposte di Tid (Q-CF-1 … Q-CF-3 come proposto, 2026-12-05).** Il formato `predefinito` della colonna `principale` della lista
+**Riparte: la sessione DB, col lotto L5 (§5.15, la tabella dei lotti). L4, la finestra di correzione
+dell'identificativo, è chiuso il 2026-12-06: `20261205-16` … `-24`, i due CSV e la correzione della verifica
+`20261206-07` … `-10` sono applicati, verdi col runner, documentati e committati (§5.15.7 … §5.15.9). V-L4-3 (il
+«secondo padre») è un limite dichiarato, col suo debito (§5.15.8); l'analisi e Q-FI-1 … Q-FI-4 (come proposto) sono del 2026-12-06 (§5.15.6). I lotti L1, L2 e L3 sono applicati, verdi col runner, documentati e committati: L2 e L3 il 2026-12-05
+(§5.15.3, §5.15.4), L1, il codice fiscale coerente con la persona, il 2026-12-06 (§5.15.5). Il team BE/FE ha già
+richieste di L1 … L3 nei loro paragrafi, ma si consolidano al lotto L9.** Il formato `predefinito` della colonna `principale` della lista
 116, con le quattro righe della voce del registro dei residui, è applicato (Tid, 2026-12-04). Il BE/FE del §5.14.6 è fatto, verificato e
 committato il 2026-12-04 sulla sessione `dev/backend-tid` (nove punti su nove, più le due correzioni della verifica:
 §5.14.6, «Avanzamento BE/FE»). Il giro delle porte (`20261204-23` … `-35` e i CSV; D-PO-1 … D-PO-6, V-PO-1, V-PO-2) è applicato, verde col
@@ -52,6 +55,13 @@ numerazione originale (§1-§5.5), insieme alla tabella di questa testata e al p
 | 7-ter-nonies | ~~team BE/FE~~ | ~~Il drawer sulla lista, il link dell'invito, i link al cliente (K-4), P-PERCORSO-2, le chiavi i18n della lista~~: fatto, verificato e committato, 2026-12-04 | §5.14.6, «Avanzamento BE/FE» | — |
 | 7-quater | sessione DB | La costruzione dell'iscrizione (§5.6.5, «Che cosa si costruisce», riscritta il 2026-12-03), a lotti L1 … L9 | §5.15 | ~~il via di Tid~~ (2026-12-04) |
 | 7-quater-bis | ~~Tid~~ | ~~Q-CF-1 … Q-CF-3, la coerenza del codice fiscale (il lotto L1)~~: come proposto, 2026-12-05 | §5.15.2 | — |
+| 7-quater-ter | ~~Tid~~ | ~~Q-FI-1 … Q-FI-4, la finestra di correzione dell'identificativo (il lotto L4)~~: come proposto, 2026-12-06 | §5.15.6 | — |
+| 7-quater-quater | ~~sessione DB~~ | ~~La costruzione di L4~~: scritto e provato, 2026-12-06 | §5.15.7 | — |
+| 7-quater-quinquies | ~~Tid~~ | ~~L'apply di L4, la doc auto-generata, il runner, il commit~~: 2026-12-06 | §5.15.7 | — |
+| 7-quater-sexies | ~~sessione DB nuova~~ | ~~`/verifica-db` su L4~~: fatto, 2026-12-06 | §5.15.8 | — |
+| 7-quater-septies | ~~sessione DB~~ | ~~V-L4-1 e V-L4-2: la correzione~~ (`20261206-07` … `-10`), scritta e provata, 2026-12-06 | §5.15.9 | — |
+| 7-quater-nonies | ~~Tid~~ | ~~L'apply di `20261206-07` … `-10`, il runner, la doc auto-generata, il commit di L4~~: 2026-12-06 | §5.15.9 | — |
+| 7-quater-octies | ~~Tid~~ | ~~V-L4-3, il «secondo padre»~~: (b) limite dichiarato, scritto in guida e nota, 2026-12-06 | §5.15.8 | — |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | storia §5.3.6 | 7 |
 | 9 | Tid | S-T5-a: in quale giro (proposta: con quello della veste cliente per azienda, che rilegge la strada della credenziale) | §5.7 | — |
 
@@ -131,13 +141,21 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
   - [x] Il via di Tid — 2026-12-04
   - [x] Il piano a lotti e le domande del lotto L1 (§5.15) — 2026-12-04
   - [x] Q-CF-1 … Q-CF-3 come proposto (Tid, §5.15.2) — 2026-12-05
-  - [ ] L1, la coerenza del codice fiscale (punto 1)
+  - [x] L1, la coerenza del codice fiscale (punto 1): scritto e provato (§5.15.5) — 2026-12-05
+  - [x] L1: apply (Tid), pgTAP verdi col runner, doc auto-generata, commit — 2026-12-06
   - [x] L2, le utility aperte all'iscrizione (punto 2): scritto e provato (§5.15.3) — 2026-12-04
   - [x] L2: apply (Tid) — 2026-12-05
   - [x] L2: doc auto-generata, pgTAP verdi col runner (Tid) — 2026-12-05
   - [x] L3, il soggetto da verificare, la verifica, il freno della fattura e della ricevuta (punto 3): scritto e provato (§5.15.4) — 2026-12-05
   - [x] L3: apply (Tid), pgTAP verdi col runner, doc auto-generata, commit — 2026-12-05
-  - [ ] L4, la finestra di correzione dell'identificativo (punto 4)
+  - [x] L4: l'analisi sul catalogo, il censimento di GR-I-1, le domande Q-FI-1 … Q-FI-4 (§5.15.6) — 2026-12-06
+  - [x] L4: Q-FI-1 … Q-FI-4 come proposto (Tid) — 2026-12-06
+  - [x] L4, la finestra di correzione dell'identificativo (punto 4): scritto e provato (§5.15.7) — 2026-12-06
+  - [x] L4: applicato, doc auto-generata (Tid) — 2026-12-06
+  - [x] L4: `/verifica-db` (§5.15.8) — 2026-12-06
+  - [x] L4: V-L4-3 limite dichiarato, in guida e nota (§5.15.8) — 2026-12-06
+  - [x] L4: V-L4-1 e V-L4-2, la correzione scritta e provata (§5.15.9) — 2026-12-06
+  - [x] L4: apply della correzione, verde col runner, doc auto-generata, verifica, committato (Tid) — 2026-12-06
   - [ ] L5, la tabella delle domande, il parametro e il job della pulizia (punto 5)
   - [ ] L6, il token in una sede sola e il verbo che lo consuma (punto 6)
   - [ ] L7, la madre della credenziale del cliente (punto 7)
@@ -160,7 +178,7 @@ Il piano dei giri chiusi, tutto spuntato, è nell'archivio.
 > (2026-11-25).
 > **Brief vicini verificati:** i tre dell'origine, che rimandano qui per il lavoro DB;
 > [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 (la registrazione da sé: il giro
-> dell'iscrizione la costruisce qui); [sviluppo-portale-shop](sviluppo-portale-shop.md) §1.4 e §3.2 (superati
+> dell'iscrizione la costruisce qui); [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md) §1.4 e §3.2 (superati
 > dall'analisi, si marcano al giro dell'iscrizione);
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
@@ -2515,7 +2533,9 @@ nomina la check, che è il concetto; il trigger resta un dettaglio.
 `fn_check_verifica_soggetto` e nascosto senza il livello `TUTTO`, che chiama `fn_verifica_soggetto`; la proposta
 della verifica quando l'operatore crea un cliente su un soggetto da verificare; i quattro codici nuovi; la pipeline
 del lotto, che regge il rifiuto di una fattura (GR-I-3); chi scrive `shop.ricevute`, quando ci sarà, riceve
-`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`.
+`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`. ⚠️ (2026-12-06, dal pre-commit del lotto L1): la chiave
+`anagrafiche.soggetti.verifica_reason.senza_conto_azienda`, che `fn_check_verifica_soggetto` emette, manca dai
+locales `it.json`/`en.json`: `check-i18n-keys` è rosso finché il FE non la aggiunge.
 
 **La verifica** (`/verifica-db`, sessione nuova, 2026-12-05, insieme al giro 1 di
 [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) §8.10):
@@ -2535,6 +2555,387 @@ del lotto, che regge il rifiuto di una fattura (GR-I-3); chi scrive `shop.ricevu
 **L'esito** (Tid, 2026-12-05): `20261204-40` … `-47` e i due CSV applicati, i pgTAP verdi col runner (anche i test
 4, 7 e 19, che la prova da proprietario non poteva vedere), la doc auto-generata rigenerata. Committato insieme al
 lotto L2 e al formato `predefinito` delle liste.
+
+#### 5.15.5 Il lotto L1: il codice fiscale coerente con la persona (2026-12-05) — applicato, verde, committato
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261205-08` | Le quattro parti del codice fiscale, building block di dominio: `script.fn_codice_fiscale_cognome`, `_nome` (consonanti e vocali, tolti accenti con `unaccent`, apostrofi e spazi), `_data` (anno, lettera del mese, giorno +40 per `F`), `_luogo` (il codice catastale del comune se italiano, quello del suo stato se estero, Q-CF-1) |
+| `20261205-09` | La check pura `script.fn_check_codice_fiscale_coerente(cf, cognome, nome, data, sesso, comune)`: i motivi `E_CF_INCOERENTE_COGNOME`, `_NOME`, `_DATA_NASCITA`, `_SESSO`, `_LUOGO_NASCITA`, ciascuno col suo `campo`. Scioglie l'omocodia; un codice non di forma rende `[]` (la forma la giudica `a10_valida_cf_piva`); sesso `X` o assente e data o comune assenti non si confrontano; il luogo solo se il codice letto è nel catalogo (Q-CF-2) |
+| `20261205-10` | Il guard `trg_soggetti_a11_guard_cf_coerente_ins` / `_upd`: dopo i guard di forma e di sesso (`a10`); solo stato `IT` e formato `ALFANUM_16` (PR, DI); all'`UPDATE` solo se cambia uno degli otto campi che compongono o scelgono la regola; il SUPER_ADMIN passa (Q-CF-3), senza utente di sessione (migrate, iscrizione anonima) giudica |
+| `20261205-11` | La fixture `dbops.fn_pgtap_cf_libero(cognome, nome, sesso, data, comune)`: un codice libero e coerente, composto con le stesse quattro parti (varia la data se non è data, l'omocodia se lo è) |
+| `20261205-12` … `-14` | I tre chiamanti del database passano i dati della persona: `dbops.fn_pgtap_crea_soggetto_pf`, `dbops.fn_pgtap_crea_operatore_umano`, `anagrafiche.fn_provisiona_dati_di_sviluppo` (corpi dal changeSet precedente, verificati uguali al vivo) |
+| `20261205-15` | Si ritira `dbops.fn_pgtap_cf_libero()` senza argomenti: rendeva sempre `TST?P?80A01H501`, che il guard rifiuta. Precondizione: nessun corpo vivo la chiama |
+| CSV | I cinque codici in `codici_errore.csv` (DATO_ERRATO) e `messaggi_errore.csv` (id 1604 … 1608) |
+| pgTAP | Nuovo `anagrafiche/test-soggetti-cf-coerente-v1` (22). `dbops/test-character-n-v1`: tre funzioni nuove col `sesso` (bpchar) in firma nel registro. Adeguati 23 file che scrivono persone: 13 dalla fixture senza argomenti, 3 coi codici precalcolati in una tabella temporanea, 7 coi codici scritti a mano (sotto) |
+
+**Scelte di costruzione.**
+- **La fase `a11`**, non `a10`: la coerenza presuppone la forma (`a10_valida_cf_piva`) e il sesso ammesso
+  (`a10_guard_sesso_policy`); l'ordine alfabetico dei nomi la mette dopo, e il messaggio che arriva è quello più
+  vicino all'errore.
+- **Le parti sono di dominio, non della fixture** (regola del 2): la check e la fixture compongono il codice con
+  le stesse quattro funzioni, e un test non può avere una regola diversa da quella che il guard applica.
+- **Il primo motivo**, nell'ordine cognome, nome, data, sesso, luogo, con `dettaglio.campo` che porta il BE sulla
+  colonna giusta (`script.fn_raise_primo_motivo_se_presente`).
+- **La data senza giorno-di-donna**: il giorno si confronta modulo 40; il sesso lo giudica il suo motivo, così
+  una donna col sesso `M` riceve «sesso», non «data».
+- **La fixture vecchia si ritira, non resta accanto**: un test che la chiama ancora fallisce con «la funzione non
+  esiste», invece di un rifiuto del guard da decifrare.
+
+**I pgTAP adeguati.** Tre schemi di rottura, tutti nel test, nessuno nella regola:
+- la fixture senza argomenti (13 file): la chiamata coi dati della persona che il test scrive;
+- i codici precalcolati nella tabella del suffisso (`test-soggetti-ruoli-guard-natura-ammessa`,
+  `test-soggetti-guard-cf-piva-obbligatori`, `test-dati-societari-policy`): coerenti col soggetto, e in
+  `cf-piva-obbligatori` uno per `INSERT`, perché i tre soggetti hanno nomi diversi;
+- i codici scritti a mano di un'altra persona (`test-identita-digitali-guard-coerenza`,
+  `test-risorse-umane-guard-identita-attiva-v1`, `script/test-fn-guard-soggetto-pf-pura`,
+  `test-fn-crea-indirizzo-soggetto`, `test-fn-crea-risorsa-umana`, `test-fn-crea-soggetto-pf`,
+  `test-soggetti-indirizzi-required`): la fixture coi dati. In `test-fn-crea-soggetto-pf` il test 5 (codice
+  duplicato) ora ripete **la stessa persona** del test 1: il guard della coerenza parla prima dell'indice, e il
+  codice di Ponzi su Bianchi Anna sarebbe «incoerente», non «duplicato».
+
+Restano scritti a mano i codici dei test che si fermano prima del guard (cognome vuoto, email assente, unità
+organizzativa assente): non arrivano alla riga.
+
+**La prova** (`scripts/prova_changeset.py`, sullo scratch, 2026-12-05): estratto per intero, catalogo identico
+prima e dopo; i cinque codici simulati (YAML nello scratchpad). 56 pgTAP: i 54 file che scrivono soggetti o leggono
+le funzioni toccate, più i presidi. Verdi: il pgTAP nuovo (22 su 22), `dbops/test-character-n-v1`,
+`script/test-rubinetto-primo-motivo-v1` (da 64 a 65: il guard è un sito nuovo dell'helper),
+`script/test-catalogo-messaggi-errore-completo`, `dbops/test-comment-al-presente-v1`, `dbops/test-riferimenti-morti-v1`,
+`script/test-colonne-fuori-confronto-v1`, `dbops/test-vw-codici-errore-motivo-nominato`,
+`dbops/test-definer-senza-public-v1` e tutti i file adeguati. Restano rossi, **uguali** con la versione di `HEAD` e
+senza il lotto: `config/test-porta-tabelle-accesso-v1` 5, 6, 7 (la porta delle tabelle, da proprietario) e 12
+(`E_UTENTE_TECNICO_GIA_ESISTE`, i dati dello scratch); `anagrafiche/test-identita-digitali-guard-coerenza` 1 e 9
+(le fixture dello scratch); i rossi già presenti di `test-billing-account-guard-cf-confrontabile-v1`,
+`test-soggetti-titoli-iva-tipo-soggetto-v1`, `test-soggetto-natura-identificativo-ruoli-v1`;
+`test-clienti-garanzia-tipo-catalogo-v1` si interrompe anche senza il lotto. ⛔ **Non provato**:
+`anagrafiche/test-soggetti-indirizzi-required` apre quattro transazioni sue (il guard `DEFERRABLE`) e la prova non lo
+lancia: lo decide il runner. Cancelli: `guardrail_forme_changeset`, `_comment_al_presente`, `_sql_letterali`,
+`_timestamp_senza_fuso`, `_pgtap_preambolo`, `_pgtap_testo_catalogo` verdi.
+
+**Le garanzie ritirate.** Dal lotto **ogni** scrittore di una persona italiana col codice fiscale passa il
+confronto: il BE, le madri, le fixture, il provisioning, il migrate. Un codice incoerente già scritto resta: il
+guard dell'`UPDATE` lo giudica solo quando cambia uno dei campi che lo compongono, e allora va corretto insieme.
+I test Django e le fixture del BE che creano o modificano persone con codici di un'altra persona si rompono
+(richiesta sotto).
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del lotto, 2026-12-05)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **indietro, aggiornata nel lotto**: il terzo punto di controllo, «Il codice fiscale corrisponde alla persona», l'ordine dei controlli, la check, il guard e le quattro parti nel «Vedi anche» |
+| [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | **indietro, aggiornata nel lotto**: la firma della fixture, §«Il codice fiscale di una persona è coerente coi suoi dati» |
+| `_identificativo-fiscale` | coerente: la forma e la chiave dell'identificativo non cambiano |
+| `gestione-degli-indirizzi`, `configurazione-e-gestione-parametri`, `gestione-conti-bancari`, `riclassificazione-vie`, `_indirizzo-libero`, `risorse-umane-e-accessi` | coerenti: nominano i soggetti o i comuni con regole che il lotto non cambia |
+
+`script.fn_valida_codice_fiscale` e il dispatch della forma restano interni: la guida descrive la forma.
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9):
+- **si ritira la copia del BE** (D-IC-1): `SoggettiService._valida_cf_congruenza` (`soggetti_service.py`, la
+  creazione) e il ramo `valida_cf_congruenza_it` della validazione dei campi nello stesso service; poi
+  `cf_validator_it.valida_cf_congruenza_it`, se non ha altri chiamanti;
+- i cinque codici nuovi, ciascuno col `campo` (`cognome`, `nome`, `data_nascita`, `sesso`, `comune_id`) da mettere
+  sul campo del modulo; la classe è `DATO_ERRATO`;
+- il censimento dei test e delle fixture Django che creano o modificano persone fisiche italiane con un codice
+  fiscale scritto a mano (otto file in `tests/db/`, più i `services` e le `api` di anagrafiche, amm_software,
+  portale, core): ciascuno prende un codice coerente;
+- `cf_validator_it.genera_cf_it` (il calcolo proposto nel modulo) è una seconda copia della regola delle quattro
+  parti: da decidere col BE se legge le funzioni del DB.
+
+**L'esito** (Tid, 2026-12-06): `20261205-08` … `-15` e i due CSV applicati, i pgTAP verdi col runner (anche
+`anagrafiche/test-soggetti-indirizzi-required`, che la prova non lanciava), la doc auto-generata rigenerata.
+Prima della corsa, Tid ha riportato rosso il test 1 di `anagrafiche/test-soggetto-natura-identificativo-ruoli-v1`:
+non era del lotto (lo stesso rosso c'era senza), ma del montaggio `a01` di CODICE_MAIUSCOLO del giro 1
+dell'immutabilità. È corretto lì, insieme al test 7 di `script/test-trgfn-doc-stato-iniziale-v1`
+([brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md) §8.11). Il `/verifica-db` del lotto
+non è stato fatto in una sessione a parte. Committato il 2026-12-06.
+
+#### 5.15.6 Il lotto L4: la finestra di correzione dell'identificativo — che cosa dice il catalogo (letto su dbdev il 2026-12-06)
+
+`scripts/guide_coinvolte.py` sugli oggetti del lotto (`fn_id_fiscale_bloccato`, `fn_soggetto_id_fiscale_bloccato`,
+`fn_ba_ha_storia_emittente`, `dbops.lock_columns_conditional`, `soggetti`) prima dell'analisi: 11 guide, 2 note,
+nessun orfano. Gli esiti sono in fondo.
+
+**La regola oggi.** `anagrafiche.fn_id_fiscale_bloccato(p_valore)` risponde sul valore e su chi agisce («scritto e
+non SUPER_ADMIN»), non sul soggetto. La leggono in due e basta (corpi letti con `prosrc`): il guard
+`trg_soggetti_a05_guard_id_fiscale_immutabile_upd`, sul valore `OLD`, e `fn_soggetto_id_fiscale_bloccato`, cioè le
+tre righe di `dbops.lock_columns_conditional` (788, 789, 802) con cui il form spegne i campi. Il pgTAP che la prova
+è `anagrafiche/test-soggetti-id-fiscale-immutabile-v1` (11); la nominano anche `test-cambio-natura-soggetto-v1` e
+`test-soggetto-natura-identificativo-ruoli-v1`.
+
+**Quando una fattura è emessa per sempre.** «La fattura entrata in `EMESSA`» del §5.6.5 non regge come scritta:
+la matrice ammette `EMESSA → DRAFT`, e `EMESSA` non ha `congela_fiscale` (ce l'hanno `DEFINITIVA` e i successivi).
+Il fatto irreversibile è il **numero**: assegnato all'emissione, poi la fattura non si cancella, non cambia numero e
+non si annulla (`trgfn_fatture_guard_numero_fiscale`, `trgfn_fatture_numerata_non_annulabile`: «il discriminante è
+`OLD.numero`, non lo stato»).
+
+**L'identità si copia prima del numero.** `vendite.fn_snapshot_intestazione_fattura` scrive sulla testata
+l'identità delle due parti (`cliente_snapshot`, `emittente_snapshot`: codice fiscale e identificativo) al passo
+DRAFT del lotto, e la bozza non esce senza (`trgfn_fatture_guard_uscita_draft`). Se l'anagrafica è cambiata, il
+passo DRAFT, quando gira di nuovo, la riscrive; l'uscita dalla bozza invece non la rilegge. Quindi una bozza
+nata prima della correzione, se poi viene numerata, stampa il codice vecchio. È l'**unica copia** dell'identificativo
+nel database: censite le colonne `*snapshot*` (gli altri sono indirizzi, prezzi, flag) e i corpi che leggono le tre
+colonne.
+
+**Chi porta l'identità su un documento fiscale.** La fattura porta due soggetti: il cliente (billing account di testata →
+ruolo → soggetto; in una gerarchia è il billing account padre) e l'azienda (`emittente_soggetto_ruolo_id`). La ricevuta dello
+shop nasce emessa (`numero NOT NULL`), è del billing account del cliente e non stampa la partita IVA dell'azienda (COMMENT di
+`shop.ricevute`). Documenti fiscali d'acquisto non ce ne sono: `acquisti` ha ordini e DDT.
+`vendite.famiglie_documento.ammette_regole_fiscali` è vero solo per `FATTURA` ed è legato al letterale da un
+`CHECK`; non porta né la colonna del numero né quella dell'azienda, quindi non può guidare una lettura generica.
+
+**Regola del 2.**
+- `fn_ba_ha_storia_emittente` risponde a un'altra domanda (un billing account, ogni famiglia, anche in bozza, per il cambio
+  d'azienda del billing account): il BB nuovo le sta accanto, non è una sua copia.
+- Il percorso «i billing account del soggetto e la loro azienda» (soggetto → ruoli → billing account →
+  `emittenti_fiscali_billing_account` → `fn_scope_ef_whitelist_via_sr`) è scritto in `fn_check_verifica_soggetto`
+  (L3) con un «esiste», e L4 lo vuole con un «per tutti»: è la seconda occorrenza, e si estrae. Ogni billing account nasce con
+  la sua riga d'azienda, che non si cancella e non si sposta; il «per tutti» tratta comunque un billing account senza riga come
+  fuori azienda, così un billing account fuori dal modello non apre la finestra.
+
+**Il livello.** `config.area_model_overrides` ha l'oggetto `anagrafiche.soggetto`, e
+`script.fn_resolve_livello_oggetto` lo legge senza sollevare: serve al form, che non può ricevere un'eccezione. La
+verifica di L3 chiede `TUTTO` sul `cliente`; la correzione chiede `TUTTO` sul **soggetto** (D-P8), che è l'oggetto
+che si scrive.
+
+**Chi conta sull'identificativo fermo (GR-I-1, lato DB)**
+
+| Lettore | Che cosa ci conta | Esito |
+| --- | --- | --- |
+| `vendite.fn_snapshot_intestazione_fattura`, l'uscita dalla bozza | l'identità copiata nella bozza è quella che si numera | **ne dipende**: Q-FI-1 |
+| `anagrafiche.fn_check_ba_padre`, `trgfn_billing_account_guard_normalize` | padre e figlio di una gerarchia di billing account sono lo stesso soggetto **o hanno lo stesso identificativo**; si controlla quando si scrive il billing account, non quando cambia il soggetto | **ne dipende**: la correzione lascerebbe legati due identificativi diversi. Q-FI-4 |
+| `anagrafiche.trgfn_gestori_guard` | il soggetto del gestore ha la partita IVA; si controlla alla nascita del gestore | **ne dipende** se la finestra lascia svuotare: Q-FI-3 |
+| `script.fn_esigibilita_iva_documento`, `vendite.fn_resolve_iva_riga_it` | la partita IVA del cliente, letta viva | non ne dipendono: ricalcolano finché la fattura non è congelata, e la finestra si chiude prima |
+| le viste di liste e dettagli (`vw_clienti_lista`, `vw_fatture_lista`, `vw_soggetti_ruoli_dettaglio`, …), `fn_search_soggetti_universale`, `fn_get_soggetto_dati_by_ruolo` | mostrano il valore vivo | non ne dipendono |
+| i guard del soggetto (normalizzazione, forma, presenza, coerenza del codice fiscale, cambio di natura) | giudicano la riga che si scrive | non ne dipendono: la correzione passa da loro come ogni scrittura |
+
+**La proposta** (la forma di L1: una check pura che rende i motivi, il guard che solleva il primo)
+
+1. `anagrafiche.fn_soggetto_ha_documento_fiscale(soggetto)`, `STABLE`, `DEFINER` (fatture e ricevute stanno sotto la
+   RLS, e il documento di un'altra azienda deve contare, come in `fn_ba_ha_storia_emittente`): una fattura che porta
+   l'identità del soggetto, dal lato del cliente o dell'azienda, nel senso che decide Q-FI-1, oppure una ricevuta di
+   un suo billing account. Un presidio pgTAP vuole `ammette_regole_fiscali` vero solo su `FATTURA`: quando nasce una famiglia
+   fiscale nuova (gli acquisti), il presidio diventa rosso e chi lo legge viene mandato a questa funzione.
+2. `anagrafiche.fn_aziende_dei_conti_del_soggetto(soggetto)`, `DEFINER`: l'azienda di ogni billing account del soggetto, di
+   qualunque ruolo. `fn_check_verifica_soggetto` la usa al posto del suo percorso, nello stesso giro.
+3. La check pura `anagrafiche.fn_check_correzione_id_fiscale(soggetto)` sull'utente di sessione, coi motivi: la
+   finestra è chiusa (un documento fiscale), un billing account di un'altra azienda (con l'azienda di Q-FI-2), la gerarchia di
+   billing account con un altro soggetto (Q-FI-4). Il gestionale la legge per dire **perché** il campo è spento.
+4. `anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)` al posto di quella col solo valore, che si ritira (due
+   chiamanti, riscritti nello stesso giro): bloccato se il valore è scritto, chi agisce non è SUPER_ADMIN, e il livello
+   sul soggetto non è `TUTTO` oppure la check ha un motivo. Senza utente di sessione resta bloccato, come oggi.
+5. Il guard: sotto il livello, `E_SOGGETTO_ID_FISCALE_IMMUTABILE` come oggi, col messaggio riscritto (non dice più
+   «solo un amministratore»); con il livello, il primo motivo della check, col `campo`. Il form resta lo specchio del
+   guard: la stessa funzione.
+6. I pgTAP: quelli del §5.6.5 punto 9 (operatore con tutti i billing account nella sua azienda corregge; con un billing account altrove
+   no; dopo il primo documento fiscale solo il SUPER_ADMIN), più ogni ramo delle quattro domande;
+   `test-soggetti-id-fiscale-immutabile-v1` si adegua (oggi l'operatore non corregge mai).
+
+⚠️ **Il limite che resta, comunque si decida**: la correzione e il passo DRAFT del lotto sullo stesso soggetto, in
+due transazioni concorrenti. Il passo legge il soggetto com'era prima del COMMIT della correzione e scrive
+l'istantanea vecchia. Si riallinea rifacendo girare il passo DRAFT; si scrive nella guida.
+
+**Decisioni per Tid**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-FI-1 | **Che cosa chiude la finestra.** Il numero è il fatto irreversibile, ma l'identità si copia prima, nella bozza | **(b)**: la chiude una fattura **non annullata che ha già copiato l'identità** del soggetto (l'istantanea), numerata o ancora in bozza, e ogni ricevuta. Nessun documento stampa il codice vecchio. Se una bozza blocca la correzione, l'operatore la annulla o rigenera il lotto, e la finestra si riapre. Scartate: (a) la sola fattura numerata, col limite della bozza che stampa il codice vecchio; (c) l'uscita dalla bozza che confronta l'istantanea con l'anagrafica: toccherebbe `vendite` e varrebbe anche per la ragione sociale, quindi cambierebbe il modello dell'istantanea, ed è fuori da L4 ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-FI-2 | **Le aziende del soggetto, quando non sono solo quelle dei billing account.** Un soggetto senza billing account rende vero «tutti i billing account sono della mia azienda» per qualunque operatore, anche quando il soggetto è un'**azienda** (il ruolo emittente fiscale) di un altro perimetro | Le aziende del soggetto sono quelle dei suoi billing account **più quella che il soggetto è**: un'azienda la corregge chi la ha nel perimetro. Un soggetto che non ha billing account e non è un'azienda (fornitore, vettore, risorsa umana) lo corregge l'operatore col `TUTTO`, perché il modello non lo lega a nessuna azienda. Il fornitore che compare negli ordini d'acquisto di un'altra azienda è un limite che si dichiara: gli ordini lo leggono vivo e non lo copiano ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-FI-3 | **Correggere vuol dire anche svuotare?** Oggi un valore scritto non si cambia e non si svuota | Nella finestra si **cambia**, non si svuota: svuotare resta del SUPER_ADMIN. Così il gestore non perde la partita IVA, e un'identità completa non torna incompleta ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-FI-4 | **La gerarchia di billing account fra due soggetti con lo stesso identificativo.** Il legame padre-figlio fra soggetti diversi regge solo sull'identificativo uguale, e lo si controlla solo quando si scrive il billing account | La correzione si rifiuta, con un motivo suo, se un billing account del soggetto è padre o figlio di un billing account di **un altro** soggetto. Il SUPER_ADMIN resta libero, come oggi (oggi può già rompere quel legame: è un limite che c'è già, e si dichiara) ✅ **Tid, 2026-12-06: come proposto.** |
+
+**Le guide** (`scripts/guide_coinvolte.py`, 2026-12-06)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«L'identificativo fiscale, una volta scritto, non si cambia», `_identificativo-fiscale` §«Un identificativo scritto non si cambia» | **contraddette: è un cambio di modello già deciso** (D-P8 e D-P12 c, 2026-12-03, che revocano in parte la regola del 2026-11-09 e D-T5-3 a). Si riscrivono nel lotto, insieme al limite della corsa e a quelli di Q-FI-2 e Q-FI-4 |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md), `_emittente-del-billing-account` | coerenti: la finestra del billing account (`fn_ba_ha_storia_emittente`) non cambia; si aggiunge un rimando se Q-FI-2 fa contare l'azienda come soggetto |
+| [fatturazione](../../guide/fatturazione.md) | coerente con Q-FI-1 (b): l'istantanea resta quella che si prende al passo DRAFT. Con (a) diventa **indietro** (il limite della bozza) |
+| `generazione-cliente`, `gestione-dei-contatti`, `gestione-delle-istanze-utility`, `gestione-pratiche`, `messaggi-audit`, `processi-pgagent-funzionali`, `risorse-umane-e-accessi` | coerenti: nominano i soggetti con regole che il lotto non cambia |
+| [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md) | coerente; si rilegge in costruzione, se serve una fixture per la fattura con l'istantanea |
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9): il form spegne i tre campi per la stessa regola,
+che ora dipende dal soggetto, e chiede la check per spiegare il motivo; il messaggio di
+`E_SOGGETTO_ID_FISCALE_IMMUTABILE` cambia; i codici nuovi dei motivi; censire nel BE chi legge codice fiscale,
+partita IVA o stato del soggetto contando sul fatto che **solo il SUPER_ADMIN li cambia** (GR-I-1).
+
+#### 5.15.7 Il lotto L4: la finestra di correzione dell'identificativo — scritto e provato (2026-12-06)
+
+Q-FI-1 … Q-FI-4 come proposto (§5.15.6). Si costruisce sul modello: la regola, la sua check, il guard e il form
+leggono una sola funzione; il percorso «billing account del soggetto e loro azienda», che L3 leggeva con un «esiste» e L4 con
+un «per tutti», è estratto in un building block (la regola del 2), e la check di L3 passa a usarlo.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261205-16` | `anagrafiche.fn_aziende_dei_conti_del_soggetto(soggetto)`: per ogni billing account del soggetto il collegamento all'azienda, senza riserve (un billing account senza collegamento risponde senza azienda). SQL, STABLE, DEFINER |
+| `-17` | `anagrafiche.fn_check_verifica_soggetto` legge i billing account dal BB; comportamento invariato |
+| `-18` | `anagrafiche.fn_soggetto_ha_documento_fiscale(soggetto)` (Q-FI-1): una fattura non in uno stato abortivo con l'istantanea o il numero, dal lato del cliente (billing account di testata) o dell'azienda che la emette; oppure una ricevuta su un billing account del soggetto |
+| `-19` | `anagrafiche.fn_check_correzione_id_fiscale(soggetto)`: i motivi nell'ordine `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA` (Q-FI-2: i billing account fuori perimetro o senza azienda, il soggetto che è un'azienda fuori perimetro), `_GERARCHIA_CONTI` (Q-FI-4). Vuota per il SUPER_ADMIN e per un soggetto inesistente; id NULL: `E_SCRIPT_CHIAMATA_NON_VALIDA` |
+| `-20` | `anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)`: bloccato se il valore è scritto, chi agisce non è SUPER_ADMIN, e non ha il livello `TUTTO` su `anagrafiche.soggetto` o la check ha un motivo. Senza soggetto risponde come fuori dalla finestra |
+| `-21` | `anagrafiche.fn_soggetto_id_fiscale_bloccato` passa il soggetto alla regola: il form accende i campi dentro la finestra. Firma invariata |
+| `-22` | il guard `trgfn_soggetti_guard_id_fiscale_immutabile`: per ogni colonna, svuotare passa il soggetto NULL (Q-FI-3); quando blocca la finestra chiusa parla il suo primo motivo (`script.fn_raise_primo_motivo_se_presente`, col campo), altrimenti `E_SOGGETTO_ID_FISCALE_IMMUTABILE` |
+| `-23` | si ritira `fn_id_fiscale_bloccato(valore)`: una regola, una firma. Precondizione: nessun corpo la chiama più col solo valore |
+| `80_data -24` | le tre descrizioni di `dbops.lock_columns_conditional` dicono la finestra |
+| CSV | `codici_errore`: i tre codici nuovi, la nota di `E_SOGGETTO_ID_FISCALE_IMMUTABILE` riscritta; `messaggi_errore`: 1609 … 1611 nuovi, 1465 riscritto («Il dato fiscale (%s) è già scritto: non puoi cambiarlo né cancellarlo.») |
+| pgTAP | `anagrafiche/test-soggetti-finestra-id-fiscale-v1` (22 casi, nuovo); `script/test-rubinetto-primo-motivo-v1` da 65 a 66 siti (il guard è un sito nuovo dell'helper) |
+
+**Una correzione al testo di Q-FI-1.** La proposta diceva «l'operatore annulla la bozza»: la fattura non ha uno
+stato abortivo (`ANNULLATA` non vale per la fattura), e la bozza esce col reset del lotto. I testi del lotto lo
+dicono così; il filtro sullo stato abortivo resta, perché è il modello del vocabolario e non una misura di oggi.
+
+**La prova** (`scripts/prova_changeset.py`, sullo scratch, i CSV simulati con uno YAML nello scratchpad e il giro
+dei grant di `ci_apply` in coda), 2026-12-06:
+
+* `anagrafiche/test-soggetti-finestra-id-fiscale-v1`: 22 ok. Prova del rosso: con la check mutante che rende
+  sempre `[]` cadono i casi 8, 9, 10 e la corsa si interrompe (la correzione di B passa);
+* invariati: `test-soggetto-da-verificare-v1` (16 ok / 3 not ok prima e dopo: i casi di perimetro, rossi da
+  owner per costruzione), `test-soggetti-id-fiscale-immutabile-v1` (11), `test-cambio-natura-soggetto-v1`
+  (19), `test-soggetto-natura-identificativo-ruoli-v1` (32), `test-catalogo-messaggi-errore-completo` (7),
+  `test-comment-al-presente-v1` (8), `test-riferimenti-morti-v1` (12), `test-definer-senza-public-v1` (5),
+  `test-vw-codici-errore-motivo-nominato` (10); `test-rubinetto-primo-motivo-v1` verde col numero nuovo;
+* i cancelli `guardrail_forme_changeset`, `_comment_al_presente`, `_sql_letterali`, `_run_on_change`,
+  `_precondition_seed`, `_timestamp_senza_fuso`, `_v1_congelato`, `_pgtap_preambolo`, `_pgtap_testo_catalogo`:
+  verdi.
+
+Non provato, e dichiarato nel test: la fattura numerata (ha sempre l'istantanea: la prova il ramo
+dell'istantanea), la ricevuta (nessuna strada del database crea un billing account del canale SHOP), la finestra che si
+riapre quando la bozza esce (`vendite.fn_cleanup_fatture_by_ids` è del solo proprietario, e il test resta sul
+runner dell'app; che la bozza senza istantanea non chiuda la finestra lo prova il caso 5). La prova gira da
+owner: la corsa col runner dell'app la fa Tid.
+
+**Le garanzie (GR-I-1).** «Solo il SUPER_ADMIN cambia l'identificativo» è ritirata e diventa «il SUPER_ADMIN, e
+dentro la finestra l'operatore col livello `TUTTO`». Lato DB i lettori sono i due chiamanti della regola, passati
+nello stesso giro, e i tre test dell'immutabilità, che restano veri (il loro operatore non ha il livello, o il caso
+è uno svuotamento). Lato BE il censimento è nella richiesta.
+
+**Limiti dichiarati** (nella guida e nella nota): la corsa fra la correzione e il passo DRAFT del lotto che copia
+l'intestazione; i documenti fiscali del fornitore, che il database non ha; il legame fra billing account di due soggetti, che
+il SUPER_ADMIN può spezzare correggendo (già oggi).
+
+**Le guide**, nello stesso giro: [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md)
+§«L'identificativo fiscale, una volta scritto, non si cambia» riscritta (la finestra, i tre motivi, i limiti);
+`_identificativo-fiscale` riscritta (§«Un identificativo scritto non si cambia», §«La finestra di correzione»,
+§«Dove sta la regola»); `_emittente-del-billing-account`: il BB nuovo e chi lo legge;
+[emittenti-fiscali](../../guide/emittenti-fiscali.md) §«Il soggetto: un'azienda con partita IVA»: il rimando
+(Q-FI-2 fa contare l'azienda come soggetto). Le altre del §5.15.6: coerenti.
+
+**Per la richiesta al team BE/FE** (si consolida al lotto L9):
+
+1. i tre codici nuovi (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`), con il
+   campo nel contesto, e le `reason_key`
+   `anagrafiche.soggetti.correzione_id_fiscale_reason.{documento_fiscale, altra_azienda, gerarchia_conti}` nei
+   locales (come per `verifica_reason.senza_conto_azienda` di L3, `check-i18n-keys` è rosso finché mancano: il
+   cancello gira in `CI-Frontend` sul prossimo push FE, non al lotto L9);
+2. il messaggio di `E_SOGGETTO_ID_FISCALE_IMMUTABILE` cambiato (1465);
+3. il form: i tre campi si accendono per l'operatore col livello `TUTTO` dentro la finestra (la regola è la
+   stessa di `dbops.fn_non_editable_fields`); per spiegare un campo spento si legge
+   `anagrafiche.fn_check_correzione_id_fiscale(soggetto)`;
+4. il censimento BE di chi conta su «solo il SUPER_ADMIN cambia codice fiscale, partita IVA o stato» (GR-I-1).
+
+**A Tid:** l'apply (`20261205-16` … `-24` e i due CSV), il runner sui pgTAP del lotto e i vicini, la doc
+auto-generata, il commit.
+
+✅ 2026-12-06: applicato su dbdev e sullo scratch (`databasechangelog`, 12:33), `liquibase validate` pulito (i file
+sono quelli applicati), doc auto-generata rigenerata.
+
+#### 5.15.8 Il lotto L4: la verifica (`/verifica-db`, 2026-12-06)
+
+Sessione nuova, sul lavoro non committato (L4 e il giro 2 dell'immutabilità). Tutti i changeSet risultano già
+applicati: ogni correzione a un `.yaml` è un changeSet nuovo.
+
+**Corretto nello stesso giro** (file non applicati):
+
+* `anagrafiche/manual/trgfn_soggetti_valida_cf_piva_dispatch`: diceva «il codice scritto lo corregge solo il
+  SUPER_ADMIN»; ora nomina la finestra e rimanda alla nota.
+* `dbops/test-immutabilita-parla-per-prima-v1`: l'elenco chiuso del test 6 ha anche
+  `anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile` (`a05`, il guard che L4 riscrive). Verde sullo scratch, 9/9.
+
+**Da decidere (Tid): un changeSet nuovo, col suo numero.**
+
+* **V-L4-1, il guard parla col motivo della finestra anche a chi non ha il livello.** Il §5.15.6 punto 5 e i
+  `COMMENT` del guard e della regola dicono: sotto il livello `TUTTO`, e senza utente di sessione,
+  `E_SOGGETTO_ID_FISCALE_IMMUTABILE`; il motivo della finestra solo a chi ha il livello. Il corpo del `-22` solleva
+  il primo motivo di `fn_check_correzione_id_fiscale` **ogni volta** che blocca un valore non svuotato, chiunque
+  sia. Provato sullo scratch (transazione annullata, fixture del test di L4 più l'istantanea): l'operatore senza
+  `TUTTO`, e la sessione senza utente, ricevono `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`. Il test 4 non lo vede
+  perché lì la finestra è aperta. Proposta: il guard chiede il motivo solo se chi agisce ha il livello (la stessa
+  lettura di `fn_id_fiscale_bloccato`, senza copiarla: per esempio un BB «l'utente ha `TUTTO` sul soggetto» che
+  le due funzioni leggono), e un caso pgTAP in più (senza `TUTTO`, finestra chiusa → `_IMMUTABILE`).
+* **V-L4-2, due `COMMENT` vivi dicono ancora la regola di prima** (§5d): la tabella `anagrafiche.soggetti`
+  («una volta scritto, cambia solo per il SUPER_ADMIN») e `anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura`
+  («lo stato lo cambia solo il SUPER_ADMIN»). Si riscrivono nello stesso changeSet di V-L4-1.
+
+  ✅ **Tid, 2026-12-06: V-L4-1 e V-L4-2 come proposto.** Scritte nella stessa sessione, col via di Tid (§5.15.9).
+* **V-L4-3, un lettore di GR-I-1 non censito: il «secondo padre».** `anagrafiche.fn_check_ba_padre`
+  (`E_PARENT_SECONDO_PADRE`) vuole un solo billing account padre per cliente e azienda, e «stesso cliente» vuol
+  dire anche **stesso identificativo** fra due soggetti diversi. Come il legame padre-figlio di Q-FI-4, si giudica
+  solo quando si scrive il billing account: una correzione che porta l'identificativo di S uguale a quello di un
+  soggetto T di un altro stato (l'unicità è per stato, e lo stato è nella finestra), quando S e T hanno ciascuno
+  un billing account padre sulla stessa azienda, lascia due padri dello stesso cliente. Q-FI-4 non lo copre,
+  perché i due padri non sono legati. Non può essere un quarto motivo della check: la check guarda il soggetto,
+  e il caso dipende dal valore nuovo.
+
+  ✅ **Tid, 2026-12-06: (b), limite dichiarato.** Scritto nello stesso giro in
+  [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) («Limiti dichiarati») e in
+  `_identificativo-fiscale` (§«La finestra di correzione»); nelle due, e in questo paragrafo, «conto» è diventato
+  «billing account», per non confonderlo coi conti bancari. Resta **debito**: la forma che lo chiude è un
+  controllo sul valore nuovo nel guard, per chiunque corregga (anche il SUPER_ADMIN), che legge la stessa regola
+  di `fn_check_ba_padre` estratta in un BB (regola del 2). Non è di L4: si apre quando un lavoro riprende la
+  gerarchia dei billing account.
+
+**Verificato, nessun difetto:** numeri senza doppi; nessun changelog pushato modificato; le `preConditions` reggono
+da zero (i seed `80_data` `20261110-97` e `20261123-52`, che girano dopo il `-23`, trovano il corpo nuovo); il
+ritiro del `-23` nella fase giusta (§11.14: nessun changeSet successivo pretende la firma col solo valore); i due
+CSV (campi contati, niente CRLF, 1609 … 1611 liberi); `pre-commit` sul perimetro: verdi i cancelli DB, rosso solo
+`check-i18n-keys` (le `reason_key` di L3 e L4, richiesta BE/FE punto 1); guide: `soggetti-e-ruoli-anagrafici`,
+`_identificativo-fiscale`, `_emittente-del-billing-account` coerenti, salvo un punto: `_identificativo-fiscale`
+§«Dove sta la regola» descrive il guard come lo vuole il §5.15.6, non come lo fa oggi il `-22` (V-L4-1, la nota
+resta com'è e si allinea il codice); `_cambio-di-natura` coerente (lo svuotamento resta del SUPER_ADMIN). Sullo scratch: `test-soggetti-finestra-id-fiscale-v1` 22/22,
+`test-soggetti-id-fiscale-immutabile-v1` 11/11.
+
+
+#### 5.15.9 Il lotto L4: la correzione di V-L4-1 e V-L4-2 (2026-12-06)
+
+Via di Tid il 2026-12-06 («parti con lo sviluppo, primo numero disponibile»).
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261206-07` | `anagrafiche.fn_ha_livello_correzione_id_fiscale(utente)`: chi agisce ha `TUTTO` sull'oggetto `anagrafiche.soggetto`. BB nuovo (regola del 2: lo leggono la regola e il guard); SQL `BEGIN ATOMIC`, STABLE, INVOKER; utente NULL: falso |
+| `-08` | `anagrafiche.fn_id_fiscale_bloccato` legge il livello dal BB; comportamento invariato; il COMMENT dice «billing account» |
+| `-09` | il guard `trgfn_soggetti_guard_id_fiscale_immutabile` dice il primo motivo della finestra solo a chi ha il livello; agli altri, e senza utente di sessione, `E_SOGGETTO_ID_FISCALE_IMMUTABILE` (V-L4-1). Corpo dal vivo, solo la condizione in più |
+| `-10` | i `COMMENT` della tabella `anagrafiche.soggetti` e di `trgfn_soggetti_guard_forma_giuridica_natura` dicono la finestra (V-L4-2), riscritti per intero dal testo vivo |
+| pgTAP | `anagrafiche/test-soggetti-finestra-id-fiscale-v1` da 22 a 24: 16-bis (l'operatore portato a `LETTURA`, finestra chiusa → `_IMMUTABILE`), 16-ter (sessione senza utente → `_IMMUTABILE`); il test 1 vuole anche il BB STABLE INVOKER |
+
+Nessun codice d'errore nuovo: la nota di `E_SOGGETTO_ID_FISCALE_IMMUTABILE` in `codici_errore.csv` diceva già così.
+
+**La prova** (`scripts/prova_changeset.py`, i quattro insieme, sullo scratch): estratto per intero, catalogo identico
+dopo il `ROLLBACK`. `test-soggetti-finestra-id-fiscale-v1` 24/24 con l'estratto (senza si ferma: il BB non c'è
+ancora). Invariati con e senza: `test-soggetti-id-fiscale-immutabile-v1` (11), `test-rubinetto-primo-motivo-v1`
+(7), `test-cambio-natura-soggetto-v1` (19), `test-soggetto-natura-identificativo-ruoli-v1` (32),
+`test-immutabilita-parla-per-prima-v1` (9), `test-soggetti-sesso-policy-v1` (20), `test-comment-al-presente-v1` (8),
+`test-riferimenti-morti-v1` (12), `test-definer-senza-public-v1` (5), `test-catalogo-messaggi-errore-completo` (7);
+`test-billing-account-guard-cf-confrontabile-v1` 6 ok / 1 not ok prima e dopo (il caso 5, rosso da owner per
+costruzione). Le due `sqlCheck` sul BB di `-08` e `-09` sono lette prima del `-07`: in sequenza reggono.
+`pre-commit` sui file nuovi: verde.
+
+**Guide** (`scripts/guide_coinvolte.py` sugli oggetti del giro): il giro porta il codice a ciò che dicevano già
+`soggetti-e-ruoli-anagrafici` e `_identificativo-fiscale` (coerenti; la nota ora nomina il BB, la guida lo ha nel
+«Vedi anche»); `_dati-societari` era **indietro** («quando il SUPER_ADMIN cambia lo stato»): aggiornata;
+`_cambio-di-natura` coerente (lo svuotamento resta del SUPER_ADMIN); le altre (`generazione-cliente`,
+`gestione-dei-contatti`, `gestione-delle-istanze-utility`, `gestione-pratiche`, `messaggi-audit`,
+`pgtap-come-si-scrive-un-test`, `processi-pgagent-funzionali`, `risorse-umane-e-accessi`) nominano solo
+`anagrafiche.soggetti`, con regole che il giro non cambia: coerenti.
+
+**Per la richiesta al team BE/FE** (si aggiunge al punto 2 del §5.15.7): chi non ha il livello `TUTTO` sui
+soggetti riceve sempre `E_SOGGETTO_ID_FISCALE_IMMUTABILE`, mai i tre motivi della finestra.
+
+**A Tid:** l'apply di `20261206-07` … `-10`, il runner su `test-soggetti-finestra-id-fiscale-v1` e i vicini, la doc
+auto-generata, il commit di L4.
+
+**Esito (Tid, 2026-12-06).** Applicati `20261205-16` … `-24`, i due CSV e `20261206-07` … `-10`; i pgTAP verdi col
+runner; la doc auto-generata rigenerata; la verifica eseguita; L4 committato. Restano aperti, fuori da L4: la
+richiesta BE/FE (§5.15.7 e il punto in più qui sopra, consolidata al lotto L9; `check-i18n-keys` resta rosso finché
+il BE non scrive le `reason_key` di L3 e L4) e il debito di V-L4-3 (§5.15.8).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

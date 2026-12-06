@@ -31,6 +31,7 @@ DECLARE
     v_piva_obbl   config.tipi_soggetto_dettaglio.piva_obbligatoria%TYPE;
     v_ds_policy   config.tipi_soggetto_dettaglio.dati_societari_policy%TYPE;
     v_ds          boolean;  -- la natura pretende i dati societari
+    v_sesso       anagrafiche.soggetti.sesso%TYPE;
     v_piva        anagrafiche.soggetti.partita_iva%TYPE;
     v_prov_id     config.province.id%TYPE;
     v_forma_id    anagrafiche.dati_societari.forma_giuridica_id%TYPE;
@@ -85,6 +86,10 @@ BEGIN
     --   perche' un soggetto e' una SAGA. Si costruisce con i guard
     --   aperti e si RICHIUDE in fondo: senza la richiusura il
     --   ROLLBACK del test se li porterebbe via NON verificati.
+    -- Il sesso lo decide la natura; il codice fiscale e' coerente col
+    --   cognome, il nome e il sesso del soggetto (lotto L1 dell'iscrizione).
+    v_sesso := CASE WHEN v_sesso_pol IS DISTINCT FROM 'NONE' THEN 'M' END;
+
     SET CONSTRAINTS ALL DEFERRED;
 
     -- La madre del dominio: testata, contatto di default e, se la
@@ -94,9 +99,9 @@ BEGIN
     v_soggetto_id := anagrafiche.fn_crea_soggetto_pf(
         p_cognome                    => p_cognome,
         p_nome                       => p_nome,
-        p_codice_fiscale             => dbops.fn_pgtap_cf_libero(),
+        p_codice_fiscale             => dbops.fn_pgtap_cf_libero(p_cognome, p_nome, v_sesso),
         p_email                      => 'pgtap@example.com',
-        p_sesso                      => CASE WHEN v_sesso_pol IS DISTINCT FROM 'NONE' THEN 'M' END,
+        p_sesso                      => v_sesso,
         p_stato_iso2                 => v_iso2,
         p_tipo_soggetto_dettaglio_id => v_natura_id,
         p_partita_iva                => v_piva,

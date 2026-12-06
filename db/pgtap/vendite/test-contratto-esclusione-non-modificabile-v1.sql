@@ -22,14 +22,14 @@
 -- ⛔ COSA PRESIDIA:
 --   · l'anteprima non offre MODIFICA sull'esclusione (R1);
 --   · ogni colonna di contenuto e' rifiutata, `attivo` e le FK comprese, e il
---     rifiuto parla prima del CHECK sul prezzo (R2, fascia _a05_);
+--     rifiuto parla prima del CHECK sul prezzo (R2, fascia _a03_);
 --   · le uscite legittime restano aperte: UPDATE senza cambi, DELETE, e le
 --     righe OVERRIDE si modificano come prima (§4 del brief);
 --   · il tipo di riga e' immutabile per tutti (R3, lock di colonna).
 --
 -- Indice test (1..15):
 --    1) precondizione: B e' un OVERRIDE, C e D sono ESCLUSIONE
---    2) il trigger e' montato: _a05_, BEFORE UPDATE, per riga, WHEN sul tipo vecchio
+--    2) il trigger e' montato: _a03_, BEFORE UPDATE, per riga, WHEN sul tipo vecchio
 --    3) R1: l'anteprima da' all'esclusione il solo RIPRISTINA_ARTICOLO
 --    4) R1: l'OVERRIDE conserva MODIFICA
 --    5) R2: la quantita' su un'esclusione e' rifiutata
@@ -173,11 +173,11 @@ SELECT ok(
        FROM pg_trigger t
       WHERE t.tgrelid = 'vendite.contratti_righe'::regclass
         AND NOT t.tgisinternal
-        AND t.tgname = 'trg_contratti_righe_a05_guard_esclusione_immutabile_upd'
+        AND t.tgname = 'trg_contratti_righe_a03_guard_esclusione_immutabile_upd'
         -- to_regprocedure: funzione assente = test rosso, non errore che ferma il file.
         -- rev 2026-10-04: la funzione generica per contratto e offerta.
         AND t.tgfoid = to_regprocedure('script.trgfn_righe_guard_esclusione_immutabile()')),
-    '2) il guard e'' montato: _a05_, BEFORE UPDATE, per riga, WHEN sul tipo vecchio');
+    '2) il guard e'' montato: _a03_, BEFORE UPDATE, per riga, WHEN sul tipo vecchio');
 
 SELECT is(
     (SELECT azioni FROM tmp_cen_lista WHERE articolo_id = pg_temp.art('C') AND origine = 'ESCLUSIONE'),
@@ -201,7 +201,7 @@ SELECT throws_like(
     '%Un articolo escluso non si modifica%',
     '5) R2: la quantita'' su un''esclusione e'' rifiutata');
 
--- ⭐ Il caso che dice perche' _a05_: il CHECK chk_contrighe_prezzo_per_tipo_eccezione
+-- ⭐ Il caso che dice perche' _a03_: il CHECK chk_contrighe_prezzo_per_tipo_eccezione
 --    direbbe «un'esclusione non ha prezzo», cioe' «togli il prezzo e riprova».
 SELECT throws_like(
     format($$UPDATE vendite.contratti_righe SET prezzo_unitario = 10 WHERE id = %s$$,

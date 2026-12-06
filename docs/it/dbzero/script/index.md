@@ -20,7 +20,7 @@ search:
 - [fn_available_actions_commessa](funzioni/fn_available_actions_commessa.md) — (latest review 16-06-2026) Espone le **capability del ciclo di vita di una commessa** per il detail/stato API: quali azioni di stato l'utente può eseguire e cosa può modificare. Mirror del pattern `fn_available_actions_ordine` / `_offerta` / `_contratto` / `_preventivo`, **senza azioni applicative** (il push è *verso* la commessa, non un'azione della commessa).
 - [fn_available_actions_contratto](funzioni/fn_available_actions_contratto.md)
 - [fn_available_actions_ddt](funzioni/fn_available_actions_ddt.md) — (rev 2026-07-09)
-- [fn_available_actions_documento_interno](funzioni/fn_available_actions_documento_interno.md) — (scritta il 22-09-2026)
+- [fn_available_actions_documento_interno](funzioni/fn_available_actions_documento_interno.md) — La capability di un documento interno di magazzino (inventario, rettifica o trasferimento) per il dettaglio dell'API: **quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare**. È ciò che il drawer legge per disegnare la barra dei pulsanti, senza sapere niente delle regole che ci stanno dietro.
 - [fn_available_actions_inventario](funzioni/fn_available_actions_inventario.md) — (scritta il 22-09-2026)
 - [fn_available_actions_lotto](funzioni/fn_available_actions_lotto.md) — (latest review 04-08-2026) Espone le **capability del lotto di fatturazione** per il detail API: quali azioni di governo sono disponibili sul lotto, quali sono **abilitate** e — quando non lo sono — **perché**. Ottava della famiglia `fn_available_actions_*` (ordine, DDT, reso, offerta, preventivo, contratto, commessa): stesso contratto, stessi consumatori frontend.
 - [fn_available_actions_offerta](funzioni/fn_available_actions_offerta.md) — Le capability di un'offerta commerciale, in un unico oggetto: le azioni disponibili nello stato di oggi, con il motivo di quelle spente, che cosa si può ancora modificare, se si può generare un contratto o un ordine, la modalità del PDF e la nota di stato. Il dettaglio dell'offerta la trasporta così com'è, e l'interfaccia non ricalcola nessuna regola di stato. Un'offerta che non esiste dà un risultato vuoto, che il backend traduce in «non trovata».
@@ -45,6 +45,7 @@ search:
 - [fn_check_ba_cambio_emittente](funzioni/fn_check_ba_cambio_emittente.md) — Risponde alla domanda: *«questo billing account può passare da un'azienda all'altra?»*. È la regola del cambio d'azienda sul collegamento (`anagrafiche.emittenti_fiscali_billing_account`): il billing account cambia azienda solo se non ha nessun documento, di qualunque famiglia e in qualunque stato, anche in bozza.
 - [fn_check_ba_visible_for_emittenti](funzioni/fn_check_ba_visible_for_emittenti.md) — (latest review 18-08-26)
 - [fn_check_blocco_login](funzioni/fn_check_blocco_login.md) — (riscritta il 25-09-2026)
+- [fn_check_codice_fiscale_coerente](funzioni/fn_check_codice_fiscale_coerente.md)
 - [fn_check_commessa_annullabile](funzioni/fn_check_commessa_annullabile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_chiudibile](funzioni/fn_check_commessa_chiudibile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_pronta_fatturazione](funzioni/fn_check_commessa_pronta_fatturazione.md) — (rev 2026-08-21)
@@ -56,9 +57,9 @@ search:
 - [fn_check_ddt_merce](funzioni/fn_check_ddt_merce.md)
 - [fn_check_ddt_rendibile](funzioni/fn_check_ddt_rendibile.md) — **Da questa bolla nasce un reso? E se no, perché?**
 - [fn_check_ddt_riga_correggi_qta_evasa](funzioni/fn_check_ddt_riga_correggi_qta_evasa.md)
-- [fn_check_disponibilita_uscita](funzioni/fn_check_disponibilita_uscita.md) — (rev 2026-09-18 — Lotto 2 del magazzino)
+- [fn_check_disponibilita_uscita](funzioni/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale e la provenienza di chi chiede, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
 - [fn_check_documento_escludibile_da_giro](funzioni/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
-- [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — (scritta il 22-09-2026)
+- [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
@@ -118,6 +119,10 @@ search:
 - [fn_cliente_dal_billing_account](funzioni/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
+- [fn_codice_fiscale_cognome](funzioni/fn_codice_fiscale_cognome.md)
+- [fn_codice_fiscale_data](funzioni/fn_codice_fiscale_data.md)
+- [fn_codice_fiscale_luogo](funzioni/fn_codice_fiscale_luogo.md)
+- [fn_codice_fiscale_nome](funzioni/fn_codice_fiscale_nome.md)
 - [fn_codice_normalizzato](funzioni/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
 - [fn_colonne_audit](funzioni/fn_colonne_audit.md)
 - [fn_colonne_fuori_confronto](funzioni/fn_colonne_fuori_confronto.md)

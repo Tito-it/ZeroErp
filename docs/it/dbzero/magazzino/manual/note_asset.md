@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.note_asset`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,14 @@
 ### 🎯 Scopo Principale
 
 La partizione delle note di magazzino che annotano un pezzo serializzato ([magazzino.assets](/dbzero/magazzino/tabelle/assets)).
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Una nota impedisce di spegnere l'asset.** Il blocco allo spegnimento conta le righe di questa
+partizione come ogni altra figlia: basta una nota perché un asset resti attivo finché la nota esiste. È
+deciso che le note non blocchino lo spegnimento.
 
 ---
 

@@ -136,14 +136,18 @@ SELECT ok(
 
 -- =========================================================
 -- 5) Errore: codice fiscale duplicato (stesso CF del test 1)
+-- rev 2026-12-05: stessa persona del test 1, non un'altra: dal lotto L1
+--   dell'iscrizione il guard della coerenza parla prima dell'indice, e
+--   un codice di Ponzi su Bianchi Anna sarebbe rifiutato come incoerente.
 -- =========================================================
 SELECT throws_matching(
     format(
       $$SELECT anagrafiche.fn_crea_soggetto_pf(
-        p_cognome := 'Bianchi',
-        p_nome := 'Anna',
+        p_cognome := 'Ponzi',
+        p_nome := 'Ferdinando',
         p_codice_fiscale := %L,
         p_email := 'altro_' || %L,
+        p_data_nascita := '1978-01-01',
         p_sesso := 'M',
         p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio WHERE codice_interno = 'PR')
       ) $$,
@@ -197,7 +201,9 @@ SELECT lives_ok(
       $$SELECT anagrafiche.fn_crea_soggetto_pf(
         p_cognome := 'Pra',
         p_nome := 'Franco',
-        p_codice_fiscale := 'PRAFNC80A01F205N',
+        -- rev 2026-12-05: coerente col comune di nascita (lotto L1 dell'iscrizione)
+        p_codice_fiscale := dbops.fn_pgtap_cf_libero('Pra', 'Franco', 'M', DATE '1980-01-01',
+                                                     (SELECT id FROM config.comuni ORDER BY id LIMIT 1)),
         p_email := %L,
         p_data_nascita := '1980-01-01',
         p_sesso := 'M',

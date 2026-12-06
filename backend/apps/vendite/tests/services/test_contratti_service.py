@@ -697,6 +697,47 @@ class ContrattiServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         self.assertEqual(ctx.exception.code, "E_RIGA_DOC_NON_BOZZA")
         self.assertIn(" modificare ", ctx.exception.message)
 
+    # Scopo: contratto ATTIVO, riga ESCLUSIONE -> il pre-check della bozza non
+    #        parla: arriva al DB, dove il lucchetto `a03` dice
+    #        E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE prima del lock fuori bozza
+    #        (D-IM-9; il codice lo prova il test DB gemello, 3b).
+    @patch("apps.vendite.services.contratti_service.ContrattiRepository", autospec=True)
+    def test_update_riga_esclusione_su_contratto_attivo_va_al_db(self, repo_cls):
+        from apps.vendite.services.contratti_service import ContrattiService
+
+        repo = repo_cls.return_value
+        repo.get_riga.return_value = {
+            "id": 99, "contratto_id": 1, "tipo_eccezione": "ESCLUSIONE", "articolo_id": "uuid",
+        }
+        repo.get_contratto.return_value = {
+            **_testata_default(),
+            "stato_codice_interno": "ATTIVO",
+        }
+        repo.update_riga.return_value = True
+
+        ContrattiService().update_riga(1, 99, {"prezzo_unitario": "20"})
+        repo.update_riga.assert_called_once()
+
+    # Scopo: l'esclusione di un ALTRO contratto resta un 404, anche se quello
+    #        dell'URL e' fuori bozza: la riga si lega al contratto prima.
+    @patch("apps.vendite.services.contratti_service.ContrattiRepository", autospec=True)
+    def test_update_riga_esclusione_di_altro_contratto_404(self, repo_cls):
+        from apps.vendite.services.contratti_service import ContrattiService
+
+        repo = repo_cls.return_value
+        repo.get_riga.return_value = {
+            "id": 99, "contratto_id": 2, "tipo_eccezione": "ESCLUSIONE", "articolo_id": "uuid",
+        }
+        repo.get_contratto.return_value = {
+            **_testata_default(),
+            "stato_codice_interno": "ATTIVO",
+        }
+
+        with self.assertRaises(ServiceError) as ctx:
+            ContrattiService().update_riga(1, 99, {"prezzo_unitario": "20"})
+        self.assertEqual(ctx.exception.code, "E_VENDITE_NOT_FOUND")
+        repo.update_riga.assert_not_called()
+
     # Scopo: contratto ATTIVO -> delete_riga rifiutato.
     @patch("apps.vendite.services.contratti_service.ContrattiRepository", autospec=True)
     def test_delete_riga_rifiutata_su_contratto_attivo(self, repo_cls):
@@ -1017,7 +1058,7 @@ class ContrattiServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         repo.update_riga.assert_not_called()
 
     # ⚠️ Il PATCH di una riga ESCLUSIONE non ha piu' un test qui: dal
-    # 2026-10-04 lo rifiuta il guard DB `_a05_` (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE),
+    # 2026-10-04 lo rifiuta il guard DB `_a03_` (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE),
     # e un repository mockato non lo vede. Lo prova
     # `tests/db/test_contratto_esclusione_non_modificabile_db`.
 

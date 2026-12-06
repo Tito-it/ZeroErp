@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_magazzini_guard_usa_ubicazioni`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,9 +34,25 @@ nuovo con l'impostazione giusta e un trasferimento.
 * Non contano gli attesi: una promessa non è merce a registro.
 * Riscrivere lo stesso valore non è un cambio.
 
-Il guard legge i movimenti con i permessi di chi scrive, sotto la sicurezza di riga del
-magazzino: è lo stesso perimetro della riga che si sta modificando. È montato prima
-dell'aggiornamento di `usa_ubicazioni`.
+Il guard non filtra per perimetro: chi scrive è il verbo di modifica del magazzino, che gira
+coi diritti del proprietario, e il guard vede tutti i movimenti del magazzino. Non rivela
+niente: il magazzino è quello che l'operatore sta già modificando, e il verbo lo ha cercato
+nel suo perimetro. È montato prima dell'aggiornamento di `usa_ubicazioni`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Le righe in bozza e le attese.** Il guard guarda solo il registro. Le righe di inventario,
+  rettifica e trasferimento non ancora registrate, scritte con la grana vecchia, restano dopo
+  il cambio e alla registrazione non passano più i controlli della riga; le attese aperte
+  restano con la grana vecchia. La correzione
+  prevista è che il guard guardi anche le righe dei documenti non registrati e le attese
+  aperte.
+* **Il cambio concorrente.** Il controllo della riga in registrazione legge `usa_ubicazioni`
+  senza bloccare il magazzino: una registrazione che corre insieme al cambio può scrivere con
+  la grana vecchia. La correzione prevista è che il controllo blocchi il magazzino in lettura
+  finché la registrazione non finisce.
 
 ---
 

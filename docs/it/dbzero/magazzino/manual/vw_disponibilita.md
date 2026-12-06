@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_disponibilita`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,11 +59,30 @@ registro.
 
 ---
 
-### La stessa formula del controllo di uscita
+### La formula dei blocchi del controllo di uscita, non il controllo intero
 
-È la formula che [fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita)
-usa per rifiutare un'uscita, con una differenza: la vista conta **tutti** i blocchi aperti,
-il controllo esclude quelli di chi chiede.
+[fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) usa la
+stessa formula per il suo secondo motivo (la merce bloccata), ma il controllo è più largo della
+vista:
+
+* la vista conta **tutti** i blocchi aperti; il controllo esclude quelli della stessa provenienza
+  di chi chiede;
+* il controllo guarda anche il **fisico** alla grana più fine dell'uscita: il lotto o il seriale,
+  se l'uscita li nomina, e non solo l'articolo;
+* il controllo **esonera** le rettifiche dai blocchi (il fatto vince sulla promessa), e la
+  primitiva non lo chiama affatto per una causale che ammette lo stock negativo.
+
+Il numero della vista è quindi la disponibilità per articolo e magazzino vista da fuori, non la
+risposta che una data uscita riceverà.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **I blocchi contano anche per il loro beneficiario, e non si consumano.** Un blocco manuale
+  aperto per un soggetto toglie disponibilità anche alla bolla verso quel soggetto, e dopo l'uscita
+  resta aperto e continua a contare qui. È deciso che il blocco non fermi l'uscita verso il suo
+  soggetto e che quell'uscita lo consumi.
 
 ---
 

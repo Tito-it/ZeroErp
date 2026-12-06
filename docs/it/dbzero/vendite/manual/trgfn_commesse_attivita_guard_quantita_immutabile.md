@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_commesse_attivita_guard_quantita_immutabile()`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,7 +33,7 @@ quantità negativa — non riscrivendo la storia.
 
 ### Aggancio
 
-Trigger `trg_commesse_attivita_a10_guard_quantita_immutabile_upd` — fase `_a10_`,
+Trigger `trg_commesse_attivita_a05_guard_quantita_immutabile_upd` — fase `_a05_` (non in questo stato),
 `BEFORE UPDATE OF quantita` su `vendite.commesse_attivita`, `FOR EACH ROW`.
 
 ---

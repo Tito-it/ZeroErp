@@ -156,7 +156,7 @@ BEGIN
                p_password_hash       := 'pbkdf2_sha256$1$pgtap$pgtap',
                p_indirizzo_residenza := %L::jsonb,
                p_riusa_auth_user_id  := %s)$f$,
-        dbops.fn_pgtap_cf_libero(),
+        dbops.fn_pgtap_cf_libero('Primo', 'Amministratore', 'F'),
         p_etichetta || '@primo-impianto.pgtap.invalid',
         p_etichetta,
         pg_temp.residenza()::text,

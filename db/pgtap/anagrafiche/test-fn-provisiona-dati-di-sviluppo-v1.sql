@@ -71,10 +71,10 @@ SELECT ok((SELECT array_to_string(p.proconfig, ',') ~ '^search_path=pg_catalog'
           '2. search_path fissato, pg_catalog per primo');
 
 -- L'ambiente SVILUPPO, dichiarato qui.
-ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione DISABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 DELETE FROM dbops.installazione;
 INSERT INTO dbops.installazione (ambiente) VALUES ('SVILUPPO');
-ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt;
+ALTER TABLE dbops.installazione ENABLE TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt;
 
 -- Le GUC prima del verbo (le rimette lui com'erano).
 CREATE TEMP TABLE t_guc AS

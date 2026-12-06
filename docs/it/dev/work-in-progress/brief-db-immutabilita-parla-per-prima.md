@@ -1,8 +1,20 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: Tid**, col commit del passo 6 (BE, §8.11) e il via al giro 2 della sessione DB (§7.7).
+**Riparte: Tid**, col commit del passo 6-bis (§9.9, con D-IM-9 decisa (a) e costruita il 2026-12-06); poi il via del
+giro 3. Il giro 2 (`20261206-01` … `-06`) è
+chiuso sul DB il 2026-12-06: scritto, provato, verificato (§9.6, §9.8), applicato, pgTAP verdi sul runner, doc
+rigenerata (Tid), committato. Restano poi il giro 3 (D-IM-2-bis, con la richiesta al BE/FE del §7.6) e il giro 4 (D-IM-4, col §7.4 scritto
+prima), ciascuno col suo via, e l'archiviazione.
+
+Il 2026-12-06 il giro 1 e il passo 6 risultano committati: il DB in `bdfe30b91` (merge #360), il BE in `aa7f860bb`,
+arrivato su `dev/db-tid` col merge `ee3b9d525`. Lo stesso giorno, verificato che
+`script.trgfn_righe_guard_esclusione_immutabile` è **in uso** e non si ritira; la guida `gestione-contratti` ora la
+cita (§6.6).
+
+Il 2026-12-06 sono corretti due pgTAP che chiedevano «il primo trigger» e non sapevano del montaggio `a01` del
+maiuscolo (§8.11), verdi e committati.
 
 Il passo 6 è chiuso dal team BE il 2026-12-05 (§8.11): censimento senza consumatori da adeguare, policy rigenerate.
 Il giro 1 è chiuso sul DB il 2026-12-05: `/verifica-db` fatta (§8.10), migrazione applicata, pgTAP verdi, doc
@@ -27,13 +39,20 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 3-bis | Tid | ✅ 2026-12-05 Il via al primo giro e il range | §8 | 3-quater |
 | 4 | sessione DB | ✅ 2026-12-05 Giro 1 (§8): changeSet, CSV, pgTAP, guide; prova sullo scratch | §8 | 3-bis |
 | 4-ter | sessione DB nuova | ✅ 2026-12-05 `/verifica-db` sul giro 1 | §8.10 | 4 |
-| 4-bis | sessione DB | Giri 2 … 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 5 |
-| 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata · commit da fare | §8.9 | 4-ter |
-| 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate · commit da fare | §8.8, §8.11 | 5 |
+| 4-bis | sessione DB | ✅ 2026-12-06 Giro 2 (§9): changeSet, CSV, pgTAP, norma, pagine; prova sullo scratch | §9 | 5 |
+| 4-quater | sessione DB nuova | ✅ 2026-12-06 `/verifica-db` sul giro 2: nessun difetto | §9.8 | 4-bis |
+| 4-quinquies | Tid | ✅ 2026-12-06 Apply del giro 2, pgTAP verdi sul runner, doc rigenerata; committato | §9.6, §9.8 | 4-quater |
+| 6-bis | team BE | ✅ 2026-12-06 La richiesta del giro 2: policy rigenerate, censimento della frase; un caso (D-IM-9) | §9.7, §9.9 | 4-quinquies |
+| 6-ter | Tid, team BE | ✅ 2026-12-06 D-IM-9 (a): sull'esclusione del contratto parla il lucchetto del DB; costruita, da committare | §9.9 | 6-bis |
+| 4-sexies | sessione DB | Giri 3 e 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 4-quinquies |
+| 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
+| 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
-**Decisioni aperte di Tid:** nessuna sul giro 1; l'orfano `script.trgfn_righe_guard_esclusione_immutabile` (§6.6).
-**Da committare:** il passo 6 su `dev/backend-tid` (§8.11: due file BE e questo brief). Il giro 1 è nel merge #360.
+**Decisioni aperte di Tid:** nessuna (D-IM-9 decisa (a) il 2026-12-06, §9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
+(in uso, ora citato da `gestione-contratti`: §6.6).
+**Da committare:** il passo 6-bis del team BE (§9.9, `dev/backend-tid`); il giro 2 DB è committato il 2026-12-06,
+insieme a `gestione-contratti`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >
@@ -384,6 +403,26 @@ Nessun changeSet né funzione apre quella porta sulle testate dei documenti (ric
 Orfano: `script.trgfn_righe_guard_esclusione_immutabile`, che nessuna guida cita. È un concetto del dominio (la riga
 d'esclusione non si modifica): il suo posto è `gestione-contratti`, nel «Vedi anche». Decide Tid.
 
+**Verifica del 2026-12-06: orfana di guida, non di uso. Non si ritira.** Chi la usa, sul repo e sulla doc generata
+dal catalogo (l'accesso diretto a dbdev non c'era in questa sessione: la conferma sul vivo è
+`SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE tgfoid = 'script.trgfn_righe_guard_esclusione_immutabile()'::regprocedure`):
+
+* due trigger vivi: `trg_contratti_righe_a05_guard_esclusione_immutabile_upd` (`20261004-48`) e
+  `trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd` (`20261004-49`), mai ritirati da un changeSet
+  successivo (i `DROP TRIGGER` del `-48` precedono la ricreazione, quelli del `-49` sono il rollback);
+* il codice `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` (`codici_errore.csv`, le policy BE, `api_contratti`);
+* i pgTAP `vendite/test-contratto-esclusione-non-modificabile`, `vendite/test-righe-esclusione-solo-non-si-vende`,
+  `script/test-colonne-fuori-confronto`, `script/test-colonne-tecniche-e-audit`;
+* la doc manuale di `contratti_righe` e `offerte_commerciali_eccezioni`, e la sorella
+  `trgfn_righe_guard_esclusione_senza_dati`.
+
+I due trigger sono guard d'immutabilità scritti a mano già in `a05`, col nome intero della tabella: sono fuori dal
+censimento del §6.1 (che conta ciò che sta fuori da `a05`) e il cantiere non li tocca.
+
+✅ 2026-12-06: i due trigger confermati sul vivo da Tid. Il rimando, deciso da Tid lo stesso giorno, è scritto in
+`gestione-contratti`: il «Vedi anche» delle funzioni, e la regola fra i guard del §2.2 col suo codice. L'orfano è
+chiuso.
+
 ### 6.7 Le decisioni che l'analisi porta
 
 * **D-IM-1-bis** (§6.3): `a03` per ciò che non si tocca mai, `a05` per lo stato e la strada, `a01` per forma e
@@ -695,7 +734,7 @@ Dopo il commit DB (§8.10): rigenerare `backend/apps/core/services/error_policie
    Fra 1 e 2, su dbdev, il 3 e il 4 del presidio nuovo sono rossi: è la finestra di dev, in CI non esiste.
 3. `testpgtap.sh`, la doc rigenerata, il commit.
 
-✅ 2026-12-05 (Tid): migrazione applicata, pgTAP verdi, doc rigenerata. Resta il commit.
+✅ 2026-12-05 (Tid): migrazione applicata, pgTAP verdi, doc rigenerata. Committato in `bdfe30b91` (merge #360).
 
 ### 8.10 La verifica (`/verifica-db`, 2026-12-05)
 
@@ -762,3 +801,316 @@ segnaposto, dalla frase del catalogo. `apps.core.tests.test_error_policies_diver
 39 moduli che toccano emittenti fiscali, `non_editable_fields` o il lucchetto, 1015 test verdi. Nessun nome di trigger
 (`a10_lock_columns`, `a15_codice_maiuscolo`, `a05_guard_codice_forma`) nel BE/FE né nella doc `backend/`; la colonna
 `trigger_name` della vista la cita solo un commento di `lock_columns_repository.py`.
+
+## 9. Giro 2: i guard scritti a mano, i prefissi, E6, E7 (sessione DB, dal 2026-12-06)
+
+Il via e il range (`20261206-01` …) da Tid, il 2026-12-06. Il catalogo si legge sullo scratch `zeroerp_ruoli`, allineato al
+giro 1 e al lotto L1 dell'iscrizione (`20261205-15`); i numeri sono fatti datati e non decidono niente.
+
+### 9.1 Il censimento, per funzione e montaggio
+
+Il §6.1 aveva contato le funzioni; qui si contano i **montaggi**, perché la fase è del trigger. Il criterio è quello di
+D-IM-1-bis: «un verbo o uno stato riapre la colonna? No → `a03`. Sì, o la regola dice da quale strada → `a05`». Una porta
+di **manutenzione** non conta come strada: ce l'ha anche LOCK_COLUMNS, che è `a03`.
+
+**In `a03`** (nessuno stato la riapre):
+
+| Funzione | Montaggi | Da |
+| --- | --- | --- |
+| `script.trgfn_prevent_modification_generic` (E6, «rifiuta sempre, senza porte») | 10: stampe, file ed eventi della stampa, asset, billing account, collegamento del BA (2), registro del plafond, `dbops.transaction_ids` | `a05`, `a10`, senza fase |
+| `vendite.trgfn_event_log_append_only` | 1 | senza fase |
+| `documenti.trgfn_documenti_generati_protect_snapshot`, `…_file_protect_file` | 2 | `a05` |
+| `documenti.trgfn_template_asset_protect_file`, `…_template_documenti_versioni_block_delete` | 2 | `a10` |
+| `script.trgfn_righe_guard_esclusione_immutabile` (E3) | 2 | `a05` |
+| `vendite.trgfn_fatture_guard_numero_fiscale`, `…_guard_data_numerata`, `…_fattura_satellite_guard_congelamento` | 1 + 1 + 5 | `a05`, `a10` |
+| `vendite.trgfn_v_ddt_protect_num`, `vendite.trgfn_v_resi_protect_num` | 2 | `a10` |
+| `vendite.trgfn_commesse_attivita_guard_prezzo_rettifica` («in qualunque stato») | 1 | `a10` |
+| `script.trgfn_canale_origine_immutable` | 3 | `a10` |
+| `pratiche.trgfn_pratiche_guard_pin_immutabile`, `…_calcoli_tempo_guard_immutabili` | 2 | `a10` |
+| `pratiche.trgfn_template_flussi_guard_immutabile`, `…_figli_guard_immutabile` (edizione emessa: non torna in bozza) | 1 + 6 | `a10` |
+| `dbops.trgfn_installazione_guard_immutabile` | 2 | `a05` |
+
+La fattura satellite era un caso di confine (§6.3): sulla macchina a stati (`config.stati_doc_fiscale_transizioni`) dagli
+stati che congelano (`congela_fiscale`) non c'è transizione verso DRAFT o EMESSA. Quindi `a03`.
+
+**In `a05`** (uno stato la riapre, o la regola dice la strada):
+
+| Funzione | Perché `a05` | Da |
+| --- | --- | --- |
+| `config.trgfn_comuni_protect_update`, `…_stradario_generale_protect_update`, `…_toponomastica_protect_update` | «se in uso»: l'uso può sparire | `a10`, senza fase |
+| `anagrafiche.trgfn_indirizzi_dettaglio_protect_update` | la via la sposta solo la fusione delle vie | `a10` |
+| `anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update` | «nominata da un documento»: il documento in bozza si cancella | `a10` |
+| `anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato` | scrive solo l'accumulatore | `a10` |
+| `catalogo.trgfn_articoli_guard_struttura_se_usato` | «se usato»: il documento in bozza si cancella | `a10` |
+| `magazzino.trgfn_documento_interno_righe_guard_testata` (3) | righe congelate dalla testata, e solo dal verbo | `a10` |
+| `pratiche.trgfn_flussi_guard_pratica_terminale` | righe congelate dalla testata | `a10` |
+| `vendite.trgfn_guard_fatturazione_immediata_immutabile` (4) | finché il documento sta in una commessa aperta | `a10` |
+| `vendite.trgfn_listini_versioni_guard_per_stato` (2), `…_listini_righe_comp_guard_immutabilita_v5` | per stato della versione, e solo dal verbo | `a10` |
+| `vendite.trgfn_commesse_attivita_guard_quantita_immutabile`, `…_commesse_guard_chiave_immutabile` | il reset del lotto riporta la riga NON_EMESSA e la commessa vuota | `a10` |
+
+**Restano in `a05`**, già lì, per lo stesso criterio (decisione di Tid del 2026-12-06, §9.3): l'id fiscale del soggetto
+(eccezione del SUPER_ADMIN), le etichette di prova (si cancellano solo dentro la cascata), la PDP con cliente (i clienti
+lasciano l'istanza), la versione di template pubblicata (lo stato cambia solo dal verbo), il modello standard (solo dal
+proprietario), `stato_solo_dal_verbo`, `doc_bozza`, `lock_fuori_bozza`, `guard_legame`, `solo_migrazione`.
+
+**Fuori dal giro**, ciascuno col perché:
+
+* **D-IM-4 (giro 4), quattro miste in più** che il §6.1 non aveva: `catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva`
+  (il ramo «componente non diventa composito» è di valore), `catalogo.trgfn_uom_guard_storia` (×2, la chiusura retroattiva
+  è di valore), `catalogo.trgfn_articoli_uom_operativa_guard_base` (all'`INSERT` giudica il valore), 
+  `anagrafiche.trgfn_identita_digitali_guard_revoca` (la quaterna accesa è una coerenza). Restano in `a10` fino al giro 4.
+* **Non sono immutabilità**: `vendite.trgfn_attivita_fatturabili_guard_quantita_immutabile` (la quantità deve essere quella
+  della commessa: è un valore, nonostante il nome), `vendite.trgfn_dlt_block_ordrig_ddtrig` («non si cancella perché ha
+  legami», come la famiglia ATTIVO), le transizioni e le chiusure (§6.1).
+* **DELETE_BLOCK** (`script.trgfn_delete_block_by_guc`, 11 montaggi `a10`): famiglia **generata**, il template sta nel corpo di
+  `dbops.fn_delete_block_divergenze` e `dbops.fn_run_automations_delete_block`. Resta in `a10` (§9.3).
+* **Guard di valore sotto la `a09`**, trovati cercando: `anagrafiche.trgfn_dati_societari_guard_tipo_soggetto` (`a05`),
+  `config.trgfn_parameters_guard_tipo_valore` e `…_parameter_overrides_guard_tipo_valore` (`a07`),
+  `config.trgfn_parameter_overrides_guard_ammette_override` (`a05`), `vendite.trgfn_ddt_righe_prelievi_guard` (`a05`, misto).
+  Sono il rovescio del cantiere (un valore giudicato prima della chiave), debito dichiarato per il giro 4.
+
+### 9.2 Il controllo del §6.2 sull'elenco
+
+Per ogni montaggio che cambia nome: i `BEFORE` della stessa tabella e dello stesso evento che oggi stanno prima e domani
+dopo (o il contrario) e assegnano `NEW.<colonna>`. Esito: gli scavalcati scrivono colonne che il guard non legge (audit,
+`tx_id`, `numero` e `codice` generati, `factor_to_base`, `listino_versione_id`, `stato_id` e `indirizzo_normalizzato` dei
+normalize senza fase), oppure si rinominano anche loro e l'ordine fra i due resta. **Un caso vero, E7**:
+`trg_template_flussi_a03_guard_immutabile_iud` verrebbe prima del default che sceglie `definizione_id` (§9.4).
+
+### 9.3 Tre decisioni di Tid (2026-12-06)
+
+* **D-IM-6, il prefisso solo dove l'ordine sbaglia** (corregge E5-bis b). Il nome intero supera i 63 caratteri in 35 trigger
+  di 13 tabelle. Il prefisso accorciato fa danno dove ordina **prima** del nome intero: `emittenti_fiscali_billing_account`
+  (`_ba_` < `_billing_`), `offerte_commerciali_eccezioni_componenti` (`oce` < `off`), `resi_righe_riconsegne` e
+  `resi_righe_accrediti`. Lì **tutti** i trigger scritti a mano prendono il nome intero; dove sfora, si accorcia la
+  descrizione e gli eventi diventano iniziali (`iud`, `iu`, `u`, come `…_guard_immutabile_iud`). Sulle altre nove
+  (`offerte_eccezioni`, `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `uom_conversioni`, `tfhe`,
+  `listrighe_comp`, `stiva_movimenti`) il prefisso ordina **dopo**: non cambia chi parla sull'immutabilità. Restano, debito
+  dichiarato; prendono il nome intero solo i loro guard del cantiere (`stiva_movimenti` append-only,
+  `listrighe_comp` immutabilità). Come proposto.
+* **D-IM-7, DELETE_BLOCK resta in `a10`**, eccezione dichiarata: famiglia generata, solo `DELETE`, e su quelle tabelle nessun
+  altro `BEFORE DELETE` gli contende la parola (ci sono i soli seed `a00`). Si sposta quando un cantiere riapre
+  l'automazione. Come proposto.
+* **D-IM-8, il criterio vince sull'elenco d'esempio del §6.3.** I casi che il criterio mette in `a05` ci vanno (§9.1), anche
+  dove il §6.3 li nominava fra gli `a03`. Tid: «concordo come da criterio, in casi particolari avevamo deciso di poter
+  gestire delle eccezioni».
+
+### 9.4 E7: il default della definizione in due passaggi
+
+`pratiche.trgfn_template_flussi_default_definizione` chiama `pratiche.fn_risolvi_definizione`, che **solleva**
+(`E_DEFINIZIONE_NON_TROVATA`) e legge `tipo_prestazione_id`, una chiave che la `a09` non ha ancora giudicato. In `a01`
+romperebbe due regole (un `a01` non solleva; la chiave inesistente la dice la `a09`). La forma, come CODICE_MAIUSCOLO
+nel giro 1:
+
+* **la ricerca senza errore** in una funzione sua, `pratiche.fn_definizione_pubblicata(tipo, emittente)`: l'edizione
+  pubblicata dell'emittente, poi il preset pubblicato, altrimenti `NULL`. `pratiche.fn_risolvi_definizione` la chiama e
+  solleva sul `NULL`: la regola resta una (regola del 2);
+* **la stessa funzione trigger, due montaggi**: `forma` in `a01` propone la definizione se la trova e non solleva mai;
+  `giudizio` in `a10`, dopo la `a09`, risolve ciò che è rimasto `NULL` e solleva come oggi. Il guard d'immutabilità (`a03`)
+  vede la definizione proposta.
+
+### 9.5 Il piano
+
+- [x] 2026-12-06 Norma: `linee-guida-trigger` (il nome oltre i 63 caratteri; la porta di manutenzione non fa `a05`; il
+      default in due passaggi; il presidio senza elenco chiuso), `automazione-db` §4.10 e §4.10 fase, il brief
+- [x] 2026-12-06 E7: `pratiche.fn_definizione_pubblicata`, `pratiche.fn_risolvi_definizione` che la usa, il default in
+      due passaggi (`20261206-01` … `-03`)
+- [x] 2026-12-06 La rinomina: un elenco chiuso di 81 montaggi, per tabella, funzione e tipo; i COMMENT dei trigger che
+      citano la fase (`20261206-04`)
+- [x] 2026-12-06 I COMMENT delle funzioni che citano la fase o il nome vecchio: sei, non quattro (`20261206-05`)
+- [x] 2026-12-06 Le note che citano i nomi: CSV (`automation_lock_columns`, `codici_errore`, `messaggi_errore`),
+      `dbops.lock_columns_conditional` (`20261206-06`), pagine `manual/` e guide
+- [x] 2026-12-06 pgTAP: il presidio della regola sull'ordine effettivo, gli elenchi chiusi per funzione, i test che
+      nominano i trigger
+- [x] 2026-12-06 Prova sullo scratch, guide con l'esito (§9.6)
+- [x] 2026-12-06 `/verifica-db` in una sessione nuova (§9.8)
+- [x] 2026-12-06 La richiesta al BE/FE (§9.7)
+
+### 9.6 Fatto (sessione DB, 2026-12-06)
+
+**ChangeSet** (range `20261206-xx`, da Tid):
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/pratiche/20261206-01-create-fn-definizione-pubblicata` | la ricerca senza errore; `LANGUAGE sql` `BEGIN ATOMIC`, `STABLE`, firma `%TYPE` |
+| `20_code/pratiche/20261206-02-update-fn-risolvi-definizione-ricerca-unica` | il resolver la chiama e solleva sul `NULL`; stessi codici, motivi e argomenti; firma `%TYPE` |
+| `20_code/pratiche/20261206-03-update-trgfn-template-flussi-default-definizione-due-passaggi` | `forma` in `a01`, `giudizio` in `a10`, argomento senza default; rimontaggio per funzione |
+| `20_code/dbops/20261206-04-update-trigger-guard-immutabilita-fase-a03-a05` | 81 montaggi rinominati da un elenco chiuso (tabella, funzione, `tgtype`); i due trigger di vincolo dell'efba ricreati da `pg_get_triggerdef`, COMMENT compreso; 8 COMMENT riscritti |
+| `20_code/dbops/20261206-05-update-comment-funzioni-trigger-rinominati` | sei COMMENT di funzione: le quattro del §9.1 più `vendite.trgfn_fatture_righe_guard_normalize` e `anagrafiche.trgfn_soggetti_titoli_iva_movimenti_accumulatore`, che nominavano un trigger rinominato |
+| `80_data/changelog/20261206-06-update-lock-columns-conditional-articolo-usato-descrizione` | le otto descrizioni nominano la funzione del guard, non il trigger |
+
+**Altri file:** i tre CSV (solo nomi e fase nelle note, campi contati prima e dopo); 21 pgTAP; `linee-guida-trigger`,
+`automazione-db`, `generazione-cliente`, `gestione-pratiche`; 20 pagine `manual/` DB, una nuova
+(`pratiche/manual/fn_definizione_pubblicata`); quattro pagine `backend/…/manual/api_*` e il commento di
+`backend/apps/vendite/services/pipeline_service.py` (solo il nome del trigger).
+
+**Prova sullo scratch** (`scripts/prova_changeset.py`, i cinque `20_code` insieme): estratto eseguito per intero,
+catalogo identico dopo il `ROLLBACK`. Con l'estratto sono verdi `test-immutabilita-parla-per-prima-v1` (9/9),
+`test-padri-esistenti-v1` (51/51) e tutti i pgTAP che nominano un trigger rinominato, tranne:
+
+* `vendite/test-guard-congelamento-fusione-v1`, 3 rossi con e senza estratto: la fixture prende una fattura dai dati, e
+  lo scratch non ne ha (`tmp_fus` vuota, l'id `NULL` rompe l'SQL composto). Va letto sul `dbdev`.
+* `pratiche/test-workflow-definizioni-fase0`: lo strumento non lo lancia (un `DELETE` prima del `BEGIN`). Va lanciato
+  dopo l'apply.
+
+Il `-06` (80_data) e i CSV non sono nella prova: si vedono all'apply.
+
+**Due test corretti sull'attesa, non sul codice:** `test-righe-esclusione-solo-non-si-vende-v1` (4) voleva il guard
+dell'esclusione dopo il rifiuto «fuori bozza»: D-IM-3 lo vuole prima. `test-righe-gemelle-secondo-giro-v1` (10)
+cercava il primo `BEFORE ROW`: ora esclude per funzione audit e `tx_id`, che non rifiutano mai.
+
+**Guide** (`scripts/guide_coinvolte.py` sui sei changeSet, 2026-12-06): `generazione-cliente` e `gestione-pratiche`
+erano **indietro** (un nome di trigger): aggiornate. `automazione-db` era **indietro** (§4.10, il debito dei
+prefissi, e la fase dell'immutabilità): aggiornata. Le altre (`fatturazione`, `emittenti-fiscali`, `uso-di-obsoleto`,
+`iva-risolutore-di-riga`, `gestione-commesse`, `gestione-degli-indirizzi`, `documenti-e-stampe`,
+`gestione-delle-istanze-utility`, `riclassificazione-vie`, `audit-e-tracciabilita`, `gestione-contratti`,
+`gestione-listini`, …) sono **coerenti**: dicono che cosa si rifiuta, non la fase né il nome del trigger.
+Nessuna è **contraddetta**.
+
+**Debito dichiarato:**
+
+* Due corpi di funzione citano un nome vecchio in un commento `--`:
+  `anagrafiche.trgfn_efba_guard_storia_emittente` (`trg_emittenti_fiscali_ba_a05_block_sposta_upd`) e
+  `vendite.fn_imposta_data_documento_lotto` (`trg_fatture_a10_guard_data_numerata_upd`). Si riscrivono quando un
+  lavoro riapre le funzioni.
+* Audit e `tx_id` generati di `vendite.offerte_commerciali_eccezioni_componenti` (`trg_oce_comp_…`) restano col
+  prefisso accorciato e ordinano **prima** del nome intero: famiglie generate (§11.5), non sollevano;
+  `test-padri-esistenti-v1` li dichiara in un elenco chiuso.
+* Su `vendite.listini_righe_componenti` (`trg_listrighe_comp_…`: audit, `tx_id`, `a10_guard_coerenza_bom`) e
+  `anagrafiche.soggetti_titoli_iva_movimenti` (`trg_stiva_movimenti_…`: `a10_guard_annullo`, `z90_accumulatore`) il
+  prefisso corto resta: ordina **dopo** il nome intero, quindi non rompe la fase (D-IM-6). Si sono rinominati solo i
+  guard del cantiere.
+* I brief in `work-done/` citano i nomi vecchi: sono storia, non si toccano.
+* Il seed `20261013-51` (mergiato) ha nel ramo `ON CONFLICT … DO UPDATE` le colonne `data_update` e `user_update`, che
+  `dbops.lock_columns_conditional` non ha: su un database nuovo il ramo non scatta e il difetto tace; scatterebbe solo
+  rilanciando il seed su righe che ci sono. Il `-06` le aveva copiate ed è fallito all'apply (2026-12-06), corretto
+  prima della registrazione. Il seed si corregge quando un lavoro lo riapre.
+
+### 9.7 La richiesta al team BE (2026-12-06)
+
+Dopo l'apply del giro 2, nessun codice da cambiare:
+
+1. **Rigenerare `backend/apps/core/services/error_policies_generated.py`**: le note di `codici_errore.csv` citano i
+   nomi nuovi (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`, `E_BA_COLLEGAMENTO_NON_SI_SPOSTA`, `E_BA_NON_SI_CANCELLA`,
+   `E_DOCUMENTI_GENERATO_DELETE_BLOCKED`) e la fase `_a03_` (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`,
+   `E_FATTURA_NUMERATA_NON_CANCELLABILE`). Cambiano solo i commenti generati.
+2. **La frase che cambia.** Dove due rifiuti cadevano sulla stessa riga, ora parla prima l'immutabilità:
+   * una riga ESCLUSIONE di contratto o offerta, su un documento fuori bozza: `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`
+     invece di `E_RIGA_DOC_NON_BOZZA`;
+   * i guard passati in `a03` (numero e data della fattura numerata, congelamento dei satelliti della fattura, pin della
+     pratica, edizione pubblicata dei template, canale d'origine) parlano prima dei guard di stato `a05` e dei guard di
+     valore `a10`; quelli passati in `a05` (indirizzi, comuni, vie, titoli IVA, struttura dell'articolo usato, testata
+     dei documenti interni, pratica terminale, fatturazione immediata, listini, commesse) prima dei guard di valore.
+   Il BE censisce, come nel passo 6 (§8.11), i test e i messaggi che si aspettavano il codice di prima.
+3. **Le pagine `api_*`** (`api_flussi_list`, `api_flusso_stato`, `api_contratti`, `api_fatturazione`) e il commento di
+   `pipeline_service.py` sono già allineati dalla sessione DB: solo il nome del trigger.
+
+### 9.8 La verifica (`/verifica-db`, 2026-12-06)
+
+Sessione nuova, sul lavoro non committato (il giro 2 e il lotto L4 dell'iscrizione, che ha la sua verifica in
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.8). Il giro 2 risulta **già applicato**
+(`databasechangelog` di dbdev e dello scratch, 12:33), e `liquibase validate` è pulito: i file sono quelli applicati.
+
+**Verificato, nessun difetto:**
+
+* numeri senza doppi; nessun changelog pushato modificato;
+* **da zero**, il `-04` trova ogni montaggio: gli 81 trigger nascono nella baseline v1 o in `20_code` con numero minore,
+  nessuno in `80_data` o `90_end` (§11.14), e li cerca per tabella, funzione e tipo, non per nome;
+* `-01` … `-03`: la ricerca di `pratiche.fn_definizione_pubblicata` è quella del resolver di prima (edizione
+  dell'emittente, poi il preset), con un ordine deterministico al posto del primo trovato; il passaggio di forma non
+  solleva neanche su un tipo inesistente (lo dice la `a09`); il resolver resta `VOLATILE`;
+* `-06` scrive `dbops.lock_columns_conditional` in SQL, come i dodici seed della tabella, che non ha CSV (§11.2);
+* i tre CSV: campi contati, niente CRLF;
+* le modifiche in `backend/` sono solo testo: il commento di `pipeline_service.py` e quattro pagine `api_*`;
+* `pre-commit` sul perimetro: verdi i cancelli DB; rosso solo `check-i18n-keys`, per le chiavi di L3 e L4 dell'iscrizione.
+
+**Corretto:** `test-immutabilita-parla-per-prima-v1`, l'elenco chiuso del test 6 ha anche
+`anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile` (già in `a05`, riscritto dal lotto L4 nello stesso giro).
+Sullo scratch 9/9.
+
+**Lanciati sul runner (Tid, 2026-12-06), verdi:** i pgTAP del §9.6, più i due che la prova non ha coperto:
+`vendite/test-guard-congelamento-fusione-v1` (la fixture vuole una fattura nei dati: su dbdev) e
+`pratiche/test-workflow-definizioni-fase0` (lo strumento non lo lancia).
+
+### 9.9 Il passo 6-bis (team BE, `dev/backend-tid`, 2026-12-06)
+
+**Le policy.** `manage.py genera_error_policies`: le note del §9.7 coi nomi nuovi e la fase `_a03_`, nessuna classe
+cambiata. Il rigenero porta anche gli 8 codici dei lotti L1 e L4 dell'iscrizione, nel CSV in git (il DB non è avanti):
+`E_CF_INCOERENTE_{COGNOME, NOME, DATA_NASCITA, SESSO, LUOGO_NASCITA}`,
+`E_SOGGETTO_ID_FISCALE_{DOCUMENTO_FISCALE, ALTRA_AZIENDA, GERARCHIA_CONTI}`. I loro ripieghi sono scritti in
+`error_messages_fallback.py`, senza segnaposto, dalla frase del catalogo. Il ripiego di
+`E_SOGGETTO_ID_FISCALE_IMMUTABILE` era rimasto alla frase di prima del lotto L4 («Solo un amministratore del software
+può correggerlo», ora falsa: dentro la finestra corregge anche chi ha il livello TUTTO): allineato alla frase nuova del
+catalogo il 2026-12-06 (revisione). `--check` pulito;
+`test_error_policies_divergenza_db` e `test_error_policies_classi` con `ZEROERP_TEST_DB_E2E=1`: 19/19 verdi.
+
+**Le chiavi i18n** (fuori da questo brief, sullo stesso push): `check-i18n-keys` era rosso per le quattro `reason_key`
+di L3 e L4 dell'iscrizione (`anagrafiche.soggetti.verifica_reason.senza_conto_azienda`,
+`…correzione_id_fiscale_reason.{documento_fiscale, altra_azienda, gerarchia_conti}`): scritte in `it.json` e `en.json`,
+senza segnaposto (il `dettaglio` delle due check non porta nomi). Il controllo ora è tutto pulito.
+
+**Il censimento della frase.** I codici dei montaggi spostati letti dal catalogo vivo (`pg_get_functiondef`, 33 funzioni;
+`pratiche.trgfn_pratiche_calcoli_tempo_guard_immutabili` non esiste con quel nome), poi cercati nel BE/FE:
+
+| Lettore | Esito |
+| --- | --- |
+| `commesse_service` (`E_COMMESSA_ATTIVITA_PREZZO_RETTIFICA_IMMUTABILE`), `listini_service` e `listini_repository` (`E_LISTINO_VERSIONE_*`), `template_versioni_admin_service` (`E_DOCUMENTI_VERSIONE_DELETE_BLOCKED`), `email_repository` (`E_DELETE_NOT_ALLOWED`), i service che trasportano `E_CODICE_NON_MODIFICABILE` | leggono il codice **del guard spostato**: la fase cambia chi parla prima, non il codice che loro aspettano |
+| FE `DocumentoInternoDrawer`, `magazzino.js` (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`) | idem: il codice resta, ora parla prima dei guard di valore |
+| I test di pratiche (`E_TEMPLATE_DEFINIZIONE_CONGELATA`, `E_PRATICHE_TERMINALE_*`) | mockano il rifiuto del DB: non dipendono dall'ordine |
+| `contratti_service.update_riga` su una riga ESCLUSIONE di un contratto **fuori bozza** | ⚠️ **dipende**: D-IM-9, sotto |
+| `offerte_service` sulle eccezioni dell'offerta | non ha il pre-check della bozza (lo lascia al DB): sulla riga ESCLUSIONE parla già il lucchetto `a03` |
+
+Nessun nome di trigger rinominato dal giro 2 resta nel BE/FE: tutti i `trg_*` citati sono stati confrontati con
+`pg_trigger`. Quattro commenti dicevano ancora `_a05_` per il guard dell'esclusione (`contratti_service`,
+`test_contratti_service`, `test_contratto_esclusione_non_modificabile_db` ×2): corretti in `_a03_`.
+
+**La prova sul DB migrato** (dbdev, 2026-12-06, `ZEROERP_TEST_DB_E2E=1`): 54 moduli (i test DB che nominano le tabelle o i
+codici del giro, più i service dei lettori sopra), 749 test; 746 verdi, 3 errori **non di questo giro**:
+`anagrafiche.tests.db.test_creazioni_dalle_madri_db` chiama `dbops.fn_pgtap_cf_libero()` senza argomenti, ritirata dal
+lotto L1 dell'iscrizione (`20261205-15`, brief-db-accessi-area-clienti §5.15).
+
+✅ **Adeguati** (team BE, 2026-12-06, su richiesta di Tid): la stessa chiamata senza argomenti stava in altri sei moduli
+fuori dal perimetro della prova (`test_dati_fiscali_societari_db`, `test_soggetti_sesso_policy_db`,
+`test_cambio_natura_soggetto_db`, `test_soggetti_identificativo_doppio_db`, `test_soggetti_id_fiscale_immutabile_db`,
+`amm_software…test_crea_operatore_db`). Ogni chiamata ora passa cognome, nome e, se c'è, sesso che il test scrive sul
+soggetto, perché `script.fn_check_codice_fiscale_coerente` li confronta. Per la PG di `test_soggetti_id_fiscale_immutabile_db`
+si passano la ragione sociale e nessun nome. I sette moduli: 58 test, tutti verdi sul DB migrato.
+
+⭐ **Estratto il BB** (regola del 2, ok di Tid, 2026-12-06): `cf_libero(cognome, nome, sesso=None)` e `piva_libera()` in
+`apps/core/tests/db_e2e.py`, iscritti nel catalogo BB backend (indice rigenerato). Hanno preso il posto delle quattro copie
+di `_libero(builder)` e delle chiamate scritte a mano in altri cinque moduli, compreso `test_indirizzi_obbligatori_db`
+per la P.IVA. Prova: gli otto moduli e `test_db_e2e_sonda`, 73 test verdi; mypy e ruff puliti.
+
+#### D-IM-9 — il pre-check della bozza sull'esclusione del contratto (decisa (a) da Tid, 2026-12-06)
+
+`contratti_service.update_riga` chiama `_riga_del_contratto_in_bozza` **prima** di leggere la riga: su un contratto fuori
+bozza risponde `E_RIGA_DOC_NON_BOZZA` (il BB `richiedi_righe_in_bozza`, che equivale al lock `a05`) e non arriva al DB.
+Dal giro 2, su una riga ESCLUSIONE il DB direbbe `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` (`a03`, D-IM-3). L'offerta,
+che non ha il pre-check, risponde già col lucchetto: la stessa richiesta dà due codici sui due documenti. Il BB dice che
+il pre-check «è un doppione con lo stesso codice, e toglierlo sarebbe neutro»: su questo caso non è più vero.
+
+* **(a), proposta:** in `update_riga` la riga si legge e si lega al contratto dell'URL prima; se è un'ESCLUSIONE il
+  pre-check della bozza non si fa, e parla il DB (`a03`). Solo `update_riga` del contratto: il `DELETE` di un'esclusione
+  non ha lucchetto (si cancella, «Ripristina articolo») e resta sotto la bozza.
+* **(b):** il pre-check resta com'è, e il brief dichiara l'eccezione (il BE parla prima del DB su quel caso).
+
+Il caso arriva solo dall'API: il form non offre la modifica di un'esclusione.
+
+**Fatto (team BE, 2026-12-06), (a).** `ContrattiService._riga_del_contratto_in_bozza` ha l'opzione `esclusione_al_db`,
+che accende la sola `update_riga`: la riga si legge una volta; se è un'ESCLUSIONE si controlla che il contratto esista
+e che la riga sia sua (404 altrimenti, anche fuori bozza), e il pre-check della bozza non si fa. Le altre righe e il
+`DELETE` tengono l'ordine dei gemelli (testata → bozza → riga). Test:
+
+* `test_contratto_esclusione_non_modificabile_db`, sul DB vero: 3b (contratto `ATTIVO`) e 6b (offerta `EMESSA`), entrambi
+  `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`. Il 3b con la correzione spenta è **rosso** (`E_RIGA_DOC_NON_BOZZA`): il
+  test distingue. 9/9 verdi;
+* `test_contratti_service`: l'esclusione su contratto attivo arriva all'UPDATE; quella di un altro contratto resta 404.
+
+`test_contratti_service`, `test_offerte_service` e il test DB: 225 verdi (`ZEROERP_TEST_DB_E2E=1`); mypy baseline e
+ruff puliti.
+
+**Guide verificate** (`scripts/guide_coinvolte.py backend/apps/vendite/services/contratti_service.py --oggetti
+dbops.fn_pgtap_cf_libero script.fn_check_codice_fiscale_coerente`, 2026-12-06): `gestione-contratti` coerente,
+**guida indietro** sullo stato (la regola dell'esclusione ora dice «in ogni stato», corretta nello stesso giro);
+`pgtap-come-si-scrive-un-test` (§ builder liberi) e `soggetti-e-ruoli-anagrafici` (§ coerenza del CF) coerenti con
+`cf_libero`.

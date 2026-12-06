@@ -1,6 +1,6 @@
 # Guida — Gestione Contratti vendita
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -18,6 +18,7 @@
 > * [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — che cosa della testata si cambia ancora dopo la bozza
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/manual/trgfn_doc_righe_lock_fuori_bozza) — righe solo in bozza (building block condiviso con DDT e ordini)
 > * [script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga) — quali articoli ammette una riga (contratto e offerta): AGGIUNTA già in listino, OVERRIDE ed ESCLUSIONE solo su un articolo del listino, solo componente, kit senza componenti, figlio di bundle
+> * [script.trgfn_righe_guard_esclusione_immutabile](/dbzero/script/funzioni/trgfn_righe_guard_esclusione_immutabile) — un'esclusione non si modifica, né sul contratto né sull'offerta: si crea e si cancella
 > * [vendite.fn_contratto_riga_componenti_init](/dbzero/vendite/manual/fn_contratto_riga_componenti_init) — popola componenti BoM su riga padre composito
 > * [vendite.fn_contratto_riga_componenti_preview](/dbzero/vendite/manual/fn_contratto_riga_componenti_preview) — suggerimento prezzi pre-save
 > * [vendite.fn_contratti_addebiti_maturati](/dbzero/vendite/manual/fn_contratti_addebiti_maturati) — che cosa il contratto addebita a ogni giro (una tantum, canoni, storni), e che cosa non può partire
@@ -123,6 +124,11 @@ Constraint DB:
 * Guard: una ESCLUSIONE è bloccata se l'articolo è un **componente** (figlio) di un
   bundle del listino del contratto — l'esclusione va applicata al **padre bundle**,
   non al singolo componente (`E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA`)
+* Guard: una ESCLUSIONE non si modifica. Si crea («Escludi») e si cancella («Ripristina articolo»);
+  per vendere l'articolo a un altro prezzo lo si ripristina e se ne forza il prezzo
+  (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`). La regola è la stessa sull'offerta, e vale in
+  ogni stato: anche fuori bozza la modifica di un'esclusione risponde questo codice, non quello
+  della bozza (D-IM-9, 6 dicembre 2026)
 * Nella ricerca dell'articolo di una riga nuova compaiono prima gli articoli che la riga può
   usare; gli altri sono in grigio, col motivo sotto, e non si scelgono. È la stessa regola dei
   guard qui sopra

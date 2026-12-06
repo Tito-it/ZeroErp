@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_modifica_riga_documento_interno`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,7 +32,13 @@ Il gesto «modifica la riga» di un documento interno, comune alle tre famiglie:
 
 La riga si individua dentro il suo documento: una riga di un altro documento è «non trovata», come una che non esiste. Si manda il delta, con le colonne della lista «modifica» della riga.
 
-Che la testata sia in bozza, la posizione e le quantità li dicono i controlli della riga. Ritorna la riga con le colonne modificabili.
+Che la testata sia in bozza, le quantità e che lotto e seriale siano dell'azienda del documento li dicono i controlli della riga, alla scrittura. La posizione no: che l'ubicazione sia del magazzino, e che lotto e seriale siano quelli che l'articolo pretende o vieta, lo giudica la registrazione. Sull'inventario una posizione si conta una volta sola: una modifica che porta la riga sulla posizione di un'altra riga è rifiutata dall'unicità della tabella. Ritorna la riga con le colonne modificabili.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+Lotto e seriale hanno il guard dello stesso emittente, l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche sulle ubicazioni delle righe.
 
 ---
 
@@ -43,6 +49,7 @@ Che la testata sia in bozza, la posizione e le quantità li dicono i controlli d
 * `E_MAG_DOCUMENTO_RIGA_NON_TROVATA` — la riga non c'è o è di un altro documento.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE` — la testata non è in bozza.
+* `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` — sull'inventario, la posizione è già contata in un'altra riga: lo traduce il backend dalla violazione di `uq_mag_inventari_righe_posizione`.
 
 ---
 

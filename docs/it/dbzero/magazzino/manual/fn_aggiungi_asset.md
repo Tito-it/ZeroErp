@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_asset`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,6 +36,7 @@ L'articolo, il seriale, lo stato e la proprietà sono argomenti; il seriale è d
 
 * `E_PERMESSO_NEGATO` — l'operatore non ha il livello «tutto» sull'oggetto, o non c'è un operatore collegato.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
+* `E_EMITTENTE_NON_RISOLTO` — l'operatore non ha un emittente di lavoro (un super admin in modalità «tutti gli emittenti»): il seriale prende l'azienda dalla sessione, e il verbo non la riceve fra i campi. Si sceglie prima l'azienda su cui lavorare.
 
 ---
 

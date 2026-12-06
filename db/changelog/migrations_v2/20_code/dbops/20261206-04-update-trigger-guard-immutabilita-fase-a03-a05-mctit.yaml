@@ -1,0 +1,362 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I guard d'immutabilita' scritti a mano prendono la loro fase: a03 «non si tocca
+#   mai», a05 «non in questo stato, o non da questa strada». E sulle tabelle col
+#   prefisso accorciato, i trigger scritti a mano prendono il nome intero.
+#   brief-db-immutabilita-parla-per-prima §9 (giro 2, Tid 2026-12-06).
+#
+#   PostgreSQL lancia i trigger BEFORE in ordine di nome: la fase nel nome e'
+#   l'ordine. Un rifiuto «non si tocca mai» montato in a10 parlava dopo i guard di
+#   valore, e l'operatore riceveva l'errore sbagliato. Criterio (linee-guida-trigger):
+#   un verbo o uno stato riapre la colonna? No -> a03. Si', o la regola dice da
+#   quale strada -> a05. La porta di manutenzione non fa di un guard un a05.
+#
+#   Prefissi (D-IM-6): il nome accorciato rompe la fase solo dove ordina PRIMA del
+#   nome intero della tabella; li' i trigger scritti a mano prendono il nome intero,
+#   e dove supera i 63 caratteri gli eventi si scrivono in iniziali (iud, iu, u).
+#   Le famiglie generate (audit, tx_id, storico, lock_columns, padri_esistenti,
+#   codice_maiuscolo, delete_block) non si toccano qui (linee-guida-sql §11.5).
+#
+#   Elenco chiuso, 81 montaggi. Il montaggio si trova per tabella, funzione e tipo
+#   (pg_trigger.tgtype), non per nome: se manca, il changeSet si ferma. Rinomina con
+#   ALTER TRIGGER, che tiene il COMMENT; i trigger di vincolo hanno il nome anche in
+#   pg_constraint e si ricreano dalla loro definizione, COMMENT compreso.
+#   Si riscrivono i COMMENT che citano la fase o il nome di un gemello.
+#
+#   Rollback: la stessa procedura con l'elenco rovesciato, e i COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261206-04-update-trigger-guard-immutabilita-fase-a03-a05-mctit.yaml
+
+  - changeSet:
+      id: 20261206-04-update-trigger-guard-immutabilita-fase-a03-a05
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Giro 2 dell'immutabilita' che parla per prima: 81 trigger scritti a mano rinominati, i guard
+        d'immutabilita' in fase a03 (non si tocca mai) o a05 (non in questo stato, non da questa strada), e il
+        nome intero della tabella dove il prefisso accorciato rompeva l'ordine.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $$
+              DECLARE
+                r     record;
+                v_oid oid;
+                v_nome name;
+                v_vincolo boolean;
+                v_def text;
+                v_cmt text;
+              BEGIN
+                FOR r IN
+                  SELECT v.tabella::regclass AS tabella, v.funzione::regprocedure AS funzione,
+                         v.tipo::int2 AS tipo, v.da::name AS da, v.a::name AS a
+                    FROM (VALUES
+                  ('anagrafiche.billing_account', 'script.trgfn_canale_origine_immutable()', 19, 'trg_billing_account_a10_canale_origine_immutable_upd', 'trg_billing_account_a03_canale_origine_immutable_upd'),
+                  ('anagrafiche.billing_account', 'script.trgfn_prevent_modification_generic()', 11, 'trg_billing_account_a05_block_delete_dlt', 'trg_billing_account_a03_block_delete_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_albero_emittente()', 29, 'trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt', 'trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_clienti_chiave()', 29, 'trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt', 'trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_istanza_emittente()', 29, 'trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt', 'trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_storia_emittente()', 31, 'trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt', 'trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_ricalcola_catena_istanze()', 21, 'trg_emittenti_fiscali_ba_z60_ricalcola_catena_istanze_ins_upd', 'trg_emittenti_fiscali_billing_account_z60_catena_istanze_iu'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_ba_set_utility()', 7, 'trg_emittenti_fiscali_ba_a20_set_utility_ins', 'trg_emittenti_fiscali_billing_account_a20_set_utility_ins'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_default_guard()', 29, 'trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt', 'trg_emittenti_fiscali_billing_account_a10_default_guard_iud'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()', 23, 'trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd', 'trg_emittenti_fiscali_billing_account_a10_guard_gestore_ins_upd'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'dbops.trgfn_child_requires_non_obsolete_parent()', 21, 'trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd', 'trg_emittenti_fiscali_billing_account_a10_non_ritirato_ins_upd'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'script.trgfn_prevent_modification_generic()', 11, 'trg_emittenti_fiscali_ba_a05_block_delete_dlt', 'trg_emittenti_fiscali_billing_account_a03_block_delete_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'script.trgfn_prevent_modification_generic()', 19, 'trg_emittenti_fiscali_ba_a05_block_sposta_upd', 'trg_emittenti_fiscali_billing_account_a03_block_sposta_upd'),
+                  ('anagrafiche.indirizzi_dettaglio', 'anagrafiche.trgfn_indirizzi_dettaglio_protect_update()', 19, 'trg_indirizzi_dettaglio_a10_protect_update_upd', 'trg_indirizzi_dettaglio_a05_protect_update_upd'),
+                  ('anagrafiche.istanze_dati_precontrattuali', 'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()', 27, 'trg_istanze_dati_precontrattuali_a10_protect_update_upd_dlt', 'trg_istanze_dati_precontrattuali_a05_protect_update_upd_dlt'),
+                  ('anagrafiche.soggetti_titoli_iva', 'anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato()', 23, 'trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd', 'trg_soggetti_titoli_iva_a05_guard_utilizzato_ins_upd'),
+                  ('anagrafiche.soggetti_titoli_iva_movimenti', 'script.trgfn_prevent_modification_generic()', 27, 'trg_stiva_movimenti_a10_append_only_upd_dlt', 'trg_soggetti_titoli_iva_movimenti_a03_append_only_upd_dlt'),
+                  ('catalogo.articoli', 'catalogo.trgfn_articoli_guard_struttura_se_usato()', 19, 'trg_articoli_a10_guard_struttura_se_usato_upd', 'trg_articoli_a05_guard_struttura_se_usato_upd'),
+                  ('config.comuni', 'config.trgfn_comuni_protect_update()', 19, 'trg_comuni_a10_protect_update_upd', 'trg_comuni_a05_protect_update_upd'),
+                  ('config.stradario_generale', 'config.trgfn_stradario_generale_protect_update()', 19, 'trg_stradario_generale_protect_update_upd', 'trg_stradario_generale_a05_protect_update_upd'),
+                  ('config.toponomastica', 'config.trgfn_toponomastica_protect_update()', 19, 'trg_toponomastica_protect_update_upd', 'trg_toponomastica_a05_protect_update_upd'),
+                  ('dbops.installazione', 'dbops.trgfn_installazione_guard_immutabile()', 27, 'trg_installazione_a05_guard_immutabile_upd_dlt', 'trg_installazione_a03_guard_immutabile_upd_dlt'),
+                  ('dbops.installazione', 'dbops.trgfn_installazione_guard_immutabile()', 34, 'trg_installazione_a05_guard_immutabile_trn', 'trg_installazione_a03_guard_immutabile_trn'),
+                  ('dbops.transaction_ids', 'script.trgfn_prevent_modification_generic()', 27, 'trg_transaction_ids_upd_dlt_prevent_modification_generic', 'trg_transaction_ids_a03_prevent_modification_upd_dlt'),
+                  ('documenti.documenti_generati', 'documenti.trgfn_documenti_generati_protect_snapshot()', 19, 'trg_documenti_generati_a05_protect_snapshot_upd', 'trg_documenti_generati_a03_protect_snapshot_upd'),
+                  ('documenti.documenti_generati', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_a10_block_delete_dlt', 'trg_documenti_generati_a03_block_delete_dlt'),
+                  ('documenti.documenti_generati_eventi', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_eventi_a10_block_delete_dlt', 'trg_documenti_generati_eventi_a03_block_delete_dlt'),
+                  ('documenti.documenti_generati_eventi', 'script.trgfn_prevent_modification_generic()', 19, 'trg_documenti_generati_eventi_a10_block_update_upd', 'trg_documenti_generati_eventi_a03_block_update_upd'),
+                  ('documenti.documenti_generati_file', 'documenti.trgfn_documenti_generati_file_protect_file()', 19, 'trg_documenti_generati_file_a05_protect_file_upd', 'trg_documenti_generati_file_a03_protect_file_upd'),
+                  ('documenti.documenti_generati_file', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_file_a10_block_delete_dlt', 'trg_documenti_generati_file_a03_block_delete_dlt'),
+                  ('documenti.template_asset', 'documenti.trgfn_template_asset_protect_file()', 19, 'trg_template_asset_a10_protect_file_upd', 'trg_template_asset_a03_protect_file_upd'),
+                  ('documenti.template_asset', 'script.trgfn_prevent_modification_generic()', 11, 'trg_template_asset_a10_block_delete_dlt', 'trg_template_asset_a03_block_delete_dlt'),
+                  ('documenti.template_documenti_versioni', 'documenti.trgfn_template_documenti_versioni_block_delete()', 11, 'trg_template_documenti_versioni_a10_block_delete_protected_dlt', 'trg_template_documenti_versioni_a03_block_delete_protected_dlt'),
+                  ('magazzino.inventari_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_inventari_righe_a10_guard_testata_ins_upd_dlt', 'trg_inventari_righe_a05_guard_testata_ins_upd_dlt'),
+                  ('magazzino.rettifiche_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_rettifiche_righe_a10_guard_testata_ins_upd_dlt', 'trg_rettifiche_righe_a05_guard_testata_ins_upd_dlt'),
+                  ('magazzino.trasferimenti_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_trasferimenti_righe_a10_guard_testata_ins_upd_dlt', 'trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt'),
+                  ('pratiche.calcoli_tempo', 'pratiche.trgfn_calcoli_tempo_guard_immutabili()', 19, 'trg_calcoli_tempo_a10_guard_immutabili_upd', 'trg_calcoli_tempo_a03_guard_immutabili_upd'),
+                  ('pratiche.competenze_flussi', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_competenze_flussi_a10_guard_immutabile_iud', 'trg_competenze_flussi_a03_guard_immutabile_iud'),
+                  ('pratiche.flussi', 'pratiche.trgfn_flussi_guard_pratica_terminale()', 23, 'trg_flussi_a10_guard_pratica_terminale_ins_upd', 'trg_flussi_a05_guard_pratica_terminale_ins_upd'),
+                  ('pratiche.formule_tempo', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_formule_tempo_a10_guard_immutabile_iud', 'trg_formule_tempo_a03_guard_immutabile_iud'),
+                  ('pratiche.pratiche', 'pratiche.trgfn_pratiche_guard_pin_immutabile()', 19, 'trg_pratiche_a10_guard_pin_immutabile_upd', 'trg_pratiche_a03_guard_pin_immutabile_upd'),
+                  ('pratiche.regole_generazione', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_regole_generazione_a10_guard_immutabile_iud', 'trg_regole_generazione_a03_guard_immutabile_iud'),
+                  ('pratiche.template_flussi', 'pratiche.trgfn_template_flussi_guard_immutabile()', 31, 'trg_template_flussi_a10_guard_immutabile_iud', 'trg_template_flussi_a03_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_canali', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_canali_a10_guard_immutabile_iud', 'trg_template_flussi_canali_a03_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_handler_eventi', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_handler_eventi_a10_guard_immutabile_iud', 'trg_template_flussi_handler_eventi_a03_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_prerequisiti', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_prerequisiti_a10_guard_immutabile_iud', 'trg_template_flussi_prerequisiti_a03_guard_immutabile_iud'),
+                  ('vendite.commesse', 'vendite.trgfn_commesse_guard_chiave_immutabile()', 19, 'trg_commesse_a10_guard_chiave_immutabile_upd', 'trg_commesse_a05_guard_chiave_immutabile_upd'),
+                  ('vendite.commesse_attivita', 'vendite.trgfn_commesse_attivita_guard_prezzo_rettifica()', 19, 'trg_commesse_attivita_a10_guard_prezzo_rettifica_upd', 'trg_commesse_attivita_a03_guard_prezzo_rettifica_upd'),
+                  ('vendite.commesse_attivita', 'vendite.trgfn_commesse_attivita_guard_quantita_immutabile()', 19, 'trg_commesse_attivita_a10_guard_quantita_immutabile_upd', 'trg_commesse_attivita_a05_guard_quantita_immutabile_upd'),
+                  ('vendite.contratti', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_contratti_a10_guard_fatt_immediata_upd', 'trg_contratti_a05_guard_fatt_immediata_upd'),
+                  ('vendite.contratti_righe', 'script.trgfn_righe_guard_esclusione_immutabile()', 19, 'trg_contratti_righe_a05_guard_esclusione_immutabile_upd', 'trg_contratti_righe_a03_guard_esclusione_immutabile_upd'),
+                  ('vendite.ddt', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_ddt_a10_guard_fatt_immediata_upd', 'trg_ddt_a05_guard_fatt_immediata_upd'),
+                  ('vendite.ddt', 'vendite.trgfn_v_ddt_protect_num()', 19, 'trg_ddt_a10_v_protect_num_upd', 'trg_ddt_a03_v_protect_num_upd'),
+                  ('vendite.event_log', 'vendite.trgfn_event_log_append_only()', 27, 'trg_event_log_append_only_ud', 'trg_event_log_a03_append_only_upd_dlt'),
+                  ('vendite.fatture', 'script.trgfn_canale_origine_immutable()', 19, 'trg_fatture_a10_canale_origine_immutable_upd', 'trg_fatture_a03_canale_origine_immutable_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 19, 'trg_fatture_a10_guard_intestazione_congelata_upd', 'trg_fatture_a03_guard_intestazione_congelata_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fatture_guard_data_numerata()', 19, 'trg_fatture_a10_guard_data_numerata_upd', 'trg_fatture_a03_guard_data_numerata_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fatture_guard_numero_fiscale()', 27, 'trg_fatture_a05_guard_numero_fiscale_upd_dlt', 'trg_fatture_a03_guard_numero_fiscale_upd_dlt'),
+                  ('vendite.fatture_atti', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_atti_a10_guard_congelamento_ins_upd_dlt', 'trg_fatture_atti_a03_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_indirizzi', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_indirizzi_a10_guard_congelamento_ins_upd_dlt', 'trg_fatture_indirizzi_a03_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_righe', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_righe_a10_guard_congelamento_ins_upd_dlt', 'trg_fatture_righe_a03_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_scadenze', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_scadenze_a10_guard_congelamento_ins_upd_dlt', 'trg_fatture_scadenze_a03_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.listini_righe_componenti', 'vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()', 31, 'trg_listrighe_comp_a10_guard_immutabilita_v5_ins_upd_dlt', 'trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt'),
+                  ('vendite.listini_versioni', 'vendite.trgfn_listini_versioni_guard_per_stato()', 11, 'trg_listini_versioni_a10_guard_per_stato_dlt', 'trg_listini_versioni_a05_guard_per_stato_dlt'),
+                  ('vendite.listini_versioni', 'vendite.trgfn_listini_versioni_guard_per_stato()', 19, 'trg_listini_versioni_a10_guard_per_stato_upd', 'trg_listini_versioni_a05_guard_per_stato_upd'),
+                  ('vendite.offerte_commerciali_eccezioni', 'script.trgfn_righe_guard_esclusione_immutabile()', 19, 'trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd', 'trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_calcola_quantita()', 23, 'trg_oce_comp_m50_calcola_quantita_ins_upd', 'trg_offerte_commerciali_eccezioni_componenti_m50_quantita_iu'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_check_prezzo_obbligatorio()', 23, 'trg_oce_comp_a10_prezzo_obbligatorio_ins_upd', 'trg_offerte_commerciali_eccezioni_componenti_a10_prezzo_iu'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_coerenza_bom()', 23, 'trg_oce_comp_a10_guard_bom_coerenza_ins_upd', 'trg_offerte_commerciali_eccezioni_componenti_a10_guard_bom_iu'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_obbligatorio()', 19, 'trg_oce_comp_a10_guard_obbligatorio_upd', 'trg_offerte_commerciali_eccezioni_componenti_a10_obbligatorio_u'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_pending()', 19, 'trg_oce_comp_a10_guard_pending_upd', 'trg_offerte_commerciali_eccezioni_componenti_a10_pending_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_ricalcola_padre()', 29, 'trg_oce_comp_z90_ricalcola_padre_ins_upd_dlt', 'trg_offerte_commerciali_eccezioni_componenti_z90_ricalcola_iud'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_doc_righe_lock_fuori_bozza()', 31, 'trg_oce_comp_a05_doc_bozza_ins_upd_dlt', 'trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_riga_documento_guard_listino_provenienza()', 21, 'trg_oce_comp_a10_guard_listino_provenienza_ins_upd', 'trg_offerte_commerciali_eccezioni_componenti_a10_provenienza_iu'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_riga_documento_provenienza_prezzo()', 23, 'trg_oce_comp_a20_provenienza_prezzo_ins_upd', 'trg_offerte_commerciali_eccezioni_componenti_a20_provenienza_iu'),
+                  ('vendite.ordini', 'script.trgfn_canale_origine_immutable()', 19, 'trg_ordini_a10_canale_origine_immutable_upd', 'trg_ordini_a03_canale_origine_immutable_upd'),
+                  ('vendite.ordini', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_ordini_a10_guard_fatt_immediata_upd', 'trg_ordini_a05_guard_fatt_immediata_upd'),
+                  ('vendite.preventivi', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_preventivi_a10_guard_fatt_immediata_upd', 'trg_preventivi_a05_guard_fatt_immediata_upd'),
+                  ('vendite.resi', 'vendite.trgfn_v_resi_protect_num()', 19, 'trg_resi_a10_v_protect_num_upd', 'trg_resi_a03_v_protect_num_upd'),
+                  ('vendite.resi_righe_accrediti', 'vendite.trgfn_resi_accrediti_guard()', 23, 'trg_resi_accrediti_a10_guard_ins_upd', 'trg_resi_righe_accrediti_a10_guard_ins_upd'),
+                  ('vendite.resi_righe_riconsegne', 'vendite.trgfn_resi_riconsegne_guard()', 23, 'trg_resi_riconsegne_a10_guard_ins_upd', 'trg_resi_righe_riconsegne_a10_guard_ins_upd')
+                    ) v(tabella, funzione, tipo, da, a)
+                LOOP
+                  -- Il montaggio si trova per tabella, funzione e tipo, non per nome.
+                  SELECT tg.oid, tg.tgname, tg.tgconstraint <> 0
+                    INTO v_oid, v_nome, v_vincolo
+                    FROM pg_catalog.pg_trigger tg
+                   WHERE tg.tgrelid = r.tabella
+                     AND tg.tgfoid  = r.funzione
+                     AND tg.tgtype  = r.tipo
+                     AND NOT tg.tgisinternal;
+
+                  IF NOT FOUND THEN
+                    RAISE EXCEPTION 'montaggio assente: % su % (tipo %), atteso col nome %',
+                      r.funzione, r.tabella, r.tipo, r.da;
+                  END IF;
+
+                  CONTINUE WHEN v_nome = r.a;
+
+                  IF NOT v_vincolo THEN
+                    EXECUTE format('ALTER TRIGGER %I ON %s RENAME TO %I', v_nome, r.tabella, r.a);
+                  ELSE
+                    -- Trigger di vincolo: il nome sta anche in pg_constraint, si ricrea.
+                    v_def := pg_catalog.pg_get_triggerdef(v_oid);
+                    v_cmt := pg_catalog.obj_description(v_oid, 'pg_trigger');
+                    EXECUTE format('DROP TRIGGER %I ON %s', v_nome, r.tabella);
+                    EXECUTE regexp_replace(v_def, '^CREATE CONSTRAINT TRIGGER \S+',
+                                           'CREATE CONSTRAINT TRIGGER ' || quote_ident(r.a));
+                    IF v_cmt IS NOT NULL THEN
+                      EXECUTE format('COMMENT ON TRIGGER %I ON %s IS %L', r.a, r.tabella, v_cmt);
+                    END IF;
+                  END IF;
+                END LOOP;
+              END;
+              $$;
+
+              COMMENT ON TRIGGER trg_contratti_righe_a03_guard_esclusione_immutabile_upd ON vendite.contratti_righe
+                IS 'Una riga ESCLUSIONE non si modifica: si crea (Escludi) e si cancella (Ripristina articolo) (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE). Fase a03, non si tocca mai: parla prima del rifiuto «fuori bozza» del documento (a05), dei guard a10 e dei CHECK. WHEN sul tipo VECCHIO: il cambio di tipo verso ESCLUSIONE lo rifiuta il lock di colonna su tipo_eccezione. Funzione generica script.trgfn_righe_guard_esclusione_immutabile, montata anche sull''offerta.';
+
+              COMMENT ON TRIGGER trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd ON vendite.offerte_commerciali_eccezioni
+                IS 'Una riga ESCLUSIONE dell''offerta non si modifica: si crea e si cancella (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE). Fase a03, prima del rifiuto «fuori bozza» (a05). Stessa funzione del contratto, script.trgfn_righe_guard_esclusione_immutabile.';
+
+              COMMENT ON TRIGGER trg_fatture_a03_guard_numero_fiscale_upd_dlt ON vendite.fatture
+                IS 'Una fattura numerata non si cancella e non cambia registro, anno, serie o numero (E_FATTURA_NUMERATA_NON_CANCELLABILE, E_FATTURA_NUMERO_NON_MODIFICABILE). Fase a03, non si tocca mai: parla prima dei guard di stato a05, dei guard a10 e dello storico z90. UPDATE senza OF: il confronto OLD/NEW sta nella funzione. WHEN su OLD.numero: la numerazione, che parte da NULL, non lo attraversa.';
+
+              COMMENT ON TRIGGER trg_documenti_generati_a03_protect_snapshot_upd ON documenti.documenti_generati
+                IS 'Dopo la nascita la stampa non cambia: resta libero solo meta (documenti.trgfn_documenti_generati_protect_snapshot). Fase a03: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+
+              COMMENT ON TRIGGER trg_documenti_generati_file_a03_protect_file_upd ON documenti.documenti_generati_file
+                IS 'I dati di salvataggio di un file della stampa non cambiano: restano liberi meta e ordinamento. Fase a03: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+
+              COMMENT ON TRIGGER trg_installazione_a03_guard_immutabile_upd_dlt ON dbops.installazione
+                IS 'L''ambiente non cambia e non si cancella (E_AMBIENTE_IMMUTABILE). Gemello di istruzione: trg_installazione_a03_guard_immutabile_trn.';
+
+              COMMENT ON TRIGGER trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud ON anagrafiche.emittenti_fiscali_billing_account
+                IS 'I billing account di un''istanza sono di un''azienda sola (E_ISTANZA_EMITTENTI_DIVERSI): presidia la nascita, il cambio e la cancellazione del collegamento all''azienda, e lo spostamento della riga predefinita. Gemello di trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud.';
+
+              COMMENT ON TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_prezzo_iu ON vendite.offerte_commerciali_eccezioni_componenti
+                IS 'Prezzo del componente obbligatorio (script.trgfn_componenti_check_prezzo_obbligatorio). Gemello di trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $$
+              DECLARE
+                r     record;
+                v_oid oid;
+                v_nome name;
+                v_vincolo boolean;
+                v_def text;
+                v_cmt text;
+              BEGIN
+                FOR r IN
+                  SELECT v.tabella::regclass AS tabella, v.funzione::regprocedure AS funzione,
+                         v.tipo::int2 AS tipo, v.da::name AS da, v.a::name AS a
+                    FROM (VALUES
+                  ('anagrafiche.billing_account', 'script.trgfn_canale_origine_immutable()', 19, 'trg_billing_account_a03_canale_origine_immutable_upd', 'trg_billing_account_a10_canale_origine_immutable_upd'),
+                  ('anagrafiche.billing_account', 'script.trgfn_prevent_modification_generic()', 11, 'trg_billing_account_a03_block_delete_dlt', 'trg_billing_account_a05_block_delete_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_albero_emittente()', 29, 'trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud', 'trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_clienti_chiave()', 29, 'trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud', 'trg_emittenti_fiscali_ba_z90_guard_clienti_chiave_ins_upd_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_istanza_emittente()', 29, 'trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud', 'trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_guard_storia_emittente()', 31, 'trg_emittenti_fiscali_billing_account_a10_storia_emittente_iud', 'trg_emittenti_fiscali_ba_a10_guard_storia_emittente_ins_upd_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_efba_ricalcola_catena_istanze()', 21, 'trg_emittenti_fiscali_billing_account_z60_catena_istanze_iu', 'trg_emittenti_fiscali_ba_z60_ricalcola_catena_istanze_ins_upd'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_ba_set_utility()', 7, 'trg_emittenti_fiscali_billing_account_a20_set_utility_ins', 'trg_emittenti_fiscali_ba_a20_set_utility_ins'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_default_guard()', 29, 'trg_emittenti_fiscali_billing_account_a10_default_guard_iud', 'trg_emittenti_fiscali_ba_a10_default_guard_ins_upd_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()', 23, 'trg_emittenti_fiscali_billing_account_a10_guard_gestore_ins_upd', 'trg_emittenti_fiscali_ba_a10_guard_ritiro_gestore_ins_upd'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'dbops.trgfn_child_requires_non_obsolete_parent()', 21, 'trg_emittenti_fiscali_billing_account_a10_non_ritirato_ins_upd', 'trg_emittenti_fiscali_ba_a10_emittente_non_ritirato_ins_upd'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'script.trgfn_prevent_modification_generic()', 11, 'trg_emittenti_fiscali_billing_account_a03_block_delete_dlt', 'trg_emittenti_fiscali_ba_a05_block_delete_dlt'),
+                  ('anagrafiche.emittenti_fiscali_billing_account', 'script.trgfn_prevent_modification_generic()', 19, 'trg_emittenti_fiscali_billing_account_a03_block_sposta_upd', 'trg_emittenti_fiscali_ba_a05_block_sposta_upd'),
+                  ('anagrafiche.indirizzi_dettaglio', 'anagrafiche.trgfn_indirizzi_dettaglio_protect_update()', 19, 'trg_indirizzi_dettaglio_a05_protect_update_upd', 'trg_indirizzi_dettaglio_a10_protect_update_upd'),
+                  ('anagrafiche.istanze_dati_precontrattuali', 'anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update()', 27, 'trg_istanze_dati_precontrattuali_a05_protect_update_upd_dlt', 'trg_istanze_dati_precontrattuali_a10_protect_update_upd_dlt'),
+                  ('anagrafiche.soggetti_titoli_iva', 'anagrafiche.trgfn_soggetti_titoli_iva_guard_utilizzato()', 23, 'trg_soggetti_titoli_iva_a05_guard_utilizzato_ins_upd', 'trg_soggetti_titoli_iva_a10_guard_utilizzato_ins_upd'),
+                  ('anagrafiche.soggetti_titoli_iva_movimenti', 'script.trgfn_prevent_modification_generic()', 27, 'trg_soggetti_titoli_iva_movimenti_a03_append_only_upd_dlt', 'trg_stiva_movimenti_a10_append_only_upd_dlt'),
+                  ('catalogo.articoli', 'catalogo.trgfn_articoli_guard_struttura_se_usato()', 19, 'trg_articoli_a05_guard_struttura_se_usato_upd', 'trg_articoli_a10_guard_struttura_se_usato_upd'),
+                  ('config.comuni', 'config.trgfn_comuni_protect_update()', 19, 'trg_comuni_a05_protect_update_upd', 'trg_comuni_a10_protect_update_upd'),
+                  ('config.stradario_generale', 'config.trgfn_stradario_generale_protect_update()', 19, 'trg_stradario_generale_a05_protect_update_upd', 'trg_stradario_generale_protect_update_upd'),
+                  ('config.toponomastica', 'config.trgfn_toponomastica_protect_update()', 19, 'trg_toponomastica_a05_protect_update_upd', 'trg_toponomastica_protect_update_upd'),
+                  ('dbops.installazione', 'dbops.trgfn_installazione_guard_immutabile()', 27, 'trg_installazione_a03_guard_immutabile_upd_dlt', 'trg_installazione_a05_guard_immutabile_upd_dlt'),
+                  ('dbops.installazione', 'dbops.trgfn_installazione_guard_immutabile()', 34, 'trg_installazione_a03_guard_immutabile_trn', 'trg_installazione_a05_guard_immutabile_trn'),
+                  ('dbops.transaction_ids', 'script.trgfn_prevent_modification_generic()', 27, 'trg_transaction_ids_a03_prevent_modification_upd_dlt', 'trg_transaction_ids_upd_dlt_prevent_modification_generic'),
+                  ('documenti.documenti_generati', 'documenti.trgfn_documenti_generati_protect_snapshot()', 19, 'trg_documenti_generati_a03_protect_snapshot_upd', 'trg_documenti_generati_a05_protect_snapshot_upd'),
+                  ('documenti.documenti_generati', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_a03_block_delete_dlt', 'trg_documenti_generati_a10_block_delete_dlt'),
+                  ('documenti.documenti_generati_eventi', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_eventi_a03_block_delete_dlt', 'trg_documenti_generati_eventi_a10_block_delete_dlt'),
+                  ('documenti.documenti_generati_eventi', 'script.trgfn_prevent_modification_generic()', 19, 'trg_documenti_generati_eventi_a03_block_update_upd', 'trg_documenti_generati_eventi_a10_block_update_upd'),
+                  ('documenti.documenti_generati_file', 'documenti.trgfn_documenti_generati_file_protect_file()', 19, 'trg_documenti_generati_file_a03_protect_file_upd', 'trg_documenti_generati_file_a05_protect_file_upd'),
+                  ('documenti.documenti_generati_file', 'script.trgfn_prevent_modification_generic()', 11, 'trg_documenti_generati_file_a03_block_delete_dlt', 'trg_documenti_generati_file_a10_block_delete_dlt'),
+                  ('documenti.template_asset', 'documenti.trgfn_template_asset_protect_file()', 19, 'trg_template_asset_a03_protect_file_upd', 'trg_template_asset_a10_protect_file_upd'),
+                  ('documenti.template_asset', 'script.trgfn_prevent_modification_generic()', 11, 'trg_template_asset_a03_block_delete_dlt', 'trg_template_asset_a10_block_delete_dlt'),
+                  ('documenti.template_documenti_versioni', 'documenti.trgfn_template_documenti_versioni_block_delete()', 11, 'trg_template_documenti_versioni_a03_block_delete_protected_dlt', 'trg_template_documenti_versioni_a10_block_delete_protected_dlt'),
+                  ('magazzino.inventari_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_inventari_righe_a05_guard_testata_ins_upd_dlt', 'trg_inventari_righe_a10_guard_testata_ins_upd_dlt'),
+                  ('magazzino.rettifiche_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_rettifiche_righe_a05_guard_testata_ins_upd_dlt', 'trg_rettifiche_righe_a10_guard_testata_ins_upd_dlt'),
+                  ('magazzino.trasferimenti_righe', 'magazzino.trgfn_documento_interno_righe_guard_testata()', 31, 'trg_trasferimenti_righe_a05_guard_testata_ins_upd_dlt', 'trg_trasferimenti_righe_a10_guard_testata_ins_upd_dlt'),
+                  ('pratiche.calcoli_tempo', 'pratiche.trgfn_calcoli_tempo_guard_immutabili()', 19, 'trg_calcoli_tempo_a03_guard_immutabili_upd', 'trg_calcoli_tempo_a10_guard_immutabili_upd'),
+                  ('pratiche.competenze_flussi', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_competenze_flussi_a03_guard_immutabile_iud', 'trg_competenze_flussi_a10_guard_immutabile_iud'),
+                  ('pratiche.flussi', 'pratiche.trgfn_flussi_guard_pratica_terminale()', 23, 'trg_flussi_a05_guard_pratica_terminale_ins_upd', 'trg_flussi_a10_guard_pratica_terminale_ins_upd'),
+                  ('pratiche.formule_tempo', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_formule_tempo_a03_guard_immutabile_iud', 'trg_formule_tempo_a10_guard_immutabile_iud'),
+                  ('pratiche.pratiche', 'pratiche.trgfn_pratiche_guard_pin_immutabile()', 19, 'trg_pratiche_a03_guard_pin_immutabile_upd', 'trg_pratiche_a10_guard_pin_immutabile_upd'),
+                  ('pratiche.regole_generazione', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_regole_generazione_a03_guard_immutabile_iud', 'trg_regole_generazione_a10_guard_immutabile_iud'),
+                  ('pratiche.template_flussi', 'pratiche.trgfn_template_flussi_guard_immutabile()', 31, 'trg_template_flussi_a03_guard_immutabile_iud', 'trg_template_flussi_a10_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_canali', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_canali_a03_guard_immutabile_iud', 'trg_template_flussi_canali_a10_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_handler_eventi', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_handler_eventi_a03_guard_immutabile_iud', 'trg_template_flussi_handler_eventi_a10_guard_immutabile_iud'),
+                  ('pratiche.template_flussi_prerequisiti', 'pratiche.trgfn_template_flussi_figli_guard_immutabile()', 31, 'trg_template_flussi_prerequisiti_a03_guard_immutabile_iud', 'trg_template_flussi_prerequisiti_a10_guard_immutabile_iud'),
+                  ('vendite.commesse', 'vendite.trgfn_commesse_guard_chiave_immutabile()', 19, 'trg_commesse_a05_guard_chiave_immutabile_upd', 'trg_commesse_a10_guard_chiave_immutabile_upd'),
+                  ('vendite.commesse_attivita', 'vendite.trgfn_commesse_attivita_guard_prezzo_rettifica()', 19, 'trg_commesse_attivita_a03_guard_prezzo_rettifica_upd', 'trg_commesse_attivita_a10_guard_prezzo_rettifica_upd'),
+                  ('vendite.commesse_attivita', 'vendite.trgfn_commesse_attivita_guard_quantita_immutabile()', 19, 'trg_commesse_attivita_a05_guard_quantita_immutabile_upd', 'trg_commesse_attivita_a10_guard_quantita_immutabile_upd'),
+                  ('vendite.contratti', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_contratti_a05_guard_fatt_immediata_upd', 'trg_contratti_a10_guard_fatt_immediata_upd'),
+                  ('vendite.contratti_righe', 'script.trgfn_righe_guard_esclusione_immutabile()', 19, 'trg_contratti_righe_a03_guard_esclusione_immutabile_upd', 'trg_contratti_righe_a05_guard_esclusione_immutabile_upd'),
+                  ('vendite.ddt', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_ddt_a05_guard_fatt_immediata_upd', 'trg_ddt_a10_guard_fatt_immediata_upd'),
+                  ('vendite.ddt', 'vendite.trgfn_v_ddt_protect_num()', 19, 'trg_ddt_a03_v_protect_num_upd', 'trg_ddt_a10_v_protect_num_upd'),
+                  ('vendite.event_log', 'vendite.trgfn_event_log_append_only()', 27, 'trg_event_log_a03_append_only_upd_dlt', 'trg_event_log_append_only_ud'),
+                  ('vendite.fatture', 'script.trgfn_canale_origine_immutable()', 19, 'trg_fatture_a03_canale_origine_immutable_upd', 'trg_fatture_a10_canale_origine_immutable_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 19, 'trg_fatture_a03_guard_intestazione_congelata_upd', 'trg_fatture_a10_guard_intestazione_congelata_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fatture_guard_data_numerata()', 19, 'trg_fatture_a03_guard_data_numerata_upd', 'trg_fatture_a10_guard_data_numerata_upd'),
+                  ('vendite.fatture', 'vendite.trgfn_fatture_guard_numero_fiscale()', 27, 'trg_fatture_a03_guard_numero_fiscale_upd_dlt', 'trg_fatture_a05_guard_numero_fiscale_upd_dlt'),
+                  ('vendite.fatture_atti', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_atti_a03_guard_congelamento_ins_upd_dlt', 'trg_fatture_atti_a10_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_indirizzi', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_indirizzi_a03_guard_congelamento_ins_upd_dlt', 'trg_fatture_indirizzi_a10_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_righe', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_righe_a03_guard_congelamento_ins_upd_dlt', 'trg_fatture_righe_a10_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.fatture_scadenze', 'vendite.trgfn_fattura_satellite_guard_congelamento()', 31, 'trg_fatture_scadenze_a03_guard_congelamento_ins_upd_dlt', 'trg_fatture_scadenze_a10_guard_congelamento_ins_upd_dlt'),
+                  ('vendite.listini_righe_componenti', 'vendite.trgfn_listini_righe_comp_guard_immutabilita_v5()', 31, 'trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt', 'trg_listrighe_comp_a10_guard_immutabilita_v5_ins_upd_dlt'),
+                  ('vendite.listini_versioni', 'vendite.trgfn_listini_versioni_guard_per_stato()', 11, 'trg_listini_versioni_a05_guard_per_stato_dlt', 'trg_listini_versioni_a10_guard_per_stato_dlt'),
+                  ('vendite.listini_versioni', 'vendite.trgfn_listini_versioni_guard_per_stato()', 19, 'trg_listini_versioni_a05_guard_per_stato_upd', 'trg_listini_versioni_a10_guard_per_stato_upd'),
+                  ('vendite.offerte_commerciali_eccezioni', 'script.trgfn_righe_guard_esclusione_immutabile()', 19, 'trg_offerte_commerciali_eccezioni_a03_guard_escl_immut_upd', 'trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_calcola_quantita()', 23, 'trg_offerte_commerciali_eccezioni_componenti_m50_quantita_iu', 'trg_oce_comp_m50_calcola_quantita_ins_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_check_prezzo_obbligatorio()', 23, 'trg_offerte_commerciali_eccezioni_componenti_a10_prezzo_iu', 'trg_oce_comp_a10_prezzo_obbligatorio_ins_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_coerenza_bom()', 23, 'trg_offerte_commerciali_eccezioni_componenti_a10_guard_bom_iu', 'trg_oce_comp_a10_guard_bom_coerenza_ins_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_obbligatorio()', 19, 'trg_offerte_commerciali_eccezioni_componenti_a10_obbligatorio_u', 'trg_oce_comp_a10_guard_obbligatorio_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_guard_pending()', 19, 'trg_offerte_commerciali_eccezioni_componenti_a10_pending_upd', 'trg_oce_comp_a10_guard_pending_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'script.trgfn_componenti_ricalcola_padre()', 29, 'trg_offerte_commerciali_eccezioni_componenti_z90_ricalcola_iud', 'trg_oce_comp_z90_ricalcola_padre_ins_upd_dlt'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_doc_righe_lock_fuori_bozza()', 31, 'trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud', 'trg_oce_comp_a05_doc_bozza_ins_upd_dlt'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_riga_documento_guard_listino_provenienza()', 21, 'trg_offerte_commerciali_eccezioni_componenti_a10_provenienza_iu', 'trg_oce_comp_a10_guard_listino_provenienza_ins_upd'),
+                  ('vendite.offerte_commerciali_eccezioni_componenti', 'vendite.trgfn_riga_documento_provenienza_prezzo()', 23, 'trg_offerte_commerciali_eccezioni_componenti_a20_provenienza_iu', 'trg_oce_comp_a20_provenienza_prezzo_ins_upd'),
+                  ('vendite.ordini', 'script.trgfn_canale_origine_immutable()', 19, 'trg_ordini_a03_canale_origine_immutable_upd', 'trg_ordini_a10_canale_origine_immutable_upd'),
+                  ('vendite.ordini', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_ordini_a05_guard_fatt_immediata_upd', 'trg_ordini_a10_guard_fatt_immediata_upd'),
+                  ('vendite.preventivi', 'vendite.trgfn_guard_fatturazione_immediata_immutabile()', 19, 'trg_preventivi_a05_guard_fatt_immediata_upd', 'trg_preventivi_a10_guard_fatt_immediata_upd'),
+                  ('vendite.resi', 'vendite.trgfn_v_resi_protect_num()', 19, 'trg_resi_a03_v_protect_num_upd', 'trg_resi_a10_v_protect_num_upd'),
+                  ('vendite.resi_righe_accrediti', 'vendite.trgfn_resi_accrediti_guard()', 23, 'trg_resi_righe_accrediti_a10_guard_ins_upd', 'trg_resi_accrediti_a10_guard_ins_upd'),
+                  ('vendite.resi_righe_riconsegne', 'vendite.trgfn_resi_riconsegne_guard()', 23, 'trg_resi_righe_riconsegne_a10_guard_ins_upd', 'trg_resi_riconsegne_a10_guard_ins_upd')
+                    ) v(tabella, funzione, tipo, da, a)
+                LOOP
+                  -- Il montaggio si trova per tabella, funzione e tipo, non per nome.
+                  SELECT tg.oid, tg.tgname, tg.tgconstraint <> 0
+                    INTO v_oid, v_nome, v_vincolo
+                    FROM pg_catalog.pg_trigger tg
+                   WHERE tg.tgrelid = r.tabella
+                     AND tg.tgfoid  = r.funzione
+                     AND tg.tgtype  = r.tipo
+                     AND NOT tg.tgisinternal;
+
+                  IF NOT FOUND THEN
+                    RAISE EXCEPTION 'montaggio assente: % su % (tipo %), atteso col nome %',
+                      r.funzione, r.tabella, r.tipo, r.da;
+                  END IF;
+
+                  CONTINUE WHEN v_nome = r.a;
+
+                  IF NOT v_vincolo THEN
+                    EXECUTE format('ALTER TRIGGER %I ON %s RENAME TO %I', v_nome, r.tabella, r.a);
+                  ELSE
+                    -- Trigger di vincolo: il nome sta anche in pg_constraint, si ricrea.
+                    v_def := pg_catalog.pg_get_triggerdef(v_oid);
+                    v_cmt := pg_catalog.obj_description(v_oid, 'pg_trigger');
+                    EXECUTE format('DROP TRIGGER %I ON %s', v_nome, r.tabella);
+                    EXECUTE regexp_replace(v_def, '^CREATE CONSTRAINT TRIGGER \S+',
+                                           'CREATE CONSTRAINT TRIGGER ' || quote_ident(r.a));
+                    IF v_cmt IS NOT NULL THEN
+                      EXECUTE format('COMMENT ON TRIGGER %I ON %s IS %L', r.a, r.tabella, v_cmt);
+                    END IF;
+                  END IF;
+                END LOOP;
+              END;
+              $$;
+
+              COMMENT ON TRIGGER trg_contratti_righe_a05_guard_esclusione_immutabile_upd ON vendite.contratti_righe
+                IS 'Una riga ESCLUSIONE non si modifica: si crea (Escludi) e si cancella (Ripristina articolo). Fascia _a05_: parla prima dei guard _a10_ e dei CHECK, dopo il rifiuto «fuori bozza» del documento. WHEN sul tipo VECCHIO: il cambio di tipo verso ESCLUSIONE lo rifiuta il lock di colonna su tipo_eccezione. Funzione generica script.trgfn_righe_guard_esclusione_immutabile dal 2026-10-04 (brief-db-righe-esclusione-solo-non-si-vende, R3). Brief d''origine: brief-db-contratto-esclusione-non-modificabile (R2).';
+
+              COMMENT ON TRIGGER trg_offerte_commerciali_eccezioni_a05_guard_escl_immut_upd ON vendite.offerte_commerciali_eccezioni
+                IS 'Una riga ESCLUSIONE dell''offerta non si modifica: si crea e si cancella (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE). Fascia _a05_, dopo il rifiuto «fuori bozza». Stessa funzione del contratto. Brief: brief-db-righe-esclusione-solo-non-si-vende (R3).';
+
+              COMMENT ON TRIGGER trg_fatture_a05_guard_numero_fiscale_upd_dlt ON vendite.fatture
+                IS 'Una fattura numerata non si cancella e non cambia registro, anno, serie o numero. Fascia _a05_: parla prima dei guard _a10_ e dello storico _z90_. UPDATE senza OF: il confronto OLD/NEW sta nella funzione. WHEN su OLD.numero: la numerazione, che parte da NULL, non lo attraversa. Brief: brief-db-esclusioni-implicite (Q-4).';
+
+              COMMENT ON TRIGGER trg_documenti_generati_a05_protect_snapshot_upd ON documenti.documenti_generati
+                IS 'Dopo la nascita la stampa non cambia: resta libero solo meta (documenti.trgfn_documenti_generati_protect_snapshot). Fase a05: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+
+              COMMENT ON TRIGGER trg_documenti_generati_file_a05_protect_file_upd ON documenti.documenti_generati_file
+                IS 'I dati di salvataggio di un file della stampa non cambiano: restano liberi meta e ordinamento. Fase a05: l''immutabilita'' parla prima di chi giudica il valore nuovo.';
+
+              COMMENT ON TRIGGER trg_installazione_a05_guard_immutabile_upd_dlt ON dbops.installazione
+                IS 'L''ambiente non cambia e non si cancella (E_AMBIENTE_IMMUTABILE). Gemello di istruzione: trg_installazione_a05_guard_immutabile_trn.';
+
+              COMMENT ON TRIGGER trg_emittenti_fiscali_ba_z95_guard_istanza_ef_ins_upd_dlt ON anagrafiche.emittenti_fiscali_billing_account
+                IS 'I billing account di un''istanza sono di un''azienda sola (E_ISTANZA_EMITTENTI_DIVERSI): presidia la nascita, il cambio e la cancellazione del collegamento all''azienda, e lo spostamento della riga predefinita. Gemello di trg_emittenti_fiscali_ba_z95_guard_albero_emittente_ins_upd_dlt.';
+
+              COMMENT ON TRIGGER trg_oce_comp_a10_prezzo_obbligatorio_ins_upd ON vendite.offerte_commerciali_eccezioni_componenti
+                IS 'Prezzo del componente obbligatorio (script.trgfn_componenti_check_prezzo_obbligatorio). Gemello di trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd. Rimontato identico dal 20261005-13 (cambio di tipo di prezzo_unitario). Brief: brief-db-righe-esclusione-solo-non-si-vende (§8.2 B2).';

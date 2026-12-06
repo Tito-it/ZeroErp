@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.trasferimenti_righe`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -45,6 +45,21 @@ li pretende (`requires_lotto`, `requires_serial`) è l'operazione a rifiutare un
 
 Con un pezzo serializzato si sposta **un** pezzo.
 
+Lotto e pezzo devono essere della stessa azienda del trasferimento: lo controllano già i guard
+della riga, alla scrittura (`trgfn_guard_riferimento_stesso_emittente`).
+
+---
+
+### Le ubicazioni si giudicano alla registrazione
+
+Che l'ubicazione di partenza sia del magazzino di partenza, e quella di arrivo del magazzino di
+arrivo, la riga non lo controlla: lo controlla la registrazione, con la stessa verifica di riga
+che usa la primitiva del registro, prima per la partenza e poi per l'arrivo
+(`E_MAG_UBICAZIONE_DI_ALTRO_MAGAZZINO`, `E_MAG_UBICAZIONE_OBBLIGATORIA`,
+`E_MAG_UBICAZIONE_NON_AMMESSA`). Lo stesso vale per lotto e seriale pretesi o vietati
+dall'articolo. Una riga in bozza può quindi nominare una posizione che non regge: la
+registrazione la rifiuta, con il motivo della riga.
+
 ---
 
 ### Partenza e arrivo non coincidono
@@ -58,21 +73,36 @@ rifiutare una riga che ne manca, perché partenza e arrivo coinciderebbero
 
 ### Le righe seguono la testata
 
-Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` scrive solo l'operazione di
-posting; in `POSTED` e `CANCEL` sono congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
+Le righe si scrivono con la testata in `DRAFT`; in `CONFIRM` le può scrivere solo l'operazione
+di posting, che però sulle righe del trasferimento non scrive niente; in `POSTED` e `CANCEL` sono
+congelate (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`).
 
 ---
 
-### Chi può vedere e scrivere
+### Chi può vedere
 
 Le righe seguono la testata: `rls_trasferimenti_righe_ef_whitelist` risale al trasferimento,
-e da lì al magazzino di origine e al suo emittente. Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
+e da lì al magazzino di origine e al suo emittente. L'applicazione ha sulla tabella il solo
+`SELECT`. Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
 
 ---
 
 ### Chi scrive
 
 L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Una riga nasce con [fn_aggiungi_riga_trasferimento](/dbzero/magazzino/funzioni/fn_aggiungi_riga_trasferimento), si modifica con [fn_modifica_riga_documento_interno](/dbzero/magazzino/funzioni/fn_modifica_riga_documento_interno) e si toglie con [fn_togli_riga_documento_interno](/dbzero/magazzino/funzioni/fn_togli_riga_documento_interno), solo con la testata in `DRAFT`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un'ubicazione di un'altra azienda.** Lotto e pezzo hanno il guard dello stesso emittente,
+  le due ubicazioni no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che
+  solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche
+  sulle ubicazioni di partenza e di arrivo.
+* **La porta delle righe in `CONFIRM` è più larga del necessario.** La variabile della
+  registrazione apre la scrittura delle righe in `CONFIRM` per tutte e tre le famiglie, ma solo
+  l'inventario scrive righe registrando. È prevista la correzione: la porta delle righe aperta
+  solo per l'inventario.
 
 ---
 

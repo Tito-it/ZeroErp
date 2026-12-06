@@ -6573,7 +6573,15 @@
       "elimina_dati_societari": "Delete company data",
       "elimina_dati_societari_conferma": "Delete the party's company data (legal form, REA, share capital, e-invoicing)? It stays in the history, but the party will no longer have it.",
       "dati_societari_eliminati": "Company data deleted.",
-      "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change."
+      "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
+      "verifica_reason": {
+        "senza_conto_azienda": "The party has no account with your company: it is verified by the company that serves it."
+      },
+      "correzione_id_fiscale_reason": {
+        "documento_fiscale": "The tax identifier is already on a tax document: it can no longer be corrected from here. If the invoice is still a draft, regenerate the batch and then correct it; otherwise ask a software administrator.",
+        "altra_azienda": "The party does not belong to your company alone: its tax identifier is corrected by a software administrator.",
+        "gerarchia_conti": "An account of the party is linked to the account of another party with the same tax identifier: break the link first, or ask a software administrator for the correction."
+      }
     },
     "titoli_iva": {
       "aggiungi_ambito": "Add goods",

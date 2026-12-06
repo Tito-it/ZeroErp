@@ -113,7 +113,7 @@ SELECT throws_like(
                p_email := 'pgtap.sesso.mancante@example.com',
                p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                                  WHERE codice_interno = 'PR'))$$,
-           dbops.fn_pgtap_cf_libero()),
+           dbops.fn_pgtap_cf_libero('Sesso', 'Mancante')),
     '%sesso e'' obbligatorio%',
     '8. privato senza sesso -> E_SESSO_OBBLIGATORIO (niente piu'' ''M'' di comodo)');
 
@@ -123,7 +123,7 @@ LANGUAGE plpgsql AS $f$
 DECLARE v_col text;
 BEGIN
     PERFORM anagrafiche.fn_crea_soggetto_pf(
-        p_cognome := 'Sesso', p_nome := 'Colonna', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+        p_cognome := 'Sesso', p_nome := 'Colonna', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Sesso', 'Colonna'),
         p_email := 'pgtap.sesso.colonna@example.com',
         p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                           WHERE codice_interno = 'PR'));
@@ -138,7 +138,7 @@ SELECT is(pg_temp.colonna_del_rifiuto(), 'sesso',
 
 CREATE TEMP TABLE _pr_x AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Sesso', p_nome := 'Indeterminabile', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Sesso', p_nome := 'Indeterminabile', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Sesso', 'Indeterminabile', 'X'),
            p_email := 'pgtap.sesso.x@example.com', p_sesso := 'X',
            p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                              WHERE codice_interno = 'PR')) AS id;
@@ -152,7 +152,7 @@ SELECT throws_like(
     format($$INSERT INTO anagrafiche.soggetti (cognome, nome, codice_fiscale, stato_id, tipo_soggetto_dettaglio_id)
              VALUES ('Sesso', 'Diretto', %L, (SELECT id FROM config.stati WHERE codice_iso2 = 'IT'),
                      (SELECT id FROM config.tipi_soggetto_dettaglio WHERE codice_interno = 'PR'))$$,
-           dbops.fn_pgtap_cf_libero()),
+           dbops.fn_pgtap_cf_libero('Sesso', 'Diretto')),
     '%sesso e'' obbligatorio%',
     '11. INSERT diretto di un privato senza sesso -> E_SESSO_OBBLIGATORIO (la regola e'' nella tabella)');
 
@@ -161,7 +161,7 @@ SELECT throws_like(
 -- ============================================================
 CREATE TEMP TABLE _di AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
-           p_cognome := 'Sesso', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero(),
+           p_cognome := 'Sesso', p_nome := 'Ditta', p_codice_fiscale := dbops.fn_pgtap_cf_libero('Sesso', 'Ditta'),
            p_email := 'pgtap.sesso.di@example.com',
            p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                              WHERE codice_interno = 'DI'),
@@ -207,7 +207,7 @@ SELECT throws_like(
     format($$SELECT anagrafiche.fn_crea_soggetto_pf(
                p_cognome := 'Sesso', p_nome := 'SenzaNatura', p_codice_fiscale := %L,
                p_email := 'pgtap.sesso.natura@example.com', p_sesso := 'F')$$,
-           dbops.fn_pgtap_cf_libero()),
+           dbops.fn_pgtap_cf_libero('Sesso', 'SenzaNatura', 'F')),
     '%Tipo soggetto obbligatorio%',
     '16. fn_crea_soggetto_pf senza natura -> E_ADMIN_VALIDAZIONE (non piu'' PR per default)');
 
@@ -217,7 +217,7 @@ SELECT throws_like(
                p_email := 'pgtap.sesso.sc@example.com', p_sesso := 'F',
                p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio
                                                  WHERE codice_interno = 'SC'))$$,
-           dbops.fn_pgtap_cf_libero()),
+           dbops.fn_pgtap_cf_libero('Sesso', 'Societa', 'F')),
     '%non si crea da questo percorso%',
     '17. fn_crea_soggetto_pf con una societa'' -> E_SOGGETTO_CREAZIONE_NATURA_ERRATA');
 
@@ -235,7 +235,7 @@ SELECT throws_like(
                p_cognome := 'Sesso', p_nome := 'Operatore', p_codice_fiscale := %L,
                p_username := %L, p_email := %L, p_password_hash := 'pgtap-nessun-login',
                p_qualifica_id := (SELECT id FROM config.qualifiche WHERE codice_interno = 'DIPENDENTE'))$$,
-           dbops.fn_pgtap_cf_libero(),
+           dbops.fn_pgtap_cf_libero('Sesso', 'Operatore'),
            'pgtap_sesso_op_' || floor(random() * 1000000)::text,
            'pgtap.sesso.op.' || floor(random() * 1000000)::text || '@example.com'),
     '%sesso e'' obbligatorio%',

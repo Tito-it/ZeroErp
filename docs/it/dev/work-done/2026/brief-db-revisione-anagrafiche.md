@@ -121,7 +121,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 > **Brief vicini verificati:**
 > [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) ha già i rami irraggiungibili di
 > `trgfn_clienti_set_parent_istanza` (suo §2.1) e cinque decisioni aperte: qui quel trigger si documenta com'è e la
-> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
+> segnalazione rimanda lì. [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) tiene subentro e disdetta
 > come sviluppo da fare: la segnalazione S1 (§7) tocca le stesse due funzioni e va letta insieme.
 > [analisi-critiche-modello-clienti-utilities-catasto-v2](../../work-in-progress/analisi-critiche-modello-clienti-utilities-catasto-v2.md)
 > parla dell'orchestratore Django del cliente, che la guida `generazione-cliente` dà ancora per «previsto» (§6).
@@ -743,7 +743,7 @@ Due regole valgono per tutti i giri:
 | --- | --- | --- | --- |
 | **T1** Lo storico degli indirizzi | S9 | Nessuna modifica fatta dall'app lascia traccia | Qui. **Deciso** (Q7), è il giro 1 (§18) |
 | **T2** I permessi delle viste e delle funzioni | S21 (il DML), S37 (`security_invoker`), S40, S51, S58, S68 | `fn_soggetto_primo_documento` e `fn_titoli_iva_non_ammessi_conta` sono `SECURITY DEFINER` con EXECUTE a `PUBLIC` | Qui, giro 2. Il `REVOKE` del DML sulle viste va nel loop dei grant, non in un changeSet a parte (`linee-guida-sql.md` §11.8) |
-| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) |
+| **T3** Il cliente e il PDP | S1, S14, S16 (prima metà), S17, S34, S35, S36, S37 (`vw_pdp`); il ritiro di `vw_pdp` (R-BE1) | S1: il subentro lascia un giorno senza cliente sul PDP | **S1 in [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md)** (Q1). Il resto qui. La catena delle istanze resta in [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) |
 | **T4** L'azienda del billing account | S2 ✔︎, S24, S25, S26, S27, S28, S29, S31 ✔︎, S32, S33 | S2: due definizioni di «storia» fanno scegliere i BA sbagliati da controllare | Qui. S27 monta su `vendite.fatture` il guard che ordini, DDT, commesse e resi hanno già: poggia su un pezzo comune già fatto, quindi il fermo allentato del 2026-10-25 lo ammette |
 | **T5** Il soggetto: natura, identificativo, ruoli | S4, S20, S30, S38 ✔︎, S41, S42, S43, S52 | S38: passando dalla natura vuota si aggirano i due divieti definitivi del cambio di natura | Qui. Bloccare `soggetti_ruoli.tipo_ruolo_id` (S30) chiude anche S52 e metà di S49 |
 | **T6** Lo spegnimento del soggetto e il contatto obbligatorio | S39, S45 | Un soggetto non si spegne: delle nove figlie che bloccano, sette non hanno `attivo` | **Brief nuovo**: è una decisione di modello («che cosa vuol dire spegnere un soggetto»), non una correzione |
@@ -770,7 +770,7 @@ T3, T10, T11. ⚠️ Deciso con T12 dopo T8: §17.1.
 ### 17.1 Decise da Tid — 2026-11-23
 
 * **Le proposte della tabella, tutte accettate**: T2, T4, T5, T7, T8, T11 qui; T3 qui, con S1 in
-  [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md); T6 in un brief nuovo; T9 in un brief DB nuovo sugli
+  [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md); T6 in un brief nuovo; T9 in un brief DB nuovo sugli
   accessi, con R-4 del piano accessi (la veste **non** si tratta qui); S23 fuori DB, quando lo dice Tid. L'ordine è quello
   proposto, con T12 dopo T8: T2 (giro 2), T5, T7, T4, T8, T12, T3, T10, T11.
 * **T10, i titoli IVA: qui**, come giro di questa revisione e non col cantiere delle note di credito. ⚠️ Revocato da
@@ -890,7 +890,7 @@ sezioni, erano ancora aperte allo spostamento (2026-11-30 e 2026-12-01), col rim
 | §33.8 | `script.fn_codice_dominio` è `IMMUTABLE` e chiama una funzione `VOLATILE` che solleva: la volatilità è restata fuori da D-T3-7, che ha toccato solo `PARALLEL` | ⚠️ La nota era sbagliata: la funzione non chiama niente, ed era D-T3-7 a sbagliare. ✅ T11, `-04` (§35.1 punto 5) |
 | §33.7, §33.8 | Da §12.3 restano senza pgTAP il lucchetto del cliente e `fn_guard_campi_ammessi` su `fn_crea_cliente` | ✅ 2026-12-01: il lucchetto in `test-clienti-fornitura-immutabile-v1` (nuovo); il guard era già provato dal caso 19 di `test-fn-crea-cliente-v1` (2026-10-18). Verde sul runner (Tid) |
 | §33.8 | `DTEC` e `DISM` non li scrive nessun processo del database, e nessuno riporta un PDP in `ESE`: il guard di D-T3-3-bis presidia uno stato che si scrive a mano | parte dello sviluppo utility che porterà i processi della rete: nessun brief aperto lo copre, resta qui e va nell'archivio marcato così |
-| §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](../../work-in-progress/sviluppo-gestione-clienti-v2.md) §6 |
+| §33.8 | `script.fn_subentro_cliente` e `fn_disdetta_cliente`: corretti dal periodo inclusivo, non toccati; il resto di S1 | [sviluppo-gestione-clienti-v2](sviluppo-gestione-clienti-v2.md) §6 |
 | §25.11 | Su dbdev 466 conti di prova stanno sulla filiale 6 «Banca Zero - Filiale Test pgTAP», con IBAN sintetici che non portano i codici della filiale: la filiale non potrà cambiare codici, né quei conti filiale | Tid: da togliere a mano, se vuole; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
 | §27.8.3 | Il collaudo a video del ritiro dell'emittente (T12) | Tid; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |
 | §30.3 | Il collaudo a video del giro BE/FE di §30 (`f698949ec`) | Tid; ➡️ nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) (2026-12-04) |

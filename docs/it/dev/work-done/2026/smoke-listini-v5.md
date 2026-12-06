@@ -2,7 +2,7 @@
 
 > **⚠️ Documento superato il 2026-04-24.**
 > Gli scenari utili sono stati assorbiti in
-> [`sviluppo-listini-v5-test-ui.md`](../../work-in-progress/sviluppo-listini-v5-test-ui.md)
+> [`sviluppo-listini-v5-test-ui.md`](sviluppo-listini-v5-test-ui.md)
 > (opzione A consolidamento). In particolare sono stati integrati:
 > §1.4bis contratto modalità C, §3.3 defense `E_BOM_VALIDO_AL_INVALIDO`,
 > §3.3bis edit inline `valido_al` BoM, §6.2 route guard Amm. Software,

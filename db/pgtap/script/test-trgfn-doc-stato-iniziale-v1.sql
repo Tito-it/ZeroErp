@@ -43,7 +43,7 @@
 --      monta il BB su quella colonna e quel vocabolario, e viceversa
 --   6) montaggio: dodici testate (otto di vendita, due d'acquisto, la versione
 --      di listino, il lotto di fatturazione)
---   7) il trigger della nascita e' il primo BEFORE INSERT di ogni testata
+--   7) il trigger della nascita viene prima di ogni BEFORE INSERT fuori dalla fase a01, su ogni testata
 --   8) il lettore rende lo stato iniziale dichiarato (ordini: DRAFT)
 --   9) un ordine creato senza dire lo stato nasce DRAFT
 --  10) una commessa creata senza dire lo stato (nessun DEFAULT) nasce BOZZA
@@ -166,17 +166,26 @@ SELECT is(
 
 -- 7) Il primo BEFORE INSERT di ogni testata: chi legge lo stato lo trova gia'
 --    deciso (ordine lessicografico dei nomi, linee-guida-trigger).
+-- rev 2026-12-06: non piu' «il primo» in assoluto. Dal giro 1 di
+--   brief-db-immutabilita-parla-per-prima (§8.1, 20261205-01 … -04)
+--   CODICE_MAIUSCOLO monta anche un trigger in a01 (la forma del codice,
+--   prima del lucchetto), che su vendite.offerte_commerciali l'alfabeto
+--   mette davanti alla nascita. L'a01 tocca solo il codice, non legge ne'
+--   scrive lo stato: cio' che conta e' che nessun trigger FUORI dalla fase
+--   a01 parli prima della nascita. Si contano le testate dove succede.
 SELECT is(
     (SELECT count(*)::integer
        FROM t_montato m
-      WHERE m.nome <> (SELECT min(g.tgname COLLATE "C")
-                         FROM pg_trigger g
-                        WHERE g.tgrelid = m.tab AND NOT g.tgisinternal
-                          AND (g.tgtype & 1) = 1      -- ROW
-                          AND (g.tgtype & 2) = 2      -- BEFORE
-                          AND (g.tgtype & 4) = 4)),   -- INSERT
+      WHERE EXISTS (SELECT 1
+                      FROM pg_trigger g
+                     WHERE g.tgrelid = m.tab AND NOT g.tgisinternal
+                       AND (g.tgtype & 1) = 1      -- ROW
+                       AND (g.tgtype & 2) = 2      -- BEFORE
+                       AND (g.tgtype & 4) = 4      -- INSERT
+                       AND g.tgname::text COLLATE "C" < m.nome COLLATE "C"
+                       AND g.tgname::text !~ '^trg_[a-z0-9_]+_a01_')),
     0,
-    'il trigger della nascita e'' il primo BEFORE INSERT di ogni testata'
+    'il trigger della nascita viene prima di ogni BEFORE INSERT fuori dalla fase a01, su ogni testata'
 );
 
 -- 8) Il lettore

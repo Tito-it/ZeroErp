@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, dati societari, indirizzi, titoli IVA ammessi. L'identificativo fiscale e' unico per stato (uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, cambia solo per il SUPER_ADMIN. Il codice lo genera il database e non cambia. Si spegne con attivo, e lo spegnimento lo fermano le righe figlie (istanze, risorse umane, titoli IVA, pratiche).
+> Il soggetto: la persona fisica o giuridica, una volta sola qualunque ruolo abbia (cliente, fornitore, emittente, banca...). La natura (tipo_soggetto_dettaglio_id, config.tipi_soggetto_dettaglio) decide quali dati pretende: codice fiscale e partita IVA, sesso, dati societari, indirizzi, titoli IVA ammessi. L'identificativo fiscale e' unico per stato (uq_soggetto_idstato_id_fiscale_univoco) e, una volta scritto, lo cambia il SUPER_ADMIN e, finche' la finestra di correzione e' aperta, l'operatore col livello TUTTO sul soggetto (anagrafiche.fn_id_fiscale_bloccato). Il codice lo genera il database e non cambia. Si spegne con attivo, e lo spegnimento lo fermano le righe figlie (istanze, risorse umane, titoli IVA, pratiche).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -94,19 +94,21 @@
 | trg_soggetti_a10_soggetti_titoli_iva_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('anagrafiche', 'soggetti_titoli_iva', 'soggetto_id', 'id', 'attivo')` |
 | trg_soggetti_a10_valida_cf_piva_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch()` |
 | trg_soggetti_a10_valida_cf_piva_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_valida_cf_piva_dispatch()` |
+| trg_soggetti_a11_guard_cf_coerente_ins | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente()` |
+| trg_soggetti_a11_guard_cf_coerente_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente()` |
 | trg_soggetti_a12_guard_filiali_unica_per_paese_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_filiali_unica_per_paese()` |
-| trg_soggetti_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_soggetti_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
-| trg_soggetti_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_soggetti_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_soggetti_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
-| trg_soggetti_def_guard_dati_societari_required_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_dati_societari_required()` |
+| trg_soggetti_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_soggetti_def_guard_dati_societari_required_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_dati_societari_required()` |
+| trg_soggetti_def_guard_dati_societari_required_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_dati_societari_required()` |
 | trg_soggetti_def_guard_forma_giuridica_natura_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura()` |
 | trg_soggetti_def_guard_soggetto_contatti_ins | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()` |
-| trg_soggetti_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_soggetti_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
-| trg_soggetti_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('soggetto_id')` |
+| trg_soggetti_gen_tx_id_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |
 | trg_soggetti_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('soggetto_id')` |
+| trg_soggetti_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('soggetto_id')` |
 | trg_soggetti_z90_sync_auth_user_active_upd | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_soggetti_sync_auth_user_active()` |
 
 ---

@@ -1,6 +1,6 @@
 ### 🪪 L'identificativo fiscale del soggetto
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 Un soggetto si riconosce dal suo **stato** e dal suo **identificativo fiscale**. La colonna generata
 `id_fiscale_univoco_cf_piva` lo ricava da codice fiscale e partita IVA: vale tutti e due, separati da uno
@@ -30,27 +30,65 @@ Stato, CF e P.IVA sono la chiave: cambiarli farebbe di un soggetto un altro. Per
 * un valore scritto non si cambia e non si svuota;
 * un campo vuoto si riempie: l'identità passa da incompleta a completa, e da lì in poi il campo è bloccato;
 * riscrivere lo stesso valore non è un cambio;
-* l'errore di battitura lo corregge solo il SUPER_ADMIN.
+* l'errore di battitura lo corregge, dentro la **finestra di correzione**, l'operatore col livello `TUTTO`
+  sui soggetti (`script.fn_resolve_livello_oggetto` su `anagrafiche.soggetto`); fuori, solo il SUPER_ADMIN;
+* svuotare un valore scritto è fuori dalla finestra: lo fa solo il SUPER_ADMIN.
 
-Lo stato non è mai vuoto, quindi per lui la regola si riduce all'ultima riga: lo cambia solo il SUPER_ADMIN.
-Quando lo cambia, al COMMIT si rilegge anche la forma giuridica dei dati societari, che è di un paese
-(`E_FORMA_GIURIDICA_PAESE`). Uno stato portato a vuoto non si sostituisce con lo stato proposto: lo rifiuta
-il guard, e per il SUPER_ADMIN la colonna (`NOT NULL`). Lo stato proposto vale solo per chi nasce.
+Lo stato non è mai vuoto: lo cambia chi può correggere. Quando cambia, al COMMIT si rilegge anche la forma
+giuridica dei dati societari, che è di un paese (`E_FORMA_GIURIDICA_PAESE`). Uno stato portato a vuoto non si
+sostituisce con lo stato proposto: lo rifiuta il guard come uno svuotamento, e per il SUPER_ADMIN la colonna
+(`NOT NULL`). Lo stato proposto vale solo per chi nasce.
 
-La regola sta in un posto solo, `anagrafiche.fn_id_fiscale_bloccato`, che risponde sul valore del campo e su
-chi agisce. La leggono in due:
+#### La finestra di correzione
 
-* il guard `anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile`, che rifiuta la scrittura
-  (`E_SOGGETTO_ID_FISCALE_IMMUTABILE`, col campo) col valore che il campo aveva. Sta in fase `a05`: parla
-  prima della presenza e del formato, così a chi svuota una P.IVA scritta dice «non si cambia» e non «è
-  obbligatoria»;
+La finestra è aperta finché l'identificativo non è uscito dal soggetto. Ne dice i motivi
+`anagrafiche.fn_check_correzione_id_fiscale`, nell'ordine, per chi agisce (vuota per il SUPER_ADMIN):
+
+1. `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`: un documento fiscale porta l'identificativo
+   (`anagrafiche.fn_soggetto_ha_documento_fiscale`). Una fattura con l'istantanea o col numero, e non in uno
+   stato abortivo, dal lato del cliente (il billing account di testata) o da quello dell'azienda che la emette; oppure
+   una ricevuta su un billing account del soggetto. Il numero e l'istantanea, non lo stato, sono il discriminante:
+   `EMESSA` torna indietro, la bozza che ha copiato l'intestazione no. La famiglia fiscale oggi è solo
+   `FATTURA` (`vendite.famiglie_documento.ammette_regole_fiscali`): una famiglia nuova va aggiunta qui.
+2. `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`: il soggetto non è solo dell'azienda di chi corregge. Le sue aziende
+   sono quelle dei suoi billing account (`anagrafiche.fn_aziende_dei_conti_del_soggetto`, lo stesso percorso che legge la
+   verifica del soggetto) più quella che il soggetto è, se è un emittente fiscale; ognuna deve stare nel
+   perimetro di chi agisce (`script.fn_scope_ef_whitelist_via_sr`). Un billing account senza azienda conta come fuori.
+   Un soggetto senza billing account e che non è un'azienda ha la finestra aperta.
+3. `E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI`: un billing account del soggetto è padre o figlio del billing
+   account di un altro soggetto. Il legame regge solo sull'identificativo uguale e si giudica quando si scrive
+   il billing account: la correzione lo spezzerebbe senza che nessuno lo veda.
+
+La finestra si giudica nel momento della correzione: la correzione e il passo del lotto che copia
+l'intestazione nella bozza, se corrono insieme, non si vedono a vicenda. È un limite dichiarato.
+
+Un secondo limite dichiarato: il **secondo padre**. `anagrafiche.fn_check_ba_padre` (`E_PARENT_SECONDO_PADRE`)
+vuole un solo billing account padre per cliente e azienda, e «stesso cliente» vuol dire anche due soggetti con
+lo stesso `id_fiscale_univoco_cf_piva`; lo giudica quando si scrive il billing account. Una correzione che porta
+l'identificativo di un soggetto uguale a quello di un soggetto di un altro stato (l'unicità è per stato),
+quando ciascuno ha un billing account padre sulla stessa azienda, lascia due padri dello stesso cliente. La
+check della finestra non lo vede, perché guarda il soggetto e non il valore nuovo; vale anche per il
+SUPER_ADMIN. La forma che lo chiuderebbe è un controllo sul valore nuovo, nel guard, per chiunque corregga.
+
+#### Dove sta la regola
+
+La regola sta in un posto solo, `anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)`: bloccato se il valore
+è scritto, chi agisce non è SUPER_ADMIN, e non ha il livello `TUTTO` o la finestra è chiusa. Senza soggetto
+risponde come fuori dalla finestra. Il livello lo legge `anagrafiche.fn_ha_livello_correzione_id_fiscale`
+(`TUTTO` sull'oggetto `anagrafiche.soggetto`), la stessa domanda che fa il guard. La regola la leggono in due:
+
+* il guard `anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile`, che rifiuta la scrittura col valore che
+  il campo aveva, col campo nel contesto. Per lo svuotamento passa il soggetto vuoto. Quando a bloccare è la
+  finestra chiusa, cioè chi agisce ha il livello, parla il primo motivo della check; altrimenti (senza il
+  livello, senza utente di sessione, lo svuotamento) `E_SOGGETTO_ID_FISCALE_IMMUTABILE`. Sta in
+  fase `a05`: parla prima della presenza e del formato, così a chi svuota una P.IVA scritta dice «non si
+  cambia» e non «è obbligatoria»;
 * il form, attraverso le tre righe di `dbops.lock_columns_conditional` su `codice_fiscale`, `partita_iva` e
-  `stato_id`,
-  che chiamano `anagrafiche.fn_soggetto_id_fiscale_bloccato` (la stessa regola letta sulla riga) e che
-  `dbops.fn_non_editable_fields` valuta per dire quali campi spegnere.
+  `stato_id`, che chiamano `anagrafiche.fn_soggetto_id_fiscale_bloccato` (la stessa regola letta sulla riga,
+  col soggetto) e che `dbops.fn_non_editable_fields` valuta per dire quali campi spegnere.
 
-Il form spegne così esattamente ciò che il database rifiuta. Il registro, da solo, non blocca niente: a
-bloccare è il guard.
+Il form spegne così esattamente ciò che il database rifiuta, salvo lo svuotamento, che il form non può
+prevedere e che rifiuta il guard. Il registro, da solo, non blocca niente: a bloccare è il guard.
 
 #### ⭐ La forma che il database confronta
 

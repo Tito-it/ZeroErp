@@ -36,7 +36,13 @@ from typing import Any
 from django.db import connection, transaction
 
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_operatore,
+    apri_transazione_annullata,
+    cf_libero,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 
 class SoggettiSessoPolicyDbTests(unittest.TestCase):
@@ -59,18 +65,14 @@ class SoggettiSessoPolicyDbTests(unittest.TestCase):
                 "email": "sesso.policy@test.invalid",
             }
 
-    # Scopo: un codice fiscale (o una P.IVA) valido e non ancora usato.
-    @staticmethod
-    def _libero(builder: str) -> str:
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT dbops.{builder}()")
-            return str(cur.fetchone()[0])
-
+    # Scopo: una persona fisica col CF composto dai suoi stessi dati, sesso
+    #        compreso (`script.fn_check_codice_fiscale_coerente`): il vuoto e
+    #        l'assente compongono la data come per M.
     def _pf(self, codice: str, **extra: Any) -> dict[str, Any]:
         return {
             "tipo_soggetto_dettaglio_id": self.tipo[codice],
             "cognome": "Policy", "nome": "Sesso",
-            "codice_fiscale": self._libero("fn_pgtap_cf_libero"),
+            "codice_fiscale": cf_libero("Policy", "Sesso", extra.get("sesso") or None),
             "contatto": dict(self.contatto),
             **extra,
         }
@@ -119,7 +121,7 @@ class SoggettiSessoPolicyDbTests(unittest.TestCase):
     def test_ditta_individuale_nasce_di_con_piva_e_senza_sesso(self):
         from apps.anagrafiche.services.soggetti_service import SoggettiService
 
-        piva = self._libero("fn_pgtap_piva_libera")
+        piva = piva_libera()
         creato = SoggettiService().create_soggetto(self._pf("DI", partita_iva=piva, sesso=""))
         self.assertEqual(self._soggetto(creato["id"]), ("DI", None, piva))
 
@@ -140,8 +142,7 @@ class SoggettiSessoPolicyDbTests(unittest.TestCase):
     def test_update_sesso_vuoto_diventa_null(self):
         from apps.anagrafiche.services.soggetti_service import SoggettiService
 
-        piva = self._libero("fn_pgtap_piva_libera")
-        # `M`: il CF del builder e' maschile, e la congruenza CF/sesso la verifica il BE.
+        piva = piva_libera()
         creato = SoggettiService().create_soggetto(self._pf("DI", partita_iva=piva, sesso="M"))
         SoggettiService().update_soggetto(creato["id"], {"sesso": ""})
         self.assertEqual(self._soggetto(creato["id"])[1], None)

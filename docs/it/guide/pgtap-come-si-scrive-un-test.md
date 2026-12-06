@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 5 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -444,7 +444,7 @@ attraversano, non solo i test che lo nominano.
 
 ### ⚠️ «Libera» vuol dire «libera ADESSO»
 
-`dbops.fn_pgtap_piva_libera()` e `dbops.fn_pgtap_cf_libero()` rispondono **la prima
+`dbops.fn_pgtap_piva_libera()` e `dbops.fn_pgtap_cf_libero(cognome, nome, …)` rispondono **la prima
 non ancora usata in questo istante**. Non sono generatori: finché nessuno scrive
 quel soggetto, la chiamata successiva risponde **lo stesso numero** — anche in
 un'altra istruzione (misurato il 2026-09-23).
@@ -459,6 +459,25 @@ un'altra istruzione (misurato il 2026-09-23).
 
 ⭐ La regola è una: **la si chiede quando serve, dopo che il mondo esiste**, e una
 per volta. In un file a più casi, ogni caso chiede la sua.
+
+### Il codice fiscale di una persona è coerente coi suoi dati
+
+Il database confronta il codice fiscale italiano di una persona con cognome, nome,
+data e comune di nascita e sesso (guida [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici)).
+Un codice di comodo scritto a mano, o preso per un'altra persona, è rifiutato con
+`E_CF_INCOERENTE_*`. Per questo `dbops.fn_pgtap_cf_libero` riceve **gli stessi dati
+che il test scrive sul soggetto**: cognome e nome sempre, poi il sesso, la data e il
+comune di nascita quando il test li scrive. Compone il codice con le stesse funzioni
+che il confronto usa, e lo rende libero e coerente.
+
+* Si passano i dati **del soggetto che nascerà**, non altri: il codice di «Rossi Mario»
+  su un soggetto «Bianchi» è rifiutato.
+* Una persona con il sesso `F` vuole il codice chiesto col sesso `F`.
+* Un test che cambia il cognome, il nome, il sesso, la data o il comune di nascita di
+  una persona cambia anche ciò che il codice deve dire: si cambia il codice nella
+  stessa istruzione, o si usa un dato che non entra nel codice.
+* I builder (`dbops.fn_pgtap_crea_soggetto_pf`, `dbops.fn_pgtap_crea_operatore_umano`)
+  chiedono il codice da sé, coi dati che scrivono.
 
 ### `LIMIT 1` senza `ORDER BY` non verifica, scommette
 

@@ -43,18 +43,18 @@
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |
 |------|--------|--------|--------|
+| trg_listini_versioni_a05_guard_per_stato_dlt | BEFORE | DELETE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()` |
+| trg_listini_versioni_a05_guard_per_stato_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()` |
 | trg_listini_versioni_a05_stato_iniziale_ins | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_doc_stato_iniziale('stato_doc_listino_versione_id', 'config.stati_doc_listino_versioni')` |
 | trg_listini_versioni_a05_stato_solo_dal_verbo_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_doc_stato_solo_dal_verbo()` |
-| trg_listini_versioni_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_listini_versioni_a09_padri_esistenti_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
+| trg_listini_versioni_a09_padri_esistenti_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_padri_esistenti()` |
 | trg_listini_versioni_a10_commesse_attivita_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'commesse_attivita', 'listino_versione_id', 'id', 'attivo')` |
 | trg_listini_versioni_a10_contratti_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'contratti', 'listino_versione_id', 'id', 'attivo')` |
 | trg_listini_versioni_a10_date_validita_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
 | trg_listini_versioni_a10_date_validita_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_date_validita()` |
 | trg_listini_versioni_a10_guard_emittente_scope_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('listino', 'listino_id')` |
 | trg_listini_versioni_a10_guard_emittente_scope_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('listino', 'listino_id')` |
-| trg_listini_versioni_a10_guard_per_stato_dlt | BEFORE | DELETE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()` |
-| trg_listini_versioni_a10_guard_per_stato_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_per_stato()` |
 | trg_listini_versioni_a10_guard_transizione_stato_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_transizione_stato()` |
 | trg_listini_versioni_a10_guard_uom_periodo_upd | AFTER | UPDATE | `EXECUTE FUNCTION vendite.trgfn_listini_versioni_guard_uom_periodo()` |
 | trg_listini_versioni_a10_listini_kit_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'listini_kit', 'listino_versione_id', 'id', 'attivo')` |

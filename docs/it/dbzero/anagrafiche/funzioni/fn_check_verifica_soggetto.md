@@ -44,14 +44,12 @@ BEGIN
 
     -- Un conto del soggetto, di qualunque suo ruolo, il cui
     --   emittente sta nel perimetro dell'utente. NULL vale no.
+    --   Il percorso dei conti ha una sede sola.
     SELECT EXISTS (
         SELECT 1
-          FROM anagrafiche.soggetti_ruoli sr
-          JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
-          JOIN anagrafiche.emittenti_fiscali_billing_account efba ON efba.billing_account_id = ba.id
-         WHERE sr.soggetto_id = p_soggetto_id
-           AND coalesce(script.fn_scope_ef_whitelist_via_sr(
-                            v_utente, efba.emittente_soggetto_ruolo_id), false))
+          FROM anagrafiche.fn_aziende_dei_conti_del_soggetto(p_soggetto_id) a
+         WHERE coalesce(script.fn_scope_ef_whitelist_via_sr(
+                            v_utente, a.emittente_soggetto_ruolo_id), false))
       INTO v_ha_conto;
 
     IF v_ha_conto THEN

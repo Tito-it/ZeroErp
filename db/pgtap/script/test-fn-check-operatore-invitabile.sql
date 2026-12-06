@@ -182,7 +182,7 @@ SELECT m.auth_user_id AS user_id
   FROM dbops.fn_pgtap_fixture_crea_operatore(
            p_cognome                      := 'Invito',
            p_nome                         := 'pgTAP',
-           p_codice_fiscale               := dbops.fn_pgtap_cf_libero(),
+           p_codice_fiscale               := dbops.fn_pgtap_cf_libero('Invito', 'pgTAP', 'M'),
            p_username                     := '_pgtap_inv_madre_' || substring(md5(clock_timestamp()::text) from 1 for 8),
            p_email                        := '_pgtap_inv_madre_' || substring(md5(clock_timestamp()::text) from 1 for 8) || '@example.com',
            p_password_hash                := 'pgtap-nessun-login',

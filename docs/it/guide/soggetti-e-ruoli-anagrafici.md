@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -37,7 +37,10 @@
 > * [anagrafiche.trgfn_soggetti_guard_cambio_natura](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cambio_natura) — il guard che rifiuta il cambio di natura col primo motivo
 > * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — il soggetto si spegne solo coi ruoli spenti
 > * [anagrafiche.trgfn_specializzazione_guard_soggetto_acceso](/dbzero/anagrafiche/funzioni/trgfn_specializzazione_guard_soggetto_acceso) — una specializzazione si accende solo su un soggetto acceso
-> * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato) — quando codice fiscale e partita IVA non si cambiano più
+> * [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato), [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale), [anagrafiche.fn_ha_livello_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_ha_livello_correzione_id_fiscale) — quando codice fiscale, partita IVA e paese non si cambiano più, perché la finestra di correzione è chiusa, e chi ha il livello per correggere
+> * [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente) — i motivi per cui un codice fiscale non corrisponde ai dati della persona
+> * [anagrafiche.trgfn_soggetti_guard_cf_coerente](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cf_coerente) — il guard che rifiuta il codice fiscale incoerente col primo motivo
+> * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
@@ -167,7 +170,39 @@ La validazione di codice fiscale e partita IVA distingue due aspetti:
 
 * **presenza**: il campo deve essere compilato? Lo dice la natura;
 * **formato**: il valore ha la forma giusta? Si controlla per il paese del soggetto, e le
-  regole scritte oggi sono quelle italiane.
+  regole scritte oggi sono quelle italiane;
+* **coerenza**: il codice fiscale di una persona corrisponde ai suoi dati? Vale per il codice
+  fiscale italiano di una persona fisica (il privato e la ditta individuale): vedi sotto.
+
+#### Il codice fiscale corrisponde alla persona
+
+Il codice fiscale italiano di una persona è fatto dai suoi dati: tre lettere del cognome, tre
+del nome, anno, mese e giorno di nascita (il giorno aumentato di 40 per le donne), il codice del
+comune di nascita, il carattere di controllo. Il database lo confronta coi dati scritti sul
+soggetto, per ogni strada di scrittura, e rifiuta il primo che non torna:
+`E_CF_INCOERENTE_COGNOME`, `E_CF_INCOERENTE_NOME`, `E_CF_INCOERENTE_DATA_NASCITA`,
+`E_CF_INCOERENTE_SESSO`, `E_CF_INCOERENTE_LUOGO_NASCITA`, col campo del dato nel contesto.
+
+* Si confronta **solo il dato presente**: un soggetto senza data o senza comune di nascita non ha
+  niente da confrontare su quella parte. Il sesso `X` non si confronta.
+* **L'omocodia** è ammessa: quando due persone avrebbero lo stesso codice, l'Agenzia delle entrate
+  scrive alcune cifre come lettere, e il confronto le legge come cifre.
+* **Il luogo**: per chi è nato in Italia è il codice del comune; per chi è nato all'estero, il
+  codice dello stato del comune di nascita. Il luogo si giudica solo se il codice scritto è un
+  codice che il catalogo conosce: chi è nato in un comune soppresso o fuso ha il codice di allora,
+  che il catalogo dei comuni di oggi non ha. È un limite: un codice inventato con un luogo che il
+  catalogo non conosce passa questo confronto, e resta fermo dagli altri e dal carattere di
+  controllo. Lo chiuderebbe la storia dei codici catastali, che oggi il catalogo non ha.
+* **Quando si controlla**: alla nascita del soggetto, e in modifica solo quando cambia il codice
+  o uno dei dati che lo compongono. Un soggetto scritto prima della regola con un codice
+  incoerente si salva come prima, finché non si toccano quei dati.
+* **Il codice vero e incoerente**: l'Agenzia delle entrate ha assegnato codici che non seguono la
+  regola, e il codice giusto è quello della tessera. Lo scrive il **super admin**, come corregge
+  l'identificativo fiscale; chi si iscrive da sé con un codice così passa dall'operatore.
+* Fuori dall'Italia il codice si accetta come scritto.
+
+Il confronto ha una sede sola, [script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente),
+che rende i motivi senza sollevare; il guard dei soggetti solleva il primo.
 
 La natura sul soggetto può mancare, ma solo finché non la si scrive: **una natura scritta non si
 toglie** (`E_CAMBIO_NATURA_VERSO_NESSUNA`), per nessuno. Senza natura i controlli che dipendono da
@@ -183,16 +218,55 @@ indicare, ma non è richiesto.
 
 ### ⛔ L'identificativo fiscale, una volta scritto, non si cambia
 
-Codice fiscale e partita IVA si scrivono quando mancano; una volta che hanno un valore, li
-cambia solo un super admin. Lo stesso vale per il **paese** del soggetto, che è l'altra metà della
-chiave. Gli altri ricevono `E_SOGGETTO_ID_FISCALE_IMMUTABILE`, col campo nel contesto, prima di
-ogni altro controllo sullo stesso salvataggio. La regola sta in [anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato),
-e [anagrafiche.fn_soggetto_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_soggetto_id_fiscale_bloccato)
-dice per un soggetto e una colonna se il campo è ancora modificabile: è la stessa condizione
-con cui il form mostra i due campi in sola lettura.
+Codice fiscale, partita IVA e **paese** del soggetto sono la sua chiave: cambiarli farebbe di un
+soggetto un altro. Un campo vuoto si riempie; un valore scritto non si cambia e non si svuota.
+Chi ci prova riceve `E_SOGGETTO_ID_FISCALE_IMMUTABILE`, col campo nel contesto, prima di ogni
+altro controllo sullo stesso salvataggio.
 
-Il motivo è che l'identificativo fiscale è ciò che i documenti emessi stampano: correggerlo
-dopo vuol dire cambiare l'intestatario di ciò che è già stato emesso.
+Il motivo è che l'identificativo fiscale è ciò che i documenti fiscali stampano: correggerlo dopo
+vuol dire cambiare l'intestatario di ciò che è già stato emesso. Per questo c'è una **finestra di
+correzione**: finché nessun documento fiscale porta l'identificativo, l'errore di battitura si
+corregge senza chiamare un amministratore.
+
+Dentro la finestra corregge l'operatore col livello `TUTTO` sui soggetti, se il soggetto è solo
+della sua azienda. La finestra è chiusa, e la correzione è rifiutata col suo motivo, quando:
+
+* un documento fiscale porta già l'identificativo: una fattura che l'ha copiato o numerato, anche
+  in bozza, dal lato del cliente o da quello dell'azienda che la emette, oppure una ricevuta
+  (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`). Una bozza che non l'ha ancora copiato non conta;
+* il soggetto non è solo dell'azienda di chi corregge: un suo billing account è di un'altra azienda, o il
+  soggetto è un'azienda che l'operatore non ha nel perimetro
+  (`E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`). Un identificativo che usano più aziende lo corregge chi
+  le ha tutte;
+* un billing account del soggetto è padre o figlio del billing account di un altro soggetto: quel
+  legame regge proprio perché i due hanno lo stesso identificativo
+  (`E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI`).
+
+Svuotare un valore scritto resta fuori dalla finestra. Fuori dalla finestra corregge solo il super
+admin, per il quale la finestra non c'è.
+
+La regola sta in un posto solo,
+[anagrafiche.fn_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_id_fiscale_bloccato), e i
+motivi della finestra chiusa in
+[anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale),
+da cui il gestionale spiega perché un campo è spento.
+[anagrafiche.fn_soggetto_id_fiscale_bloccato](/dbzero/anagrafiche/funzioni/fn_soggetto_id_fiscale_bloccato)
+dice per un soggetto e una colonna se il campo è ancora modificabile: è la stessa condizione con
+cui il form mostra i campi in sola lettura.
+
+Limiti dichiarati:
+
+* la finestra si giudica quando si corregge. Una correzione e il passo del lotto che copia
+  l'identificativo nella bozza, se corrono nello stesso istante, non si vedono a vicenda;
+* i documenti del fornitore non chiudono la finestra: oggi il database non ne ha di fiscali;
+* il legame fra billing account di due soggetti si controlla quando si scrive il billing account. Il
+  super admin che corregge uno dei due soggetti lo lascia com'è, e deve scioglierlo lui;
+* un solo billing account padre per cliente e azienda: «stesso cliente» vuol dire anche due soggetti
+  con lo stesso identificativo, e la regola si controlla quando si scrive il billing account. Una
+  correzione che porta l'identificativo di un soggetto uguale a quello di un soggetto di un altro
+  stato, quando ciascuno ha già un billing account padre sulla stessa azienda, lascia due padri dello
+  stesso cliente. Vale per l'operatore dentro la finestra e per il super admin; i due padri si
+  riportano a uno a mano.
 
 ### Il soggetto da verificare
 
@@ -564,7 +638,8 @@ momento e l'ordine di ciascuno, è nella sezione dei trigger di ogni scheda
 
 * sul soggetto: prima il blocco dell'identificativo fiscale (codice fiscale, partita IVA, paese),
   poi presenza e formato di codice fiscale e partita IVA, sesso, regime PA, blocco del codice,
-  cambio di natura;
+  cambio di natura, e dopo tutti la coerenza del codice fiscale coi dati della persona (un codice
+  malformato si dice malformato, non incoerente);
 * sui dati societari: la natura li ammette (alla nascita della riga, per primo), la forma
   giuridica c'è ed è del paese e della natura, REA e
   capitale come la forma li vuole, il canale di fatturazione elettronica;

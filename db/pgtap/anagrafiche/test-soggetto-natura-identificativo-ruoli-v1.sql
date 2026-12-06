@@ -18,7 +18,7 @@
 --
 -- Elenco test (plan 32):
 --   struttura
---    1) la normalizzazione (a01) e' il primo trigger BEFORE di soggetti (COLLATE "C")
+--    1) la normalizzazione (a01) viene prima di ogni trigger BEFORE fuori dalla fase a01 (COLLATE "C")
 --    2) il formato si giudica in a10: _ins BEFORE INSERT, _upd BEFORE UPDATE con WHEN; il trigger senza fase e' ritirato
 --    3) il guard dell'identificativo e' OF codice_fiscale, partita_iva, stato_id
 --    4) soggetti_ruoli: il lucchetto copre soggetto_id e tipo_ruolo_id; il guard della natura e' solo BEFORE INSERT
@@ -159,15 +159,31 @@ SELECT s.codice_fiscale AS privato FROM anagrafiche.soggetti s WHERE s.id = (SEL
 -- ============================================================
 -- Struttura
 -- ============================================================
+-- rev 2026-12-06: non piu' «il primo trigger BEFORE»: dal giro 1 di
+--   brief-db-immutabilita-parla-per-prima (§8.1, 20261205-01 … -04)
+--   CODICE_MAIUSCOLO monta anche trg_soggetti_a01_codice_maiuscolo_ins_upd,
+--   che l'alfabeto mette prima. Due a01 non hanno un ordine che conti:
+--   normalizzano colonne diverse. Si asserisce cio' che conta, la
+--   normalizzazione prima di ogni trigger BEFORE che non sia della fase a01
+--   (lucchetti a03, guard a05/a10/a11 …): l'elenco di quelli che la
+--   precedono e' vuoto.
 SELECT is(
-    (SELECT min(g.tgname::text COLLATE "C")
+    (SELECT CASE
+              WHEN NOT EXISTS (SELECT 1 FROM pg_trigger n
+                                WHERE n.tgrelid = 'anagrafiche.soggetti'::regclass
+                                  AND n.tgname = 'trg_soggetti_a01_normalize_ins_upd')
+              THEN 'manca trg_soggetti_a01_normalize_ins_upd'
+              ELSE coalesce(string_agg(g.tgname::text, ', ' ORDER BY g.tgname::text COLLATE "C"), 'nessuno')
+            END
        FROM pg_trigger g
       WHERE g.tgrelid = 'anagrafiche.soggetti'::regclass
         AND NOT g.tgisinternal
         AND (g.tgtype & 2) <> 0     -- BEFORE
-        AND (g.tgtype & 1) <> 0),   -- ROW
-    'trg_soggetti_a01_normalize_ins_upd',
-    '1) la normalizzazione e'' il primo trigger BEFORE di soggetti');
+        AND (g.tgtype & 1) <> 0     -- ROW
+        AND g.tgname::text COLLATE "C" < 'trg_soggetti_a01_normalize_ins_upd'
+        AND g.tgname::text !~ '^trg_soggetti_a01_'),
+    'nessuno',
+    '1) la normalizzazione (a01) viene prima di ogni trigger BEFORE fuori dalla fase a01');
 
 SELECT is(
     (SELECT string_agg(g.tgname || ':' ||
@@ -262,7 +278,7 @@ SELECT is(
 -- D-T5-2: la normalizzazione
 -- ============================================================
 CREATE TEMP TABLE _norm AS
-SELECT dbops.fn_pgtap_cf_libero() AS cf;
+SELECT dbops.fn_pgtap_cf_libero('pgTAP T5 minuscolo', 'pgTAP', 'M') AS cf;
 CREATE TEMP TABLE _norm_sog AS
 SELECT pg_temp.crea_pf('pgTAP T5 minuscolo',
                        '  ' || lower(left((SELECT cf FROM _norm), 8)) || ' ' || lower(substr((SELECT cf FROM _norm), 9)),
@@ -373,7 +389,7 @@ SELECT is(
 SELECT ok(
     pg_temp.rifiuto(format($$INSERT INTO anagrafiche.soggetti (cognome, nome, codice_fiscale, tipo_soggetto_dettaglio_id)
                              VALUES ('pgTAP T5', 'natura inesistente', %L, %s)$$,
-                           dbops.fn_pgtap_cf_libero(), (SELECT pr_senza_formato FROM _ref) + 1))
+                           dbops.fn_pgtap_cf_libero('pgTAP T5', 'natura inesistente'), (SELECT pr_senza_formato FROM _ref) + 1))
         = 'E_PADRE_INESISTENTE / tipo_soggetto_dettaglio_id',
     '23) una natura inesistente la dice E_PADRE_INESISTENTE sul campo, prima della FK, non il validatore');
 

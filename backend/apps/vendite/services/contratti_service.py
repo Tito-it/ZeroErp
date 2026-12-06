@@ -1105,12 +1105,29 @@ class ContrattiService:
     # ⛔ L'UPDATE e il DELETE vanno per il solo `riga_id`: prima la bozza si
     #    verificava sul contratto DELLA RIGA, e una riga di un altro contratto
     #    in bozza passava con l'URL di questo.
+    # ⭐ `esclusione_al_db` (lo accende la sola `update_riga`, D-IM-9 di Tid,
+    #    2026-12-06, brief-db-immutabilita-parla-per-prima §9.9): una riga
+    #    ESCLUSIONE non si modifica in NESSUNO stato, e lo dice il lucchetto del
+    #    DB in `a03` (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE), che parla prima
+    #    del lock fuori bozza in `a05` (D-IM-3). Il pre-check della bozza qui
+    #    e' il gemello di quel lock: se parlasse sull'esclusione, il BE
+    #    risponderebbe col codice che il DB dice per secondo, e l'offerta (che
+    #    il pre-check non lo ha) con l'altro. Per l'esclusione l'ordine diventa
+    #    testata -> riga (di QUEL contratto, il 404 resta) -> DB; le altre
+    #    righe tengono l'ordine dei gemelli. Il DELETE no: un'esclusione si
+    #    cancella («Ripristina articolo»), e solo in bozza.
     def _riga_del_contratto_in_bozza(
         self, contratto_id: int, riga_id: int, *, verbo: Verbo, function_name: str,
+        esclusione_al_db: bool = False,
     ) -> dict[str, Any]:
-        self._richiedi_righe_in_bozza(contratto_id, verbo=verbo, function_name=function_name)
+        riga = self._repo.get_riga(riga_id) if esclusione_al_db else None
+        if riga is not None and riga.get("tipo_eccezione") == "ESCLUSIONE":
+            self._get_contratto_or_raise(contratto_id, op=function_name)
+        else:
+            self._richiedi_righe_in_bozza(contratto_id, verbo=verbo, function_name=function_name)
         return riga_del_padre_o_not_found(
-            self._repo.get_riga, riga_id, padre_id=contratto_id, chiave_padre="contratto_id",
+            (lambda _id: riga) if esclusione_al_db else self._repo.get_riga,
+            riga_id, padre_id=contratto_id, chiave_padre="contratto_id",
             code=E_VENDITE_NOT_FOUND, message="Riga contratto non trovata.",
             function_name=f"contratti_service.{function_name}",
         )
@@ -1387,6 +1404,7 @@ class ContrattiService:
         self._v.guard_positive_int(riga_id, field="riga_id")
         existing_riga = self._riga_del_contratto_in_bozza(
             contratto_id, riga_id, verbo="modificare", function_name="update_riga",
+            esclusione_al_db=True,
         )
         self._v.reject_keys(
             payload,
@@ -1415,7 +1433,7 @@ class ContrattiService:
         # della riga esistente (immutabile). Pre-validation parlante invece
         # del fallback E_DATABASE sul CHECK DB chk_contrighe_prezzo_per_tipo_eccezione.
         # Un'ESCLUSIONE non entra qui: non si modifica affatto, e lo dice il
-        # guard DB `_a05_` (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE), che parla
+        # guard DB `_a03_` (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE), che parla
         # prima del CHECK sul prezzo — brief-db-contratto-esclusione-non-modificabile.
         # `existing_riga` (letta dal guard di appartenenza in testa) serve
         # anche al gate L1+L2+L3 sotto.

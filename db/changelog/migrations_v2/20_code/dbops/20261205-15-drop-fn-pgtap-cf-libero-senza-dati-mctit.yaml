@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRA IL CODICE FISCALE LIBERO SENZA I DATI DELLA PERSONA
+#   dbops.fn_pgtap_cf_libero()
+#   Brief: brief-db-accessi-area-clienti §5.15 (L1)
+#
+# La fixture senza argomenti rendeva sempre un codice TST?P?80A01H501: dal
+# lotto L1 il guard della coerenza (anagrafiche.trgfn_soggetti_guard_cf_coerente)
+# lo rifiuta su ogni persona che non si chiama «Test». La sostituisce
+# dbops.fn_pgtap_cf_libero(cognome, nome, sesso, data, comune), 20261205-11, e
+# i chiamanti del database sono passati a lei (20261205-12, -13, -14); i
+# pgTAP nello stesso giro. Ritirarla, invece di lasciarla accanto, fa fallire
+# subito un test che la chiama ancora («la funzione non esiste»), invece di
+# un rifiuto del guard da decifrare.
+# La precondizione: nessun corpo vivo la chiama piu'.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261205-15-drop-fn-pgtap-cf-libero-senza-dati-mctit.yaml
+
+  - changeSet:
+      id: 20261205-15-drop-fn-pgtap-cf-libero-senza-dati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira dbops.fn_pgtap_cf_libero() senza argomenti: la sostituisce la versione coi dati della persona.
+        Brief: brief-db-accessi-area-clienti §5.15 (L1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.prosrc ~ 'fn_pgtap_cf_libero\s*\(\s*\)';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_pgtap_cf_libero();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;  -- forward-only: la versione senza argomenti e' in 20261127-45

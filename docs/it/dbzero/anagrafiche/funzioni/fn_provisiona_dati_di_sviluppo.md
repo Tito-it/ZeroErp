@@ -19,18 +19,18 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_provisiona_dati_di_sviluppo(p_password
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
-    v_hash       jsonb := COALESCE(p_password_hash, '{}'::jsonb);
+    v_hash       jsonb := COALESCE(p_password_hash, '{}'::jsonb);  -- username -> hash, dal parametro: nessuna colonna
     v_ambiente   dbops.installazione.ambiente%TYPE;
-    v_guc_user   text := current_setting('app.current_user_id', true);
-    v_guc_ef     text := current_setting('app.current_emittente_id', true);
-    v_el         jsonb;
+    v_guc_user   text := current_setting('app.current_user_id', true);  -- la GUC com'e' scritta: nessuna colonna
+    v_guc_ef     text := current_setting('app.current_emittente_id', true);  -- la GUC com'e' scritta: nessuna colonna
+    v_el         jsonb;  -- un elemento degli elenchi qui sotto: nessuna colonna
     v_sog        anagrafiche.soggetti.id%TYPE;
     v_sr         anagrafiche.soggetti_ruoli.id%TYPE;
     v_ef         anagrafiche.emittenti_fiscali.id%TYPE;
     v_au         anagrafiche.identita_digitali.auth_user_id%TYPE;
     v_idg        anagrafiche.identita_digitali.id%TYPE;
     v_azienda    anagrafiche.identita_digitali.emittente_soggetto_ruolo_id%TYPE;
-    v_esito      text;
+    v_esito      text;   -- l'esito della riga resa (RETURNS TABLE): nessuna colonna
     v_sigla      anagrafiche.emittenti_fiscali.codice%TYPE;
     v_piva       anagrafiche.soggetti.partita_iva%TYPE;
     v_det        anagrafiche.indirizzi_soggetti.indirizzo_dettaglio_id%TYPE;
@@ -40,7 +40,7 @@ DECLARE
     v_radici     jsonb := '{}'::jsonb;   -- chiave soggetto -> soggetto_id
     v_fatte      text[] := ARRAY[]::text[];  -- credenziali gia' restituite
     v_profili    jsonb := '{}'::jsonb;   -- codice profilo -> id
-    v_aree       jsonb;
+    v_aree       jsonb;  -- le aree del profilo, composte qui: nessuna colonna
     -- I cataloghi che i dati di prova usano: seed di 80_data.
     v_tsd_sc     config.tipi_soggetto_dettaglio.id%TYPE;
     v_forma_srl  config.forme_giuridiche.id%TYPE;
@@ -325,7 +325,10 @@ BEGIN
               FROM anagrafiche.fn_applica_crea_operatore(
                        p_cognome                      := initcap(substr(v_el ->> 'username', 5)),
                        p_nome                         := 'Dev',
-                       p_codice_fiscale               := dbops.fn_pgtap_cf_libero(),
+                       -- Coerente col cognome, il nome e il sesso qui accanto
+                       --   (lotto L1 dell'iscrizione).
+                       p_codice_fiscale               := dbops.fn_pgtap_cf_libero(
+                                                             initcap(substr(v_el ->> 'username', 5)), 'Dev', 'M'),
                        p_sesso                        := 'M',
                        p_username                     := v_el ->> 'username',
                        p_email                        := (v_el ->> 'username') || '@sviluppo.invalid',

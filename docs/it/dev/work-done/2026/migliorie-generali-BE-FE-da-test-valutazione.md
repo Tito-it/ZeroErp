@@ -4,7 +4,7 @@
 
 **Riparte: nessuno. ✅ Archiviato il 2026-10-23** (decisione di Tid). L'unica voce
 rimasta aperta, **D12** (i portali), è un cantiere con la sua sede:
-[sviluppo-portale-shop.md](../../work-in-progress/sviluppo-portale-shop.md).
+[sviluppo-portale-shop.md](sviluppo-portale-shop.md).
 Le lezioni, gli indicatori e la scorecard di §5 continuano in una sede viva:
 [qualita-be-fe-indicatori.md](../../qualita-be-fe-indicatori.md), con lo script
 `scripts/indicatori-qualita-be-fe.sh`. Decisioni aperte di Tid: **nessuna** su questo documento.

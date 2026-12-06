@@ -113,7 +113,7 @@ SELECT is(
        CROSS JOIN LATERAL unnest(t.tgattr) AS k(attnum)
        JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = k.attnum
       WHERE t.tgrelid = 'catalogo.articoli'::regclass
-        AND t.tgname  = 'trg_articoli_a10_guard_struttura_se_usato_upd'),
+        AND t.tgname  = 'trg_articoli_a05_guard_struttura_se_usato_upd'),
     (SELECT array_agg(c ORDER BY c) FROM unnest(catalogo.fn_articolo_colonne_struttura()) c),
     '3) il guard scatta su UPDATE OF esattamente le colonne della sede');
 

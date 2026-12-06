@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_assets_colonne_ammesse`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,19 +17,19 @@
 
 ### 🎯 Scopo Principale
 
-Le colonne che una persona compila per un seriale, nel gesto di crearlo o di modificarlo: la **sede unica** della lista, che leggono il database e il backend.
+Le colonne che una persona compila per un seriale, nel gesto di crearlo o di modificarlo: la **sede unica** della lista, che oggi legge la nascita del seriale.
 
 ---
 
 ### Che cosa c'è nella lista
 
-Alla nascita: seriale, cliente a cui è legato, note strutturate, stato e proprietà. In modifica nessuna colonna: il seriale non ha un verbo di modifica, e la sua storia la scrivono gli eventi. L'articolo e l'azienda sono argomenti del building block.
+Alla nascita: seriale, cliente a cui è legato, note strutturate, stato e proprietà. In modifica nessuna colonna: il seriale non ha un verbo di modifica. Che cosa gli succede dopo la nascita (installazione, rientro, cambio di stato) appartiene agli eventi del suo ciclo di vita, che oggi nessuna operazione scrive. L'articolo e l'azienda sono argomenti del building block.
 
 ---
 
-### ⭐ Una lista sola per tre lettori
+### ⭐ La sede unica della lista
 
-La nascita, il verbo di modifica e il form del backend leggono la stessa lista: una colonna nuova si aggiunge qui, e il form la vede senza che nessuno ricopi un elenco. Fuori lista restano sempre l'identificativo, le colonne di audit e quelle che scrive il sistema.
+Oggi la legge solo la nascita: un verbo di modifica non c'è, e il backend non la chiede. Ha la stessa forma delle liste di magazzini, ubicazioni e lotti, che leggono anche il verbo di modifica e il form del backend: una colonna nuova si aggiunge qui, e nessuno ricopia un elenco. Fuori lista restano sempre l'identificativo, le colonne di audit e quelle che scrive il sistema.
 
 ---
 

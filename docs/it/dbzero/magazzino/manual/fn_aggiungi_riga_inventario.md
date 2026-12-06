@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_riga_inventario`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,7 +31,15 @@ Il gesto «aggiungi una riga contata» di un inventario: la riga nasce dentro la
 
 L'articolo e la quantità contata sono argomenti; ubicazione, lotto, seriale e costo unitario si passano insieme. La quantità di sistema non è un campo: la scrive la registrazione.
 
-Che la testata sia in bozza, la posizione, le quantità e la coerenza dell'azienda di lotto e seriale li dicono i controlli della riga.
+Che la testata sia in bozza, le quantità e che lotto e seriale siano dell'azienda del documento li dicono i controlli della riga, alla scrittura. La posizione no: che l'ubicazione sia del magazzino del documento, e che lotto e seriale siano quelli che l'articolo pretende o vieta, lo giudica la registrazione, con la stessa verifica che usa la primitiva del registro. Una riga in bozza può quindi nominare una posizione che non regge: lo dice il pulsante «Registra» spento, con il suo motivo.
+
+Una posizione si conta una volta sola: una seconda riga con lo stesso articolo, ubicazione, lotto e seriale è rifiutata dall'unicità della tabella.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+Lotto e seriale hanno il guard dello stesso emittente, l'ubicazione no: una riga in bozza può nominare l'ubicazione di un'altra azienda, che solo la registrazione rifiuta. È prevista la correzione: il guard dello stesso emittente anche sull'ubicazione.
 
 ---
 
@@ -41,6 +49,7 @@ Che la testata sia in bozza, la posizione, le quantità e la coerenza dell'azien
 * `E_MAG_DOCUMENTO_NON_TROVATO` — la testata non esiste o è fuori dal perimetro.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
 * `E_MAG_DOCUMENTO_RIGHE_CONGELATE` — la testata non è in bozza.
+* `E_MAG_INVENTARIO_RIGA_POSIZIONE_DUPLICATA` — la posizione è già contata in un'altra riga dell'inventario: lo traduce il backend dalla violazione di `uq_mag_inventari_righe_posizione`.
 
 ---
 

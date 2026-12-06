@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_ubicazioni_guard_parent`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [magazzino.trgfn_trasferimenti_guard_stesso_emittente](/dbzero/magazzino/funzioni/trgfn_trasferimenti_guard_stesso_emittente) — lo stesso stampo, fail-closed sotto la sicurezza di riga
+> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — il perimetro dell'operatore, chiesto per il magazzino del padre
 
 ---
 
@@ -25,6 +25,11 @@ regola del modello — un'area contiene corsie *dello stesso magazzino* — la f
 guard. Con il drawer la regola ha un chiamante, e il filtro del selettore è la seconda sede:
 questo guard è la prima.
 
+Il perimetro lo chiede in modo esplicito, per l'operatore in sessione, e non alla sicurezza
+di riga: chi scrive è un verbo che gira coi diritti del proprietario, e sotto di lui la
+sicurezza di riga non filtra. Senza un operatore in sessione decide la sicurezza di riga di chi
+scrive.
+
 ---
 
 ### Due regole, due codici
@@ -32,9 +37,9 @@ questo guard è la prima.
 Entrambi `DATO_ERRATO` con campo `parent_id` (il padre lo sceglie una persona nel form):
 
 * **padre di un altro magazzino** → `E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO`, la frase
-  nomina i codici delle ubicazioni e dei magazzini. Un padre di un altro emittente **non si
-  vede** (la funzione legge con i permessi di chi scrive, sotto la sicurezza di riga) e si
-  rifiuta lo stesso, con la frase che lo dice: *fail-closed*, come il guard dei trasferimenti;
+  nomina i codici delle ubicazioni e dei magazzini. Un padre di un'azienda fuori dal
+  perimetro dell'operatore **non si vede** e si rifiuta lo stesso, con la frase che lo dice,
+  senza nominare il suo magazzino: *fail-closed*;
 * **ciclo** — il padre è l'ubicazione stessa, o una sua discendente, a qualsiasi
   profondità → `E_MAG_UBICAZIONE_PADRE_CICLICO`. Codice separato: «appartiene al magazzino
   X, non a X» sarebbe una frase falsa per un ciclo dentro lo stesso magazzino. La risalita
@@ -47,8 +52,8 @@ Entrambi `DATO_ERRATO` con campo `parent_id` (il padre lo sceglie una persona ne
 
 `magazzino_id` è una colonna immutabile (lock delle colonne,
 `E_MAG_UBICAZIONE_MAGAZZINO_IMMUTABILE`): un'ubicazione che cambiasse magazzino lascerebbe i
-figli nel magazzino vecchio e le righe del registro incoerenti. Per spostarla si disattiva e
-se ne crea una nel magazzino giusto.
+figli nel magazzino vecchio e le righe del registro incoerenti. Per spostarla se ne crea una
+nel magazzino giusto, e quella vecchia si disattiva se nessuna riga la nomina.
 
 Il lock viene prima del guard nell'ordine alfabetico dei trigger: prima l'immutabilità, poi la
 validità del padre nuovo.

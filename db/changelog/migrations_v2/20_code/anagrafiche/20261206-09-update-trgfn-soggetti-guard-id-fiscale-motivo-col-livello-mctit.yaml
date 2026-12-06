@@ -1,0 +1,238 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MOTIVO DELLA FINESTRA CHIUSA, SOLO A CHI HA IL LIVELLO
+#   anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile
+#   Brief: brief-db-accessi-area-clienti §5.15.8 (V-L4-1, Tid 2026-12-06)
+#
+# ── IL DIFETTO ───────────────────────────────────────────────────
+#   Il 20261205-22 sollevava il primo motivo di
+#   anagrafiche.fn_check_correzione_id_fiscale ogni volta che bloccava un
+#   valore non svuotato, chiunque agisse. Il §5.15.6 punto 5, il COMMENT e
+#   la nota _identificativo-fiscale vogliono: il motivo della finestra solo
+#   a chi ha il livello TUTTO sul soggetto (per lui e' la finestra a
+#   bloccare); a chi non ce l'ha, e senza utente di sessione,
+#   E_SOGGETTO_ID_FISCALE_IMMUTABILE. Trovato dalla verifica: l'operatore
+#   senza livello, su un soggetto con un documento fiscale, riceveva
+#   E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE.
+#
+# ── LA CORREZIONE ────────────────────────────────────────────────
+#   Il guard chiede il motivo solo se
+#   anagrafiche.fn_ha_livello_correzione_id_fiscale (-07) e' vera: la
+#   stessa lettura della regola (-08), non una copia. Il resto del corpo e'
+#   il vivo (doc auto-generata, uguale al 20261205-22). Proprieta' ripetute:
+#   plpgsql, INVOKER, VOLATILE di default, nessun SET (§13.7). Il trigger
+#   non cambia. Il COMMENT e' quello del -22, che gia' diceva cosi'.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-09-update-trgfn-soggetti-guard-id-fiscale-motivo-col-livello-mctit.yaml
+
+  - changeSet:
+      id: 20261206-09-update-trgfn-soggetti-guard-id-fiscale-motivo-col-livello
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard dell'identificativo fiscale dei soggetti dice il motivo della finestra chiusa solo a chi ha il
+        livello TUTTO sul soggetto; agli altri E_SOGGETTO_ID_FISCALE_IMMUTABILE. Brief:
+        brief-db-accessi-area-clienti §5.15.8 (V-L4-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_guard_id_fiscale_immutabile';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_ha_livello_correzione_id_fiscale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Per ogni colonna: svuotare e' fuori dalla finestra (soggetto
+                  --   NULL alla regola). Quando blocca, il motivo della finestra
+                  --   chiusa lo sente solo chi ha il livello (per lui e' la
+                  --   finestra a bloccare); per gli altri «non si cambia».
+                  IF NEW.codice_fiscale IS DISTINCT FROM OLD.codice_fiscale
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.codice_fiscale IS NOT NULL THEN NEW.id END,
+                             OLD.codice_fiscale) THEN
+                      IF NEW.codice_fiscale IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'codice_fiscale',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'codice fiscale');
+                  END IF;
+
+                  IF NEW.partita_iva IS DISTINCT FROM OLD.partita_iva
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.partita_iva IS NOT NULL THEN NEW.id END,
+                             OLD.partita_iva) THEN
+                      IF NEW.partita_iva IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'partita_iva',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'partita_iva', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'partita IVA');
+                  END IF;
+
+                  -- Lo stato e' meta' della chiave d'unicita': non e' mai NULL.
+                  --   Anche lo stato portato a NULL si ferma qui, prima del NOT
+                  --   NULL della colonna, come uno svuotamento.
+                  IF NEW.stato_id IS DISTINCT FROM OLD.stato_id
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.stato_id IS NOT NULL THEN NEW.id END,
+                             OLD.stato_id::text) THEN
+                      IF NEW.stato_id IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'stato_id',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'stato_id', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'stato');
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile() IS
+                  'Guard di anagrafiche.soggetti (trg_soggetti_a05_guard_id_fiscale_immutabile_upd, BEFORE UPDATE '
+                  'OF codice_fiscale, partita_iva, stato_id; fase a05, perche'' l''immutabilita'' parli prima della '
+                  'presenza e del formato): le parti dell''identificativo fiscale gia'' scritte non si cambiano, '
+                  'salvo il SUPER_ADMIN e, dentro la finestra di correzione, l''operatore col livello TUTTO sul '
+                  'soggetto; non si svuotano, salvo il SUPER_ADMIN; un CF o una P.IVA vuoti si riempiono. La regola '
+                  'e'' anagrafiche.fn_id_fiscale_bloccato, sul soggetto e sul valore OLD (senza soggetto per lo '
+                  'svuotamento); la stessa regola spegne i campi nel form (dbops.lock_columns_conditional, '
+                  'anagrafiche.fn_soggetto_id_fiscale_bloccato). Rifiuti, col campo = la colonna: a chi ha il '
+                  'livello (anagrafiche.fn_ha_livello_correzione_id_fiscale), per cui a bloccare e'' la finestra '
+                  'chiusa, il primo motivo di anagrafiche.fn_check_correzione_id_fiscale '
+                  '(E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI); altrimenti '
+                  'E_SOGGETTO_ID_FISCALE_IMMUTABILE (senza il livello, senza utente di sessione, lo svuotamento). '
+                  'Confronta i valori gia'' normalizzati da trgfn_soggetti_normalize (a01).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  IF NEW.codice_fiscale IS DISTINCT FROM OLD.codice_fiscale
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.codice_fiscale IS NOT NULL THEN NEW.id END,
+                             OLD.codice_fiscale) THEN
+                      IF NEW.codice_fiscale IS NOT NULL THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'codice_fiscale',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'codice fiscale');
+                  END IF;
+
+                  IF NEW.partita_iva IS DISTINCT FROM OLD.partita_iva
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.partita_iva IS NOT NULL THEN NEW.id END,
+                             OLD.partita_iva) THEN
+                      IF NEW.partita_iva IS NOT NULL THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'partita_iva',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'partita_iva', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'partita IVA');
+                  END IF;
+
+                  IF NEW.stato_id IS DISTINCT FROM OLD.stato_id
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.stato_id IS NOT NULL THEN NEW.id END,
+                             OLD.stato_id::text) THEN
+                      IF NEW.stato_id IS NOT NULL THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'stato_id',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'stato_id', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'stato');
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;

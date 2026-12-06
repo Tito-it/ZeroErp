@@ -4,7 +4,7 @@
 > **Branch DB gemello**: `dev/db-tid` (vedi
 > [brief-db-fn-list-preventivi-push-singolo.md](brief-db-fn-list-preventivi-push-singolo.md)).
 > **Trigger**: §3.4 del test plan
-> [sviluppo-listini-v5-test-ui.md](../../work-in-progress/sviluppo-listini-v5-test-ui.md)
+> [sviluppo-listini-v5-test-ui.md](sviluppo-listini-v5-test-ui.md)
 > non eseguibile in stato attuale (BE-stub con TODO esplicito).
 >
 > **➡️ Stato (2026-06-20)**: **PR1 ✅ FATTA e in produzione** —
@@ -290,7 +290,7 @@ l'utente ne lancia un altro (idempotente sul DB ma confusing UX).
 ## 5) Test plan UI §3.4
 
 Dopo il deploy DB+BE+FE, riabilitare lo scenario §3.4 in
-[sviluppo-listini-v5-test-ui.md](../../work-in-progress/sviluppo-listini-v5-test-ui.md):
+[sviluppo-listini-v5-test-ui.md](sviluppo-listini-v5-test-ui.md):
 
 * Push preventivo con riga articolo composito → verifica creazione N
   attivita' in `vendite.commesse_attivita` (1 per componente esposto in

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_trasferimenti_guard_stesso_emittente`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,8 +22,8 @@ due magazzini appartengono a emittenti diversi. Fra due emittenti sarebbe una ce
 documento, non uno spostamento interno.
 
 Un trasferimento ha due magazzini, e il perimetro della sicurezza di riga della tabella poggia
-su quello di **origine**: questo guard copre la **destinazione**. È montato prima
-dell'inserimento e dell'aggiornamento.
+su quello di **origine**: questo guard lega la **destinazione** alla stessa azienda. È montato
+prima dell'inserimento e dell'aggiornamento della partenza o dell'arrivo.
 
 ---
 
@@ -34,25 +34,38 @@ messaggio che nomina i due magazzini. Il frontend accende il campo giusto.
 
 ---
 
-### Sotto la sicurezza di riga, un magazzino che non si vede non è proprio
+### Chi scrive è il proprietario: il guard confronta le aziende, non il perimetro
 
-La funzione legge `magazzini` con i diritti di chi scrive: per un operatore, un magazzino
-fuori perimetro **non risolve** (mentre la chiave esterna, che la sicurezza di riga non la
-vede, passerebbe). Si rifiuta anche allora, con lo stesso codice — dal punto di vista di chi
-scrive, un magazzino che non può vedere non è del suo emittente. È fail-closed.
+La funzione legge `magazzini` con i diritti di chi scrive, e chi scrive i trasferimenti è il
+verbo di nascita, che gira con i diritti del proprietario delle tabelle: lì la sicurezza di
+riga non vale, entrambi i magazzini si leggono, e il guard confronta soltanto le due aziende.
+Che l'arrivo sia nel perimetro dell'operatore lo controlla il verbo, **prima**, e un arrivo
+fuori perimetro è «magazzino non trovato». Dal verbo, quindi, questo codice arriva solo a chi
+ha nel perimetro tutte e due le aziende.
+
+Se un magazzino non si risolve, il guard rifiuta lo stesso, con lo stesso codice: è
+fail-closed. Succede a una scrittura che giri sotto la sicurezza di riga, per la quale un
+magazzino fuori perimetro non c'è.
 
 ---
 
 ### Codici errore
 
 * `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` — i due magazzini sono di emittenti diversi, o uno
-  dei due non è visibile a chi scrive.
+  dei due non si risolve per chi scrive.
 
 ---
 
 ### Test
 
-`db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql` (test 9).
+`db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql` (test 9): un trasferimento verso il
+magazzino di un'altra azienda, scritto sotto la sicurezza di riga, è rifiutato; il test guarda
+che la scrittura sia rifiutata, non con quale codice.
+
+⚠️ Nessun test asserisce `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` sulla strada di oggi, il verbo
+di nascita con due magazzini di aziende diverse: la regola «nessun trasferimento fra aziende»
+non ha un presidio che ne fissi il codice. È previsto un caso nel test dei verbi dei documenti
+interni: il trasferimento fra i magazzini di due aziende, rifiutato con questo codice.
 
 ---
 

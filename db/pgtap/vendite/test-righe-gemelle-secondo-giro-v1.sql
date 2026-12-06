@@ -356,7 +356,7 @@ SELECT is(
     -- ⚠️ rev 2026-10-08 (brief-db-righe-e-componenti-debiti-residui, D-1): il settimo, i
     --   prelievi del DDT, con l'eccezione dell'ubicazione d'arrivo (20261008-93).
     ' | ddt_righe_prelievi:trg_ddt_righe_prelievi_a05_doc_bozza_ins_upd_dlt:''DDT_VENDITA'', ''ddt_riga_id'', ''DRAFT'', ''RIGA'', ''ubicazione_arrivo_id'', ''EMESSO,SPEDITO'''
-    ' | offerte_commerciali_eccezioni_componenti:trg_oce_comp_a05_doc_bozza_ins_upd_dlt:''OFFERTA_COMMERCIALE'', ''eccezione_offerta_id'', ''BOZZA'', ''RIGA'''
+    ' | offerte_commerciali_eccezioni_componenti:trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud:''OFFERTA_COMMERCIALE'', ''eccezione_offerta_id'', ''BOZZA'', ''RIGA'''
     ' | ordini_righe_componenti:trg_ordini_righe_componenti_a05_doc_bozza_ins_upd_dlt:''ORDINE_VENDITA'', ''riga_ordine_id'', ''DRAFT'', ''RIGA'''
     -- rev 2026-10-11 (brief-db-ddt-righe-evase-dall-ordine, D-4/D-6/D-7, 20261011-15):
     -- i due legami di una riga di DDT con la sua origine.
@@ -367,13 +367,17 @@ SELECT is(
     '9) nove adottanti a livello RIGA: componenti di tutti i documenti di vendita, rientri del reso, prelievi del DDT, i due legami della riga di DDT');
 
 -- Fra i BEFORE ROW parla per primo il nome minore: su ogni nipote dev'essere il lock.
+-- Audit e tx_id generati non rifiutano mai: su offerte_commerciali_eccezioni_componenti
+-- portano ancora il prefisso accorciato e ordinano prima, senza parlare.
 SELECT is(
     (SELECT string_agg(x.relname || '=' || x.primo, ' ' ORDER BY x.relname)
-       FROM (SELECT c.relname, min(t.tgname) AS primo
+       FROM (SELECT c.relname, min(t.tgname COLLATE "C") AS primo
                FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
               WHERE NOT t.tgisinternal
                 AND (t.tgtype & 2) = 2      -- BEFORE
                 AND (t.tgtype & 1) = 1      -- FOR EACH ROW
+                AND t.tgfoid NOT IN ('script.trgfn_audit_data_user_generic()'::regprocedure,
+                                     'dbops.trgfn_tx_id_managed()'::regprocedure)
                 AND c.oid IN ('vendite.contratti_righe_componenti'::regclass,
                               'vendite.offerte_commerciali_eccezioni_componenti'::regclass,
                               'vendite.resi_righe_rientri'::regclass,
@@ -384,7 +388,7 @@ SELECT is(
               GROUP BY c.relname) x),
     'contratti_righe_componenti=trg_contratti_righe_componenti_a05_doc_bozza_ins_upd_dlt'
     ' ddt_righe_componenti=trg_ddt_righe_componenti_a05_doc_bozza_ins_upd_dlt'
-    ' offerte_commerciali_eccezioni_componenti=trg_oce_comp_a05_doc_bozza_ins_upd_dlt'
+    ' offerte_commerciali_eccezioni_componenti=trg_offerte_commerciali_eccezioni_componenti_a05_doc_bozza_iud'
     ' ordini_righe_componenti=trg_ordini_righe_componenti_a05_doc_bozza_ins_upd_dlt'
     ' preventivi_righe_componenti=trg_preventivi_righe_componenti_a05_doc_bozza_ins_upd_dlt'
     ' resi_righe_rientri=trg_resi_righe_rientri_a05_doc_bozza_ins_upd_dlt',

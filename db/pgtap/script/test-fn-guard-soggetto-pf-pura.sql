@@ -101,13 +101,14 @@ SELECT ok(
 -- 2) Setup: soggetto PF pura via fn_crea_soggetto_pf
 -- =========================================================
 -- Uso md5 clock_timestamp per CF univoco (evita collisioni tra run).
--- CF fisso valido. pgTAP rollbacca a fine file, nessun conflitto
--- tra run. Email random per evitare collisioni nella tabella contatti.
+-- CF libero e coerente coi dati della persona (rev 2026-12-05, lotto L1
+-- dell'iscrizione). pgTAP rollbacca a fine file. Email random per evitare collisioni nella tabella contatti.
 CREATE TEMP TABLE _t_sogg AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
     p_cognome           := 'LccTestPfPura',
     p_nome              := 'Rld',
-    p_codice_fiscale    := 'LCCRLD80A01L736X',
+    p_codice_fiscale    := dbops.fn_pgtap_cf_libero('LccTestPfPura', 'Rld', 'M', DATE '1980-01-01',
+                                                (SELECT comune_id FROM _t_comune)),
     p_email             := 'pgtap_pf_pura_' || substring(md5(clock_timestamp()::text) from 1 for 8) || '@test.local',
     p_data_nascita      := DATE '1980-01-01',
     p_sesso             := 'M',

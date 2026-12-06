@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_aggiungi_trasferimento`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,9 +28,15 @@ Il gesto «nuovo trasferimento» dell'operatore: la testata nasce in bozza, pron
 
 ### Regole
 
-Il magazzino di partenza e quello di arrivo sono argomenti, e tutti e due devono essere dell'azienda dell'operatore; possono coincidere, per spostare la merce fra ubicazioni. Partenza e arrivo non cambiano dopo la nascita.
+Il magazzino di partenza e quello di arrivo sono argomenti, e tutti e due devono essere nel perimetro dell'operatore: è il verbo a controllarlo, per l'arrivo come per la partenza, e un magazzino fuori perimetro è «non trovato», senza dire quale dei due. Possono coincidere, per spostare la merce fra ubicazioni. Oltre a loro il verbo accetta la `data` e la provenienza; il verbo di modifica, dopo, accetta soltanto la `data`.
 
-Che i magazzini siano attivi, che la provenienza sia coerente e che il documento stia nel perimetro lo dicono i controlli della tabella.
+Che i magazzini siano attivi, che siano della stessa azienda, che la provenienza sia coerente e che la partenza stia nel perimetro lo dicono i controlli della tabella.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+Che partenza, arrivo e provenienza non cambino dopo la nascita lo dice soltanto la lista delle colonne dei verbi: la tabella non ha un blocco di colonna su di loro, a differenza del magazzino di inventari e rettifiche. È prevista la correzione: i blocchi di colonna su partenza, arrivo e provenienza.
 
 ---
 
@@ -39,6 +45,7 @@ Che i magazzini siano attivi, che la provenienza sia coerente e che il documento
 * `E_PERMESSO_NEGATO` — l'operatore non ha il livello «tutto» sul documento.
 * `E_MAG_MAGAZZINO_NON_TROVATO` — un magazzino non esiste o è di un'altra azienda, senza dire quale dei due.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori lista; il codice lo nomina.
+* `E_MAG_TRASFERIMENTO_EMITTENTI_DIVERSI` — partenza e arrivo sono di due aziende diverse (dal guard della tabella).
 
 ---
 

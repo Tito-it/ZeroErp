@@ -18,8 +18,8 @@
 > **Fonti.** Estratto e riorganizzato da:
 > - [sviluppo-multi-face-auth.md](../work-done/2026/sviluppo-multi-face-auth.md) (in
 >   `work-done` ma con checklist ancora aperte — è il vero WIP appeso)
-> - [sviluppo-portale-shop.md](sviluppo-portale-shop.md)
-> - [smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md)
+> - [sviluppo-portale-shop.md](../work-done/2026/sviluppo-portale-shop.md)
+> - [smoke-b1-invito-shop-checklist.md](../work-done/2026/smoke-b1-invito-shop-checklist.md)
 > - **RLS, tre documenti di riferimento**:
 >   [analisi-attivazione-rls-operatori.md](../work-done/2026/analisi-attivazione-rls-operatori.md)
 >   (le decisioni, §11) ·
@@ -165,6 +165,14 @@ cantiere:
 | `anagrafiche.pdp`, `magazzino.assets`, `pagamenti.sepa_mandati` | figlia di BA/clienti/contratto | FK **nullable**: una policy su chiave nullable ha un buco esatto dove passa il NULL. Prima si decide il verso del perimetro | cantieri magazzino / pagamenti |
 | `config.email_allegato` | figlia di `email_log`/`email_outbox` | Il perimetro lì è l'**ambito**, non l'emittente: policy a due rami | cantiere email |
 
+> ⚠️ **Fatto datato, 2026-12-06** (letto sul CSV `rls_perimetro_debito.csv`, non sul
+> catalogo): il registro del debito ha **cinque** righe, `emittenti_fiscali_billing_account`,
+> `resellers_billing_account`, `pagamenti.sepa_mandati`, `acquisti.ddt`, `acquisti.ordini`.
+> `shop.ricevute`, `anagrafiche.pdp`, `magazzino.assets` e `config.email_allegato` non ci sono
+> più: la tabella qui sopra è quella dell'11-09. Per `shop.ricevute` va riletto anche il
+> COMMENT della tabella, che cita ancora «shop canale B2C autonomo» (decisione revocata da
+> M-3): è lavoro DB.
+
 E due lavori adiacenti, **non** di questo cantiere ma che lo toccano:
 
 - [x] [brief-db-rls-storico-scope-congelato.md](../work-done/2026/brief-db-rls-storico-scope-congelato.md)
@@ -220,10 +228,16 @@ il 2026-09-11**.
       `attivazione/conferma/`.
 - [x] Shop **admin-driven**: `clienti/<id>/invita-shop/` + attivazione shop
       (`/api/shop/attivazione/*`), post-merge PR-B.
-- [ ] Shop **self-register** pubblico: `registrazione_service` (transazione
+- [ ] ~~Shop **self-register** pubblico: `registrazione_service` (transazione
       atomica), email unica sui 3 mondi, token `VERIFICA_EMAIL_SHOP` (24h),
-      `register` (throttle 3/1h per IP) + `verifica-email`. Oggi esiste solo lo
-      stub `ShopRegisterCheckEmailView` (il commento in `urls.py` lo dichiara).
+      `register` (throttle 3/1h per IP) + `verifica-email`.~~ ⚠️ Superata
+      (2026-12-06): la registrazione del solo shop non esiste più. È
+      l'**iscrizione da sé** dell'area clienti, una per privati e partite IVA,
+      con l'anagrafica che nasce alla conferma:
+      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6 e
+      §5.15 (si costruisce a lotti; L1 … L3 applicati a DB, il BE/FE si consolida
+      al lotto L9). Lo stub `ShopRegisterCheckEmailView` (`shop/api/urls.py`) è
+      ancora montato: si ritira con quel giro.
 - [ ] ~~`profile/activate-shop/` dal portale: stub **501** «finché PR-C».~~
       ⚠️ Superata, verificato sul codice il 2026-11-25: `ProfileActivateShopView` è costruita (B1 §13.7) e accende
       la veste shop subito, sullo stesso ruolo cliente della veste portale. Che cosa ne resta lo dice il §3.6.
@@ -271,10 +285,25 @@ il 2026-09-11**.
       per il **dominio** non è registrata da nessuna parte. Sblocca il resto.
 - [x] Store auth: `ruoloApplicativo`, `isSuperAdmin`, router guard per
       namespace (PR-B3).
+- [ ] **Il cliente entra dal form di login** (rilevato il 2026-12-06): `LoginView.vue`
+      forza il canale `ADMIN` e non monta il selettore, quindi dalla pagina di una porta
+      il form chiama `/api/v1/admin/token/` e il cliente riceve «nessun accesso a questo
+      canale». Lo store sa già chiamare la porta del portale (scelta «per chi» e secondo
+      fattore compresi): il form deve usarla quando la pagina sta sotto la base di una
+      porta. Il collaudo
+      [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
+      §4 lo prova dalla console finché non c'è.
 - [x] Admin: pannello accessi web su Cliente/Fornitore
       (`PortaleAccessoPanel.vue`, `WebAccessiDrawer.vue`,
-      `AttivaAccessoShopButton.vue`, `portaleAdminApi.js`: invito, stato,
-      reinvia, disattiva veste).
+      `portaleAdminApi.js`: invito, stato, reinvia, disattiva veste).
+      `AttivaAccessoShopButton.vue` non c'è più nel FE (verificato il
+      2026-12-06): il pulsante si ritira (analisi dell'area clienti §3.3).
+- [ ] **Il drawer degli accessi dalle liste**: `WebAccessiDrawer` si apre oggi
+      solo da `ClienteDrawer` e `FornitoreDrawer`; va aggiunto al menu di riga
+      di `ClientiListView` e `FornitoriListView`. Non dipende dal drawer padre
+      (`entitaTipo` + `entitaId`; l'email dell'invito la propone il BE,
+      `email_suggerita`). Viene da §1.6.7 di
+      [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md), archiviato il 2026-12-06.
 - [x] Auth flow: login multi-canale, pagina attivazione invito portale e shop,
       `ProfileView` portale con card «Accessi» (PR-B4).
 - [ ] Portale cliente: layout dedicato, dashboard, «Le mie fatture»,
@@ -331,6 +360,19 @@ il 2026-09-11**.
 
 Nessuna di queste risulta decisa al 2026-09-11.
 
+⚠️ **Rilette il 2026-12-06 contro le decisioni dell'area clienti del 2026-11-25**
+([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §2 e §4): portale e shop
+non sono più due porte (M-3), il negozio è una **funzione dell'area clienti** e la
+visibilità la decide il soggetto, non il canale. Quindi:
+
+- la **3.2** è decisa nella parte sul documento (M-2): chi compra per un'azienda riceve
+  la fattura, il privato la ricevuta e la fattura se la chiede; i prezzi IVA inclusa o
+  esclusa seguono il soggetto. Restano aperti l'incasso e i resi, e la regola fiscale va
+  confermata dal commercialista prima del checkout (analisi §3.4);
+- la **3.1** e la **3.5** valgono per il negozio dentro l'area clienti, non per un canale a
+  sé; quali clienti vedono il negozio è D-M6 dell'analisi;
+- il «frontend separato/unico» dei 10.x va riletto con una porta clienti sola.
+
 - [ ] **3.1 Catalogo shop**: flag `vendibile_shop` vs listino dedicato; pricing
       B2C (iva inclusa?); controllo stock real-time?
 - [ ] **3.2 Checkout**: ricevuta non-fiscale (`shop.ricevute`) vs fattura con CF a
@@ -360,6 +402,12 @@ esistente solo da quei due dati fa vedere i documenti di un'azienda a chiunque n
 | R-3 | **La partita IVA iscritta da sé resta «da completare»** (dati per la fattura elettronica, sede, regime) e non si fattura finché un operatore non la verifica |
 
 Da decidere ancora (Tid):
+
+> ⚠️ **D-R6 e D-R3 sono chiuse** (2026-12-06, riletto): le ha assorbite il §3.3 dell'analisi
+> dell'area clienti, come dice il riquadro in testa a questo paragrafo. Il pulsante «Attiva shop»
+> si ritira e la veste va sul soggetto che la persona dichiara all'iscrizione. Il pulsante non c'è
+> più nel FE; `ProfileActivateShopView` (`portale/api/urls.py`, `profile/activate-shop/`) è ancora
+> montata nel BE e si ritira col giro dell'iscrizione. Il testo qui sotto resta come storia.
 
 - **D-R6**: la veste shop di una persona sta sempre sul suo ruolo cliente **privato**, mai su quello
   dell'azienda? Oggi `ProfileActivateShopView` la mette sul ruolo della veste portale: se il cliente del
@@ -404,6 +452,14 @@ registrazione.
 5. **Shop** → prima le decisioni §3, poi Stage D con `shop.ricevute` accesa
    nello stesso gesto; il self-register (§2.3) e l'hardening (§2.5) vivono lì.
 
+> ⚠️ **Riletto il 2026-12-06.** I punti 1, 2 e 5 parlano di «portale cliente» e
+> «shop» come due cose: dalle decisioni del 2026-11-25 sono **una porta clienti**,
+> col negozio come sua funzione, e le API e la UI si progettano su quella
+> ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §3.2). L'iscrizione
+> da sé non vive più nello shop: è il giro del
+> [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), già in
+> costruzione. Il portale **fornitore** resta una porta a sé.
+>
 > Suggerimento doc sorgente: ogni blocco §2.x può diventare uno **sprint
 > dedicato con WIP figlio**. Con la RLS accesa, il portale cliente non ha più
 > nessuna dipendenza esterna: è il primo candidato.
@@ -415,6 +471,7 @@ registrazione.
 | Data | Che cosa |
 | --- | --- |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |
+| 2026-12-06 | Riletto contro l'area clienti: §2.3 la registrazione del solo shop superata dall'iscrizione; §2.6 il pulsante «Attiva shop» non c'è più nel FE e il drawer degli accessi dalle liste (da `sviluppo-portale-shop` §1.6.7, archiviato); §3 la 3.2 decisa da M-2 nella parte sul documento; §3.6 D-R6 e D-R3 chiuse; §4 una porta clienti; §1.4 il registro del debito oggi ha cinque righe |
 | 2026-12-03 | §3.6: R-1 rivista da D-IS-3 (l'anagrafica nasce alla conferma) |
 | 2026-11-28 | §3.6: la domanda sull'emittente del cliente iscritto da sé rimanda alla proposta del brief DB accessi §5.6 |
 | 2026-11-25 | §3.6: le decisioni di Tid sulla registrazione da sé (privati e partite IVA, R-1 … R-3) e le due aperte (D-R6, D-R3); §2.3: `activate-shop` non è più uno stub |

@@ -35,9 +35,18 @@ from django.db import connection, transaction
 
 from apps.anagrafiche.services.soggetti_service import SoggettiService
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_operatore,
+    apri_transazione_annullata,
+    cf_libero,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 _CODICE = "E_ADMIN_CF_DUPLICATO"
+# Cognome, nome e sesso delle persone fisiche del test: il loro CF si compone
+# con gli stessi dati (`script.fn_check_codice_fiscale_coerente`).
+_PERSONA = ("Doppio", "Identificativo", "M")
 
 
 class SoggettiIdentificativoDoppioDbTests(unittest.TestCase):
@@ -60,19 +69,12 @@ class SoggettiIdentificativoDoppioDbTests(unittest.TestCase):
                 "email": "identificativo.doppio@test.invalid",
             }
 
-    @staticmethod
-    def _libero(builder: str) -> str:
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT dbops.{builder}()")  # builder: costante del test
-            return str(cur.fetchone()[0])
-
-    # Scopo: una persona fisica; il CF del builder e' maschile, e la congruenza
-    #        CF/sesso la verifica il BE.
+    # Scopo: una persona fisica coi dati di `_PERSONA`, gli stessi del suo CF.
     def _pf(self, codice: str, codice_fiscale: str, **extra: Any) -> dict[str, Any]:
         return {
             "tipo_soggetto_dettaglio_id": self.tipo[codice],
-            "cognome": "Doppio", "nome": "Identificativo",
-            "codice_fiscale": codice_fiscale, "sesso": "M",
+            "cognome": _PERSONA[0], "nome": _PERSONA[1],
+            "codice_fiscale": codice_fiscale, "sesso": _PERSONA[2],
             "contatto": dict(self.contatto),
             **extra,
         }
@@ -100,7 +102,7 @@ class SoggettiIdentificativoDoppioDbTests(unittest.TestCase):
 
     # 1. Due privati con lo stesso CF: il secondo lo rifiuta la porta, sul CF.
     def test_privato_con_cf_gia_usato_accende_codice_fiscale(self) -> None:
-        cf = self._libero("fn_pgtap_cf_libero")
+        cf = cf_libero(*_PERSONA)
         SoggettiService().create_soggetto(self._pf("PR", cf))
         self._rifiuto(
             lambda: SoggettiService().create_soggetto(self._pf("PR", cf)), "codice_fiscale",
@@ -109,9 +111,9 @@ class SoggettiIdentificativoDoppioDbTests(unittest.TestCase):
     # 2. La chiave e' la coppia CF e P.IVA (S4): la ditta individuale di chi e'
     #    gia' privato ha la sua P.IVA, e nasce. Prima il DB la rifiutava.
     def test_ditta_individuale_di_chi_e_gia_privato_nasce(self) -> None:
-        cf = self._libero("fn_pgtap_cf_libero")
+        cf = cf_libero(*_PERSONA)
         privato = SoggettiService().create_soggetto(self._pf("PR", cf))
-        piva = self._libero("fn_pgtap_piva_libera")
+        piva = piva_libera()
         ditta = SoggettiService().create_soggetto(self._pf("DI", cf, partita_iva=piva))
         self.assertNotEqual(privato["id"], ditta["id"])
         self.assertEqual(self._identificativo(ditta["id"]), (cf, piva))
@@ -142,13 +144,13 @@ class SoggettiIdentificativoDoppioDbTests(unittest.TestCase):
     #    diventa NULL e il CF va in maiuscolo senza spazi per il trigger
     #    `trgfn_soggetti_normalize`, non per il repository.
     def test_update_normalizza_cf_e_piva_dal_db(self) -> None:
-        cf = self._libero("fn_pgtap_cf_libero")
-        piva = self._libero("fn_pgtap_piva_libera")
+        cf = cf_libero(*_PERSONA)
+        piva = piva_libera()
         ditta = SoggettiService().create_soggetto(self._pf("DI", cf, partita_iva=piva))
         # Da operatore un dato scritto non cambia: si prova su un privato senza
         # P.IVA (il vuoto resta vuoto) e sul CF riscritto uguale, in minuscolo.
         privato = SoggettiService().create_soggetto(
-            self._pf("PR", self._libero("fn_pgtap_cf_libero")),
+            self._pf("PR", cf_libero(*_PERSONA)),
         )
         SoggettiService().update_soggetto(privato["id"], {"partita_iva": "  "})
         self.assertIsNone(self._identificativo(privato["id"])[1])

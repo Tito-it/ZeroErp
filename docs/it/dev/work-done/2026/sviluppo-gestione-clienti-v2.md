@@ -1,10 +1,19 @@
 # WIP — Gestione Clienti v2: Subentro, Disdetta, Billing Account
 
+> ⛔ **Archiviato il 2026-12-06** (Tid): superato. Scritto ad aprile, prima che il DB decidesse le regole
+> del conto padre, del subentro e della disdetta; quasi nulla di ciò che chiede è stato costruito.
+> **I temi ancora aperti** stanno in
+> [work-in-progress/clienti-temi-aperti.md](../../work-in-progress/clienti-temi-aperti.md), che per
+> le regole rimanda alle guide e alla doc del DB. Il §6 (S1) è chiuso: il periodo del cliente è inclusivo
+> dal giro T3.
+>
+> ---
+>
 > Stato: DA IMPLEMENTARE
 >
 > Data: aprile 2026
 >
-> Prerequisiti: [sviluppo-gestione-clienti.md (completato)](../work-done/2026/sviluppo-gestione-clienti.md)
+> Prerequisiti: [sviluppo-gestione-clienti.md (completato)](sviluppo-gestione-clienti.md)
 >
 > Funzioni DB di riferimento:
 >
@@ -180,7 +189,7 @@ Gli endpoint clienti usano `DomainAPIView` con `ZeroERPPermission` sull'area `an
 
 ## 6. S1 — la data di chiusura e il giorno senza cliente (dalla revisione di `anagrafiche`, 2026-11-30)
 
-Portata qui da [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) §7 e §33. Riallineata il 2026-11-30
+Portata qui da [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §7 e §33. Riallineata il 2026-11-30
 con la decisione di Tid D-T3-9.
 
 * **Il modello (Tid, 2026-11-30).** La data di chiusura è **inclusiva**: il cliente è attivo fino alle 23:59 di quel

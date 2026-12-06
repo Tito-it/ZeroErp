@@ -1,0 +1,174 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CODICE FISCALE DI UNA PERSONA E' COERENTE COI SUOI DATI: IL GUARD
+#   anagrafiche.trgfn_soggetti_guard_cf_coerente
+#   trg_soggetti_a11_guard_cf_coerente_ins, trg_soggetti_a11_guard_cf_coerente_upd
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 1 (D-IC-1), §5.15.2 (Q-CF-3), §5.15 (L1)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Un soggetto con un codice fiscale italiano di persona (stato con ISO2
+#   IT, natura con formato_cf ALFANUM_16: il privato e la ditta individuale)
+#   lo porta coerente con cognome, nome, data e comune di nascita e sesso,
+#   per ogni strada di scrittura: e' la sede della regola, e la copia del
+#   backend (SoggettiService._valida_cf_congruenza, il solo sesso, la sola
+#   creazione) si ritira (D-IC-1). Il primo motivo di
+#   script.fn_check_codice_fiscale_coerente, col suo campo.
+#   Fuori dall'Italia il codice si accetta come scritto (D-P9).
+#
+# ── IL SUPER ADMIN (Q-CF-3) ──────────────────────────────────────
+#   L'Agenzia delle entrate ha assegnato codici veri che non seguono la
+#   regola: il codice giusto e' quello della tessera. Il guard ferma
+#   l'operatore; il SUPER_ADMIN (script.fn_is_super_admin sull'utente di
+#   sessione) scrive un codice incoerente, come corregge l'identificativo.
+#   Senza utente di sessione (il migrate, il verbo anonimo dell'iscrizione)
+#   il guard giudica: l'iscrizione da se' rifiuta sempre il codice
+#   incoerente, e chi ne ha uno passa dall'operatore.
+#
+# ── IL MONTAGGIO ─────────────────────────────────────────────────
+#   Due montaggi della stessa funzione:
+#   - all'INSERT, quando c'e' un codice fiscale;
+#   - all'UPDATE, solo quando cambia il codice o uno dei dati che lo
+#     compongono, o lo stato o la natura che decidono se si giudica. Un
+#     soggetto di oggi con un codice incoerente non blocca la modifica di un
+#     campo che non c'entra; quando si toccano i dati del codice, il codice
+#     deve tornare coerente (con l'operatore dentro la finestra di D-P8, o
+#     col SUPER_ADMIN).
+#   Il WHEN, non UPDATE OF: vede i valori dopo trgfn_soggetti_normalize
+#   (a01), che riscrive il codice fiscale.
+#   Fase a11: dopo tutti gli a10, cosi' parlano prima la forma del codice
+#   (trg_soggetti_a10_valida_cf_piva_*, E_CF_NON_VALIDO), la sua presenza
+#   (…_a10_guard_cf_piva_obbligatori_*) e quella del sesso
+#   (…_a10_guard_sesso_policy_*): un codice malformato si dice malformato,
+#   non incoerente. Nessun trigger dopo l'a11 scrive le colonne giudicate.
+#   Lo stato e la natura si leggono da config, senza RLS.
+#   I seed di 80_data non scrivono persone fisiche con codice fiscale.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261205-10-create-trgfn-soggetti-guard-cf-coerente-mctit.yaml
+
+  - changeSet:
+      id: 20261205-10-create-trgfn-soggetti-guard-cf-coerente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard: il codice fiscale italiano di una persona e' coerente con cognome, nome, data e comune di nascita
+        e sesso (script.fn_check_codice_fiscale_coerente); il SUPER_ADMIN lo scrive incoerente. Brief:
+        brief-db-accessi-area-clienti §5.15 (L1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'trgfn_soggetti_guard_cf_coerente';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_check_codice_fiscale_coerente';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_iso2    config.stati.codice_iso2%TYPE;
+                  v_formato config.tipi_soggetto_dettaglio.formato_cf%TYPE;
+                  v_motivi  jsonb;  -- i motivi della check: nessuna colonna
+              BEGIN
+                  IF NEW.codice_fiscale IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Solo il codice fiscale italiano di persona (D-P9).
+                  SELECT st.codice_iso2 INTO v_iso2
+                    FROM config.stati st
+                   WHERE st.id = NEW.stato_id;
+
+                  SELECT tsd.formato_cf INTO v_formato
+                    FROM config.tipi_soggetto_dettaglio tsd
+                   WHERE tsd.id = NEW.tipo_soggetto_dettaglio_id;
+
+                  IF v_iso2 IS DISTINCT FROM 'IT' OR v_formato IS DISTINCT FROM 'ALFANUM_16' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Il SUPER_ADMIN scrive il codice della tessera, anche
+                  --   incoerente (Q-CF-3).
+                  IF coalesce(script.fn_is_super_admin(
+                                  script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_cf_coerente')),
+                              false) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_motivi := script.fn_check_codice_fiscale_coerente(
+                      NEW.codice_fiscale, NEW.cognome, NEW.nome, NEW.data_nascita, NEW.sesso, NEW.comune_id);
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche',
+                      'anagrafiche.trgfn_soggetti_guard_cf_coerente',
+                      v_motivi,
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('soggetto_id', NEW.id, 'operazione', TG_OP));
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente() IS
+                  'Guard di anagrafiche.soggetti: un codice fiscale italiano di persona (stato con ISO2 IT, natura '
+                  'con formato_cf ALFANUM_16) e'' coerente con cognome, nome, data e comune di nascita e sesso; '
+                  'solleva il primo motivo di script.fn_check_codice_fiscale_coerente, col suo campo. Fuori '
+                  'dall''Italia, senza codice fiscale o con un''altra natura: tace. Il SUPER_ADMIN '
+                  '(script.fn_is_super_admin sull''utente di sessione) scrive un codice incoerente, quello vero '
+                  'della tessera; senza utente di sessione il guard giudica. Montaggi: all''INSERT con un codice '
+                  'fiscale; all''UPDATE quando cambiano il codice, cognome, nome, data o comune di nascita, sesso, '
+                  'stato o natura.';
+
+              CREATE TRIGGER trg_soggetti_a11_guard_cf_coerente_ins
+                  BEFORE INSERT ON anagrafiche.soggetti
+                  FOR EACH ROW
+                  WHEN (NEW.codice_fiscale IS NOT NULL)
+                  EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente();
+
+              CREATE TRIGGER trg_soggetti_a11_guard_cf_coerente_upd
+                  BEFORE UPDATE ON anagrafiche.soggetti
+                  FOR EACH ROW
+                  WHEN (NEW.codice_fiscale IS NOT NULL
+                        AND (OLD.codice_fiscale IS DISTINCT FROM NEW.codice_fiscale
+                             OR OLD.cognome IS DISTINCT FROM NEW.cognome
+                             OR OLD.nome IS DISTINCT FROM NEW.nome
+                             OR OLD.data_nascita IS DISTINCT FROM NEW.data_nascita
+                             OR OLD.sesso IS DISTINCT FROM NEW.sesso
+                             OR OLD.comune_id IS DISTINCT FROM NEW.comune_id
+                             OR OLD.stato_id IS DISTINCT FROM NEW.stato_id
+                             OR OLD.tipo_soggetto_dettaglio_id IS DISTINCT FROM NEW.tipo_soggetto_dettaglio_id))
+                  EXECUTE FUNCTION anagrafiche.trgfn_soggetti_guard_cf_coerente();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_a11_guard_cf_coerente_upd ON anagrafiche.soggetti;
+              DROP TRIGGER IF EXISTS trg_soggetti_a11_guard_cf_coerente_ins ON anagrafiche.soggetti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_soggetti_guard_cf_coerente();

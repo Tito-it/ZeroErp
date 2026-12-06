@@ -4,7 +4,7 @@
 --
 -- Test: guard "pratica terminale -> flussi congelati"
 --       (pratiche.trgfn_flussi_guard_pratica_terminale,
---        trigger trg_flussi_a10_guard_pratica_terminale_ins_upd)
+--        trigger trg_flussi_a05_guard_pratica_terminale_ins_upd)
 --
 -- Modello: una pratica in stato terminale (nessuna transizione di stato
 --          in uscita attiva: CHIUSA, ANNULLATA) e' conclusa; i suoi flussi

@@ -3,10 +3,10 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: ogni billing account ha sempre il suo collegamento a un'azienda.
--- Oggetti: trg_emittenti_fiscali_ba_a05_block_delete_dlt (20261126-30),
---   trg_emittenti_fiscali_ba_a05_block_sposta_upd (-31),
+-- Oggetti: trg_emittenti_fiscali_billing_account_a03_block_delete_dlt (20261126-30),
+--   trg_emittenti_fiscali_billing_account_a03_block_sposta_upd (-31),
 --   anagrafiche.trgfn_efba_guard_storia_emittente (-32),
---   trg_billing_account_a05_block_delete_dlt (-40),
+--   trg_billing_account_a03_block_delete_dlt (-40),
 --   la storia di anagrafiche.fn_ba_ha_storia_emittente (-26).
 -- Riferimento: brief-db-revisione-anagrafiche §24.5 (D-T4-3, D-T4-4), §24.7.1.
 --

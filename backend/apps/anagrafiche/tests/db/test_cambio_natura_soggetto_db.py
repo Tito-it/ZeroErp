@@ -28,7 +28,13 @@ from typing import Any
 from django.db import connection, transaction
 
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_operatore,
+    apri_transazione_annullata,
+    cf_libero,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 
 class CambioNaturaSoggettoDbTests(unittest.TestCase):
@@ -53,12 +59,6 @@ class CambioNaturaSoggettoDbTests(unittest.TestCase):
 
         return SoggettiService()
 
-    @staticmethod
-    def _libero(funzione: str) -> str:
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT dbops.{funzione}()")
-            return str(cur.fetchone()[0])
-
     def _crea(self, **campi: Any) -> str:
         creato = self._service().create_soggetto({
             **campi,
@@ -73,8 +73,8 @@ class CambioNaturaSoggettoDbTests(unittest.TestCase):
     def _ditta(self) -> str:
         return self._crea(
             tipo_soggetto_dettaglio_id=self.tipo["DI"], cognome="Natura", nome="Ditta",
-            codice_fiscale=self._libero("fn_pgtap_cf_libero"),
-            partita_iva=self._libero("fn_pgtap_piva_libera"),
+            codice_fiscale=cf_libero("Natura", "Ditta"),
+            partita_iva=piva_libera(),
             dati_societari={
                 "forma_giuridica_id": self.forma["DI"], "destinatario_fe": "P",
                 "pec_fatturazione": "ditta.natura@pec.test.invalid",
@@ -83,7 +83,7 @@ class CambioNaturaSoggettoDbTests(unittest.TestCase):
 
     # Una societa' di capitali (dati societari REQUIRED).
     def _societa(self) -> str:
-        piva = self._libero("fn_pgtap_piva_libera")
+        piva = piva_libera()
         with connection.cursor() as cur:
             cur.execute("SELECT id FROM config.province ORDER BY id LIMIT 1")
             provincia = cur.fetchone()[0]
