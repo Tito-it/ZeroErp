@@ -94,7 +94,10 @@ INSERT INTO _registro_funzioni VALUES
     ('anagrafiche.fn_regime_pa_campo_non_ammesso'),   -- p_cliente_pa, p_split_payment (20261114-61)
     ('dbops.fn_admin_merge_comune'),           -- p_event_type
     ('dbops.fn_admin_merge_stradario'),        -- p_event_type
+    ('dbops.fn_pgtap_cf_libero'),              -- p_sesso (20261205-11, il codice fiscale coerente)
     ('dbops.fn_pgtap_fixture_crea_operatore'), -- p_sesso (la fixture, con la firma del verbo, giro 10-bis)
+    ('script.fn_check_codice_fiscale_coerente'),  -- p_sesso (20261205-09)
+    ('script.fn_codice_fiscale_data'),         -- p_sesso (20261205-08)
     ('script.fn_esigibilita_iva'),             -- p_cliente_split_payment, esigibilita
     ('script.fn_esigibilita_iva_documento'),   -- esigibilita
     ('script.fn_get_indirizzi_by_ruolo'),      -- stato_iso2

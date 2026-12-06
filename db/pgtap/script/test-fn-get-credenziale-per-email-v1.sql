@@ -148,7 +148,7 @@ SELECT pg_temp.errore(format(
     $$SELECT * FROM dbops.fn_pgtap_fixture_crea_operatore(
           p_cognome                      := 'Consenso',
           p_nome                         := 'pgTAP',
-          p_codice_fiscale               := dbops.fn_pgtap_cf_libero(),
+          p_codice_fiscale               := dbops.fn_pgtap_cf_libero('Consenso', 'pgTAP', 'M'),
           p_username                     := 'ignorato',
           p_email                        := %L,
           p_password_hash                := 'hash-scelto-dall-admin',

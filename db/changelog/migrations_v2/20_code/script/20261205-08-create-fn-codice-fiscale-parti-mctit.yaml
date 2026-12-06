@@ -1,0 +1,186 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE PARTI DEL CODICE FISCALE DI UNA PERSONA, DAI SUOI DATI
+#   script.fn_codice_fiscale_cognome
+#   script.fn_codice_fiscale_nome
+#   script.fn_codice_fiscale_data
+#   script.fn_codice_fiscale_luogo
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 1 (B1, D-IC-1), §5.15.2 (Q-CF-1 … Q-CF-3), §5.15 (L1)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Il codice fiscale italiano di una persona e' fatto, nell'ordine, di:
+#   - tre caratteri del cognome: dalle lettere (tolti accenti, apostrofi,
+#     spazi e segni) le consonanti, poi le vocali, poi X fino a tre;
+#   - tre del nome: con quattro consonanti o piu' la prima, la terza e la
+#     quarta, altrimenti come il cognome;
+#   - cinque della data e del sesso: le ultime due cifre dell'anno, la
+#     lettera del mese (A B C D E H L M P R S T), il giorno, piu' 40 per
+#     una donna;
+#   - quattro del luogo di nascita: il codice catastale del comune
+#     italiano, o quello dello stato per chi e' nato all'estero (Q-CF-1);
+#   - il carattere di controllo, che giudica script.fn_valida_codice_fiscale.
+#   Ogni funzione rende NULL quando il dato manca: non c'e' niente da
+#   confrontare, e decide chi chiama.
+#
+# ── PERCHE' QUATTRO FUNZIONI ─────────────────────────────────────
+#   Le leggono la check della coerenza (script.fn_check_codice_fiscale_coerente),
+#   che confronta, e la fixture che fabbrica un codice fiscale coerente per i
+#   pgTAP (dbops.fn_pgtap_cf_libero), che compone: la regola sta qui, una volta.
+#
+# ── IL LUOGO (Q-CF-1) ────────────────────────────────────────────
+#   Il comune porta il suo stato per provincia e regione. Comune di uno stato
+#   col codice ISO2 IT: il codice catastale del comune. Comune di un altro
+#   stato: il codice catastale dello stato (il codice Z… di chi e' nato
+#   all'estero). Il codice sta nel JSON extra_country, di config.comuni e di
+#   config.stati. Una catena interrotta (comune senza provincia, provincia
+#   senza regione) o un codice che manca: NULL, il luogo non si confronta.
+#   Non c'e' una colonna «stato di nascita»: il comune estero porta gia' il
+#   suo stato.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Cognome e nome STABLE: public.unaccent dipende dal dizionario. SET
+#   search_path con public: unaccent e' un'estensione, e le chiamano anche
+#   guard e verbi SECURITY DEFINER col path stretto (linee-guida-sql §5).
+#   La data IMMUTABLE: solo aritmetica sul valore. Il luogo STABLE: legge il
+#   catalogo, che non ha RLS.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261205-08-create-fn-codice-fiscale-parti-mctit.yaml
+
+  - changeSet:
+      id: 20261205-08-create-fn-codice-fiscale-parti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_codice_fiscale_cognome, _nome, _data, _luogo: le parti del codice fiscale italiano di una
+        persona, dai suoi dati. Brief: brief-db-accessi-area-clienti §5.15 (L1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_codice_fiscale_cognome', 'fn_codice_fiscale_nome',
+                                   'fn_codice_fiscale_data', 'fn_codice_fiscale_luogo');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_codice_fiscale_cognome(p_cognome anagrafiche.soggetti.cognome%TYPE)
+              RETURNS text  -- tre caratteri del codice: nessuna colonna ne e' il riflesso
+              LANGUAGE sql
+              STABLE
+              SET search_path TO 'pg_catalog', 'public'
+              AS $function$
+                  -- Le lettere, maiuscole e senza accenti; poi consonanti,
+                  -- vocali e X di riempimento.
+                  SELECT CASE WHEN l.lettere = '' THEN NULL
+                              ELSE left(regexp_replace(l.lettere, '[AEIOU]', '', 'g')
+                                        || regexp_replace(l.lettere, '[^AEIOU]', '', 'g')
+                                        || 'XXX', 3)
+                         END
+                    FROM (SELECT regexp_replace(upper(public.unaccent(coalesce(p_cognome, ''))),
+                                                '[^A-Z]', '', 'g') AS lettere) l;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_cognome(anagrafiche.soggetti.cognome%TYPE) IS
+                  'I tre caratteri del cognome nel codice fiscale italiano: dalle lettere (tolti accenti, '
+                  'apostrofi, spazi e segni), le consonanti nell''ordine, poi le vocali, poi X fino a tre. Senza '
+                  'lettere: NULL. La leggono script.fn_check_codice_fiscale_coerente e la fixture '
+                  'dbops.fn_pgtap_cf_libero.';
+
+              CREATE FUNCTION script.fn_codice_fiscale_nome(p_nome anagrafiche.soggetti.nome%TYPE)
+              RETURNS text  -- tre caratteri del codice: nessuna colonna ne e' il riflesso
+              LANGUAGE sql
+              STABLE
+              SET search_path TO 'pg_catalog', 'public'
+              AS $function$
+                  -- Con quattro consonanti o piu': la prima, la terza e la
+                  -- quarta. Altrimenti la regola del cognome.
+                  SELECT CASE WHEN c.lettere = '' THEN NULL
+                              WHEN length(c.consonanti) >= 4
+                                  THEN substr(c.consonanti, 1, 1) || substr(c.consonanti, 3, 2)
+                              ELSE left(c.consonanti || regexp_replace(c.lettere, '[^AEIOU]', '', 'g') || 'XXX', 3)
+                         END
+                    FROM (SELECT l.lettere, regexp_replace(l.lettere, '[AEIOU]', '', 'g') AS consonanti
+                            FROM (SELECT regexp_replace(upper(public.unaccent(coalesce(p_nome, ''))),
+                                                        '[^A-Z]', '', 'g') AS lettere) l) c;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_nome(anagrafiche.soggetti.nome%TYPE) IS
+                  'I tre caratteri del nome nel codice fiscale italiano: dalle lettere (tolti accenti, apostrofi, '
+                  'spazi e segni), con quattro consonanti o piu'' la prima, la terza e la quarta; altrimenti le '
+                  'consonanti, poi le vocali, poi X fino a tre. Senza lettere: NULL. La leggono '
+                  'script.fn_check_codice_fiscale_coerente e la fixture dbops.fn_pgtap_cf_libero.';
+
+              CREATE FUNCTION script.fn_codice_fiscale_data(
+                  p_data_nascita anagrafiche.soggetti.data_nascita%TYPE,
+                  p_sesso        anagrafiche.soggetti.sesso%TYPE)
+              RETURNS text  -- cinque caratteri del codice: nessuna colonna ne e' il riflesso
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Anno a due cifre, lettera del mese, giorno (+40 per F).
+                  SELECT CASE WHEN p_data_nascita IS NULL THEN NULL
+                              ELSE lpad((extract(year FROM p_data_nascita)::int % 100)::text, 2, '0')
+                                   || substr('ABCDEHLMPRST', extract(month FROM p_data_nascita)::int, 1)
+                                   || lpad((extract(day FROM p_data_nascita)::int
+                                            + CASE WHEN p_sesso = 'F' THEN 40 ELSE 0 END)::text, 2, '0')
+                         END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_data(anagrafiche.soggetti.data_nascita%TYPE,
+                                                                anagrafiche.soggetti.sesso%TYPE) IS
+                  'I cinque caratteri della data di nascita e del sesso nel codice fiscale italiano: le ultime due '
+                  'cifre dell''anno, la lettera del mese (A B C D E H L M P R S T), il giorno, piu'' 40 se il sesso '
+                  'e'' F (M, X e NULL: il giorno com''e''). Data NULL: NULL. La leggono '
+                  'script.fn_check_codice_fiscale_coerente (col sesso M, per la sola data) e la fixture '
+                  'dbops.fn_pgtap_cf_libero.';
+
+              CREATE FUNCTION script.fn_codice_fiscale_luogo(p_comune_id anagrafiche.soggetti.comune_id%TYPE)
+              RETURNS text  -- il codice catastale sta in un JSON (extra_country): nessuna colonna
+              LANGUAGE sql
+              STABLE
+              AS $function$
+                  -- Il comune italiano col suo codice; il comune di un
+                  -- altro stato col codice dello stato (Q-CF-1).
+                  SELECT CASE WHEN st.codice_iso2 = 'IT' THEN c.extra_country ->> 'codice_catastale'
+                              ELSE st.extra_country ->> 'codice_catastale'
+                         END
+                    FROM config.comuni c
+                    JOIN config.province pr ON pr.id = c.provincia_id
+                    JOIN config.regioni r   ON r.id  = pr.regione_id
+                    JOIN config.stati st    ON st.id = r.stato_id
+                   WHERE c.id = p_comune_id;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_codice_fiscale_luogo(anagrafiche.soggetti.comune_id%TYPE) IS
+                  'I quattro caratteri del luogo di nascita nel codice fiscale italiano, dal comune di nascita: il '
+                  'codice catastale del comune se il suo stato (provincia, regione, stato) ha ISO2 IT, altrimenti '
+                  'quello dello stato (il codice Z… di chi e'' nato all''estero), dal JSON extra_country di '
+                  'config.comuni e config.stati. Comune NULL o inesistente, catena interrotta, codice mancante: '
+                  'NULL, il luogo non si confronta. La leggono script.fn_check_codice_fiscale_coerente e la '
+                  'fixture dbops.fn_pgtap_cf_libero.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_codice_fiscale_luogo(anagrafiche.soggetti.comune_id%TYPE);
+              DROP FUNCTION IF EXISTS script.fn_codice_fiscale_data(anagrafiche.soggetti.data_nascita%TYPE,
+                                                                    anagrafiche.soggetti.sesso%TYPE);
+              DROP FUNCTION IF EXISTS script.fn_codice_fiscale_nome(anagrafiche.soggetti.nome%TYPE);
+              DROP FUNCTION IF EXISTS script.fn_codice_fiscale_cognome(anagrafiche.soggetti.cognome%TYPE);

@@ -114,7 +114,8 @@ SELECT lives_ok(
         p_sesso := 'M',
         p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio WHERE codice_interno = 'PR')
       ) $$,
-      'PNZFDN78A01L219Y',
+  -- rev 2026-12-05: coerente col soggetto (lotto L1 dell'iscrizione)
+      dbops.fn_pgtap_cf_libero('TestRU', 'SenzaBridge', 'M'),
       'test_ru_senza_' || floor(random() * 1000000)::text || '@test.local'
     ),
     '2. Soggetto PF 1 creato per test senza bridge'
@@ -138,7 +139,8 @@ SELECT lives_ok(
         p_sesso := 'M',
         p_tipo_soggetto_dettaglio_id := (SELECT id FROM config.tipi_soggetto_dettaglio WHERE codice_interno = 'PR')
       ) $$,
-      'PRAFNC80A01F205N',
+  -- rev 2026-12-05: coerente col soggetto (lotto L1 dell'iscrizione)
+      dbops.fn_pgtap_cf_libero('TestRU', 'ConBridge', 'M'),
       'test_ru_con_' || floor(random() * 1000000)::text || '@test.local'
     ),
     '3. Soggetto PF 2 creato per test con bridge'

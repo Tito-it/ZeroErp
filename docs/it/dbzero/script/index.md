@@ -45,6 +45,7 @@ search:
 - [fn_check_ba_cambio_emittente](funzioni/fn_check_ba_cambio_emittente.md) — Risponde alla domanda: *«questo billing account può passare da un'azienda all'altra?»*. È la regola del cambio d'azienda sul collegamento (`anagrafiche.emittenti_fiscali_billing_account`): il billing account cambia azienda solo se non ha nessun documento, di qualunque famiglia e in qualunque stato, anche in bozza.
 - [fn_check_ba_visible_for_emittenti](funzioni/fn_check_ba_visible_for_emittenti.md) — (latest review 18-08-26)
 - [fn_check_blocco_login](funzioni/fn_check_blocco_login.md) — (riscritta il 25-09-2026)
+- [fn_check_codice_fiscale_coerente](funzioni/fn_check_codice_fiscale_coerente.md)
 - [fn_check_commessa_annullabile](funzioni/fn_check_commessa_annullabile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_chiudibile](funzioni/fn_check_commessa_chiudibile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
 - [fn_check_commessa_pronta_fatturazione](funzioni/fn_check_commessa_pronta_fatturazione.md) — (rev 2026-08-21)
@@ -118,6 +119,10 @@ search:
 - [fn_cliente_dal_billing_account](funzioni/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](funzioni/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](funzioni/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
+- [fn_codice_fiscale_cognome](funzioni/fn_codice_fiscale_cognome.md)
+- [fn_codice_fiscale_data](funzioni/fn_codice_fiscale_data.md)
+- [fn_codice_fiscale_luogo](funzioni/fn_codice_fiscale_luogo.md)
+- [fn_codice_fiscale_nome](funzioni/fn_codice_fiscale_nome.md)
 - [fn_codice_normalizzato](funzioni/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
 - [fn_colonne_audit](funzioni/fn_colonne_audit.md)
 - [fn_colonne_fuori_confronto](funzioni/fn_colonne_fuori_confronto.md)

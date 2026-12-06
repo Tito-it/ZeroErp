@@ -147,7 +147,7 @@ SELECT m.auth_user_id
   FROM dbops.fn_pgtap_fixture_crea_operatore(
            p_cognome                      := 'Eccezione',
            p_nome                         := 'pgTAP',
-           p_codice_fiscale               := dbops.fn_pgtap_cf_libero(),
+           p_codice_fiscale               := dbops.fn_pgtap_cf_libero('Eccezione', 'pgTAP', 'M'),
            p_username                     := '_pgtap_ecc_sa_' || substring(md5(clock_timestamp()::text) from 1 for 8),
            p_email                        := '_pgtap_ecc_sa_' || substring(md5(clock_timestamp()::text) from 1 for 8) || '@example.com',
            p_password_hash                := 'pgtap-nessun-login',

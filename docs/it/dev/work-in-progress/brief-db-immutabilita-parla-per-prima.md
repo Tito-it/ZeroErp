@@ -1,8 +1,11 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-05
+## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
 **Riparte: Tid**, col commit del passo 6 (BE, §8.11) e il via al giro 2 della sessione DB (§7.7).
+
+Il 2026-12-06 sono corretti due pgTAP che chiedevano «il primo trigger» e non sapevano del montaggio `a01` del
+maiuscolo (§8.11), verdi e committati.
 
 Il passo 6 è chiuso dal team BE il 2026-12-05 (§8.11): censimento senza consumatori da adeguare, policy rigenerate.
 Il giro 1 è chiuso sul DB il 2026-12-05: `/verifica-db` fatta (§8.10), migrazione applicata, pgTAP verdi, doc

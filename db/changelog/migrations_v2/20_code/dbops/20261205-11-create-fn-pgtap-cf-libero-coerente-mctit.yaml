@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN CODICE FISCALE LIBERO, COERENTE CON I DATI DELLA PERSONA (FIXTURE)
+#   dbops.fn_pgtap_cf_libero(cognome, nome, sesso, data di nascita, comune di nascita)
+#   Brief: brief-db-accessi-area-clienti §5.15 (L1)
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   Dal lotto L1 il codice fiscale di una persona e' coerente coi suoi dati
+#   (anagrafiche.trgfn_soggetti_guard_cf_coerente). Il codice della fixture
+#   di prima, dbops.fn_pgtap_cf_libero(), era sempre TST?P?80A01H501: il
+#   guard lo rifiuta su ogni persona che non si chiama «Test». La fixture
+#   nuova riceve i dati che il test scrive sul soggetto e compone il codice
+#   con le stesse parti che la check confronta (script.fn_codice_fiscale_cognome,
+#   _nome, _data, _luogo): la regola resta una, quella di dominio.
+#   La versione senza argomenti si ritira (20261205-15), dopo i chiamanti.
+#
+# ── COME TROVA UN CODICE LIBERO ──────────────────────────────────
+#   - Senza data di nascita (il soggetto non la porta, e la data non si
+#     confronta): il codice varia sulla data, dal 1950-01-01 in avanti.
+#   - Con la data: varia sull'omocodia, le 128 combinazioni delle sette
+#     posizioni delle cifre scritte come lettere (L … V). La check le scioglie.
+#   - Il luogo: quello del comune, se il test lo passa; altrimenti H501.
+#   - Il carattere di controllo non si calcola, si CERCA: la lettera che
+#     script.fn_valida_codice_fiscale accetta.
+#   - Sesso F: il giorno +40. M, X e NULL: il giorno com'e'.
+#   Libero = nessun soggetto lo porta, come codice fiscale o come
+#   identificativo univoco.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261205-11-create-fn-pgtap-cf-libero-coerente-mctit.yaml
+
+  - changeSet:
+      id: 20261205-11-create-fn-pgtap-cf-libero-coerente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_pgtap_cf_libero(cognome, nome, sesso, data, comune): un codice fiscale libero e coerente coi
+        dati della persona, per le fixture pgTAP. Brief: brief-db-accessi-area-clienti §5.15 (L1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops'
+                 AND p.proname = 'fn_pgtap_cf_libero'
+                 AND p.pronargs > 0;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION dbops.fn_pgtap_cf_libero(
+                  p_cognome      anagrafiche.soggetti.cognome%TYPE,
+                  p_nome         anagrafiche.soggetti.nome%TYPE,
+                  p_sesso        anagrafiche.soggetti.sesso%TYPE        DEFAULT NULL,
+                  p_data_nascita anagrafiche.soggetti.data_nascita%TYPE DEFAULT NULL,
+                  p_comune_id    anagrafiche.soggetti.comune_id%TYPE    DEFAULT NULL)
+              RETURNS anagrafiche.soggetti.codice_fiscale%TYPE
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_lettere  text  := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';  -- l'alfabeto: nessuna colonna
+                  v_omocodia text  := 'LMNPQRSTUV';                  -- le lettere delle cifre 0 … 9: nessuna colonna
+                  v_pos      int[] := ARRAY[7, 8, 10, 11, 13, 14, 15];  -- le posizioni delle cifre: nessuna colonna
+                  v_testa    text;   -- cognome e nome, sei caratteri: nessuna colonna
+                  v_luogo    text;   -- quattro caratteri del luogo: nessuna colonna
+                  v_corpo    text;   -- i primi quindici caratteri: nessuna colonna
+                  v_cf       anagrafiche.soggetti.codice_fiscale%TYPE;
+                  v_data     anagrafiche.soggetti.data_nascita%TYPE;
+                  v_maschera int;    -- quali cifre si scrivono come lettere: nessuna colonna
+                  v_k        int;    -- il candidato: nessuna colonna
+                  v_p        int;    -- la posizione: nessuna colonna
+                  v_j        int;    -- il carattere di controllo: nessuna colonna
+              BEGIN
+                  v_testa := coalesce(script.fn_codice_fiscale_cognome(p_cognome), 'XXX')
+                             || coalesce(script.fn_codice_fiscale_nome(p_nome), 'XXX');
+                  v_luogo := coalesce(script.fn_codice_fiscale_luogo(p_comune_id), 'H501');
+
+                  FOR v_k IN 0 .. CASE WHEN p_data_nascita IS NULL THEN 36524 ELSE 127 END LOOP
+                      v_data     := coalesce(p_data_nascita, DATE '1950-01-01' + v_k);
+                      v_maschera := CASE WHEN p_data_nascita IS NULL THEN 0 ELSE v_k END;
+                      v_corpo    := v_testa || script.fn_codice_fiscale_data(v_data, p_sesso) || v_luogo;
+
+                      -- L'omocodia: la cifra della posizione p diventa la sua
+                      --   lettera se il bit p della maschera e' acceso.
+                      FOR v_p IN 1 .. 7 LOOP
+                          IF (v_maschera >> (v_p - 1)) & 1 = 1
+                             AND substr(v_corpo, v_pos[v_p], 1) ~ '[0-9]' THEN
+                              v_corpo := overlay(v_corpo
+                                                 PLACING substr(v_omocodia, substr(v_corpo, v_pos[v_p], 1)::int + 1, 1)
+                                                 FROM v_pos[v_p] FOR 1);
+                          END IF;
+                      END LOOP;
+
+                      FOR v_j IN 1 .. 26 LOOP
+                          v_cf := v_corpo || substr(v_lettere, v_j, 1);
+                          CONTINUE WHEN NOT script.fn_valida_codice_fiscale(v_cf);
+                          -- Il controllo e' uno solo per corpo: se il codice
+                          -- valido e' occupato si passa al corpo seguente.
+                          IF NOT EXISTS (SELECT 1 FROM anagrafiche.soggetti s
+                                          WHERE s.codice_fiscale = v_cf
+                                             OR s.id_fiscale_univoco_cf_piva = v_cf) THEN
+                              RETURN v_cf;
+                          END IF;
+                          EXIT;
+                      END LOOP;
+                  END LOOP;
+
+                  RAISE EXCEPTION 'fn_pgtap_cf_libero: nessun codice fiscale libero per % %', p_cognome, p_nome;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_pgtap_cf_libero(
+                  anagrafiche.soggetti.cognome%TYPE, anagrafiche.soggetti.nome%TYPE,
+                  anagrafiche.soggetti.sesso%TYPE, anagrafiche.soggetti.data_nascita%TYPE,
+                  anagrafiche.soggetti.comune_id%TYPE) IS
+                  'Fixture pgTAP: un codice fiscale valido, libero (nessun soggetto lo porta) e coerente coi dati '
+                  'che il test scrive sul soggetto, composto con script.fn_codice_fiscale_cognome, _nome, _data, '
+                  '_luogo, come lo confronta script.fn_check_codice_fiscale_coerente. Senza data di nascita varia '
+                  'sulla data dal 1950-01-01; con la data varia sull''omocodia (128 combinazioni). Luogo: quello '
+                  'del comune, altrimenti H501. Il carattere di controllo si cerca con '
+                  'script.fn_valida_codice_fiscale. Si chiama subito prima di scrivere il soggetto, una volta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_pgtap_cf_libero(
+                  anagrafiche.soggetti.cognome%TYPE, anagrafiche.soggetti.nome%TYPE,
+                  anagrafiche.soggetti.sesso%TYPE, anagrafiche.soggetti.data_nascita%TYPE,
+                  anagrafiche.soggetti.comune_id%TYPE);

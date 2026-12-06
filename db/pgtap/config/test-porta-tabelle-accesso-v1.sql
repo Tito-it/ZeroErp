@@ -192,7 +192,7 @@ SELECT is(
            p_cognome := 'Porta', p_nome := 'pgTAP', p_codice_fiscale := %L, p_sesso := 'M',
            p_username := %L, p_email := %L, p_password_hash := 'pgtap-nessun-login',
            p_qualifica_id := (SELECT q.id FROM config.qualifiche q WHERE q.codice_interno = 'DIPENDENTE'))$q$,
-    dbops.fn_pgtap_cf_libero(), '_pgtap_porta_acc_op', '_pgtap_porta_acc_op@example.com')),
+    dbops.fn_pgtap_cf_libero('Porta', 'pgTAP', 'M'), '_pgtap_porta_acc_op', '_pgtap_porta_acc_op@example.com')),
   'E_PERMESSO_NEGATO',
   '11) un operatore crea un operatore: E_PERMESSO_NEGATO');
 

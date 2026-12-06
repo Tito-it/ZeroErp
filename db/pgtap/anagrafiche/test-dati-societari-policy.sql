@@ -46,7 +46,7 @@ SELECT upper(substr(md5(clock_timestamp()::text), 1, 8)) AS sfx,
        dbops.fn_pgtap_piva_libera(0) AS piva_sc_ok,
        dbops.fn_pgtap_piva_libera(1) AS piva_sc_err,
        dbops.fn_pgtap_piva_libera(2) AS piva_sp,
-       dbops.fn_pgtap_cf_libero()    AS cf_pr;
+       dbops.fn_pgtap_cf_libero('Test PR', 'Policy NONE', 'M') AS cf_pr;  -- rev 2026-12-05: coerente col soggetto (lotto L1)
 -- =========================================================
 -- 0) Precondizioni base: stato, provincia, tipo_contatto
 -- =========================================================

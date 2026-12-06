@@ -94,12 +94,15 @@ SELECT ok(
 -- =========================================================
 -- 2) Setup: soggetto PF pura per ruolo RIS_UMANA
 -- =========================================================
--- CF fisso valido. pgTAP rollbacca a fine file.
+-- CF libero e coerente coi dati della persona (rev 2026-12-05, lotto L1
+-- dell'iscrizione: il guard confronta il codice col cognome, il nome, la
+-- data, il sesso e il comune). pgTAP rollbacca a fine file.
 CREATE TEMP TABLE _t_sogg_pf AS
 SELECT anagrafiche.fn_crea_soggetto_pf(
     p_cognome           := 'PraTestCoerenza',
     p_nome              := 'Fnc',
-    p_codice_fiscale    := 'PRAFNC80A01F205N',
+    p_codice_fiscale    := dbops.fn_pgtap_cf_libero('PraTestCoerenza', 'Fnc', 'M', DATE '1980-01-01',
+                                                (SELECT comune_id FROM _t_comune)),
     p_email             := 'pgtap_coer_' || substring(md5(clock_timestamp()::text) from 1 for 8) || '@test.local',
     p_data_nascita      := DATE '1980-01-01',
     p_sesso             := 'M',
