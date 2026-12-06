@@ -52,7 +52,13 @@ from typing import Any
 from django.db import connection, transaction
 
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_operatore,
+    apri_transazione_annullata,
+    cf_libero,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 # Un uuid che nessun soggetto ha.
 _SOGGETTO_INESISTENTE = "00000000-0000-0000-0000-000000000000"
@@ -101,9 +107,7 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
     def _privato(self) -> str:
         from apps.anagrafiche.services.soggetti_service import SoggettiService
 
-        with connection.cursor() as cur:
-            cur.execute("SELECT dbops.fn_pgtap_cf_libero()")
-            cf = str(cur.fetchone()[0])
+        cf = cf_libero("Fiscali", "Dati", "M")
         creato = SoggettiService().create_soggetto({
             "tipo_soggetto_dettaglio_id": self.tipo["PR"],
             "cognome": "Fiscali", "nome": "Dati", "sesso": "M",
@@ -381,9 +385,7 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
             provincia = cur.fetchone()[0]
 
         def societa(nome: str) -> dict[str, Any]:
-            with connection.cursor() as cur:
-                cur.execute("SELECT dbops.fn_pgtap_piva_libera()")
-                piva = str(cur.fetchone()[0])
+            piva = piva_libera()
             return {
                 "tipo_soggetto_dettaglio_id": self.tipo["SC"],
                 "ragione_sociale": nome,
@@ -444,18 +446,12 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
         })
         return str(creato["id"])
 
-    @staticmethod
-    def _libero(funzione: str) -> str:
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT dbops.{funzione}()")
-            return str(cur.fetchone()[0])
-
     # 17. La data di costituzione si scrive alla NASCITA, col resto della
     #     sezione (brief-db-dati-societari-in-creazione §6): fino al 2026-10-22
     #     la porta la passava al verbo a NULL, e il FE la offriva solo in
     #     modifica.
     def test_creazione_societa_con_data_di_costituzione(self):
-        piva = self._libero("fn_pgtap_piva_libera")
+        piva = piva_libera()
         with connection.cursor() as cur:
             cur.execute("SELECT id FROM config.province ORDER BY id LIMIT 1")
             provincia = cur.fetchone()[0]
@@ -481,8 +477,8 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
     def test_creazione_ditta_individuale_con_la_sezione(self):
         di = self._crea(
             tipo_soggetto_dettaglio_id=self.tipo["DI"], cognome="Nascita", nome="Ditta",
-            codice_fiscale=self._libero("fn_pgtap_cf_libero"),
-            partita_iva=self._libero("fn_pgtap_piva_libera"),
+            codice_fiscale=cf_libero("Nascita", "Ditta"),
+            partita_iva=piva_libera(),
             dati_societari={
                 "forma_giuridica_id": self.forma["DI"], "destinatario_fe": "P",
                 "pec_fatturazione": "ditta.nascita@pec.test.invalid",
@@ -501,7 +497,7 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
     #     natura, non sparisce. Senza forma, o parlerebbe prima il guard della
     #     forma (pgTAP `test-dati-societari-alla-nascita-v1`, test 17).
     def test_creazione_privato_con_la_sezione_rifiutata(self):
-        cf = self._libero("fn_pgtap_cf_libero")
+        cf = cf_libero("Nascita", "Privato", "M")
         self._rifiuto(
             lambda: self._crea(
                 tipo_soggetto_dettaglio_id=self.tipo["PR"], cognome="Nascita",

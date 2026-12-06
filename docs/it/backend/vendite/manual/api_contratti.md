@@ -516,7 +516,10 @@ Vincoli:
   `(contratto_id, articolo_id)`. Stessa univocita' per AGGIUNTA.
 - **Post-attivazione**: tutte le eccezioni sono immutabili (INSERT/UPDATE/DELETE
   bloccati dal building block `trgfn_doc_righe_lock_fuori_bozza`, dal
-  2026-09-22) → `E_RIGA_DOC_NON_BOZZA` (409).
+  2026-09-22) → `E_RIGA_DOC_NON_BOZZA` (409). Sull'`UPDATE` di un'ESCLUSIONE
+  parla prima il guard `a03` (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`), in
+  ogni stato: l'immutabilita' che vale sempre parla prima di quella che dipende
+  dallo stato (D-IM-9, 2026-12-06, brief-db-immutabilita-parla-per-prima §9.9).
   La testata ha il suo lock (`trgfn_doc_testata_lock_fuori_bozza`, §PATCH testata).
 
 `PATCH /api/v1/vendite/contratti/<id>/righe/<riga_id>/` aggiorna i campi
@@ -532,8 +535,14 @@ regola e' una sola, a DB.
 (bloccato dal trigger se note collegate o contratto ATTIVO).
 
 Su PATCH e DELETE la riga deve essere **del contratto dell'URL**: una riga di
-un altro contratto (o inesistente) → `404 E_VENDITE_NOT_FOUND`, prima di ogni
-altro controllo (2026-10-20). Fuori bozza → `409 E_RIGA_DOC_NON_BOZZA`.
+un altro contratto (o inesistente) → `404 E_VENDITE_NOT_FOUND` (2026-10-20).
+L'ordine e' quello dei gemelli (ordini, DDT, resi, preventivi): contratto
+(404) → bozza (`409 E_RIGA_DOC_NON_BOZZA`) → riga (404). Quindi, su un
+contratto fuori bozza, anche la riga di un altro contratto risponde 409.
+⭐ Eccezione, il solo PATCH di una riga ESCLUSIONE (D-IM-9, 2026-12-06): il
+pre-check della bozza non si fa; contratto (404) → riga del contratto (404) →
+DB, che risponde `409 E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` in ogni stato,
+come sull'offerta. Il DELETE di un'esclusione resta sotto la bozza.
 
 #### Campo `fonte_quantita_attesa` (refactor 2026-05-19)
 
@@ -1081,7 +1090,7 @@ alle righe di contratto via `target_riga_id`.
 | `E_ARTICOLO_SENZA_EROGAZIONE` | 400 | DB P0001 (2026-10-13) — AGGIUNTA o OVERRIDE di un articolo che non si eroga in nessun modo. Campo `articolo_id`. Stesso codice sull'offerta | `script.trgfn_righe_guard_articolo_ammesso` |
 | `E_RIGA_ECCEZIONE_SENZA_LISTINO` · `E_RIGA_ECCEZIONE_FUORI_LISTINO` | 400 | DB P0001 (2026-10-13) — OVERRIDE o ESCLUSIONE su un contratto senza listino operativo, o di un articolo che il listino non ha. Campo `articolo_id`. Stessi codici sull'offerta | `script.trgfn_righe_guard_articolo_ammesso` |
 | `E_ARTICOLO_SOLO_COMPONENTE` · `E_ARTICOLO_KIT_SENZA_COMPONENTI` | 400 | DB P0001 (2026-10-13 / 2026-10-14) — AGGIUNTA o OVERRIDE di un articolo usabile solo dentro un kit, o di un kit senza componenti attivi. Campo `articolo_id`. Stessi codici sull'offerta e sulle righe di preventivo, ordine e bolla | `script.trgfn_righe_guard_articolo_ammesso` |
-| `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` | 409 | DB P0001 (2026-10-04) — UPDATE di una riga ESCLUSIONE che cambia una colonna di contenuto (ammesse le sole tecniche). Parla prima dei guard `_a10_` e del CHECK sul prezzo. Nessun valore nel messaggio | `script.trgfn_righe_guard_esclusione_immutabile` (fascia `_a05_`) |
+| `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` | 409 | DB P0001 (2026-10-04) — UPDATE di una riga ESCLUSIONE che cambia una colonna di contenuto (ammesse le sole tecniche). Parla prima del lock fuori bozza (`_a05_`, D-IM-3), dei guard `_a10_` e del CHECK sul prezzo: in ogni stato del contratto, e il service non lo scavalca col pre-check della bozza (D-IM-9, 2026-12-06). Nessun valore nel messaggio | `script.trgfn_righe_guard_esclusione_immutabile` (fascia `_a03_`) |
 | `E_CONTRATTO_RIGA_TIPO_ECCEZIONE_IMMUTABILE` | 409 | DB P0001 (2026-10-04) — UPDATE che cambia `tipo_eccezione` di una riga qualunque. Dall'API non si raggiunge: il service rifiuta la chiave prima | lock di colonna generato (`trg_contratti_righe_a03_lock_columns_upd`) |
 | `E_RIGA_EROGAZIONE_OBBLIGATORIA` | 400 | DB P0001 (2026-10-04) — PATCH che toglie `tipo_erogazione` a una riga OVERRIDE/AGGIUNTA (in create, dal 2026-10-07, la riga la eredita dall'articolo). Campo `tipo_erogazione` in `error.fields`. Stesso codice sulle eccezioni dell'offerta | `script.trgfn_righe_guard_erogazione_obbligatoria` |
 | `E_RIGA_EROGAZIONE_FUORI_PERIMETRO` | 400 | DB P0001 (2026-10-07) — combinazione `(tipo_erogazione, fonte_quantita_attesa)` che l'articolo non ammette. Campo in `error.fields`. Stesso codice sull'offerta | `script.trgfn_righe_guard_erogazione_perimetro` |
@@ -1093,7 +1102,7 @@ alle righe di contratto via `target_riga_id`.
 | `E_RIGA_ESCLUSIONE_CON_DATI` | 400 | DB P0001 (2026-10-04) — INSERT di un'ESCLUSIONE con un dato di fatturazione valorizzato. Campo (il primo valorizzato) in `error.fields`. Stesso codice sull'offerta | `script.trgfn_righe_guard_esclusione_senza_dati` |
 | `E_ARTICOLO_ESCLUSO_DA_CONTRATTO` | 422 | DB P0001 (resolver pricing) — tentativo di prezzare un articolo che ha eccezione ESCLUSIONE sul contratto attivo del cliente | `fn_resolve_prezzo_listino_v2` (STADIO 1 eccezioni) |
 | `E_DOC_IDENTITA_FUORI_BOZZA` · `E_DOC_CONDIZIONI_FUORI_BOZZA` · `E_DOC_CLIENTE_FUORI_BOZZA` · `E_DOC_SORGENTE_FUORI_BOZZA` · `E_DOC_CHIUSO` | 409 | DB P0001 (2026-10-10, brief-db-testata-dopo-emissione) — PATCH testata su una colonna che lo stato non ammette, una famiglia per codice; `E_DOC_CHIUSO` a contratto cessato o annullato. Al posto di `E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE` (ritirato) e della tabella per stato del service | `trgfn_doc_testata_lock_fuori_bozza` |
-| `E_RIGA_DOC_NON_BOZZA` | 409 | DB P0001 (building block, 2026-09-22 — D7 di brief-db-partita-merce-per-documento) — INSERT/UPDATE/DELETE di un'eccezione su contratto non più in bozza; stesso codice sulle righe di DDT e (DELETE) di ordine. Lo solleva **anche il pre-check BE** (BB `richiedi_righe_in_bozza`) su righe e componenti, con la frase a catalogo (etichetta «Contratto <numero>», stato, verbo) | `trgfn_doc_righe_lock_fuori_bozza` + service |
+| `E_RIGA_DOC_NON_BOZZA` | 409 | DB P0001 (building block, 2026-09-22 — D7 di brief-db-partita-merce-per-documento) — INSERT/UPDATE/DELETE di un'eccezione su contratto non più in bozza; stesso codice sulle righe di DDT e (DELETE) di ordine. Lo solleva **anche il pre-check BE** (BB `richiedi_righe_in_bozza`) su righe e componenti, tranne il PATCH di una riga ESCLUSIONE (lì parla `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`, D-IM-9), con la frase a catalogo (etichetta «Contratto <numero>», stato, verbo) | `trgfn_doc_righe_lock_fuori_bozza` + service |
 | `E_DOC_LISTINO_CAMBIO_CON_RIGHE` · `E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI` | 422 | DB P0001 (2026-10-11) — PATCH testata che mette o sostituisce `listino_id` con righe attive, o lo toglie con eccezioni OVERRIDE/ESCLUSIONE attive. Campo `listino_id`. Stessi codici sull'offerta. Al posto di `E_CONTRATTO_CAMPI_BLOCCATI_CON_RIGHE` ed `E_CONTRATTO_LISTINO_RIMOZIONE_CON_ECCEZIONI` (ritirati, erano controlli del service) | `script.trgfn_doc_guard_listino_con_righe` |
 | `E_PRICING_SCONTO_ECCESSIVO` / `E_PRICING_MAGGIORAZIONE_ECCESSIVA` | 403 (retryable=True) | Service (refactor §3-bis-E) — gate L2 sulla variazione globale del contratto al PATCH testata, e sul prezzo manuale di riga. Cascata user → categoria → group → emittente. `VALORE_FISSO` non è un tipo ammesso in testata (400) | — |
 | `E_CONTRATTO_UTILITY_TIPO_CLASSE_OBBLIGATORI` | 400 | DB P0001 | `trgfn_contratti_utilities_guard_tipo_classe` |

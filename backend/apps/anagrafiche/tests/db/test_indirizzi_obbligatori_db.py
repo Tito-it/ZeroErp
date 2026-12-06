@@ -44,7 +44,12 @@ from typing import Any
 from django.db import connection, transaction
 
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_operatore,
+    apri_transazione_annullata,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 _CODICE_RUOLO = "E_INDIRIZZO_OBBLIGATORIO_MANCANTE"
 _CODICE_SOGGETTO = "E_INDIRIZZO_OBBLIGATORIO_MANCANTE_TIPO_SOGGETTO"
@@ -273,9 +278,7 @@ class CambioNaturaIndirizziDbTests(_IndirizziObbligatoriBase):
 
     # La ditta vuole la partita IVA (guard immediato, prima degli indirizzi).
     def _verso_ditta(self, **chiavi: Any) -> dict[str, Any]:
-        with connection.cursor() as cur:
-            cur.execute("SELECT dbops.fn_pgtap_piva_libera()")
-            piva = cur.fetchone()[0]
+        piva = piva_libera()
         return self._service().update_soggetto(self.privato, {
             "tipo_soggetto_dettaglio_id": self.natura["DI"], "partita_iva": piva, **chiavi,
         })

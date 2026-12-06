@@ -2,7 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-06
 
-**Riparte: il team BE**, con la richiesta del §9.7; poi Tid col via del giro 3. Il giro 2 (`20261206-01` … `-06`) è
+**Riparte: Tid**, col commit del passo 6-bis (§9.9, con D-IM-9 decisa (a) e costruita il 2026-12-06); poi il via del
+giro 3. Il giro 2 (`20261206-01` … `-06`) è
 chiuso sul DB il 2026-12-06: scritto, provato, verificato (§9.6, §9.8), applicato, pgTAP verdi sul runner, doc
 rigenerata (Tid), committato. Restano poi il giro 3 (D-IM-2-bis, con la richiesta al BE/FE del §7.6) e il giro 4 (D-IM-4, col §7.4 scritto
 prima), ciascuno col suo via, e l'archiviazione.
@@ -41,15 +42,17 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-bis | sessione DB | ✅ 2026-12-06 Giro 2 (§9): changeSet, CSV, pgTAP, norma, pagine; prova sullo scratch | §9 | 5 |
 | 4-quater | sessione DB nuova | ✅ 2026-12-06 `/verifica-db` sul giro 2: nessun difetto | §9.8 | 4-bis |
 | 4-quinquies | Tid | ✅ 2026-12-06 Apply del giro 2, pgTAP verdi sul runner, doc rigenerata; committato | §9.6, §9.8 | 4-quater |
-| 6-bis | team BE | La richiesta del giro 2: policy rigenerate, nessun codice da cambiare | §9.7 | 4-quinquies |
+| 6-bis | team BE | ✅ 2026-12-06 La richiesta del giro 2: policy rigenerate, censimento della frase; un caso (D-IM-9) | §9.7, §9.9 | 4-quinquies |
+| 6-ter | Tid, team BE | ✅ 2026-12-06 D-IM-9 (a): sull'esclusione del contratto parla il lucchetto del DB; costruita, da committare | §9.9 | 6-bis |
 | 4-sexies | sessione DB | Giri 3 e 4 (§7.7), ciascuno col suo via | §6.8, §7.7 | 4-quinquies |
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
 | 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
-**Decisioni aperte di Tid:** nessuna; l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
+**Decisioni aperte di Tid:** nessuna (D-IM-9 decisa (a) il 2026-12-06, §9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** nulla del giro 2 (committato il 2026-12-06, insieme a `gestione-contratti`).
+**Da committare:** il passo 6-bis del team BE (§9.9, `dev/backend-tid`); il giro 2 DB è committato il 2026-12-06,
+insieme a `gestione-contratti`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
 >
@@ -1028,3 +1031,86 @@ Sullo scratch 9/9.
 **Lanciati sul runner (Tid, 2026-12-06), verdi:** i pgTAP del §9.6, più i due che la prova non ha coperto:
 `vendite/test-guard-congelamento-fusione-v1` (la fixture vuole una fattura nei dati: su dbdev) e
 `pratiche/test-workflow-definizioni-fase0` (lo strumento non lo lancia).
+
+### 9.9 Il passo 6-bis (team BE, `dev/backend-tid`, 2026-12-06)
+
+**Le policy.** `manage.py genera_error_policies`: le note del §9.7 coi nomi nuovi e la fase `_a03_`, nessuna classe
+cambiata. Il rigenero porta anche gli 8 codici dei lotti L1 e L4 dell'iscrizione, nel CSV in git (il DB non è avanti):
+`E_CF_INCOERENTE_{COGNOME, NOME, DATA_NASCITA, SESSO, LUOGO_NASCITA}`,
+`E_SOGGETTO_ID_FISCALE_{DOCUMENTO_FISCALE, ALTRA_AZIENDA, GERARCHIA_CONTI}`. I loro ripieghi sono scritti in
+`error_messages_fallback.py`, senza segnaposto, dalla frase del catalogo. Il ripiego di
+`E_SOGGETTO_ID_FISCALE_IMMUTABILE` era rimasto alla frase di prima del lotto L4 («Solo un amministratore del software
+può correggerlo», ora falsa: dentro la finestra corregge anche chi ha il livello TUTTO): allineato alla frase nuova del
+catalogo il 2026-12-06 (revisione). `--check` pulito;
+`test_error_policies_divergenza_db` e `test_error_policies_classi` con `ZEROERP_TEST_DB_E2E=1`: 19/19 verdi.
+
+**Le chiavi i18n** (fuori da questo brief, sullo stesso push): `check-i18n-keys` era rosso per le quattro `reason_key`
+di L3 e L4 dell'iscrizione (`anagrafiche.soggetti.verifica_reason.senza_conto_azienda`,
+`…correzione_id_fiscale_reason.{documento_fiscale, altra_azienda, gerarchia_conti}`): scritte in `it.json` e `en.json`,
+senza segnaposto (il `dettaglio` delle due check non porta nomi). Il controllo ora è tutto pulito.
+
+**Il censimento della frase.** I codici dei montaggi spostati letti dal catalogo vivo (`pg_get_functiondef`, 33 funzioni;
+`pratiche.trgfn_pratiche_calcoli_tempo_guard_immutabili` non esiste con quel nome), poi cercati nel BE/FE:
+
+| Lettore | Esito |
+| --- | --- |
+| `commesse_service` (`E_COMMESSA_ATTIVITA_PREZZO_RETTIFICA_IMMUTABILE`), `listini_service` e `listini_repository` (`E_LISTINO_VERSIONE_*`), `template_versioni_admin_service` (`E_DOCUMENTI_VERSIONE_DELETE_BLOCKED`), `email_repository` (`E_DELETE_NOT_ALLOWED`), i service che trasportano `E_CODICE_NON_MODIFICABILE` | leggono il codice **del guard spostato**: la fase cambia chi parla prima, non il codice che loro aspettano |
+| FE `DocumentoInternoDrawer`, `magazzino.js` (`E_MAG_DOCUMENTO_RIGHE_CONGELATE`) | idem: il codice resta, ora parla prima dei guard di valore |
+| I test di pratiche (`E_TEMPLATE_DEFINIZIONE_CONGELATA`, `E_PRATICHE_TERMINALE_*`) | mockano il rifiuto del DB: non dipendono dall'ordine |
+| `contratti_service.update_riga` su una riga ESCLUSIONE di un contratto **fuori bozza** | ⚠️ **dipende**: D-IM-9, sotto |
+| `offerte_service` sulle eccezioni dell'offerta | non ha il pre-check della bozza (lo lascia al DB): sulla riga ESCLUSIONE parla già il lucchetto `a03` |
+
+Nessun nome di trigger rinominato dal giro 2 resta nel BE/FE: tutti i `trg_*` citati sono stati confrontati con
+`pg_trigger`. Quattro commenti dicevano ancora `_a05_` per il guard dell'esclusione (`contratti_service`,
+`test_contratti_service`, `test_contratto_esclusione_non_modificabile_db` ×2): corretti in `_a03_`.
+
+**La prova sul DB migrato** (dbdev, 2026-12-06, `ZEROERP_TEST_DB_E2E=1`): 54 moduli (i test DB che nominano le tabelle o i
+codici del giro, più i service dei lettori sopra), 749 test; 746 verdi, 3 errori **non di questo giro**:
+`anagrafiche.tests.db.test_creazioni_dalle_madri_db` chiama `dbops.fn_pgtap_cf_libero()` senza argomenti, ritirata dal
+lotto L1 dell'iscrizione (`20261205-15`, brief-db-accessi-area-clienti §5.15).
+
+✅ **Adeguati** (team BE, 2026-12-06, su richiesta di Tid): la stessa chiamata senza argomenti stava in altri sei moduli
+fuori dal perimetro della prova (`test_dati_fiscali_societari_db`, `test_soggetti_sesso_policy_db`,
+`test_cambio_natura_soggetto_db`, `test_soggetti_identificativo_doppio_db`, `test_soggetti_id_fiscale_immutabile_db`,
+`amm_software…test_crea_operatore_db`). Ogni chiamata ora passa cognome, nome e, se c'è, sesso che il test scrive sul
+soggetto, perché `script.fn_check_codice_fiscale_coerente` li confronta. Per la PG di `test_soggetti_id_fiscale_immutabile_db`
+si passano la ragione sociale e nessun nome. I sette moduli: 58 test, tutti verdi sul DB migrato.
+
+⭐ **Estratto il BB** (regola del 2, ok di Tid, 2026-12-06): `cf_libero(cognome, nome, sesso=None)` e `piva_libera()` in
+`apps/core/tests/db_e2e.py`, iscritti nel catalogo BB backend (indice rigenerato). Hanno preso il posto delle quattro copie
+di `_libero(builder)` e delle chiamate scritte a mano in altri cinque moduli, compreso `test_indirizzi_obbligatori_db`
+per la P.IVA. Prova: gli otto moduli e `test_db_e2e_sonda`, 73 test verdi; mypy e ruff puliti.
+
+#### D-IM-9 — il pre-check della bozza sull'esclusione del contratto (decisa (a) da Tid, 2026-12-06)
+
+`contratti_service.update_riga` chiama `_riga_del_contratto_in_bozza` **prima** di leggere la riga: su un contratto fuori
+bozza risponde `E_RIGA_DOC_NON_BOZZA` (il BB `richiedi_righe_in_bozza`, che equivale al lock `a05`) e non arriva al DB.
+Dal giro 2, su una riga ESCLUSIONE il DB direbbe `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE` (`a03`, D-IM-3). L'offerta,
+che non ha il pre-check, risponde già col lucchetto: la stessa richiesta dà due codici sui due documenti. Il BB dice che
+il pre-check «è un doppione con lo stesso codice, e toglierlo sarebbe neutro»: su questo caso non è più vero.
+
+* **(a), proposta:** in `update_riga` la riga si legge e si lega al contratto dell'URL prima; se è un'ESCLUSIONE il
+  pre-check della bozza non si fa, e parla il DB (`a03`). Solo `update_riga` del contratto: il `DELETE` di un'esclusione
+  non ha lucchetto (si cancella, «Ripristina articolo») e resta sotto la bozza.
+* **(b):** il pre-check resta com'è, e il brief dichiara l'eccezione (il BE parla prima del DB su quel caso).
+
+Il caso arriva solo dall'API: il form non offre la modifica di un'esclusione.
+
+**Fatto (team BE, 2026-12-06), (a).** `ContrattiService._riga_del_contratto_in_bozza` ha l'opzione `esclusione_al_db`,
+che accende la sola `update_riga`: la riga si legge una volta; se è un'ESCLUSIONE si controlla che il contratto esista
+e che la riga sia sua (404 altrimenti, anche fuori bozza), e il pre-check della bozza non si fa. Le altre righe e il
+`DELETE` tengono l'ordine dei gemelli (testata → bozza → riga). Test:
+
+* `test_contratto_esclusione_non_modificabile_db`, sul DB vero: 3b (contratto `ATTIVO`) e 6b (offerta `EMESSA`), entrambi
+  `E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`. Il 3b con la correzione spenta è **rosso** (`E_RIGA_DOC_NON_BOZZA`): il
+  test distingue. 9/9 verdi;
+* `test_contratti_service`: l'esclusione su contratto attivo arriva all'UPDATE; quella di un altro contratto resta 404.
+
+`test_contratti_service`, `test_offerte_service` e il test DB: 225 verdi (`ZEROERP_TEST_DB_E2E=1`); mypy baseline e
+ruff puliti.
+
+**Guide verificate** (`scripts/guide_coinvolte.py backend/apps/vendite/services/contratti_service.py --oggetti
+dbops.fn_pgtap_cf_libero script.fn_check_codice_fiscale_coerente`, 2026-12-06): `gestione-contratti` coerente,
+**guida indietro** sullo stato (la regola dell'esclusione ora dice «in ogni stato», corretta nello stesso giro);
+`pgtap-come-si-scrive-un-test` (§ builder liberi) e `soggetti-e-ruoli-anagrafici` (§ coerenza del CF) coerenti con
+`cf_libero`.

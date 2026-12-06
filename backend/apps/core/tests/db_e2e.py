@@ -543,6 +543,46 @@ class Annulla(Exception):
 
 
 # ══════════════════════════════════════════════════════════════════════
+#  GLI IDENTIFICATIVI FISCALI LIBERI — dai builder `dbops.fn_pgtap_*`
+# ══════════════════════════════════════════════════════════════════════
+#
+# ⭐ ESTRATTI IL 2026-12-06 (regola del 2, ok di Tid): la stessa `_libero(builder)`
+#    stava in quattro file di test anagrafiche, e la chiamata scritta a mano in
+#    altri cinque. Il lotto L1 dell'iscrizione (`20261205-15`) ha cambiato la
+#    firma del builder del CF e ha rotto tutte le copie insieme: 22 test rossi.
+#
+# ⛔ Un identificativo non si scrive a mano nel test: deve essere VALIDO (i guard
+#    ne verificano la forma) e LIBERO (unico, e i soggetti delle altre corse
+#    restano sul DB). Si chiede al builder, subito prima di scrivere il soggetto.
+#    Le funzioni usano la connessione corrente: stanno nella transazione del test.
+
+
+# Scopo: un codice fiscale valido, libero e COERENTE coi dati che il test scrive
+#        sul soggetto: `script.fn_check_codice_fiscale_coerente` confronta
+#        cognome, nome, sesso, data e luogo, e un CF composto da altri dati
+#        verrebbe rifiutato con `E_CF_INCOERENTE_*`.
+# Param: `cognome`, `nome` come vanno sul soggetto (per una PG: la ragione
+#        sociale e `None`). `sesso` `None`: la data si compone come per M, che
+#        vale anche per `X` e per il soggetto senza sesso. Senza data e comune
+#        il builder varia la data dal 1950 e usa il luogo H501.
+def cf_libero(cognome: str, nome: str | None, sesso: str | None = None) -> str:
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute("SELECT dbops.fn_pgtap_cf_libero(%s, %s, %s)", [cognome, nome, sesso])
+        return str(cur.fetchone()[0])
+
+
+# Scopo: una partita IVA valida e libera (per una societa' e' anche il suo CF).
+def piva_libera() -> str:
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute("SELECT dbops.fn_pgtap_piva_libera()")
+        return str(cur.fetchone()[0])
+
+
+# ══════════════════════════════════════════════════════════════════════
 #  I VOCABOLARI SPECCHIATI — Python contro il CHECK che li possiede
 # ══════════════════════════════════════════════════════════════════════
 #
