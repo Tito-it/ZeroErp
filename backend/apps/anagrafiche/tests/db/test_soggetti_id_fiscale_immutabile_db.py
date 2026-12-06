@@ -32,7 +32,13 @@ from django.db import connection, transaction
 from apps.anagrafiche.services.soggetti_service import SoggettiService
 from apps.core.db.lock_columns_repository import LockColumnsRepository
 from apps.core.services.error_translator import ErrorTranslator
-from apps.core.tests.db_e2e import apri_contesto_su, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_contesto_su,
+    apri_transazione_annullata,
+    cf_libero,
+    piva_libera,
+    richiedi_db_provvisto,
+)
 
 _COLONNE = ("codice_fiscale", "partita_iva")
 
@@ -87,10 +93,12 @@ class SoggettiIdFiscaleImmutabileDbTests(unittest.TestCase):
     #    `E_CF_OBBLIGATORIO`: un'altra regola.)
     def test_patch_che_cambia_un_dato_scritto_accende_il_campo(self) -> None:
         colonna = self.scritte[0]
-        builder = "fn_pgtap_cf_libero" if colonna == "codice_fiscale" else "fn_pgtap_piva_libera"
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT dbops.{builder}()")  # builder: costante del test
-            nuovo = str(cur.fetchone()[0])
+        # Il soggetto e' una PG: il CF si compone dalla ragione sociale, senza
+        # nome. Qui si prova il lucchetto, non la coerenza del CF.
+        nuovo = (
+            cf_libero("BE id fiscale immutabile", None) if colonna == "codice_fiscale"
+            else piva_libera()
+        )
         try:
             with transaction.atomic():
                 SoggettiService().update_soggetto(self.soggetto, {colonna: nuovo})

@@ -9,7 +9,7 @@
 #          · «Escludi» crea l'esclusione VUOTA, e passa;
 #          · un'esclusione con un dato di fatturazione la rifiuta il guard DB,
 #            col campo (E_RIGA_ESCLUSIONE_CON_DATI);
-#          · il PATCH di un'esclusione lo rifiuta il guard `_a05_`
+#          · il PATCH di un'esclusione lo rifiuta il guard `_a03_`
 #            (E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE), anche sul prezzo: fino
 #            al 2026-10-04 lo rifiutava il service con un 400 suo, che invitava
 #            a togliere il prezzo e riprovare.
@@ -28,9 +28,11 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 2) test_contratto_esclusione_con_quantita_rifiutata_col_campo
 2b) test_contratto_esclusione_con_prezzo_rifiutata_col_campo
 3) test_contratto_patch_del_prezzo_dell_esclusione_rifiutato
+3b) test_contratto_patch_dell_esclusione_fuori_bozza_parla_il_lucchetto
 4) test_offerta_escludi_crea_l_esclusione_vuota
 5) test_offerta_esclusione_con_fonte_rifiutata_col_campo
 6) test_offerta_patch_dell_esclusione_rifiutato
+6b) test_offerta_patch_dell_esclusione_fuori_bozza_parla_il_lucchetto
 """
 from __future__ import annotations
 
@@ -132,12 +134,27 @@ class EsclusioneSoloNonSiVendeDbTests(unittest.TestCase):
         self.assertEqual(errore.code, _CODICE_CON_DATI)
         self.assertIn("prezzo_unitario", errore.fields or ())
 
-    # 3. Un'esclusione non si modifica: sul prezzo parla il guard `_a05_`, prima
+    # 3. Un'esclusione non si modifica: sul prezzo parla il guard `_a03_`, prima
     #    del CHECK sul prezzo e senza il vecchio 400 del service.
     def test_contratto_patch_del_prezzo_dell_esclusione_rifiutato(self):
         def azione(cur):
             contratto_id = _contratto(cur)
             riga = ContrattiService().create_riga(contratto_id, _escludi(cur))
+            ContrattiService().update_riga(contratto_id, riga["id"], {"prezzo_unitario": "10"})
+        self.assertEqual(self._errore(azione).code, _CODICE_NON_MODIFICABILE)
+
+    # 3b. Fuori bozza parla ancora il lucchetto, non «il contratto non e' in
+    #     bozza»: l'immutabilita' che vale sempre parla prima di quella che
+    #     dipende dallo stato (D-IM-3), e il pre-check del service non la
+    #     scavalca (D-IM-9, brief-db-immutabilita-parla-per-prima §9.9).
+    def test_contratto_patch_dell_esclusione_fuori_bozza_parla_il_lucchetto(self):
+        def azione(cur):
+            contratto_id = _contratto(cur)
+            riga = ContrattiService().create_riga(contratto_id, _escludi(cur))
+            cur.execute(
+                "SELECT dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, %s, 'ATTIVO')",
+                [contratto_id],
+            )
             ContrattiService().update_riga(contratto_id, riga["id"], {"prezzo_unitario": "10"})
         self.assertEqual(self._errore(azione).code, _CODICE_NON_MODIFICABILE)
 
@@ -165,6 +182,19 @@ class EsclusioneSoloNonSiVendeDbTests(unittest.TestCase):
         def azione(cur):
             offerta = _offerta(cur)
             riga = OfferteService().crea_eccezione(offerta, _escludi(cur))
+            OfferteService().aggiorna_eccezione(offerta, riga["id"], {"ordine": 5})
+        self.assertEqual(self._errore(azione).code, _CODICE_NON_MODIFICABILE)
+
+    # 6b. Sull'offerta fuori bozza, lo stesso codice del contratto (3b).
+    def test_offerta_patch_dell_esclusione_fuori_bozza_parla_il_lucchetto(self):
+        def azione(cur):
+            offerta = _offerta(cur)
+            riga = OfferteService().crea_eccezione(offerta, _escludi(cur))
+            cur.execute(
+                "SELECT dbops.fn_pgtap_porta_a_stato("
+                "'vendite.offerte_commerciali'::regclass, %s, 'EMESSA')",
+                [offerta],
+            )
             OfferteService().aggiorna_eccezione(offerta, riga["id"], {"ordine": 5})
         self.assertEqual(self._errore(azione).code, _CODICE_NON_MODIFICABILE)
 

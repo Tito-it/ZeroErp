@@ -126,7 +126,9 @@ Constraint DB:
   non al singolo componente (`E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA`)
 * Guard: una ESCLUSIONE non si modifica. Si crea («Escludi») e si cancella («Ripristina articolo»);
   per vendere l'articolo a un altro prezzo lo si ripristina e se ne forza il prezzo
-  (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`). La regola è la stessa sull'offerta
+  (`E_CONTRATTO_ESCLUSIONE_NON_MODIFICABILE`). La regola è la stessa sull'offerta, e vale in
+  ogni stato: anche fuori bozza la modifica di un'esclusione risponde questo codice, non quello
+  della bozza (D-IM-9, 6 dicembre 2026)
 * Nella ricerca dell'articolo di una riga nuova compaiono prima gli articoli che la riga può
   usare; gli altri sono in grigio, col motivo sotto, e non si scelgono. È la stessa regola dei
   guard qui sopra

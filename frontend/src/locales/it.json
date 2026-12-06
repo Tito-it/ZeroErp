@@ -6573,7 +6573,15 @@
       "elimina_dati_societari": "Elimina i dati societari",
       "elimina_dati_societari_conferma": "Eliminare i dati societari del soggetto (forma giuridica, REA, capitale, fatturazione elettronica)? Restano nello storico, ma il soggetto non li avrà più.",
       "dati_societari_eliminati": "Dati societari eliminati.",
-      "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio."
+      "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
+      "verifica_reason": {
+        "senza_conto_azienda": "Il soggetto non ha un conto con la tua azienda: lo verifica l'azienda che lo serve."
+      },
+      "correzione_id_fiscale_reason": {
+        "documento_fiscale": "L'identificativo fiscale è già su un documento fiscale: non si corregge più da qui. Se la fattura è ancora in bozza, rigenera il lotto e poi correggi; altrimenti chiedi a un amministratore del software.",
+        "altra_azienda": "Il soggetto non è solo della tua azienda: l'identificativo fiscale lo corregge un amministratore del software.",
+        "gerarchia_conti": "Un conto del soggetto è legato al conto di un altro soggetto con lo stesso identificativo fiscale: sciogli prima il legame, o chiedi la correzione a un amministratore del software."
+      }
     },
     "titoli_iva": {
       "aggiungi_ambito": "Aggiungi una merce",

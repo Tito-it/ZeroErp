@@ -31,6 +31,7 @@ from apps.core.tests.db_e2e import (
     Annulla,
     apri_operatore_con_aree,
     apri_super_admin_costruito,
+    cf_libero,
     richiedi_db_provvisto,
 )
 
@@ -46,8 +47,8 @@ class CreaOperatoreDbTests(TestCase):
     #        residenza da un dettaglio costruito.
     @staticmethod
     def _argomenti(cur) -> dict:
-        cur.execute("SELECT dbops.fn_pgtap_cf_libero()")
-        cf = cur.fetchone()[0]
+        # Il CF coerente col cognome, il nome e il sesso scritti sotto.
+        cf = cf_libero("Creato dal BE", "Test", "M")
         cur.execute("SELECT id FROM config.qualifiche WHERE codice_interno = 'DIPENDENTE'")
         riga = cur.fetchone()
         assert riga is not None, "la qualifica DIPENDENTE non e' a catalogo (config.qualifiche)"

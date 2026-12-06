@@ -61,6 +61,7 @@ from apps.core.tests.db_e2e import (
     apri_contesto_su,
     apri_super_admin_costruito,
     apri_transazione_annullata,
+    cf_libero,
     richiedi_db_provvisto,
 )
 
@@ -403,15 +404,15 @@ class IndirizziSoggettoPluraleDbTests(_MondoCostruito):
     def _crea(self, tipo_id: int, primo: str, **extra) -> str:
         from apps.anagrafiche.services.soggetti_service import SoggettiService
 
+        # Il CF coerente coi dati scritti sotto (cognome, nome, sesso).
+        cf = cf_libero("Plurale", "Indirizzi", "M")
         with connection.cursor() as cur:
-            cur.execute("SELECT dbops.fn_pgtap_cf_libero()")
-            cf = str(cur.fetchone()[0])
             cur.execute("SELECT id FROM config.tipi_contatti ORDER BY id LIMIT 1")
             tipo_contatto = cur.fetchone()[0]
         stato_id = self._stato_estero()
         return SoggettiService().create_soggetto({
             "tipo_soggetto_dettaglio_id": tipo_id,
-            # `M`: il CF del builder e' maschile (congruenza CF/sesso del BE).
+            # `M`: lo stesso sesso con cui e' composto il CF qui sopra.
             "cognome": "Plurale", "nome": "Indirizzi", "sesso": "M",
             "codice_fiscale": cf,
             "contatto": {
