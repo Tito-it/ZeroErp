@@ -1,5 +1,13 @@
 # Analisi Contratti v1
 
+> ⛔ **Archiviato il 2026-12-06 senza essere avviato** (Tid): nessuna parte è stata costruita, e il
+> documento descrive il modello del contratto di aprile 2026, **superato**. Non si riprende da
+> qui: l'idea resta come residuo in `work-in-progress/registro-residui-aperti.md`, voce
+> «L'analisi dei contratti: scadenze, non rinnovati, pricing», che dice cosa non vale più.
+> Si riparte con un'analisi nuova sul modello di allora.
+>
+> ---
+>
 > Area di analisi avanzata contratti — dashboard e filtri operativi
 > per monitoraggio scadenze, rinnovi e pricing.
 >
