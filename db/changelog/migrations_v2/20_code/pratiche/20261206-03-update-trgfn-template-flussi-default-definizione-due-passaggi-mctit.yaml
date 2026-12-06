@@ -1,0 +1,163 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Il default della definizione di pratiche.template_flussi in due passaggi.
+#   brief-db-immutabilita-parla-per-prima §9.4 (E7, Tid 2026-12-06).
+#
+#   Il default era un solo montaggio a10: un template inserito senza edizione
+#   arrivava al guard dell'edizione pubblicata (pratiche.trgfn_template_flussi_guard_immutabile,
+#   a03 dal giro 2) con definizione_id ancora NULL, e il guard non vedeva l'edizione
+#   che il default avrebbe scelto subito dopo. L'immutabilita' deve parlare per
+#   prima, ma sulla riga com'e' davvero.
+#
+#   Due montaggi, un argomento, come script.trgfn_codice_maiuscolo:
+#     forma    (a01): definizione_id NULL -> pratiche.fn_definizione_pubblicata(tipo, NULL),
+#                     il preset pubblicato; se non c'e' lascia NULL. Non solleva mai.
+#     giudizio (a10): se e' ancora NULL -> pratiche.fn_risolvi_definizione, che
+#                     solleva E_DEFINIZIONE_NON_TROVATA come oggi.
+#   L'argomento non ha default: senza, o diverso da forma e giudizio, solleva
+#   E_TRIGGER_ARGOMENTI_INVALIDI (un difetto di montaggio).
+#
+#   Rimontaggio per funzione: si tolgono tutti i montaggi della funzione sulla
+#   tabella, qualunque nome abbiano, e si creano i due.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261206-03-update-trgfn-template-flussi-default-definizione-due-passaggi-mctit.yaml
+
+  - changeSet:
+      id: 20261206-03-update-trgfn-template-flussi-default-definizione-due-passaggi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Default di pratiche.template_flussi.definizione_id in due passaggi: forma a01 (preset pubblicato o NULL,
+        non solleva), giudizio a10 (fn_risolvi_definizione, solleva). Il guard dell'edizione a03 vede la
+        definizione che la riga avra'.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_default_definizione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                -- text: il passaggio viene da TG_ARGV, non da una colonna.
+                v_passaggio text;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Un template inserito senza edizione appartiene al
+                --   preset pubblicato del suo tipo. Due montaggi, un
+                --   argomento:
+                --     forma    (a01): sceglie il preset, se c'e'; non
+                --                     solleva mai, cosi' il guard
+                --                     dell'edizione (a03) vede la riga
+                --                     com'e' davvero;
+                --     giudizio (a10): se e' ancora NULL, il resolver
+                --                     solleva E_DEFINIZIONE_NON_TROVATA.
+                -- =========================================================
+                v_passaggio := CASE WHEN TG_NARGS = 1 THEN TG_ARGV[0] END;
+
+                IF v_passaggio IS NULL OR v_passaggio NOT IN ('forma', 'giudizio') THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+                    jsonb_build_object(
+                      'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                      'tgargs', to_jsonb(TG_ARGV)),
+                    NULL::uuid,
+                    TG_NAME || ': TG_ARGV[0] deve essere forma o giudizio');
+                END IF;
+
+                IF NEW.definizione_id IS NOT NULL THEN
+                  RETURN NEW;
+                END IF;
+
+                IF v_passaggio = 'forma' THEN
+                  NEW.definizione_id := pratiche.fn_definizione_pubblicata(NEW.tipo_prestazione_id, NULL);
+                ELSE
+                  NEW.definizione_id := pratiche.fn_risolvi_definizione(NEW.tipo_prestazione_id, NULL);
+                END IF;
+
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_template_flussi_default_definizione()
+                IS 'BEFORE INSERT su pratiche.template_flussi: un template inserito senza definizione_id appartiene al preset PUBBLICATA del suo tipo. Montata due volte, l''argomento dice il passaggio (senza argomento, o con uno diverso da forma e giudizio, solleva E_TRIGGER_ARGOMENTI_INVALIDI). forma, fase a01: sceglie il preset con pratiche.fn_definizione_pubblicata e, se non c''e'', lascia NULL; non solleva mai, cosi'' il guard dell''edizione pubblicata (pratiche.trgfn_template_flussi_guard_immutabile, a03) giudica la riga con la definizione che avra''. giudizio, fase a10: se la definizione e'' ancora NULL la risolve con pratiche.fn_risolvi_definizione, che solleva E_DEFINIZIONE_NON_TROVATA. Una definizione passata esplicita non si tocca.';
+
+              DO $$
+              DECLARE
+                r record;
+              BEGIN
+                FOR r IN
+                  SELECT tg.tgname
+                    FROM pg_catalog.pg_trigger tg
+                   WHERE tg.tgrelid = 'pratiche.template_flussi'::regclass
+                     AND tg.tgfoid  = 'pratiche.trgfn_template_flussi_default_definizione()'::regprocedure
+                     AND NOT tg.tgisinternal
+                LOOP
+                  EXECUTE format('DROP TRIGGER %I ON pratiche.template_flussi', r.tgname);
+                END LOOP;
+              END;
+              $$;
+
+              CREATE TRIGGER trg_template_flussi_a01_default_definizione_ins
+                BEFORE INSERT
+                ON pratiche.template_flussi
+                FOR EACH ROW
+                EXECUTE FUNCTION pratiche.trgfn_template_flussi_default_definizione('forma');
+
+              CREATE TRIGGER trg_template_flussi_a10_default_definizione_ins
+                BEFORE INSERT
+                ON pratiche.template_flussi
+                FOR EACH ROW
+                EXECUTE FUNCTION pratiche.trgfn_template_flussi_default_definizione('giudizio');
+
+              COMMENT ON TRIGGER trg_template_flussi_a01_default_definizione_ins ON pratiche.template_flussi
+                IS 'Default della definizione, passaggio di forma: preset pubblicato del tipo, o NULL. Non solleva; gira prima del guard dell''edizione (a03).';
+
+              COMMENT ON TRIGGER trg_template_flussi_a10_default_definizione_ins ON pratiche.template_flussi
+                IS 'Default della definizione, passaggio di giudizio: se e'' ancora NULL, pratiche.fn_risolvi_definizione solleva E_DEFINIZIONE_NON_TROVATA.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_template_flussi_a01_default_definizione_ins
+                ON pratiche.template_flussi;
+              DROP TRIGGER IF EXISTS trg_template_flussi_a10_default_definizione_ins
+                ON pratiche.template_flussi;
+
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_template_flussi_default_definizione()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: default del re-parent — un template inserito senza
+              --        edizione appartiene al PRESET del suo tipo (realta'
+              --        pre-fork). Le edizioni specifiche si passano esplicite.
+              BEGIN
+                IF NEW.definizione_id IS NULL THEN
+                  NEW.definizione_id := pratiche.fn_risolvi_definizione(NEW.tipo_prestazione_id, NULL);
+                END IF;
+                RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_template_flussi_default_definizione()
+                IS 'BEFORE INSERT su pratiche.template_flussi: se definizione_id e'' NULL lo risolve al preset PUBBLICATA del tipo (fn_risolvi_definizione). Mantiene invariati seed e fixture dopo il SET NOT NULL di Fase 0.';
+
+              CREATE TRIGGER trg_template_flussi_a10_default_definizione_ins
+                BEFORE INSERT
+                ON pratiche.template_flussi
+                FOR EACH ROW
+                EXECUTE FUNCTION pratiche.trgfn_template_flussi_default_definizione();

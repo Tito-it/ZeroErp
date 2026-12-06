@@ -73,8 +73,8 @@ SELECT is(
      JOIN pg_proc p  ON p.oid = t.tgfoid
     WHERE c.oid = 'vendite.fatture_righe'::regclass
       AND NOT t.tgisinternal
-      AND t.tgname = 'trg_fatture_righe_a10_guard_congelamento_ins_upd_dlt'),
-  'trg_fatture_righe_a10_guard_congelamento_ins_upd_dlt -> '
+      AND t.tgname = 'trg_fatture_righe_a03_guard_congelamento_ins_upd_dlt'),
+  'trg_fatture_righe_a03_guard_congelamento_ins_upd_dlt -> '
   || 'trgfn_fattura_satellite_guard_congelamento (fattura_id, E_FATTURA_RIGA_CONGELATA)',
   '2) la generica e montata sulle righe con la colonna FK E il codice errore'
 );

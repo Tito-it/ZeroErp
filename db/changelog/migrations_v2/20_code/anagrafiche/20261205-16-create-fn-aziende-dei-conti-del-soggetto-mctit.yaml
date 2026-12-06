@@ -1,0 +1,89 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I CONTI DEL SOGGETTO E LA LORO AZIENDA
+#   anagrafiche.fn_aziende_dei_conti_del_soggetto
+#   Brief: brief-db-accessi-area-clienti §5.15.6 (L4, regola del 2)
+#
+# ── PERCHE' ESISTE ───────────────────────────────────────────────
+#   Il percorso soggetto -> ruoli -> conti -> azienda del conto era scritto
+#   in anagrafiche.fn_check_verifica_soggetto (L3) con un «esiste»; la
+#   finestra di correzione dell'identificativo (L4) lo vuole con un «per
+#   tutti». E' la seconda occorrenza: si estrae, e la check di L3 la usa
+#   (20261205-17, stesso giro).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Una riga per conto del soggetto, di qualunque suo ruolo
+#   (billing_account.soggetto_ruolo_id), con l'azienda della sua riga in
+#   anagrafiche.emittenti_fiscali_billing_account. LEFT JOIN: ogni conto
+#   nasce con la sua riga, che non si cancella e non si sposta; un conto
+#   senza riga (fuori dal modello) esce con l'azienda NULL, e chi chiede
+#   «tutti i conti sono della mia azienda» lo conta come fuori.
+#   SECURITY DEFINER: i conti sono sotto RLS, e chi chiede deve vederli
+#   tutti; rende solo id, nessun dato del conto. Soggetto NULL: nessuna riga.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261205-16-create-fn-aziende-dei-conti-del-soggetto-mctit.yaml
+
+  - changeSet:
+      id: 20261205-16-create-fn-aziende-dei-conti-del-soggetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_aziende_dei_conti_del_soggetto: i conti di un soggetto, di qualunque suo ruolo, con
+        l'azienda di ciascuno. Brief: brief-db-accessi-area-clienti §5.15.6 (L4).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_aziende_dei_conti_del_soggetto';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_aziende_dei_conti_del_soggetto(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS TABLE (
+                  billing_account_id          anagrafiche.billing_account.id%TYPE,
+                  emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  SELECT ba.id, efba.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                    LEFT JOIN anagrafiche.emittenti_fiscali_billing_account efba
+                           ON efba.billing_account_id = ba.id
+                   WHERE sr.soggetto_id = p_soggetto_id;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_aziende_dei_conti_del_soggetto(anagrafiche.soggetti.id%TYPE) IS
+                  'I conti del soggetto, di qualunque suo ruolo (anagrafiche.billing_account.soggetto_ruolo_id), '
+                  'ciascuno con l''azienda della sua riga in anagrafiche.emittenti_fiscali_billing_account; NULL '
+                  'se il conto non ne ha una. E'' il percorso che leggono le domande sul perimetro del soggetto: '
+                  'anagrafiche.fn_check_verifica_soggetto (un conto della mia azienda) e '
+                  'anagrafiche.fn_check_correzione_id_fiscale (tutti i conti della mia azienda), ciascuna col '
+                  'controllo canonico dello scope. Soggetto NULL o senza conti: nessuna riga. SECURITY DEFINER: '
+                  'vede tutti i conti sotto RLS, e rende solo gli id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid);

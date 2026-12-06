@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_listini_versioni_guard_per_stato()`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -11,8 +11,8 @@
 (28-10-2026 — brief `brief-modello-documento-vendita` §16, L-5)
 
 **Che cosa si cambia di una versione di listino, stato per stato**, e quando si elimina.
-Montato da `trg_listini_versioni_a10_guard_per_stato_upd` (BEFORE UPDATE) e
-`trg_listini_versioni_a10_guard_per_stato_dlt` (BEFORE DELETE).
+Montato da `trg_listini_versioni_a05_guard_per_stato_upd` (BEFORE UPDATE) e
+`trg_listini_versioni_a05_guard_per_stato_dlt` (BEFORE DELETE).
 
 | Stato | Si cambia | Si elimina |
 | --- | --- | --- |

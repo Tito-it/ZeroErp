@@ -95,7 +95,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura()
-IS 'Guard al COMMIT (constraint trigger AFTER UPDATE OF tipo_soggetto_dettaglio_id, stato_id, DEFERRABLE INITIALLY DEFERRED) su anagrafiche.soggetti: la forma giuridica dei dati societari regge il soggetto com''e'' diventato, nell''ordine del guard immediato trgfn_dati_societari_guard_forma_giuridica. 1. il paese della forma e'' lo stato del soggetto, altrimenti E_FORMA_GIURIDICA_PAESE (lo stato lo cambia solo il SUPER_ADMIN); 2. la natura ammette la forma (anagrafiche.fn_forma_giuridica_ammessa), altrimenti E_TIPO_SOGGETTO_FORMA_GIURIDICA_NON_AMMESSA. Campo forma_giuridica_id. Differito perche'' natura o stato e forma si cambiano insieme. Rilegge le tabelle, non NEW. Tace senza dati societari o con forma NULL; il punto 2 tace con natura NULL.';
+IS 'Guard al COMMIT (constraint trigger AFTER UPDATE OF tipo_soggetto_dettaglio_id, stato_id, DEFERRABLE INITIALLY DEFERRED) su anagrafiche.soggetti: la forma giuridica dei dati societari regge il soggetto com''e'' diventato, nell''ordine del guard immediato trgfn_dati_societari_guard_forma_giuridica. 1. il paese della forma e'' lo stato del soggetto, altrimenti E_FORMA_GIURIDICA_PAESE (lo stato lo cambia chi puo'' correggere l''identificativo fiscale, anagrafiche.fn_id_fiscale_bloccato); 2. la natura ammette la forma (anagrafiche.fn_forma_giuridica_ammessa), altrimenti E_TIPO_SOGGETTO_FORMA_GIURIDICA_NON_AMMESSA. Campo forma_giuridica_id. Differito perche'' natura o stato e forma si cambiano insieme. Rilegge le tabelle, non NEW. Tace senza dati societari o con forma NULL; il punto 2 tace con natura NULL.';
 ```
 
 </div>

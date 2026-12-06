@@ -1,0 +1,211 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FINESTRA DI CORREZIONE DELL'IDENTIFICATIVO: LA CHECK
+#   anagrafiche.fn_check_correzione_id_fiscale
+#   Brief: brief-db-accessi-area-clienti §5.6.5 punto 4 (D-P8, D-P12 c, E-7),
+#          §5.15.6 (L4, Q-FI-1, Q-FI-2, Q-FI-4)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Codice fiscale, partita IVA e stato di un soggetto li corregge
+#   l'operatore col livello TUTTO sul soggetto finche' la finestra e'
+#   aperta per lui. La finestra e' chiusa, e lo dice un motivo, quando:
+#   1. il soggetto ha gia' un documento fiscale che porta la sua identita'
+#      (anagrafiche.fn_soggetto_ha_documento_fiscale, Q-FI-1):
+#      E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE;
+#   2. il soggetto non e' solo dell'azienda di chi agisce: un suo conto ha
+#      un'azienda fuori dal perimetro (anagrafiche.fn_aziende_dei_conti_del_
+#      soggetto; un conto senza azienda conta come fuori), oppure il
+#      soggetto E' un'azienda fuori dal perimetro (Q-FI-2):
+#      E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA. Un soggetto senza conti e che
+#      non e' un'azienda non e' di nessuna azienda: la finestra resta aperta;
+#   3. un conto del soggetto e' padre o figlio di un conto di un ALTRO
+#      soggetto (Q-FI-4): quel legame regge solo sull'identificativo uguale
+#      (anagrafiche.trgfn_billing_account_guard_normalize), e si giudica
+#      quando si scrive il conto, non quando cambia il soggetto:
+#      E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI. Il soggetto del conto, qui
+#      come in quel guard, e' quello della sua istanza.
+#   Il SUPER_ADMIN non ha finestra: corregge sempre, e la check rende [].
+#   Il livello TUTTO non sta qui: e' un permesso, lo giudica
+#   anagrafiche.fn_id_fiscale_bloccato, e il gestionale lo legge dalla mappa
+#   dei permessi (la stessa scelta della verifica, L3).
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Check PURA (linee-guida-sql §5, §12.5): [] = la finestra e' aperta per
+#   l'utente di sessione, altrimenti i motivi, nell'ordine sopra (il primo
+#   e' quello che non si rimedia da qui). La leggono
+#   anagrafiche.fn_id_fiscale_bloccato (il form e il guard) e il guard, che
+#   solleva il primo motivo col campo; il backend, per dire perche' il
+#   campo e' spento. I valori: il nome del soggetto. Soggetto inesistente:
+#   []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA (la chiama anche il backend).
+#   ⛔ Nessuna frase dice quale altra azienda: il soggetto «non e' solo
+#   della tua azienda» (linee-guida-sql §12.3, il motivo che dipende da chi
+#   guarda). SECURITY DEFINER: conti, fatture e aziende sono sotto RLS.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261205-19-create-fn-check-correzione-id-fiscale-mctit.yaml
+
+  - changeSet:
+      id: 20261205-19-create-fn-check-correzione-id-fiscale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_check_correzione_id_fiscale: i motivi per cui la finestra di correzione
+        dell'identificativo e' chiusa per l'utente di sessione. Brief: brief-db-accessi-area-clienti §5.15.6
+        (L4).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_check_correzione_id_fiscale';
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname IN ('fn_soggetto_ha_documento_fiscale', 'fn_aziende_dei_conti_del_soggetto');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_check_correzione_id_fiscale(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente   anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_nome     anagrafiche.soggetti.ragione_sociale_completa%TYPE;
+                  v_valori   jsonb;                    -- i valori comuni dei motivi: nessuna colonna
+                  v_dettagli jsonb;                    -- il dettaglio comune dei motivi: nessuna colonna
+                  v_motivi   jsonb := '[]'::jsonb;     -- l'array dei motivi: nessuna colonna
+              BEGIN
+                  IF p_soggetto_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_check_correzione_id_fiscale', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('soggetto_id', p_soggetto_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_check_correzione_id_fiscale',
+                          'soggetto mancante');
+                  END IF;
+
+                  SELECT s.ragione_sociale_completa
+                    INTO v_nome
+                    FROM anagrafiche.soggetti s
+                   WHERE s.id = p_soggetto_id;
+
+                  IF NOT FOUND THEN
+                      RETURN v_motivi;   -- soggetto inesistente: decide il chiamante
+                  END IF;
+
+                  v_utente := script.fn_utente_di_sessione('anagrafiche.fn_check_correzione_id_fiscale');
+
+                  -- Il SUPER_ADMIN corregge sempre: per lui non c'e' finestra.
+                  IF coalesce(script.fn_is_super_admin(v_utente), false) THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  v_valori   := jsonb_build_array(COALESCE(v_nome::text, p_soggetto_id::text));
+                  v_dettagli := jsonb_build_object('soggetto_id', p_soggetto_id);
+
+                  -- 1. Un documento fiscale porta gia' l'identita' (Q-FI-1).
+                  IF anagrafiche.fn_soggetto_ha_documento_fiscale(p_soggetto_id) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE',
+                          'reason',     'HA_DOCUMENTO_FISCALE',
+                          'reason_key', 'anagrafiche.soggetti.correzione_id_fiscale_reason.documento_fiscale',
+                          'dettaglio',  v_dettagli,
+                          'valori',     v_valori);
+                  END IF;
+
+                  -- 2. Il soggetto non e' solo dell'azienda di chi agisce (Q-FI-2):
+                  --    un conto fuori dal perimetro (anche senza azienda), o il
+                  --    soggetto e' un'azienda fuori dal perimetro.
+                  IF EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.fn_aziende_dei_conti_del_soggetto(p_soggetto_id) a
+                          WHERE NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
+                                                 v_utente, a.emittente_soggetto_ruolo_id), false))
+                     OR EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.soggetti_ruoli sr
+                           JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = sr.id
+                          WHERE sr.soggetto_id = p_soggetto_id
+                            AND NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
+                                                 v_utente, ef.soggetto_ruolo_id), false)) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA',
+                          'reason',     'NON_SOLO_DELL_AZIENDA',
+                          'reason_key', 'anagrafiche.soggetti.correzione_id_fiscale_reason.altra_azienda',
+                          'dettaglio',  v_dettagli,
+                          'valori',     v_valori);
+                  END IF;
+
+                  -- 3. Un conto del soggetto e' legato a un conto di un altro
+                  --    soggetto per identificativo (Q-FI-4). Il soggetto del
+                  --    conto e' quello della sua istanza, come nel guard dei
+                  --    conti che giudica il legame.
+                  IF EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.billing_account fi
+                           JOIN anagrafiche.istanze_utilities ifi ON ifi.id = fi.istanza_utility_id
+                           JOIN anagrafiche.billing_account pa    ON pa.id = fi.parent_account_id
+                           JOIN anagrafiche.istanze_utilities ipa ON ipa.id = pa.istanza_utility_id
+                          WHERE p_soggetto_id IN (ifi.soggetto_id, ipa.soggetto_id)
+                            AND ifi.soggetto_id IS DISTINCT FROM ipa.soggetto_id) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI',
+                          'reason',     'CONTI_LEGATI_A_UN_ALTRO_SOGGETTO',
+                          'reason_key', 'anagrafiche.soggetti.correzione_id_fiscale_reason.gerarchia_conti',
+                          'dettaglio',  v_dettagli,
+                          'valori',     v_valori);
+                  END IF;
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_correzione_id_fiscale(anagrafiche.soggetti.id%TYPE) IS
+                  'Check PURA della finestra di correzione dell''identificativo fiscale (codice fiscale, partita '
+                  'IVA, stato) per l''utente di sessione (script.fn_utente_di_sessione): [] = la finestra e'' '
+                  'aperta, altrimenti i motivi, in quest''ordine. E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE (reason '
+                  'HA_DOCUMENTO_FISCALE): un documento fiscale porta gia'' la sua identita'' '
+                  '(anagrafiche.fn_soggetto_ha_documento_fiscale). E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA (reason '
+                  'NON_SOLO_DELL_AZIENDA): un conto del soggetto ha un''azienda fuori dal perimetro dell''utente, '
+                  'o non ne ha una (anagrafiche.fn_aziende_dei_conti_del_soggetto), oppure il soggetto e'' '
+                  'un''azienda fuori dal perimetro (script.fn_scope_ef_whitelist_via_sr); un soggetto senza conti '
+                  'che non e'' un''azienda non e'' di nessuna azienda. E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI '
+                  '(reason CONTI_LEGATI_A_UN_ALTRO_SOGGETTO): un conto del soggetto e'' padre o figlio di un conto '
+                  'di un altro soggetto (il soggetto dell''istanza), legame che regge solo sull''identificativo '
+                  'uguale. reason_key: anagrafiche.soggetti.correzione_id_fiscale_reason.documento_fiscale, '
+                  '.altra_azienda, .gerarchia_conti. Valori: il nome del soggetto. Il SUPER_ADMIN non ha finestra: '
+                  '[]. Il livello TUTTO sul soggetto non sta qui: lo giudica anagrafiche.fn_id_fiscale_bloccato, '
+                  'che legge questa check per il form e per il guard '
+                  'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile, che ne solleva il primo motivo col '
+                  'campo. Soggetto inesistente: []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: '
+                  'conti, fatture e aziende sono sotto RLS; le frasi non dicono quale altra azienda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_check_correzione_id_fiscale(uuid);

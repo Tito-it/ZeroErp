@@ -428,7 +428,7 @@ def numera_lotto(
     #    madre riscrive `fatture.data` e RIGENERA i piani rate, e le rate devono
     #    quadrare quando il guard D-K le guarda — cioe' dentro la numerazione.
     #    Farlo dopo vorrebbe dire cambiare la data di un documento gia' numerato,
-    #    che il trigger `trg_fatture_a10_guard_data_numerata_upd` rifiuta.
+    #    che il trigger `trg_fatture_a03_guard_data_numerata_upd` rifiuta.
     # ⚠️ Se la data e' sotto il pavimento del sezionale, la funzione madre
     #    solleva SUBITO — con lo stesso codice del cancello — invece di lasciare
     #    che il giro si fermi a meta' lotto.

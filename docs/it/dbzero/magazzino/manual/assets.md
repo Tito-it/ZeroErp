@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.assets`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,7 +18,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_scope_ef_whitelist_via_asset](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_asset) — la risalita di eventi e note all'asset
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la risalita di eventi e note all'asset
+> * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — il cliente legato è dell'azienda dell'asset
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) — l'emittente di default
 
 ---
@@ -60,30 +61,63 @@ del perimetro (la prima è il magazzino).
 
 Un operatore vede e scrive gli asset del **proprio emittente** (policy
 `rls_assets_ef_whitelist`, diretta); chi scrive deve avere quell'emittente nel perimetro
-(`trgfn_guard_emittente_scope`). Gli eventi dell'asset e le sue note risalgono a lui
-(`fn_scope_ef_whitelist_via_asset`). Meccanismo comune:
+(`trgfn_guard_emittente_scope`). Gli eventi dell'asset e le sue note risalgono a lui: le
+loro policy chiedono l'emittente dell'asset a `fn_resolve_emittente_fiscale_id`, in modo
+`asset`. Meccanismo comune:
 [Linee guida SQL — sezione 10](/linee-guida-sql#10-row-level-security-rls).
 
-Se chi crea l'asset non indica l'emittente, lo mette `trg_assets_a10_default_emittente_ins`
-— il building block [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale)
-in modo `SOLLEVA` — con l'emittente di lavoro di chi scrive; chi non ne ha uno (admin globale
-in modalità «tutti gli emittenti») lo dichiara, o legge `E_EMITTENTE_NON_RISOLTO`.
+L'emittente lo mette `trg_assets_a10_default_emittente_ins` — il building block
+[script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale)
+in modo `SOLLEVA` — con l'emittente di lavoro di chi scrive: il verbo di nascita non riceve
+l'azienda. Chi non ha un emittente di lavoro (un super admin in modalità «tutti gli
+emittenti») legge `E_EMITTENTE_NON_RISOLTO` e deve prima scegliere l'azienda su cui lavorare.
+
+Il cliente a cui l'asset è legato (`billing_account_id`, facoltativo) è dell'azienda
+dell'asset: un billing account che risolve un altro emittente è rifiutato
+([trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba),
+`E_DOC_EMITTENTE_BA_INCOERENTE`).
 
 ---
 
 ### Le reti
 
-* `uq_mag_assets_seriale` — la matricola è unica;
-* un asset nominato da eventi, note, movimenti, attese, righe di inventario, rettifica o
-  trasferimento, o prelievi non si spegne, e non si assegna a un articolo, uno stato, una
-  proprietà o un emittente spenti (guard generati dal framework);
+* `uq_mag_assets_seriale` — la matricola è unica su tutto il database, non per azienda;
+* un asset nominato da eventi attivi, note, movimenti, attese, righe di inventario, rettifica
+  o trasferimento, o prelievi non si spegne (per le note e le altre righe conta ogni riga, a
+  qualunque stato), e non si assegna a un articolo, uno stato, una proprietà o un emittente
+  spenti (guard generati dal framework);
 * `tx_id`, audit e storicizzazione, con il perimetro dell'emittente congelato nella storia.
 
 ---
 
 ### Chi scrive
 
-L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_asset](/dbzero/magazzino/funzioni/fn_aggiungi_asset); un verbo di modifica non c'è ancora. Non si elimina.
+L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_asset](/dbzero/magazzino/funzioni/fn_aggiungi_asset); un verbo di modifica non c'è ancora, e quindi oggi un asset non si spegne dall'applicazione. Non si elimina.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un asset usato non si spegnerebbe più.** Il blocco allo spegnimento conta ogni riga che lo
+  nomina, anche a documenti chiusi, e conta anche le **note**: un movimento basta a tenere
+  l'asset attivo per sempre, una nota finché esiste. È deciso che un asset con una storia non si spenga ma si ritiri con la
+  data di ritiro (`obsoleto_dal`), come gli articoli, che il ritiro chieda saldo zero e nessun
+  documento aperto, e che le note non blocchino.
+* **La matricola è unica su tutto il database.** Due aziende non possono avere la stessa
+  matricola, e il rifiuto rivela a una che la matricola esiste presso un'altra. È deciso che la
+  matricola sia unica per azienda e articolo, come il codice del lotto.
+* **Articolo e azienda non hanno il lucchetto.** Che `articolo_id` ed `emittente_fiscale_id`
+  non cambino lo dice solo l'assenza di un verbo di modifica; la tabella non li ferma. La
+  correzione prevista è il lucchetto sulle due colonne.
+
+---
+
+### Codici errore
+
+* `E_EMITTENTE_NON_RISOLTO` — l'asset nasce e chi scrive non ha un emittente di lavoro;
+* `E_DOC_EMITTENTE_BA_INCOERENTE` — il cliente legato non è dell'azienda dell'asset;
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere un
+  asset che altre righe nominano (il secondo per gli eventi attivi).
 
 ---
 

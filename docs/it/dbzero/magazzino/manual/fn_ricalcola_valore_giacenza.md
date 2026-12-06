@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_ricalcola_valore_giacenza`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,11 +46,16 @@ Non esiste un ricalcolo di tutto il database in una chiamata.
 
 ---
 
-### Gira da proprietario
+### Uno strumento d'esercizio, del proprietario
 
 Gira con i permessi del proprietario delle tabelle, non di un superuser: scrive dove
-l'applicazione ha solo lettura. Senza identità in sessione si ferma, come la primitiva:
-`valore_giacenza` ha il guard di perimetro.
+l'applicazione ha solo lettura. **La esegue solo il proprietario**: l'applicazione non la chiama e
+nessun verbo la espone. È uno strumento di chi amministra il database, non un'operazione
+dell'utente.
+
+Le copie che riscrive passano dal guard di perimetro di `valore_giacenza`, che senza identità in
+sessione si ferma, come per la primitiva. Le copie che cancella no: il guard è montato sulla
+scrittura e sulla modifica, non sulla cancellazione.
 
 ---
 
@@ -60,6 +65,15 @@ Quando la spia
 [vw_magazzino_valore_giacenza_divergente](/dbzero/dbops/views/vw_magazzino_valore_giacenza_divergente)
 non è vuota — cioè quando qualcuno ha scritto fuori dalla porta. Il ricalcolo rimette la copia;
 capire chi ha scritto è l'altra metà del lavoro.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Nessun lucchetto.** Il ricalcolo non prende il lucchetto che la primitiva prende in uscita, né
+  altri: una scrittura che arriva mentre riscrive la copia può perdere il proprio incremento, e lo
+  strumento di riparazione crea la divergenza che ripara. La correzione prevista: lo stesso
+  lucchetto della primitiva, per magazzino e articolo.
 
 ---
 

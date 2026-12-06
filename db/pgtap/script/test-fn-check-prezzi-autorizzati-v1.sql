@@ -574,7 +574,7 @@ SELECT lives_ok(
 --   di Tid, «lock pieno»): le righe di un'offerta si toccano solo in BOZZA, come
 --   quelle del contratto. Lo stato di approvazione di un componente non cambia
 --   piu' dopo l'emissione: la sua modifica ricalcola il prezzo della riga madre
---   (trg_oce_comp_z90_ricalcola_padre), e quell'UPDATE e' fuori bozza. Il caso
+--   (trg_offerte_commerciali_eccezioni_componenti_z90_ricalcola_iud), e quell'UPDATE e' fuori bozza. Il caso
 --   «componente rifiutato dopo l'emissione», che qui si costruiva con un UPDATE,
 --   non ha piu' una strada: il controllo verso ACCETTATA resta come rete.
 SELECT throws_like(

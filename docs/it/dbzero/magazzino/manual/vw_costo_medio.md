@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `magazzino.vw_costo_medio`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,9 +47,11 @@ ammette lo stock negativo (`consente_stock_negativo`) la giacenza può scendere 
 un rapporto fra un valore e una quantità negativa non è un costo. Significa **«costo non
 determinabile»**, non «costo zero», e non va trattato come zero in un totale.
 
-Un carico **senza costo**, invece, non rende vuota la media: aggiunge zero al valore, e con una
-quantità positiva il costo medio è 0. Le uscite che seguono sono quindi a costo 0, non a costo
-vuoto. Un'uscita a costo vuoto esiste solo quando la giacenza è a zero o sotto, cioè con una
+Un carico **senza costo**, invece, non rende vuota la media. Se la media c'è, il carico la
+prende: entra al costo medio corrente e la media non si sposta. Se la media non c'è (il primo
+carico di un articolo, o una giacenza a zero o sotto), il carico scrive il costo vuoto e aggiunge
+zero al valore: con una quantità positiva la media diventa più bassa, fino a 0 se il valore era
+zero. Un'uscita a costo vuoto esiste solo quando la giacenza è a zero o sotto, cioè con una
 causale che ammette lo stock negativo.
 
 ---
@@ -59,6 +61,16 @@ causale che ammette lo stock negativo.
 La primitiva [fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) legge
 questa vista dentro il proprio lock per valorizzare ogni uscita e le entrate senza costo: la
 regola della media è una sola, non due.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Una media negativa.** Il valore della copia può diventare negativo mentre la quantità è
+  positiva, dopo lo storno di un carico al costo dell'originale: la media è allora negativa, e
+  un'uscita la scrive come costo. Questo resta possibile anche dopo la correzione decisa: è
+  l'effetto del costo medio con lo storno al costo dell'originale. È deciso invece che a quantità
+  zero il valore torni a zero, così la media del carico successivo non eredita un residuo.
 
 ---
 

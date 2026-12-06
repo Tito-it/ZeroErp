@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.rettifiche`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,17 +63,19 @@ posting, con un errore che racconta un'altra storia (`E_MAG_UBICAZIONE_DI_ALTRO_
 Se il magazzino è sbagliato la rettifica si annulla e se ne apre una dove la merce sta
 davvero.
 
-⚠️ La **`data`** invece resta modificabile, ed è una decisione esplicita: il database non
-congela la testata oltre il magazzino. Il trigger del blocco non lo scrive un changeSet: lo
+⚠️ La **`data`** si cambia solo **in bozza**: il verbo di modifica della testata rifiuta un
+delta non vuoto fuori da `DRAFT` (`E_MAG_DOCUMENTO_TESTATA_CONGELATA`). La tabella, da sé, non
+la congela: il blocco di colonna riguarda solo il magazzino. Il trigger del blocco non è scritto a mano: lo
 **genera l'automazione** dalla riga in
 [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns).
 
 ---
 
-### Chi può vedere e scrivere
+### Chi può vedere
 
-Un operatore vede e scrive le rettifiche dei magazzini del **proprio emittente**
+Un operatore vede le rettifiche dei magazzini del **proprio emittente**
 (`rls_rettifiche_ef_whitelist`, via magazzino); righe e note risalgono alla testata.
+L'applicazione ha sulla tabella il solo `SELECT`: le scritture passano dai verbi (sotto).
 Meccanismo comune: [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls).
 
 ---
@@ -88,6 +90,8 @@ degli stati è la stessa degli inventari
 compreso il ritorno da `CONFIRM` a `DRAFT`; la porta `POSTED` la apre solo l'operazione, dentro
 il verbo, e il `DELETE` è ammesso solo in `DRAFT`
 ([trgfn_documento_interno_guard_transizione](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_transizione)).
+`POSTED` è definitivo: una rettifica registrata non si storna, e un errore si corregge con una
+rettifica nuova, di segno opposto.
 
 ---
 
@@ -97,9 +101,19 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **La provenienza si fissa solo nel verbo.** Il verbo di modifica della testata non accetta le
+  colonne della sorgente, ma la tabella non ha un blocco di colonna su di esse, come invece ha sul
+  magazzino: una scrittura che non passa dal verbo le cambierebbe. È prevista la correzione: il
+  blocco di colonna anche sulla provenienza.
+
+---
+
 ### Codici errore
 
 * `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE`: si prova a cambiare il magazzino della testata.
+* `E_MAG_DOCUMENTO_TESTATA_CONGELATA`: il verbo di modifica riceve un delta con il documento fuori da `DRAFT`.
 * `E_MAG_DOCUMENTO_TRANSIZIONE_NON_AMMESSA`: un cambio di stato fuori dalla matrice.
 * `E_MAG_DOCUMENTO_POSTED_SOLO_DA_OPERAZIONE`: `POSTED` scritto senza passare dall'operazione.
 * `E_MAG_DOCUMENTO_NON_ELIMINABILE`: cancellazione di un documento non in `DRAFT`.

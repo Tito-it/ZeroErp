@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,7 +49,7 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 canale di creazione dell'ordine.
 
 * **Immutabile post-INSERT** via trigger
-  `trg_ordini_a10_canale_origine_immutable_upd` (codice errore
+  `trg_ordini_a03_canale_origine_immutable_upd` (codice errore
   `E_CANALE_ORIGINE_IMMUTABILE` id 385).
 * Usato dalla **policy RLS `rls_ordini_shop`** per filtrare gli ordini
   visibili al canale shop (solo `canale_origine = 'SHOP'`). La policy

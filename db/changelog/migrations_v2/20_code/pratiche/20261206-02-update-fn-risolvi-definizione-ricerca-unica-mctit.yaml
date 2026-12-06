@@ -1,0 +1,186 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# pratiche.fn_risolvi_definizione: la ricerca la fa pratiche.fn_definizione_pubblicata
+#   (20261206-01), il resolver solleva sul NULL. brief-db-immutabilita-parla-per-prima
+#   §9.4 (E7, Tid 2026-12-06).
+#
+#   Prima la funzione cercava da se' l'edizione dell'emittente e poi il preset: la
+#   stessa ricerca serve ora anche senza errore, al default di forma di
+#   pratiche.template_flussi (20261206-03). Una ricerca sola, due esiti: il NULL
+#   della ricerca, l'errore del resolver.
+#
+#   Invariati il contratto e gli errori: stessa firma, gli stessi due rami di
+#   E_DEFINIZIONE_NON_TROVATA (motivo parametro_tipo_invalido e nessuna_pubblicata)
+#   con gli stessi argomenti. VOLATILE come prima: il ramo d'errore scrive il log.
+#   La firma passa a %TYPE (linee-guida-sql §5g): risolve agli stessi integer e
+#   bigint, CREATE OR REPLACE la sostituisce senza cambiare identita'.
+#
+#   Rollback: il corpo di prima (ultima scrittura 20260805-29).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261206-02-update-fn-risolvi-definizione-ricerca-unica-mctit.yaml
+
+  - changeSet:
+      id: 20261206-02-update-fn-risolvi-definizione-ricerca-unica
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pratiche.fn_risolvi_definizione cerca con pratiche.fn_definizione_pubblicata e solleva
+        E_DEFINIZIONE_NON_TROVATA sul NULL: una ricerca sola per il resolver e per il default di forma.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.fn_risolvi_definizione(
+                  p_tipo_prestazione_id  pratiche.workflow_definizioni.tipo_prestazione_id%TYPE,
+                  p_emittente_fiscale_id pratiche.workflow_definizioni.emittente_fiscale_id%TYPE DEFAULT NULL
+              )
+              RETURNS pratiche.workflow_definizioni.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              AS $function$
+              DECLARE
+                v_definizione_id pratiche.workflow_definizioni.id%TYPE;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   L'edizione di workflow da usare per un tipo prestazione
+                --   e un emittente, o l'errore che lo dice. La ricerca e'
+                --   pratiche.fn_definizione_pubblicata (l'edizione
+                --   dell'emittente, poi il preset); qui si decide solo che
+                --   il NULL e' un errore.
+                -- =========================================================
+
+                -- Guard esplicito sul parametro id (no normalizzazione silenziosa).
+                IF p_tipo_prestazione_id IS NULL OR p_tipo_prestazione_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.fn_risolvi_definizione',
+                    'E_DEFINIZIONE_NON_TROVATA',
+                    jsonb_build_object(
+                      'motivo',               'parametro_tipo_invalido',
+                      'tipo_prestazione_id',  p_tipo_prestazione_id,
+                      'emittente_fiscale_id', p_emittente_fiscale_id
+                    ),
+                    NULL::uuid,
+                    COALESCE(p_tipo_prestazione_id::text, 'NULL'),
+                    COALESCE(p_emittente_fiscale_id::text, 'preset')
+                  );
+                END IF;
+
+                v_definizione_id := pratiche.fn_definizione_pubblicata(
+                  p_tipo_prestazione_id, p_emittente_fiscale_id);
+
+                IF v_definizione_id IS NOT NULL THEN
+                  RETURN v_definizione_id;
+                END IF;
+
+                -- Nessuna edizione risolvibile: errore parlante.
+                PERFORM script.fn_log_and_raise_error(
+                  'pratiche',
+                  'pratiche.fn_risolvi_definizione',
+                  'E_DEFINIZIONE_NON_TROVATA',
+                  jsonb_build_object(
+                    'motivo',               'nessuna_pubblicata',
+                    'tipo_prestazione_id',  p_tipo_prestazione_id,
+                    'emittente_fiscale_id', p_emittente_fiscale_id
+                  ),
+                  NULL::uuid,
+                  p_tipo_prestazione_id::text,
+                  COALESCE(p_emittente_fiscale_id::text, 'preset')
+                );
+                RETURN NULL; -- irraggiungibile (la fn sopra solleva)
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_risolvi_definizione(
+                  pratiche.workflow_definizioni.tipo_prestazione_id%TYPE,
+                  pratiche.workflow_definizioni.emittente_fiscale_id%TYPE)
+                IS 'Risolve l''edizione di workflow per (tipo prestazione, emittente): la cerca pratiche.fn_definizione_pubblicata (PUBBLICATA dell''emittente, altrimenti preset PUBBLICATA) e, se non c''e'', solleva E_DEFINIZIONE_NON_TROVATA (507), motivo nessuna_pubblicata; un tipo NULL o non positivo solleva lo stesso codice con motivo parametro_tipo_invalido. Punto unico di risoluzione con errore: lo usano l''auto-pin delle pratiche e il passaggio di giudizio del default della definizione dei template (pratiche.trgfn_template_flussi_default_definizione). VOLATILE perche'' il ramo di errore logga.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.fn_risolvi_definizione(p_tipo_prestazione_id integer, p_emittente_fiscale_id bigint DEFAULT NULL::bigint)
+               RETURNS integer
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: risolve l'edizione di workflow da pinnare/usare per un
+              --        tipo prestazione e uno scope emittente:
+              --        1) PUBBLICATA dell'emittente; 2) preset PUBBLICATA;
+              --        3) errore parlante 507. Un solo punto di risoluzione
+              --        (usato da auto-pin pratiche e auto-default template).
+              DECLARE
+                v_definizione_id pratiche.workflow_definizioni.id%TYPE;
+              BEGIN
+                -- Guard esplicito sul parametro id (no normalizzazione silenziosa).
+                IF p_tipo_prestazione_id IS NULL OR p_tipo_prestazione_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'pratiche',
+                    'pratiche.fn_risolvi_definizione',
+                    'E_DEFINIZIONE_NON_TROVATA',
+                    jsonb_build_object(
+                      'motivo',               'parametro_tipo_invalido',
+                      'tipo_prestazione_id',  p_tipo_prestazione_id,
+                      'emittente_fiscale_id', p_emittente_fiscale_id
+                    ),
+                    NULL::uuid,
+                    COALESCE(p_tipo_prestazione_id::text, 'NULL'),
+                    COALESCE(p_emittente_fiscale_id::text, 'preset')
+                  );
+                END IF;
+
+                -- 1) Edizione pubblicata dell'emittente (fork — da Fase 2).
+                IF p_emittente_fiscale_id IS NOT NULL THEN
+                  SELECT wd.id INTO v_definizione_id
+                    FROM pratiche.workflow_definizioni wd
+                   WHERE wd.tipo_prestazione_id  = p_tipo_prestazione_id
+                     AND wd.emittente_fiscale_id = p_emittente_fiscale_id
+                     AND wd.stato = 'PUBBLICATA';
+                  IF FOUND THEN
+                    RETURN v_definizione_id;
+                  END IF;
+                END IF;
+
+                -- 2) Preset pubblicato (emittente NULL).
+                SELECT wd.id INTO v_definizione_id
+                  FROM pratiche.workflow_definizioni wd
+                 WHERE wd.tipo_prestazione_id = p_tipo_prestazione_id
+                   AND wd.emittente_fiscale_id IS NULL
+                   AND wd.stato = 'PUBBLICATA';
+                IF FOUND THEN
+                  RETURN v_definizione_id;
+                END IF;
+
+                -- 3) Nessuna edizione risolvibile: errore parlante.
+                PERFORM script.fn_log_and_raise_error(
+                  'pratiche',
+                  'pratiche.fn_risolvi_definizione',
+                  'E_DEFINIZIONE_NON_TROVATA',
+                  jsonb_build_object(
+                    'motivo',               'nessuna_pubblicata',
+                    'tipo_prestazione_id',  p_tipo_prestazione_id,
+                    'emittente_fiscale_id', p_emittente_fiscale_id
+                  ),
+                  NULL::uuid,
+                  p_tipo_prestazione_id::text,
+                  COALESCE(p_emittente_fiscale_id::text, 'preset')
+                );
+                RETURN NULL; -- irraggiungibile (la fn sopra solleva)
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_risolvi_definizione(integer, bigint)
+                IS 'Risolve l''edizione di workflow per (tipo prestazione, emittente): PUBBLICATA dell''emittente > preset PUBBLICATA > errore DEFINIZIONE_NON_TROVATA (507). Punto unico di risoluzione, usato dall''auto-pin delle pratiche e dall''auto-default dei template. VOLATILE perche'' il ramo di errore logga.';

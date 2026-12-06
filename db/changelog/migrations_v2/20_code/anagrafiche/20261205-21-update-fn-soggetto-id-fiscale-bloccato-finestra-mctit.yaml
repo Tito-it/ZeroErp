@@ -1,0 +1,113 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FORM SPEGNE L'IDENTIFICATIVO CON LA REGOLA DEL SOGGETTO
+#   anagrafiche.fn_soggetto_id_fiscale_bloccato
+#   Brief: brief-db-accessi-area-clienti §5.15.6 (L4)
+#
+#   Corpo dal catalogo (20261123-51); cambia solo la chiamata: la regola
+#   riceve anche il soggetto (anagrafiche.fn_id_fiscale_bloccato(soggetto,
+#   valore), 20261205-20), cosi' il form accende i campi dentro la finestra
+#   di correzione. Firma invariata: le righe di
+#   dbops.lock_columns_conditional che la chiamano non cambiano.
+#   Il form non sa se l'operatore svuotera' il campo: lo svuotamento,
+#   fuori dalla finestra (Q-FI-3), lo rifiuta il guard.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261205-21-update-fn-soggetto-id-fiscale-bloccato-finestra-mctit.yaml
+
+  - changeSet:
+      id: 20261205-21-update-fn-soggetto-id-fiscale-bloccato-finestra
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_soggetto_id_fiscale_bloccato passa il soggetto alla regola: il form accende i campi
+        dentro la finestra di correzione. Brief: brief-db-accessi-area-clienti §5.15.6 (L4).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_soggetto_id_fiscale_bloccato';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'anagrafiche'
+                 AND p.proname = 'fn_id_fiscale_bloccato'
+                 AND p.pronargs = 2;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_id_fiscale_bloccato(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE,
+                  p_colonna     text  -- un nome di colonna: nessuna colonna di cui sia il riflesso
+              )
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                SELECT COALESCE(
+                         (SELECT anagrafiche.fn_id_fiscale_bloccato(
+                                   s.id,
+                                   CASE p_colonna
+                                       WHEN 'codice_fiscale' THEN s.codice_fiscale
+                                       WHEN 'partita_iva'    THEN s.partita_iva
+                                       WHEN 'stato_id'       THEN s.stato_id::text
+                                   END)
+                            FROM anagrafiche.soggetti s
+                           WHERE s.id = p_soggetto_id),
+                         false);
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_id_fiscale_bloccato(anagrafiche.soggetti.id%TYPE, text) IS
+                  'La regola di anagrafiche.fn_id_fiscale_bloccato letta sulla riga del soggetto, col soggetto e '
+                  'il valore della colonna codice_fiscale, partita_iva o stato_id: bloccato se il valore e'' '
+                  'scritto, chi agisce non e'' SUPER_ADMIN e la finestra di correzione non e'' aperta per lui. E'' '
+                  'la condizione delle righe di dbops.lock_columns_conditional su anagrafiche.soggetti, che '
+                  'dbops.fn_non_editable_fields valuta per il form: il form spegne cio'' che il guard rifiuta. Lo '
+                  'svuotamento di un valore scritto, che resta del SUPER_ADMIN, il form non lo puo'' sapere: lo '
+                  'rifiuta il guard. Soggetto inesistente o colonna diversa: falso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_id_fiscale_bloccato(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE,
+                  p_colonna     text  -- un nome di colonna: nessuna colonna di cui sia il riflesso
+              )
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                SELECT COALESCE(
+                         (SELECT anagrafiche.fn_id_fiscale_bloccato(
+                                   CASE p_colonna
+                                       WHEN 'codice_fiscale' THEN s.codice_fiscale
+                                       WHEN 'partita_iva'    THEN s.partita_iva
+                                       WHEN 'stato_id'       THEN s.stato_id::text
+                                   END)
+                            FROM anagrafiche.soggetti s
+                           WHERE s.id = p_soggetto_id),
+                         false);
+              $function$;

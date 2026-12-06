@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.magazzini`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — la risalita che tutto il dominio usa
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la risalita delle policy dal magazzino all'emittente
+> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — la stessa domanda, posta da verbi e guard
 > * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — la difesa in profondità sullo scope
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) — l'emittente di default
 > * [magazzino.trgfn_magazzini_guard_usa_ubicazioni](/dbzero/magazzino/funzioni/trgfn_magazzini_guard_usa_ubicazioni) — `usa_ubicazioni` si cambia solo a registro vuoto
@@ -39,8 +40,10 @@ cambia.
 Ogni magazzino dice **di chi è**: `emittente_fiscale_id` è obbligatorio (con il default dalla
 sessione, vedi sotto), con la FK verso `anagrafiche.emittenti_fiscali`. È l'**ancora** da cui
 discende il perimetro di tutto il dominio — movimenti, attese, valore, inventari, rettifiche,
-trasferimenti, ubicazioni e le loro note leggono l'emittente dal magazzino
-(`fn_scope_ef_whitelist_via_magazzino`). Un magazzino senza emittente non apparterrebbe a
+trasferimenti, ubicazioni e le loro note leggono l'emittente dal magazzino. Le policy
+risalgono con [fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id)
+in modo `magazzino`; i verbi e i guard che chiedono il perimetro di un operatore usano
+`fn_scope_ef_whitelist_via_magazzino`. Un magazzino senza emittente non apparterrebbe a
 nessuno e nessuno lo vedrebbe.
 
 Un operatore vede e scrive i magazzini del **proprio emittente** (policy
@@ -60,9 +63,14 @@ Se chi crea il magazzino non indica l'emittente, lo mette il trigger
 `trg_magazzini_a10_default_emittente_ins` — il building block unico
 [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale)
 in modo `SOLLEVA` — con l'emittente di lavoro di chi scrive (attivo di sessione, o
-assegnato). Un super admin in modalità «tutti gli emittenti» deve dichiararlo, o legge
-`E_EMITTENTE_NON_RISOLTO` invece di un errore di vincolo. Il default scatta **prima** del
-guard di scope (l'ordine dei trigger segue il nome): riempie, poi lo scope giudica.
+assegnato). Il verbo di nascita non riceve l'azienda: per l'operatore la riga la prende sempre da qui. Un
+super admin in modalità «tutti gli emittenti», senza un emittente di lavoro, legge
+`E_EMITTENTE_NON_RISOLTO` e deve prima scegliere l'azienda su cui lavorare. Il default scatta
+**prima** del guard di scope (l'ordine dei trigger segue il nome): riempie, poi lo scope
+giudica.
+
+Un magazzino nasce solo su un'azienda attiva e non ritirata: i controlli generati rifiutano
+un emittente spento o con la data di ritiro.
 
 ---
 
@@ -70,8 +78,11 @@ guard di scope (l'ordine dei trigger segue il nome): riempie, poi lo scope giudi
 
 * nessuna operazione di magazzino attraversa due emittenti: un trasferimento fra un
   magazzino di A e uno di B è rifiutato (`trgfn_trasferimenti_guard_stesso_emittente`);
-* un magazzino con movimenti, attese, valori di giacenza, inventari, rettifiche, ubicazioni,
-  bolle o resi non si spegne (guard generati dal framework delle automazioni);
+* un magazzino nominato da movimenti, attese, valori di giacenza, inventari, rettifiche,
+  trasferimenti (in partenza o in arrivo), bolle (come magazzino o come arrivo), resi,
+  ubicazioni o eventi degli asset (in partenza o in arrivo) non si spegne (guard generati dal
+  framework delle automazioni). Per ubicazioni ed eventi contano solo le righe attive; per
+  tutti gli altri conta ogni riga, a qualunque stato;
 * è storicizzato e la sua storia porta il perimetro dell'emittente (mappa
   `dbops.storico_scope_policy`, modo `EF`).
 
@@ -120,7 +131,29 @@ come uno che non esiste, così il rifiuto non rivela niente fuori dal perimetro.
 
 ### Chi scrive
 
-L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_magazzino](/dbzero/magazzino/funzioni/fn_aggiungi_magazzino) e si modifica con [fn_modifica_magazzino](/dbzero/magazzino/funzioni/fn_modifica_magazzino). Non si elimina: si disattiva con la modifica.
+L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un **verbo**, che controlla il livello dell'operatore e il perimetro prima di scrivere. Nasce con [fn_aggiungi_magazzino](/dbzero/magazzino/funzioni/fn_aggiungi_magazzino) e si modifica con [fn_modifica_magazzino](/dbzero/magazzino/funzioni/fn_modifica_magazzino). Non si elimina: si disattiva con la modifica, finché nessuna riga lo nomina.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un magazzino usato non si spegne più.** Il blocco allo spegnimento conta ogni riga che lo
+  nomina, anche a saldo zero e con i documenti chiusi: un magazzino che ha avuto un solo
+  movimento o una sola bolla resta attivo per sempre. È deciso che un magazzino con una storia
+  non si spenga ma si ritiri con la data di ritiro (`obsoleto_dal`), come gli articoli, e che il
+  ritiro chieda saldo zero e nessun documento aperto.
+* **Il predefinito può restare su un magazzino spento.** Nessun vincolo lega `predefinito` ad
+  `attivo`: la bolla ignora un predefinito spento e nasce senza magazzino, e l'indice unico
+  impedisce di nominarne un altro finché quello spento non perde il segno. La correzione
+  prevista è un vincolo che ammette il predefinito solo su un magazzino attivo.
+* **Il codice è nella lista di modifica.**
+  [fn_magazzini_colonne_ammesse](/dbzero/magazzino/funzioni/fn_magazzini_colonne_ammesse)
+  propone `codice` fra le colonne modificabili, ma il lucchetto rifiuta ogni codice diverso: il
+  form offre un campo che fallisce sempre. La correzione prevista toglie `codice` dalla lista di
+  modifica.
+* **L'azienda non ha il lucchetto.** Che `emittente_fiscale_id` non cambi lo dice solo la lista
+  dei verbi, che non lo contiene; la tabella non lo ferma. La correzione prevista è il
+  lucchetto sulla colonna.
 
 ---
 
@@ -129,6 +162,9 @@ L'applicazione legge questa tabella e non la scrive: ogni scrittura passa da un 
 * `E_EMITTENTE_NON_RISOLTO` — il magazzino nasce senza emittente e chi scrive non ne ha uno
   di lavoro;
 * `E_CODICE_NON_MODIFICABILE` — si prova a cambiare il codice;
+* `E_ATTIVO_BLOCK_CHILDREN_EXIST`, `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — si prova a spegnere un
+  magazzino che altre righe nominano (il secondo quando la riga che lo nomina ha uno stato
+  attivo: ubicazioni ed eventi);
 * `E_MAG_MAGAZZINO_CON_GIACENZA` — si prova a cambiare `usa_ubicazioni` con movimenti a
   registro.
 

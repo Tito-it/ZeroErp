@@ -1,6 +1,6 @@
 ### 🏢 I dati societari: chi decide che cosa, e da dove si scrivono
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 I dati societari di un soggetto (forma giuridica, REA, capitale, socio unico, liquidazione, canale della
 fattura elettronica, data di costituzione) stanno in `anagrafiche.dati_societari`, una riga al più per
@@ -54,7 +54,8 @@ trigger della tabella e scattano da qualunque strada. Il permesso lo decide l'ap
   trigger `BEFORE ROW` e il rifiuto arriva sull'istruzione.
 * **Al COMMIT**, perché soggetto e riga si scrivono in due istruzioni: la riga pretesa dalla natura
   (`anagrafiche.trgfn_soggetti_guard_dati_societari_required`), la forma ammessa dalla natura quando cambia la
-  natura, e il suo paese quando il SUPER_ADMIN cambia lo stato del soggetto
+  natura, e il suo paese quando cambia lo stato del soggetto (lo cambia chi può correggere l'identificativo
+  fiscale: [Identificativo fiscale](/dbzero/anagrafiche/_identificativo-fiscale))
   (`anagrafiche.trgfn_soggetti_guard_forma_giuridica_natura`), il soggetto e la forma attivi (i due
   controlli generici del padre attivo).
 
