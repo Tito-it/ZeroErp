@@ -146,7 +146,12 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   (`E_CREDENZIALE_DA_CONFERMARE`, il messaggio nomina lo username trovato) e la creazione si ripete
   dichiarando l'id della credenziale confermata (`riusa_auth_user_id`). Un id e non un sì: una
   credenziale cambiata nel frattempo ferma di nuovo. Se la credenziale è di un'altra persona fisica, il
-  riuso è rifiutato (`E_CREDENZIALE_ALTRA_PERSONA`: l'email è sbagliata).
+  riuso è rifiutato (`E_CREDENZIALE_ALTRA_PERSONA`: l'email è sbagliata). Decide il codice fiscale quando
+  ce l'hanno tutte e due le persone: il privato e la sua ditta individuale sono la stessa persona; senza
+  codice decide il soggetto. Il consenso e l'altra persona valgono per ogni veste, l'operatore e l'invito
+  (`anagrafiche.fn_guard_riuso_credenziale_confermato`, `anagrafiche.fn_guard_credenziale_stessa_persona`);
+  la credenziale la trova o la crea una funzione sola, sotto un lucchetto sull'email
+  (`anagrafiche.fn_applica_credenziale_dell_email`), così due nascite insieme sulla stessa email non si urtano.
 * ⭐ **La veste che passa dall'invito nasce spenta** e la accende l'**attivazione**
   (`anagrafiche.fn_accetta_invito_veste`, che consuma il token e accende la veste che il token porta;
   oggi il backend consuma da sé e chiama `anagrafiche.fn_accendi_veste`): nessuno entra da una porta
@@ -517,8 +522,11 @@ il logout è comune (`/api/v1/auth/logout/`).
 
 1. l'operatore apre il cliente o il fornitore in anagrafica e invita
    (`POST /api/v1/anagrafiche/clienti/<id>/invita-portale/`, `…/fornitori/<id>/invita-portale/`);
-2. il sistema crea (o riusa, §3.1) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`;
-   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso. La veste
+2. il sistema crea (o riusa, §3.1, col consenso) la credenziale e la veste **spenta** (`anagrafiche.fn_invita_veste`
+   con l'email: rende anche se la credenziale è stata riusata, e da qui il backend sceglie il tipo del token;
+   la veste `CLIENTE` vale presso l'azienda su cui lavora l'operatore), ed emette un token monouso. ⚠️ Oggi il
+   backend crea ancora da sé la credenziale e chiama la forma del verbo che la riceve: quando passa a quella con
+   l'email, la forma vecchia si ritira. La veste
    `CLIENTE` si apre solo dalle porte della sua azienda: l'invito, e il nuovo invito dopo una revoca, vogliono che
    l'azienda abbia una porta principale, e senza non partono (`E_AZIENDA_SENZA_PORTA`). L'indirizzo per il link lo
    dà il database (`script.fn_url_porta_principale`, [Emittenti fiscali §Le porte](/guide/emittenti-fiscali));

@@ -153,12 +153,12 @@ BEGIN
             NULL::uuid, p_processo_codice, p_emittente_codice);
     END IF;
 
-    -- 1. L'utente Django, con password INUTILIZZABILE ('!' e' la
-    --    convenzione Django per «non puo' autenticarsi»).
+    -- 1. L'utente Django, con password INUTILIZZABILE: la convenzione
+    --    di Django per «non puo' autenticarsi», dal building block.
     INSERT INTO django.auth_user
         (password, is_superuser, username, first_name, last_name,
          email, is_staff, is_active, date_joined)
-    VALUES ('!' || md5(random()::text || clock_timestamp()::text),
+    VALUES (script.fn_password_inutilizzabile(),
             false, v_username, '', '', '', false, true, now())
     RETURNING id INTO v_auth_user_id;
 

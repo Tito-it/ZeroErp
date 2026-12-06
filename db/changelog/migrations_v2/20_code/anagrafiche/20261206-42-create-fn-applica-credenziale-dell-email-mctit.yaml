@@ -1,0 +1,158 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_applica_credenziale_dell_email — la madre della credenziale
+#   Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7), D-QBE3 (b),
+#   Q-CR-1, Q-CR-4, Q-CR-5, Q-CR-7 (Tid, 2026-12-06); R-BE6 del team BE.
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Trova o crea la credenziale di un'email, sotto un lucchetto sull'email:
+#   - il lucchetto (advisory, sulla chiave lower(btrim(email))) serializza
+#     due nascite sulla stessa email: la seconda aspetta, e trova la
+#     credenziale della prima invece di arrivare al 23505 nudo dell'indice
+#     ix_auth_user_email_lower_unique (la corsa segnalata dal team BE);
+#   - c'e': la riga di django.auth_user si blocca (FOR UPDATE: chi chiama
+#     rilegge le vesti dopo il COMMIT di chi l'ha preceduto) e si rende con
+#     riusata = true. Password, username e nome restano i suoi;
+#   - non c'e': la crea anagrafiche.fn_crea_auth_user, coi suoi guard. Lo
+#     username, se non arriva, e' quello di script.fn_username_di_default; la
+#     password, se non arriva (l'invito: la sceglie la persona dal link), e'
+#     inutilizzabile (script.fn_password_inutilizzabile).
+#
+# ── CHE COSA NON FA ──────────────────────────────────────────────
+#   Non chiede il consenso e non dice se la credenziale e' di un'altra
+#   persona: sono i guard del chiamante (fn_guard_riuso_credenziale_confermato,
+#   fn_guard_credenziale_stessa_persona), perche' la conferma dell'iscrizione
+#   (L8) non li chiede (Q-CR-5). Non tocca config.credenziali.
+#
+# ── CHI LA CHIAMA ────────────────────────────────────────────────
+#   anagrafiche.fn_applica_crea_operatore (20261206-43), l'invito della veste
+#   con l'email (20261206-44), in L8 la conferma dell'iscrizione. Interna:
+#   nessun EXECUTE per l'app (90_end/20261206-47).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-42-create-fn-applica-credenziale-dell-email-mctit.yaml
+
+  - changeSet:
+      id: 20261206-42-create-fn-applica-credenziale-dell-email
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_applica_credenziale_dell_email: trova o crea la credenziale di un'email, sotto un lucchetto
+        sull'email; username e password di default. Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_applica_credenziale_dell_email';
+            - sqlCheck:
+                expectedResult: "2"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'script'
+                     AND p.proname IN ('fn_password_inutilizzabile', 'fn_username_di_default');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_applica_credenziale_dell_email(
+                  p_email         text,  -- colonna di django.auth_user: niente %TYPE
+                  p_username      text,  -- colonna di django.auth_user: niente %TYPE
+                  p_password_hash text,  -- colonna di django.auth_user: niente %TYPE
+                  p_nome          text,  -- colonna di django.auth_user: niente %TYPE
+                  p_cognome       text)  -- colonna di django.auth_user: niente %TYPE
+              RETURNS TABLE(
+                  auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  riusata      boolean)  -- un esito: nessuna colonna
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La credenziale dell'email p_email: quella che c'e'
+                  --   (riusata = true) o una nuova (riusata = false).
+                  --
+                  -- Regole:
+                  --   - email vuota: E_ADMIN_VALIDAZIONE, prima del lucchetto;
+                  --   - lucchetto sull'email normalizzata, la stessa chiave
+                  --     dell'indice unico e di fn_get_auth_user_id_for_email;
+                  --   - credenziale trovata: FOR UPDATE sulla riga, niente
+                  --     scritto;
+                  --   - credenziale nuova: fn_crea_auth_user; username vuoto ->
+                  --     fn_username_di_default, password vuota ->
+                  --     fn_password_inutilizzabile.
+                  -- =========================================================
+                  IF p_email IS NULL OR btrim(p_email) = '' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'anagrafiche.fn_applica_credenziale_dell_email',
+                          'E_ADMIN_VALIDAZIONE',
+                          jsonb_build_object('parametro', 'p_email', 'campo', 'email'),
+                          NULL::uuid, 'Email obbligatoria.');
+                  END IF;
+
+                  PERFORM pg_advisory_xact_lock(hashtext('anagrafiche.fn_applica_credenziale_dell_email'),
+                                                hashtext(lower(btrim(p_email))));
+
+                  v_auth_user_id := script.fn_get_auth_user_id_for_email(p_email);
+
+                  IF v_auth_user_id IS NOT NULL THEN
+                      PERFORM 1
+                        FROM django.auth_user au
+                       WHERE au.id = v_auth_user_id
+                         FOR UPDATE;
+                      RETURN QUERY SELECT v_auth_user_id, true;
+                      RETURN;
+                  END IF;
+
+                  v_auth_user_id := anagrafiche.fn_crea_auth_user(
+                      p_username      := COALESCE(NULLIF(btrim(p_username), ''),
+                                                  script.fn_username_di_default(p_email)),
+                      p_email         := p_email,
+                      p_password_hash := COALESCE(NULLIF(p_password_hash, ''),
+                                                  script.fn_password_inutilizzabile()),
+                      p_first_name    := COALESCE(p_nome, ''),
+                      p_last_name     := COALESCE(p_cognome, ''));
+
+                  RETURN QUERY SELECT v_auth_user_id, false;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_applica_credenziale_dell_email(text, text, text, text, text) IS
+                  'La madre della credenziale: trova o crea la credenziale di un''email. Prende un lucchetto '
+                  'sull''email normalizzata, cosi'' due nascite sulla stessa email non arrivano all''indice unico: '
+                  'la seconda aspetta e trova la credenziale della prima. Se la credenziale c''e'' blocca la sua riga '
+                  'e la rende con riusata = true, senza cambiarla. Altrimenti la crea con '
+                  'anagrafiche.fn_crea_auth_user: lo username, se non arriva, e'' quello di '
+                  'script.fn_username_di_default; la password, se non arriva, e'' inutilizzabile '
+                  '(script.fn_password_inutilizzabile) e la sceglie la persona dal link. Non chiede il consenso al '
+                  'riuso e non dice se la credenziale e'' di un''altra persona: lo fanno i guard di chi chiama. Email '
+                  'vuota: E_ADMIN_VALIDAZIONE. Interna: la chiamano la creazione dell''operatore e l''invito di una '
+                  'veste; l''app non la esegue.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_applica_credenziale_dell_email(text, text, text, text, text);

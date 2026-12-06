@@ -1,0 +1,124 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_username_di_default — lo username che nessuno ha scelto
+#   Brief: brief-db-accessi-area-clienti §5.15.12 (lotto L7), Q-CR-4 e
+#   Q-CR-7 (Tid, 2026-12-06).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Nell'iscrizione nessuno sceglie lo username, e nell'invito del cliente
+#   lo sceglieva il backend. Lo username di default e' l'email, minuscola e
+#   senza spazi, se entra nella colonna e se e' libero. Altrimenti un nome
+#   derivato: l'email tagliata e un suffisso calcolato dall'email intera,
+#   entro i 150 caratteri.
+#
+# ── PERCHE' NON SI ALLARGA LA COLONNA ────────────────────────────
+#   django.auth_user.username e' varchar(150), l'email varchar(254). La
+#   tabella e' di Django (il suo modello dice 150, e lo schema lo scrive il
+#   suo migrate, dopo Liquibase): allargarla dal database e' contro il suo
+#   modello (Q-CR-7).
+#
+# ── IL LIMITE ────────────────────────────────────────────────────
+#   La funzione legge, non prenota. Due nascite insieme con la STESSA email
+#   le serializza il lucchetto della madre; due email diverse che danno lo
+#   stesso nome derivato (la stessa testa di 141 caratteri e lo stesso
+#   suffisso) arrivano all'indice unico auth_user_username_key.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-38-create-fn-username-di-default-mctit.yaml
+
+  - changeSet:
+      id: 20261206-38-create-fn-username-di-default
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_username_di_default(email): l'email minuscola se entra nei 150 caratteri ed e' libera,
+        altrimenti l'email tagliata con un suffisso che la rende unica. Brief: brief-db-accessi-area-clienti
+        §5.15.12 (lotto L7, Q-CR-4, Q-CR-7).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_username_di_default';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_username_di_default(
+                  p_email text)  -- colonna di django.auth_user: niente %TYPE
+              RETURNS text  -- colonna di django.auth_user: niente %TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_max       CONSTANT integer := 150;  -- la lunghezza di django.auth_user.username
+                  c_tentativi CONSTANT integer := 100;  -- un tetto ai suffissi provati: nessuna colonna
+                  v_email     text := lower(btrim(p_email));  -- l'email normalizzata: nessuna colonna
+                  v_candidato text;  -- lo username provato: colonna di django.auth_user
+                  v_n         integer := 0;  -- il numero del tentativo: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Lo username di una credenziale che nessuno ha scelto.
+                  --
+                  -- Regole:
+                  --   - l'email minuscola e senza spazi, se entra nei 150
+                  --     caratteri e nessuna credenziale ha quello username;
+                  --   - altrimenti l'email tagliata a 141 caratteri, un '-' e
+                  --     otto caratteri calcolati dall'email intera e dal numero
+                  --     del tentativo, finche' non e' libero;
+                  --   - email vuota: E_ADMIN_VALIDAZIONE, come la madre.
+                  -- =========================================================
+                  IF v_email IS NULL OR v_email = '' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'script.fn_username_di_default',
+                          'E_ADMIN_VALIDAZIONE',
+                          jsonb_build_object('parametro', 'p_email', 'campo', 'email'),
+                          NULL::uuid, 'Email obbligatoria.');
+                  END IF;
+
+                  v_candidato := v_email;
+                  WHILE length(v_candidato) > c_max
+                     OR EXISTS (SELECT 1 FROM django.auth_user au WHERE au.username = v_candidato)
+                  LOOP
+                      v_n := v_n + 1;
+                      -- Oltre il tetto si rende l'ultimo candidato: se e' occupato,
+                      --   fn_crea_auth_user risponde E_ADMIN_USERNAME_DUPLICATO.
+                      EXIT WHEN v_n > c_tentativi;
+                      v_candidato := left(v_email, c_max - 9) || '-'
+                                  || left(md5(v_email || ':' || v_n::text), 8);
+                  END LOOP;
+
+                  RETURN v_candidato;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_username_di_default(text) IS
+                  'Lo username di una credenziale che nessuno ha scelto (l''iscrizione da se'', l''invito di una '
+                  'veste): l''email minuscola e senza spazi, se entra nei 150 caratteri di django.auth_user.username '
+                  'e nessuna credenziale ha gia'' quello username; altrimenti l''email tagliata, un trattino e otto '
+                  'caratteri calcolati dall''email intera, il primo libero. Legge e non prenota: due nascite con la '
+                  'stessa email le serializza la madre (anagrafiche.fn_applica_credenziale_dell_email). Email vuota: '
+                  'E_ADMIN_VALIDAZIONE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_username_di_default(text);
