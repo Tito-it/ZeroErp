@@ -60,15 +60,15 @@ gunicorn==27.0.1
     # via -r ../requirements.in
 h11==0.16.0
     # via httpcore2
-httpcore2==2.17.2
+httpcore2==2.18.0
     # via httpx2
-httpx2==2.17.2
+httpx2==2.18.0
     # via anthropic
 idna==3.21
     # via
     #   anyio
     #   httpx2
-inflection==0.5.1
+inflection==0.6.1
     # via drf-spectacular
 jinja2==3.1.6
     # via -r ../requirements.in
@@ -82,7 +82,7 @@ markupsafe==3.0.4
     # via jinja2
 openpyxl==3.1.5
     # via -r ../requirements.in
-opentelemetry-api==1.45.3
+opentelemetry-api==1.46.1
     # via anthropic
 packaging==26.4
     # via -r ../requirements.in
