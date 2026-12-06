@@ -65,8 +65,9 @@
 > ➡️ **Quattro residui NON sono chiusi e vivono altrove**, per non perderli
 > archiviando: il codice errore «rientrato», le due convenzioni di
 > `ordinamento_default`, la `pagina_dimensione` dichiarata e non applicata, e il
-> runner di test che il frontend non ha. Stanno nel §3 di
-> [migliorie-generiche.md](../../work-in-progress/migliorie-generiche.md) — ⛔ **nessuno dei quattro è
+> runner di test che il frontend non ha. Stavano nel §3 di `migliorie-generiche.md`, cancellato il
+> 2026-12-06 dopo averli verificati tutti e quattro **chiusi** sul repo (baseline senza il codice, preset con
+> una forma sola di ordinamento, `pagina_dimensione` tolta dai preset del cruscotto, vitest nel frontend) — ⛔ **nessuno dei quattro è
 > un difetto di questo cantiere**: sono di altri perimetri o decisioni di
 > prodotto.
 >
