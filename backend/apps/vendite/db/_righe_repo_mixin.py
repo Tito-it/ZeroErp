@@ -22,7 +22,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date
 from typing import Any, ClassVar
 
@@ -31,6 +30,7 @@ from django.db import connection, transaction
 from apps.core.db._helpers import (
     colonne_identita,
     fetchone_scalar,
+    jsonb_out,
     row_to_dict,
 )
 from apps.core.db.righe_lista_mixin import RigheListaCompletaMixin
@@ -64,10 +64,12 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     _righe_tabella: str
     # Le date di consegna che le righe di QUESTO documento portano
     # (brief-db-date-consegna-righe-in-blocco, D-4): colonna -> `None`, oppure
-    # la coppia (check di riga, `reason` del motivo che fa SALTARE la riga).
-    # E' l'unica cosa che `scrivi_data_consegna` sa del documento; un
-    # documento senza date (DDT, reso) lascia il dizionario vuoto.
-    _righe_date_consegna: ClassVar[dict[str, tuple[str, str] | None]] = {}
+    # la coppia (check di riga, `reason` dei motivi DELLA RIGA che la fanno
+    # SALTARE). E' l'unica cosa che `scrivi_data_consegna` sa del documento;
+    # un documento senza date (DDT, reso) lascia il dizionario vuoto.
+    # ⚠️ Solo motivi della RIGA (spedita, colonna ferma dal lucchetto sulla
+    #    riga): un motivo di STATO non si dichiara qui (BF-1, sotto).
+    _righe_date_consegna: ClassVar[dict[str, tuple[str, tuple[str, ...]] | None]] = {}
 
     # Scopo: QUANTE righe attive ha il documento: il `righe_count` del
     #        dettaglio e i guard «senza righe» (elimina, conferma).
@@ -103,10 +105,16 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     #        all'utility «Aggiorna date di consegna» e al verbo per riga
     #        (`riga_id`): la stessa scrittura, regola del 2.
     # ⭐ Il giudice resta il DB, riga per riga: lock di stato, guard di riga.
-    #    L'unica selezione fatta qui e' saltare le righe il cui motivo e' quello
-    #    dichiarato in `_righe_date_consegna` (BF-1: la riga gia' spedita). Un
-    #    motivo di STATO non fa saltare niente: la riga va all'UPDATE e il lock
-    #    la rifiuta col suo 409, invece di un «0 aggiornate» muto.
+    #    L'unica selezione fatta qui e' saltare le righe che hanno uno dei
+    #    motivi dichiarati in `_righe_date_consegna` (BF-1: la riga gia'
+    #    spedita; dal 2026-12-07 anche la colonna ferma dal lucchetto sulla
+    #    riga, §10.15 di brief-db-immutabilita-parla-per-prima). Un motivo di
+    #    STATO non fa saltare niente: la riga va all'UPDATE e il lock la
+    #    rifiuta col suo 409, invece di un «0 aggiornate» muto.
+    # ⭐ Le saltate si contano PER MOTIVO: una riga ferma non e' una riga
+    #    spedita, e il messaggio deve dire perche'. Una riga con piu' motivi
+    #    dichiarati conta per il PRIMO che la check restituisce (l'ordine della
+    #    check e' quello del guard: il primo e' quello che solleverebbe).
     # ⚠️ Con `riga_id` non si salta nulla: sulla riga singola il rifiuto e' la
     #    risposta giusta, e lo dice il guard col suo codice.
     # ⭐ `anteprima` esegue lo STESSO UPDATE in un savepoint e lo annulla: i
@@ -114,7 +122,8 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
     #    domanda di conferma, e i numeri sono quelli che la scrittura dara'.
     #    Fino al 2026-10-12 contava con una SELECT a parte, che non passava dai
     #    trigger: diceva «5 righe» e poi la scrittura prendeva il 409.
-    # Ritorna: {"aggiornate": n, "saltate": m}. Con `anteprima` nulla resta scritto.
+    # Ritorna: {"aggiornate": n, "saltate_per_motivo": {reason: m, …}}, solo i
+    #          motivi con almeno una riga. Con `anteprima` nulla resta scritto.
     def scrivi_data_consegna(
         self,
         documento_id: int,
@@ -130,11 +139,18 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
         regola_salto = self._righe_date_consegna[colonna]
         params: list[Any] = []
         if regola_salto is None or riga_id is not None:
-            saltata = "false"
+            motivo_salto = "NULL::text"
         else:
-            check_fn, motivo = regola_salto
-            saltata = f"COALESCE({check_fn}(r.id) @> %s::jsonb, false)"
-            params.append(json.dumps([{"reason": motivo}]))
+            check_fn, motivi = regola_salto
+            # Il primo motivo dichiarato, nell'ordine della check di riga.
+            motivo_salto = f"""(
+                SELECT m.motivo ->> 'reason'
+                  FROM jsonb_array_elements({check_fn}(r.id)) WITH ORDINALITY AS m(motivo, n)
+                 WHERE m.motivo ->> 'reason' = ANY(%s::text[])
+                 ORDER BY m.n
+                 LIMIT 1
+            )"""  # noqa: S608 — la check e' un attributo di classe; i motivi come parametro
+            params.append(list(motivi))
         filtri = [f"r.{self._righe_fk_documento} = %s", "r.attivo IS TRUE"]
         params.append(documento_id)
         if riga_id is not None:
@@ -144,7 +160,7 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
             filtri.append(f"r.{colonna} IS NULL")
         candidate = f"""
             WITH candidate AS (
-                SELECT r.id, {saltata} AS saltata
+                SELECT r.id, {motivo_salto} AS motivo_salto
                   FROM {self._righe_tabella} r
                  WHERE {" AND ".join(filtri)}
             )
@@ -155,11 +171,15 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
                    SET {colonna} = %s
                   FROM candidate c
                  WHERE t.id = c.id
-                   AND NOT c.saltata
+                   AND c.motivo_salto IS NULL
                 RETURNING t.id
             )
             SELECT (SELECT COUNT(*) FROM scritte),
-                   (SELECT COUNT(*) FROM candidate WHERE saltata)
+                   (SELECT COALESCE(jsonb_object_agg(s.motivo_salto, s.quante), '{{}}'::jsonb)
+                      FROM (SELECT motivo_salto, COUNT(*) AS quante
+                              FROM candidate
+                             WHERE motivo_salto IS NOT NULL
+                             GROUP BY motivo_salto) s)
         """  # noqa: S608 — come sopra
         params.append(data)
         with transaction.atomic(), connection.cursor() as cursor:
@@ -170,7 +190,11 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
                 # Il savepoint si annulla all'uscita: i trigger hanno giudicato,
                 # niente resta scritto.
                 transaction.set_rollback(True)
-            return {"aggiornate": int(row[0]), "saltate": int(row[1])}
+            saltate: dict[str, Any] = jsonb_out(row[1])
+            return {
+                "aggiornate": int(row[0]),
+                "saltate_per_motivo": {motivo: int(n) for motivo, n in saltate.items()},
+            }
 
     # Scopo: una riga attiva per id, con la stessa proiezione della lista.
     #        ⭐ Prima ogni repository la rifaceva a mano, e due su quattro

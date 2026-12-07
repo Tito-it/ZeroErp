@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid col commit di Q-IM-3B-1 (a), e il team FE con la chiave del §10.15.1, che ora manca davvero** (`check_i18n_keys` rosso dopo la rigenerazione, §10.15.4). `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
+**Riparte: Tid col commit di Q-IM-3B-1 (a) (lato DB) e col commit del passo BE/FE del §10.16** (`dev/backend-tid`, 2026-12-07: la chiave `colonna_ferma` c'è e `check_i18n_keys` è verde; il censimento del §10.14.1 senza consumatori da adeguare; l'utility delle date in blocco salta e conta a parte `COLONNA_FERMA`). Poi la sessione DB con la richiesta del §10.16.1 (Q-IM-DC-1 b, decisa il 2026-12-07: il lock vivo ferma il gesto, non la riga), col via di Tid; poi il giro 4, col suo via. `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
 passo BE/FE del giro 3 (§10.13: nessun cambio di comportamento, policy e commenti) è committato il 2026-12-06
 (`63b4fbd48`, #374) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
@@ -60,15 +60,17 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-duodecies | sessione DB nuova | ✅ 2026-12-06 `/verifica-db` sul giro 3-bis | §10.14.3 | 4-decies |
 | 4-terdecies | Tid | ✅ 2026-12-06 Apply del giro 3-bis, pgTAP verdi sul runner, doc rigenerata, commit (`0ef8fd7ed`) | §10.14.2 | 4-duodecies |
 | 4-quindecies | sessione DB | Q-IM-3B-1 (a) ✅ 2026-12-06 scritta e provata sullo scratch (`20261207-01`, `-02`): il motivo suo per la promessa di consegna ferma dal lucchetto, e la riga passata dalla check per riga | §10.14.3, §10.15 | 4-terdecies |
-| 4-sexdecies | team FE | La chiave `colonna_ferma` (§10.15.1, punto 1): l'apply è arrivato prima, `check_i18n_keys` è rosso finché manca (§10.15.4) | §10.15.1 | 4-quindecies |
+| 4-sexdecies | team FE | ✅ 2026-12-07 La chiave `colonna_ferma` (§10.15.1, punto 1): aggiunta, `check_i18n_keys` verde; da committare | §10.15.1, §10.16 | 4-quindecies |
 | 4-septdecies | sessione DB nuova, poi Tid | ✅ 2026-12-07 `/verifica-db` su `20261207-01`, `-02` (§10.15.3); apply, pgTAP verdi sul runner, doc rigenerata (§10.15.4); il commit | §10.15.2 | 4-quindecies |
-| 4-duodevicies | team BE | L'utility delle date in blocco salta anche `COLONNA_FERMA` (§10.15.1, punto 2) | §10.15.1 | 4-septdecies |
-| 4-quaterdecies | team BE/FE | La richiesta del giro 3-bis | §10.14.1 | 4-terdecies |
-| 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
+| 4-duodevicies | team BE/FE | ✅ 2026-12-07 L'utility delle date in blocco salta anche `COLONNA_FERMA` e conta le saltate per motivo (§10.15.1, punto 2); da committare | §10.15.1, §10.16 | 4-septdecies |
+| 4-quaterdecies | team BE/FE | ✅ 2026-12-07 La richiesta del giro 3-bis: nessun lettore da adeguare, nessuna chiamata con `p_record_id` NULL | §10.14.1, §10.16 | 4-terdecies |
+| 4-undevicesimo | sessione DB | Q-IM-DC-1 (b): la check distingue il lock vivo dalla regola di riga; `COMMENT` della check di riga allineato; pgTAP dei due casi. Col via e il range di Tid | §10.16.1 | 4-duodevicies |
+| 4-vicies | team BE/FE | Dopo l'apply: l'utility salta la sola regola di riga, il lock vivo è il 409 del gesto; test, dialog, pagine | §10.16.1 | 4-undevicesimo |
+| 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6, 4-vicies |
 
-**Decisioni aperte di Tid:** nessuna. Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
+**Decisioni aperte di Tid:** nessuna; resta da dare il via e il range al giro di Q-IM-DC-1. Q-IM-DC-1 decisa (b) il 2026-12-07 (§10.16). Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** Q-IM-3B-1 (a) (§10.15), verificata, applicata e verde il 2026-12-07: `20261207-01`, `-02`, il pgTAP della data di consegna, le due pagine manual, la doc auto-generata, questa testata e `PROJECT_CONTEXT`. Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
+**Da committare:** il passo BE/FE del §10.16 (2026-12-07, `dev/backend-tid`). Q-IM-3B-1 (a) (§10.15), verificata, applicata e verde il 2026-12-07: `20261207-01`, `-02`, il pgTAP della data di consegna, le due pagine manual, la doc auto-generata, questa testata e `PROJECT_CONTEXT`. Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
 2026-12-06 (`63b4fbd48`, #374). Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
@@ -1761,3 +1763,92 @@ rigenerazione `scripts/check_i18n_keys.py` dice «1 CHIAVI EMESSE DAL DB e assen
 `vendite.ordini.data_consegna_confermata_reason.colonna_ferma` (sessione DB, 2026-12-07). Il rosso si chiude col
 punto 1 del §10.15.1, sul branch del FE; il lato DB non cambia. Fino ad allora il tooltip e la colonna
 `data_consegna_confermata_blocco` mostrano la chiave nuda solo se una regola ferma davvero la data.
+
+### 10.16 Le richieste del giro 3-bis e di Q-IM-3B-1 (team BE/FE, `dev/backend-tid`, 2026-12-07)
+
+Fatte sul DB applicato (`0ef8fd7ed`, `20261207-01`, `-02`), punto per punto del §10.14.1 e del §10.15.1.
+
+| Punto | Esito |
+| --- | --- |
+| §10.15.1 p.1, la chiave `colonna_ferma` | Aggiunta in `it.json` e `en.json` col testo proposto. `check_i18n_keys`: verde (prima «1 CHIAVI EMESSE DAL DB e assenti dai locales») |
+| §10.15.1 p.2, l'utility delle date in blocco | Il BB `RigheDocumentoRepositoryMixin.scrivi_data_consegna` salta un **insieme** di motivi della riga dichiarati dal repository: l'ordine dichiara `RIGA_SPEDITA` e `COLONNA_FERMA`. ⭐ Le saltate si **contano per motivo**: la risposta di `POST …/righe/date-consegna/` porta `saltate_per_motivo` (`{reason: righe}`) al posto di `saltate_spedite`, perché un numero solo chiamava «già partite con un DDT» anche le righe ferme dal lucchetto. Una riga con due motivi conta per il primo che la check restituisce. Il dialog (`DateConsegnaRigheDialog`) dice ogni gruppo col suo perché, nella conferma di «tutte» e nel toast; un motivo che non conosce lo dice con una frase generica. Sulla riga singola (`cambia_data_consegna_confermata`) non si salta nulla: la riga ferma è il 409 `E_COLONNA_NON_MODIFICABILE` del guard |
+| §10.15.1 p.3 | Nessun'altra firma cambia; `E_COLONNA_NON_MODIFICABILE` è già nelle policy (`CONFLITTO_STATO`) |
+| §10.14.1 p.1, i lettori di `non_editable_fields` delle sei capability | **Nessuno conta su «l'elenco dipende solo da stato e tipo»**. Il BE passa il blob della capability così com'è (i sei repository, `capabilities_o_vuoto`); il FE lo legge per documento (`fetchDetail(id)` degli store, `useEntityCapabilities`, `useTestataDocumento`, `OrdiniForm`, `PreventiviForm`, `DdtForm`, `ResoForm`, i drawer): nessuna cache per stato, nessun elenco riusato fra documenti. `rifiuta_colonne_ferme` non legge la capability: rifiuta utility, emittente e numero, fermi sempre, e una regola condizionale la ferma il guard del DB. L'aggiunta di `utility_id` in `OrdiniDrawer` segue `billing_account_id` del documento stesso |
+| §10.14.1 p.2, `fn_non_editable_fields` con `p_record_id` NULL | **Nessuna chiamata lo passa.** `list_non_editable_for_record` passa sempre `str(record_id)` (e `compute_non_editable_fields` la chiama solo con `record_id` valorizzato); `_sql_campi_bloccati` di `ui_admin_repository` passa `id::text` della riga, una PK. Senza record il BE legge la vista statica. Il passaggio a STABLE non cambia le chiamate |
+| §10.14.1 p.3, pagine e catalogo BB | `api_ui_admin_personalizzazioni` e la voce di `compute_non_editable_fields` nominano `fn_non_editable_fields`, che resta la porta del BE: vere, non toccate |
+
+**Test** (sul blocco): `apps.vendite.tests.db.test_date_consegna_righe_db` (E2E, tre test nuovi che costruiscono la
+regola condizionale accesa sulla data confermata nella transazione: la riga ferma saltata e contata a parte, spedita e
+ferma contate ciascuna col suo motivo, la riga singola ferma è 409 `E_COLONNA_NON_MODIFICABILE`; provati rossi
+togliendo `COLONNA_FERMA` dai motivi del salto), `services.test_date_consegna_righe`, `services.test_ordini_service`:
+84 verdi. Vitest `DateConsegnaRigheDialog.spec` (la frase vera dei due motivi, e quella generica),
+`ordini.spec`: 22 verdi. `pre-commit` sui file del passo: pulito.
+
+**Guide** (`scripts/guide_coinvolte.py` sui file di codice): `gestione-ordini` §3.5 «Aggiornare le date in blocco»
+diceva che si saltano le sole spedite: **guida indietro**, aggiornata. `automazione-db` §4.1 (il lucchetto in una sede
+sola): coerente, il BE lo legge dalla check di riga. `gestione-preventivi` (la sola data richiesta, nessun salto):
+coerente. Le altre trovate nominano oggetti che il passo non cambia: coerenti.
+
+**Pagine**: `api_ordini.md` e `api_preventivi.md` (la risposta con `saltate_per_motivo`), la voce del catalogo BB
+`scrivi_data_consegna` (L1175).
+
+**Da committare**, su `dev/backend-tid`: `backend/apps/vendite/` (mixin, repository dell'ordine, service, schema, tre
+moduli di test), `frontend/src/` (locales, dialog e spec, `dateConsegnaApi.js`, `ordini.spec.js`), le due pagine API,
+il catalogo BB, `gestione-ordini`, questo brief.
+
+**Verifica** (`/verifica`, 2026-12-07): nessun difetto nel codice del passo; test sul DB vero
+(`ZEROERP_TEST_DB_E2E=1`) 10 verdi, servizi verdi, ruff pulito, `check_i18n_keys` verde. Due punti fuori
+dal codice BE/FE:
+
+* **Richiesta al team DB**: il `COMMENT` di `script.fn_check_ordine_riga_data_consegna_confermata` dice
+  ancora che l'utility del backend «salta le righe col motivo RIGA_SPEDITA»; ora salta anche
+  `COLONNA_FERMA`. Da allineare al prossimo changeSet sulla funzione: è il punto 2 del §10.16.1.
+* ✅ **Q-IM-DC-1 — decisa da Tid il 2026-12-07: (b)**. `COLONNA_FERMA` della check copre anche il
+  **lock vivo** (la data nel lucchetto di tutta la colonna, non di una riga). Oggi l'utility salta
+  allora **tutte** le righe e risponde 200 «0 aggiornate, N con la data bloccata», dove prima il guard
+  rifiutava il gesto col 409 `E_COLONNA_NON_MODIFICABILE`. Le opzioni erano: (a) tenerlo così, il
+  messaggio dice il perché; (b) far fallire il gesto col 409, perché il lock vivo non è un motivo della
+  riga ma della colonna, come lo stato (BF-1: si salta solo ciò che è della riga). Decisa (b): la
+  richiesta è il §10.16.1. Fino al giro DB resta il comportamento (a), che non scrive niente di
+  sbagliato.
+
+**Doc API allineata alla verifica** (2026-12-07, prima del commit): `api_ordini.md`, la descrizione OpenAPI di
+`saltate_per_motivo`, la voce `scrivi_data_consegna` del catalogo BB e `gestione-ordini` §3.5 dicevano
+`COLONNA_FERMA` come la sola regola di riga; ora dicono che oggi copre anche il lock vivo (tutte le righe
+saltate, 200 con `aggiornate: 0`) e rimandano a Q-IM-DC-1 (b). `api_ordini.md` dice anche, al verbo per riga,
+il 409 `E_COLONNA_NON_MODIFICABILE` e il motivo `COLONNA_FERMA` che viene prima dello stato. Da riallineare
+col passo BE/FE del §10.16.1.
+
+#### 10.16.1 Richiesta al team DB: il lock vivo distinto dalla regola di riga (Q-IM-DC-1 b, 2026-12-07)
+
+1. `script.fn_check_ordine_data_consegna_confermata` (e quindi la check di riga
+   `script.fn_check_ordine_riga_data_consegna_confermata`, che ne passa i motivi così come sono)
+   **distingue l'origine del lucchetto**: la data ferma dal **lock vivo** della colonna (tutte le righe)
+   e la data ferma da una **regola condizionale accesa che vale per quella riga**. La forma la sceglie
+   il team DB: due `reason` diversi (per esempio `COLONNA_FERMA` per il lock vivo e un motivo suo per la
+   regola di riga), oppure lo stesso `reason` con l'origine nel `dettaglio`. Va detto nel brief quale,
+   perché il BE dichiara i motivi da saltare per `reason`
+   (`OrdiniRepository._righe_date_consegna`).
+   * Il codice d'errore che il guard solleva resta `E_COLONNA_NON_MODIFICABILE` in tutti e due i casi
+     (cambia il motivo, non il rifiuto).
+   * Se nasce un `reason` nuovo con la sua `reason_key`, la chiave i18n va chiesta al team FE
+     (`check_i18n_keys` diventa rosso finché manca, come al §10.15.4).
+2. Il `COMMENT` della check di riga dice ancora che l'utility del backend «salta le righe col motivo
+   RIGA_SPEDITA»: va allineato a ciò che l'utility salterà dopo questo giro (la spedita e la sola
+   regola di riga).
+3. pgTAP: i due casi costruiti nella transazione (lock vivo sulla colonna; regola condizionale accesa
+   su una riga sola), ciascuno col suo motivo.
+
+**Cosa fa poi il team BE/FE** (dopo l'apply, stesso branch `dev/backend-tid`):
+* `OrdiniRepository._righe_date_consegna` dichiara da saltare `RIGA_SPEDITA` e il **solo** motivo della
+  regola di riga; il lock vivo va all'UPDATE e il guard rifiuta il gesto intero col 409.
+* `tests/db/test_date_consegna_righe_db.py`: un test nuovo col lock vivo (409, niente scritto, anche in
+  anteprima); i tre test della riga ferma restano, col motivo nuovo se cambia il `reason`.
+* `DateConsegnaRigheDialog`: la frase del gruppo saltato segue il motivo della regola di riga.
+* `api_ordini.md`, la voce `scrivi_data_consegna` del catalogo BB, `gestione-ordini` §3.5: il lock
+  vivo ferma il gesto, la regola di riga fa saltare la riga.
+
+**Chi cambia per primo**: il DB. Il BE oggi salta `COLONNA_FERMA`; se il DB introduce un `reason` nuovo
+per la regola di riga, fino all'adeguamento del BE quella riga andrebbe all'UPDATE e farebbe fallire il
+gesto col 409 (rifiuto in più, nessuna scrittura sbagliata). Per non avere la finestra, i due passi si
+committano insieme.

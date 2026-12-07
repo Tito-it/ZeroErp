@@ -1031,7 +1031,7 @@ class OrdiniDataConsegnaConfermataTests(SimpleTestCase):
         repo = repo_cls.return_value
         repo.get_ordine.return_value = {"id": 7, "stato_codice_interno": stato}
         repo.get_riga.return_value = {"id": 60, "ordine_id": 7}
-        repo.scrivi_data_consegna.return_value = {"aggiornate": 1, "saltate": 0}
+        repo.scrivi_data_consegna.return_value = {"aggiornate": 1, "saltate_per_motivo": {}}
         return repo
 
     @patch(_REPO, autospec=True)

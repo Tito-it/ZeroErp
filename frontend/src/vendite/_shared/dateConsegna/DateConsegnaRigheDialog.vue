@@ -14,8 +14,12 @@
 //    righe toccherebbe (`anteprima`, lo stesso UPDATE annullato dal backend)
 //    e si conferma col numero. Se il DB rifiuta, il 409 arriva gia' li' e la
 //    domanda di conferma non parte.
-// ⚠️ Le righe d'ordine gia' spedite si SALTANO (D-7): la data con cui la merce
-//    e' partita resta. Il toast dice quante.
+// ⚠️ Le righe d'ordine con un motivo DELLA RIGA si SALTANO: la gia' spedita
+//    (D-7, la data con cui la merce e' partita resta) e quella in cui il
+//    lucchetto del DB ferma la data (dal 2026-12-07, §10.15 di
+//    brief-db-immutabilita-parla-per-prima). Il backend le conta per motivo
+//    (`saltate_per_motivo`), e la conferma e il toast dicono ogni gruppo col
+//    suo perche'.
 // ⛔ Nessuna regola qui: se una riga non si puo' toccare lo dice il DB (409),
 //    e il gesto non scrive niente — e' un UPDATE solo.
 // ⛔ Nessuna chiamata diretta all'API: si scrive con l'azione dello store del
@@ -64,6 +68,24 @@ const dataScelta = ref(null)
 const minDataConsegna = computed(() => parseIsoDate(props.dataDocumento))
 const modalita = ref(MODALITA_DATE_CONSEGNA.SOLO_VUOTE)
 
+// La frase di ogni motivo per cui il backend salta una riga. ⚠️ Un motivo che
+// la mappa non conosce si dice lo stesso, con la frase generica: un numero di
+// righe rimaste ferme non si perde perche' manca una traduzione.
+const FRASE_SALTATE = Object.freeze({
+  RIGA_SPEDITA: 'vendite.date_consegna.saltate_motivo.riga_spedita',
+  COLONNA_FERMA: 'vendite.date_consegna.saltate_motivo.colonna_ferma',
+})
+const FRASE_SALTATE_ALTRO = 'vendite.date_consegna.saltate_motivo.altro'
+
+// Scopo: i gruppi di righe saltate di un esito, una frase per motivo; vuoto
+//        se nessuna e' saltata.
+function motiviSaltate(esito) {
+  return Object.entries(esito.saltate_per_motivo ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([motivo, n]) => t(FRASE_SALTATE[motivo] ?? FRASE_SALTATE_ALTRO, { n }))
+    .join('; ')
+}
+
 const modalitaOpzioni = computed(() => [
   { value: MODALITA_DATE_CONSEGNA.SOLO_VUOTE, label: t('vendite.date_consegna.modalita_solo_vuote') },
   { value: MODALITA_DATE_CONSEGNA.TUTTE, label: t('vendite.date_consegna.modalita_tutte') },
@@ -101,11 +123,10 @@ async function scrivi() {
     () => props.invia(payload(false)),
   )
   if (esito === null) return
-  // Il messaggio dice i numeri: quante righe, e quante saltate perche' spedite.
-  notify.success(esito.saltate_spedite > 0
-    ? t('vendite.date_consegna.esito_con_saltate', {
-        aggiornate: esito.aggiornate, saltate: esito.saltate_spedite,
-      })
+  // Il messaggio dice i numeri: quante righe, e quante saltate, per motivo.
+  const motivi = motiviSaltate(esito)
+  notify.success(motivi
+    ? t('vendite.date_consegna.esito_con_saltate', { aggiornate: esito.aggiornate, motivi })
     : t('vendite.date_consegna.esito', { aggiornate: esito.aggiornate }))
   emit('update:visible', false)
   emit('aggiornate', esito)
@@ -122,12 +143,11 @@ async function salva() {
     () => props.invia(payload(true)),
   )
   if (conta === null) return
+  const motivi = motiviSaltate(conta)
   confirmAction({
     header: t('vendite.date_consegna.conferma_titolo'),
-    message: conta.saltate_spedite > 0
-      ? t('vendite.date_consegna.conferma_tutte_con_saltate', {
-          aggiornate: conta.aggiornate, saltate: conta.saltate_spedite,
-        })
+    message: motivi
+      ? t('vendite.date_consegna.conferma_tutte_con_saltate', { aggiornate: conta.aggiornate, motivi })
       : t('vendite.date_consegna.conferma_tutte', { aggiornate: conta.aggiornate }),
     onAccept: scrivi,
   })

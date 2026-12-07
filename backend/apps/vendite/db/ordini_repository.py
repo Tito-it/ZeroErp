@@ -128,11 +128,16 @@ class OrdiniRepository(
     _righe_ordinamento = _ORDER_COLS_RIGHE
     _righe_ricerca = _RICERCA_RIGHE
     # Le date di consegna in blocco (BB `scrivi_data_consegna`): la confermata
-    # salta le righe gia' spedite, motivo della check di riga (D-7, BF-1).
+    # salta le righe gia' spedite (D-7, BF-1) e quelle in cui il lucchetto del
+    # DB ferma la data su QUELLA riga (`COLONNA_FERMA`, una regola condizionale
+    # di `dbops.lock_columns_conditional`: §10.15 di
+    # brief-db-immutabilita-parla-per-prima). Due motivi della riga, dalla
+    # sua check: nessuno dei due dipende dallo stato.
     _righe_date_consegna = {
         "data_consegna_richiesta_cliente": None,
         "data_consegna_confermata": (
-            "script.fn_check_ordine_riga_data_consegna_confermata", "RIGA_SPEDITA",
+            "script.fn_check_ordine_riga_data_consegna_confermata",
+            ("RIGA_SPEDITA", "COLONNA_FERMA"),
         ),
     }
 
