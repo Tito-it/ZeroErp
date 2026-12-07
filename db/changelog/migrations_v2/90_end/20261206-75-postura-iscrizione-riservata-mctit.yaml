@@ -1,0 +1,97 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE FUNZIONI INTERNE DELL'ISCRIZIONE SONO RISERVATE AI VERBI; IL FRENO SI LEGGE SOLO
+#   REVOKE EXECUTE FROM PUBLIC, zeroerp_app su fn_applica_conferma_iscrizione,
+#   fn_esito_conferma_iscrizione, fn_crea_soggetto_da_iscrizione;
+#   config.iscrizioni_provenienze in sola lettura per l'app.
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8)
+#
+# -- PERCHE' -------------------------------------------------------------
+#   La madre della conferma crea soggetto, cliente, credenziale e veste senza
+#   chiedere permessi: il permesso e' il token (fn_conferma_iscrizione) o il
+#   guard dell'operatore (fn_approva_iscrizione). La nascita del soggetto da
+#   una domanda e la decisione della conferma sono i suoi pezzi. L'app ci
+#   arriva solo dai verbi DEFINER, che restano suoi (privilegi di default).
+#   Il freno lo scrive solo fn_registra_iscrizione.
+#
+# -- LE SEDI -------------------------------------------------------------
+#   Le TRE sedi di linee-guida-sql §11.8:
+#     1. questo forward, per dbdev;
+#     2. il loop 90_end/ci_apply/20260205-41, voci in v_fn_riservate e
+#        v_tabelle_sola_lettura_app;
+#     3. scripts/sql/provision_zeroerp.sql, blocchi «LA PORTA SULLE FUNZIONI»
+#        e «IL FRENO DELL'ISCRIZIONE».
+#   Presidio: anagrafiche/test-iscrizione-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261206-75-postura-iscrizione-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261206-75-postura-iscrizione-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le funzioni interne dell'iscrizione (madre della conferma, decisione, nascita del soggetto da una
+        domanda) riservate al proprietario; config.iscrizioni_provenienze in sola lettura per l'app. Postura
+        resa stabile dal loop 20260205-41 e dal provisioning. Brief: brief-db-accessi-area-clienti §5.15.14
+        (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                { schemaName: config, tableName: iscrizioni_provenienze }
+            - sqlCheck:
+                expectedResult: "3"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname IN ('fn_applica_conferma_iscrizione',
+                                       'fn_esito_conferma_iscrizione',
+                                       'fn_crea_soggetto_da_iscrizione');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_applica_conferma_iscrizione(anagrafiche.iscrizioni.id%TYPE, text) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_esito_conferma_iscrizione(anagrafiche.iscrizioni.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_crea_soggetto_da_iscrizione(anagrafiche.iscrizioni.id%TYPE) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura dell''iscrizione.';
+                      RETURN;
+                  END IF;
+
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_applica_conferma_iscrizione(anagrafiche.iscrizioni.id%TYPE, text) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_esito_conferma_iscrizione(anagrafiche.iscrizioni.id%TYPE) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION anagrafiche.fn_crea_soggetto_da_iscrizione(anagrafiche.iscrizioni.id%TYPE) FROM zeroerp_app;
+
+                  -- Il freno: l'applicazione legge; scrive il verbo della domanda.
+                  GRANT  SELECT                 ON TABLE config.iscrizioni_provenienze TO   zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE config.iscrizioni_provenienze FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Riapre all'app e a PUBLIC. Senza togliere le voci dal loop 20260205-41 e
+              -- dal provisioning, la passata ci_apply successiva le richiude.
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_applica_conferma_iscrizione(bigint, text) TO PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_esito_conferma_iscrizione(bigint) TO PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_crea_soggetto_da_iscrizione(bigint) TO PUBLIC;
+              GRANT INSERT, UPDATE, DELETE ON TABLE config.iscrizioni_provenienze TO zeroerp_app;

@@ -1,0 +1,137 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_non_editable_fields DIVENTA L'ADATTATORE DI dbops.fn_lucchetto_colonne
+#   Brief: brief-db-immutabilita-parla-per-prima §10.12 (giro 3-bis, D-IM-11,
+#   D-IM-11-b STABLE, Tid 2026-12-06).
+#
+#   Il corpo e' passato al building block del 20261206-49 (regola del 2): qui
+#   resta la firma che il BE chiama (core/db/lock_columns_repository.py,
+#   ui/db/ui_admin_repository.py), per schema e nome, con la tabella risolta da
+#   to_regclass. Una tabella o uno schema che non esistono danno l'array vuoto,
+#   come prima. La copia del corpo si ritira qui.
+#
+#   Cambia solo un caso: p_record_id NULL. Prima ogni regola condizionale si
+#   valutava con $1 NULL; ora conta come bloccata (D-IM-11-c (a)). Il BE non
+#   passa mai NULL: senza record legge la vista statica (list_non_editable);
+#   nessun pgTAP lo passa (censimento, 2026-12-06).
+#
+#   VOLATILE -> STABLE (D-IM-11-b), LANGUAGE plpgsql -> sql BEGIN ATOMIC
+#   (linee-guida-sql §5c: la dipendenza dal building block in pg_depend). Da sola
+#   nel suo sql:, COMMENT nel secondo. Stessa firma (text, text, text): schema e
+#   tabella ancorati alle colonne del registro, che sono text; l'id nudo (chiave
+#   polimorfa), il risultato text[] nudo (%TYPE[] non si scrive in RETURNS).
+#   INVOKER, nessun SET; CREATE OR REPLACE tiene i privilegi.
+#
+# Ritorno indietro: il corpo plpgsql vivo (dbdev, 2026-12-06), VOLATILE, e il
+#   COMMENT vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261206-50-update-fn-non-editable-fields-dal-lucchetto-mctit.yaml
+
+  - changeSet:
+      id: 20261206-50-update-fn-non-editable-fields-dal-lucchetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_non_editable_fields(text, text, text) chiama dbops.fn_lucchetto_colonne: la copia del corpo si
+        ritira, la firma del BE resta. STABLE, BEGIN ATOMIC. brief-db-immutabilita-parla-per-prima §10.12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_non_editable_fields(
+                  p_schema    dbops.lock_columns_conditional.schema_name%TYPE,
+                  p_table     dbops.lock_columns_conditional.table_name%TYPE,
+                  p_record_id text)   -- chiave polimorfa: l'id della riga come testo
+               RETURNS text[]         -- elenco di column_name del registro: %TYPE[] non si scrive in RETURNS
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT dbops.fn_lucchetto_colonne(
+                           to_regclass(format('%I.%I', p_schema, p_table)),
+                           p_record_id);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION dbops.fn_non_editable_fields(dbops.lock_columns_conditional.schema_name%TYPE, dbops.lock_columns_conditional.table_name%TYPE, text) IS
+                'I campi non modificabili di una riga, per il form: dbops.fn_lucchetto_colonne sulla tabella (p_schema, p_table) e sulla riga p_record_id, cioe'' l''array ordinato e senza doppi delle colonne bloccate da un trigger di lock vivo (dbops.vw_non_editable_fields, codice_interno compreso) piu'' quelle delle regole condizionali attive di dbops.lock_columns_conditional che valgono per la riga. Una tabella o uno schema che non esistono danno l''array vuoto; p_record_id NULL conta come bloccate le colonne delle regole condizionali attive. La firma per schema e nome e'' quella che chiama il backend; la regola sta nel building block. STABLE, SECURITY INVOKER: legge lo stato di oggi con i privilegi di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_non_editable_fields(p_schema text, p_table text, p_record_id text)
+               RETURNS text[]
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: ritorna l'array deduplicato e ordinato dei campi non editabili
+              -- per (p_schema, p_table) per la riga identificata da p_record_id.
+              -- Unisce:
+              --   1. Lock statici da dbops.vw_non_editable_fields
+              --   2. Lock condizionali da dbops.lock_columns_conditional
+              --      valutati dinamicamente: EXECUTE 'SELECT (' || condition_expr || ')'
+              --      USING p_record_id. Il $1 nell'espressione e' parametrico
+              --      (sicuro per injection); il cast al tipo target e' a carico
+              --      di condition_expr (es. prodotto_id = $1::uuid).
+              DECLARE
+                  v_result text[] := ARRAY[]::text[];
+                  v_match  boolean;
+                  r        record;
+              BEGIN
+                  -- 1. Lock statici (incondizionati)
+                  SELECT array_agg(column_name ORDER BY column_name)
+                    INTO v_result
+                    FROM dbops.vw_non_editable_fields
+                   WHERE target_schema = p_schema
+                     AND target_table  = p_table;
+
+                  IF v_result IS NULL THEN
+                      v_result := ARRAY[]::text[];
+                  END IF;
+
+                  -- 2. Lock condizionali: valuta ogni regola abilitata
+                  FOR r IN
+                      SELECT column_name, condition_expr
+                        FROM dbops.lock_columns_conditional
+                       WHERE schema_name = p_schema
+                         AND table_name  = p_table
+                         AND enabled     IS TRUE
+                       ORDER BY column_name
+                  LOOP
+                      v_match := false;
+                      -- Concatenazione diretta: evita ambiguita' di % con format().
+                      -- $1 e' parametrico (USING): nessun rischio injection su p_record_id.
+                      EXECUTE 'SELECT (' || r.condition_expr || ')'
+                         USING p_record_id
+                          INTO v_match;
+
+                      IF v_match IS TRUE THEN
+                          v_result := array_append(v_result, r.column_name);
+                      END IF;
+                  END LOOP;
+
+                  -- 3. Deduplicazione e ordinamento finali
+                  RETURN ARRAY(
+                      SELECT DISTINCT col
+                        FROM unnest(v_result) t(col)
+                       ORDER BY col
+                  );
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_non_editable_fields(dbops.lock_columns_conditional.schema_name%TYPE, dbops.lock_columns_conditional.table_name%TYPE, text) IS
+                'I campi non modificabili di una riga, per il form: array ordinato e senza doppi delle colonne di (p_schema, p_table) bloccate da un trigger di lock vivo (dbops.vw_non_editable_fields, codice_interno compreso) piu'' quelle delle regole condizionali attive di dbops.lock_columns_conditional che valgono per la riga p_record_id. Ogni condition_expr si valuta con EXECUTE ... USING p_record_id (il $1 dell''espressione e'' un parametro; il cast al tipo della chiave lo scrive l''espressione, per esempio $1::uuid). Una regola condizionale chiama lo stesso predicato del guard che rifiuterebbe la modifica. VOLATILE, SECURITY INVOKER: legge lo stato di oggi con i privilegi di chi chiama.';

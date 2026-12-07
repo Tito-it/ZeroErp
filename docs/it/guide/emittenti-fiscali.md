@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -331,7 +331,9 @@ fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azi
 
 **Le utilities aperte all'iscrizione.** Sulla stessa riga l'azienda dice se l'utility è **aperta** a chi si iscrive
 da sé dalle sue porte (`aperta_iscrizione`). Chi si iscrive sceglie l'utility del suo conto fra quelle aperte; se ne
-è aperta una sola nasce su quella, e se non ne è aperta nessuna l'iscrizione dalle porte dell'azienda è chiusa. Le
+è aperta una sola nasce su quella, e se non ne è aperta nessuna l'iscrizione dalle porte dell'azienda è chiusa
+(`E_ISCRIZIONE_CHIUSA`). Un'utility non aperta si rifiuta (`E_ISCRIZIONE_UTILITY_NON_APERTA`), e con più utility
+aperte la scelta è obbligatoria (`E_ISCRIZIONE_UTILITY_DA_SCEGLIERE`). Le
 legge [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione). Un'utility
 che chiede il PDP non si apre, perché chi si iscrive non ne ha ancora uno (`E_UTILITY_PDP_NON_APRIBILE`); e
 un'utility aperta in qualche azienda non passa a chiedere il PDP finché non la chiudono tutte
@@ -594,7 +596,8 @@ operatrice di BETA.
 | L'indirizzo di una porta senza la forma di un indirizzo | `E_PORTA_INDIRIZZO_NON_VALIDO` |
 | L'indirizzo di una porta già usato da un'altra porta, accesa o spenta | `E_PORTA_INDIRIZZO_OCCUPATO` |
 | Una porta aperta o modificata da chi non è super admin | `E_PERMESSO_NEGATO` |
-| Il login da un indirizzo che non è una porta accesa | `E_PORTA_NON_TROVATA` |
+| Il login o la domanda d'iscrizione da un indirizzo che non è una porta accesa | `E_PORTA_NON_TROVATA` |
+| La domanda d'iscrizione da un'azienda che non tiene aperta nessuna utility, o su un'utility non aperta | `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA` |
 | Una porta spenta e principale insieme, nella stessa modifica | `E_SCRIPT_CHIAMATA_NON_VALIDA` |
 | Il link o l'invito di un cliente su un'azienda senza porta principale | `E_AZIENDA_SENZA_PORTA` |
 

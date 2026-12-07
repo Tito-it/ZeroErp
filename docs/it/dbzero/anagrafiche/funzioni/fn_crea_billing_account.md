@@ -26,7 +26,7 @@ DECLARE
     v_link_sr     anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
     -- gli elenchi dei campi ammessi: nomi di colonna, non valori
     c_ammesse_ba  CONSTANT text[] := ARRAY[
-        'categoria_cliente_id', 'codice', 'fatturazione_ordini',
+        'canale_origine', 'categoria_cliente_id', 'codice', 'fatturazione_ordini',
         'parent_account_id', 'valuta_id'];
     c_ammesse_ist CONSTANT text[] := ARRAY['codice', 'indirizzo_dettaglio_id'];
 BEGIN
@@ -145,7 +145,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_crea_billing_account(p_soggetto_ruolo_id bigint, p_utility_id integer, p_campi jsonb, p_istanza_utility_id bigint, p_istanza jsonb, p_emittente_soggetto_ruolo_id bigint)
-IS 'Crea il billing account di un ruolo per una utility, in una sola istruzione. Se p_istanza_utility_id e'' NULL nasce l''istanza utility fittizia del soggetto del ruolo, coi campi di p_istanza (codice, indirizzo_dettaglio_id); con un''istanza indicata p_istanza deve essere vuoto. Il BA coi campi di p_campi (categoria_cliente_id, codice, fatturazione_ordini, parent_account_id, valuta_id; le assenti e le null al DEFAULT, il codice lo genera il trigger), riletto a istruzione finita per (istanza_utility_id, utility_id) con script.fn_scrivi_riga_da_jsonb. Il BA nasce collegato a un''azienda (anagrafiche.trgfn_billing_account_link_ef): quella di chi agisce, o la predefinita senza sessione. Con p_emittente_soggetto_ruolo_id, senza sessione, il collegamento si modifica verso l''azienda chiesta; con un operatore in sessione un''azienda diversa dalla sua e'' E_SCRIPT_CHIAMATA_NON_VALIDA. Chiave estranea: E_CAMPO_NON_AMMESSO; ruolo inesistente: E_SOGGETTO_RUOLO_NON_TROVATO; chiamata malformata: E_SCRIPT_CHIAMATA_NON_VALIDA. Il resto lo dicono i guard e i vincoli. Limite: i guard di nascita (albero e istanza su un''azienda sola) giudicano il BA all''INSERT, prima della modifica: senza sessione un BA con un''azienda chiesta diversa dalla predefinita e un padre, o un''istanza, su quell''azienda non passa. INVOKER.';
+IS 'Crea il billing account di un ruolo per una utility, in una sola istruzione. Se p_istanza_utility_id e'' NULL nasce l''istanza utility fittizia del soggetto del ruolo, coi campi di p_istanza (codice, indirizzo_dettaglio_id); con un''istanza indicata p_istanza deve essere vuoto. Il BA coi campi di p_campi (canale_origine, categoria_cliente_id, codice, fatturazione_ordini, parent_account_id, valuta_id; le assenti e le null al DEFAULT, il codice lo genera il trigger; il canale di default e'' ADMIN e non cambia dopo la nascita), riletto a istruzione finita per (istanza_utility_id, utility_id) con script.fn_scrivi_riga_da_jsonb. Il BA nasce collegato a un''azienda (anagrafiche.trgfn_billing_account_link_ef): quella di chi agisce, o la predefinita senza sessione. Con p_emittente_soggetto_ruolo_id, senza sessione, il collegamento si modifica verso l''azienda chiesta; con un operatore in sessione un''azienda diversa dalla sua e'' E_SCRIPT_CHIAMATA_NON_VALIDA. Chiave estranea: E_CAMPO_NON_AMMESSO; ruolo inesistente: E_SOGGETTO_RUOLO_NON_TROVATO; chiamata malformata: E_SCRIPT_CHIAMATA_NON_VALIDA. Il resto lo dicono i guard e i vincoli. Limite: i guard di nascita (albero e istanza su un''azienda sola) giudicano il BA all''INSERT, prima della modifica: senza sessione un BA con un''azienda chiesta diversa dalla predefinita e un padre, o un''istanza, su quell''azienda non passa. INVOKER.';
 ```
 
 </div>

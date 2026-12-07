@@ -169,7 +169,7 @@ SELECT is(
        FROM _atteso a
        JOIN _stati s ON s.tabella = a.tabella
        JOIN (SELECT DISTINCT tabella, bozza FROM _nominate) b ON b.tabella = a.tabella
-      WHERE script.fn_doc_colonna_modificabile(('vendite.' || a.tabella)::regclass, a.colonna::name, s.stato)
+      WHERE script.fn_doc_colonna_modificabile(('vendite.' || a.tabella)::regclass, a.colonna::name, s.stato, NULL)
             IS DISTINCT FROM (s.stato = b.bozza
                               OR coalesce(s.stato = ANY (string_to_array(nullif(a.aperta_in, ''), ',')), false))),
     NULL,
@@ -335,8 +335,8 @@ SELECT is(dbops.fn_pgtap_codice_errore(format($$UPDATE vendite.preventivi SET me
           NULL, '19) preventivo ACCETTATO: le note si scrivono');
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'ACCETTATO'),
-          script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'EVASO')],
+    ARRAY[script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'ACCETTATO', NULL),
+          script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'EVASO', NULL)],
     ARRAY[true, false],
     '20) la capability generica: competenza_mese aperta in ACCETTATO, chiusa in EVASO'
 );
@@ -356,7 +356,7 @@ BEGIN
         RETURN NULL;
     END IF;
     SELECT t.stato INTO v_stato FROM script.fn_get_stato_testata_documento('PREVENTIVO', p_id) t;
-    v_cap := script.fn_doc_colonna_modificabile(p_tab, p_col::name, v_stato);
+    v_cap := script.fn_doc_colonna_modificabile(p_tab, p_col::name, v_stato, p_id::text);
     -- Un cambio vero e innocuo: la colonna a NULL e ritorno, dentro un
     -- sotto-blocco che si annulla. Il lock guarda il cambio, non il valore.
     BEGIN

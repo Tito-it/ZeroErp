@@ -1,14 +1,23 @@
 # Brief DB — Gli accessi e l'area clienti: la porta dell'azienda, l'iscrizione da sé, la veste cliente unica
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-06
+## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid, col commit di L7; poi la sessione DB con L8** (§5.6.5, §5.15.13). L7, la madre della credenziale
-(`20261206-37` … `48`, il `48` è Q-CR-8 dalla verifica), è applicato su dbdev il 2026-12-06, verde col runner
-(compreso il test 14 di `test-credenziale-dell-email-v1`, il lucchetto con `dblink`), con la doc auto-generata
-rigenerata: manca solo il commit. Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
+**Riparte: L9** (punto 9). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
+`COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
+(`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
+`20261206-60` … `77`, `20261207-03` … `-06` e i CSV. Q-L8-10 e Q-L8-11 (F-13, F-14) sono decise come proposto il
+2026-12-07: la domanda porta gli indirizzi (la colonna `indirizzi`, in `20261206-69`, che per questo sposta il verbo
+della domanda a `20261207-04`) e il motivo sta anche in `RICHIESTA`. La seconda prova (la strada NUOVO intera) ha
+trovato altri due buchi, F-15 (il cliente nuovo non ha una categoria) e F-16 (il conto nasce `ADMIN`), chiusi lo
+stesso giorno (Q-L8-12: i parametri dell'iscrizione con l'override per azienda; Q-L8-13: `PORTALE`; `20261207-05`,
+`-06`), e il pgTAP del lotto F-17 (il ruolo cliente nuovo di un soggetto che c'era non ha indirizzi; Q-L8-14: copia
+quello del soggetto). Il pgTAP del lotto è verde sullo scratch (40). Guide e pagine aggiornate il 2026-12-07. Verificato lo stesso giorno. L'analisi di L8 e Q-L8-1 … Q-L8-9 (decise il 2026-12-06) sono al §5.15.14. L7, la madre
+della credenziale (`20261206-37` … `48`), è applicato, verde col runner e committato il 2026-12-06 (`820420700`, PR
+#375). Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
 
 L'iscrizione si costruisce a lotti (§5.15.1): L1 … L6 sono applicati, verdi col runner, documentati e committati
-(L6 e L5 il 2026-12-06); L7 è applicato, verde e documentato, da committare; restano L8 e L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
+(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; resta L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
 le note per L8, i debiti aperti) è raccolto al §5.15.13.
 
 Il 2026-12-06 il lavoro chiuso è passato nell'archivio
@@ -24,8 +33,12 @@ a quei paragrafi vanno all'archivio.
 | 2 | ~~sessione DB~~ | ~~L7, l'analisi sul catalogo~~: Q-CR-1 … Q-CR-4, 2026-12-06 | §5.15.12 | — |
 | 3 | ~~Tid~~ | ~~Q-CR-1 … Q-CR-4 (con Q-CR-2, S-T5-a)~~: come proposto, 2026-12-06; ~~Q-CR-5 … Q-CR-7~~ (dalla verifica): come proposto, 2026-12-06; ~~il via e il range di L7~~, 2026-12-06 | §5.15.12 | — |
 | 4 | ~~sessione DB~~ | ~~La costruzione di L7, la madre della credenziale del cliente; la prova~~: `20261206-37` … `47`, 2026-12-06; ~~`/verifica-db`, Q-CR-8~~: `20261206-48`, 2026-12-06 | §5.15.12 | — |
-| 5 | Tid | ~~L'apply di L7, il runner, la doc auto-generata~~, 2026-12-06; il commit | — | — |
-| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5) | §5.6.5, §5.15.13 | 5 (il commit) |
+| 5 | ~~Tid~~ | ~~L'apply di L7, il runner, la doc auto-generata~~, 2026-12-06; ~~il commit~~: `820420700`, PR #375, 2026-12-06 | — | — |
+| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5): ~~l'analisi sul catalogo~~, 2026-12-06; la costruzione: scritta (`20261206-60` … `77`, `20261207-03` … `-06`, i CSV), 2026-12-07; ~~il pgTAP del lotto, guide, `/verifica-db`~~, 2026-12-07; ~~la costruzione di Q-L8-15 (a)~~, 2026-12-07; l'apply (Tid) | §5.6.5, §5.15.13, §5.15.14 | — |
+| ~~6-quinquies~~ | Tid | ~~Q-L8-15: il registro del freno scade prima di finestra e blocco lunghi~~, decisa (a), 2026-12-07 | §5.15.14 | — |
+| 6-bis | ~~Tid~~ | ~~Q-L8-1 … Q-L8-9~~: come proposto, Q-L8-9 in L8, Q-L8-7 a 254, 2026-12-06; ~~il via e il range di L8~~: `20261206-60` … `77`, 2026-12-06 | §5.15.14 | — |
+| 6-ter | ~~Tid~~ | ~~Q-L8-10 (gli indirizzi della domanda), Q-L8-11 (il motivo della richiesta)~~: come proposto, 2026-12-07 | §5.15.14 | — |
+| 6-quater | ~~Tid~~ | ~~Q-L8-12 (la categoria del cliente nuovo), Q-L8-13 (il canale del conto)~~: i parametri con l'override per azienda; `PORTALE`, 2026-12-07 | §5.15.14 | — |
 | 7 | sessione DB | L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata | §5.6.5, §5.15.13 | 6 |
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app | archivio §5.3.6 | 7 e il via di Tid |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
@@ -34,9 +47,7 @@ a quei paragrafi vanno all'archivio.
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** L7, applicato e verde (`20261206-37` … `48`, i due CSV, `provision_zeroerp.sql`, il loop
-`20260205-41`, tre pgTAP, le pagine manuali, le due guide, la doc auto-generata e questo brief); l'analisi di L7 e lo
-spostamento nell'archivio, se non già committati.
+**Da committare:** il link a `fn_login_freno_passo` nel «Vedi anche» di `architettura-multi-face-auth` e questa testata; L8 è committato (`6fc788e62`, 2026-12-07), L7 anche (2026-12-06, PR #375).
 
 ---
 
@@ -55,8 +66,37 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] L7, la madre della credenziale del cliente (punto 7): scritta e provata, `20261206-37` … `47` (§5.15.12, «L7 costruito») — 2026-12-06
   - [x] L7: `/verifica-db`; Q-CR-8 (1 + (a), Tid) costruita, `20261206-48` — 2026-12-06
   - [x] L7: apply (Tid), pgTAP col runner verdi (il test 14 col lucchetto vero), doc auto-generata — 2026-12-06
-  - [ ] L7: il commit (Tid)
-  - [ ] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8)
+  - [x] L7: il commit (Tid), `820420700`, PR #375 — 2026-12-06
+  - [x] L8: l'analisi sul catalogo, Q-L8-1 … Q-L8-9 (§5.15.14) — 2026-12-06
+  - [x] L8: Q-L8-1 … Q-L8-6, Q-L8-8, Q-L8-9 come proposto, Q-L8-9 già in L8 (Tid) — 2026-12-06
+  - [x] L8: Q-L8-7 confermata, `contatti.email` a 254 (Tid) — 2026-12-06
+  - [x] L8: il via e il range (Tid): `20261206-60` … `77` — 2026-12-06
+  - [x] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8) — 2026-12-07
+    - [x] I changeSet `20261206-60` … `77` e `20261207-03`, i CSV; provati sullo scratch in `ROLLBACK` — 2026-12-06
+    - [x] La sonda della nascita: F-13 (gli indirizzi), F-14 (il motivo) — 2026-12-06
+    - [x] Q-L8-10, Q-L8-11 (Tid): come proposto — 2026-12-07
+    - [x] Gli indirizzi della domanda (Q-L8-10) e il motivo della richiesta (Q-L8-11): `20261206-69`, il verbo a
+      `20261207-04`, `-67` e `-71`; il pgTAP della tabella al `CHECK` nuovo — 2026-12-07
+    - [x] La seconda prova, la strada NUOVO intera: F-15 (la categoria), F-16 (il canale) — 2026-12-07
+    - [x] Q-L8-12 (i parametri con l'override per azienda), Q-L8-13 (`PORTALE`) (Tid) — 2026-12-07
+    - [x] `20261207-05`, `-06`, i CSV dei parametri, `-71`; la strada NUOVO verde sullo scratch — 2026-12-07
+    - [x] F-17 dal pgTAP; Q-L8-14 (Tid): l'indirizzo del soggetto sul ruolo nuovo, in `-71` — 2026-12-07
+    - [x] Il pgTAP del lotto (`anagrafiche/test-iscrizione-v1`, 40 verdi) e quello della tabella (15 verdi) sullo
+      scratch con l'estratto e i seed simulati; verdi anche i presidi trasversali e i vicini (`fn-crea-cliente`,
+      `copia-indirizzo-destinazione`, i tre del registro dei parametri, `guard-campi-ammessi`, `definer-senza-public`,
+      `stati-check-scrittori`, `storico-scope-policy`, `vw-codici-errore-motivo-nominato`,
+      `catalogo-messaggi-errore-completo`). `soggetto-da-verificare` ha tre rossi uguali senza e con il lotto: il test
+      è scritto per l'app, e la prova gira come proprietario — 2026-12-07
+    - [x] Guide e pagine (dieci indietro, corrette; tre coerenti), `PROJECT_CONTEXT` — 2026-12-07
+    - [x] `/verifica-db` in una sessione nuova: `-60` e undici `COMMENT` corretti, `dbops/test-character-n-v1`
+      adeguato, Q-L8-15 a Tid (§5.15.14, «La verifica») — 2026-12-07
+    - [x] Q-L8-15 (Tid): decisa (a) — 2026-12-07
+    - [x] Q-L8-15 (a), la costruzione, in `20261207-04`: `fn_registra_iscrizione` scrive a ogni domanda
+      `cleanup_at` = la più lontana fra l'ultima domanda più il `ttl`, la fine della finestra e la fine del freno;
+      `anagrafiche/test-iscrizione-v1` 38 e 39 costruiscono finestra e blocco oltre i 1440 minuti (42/42 sullo
+      scratch). Il login si allinea nel suo giro (debito) — 2026-12-07
+    - [x] L8: apply su dbdev (Tid), pgTAP verdi col runner, doc auto-generata rifatta — 2026-12-07
+    - [x] L8: commit — 2026-12-07
   - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
   - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
   - [ ] La richiesta al team BE/FE, consolidata con quelle del §5.15.13
@@ -81,7 +121,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
 > [brief-db-be-fe-permessi-sotto-oggetti](brief-db-be-fe-permessi-sotto-oggetti.md) (verificato il 2026-12-03: il
 > permesso dell'operatore sul sotto-oggetto; le vesti dei portali le dichiara «altro tema»; si rilegge se D-VA-1
 > tocca il guard di gestione della veste).
-> **Guide verificate:** quelli dell'iscrizione al §5.6.5; quelli di L7 al §5.15.12. Nell'archivio: i giri chiusi
+> **Guide verificate:** quelli dell'iscrizione al §5.6.5; quelli di L7 al §5.15.12; quelli di L8 al §5.15.14. Nell'archivio: i giri chiusi
 > (§3.3), D-VA-1 (§5.9), il giro «la veste cliente per azienda» (§5.10.4, §5.12, §5.13), il giro delle porte (§5.14.3,
 > §5.14.5) e i lotti L1 … L6 (§5.15.2-§5.15.11), ciascuno con le guide trovate dalla sua `/verifica-db`.
 
@@ -679,6 +719,377 @@ partita IVA o stato del soggetto contando sul fatto che **solo il SUPER_ADMIN li
 - La nota di `E_TOKEN` in `config/codici_errore.csv` è quella di un codice AI ritirato, e la copia
   `error_policies_generated.py`: va riscritta («il token monouso non vale: scaduto, usato, inesistente o di un altro
   tipo; la risposta non dice quale») e il file rigenerato, nello stesso giro.
+
+#### 5.15.14 Il lotto L8: i verbi dell'iscrizione — che cosa dice il catalogo (letto su dbdev il 2026-12-06)
+
+Il punto 8 del §5.6.5, sul catalogo vivo dopo L1 … L7. Analisi, nessuno sviluppo: le domande vanno a Tid (Q-L8-1 …
+Q-L8-9; tutte decise il 2026-12-06), poi il via e il range.
+
+**Che cosa c'è**
+
+| Oggetto | Fatto | Che cosa vuol dire per L8 |
+| --- | --- | --- |
+| `anagrafiche.iscrizioni` (L5) | la domanda: porta e azienda (FK composita), utility gestita (FK composita), email minuscola (`varchar(254)`), natura, stato, identificativo nella forma di `fn_identificativo_fiscale_forma`, i dati dichiarati, `referente`, lo stato e l'esito con i loro `CHECK`, `cleanup_at`; `uq_iscrizioni_in_attesa` parziale (`porta, email, stato, cf, piva`, `NULLS NOT DISTINCT`, solo `IN_ATTESA`); RLS in lettura per l'operatore dell'azienda, nessuna scrittura dell'app | la tabella è pronta: la riscrittura di D-P7 è un `INSERT … ON CONFLICT` su quell'indice |
+| `config.token_monouso` (L6) | `chk_token_monouso_di_chi`: una credenziale **o** una domanda; `fk_token_monouso_iscrizione` con `ON DELETE CASCADE`; il tipo è testo libero; nessun tipo di domanda in uso | il token della domanda ha un tipo suo, e cancellare la domanda cancella il suo token |
+| `config.fn_consuma_token(hash, tipi, ip)` | INVOKER, interna; un `UPDATE … RETURNING` solo: zero righe se il token non vale | la conferma la chiama come `fn_accetta_invito_veste`, e risponde `E_TOKEN` |
+| `anagrafiche.fn_accetta_invito_veste` | DEFINER, anonimo, `EXECUTE` dell'app: consuma, accende, `E_TOKEN` per ogni rifiuto | è la forma da seguire per la conferma |
+| `script.fn_registra_tentativo_login`, `script.fn_login_freno_passo`, `script.fn_login_parametri` | due registri per provenienza (credenziale, nome tentato), il passo del freno puro («dopo **un** fallimento»), cinque parametri `login_*` letti fail-loud; il conteggio lo azzera il **successo** (`fn_azzera_tentativi_credenziale`) o la fine del blocco; la scadenza delle righe dalla regola CLEANUP_AT | il passo si riusa (D-IC-3); l'iscrizione non ha un successo che azzeri: vedi F-2 |
+| `anagrafiche.fn_crea_soggetto_pf`, `_pg` | INVOKER, `EXECUTE` dell'app; creano il contatto predefinito con `p_email` e nominativo «cognome nome» o la **ragione sociale**; il doppione d'identificativo arriva come errore parlante (catturano il `23505`) | il referente dichiarato non ha dove entrare: F-6 |
+| `anagrafiche.fn_crea_cliente` → `fn_crea_billing_account` | con `p_emittente_soggetto_ruolo_id`: **senza** utente in sessione il collegamento appena nato passa all'azienda chiesta; **con** un utente in sessione il conto è dell'azienda di chi agisce, e un'azienda diversa è `E_SCRIPT_CHIAMATA_NON_VALIDA` | F-1 |
+| `anagrafiche.trgfn_billing_account_guard_admin_globale` | solo con un utente in sessione: vuole che possa creare un conto | F-1 |
+| `anagrafiche.trgfn_soggetti_guard_cf_coerente` (L1) | il SUPER_ADMIN in sessione scrive anche un codice incoerente (Q-CF-3) | la coerenza dei dati della domanda la controlla `fn_registra_iscrizione` alla nascita: l'approvazione di un SUPER_ADMIN non la salta |
+| `anagrafiche.fn_applica_credenziale_dell_email` (L7) | interna; lucchetto advisory sull'email normalizzata; trova o crea; senza password, una inutilizzabile | la conferma la chiama; la regola della password è F-4, F-5 |
+| `anagrafiche.fn_credenziale_di_altra_persona` (L7) | la regola dell'«altra persona», sul codice fiscale quando c'è | l'ultima riga della tabella del punto 8 (Q-CR-5) la legge così com'è |
+| `anagrafiche.fn_crea_veste` (E-3) | INVOKER, `EXECUTE` del solo proprietario, nessun permesso; azienda, conto, unicità e revoca li giudicano i guard della tabella | la madre interna la chiama, accesa o spenta |
+| `script.fn_porta_dell_indirizzo`, `anagrafiche.fn_utility_aperte_iscrizione` (L2, giro delle porte) | la porta accesa di un indirizzo; le utility aperte di un'azienda | i primi due passi di `fn_registra_iscrizione` |
+| `anagrafiche.soggetti.id_fiscale_univoco_cf_piva` | colonna generata: «CF P.IVA» se ci sono tutti e due e sono diversi, altrimenti quello che c'è; `uq_soggetto_idstato_id_fiscale_univoco` su (stato, quella) | la conferma cerca il soggetto con la **stessa** composizione: F-7 |
+| `anagrafiche.contatti.email` | `varchar(100)`, facoltativa; nominativo `NOT NULL` | 100 contro i 254 della domanda: F-8 |
+| `config.tipi_soggetto_dettaglio` | `tipo_soggetto_id` `PF` (`PR`, `DI`) o `PG` (`SP`, `SC`, `ENC`), le policy dei campi | sceglie la porta di creazione, `_pf` o `_pg` |
+
+**Che cosa si trova**
+
+- **F-1. La madre interna gira con due sessioni diverse.** La chiamano la conferma (anonima: le GUC d'identità sono
+  vuote, [contratto-guc-app](../../guide/contratto-guc-app.md) §«Request anonime») e l'approvazione (l'operatore in
+  sessione). Due regole rispondono in modo diverso secondo chi c'è:
+  - il conto nuovo: senza sessione va all'azienda della domanda; con l'operatore va alla **sua** azienda, che per un
+    operatore è quella della domanda (E-7 e il controllo dello scope dell'approvazione), ma per un SUPER_ADMIN è
+    l'azienda di lavoro (`app.current_emittente_id`) o nessuna, e l'approvazione muore con
+    `E_SCRIPT_CHIAMATA_NON_VALIDA`;
+  - `trgfn_billing_account_guard_admin_globale` gira solo con l'operatore.
+
+  Lato anonimo il rischio è l'opposto: il modello protegge da un backend che sbaglia, e un verbo anonimo chiamato con
+  un `app.current_user_id` rimasto acceso legherebbe il cliente all'azienda di quell'utente (memoria del 2026-11-23:
+  un verbo DEFINER eredita le GUC che l'app accende). → Q-L8-1.
+- **F-2. Il freno del login non ha una finestra.** Il passo conta i fallimenti e torna a 1 solo quando un blocco è
+  scaduto; il login azzera col successo. L'iscrizione conta domande, e una domanda non è un fallimento: con il passo
+  così com'è, la quinta domanda di un ufficio dietro un solo IP, anche a mesi di distanza, fa scattare il blocco. La
+  pulizia CLEANUP è settimanale: non fa da finestra. → Q-L8-2.
+- **F-3. Il freno conta solo ciò che resta scritto.** Una domanda rifiutata (codice fiscale incoerente, porta spenta,
+  utility chiusa) solleva un errore, e l'errore annulla anche l'incremento del registro nella stessa transazione. Il
+  freno del DB conta dunque le domande **accettate**; i tentativi rifiutati li frena solo il throttle del BE per IP
+  ed email (già nella richiesta al BE del §5.6.5). → Q-L8-3.
+- **F-4. La durata del token della domanda non ha una sede.** Il token degli inviti lo scrive il BE con la sua
+  scadenza; quello della domanda lo scrive il DB (L6), e la scadenza è anche il `cleanup_at` della domanda in attesa
+  (L5). → Q-L8-4.
+- **F-5. La pagina di conferma non sa se chiedere la password.** La password serve solo se l'email non ha ancora una
+  credenziale (§5.6.5, punto 8), e si saprebbe solo consumando il token. Chi ha il token ha provato l'email: dirgli
+  «hai già un accesso» non svela niente a un estraneo. → Q-L8-5.
+- **F-6. Il referente della società non entra.** `fn_crea_soggetto_pg` scrive il contatto col nominativo uguale alla
+  ragione sociale e non riceve un nominativo; la domanda ha `referente`. → Q-L8-6.
+- **F-7. Il soggetto si cerca con la chiave dell'indice.** La conferma deve comporre «stato, identificativo» come
+  `id_fiscale_univoco_cf_piva`, non cercare per codice fiscale: il privato (`CF`) e la sua ditta individuale
+  (`CF P.IVA`) sono due soggetti, ed è il modello (S-T5-a, Q-CR-2). La composizione oggi sta solo nella colonna
+  generata: alla seconda copia (il verbo) diventa un BB, e la colonna lo usa (regola del 2; un BB `IMMUTABLE`, perché
+  una colonna generata lo vuole). Nel lucchetto della conferma entra la stessa chiave.
+- **F-8. L'email della domanda è più larga del contatto.** `iscrizioni.email` è `varchar(254)` come `auth_user`;
+  `contatti.email` è `varchar(100)`. Un'email di 101 … 254 caratteri passa la domanda e fa morire la conferma, dopo
+  che il token è stato consumato (l'errore annulla anche il consumo, ma il link non funzionerà mai). → Q-L8-7.
+- **F-9. Dove va la password quando la domanda passa all'operatore.** Alla conferma l'esito può essere `RICHIESTA`
+  (le quattro righe del punto 8). Se l'email non ha una credenziale, la password scritta nella pagina non ha dove
+  stare: una credenziale senza vesti la segnala il presidio (`NESSUNA_VESTE`, nota
+  [_sincronizzazione-accesso](../../dbzero/anagrafiche/_sincronizzazione-accesso.md)), e un hash sulla domanda è un
+  segreto in una tabella di lavoro. → Q-L8-8.
+- **F-10. Due lucchetti, un ordine.** La conferma prende il lucchetto su «stato, identificativo», poi la madre della
+  credenziale prende il suo sull'email (L7). Ogni strada che li prende tutti e due li prende in quest'ordine;
+  l'approvazione passa dalla stessa madre interna, quindi l'ordine è uno per costruzione.
+- **F-11. «Cliente di X»** si legge sul collegamento del conto (`emittenti_fiscali_billing_account`) dei conti del
+  ruolo `CL` del soggetto; la veste è per (credenziale, ruolo, `CLIENTE`, X), non per conto: più conti con X non
+  fanno ambiguità. Veste già accesa: niente da fare, `CONFERMATA`; spenta e non revocata: si accende; revocata:
+  `RIFIUTATA` (R-4).
+- **F-12. L'email «fra i contatti del soggetto».** Nessun BB la confronta oggi (`fn_get_contatti` elenca, non
+  confronta). Con la conferma nasce la prima lettura; l'approvazione passa dalla stessa madre: una funzione sola
+  dentro di lei, nessun BB nuovo finché la lettura è una (regola del 2).
+
+**Decisioni per Tid**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-L8-1 | La sessione dei verbi (F-1) | **(a)** I due verbi anonimi rifiutano una chiamata con un utente in sessione (`E_SCRIPT_CHIAMATA_NON_VALIDA`: un verbo anonimo con un operatore è una chiamata sbagliata, e si dice, non si corregge in silenzio). L'approvazione e il rifiuto vogliono che l'azienda risolta di chi agisce (`fn_resolve_emittente_for_user`) sia quella della domanda: l'operatore la ha per costruzione, il SUPER_ADMIN lavora su quell'azienda. Scartata (b), spegnere le GUC dentro i verbi: l'audit e la firma della riga perderebbero chi ha approvato ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-2 | La finestra del freno (F-2) | **Una finestra sua**, parametro `iscrizione_freno_finestra_minuti`: una riga del registro il cui ultimo passaggio è più vecchio della finestra riparte da zero (il verbo passa `0, NULL` al passo). Il passo resta com'è, e i parametri sono tre e suoi (`iscrizione_freno_max_domande`, `iscrizione_freno_blocco_minuti`, la finestra), letti fail-loud come `fn_login_parametri`. Il registro, `config.iscrizioni_provenienze`, entra nel framework CLEANUP come quelli del login, e nei due registri di una tabella nuova ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-3 | Il freno conta solo le domande accettate (F-3) | **Sì, dichiarato**: il DB frena chi riesce a scrivere domande, il BE frena chi prova; il limite si scrive nella guida accanto al freno. L'alternativa, un registro scritto in una transazione autonoma (`dblink`), è un costo che il problema non giustifica ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-4 | La durata del token della domanda (F-4) | **Un parametro del DB**, `iscrizione_token_ore`, letto da `fn_registra_iscrizione`: chi scrive il token ne scrive la scadenza, e la scadenza è anche quella della domanda. Il BE non la passa ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-5 | La password nella pagina di conferma (F-5) | **Una lettura anonima del token che non lo consuma**, `anagrafiche.fn_iscrizione_del_token(hash)`, DEFINER: risponde se il token vale e se serve la password (l'email non ha una credenziale), nient'altro; un token che non vale risponde come gli altri rifiuti. È lo stesso gesto del `…-validate/` del reset. Alla conferma, la password manca su una credenziale nuova: un codice, come Q-CR-8 per il primo amministratore ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-6 | Il referente della società (F-6) | **`fn_crea_soggetto_pg` riceve il nominativo del contatto**, facoltativo (vuoto: la ragione sociale, come oggi). Cambia la firma: DROP e CREATE, i chiamanti DB censiti nel lotto, la richiesta al BE se la chiama. Scartata: correggere il contatto dopo, due scritture per un dato che si conosce alla nascita ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-7 | Email più lunga del contatto (F-8) | **`contatti.email` a 254**, come `auth_user` e la domanda: l'email della credenziale è la stessa che diventa contatto, e il limite giusto è uno. Si allarga (nessun dato si perde), e si censiscono le funzioni con `%TYPE` o `varchar(100)` che la leggono. Scartata: rifiutare alla domanda le email oltre 100, che tiene un limite arbitrario in due sedi ⏳ **Tid, 2026-12-06: chiarimento.** Il dubbio: «l'email non prende la misura dello user di Django, 150?». No: 150 è `auth_user.username` (Q-CR-7, lo username di default ricavato dall'email), `auth_user.email` è 254 (letto su dbdev il 2026-12-06). La proposta resta 254. ✅ **Tid, 2026-12-06: confermata, 254.** |
+| Q-L8-8 | La credenziale quando la domanda va all'operatore (F-9) | **Alla conferma non nasce niente, e la password non si chiede**: la pagina lo dice dopo la risposta (`RICHIESTA`). All'approvazione: email con una credenziale → la veste nasce **accesa**; email senza credenziale → la credenziale nasce con la password inutilizzabile e la veste **spenta**, e il BE manda l'invito che esiste già (`fn_accetta_invito_veste` imposta la password e accende). L'approvazione rende la veste e se serve l'invito. Così l'approvazione è l'invito dell'operatore, con la stessa strada ✅ **Tid, 2026-12-06: come proposto.** |
+| Q-L8-9 | La composizione «CF P.IVA» (F-7) | **Un BB `IMMUTABLE`** in `script`, usato dalla colonna generata e dalla conferma. Cambiare l'espressione di una colonna generata riscrive la tabella dei soggetti: se Tid preferisce non toccarla in L8, il BB nasce per la conferma e la colonna lo adotta nel giro 4 dell'immutabilità, con un pgTAP che le tiene uguali fino ad allora ✅ **Tid, 2026-12-06: come proposto, e la colonna adotta il BB in L8** (non nel giro 4 dell'immutabilità): l'espressione della colonna generata cambia nel lotto, con la riscrittura della tabella dei soggetti; in costruzione si censiscono ciò che dipende dalla colonna (l'indice unico, viste e funzioni che la leggono) e il pgTAP che tiene uguali colonna e BB non serve più. |
+
+**Che cosa si costruisce** (dopo le decisioni; i numeri da `scripts/prossimo_changeset.py`)
+
+1. I parametri del freno e del token (Q-L8-2, Q-L8-4), `config.iscrizioni_provenienze` con la regola CLEANUP e i due
+   registri; il BB della composizione (Q-L8-9); `contatti.email` a 254 (Q-L8-7); il nominativo in
+   `fn_crea_soggetto_pg` (Q-L8-6).
+2. `anagrafiche.fn_registra_iscrizione(…)`, DEFINER, anonimo: nessun utente in sessione (Q-L8-1); il freno; la porta
+   accesa (`fn_porta_dell_indirizzo`; nessuna: un codice); l'utility fra le aperte (una sola: quella; nessuna:
+   iscrizione chiusa; una non aperta: un codice); natura, stato, forma e coerenza dei dati (L1); la riga con la
+   riscrittura di D-P7; il token del suo tipo con l'hash del BE, scadenza da `iscrizione_token_ore`, uguale al
+   `cleanup_at`. Rende la domanda e la scadenza; non guarda se il soggetto esiste.
+3. `anagrafiche.fn_iscrizione_del_token(hash)`, anonima, in sola lettura (Q-L8-5).
+4. `anagrafiche.fn_applica_conferma_iscrizione(iscrizione_id, password_hash, chi)`, interna, senza `EXECUTE` per
+   l'app: la domanda `FOR UPDATE`, il lucchetto sulla chiave del soggetto (F-7), la tabella del punto 8, la
+   credenziale (L7), il cliente (`fn_crea_cliente` con l'azienda e l'utility della domanda), la veste
+   (`fn_crea_veste`), l'esito sulla domanda. Una sola per le tre strade (conferma, approvazione, provider).
+5. `anagrafiche.fn_conferma_iscrizione(hash, password_hash, ip)`, DEFINER, anonima: consuma (`fn_consuma_token`,
+   `E_TOKEN`), poi la madre.
+6. `anagrafiche.fn_approva_iscrizione(id)` e `fn_rifiuta_iscrizione(id, motivo)`, DEFINER, per l'operatore: livello
+   `TUTTO` sul cliente, la domanda nel suo scope e nell'azienda risolta (Q-L8-1), solo una `RICHIESTA`; l'approvazione
+   secondo Q-L8-8.
+7. Postura: `EXECUTE` all'app dei quattro verbi pubblici, la madre riservata, nelle tre sedi come in L7; i codici
+   nuovi del lotto (porta, iscrizione chiusa, utility non aperta, freno, domanda non in richiesta, password mancante);
+   i pgTAP del lotto, che costruiscono ogni riga della tabella del punto 8 e i casi delle F (F-1: un utente in
+   sessione davanti al verbo anonimo; F-2: domande fuori e dentro la finestra; F-8: email di 254 caratteri).
+
+**Garanzie ritirate**
+
+| # | Oggetto | La proprietà che i lettori davano per scontata | Lettori lato DB |
+| --- | --- | --- | --- |
+| GR-L8-1 | `anagrafiche.contatti.email` (Q-L8-7) | «un'email di contatto sta in 100 caratteri» | da censire in costruzione: le funzioni che la copiano in una variabile `varchar(100)` o in un'altra colonna (istantanee dei documenti, outbox delle mail) e i `%TYPE` che la ereditano da sé; lato BE il censimento lo fa il team |
+| GR-L8-2 | `anagrafiche.fn_crea_soggetto_pg` (Q-L8-6) | «il contatto della società porta la ragione sociale» | nessun lettore DB dipende dal nominativo; cambia la firma: chiamanti DB censiti in costruzione |
+
+**Le guide** (`scripts/guide_coinvolte.py` sugli oggetti del lotto, 2026-12-06: 13 guide, 5 note)
+
+| Guida o nota | Esito |
+| --- | --- |
+| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) | **indietro, già dichiarata** (§8.2: la registrazione come stub dello shop, «da rivedere»): si riscrive con L9; §3.2 il freno, che l'iscrizione riusa con i suoi parametri |
+| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **indietro al lotto**: il token di una domanda e la sua conferma; l'approvazione che invita (Q-L8-8) |
+| [contratto-guc-app](../../guide/contratto-guc-app.md) | **coerente**: le richieste anonime hanno le GUC vuote; Q-L8-1 rende il verbo fedele a quella regola invece di contarci |
+| [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) | **coerente**: «senza sessione il collegamento passa all'azienda chiesta» è proprio la strada della conferma; con Q-L8-1 l'approvazione passa dal ramo «con un operatore», con l'azienda giusta |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md), [_identificativo-fiscale](../../dbzero/anagrafiche/_identificativo-fiscale.md) | **coerenti**: la chiave del soggetto è quella che la conferma usa (F-7); **indietro** se Q-L8-9 sposta la composizione in un BB |
+| [generazione-cliente](../../guide/generazione-cliente.md), [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md) | **indietro al lotto** (già dichiarate al §5.6.5): il cliente che nasce dalla conferma; l'istanza fittizia come oggi |
+| [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), [_contatto-predefinito](../../dbzero/anagrafiche/_contatto-predefinito.md) | **indietro al lotto**: la lunghezza dell'email (Q-L8-7), il referente della società (Q-L8-6), GR-I-4 |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) | **coerente**: porta e utility aperte sono di L2 e del giro delle porte |
+| [automazione-db](../../guide/automazione-db.md) | **coerente**: il registro nuovo entra nel framework CLEANUP come gli altri |
+| [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) | **coerente**: i verbi anonimi sono l'eccezione già dichiarata (D-P7); approva e rifiuta seguono il modello |
+| `storicizzazione-tabelle`, `processi-pgagent-funzionali`, `pgtap-come-si-scrive-un-test`, [_sincronizzazione-accesso](../../dbzero/anagrafiche/_sincronizzazione-accesso.md), `_ultimo-super-admin` | **coerenti**: nominano le vesti con regole che il lotto non cambia; con Q-L8-8 non nasce una credenziale senza vesti |
+
+`script.fn_login_freno_passo` resta senza una guida che la nomini (già detto il 2026-12-03): con L8 ha due lettori,
+e il «Vedi anche» di `architettura-multi-face-auth` è il posto naturale; decide Tid.
+
+**Le guide, a costruzione scritta** (2026-12-07): rilette sui changeSet del lotto, con Q-L8-10 … Q-L8-14. Nessuna
+è contraddetta; l'iscrizione da sé non la raccontava nessuna per intero, e la sede del racconto è
+`architettura-multi-face-auth` §8.2, a cui le altre rimandano. Aggiornate nello stesso giro, con la data di revisione:
+
+| Guida o nota | Esito e correzione |
+| --- | --- |
+| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) | **indietro, corretta**: §8.2 riscritta («L'iscrizione da sé del cliente»: domanda, link, conferma con i quattro esiti, operatore), in anticipo su L9; §3 la veste che nasce accesa e la madre chiamata dalla conferma; §3.2 il freno per provenienza; §6.4 il canale detto alla nascita; §12 restano le API; «Vedi anche» con i cinque verbi. Il vecchio disegno «email già registrata: si rifiuta» era già sospeso, e si toglie |
+| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **indietro, corretta**: i chiamanti di `fn_crea_veste`, `fn_accendi_veste` e `fn_applica_credenziale_dell_email`; la riga «Il cliente che si iscrive da sé»; il token della domanda (invalidazione, mail) |
+| [generazione-cliente](../../guide/generazione-cliente.md) | **indietro, corretta**: «Creazione dall'iscrizione da sé» (i cinque parametri, `PORTALE`, gli indirizzi del ruolo); l'azienda esplicita della conferma anonima; §3-bis |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **indietro, corretta**: il referente come nome del contatto della società; chi accende `da_verificare` (conferma o approvazione); approvare non verifica |
+| [_identificativo-fiscale](../../dbzero/anagrafiche/_identificativo-fiscale.md) | **indietro, corretta** (Q-L8-9): la colonna compone col BB; la conferma cerca con la stessa chiave, sotto il lucchetto |
+| [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md) | **indietro, corretta**: la lettura con l'azienda esplicita (`iscrizione_*`); freno e durata del link fra gli interi positivi |
+| [emittenti-fiscali](../../guide/emittenti-fiscali.md) | **indietro, corretta**: i codici dell'utility aperta, e la porta anche per la domanda |
+| [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) | **indietro, corretta**: «Gli indirizzi di chi si iscrive da sé» (Q-L8-10, Q-L8-14) |
+| [_copia-indirizzo](../../dbzero/anagrafiche/_copia-indirizzo.md) | **indietro, corretta**: la copia dal soggetto al ruolo ha un chiamante che non è il drawer (Q-L8-14) |
+| [gestione-dei-contatti](../../guide/gestione-dei-contatti.md) | **indietro, corretta** (Q-L8-7): l'email arriva a 254 |
+| [_contatto-predefinito](../../dbzero/anagrafiche/_contatto-predefinito.md), [_indirizzi-obbligatori](../../dbzero/anagrafiche/_indirizzi-obbligatori.md), [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) | **coerenti**: la nota del contatto non nomina la ragione sociale; il soggetto da verificare non ha eccezioni sugli obbligatori, e la prova della domanda anticipa i differiti come la nota ammette; la conferma passa dal ramo senza sessione, l'approvazione da quello con l'operatore |
+
+I link alle pagine delle funzioni nuove (`/dbzero/anagrafiche/funzioni/fn_*iscrizione*`) si risolvono: la doc
+auto-generata è rifatta dopo l'apply (2026-12-07). `fn_login_freno_passo` è entrata nel «Vedi anche» di `architettura-multi-face-auth` (Tid, 2026-12-07).
+
+**La costruzione** (via e range `20261206-60` … `77` di Tid, 2026-12-06; `20261207-03`, `-04` da
+`prossimo_changeset`; Q-L8-10 e Q-L8-11 il 2026-12-07)
+
+| File | Che cosa |
+| --- | --- |
+| `20261206-60`, `-61` | il BB `script.fn_id_fiscale_univoco_cf_piva` (Q-L8-9) e la colonna generata che lo adotta (`SET EXPRESSION`) |
+| `-62` | `contatti.email` a 254 (Q-L8-7) |
+| `-63`, `-64` | `config.iscrizioni_provenienze` e il trigger della scadenza; regola CLEANUP_AT (CSV `automation_rules_tbl`, id 32) |
+| `-65` | `script.fn_iscrizione_parametri`; i quattro parametri (CSV `parameters`, id 66 … 69; Q-L8-2, Q-L8-4) |
+| `-66` | `fn_crea_soggetto_pg` col nominativo del contatto (Q-L8-6), e lo stato dal BB di `-77` |
+| `-67`, `-68` | interne: `fn_crea_soggetto_da_iscrizione` (con gli indirizzi della domanda); `fn_esito_conferma_iscrizione`, la tabella del punto 8 |
+| `-69` | `anagrafiche.iscrizioni`: la colonna `indirizzi` (Q-L8-10) e `chk_iscrizioni_motivo` al posto di `chk_iscrizioni_motivo_rifiuto` (Q-L8-11) |
+| `-70` | `fn_iscrizione_del_token` (Q-L8-5) |
+| `-71`, `-72` | la madre interna `fn_applica_conferma_iscrizione` (scrive il motivo della `RICHIESTA`; gli indirizzi della domanda al cliente di un soggetto nuovo, quello del soggetto al ruolo nuovo di un soggetto che c'era; le condizioni dei parametri e il conto `PORTALE`); `fn_conferma_iscrizione` |
+| pgTAP | `anagrafiche/test-iscrizione-v1` (40, nuovo); `anagrafiche/test-iscrizioni-tabella-v1` al `CHECK` del motivo |
+| `-73`, `-74` | `fn_approva_iscrizione` (Q-L8-8), `fn_rifiuta_iscrizione` |
+| `-75` | la postura nelle tre sedi (le tre interne riservate, il freno in sola lettura) |
+| `-76` | via le tre dichiarazioni ESENTI degli stati della domanda, dal CSV e con un `DELETE` |
+| `-77`, `20261207-03` | il BB `script.fn_stato_id_dichiarato`; `fn_crea_soggetto_pf` lo adotta |
+| `20261207-04` | `fn_registra_iscrizione`, con `p_indirizzi`: il giorno dopo la colonna, che la firma ancora con `%TYPE` |
+| `20261207-05` | `anagrafiche.fn_iscrizione_cliente_proposto`: le condizioni di partenza del cliente, dai parametri con l'override dell'azienda della domanda (Q-L8-12) |
+| `20261207-06` | `fn_crea_billing_account` accetta `canale_origine` (Q-L8-13) |
+| CSV dei parametri | `parameters` id 70 … 74; `parameter_fk_surrogate` id 11 … 14 (categoria, valuta, modalità, termine: il codice si controlla alla scrittura) |
+| CSV dei codici | nove codici `E_ISCRIZIONE_*` (messaggi 1612 … 1620); la nota di `E_PORTA_NON_TROVATA` |
+
+*Scelte di costruzione* (dentro le decisioni, senza cambiare il modello):
+
+- **SC-1. La prova della nascita.** `fn_registra_iscrizione` crea il soggetto dai dati della domanda
+  (`fn_crea_soggetto_da_iscrizione`, indirizzi compresi) in una sottotransazione che si annulla sempre: i vincoli
+  `DEFERRED` durante la creazione e `IMMEDIATE` alla fine, così i guard differiti dei soggetti parlano a creazione finita,
+  come al `COMMIT`. I dati si controllano con le regole della creazione vera, senza copiarle. Si salta quando il soggetto c'è: i dati della domanda
+  non creano niente, e un `E_ADMIN_CF_DUPLICATO` catturato finirebbe comunque nel log degli errori (scritto fuori
+  transazione) a ogni domanda di un cliente noto. Il doppione nato nel frattempo si tace.
+- **SC-2. Lo stato della domanda.** La regola «ISO2 detto, o lo stato proposto; nessuno: `E_CODICE`» stava in
+  `fn_crea_soggetto_pf` e `_pg`; la domanda ne è il terzo lettore, quindi un BB (`-77`) e le due copie ritirate. Il
+  range era pieno: pf in `20261207-03`, da `prossimo_changeset` e occupato subito (l'altra sessione è su `20261207-01`,
+  `-02`).
+- **SC-3. «Altra persona» senza soggetto** si giudica solo su una domanda di persona fisica: sul soggetto che c'è,
+  `fn_credenziale_di_altra_persona` tace se non è PF, e il ramo senza soggetto fa lo stesso.
+- **SC-4. La strada la dice la sessione.** La madre legge chi c'è: nessuno, la conferma su una domanda `IN_ATTESA`;
+  l'operatore, l'approvazione su una `RICHIESTA`, firmata. L'azienda di chi approva o rifiuta la vogliono i due verbi
+  con `fn_get_ba_nuovo_emittente_sr_id`, la stessa che riceve il conto nuovo.
+- **SC-5. Due codici in più** del previsto: il rifiuto senza motivo (`E_ISCRIZIONE_MOTIVO_OBBLIGATORIO`) e più utility
+  aperte senza una scelta (`E_ISCRIZIONE_UTILITY_DA_SCEGLIERE`, campo `utility_id`).
+- **SC-6.** Il tipo del token della domanda è `ISCRIZIONE`, scritto nei tre verbi che lo toccano, come gli stati. La
+  nota di `E_TOKEN` resta alla richiesta al BE di L6 (§5.15.13): la copia il file generato del backend.
+- **SC-7. Il lettore delle condizioni non è riservato.** `anagrafiche.fn_iscrizione_cliente_proposto` è `INVOKER` e
+  resta eseguibile dall'app (i privilegi di default), come `script.fn_iscrizione_parametri`: legge parametri che la
+  maschera dei parametri già mostra, e non scrive. Le tre riservate (`-75`) sono la madre, che scrive, e le due che
+  decidono o creano per lei.
+
+*Che cosa ha trovato la prova* (una sonda sullo scratch, con i seed simulati, 2026-12-06):
+
+- **F-13. La domanda non porta indirizzi, e nessuna natura nasce senza.** Il guard differito degli indirizzi del
+  soggetto (`fn_guard_indirizzi_obbligatori_soggetto`, nessuna eccezione) vuole, per natura: PR residenza, domicilio
+  fiscale e fatturazione; DI domicilio fiscale; SP, SC, ENC sede legale. Il ruolo CL vuole la fatturazione (ripiego: il
+  domicilio fiscale). La sonda: un privato nuovo con dati coerenti risponde
+  `E_INDIRIZZO_OBBLIGATORIO_MANCANTE_TIPO_SOGGETTO` («richiede l'indirizzo Residenza») alla prova della nascita. Così
+  nessuna domanda di un soggetto nuovo si registra, e R-2 su un soggetto senza il ruolo CL muore in `fn_crea_cliente`.
+  Né il punto 8 del §5.6.5 («col contatto dell'email confermata») né L5 li avevano visti. Il resto della strada
+  (anonimato, freno, porta, utility, natura, stato) la sonda l'ha percorso. → Q-L8-10.
+- **F-14. Il motivo di una RICHIESTA non ha dove stare.** `chk_iscrizioni_motivo_rifiuto` vuole `motivo` se e solo se
+  `RIFIUTATA`: il motivo che manda la domanda all'operatore (`ALTRA_PERSONA`, `DA_VERIFICARE`,
+  `EMAIL_NON_TRA_I_CONTATTI`, `PARTITA_IVA`) si perde, e la lista dell'operatore non sa dire perché la domanda aspetta
+  lui. Oggi la madre lo rende al chiamante, e basta. → Q-L8-11.
+
+*Che cosa ha trovato la seconda prova* (la strada NUOVO intera sullo scratch, con gli indirizzi, 2026-12-07):
+
+- **F-15. Il cliente nuovo non ha una categoria.** `anagrafiche.billing_account.categoria_cliente_id` è `NOT NULL`,
+  senza default: la categoria commerciale del conto (promo e listino per categoria, `vendite.fn_resolve_prezzo_listino_v2`)
+  la sceglie chi crea il cliente, e la madre (`fn_crea_cliente` → `fn_crea_billing_account`) la riceve in
+  `p_billing_account`. L'operatore la sceglie nel modulo; il provisioning di sviluppo prende la prima. La domanda non
+  ce l'ha, e nessuno l'ha decisa: la conferma di un privato nuovo cade con un `23502` su `categoria_cliente_id`, e così
+  R-2 su un soggetto che non è ancora cliente dell'azienda. Con una categoria passata a mano (una copia della madre
+  nello scratchpad) la strada NUOVO va a verde fino in fondo: soggetto con gli indirizzi, cliente, credenziale, veste.
+  → Q-L8-12.
+- **F-16. Il conto nato dall'iscrizione si dice nato dall'operatore.** `billing_account.canale_origine` ha `ADMIN` di
+  default, e `fn_crea_billing_account` non lo accetta fra i campi (`categoria_cliente_id`, `codice`,
+  `fatturazione_ordini`, `parent_account_id`, `valuta_id`): il conto del cliente iscritto da sé nasce `ADMIN`, e non si
+  corregge dopo (`script.trgfn_canale_origine_immutable`). L'analisi (§3.6) tiene il canale «come dato: serve alle
+  statistiche e alle regole commerciali», quindi deve essere vero. → Q-L8-13.
+- **Dopo le risposte** (2026-12-07): con `-05`, `-06`, i CSV e `-71` la strada NUOVO va a verde sullo scratch coi
+  file veri; il conto nasce `PORTALE`, `STANDARD`, `CONFERMATO`.
+- **F-17. Il ruolo cliente nuovo di un soggetto che c'era non ha indirizzi.** Il pgTAP del lotto, al caso AGGANCIA:
+  il soggetto c'è ma non è cliente, la madre gli crea il ruolo CL e passa `'[]'` (la domanda anonima non scrive sui
+  dati di un soggetto esistente), e il guard del ruolo risponde «Il ruolo Cliente richiede l'indirizzo Fatturazione /
+  Domicilio Fiscale». Vale anche per l'approvazione. → Q-L8-14, decisa lo stesso giorno: il ruolo copia come
+  Fatturazione l'indirizzo del soggetto (Fatturazione, o Domicilio fiscale, o Sede legale) col BB che esiste,
+  `anagrafiche.fn_copia_indirizzo_soggetto_su_ruolo`; un ruolo che ha già indirizzi li tiene.
+- **Debiti che restano** (fuori dal lotto): `config.modalita_pagamento` non ha `codice_interno` né un lock sul
+  `codice` (il parametro usa il codice MPxx della fattura elettronica, §6b punto 2; un codice rinominato lo ferma il
+  lettore con `E_DEFAULT_ERRATO`); `fatturazione_ordini` non ha un catalogo, e il suo valore lo giudica il `CHECK`
+  del conto quando il conto nasce, non alla scrittura del parametro.
+- Il guard differito nel test: `dbops.fn_pgtap_crea_emittente_operatore` chiude con `SET CONSTRAINTS ALL IMMEDIATE`,
+  e da lì il test non è più nel modo di una transazione del backend. Il pgTAP del lotto chiama ogni verbo fra
+  `DEFERRED` e `IMMEDIATE`, come un `COMMIT`. Non è un difetto dei verbi.
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-L8-10 | Gli indirizzi della domanda (F-13) | ✅ Tid, 2026-12-07: come proposto. **(a) La domanda porta gli indirizzi**: una colonna `indirizzi` jsonb su `anagrafiche.iscrizioni`, con la grammatica di `anagrafiche.fn_indirizzo_elemento`, che `fn_registra_iscrizione` riceve. La nascita del soggetto li scrive con `fn_crea_indirizzi_soggetto` (con le copie dei tipi obbligatori, come fa il backend), il cliente nuovo con `p_indirizzi`; la prova della nascita li controlla con le regole vere (forma per stato, comune). Un cliente si fattura: l'indirizzo serve comunque, e chiederlo dopo sarebbe una seconda strada. Scartate: (b) un soggetto «da verificare» esente dagli indirizzi obbligatori, un'eccezione nel guard che sposta il buco alla prima fattura; (c) ogni soggetto nuovo in `RICHIESTA`, che toglie l'iscrizione da sé. Costo: una colonna sulla tabella di L5, un parametro del verbo, i campi d'indirizzo nel modulo (richiesta al BE/FE) |
+| Q-L8-11 | Il motivo della `RICHIESTA` (F-14) | ✅ Tid, 2026-12-07: come proposto. **`motivo` anche in `RICHIESTA`**: il `CHECK` diventa «assente in `IN_ATTESA`, presente in `RICHIESTA` e `RIFIUTATA`»; in una `CONFERMATA` da un'approvazione resta come storia di perché ha deciso l'operatore. La scrive la madre. Scartata: una colonna in più per lo stesso dato |
+| Q-L8-12 | La categoria del cliente nuovo (F-15) | ✅ Tid, 2026-12-07: **i parametri dell'iscrizione, con l'override per azienda**, e non la colonna su `emittenti_fiscali_utilities` proposta prima. Cinque parametri (`config.parameters`, id 70 … 74) danno le condizioni commerciali di partenza del cliente: `iscrizione_categoria_cliente` (`STANDARD`) e `iscrizione_fatturazione_ordini` (`CONFERMATO`), obbligatori; `iscrizione_valuta`, `iscrizione_modalita_pagamento`, `iscrizione_termine_pagamento`, vuoti (la catena della valuta; nessuna modalità, nessun termine). Ogni azienda li sovrascrive (`config.parameter_overrides.emittente_fiscale_id`); poi l'operatore li cambia sul cliente, secondo il rapporto commerciale. L'override per utility non serve (Tid) |
+| Q-L8-13 | Il canale del conto nato dall'iscrizione (F-16) | ✅ Tid, 2026-12-07: come proposto, **`PORTALE`**. `canale_origine` entra fra i campi ammessi di `fn_crea_billing_account`, e la madre della conferma lo passa |
+| Q-L8-14 | L'indirizzo del ruolo cliente nuovo di un soggetto che c'era (F-17) | ✅ Tid, 2026-12-07: **dal soggetto**. La madre copia sul ruolo, come Fatturazione, l'indirizzo che il soggetto ha già (Fatturazione, o Domicilio fiscale, o Sede legale) con `anagrafiche.fn_copia_indirizzo_soggetto_su_ruolo`: dati già verificati, nessun dato anonimo su un soggetto esistente; l'operatore lo cambia poi. Scartate: gli indirizzi della domanda (anonimi, e la prova della nascita non li controlla quando il soggetto c'è); la domanda col soggetto di riserva (due strade) |
+
+**Richiesta al team BE/FE** (L8, 2026-12-07; si consolida con L9). Il DB cambia per primo: fino all'apply nulla
+di ciò che segue esiste; dopo, il BE oggi non chiama nessuno dei verbi nuovi, e le firme che già chiama restano
+compatibili (`fn_crea_soggetto_pg` ha `p_nominativo_contatto` in coda con default; `fn_crea_billing_account` e
+`fn_crea_cliente` accettano in più `canale_origine` nel conto).
+
+1. **Il modulo d'iscrizione, dalla porta.** Chiede l'utility solo se l'azienda ne apre più d'una
+   (`anagrafiche.fn_utility_aperte_iscrizione(azienda)`), la natura, i dati della persona o della società, e gli
+   **indirizzi** che la natura vuole (Q-L8-10): un elenco nella grammatica di `anagrafiche.fn_indirizzo_elemento`
+   (`tipo_indirizzo_codice_interno` o `tipo_indirizzo_id`; via libera con `indirizzo_libero`, `stato_id` e comune e CAP
+   per l'Italia, `locality` e `postal_code` all'estero). Basta il primo tipo obbligatorio: la nascita copia gli altri.
+   Chiama `anagrafiche.fn_registra_iscrizione(p_indirizzo := l'URL della richiesta, p_email, p_tipo_soggetto_dettaglio_id,
+   p_token_hash, p_provenienza := l'IP del client, …, p_indirizzi)` **senza utente in sessione**, e manda l'email col
+   link; la scadenza del link la rende il verbo. La risposta al cliente è sempre la stessa («ti abbiamo scritto»),
+   tranne gli errori dei dati.
+2. **Il link della conferma.** `anagrafiche.fn_iscrizione_del_token(hash)` dice se chiedere la password; poi
+   `anagrafiche.fn_conferma_iscrizione(hash, password_hash, ip)`, senza utente in sessione: `CONFERMATA` (si entra),
+   `RICHIESTA` (la domanda passa all'operatore: un messaggio, nessun accesso), `RIFIUTATA` (la revoca tiene).
+3. **L'operatore.** La lista delle domande in `RICHIESTA` della sua azienda (`anagrafiche.iscrizioni`, sotto RLS, col
+   `motivo`: `ALTRA_PERSONA`, `DA_VERIFICARE`, `EMAIL_NON_TRA_I_CONTATTI`, `PARTITA_IVA`), il dettaglio coi dati
+   dichiarati e gli indirizzi; `anagrafiche.fn_approva_iscrizione(id)` → se `serve_invito`, l'invito che esiste per la
+   veste resa (`identita_id`); `anagrafiche.fn_rifiuta_iscrizione(id, motivo)`, col motivo obbligatorio.
+4. **I parametri dell'iscrizione** (Q-L8-12): `iscrizione_categoria_cliente`, `iscrizione_fatturazione_ordini`,
+   `iscrizione_valuta`, `iscrizione_modalita_pagamento`, `iscrizione_termine_pagamento`, con l'override per azienda
+   (`config.parameter_overrides.emittente_fiscale_id`), più i quattro del freno e del link (`iscrizione_freno_*`,
+   `iscrizione_token_ore`). La maschera dei parametri li mostra; l'operatore dell'azienda scrive gli override. Un
+   codice che non c'è lo rifiuta il DB alla scrittura (`E_PARAMETER_OVERRIDE_VALUE_INVALID`).
+5. **I codici.** Nove nuovi, `E_ISCRIZIONE_*` (frenata col numero di minuti, chiusa, utility non aperta o da
+   scegliere col campo `utility_id`, password mancante col campo `password`, non trovata, altra azienda, non in
+   richiesta, motivo obbligatorio col campo `motivo`); la nota di `E_PORTA_NON_TROVATA` cambiata. Si rigenera
+   `error_policies_generated.py`.
+6. **L'email a 254 caratteri** (Q-L8-7): `anagrafiche.contatti.email` è `varchar(254)`; i serializer e i form che la
+   limitano si allineano.
+7. **Da censire nel BE:** chi crea un conto con un canale diverso da `ADMIN` può ora dirlo alla nascita
+   (`canale_origine` in `p_billing_account`); oggi nessuno lo fa.
+
+**La verifica** (`/verifica-db` in una sessione nuova, 2026-12-07; nessun changeSet del lotto è applicato su dbdev)
+
+Corretti nei file non applicati:
+
+- **V-L8-1. `20261206-60`: il `BEGIN ATOMIC` divideva il suo `sql:` col `COMMENT`** (`guardrail_forme_changeset`,
+  regola `begin-atomic-da-solo`, linee-guida-sql §5c): pgjdbc dopo l'`END` non spezza più, e il changeSet sarebbe
+  morto all'apply. La prova con `psql` non lo vede. Il `COMMENT` sta ora in un `sql:` suo.
+- **V-L8-2. Undici `COMMENT` di BB chiamati dal lotto elencavano i chiamanti di prima**, in un elenco chiuso. Si
+  riscrivono dal testo vivo di dbdev con la sola aggiunta, nel changeSet che porta il chiamante nuovo, e il rollback
+  rimette quelli di prima: `fn_crea_veste`, `fn_accendi_veste`, `fn_applica_credenziale_dell_email` (`-71`);
+  `fn_credenziale_di_altra_persona`, `script.fn_get_auth_user_id_for_email` (`-68`; il suo elenco era già indietro:
+  nominava `fn_crea_operatore_v2`, che non la chiama più); `script.fn_stato_id_da_iso2`, `script.fn_stato_proposto_id`
+  (`20261207-03`: le porte dei soggetti ora passano da `fn_stato_id_dichiarato`); `script.fn_intero_positivo_da_testo`
+  (`-65`); `script.fn_porta_dell_indirizzo`, `script.fn_login_freno_passo` (`20261207-04`; il passo si descrive per
+  ogni evento che conta, non solo per il fallimento di login); `script.fn_get_ba_nuovo_emittente_sr_id` (`-73`). Dove
+  il testo vivo portava marche di storia (brief, `rev`), escono (§5d). Nel `COMMENT` di `fn_crea_soggetto_pg` (`-66`)
+  la frase dello stato nominava ancora `fn_stato_id_da_iso2`: ora dice `fn_stato_id_dichiarato`, come `_pf`.
+- **V-L8-3. `dbops/test-character-n-v1`, test 3, rosso con l'estratto**: `fn_registra_iscrizione` e
+  `fn_stato_id_dichiarato` ancorano `p_stato_iso2` a `config.stati.codice_iso2` (character(2), nel registro delle
+  colonne). Entrano nel registro delle funzioni, come `fn_crea_soggetto_pf` e `_pg`.
+
+**La prova** (`scripts/prova_changeset.py`, scratch, i 24 changeSet nell'ordine del migrate, la SIMULAZIONE dei
+mirror dei CSV prima di `-76` e `-75`): estratto per intero, catalogo identico dopo il `ROLLBACK`. Verdi con
+l'estratto: `test-iscrizione-v1` 40/40, `test-iscrizioni-tabella-v1` 15/15,
+`test-data-consegna-confermata-riga-spedita-v1` 28/28 (l'altro cantiere, `20261207-01`, `-02`, nella stessa lista),
+`test-comment-al-presente-v1`, `test-credenziale-dell-email-v1`, `test-fn-crea-cliente-v1`,
+`test-stati-check-scrittori-v1`, `test-character-n-v1` (dopo V-L8-3), `test-catalogo-messaggi-errore-completo`,
+`test-definer-senza-public-v1`, `test-corpo-funzione-senza-commenti-v1`, `test-riferimenti-morti-v1`,
+`test-fn-crea-soggetto-pf`, `test-fn-pgtap-crea-soggetto-pf-v1` e `-pg-v1`, i due `test-vw-codici-errore-*`,
+`test-copia-indirizzo-destinazione-v1`. `test-soggetto-da-verificare-v1`: i tre rossi di sempre, uguali senza e con.
+Cancelli puliti: `comment_al_presente`, `forme_changeset`, `run_on_change`, `precondition_seed`, `sql_letterali`,
+`timestamp_senza_fuso`, `pgtap_preambolo`, `pgtap_testo_catalogo`. CSV: campi contati, nessun CRLF, id liberi su
+dbdev e sullo scratch.
+
+**Guardato e coerente**: i corpi di `fn_crea_soggetto_pg`, `_pf` e `fn_crea_billing_account` confrontati col vivo
+(cambiano solo i punti dichiarati); la firma del rollback di `fn_registra_iscrizione` coi tipi delle colonne; la
+postura nelle tre sedi; l'ordine del migrate (l'autogen per data mette `-60` prima di `-61`, `-69` prima di
+`20261207-04`); i lookup dei parametri per codice su chiavi univoche. Le guide: quelle che `guide_coinvolte.py` trova
+sui file del lotto e il brief non nomina (`uso-di-obsoleto`, `audit-e-tracciabilita`, `gestione-listini`,
+`termini-di-pagamento`, `presidi-e-registri-del-debito`, `_tipo-indirizzo-ammesso`, `_dati-societari`,
+`_indirizzo-libero-o-dettaglio`, `_guard-di-ruolo`, `_chiave-unica-cliente` e le altre a una o due occorrenze)
+condividono col lotto solo oggetti generici (il log, `config.parameters`, le tabelle degli indirizzi), con regole che
+il lotto non cambia: coerenti.
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| Q-L8-15 | Il registro del freno scade prima della finestra e del blocco | `config.iscrizioni_provenienze` scade un giorno dopo l'ultima domanda (regola CLEANUP_AT 32, `ttl_days` 1), ma `iscrizione_freno_finestra_minuti` e `iscrizione_freno_blocco_minuti` sono interi positivi fino a 999999: con una finestra o un blocco oltre i 1440 minuti, il giro CLEANUP cancella la riga e la provenienza riparte da zero, o esce dal freno prima del tempo. Oggi i default sono 60 e 60 (fatto datato); il modello lo ammette. È la stessa forma dei due registri del login (`ttl_days` 1, `login_blocco_minuti`). **Proposta**: la scadenza della riga è la più lontana fra l'ultima domanda più il `ttl`, la fine della finestra e la fine del freno (`GREATEST`), scritta da `fn_registra_iscrizione` a ogni domanda; il login si allinea nel suo giro. In alternativa un tetto ai due parametri (1440), che però mette un limite nel tipo del valore. **✅ Tid, 2026-12-07: (a)**, la proposta. Il login (stessa forma, `login_blocco_minuti`) si allinea nel suo giro: debito |
+
+**La costruzione di Q-L8-15 (a)** (2026-12-07, in `20261207-04`, applicato col lotto lo stesso giorno). Dopo il passo del freno,
+`fn_registra_iscrizione` riscrive `cleanup_at` della riga con `GREATEST(ultima_domanda_at + ttl, ultima_domanda_at +
+iscrizione_freno_finestra_minuti, bloccato_fino_a)`; con la regola CLEANUP_AT saltata resta `NULL`, come prima. È un
+`UPDATE` a sé e non un pezzo dell'`ON CONFLICT`, perché vale anche per la riga appena nata: il trigger alla nascita
+(`20261206-64`) le dà solo l'ultima domanda più il ttl. La regola 32 ha `apply_on_update` falso: il giro scrive solo
+le scadenze vuote, e non riporta la riga al solo ttl. Allineati nello stesso giro: il `COMMENT` della colonna
+`cleanup_at` (`20261206-63`), la nota della regola 32 (`automation_rules_tbl.csv`), il `COMMENT` del verbo, la guida
+[automazione-db](../../guide/automazione-db.md) (un registro di freno scade quando smette di contare, col ⚠️ sui
+due registri del login) e [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §3.2. Prova:
+`test-iscrizione-v1` 42/42, `cleanup-at-regola-unica`, `cleanup-framework`, `cleanup-job-ambito-registro`,
+`comment-al-presente`, `corpo-funzione-senza-commenti` verdi, col lotto intero sullo scratch.
+**Debito**: `credenziali_provenienze` e `nomi_tentati_provenienze` hanno la stessa forma (`ttl_days` 1 contro
+`login_blocco_minuti`); si allineano nel giro del login, e la seconda copia della scadenza estrae il BB (regola del 2).
+
+**L'apply** (Tid, 2026-12-07): il lotto intero (`20261206-60` … `77`, `20261207-03` … `-06`, i CSV) è applicato su
+dbdev, i pgTAP sono verdi col runner e la doc auto-generata è rifatta. Committato lo stesso giorno (`6fc788e62`).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

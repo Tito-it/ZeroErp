@@ -324,10 +324,10 @@ SELECT is(
     '18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio senza segnaposto');
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'utility_id', 'DRAFT'),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'emittente_fiscale_id', 'DRAFT'),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'numero', 'DRAFT'),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'billing_account_id', 'DRAFT')],
+    ARRAY[script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'utility_id', 'DRAFT', NULL),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'emittente_fiscale_id', 'DRAFT', NULL),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'numero', 'DRAFT', NULL),
+          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'billing_account_id', 'DRAFT', NULL)],
     ARRAY[false, false, false, true],
     '19) la capability per colonna legge anche il lucchetto: utility, emittente e numero del contratto fermi in bozza, il cliente no');
 

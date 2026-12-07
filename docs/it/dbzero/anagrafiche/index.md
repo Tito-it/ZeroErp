@@ -47,8 +47,10 @@ search:
 - [fn_accendi_veste](funzioni/fn_accendi_veste.md) — `anagrafiche.fn_accendi_veste` accende una veste di una credenziale: quando la persona accetta l'invito, o quando il provisioning dei dati di sviluppo prepara i suoi utenti. Risponde se la veste c'era.
 - [fn_accetta_invito_veste](funzioni/fn_accetta_invito_veste.md)
 - [fn_annulla_movimento_titolo_iva](funzioni/fn_annulla_movimento_titolo_iva.md) — `anagrafiche.fn_annulla_movimento_titolo_iva` annulla una forzatura del registro del plafond scrivendo il contro-movimento di segno opposto, e ne restituisce l'identificativo. È la porta dell'annullo: chi chiama dice quale riga e perché.
+- [fn_applica_conferma_iscrizione](funzioni/fn_applica_conferma_iscrizione.md)
 - [fn_applica_crea_operatore](funzioni/fn_applica_crea_operatore.md) — Crea un operatore in una transazione: la credenziale (dalla madre della credenziale, o il riuso col consenso), il soggetto, la risorsa umana, la veste `OPERATORE` spenta, il legame SUPER_ADMIN se richiesto, gli indirizzi. Ha tutte le regole della creazione, raccontate nella pagina del verbo [fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore), ma **non chiede permessi**: il verbo chiede il SUPER_ADMIN, e poi chiama lei.
 - [fn_applica_credenziale_dell_email](funzioni/fn_applica_credenziale_dell_email.md)
+- [fn_approva_iscrizione](funzioni/fn_approva_iscrizione.md)
 - [fn_aziende_dei_conti_del_soggetto](funzioni/fn_aziende_dei_conti_del_soggetto.md)
 - [fn_ba_ha_storia_emittente](funzioni/fn_ba_ha_storia_emittente.md) — `anagrafiche.fn_ba_ha_storia_emittente` risponde sì o no: questo billing account ha già almeno un documento, di qualunque famiglia e in qualunque stato, anche in bozza? È la definizione di «storia» che impedisce di cambiargli l'azienda.
 - [fn_build_indirizzo_normalizzato](funzioni/fn_build_indirizzo_normalizzato.md) — `anagrafiche.fn_build_indirizzo_normalizzato` dice come si salva un civico: riceve la via e i valori del dettaglio come li scrive una persona, e restituisce i valori normalizzati e le tre stringhe derivate. È la sola sede di queste regole.
@@ -71,6 +73,7 @@ search:
 - [fn_chiave_lucchetto_catena_pdp](funzioni/fn_chiave_lucchetto_catena_pdp.md)
 - [fn_cliente_del_pdp](funzioni/fn_cliente_del_pdp.md)
 - [fn_clienti_stessa_chiave](funzioni/fn_clienti_stessa_chiave.md) — `anagrafiche.fn_clienti_stessa_chiave` risponde alla domanda «chi occupa già questa fornitura?» per i clienti senza punto di fornitura: dati un soggetto, un servizio e un'azienda, restituisce i clienti delle istanze fittizie che li hanno, col codice del loro billing account, lo stato e il periodo.
+- [fn_conferma_iscrizione](funzioni/fn_conferma_iscrizione.md)
 - [fn_consuma_plafond_titolo_iva_righe](funzioni/fn_consuma_plafond_titolo_iva_righe.md) — `anagrafiche.fn_consuma_plafond_titolo_iva_righe` consuma il plafond di un titolo IVA per le righe di una fattura che stanno sotto quel titolo, e dice per ogni riga quanta parte va al titolo e quanta torna all'aliquota ordinaria. Scrive un movimento di fattura per ogni riga con una quota, col segno della riga.
 - [fn_copia_indirizzo_ruolo](funzioni/fn_copia_indirizzo_ruolo.md) — `anagrafiche.fn_copia_indirizzo_ruolo` copia un indirizzo del ruolo in uno o più tipi sulla chiave di destinazione, il ruolo stesso o una sua istanza, tutto o niente, e restituisce gli id delle righe nuove nell'ordine dei tipi. È il verbo di «Copia come…» sulle righe del ruolo, nel drawer aperto su un ruolo o su un suo servizio.
 - [fn_copia_indirizzo_soggetto](funzioni/fn_copia_indirizzo_soggetto.md) — `anagrafiche.fn_copia_indirizzo_soggetto` copia un indirizzo del soggetto in uno o più altri tipi dello stesso soggetto, tutto o niente, e restituisce gli id delle righe nuove nell'ordine dei tipi. È il verbo di «Copia come…» sul drawer aperto su un soggetto.
@@ -92,6 +95,7 @@ search:
 - [fn_crea_primo_amministratore](funzioni/fn_crea_primo_amministratore.md) — `anagrafiche.fn_crea_primo_amministratore` crea il primo SUPER_ADMIN di un'installazione nuova, e lo fa entrare subito: una persona privata nuova, il suo rapporto con la qualifica AMMINISTRATORE, la credenziale, la veste OPERATORE **accesa** e il legame al profilo SUPER_ADMIN. Restituisce la credenziale, il suo username effettivo e se è stata riusata.
 - [fn_crea_psp](funzioni/fn_crea_psp.md) — Fa di un soggetto **esistente** un PSP, in un'operazione sola: il ruolo `PSP` (creato se manca, riusato se c'è già senza la sua riga), la riga di `anagrafiche.psp`, accesa, il contatto e gli indirizzi del ruolo. Restituisce la riga e il ruolo. Il soggetto nuovo nasce dalla sua schermata, prima. Un PSP è una società: su una persona fisica il ruolo non nasce (`E_RUOLO_NATURA_NON_AMMESSA`).
 - [fn_crea_risorsa_umana](funzioni/fn_crea_risorsa_umana.md) — `anagrafiche.fn_crea_risorsa_umana` crea il rapporto di lavoro di una persona (la risorsa umana) e, se le si passa una credenziale, la sua veste OPERATORE, con l'eventuale legame al profilo SUPER_ADMIN, tutto nella stessa istruzione.
+- [fn_crea_soggetto_da_iscrizione](funzioni/fn_crea_soggetto_da_iscrizione.md)
 - [fn_crea_soggetto_pf](funzioni/fn_crea_soggetto_pf.md) — `anagrafiche.fn_crea_soggetto_pf` fa nascere un soggetto persona fisica (un privato o una ditta individuale) col suo contatto di default e, per la ditta individuale, i suoi dati societari, in una chiamata sola. Restituisce l'id del soggetto.
 - [fn_crea_soggetto_pg](funzioni/fn_crea_soggetto_pg.md) — `anagrafiche.fn_crea_soggetto_pg` fa nascere un soggetto società o ente col suo contatto di default e, se vanno scritti, i suoi dati societari, in una chiamata sola. Restituisce l'id del soggetto.
 - [fn_crea_specializzazione_ruolo](funzioni/fn_crea_specializzazione_ruolo.md) — Fa nascere una **specializzazione di ruolo** su un soggetto esistente, in un'operazione sola: il ruolo (creato se manca), la riga della specializzazione, il contatto e gli indirizzi del ruolo. Restituisce l'id della riga e il ruolo.
@@ -101,6 +105,7 @@ search:
 - [fn_credenziale_di_altra_persona](funzioni/fn_credenziale_di_altra_persona.md)
 - [fn_dati_precontrattuali_nominati_da](funzioni/fn_dati_precontrattuali_nominati_da.md)
 - [fn_elimina_dati_societari](funzioni/fn_elimina_dati_societari.md) — `anagrafiche.fn_elimina_dati_societari` è la porta di eliminazione dei dati societari di un soggetto: cancella la sua riga, se la natura non la pretende. Restituisce vero se ha cancellato, falso se non c'era niente da cancellare, e il falso non è un errore.
+- [fn_esito_conferma_iscrizione](funzioni/fn_esito_conferma_iscrizione.md)
 - [fn_filiale_stessi_codici](funzioni/fn_filiale_stessi_codici.md)
 - [fn_forma_giuridica_ammessa](funzioni/fn_forma_giuridica_ammessa.md) — `anagrafiche.fn_forma_giuridica_ammessa` dice se una natura di soggetto ammette una forma giuridica in un giorno dato: vero se la matrice delle forme per natura ha una riga attiva e valida quel giorno per la coppia.
 - [fn_garanzia_tipo_proposto](funzioni/fn_garanzia_tipo_proposto.md) — **Il tipo di garanzia che si propone quando chi crea un cliente non lo dice.** Ritorna il `codice_interno` di `config.tipi_garanzia` indicato dal parametro `GARANZIA_TIPO_PROPOSTO` (in dotazione `D`, il deposito cauzionale).
@@ -137,6 +142,8 @@ search:
 - [fn_indirizzo_elemento_da_riga](funzioni/fn_indirizzo_elemento_da_riga.md) — `anagrafiche.fn_indirizzo_elemento_da_riga` ricostruisce, dalle colonne di un indirizzo salvato, l'elemento che le madri degli indirizzi sanno scrivere, senza il tipo. È il primo passo di ogni copia: il verbo ci aggiunge il tipo, e la singolare scrive la riga nuova.
 - [fn_indirizzo_elemento_dettaglio](funzioni/fn_indirizzo_elemento_dettaglio.md) — `anagrafiche.fn_indirizzo_elemento_dettaglio` dice quale dettaglio (l'indirizzo normalizzato) porta un elemento già letto da `anagrafiche.fn_indirizzo_elemento`: nessuno, quello indicato, o quello della via e del civico, trovato o creato. Lo chiamano le due singolari, nel momento in cui scrivono la riga.
 - [fn_invita_veste](funzioni/fn_invita_veste.md)
+- [fn_iscrizione_cliente_proposto](funzioni/fn_iscrizione_cliente_proposto.md)
+- [fn_iscrizione_del_token](funzioni/fn_iscrizione_del_token.md)
 - [fn_istanza_di_altro_soggetto](funzioni/fn_istanza_di_altro_soggetto.md) — `anagrafiche.fn_istanza_di_altro_soggetto` risponde alla domanda «questa istanza è di un altro soggetto?»: restituisce il soggetto dell'istanza quando non è quello dato, e niente altrimenti.
 - [fn_lookup_utilities_per_ba](funzioni/fn_lookup_utilities_per_ba.md) — `anagrafiche.fn_lookup_utilities_per_ba` restituisce le utility proponibili per un billing account: quelle che l'azienda del billing account **gestisce**, ammesse per il tipo di ruolo indicato, ciascuna coi suoi parametri d'importo effettivi. La regola non sta qui: è di `anagrafiche.fn_utilities_emittente`, di cui la funzione tiene le righe gestite.
 - [fn_modifica_porta_emittente](funzioni/fn_modifica_porta_emittente.md)
@@ -148,11 +155,13 @@ search:
 - [fn_prendi_lucchetti_catena](funzioni/fn_prendi_lucchetti_catena.md)
 - [fn_provisiona_dati_di_sviluppo](funzioni/fn_provisiona_dati_di_sviluppo.md) — `anagrafiche.fn_provisiona_dati_di_sviluppo` crea, o rimette a posto, gli utenti e i dati di prova di un'installazione di sviluppo, e restituisce una riga per ognuno. In un'installazione che non è di sviluppo non parte.
 - [fn_regime_pa_campo_non_ammesso](funzioni/fn_regime_pa_campo_non_ammesso.md) — `anagrafiche.fn_regime_pa_campo_non_ammesso` dice quale dei due flag del regime (`cliente_pa`, `split_payment`) una natura non ammette, dati la natura e i due valori: restituisce il nome del flag, o niente se la natura li ammette entrambi.
+- [fn_registra_iscrizione](funzioni/fn_registra_iscrizione.md)
 - [fn_restituisci_plafond_nota_credito](funzioni/fn_restituisci_plafond_nota_credito.md) — `anagrafiche.fn_restituisci_plafond_nota_credito` restituisce ai titoli IVA il plafond che le righe rettificate da una nota di credito avevano consumato. Per ogni riga della nota che rettifica una riga con un consumo, scrive un movimento di nota di credito sullo stesso titolo, entro quanto quella riga e la sua fattura hanno ancora da rendere.
 - [fn_revoca_veste](funzioni/fn_revoca_veste.md)
 - [fn_ricalcola_catena_dell_istanza](funzioni/fn_ricalcola_catena_dell_istanza.md)
 - [fn_ricalcola_catena_istanze_chiave](funzioni/fn_ricalcola_catena_istanze_chiave.md)
 - [fn_ricalcola_catena_istanze_pdp](funzioni/fn_ricalcola_catena_istanze_pdp.md)
+- [fn_rifiuta_iscrizione](funzioni/fn_rifiuta_iscrizione.md)
 - [fn_ruolo_di_altro_soggetto](funzioni/fn_ruolo_di_altro_soggetto.md) — `anagrafiche.fn_ruolo_di_altro_soggetto` risponde alla domanda «questo ruolo è di un altro soggetto?»: restituisce il soggetto del ruolo quando non è quello dato, e niente altrimenti. È la gemella di `anagrafiche.fn_istanza_di_altro_soggetto`.
 - [fn_scrivi_dati_societari](funzioni/fn_scrivi_dati_societari.md) — `anagrafiche.fn_scrivi_dati_societari` è la porta di scrittura dei dati societari di un soggetto: crea la riga se manca, la aggiorna se c'è, e restituisce il suo id. L'applicazione non scrive la tabella direttamente.
 - [fn_scrivi_dati_societari_alla_nascita](funzioni/fn_scrivi_dati_societari_alla_nascita.md) — `anagrafiche.fn_scrivi_dati_societari_alla_nascita` decide, quando nasce un soggetto, se i suoi dati societari vanno scritti, e li scrive col verbo `anagrafiche.fn_scrivi_dati_societari`. Restituisce l'id della riga, o `NULL` se non c'era niente da scrivere.

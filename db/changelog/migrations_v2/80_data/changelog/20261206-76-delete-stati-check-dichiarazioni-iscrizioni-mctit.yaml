@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PRESIDIO C1: GLI STATI DELLA DOMANDA D'ISCRIZIONE HANNO I LORO SCRITTORI
+#   dbops.stati_check_dichiarazioni dichiarava RICHIESTA, CONFERMATA e RIFIUTATA di
+#   anagrafiche.iscrizioni.stato come ESENTI (lotto L5): li avrebbero scritti i verbi
+#   del lotto L8. Ora li scrivono anagrafiche.fn_applica_conferma_iscrizione (la
+#   madre della conferma e dell'approvazione: RICHIESTA, CONFERMATA, RIFIUTATA) e
+#   anagrafiche.fn_rifiuta_iscrizione (RIFIUTATA): le tre righe sarebbero
+#   DEBITO_ESTINTO (test-stati-check-scrittori-v1). Tolte anche dal CSV: il mirror
+#   loadUpdateData non cancella. Da zero il CSV non le porta piu' e il DELETE tocca
+#   zero righe. Stampo di 20261115-90.
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261206-76-delete-stati-check-dichiarazioni-iscrizioni-mctit.yaml
+
+  - changeSet:
+      id: 20261206-76-delete-stati-check-dichiarazioni-iscrizioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Presidio C1: via da dbops.stati_check_dichiarazioni le tre righe di anagrafiche.iscrizioni.stato
+        (RICHIESTA, CONFERMATA, RIFIUTATA), che ora scrivono i verbi del lotto L8. Tolte anche dal CSV.
+        Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: stati_check_dichiarazioni
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.stati_check_dichiarazioni d
+               WHERE (d.schema_tabella, d.nome_tabella, d.colonna) =
+                     ('anagrafiche', 'iscrizioni', 'stato')
+                 AND d.valore IN ('RICHIESTA', 'CONFERMATA', 'RIFIUTATA');
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Le righe tornano dal CSV di prima (git); gli scrittori li toglie solo il
+              -- rollback dei changeSet 20261206-71 e -74.
+              SELECT 1;

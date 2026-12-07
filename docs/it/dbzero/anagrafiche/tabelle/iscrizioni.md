@@ -45,6 +45,7 @@
 | user_insert | text | NO | CURRENT_USER |
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
+| indirizzi | jsonb | NO | '[]'::jsonb |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -56,7 +57,8 @@
 | CHECK | chk_iscrizioni_esito_decisa |  |
 | CHECK | chk_iscrizioni_identificativo_forma |  |
 | CHECK | chk_iscrizioni_identificativo_presente |  |
-| CHECK | chk_iscrizioni_motivo_rifiuto |  |
+| CHECK | chk_iscrizioni_indirizzi_elenco |  |
+| CHECK | chk_iscrizioni_motivo |  |
 | CHECK | chk_iscrizioni_scadenza |  |
 | CHECK | chk_iscrizioni_stato |  |
 | FOREIGN KEY | fk_iscrizioni_cliente | cliente_id |

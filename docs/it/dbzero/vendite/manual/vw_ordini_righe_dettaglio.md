@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_righe_dettaglio`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -45,7 +45,7 @@ vista, e il repository la legge.
 | `e_onere` | la riga è un **onere** (addebito, non merce): `NOT script.fn_natura_e_merce` sulla natura congelata della riga. Lo legge il BE per la stampa (oneri **dopo** gli articoli) e la maschera; la regola non si ricostruisce fuori dal DB (dal 2026-11-03) |
 | `causale_onere_id` | la causale dell'onere, letta dall'articolo; `NULL` sulla merce (dal 2026-11-03) |
 | `is_composito_caso_a` | la riga ha componenti attivi: il FE mostra la freccia di espansione |
-| `data_consegna_confermata_blocco` | perché la data confermata della riga **non** si cambia ora: `STATO_NON_AMMETTE` (lo stato dell'ordine) o `RIGA_SPEDITA` (la riga è già partita con un DDT, anche in parte). `NULL` = si cambia. Dalla stessa check del guard, `script.fn_check_ordine_riga_data_consegna_confermata` (dal 2026-10-11, `20261012-07`) |
+| `data_consegna_confermata_blocco` | perché la data confermata della riga **non** si cambia ora: `RIGA_ONERE` (la riga è un onere), `COLONNA_FERMA` (la data è nel lucchetto di colonna della riga, regole condizionali comprese), `STATO_NON_AMMETTE` (lo stato dell'ordine) o `RIGA_SPEDITA` (la riga è già partita con un DDT, anche in parte). `NULL` = si cambia. Dalla stessa check del guard, `script.fn_check_ordine_riga_data_consegna_confermata` (dal 2026-10-11, `20261012-07`) |
 
 ⚠️ Un `factor_to_base` a zero dà evaso e residuo **NULL**, non una divisione per
 zero. Sulla **riga-onere** evaso e residuo sono **NULL**: l'onere non si evade

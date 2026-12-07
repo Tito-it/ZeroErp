@@ -38,7 +38,8 @@
 > * [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola) e [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la grammatica del montaggio e la decisione, comuni ai due blocchi
 > * [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio: che cosa è fermo su una tabella, in quali stati
 > * [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la stessa decisione, chiesta prima di scrivere, lucchetto di colonna compreso
-> * [script.fn_doc_testata_in_stato](/dbzero/script/funzioni/fn_doc_testata_in_stato) — le colonne ferme di una testata in uno stato, per la capability: lucchetto di colonna e montaggio insieme
+> * [script.fn_doc_testata_in_stato](/dbzero/script/funzioni/fn_doc_testata_in_stato) — le colonne ferme della testata di un documento in uno stato, per la capability: lucchetto di colonna e montaggio insieme
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — il lucchetto di colonna di un documento: il registro e le regole condizionali che valgono per lui
 > * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — di quale testata è una riga, senza passare dalla RLS
 > * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — lo stato e l'etichetta di una testata, e se c'è ancora
 >
@@ -325,7 +326,11 @@ su una tabella, con la regola già letta, e
 [`script.fn_doc_colonna_modificabile`](/dbzero/script/funzioni/fn_doc_colonna_modificabile) risponde per una
 colonna e uno stato;
 [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato) dà alla capability di
-ogni documento l'elenco delle colonne ferme. Tutte e due leggono anche il lucchetto di colonna. Così il pulsante che il backend spegne e il rifiuto del database non possono dare due
+ogni documento l'elenco delle colonne ferme. Tutte e due leggono anche il lucchetto di colonna del documento,
+dalla stessa sede del form ([`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne)): le
+colonne ferme sempre e quelle ferme per una regola condizionale che vale per **quel** documento. Per questo le
+capability passano l'id del documento; una domanda senza documento conta come ferma ogni colonna di una regola
+condizionale accesa. Così il pulsante che il backend spegne e il rifiuto del database non possono dare due
 risposte diverse.
 
 **Dalla riga alla testata.** Il blocco delle righe deve sapere in che stato è il documento a cui la riga

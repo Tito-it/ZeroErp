@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_crea_soggetto_pg`
 
 ```sql
-CREATE FUNCTION fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text, p_partita_iva text, p_stato_iso2 character, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_tipo_contatto_id integer, p_data_costituzione date)
+CREATE FUNCTION fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text, p_partita_iva text, p_stato_iso2 character, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_tipo_contatto_id integer, p_data_costituzione date, p_nominativo_contatto character varying)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dett
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text DEFAULT NULL::text, p_partita_iva text DEFAULT NULL::text, p_stato_iso2 character DEFAULT NULL::bpchar, p_forma_giuridica_id bigint DEFAULT NULL::bigint, p_id_prov_iscri_rea integer DEFAULT NULL::integer, p_iscrizione_rea character varying DEFAULT NULL::character varying, p_capitale_sociale numeric DEFAULT NULL::numeric, p_socio_unico anagrafiche.socio_unico_enum DEFAULT NULL::anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum DEFAULT NULL::anagrafiche.liquidazione_enum, p_destinatario_fe character varying DEFAULT NULL::character varying, p_pec_fatturazione character varying DEFAULT NULL::character varying, p_codice_sdi character varying DEFAULT NULL::character varying, p_tipo_contatto_id integer DEFAULT NULL::integer, p_data_costituzione date DEFAULT NULL::date)
+CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text DEFAULT NULL::text, p_partita_iva text DEFAULT NULL::text, p_stato_iso2 character DEFAULT NULL::bpchar, p_forma_giuridica_id bigint DEFAULT NULL::bigint, p_id_prov_iscri_rea integer DEFAULT NULL::integer, p_iscrizione_rea character varying DEFAULT NULL::character varying, p_capitale_sociale numeric DEFAULT NULL::numeric, p_socio_unico anagrafiche.socio_unico_enum DEFAULT NULL::anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum DEFAULT NULL::anagrafiche.liquidazione_enum, p_destinatario_fe character varying DEFAULT NULL::character varying, p_pec_fatturazione character varying DEFAULT NULL::character varying, p_codice_sdi character varying DEFAULT NULL::character varying, p_tipo_contatto_id integer DEFAULT NULL::integer, p_data_costituzione date DEFAULT NULL::date, p_nominativo_contatto character varying DEFAULT NULL::character varying)
  RETURNS uuid
  LANGUAGE plpgsql
 AS $function$
@@ -24,7 +24,6 @@ DECLARE
     v_tipo_soggetto_id            config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE;
     v_descrizione_dettaglio       config.tipi_soggetto_dettaglio.descrizione%TYPE;
     v_stato_id                    config.stati.id%TYPE;
-    v_stato_iso2_resolved         config.stati.codice_iso2%TYPE;
     v_dati_societari_policy       config.tipi_soggetto_dettaglio.dati_societari_policy%TYPE;
     v_tipo_contatto_id            config.tipi_contatti.id%TYPE;
     v_soggetto_id                 anagrafiche.soggetti.id%TYPE;
@@ -95,29 +94,10 @@ BEGIN
         script.fn_tipo_contatto_proposto_id('anagrafiche.fn_crea_soggetto_pg')
     );
 
-    -- Stato (nazionalita). Rev 2026-10-18 (D-1 di Tid): quello detto dal
-    -- chiamante, cercato dal BB che rifiuta un codice con piu' stati
-    -- (E_STATO_ISO2_AMBIGUO; prima un SELECT INTO ne prendeva uno a caso);
-    -- altrimenti quello proposto, che valida e non ripiega. ⛔ Il ripiego
-    -- silenzioso a 'IT' e il parametro soggetto_default_stato_iso2 sono
-    -- ritirati.
-    IF NULLIF(btrim(p_stato_iso2), '') IS NOT NULL THEN
-        v_stato_iso2_resolved := upper(btrim(p_stato_iso2));
-        v_stato_id := script.fn_stato_id_da_iso2(v_stato_iso2_resolved, 'anagrafiche.fn_crea_soggetto_pg');
-    ELSE
-        v_stato_id := script.fn_stato_proposto_id('anagrafiche.fn_crea_soggetto_pg');
-    END IF;
-
-    IF v_stato_id IS NULL THEN
-        -- Fix: E_GENERICO → E_CODICE
-        PERFORM script.fn_log_and_raise_error(
-            'database', 'anagrafiche.fn_crea_soggetto_pg',
-            'E_CODICE',
-            jsonb_build_object('codice_iso2', v_stato_iso2_resolved),
-            NULL::uuid,
-            v_stato_iso2_resolved, 'config.stati'
-        );
-    END IF;
+    -- Stato (nazionalita): quello detto dal chiamante, o quello proposto.
+    -- La regola (codice ambiguo, stato proposto, E_CODICE) sta in
+    -- script.fn_stato_id_dichiarato dal lotto L8 (20261206-77).
+    v_stato_id := script.fn_stato_id_dichiarato(p_stato_iso2, 'anagrafiche.fn_crea_soggetto_pg');
 
     -- Step 1: Creazione soggetto (Persona Giuridica)
     -- ⭐ Rev 20261123-56 (S4, brief-db-revisione-anagrafiche §20):
@@ -164,10 +144,13 @@ BEGIN
 
     -- Step 2: Creazione contatto default con tipo_contatto_id
     --         (BB anagrafiche.fn_crea_contatto, rev 2026-10-17)
+    -- ⭐ Rev 20261206-66 (Q-L8-6): il nominativo e' il referente indicato
+    --   (p_nominativo_contatto), se c'e'; altrimenti la ragione sociale.
     PERFORM anagrafiche.fn_crea_contatto(
         v_soggetto_id, NULL,
         jsonb_build_object('tipo_contatto_id', v_tipo_contatto_id,
-                           'nominativo',       TRIM(p_ragione_sociale),
+                           'nominativo',       COALESCE(NULLIF(btrim(p_nominativo_contatto), ''),
+                                                        TRIM(p_ragione_sociale)),
                            'email',            TRIM(p_email),
                            'is_default',       true));
 
@@ -196,8 +179,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION anagrafiche.fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text, p_partita_iva text, p_stato_iso2 character, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_tipo_contatto_id integer, p_data_costituzione date)
-IS 'Crea un soggetto PG o ENC, il suo contatto di default (anagrafiche.fn_crea_contatto; il tipo di contatto, se non passato, e'' quello proposto (script.fn_tipo_contatto_proposto_id, dal parametro TIPO_CONTATTO_PROPOSTO, senza ripiego)) e i dati societari quando la natura li pretende o se ne riceve almeno un campo (anagrafiche.fn_scrivi_dati_societari_alla_nascita, lo stesso BB di fn_crea_soggetto_pf): una sezione passata a una natura NONE la rifiuta il guard della natura. Una natura base PF (privato, ditta individuale) si rifiuta con E_SOGGETTO_CREAZIONE_NATURA_ERRATA: la porta e'' fn_crea_soggetto_pf. Il sesso non si scrive. Stato: p_stato_iso2 se detto (script.fn_stato_id_da_iso2: E_STATO_ISO2_AMBIGUO se indica piu'' stati, E_CODICE se nessuno), altrimenti lo stato proposto (script.fn_stato_proposto_id). CF e P.IVA entrano come arrivano: li normalizza trgfn_soggetti_normalize. Il doppione lo dice l''indice uq_soggetto_idstato_id_fiscale_univoco sulla coppia (stato, CF + P.IVA), tradotto in E_ADMIN_CF_DUPLICATO con campo partita_iva se passata, altrimenti codice_fiscale. NON crea indirizzi ne'' assegna ruoli.';
+COMMENT ON FUNCTION anagrafiche.fn_crea_soggetto_pg(p_ragione_sociale text, p_tipo_soggetto_dettaglio_id bigint, p_email character varying, p_codice_fiscale text, p_partita_iva text, p_stato_iso2 character, p_forma_giuridica_id bigint, p_id_prov_iscri_rea integer, p_iscrizione_rea character varying, p_capitale_sociale numeric, p_socio_unico anagrafiche.socio_unico_enum, p_liquidazione anagrafiche.liquidazione_enum, p_destinatario_fe character varying, p_pec_fatturazione character varying, p_codice_sdi character varying, p_tipo_contatto_id integer, p_data_costituzione date, p_nominativo_contatto character varying)
+IS 'Crea un soggetto PG o ENC, il suo contatto di default (anagrafiche.fn_crea_contatto; il nominativo e'' p_nominativo_contatto, il referente indicato, se c''e'', altrimenti la ragione sociale; il tipo di contatto, se non passato, e'' quello proposto (script.fn_tipo_contatto_proposto_id, dal parametro TIPO_CONTATTO_PROPOSTO, senza ripiego)) e i dati societari quando la natura li pretende o se ne riceve almeno un campo (anagrafiche.fn_scrivi_dati_societari_alla_nascita, lo stesso BB di fn_crea_soggetto_pf): una sezione passata a una natura NONE la rifiuta il guard della natura. Una natura base PF (privato, ditta individuale) si rifiuta con E_SOGGETTO_CREAZIONE_NATURA_ERRATA: la porta e'' fn_crea_soggetto_pf. Il sesso non si scrive. Stato: p_stato_iso2 se detto, altrimenti lo stato proposto (script.fn_stato_id_dichiarato: E_STATO_ISO2_AMBIGUO se il codice indica piu'' stati, E_CODICE se nessuno). CF e P.IVA entrano come arrivano: li normalizza trgfn_soggetti_normalize. Il doppione lo dice l''indice uq_soggetto_idstato_id_fiscale_univoco sulla coppia (stato, CF + P.IVA), tradotto in E_ADMIN_CF_DUPLICATO con campo partita_iva se passata, altrimenti codice_fiscale. NON crea indirizzi ne'' assegna ruoli.';
 ```
 
 </div>

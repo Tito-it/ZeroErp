@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -112,8 +112,14 @@ proposti), si legge con `script.fn_parametro_obbligatorio_di_sessione`: la stess
 valore assente o vuoto è `E_CONFIG_MANCANTE` col nome del parametro, mai un ripiego. Che cosa il
 codice indica lo controlla chi lo legge.
 
+Quando la richiesta non ha una sessione, come la conferma di un cliente che si iscrive da sé, l'azienda
+non viene dal contesto: chi legge la passa esplicitamente a `script.fn_get_parameter_full`, con la stessa
+regola (un valore obbligatorio assente o vuoto è `E_CONFIG_MANCANTE`). Sono di questo tipo i parametri
+`iscrizione_*` delle condizioni di partenza del cliente: categoria, fatturazione degli ordini, valuta,
+modalità e termine di pagamento ([Generazione cliente](/guide/generazione-cliente)).
+
 Un parametro senza override che deve essere un **intero positivo** (le soglie, i tentativi e le
-attese del login) si valida con `script.fn_intero_positivo_da_testo`: dal testo all'intero,
+attese del login, il freno e la durata del link dell'iscrizione) si valida con `script.fn_intero_positivo_da_testo`: dal testo all'intero,
 oppure `E_CONFIG_MANCANTE` col nome del parametro. La regola sta lì sola; chi legge il parametro
 la chiama invece di riscriverla.
 

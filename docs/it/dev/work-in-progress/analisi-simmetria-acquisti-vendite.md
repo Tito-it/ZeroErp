@@ -1,6 +1,6 @@
 # Analisi — la simmetria fra `acquisti` e `vendite`, su tutto lo schema
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-02
+## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
 **Riparte: una sessione DB, con il riscontro dell'analisi sulla vendita di oggi** (passo 1). Dal 2026-12-02 questo
 è il documento unico degli acquisti: ha assorbito l'RFQ (§9-ter, da `sviluppo-preventivi-acquisti`, archiviato) e
@@ -12,6 +12,7 @@ citano.
 | 1 | sessione DB | Il riscontro con la vendita di oggi, capitolo per capitolo, come fu il §4.1-ter: ciò che è cambiato in `vendite` dal 2026-09-14 (provenienza, grammatica unica, stati dal vocabolario, storico, «in uscita») e se le decisioni D-1 … D-18 reggono; guide con esito | §0-bis, §4 … §9-ter | — |
 | 2 | Tid | D-18; le decisioni dell'RFQ (D-RFQ-1 … D-RFQ-3); quelle che il riscontro fa emergere | §5, §9-ter | 1 |
 | 3 | sessione DB | Dall'analisi ai brief, uno per lotto del §10 | §10 | 2 |
+| 5 | sessione DB | Le righe del documento (posizione, descrizione, note di riga): le regole decise sulle vendite il 2026-12-07 si applicano agli acquisti; entrano nei lotti del §10 | §9-quater | 3 |
 | 4 | sessione DB | Il commento di `db/pgtap/dbops/test-sorgenti-struttura-v1.sql` (righe 17 e 84) cita ancora il nome vecchio di questo file: si allinea al primo changeSet che lo tocca | — | — |
 
 **Decisioni aperte di Tid:** D-18 (§5), D-RFQ-1 … D-RFQ-3 (§9-ter).
@@ -1288,6 +1289,37 @@ fornitore come contesto.
 
 ---
 
+## 9-quater. Le righe del documento: posizione, descrizione, note di riga
+
+> Aggiunta il 2026-12-07 da
+> [brief-db-righe-documento-posizione-descrizione-note](brief-db-righe-documento-posizione-descrizione-note.md)
+> (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Il brief costruisce le
+> regole sulle vendite. Qui c'è ciò che ne discende per gli acquisti, che si fa con i lotti del §10.
+
+**Stato degli acquisti (letto sul catalogo il 2026-12-07).** `acquisti.ordini_righe` e `ddt_righe`
+hanno già `riga_nr integer NOT NULL` univoco per documento (`uq_ao_r_riga_nr`,
+`uq_ddt_acquisto_r_riga_nr`) e `descrizione varchar(150) NOT NULL`. Le note stanno in
+`acquisti.note_ordini` e `acquisti.note_ddt`, con le stesse colonne di quelle di vendita. Oggi
+nessuno scrive righe d'acquisto: né una funzione DB né il backend (`backend/apps/acquisti` è solo
+l'ossatura). Quindi non c'è una catena da correggere. Le regole entrano quando nascono i verbi.
+
+**Le regole decise sulle vendite (Tid, 2026-12-07), e cosa chiedono qui:**
+
+| Decisione del brief | Sugli acquisti |
+| --- | --- |
+| D-RD-1: `riga_nr` è la posizione, spostabile; l'identità della riga è l'`id` | la colonna c'è già. Il verbo di spostamento è il building block generico del brief: si aggancia alle righe d'acquisto |
+| D-RD-2: `descrizione varchar(200) NOT NULL` | `ordini_righe` e `ddt_righe` passano da 150 a 200 (lotto 1a, terreno vuoto) |
+| `riga_nr` assegnato dal DB quando la riga nasce senza (building block del brief) | si aggancia alle due tabelle: il BE d'acquisto nasce **senza** il `MAX(riga_nr) + 1` che il brief ritira dalle vendite |
+| D-RD-4: le note di riga viaggiano con la riga, col loro flag di stampa; quelle di testata no | il verbo ordine → DDT d'acquisto (lotto 2-3) copia descrizione e note di riga, come `fn_genera_ddt_da_ordine` |
+| D-RD-5: un solo flag, `visibile` = la nota si stampa; `solo_stampa` si ritira | si allineano `acquisti.note_ordini` e `note_ddt`. ⚠️ Fino a quel giro le note d'acquisto conservano `solo_stampa`, mentre quelle di vendita l'hanno perso: è una differenza nota, non un difetto da correggere altrove |
+| Building block del brief: la nota di riga appartiene alla testata | si aggancia alle due tabelle di note |
+| D-RD-7: lo spostamento solo con le righe modificabili | segue il lucchetto delle righe d'acquisto, quando nasce (lotto 2) |
+| D-RD-8: ogni documento ha la sua partizione di note | il reso al fornitore (§8, lotto 3) nasce con la sua |
+| D-RD-9: le note seguono il lucchetto delle righe, fuori bozza non si toccano | come sopra |
+| D-RD-10 … D-RD-12: la fattura | **fuori**: la fattura passiva non è di questa analisi (§11) |
+
+---
+
 ## 10. L'ordine in cui conviene costruire
 
 Non è un piano — le decisioni aperte lo cambiano. È la sequenza che evita di scrivere due
@@ -1296,7 +1328,7 @@ volte.
 | Lotto | Cosa | Perché prima di quello dopo |
 | --- | --- | --- |
 | **0** | ✅ **VUOTO dal 2026-09-02**: tutte le decisioni che bloccavano il cantiere sono chiuse (D-2, D-3, D-6b, D-13b, D-16 + le due del §4-bis del brief). ⚠️ Restano decisioni **non bloccanti**, elencate in §5 col loro momento | — si può cominciare |
-| **1a — DB, terreno vuoto** (solo `acquisti`) | `emittente_fiscale_id` + guard; `acquisti.ordini_indirizzi` + ambito `ACQUISTI_ORDINI` (§7-bis); **le colonne del fornitore** — `numero_fornitore` su ordini; su DDT `numero`→`numero_fornitore`, `serie`/`anno`→`_fornitore`, `data`→`data_documento_fornitore`, **DROP** del `numero` liberato, UNIQUE per fornitore (§6, che assorbe ⑦ e D-13); **rimozione** di `ddt.ordine_id` ⑧; `uid NOT NULL` ⑫ | ⭐ **qui l'argomento «prima che qualsiasi riga esista» vale davvero**: `acquisti` è a zero, e ognuna di queste dopo sarebbe una migrazione con dati da sanare |
+| **1a — DB, terreno vuoto** (solo `acquisti`) | `emittente_fiscale_id` + guard; `acquisti.ordini_indirizzi` + ambito `ACQUISTI_ORDINI` (§7-bis); **le colonne del fornitore** — `numero_fornitore` su ordini; su DDT `numero`→`numero_fornitore`, `serie`/`anno`→`_fornitore`, `data`→`data_documento_fornitore`, **DROP** del `numero` liberato, UNIQUE per fornitore (§6, che assorbe ⑦ e D-13); **rimozione** di `ddt.ordine_id` ⑧; `uid NOT NULL` ⑫; le righe del documento (§9-quater: descrizione a 200, i building block di posizione e note, il flag unico delle note) | ⭐ **qui l'argomento «prima che qualsiasi riga esista» vale davvero**: `acquisti` è a zero, e ognuna di queste dopo sarebbe una migrazione con dati da sanare |
 | **1b — DB, tocca una FUNZIONE che gira** (`config` + `vendite`) | satellite ambiti su `stati_doc_ordini` **e** `stati_doc_ddt` + **backfill `VENDITE` completo**; `ambito` nella chiave delle transizioni + backfill; aggiornamento di `fn_available_actions_ordine` e `_ddt`; `colonna_billing_account` nullable (§6, **senza** il trasloco) | ⛔ **Non va nello stesso paniere di 1a**, e non per i dati (quelli sono di prova): il guard legge il satellite, e un catalogo incompleto **impedisce a qualunque ordine di vendita di cambiare stato** — anche su un database appena rifatto. Invariante da provare: **§7 «Qui non si rompono dei DATI»** |
 | **2 — DB, motore** | **RLS armata nei QUATTRO pezzi del §4.1-bis** (policy operatore + `FOR ALL` sulle fornitore + `ENABLE` + **i satelliti**); guard di transizione **sull'helper `fn_raise_primo_motivo_se_presente`** (§4.1-ter); `fn_available_actions_ordine_acquisto`; numerazione (§6); `fn_ricalcola_totali_ordine_acquisto`; sorgenti a catalogo ⑨ | sono i **quattro ganci** a cui i building block si attaccano. Senza, il BE si scrive contro il nulla |
 | **3 — DB, ricezione** | partita di acquisto, reso al fornitore, ri-consegna, rinuncia **e la dichiarazione di accredito** (§8, D-14) — coordinato con l'analisi magazzino | poggia sul motore del lotto 2. ⛔ La porta d'uscita del ramo credito entra **qui**, non dopo: una coda senza uscita al terzo mese non la guarda più nessuno |
@@ -1342,3 +1374,4 @@ volte.
 | 2026-11-08 | ⭐ **§4.6-bis: la provenienza passa qui** da brief-db-sorgente-documento-e-riga (giro M.4, Tid: «tutte le tabelle acquisti speculari a vendita devono essere riallineate nelle logiche simili»). In testa la nota: prima di diventare brief l'analisi va riscontrata con la vendita di oggi |
 | 2026-11-27 | **§4.10 e D-18: il fornitore dell'ordine passa qui** da brief-db-revisione-anagrafiche (T8c, S56c, R-BE3; Tid: «prematuro, non siamo allineati con le tabelle»). Fatti letti sul catalogo: nessun controllo del ruolo né del blocco sull'ordine; le due funzioni del fornitore senza chiamanti, sull'id del fornitore e non sul ruolo |
 | 2026-12-02 | 📦 **Documento unico degli acquisti** (Tid). Rinominato da `analisi-simmetria-ordini-acquisto.md`; nuovo blocco «Chi riparte»; nuovo **§0-bis** (la mappa di tutti i documenti di vendita e dei loro gemelli d'acquisto); nuovo **§9-ter**, l'RFQ assorbito da `sviluppo-preventivi-acquisti` (archiviato in `work-done/2026/`) con le parti del disegno d'aprile che non reggono più e **D-RFQ-1 … D-RFQ-3**. Numerazione delle sezioni invariata. Il riscontro con la vendita di oggi resta il passo 1, non è fatto in questo giro |
+| 2026-12-07 | **§9-quater: le righe del documento passano qui** da brief-db-righe-documento-posizione-descrizione-note (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Posizione, descrizione a 200, note di riga che viaggiano, flag unico di stampa: decise sulle vendite, si applicano col lotto 1a e coi verbi dei lotti 2-3 |

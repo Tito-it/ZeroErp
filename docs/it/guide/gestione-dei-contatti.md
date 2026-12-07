@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -96,7 +96,9 @@ senza ruolo è rifiutata dal vincolo `chk_contatti_istanza_con_ruolo`.
 * L'**unità organizzativa** (`unita_organizzativa_id`) è il **reparto** del referente (amministrazione, tecnico,
   commerciale, …), ed è facoltativa. Le unità organizzative sono gerarchiche, e una che un contatto nomina non si
   disattiva.
-* I **recapiti** (email, telefono, cellulare, PEC) sono colonne della riga, tutte facoltative.
+* I **recapiti** (email, telefono, cellulare, PEC) sono colonne della riga, tutte facoltative. L'email arriva a
+  254 caratteri, come quella della credenziale: l'email di chi si iscrive da sé diventa il recapito del suo
+  primo contatto.
 * Il **titolo di cortesia** dà l'appellativo al nominativo.
 
 #### Perché non ci sono tipi «EMAIL / TELEFONO / PEC»

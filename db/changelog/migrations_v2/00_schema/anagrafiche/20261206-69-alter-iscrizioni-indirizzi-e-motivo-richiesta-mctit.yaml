@@ -1,0 +1,111 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.iscrizioni: gli indirizzi della domanda e il motivo della richiesta
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), F-13, F-14, Q-L8-10, Q-L8-11
+#   (Tid, 2026-12-07).
+#
+# ── GLI INDIRIZZI (F-13, Q-L8-10) ────────────────────────────────
+#   Ogni natura vuole i suoi indirizzi obbligatori (il privato residenza,
+#   domicilio fiscale e fatturazione; la ditta individuale il domicilio
+#   fiscale; societa' ed enti la sede legale), e il ruolo cliente la
+#   fatturazione: senza, nessun soggetto nasce da una domanda. La domanda li
+#   porta in `indirizzi`, un elenco jsonb con la grammatica delle madri degli
+#   indirizzi (anagrafiche.fn_indirizzo_elemento): la nascita li scrive con
+#   anagrafiche.fn_crea_indirizzi_soggetto, il cliente nuovo con
+#   fn_crea_cliente. La forma di ogni elemento la giudicano le madri, nella
+#   prova della nascita di fn_registra_iscrizione: qui solo «un elenco».
+#   NOT NULL DEFAULT '[]': una domanda senza indirizzi e' un elenco vuoto,
+#   che la prova rifiuta coi codici dei guard.
+#
+# ── IL MOTIVO (F-14, Q-L8-11) ────────────────────────────────────
+#   Il motivo che manda la domanda all'operatore (ALTRA_PERSONA,
+#   DA_VERIFICARE, EMAIL_NON_TRA_I_CONTATTI, PARTITA_IVA) si scrive:
+#   chk_iscrizioni_motivo_rifiuto («motivo se e solo se RIFIUTATA») diventa
+#   chk_iscrizioni_motivo: assente in IN_ATTESA, presente in RICHIESTA e
+#   RIFIUTATA, libero in CONFERMATA (resta il perche' della richiesta che
+#   l'operatore ha approvato). Nome nuovo: la regola e' un'altra.
+#
+#   Nessuna vista e nessuno storico leggono la tabella (pg_depend, 2026-12-07).
+#   La preCondition ferma il changeSet se una RICHIESTA senza motivo ci fosse
+#   gia': oggi la tabella non ha scrittori.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-69-alter-iscrizioni-indirizzi-e-motivo-richiesta-mctit.yaml
+
+  - changeSet:
+      id: 20261206-69-alter-iscrizioni-indirizzi-e-motivo-richiesta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.iscrizioni: la colonna indirizzi (gli indirizzi della domanda, Q-L8-10) e il motivo anche
+        in RICHIESTA (chk_iscrizioni_motivo, Q-L8-11). Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                { schemaName: anagrafiche, tableName: iscrizioni }
+            - not:
+                - columnExists:
+                    { schemaName: anagrafiche, tableName: iscrizioni, columnName: indirizzi }
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_constraint c
+                   WHERE c.conrelid = 'anagrafiche.iscrizioni'::regclass
+                     AND c.conname = 'chk_iscrizioni_motivo_rifiuto';
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*)
+                    FROM anagrafiche.iscrizioni i
+                   WHERE num_nulls(i.motivo) = 1
+                     AND i.stato = 'RICHIESTA';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.iscrizioni
+                  ADD COLUMN indirizzi jsonb NOT NULL DEFAULT '[]'::jsonb,
+                  ADD CONSTRAINT chk_iscrizioni_indirizzi_elenco CHECK (jsonb_typeof(indirizzi) = 'array'),
+                  DROP CONSTRAINT chk_iscrizioni_motivo_rifiuto,
+                  ADD CONSTRAINT chk_iscrizioni_motivo CHECK (
+                      CASE stato
+                          WHEN 'IN_ATTESA' THEN num_nulls(motivo) = 1
+                          WHEN 'RICHIESTA' THEN num_nulls(motivo) = 0
+                          WHEN 'RIFIUTATA' THEN num_nulls(motivo) = 0
+                          ELSE true
+                      END);
+
+              COMMENT ON COLUMN anagrafiche.iscrizioni.indirizzi IS
+                  'Gli indirizzi dichiarati dalla domanda: un elenco jsonb con la grammatica delle madri degli '
+                  'indirizzi (anagrafiche.fn_indirizzo_elemento), i tipi che la natura e il ruolo cliente vogliono. '
+                  'Quando il soggetto non c''e'', la conferma li scrive sul soggetto (fn_crea_indirizzi_soggetto) e '
+                  'sul cliente nuovo; la domanda li prova con le regole vere alla registrazione. Vuoto: un elenco '
+                  'vuoto, che la nascita rifiuta coi codici dei guard.';
+              COMMENT ON COLUMN anagrafiche.iscrizioni.motivo IS
+                  'Il motivo: in RICHIESTA perche'' la domanda aspetta l''operatore (ALTRA_PERSONA, DA_VERIFICARE, '
+                  'EMAIL_NON_TRA_I_CONTATTI, PARTITA_IVA, dalla conferma); in RIFIUTATA perche'' e'' stata rifiutata '
+                  '(VESTE_REVOCATA, o il testo dell''operatore). Assente in IN_ATTESA; in CONFERMATA resta il motivo '
+                  'della richiesta che l''operatore ha approvato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.iscrizioni
+                  DROP CONSTRAINT IF EXISTS chk_iscrizioni_motivo,
+                  DROP CONSTRAINT IF EXISTS chk_iscrizioni_indirizzi_elenco,
+                  DROP COLUMN IF EXISTS indirizzi;
+              ALTER TABLE anagrafiche.iscrizioni
+                  ADD CONSTRAINT chk_iscrizioni_motivo_rifiuto CHECK ((stato = 'RIFIUTATA') = (motivo IS NOT NULL));

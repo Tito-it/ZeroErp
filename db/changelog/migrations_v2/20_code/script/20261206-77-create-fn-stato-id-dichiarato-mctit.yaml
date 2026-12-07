@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_stato_id_dichiarato — lo stato detto dal chiamante, o quello proposto
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), scelta di costruzione.
+#
+# ── PERCHE' UN BB ────────────────────────────────────────────────
+#   La regola «lo stato col codice ISO2 detto; non detto, lo stato proposto;
+#   nessuno stato: E_CODICE» stava scritta due volte, in fn_crea_soggetto_pf e
+#   in fn_crea_soggetto_pg (dalla revisione 2026-10-18, D-1 di Tid). La domanda
+#   d'iscrizione (anagrafiche.fn_registra_iscrizione) e' il terzo lettore: lo
+#   stato le serve prima di nascere, per la sua riga. Alla terza copia la
+#   regola diventa un BB, e le due copie si ritirano nello stesso lotto:
+#   fn_crea_soggetto_pg in 20261206-66, fn_crea_soggetto_pf in 20261207-03.
+#
+# ── COMPORTAMENTO ────────────────────────────────────────────────
+#   Lo stesso delle due copie, codice per codice: E_STATO_ISO2_AMBIGUO da
+#   fn_stato_id_da_iso2, E_CONFIG_MANCANTE ed E_DEFAULT_ERRATO da
+#   fn_stato_proposto_id, E_CODICE per un codice che nessuno stato porta,
+#   col contesto e il VARIADIC di prima. p_chi e' chi lo chiede, come nei due
+#   BB sotto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-77-create-fn-stato-id-dichiarato-mctit.yaml
+
+  - changeSet:
+      id: 20261206-77-create-fn-stato-id-dichiarato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_stato_id_dichiarato: lo stato del codice ISO2 detto, o quello proposto; nessuno stato:
+        E_CODICE. La regola di fn_crea_soggetto_pf e _pg in una sede, per il terzo lettore (la domanda
+        d'iscrizione). Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_stato_id_dichiarato';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_stato_id_dichiarato(
+                  p_stato_iso2 config.stati.codice_iso2%TYPE,
+                  p_chi        text)  -- il nome di chi lo chiede: nessuna colonna
+              RETURNS config.stati.id%TYPE
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              DECLARE
+                  v_iso2 config.stati.codice_iso2%TYPE;
+                  v_id   config.stati.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   L'id dello stato che il chiamante dice col codice ISO2;
+                  --   non detto (NULL o vuoto), lo stato proposto.
+                  --
+                  -- Regole:
+                  --   - codice con piu' stati: E_STATO_ISO2_AMBIGUO
+                  --     (script.fn_stato_id_da_iso2);
+                  --   - stato proposto assente o sbagliato: E_CONFIG_MANCANTE,
+                  --     E_DEFAULT_ERRATO (script.fn_stato_proposto_id);
+                  --   - codice che nessuno stato porta: E_CODICE.
+                  -- =========================================================
+                  IF NULLIF(btrim(p_stato_iso2), '') IS NOT NULL THEN
+                      v_iso2 := upper(btrim(p_stato_iso2));
+                      v_id := script.fn_stato_id_da_iso2(v_iso2, p_chi);
+                  ELSE
+                      v_id := script.fn_stato_proposto_id(p_chi);
+                  END IF;
+
+                  IF v_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', COALESCE(p_chi, 'script.fn_stato_id_dichiarato'),
+                          'E_CODICE',
+                          jsonb_build_object('codice_iso2', v_iso2),
+                          NULL::uuid,
+                          v_iso2, 'config.stati');
+                  END IF;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_stato_id_dichiarato(config.stati.codice_iso2%TYPE, text) IS
+                  'Lo stato detto dal chiamante col suo codice ISO2 (maiuscole e spazi non contano); non detto, lo '
+                  'stato proposto (script.fn_stato_proposto_id). Un codice con piu'' stati e'' '
+                  'E_STATO_ISO2_AMBIGUO, un codice che nessuno stato porta e'' E_CODICE; lo stato proposto assente '
+                  'o sbagliato lo dice fn_stato_proposto_id. p_chi: chi lo chiede, per il log. La leggono le porte '
+                  'di creazione dei soggetti (anagrafiche.fn_crea_soggetto_pf, _pg) e la domanda d''iscrizione '
+                  '(anagrafiche.fn_registra_iscrizione).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_stato_id_dichiarato(character, text);

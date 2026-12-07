@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_non_editable_fields`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — la sede della regola: il lucchetto di colonna di una riga
 > * [dbops.fn_lock_columns_divergenze](/dbzero/dbops/funzioni/fn_lock_columns_divergenze) — il confronto fra il lock vivo e il registro
 > * [catalogo.fn_articolo_padre_di_distinta_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_padre_di_distinta_da_oggi), [catalogo.fn_articolo_componente_di_distinta_in_vigore](/dbzero/catalogo/funzioni/fn_articolo_componente_di_distinta_in_vigore), [catalogo.fn_articolo_primo_padre_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_primo_padre_da_oggi), [catalogo.fn_articolo_usato](/dbzero/catalogo/funzioni/fn_articolo_usato) — i predicati che le regole dell'articolo condividono coi guard
 > * [catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva](/dbzero/catalogo/funzioni/trgfn_articoli_guard_flags_struttura_bom_attiva) — un guard che rifiuta il salvataggio che la funzione annuncia
@@ -25,55 +26,21 @@
 
 ### 🎯 Scopo Principale
 
-Le colonne non modificabili di **una riga precisa**: i blocchi incondizionati della tabella più i
-blocchi condizionali che, valutati su quella riga, risultano veri. Restituisce un elenco senza
-ripetizioni, in ordine alfabetico, e mai nullo: vuoto se non c'è nessun blocco.
+Le colonne non modificabili di **una riga precisa**, per il form: il backend la usa nelle schede di
+dettaglio per dire al frontend quali campi presentare in sola lettura.
 
-Il backend la usa nelle schede di dettaglio per dire al frontend quali campi presentare in sola
-lettura.
+È la firma per **schema e nome** di tabella che il backend chiama. La risposta la dà
+[dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la sede unica del
+lucchetto di colonna di una riga: i blocchi incondizionati della tabella più le regole condizionali
+che valgono per quella riga. Le regole, i casi limite e la riga assente si leggono lì: questa
+funzione non ne aggiunge.
 
----
+| Caso | Risposta |
+| --- | --- |
+| tabella o schema che non esistono | elenco vuoto |
+| identificativo assente | le colonne delle regole condizionali accese contano come bloccate (il backend non la chiama così: senza riga legge la vista dei blocchi incondizionati) |
 
-### Due fonti, una risposta
-
-| Blocco | Da dove | Quando vale |
-| --- | --- | --- |
-| incondizionato | `dbops.vw_non_editable_fields` (le colonne che un trigger di lock vivo blocca, `codice_interno` compreso) | sempre |
-| condizionale | le regole abilitate di `dbops.lock_columns_conditional` per quella tabella | quando la condizione, valutata sull'identificativo della riga, è vera |
-
-Ogni regola condizionale è un'espressione booleana che riceve l'identificativo della riga come
-parametro, passato come testo: la conversione al tipo della chiave la fa l'espressione stessa.
-L'identificativo entra come parametro, non incollato nel testo, quindi non può iniettare niente;
-l'espressione invece viene dal registro e la scrive chi scrive il seed. Una condizione che non dà
-vero (falsa o nulla) non blocca.
-
-⚠️ Un'espressione condizionale che fallisce fa fallire la chiamata intera, non solo la sua regola.
-
----
-
-### ⚠️ Annuncia, non difende
-
-La funzione dice al frontend che cosa è bloccato; a rifiutare il salvataggio sono i trigger del
-database. Sono due difese indipendenti di proposito: se l'annuncio manca, il database rifiuta lo
-stesso.
-
-⭐ **Perché l'annuncio sia vero, legge le stesse regole di chi difende.** I blocchi incondizionati
-vengono dai trigger stessi (`dbops.vw_non_editable_fields`), quindi coincidono con ciò che l'UPDATE
-rifiuta. Un blocco condizionale chiama lo **stesso predicato** del guard che rifiuterebbe la
-modifica: per l'articolo, i predicati della distinta (`catalogo.fn_articolo_padre_di_distinta_da_oggi`,
-`…_componente_di_distinta_in_vigore`, `…_primo_padre_da_oggi`) e `catalogo.fn_articolo_usato`;
-per il soggetto (dal 2026-11-09), `anagrafiche.fn_soggetto_id_fiscale_bloccato`, che chiede a
-`anagrafiche.fn_id_fiscale_bloccato` se CF e P.IVA sono già scritti e chi agisce non è SUPER_ADMIN.
-Una regola che ricopiasse la condizione del guard prima o poi risponderebbe in un altro modo.
-
----
-
-### Legge con gli occhi di chi chiama
-
-La funzione gira coi privilegi del chiamante: le tabelle che le espressioni condizionali leggono
-devono essere leggibili dal ruolo applicativo, e con la row level security accesa le espressioni
-vedono solo le righe del perimetro di chi chiama. È volatile: legge lo stato corrente, e due
-chiamate nella stessa transazione possono rispondere diversamente se i dati cambiano in mezzo.
+È stabile e gira coi privilegi di chi chiama, come il building block.
 
 ---
 
@@ -103,6 +70,9 @@ chiamate nella stessa transazione possono rispondere diversamente se i dati camb
   brief-db-revisione-dbops D25 e D28).
 * 2026-11-09 — le regole condizionali non riguardano più solo l'articolo: entrano `codice_fiscale` e
   `partita_iva` di `anagrafiche.soggetti` (`20261110-97`, `brief-db-revisione-dbops`, S-BE-3).
+* 2026-12-06 — il corpo passa a `dbops.fn_lucchetto_colonne`, che lo legge anche per le capability
+  dei documenti; resta la firma del backend, stabile. Cambia un caso solo, l'identificativo assente
+  (`20261206-49`, `-50`, brief-db-immutabilita-parla-per-prima §10.12).
 
 ---
 
