@@ -778,7 +778,11 @@ mano risolve la direzione con `sql_order_direction_lista`.
 2026-10-20 anche per nome con `e_chiave_data`), e il frontend girava a DESC il
 primo click su un'intestazione data. Ritirate entrambe: il ritocco del frontend
 lasciava la freccia di PrimeVue su un verso diverso da quello inviato. Il giro di
-un'intestazione è niente → crescente → decrescente → niente.
+un'intestazione è niente → crescente → decrescente → niente. Sulla colonna di
+partenza, quella dell'ordinamento del preset, il «niente» non c'è (Tid,
+2026-12-07): richiederebbe la lista senza `order_by`, e il backend rimetterebbe il
+preset, cioè un ordine già a video. Lo spegne il frontend (`useSearchTable`); il
+backend non cambia.
 
 ⚠️ **Un validatore di dominio che riceve `p["order_dir"]` deve ammettere
 l'assenza**: `validate_order_params(..., nullable=True)`. Senza, la lista

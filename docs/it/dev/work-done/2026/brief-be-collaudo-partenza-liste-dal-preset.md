@@ -1,27 +1,28 @@
 # Brief BE/FE — Il collaudo a video: le liste partono dall'ordinamento e dalla misura del preset
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-24
+## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid**, col collaudo a video sui campioni di §2.2. La parte BE è uno smoke, scritto e verde (§2.1).
+**✅ Chiuso il 2026-12-07, archiviato in `work-done/2026/`.** Nessuno riparte da qui. Il collaudo a video di Tid è
+fatto; sulla colonna di partenza il giro è ora solo crescente ↔ decrescente (correzione FE, provata a video da
+Tid) e la guida è aggiornata (§4).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | team BE/FE | ✅ Il copione (2026-11-24): la parte BE è lo smoke `smoke-test-ui-partenza-liste.sh`, la parte FE sono i campioni a video | §2 | — |
-| 2 | Tid | Il collaudo a video, sui campioni | §2.2 | 1 |
-| 3 | team BE/FE | Le correzioni che il collaudo trova, e la guida se il terzo clic la smentisce (§2.3); poi l'archiviazione in `work-done/` | §3 | 2 |
+| 2 | Tid | ✅ Il collaudo a video, sui campioni (2026-12-07): un difetto, il clic a vuoto sulla colonna di partenza | §2.2, §4 | 1 |
+| 3 | team BE/FE | ✅ La correzione del clic a vuoto, provata a video; la guida aggiornata sul giro dei clic (§2.3); archiviazione in `work-done/` (2026-12-07) | §3, §4 | 2 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** questo brief, `backend/scripts/tests/smoke-test-ui-partenza-liste.sh`
-e `backend/scripts/tests/_smoke_partenza_liste.py`.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente: chiusura e correzione del clic a vuoto committate il 2026-12-07.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-23, alla chiusura di
-> [brief-db-revisione-ui](../work-done/2026/brief-db-revisione-ui.md). **A chi:** team BE/FE e Tid.
+> [brief-db-revisione-ui](brief-db-revisione-ui.md). **A chi:** team BE/FE e Tid.
 > **Origine:** il residuo di quel brief, righe 8-ter e 9: il controllo a video di BE29 e del residuo di BE25 (2).
 > Deciso da Tid il 2026-11-23: passa a un brief BE.
-> **Brief vicini verificati:** [sviluppo-personalizzazioni-liste_def](sviluppo-personalizzazioni-liste_def.md) tiene
+> **Brief vicini verificati:** [sviluppo-personalizzazioni-liste_def](../../work-in-progress/sviluppo-personalizzazioni-liste_def.md) tiene
 > funzionalità nuove delle liste (viste nominate, condivisione), non il collaudo di ciò che è fatto;
-> [piano-be-fe-endpoint-senza-porta](../work-done/2026/piano-be-fe-endpoint-senza-porta.md) cita una lista di `ui` solo come fatto.
+> [piano-be-fe-endpoint-senza-porta](piano-be-fe-endpoint-senza-porta.md) cita una lista di `ui` solo come fatto.
 > Nessuno dei due copre questo collaudo.
-> **Guide verificate:** [configurazione-liste](../../guide/configurazione-liste.md): coerente. Descrive la partenza della
+> **Guide verificate:** [configurazione-liste](../../../guide/configurazione-liste.md): coerente. Descrive la partenza della
 > lista dal preset (ordinamento e misura), ed è ciò che il collaudo guarda. Al copione (2026-11-24): coerente, salvo
 > forse il terzo clic di §6 («terzo toglie l'ordinamento»), che si decide a video (§2.3). Le altre guide che lo
 > script trova (audit, DDT, pratiche, accessi, obsoleto, la nota del magazzino) nominano solo le liste dei campioni, e
@@ -130,10 +131,30 @@ richiesta senza `order_by` è proprio quella a cui il BE applica il preset: la l
 di partenza si riaccende. Sulla colonna di partenza in verso decrescente (campioni 1-3) lo stato «nessun ordinamento»
 quindi non si vede, e il giro potrebbe sembrare bloccato. Da guardare: **tre clic di fila** sulla colonna di partenza,
 annotando a ogni clic la freccia e l'ordine delle righe. Atteso dalla guida
-([configurazione-liste](../../guide/configurazione-liste.md) §6, «Intestazione delle colonne»): la freccia dice sempre
+([configurazione-liste](../../../guide/configurazione-liste.md) §6, «Intestazione delle colonne»): la freccia dice sempre
 il verso in cui la lista è ordinata. Se a video il terzo clic «torna alla partenza», la guida è indietro («terzo toglie
 l'ordinamento») e si aggiorna nello stesso giro delle correzioni. Se invece la freccia mente, è una correzione del FE.
 
 ## 3. Alla chiusura
 
 Il brief va in `work-done/` quando il collaudo è fatto e le correzioni che ha trovato sono chiuse.
+
+## 4. Esito del collaudo (Tid, 2026-12-07)
+
+* **I campioni di §2.2**: tutti a posto. Intestazione di partenza accesa col verso giusto, paginatore con la misura
+  del preset (10 su `vendite.registri_numerazione` e nella lista del drawer dell'emittente), intestazione spenta su
+  `vendite.ordine_righe`, il clic su un'altra colonna non si ricorda alla riapertura. Nessuna correzione.
+* **Il terzo clic (§2.3)**: sulla colonna di partenza torna alla partenza. La lista riprende l'ordine del preset e
+  l'intestazione di partenza si riaccende; la freccia dice il verso dei dati, quindi non è un difetto del FE. La
+  guida era indietro («terzo toglie l'ordinamento»): [configurazione-liste](../../../guide/configurazione-liste.md)
+  §6, «Intestazione delle colonne», ora dice che il terzo clic toglie l'ordinamento scelto e la lista torna a quello
+  del preset.
+* **Il clic a vuoto sulla colonna di partenza** (Tid, 2026-12-07, dopo la chiusura): il giro pieno
+  crescente → decrescente → niente, sulla colonna di partenza, aveva un passo «niente» che rimetteva il preset,
+  cioè un ordine già a video. Corretto nel FE: su quella colonna il giro è solo crescente ↔ decrescente
+  (`useSearchTable` dichiara `removableSort: false`, `<ListaConfigurabile>` lo rispetta). Sulle altre colonne il
+  terzo clic riaccende la freccia sulla partenza, verificato a video da Tid. Prove: `useSearchTable.spec.js`
+  (nuovo, 5 test) e il test 15 di `ListaConfigurabile.spec.js`. La guida §6, `api.md` e `frontend-standards`
+  aggiornati nello stesso giro.
+* **Suite intera alla chiusura**: non rilanciata. La chiusura tocca solo documenti; il codice collaudato è quello dei
+  commit già passati da `CI-Validate`.

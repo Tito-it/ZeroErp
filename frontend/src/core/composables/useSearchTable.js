@@ -293,6 +293,31 @@ export function useSearchTable(store, options = {}) {
     }
   }
 
+  // ⭐ LA COLONNA DI PARTENZA (Tid, 2026-12-07): la colonna dell'ordinamento
+  //    del preset. Sulla colonna di partenza il giro dell'intestazione e' solo
+  //    crescente <-> decrescente: il passo «niente» di `removable-sort` chiede
+  //    la lista senza `order_by`, il backend rimette il preset, e il clic
+  //    ripristinava un ordine che e' gia' uno dei due versi — un clic a vuoto.
+  //    Sulle altre colonne il «niente» resta: li' riporta alla partenza, ed e'
+  //    un cambio vero.
+  // ⚠️ Si RICORDA, non si legge e basta: il backend dice l'ordinamento del
+  //    preset (`meta.ordinamento` -> `ordinamentoApplicato`) solo sulla
+  //    richiesta SENZA `order_by`; dopo un clic esplicito la risposta non lo
+  //    porta piu', e la colonna di partenza andrebbe persa proprio quando
+  //    serve. Si aggiorna quindi solo dalle risposte a una richiesta senza
+  //    `order_by` (con `null` se il preset non dichiara un ordinamento).
+  // ⚠️ Uno store senza `ordinamentoApplicato` non ha colonna di partenza: il
+  //    giro resta quello pieno.
+  const colonnaPartenza = ref(null)
+  watch(
+    () => unref(store.ordinamentoApplicato),
+    (applicato) => {
+      if (store.filters.order_by) return
+      colonnaPartenza.value = applicato?.order_by || null
+    },
+    { immediate: true },
+  )
+
   // Props da passare al DataTable via v-bind (include paginazione e sort default)
   const paginatorProps = computed(() => ({
     totalRecords: store.totalRecords,
@@ -318,9 +343,14 @@ export function useSearchTable(store, options = {}) {
       ? { order_by: chiesto, order_dir: store.filters.order_dir }
       : (unref(store.ordinamentoApplicato) ?? null)
     const dir = fonte?.order_dir
+    const sortField = fonte?.order_by || null
     return {
-      sortField: fonte?.order_by || null,
+      sortField,
       sortOrder: dir === 'desc' ? -1 : dir === 'asc' ? 1 : null,
+      // `removableSort` e' una prop di PrimeVue DataTable: si dichiara SOLO per
+      // spegnere il passo «niente» sulla colonna di partenza. Assente, ogni
+      // DataTable resta col suo (`<ListaConfigurabile>` lo accende).
+      ...(sortField && sortField === colonnaPartenza.value ? { removableSort: false } : {}),
     }
   }
 

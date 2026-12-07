@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -492,7 +492,10 @@ L'operatore vede ogni lista personalizzabile con due affordance:
   preset e il tipo di colonna, non la modale.
 * **Intestazione delle colonne** — un clic ordina la lista per quella colonna. Il giro è lo stesso
   per ogni colonna, date comprese: primo clic crescente, secondo decrescente, terzo toglie
-  l'ordinamento, e la freccia mostra sempre il verso in cui la lista è ordinata. Le righe con la
+  l'ordinamento scelto e la lista torna a quello del preset, con l'intestazione di partenza di nuovo
+  accesa. Sulla colonna di partenza, quella dell'ordinamento del preset, il giro è solo crescente ↔
+  decrescente: togliere l'ordinamento lì rimetterebbe un ordine già a video. La freccia mostra
+  sempre il verso in cui la lista è ordinata. Le righe con la
   cella vuota stanno in testa nel verso crescente e in fondo nel decrescente; sulle colonne il cui
   vuoto vuol dire «senza fine» (una scadenza che non c'è) è il contrario (§2.2). L'ordinamento vale
   per la sessione e non si salva: riaprendo la lista si riparte da quello del preset.

@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-11-23 (sessione DB, chiusura)
 
-**✅ Chiuso il 2026-11-23, archiviato in `work-done/2026/`.** Nessuno riparte da qui. Il giro 8 si chiude senza `/verifica-db` (Tid, 2026-11-23). Il controllo a video di BE29 e del residuo di BE25 (2) passa a [brief-be-collaudo-partenza-liste-dal-preset](../../work-in-progress/brief-be-collaudo-partenza-liste-dal-preset.md) (Tid, 2026-11-23). La chiusura, con il censimento delle guide e i residui, è in §10. Da committare: questo brief nella sede nuova, il brief BE, le due guide e la pagina `manual/` corrette alla chiusura (§10), i link aggiornati.
+**✅ Chiuso il 2026-11-23, archiviato in `work-done/2026/`.** Nessuno riparte da qui. Il giro 8 si chiude senza `/verifica-db` (Tid, 2026-11-23). Il controllo a video di BE29 e del residuo di BE25 (2) passa a [brief-be-collaudo-partenza-liste-dal-preset](brief-be-collaudo-partenza-liste-dal-preset.md) (Tid, 2026-11-23). La chiusura, con il censimento delle guide e i residui, è in §10. Da committare: questo brief nella sede nuova, il brief BE, le due guide e la pagina `manual/` corrette alla chiusura (§10), i link aggiornati.
 
 Lo stato di prima (sessione DB, revisione del brief dopo BE34): **Riparte: Tid con la decisione sul `/verifica-db` del giro 8; poi la sessione DB con la chiusura** (§10). Il giro 8 e il giro 8b (`20261123-16` … `-36`) sono applicati coi pgTAP verdi e committati (`8217bd80db`, `5e36d55624`); committate anche le richieste di BE32 e BE33 (`20261122-48`, `-49`, riga 8-sexies, in `8217bd80db`). BE34 è fatto e committato dal team BE (`60b763b609`, §6): nessuna richiesta al team DB. Al team BE/FE resta il controllo a video di BE29 e del residuo di BE25 (2) (riga 8-ter): se alla chiusura non è fatto, passa a un brief BE (riga 9). **Decisione aperta di Tid:** il `/verifica-db` del giro 8 e dell'8b, in una sessione nuova, come per i giri 1a-7 (§3.6-sexies non ha ancora «La verifica»), oppure la chiusura senza. Da committare: solo questo brief.
 
@@ -83,7 +83,7 @@ le scelte superate sono barrate (§7, §7.1 e le schede). Il giro 0 è fatto e c
 | 8-sexies | sessione DB | Le due richieste di BE32 e BE33: il ritiro di `default_compatta` e `default_pagina` da `ui.fn_get_misure_pagina` (changeSet nuovo, con il caso 19 di `ui/test-misure-pagina-v1` e la pagina `manual/`), il messaggio di `E_UI_COLONNA_IN_USO` in `messaggi_errore.csv`. ✅ Scritte e provate sullo scratch (2026-11-23): `20261122-48`, il CSV, e con loro `20261122-49` (il COMMENT delle preferenze, §3.5-bis); ✅ applicate su dbdev coi pgTAP verdi, doc auto-generata di `ui` rigenerata (Tid, 2026-11-23); ✅ committate (`8217bd80db`) | §6, BE32 e BE33 | 8-quinquies, merge del BE |
 | 8-septies | sessione DB | Giro 8, Q60 (a) qui (Tid, 2026-11-23): l'utente di sessione da `script.fn_utente_di_sessione`. ✅ `20261123-16` … `-25` scritti, provati, applicati coi pgTAP verdi (Tid, 2026-11-23); ✅ `-26` (`magazzino`) scritto, provato, applicato coi pgTAP verdi (Tid, 2026-11-23); ✅ giro 8b, le 177 policy (`-27` … `-36`), scritto, provato, applicato coi pgTAP verdi (Tid, 2026-11-23); ✅ la regola nella documentazione: l'utente della connessione si legge solo con `script.fn_utente_di_sessione`; ✅ committato (`8217bd80db`, `5e36d55624`); il `/verifica-db` del giro 8 e dell'8b non si fa (Tid, 2026-11-23) | §3.6-sexies | 8-sexies |
 | 8-octies | team BE/FE | La ricaduta del giro 8: BE34. ✅ Fatta e verde (2026-11-23): nessuno scrive un valore che il BB rifiuta; il BB backend `utente_di_sessione` legge dal BB DB; committata (`60b763b609`) | §6, BE34 | 8-septies |
-| 9 | ✅ sessione DB | Archiviazione in `work-done/` (Q60 si fa qui: riga 8-septies). Il controllo a video di BE29 e del residuo di BE25 (2) (riga 8-ter) passa a [brief-be-collaudo-partenza-liste-dal-preset](../../work-in-progress/brief-be-collaudo-partenza-liste-dal-preset.md) (2026-11-23, §10) | §10, §7.1 | 7, 8, 8-quater, 8-sexies, 8-septies, 8-octies |
+| 9 | ✅ sessione DB | Archiviazione in `work-done/` (Q60 si fa qui: riga 8-septies). Il controllo a video di BE29 e del residuo di BE25 (2) (riga 8-ter) passa a [brief-be-collaudo-partenza-liste-dal-preset](brief-be-collaudo-partenza-liste-dal-preset.md) (2026-11-23, §10) | §10, §7.1 | 7, 8, 8-quater, 8-sexies, 8-septies, 8-octies |
 
 **Decisioni di Tid:** Q1-Q11 prese il 2026-11-18, Q12-Q25 il 2026-11-19, Q26 il 2026-11-20 (registrate in §7 e nelle
 schede dei difetti), Q27-Q36 il 2026-11-20 (§7.1). Q37-Q39 §7.1 e Q37-Q39 §6 il 2026-11-20 come raccomandate. Q40 (b),
@@ -2622,7 +2622,7 @@ seguono la stessa strada delle liste?» è aperta anche in
 
 I giri 0-8b sono applicati coi pgTAP verdi e committati. Le ricadute BE/FE sono chiuse, salvo il controllo a video di
 BE29 e del residuo di BE25 (2), che passa a
-[brief-be-collaudo-partenza-liste-dal-preset](../../work-in-progress/brief-be-collaudo-partenza-liste-dal-preset.md)
+[brief-be-collaudo-partenza-liste-dal-preset](brief-be-collaudo-partenza-liste-dal-preset.md)
 (Tid, 2026-11-23). Il giro 8 si chiude senza `/verifica-db` (Tid, 2026-11-23).
 
 **Le guide** (`scripts/guide_coinvolte.py` sui file `db/` dei commit del brief: 52 guide e 20 note di dominio). Il

@@ -111,6 +111,12 @@ import { USO_MISURA, misuraDefault, misureOpzioni } from '../misurePagina'
 // un oggetto custom via la prop `paginator-options`.
 // `removable-sort` + striped + scrollable restano fissati: sono regole del
 // pattern, non parametriche (vedi frontend-standards.md).
+// ⚠️ Salvo UN caso di `removable-sort` (Tid, 2026-12-07): sulla colonna di
+//    partenza (quella dell'ordinamento del preset) `useSearchTable` manda
+//    `removableSort: false` nelle `paginatorProps`, e il giro di quella
+//    colonna e' solo crescente <-> decrescente. Il passo «niente» li'
+//    rimetterebbe il preset, cioe' un ordine gia' a video. Il caller non lo
+//    dichiara: lo decide il BB che conosce il preset.
 // ⚠️ `lazy` e `paginator` NON sono piu' fra quelli: li governa la prop
 //    `paginata` (2026-09-02). Erano cablati, e quella costante era l'unica
 //    ragione per cui una lista senza paginazione server-side non poteva usare
@@ -610,7 +616,8 @@ function onPage(event) {
 
 // ⛔ IL VERSO E' QUELLO DI PRIMEVUE, SENZA RITOCCHI (Tid, 2026-11-24): il giro
 //    di ogni intestazione e' niente -> crescente -> decrescente -> niente,
-//    date comprese. Fino a quel giorno il primo click su una colonna data
+//    date comprese. Sulla colonna di partenza il «niente» non c'e' (2026-12-07,
+//    `removableSort` sopra): lo spegne PrimeVue stesso, non un ritocco qui. Fino a quel giorno il primo click su una colonna data
 //    veniva girato a DESC qui (regola del 2026-09-02, ritirata). Il ritocco
 //    avveniva ALLE SPALLE di PrimeVue: la sua freccia restava sul verso che
 //    aveva scelto lui, e si riallineava solo se la prop `sortOrder` CAMBIAVA
@@ -864,7 +871,7 @@ defineExpose({
       :first="firstOffset"
       :lazy="paginata"
       :null-sort-order="NULL_IN_FONDO"
-      removable-sort
+      :removable-sort="effectivePaginatorOptions.removableSort ?? true"
       striped-rows
       scrollable
       scroll-height="flex"
