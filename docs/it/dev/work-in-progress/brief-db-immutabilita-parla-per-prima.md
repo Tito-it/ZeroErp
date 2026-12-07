@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid col commit di Q-IM-3B-1 (a) (lato DB) e col commit del passo BE/FE del §10.16** (`dev/backend-tid`, 2026-12-07: la chiave `colonna_ferma` c'è e `check_i18n_keys` è verde; il censimento del §10.14.1 senza consumatori da adeguare; l'utility delle date in blocco salta e conta a parte `COLONNA_FERMA`). Poi la sessione DB con la richiesta del §10.16.1 (Q-IM-DC-1 b, decisa il 2026-12-07: il lock vivo ferma il gesto, non la riga), col via di Tid; poi il giro 4, col suo via. `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
+**Riparte: Tid con Q-IM-DC-2 (§10.17.1: sull'ordine intero la regola di riga spegne o no l'azione «Aggiorna date di consegna»), il via e il range al giro di Q-IM-DC-1 (b)** (analisi e piano al §10.17, 2026-12-07: l'origine del lucchetto chiesta al building block, `COLONNA_FERMA` al lock vivo e `RIGA_FERMA` nuovo alla regola di riga). Poi la sessione DB col giro, poi il giro 4, col suo via. Q-IM-3B-1 (a) lato DB è committata (`63d8d0ac7`, #380), il passo BE/FE del §10.16 pure (`e0a82aebb`, #381), 2026-12-07. `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
 passo BE/FE del giro 3 (§10.13: nessun cambio di comportamento, policy e commenti) è committato il 2026-12-06
 (`63b4fbd48`, #374) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
@@ -64,13 +64,16 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-septdecies | sessione DB nuova, poi Tid | ✅ 2026-12-07 `/verifica-db` su `20261207-01`, `-02` (§10.15.3); apply, pgTAP verdi sul runner, doc rigenerata (§10.15.4); il commit | §10.15.2 | 4-quindecies |
 | 4-duodevicies | team BE/FE | ✅ 2026-12-07 L'utility delle date in blocco salta anche `COLONNA_FERMA` e conta le saltate per motivo (§10.15.1, punto 2); da committare | §10.15.1, §10.16 | 4-septdecies |
 | 4-quaterdecies | team BE/FE | ✅ 2026-12-07 La richiesta del giro 3-bis: nessun lettore da adeguare, nessuna chiamata con `p_record_id` NULL | §10.14.1, §10.16 | 4-terdecies |
-| 4-undevicesimo | sessione DB | Q-IM-DC-1 (b): la check distingue il lock vivo dalla regola di riga; `COMMENT` della check di riga allineato; pgTAP dei due casi. Col via e il range di Tid | §10.16.1 | 4-duodevicies |
+| 4-septdecies-bis | Tid | ✅ 2026-12-07 Il commit di Q-IM-3B-1 (a) (`63d8d0ac7`, #380) e del passo BE/FE del §10.16 (`e0a82aebb`, #381) | §10.16 | 4-septdecies, 4-duodevicies |
+| 4-undevicesimo-bis | sessione DB | ✅ 2026-12-07 Analisi del giro di Q-IM-DC-1 (b): la forma, Q-IM-DC-2, le guide, il piano | §10.17 | 4-septdecies-bis |
+| 4-undevicesimo-ter | Tid | ✅ 2026-12-07 Q-IM-DC-2 (a); il via e il range `20261207-08` … `-12` | §10.17.1, §10.17.3 | 4-undevicesimo-bis |
+| 4-undevicesimo | sessione DB | Q-IM-DC-1 (b): l'origine del lucchetto, `COLONNA_FERMA` e `RIGA_FERMA`; `COMMENT` della check di riga allineato; pgTAP dei due casi | §10.16.1, §10.17.3 | 4-undevicesimo-ter |
 | 4-vicies | team BE/FE | Dopo l'apply: l'utility salta la sola regola di riga, il lock vivo è il 409 del gesto; test, dialog, pagine | §10.16.1 | 4-undevicesimo |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6, 4-vicies |
 
-**Decisioni aperte di Tid:** nessuna; resta da dare il via e il range al giro di Q-IM-DC-1. Q-IM-DC-1 decisa (b) il 2026-12-07 (§10.16). Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
+**Decisioni aperte di Tid:** nessuna. Q-IM-DC-2 decisa (a) il 2026-12-07, col via e il range `20261207-08` … `-12` (§10.17.1). Q-IM-DC-1 decisa (b) il 2026-12-07 (§10.16). Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** il passo BE/FE del §10.16 (2026-12-07, `dev/backend-tid`). Q-IM-3B-1 (a) (§10.15), verificata, applicata e verde il 2026-12-07: `20261207-01`, `-02`, il pgTAP della data di consegna, le due pagine manual, la doc auto-generata, questa testata e `PROJECT_CONTEXT`. Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
+**Da committare:** l'analisi del §10.17 e questa testata (2026-12-07). Q-IM-3B-1 (a) è committata il 2026-12-07 (`63d8d0ac7`, #380), il passo BE/FE del §10.16 lo stesso giorno (`e0a82aebb`, #381). Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
 2026-12-06 (`63b4fbd48`, #374). Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
@@ -1852,3 +1855,95 @@ col passo BE/FE del §10.16.1.
 per la regola di riga, fino all'adeguamento del BE quella riga andrebbe all'UPDATE e farebbe fallire il
 gesto col 409 (rifiuto in più, nessuna scrittura sbagliata). Per non avere la finestra, i due passi si
 committano insieme.
+
+### 10.17 Il giro di Q-IM-DC-1 (b): analisi (sessione DB, 2026-12-07)
+
+**Lo stato alla ripartenza.** Q-IM-3B-1 (a) lato DB è committata (`63d8d0ac7`, merge #380), il passo BE/FE del
+§10.16 pure (`e0a82aebb`, merge #381); tutti e due sono su `dev/db-tid`. Resta questo giro, poi il giro 4.
+
+**Il fatto che decide la forma.** `dbops.fn_lucchetto_colonne` restituisce un array: il lock vivo e le regole
+condizionali escono **fusi**. La check non sa distinguere l'origine se non (i) rileggendo da sé
+`dbops.vw_non_editable_fields`, cioè una seconda copia della parte 1 del building block, quella che D-IM-11 ha
+messo in una sede sola; oppure (ii) chiedendo l'origine al building block. **Proposta: (ii).**
+
+* Nasce `dbops.fn_lucchetto_colonne_origine(p_tabella regclass, p_id text) RETURNS TABLE (colonna text, origine
+  text)`, con `origine` `LOCK` (il lock vivo) o `REGOLA` (una regola condizionale che vale per la riga; senza riga,
+  accesa: D-IM-11-c (a) non cambia). Una colonna ferma in tutti e due i modi dà due righe.
+* `dbops.fn_lucchetto_colonne` diventa la sua proiezione (l'array ordinato e senza doppi): un corpo solo. Firma
+  invariata e `CREATE OR REPLACE`: i tre lettori `BEGIN ATOMIC` (`fn_non_editable_fields`,
+  `fn_doc_colonna_modificabile`, `fn_doc_testata_in_stato`) dipendono dall'OID e non si toccano.
+
+**I motivi** (la forma che il §10.16.1 lascia al team DB). Due `reason` diversi, perché il BE salta per `reason` e
+perché all'utente servono due frasi:
+
+| Ordine | `reason` | Quando | `reason_key` |
+| --- | --- | --- | --- |
+| 1 | `COLONNA_FERMA` | la data è nel **lock vivo**: ferma su tutte le righe | `…data_consegna_confermata_reason.colonna_ferma` (c'è; la frase «è bloccata: non si cambia» resta vera) |
+| 2 | `RIGA_FERMA` (nuovo) | una **regola condizionale** accesa vale per quella riga | `…data_consegna_confermata_reason.riga_ferma` (nuova, al FE) |
+| 3 | `STATO_NON_AMMETTE` | il montaggio del lock delle righe, come oggi | invariata |
+
+Il codice resta `E_COLONNA_NON_MODIFICABILE` per 1 e 2, con `dettaglio` `{colonna, ordine_riga_id}` e `valori` il
+nome della colonna. Scartata: lo stesso `reason` con l'origine nel `dettaglio` (il BE dovrebbe leggere dentro il
+dettaglio per decidere il salto, e la frase sarebbe una). Scartata anche l'inversione (un `reason` nuovo al lock vivo,
+`COLONNA_FERMA` alla regola): non avrebbe la finestra del §10.16.1, ma il nome direbbe il contrario della cosa. La
+finestra si chiude committando insieme DB e BE/FE.
+
+#### 10.17.1 Q-IM-DC-2, aperta: la domanda sull'ordine intero
+
+La check senza riga (`p_ordine_riga_id` NULL) risponde a `can_edit_data_consegna_confermata`, cioè all'azione
+«Aggiorna date di consegna», che si spegne col motivo (`gestione-ordini` §3.5). Oggi una regola condizionale accesa
+sulla data, anche per una riga sola, la conta ferma (D-IM-11-c (a)) e **spegne l'azione su ogni ordine** (il test 27
+del pgTAP lo asserisce). Con Q-IM-DC-1 (b) la regola di riga fa saltare la riga e non ferma il gesto: con l'azione
+spenta, il salto non si raggiunge mai dall'interfaccia.
+
+* **(a)** sull'ordine intero parlano solo il lock vivo e lo stato; la regola di riga è della riga, come
+  `RIGA_SPEDITA` (che oggi non spegne l'azione neanche se tutte le righe sono partite). L'utility salta le righe e
+  lo dice.
+* **(b)** si tiene D-IM-11-c (a) anche qui: una regola accesa spegne l'azione, motivo `RIGA_FERMA`.
+* **(c)** la check valuta le righe dell'ordine: spegne l'azione solo se la regola le ferma tutte.
+
+✅ **Tid, 2026-12-07: Q-IM-DC-2 (a)**; il via al giro, range `20261207-08` … `-12`.
+
+**Proposta: (a).** È la stessa lettura di Q-IM-DC-1 (b): si ferma il gesto solo per ciò che è della colonna o
+dell'ordine. D-IM-11-c (a) resta vera per il building block e per il form; è la check d'ordine che, senza riga,
+chiede la sola origine `LOCK`. Il test 27 cambia di conseguenza. (c) è più precisa ma ricalcola per ordine ciò che
+l'utility già conta, e tratterebbe la regola diversamente dalla riga spedita.
+
+#### 10.17.2 Le guide, con l'esito
+
+* `automazione-db` §4.1 («senza una riga una regola accesa conta come ferma»): vera per il building block. Con
+  Q-IM-DC-2 (a) la check dell'ordine intero ne è un'eccezione dichiarata: **guida indietro**, si aggiorna nel giro
+  (l'origine del lucchetto, e chi chiede la sola origine `LOCK`).
+* `modello-documento-di-vendita` (il lucchetto nelle capability): coerente; cita `fn_lucchetto_colonne`, che resta
+  la porta.
+* `gestione-ordini` §3.5: oggi dice «anche il lucchetto dell'intera colonna, e allora restano come sono tutte».
+  **Guida indietro** dopo il giro: la aggiorna il team BE/FE col suo passo (è nell'elenco del §10.16.1).
+* Nota `_identificativo-fiscale` (le tre regole condizionali su `anagrafiche`): coerente, il form legge l'array come
+  prima.
+* Orfani: le due check della data non le cita nessuna guida; sono un dettaglio interno della capability e del guard,
+  non un concetto del dominio.
+
+**Garanzie ritirate**: nessuna, con Q-IM-DC-2 (a) o (b). Con (a) la capability dell'ordine intero smette di dire
+«ferma» per una regola di riga: il lettore è l'azione in blocco, che salta quella riga, e la riga singola resta
+rifiutata dal guard.
+
+#### 10.17.3 Il piano (parte col via e il range di Tid)
+
+Numeri liberi alla scrittura di questa sezione: da `20261207-08` (si rilancia `scripts/prossimo_changeset.py` prima
+di ogni file). Servono tre changeSet, più quelli di riserva per le correzioni.
+
+- [ ] `20_code/dbops/…` nasce `dbops.fn_lucchetto_colonne_origine`; `fn_lucchetto_colonne` riscritta come sua
+  proiezione, firma invariata; `COMMENT`, `GRANT`
+- [ ] `20_code/script/…` `script.fn_check_ordine_data_consegna_confermata`: `COLONNA_FERMA` dal solo `LOCK`,
+  `RIGA_FERMA` dalla `REGOLA` sulla riga; senza riga la sola origine `LOCK` (Q-IM-DC-2); firma invariata, `COMMENT`
+- [ ] `20_code/script/…` `COMMENT` della check di riga e del guard: l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`
+  (§10.16.1, punto 2)
+- [ ] pgTAP `vendite/test-data-consegna-confermata-riga-spedita-v1`: il lock vivo sulla data costruito nella
+  transazione (il trigger di lock delle righe rimontato con la data: test da runner owner, come
+  `test-lucchetto-colonne-v1`) dà `COLONNA_FERMA` su ogni riga e sull'ordine intero; la regola dà `RIGA_FERMA` sulla
+  sua riga sola; l'ordine intero con la sola regola risponde secondo Q-IM-DC-2. `dbops/test-lucchetto-colonne-v1`:
+  l'origine, e la proiezione uguale a prima
+- [ ] pagine manual (`fn_lucchetto_colonne`, la nuova, `fn_check_ordine_data_consegna_confermata`,
+  `vw_ordini_righe_dettaglio`); `automazione-db` §4.1
+- [ ] richiesta al team BE/FE: la chiave `riga_ferma` **prima dell'apply** (`check_i18n_keys`); il salto
+  `{RIGA_SPEDITA, RIGA_FERMA}`; il resto come al §10.16.1. DB e BE/FE si committano insieme

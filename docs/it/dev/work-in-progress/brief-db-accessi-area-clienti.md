@@ -17,7 +17,7 @@ della credenziale (`20261206-37` … `48`), è applicato, verde col runner e com
 #375). Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
 
 L'iscrizione si costruisce a lotti (§5.15.1): L1 … L6 sono applicati, verdi col runner, documentati e committati
-(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; resta L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
+(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; L9 è applicato, documentato e committato il 2026-12-07 (`6201410a9`). Restano i ritiri che aspettano il passaggio del BE (passo 8). Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
 le note per L8, i debiti aperti) è raccolto al §5.15.13.
 
 Il 2026-12-06 il lavoro chiuso è passato nell'archivio
@@ -34,7 +34,7 @@ a quei paragrafi vanno all'archivio.
 | 3 | ~~Tid~~ | ~~Q-CR-1 … Q-CR-4 (con Q-CR-2, S-T5-a)~~: come proposto, 2026-12-06; ~~Q-CR-5 … Q-CR-7~~ (dalla verifica): come proposto, 2026-12-06; ~~il via e il range di L7~~, 2026-12-06 | §5.15.12 | — |
 | 4 | ~~sessione DB~~ | ~~La costruzione di L7, la madre della credenziale del cliente; la prova~~: `20261206-37` … `47`, 2026-12-06; ~~`/verifica-db`, Q-CR-8~~: `20261206-48`, 2026-12-06 | §5.15.12 | — |
 | 5 | ~~Tid~~ | ~~L'apply di L7, il runner, la doc auto-generata~~, 2026-12-06; ~~il commit~~: `820420700`, PR #375, 2026-12-06 | — | — |
-| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5): ~~l'analisi sul catalogo~~, 2026-12-06; la costruzione: scritta (`20261206-60` … `77`, `20261207-03` … `-06`, i CSV), 2026-12-07; ~~il pgTAP del lotto, guide, `/verifica-db`~~, 2026-12-07; ~~la costruzione di Q-L8-15 (a)~~, 2026-12-07; l'apply (Tid) | §5.6.5, §5.15.13, §5.15.14 | — |
+| ~~6~~ | ~~sessione DB~~ | ~~L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5)~~: analisi 2026-12-06; costruzione, pgTAP, guide, `/verifica-db`, Q-L8-15 (a), apply e commit (`6fc788e62`) 2026-12-07 | §5.6.5, §5.15.13, §5.15.14 | — |
 | ~~6-quinquies~~ | Tid | ~~Q-L8-15: il registro del freno scade prima di finestra e blocco lunghi~~, decisa (a), 2026-12-07 | §5.15.14 | — |
 | 6-bis | ~~Tid~~ | ~~Q-L8-1 … Q-L8-9~~: come proposto, Q-L8-9 in L8, Q-L8-7 a 254, 2026-12-06; ~~il via e il range di L8~~: `20261206-60` … `77`, 2026-12-06 | §5.15.14 | — |
 | 6-ter | ~~Tid~~ | ~~Q-L8-10 (gli indirizzi della domanda), Q-L8-11 (il motivo della richiesta)~~: come proposto, 2026-12-07 | §5.15.14 | — |
@@ -46,7 +46,7 @@ a quei paragrafi vanno all'archivio.
 | 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
 | 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
-| 10 | sessione DB | Archiviazione in `work-done/` | — | 7, 8 |
+| 10 | sessione DB | Archiviazione in `work-done/` | — | 8 |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
@@ -101,16 +101,16 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
       scratch). Il login si allinea nel suo giro (debito) — 2026-12-07
     - [x] L8: apply su dbdev (Tid), pgTAP verdi col runner, doc auto-generata rifatta — 2026-12-07
     - [x] L8: commit — 2026-12-07
-  - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
+  - [x] L9, i codici, i pgTAP trasversali, le guide (punto 9) — 2026-12-07
     - [x] L'analisi: i codici, i casi P-1 … P-8, le guide, Q-L9-1 … Q-L9-3 (§5.15.15) — 2026-12-07
     - [x] Q-L9-1 … Q-L9-3 come proposto; il via (Tid) — 2026-12-07
     - [x] La nota di `E_TOKEN`, i pgTAP di P-1 … P-8, il «Vedi anche»; la prova sullo scratch — 2026-12-07
     - [x] F-18 (la società non completa l'iscrizione): Q-L9-4 (a) (Tid); `20261207-07`, provato, guide corrette — 2026-12-07
     - [x] La richiesta al team BE/FE consolidata, in una sezione sola (§5.15.16) — 2026-12-07
     - [x] `/verifica-db`: il `COMMENT` di `iscrizioni.indirizzi`, il caso 13 di `test-iscrizione-percorsi-v1` — 2026-12-07
-    - [ ] Apply (Tid), runner, commit
-  - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
-  - [ ] La richiesta al team BE/FE, consolidata con quelle del §5.15.13
+    - [x] Apply (Tid), doc auto-generata, commit (`6201410a9`, PR #380) — 2026-12-07
+  - [x] Apply di ogni lotto (Tid), doc auto-generata: L1 … L9 — 2026-12-07
+  - [x] La richiesta al team BE/FE, consolidata con quelle del §5.15.13 (§5.15.16) — 2026-12-07
 - **Dopo l'iscrizione**: il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app (archivio §5.3.6; la
   fusione è passata nel giro «la veste cliente per azienda», D-P3)
   - [ ] Il via di Tid
@@ -1341,10 +1341,7 @@ voci «censite» chiedono di cercare tutti i lettori, non solo i file nominati.
 13. **Il token scrive la veste in colonna.** `token_repository.create` scrive `identita_id` in colonna e non più in
     `meta`; `invalidate_for_identita` filtra sulla colonna; `extract_identita_id_from_token_meta` si ritira. Il
     token di una domanda lo scrive solo il DB, col tipo `ISCRIZIONE`.
-14. ~~**Domanda aperta (Q-CR-7):** il login delle porte usa lo username o l'email?~~ ✅ **Tid, 2026-12-07: resta
-    com'è** (D-9 del 2026-10-06): il cliente entra con l'**email** (portale e negozio), l'operatore col nome
-    utente. Lo username di default del cliente (`script.fn_username_di_default`) è solo una chiave interna:
-    il login delle porte non cambia.
+14. **Domanda aperta (Q-CR-7):** il login delle porte usa lo username o l'email?
 
 **D. Le copie del BE da ritirare** (la regola sta nel DB: regola del 2)
 15. `SoggettiService._valida_cf_congruenza` e il ramo `valida_cf_congruenza_it` della validazione dei campi
