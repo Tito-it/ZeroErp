@@ -1,8 +1,8 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-06
+## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid col commit del giro 3-bis; poi una sessione DB nuova con Q-IM-3B-1 (a)** (§10.14.3, range `-60` … `-62`), e il team BE/FE con la richiesta del §10.14.1. Il giro 3-bis è applicato il 2026-12-06, pgTAP verdi sul runner, doc rigenerata (Tid): manca il commit. Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
+**Riparte: Tid col commit di Q-IM-3B-1 (a), e il team FE con la chiave del §10.15.1, che ora manca davvero** (`check_i18n_keys` rosso dopo la rigenerazione, §10.15.4). `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
 passo BE/FE del giro 3 (§10.13: nessun cambio di comportamento, policy e commenti) è committato il 2026-12-06
 (`63b4fbd48`, #374) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
@@ -58,14 +58,17 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-undecies | team BE/FE | ✅ 2026-12-06 La richiesta del giro 3: nessun campo del form cambia stato, policy rigenerate, commenti allineati; committata (`63b4fbd48`, #374) | §10.6, §10.13 | 4-sexies |
 | 4-decies | sessione DB | Giro 3-bis ✅ 2026-12-06 scritto e provato sullo scratch (`-49` … `-59`): il building block, le due funzioni della testata con la riga, i chiamanti | §10.12, §10.14 | 4-novies |
 | 4-duodecies | sessione DB nuova | ✅ 2026-12-06 `/verifica-db` sul giro 3-bis | §10.14.3 | 4-decies |
-| 4-terdecies | Tid | ✅ 2026-12-06 Apply del giro 3-bis, pgTAP verdi sul runner, doc rigenerata; il commit | §10.14.2 | 4-duodecies |
-| 4-quindecies | sessione DB nuova | Q-IM-3B-1 (a): il motivo suo per la promessa di consegna ferma dal lucchetto (`-60` … `-62`) | §10.14.3 | 4-terdecies |
+| 4-terdecies | Tid | ✅ 2026-12-06 Apply del giro 3-bis, pgTAP verdi sul runner, doc rigenerata, commit (`0ef8fd7ed`) | §10.14.2 | 4-duodecies |
+| 4-quindecies | sessione DB | Q-IM-3B-1 (a) ✅ 2026-12-06 scritta e provata sullo scratch (`20261207-01`, `-02`): il motivo suo per la promessa di consegna ferma dal lucchetto, e la riga passata dalla check per riga | §10.14.3, §10.15 | 4-terdecies |
+| 4-sexdecies | team FE | La chiave `colonna_ferma` (§10.15.1, punto 1): l'apply è arrivato prima, `check_i18n_keys` è rosso finché manca (§10.15.4) | §10.15.1 | 4-quindecies |
+| 4-septdecies | sessione DB nuova, poi Tid | ✅ 2026-12-07 `/verifica-db` su `20261207-01`, `-02` (§10.15.3); apply, pgTAP verdi sul runner, doc rigenerata (§10.15.4); il commit | §10.15.2 | 4-quindecies |
+| 4-duodevicies | team BE | L'utility delle date in blocco salta anche `COLONNA_FERMA` (§10.15.1, punto 2) | §10.15.1 | 4-septdecies |
 | 4-quaterdecies | team BE/FE | La richiesta del giro 3-bis | §10.14.1 | 4-terdecies |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
 **Decisioni aperte di Tid:** nessuna. Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** il giro 3-bis (§10.14), applicato e verde: i changeSet `-49` … `-59`, il pgTAP nuovo e i quattro adeguati, le pagine manual, le due guide, la doc auto-generata, questa testata e `PROJECT_CONTEXT`. Il passo BE/FE del giro 3 (§10.13) è committato il
+**Da committare:** Q-IM-3B-1 (a) (§10.15), verificata, applicata e verde il 2026-12-07: `20261207-01`, `-02`, il pgTAP della data di consegna, le due pagine manual, la doc auto-generata, questa testata e `PROJECT_CONTEXT`. Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
 2026-12-06 (`63b4fbd48`, #374). Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
@@ -1291,9 +1294,13 @@ Tid, 2026-12-06: «si può pensare a ritirarla». ✅ **Confermata da Tid, 2026-
 - [x] 2026-12-06 Giro 3-bis scritto e provato sullo scratch (§10.14): `-49` … `-59`, il pgTAP nuovo, le guide e le pagine
 - [x] 2026-12-06 Giro 3-bis: `/verifica-db` in una sessione nuova (§10.14.3)
 - [x] 2026-12-06 Giro 3-bis: apply, pgTAP verdi sul runner, doc rigenerata (Tid)
-- [ ] Giro 3-bis: il commit (Tid)
+- [x] 2026-12-06 Giro 3-bis: il commit, `0ef8fd7ed`
 - [x] 2026-12-06 Q-IM-3B-1 (Tid): (a), il motivo suo per la colonna ferma dal lucchetto (§10.14.3)
-- [ ] Q-IM-3B-1 (a): la costruzione (sessione DB nuova, `-60` … `-62`), la prova, `/verifica-db`; la `reason_key` nuova come richiesta al FE
+- [x] 2026-12-06 Q-IM-3B-1 (a): scritta e provata sullo scratch, `20261207-01`, `-02`, col pgTAP (§10.15)
+- [x] 2026-12-07 Q-IM-3B-1 (a): `/verifica-db` in una sessione nuova, nessun difetto (§10.15.3)
+- [x] 2026-12-07 Q-IM-3B-1 (a): apply, pgTAP verdi sul runner, doc rigenerata (Tid, §10.15.4)
+- [ ] Q-IM-3B-1 (a): il commit (Tid)
+- [ ] Q-IM-3B-1 (a): la chiave al FE (`check_i18n_keys` rosso finché manca), l'utility al BE (§10.15.1)
 - [ ] Giro 3-bis: la richiesta al BE/FE (§10.14.1)
 - [x] 2026-12-06 Giro 3: la richiesta al BE/FE (§10.6), fatta dal team BE/FE (§10.13); committata (`63b4fbd48`, #374)
 - [ ] Giro 4: prima il §7.4 per le 13 funzioni, poi il codice col suo via (dopo il commit di L5 e L6)
@@ -1654,3 +1661,103 @@ Non è del giro 3-bis: un changeSet nuovo (dal range, `-60` … `-62`) se (a).
 `-52` che riscrive la check è nel giro: il changeSet nuovo parte dal suo corpo). Da fare in quella sessione: la frase
 e il codice del motivo nel catalogo, la `reason_key` nuova come richiesta al FE col percorso intero, un pgTAP che
 costruisce la regola condizionale accesa su `vendite.ordini_righe.data_consegna_confermata` e chiede il motivo.
+
+### 10.15 Q-IM-3B-1 (a): fatto (sessione DB, 2026-12-06, scritto e provato sullo scratch)
+
+Via di Tid il 2026-12-06: si parte da **`20261207-01`** (i numeri `-60` … `-62` del 06 li ha presi il lotto L8
+dell'area clienti). Usati **`20261207-01`**, **`-02`**.
+
+**Il secondo difetto, trovato costruendo.** La check per riga
+(`script.fn_check_ordine_riga_data_consegna_confermata`) prende i motivi dello stato dalla check d'ordine, e il guard
+`vendite.trgfn_ordini_righe_guard_data_consegna_spedita` ne solleva il primo. Dal `20261206-52` la check d'ordine
+chiedeva il lucchetto **senza riga**, dove una regola condizionale accesa conta come ferma (D-IM-11-c (a)): una
+regola accesa sulla data per **una** riga avrebbe fatto rifiutare la data su ogni riga di ogni ordine, bozza
+compresa, col motivo dello stato. Oggi nessuna regola sta su `vendite.ordini_righe` (fatto datato, 2026-12-06); il
+modello lo ammette. D-IM-11-c (a) resta giusta per le domande che non hanno una riga; il guard una riga ce l'ha, e
+ora la passa. La correzione sta nello stesso giro di Q-IM-3B-1, perché tocca lo stesso punto.
+
+| changeSet | Che cosa |
+| --- | --- |
+| `20_code/script/20261207-01` | `script.fn_check_ordine_data_consegna_confermata` + `p_ordine_riga_id` in coda, `DEFAULT NULL` (§5f: NULL è la domanda sull'ordine intero, quella della capability, che non cambia). Il lucchetto si chiede **prima** dello stato, con `dbops.fn_lucchetto_colonne` sulla riga se c'è: motivo `COLONNA_FERMA`, codice `E_COLONNA_NON_MODIFICABILE` (già a catalogo, `CONFLITTO_STATO`, frase «Colonna non modificabile: %s», valori il nome della colonna), `reason_key` nuova `vendite.ordini.data_consegna_confermata_reason.colonna_ferma`. Dopo, `fn_doc_colonna_modificabile` dice no solo per il montaggio: `STATO_NON_AMMETTE` torna vero. DROP + CREATE, COMMENT al presente, GRANT |
+| `20_code/script/20261207-02` | `script.fn_check_ordine_riga_data_consegna_confermata` passa la sua riga alla check d'ordine. COMMENT della check e del guard riscritti al presente: il guard solleva anche `E_COLONNA_NON_MODIFICABILE`, ed è lì che una regola condizionale sulla data diventa un rifiuto |
+
+**Nessun codice nuovo.** `E_COLONNA_NON_MODIFICABILE` è il codice generico della colonna congelata (lo sollevano
+cinque guard e due lock di colonna); la sua nota in `codici_errore.csv` nomina solo i guard di anagrafiche, config e
+pratiche: non è un elenco, e non si tocca.
+
+**pgTAP**: `vendite/test-data-consegna-confermata-riga-spedita-v1`, sezione E (24-28), plan 23 → 28. Costruisce una
+regola condizionale accesa sulla data che vale per la riga 1 di due ordini (uno CONFERMATO, uno in DRAFT): la check
+della riga 1 dà `COLONNA_FERMA` e la riga 2 nessun motivo, la vista uguale (24); i valori quanti ne chiede la frase
+(25); ⭐ il guard rifiuta la riga 1 col codice del lucchetto e lascia passare la 2 (26, la mutazione che morde: senza
+la riga si fermano tutte e due); l'ordine intero e la capability dicono `COLONNA_FERMA`, non lo stato (27); in DRAFT
+il lucchetto parla lo stesso (28). Il registro accetta l'`INSERT` dal ruolo applicativo, quindi il test resta da app.
+
+**Prova** (`scripts/prova_changeset.py` `20261207-01`, `-02`, scratch, 2026-12-06): estratto per intero, catalogo
+identico dopo il `ROLLBACK`. `test-data-consegna-confermata-riga-spedita-v1` 28/28 con l'estratto, 23 ok e 5 rossi
+senza (i cinque nuovi: il caso morde). Verdi con l'estratto: `test-doc-lock-montaggio-v1` 30/30,
+`test-ordine-onere-evasione-v1` 30/30, `test-rubinetto-primo-motivo-v1` 7/7, `test-lucchetto-colonne-v1` 17/17,
+`test-fn-available-actions-ordine-v1` 10/10 e `-v2` 9/9, `test-vw-righe-dettaglio-sorgente-lista-v1` 9/9,
+`test-vw-resi-righe-dettaglio-v1` 6/6, `test-comment-al-presente-v1` 8/8, `test-corpo-funzione-senza-commenti-v1`
+15/15, `test-riferimenti-morti-v1` 12/12, `test-immutabilita-parla-per-prima-v1` 9/9. Guardrail delle forme, dei
+COMMENT al presente e di `runOnChange`: puliti.
+
+**Guide** (`scripts/guide_coinvolte.py` sui due changeSet): `gestione-ordini` nomina la data e la capability senza i
+motivi: coerente. `automazione-db` (§4.1, il lucchetto in una sede sola e il rifiuto al guard della tabella) e
+`modello-documento-di-vendita`: coerenti, la check legge la sede unica. `Messaggi-di-Errore-e-Generazione-Log` (il
+primo motivo sollevato): coerente. Le altre (`fatturazione`, `gestione-commesse`, `gestione-preventivi`, …) toccano
+solo oggetti che il giro non cambia: coerenti. Nota `_identificativo-fiscale`: coerente.
+
+**Pagine manual**: `script/manual/fn_check_ordine_data_consegna_confermata` (riscritta: con la riga e senza, i due
+motivi), `vendite/manual/vw_ordini_righe_dettaglio` (i motivi di `data_consegna_confermata_blocco`).
+
+**Garanzie ritirate**: nessuna. Il guard rifiuta di più solo dove una regola condizionale vale per la riga.
+
+**Da segnalare, non di questo giro.** Il COMMENT di `dbops.lock_columns_conditional` dice «si scrive solo da
+migrazione», ma `zeroerp_app` ha `INSERT`, `UPDATE`, `DELETE` sul registro, senza trigger né RLS (dbdev, 2026-12-06):
+un'applicazione può accendere o spegnere un lucchetto. Da decidere se la postura si stringe (§11.8, il loop dei
+grant) o se il COMMENT dice il falso.
+
+#### 10.15.1 La richiesta al team BE/FE
+
+**Chi cambia per primo: il FE.** `scripts/check_i18n_keys.py` legge la doc auto-generata: dopo l'apply e la
+rigenerazione la chiave nuova è emessa, e senza la traduzione il controllo è rosso. La chiave si aggiunge prima
+dell'apply, o nello stesso giro.
+
+1. **FE, la chiave nuova** in `frontend/src/locales/it.json` e `en.json`, sotto
+   `vendite.ordini.data_consegna_confermata_reason`: `colonna_ferma`. Testo proposto: it «La data di consegna
+   confermata è bloccata: non si cambia.», en «The confirmed delivery date is locked: it cannot be changed.». Nessun
+   segnaposto. La leggono il tooltip di `can_edit_data_consegna_confermata` (dettaglio dell'ordine) e la colonna
+   `data_consegna_confermata_blocco` delle righe.
+2. **BE, l'utility delle date in blocco** (`backend/apps/vendite/db/ordini_repository.py`, `_righe_date_consegna`, e
+   il mixin `RigheDocumentoRepositoryMixin.scrivi_data_consegna`): oggi salta le sole righe col motivo `RIGA_SPEDITA`.
+   `COLONNA_FERMA` sulla riga è un motivo della riga come `RIGA_SPEDITA`: proposta, saltarla anche lei (il mixin
+   accetta un insieme di motivi). Senza, la prima riga ferma fa fallire l'intera utility con
+   `E_COLONNA_NON_MODIFICABILE`. Il caso del §8 BF-1 non torna: le righe saltate si contano e si dicono.
+3. **Nessun'altra firma che il BE chiama cambia.** `E_COLONNA_NON_MODIFICABILE` è già nelle policy (`CONFLITTO_STATO`);
+   il contesto porta `campo = data_consegna_confermata`.
+
+#### 10.15.2 Per Tid: l'ordine
+
+Il FE aggiunge la chiave (§10.15.1, punto 1) → ~~`/verifica-db` in una sessione nuova~~ (2026-12-07, §10.15.3) →
+migrazione di `20261207-01`, `-02` → pgTAP sul runner → doc rigenerata → commit → il punto 2 al BE.
+
+#### 10.15.3 La verifica (`/verifica-db`, sessione nuova, 2026-12-07)
+
+Nessun difetto. I due changeSet non sono applicati su dbdev. Il rollback di `-01` e di `-02` rimette i corpi e i
+`COMMENT` vivi di dbdev (confrontati); il corpo nuovo di `-01` parte dal vivo, con le sole modifiche dichiarate;
+`dbops.fn_lucchetto_colonne` sulla riga valuta le regole condizionali con la riga, senza riga le conta ferme, e il
+lock vivo di `vendite.ordini_righe` blocca oggi solo `natura_vendita_id` (fatto datato): la data non è nel lucchetto
+incondizionato, e i test 1-23 restano veri. I `COMMENT` nuovi sono al presente. Prova
+(`scripts/prova_changeset.py`, scratch, nella stessa lista del lotto L8 di
+[brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.14): `test-data-consegna-confermata-riga-spedita-v1`
+28/28 con l'estratto, 23 ok e 5 rossi senza; `test-comment-al-presente-v1` e `test-corpo-funzione-senza-commenti-v1`
+verdi. `scripts/guide_coinvolte.py` sui due file: gli esiti del §10.15 restano.
+
+#### 10.15.4 L'apply (Tid, 2026-12-07)
+
+Migrazione di `20261207-01`, `-02` applicata su dbdev, pgTAP verdi sul runner, doc auto-generata rigenerata (Tid,
+2026-12-07). L'ordine del §10.15.2 non è stato rispettato su un punto: la chiave del FE non c'è ancora. Dopo la
+rigenerazione `scripts/check_i18n_keys.py` dice «1 CHIAVI EMESSE DAL DB e assenti dai locales»: è
+`vendite.ordini.data_consegna_confermata_reason.colonna_ferma` (sessione DB, 2026-12-07). Il rosso si chiude col
+punto 1 del §10.15.1, sul branch del FE; il lato DB non cambia. Fino ad allora il tooltip e la colonna
+`data_consegna_confermata_blocco` mostrano la chiave nuda solo se una regola ferma davvero la data.

@@ -12,10 +12,10 @@
 --   vendite.fn_ordine_riga_spedita, script.fn_check_ordine_riga_data_consegna_confermata,
 --   vendite.trgfn_ordini_righe_guard_data_consegna_spedita, la colonna
 --   data_consegna_confermata_blocco di vendite.vw_ordini_righe_dettaglio.
--- ChangeSet: 20261012-04 … -07
+-- ChangeSet: 20261012-04 … -07; sezione E 20261207-01, -02
 -- Brief: brief-db-date-consegna-righe-in-blocco (D-7, P-1, §4)
 -- ------------------------------------------------------------
--- Indice test (plan 23):
+-- Indice test (plan 28):
 --   1) gli oggetti esistono, il trigger e' montato, il lettore e' SECURITY DEFINER con search_path
 --   2) il codice nuovo e' a catalogo, CONFLITTO_STATO
 --   3) ⭐ §12.5.2 sulla forma: il guard CHIAMA la check e non contiene il predicato
@@ -45,6 +45,15 @@
 --  23) ⭐ in uno stato che non ammette la data (ANNULLATO) l'utility NON salta le righe in
 --      silenzio: la riga va all'UPDATE e la rifiuta il lock col suo codice. Col filtro del
 --      §5 (`check = '[]'`) qui si leggerebbe «aggiornate 0»: e' la mutazione che morde.
+--  E — il lucchetto di colonna, sulla riga (2026-12-07, Q-IM-3B-1 (a), 20261207-01/-02)
+--  24) una regola condizionale accesa sulla data che vale per la riga 1: COLONNA_FERMA
+--      (E_COLONNA_NON_MODIFICABILE) sulla riga 1, nessun motivo sulla 2; la vista uguale
+--  25) i valori di COLONNA_FERMA sono quanti ne chiede il messaggio
+--  26) ⭐ il guard rifiuta la riga 1 e lascia passare la 2: la regola si giudica sulla
+--      riga, non sull'ordine (chiesta senza riga fermerebbe tutte e due)
+--  27) l'ordine intero, senza riga: la regola accesa conta come ferma, col motivo del
+--      lucchetto e non dello stato, fino alla capability
+--  28) in DRAFT il lucchetto parla prima dello stato
 --
 -- ⚠️ LE FIXTURE SI COSTRUISCONO: il cliente dal builder, gli ordini (due righe
 --   con la data di consegna confermata, nello stato chiesto) da
@@ -62,7 +71,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- RLS attiva), non come owner.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(23);
+SELECT plan(28);
 
 -- L'annullo di una bolla emessa e' un'azione (emetti_ddt) del verbo di stato (test 15).
 DO $az$ BEGIN
@@ -358,6 +367,65 @@ SELECT is(
   || ' | ' || pg_temp.dc_utility(pg_temp.dc_fix('d_ord'), DATE '2026-12-04'),
   'STATO_NON_AMMETTE | E_RIGA_DOC_NON_BOZZA',
   '23) BF-1: ordine ANNULLATO, il motivo e'' di stato: l''utility non salta, il lock rifiuta col suo codice');
+
+-- ============================================================
+-- E — il lucchetto di colonna, sulla riga (Q-IM-3B-1 (a), 20261207-01/-02)
+-- ============================================================
+-- Una regola condizionale accesa su data_consegna_confermata che vale per UNA
+-- riga (la 1 dell'ordine): il registro si scrive dentro la transazione, e il
+-- ROLLBACK la porta via. Oggi su vendite.ordini_righe non ce n'e' nessuna: il
+-- caso si costruisce.
+SELECT pg_temp.dc_mk_ordine('e', 'CONFERMATO');
+SELECT pg_temp.dc_mk_ordine('f', 'DRAFT');
+
+INSERT INTO dbops.lock_columns_conditional (schema_name, table_name, column_name, condition_expr, descrizione, enabled)
+VALUES ('vendite', 'ordini_righe', 'data_consegna_confermata',
+        format('$1::bigint IN (%s, %s)', pg_temp.dc_fix('e_r1'), pg_temp.dc_fix('f_r1')),
+        'pgTAP: la data ferma sulla riga 1 degli ordini e ed f', true);
+
+SELECT is(
+  (SELECT m ->> 'codice' || '|' || (m ->> 'reason') || '|' || (m ->> 'reason_key') || '|'
+          || (m -> 'dettaglio' ->> 'ordine_riga_id') || '|' || (m -> 'valori')::text
+     FROM (SELECT script.fn_check_ordine_riga_data_consegna_confermata(pg_temp.dc_fix('e_r1')) AS ms) x,
+          LATERAL (SELECT x.ms -> 0 AS m) y
+    WHERE jsonb_array_length(x.ms) = 1)
+  || ' | ' || script.fn_check_ordine_riga_data_consegna_confermata(pg_temp.dc_fix('e_r2'))::text
+  || ' | ' || COALESCE((SELECT v.data_consegna_confermata_blocco FROM vendite.vw_ordini_righe_dettaglio v
+                         WHERE v.id = pg_temp.dc_fix('e_r1')), 'NULL')
+  || ' | ' || COALESCE((SELECT v.data_consegna_confermata_blocco FROM vendite.vw_ordini_righe_dettaglio v
+                         WHERE v.id = pg_temp.dc_fix('e_r2')), 'NULL'),
+  'E_COLONNA_NON_MODIFICABILE|COLONNA_FERMA|vendite.ordini.data_consegna_confermata_reason.colonna_ferma|'
+  || pg_temp.dc_fix('e_r1')::text || '|["data_consegna_confermata"] | [] | COLONNA_FERMA | NULL',
+  '24) la regola vale per la riga 1: la sua check da'' COLONNA_FERMA, la riga 2 nessun motivo; la vista dice lo stesso');
+
+SELECT is(
+  jsonb_array_length(script.fn_check_ordine_riga_data_consegna_confermata(pg_temp.dc_fix('e_r1')) -> 0 -> 'valori'),
+  (SELECT (length(me.messaggio) - length(replace(me.messaggio, '%s', ''))) / 2
+     FROM config.messaggi_errore me
+    WHERE me.codice = 'E_COLONNA_NON_MODIFICABILE' AND me.lingua = 'it'),
+  '25) i valori di COLONNA_FERMA sono quanti ne chiede il messaggio del codice');
+
+-- ⭐ La mutazione che morde: chiesta senza riga, la regola fermerebbe la data
+--   anche sulla riga 2 (D-IM-11-c (a)), e il guard la rifiuterebbe.
+SELECT is(
+  pg_temp.dc_set_data(pg_temp.dc_fix('e_r1'), DATE '2026-12-10')
+  || ' | ' || pg_temp.dc_set_data(pg_temp.dc_fix('e_r2'), DATE '2026-12-10'),
+  'E_COLONNA_NON_MODIFICABILE | PASSA',
+  '26) il guard: la riga 1 rifiutata col codice del lucchetto, la riga 2 dello stesso ordine passa');
+
+SELECT is(
+  (script.fn_check_ordine_data_consegna_confermata(pg_temp.dc_fix('e_ord')) -> 0 ->> 'reason')
+  || ' | ' || (SELECT a ->> 'can_edit_data_consegna_confermata' || '/' || (a ->> 'can_edit_data_consegna_confermata_reason')
+                      || '/' || (a ->> 'can_edit_data_consegna_confermata_reason_key')
+                 FROM script.fn_available_actions_ordine(pg_temp.dc_fix('e_ord')) AS a),
+  'COLONNA_FERMA | false/COLONNA_FERMA/vendite.ordini.data_consegna_confermata_reason.colonna_ferma',
+  '27) l''ordine intero (senza riga): la regola accesa conta come ferma, e il motivo e'' il lucchetto, non lo stato');
+
+SELECT is(
+  pg_temp.dc_set_data(pg_temp.dc_fix('f_r1'), DATE '2026-12-10')
+  || ' | ' || pg_temp.dc_set_data(pg_temp.dc_fix('f_r2'), DATE '2026-12-10'),
+  'E_COLONNA_NON_MODIFICABILE | PASSA',
+  '28) in DRAFT il lucchetto parla lo stesso, prima dello stato: la riga 1 ferma, la riga 2 libera');
 
 SELECT * FROM finish();
 ROLLBACK;
