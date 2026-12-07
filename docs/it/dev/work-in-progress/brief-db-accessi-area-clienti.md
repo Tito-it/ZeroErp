@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: l'apply di Tid di L9** (§5.15.15, «La verifica»). `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: il team BE/FE**, con la richiesta consolidata (§5.15.16, A … F). Poi la sessione DB col passo 8 (i ritiri del §5.15.16 G), quando il BE dice di essere passato e Tid dà il via. Il lato DB dell'iscrizione è chiuso: L9 è applicato su dbdev, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6201410a9`, PR #380). `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -17,7 +17,7 @@ della credenziale (`20261206-37` … `48`), è applicato, verde col runner e com
 #375). Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
 
 L'iscrizione si costruisce a lotti (§5.15.1): L1 … L6 sono applicati, verdi col runner, documentati e committati
-(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; resta L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
+(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; L9 è applicato, documentato e committato il 2026-12-07 (`6201410a9`). Restano i ritiri che aspettano il passaggio del BE (passo 8). Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
 le note per L8, i debiti aperti) è raccolto al §5.15.13.
 
 Il 2026-12-06 il lavoro chiuso è passato nell'archivio
@@ -34,23 +34,24 @@ a quei paragrafi vanno all'archivio.
 | 3 | ~~Tid~~ | ~~Q-CR-1 … Q-CR-4 (con Q-CR-2, S-T5-a)~~: come proposto, 2026-12-06; ~~Q-CR-5 … Q-CR-7~~ (dalla verifica): come proposto, 2026-12-06; ~~il via e il range di L7~~, 2026-12-06 | §5.15.12 | — |
 | 4 | ~~sessione DB~~ | ~~La costruzione di L7, la madre della credenziale del cliente; la prova~~: `20261206-37` … `47`, 2026-12-06; ~~`/verifica-db`, Q-CR-8~~: `20261206-48`, 2026-12-06 | §5.15.12 | — |
 | 5 | ~~Tid~~ | ~~L'apply di L7, il runner, la doc auto-generata~~, 2026-12-06; ~~il commit~~: `820420700`, PR #375, 2026-12-06 | — | — |
-| 6 | sessione DB | L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5): ~~l'analisi sul catalogo~~, 2026-12-06; la costruzione: scritta (`20261206-60` … `77`, `20261207-03` … `-06`, i CSV), 2026-12-07; ~~il pgTAP del lotto, guide, `/verifica-db`~~, 2026-12-07; ~~la costruzione di Q-L8-15 (a)~~, 2026-12-07; l'apply (Tid) | §5.6.5, §5.15.13, §5.15.14 | — |
+| ~~6~~ | ~~sessione DB~~ | ~~L8, i verbi dell'iscrizione e il freno per provenienza (punto 8 del §5.6.5)~~: analisi 2026-12-06; costruzione, pgTAP, guide, `/verifica-db`, Q-L8-15 (a), apply e commit (`6fc788e62`) 2026-12-07 | §5.6.5, §5.15.13, §5.15.14 | — |
 | ~~6-quinquies~~ | Tid | ~~Q-L8-15: il registro del freno scade prima di finestra e blocco lunghi~~, decisa (a), 2026-12-07 | §5.15.14 | — |
 | 6-bis | ~~Tid~~ | ~~Q-L8-1 … Q-L8-9~~: come proposto, Q-L8-9 in L8, Q-L8-7 a 254, 2026-12-06; ~~il via e il range di L8~~: `20261206-60` … `77`, 2026-12-06 | §5.15.14 | — |
 | 6-ter | ~~Tid~~ | ~~Q-L8-10 (gli indirizzi della domanda), Q-L8-11 (il motivo della richiesta)~~: come proposto, 2026-12-07 | §5.15.14 | — |
 | 6-quater | ~~Tid~~ | ~~Q-L8-12 (la categoria del cliente nuovo), Q-L8-13 (il canale del conto)~~: i parametri con l'override per azienda; `PORTALE`, 2026-12-07 | §5.15.14 | — |
-| 7 | sessione DB | L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata: ~~l'analisi~~, 2026-12-07; la costruzione | §5.6.5, §5.15.13, §5.15.15 | 7-bis |
+| ~~7~~ | ~~sessione DB~~ | ~~L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata~~: analisi e costruzione, 2026-12-07 | §5.6.5, §5.15.13, §5.15.15 | — |
 | ~~7-bis~~ | ~~Tid~~ | ~~Q-L9-1 … Q-L9-3; il via di L9~~: come proposto, 2026-12-07 | §5.15.15 | — |
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
-| 7-quater | ~~sessione DB nuova~~, poi Tid | ~~`/verifica-db` di L9~~, 2026-12-07; poi l'apply di `20261207-07` e del CSV, il runner (i pgTAP nuovi e cambiati), la doc auto-generata, il commit | §5.15.15 | — |
-| 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
+| ~~7-quater~~ | ~~sessione DB nuova, poi Tid~~ | ~~`/verifica-db` di L9; l'apply di `20261207-07` e del CSV, la doc auto-generata, il commit~~: `6201410a9`, PR #380, 2026-12-07 | §5.15.15 | — |
+| 7-quinquies | team BE/FE | La richiesta consolidata: l'iscrizione da sé, le pagine, i codici, i ritiri lato BE | §5.15.16 (A … F) | — |
+| 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15, §5.15.16 G | 7-quinquies (il BE dice che è passato) e il via di Tid |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
-| 10 | sessione DB | Archiviazione in `work-done/` | — | 7, 8 |
+| 10 | sessione DB | Archiviazione in `work-done/` | — | 8 |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** L9 (§5.15.15): `20261207-07`, i tre pgTAP nuovi o cambiati e l'intestazione di `test-iscrizione-v1`, le tre pagine degli indirizzi di F-18, la dichiarazione del test dello shop, la nota di `E_TOKEN`, il «Vedi anche» di `architettura-multi-face-auth`, questa testata. L8 e il link a `fn_login_freno_passo` sono committati (`6fc788e62`, `d81b72100`, 2026-12-07).
+**Da committare:** questa testata e il piano allineati al commit di L9. L9 è committato (`6201410a9`, PR #380, 2026-12-07); L8 e il link a `fn_login_freno_passo` anche (`6fc788e62`, `d81b72100`, 2026-12-07).
 
 ---
 
@@ -100,16 +101,16 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
       scratch). Il login si allinea nel suo giro (debito) — 2026-12-07
     - [x] L8: apply su dbdev (Tid), pgTAP verdi col runner, doc auto-generata rifatta — 2026-12-07
     - [x] L8: commit — 2026-12-07
-  - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
+  - [x] L9, i codici, i pgTAP trasversali, le guide (punto 9) — 2026-12-07
     - [x] L'analisi: i codici, i casi P-1 … P-8, le guide, Q-L9-1 … Q-L9-3 (§5.15.15) — 2026-12-07
     - [x] Q-L9-1 … Q-L9-3 come proposto; il via (Tid) — 2026-12-07
     - [x] La nota di `E_TOKEN`, i pgTAP di P-1 … P-8, il «Vedi anche»; la prova sullo scratch — 2026-12-07
     - [x] F-18 (la società non completa l'iscrizione): Q-L9-4 (a) (Tid); `20261207-07`, provato, guide corrette — 2026-12-07
     - [x] La richiesta al team BE/FE consolidata, in una sezione sola (§5.15.16) — 2026-12-07
     - [x] `/verifica-db`: il `COMMENT` di `iscrizioni.indirizzi`, il caso 13 di `test-iscrizione-percorsi-v1` — 2026-12-07
-    - [ ] Apply (Tid), runner, commit
-  - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
-  - [ ] La richiesta al team BE/FE, consolidata con quelle del §5.15.13
+    - [x] Apply (Tid), doc auto-generata, commit (`6201410a9`, PR #380) — 2026-12-07
+  - [x] Apply di ogni lotto (Tid), doc auto-generata: L1 … L9 — 2026-12-07
+  - [x] La richiesta al team BE/FE, consolidata con quelle del §5.15.13 (§5.15.16) — 2026-12-07
 - **Dopo l'iscrizione**: il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app (archivio §5.3.6; la
   fusione è passata nel giro «la veste cliente per azienda», D-P3)
   - [ ] Il via di Tid
