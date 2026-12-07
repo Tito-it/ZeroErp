@@ -1,8 +1,8 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-07
+## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: Tid con Q-IM-DC-2 (§10.17.1: sull'ordine intero la regola di riga spegne o no l'azione «Aggiorna date di consegna»), il via e il range al giro di Q-IM-DC-1 (b)** (analisi e piano al §10.17, 2026-12-07: l'origine del lucchetto chiesta al building block, `COLONNA_FERMA` al lock vivo e `RIGA_FERMA` nuovo alla regola di riga). Poi la sessione DB col giro, poi il giro 4, col suo via. Q-IM-3B-1 (a) lato DB è committata (`63d8d0ac7`, #380), il passo BE/FE del §10.16 pure (`e0a82aebb`, #381), 2026-12-07. `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
+**Riparte: la sessione DB col giro di Q-IM-DC-1 (b)**, piano al §10.17.3, range `20261207-08` … `-12` (via di Tid il 2026-12-07, con Q-IM-DC-2 decisa (a): sull'ordine intero parlano solo il lock vivo e lo stato). L'origine del lucchetto chiesta al building block, `COLONNA_FERMA` al lock vivo e `RIGA_FERMA` nuovo alla regola di riga. Il passo BE/FE (riga 4-vicies, §10.16.1) aspetta il giro: la chiave `riga_ferma` gli va chiesta **prima dell'apply**, e DB e BE/FE si committano insieme. Verificato il 2026-12-08 su `origin/dev/db-tid`: nessun changeSet del giro scritto (i `20261207-*` arrivano a `-07`, dell'iscrizione). Poi il giro 4, col suo via. Q-IM-3B-1 (a) lato DB è committata (`63d8d0ac7`, #380), il passo BE/FE del §10.16 pure (`e0a82aebb`, #381), 2026-12-07. `20261207-01`, `-02` verificati, applicati, pgTAP verdi sul runner e doc rigenerata il 2026-12-07 (§10.15.3, §10.15.4). Q-IM-3B-1 (a) è scritta e provata sullo scratch il 2026-12-06 (§10.15), e corregge anche la check per riga, che dal `-52` chiedeva il lucchetto senza la sua riga. Il team BE/FE ha la richiesta del §10.14.1 e quella del §10.15.1. Il giro 3-bis è applicato, verde e committato il 2026-12-06 (`0ef8fd7ed`). Verificato lo stesso giorno (§10.14.3: nessun difetto nei changeSet, il presidio delle funzioni volatili allargato ai nomi senza schema). Il giro è scritto e provato sullo scratch il 2026-12-06: `20261206-49` … `-59` (range `-49` … `-62`, via di Tid lo stesso giorno; `-60` … `-62` per le correzioni). D-IM-11-a … -c decise il 2026-12-06 come proposto; la premessa di D-IM-11-b è smentita, la decisione no (§10.14). Il
 passo BE/FE del giro 3 (§10.13: nessun cambio di comportamento, policy e commenti) è committato il 2026-12-06
 (`63b4fbd48`, #374) e arrivato su `dev/db-tid` lo stesso giorno. Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
@@ -73,7 +73,7 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 
 **Decisioni aperte di Tid:** nessuna. Q-IM-DC-2 decisa (a) il 2026-12-07, col via e il range `20261207-08` … `-12` (§10.17.1). Q-IM-DC-1 decisa (b) il 2026-12-07 (§10.16). Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** l'analisi del §10.17 e questa testata (2026-12-07). Q-IM-3B-1 (a) è committata il 2026-12-07 (`63d8d0ac7`, #380), il passo BE/FE del §10.16 lo stesso giorno (`e0a82aebb`, #381). Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
+**Da committare:** questa testata (2026-12-08). L'analisi del §10.17 è committata il 2026-12-07 (`9e038fbfe`). Q-IM-3B-1 (a) è committata il 2026-12-07 (`63d8d0ac7`, #380), il passo BE/FE del §10.16 lo stesso giorno (`e0a82aebb`, #381). Il giro 3-bis è committato il 2026-12-06 (`0ef8fd7ed`). Il passo BE/FE del giro 3 (§10.13) è committato il
 2026-12-06 (`63b4fbd48`, #374). Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
@@ -1888,7 +1888,7 @@ dettaglio per decidere il salto, e la frase sarebbe una). Scartata anche l'inver
 `COLONNA_FERMA` alla regola): non avrebbe la finestra del §10.16.1, ma il nome direbbe il contrario della cosa. La
 finestra si chiude committando insieme DB e BE/FE.
 
-#### 10.17.1 Q-IM-DC-2, aperta: la domanda sull'ordine intero
+#### 10.17.1 Q-IM-DC-2, decisa (a): la domanda sull'ordine intero
 
 La check senza riga (`p_ordine_riga_id` NULL) risponde a `can_edit_data_consegna_confermata`, cioè all'azione
 «Aggiorna date di consegna», che si spegne col motivo (`gestione-ordini` §3.5). Oggi una regola condizionale accesa
