@@ -401,7 +401,7 @@ abbassata nello stesso giro. Prima ancora del guard, l'import lo ferma il lint
   §«Filtri della lista» qui sotto): in linea su desktop, in un drawer dal basso
   in modalità compatta. Flex-wrap per il responsive della riga in linea
 - **Ricerca** con debounce 400ms (gestito da `useSearchTable`)
-- **DataTable** sempre con: `lazy`, `removable-sort`, `striped-rows`, `scrollable`, `scrollHeight="flex"`
+- **DataTable** sempre con: `lazy`, `removable-sort`, `striped-rows`, `scrollable`, `scrollHeight="flex"`. Sulla colonna di partenza (l'ordinamento del preset) `removable-sort` si spegne da sé: lo dichiara `useSearchTable` nelle `paginatorProps` e `<ListaConfigurabile>` lo rispetta (2026-12-07)
 - **Scroll orizzontale** gestito globalmente da `.app-datatable` — non impostare `table-style="min-width: ..."` nelle singole liste salvo eccezioni documentate. Le soglie per 8/10/12 colonne partono dal root `.app-datatable`, così restano valide anche quando PrimeVue ricalcola il container scrollable dopo il caricamento dei record.
 - **Liste annidate** dentro drawer, expansion row o sub-pannelli devono aggiungere `app-datatable--inner` oltre a `app-datatable`: restano compatte e sono escluse dalle soglie larghezza delle liste principali. Esempio: righe preventivo e pannello componenti BoM.
 

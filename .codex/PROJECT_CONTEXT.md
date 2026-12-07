@@ -249,9 +249,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   deciso, si parte da OFFERTA.
 - **PrimeVue 5** (`work-in-progress/piano-migrazione-primevue-5.md`): leggere prima il §1-bis, il
   cambio di licenza.
-- 📝 **Il collaudo a video della partenza delle liste dal preset** (`work-in-progress/brief-be-collaudo-partenza-liste-dal-preset.md`): il residuo di
-  `work-done/2026/brief-db-revisione-ui.md`, chiuso il 2026-11-23 (BE29 e il residuo di BE25 (2)). Aperto, non
-  iniziato: il copione lo scrive il team BE/FE, poi il collaudo di Tid.
 - 📝 **L'immutabilità parla per prima: i guard d'immutabilità in `a05`** (`work-in-progress/brief-db-immutabilita-parla-per-prima.md`,
   aperto 2026-12-04, giro 1 scritto il 2026-12-05): le linee guida dei trigger vogliono l'immutabilità prima della validità del valore
   (`a05`), ma i guard d'immutabilità stanno quasi tutti in `a10`, LOCK_COLUMNS compreso; la fase `a09` delle chiavi
