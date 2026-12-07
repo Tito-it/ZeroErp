@@ -72,6 +72,6 @@ Il **permesso** lo controlla l'applicazione. Le **regole dell'indirizzo** (la fo
 ammesso) le dicono la singolare e i guard della tabella: i verbi della copia non ne ripetono nessuna.
 
 La copia dal soggetto al ruolo ha anche un chiamante che non è il drawer: la conferma di un cliente che si iscrive
-da sé. Lì il ruolo cliente nuovo di un soggetto che c'era già riceve come Fatturazione l'indirizzo del soggetto,
-verso il ruolo stesso. È lo stesso verbo, con le stesse regole, e il permesso è quello del verbo dell'iscrizione
+da sé. Lì il ruolo cliente senza indirizzi riceve come Fatturazione l'indirizzo del soggetto (appena nato dalla
+domanda, o che c'era già), verso il ruolo stesso. È lo stesso verbo, con le stesse regole, e il permesso è quello del verbo dell'iscrizione
 che lo chiama.

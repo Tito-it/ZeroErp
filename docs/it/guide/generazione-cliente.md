@@ -251,8 +251,8 @@ personalizzare:
   vuoti, il conto prende la valuta come sempre, e il cliente nasce senza modalità e senza termine.
 
 Poi l'operatore le cambia sul cliente, secondo il rapporto commerciale. Il conto nasce col canale `PORTALE`.
-Gli indirizzi del ruolo cliente sono quelli della domanda quando il soggetto nasce con lei; per un soggetto
-che c'era già, il ruolo nuovo riceve come Fatturazione l'indirizzo del soggetto
+Gli indirizzi della domanda sono del soggetto. Il ruolo cliente senza indirizzi riceve come Fatturazione
+l'indirizzo del soggetto, che il soggetto nasca con la domanda o ci fosse già
 ([Gestione degli indirizzi](/guide/gestione-degli-indirizzi)).
 
 ---
