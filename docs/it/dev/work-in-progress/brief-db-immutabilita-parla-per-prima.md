@@ -1,9 +1,10 @@
 # Brief DB — L'immutabilità parla per prima: i guard d'immutabilità in `a05`
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-06
+## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid col via e il range del giro 3-bis** (§10.12: D-IM-11-a … -c decise il 2026-12-06 come proposto), e col
-commit del passo BE/FE del giro 3 (§10.13, fatto il 2026-12-06: nessun cambio di comportamento, policy e commenti). Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
+**Riparte: Tid col via e il range del giro 3-bis** (§10.12: D-IM-11-a … -c decise il 2026-12-06 come proposto); poi la
+sessione DB su `dev/db-tid`. Il passo BE/FE del giro 3 (§10.13: nessun cambio di comportamento, policy e commenti) è
+committato il 2026-12-06 (`63b4fbd48`), pushato e arrivato su `dev/db-tid` (verificato il 2026-12-07). Il giro 3 è chiuso sul DB il 2026-12-06: applicato, pgTAP verdi
 sul runner, doc rigenerata (Tid), committato. Era scritto e provato sullo scratch lo stesso giorno, e verificato (`/verifica-db`, §10.11: un changeSet di correzione,
 `-36`): range **`20261206-27` … `-40`**, usati `-27` … `-36`, `-37` … `-40` riservati alle correzioni. Le garanzie ritirate sono al §10.9. D-IM-10 confermata da Tid lo stesso giorno; il giro 3 è allargato al lettore del montaggio e al ritiro
 delle copie (§10.3). L'analisi della ripartenza è il §10 (2026-12-06). Il passo 6-bis del team BE (§9.9, con D-IM-9 decisa (a) e costruita) è
@@ -54,13 +55,13 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 5 | Tid | ✅ 2026-12-05 Apply, pgTAP verdi, doc rigenerata; committato (`bdfe30b91`, #360) | §8.9 | 4-ter |
 | 6 | team BE/FE | ✅ 2026-12-05 Il censimento della **frase** che cambia su una colonna bloccata; policy rigenerate; committato (`aa7f860bb`) | §8.8, §8.11 | 5 |
 | 4-novies | Tid | ✅ 2026-12-06 D-IM-11: il building block del lucchetto, le regole condizionali nella capability; ✅ 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a); restano il via e il range | §10.12 | 4-sexies |
-| 4-undecies | team BE/FE | ✅ 2026-12-06 La richiesta del giro 3: nessun campo del form cambia stato, policy rigenerate, commenti allineati; da committare | §10.6, §10.13 | 4-sexies |
+| 4-undecies | team BE/FE | ✅ 2026-12-06 La richiesta del giro 3: nessun campo del form cambia stato, policy rigenerate, commenti allineati; committato (`63b4fbd48`) | §10.6, §10.13 | 4-sexies |
 | 4-decies | sessione DB | Giro 3-bis: il building block, le due funzioni della testata con la riga, i chiamanti | §10.12 | 4-novies |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6 |
 
 **Decisioni aperte di Tid:** nessuna di progetto; il via e il range del giro 3-bis, dopo l'apply e il commit del giro 3. D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
 (in uso, ora citato da `gestione-contratti`: §6.6).
-**Da committare:** il passo BE/FE del giro 3 (§10.13), su `dev/backend-tid`. Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
+**Da committare:** niente. Il passo BE/FE del giro 3 (§10.13) è committato il 2026-12-06 (`63b4fbd48`, `dev/backend-tid`). Il giro 3 è committato il 2026-12-06 (§10.10, §10.11), con la doc rigenerata. Il giro 2 DB è
 committato il 2026-12-06, insieme a `gestione-contratti`; il passo 6-bis del team BE lo stesso giorno (`15a25ccd8`, #369).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-04. **A chi:** Tid e team DB.
@@ -1283,7 +1284,7 @@ Tid, 2026-12-06: «si può pensare a ritirarla». ✅ **Confermata da Tid, 2026-
 - [x] 2026-12-06 D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a), come proposto (Tid, §10.12.4)
 - [ ] Il via e il range del giro 3-bis (Tid), dopo il commit del giro 3
 - [ ] Giro 3-bis: scritto e provato, `/verifica-db`, apply, commit; la richiesta al BE/FE (§10.12.5)
-- [x] 2026-12-06 Giro 3: la richiesta al BE/FE (§10.6), fatta dal team BE/FE (§10.13); da committare
+- [x] 2026-12-06 Giro 3: la richiesta al BE/FE (§10.6), fatta dal team BE/FE (§10.13); committata (`63b4fbd48`)
 - [ ] Giro 4: prima il §7.4 per le 13 funzioni, poi il codice col suo via (dopo il commit di L5 e L6)
 - [ ] L'archiviazione
 
@@ -1517,4 +1518,4 @@ lato BE/FE: solo le policy rigenerate e i commenti che nominavano la sede vecchi
 **Guide**: nessuna toccata; il comportamento applicativo non cambia, e le guide del §10.3 le ha già allineate la sessione
 DB. Nessuna guida cita più il «ferma sempre».
 
-**Da committare**: i file di `backend/` e `frontend/` (commenti e policy generate) e le quattro pagine manual di `docs/it/backend/vendite/manual/` (`api_offerte`, `api_preventivi`, `api_contratti`, `offerte_service`), e il nuovo `PreventiviDrawer.spec.js`, su `dev/backend-tid`.
+**Committato** il 2026-12-06 (`63b4fbd48`): i file di `backend/` e `frontend/` (commenti e policy generate) e le quattro pagine manual di `docs/it/backend/vendite/manual/` (`api_offerte`, `api_preventivi`, `api_contratti`, `offerte_service`), e il nuovo `PreventiviDrawer.spec.js`, su `dev/backend-tid`.
