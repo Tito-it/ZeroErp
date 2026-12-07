@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from apps.core.api.constants import DEFAULT_LIMIT
@@ -307,6 +308,36 @@ class SoggettiRepository:
             cursor.execute(sql, [comune_id])
             row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None
+
+    # Scopo: I motivi per cui un codice fiscale non corrisponde ai dati della
+    #        persona, dalla sede unica della regola
+    #        (`script.fn_check_codice_fiscale_coerente`, la stessa che il guard
+    #        dei soggetti solleva). Lista di `{codice, reason, dettaglio:
+    #        {campo, atteso, letto}, valori}`, vuota se il codice torna o se la
+    #        sua forma non e' quella di un codice di persona (la forma la giudica
+    #        `script.fn_valida_codice_fiscale`). Non solleva: e' un referto.
+    # ⚠️ Si confronta solo il dato presente: `None` su un dato vuol dire «niente
+    #    da confrontare su quella parte», come nel guard.
+    def motivi_codice_fiscale_incoerente(
+        self,
+        codice_fiscale: str,
+        *,
+        cognome: str | None,
+        nome: str | None,
+        data_nascita: date | None,
+        sesso: str | None,
+        comune_nascita_id: int | None,
+    ) -> list[dict[str, Any]]:
+        sql = """
+            SELECT script.fn_check_codice_fiscale_coerente(
+                       %s, %s, %s, %s::date, %s::char(1), %s::int)
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(
+                sql, [codice_fiscale, cognome, nome, data_nascita, sesso, comune_nascita_id],
+            )
+            motivi = jsonb_out(fetchone_scalar(cursor))
+        return list(motivi or [])
 
     # Scopo: Verifica esistenza soggetto (query leggera, SELECT 1).
     def exists_soggetto(self, soggetto_id: str) -> bool:

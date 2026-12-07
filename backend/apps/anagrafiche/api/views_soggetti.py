@@ -593,7 +593,11 @@ class SoggettiRuoliView(DomainAPIView):
 
 
 class ValidaCFPIVAView(DomainAPIView):
-    """POST validazione CF (congruenza + duplicato) e P.IVA (duplicato)."""
+    """POST validazione CF (coerenza coi dati della persona + duplicato) e P.IVA (duplicato).
+
+    La coerenza la dice il DB (`script.fn_check_codice_fiscale_coerente`):
+    ogni motivo e' un `errors[]` con `field`, `campo`, `codice` e `message`.
+    """
     area_funzionale = "anagrafiche"
     # Una LETTURA che viaggia in POST: permesso di lettura e niente
     # `Idempotency-Key` (brief-be-verifica-documentazione-api §A5).
@@ -603,6 +607,8 @@ class ValidaCFPIVAView(DomainAPIView):
         request=inline_serializer(name="ValidaCFPIVAReq", fields={
             "codice_fiscale": serializers.CharField(required=False),
             "partita_iva": serializers.CharField(required=False),
+            "cognome": serializers.CharField(required=False),
+            "nome": serializers.CharField(required=False),
             "sesso": serializers.CharField(required=False),
             "data_nascita": serializers.DateField(required=False),
             "comune_nascita_id": serializers.IntegerField(required=False),

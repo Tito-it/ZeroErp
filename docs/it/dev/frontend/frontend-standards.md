@@ -4856,7 +4856,7 @@ Soggetto, indirizzi, contatti, conti bancari e geografia: fino al 2026-09-26 sta
 | Modulo | Scopo | Esempio d'uso |
 | --- | --- | --- |
 | `anagrafiche/services/_validators.py` | `require_str`, `optional_str`, `create_with_dedup`, `update_with_dedup` | Tutti i service anagrafiche |
-| `anagrafiche/services/cf_validator_it.py` | Validazione congruenza CF + generazione CF (con omocodia) | SoggettiService |
+| `anagrafiche/services/cf_validator_it.py` | Solo il calcolo del CF proposto («Genera CF»), copia in attesa del DB (brief-db-accessi-area-clienti §5.15.17). La coerenza col dato della persona la dice `script.fn_check_codice_fiscale_coerente` (dal 2026-12-07) | SoggettiService |
 | `core/utils/date.js` | `toDateString()` — conversione date frontend→backend | TemplateVersioniSection |
 | `core/api/endpoint_helpers.py` | `handle_post_json` — wrapper POST con parsing + error handling | Tutte le view |
 | `core/api/payload_validators.py` | `optional_int`, `optional_bool`, `parse_list_params` | Tutte le view |
