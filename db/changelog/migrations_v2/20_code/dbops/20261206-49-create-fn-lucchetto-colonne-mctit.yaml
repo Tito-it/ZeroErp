@@ -1,0 +1,160 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fn_lucchetto_colonne: IL LUCCHETTO DI COLONNA DI UNA RIGA, IN UNA SEDE SOLA
+#   Brief: brief-db-immutabilita-parla-per-prima §10.12 (giro 3-bis, D-IM-11,
+#   D-IM-11-b STABLE, D-IM-11-c (a), Tid 2026-12-06).
+#
+#   «Le colonne del lucchetto di una tabella» era scritto tre volte: in
+#   dbops.fn_non_editable_fields (per schema e nome, con le regole condizionali),
+#   in script.fn_doc_testata_in_stato (CTE su pg_class) e in
+#   script.fn_doc_colonna_modificabile (join), queste due senza le regole
+#   condizionali. Il building block e' il corpo di fn_non_editable_fields, con la
+#   tabella per regclass; le tre copie lo chiamano dal 20261206-50, -51, -53.
+#
+#   p_id NULL (una domanda senza riga): la regola condizionale attiva conta come
+#   bloccata, senza valutarla (D-IM-11-c (a): l'errore va dalla parte sicura).
+#   Con l'id, ogni regola attiva si valuta con EXECUTE ... USING p_id, come oggi.
+#
+#   STABLE (D-IM-11-b): i predicati delle regole leggono e non scrivono. ⚠️ Il §10.12
+#   dava la regola per presidiata da PostgreSQL («dentro una funzione non volatile
+#   una scrittura e' rifiutata»): falso per una funzione VOLATILE chiamata
+#   dall'espressione, che scrive lo stesso (provato sullo scratch, 2026-12-06). Il
+#   presidio e' il pgTAP dbops/test-lucchetto-colonne-v1: nessuna regola attiva
+#   chiama una funzione VOLATILE. La regola entra nei COMMENT del registro e di
+#   condition_expr, riscritti qui (lettore cambiato: ora e' questa funzione).
+#   plpgsql (serve EXECUTE), INVOKER, nessun SET. GRANT all'app come le funzioni
+#   nuove; EXECUTE a PUBLIC resta il default.
+#   Tipi: p_id text nudo (chiave polimorfa); il risultato text[] nudo, perche'
+#   %TYPE[] non si scrive in RETURNS (provato, 2026-12-06), mentre nel DECLARE
+#   l'elenco e' ancorato (column_name%TYPE[]).
+#
+# Ritorno indietro: DROP della funzione, i due COMMENT del registro identici dal
+#   vivo (dbdev, 2026-12-06).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261206-49-create-fn-lucchetto-colonne-mctit.yaml
+
+  - changeSet:
+      id: 20261206-49-create-fn-lucchetto-colonne
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_lucchetto_colonne(regclass, text): le colonne del lucchetto vivo di una tabella piu' quelle delle
+        regole condizionali attive che valgono per la riga (senza riga: bloccate). STABLE.
+        brief-db-immutabilita-parla-per-prima §10.12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_lucchetto_colonne(
+                  p_tabella regclass,
+                  p_id      text)  -- chiave polimorfa: l'id della riga come testo, il cast lo scrive la regola
+               RETURNS text[]      -- elenco di column_name del registro: %TYPE[] non si scrive in RETURNS
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo: le colonne di p_tabella che non si modificano sulla riga
+              --   p_id. Unisce il lucchetto vivo (dbops.vw_non_editable_fields: le
+              --   colonne che un trigger di lock montato blocca, codice_interno
+              --   compreso) e le regole condizionali attive di
+              --   dbops.lock_columns_conditional che valgono per la riga.
+              --   Ogni condition_expr si valuta con EXECUTE ... USING p_id: il $1
+              --   e' un parametro, il cast al tipo della chiave lo scrive
+              --   l'espressione ($1::uuid, $1::bigint).
+              --   p_id NULL e' una domanda senza riga (sullo stato, su una
+              --   tabella): una regola condizionale attiva conta come bloccata.
+              --   Una tabella che non esiste: array vuoto.
+              DECLARE
+                  v_schema  pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella pg_catalog.pg_class.relname%TYPE;
+                  v_colonna dbops.lock_columns_conditional.column_name%TYPE;
+                  v_expr    dbops.lock_columns_conditional.condition_expr%TYPE;
+                  v_colonne dbops.lock_columns_conditional.column_name%TYPE[];
+                  -- L'esito di una condition_expr: calcolato, nessuna colonna.
+                  v_vale    boolean;
+              BEGIN
+                  SELECT n.nspname, c.relname
+                    INTO v_schema, v_tabella
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                   WHERE c.oid = p_tabella;
+
+                  IF NOT FOUND THEN
+                      RETURN ARRAY[]::text[];
+                  END IF;
+
+                  -- 1. Il lucchetto incondizionato, vivo.
+                  SELECT COALESCE(array_agg(f.column_name), ARRAY[]::text[])
+                    INTO v_colonne
+                    FROM dbops.vw_non_editable_fields f
+                   WHERE f.target_schema = v_schema::text
+                     AND f.target_table  = v_tabella::text;
+
+                  -- 2. Le regole condizionali attive, sulla riga.
+                  FOR v_colonna, v_expr IN
+                      SELECT l.column_name, l.condition_expr
+                        FROM dbops.lock_columns_conditional l
+                       WHERE l.schema_name = v_schema::text
+                         AND l.table_name  = v_tabella::text
+                         AND l.enabled IS TRUE
+                       ORDER BY l.column_name, l.id
+                  LOOP
+                      IF p_id IS NULL THEN
+                          v_vale := true;
+                      ELSE
+                          -- Concatenazione diretta: un % nell'espressione
+                          -- romperebbe format(). $1 e' parametrico (USING).
+                          EXECUTE 'SELECT (' || v_expr || ')'
+                             USING p_id
+                              INTO v_vale;
+                      END IF;
+
+                      IF v_vale IS TRUE THEN
+                          v_colonne := array_append(v_colonne, v_colonna);
+                      END IF;
+                  END LOOP;
+
+                  RETURN ARRAY(
+                      SELECT DISTINCT u.colonna
+                        FROM unnest(v_colonne) AS u(colonna)
+                       ORDER BY u.colonna);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_lucchetto_colonne(regclass, text) IS
+                'Il lucchetto di colonna di una riga: array ordinato e senza doppi delle colonne di p_tabella che non si modificano sulla riga p_id. Unisce le colonne bloccate da un trigger di lock vivo (dbops.vw_non_editable_fields, codice_interno compreso) e quelle delle regole condizionali attive di dbops.lock_columns_conditional che valgono per la riga: ogni condition_expr si valuta con EXECUTE ... USING p_id (il $1 dell''espressione e'' un parametro; il cast al tipo della chiave lo scrive l''espressione, per esempio $1::uuid o $1::bigint). p_id NULL e'' una domanda senza riga: una regola condizionale attiva conta come bloccata, senza valutarla. Una tabella che non esiste da'' un array vuoto. STABLE, SECURITY INVOKER: una condition_expr legge e non scrive. La chiamano dbops.fn_non_editable_fields (il form, per schema e nome), script.fn_doc_testata_in_stato e script.fn_doc_colonna_modificabile (le capability dei documenti).';
+
+              GRANT EXECUTE ON FUNCTION dbops.fn_lucchetto_colonne(regclass, text) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE dbops.lock_columns_conditional IS
+                'Il registro dei lock condizionali: una colonna di una tabella che non si modifica quando condition_expr, valutata sulla riga, e'' vera. condition_expr riceve l''id della riga come $1 (il cast al tipo della chiave lo scrive l''espressione, per esempio $1::uuid). Complementare a dbops.automation_lock_columns, i lock senza condizione. Lo legge dbops.fn_lucchetto_colonne, la sede unica del lucchetto di colonna di una riga: da li'' passa al form (dbops.fn_non_editable_fields) e alle capability dei documenti (script.fn_doc_testata_in_stato, script.fn_doc_colonna_modificabile); senza riga una regola attiva conta come bloccata. Il rifiuto della modifica lo fa il guard della tabella, con lo stesso predicato. Si scrive solo da migrazione.';
+
+              COMMENT ON COLUMN dbops.lock_columns_conditional.condition_expr IS
+                'Snippet SQL booleano. $1 = id riga passato come text. Il cast al tipo PK target e'' a carico dell''espressione (es. prodotto_id = $1::uuid). Nessun % ammesso (incompatibile con format()). Legge e non scrive: la valuta una funzione STABLE (dbops.fn_lucchetto_colonne), e chiama solo funzioni STABLE o IMMUTABLE (una VOLATILE scriverebbe anche da li'').';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_lucchetto_colonne(regclass, text);
+
+              COMMENT ON TABLE dbops.lock_columns_conditional IS
+                'Il registro dei lock condizionali: una colonna di una tabella che non si modifica quando condition_expr, valutata sulla riga, e'' vera. condition_expr riceve l''id della riga come $1 (il cast al tipo della chiave lo scrive l''espressione, per esempio $1::uuid). Complementare a dbops.automation_lock_columns, i lock senza condizione. Lo legge dbops.fn_non_editable_fields, che da'' al form i campi non modificabili di una riga; il rifiuto della modifica lo fa il guard della tabella, con lo stesso predicato. Si scrive solo da migrazione.';
+
+              COMMENT ON COLUMN dbops.lock_columns_conditional.condition_expr IS
+                'Snippet SQL booleano. $1 = id riga passato come text. Il cast al tipo PK target e'' a carico dell''espressione (es. prodotto_id = $1::uuid). Nessun % ammesso (incompatibile con format()). Non contenere DDL o side effects.';

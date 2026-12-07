@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -141,6 +141,11 @@ una ditta individuale è una persona fisica, e nasce col primo. Nella stessa chi
 verbo crea il contatto del soggetto (col tipo [proposto](/guide/gestione-dei-contatti#il-tipo-proposto), se il
 chiamante non lo dice) e, se la natura li pretende o se ne riceve almeno un campo,
 i dati societari (con [anagrafiche.fn_scrivi_dati_societari_alla_nascita](/dbzero/anagrafiche/funzioni/fn_scrivi_dati_societari_alla_nascita)).
+Per una società o un ente il nome del contatto è quello del referente, se chi crea lo indica;
+altrimenti è la ragione sociale.
+
+Anche il soggetto che nasce da un'iscrizione da sé passa da questi due verbi: la domanda non ha una
+strada sua.
 
 ### La natura decide le regole
 
@@ -276,8 +281,8 @@ si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasc
 (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`). Vale per il privato e per la partita IVA. L'ordine invece si
 accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale.
 
-Il segno lo accende solo la conferma di un'iscrizione che crea il soggetto, e lo spegne solo la
-verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
+Il segno lo accende solo la nascita del soggetto da una domanda d'iscrizione, alla conferma col link
+o all'approvazione dell'operatore, e lo spegne solo la verifica, [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto). Ogni
 altra scrittura che lo cambia è rifiutata (`E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO`), anche il salvataggio
 del form; un salvataggio che lo riscrive com'era passa. I soggetti che crea l'operatore nascono
 verificati.
@@ -289,6 +294,9 @@ regola la legge il gestionale da
 per proporre o nascondere il gesto. Quando un operatore crea un cliente su un soggetto da
 verificare, il gestionale gli propone la verifica, ma resta un gesto suo. Verificare un soggetto già
 verificato non cambia niente. Chi l'ha verificato e quando lo dice lo storico dei soggetti.
+
+Approvare una domanda d'iscrizione non verifica il soggetto: sono due gesti. Una nuova domanda su un
+soggetto ancora da verificare non si aggancia da sola: passa dall'operatore.
 
 ### Il cambio di natura
 

@@ -1,6 +1,6 @@
 # fn_available_actions_ordine
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 
 ### Scopo
 
@@ -269,3 +269,12 @@ Il drawer accende «Genera bolla» da qui, non da una lista di stati sua.
 Nuovo `can_edit_indirizzi`: vero se gli indirizzi si possono scrivere nello stato del
 documento, letto dal lock montato sui suoi indirizzi (in bozza sì, fuori no). Il backend li
 rifiutava da sé fuori DRAFT: ora la regola sta nel lock.
+
+## Rev 2026-12-06 — le regole condizionali del documento
+
+La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
+l'id del documento. Il lucchetto di colonna lo legge
+[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
+oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
+`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
+`brief-db-immutabilita-parla-per-prima` §10.12.

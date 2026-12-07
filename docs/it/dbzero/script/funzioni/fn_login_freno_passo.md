@@ -38,7 +38,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_login_freno_passo(p_tentativi_prima integer, p_bloccato_fino_a_prima timestamp with time zone, p_adesso timestamp with time zone, p_max_tentativi integer, p_blocco_minuti integer)
-IS 'Il passo del freno sulla coppia chiave + provenienza dopo un fallimento di login: un freno scaduto riparte da 1, altrimenti tentativi + 1 (0 per una riga nuova); alla soglia p_max_tentativi il freno dura fino a p_adesso + p_blocco_minuti (un fallimento durante il freno lo rinnova). Pura sui valori (l''istante lo passa il chiamante); STABLE per timestamptz + interval. Regola del 2: la usano i due rami di fn_registra_tentativo_login, credenziale e nome tentato (R-7): due copie frenerebbero in due modi e la differenza direbbe se il nome esiste. Brief: brief-db-blocco-login-per-credenziale §13.2.';
+IS 'Il passo di un freno per provenienza, dopo un evento che conta: un fallimento di login sulla coppia chiave + provenienza, o una domanda d''iscrizione accettata da un indirizzo IP. Un freno scaduto riparte da 1, altrimenti tentativi + 1 (0 per una riga nuova); alla soglia p_max_tentativi il freno dura fino a p_adesso + p_blocco_minuti (un evento durante il freno lo rinnova). Pura sui valori (l''istante lo passa il chiamante); STABLE per timestamptz + interval. Regola del 2: la usano i due rami di script.fn_registra_tentativo_login, credenziale e nome tentato (R-7), dove due copie frenerebbero in due modi e la differenza direbbe se il nome esiste; e anagrafiche.fn_registra_iscrizione, coi parametri dell''iscrizione e la sua finestra (una riga ferma da piu'' della finestra il chiamante la passa come nuova).';
 ```
 
 </div>

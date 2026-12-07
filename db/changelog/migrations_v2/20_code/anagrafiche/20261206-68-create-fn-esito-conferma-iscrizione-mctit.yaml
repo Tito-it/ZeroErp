@@ -1,0 +1,271 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_esito_conferma_iscrizione — che cosa produce la conferma di una domanda
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8): la tabella del punto 8 del
+#   §5.6.5 (R-1, R-2, D-P1, D-P2, D-P11, D-IC-4, R-4, Q-CR-5), F-7, F-11, F-12, Q-L8-5.
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   La decisione, senza scrivere: il soggetto si cerca con la chiave
+#   dell'indice (stato, script.fn_id_fiscale_univoco_cf_piva), la credenziale
+#   con l'email, e la tabella del punto 8 dice l'esito:
+#     NUOVO      il soggetto non c'e' (R-1): nasce, da verificare;
+#     AGGANCIA   privato verificato, l'email fra i suoi contatti (R-2, D-P2):
+#                la veste su X, e il cliente sotto X se non c'e';
+#     RICHIESTA  passa all'operatore, col motivo;
+#     RIFIUTATA  la veste su (credenziale, soggetto, X) e' revocata (R-4).
+#   L'ordine dei motivi: la revoca prima di tutto (tiene sempre), poi
+#   l'altra persona (Q-CR-5), il soggetto da verificare (D-P1), l'email non
+#   fra i contatti (D-P1), la partita IVA (D-P11, D-IC-4).
+#
+# ── UNA DECISIONE, DUE LETTORI ───────────────────────────────────
+#   La madre della conferma (fn_applica_conferma_iscrizione) la rilegge sotto
+#   il suo lucchetto e la esegue; la lettura del token (fn_iscrizione_del_token)
+#   la usa per dire alla pagina se chiedere la password (Q-L8-5): una
+#   tabella, nessuna copia (regola del 2).
+#
+# ── POSTURA ──────────────────────────────────────────────────────
+#   SECURITY INVOKER, STABLE, interna: nessun EXECUTE per l'app (90_end/20261206-75).
+#
+# ── I CHIAMANTI NEI COMMENT DEI BB ───────────────────────────────
+#   fn_credenziale_di_altra_persona e script.fn_get_auth_user_id_for_email
+#   elencano chi le usa: la decisione entra nei loro COMMENT (testo vivo di
+#   dbdev, 2026-12-07). L'elenco di fn_get_auth_user_id_for_email era gia'
+#   indietro (nominava fn_crea_operatore_v2, che non la chiama piu', e non le
+#   due che la chiamano): si riscrive coi chiamanti del catalogo, senza le
+#   marche di storia (linee-guida-sql §5d). Il rollback rimette i COMMENT di
+#   prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-68-create-fn-esito-conferma-iscrizione-mctit.yaml
+
+  - changeSet:
+      id: 20261206-68-create-fn-esito-conferma-iscrizione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_esito_conferma_iscrizione: la tabella del punto 8 (NUOVO, AGGANCIA, RICHIESTA, RIFIUTATA
+        col motivo) in una sede sola, senza scrivere. Interna. Brief: brief-db-accessi-area-clienti §5.15.14
+        (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'script'
+                     AND p.proname = 'fn_id_fiscale_univoco_cf_piva';
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_esito_conferma_iscrizione';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_esito_conferma_iscrizione(
+                  p_iscrizione_id anagrafiche.iscrizioni.id%TYPE)
+              RETURNS TABLE(
+                  esito        text,  -- un esito calcolato: nessuna colonna
+                  motivo       text,  -- il motivo della RICHIESTA o della RIFIUTATA: nessuna colonna
+                  soggetto_id  anagrafiche.soggetti.id%TYPE,
+                  auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_isc       anagrafiche.iscrizioni%ROWTYPE;
+                  v_soggetto  anagrafiche.soggetti%ROWTYPE;
+                  v_tipo      config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE;
+                  v_auth      anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_sr_cl     anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire che cosa produce la conferma della domanda
+                  --   p_iscrizione_id, senza scrivere: NUOVO, AGGANCIA,
+                  --   RICHIESTA o RIFIUTATA, col motivo; il soggetto trovato
+                  --   e la credenziale dell'email, se ci sono.
+                  --
+                  -- Regole (punto 8 del §5.6.5, in quest'ordine):
+                  --   - soggetto assente, domanda di una persona fisica,
+                  --     credenziale con una veste su un'altra persona
+                  --     fisica: RICHIESTA ALTRA_PERSONA;
+                  --   - soggetto assente: NUOVO;
+                  --   - veste su (credenziale, soggetto, azienda) revocata:
+                  --     RIFIUTATA VESTE_REVOCATA;
+                  --   - credenziale con una veste su un'altra persona:
+                  --     RICHIESTA ALTRA_PERSONA;
+                  --   - soggetto da verificare: RICHIESTA DA_VERIFICARE;
+                  --   - email non fra i contatti del soggetto: RICHIESTA
+                  --     EMAIL_NON_TRA_I_CONTATTI;
+                  --   - non un privato (partita IVA, societa', ente):
+                  --     RICHIESTA PARTITA_IVA;
+                  --   - altrimenti: AGGANCIA.
+                  --   - domanda che non c'e': E_SCRIPT_CHIAMATA_NON_VALIDA.
+                  -- =========================================================
+                  SELECT i.*
+                    INTO v_isc
+                    FROM anagrafiche.iscrizioni i
+                   WHERE i.id = p_iscrizione_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_esito_conferma_iscrizione',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('iscrizione_id', p_iscrizione_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_esito_conferma_iscrizione',
+                          'domanda d''iscrizione inesistente');
+                  END IF;
+
+                  v_auth := script.fn_get_auth_user_id_for_email(v_isc.email);
+                  auth_user_id := v_auth;
+
+                  -- Il soggetto, con la chiave dell'indice unico (F-7).
+                  SELECT s.*
+                    INTO v_soggetto
+                    FROM anagrafiche.soggetti s
+                   WHERE s.stato_id = v_isc.stato_id
+                     AND s.id_fiscale_univoco_cf_piva =
+                         script.fn_id_fiscale_univoco_cf_piva(v_isc.codice_fiscale, v_isc.partita_iva);
+
+                  IF NOT FOUND THEN
+                      soggetto_id := NULL;
+                      -- La persona della domanda e' il suo codice fiscale, se e'
+                      -- una persona fisica; un'altra natura non si confronta, come
+                      -- fa fn_credenziale_di_altra_persona sul soggetto che c'e'.
+                      SELECT tsd.tipo_soggetto_id
+                        INTO v_tipo
+                        FROM config.tipi_soggetto_dettaglio tsd
+                       WHERE tsd.id = v_isc.tipo_soggetto_dettaglio_id;
+
+                      IF v_auth IS NOT NULL AND v_tipo = 'PF'
+                         AND anagrafiche.fn_credenziale_di_altra_persona(v_auth, NULL, v_isc.codice_fiscale) THEN
+                          esito  := 'RICHIESTA';
+                          motivo := 'ALTRA_PERSONA';
+                      ELSE
+                          esito  := 'NUOVO';
+                          motivo := NULL;
+                      END IF;
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  soggetto_id := v_soggetto.id;
+
+                  SELECT sr.id
+                    INTO v_sr_cl
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
+                   WHERE sr.soggetto_id = v_soggetto.id
+                     AND tr.codice_interno = 'CL';
+
+                  -- La revoca tiene sempre (R-4).
+                  IF v_auth IS NOT NULL AND v_sr_cl IS NOT NULL AND EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.identita_digitali idg
+                          WHERE idg.auth_user_id = v_auth
+                            AND idg.soggetto_ruolo_id = v_sr_cl
+                            AND idg.ruolo_applicativo = 'CLIENTE'
+                            AND idg.emittente_soggetto_ruolo_id = v_isc.emittente_soggetto_ruolo_id
+                            AND idg.revocata_at IS NOT NULL) THEN
+                      esito  := 'RIFIUTATA';
+                      motivo := 'VESTE_REVOCATA';
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  IF v_auth IS NOT NULL
+                     AND anagrafiche.fn_credenziale_di_altra_persona(v_auth, v_soggetto.id, NULL) THEN
+                      esito  := 'RICHIESTA';
+                      motivo := 'ALTRA_PERSONA';
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  IF v_soggetto.da_verificare THEN
+                      esito  := 'RICHIESTA';
+                      motivo := 'DA_VERIFICARE';
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  IF NOT EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.contatti c
+                          WHERE c.soggetto_id = v_soggetto.id
+                            AND lower(btrim(c.email)) = v_isc.email) THEN
+                      esito  := 'RICHIESTA';
+                      motivo := 'EMAIL_NON_TRA_I_CONTATTI';
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  SELECT tsd.tipo_soggetto_id
+                    INTO v_tipo
+                    FROM config.tipi_soggetto_dettaglio tsd
+                   WHERE tsd.id = v_soggetto.tipo_soggetto_dettaglio_id;
+
+                  IF v_tipo IS DISTINCT FROM 'PF' OR v_soggetto.partita_iva IS NOT NULL THEN
+                      esito  := 'RICHIESTA';
+                      motivo := 'PARTITA_IVA';
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  esito  := 'AGGANCIA';
+                  motivo := NULL;
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_esito_conferma_iscrizione(anagrafiche.iscrizioni.id%TYPE) IS
+                  'Che cosa produce la conferma di una domanda d''iscrizione, senza scrivere. Il soggetto si cerca '
+                  'con la chiave dell''indice unico (stato, script.fn_id_fiscale_univoco_cf_piva), la credenziale '
+                  'con l''email. NUOVO: il soggetto non c''e'' e nasce. AGGANCIA: un privato verificato con l''email '
+                  'fra i suoi contatti riceve la veste sull''azienda della porta, e un cliente sotto di lei se non '
+                  'ce l''ha. RICHIESTA, col motivo, passa all''operatore: ALTRA_PERSONA (la credenziale ha una veste '
+                  'su un''altra persona fisica), DA_VERIFICARE, EMAIL_NON_TRA_I_CONTATTI, PARTITA_IVA (una partita '
+                  'IVA, una societa'' o un ente: il contatto non prova il potere di rappresentarla). RIFIUTATA, '
+                  'VESTE_REVOCATA: la veste su credenziale, soggetto e azienda e'' revocata, e la revoca tiene. La '
+                  'leggono la madre della conferma, sotto il suo lucchetto, e la lettura del token, per dire se '
+                  'serve la password. Interna: l''app non la esegue.';
+
+              -- I due BB che la decisione legge dicono chi li usa, in un elenco chiuso.
+              COMMENT ON FUNCTION anagrafiche.fn_credenziale_di_altra_persona(anagrafiche.identita_digitali.auth_user_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.soggetti.codice_fiscale%TYPE) IS
+                  'La credenziale ha una veste su una persona fisica diversa dalla persona indicata? La persona e'' il soggetto, se c''e'', altrimenti il codice fiscale (il soggetto non c''e'' ancora). Sullo stesso soggetto e'' la stessa persona; su un altro soggetto decide il codice fiscale quando ce l''hanno tutti e due (il privato e la sua ditta individuale sono la stessa persona), e quando un codice manca due soggetti diversi sono due persone. Se il soggetto indicato non e'' una persona fisica (il referente di una societa'') risponde false: non si sa dire, e decide il consenso. La usano il guard anagrafiche.fn_guard_credenziale_stessa_persona e la decisione della conferma di una domanda d''iscrizione (anagrafiche.fn_esito_conferma_iscrizione), che senza soggetto le passa il codice fiscale della domanda.';
+
+              COMMENT ON FUNCTION script.fn_get_auth_user_id_for_email(text) IS
+                  'Building block: la credenziale (django.auth_user.id) che porta questa email, senza distinguere maiuscole e minuscole (l''email e'' la chiave d''ingresso di portale e shop). Confronto lower(email) = lower(btrim(p_email)) su email <> '''': stessa espressione e stesso predicato dell''indice unico ix_auth_user_email_lower_unique, che la serve. Email NULL o vuota -> NULL (la stringa vuota e'' l''email mancante nel modello di Django, non una chiave). Due credenziali con la stessa email -> E_CREDENZIALE_EMAIL_AMBIGUA (TECNICO): dove l''indice non c''e'' (CI) il modello le ammette, e sceglierne una sarebbe un''ambiguita'', non una scelta. Consumatori: anagrafiche.fn_crea_auth_user (guard di unicita''), anagrafiche.fn_applica_credenziale_dell_email (la madre della credenziale: trova o crea), script.fn_get_credenziale_per_email, anagrafiche.fn_esito_conferma_iscrizione (la credenziale dell''email di una domanda d''iscrizione), il backend dell''invito portale/shop. plpgsql e tipi espliciti perche'' nomina django.*. INVOKER, STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_esito_conferma_iscrizione(bigint);
+
+              -- I COMMENT vivi di prima dei due BB.
+              COMMENT ON FUNCTION anagrafiche.fn_credenziale_di_altra_persona(integer, uuid, text) IS
+                  'La credenziale ha una veste su una persona fisica diversa dalla persona indicata? La persona e'' il soggetto, se c''e'', altrimenti il codice fiscale (il soggetto non c''e'' ancora). Sullo stesso soggetto e'' la stessa persona; su un altro soggetto decide il codice fiscale quando ce l''hanno tutti e due (il privato e la sua ditta individuale sono la stessa persona), e quando un codice manca due soggetti diversi sono due persone. Se il soggetto indicato non e'' una persona fisica (il referente di una societa'') risponde false: non si sa dire, e decide il consenso. La usa il guard anagrafiche.fn_guard_credenziale_stessa_persona.';
+
+              COMMENT ON FUNCTION script.fn_get_auth_user_id_for_email(text) IS
+                  'Building block: la credenziale (django.auth_user.id) che porta questa email, senza distinguere maiuscole e minuscole (D-9 di brief-db-blocco-login-per-credenziale: l''email e'' la chiave d''ingresso di portale e shop). Confronto lower(email) = lower(btrim(p_email)) su email <> '''': stessa espressione e stesso predicato dell''indice unico ix_auth_user_email_lower_unique, che la serve. Email NULL o vuota -> NULL (la stringa vuota e'' l''email mancante nel modello di Django, non una chiave). Due credenziali con la stessa email -> E_CREDENZIALE_EMAIL_AMBIGUA (TECNICO): dove l''indice non c''e'' (CI) il modello le ammette, e sceglierne una sarebbe un''ambiguita'', non una scelta. Consumatori: anagrafiche.fn_crea_auth_user (guard di unicita''), anagrafiche.fn_crea_operatore_v2 (riuso della credenziale, D-6), il backend dell''invito portale/shop. plpgsql e tipi espliciti perche'' nomina django.*. INVOKER, STABLE.';

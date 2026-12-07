@@ -1,0 +1,126 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_doc_colonna_modificabile + p_id: IL LUCCHETTO DELLA RIGA, REGOLE CONDIZIONALI COMPRESE
+#   Brief: brief-db-immutabilita-parla-per-prima §10.12 (giro 3-bis, D-IM-11,
+#   D-IM-11-c (a), Tid 2026-12-06).
+#
+#   La capability per colonna leggeva il lucchetto vivo con un suo join su
+#   dbops.vw_non_editable_fields (la seconda copia del filtro per tabella) e non
+#   vedeva le regole condizionali di dbops.lock_columns_conditional: una regola
+#   condizionale su un documento sarebbe rimasta fuori. Ora legge
+#   dbops.fn_lucchetto_colonne (20261206-49) sulla riga p_id.
+#
+#   Firma: p_id text IN CODA e SENZA DEFAULT (linee-guida-sql §5f: il
+#   comportamento di prima, ignorare le regole condizionali, e' il difetto). Il
+#   costo sui chiamanti si dichiara: script.fn_check_ordine_data_consegna_confermata
+#   (20261206-52) e quattro pgTAP passano NULL, una domanda sullo stato senza riga,
+#   dove una regola condizionale attiva conta come bloccata (D-IM-11-c (a)).
+#   Il BE non la chiama.
+#
+#   Firma cambiata = DROP + CREATE (§5f): COMMENT e GRANT si ripetono, EXECUTE a
+#   PUBLIC resta il default. BEGIN ATOMIC da solo nel suo sql: (§5c). STABLE,
+#   INVOKER. Nessun dipendente in pg_depend (il chiamante e' plpgsql): il DROP
+#   passa. p_colonna ancorata come nel 20261206-28; p_stato e p_id nudi (il
+#   codice_interno di sei vocabolari, la chiave polimorfa).
+#
+# Ritorno indietro: DROP della firma nuova, il corpo del 20261206-28 col suo
+#   COMMENT, GRANT all'app.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261206-51-update-fn-doc-colonna-modificabile-con-la-riga-mctit.yaml
+
+  - changeSet:
+      id: 20261206-51-update-fn-doc-colonna-modificabile-con-la-riga
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_doc_colonna_modificabile(regclass, name, text, text): + p_id in coda, senza default; il lucchetto
+        da dbops.fn_lucchetto_colonne, regole condizionali comprese. brief-db-immutabilita-parla-per-prima §10.12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_colonna_modificabile(
+                  p_tabella regclass,
+                  p_colonna pg_catalog.pg_attribute.attname%TYPE,
+                  p_stato   text,   -- codice_interno di sei vocabolari di stato (polimorfo)
+                  p_id      text)   -- chiave polimorfa: l'id della riga come testo; NULL = senza riga
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT NOT (p_colonna::text = ANY (dbops.fn_lucchetto_colonne(p_tabella, p_id)))
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text)
+                IS 'Check generica: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna sulla riga p_id passa i blocchi di p_tabella? false se la colonna e'' nel lucchetto di colonna della riga (dbops.fn_lucchetto_colonne: il lucchetto vivo della tabella, codice_interno compreso, e le regole condizionali attive che valgono per la riga) o se un montaggio «si tocca solo in bozza» la ferma in p_stato (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata); true altrimenti, e una tabella senza blocchi risponde true, come il database. p_id NULL e'' la domanda sullo stato, senza una riga: una regola condizionale attiva sulla colonna la conta come bloccata. Nessuna regola scritta qui: la capability specchia i trigger. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma).';
+
+              GRANT EXECUTE ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_colonna_modificabile(
+                  p_tabella regclass,
+                  p_colonna pg_catalog.pg_attribute.attname%TYPE,
+                  p_stato   text)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT NOT EXISTS (
+                           SELECT 1
+                             FROM dbops.vw_non_editable_fields f
+                             JOIN pg_catalog.pg_namespace n ON n.nspname::text = f.target_schema
+                             JOIN pg_catalog.pg_class c     ON c.relnamespace = n.oid
+                                                           AND c.relname::text = f.target_table
+                            WHERE c.oid = p_tabella
+                              AND f.column_name = p_colonna::text)
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text)
+                IS 'Check generica: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna passa i blocchi di p_tabella? false se la colonna e'' nel lucchetto di colonna vivo della tabella (dbops.vw_non_editable_fields, ferma in ogni stato, codice_interno compreso) o se un montaggio «si tocca solo in bozza» la ferma in p_stato (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata); true altrimenti, e una tabella senza blocchi risponde true, come il database. Nessuna regola scritta qui: la capability specchia i trigger. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma).';
+
+              GRANT EXECUTE ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text) TO zeroerp_app;

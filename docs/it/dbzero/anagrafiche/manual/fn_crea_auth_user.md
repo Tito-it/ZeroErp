@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_auth_user`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 6 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.fn_applica_crea_operatore](/dbzero/anagrafiche/funzioni/fn_applica_crea_operatore) — la primitiva della creazione dell'operatore, che la chiama quando l'email non ha una credenziale
+> * [anagrafiche.fn_applica_credenziale_dell_email](/dbzero/anagrafiche/funzioni/fn_applica_credenziale_dell_email) — la madre della credenziale, che la chiama quando l'email non ha una credenziale
 > * [anagrafiche.fn_provisiona_dati_di_sviluppo](/dbzero/anagrafiche/funzioni/fn_provisiona_dati_di_sviluppo) — crea così le credenziali dei portali di prova
 > * [script.fn_get_auth_user_id_for_email](/dbzero/script/funzioni/fn_get_auth_user_id_for_email) — la regola dell'email unica, senza maiuscole
 > * [anagrafiche.trgfn_identita_digitali_sync_auth_user_active](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_sync_auth_user_active) — la credenziale segue le vesti
@@ -27,8 +27,11 @@
 username ed email siano liberi, e ne restituisce l'id.
 
 È un building block: non crea il soggetto, la veste, il rapporto né i contatti. Dentro il database lo chiamano
-`anagrafiche.fn_crea_operatore`, solo quando l'email non ha ancora una credenziale (altrimenti la riusa), e
-`anagrafiche.fn_provisiona_dati_di_sviluppo`, per gli utenti di prova dei portali.
+la madre della credenziale, `anagrafiche.fn_applica_credenziale_dell_email`, solo quando l'email non ha ancora una
+credenziale (altrimenti la riusa), e `anagrafiche.fn_provisiona_dati_di_sviluppo`, per gli utenti di prova dei
+portali. La madre la usano la creazione dell'operatore e l'invito di una veste: è lei che prende il lucchetto
+sull'email, e che sceglie username e password quando chi chiama non li passa. Questa funzione non ha lucchetti:
+chiamata da sola, due nascite insieme sulla stessa email arrivano all'indice unico.
 
 ---
 

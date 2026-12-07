@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -28,6 +28,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [dbops.fn_lock_columns_divergenze](/dbzero/dbops/funzioni/fn_lock_columns_divergenze) — i lock di colonna vivi confrontati con il registro
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — le colonne ferme di una riga: il lock vivo e le regole condizionali che valgono per lei
 > * [dbops.fn_apply_cleanup_at](/dbzero/dbops/funzioni/fn_apply_cleanup_at) — il motore della regola CLEANUP
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — la chiave che il padre non ha, detta prima della FK
 > * [dbops.fn_trigger_padri_mancanti](/dbzero/dbops/funzioni/fn_trigger_padri_mancanti) — la sua lettura, fuori dalla row security
@@ -311,6 +312,7 @@ Alcune colonne non devono essere modificate dopo la creazione del record (es. `c
 * Il runner **converge**: a ogni giro porta il lock vivo a quello che il registro dichiara (crea, rigenera, toglie). Una colonna disattivata nel registro (`enabled = false`) si toglie da sola
 * La regola `LOCK_COLUMNS` governa la tabella: spenta o cancellata, i lock della tabella si tolgono; se la copre solo una regola di un altro `exec_mode`, il giro non la tocca
 * Il form legge il lock **vivo**, non il registro: [dbops.vw_non_editable_fields](/dbzero/dbops/views/vw_non_editable_fields) elenca le colonne che un trigger di lock blocca davvero, `codice_interno` compreso
+* ⭐ **Il lucchetto di una riga ha una sede sola**: [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) unisce il lock vivo e le regole condizionali di [dbops.lock_columns_conditional](/dbzero/dbops/tabelle/lock_columns_conditional) che valgono per quella riga (una colonna ferma solo quando la sua condizione è vera). La leggono il form ([dbops.fn_non_editable_fields](/dbzero/dbops/funzioni/fn_non_editable_fields)) e le capability dei documenti: per tutti e due una colonna ferma è la stessa. Senza una riga, la domanda sullo stato o sulla tabella, una regola condizionale accesa conta come ferma: l'errore va dalla parte sicura. Una condizione legge e non scrive, e chiama solo funzioni che non scrivono; lo presidia un pgTAP, perché PostgreSQL non lo impedisce
 * ⛔ Un lock di colonna **non si scrive a mano**: si dichiara nel registro. Se un trigger vivo blocca una colonna che il registro non nomina, il runner si ferma e la nomina
 * ⭐ **Una colonna che è identità ha un codice suo.** Una FK di appartenenza che non può cambiare senza lasciare incoerenti i figli e le righe di registro si dichiara qui, non in un ramo del guard (vedi [linee guida trigger](/linee-guida-trigger)). La riga nuova del registro nomina un codice di classe `CONFLITTO_STATO` la cui frase nomina l'entità e dice che cosa fare al posto del cambio; non nomina mai un codice che in `codici_errore.csv` ha `obsoleto_dal`
 * ⚠️ **L'eccezione: una tabella fuori dall'ambito.** Lì il runner non arriva, e se la tabella non deve entrare nell'ambito (porterebbe con sé tutte le altre automazioni) il lock lo monta una migrazione, con il nome del template della regola `LOCK_COLUMNS` e gli argomenti che monterebbe il runner. Il registro lo dichiara comunque: una riga attiva per ogni colonna, con il codice errore. Un presidio pretende che le due metà coincidano — nessun lock fuori dall'ambito senza la sua riga, nessuna riga attiva fuori dall'ambito senza il suo lock. Il caso di oggi è il `codice` di [dbops.domini_task](/dbzero/dbops/tabelle/domini_task); la regola completa sta nella pagina di [dbops.automation_lock_columns](/dbzero/dbops/tabelle/automation_lock_columns)
@@ -496,6 +498,8 @@ gira. Una letta e non dichiarata è peggio — non si scopre affatto.
 ⭐ **Un registro che scade nasce con quattro pezzi, nello stesso giro**: la colonna `cleanup_at` (nullable: vuota vuol dire «non scade»), la regola `CLEANUP_AT` col suo termine e, dove serve, `base_ts_column`, il trigger alla nascita [`dbops.trgfn_cleanup_at_alla_nascita`](/dbzero/dbops/funzioni/trgfn_cleanup_at_alla_nascita) in fase `m50`, e nel guard sul `DELETE` il ramo che lascia passare la riga scaduta. ⛔ Un guard che rifiuta **una** riga ferma la pulizia dell'**intera** tabella: il giro la salta e prosegue (§8), e senza quel ramo la tabella non cala mai.
 
 ⭐ **Una tabella di lavoro che scade secondo lo stato** non monta il trigger alla nascita. È il caso delle domande d'iscrizione ([anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni)): la domanda in attesa scade col suo token, che non è una colonna della riga, quella confermata o rifiutata N giorni dopo l'esito, quella in richiesta all'operatore mai. La regola `CLEANUP_AT` della tabella ha per base la data dell'esito, vuota finché la domanda non è decisa, così il giro non dà una scadenza a chi aspetta. La scadenza della domanda in attesa la scrivono i verbi, e il trigger alla nascita la sovrascriverebbe (calcola sempre dalla base). Un `CHECK` della tabella lega la scadenza allo stato: c'è sempre sulla domanda in attesa e manca su quella in richiesta.
+
+⭐ **Un registro di freno scade quando smette di contare, non prima.** Una riga che ricorda i tentativi di una provenienza serve finché la sua finestra è aperta o il suo freno dura; se la regola `CLEANUP_AT` le desse solo il termine (ultimo evento + `ttl_days`) e finestra o blocco sono parametri senza tetto, il giro la toglierebbe mentre conta ancora, e la provenienza ripartirebbe da zero. Il verbo che scrive il passo del freno porta quindi la scadenza alla **più lontana** fra ultimo evento + termine, fine della finestra e fine del freno; il trigger alla nascita resta, e dà la base a chi scrive la riga altrimenti. Lo fa la domanda d'iscrizione (`config.iscrizioni_provenienze`); ⚠️ i registri del login (`credenziali_provenienze`, `nomi_tentati_provenienze`) hanno ancora il solo termine di un giorno contro `login_blocco_minuti`.
 
 **Esclusioni:** `dbops.automation_cleanup_exclusions`. Una tabella esclusa non riceve scadenze —
 né dal giro né dal trigger alla nascita — e non perde righe. Il dettaglio sta nella pagina della

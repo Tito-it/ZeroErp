@@ -57,7 +57,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_stato_id_da_iso2(p_iso2 text, p_chi text)
-IS 'BB (2026-10-18): l''id dell''UNICO stato di config.stati con questo codice ISO2 (maiuscole, spazi tolti). NULL se il codice e'' vuoto o nessuno stato lo porta: il «non trovato» lo giudica il chiamante, perche'' non e'' lo stesso errore (un codice scelto dall''operatore, E_CODICE, non e'' un parametro configurato male, E_DEFAULT_ERRATO). Piu'' righe: E_STATO_ISO2_AMBIGUO, mai una riga a caso: codice_iso2 non e'' univoco, il catalogo ISTAT tiene righe storiche dello stesso paese con codici catastali diversi. Chiamanti: script.fn_stato_proposto_id, anagrafiche.fn_crea_soggetto_pf e _pg. D-1 di Tid, richiesta BE in brief-db-processi-accensione-per-ambiente §6.11.';
+IS 'BB: l''id dell''UNICO stato di config.stati con questo codice ISO2 (maiuscole, spazi tolti). NULL se il codice e'' vuoto o nessuno stato lo porta: il «non trovato» lo giudica il chiamante, perche'' non e'' lo stesso errore (un codice scelto dall''operatore, E_CODICE, non e'' un parametro configurato male, E_DEFAULT_ERRATO). Piu'' righe: E_STATO_ISO2_AMBIGUO, mai una riga a caso: codice_iso2 non e'' univoco, il catalogo ISTAT tiene righe storiche dello stesso paese con codici catastali diversi. Chiamanti: script.fn_stato_proposto_id e script.fn_stato_id_dichiarato (lo stato detto dal chiamante: le porte di creazione dei soggetti, anagrafiche.fn_crea_soggetto_pf e _pg, e la domanda d''iscrizione).';
 ```
 
 </div>

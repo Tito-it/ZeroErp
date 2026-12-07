@@ -16,7 +16,8 @@
 --   script.fn_identificativo_fiscale_forma       il building block (20261206-11)
 --   anagrafiche.trgfn_soggetti_normalize          lo usa (20261206-12)
 --   anagrafiche.emittenti_fiscali_porte           la chiave con l'azienda (20261206-13)
---   anagrafiche.iscrizioni                        la tabella (20261206-14)
+--   anagrafiche.iscrizioni                        la tabella (20261206-14); il motivo
+--                                                 anche in RICHIESTA (20261206-69)
 --   rls_iscrizioni_ef_whitelist                   la policy (20261206-15)
 --   90_end/20261206-17                            l'app legge e non scrive
 --   CSV automation_rules_tbl, id 30               la regola CLEANUP_AT
@@ -44,7 +45,9 @@
 --       la stessa chiave in RICHIESTA pure
 --   Stato, esito, scadenza
 --    9) ⛔ IN_ATTESA senza scadenza; RICHIESTA con la scadenza
---   10) ⛔ CONFERMATA senza data o senza soggetto; RIFIUTATA senza motivo
+--   10) ⛔ CONFERMATA senza data o senza soggetto; RIFIUTATA o RICHIESTA
+--       senza motivo; IN_ATTESA con un motivo (chk_iscrizioni_motivo,
+--       20261206-69, Q-L8-11)
 --   11) CONFERMATA e RIFIUTATA complete nascono
 --   La lettura dell'operatore
 --   12) l'operatore di A vede le domande di A e non quelle di B; senza
@@ -202,7 +205,8 @@ SELECT is(
         pg_temp.codice(pg_temp.domanda('A', 'mario@esempio.test', 'RSSMRA80A01H501U')),
         pg_temp.codice(pg_temp.domanda('A', 'mario2@esempio.test', 'RSSMRA80A01H501U')),
         pg_temp.codice(pg_temp.domanda('B', 'mario@esempio.test', 'RSSMRA80A01H501U')),
-        pg_temp.codice(pg_temp.domanda('A', 'mario@esempio.test', 'RSSMRA80A01H501U', 'RICHIESTA', 'NULL'))),
+        pg_temp.codice(pg_temp.domanda('A', 'mario@esempio.test', 'RSSMRA80A01H501U', 'RICHIESTA', 'NULL',
+                                       p_motivo := 'DA_VERIFICARE'))),
     'uq_iscrizioni_in_attesa|ok|ok|ok',
     '8. una IN_ATTESA per porta, email e identificativo (NULL uguale a NULL); fuori dalla chiave o in RICHIESTA passa');
 
@@ -212,7 +216,8 @@ SELECT is(
 SELECT is(
     concat_ws('|',
         pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'IN_ATTESA', 'NULL')),
-        pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'RICHIESTA'))),
+        pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'RICHIESTA',
+                                       p_motivo := 'DA_VERIFICARE'))),
     'chk_iscrizioni_scadenza|chk_iscrizioni_scadenza',
     '9. la IN_ATTESA scade sempre; la RICHIESTA non scade');
 
@@ -223,9 +228,13 @@ SELECT is(
         pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'CONFERMATA', 'NULL',
                                        'now()', false)),
         pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'RIFIUTATA', 'NULL',
-                                       'now()'))),
-    'chk_iscrizioni_esito_decisa|chk_iscrizioni_confermata_soggetto|chk_iscrizioni_motivo_rifiuto',
-    '10. la CONFERMATA vuole la data e il soggetto; la RIFIUTATA il motivo');
+                                       'now()')),
+        pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X', 'RICHIESTA', 'NULL')),
+        pg_temp.codice(pg_temp.domanda('A', 'anna@esempio.test', 'BNCNNA80A41H501X',
+                                       p_motivo := 'DA_VERIFICARE'))),
+    'chk_iscrizioni_esito_decisa|chk_iscrizioni_confermata_soggetto|chk_iscrizioni_motivo|chk_iscrizioni_motivo'
+    || '|chk_iscrizioni_motivo',
+    '10. la CONFERMATA vuole la data e il soggetto; la RIFIUTATA e la RICHIESTA il motivo, la IN_ATTESA nessuno');
 
 SELECT is(
     concat_ws('|',
