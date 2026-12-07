@@ -166,8 +166,13 @@ async function onValidaCF() {
   const cf = (form.value.codice_fiscale || '').trim()
   if (cf.length < 16) { cfMessages.value = []; return }
   try {
+    // Cognome e nome servono: la coerenza la giudica il DB
+    // (`script.fn_check_codice_fiscale_coerente`), che confronta anche le
+    // prime sei lettere del codice.
     const res = await validaCFPIVA({
       codice_fiscale: cf,
+      cognome: form.value.cognome?.trim() || null,
+      nome: form.value.nome?.trim() || null,
       sesso: form.value.sesso || null,
       data_nascita: toDateString(form.value.data_nascita),
       comune_nascita_id: form.value.comune_nascita_id || null,

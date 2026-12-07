@@ -15,11 +15,15 @@ Indice test eseguiti:
 4) rientrando da un'altra rotta col parametro, si applica (onActivated)
 5) piu' parametri: una sola `replace`, gestori nell'ordine dichiarato
 6) lo stesso deep-link, ripetuto dopo la pulizia, si applica di nuovo
+7) ⭐ due schede della stessa pagina: il link lo consuma solo la scheda attiva (D15)
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, reactive, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { contenitoreScheda, useSchedaId } from '../scheda'
+import { useTabsStore } from '../../stores/tabs'
 
 const route = reactive({ name: 'vista', query: {} })
 const router = { replace: vi.fn(({ query }) => { route.query = query }) }
@@ -128,5 +132,37 @@ describe('useIngressoDaQuery', () => {
     route.query = { open: '5' }
     await flushPromises()
     expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  // Giro 3 di brief-fe-content-tab-piu-schede-stessa-pagina (2026-12-07): le
+  // due viste hanno la stessa rotta, il guard sul nome risponde si' per tutte
+  // e due. Il link e' della scheda in cui il guard ha fatto atterrare.
+  it('7) ⭐ due schede della stessa pagina: il link lo consuma solo la scheda attiva', async () => {
+    setActivePinia(createPinia())
+    const tabs = useTabsStore()
+    const a = tabs.openTab({ path: '/vista', domain: 'd' })
+    const b = tabs.openTab({ path: '/vista', domain: 'd', nuova: true })
+    const ricevuti = []
+    const Vista = defineComponent({
+      setup() {
+        const mia = useSchedaId()
+        useIngressoDaQuery({ nomeRotta: 'vista', gestori: { open: (v) => ricevuti.push([mia, v]) } })
+        return () => h('div')
+      },
+    })
+    for (const scheda of [a, b]) {
+      montati.push(mount(contenitoreScheda(scheda.id), { props: { vista: Vista } }))
+    }
+    expect(tabs.activeTabId).toBe(b.id)
+    route.query = { open: '9' }
+    await flushPromises()
+    // ⚠️ Senza la protezione lo riceverebbe comunque UNA vista: la prima che
+    //    reagisce, che ripulisce la query prima dell'altra. Cioe' `a`, la
+    //    prima montata, che non e' a video.
+    expect(ricevuti).toEqual([[b.id, '9']])
+    tabs.activateTab(a.id)
+    route.query = { open: '4' }
+    await flushPromises()
+    expect(ricevuti).toEqual([[b.id, '9'], [a.id, '4']])
   })
 })

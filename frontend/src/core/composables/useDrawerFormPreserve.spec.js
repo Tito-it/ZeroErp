@@ -29,6 +29,8 @@ import { gestoreVisibile, unisciFotografie, useDrawerFormPreserve, valoriUguali 
 import { useTabsStore } from '../../stores/tabs'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/vendite/ordini' }) }))
+// Il drawer nasce nel contenitore della scheda `t1` (`core/scheda.js`).
+vi.mock('../scheda', () => ({ useSchedaId: () => 't1' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
 // La conferma: si registra la richiesta, e il test decide se accettarla.
 const richieste = []

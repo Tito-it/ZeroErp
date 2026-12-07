@@ -14,6 +14,7 @@ import uuid
 from typing import Any
 
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.anagrafiche.db.conti_bancari_repository import ContiBancariRepository
 from apps.anagrafiche.db.indirizzi_repository import IndirizziRepository
@@ -38,7 +39,7 @@ from apps.anagrafiche.services._validators import (
     require_str,
     update_with_dedup,
 )
-from apps.anagrafiche.services.cf_validator_it import genera_cf_it, valida_cf_congruenza_it
+from apps.anagrafiche.services.cf_validator_it import genera_cf_it
 from apps.anagrafiche.services.geo_service import richiedi_id_via_positivi
 from apps.anagrafiche.services.contatti_service import (
     VINCOLI_CONTATTO,
@@ -1110,44 +1111,43 @@ class SoggettiService:
     # Utility
     # =================================================================
 
-    # Scopo: Validazione CF (congruenza + duplicato) e P.IVA (duplicato).
-    #        Ritorna warnings e errors per feedback immediato nel frontend.
+    # Scopo: Validazione CF (coerenza coi dati della persona + duplicato) e
+    #        P.IVA (duplicato). Ritorna warnings e errors per il feedback
+    #        immediato nel frontend: e' un REFERTO (200), non un rifiuto.
+    # ⛔ La coerenza la dice il DB (`script.fn_check_codice_fiscale_coerente`,
+    #    sede unica della regola, la stessa del guard che rifiuta al
+    #    salvataggio). Fino al 2026-12-07 la diceva una copia Python
+    #    (`valida_cf_congruenza_it`), che non conosceva cognome e nome e non
+    #    leggeva il luogo di chi e' nato all'estero (D15 di
+    #    brief-db-accessi-area-clienti §5.15.16).
+    #    Ogni motivo: `field` = codice_fiscale (dove il FE mostra il referto),
+    #    `campo` = il dato che non torna, `codice` = `E_CF_INCOERENTE_*`, e la
+    #    frase senza valori del registro degli errori.
     def valida_cf_piva(self, payload: dict[str, Any]) -> dict[str, Any]:
-        from datetime import date as _date
-
         warnings: list[dict[str, str]] = []
-        errors: list[dict[str, str]] = []
+        errors: list[dict[str, Any]] = []
 
         cf = (payload.get("codice_fiscale") or "").strip().upper()
         piva = (payload.get("partita_iva") or "").strip().upper()
-        sesso = _V.optional_upper(payload, "sesso")
-        data_nascita_raw = payload.get("data_nascita")
-        comune_nascita_id = _V.optional_int(payload, "comune_nascita_id")
 
-        # --- Validazione congruenza CF ---
+        # --- Coerenza del CF coi dati della persona ---
         if cf and len(cf) == 16:
-            data_nascita = None
-            if data_nascita_raw:
-                if isinstance(data_nascita_raw, str):
-                    try:
-                        data_nascita = _date.fromisoformat(data_nascita_raw)
-                    except ValueError:
-                        pass
-                else:
-                    data_nascita = data_nascita_raw
-
-            codice_catastale = None
-            if comune_nascita_id:
-                codice_catastale = self._repo.get_codice_catastale(comune_nascita_id)
-
-            cf_errors = valida_cf_congruenza_it(
+            motivi = self._repo.motivi_codice_fiscale_incoerente(
                 cf,
-                data_nascita=data_nascita,
-                sesso=sesso,
-                codice_catastale_comune=codice_catastale,
+                cognome=optional_str(payload, "cognome"),
+                nome=optional_str(payload, "nome"),
+                data_nascita=_V.optional_date(payload, "data_nascita"),
+                sesso=_V.optional_upper(payload, "sesso"),
+                comune_nascita_id=_V.optional_int(payload, "comune_nascita_id"),
             )
-            for e in cf_errors:
-                errors.append({"field": "codice_fiscale", "message": e})
+            for m in motivi:
+                codice = str(m.get("codice"))
+                errors.append({
+                    "field": "codice_fiscale",
+                    "campo": (m.get("dettaglio") or {}).get("campo"),
+                    "codice": codice,
+                    "message": ErrorPolicyRegistry.resolve(codice).user_message,
+                })
 
             # Duplicato CF
             existing = self._repo.find_by_codice_fiscale(cf)
@@ -1221,7 +1221,13 @@ class SoggettiService:
 
     # Scopo: Crea soggetto PF (privato PR o ditta individuale DI) via building
     #        block DB, con la natura di dettaglio SCELTA e la partita IVA.
-    #        Include validazione congruenza CF con dati anagrafici (data, sesso, comune).
+    # ⛔ La coerenza del codice fiscale coi dati della persona NON si controlla
+    #    qui (dal 2026-12-07, D15 di brief-db-accessi-area-clienti §5.15.16): la
+    #    regola ha una sede sola, `script.fn_check_codice_fiscale_coerente`, e il
+    #    guard `trgfn_soggetti_guard_cf_coerente` rifiuta col primo motivo
+    #    (`E_CF_INCOERENTE_*`) e il suo campo. La copia Python che stava qui
+    #    rifiutava anche il SUPER_ADMIN, che per la guida scrive il codice vero e
+    #    incoerente della tessera (soggetti-e-ruoli-anagrafici).
     # ⚠️ Fino al 2026-10-09 la funzione DB cablava `PR` e non riceveva la P.IVA:
     #    chi sceglieva «Ditta individuale» otteneva un privato, e la P.IVA si
     #    perdeva senza errore (brief-db-sesso-senza-default §2).
@@ -1240,9 +1246,6 @@ class SoggettiService:
         #    `COLUMN`. Un controllo qui sarebbe una seconda sede della regola, e
         #    per la DI (sesso facoltativo) una sede sbagliata.
         sesso = _V.optional_upper(payload, "sesso")
-
-        # Validazione congruenza CF con dati anagrafici
-        self._valida_cf_congruenza(payload, codice_fiscale, sesso)
         dati_societari = self._dati_societari_in_creazione(payload)
 
         contatto = payload.get("contatto") or {}
@@ -1434,38 +1437,6 @@ class SoggettiService:
                 message="Indirizzo non trovato o non appartiene al ruolo.",
             )
             return self.create_indirizzo_ruolo(soggetto_ruolo_id, payload)
-
-    # Scopo: Validazione congruenza CF italiano con dati anagrafici (data, sesso, comune).
-    #        Non blocca se i dati opzionali non sono forniti — valida solo quelli presenti.
-    # ⚠️ `sesso` gia' normalizzato dal chiamante: riletto grezzo dal payload,
-    #    « m » non era ne' M ne' F e la congruenza col CF si saltava in silenzio.
-    def _valida_cf_congruenza(
-        self, payload: dict[str, Any], codice_fiscale: str, sesso: str | None,
-    ) -> None:
-        from datetime import date as date_type
-
-        data_nascita = None
-        dn_str = optional_str(payload, "data_nascita")
-        if dn_str:
-            try:
-                data_nascita = date_type.fromisoformat(dn_str)
-            except ValueError:
-                pass
-
-        codice_catastale = None
-        comune_id = _V.optional_int(payload, "comune_nascita_id") or _V.optional_int(payload, "comune_id")
-        if comune_id:
-            codice_catastale = self._repo.get_codice_catastale(comune_id)
-
-        errors = valida_cf_congruenza_it(
-            codice_fiscale,
-            data_nascita=data_nascita,
-            sesso=sesso,
-            codice_catastale_comune=codice_catastale,
-        )
-        if errors:
-            ErrorManager.raise_error(code=E_ANAG_VALIDAZIONE,
-                                     message=" ".join(errors))
 
     # Scopo: Guard leggero — verifica che il soggetto esista (SELECT 1).
     def _require_soggetto_exists(self, soggetto_id: str) -> None:

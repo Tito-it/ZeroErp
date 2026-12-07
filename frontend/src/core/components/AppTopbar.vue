@@ -193,7 +193,7 @@ const favoritesSubmenu = computed(() => {
     label: fav.label,
     icon: fav.icon,
     class: TOPBAR_MENU_CLASS,
-    command: () => navigateToFavorite(fav),
+    command: (e) => navigateToFavorite(fav, e?.originalEvent),
   }))
 })
 

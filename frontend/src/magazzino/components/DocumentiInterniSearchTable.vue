@@ -63,8 +63,8 @@ const emit = defineEmits(['new', 'row-click'])
 
 const { t } = useI18n()
 const router = useRouter()
-// ⚠️ La famiglia si legge UNA volta al setup: la vista e' montata per rotta
-//    (`:key="$route.path"`), e le due porte sono due istanze diverse.
+// ⚠️ La famiglia si legge UNA volta al setup: la vista e' montata per scheda
+//    (un'istanza per scheda), e le due porte sono due istanze diverse.
 const f = FAMIGLIE[props.famiglia]
 const store = useDocumentiInterniStore(f.codice)
 const isBlocked = useInjectBlocked()

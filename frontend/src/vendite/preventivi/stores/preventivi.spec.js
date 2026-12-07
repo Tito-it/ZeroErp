@@ -14,12 +14,14 @@
 //  2. senza `ordine_id` nella risposta avvisa solo il PREVENTIVO
 //  3. se l'api fallisce l'errore risale e non parte nessun avviso
 //  4. date in blocco: scrivere avvisa il PREVENTIVO, l'anteprima no
+//  5. lo store e' per scheda: fuori da un setup, errore
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { usePreventiviStore } from './preventivi'
+import { nellaScheda } from '../../../core/stores/storeDellaScheda'
 import { aggiornaDateConsegna, generaOrdineFromPreventivo } from '../api/preventiviApi'
 import { useTabEvents } from '../../../core/composables/useTabEvents'
 import { TAB_ENTITIES } from '../../../core/constants'
@@ -47,6 +49,11 @@ vi.mock('../api/preventiviApi', () => ({
   generaOrdineFromPreventivo: vi.fn(),
 }))
 
+// Lo store e' per scheda (`storeDellaScheda`, giro 3 di
+// brief-fe-content-tab-piu-schede-stessa-pagina): fuori da un setup si chiama
+// da `nellaScheda`, qui senza scheda (lo store unico).
+const preventivi = () => nellaScheda(null, () => usePreventiviStore())
+
 // Scopo: raccoglie gli eventi emessi durante il test, come [entita', id].
 function ascolta() {
   const eventi = []
@@ -54,13 +61,21 @@ function ascolta() {
   return { eventi, stop }
 }
 
+describe('store preventivi — uno per scheda', () => {
+  beforeEach(() => { setActivePinia(createPinia()) })
+
+  it('fuori da un setup e senza `nellaScheda` da\' errore', () => {
+    expect(() => usePreventiviStore()).toThrow(/fuori da un setup/)
+  })
+})
+
 describe('store preventivi — generaOrdine', () => {
   beforeEach(() => { setActivePinia(createPinia()) })
 
   it('avvisa PREVENTIVO e ORDINE, con gli id giusti', async () => {
     generaOrdineFromPreventivo.mockResolvedValue({ data: { data: { ordine_id: 31, numero: 'OV-1' } } })
     const { eventi, stop } = ascolta()
-    const esito = await usePreventiviStore().generaOrdine(8, [101, 102])
+    const esito = await preventivi().generaOrdine(8, [101, 102])
     stop()
     expect(generaOrdineFromPreventivo).toHaveBeenCalledWith(8, [101, 102])
     expect(esito).toEqual({ ordine_id: 31, numero: 'OV-1' })
@@ -70,7 +85,7 @@ describe('store preventivi — generaOrdine', () => {
   it('senza ordine_id nella risposta avvisa solo il PREVENTIVO', async () => {
     generaOrdineFromPreventivo.mockResolvedValue({ data: { data: {} } })
     const { eventi, stop } = ascolta()
-    await usePreventiviStore().generaOrdine(8)
+    await preventivi().generaOrdine(8)
     stop()
     expect(eventi).toEqual([[TAB_ENTITIES.PREVENTIVO, 8]])
   })
@@ -78,7 +93,7 @@ describe('store preventivi — generaOrdine', () => {
   it('se l\'api fallisce l\'errore risale e non parte nessun avviso', async () => {
     generaOrdineFromPreventivo.mockRejectedValue(new Error('rifiutato'))
     const { eventi, stop } = ascolta()
-    await expect(usePreventiviStore().generaOrdine(8)).rejects.toThrow('rifiutato')
+    await expect(preventivi().generaOrdine(8)).rejects.toThrow('rifiutato')
     stop()
     expect(eventi).toEqual([])
   })
@@ -93,7 +108,7 @@ describe('store preventivi — date di consegna in blocco', () => {
     const response = { data: { data: { aggiornate: 1, data: '2026-11-20' } } }
     aggiornaDateConsegna.mockResolvedValue(response)
     const { eventi, stop } = ascolta()
-    const store = usePreventiviStore()
+    const store = preventivi()
     await store.aggiornaDateConsegna(8, { anteprima: true })
     expect(eventi).toEqual([])
     expect(await store.aggiornaDateConsegna(8, { anteprima: false })).toBe(response)
