@@ -14,6 +14,8 @@
 //  3) «Annulla» risponde null e non chiude niente
 //  4) senza spunte la conferma e' spenta
 //  5) una scheda spuntata con modifiche non salvate fa rosso il pulsante
+//  6) ⭐ con la pagina gia' aperta (D10): «vai a questa scheda» solo sulle sue
+//     righe, e risponde `{ vai }` senza chiudere niente
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
@@ -48,9 +50,9 @@ function riempi() {
   for (let i = 1; i <= TABS.MAX_OPEN; i++) tabs.openTab({ path: `/d/p${i}`, label: `Scheda ${i}`, domain: 'd' })
 }
 
-async function apri() {
+async function apri(opzioni) {
   const wrapper = monta(ChiudiSchedeDialog, {}, { global: { stubs: { AppDialog: CorniceFinta } } })
-  const risposta = tabs.chiediSchedeDaChiudere()
+  const risposta = tabs.chiediSchedeDaChiudere(opzioni)
   await nextTick()
   return { wrapper, cornice: wrapper.findComponent(CorniceFinta), risposta }
 }
@@ -105,5 +107,20 @@ describe('ChiudiSchedeDialog', () => {
     expect(wrapper.text()).toContain('tabs.chiudi_schede.modifiche')
     await spunte(wrapper)[5].setValue(true)
     expect(cornice.props('saveSeverity')).toBe('danger')
+  })
+
+  // Giro 3 di brief-fe-content-tab-piu-schede-stessa-pagina (2026-12-07).
+  it('6) ⭐ con la pagina gia\' aperta: «vai a questa scheda» solo sulle sue righe', async () => {
+    const { wrapper, risposta } = await apri({ pagina: '/d/p3' })
+    const vai = wrapper.findAll('button.app-action-btn')
+    expect(vai).toHaveLength(1)
+    await vai[0].trigger('click')
+    expect(await risposta).toEqual({ vai: tabs.tabs[2].id })
+    expect(tabs.tabs).toHaveLength(TABS.MAX_OPEN)
+  })
+
+  it('6-bis) senza pagina, nessun «vai»: la dialog di sempre', async () => {
+    const { wrapper } = await apri()
+    expect(wrapper.findAll('button.app-action-btn')).toHaveLength(0)
   })
 })

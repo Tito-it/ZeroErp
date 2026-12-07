@@ -22,9 +22,9 @@ const { resolveFavorite, navigateToFavorite } = useNavigationFavorites()
 
 const favorite = computed(() => resolveFavorite(props.domain, props.path))
 
-function onNavigate() {
+function onNavigate(event) {
   if (!favorite.value) return
-  const opened = navigateToFavorite(favorite.value)
+  const opened = navigateToFavorite(favorite.value, event)
   if (opened) emit('navigate', favorite.value)
 }
 
@@ -45,6 +45,7 @@ function onRemove() {
     :draggable="draggable"
     v-tooltip.right="favorite.tooltip"
     @click="onNavigate"
+    @auxclick="$event.button === 1 && onNavigate($event)"
     @dragstart="$emit('dragstart', $event)"
     @dragover="$emit('dragover', $event)"
     @drop="$emit('drop', $event)"

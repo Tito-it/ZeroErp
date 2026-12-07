@@ -17,6 +17,8 @@
 //   2) sidebar aperta: il gruppo si espande in linea coi figli
 //   3) non super admin: il gruppo `adminOnly` non compare
 //   4) sidebar chiusa: il gruppo porta il chevron, le voci semplici no
+//   5) Ctrl+clic e clic centrale su una voce chiedono una scheda nuova
+//   6) il clic centrale su un gruppo non lo apre né lo chiude
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -26,6 +28,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import SidebarDomain from './SidebarDomain.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useNavigationStore } from '../../stores/navigation'
+import { INTENZIONE, useTabsStore } from '../../stores/tabs'
 import { NAV_ICONS } from '../navigation'
 import { monta } from '../../../test/montaggio'
 
@@ -69,8 +72,34 @@ describe('SidebarDomain — gruppi di voci', () => {
     const voci = menu.props('model')[0].items
     expect(voci.map(v => v.key)).toEqual(DIARI)
 
-    voci[2].command()
-    expect(push).toHaveBeenCalledWith('/strumenti/diagnostica/error-log')
+    voci[2].command({ originalEvent: new MouseEvent('click') })
+    // Dal menu: l'intenzione dichiarata e la navigazione forzata
+    // (`navigaDalMenu`, giro 3 di brief-fe-content-tab-piu-schede-stessa-pagina).
+    expect(push).toHaveBeenCalledWith({ path: '/strumenti/diagnostica/error-log', force: true })
+    expect(useTabsStore().prendiIntenzione('/strumenti/diagnostica/error-log')).toBe(INTENZIONE.MENU)
+  })
+
+  it('5) Ctrl+clic e clic centrale su una voce chiedono una scheda nuova', async () => {
+    const w = montaSidebar({ chiusa: false, superAdmin: true })
+    const voce = w.findAll('.sidebar-subitem')[2]
+    await voce.trigger('click', { ctrlKey: true })
+    expect(useTabsStore().prendiIntenzione('/strumenti/diagnostica/error-log')).toBe(INTENZIONE.NUOVA)
+    await voce.trigger('auxclick', { button: 1 })
+    expect(useTabsStore().prendiIntenzione('/strumenti/diagnostica/error-log')).toBe(INTENZIONE.NUOVA)
+    await voce.trigger('click')
+    expect(useTabsStore().prendiIntenzione('/strumenti/diagnostica/error-log')).toBe(INTENZIONE.MENU)
+  })
+
+  it('6) il clic centrale su un gruppo non lo apre né lo chiude', async () => {
+    const aperta = montaSidebar({ chiusa: false, superAdmin: true })
+    await voceGruppo(aperta).trigger('auxclick', { button: 1 })
+    expect(aperta.findAll('.sidebar-subitem')).toHaveLength(DIARI.length)
+
+    const chiusa = montaSidebar({ chiusa: true, superAdmin: true })
+    await voceGruppo(chiusa).trigger('auxclick', { button: 1 })
+    await nextTick()
+    expect(chiusa.findComponent({ name: 'Menu' }).props('model')).toEqual([])
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('2) sidebar aperta: il gruppo si espande in linea coi figli', () => {

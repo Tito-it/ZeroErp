@@ -39,13 +39,18 @@ export function storePerIstanza(idBase, definisci) {
     progressivo += 1
     const id = `${idBase}~${progressivo}`
     const store = definisci(id)()
-    if (getCurrentScope()) {
-      onScopeDispose(() => {
-        const pinia = store._p
-        store.$dispose()
-        if (pinia?.state?.value) delete pinia.state.value[id]
-      })
-    }
+    if (getCurrentScope()) onScopeDispose(() => distruggiStore(store))
     return store
   }
+}
+
+// Scopo: toglie uno store da Pinia per intero: `$dispose` (registro, effetti,
+//        e il registro `userScoped`) e lo stato in `pinia.state`, che
+//        `$dispose` lascia. Lo usano `storePerIstanza` (alla fine del
+//        componente) e `storeDellaScheda` (alla chiusura della scheda).
+export function distruggiStore(store) {
+  const pinia = store._p
+  const id = store.$id
+  store.$dispose()
+  if (pinia?.state?.value) delete pinia.state.value[id]
 }

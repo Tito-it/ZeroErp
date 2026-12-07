@@ -11,6 +11,7 @@ import { NAV_ICONS, resolveNavigationLabel } from '../navigation'
 import { MANAGE_ICONS } from '../constants'
 import Menu from 'primevue/menu'
 import SidebarItem from './SidebarItem.vue'
+import { navigaDalMenu } from '../navigaDalMenu'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -65,10 +66,11 @@ function handleBackHome() {
   emit('navigate')
 }
 
-function handleLeafClick(item) {
+function handleLeafClick(item, event = null) {
   // La scheda la apre il guard del router (unico punto, anche per la
-  // scelta di cosa chiudere oltre il limite): qui si naviga e basta.
-  router.push(item.to)
+  // scelta di cosa chiudere oltre il limite): qui si naviga dichiarando
+  // l'intenzione del menu (Ctrl+clic: una scheda nuova).
+  navigaDalMenu(router, item.to, event)
   emit('navigate')
 }
 
@@ -89,7 +91,7 @@ function apriGruppoAComparsa(item, event) {
       key: child.key,
       label: itemLabel(child),
       icon: child.icon,
-      command: () => handleLeafClick(child),
+      command: (e) => handleLeafClick(child, e?.originalEvent),
     })),
   }]
   gruppoMenu.value?.toggle(event)
@@ -112,9 +114,11 @@ function affiancaAlRail() {
 
 function handleMenuClick(item, event) {
   if (!hasChildren(item)) {
-    handleLeafClick(item)
+    handleLeafClick(item, event)
     return
   }
+  // Il tasto centrale su un gruppo non fa niente: apre solo le pagine.
+  if (event?.button === 1) return
   if (isCollapsed.value) {
     apriGruppoAComparsa(item, event)
     return
@@ -187,7 +191,7 @@ function handleToggleFavorite(item) {
           :label="itemLabel(child)"
           :active="route.path === child.to"
           class="sidebar-subitem"
-          @click="handleLeafClick(child)"
+          @click="handleLeafClick(child, $event)"
         >
           <span class="menu-item-label">
             {{ itemLabel(child) }}

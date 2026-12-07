@@ -752,9 +752,20 @@
       "messaggio": "You have reached the maximum number of open tabs. Choose which ones to close to open the new one: the oldest is suggested.",
       "modifiche": "unsaved changes",
       "avviso_modifiche": "Some of the selected tabs have unsaved changes: closing them will discard those changes.",
-      "conferma": "Close and open"
+      "conferma": "Close and open",
+      "vai": "Go to this tab"
     },
-    "naviga": "{nome} — next tab {succ}, previous tab {prec}"
+    "naviga": "{nome} — next tab {succ}, previous tab {prec}",
+    "scelta_scheda": {
+      "titolo": "Page already open",
+      "messaggio": "This page is already open. Pick one of its tabs, or open a new one with the initial filters.",
+      "nuova": "Open new tab"
+    },
+    "riassunto": {
+      "ricerca": "“{testo}”",
+      "filtri": "{n} filter | {n} filters",
+      "nessuno": "no filters"
+    }
   },
   "errors": {
     "not_found_title": "Page not found",

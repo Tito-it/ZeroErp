@@ -1,7 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNavigationStore } from '../stores/navigation'
-import { useTabsStore } from '../stores/tabs'
+import { cambioScheda, rottaApreScheda, useTabsStore } from '../stores/tabs'
+import { apriSchedaDellaRotta } from './aperturaScheda'
 import { DOMAINS, findMenuItem, isMenuItemAllowed, resolveNavigationLabel, resolveTabIcon } from '../core/navigation'
 import { FE_NAMESPACE, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
 import { MOTIVO_USCITA, sessioneDichiarataChiusa } from '../core/sessione'
@@ -450,7 +451,9 @@ const routes = [
         path: 'vendite/preventivi',
         name: 'vendite-preventivi',
         component: () => import('../vendite/preventivi/views/PreventiviView.vue'),
-        meta: { domain: 'vendite', menuKey: 'preventivi' }
+        // `piuSchede`: la pagina ammette piu' schede (D2, §11.5 di
+        // brief-fe-content-tab-piu-schede-stessa-pagina). Pilota del giro 3.
+        meta: { domain: 'vendite', menuKey: 'preventivi', piuSchede: true }
       },
       {
         path: 'vendite/offerte',
@@ -676,6 +679,7 @@ const routes = [
 ]
 
 // Navigation guard — protegge rotte, imposta dominio, apre tab
+
 async function guardiaNavigazione(to) {
   const auth = useAuthStore()
 
@@ -832,21 +836,12 @@ async function guardiaNavigazione(to) {
   //    due dialog per un clic. Oltre il limite l'operatore sceglie quali
   //    schede chiudere (proposta la piu' vecchia); «Annulla» non chiude niente
   //    e lo lascia dov'era.
-  if (domain && domain !== 'home' && to.name !== 'forbidden' && to.name !== 'not-found') {
-    const tabs = useTabsStore()
-    if (tabs.serveFarePosto(to.path)) {
-      const daChiudere = await tabs.chiediSchedeDaChiudere()
-      if (!daChiudere) return false
-      for (const id of daChiudere) tabs.removeTab(id)
-    }
-    const opened = tabs.openTab({
-      path: to.path,
+  if (rottaApreScheda(to)) {
+    const aperta = await apriSchedaDellaRotta(useTabsStore(), to, {
       label: resolveNavigationLabel(to.meta, t) || to.path,
-      domain: domain,
-      menuKey: to.meta.menuKey || null,
-      icon: resolveTabIcon(to.meta)
+      icon: resolveTabIcon(to.meta),
     })
-    if (!opened) return false
+    if (!aperta) return false
   }
 }
 
@@ -869,6 +864,15 @@ async function guardiaNavigazione(to) {
 function chiudiDrawerAlCambioPagina(to, from) {
   if (to.path !== from.path) chiudiTuttiIDrawer()
 }
+
+// ⭐ ...e a ogni cambio di SCHEDA (giro 1 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-07). Fra due
+//    schede della stessa pagina il percorso non cambia e `afterEach` non vede
+//    niente: il drawer della prima resterebbe aperto sopra la seconda. Fra
+//    due pagine diverse chiudono tutti e due, e chiudere due volte non fa
+//    niente. Se i drawer debbano invece restare alla loro scheda, nascosti,
+//    lo fa il giro 4 (D4).
+cambioScheda.ascolta(chiudiTuttiIDrawer)
 
 // Scopo: il router dell'app, sulla BASE della porta da cui si entra
 //        (P-PERCORSO-2 di brief-db-accessi-area-clienti, §5.14.6 punto 5,

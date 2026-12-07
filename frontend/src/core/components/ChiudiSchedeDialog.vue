@@ -14,14 +14,22 @@
 //    navigazione appesa.
 // ⚠️ Una scheda spuntata con modifiche non salvate fa ROSSO il pulsante, come
 //    la X di chiusura (`useConfirmCloseTab`): chiuderla le butta via.
+// ⭐ LA PAGINA GIA' APERTA (D10, giro 3 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, 2026-12-07). Al limite di schede, chi apre una pagina che
+//    ammette piu' schede e ce l'ha gia' aperta vede SOLO questa dialog (una
+//    sola per clic): le righe delle schede di quella pagina (`pagina` della
+//    richiesta) hanno il riassunto dei filtri e «vai a questa scheda», che
+//    risponde `{ vai: id }` e non chiude niente.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import AppDialog from './AppDialog.vue'
+import SchedaDescritta from './SchedaDescritta.vue'
 import { useTabsStore } from '../../stores/tabs'
-import { resolveTabDisplayLabel } from '../navigation'
+import { MANAGE_ICONS } from '../constants'
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const tabs = useTabsStore()
 
 const visible = ref(false)
@@ -42,6 +50,16 @@ const conModifiche = computed(() =>
 
 function rispondi(ids) {
   tabs.richiestaChiusura?.rispondi(ids)
+}
+
+// Le schede della pagina che si sta aprendo (D10), o nessuna.
+function dellaPagina(tab) {
+  const pagina = tabs.richiestaChiusura?.pagina
+  return Boolean(pagina) && tab.path === pagina
+}
+
+function vai(tab) {
+  rispondi({ vai: tab.id })
 }
 
 function onSave() {
@@ -68,14 +86,20 @@ function onCancel() {
     <p class="app-dialog-intro">{{ t('tabs.chiudi_schede.messaggio') }}</p>
     <ul class="chiudi-schede-elenco">
       <li v-for="tab in tabs.tabs" :key="tab.id">
-        <label class="chiudi-schede-voce">
-          <Checkbox v-model="scelte" :value="tab.id" :input-id="`chiudi-${tab.id}`" />
-          <i v-if="tab.icon" :class="tab.icon" class="chiudi-schede-icona"></i>
-          <span class="chiudi-schede-nome">{{ resolveTabDisplayLabel(tab, t, te) }}</span>
-          <span v-if="tab.dirty" class="chiudi-schede-modifiche">
-            {{ t('tabs.chiudi_schede.modifiche') }}
-          </span>
-        </label>
+        <div class="chiudi-schede-riga">
+          <label class="chiudi-schede-voce">
+            <Checkbox v-model="scelte" :value="tab.id" :input-id="`chiudi-${tab.id}`" />
+            <SchedaDescritta :tab="tab" :con-riassunto="dellaPagina(tab)" />
+          </label>
+          <Button
+            v-if="dellaPagina(tab)"
+            :icon="MANAGE_ICONS.VAI_A"
+            text size="small" class="app-action-btn"
+            :aria-label="t('tabs.chiudi_schede.vai')"
+            v-tooltip.top="t('tabs.chiudi_schede.vai')"
+            @click="vai(tab)"
+          />
+        </div>
       </li>
     </ul>
     <p v-if="conModifiche" class="app-field-error mt-05">
@@ -93,7 +117,14 @@ function onCancel() {
   flex-direction: column;
   gap: 0.15rem;
 }
+.chiudi-schede-riga {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
 .chiudi-schede-voce {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -103,21 +134,5 @@ function onCancel() {
 }
 .chiudi-schede-voce:hover {
   background: var(--app-hover-bg);
-}
-.chiudi-schede-icona {
-  color: var(--app-text-muted);
-}
-.chiudi-schede-nome {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Stesso colore del pallino «modifiche non salvate» della barra (ContentTabs). */
-.chiudi-schede-modifiche {
-  font-size: 0.8rem;
-  color: var(--app-warning-color);
-  white-space: nowrap;
 }
 </style>

@@ -15,8 +15,9 @@
 // ------------------------------------------------------------
 import { nextTick, onActivated, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSonoSchedaAttiva } from '../scheda'
 
-// ── Le tre cose che si dimenticano (e che le copie avevano dimenticato) ─────
+// ── Le quattro cose che si dimenticano (e che le copie avevano dimenticato) ──
 //
 //  1. ⛔ **Il guard sulla propria rotta.** Sotto KeepAlive i watcher di una
 //     vista in cache restano vivi: senza il guard, `ContrattiListView`
@@ -31,6 +32,12 @@ import { useRoute, useRouter } from 'vue-router'
 //     riaprirebbe il pannello a ogni refresh; due `replace` di fila partono
 //     dalla stessa query vecchia e la seconda rimette cio' che la prima aveva
 //     tolto.
+//  4. ⛔ **La scheda attiva** (2026-12-07, D15 di brief-fe-content-tab-piu-
+//     schede-stessa-pagina). Due schede della stessa pagina hanno la stessa
+//     rotta, e il guard sul nome risponde si' per entrambe: il link lo
+//     applicherebbe la vista che reagisce per prima, non per forza quella a
+//     video. Lo consuma solo la scheda in cui il guard ha fatto atterrare la
+//     navigazione (`useSonoSchedaAttiva`).
 //
 // ⭐ Idempotente: `watch` immediato e `onActivated` scattano entrambi al primo
 //    ingresso sotto KeepAlive, prima che la `replace` sia arrivata. Gli stessi
@@ -44,6 +51,7 @@ import { useRoute, useRouter } from 'vue-router'
 export function useIngressoDaQuery({ nomeRotta, gestori }) {
   const route = useRoute()
   const router = useRouter()
+  const sonoAttiva = useSonoSchedaAttiva()
   const nomi = Object.keys(gestori)
   let applicato = null
 
@@ -52,7 +60,7 @@ export function useIngressoDaQuery({ nomeRotta, gestori }) {
   }
 
   function applica() {
-    if (route.name !== nomeRotta) return
+    if (route.name !== nomeRotta || !sonoAttiva()) return
     const presenti = nomi.filter((n) => presente(route.query[n]))
     if (presenti.length === 0) {
       applicato = null

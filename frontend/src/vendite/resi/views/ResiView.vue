@@ -91,7 +91,7 @@ function openReso(resoId) {
 // filtrata sul documento da cui si arriva.
 //
 // ⚠️ In `onActivated`, non solo in `setup`/`onMounted`: la vista vive sotto
-//    KeepAlive (AppLayout, `:key="$route.path"`), quindi un deep-link su una
+//    KeepAlive (AppLayout, un'istanza per scheda), quindi un deep-link su una
 //    vista gia' in cache non rimonta niente e un'applicazione fatta al mount
 //    non scatterebbe mai (memoria feedback_keepalive_onactivated).
 // ⚠️ Idempotente, e la query si PULISCE dopo averla applicata: lasciarla

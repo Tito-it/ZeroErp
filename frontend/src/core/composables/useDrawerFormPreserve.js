@@ -73,9 +73,10 @@
 //    `unisciFotografie(...)` quando le fotografie sono piu' d'una.
 
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, unref, watch, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useTabsStore } from '../../stores/tabs'
+import { useSchedaId } from '../scheda'
 import { useConfirmAction } from './useConfirmAction'
 
 let sorgenti = 0
@@ -278,19 +279,26 @@ export function unisciFotografie(...fonti) {
 }
 
 // Scopo: tiene la content tab che ospita il drawer allineata a «ci sono
-//        modifiche non salvate». La tab e' quella della rotta al montaggio: il
-//        drawer vive nella view di quella tab (KeepAlive), anche quando
-//        l'operatore passa a un'altra.
+//        modifiche non salvate». La tab e' quella del contenitore in cui il
+//        drawer e' nato (`useSchedaId`): il drawer vive nella view di quella
+//        tab (KeepAlive), anche quando l'operatore passa a un'altra.
+// ⚠️ Fino al 2026-12-07 era la tab del PERCORSO al montaggio: con due schede
+//    della stessa pagina il pallino e la conferma di chiusura sarebbero finiti
+//    sulla scheda sbagliata.
+// ⚠️ Un drawer nato FUORI da una scheda (l'ospite del bersaglio in `App.vue`,
+//    i drawer della topbar) segnala alla scheda della rotta a video al
+//    montaggio, come prima: chiuderla chiuderebbe anche lui. Sulla home non
+//    c'e' scheda e non si segnala niente.
 function segnalaAllaTab(sporco) {
   const tabs = useTabsStore()
-  const path = useRoute()?.path
-  if (!path) return
+  const schedaId = useSchedaId() ?? tabs.schedaDellaRotta(useRoute()?.path)?.id
+  if (!schedaId) return
   const sorgente = `form-${++sorgenti}`
-  const stop = watchEffect(() => tabs.segnalaModifiche(path, sorgente, sporco()))
+  const stop = watchEffect(() => tabs.segnalaModifiche(schedaId, sorgente, sporco()))
   if (getCurrentScope()) {
     onScopeDispose(() => {
       stop()
-      tabs.segnalaModifiche(path, sorgente, false)
+      tabs.segnalaModifiche(schedaId, sorgente, false)
     })
   }
 }

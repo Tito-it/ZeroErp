@@ -13,7 +13,7 @@
 //    non presidia — sarebbe una granularita' che non esiste.
 //
 // ⚠️ La famiglia si legge dalla rotta UNA volta: la vista vive sotto KeepAlive
-//    con `:key="$route.path"`, quindi le due porte sono due istanze diverse e
+//    con un'istanza per scheda, quindi le due porte sono due istanze diverse e
 //    nessuna cambia famiglia sotto i piedi.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
