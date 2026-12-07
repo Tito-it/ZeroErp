@@ -7,15 +7,21 @@
 -- Il lucchetto di colonna di una riga in una sede sola: dbops.fn_lucchetto_colonne
 -- (il lucchetto vivo della tabella piu' le regole condizionali che valgono per la
 -- riga), letto dal form (dbops.fn_non_editable_fields) e dalle capability dei
--- documenti (script.fn_doc_testata_in_stato, script.fn_doc_colonna_modificabile).
--- Brief: brief-db-immutabilita-parla-per-prima §10.12 (giro 3-bis, D-IM-11)
+-- documenti (script.fn_doc_testata_in_stato).
+-- Dal 20261207-08 il lucchetto ha l'origine: dbops.fn_lucchetto_colonne_origine
+-- da' le colonne con l'origine (LOCK col codice del trigger, REGOLA), e
+-- fn_lucchetto_colonne ne e' la proiezione. Dal 20261207-09 il montaggio da solo
+-- e' script.fn_doc_colonna_ferma_dal_montaggio, e la capability per colonna
+-- (script.fn_doc_colonna_modificabile, che univa i due) e' ritirata.
+-- Brief: brief-db-immutabilita-parla-per-prima §10.12 (giro 3-bis, D-IM-11), §10.17
 --
--- Elenco test (plan 17):
+-- Elenco test (plan 21):
 --  1)    dbops.fn_lucchetto_colonne(regclass, text) esiste
---  2)    il building block e l'adattatore sono STABLE (D-IM-11-b)
---  3)    le due funzioni della testata: una firma sola, l'id della riga in coda
---  4)    i tre lettori chiamano il building block (pg_depend)
---  5)    ⭐ regola del 2: nessuno dei tre legge piu' da se' dbops.vw_non_editable_fields
+--  2)    il building block, la sua origine e l'adattatore sono STABLE (D-IM-11-b)
+--  3)    la funzione della testata: una firma sola, l'id del documento in coda; la
+--        capability per colonna non c'e' piu'
+--  4)    i due lettori chiamano il building block (pg_depend)
+--  5)    ⭐ regola del 2: nessuno dei due legge piu' da se' dbops.vw_non_editable_fields
 --  6-8)  il building block sulla riga che soddisfa la regola, sull'altra, e
 --        senza riga (D-IM-11-c (a): la regola attiva conta come bloccata)
 --  9)    una regola spenta non conta, nemmeno senza riga
@@ -23,11 +29,16 @@
 --  11-13) ⭐ una regola condizionale su una testata di vendita (il contratto in
 --        bozza): la testata la vede sul documento che la soddisfa, non sull'altro;
 --        senza id la conta bloccata
---  14)   la capability per colonna, sugli stessi tre casi
+--  14)   il lucchetto del contratto per colonna, sugli stessi tre casi
 --  15)   le sei capability dei documenti passano l'id del documento
 --  16-17) presidio: nessuna regola attiva chiama una funzione VOLATILE (una
 --        scrittura la fermerebbe solo il presidio, non PostgreSQL), e il presidio
 --        vede la regola che lo fa, col nome qualificato e senza schema
+--  18)   l'origine sulla riga: LOCK col codice e il nome del trigger, REGOLA senza
+--  19)   una colonna ferma due volte: due righe d'origine, una sola nell'array
+--  20)   ⭐ l'array e' la proiezione dell'origine, sulla riga, sull'altra e senza riga
+--  21)   ⭐ regola del 2 (pg_depend): l'array legge l'origine e non il registro;
+--        la capability per colonna, che ricomponeva lucchetto e montaggio, e' ritirata
 --
 -- Scopo: i casi si COSTRUISCONO (una tabella di prova, regole nel registro dentro
 --   la transazione, id di documento inventati: le due funzioni della testata non
@@ -40,7 +51,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(17);
+SELECT plan(21);
 
 SELECT has_function('dbops', 'fn_lucchetto_colonne', ARRAY['regclass', 'text'],
     '1) dbops.fn_lucchetto_colonne(regclass, text) esiste');
@@ -49,17 +60,17 @@ SELECT is(
     (SELECT string_agg(p.proname || '=' || p.provolatile::text, ',' ORDER BY p.proname)
        FROM pg_catalog.pg_proc p
        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'dbops' AND p.proname IN ('fn_lucchetto_colonne', 'fn_non_editable_fields')),
-    'fn_lucchetto_colonne=s,fn_non_editable_fields=s',
-    '2) il building block e l''adattatore del form sono STABLE');
+      WHERE n.nspname = 'dbops' AND p.proname IN ('fn_lucchetto_colonne', 'fn_lucchetto_colonne_origine', 'fn_non_editable_fields')),
+    'fn_lucchetto_colonne=s,fn_lucchetto_colonne_origine=s,fn_non_editable_fields=s',
+    '2) il building block, la sua origine e l''adattatore del form sono STABLE');
 
 SELECT is(
     (SELECT string_agg(p.proname || '(' || array_to_string(p.proargtypes::regtype[], ',') || ')', ' ' ORDER BY p.proname)
        FROM pg_catalog.pg_proc p
        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'script' AND p.proname IN ('fn_doc_testata_in_stato', 'fn_doc_colonna_modificabile')),
-    'fn_doc_colonna_modificabile(regclass,name,text,text) fn_doc_testata_in_stato(regclass,text,jsonb,text)',
-    '3) le due funzioni della testata: una firma sola per nome, l''id della riga in coda');
+    'fn_doc_testata_in_stato(regclass,text,jsonb,text)',
+    '3) la funzione della testata: una firma sola, l''id del documento in coda; la capability per colonna non c''e'' piu''');
 
 SELECT is(
     (SELECT count(DISTINCT d.objid)::int
@@ -68,10 +79,9 @@ SELECT is(
         AND d.refclassid = 'pg_catalog.pg_proc'::regclass
         AND d.refobjid = 'dbops.fn_lucchetto_colonne(regclass, text)'::regprocedure
         AND d.objid IN ('dbops.fn_non_editable_fields(text, text, text)'::regprocedure,
-                        'script.fn_doc_testata_in_stato(regclass, text, jsonb, text)'::regprocedure,
-                        'script.fn_doc_colonna_modificabile(regclass, name, text, text)'::regprocedure)),
-    3,
-    '4) il form e le due funzioni della testata chiamano il building block (pg_depend)');
+                        'script.fn_doc_testata_in_stato(regclass, text, jsonb, text)'::regprocedure)),
+    2,
+    '4) il form e la funzione della testata chiamano il building block (pg_depend)');
 
 SELECT is(
     (SELECT count(*)::int
@@ -80,10 +90,9 @@ SELECT is(
         AND d.refclassid = 'pg_catalog.pg_class'::regclass
         AND d.refobjid IN ('dbops.vw_non_editable_fields'::regclass, 'dbops.lock_columns_conditional'::regclass)
         AND d.objid IN ('dbops.fn_non_editable_fields(text, text, text)'::regprocedure,
-                        'script.fn_doc_testata_in_stato(regclass, text, jsonb, text)'::regprocedure,
-                        'script.fn_doc_colonna_modificabile(regclass, name, text, text)'::regprocedure)),
+                        'script.fn_doc_testata_in_stato(regclass, text, jsonb, text)'::regprocedure)),
     0,
-    '5) nessuno dei tre legge da se'' il lucchetto o le regole condizionali: la copia del filtro e'' ritirata');
+    '5) nessuno dei due legge da se'' il lucchetto o le regole condizionali: la copia del filtro e'' ritirata');
 
 -- ============================================================
 -- Fixture: una tabella con un lock su a; b ferma sulla riga 1, c sulla riga 99
@@ -146,11 +155,11 @@ SELECT ok(
     '13) senza l''id del documento la regola attiva conta come bloccata');
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'codice_cig', 'DRAFT', '424242'),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'codice_cig', 'DRAFT', '424243'),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'codice_cig', 'DRAFT', NULL)],
-    ARRAY[false, true, false],
-    '14) la capability per colonna: ferma sul documento della regola, aperta sull''altro, ferma senza riga');
+    ARRAY['codice_cig' = ANY (dbops.fn_lucchetto_colonne('vendite.contratti'::regclass, '424242')),
+          'codice_cig' = ANY (dbops.fn_lucchetto_colonne('vendite.contratti'::regclass, '424243')),
+          'codice_cig' = ANY (dbops.fn_lucchetto_colonne('vendite.contratti'::regclass, NULL))],
+    ARRAY[true, false, true],
+    '14) il lucchetto del contratto per colonna: ferma sul documento della regola, libera sull''altro, ferma senza riga');
 
 -- Presidio sulla forma: la capability che non passa l'id spegnerebbe le colonne
 -- di ogni regola condizionale (13).
@@ -208,6 +217,67 @@ SELECT is(
     (SELECT string_agg(r, ',' ORDER BY r) FROM pgtap_lcc.regole_con_volatili() AS r),
     'pgtap_lcc.t.c,pgtap_lcc.t.codice_interno',
     '17) il presidio vede la regola che chiama una funzione VOLATILE, con lo schema e senza');
+
+-- ============================================================
+-- L'origine. Le due regole che scrivono si spengono: da qui si valutano.
+-- Restano: il lock su a (vivo), la regola su b per la riga 1.
+-- ============================================================
+UPDATE dbops.lock_columns_conditional SET enabled = false
+ WHERE schema_name = 'pgtap_lcc' AND table_name = 't'
+   AND descrizione IN ('pgTAP: una regola che scrive', 'pgTAP: la stessa, senza schema');
+
+CREATE FUNCTION pg_temp.origine(p_id text) RETURNS text
+LANGUAGE sql STABLE AS $f$
+    SELECT string_agg(o.colonna || '|' || o.origine || '|' || COALESCE(o.codice_errore, '') || '|'
+                      || COALESCE(o.trigger_nome, ''), ',' ORDER BY o.colonna, o.origine)
+      FROM dbops.fn_lucchetto_colonne_origine('pgtap_lcc.t'::regclass, p_id) AS o
+$f$;
+
+SELECT is(
+    pg_temp.origine('1') || ' ; ' || pg_temp.origine('2'),
+    'a|LOCK|E_COLONNA_NON_MODIFICABILE|trg_t_a03_lock_columns_upd,b|REGOLA|| ; a|LOCK|E_COLONNA_NON_MODIFICABILE|trg_t_a03_lock_columns_upd',
+    '18) l''origine sulla riga: LOCK col codice e il nome del trigger, REGOLA senza; l''altra riga il solo lock');
+
+INSERT INTO dbops.lock_columns_conditional (schema_name, table_name, column_name, condition_expr, descrizione, enabled)
+VALUES ('pgtap_lcc', 't', 'a', '$1::bigint = 2', 'pgTAP: a ferma anche per regola sulla riga 2', true);
+
+SELECT is(
+    pg_temp.origine('2') || ' ; ' || dbops.fn_lucchetto_colonne('pgtap_lcc.t'::regclass, '2')::text,
+    'a|LOCK|E_COLONNA_NON_MODIFICABILE|trg_t_a03_lock_columns_upd,a|REGOLA|| ; {a}',
+    '19) una colonna ferma dal lock e da una regola: due righe d''origine, una sola nell''array');
+
+SELECT is(
+    ARRAY[dbops.fn_lucchetto_colonne('pgtap_lcc.t'::regclass, '1')::text,
+          dbops.fn_lucchetto_colonne('pgtap_lcc.t'::regclass, '2')::text,
+          dbops.fn_lucchetto_colonne('pgtap_lcc.t'::regclass, NULL)::text,
+          dbops.fn_lucchetto_colonne('pgtap_lcc.t'::regclass, '3')::text],
+    ARRAY(SELECT COALESCE(array_agg(DISTINCT o.colonna ORDER BY o.colonna)
+                            FILTER (WHERE o.colonna IS NOT NULL), ARRAY[]::text[])::text
+            FROM unnest(ARRAY['1', '2', NULL, '3']) WITH ORDINALITY AS k(id, n)
+            LEFT JOIN LATERAL dbops.fn_lucchetto_colonne_origine('pgtap_lcc.t'::regclass, k.id) AS o ON true
+           GROUP BY k.n
+           ORDER BY k.n),
+    '20) l''array del lucchetto e'' la proiezione dell''origine: sulla riga, sull''altra, senza riga, su una riga senza regole');
+
+SELECT is(
+    (SELECT string_agg(x, ' ' ORDER BY x) FROM (
+        SELECT 'array->origine' AS x
+          FROM pg_catalog.pg_depend d
+         WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+           AND d.objid = 'dbops.fn_lucchetto_colonne(regclass, text)'::regprocedure
+           AND d.refobjid = 'dbops.fn_lucchetto_colonne_origine(regclass, text)'::regprocedure
+        UNION ALL
+        SELECT 'array->registro'
+          FROM pg_catalog.pg_depend d
+         WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+           AND d.objid = 'dbops.fn_lucchetto_colonne(regclass, text)'::regprocedure
+           AND d.refclassid = 'pg_catalog.pg_class'::regclass
+           AND d.refobjid IN ('dbops.vw_non_editable_fields'::regclass, 'dbops.lock_columns_conditional'::regclass)
+        UNION ALL
+        SELECT 'colonna_ritirata'
+         WHERE to_regprocedure('script.fn_doc_colonna_modificabile(regclass, name, text, text)') IS NULL) AS t),
+    'array->origine colonna_ritirata',
+    '21) regola del 2: l''array legge l''origine e non il registro; la capability per colonna, che ricomponeva lucchetto e montaggio, e'' ritirata');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -35,9 +35,10 @@
 --  13) su ogni tabella col lock, la regola del lettore e' la grammatica sugli argomenti del trigger
 --  14) un trigger disabilitato non si legge
 --  15) le righe d'ordine: l'eccezione e' la promessa di consegna, negli stati da evadere
---  La check generica (script.fn_doc_colonna_modificabile, 20261010-63)
---  16) la promessa di consegna, stato per stato del catalogo: aperta in bozza e negli stati del montaggio
---  17) le altre domande: una colonna di riga chiusa, una colonna di testata nominata e una no, una tabella senza lock
+--  Il montaggio per una colonna (script.fn_doc_colonna_ferma_dal_montaggio, 20261207-09; prima la check
+--  generica script.fn_doc_colonna_modificabile, ritirata nello stesso changeSet)
+--  16) la promessa di consegna, stato per stato del catalogo: libera in bozza e negli stati del montaggio
+--  17) le altre domande: una colonna di riga ferma, una colonna di testata nominata e una no, una tabella senza lock
 --  I due building block sulla grammatica (20261010-64, -65), su un montaggio di prova
 --  18) testata: la prima colonna nominata che cambia parla col suo codice
 --  19) testata: una colonna non nominata passa, fuori bozza
@@ -268,24 +269,24 @@ SELECT is(
 );
 
 -- =========================================================
--- 16-17) La check generica
+-- 16-17) Il montaggio per una colonna
 -- =========================================================
 SELECT is(
     (SELECT string_agg(s.codice_interno, ',' ORDER BY s.codice_interno)
        FROM config.stati_doc_ordini s
-      WHERE script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass,
-                                               'data_consegna_confermata', s.codice_interno, NULL)),
+      WHERE NOT script.fn_doc_colonna_ferma_dal_montaggio('vendite.ordini_righe'::regclass,
+                                                          'data_consegna_confermata', s.codice_interno)),
     'CONFERMATO,DRAFT,PARZIALMENTE_EVASO',
-    '16) la promessa di consegna, per ogni stato del catalogo: aperta in bozza e negli stati del montaggio, chiusa negli altri'
+    '16) la promessa di consegna, per ogni stato del catalogo: il montaggio la lascia libera in bozza e negli stati da evadere, la ferma negli altri'
 );
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.ordini_righe'::regclass, 'quantita', 'CONFERMATO', NULL),
-          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'causale_trasporto_id', 'EMESSO', NULL),
-          script.fn_doc_colonna_modificabile('vendite.ddt'::regclass, 'tracking_code', 'EMESSO', NULL),
-          script.fn_doc_colonna_modificabile('config.stati_doc_ordini'::regclass, 'descrizione', 'QUALUNQUE', NULL)],
-    ARRAY[false, false, true, true],
-    '17) chiusa la quantita'' di una riga confermata e la causale di una bolla emessa; aperta una colonna che il lock della bolla non nomina; una tabella senza lock risponde come il database'
+    ARRAY[script.fn_doc_colonna_ferma_dal_montaggio('vendite.ordini_righe'::regclass, 'quantita', 'CONFERMATO'),
+          script.fn_doc_colonna_ferma_dal_montaggio('vendite.ddt'::regclass, 'causale_trasporto_id', 'EMESSO'),
+          script.fn_doc_colonna_ferma_dal_montaggio('vendite.ddt'::regclass, 'tracking_code', 'EMESSO'),
+          script.fn_doc_colonna_ferma_dal_montaggio('config.stati_doc_ordini'::regclass, 'descrizione', 'QUALUNQUE')],
+    ARRAY[true, true, false, false],
+    '17) il montaggio ferma la quantita'' di una riga confermata e la causale di una bolla emessa; lascia libera una colonna che il lock della bolla non nomina; una tabella senza lock non ferma niente, come il database'
 );
 
 -- =========================================================
@@ -451,7 +452,7 @@ SELECT is(
        JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'script'
         AND p.proname IN ('fn_check_ordine_data_consegna_confermata', 'fn_available_actions_ordine',
-                          'fn_doc_colonna_modificabile', 'fn_doc_lock_montaggi',
+                          'fn_doc_colonna_ferma_dal_montaggio', 'fn_doc_lock_montaggi',
                           'fn_doc_lock_colonna_bloccata', 'fn_doc_lock_regola')
         AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '''(PARZIALMENTE_EVASO|EVASO|ALLOCATO|SPEDITO|CONSEGNATO|FATTURATO)'''),
     NULL,

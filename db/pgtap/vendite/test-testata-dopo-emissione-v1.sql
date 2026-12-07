@@ -35,8 +35,9 @@
 --  17) ... la validita' no
 --  18) l'accettazione del backend passa: competenza e modalita' scritte in EMESSO, poi ACCETTATO
 --  19) ACCETTATO: le note si'
---  20) la capability generica dice le stesse cose: competenza_mese aperta in ACCETTATO, chiusa in EVASO
---  21) ⭐ capability e lock: su ogni colonna nominata del preventivo, in EMESSO, la capability e
+--  20) il montaggio per una colonna dice le stesse cose: competenza_mese libera in ACCETTATO, ferma in EVASO
+--  21) ⭐ capability e lock: su ogni colonna nominata del preventivo, in EMESSO, la capability della
+--      testata (non_modificabili di script.fn_doc_testata_in_stato, quella delle available_actions) e
 --      l'UPDATE rispondono uguale
 --  22) i codici nuovi sono a catalogo, CONFLITTO_STATO, con il messaggio
 --  La terza copia ritirata: le capability leggono la testata dal montaggio (20261010-70 … -76)
@@ -169,7 +170,7 @@ SELECT is(
        FROM _atteso a
        JOIN _stati s ON s.tabella = a.tabella
        JOIN (SELECT DISTINCT tabella, bozza FROM _nominate) b ON b.tabella = a.tabella
-      WHERE script.fn_doc_colonna_modificabile(('vendite.' || a.tabella)::regclass, a.colonna::name, s.stato, NULL)
+      WHERE NOT script.fn_doc_colonna_ferma_dal_montaggio(('vendite.' || a.tabella)::regclass, a.colonna::name, s.stato)
             IS DISTINCT FROM (s.stato = b.bozza
                               OR coalesce(s.stato = ANY (string_to_array(nullif(a.aperta_in, ''), ',')), false))),
     NULL,
@@ -335,10 +336,10 @@ SELECT is(dbops.fn_pgtap_codice_errore(format($$UPDATE vendite.preventivi SET me
           NULL, '19) preventivo ACCETTATO: le note si scrivono');
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'ACCETTATO', NULL),
-          script.fn_doc_colonna_modificabile('vendite.preventivi'::regclass, 'competenza_mese', 'EVASO', NULL)],
-    ARRAY[true, false],
-    '20) la capability generica: competenza_mese aperta in ACCETTATO, chiusa in EVASO'
+    ARRAY[script.fn_doc_colonna_ferma_dal_montaggio('vendite.preventivi'::regclass, 'competenza_mese', 'ACCETTATO'),
+          script.fn_doc_colonna_ferma_dal_montaggio('vendite.preventivi'::regclass, 'competenza_mese', 'EVASO')],
+    ARRAY[false, true],
+    '20) il montaggio per una colonna: competenza_mese libera in ACCETTATO, ferma in EVASO'
 );
 
 -- 21) Su ogni colonna nominata del preventivo, nello stato in cui e' ora
@@ -356,7 +357,9 @@ BEGIN
         RETURN NULL;
     END IF;
     SELECT t.stato INTO v_stato FROM script.fn_get_stato_testata_documento('PREVENTIVO', p_id) t;
-    v_cap := script.fn_doc_colonna_modificabile(p_tab, p_col::name, v_stato, p_id::text);
+    -- La capability della testata, quella che le available_actions passano al form.
+    v_cap := NOT (script.fn_doc_testata_in_stato(p_tab, v_stato, '[]'::jsonb, p_id::text) -> 'non_modificabili'
+                  @> jsonb_build_array(p_col));
     -- Un cambio vero e innocuo: la colonna a NULL e ritorno, dentro un
     -- sotto-blocco che si annulla. Il lock guarda il cambio, non il valore.
     BEGIN

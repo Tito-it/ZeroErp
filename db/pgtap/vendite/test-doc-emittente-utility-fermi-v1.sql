@@ -38,7 +38,7 @@
 --  17) le capability non ricopiano il registro: preventivo senza lista, ordine senza c_non_edit_cliente,
 --      offerta senza codice e revisione_padre_id nella sua
 --  18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio senza segnaposto
---  19) la capability per colonna: utility e numero del contratto non modificabili in bozza, il cliente si'
+--  19) il lucchetto di colonna del contratto: utility, emittente e numero fermi anche in bozza, il cliente no
 --  20) la frase che l'operatore legge e' quella del catalogo (il lucchetto passa il nome della colonna,
 --      che la frase non usa)
 --  21) il lucchetto parla prima del lock di testata: fuori bozza la utility riceve ancora
@@ -324,12 +324,12 @@ SELECT is(
     '18) i due codici sono a catalogo, CONFLITTO_STATO, col messaggio senza segnaposto');
 
 SELECT is(
-    ARRAY[script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'utility_id', 'DRAFT', NULL),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'emittente_fiscale_id', 'DRAFT', NULL),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'numero', 'DRAFT', NULL),
-          script.fn_doc_colonna_modificabile('vendite.contratti'::regclass, 'billing_account_id', 'DRAFT', NULL)],
-    ARRAY[false, false, false, true],
-    '19) la capability per colonna legge anche il lucchetto: utility, emittente e numero del contratto fermi in bozza, il cliente no');
+    ARRAY(SELECT c.col = ANY (dbops.fn_lucchetto_colonne('vendite.contratti'::regclass, NULL))
+            FROM unnest(ARRAY['utility_id', 'emittente_fiscale_id', 'numero', 'billing_account_id'])
+                 WITH ORDINALITY AS c(col, n)
+           ORDER BY c.n),
+    ARRAY[true, true, true, false],
+    '19) il lucchetto di colonna del contratto: utility, emittente e numero fermi anche in bozza (il montaggio in bozza non ferma niente), il cliente no');
 
 -- La frase resa: il lucchetto passa il nome della colonna, la frase non lo usa.
 CREATE FUNCTION pg_temp.frase(p_sql text) RETURNS text

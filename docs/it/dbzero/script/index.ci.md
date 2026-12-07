@@ -109,7 +109,7 @@ search:
 - [fn_disdetta_cliente](manual/fn_disdetta_cliente.md) — (rev 2026-08-21)
 - [fn_doc_azione_passaggio](manual/fn_doc_azione_passaggio.md)
 - [fn_doc_azioni_permesse](manual/fn_doc_azioni_permesse.md)
-- [fn_doc_colonna_modificabile](manual/fn_doc_colonna_modificabile.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
+- [fn_doc_colonna_ferma_dal_montaggio](manual/fn_doc_colonna_ferma_dal_montaggio.md) — **Il montaggio da solo**: con il documento in questo stato, un lock «si tocca solo in bozza» della tabella ferma questa colonna?
 - [fn_doc_date_consegna_anteriori](manual/fn_doc_date_consegna_anteriori.md) — (nata il 2026-10-13, dal collaudo)
 - [fn_doc_lock_colonna_bloccata](manual/fn_doc_lock_colonna_bloccata.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
 - [fn_doc_lock_montaggi](manual/fn_doc_lock_montaggi.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)

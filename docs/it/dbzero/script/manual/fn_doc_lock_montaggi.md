@@ -1,11 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_doc_lock_montaggi()`
 
+> **Ultimo aggiornamento**: 7 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento funzioni:
 > • [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola) — la grammatica degli argomenti
 > • [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la decisione
-> • [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la domanda di una capability
+> • [script.fn_doc_colonna_ferma_dal_montaggio](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio) — la domanda di una capability per una colonna
 > • [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) · [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — i due lock che legge
 > • [dbops.fn_trigger_argomenti](/dbzero/dbops/funzioni/fn_trigger_argomenti) — gli argomenti di un trigger come `text[]`
 
@@ -36,9 +38,9 @@ dato**.
 | Pezzo | Che cosa fa | Chi lo usa |
 | --- | --- | --- |
 | `script.fn_doc_lock_regola` | **la grammatica**: dagli argomenti alla regola (quale argomento è cosa, i default, le liste separate da virgola) | i due lock, il lettore |
-| `script.fn_doc_lock_colonna_bloccata` | **la decisione**: con il documento in questo stato, quale di queste colonne non si cambia? | i due lock, la check generica |
-| `script.fn_doc_lock_montaggi` | **il lettore**: i lock di una tabella, ciascuno con la sua regola | la check generica |
-| `script.fn_doc_colonna_modificabile` | **la domanda di una capability**: questa colonna, in questo stato, si cambia da sola? | le check di dominio (oggi la promessa di consegna) |
+| `script.fn_doc_lock_colonna_bloccata` | **la decisione**: con il documento in questo stato, quale di queste colonne non si cambia? | i due lock, le capability |
+| `script.fn_doc_lock_montaggi` | **il lettore**: i lock di una tabella, ciascuno con la sua regola | le capability |
+| `script.fn_doc_colonna_ferma_dal_montaggio`, `script.fn_doc_riga_modificabile`, `script.fn_doc_testata_in_stato` | **le domande delle capability**: questa colonna, questa riga intera, questa testata, in questo stato | le check di dominio (la promessa di consegna) e le `fn_available_actions_*` |
 
 Leggere lo stesso dato non basta: anche il **significato** degli argomenti e la **regola**
 sarebbero scritti due volte, nel trigger e nel lettore. Per questo grammatica e decisione

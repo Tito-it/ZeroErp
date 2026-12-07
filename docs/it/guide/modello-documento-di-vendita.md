@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -37,7 +37,7 @@
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) e [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — fuori dalla bozza righe e colonne della testata sono ferme
 > * [script.fn_doc_lock_regola](/dbzero/script/funzioni/fn_doc_lock_regola) e [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la grammatica del montaggio e la decisione, comuni ai due blocchi
 > * [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio: che cosa è fermo su una tabella, in quali stati
-> * [script.fn_doc_colonna_modificabile](/dbzero/script/funzioni/fn_doc_colonna_modificabile) — la stessa decisione, chiesta prima di scrivere, lucchetto di colonna compreso
+> * [script.fn_doc_colonna_ferma_dal_montaggio](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio) — la decisione del solo montaggio, senza il lucchetto
 > * [script.fn_doc_testata_in_stato](/dbzero/script/funzioni/fn_doc_testata_in_stato) — le colonne ferme della testata di un documento in uno stato, per la capability: lucchetto di colonna e montaggio insieme
 > * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — il lucchetto di colonna di un documento: il registro e le regole condizionali che valgono per lui
 > * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — di quale testata è una riga, senza passare dalla RLS
@@ -322,11 +322,11 @@ cambio dell'emittente l'operatore legge che l'emittente non si cambia, non che i
 questo stato, è ferma?» la prende [`script.fn_doc_lock_colonna_bloccata`](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata).
 Le usano i due trigger e anche chi deve sapere **prima** di scrivere se una modifica passerà:
 [`script.fn_doc_lock_montaggi`](/dbzero/script/funzioni/fn_doc_lock_montaggi) restituisce i montaggi accesi
-su una tabella, con la regola già letta, e
-[`script.fn_doc_colonna_modificabile`](/dbzero/script/funzioni/fn_doc_colonna_modificabile) risponde per una
-colonna e uno stato;
+su una tabella, con la regola già letta,
+[`script.fn_doc_colonna_ferma_dal_montaggio`](/dbzero/script/funzioni/fn_doc_colonna_ferma_dal_montaggio)
+risponde per una colonna e uno stato, e
 [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato) dà alla capability di
-ogni documento l'elenco delle colonne ferme. Tutte e due leggono anche il lucchetto di colonna del documento,
+ogni documento l'elenco delle colonne ferme. Quest'ultima legge anche il lucchetto di colonna del documento,
 dalla stessa sede del form ([`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne)): le
 colonne ferme sempre e quelle ferme per una regola condizionale che vale per **quel** documento. Per questo le
 capability passano l'id del documento; una domanda senza documento conta come ferma ogni colonna di una regola
