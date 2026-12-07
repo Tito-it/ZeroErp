@@ -15,7 +15,7 @@
 // filtrato sui movimenti nati dalle righe di quel documento.
 //
 // ⚠️ In `onActivated`, non solo al mount: la vista vive sotto KeepAlive
-//    (AppLayout, `:key="$route.path"`), quindi un deep-link su una vista gia'
+//    (AppLayout, un'istanza per scheda), quindi un deep-link su una vista gia'
 //    in cache non rimonta niente e un'applicazione fatta al mount non
 //    scatterebbe mai (memoria feedback_keepalive_onactivated).
 // ⚠️ Idempotente, e la query si PULISCE dopo averla applicata: lasciarla

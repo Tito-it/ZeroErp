@@ -1168,9 +1168,16 @@ risponde come un id inesistente.
 
 ## 10. Validazione CF e P.IVA
 
-Verifica la congruenza del codice fiscale con i dati anagrafici e segnala
+Verifica che il codice fiscale corrisponda ai dati della persona e segnala
 eventuali duplicati nel sistema. Per la P.IVA, verifica solo i duplicati.
-Restituisce `errors` (bloccanti) e `warnings` (informativi).
+Restituisce `errors` (da correggere) e `warnings` (informativi): è un referto,
+risponde sempre 200.
+
+La coerenza la giudica il database, con la stessa regola del guard che rifiuta al
+salvataggio ([script.fn_check_codice_fiscale_coerente](/dbzero/script/funzioni/fn_check_codice_fiscale_coerente)):
+un `errors[]` per ogni parte che non torna. Si confronta solo il dato presente, e
+il sesso `X` non si confronta. Dal 2026-12-07; prima la diceva una copia Python
+che non confrontava cognome e nome.
 
 | | |
 |---|---|
@@ -1181,11 +1188,13 @@ Restituisce `errors` (bloccanti) e `warnings` (informativi).
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `codice_fiscale` | string | No | Codice fiscale da validare (16 caratteri per congruenza) |
+| `codice_fiscale` | string | No | Codice fiscale da validare (16 caratteri per la coerenza) |
 | `partita_iva` | string | No | Partita IVA da verificare per duplicati |
-| `sesso` | string | No | `M` o `F` — per congruenza CF |
-| `data_nascita` | string (ISO) | No | Data di nascita — per congruenza CF |
-| `comune_nascita_id` | int | No | ID comune di nascita — per congruenza CF (codice catastale) |
+| `cognome` | string | No | Cognome — per la coerenza (lettere 1-3) |
+| `nome` | string | No | Nome — per la coerenza (lettere 4-6) |
+| `sesso` | string | No | `M`, `F` o `X` — per la coerenza (`X` non si confronta) |
+| `data_nascita` | string (ISO) | No | Data di nascita — per la coerenza. Malformata: 400 `E_ANAG_VALIDAZIONE` sul campo |
+| `comune_nascita_id` | int | No | ID comune di nascita — per la coerenza (comune, o stato per chi è nato all'estero) |
 
 ### Risposta (200)
 
@@ -1195,7 +1204,9 @@ Restituisce `errors` (bloccanti) e `warnings` (informativi).
     "errors": [
       {
         "field": "codice_fiscale",
-        "message": "Il sesso nel CF non corrisponde al sesso indicato."
+        "campo": "sesso",
+        "codice": "E_CF_INCOERENTE_SESSO",
+        "message": "Il codice fiscale non corrisponde al sesso indicato."
       }
     ],
     "warnings": [
@@ -1216,6 +1227,8 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "https://host/api/v1/anagrafiche/soggetti/valida-cf-piva/" \
   -d '{
     "codice_fiscale": "RSSMRA80A01H501Z",
+    "cognome": "Rossi",
+    "nome": "Mario",
     "sesso": "M",
     "data_nascita": "1980-01-01",
     "comune_nascita_id": 1234

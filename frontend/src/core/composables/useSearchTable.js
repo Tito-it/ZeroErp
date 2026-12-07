@@ -3,7 +3,8 @@
 //
 // Ricerca universale: legge automaticamente il termine di ricerca da:
 //   1. route.query.search (navigazione diretta dal SearchDrawer)
-//   2. contextStore.searchTerm (navigazione indiretta da menu/tab)
+//   2. contextStore.searchTerm (navigazione indiretta da menu/tab), solo per
+//      la lista che nasce: le liste gia' aperte non lo seguono (D7, 2026-12-07)
 // Nessuna configurazione necessaria nelle singole SearchTable o View.
 //
 // Uso:
@@ -19,6 +20,7 @@ import { ref, computed, unref, watch, onMounted, onActivated, onUnmounted } from
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useContextStore } from '../../stores/context'
+import { useSonoSchedaAttiva } from '../scheda'
 import { MANAGE_ICONS } from '../constants'
 import { QUERY_VIEWPORT_COMPATTO, USO_MISURA, misuraDefault, misuraPerViewport, misureOpzioni } from '../misurePagina'
 import { SEARCH_DEBOUNCE_MS } from './useDebouncedAction'
@@ -78,9 +80,17 @@ export function useSearchTable(store, options = {}) {
     if ('data_a' in store.filters) store.filters.data_a = null
   }
 
-  // Risolve termine ricerca iniziale: route query > context > vuoto
+  // Risolve termine ricerca iniziale: route query > context > quello dello store
+  // ⛔ LA CASELLA PARTE DALLO STORE quando non arriva una ricerca da fuori
+  //    (2026-12-07, collaudo dei giri 1-3 di brief-fe-content-tab-piu-schede-
+  //    stessa-pagina). Una lista puo' nascere con uno store che una ricerca ce
+  //    l'ha gia': lo store unico di una pagina chiusa e riaperta (la vista
+  //    chiusa ora esce dalla cache), gli ultimi filtri della pagina (D8).
+  //    Partendo da vuoto la lista era filtrata per «rossi» con la casella
+  //    vuota, e al primo cambio di un altro filtro (`applyFilters`, che scrive
+  //    la casella nello store) la ricerca spariva senza che nessuno la togliesse.
   const resolvedSearch = incorporata ? '' : (route.query.search || ctx.searchTerm || '')
-  const searchText = ref(resolvedSearch)
+  const searchText = ref(resolvedSearch || store.filters.search || '')
   // Ultimo `?search` di deep-link gia' consumato: serve a onActivated per
   // ri-applicare SOLO un deep-link NUOVO, non a re-imporre quello vecchio a
   // ogni riattivazione (altrimenti svuotare/modificare la ricerca in pagina
@@ -93,20 +103,40 @@ export function useSearchTable(store, options = {}) {
   let searchTimeout = null
   let skipNextDebounce = false
 
-  // Watch reattivo su ctx.searchTerm — gestisce nuove ricerche da SearchDrawer
-  // e navigazione tra pagine con contesto attivo. Aggiorna immediatamente (no debounce).
-  watch(() => ctx.searchTerm, (newTerm) => {
-    if (incorporata) return
-    const term = newTerm || ''
-    if (term !== searchText.value) {
-      clearTimeout(searchTimeout)
-      skipNextDebounce = true
-      searchText.value = term
-      store.filters.search = term
-      store.filters.offset = 0
-      if (term) clearDateDefaultsForExternalSearch()
-      store.fetchList()
-    }
+  // Scopo: applica una ricerca arrivata da un link (`?search=`: ricerca
+  //        universale, «apri documento», AI) se e' NUOVA rispetto all'ultima
+  //        consumata. Risponde se l'ha applicata.
+  function applicaRicercaDaLink(qs) {
+    if (!qs || qs === lastConsumedSearch) return false
+    lastConsumedSearch = qs
+    clearTimeout(searchTimeout)
+    skipNextDebounce = true
+    searchText.value = qs
+    store.filters.search = qs
+    store.filters.offset = 0
+    clearDateDefaultsForExternalSearch()
+    store.fetchList()
+    return true
+  }
+
+  // ⭐ LA RICERCA UNIVERSALE ARRIVA SOLO ALLA LISTA IN CUI SI ATTERRA (D7 e
+  //    D14 di brief-fe-content-tab-piu-schede-stessa-pagina, Tid 2026-12-07).
+  //    Fino a quel giorno ogni lista viva, anche in secondo piano, seguiva
+  //    `ctx.searchTerm`: cercare «Bianchi» spostava anche la scheda che
+  //    lavorava su Rossi. Ora il termine viaggia solo col link (`?search=`,
+  //    che `SearchDrawer` mette sempre) e lo consuma la lista della scheda
+  //    attiva, sulla sua pagina. Il `watch` prende il link verso la pagina
+  //    gia' a video (nessun `onActivated`); l'arrivo da un'altra pagina lo
+  //    prende `onActivated`, e i due non applicano due volte la stessa query.
+  //    `ctx.searchTerm` resta solo il punto di partenza di una lista che
+  //    NASCE dopo (sopra).
+  // ⚠️ Effetto accettato (D14): togliere il contesto in topbar non svuota piu'
+  //    la ricerca delle liste aperte.
+  const sonoAttiva = useSonoSchedaAttiva()
+  const percorso = route.path
+  watch(() => route.query.search, (qs) => {
+    if (incorporata || route.path !== percorso || !sonoAttiva()) return
+    applicaRicercaDaLink(qs)
   })
 
   // Debounce search da input utente → aggiorna store.filters.search e resetta offset
@@ -158,9 +188,10 @@ export function useSearchTable(store, options = {}) {
   })
 
   // Scopo: deep-link `?search=` verso una view gia' cachata da KeepAlive
-  // (AppLayout usa `:key="$route.path"`: navigare allo stesso path con query
-  // diversa RIATTIVA la view, non la rimonta, quindi il setup — unica lettura
-  // di route.query.search, riga ~49 — non ri-esegue). Senza questo hook il
+  // (AppLayout tiene un'istanza per scheda: arrivare da un'altra pagina sulla
+  // scheda gia' aperta RIATTIVA la view, non la rimonta, quindi il setup non
+  // ri-esegue; il link verso la pagina gia' a video lo prende il `watch` su
+  // `route.query.search`, sopra). Senza questo hook il
   // filtro da un deep-link (es. "apri documento" dalla dashboard fatturazione)
   // verrebbe ignorato dopo la prima visita della lista.
   // Idempotente: al primo mount searchText coincide gia' con la query (il
@@ -193,19 +224,13 @@ export function useSearchTable(store, options = {}) {
     )
   }
   onActivated(() => {
-    const qs = incorporata ? null : route.query.search
+    // Nello split la vista pinnata si attiva senza essere la scheda attiva:
+    // il link non e' suo.
+    const qs = incorporata || !sonoAttiva() ? null : route.query.search
     // Applica solo un deep-link NUOVO (query cambiata da quando l'abbiamo
     // consumata l'ultima volta), non a ogni riattivazione: preserva le
     // modifiche/lo svuotamento fatti dall'utente sulla ricerca in pagina.
-    if (qs && qs !== lastConsumedSearch) {
-      lastConsumedSearch = qs
-      clearTimeout(searchTimeout)
-      skipNextDebounce = true
-      searchText.value = qs
-      store.filters.search = qs
-      store.filters.offset = 0
-      clearDateDefaultsForExternalSearch()
-      store.fetchList()
+    if (applicaRicercaDaLink(qs)) {
       firstActivation = false
       return
     }

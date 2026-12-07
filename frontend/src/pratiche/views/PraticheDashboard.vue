@@ -37,7 +37,7 @@ const drawer = useDrawerState()
 //   ("Tutte le pratiche"); param assente = non toccare (navigazione da menu).
 // - pratica_id (+flusso_id) → selezione pratica + percorso (stessa semantica
 //   del click in coda).
-// ⚠️ KeepAlive (AppLayout, key=$route.path): la dashboard viene messa in cache
+// ⚠️ KeepAlive (AppLayout, una istanza per scheda): la dashboard viene messa in cache
 // e ri-attivata senza remount — setup/onMounted girano UNA volta sola. I
 // deep-link si applicano quindi in onActivated (fired anche al primo mount),
 // in modo idempotente. Il filtro tipo e' pero' anticipato ANCHE nel setup:

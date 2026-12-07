@@ -752,9 +752,20 @@
       "messaggio": "Hai raggiunto il massimo di schede aperte. Scegli quali chiudere per aprire la nuova: è proposta la più vecchia.",
       "modifiche": "modifiche non salvate",
       "avviso_modifiche": "Fra le schede scelte ce ne sono con modifiche non salvate: chiudendole andranno perse.",
-      "conferma": "Chiudi e apri"
+      "conferma": "Chiudi e apri",
+      "vai": "Vai a questa scheda"
     },
-    "naviga": "{nome} — scheda successiva {succ}, precedente {prec}"
+    "naviga": "{nome} — scheda successiva {succ}, precedente {prec}",
+    "scelta_scheda": {
+      "titolo": "Pagina già aperta",
+      "messaggio": "Questa pagina è già aperta. Scegli una sua scheda, o aprine una nuova coi filtri iniziali.",
+      "nuova": "Apri nuova scheda"
+    },
+    "riassunto": {
+      "ricerca": "«{testo}»",
+      "filtri": "{n} filtro | {n} filtri",
+      "nessuno": "nessun filtro"
+    }
   },
   "errors": {
     "not_found_title": "Pagina non trovata",

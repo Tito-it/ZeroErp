@@ -20,6 +20,7 @@
 //  8. findMenuItem: il figlio di Diagnostica porta il cancello del gruppo
 //  9. resolveTabDisplayLabel: ricalcola, non si fida della label salvata
 // 10. resolveTabDisplayLabel: il nome dato a mano vince, il ripiego e' la label
+// 10-bis. resolveTabDisplayLabel: la seconda scheda della pagina porta il numero (D5)
 // 11. rottaListaTipoRuolo: cliente, fornitore, vettore e PSP la loro lista, il resto i soggetti
 // 12. ingressoListaTipoRuolo: la scheda da aprire (`?open=`) e la ricerca
 // 13. resolveTipoRuoloIcon: le chiavi sono i codici interni che porta il contesto
@@ -114,6 +115,15 @@ describe('resolveTabDisplayLabel', () => {
     )).toBe('Mio')
     expect(resolveTabDisplayLabel({ domain: 'ignoto', label: 'Salvata' }, t, te)).toBe('Salvata')
     expect(resolveTabDisplayLabel(null, t, te)).toBe('')
+  })
+
+  // D5 di brief-fe-content-tab-piu-schede-stessa-pagina (2026-12-07).
+  it('la seconda scheda della pagina porta il numero; la prima e il nome a mano no', () => {
+    const scheda = { domain: 'vendite', menuKey: 'ordini', label: 'x' }
+    expect(resolveTabDisplayLabel({ ...scheda, numero: 1 }, t, te)).toBe('Ordini di vendita')
+    expect(resolveTabDisplayLabel({ ...scheda, numero: 2 }, t, te)).toBe('Ordini di vendita (2)')
+    expect(resolveTabDisplayLabel({ ...scheda, numero: 2, label: 'Rossi', customLabel: true }, t, te))
+      .toBe('Rossi')
   })
 })
 

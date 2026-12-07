@@ -565,10 +565,14 @@ export function resolveNavigationLabel({ domain, menuKey }, t, te = null) {
 // contiene la chiave grezza (`nav_menu.vendite.ordini`), e dopo un cambio
 // lingua e' nella lingua vecchia. Mostrarla com'e' e' il difetto che questo
 // BB chiude.
+// ⭐ La seconda scheda della stessa pagina porta il suo numero, «Preventivi
+//    (2)» (D5 di brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-07);
+//    la prima no. Un'etichetta rinominata a mano resta com'e'.
 export function resolveTabDisplayLabel(tab, t, te = null) {
   if (!tab) return ''
   if (tab.customLabel) return tab.label
-  return resolveNavigationLabel(tab, t, te) || tab.label
+  const nome = resolveNavigationLabel(tab, t, te) || tab.label
+  return tab.numero > 1 ? `${nome} (${tab.numero})` : nome
 }
 
 // Risolve l'icona tab dalla route meta.

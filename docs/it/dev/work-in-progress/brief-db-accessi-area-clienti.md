@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: il team BE/FE**, con la richiesta consolidata (§5.15.16, A … F). Poi la sessione DB col passo 8 (i ritiri del §5.15.16 G), quando il BE dice di essere passato e Tid dà il via. Il lato DB dell'iscrizione è chiuso: L9 è applicato su dbdev, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6201410a9`, PR #380). `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: l'apply di Tid di L9** (§5.15.15, «La verifica»). `/verifica-db` di L9 fatta il 2026-12-07: un `COMMENT` di colonna rimasto indietro (`anagrafiche.iscrizioni.indirizzi`, ora in `20261207-07`) e il caso pgTAP del ruolo del soggetto nato (`test-iscrizione-percorsi-v1` 13). L9 è scritto e provato sullo scratch il 2026-12-07: i pgTAP dei casi che mancavano (P-1 … P-8), la nota di `E_TOKEN`, il «Vedi anche», la richiesta al team BE/FE consolidata (§5.15.16) e la correzione di F-18 (una società non poteva completare l'iscrizione; Q-L9-4 (a), `20261207-07`). Q-L9-1 … Q-L9-4 decise da Tid il 2026-12-07. L'analisi di L9 è fatta il 2026-12-07: tutti i codici del punto 9 sono a catalogo (resta la nota di `E_TOKEN`); dei casi pgTAP ne mancano otto (P-1 … P-8), fra cui la ricevuta vera rifiutata, che L3 dichiarava non provabile e che L8 ha reso costruibile; le guide sono coerenti; tre ritiri aspettano il BE (Q-L9-2). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -39,19 +39,19 @@ a quei paragrafi vanno all'archivio.
 | 6-bis | ~~Tid~~ | ~~Q-L8-1 … Q-L8-9~~: come proposto, Q-L8-9 in L8, Q-L8-7 a 254, 2026-12-06; ~~il via e il range di L8~~: `20261206-60` … `77`, 2026-12-06 | §5.15.14 | — |
 | 6-ter | ~~Tid~~ | ~~Q-L8-10 (gli indirizzi della domanda), Q-L8-11 (il motivo della richiesta)~~: come proposto, 2026-12-07 | §5.15.14 | — |
 | 6-quater | ~~Tid~~ | ~~Q-L8-12 (la categoria del cliente nuovo), Q-L8-13 (il canale del conto)~~: i parametri con l'override per azienda; `PORTALE`, 2026-12-07 | §5.15.14 | — |
-| ~~7~~ | ~~sessione DB~~ | ~~L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata~~: analisi e costruzione, 2026-12-07 | §5.6.5, §5.15.13, §5.15.15 | — |
+| 7 | sessione DB | L9, i codici, i pgTAP trasversali, le guide; la richiesta al team BE/FE consolidata: ~~l'analisi~~, 2026-12-07; la costruzione | §5.6.5, §5.15.13, §5.15.15 | 7-bis |
 | ~~7-bis~~ | ~~Tid~~ | ~~Q-L9-1 … Q-L9-3; il via di L9~~: come proposto, 2026-12-07 | §5.15.15 | — |
 | ~~7-ter~~ | ~~Tid~~ | ~~Q-L9-4 (F-18)~~: (a), 2026-12-07; il numero: il prossimo libero, `20261207-07` | §5.15.15 | — |
-| ~~7-quater~~ | ~~sessione DB nuova, poi Tid~~ | ~~`/verifica-db` di L9; l'apply di `20261207-07` e del CSV, la doc auto-generata, il commit~~: `6201410a9`, PR #380, 2026-12-07 | §5.15.15 | — |
-| 7-quinquies | team BE/FE | La richiesta consolidata: l'iscrizione da sé, le pagine, i codici, i ritiri lato BE | §5.15.16 (A … F) | — |
-| 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15, §5.15.16 G | 7-quinquies (il BE dice che è passato) e il via di Tid |
+| 7-quater | ~~sessione DB nuova~~, poi Tid | ~~`/verifica-db` di L9~~, 2026-12-07; poi l'apply di `20261207-07` e del CSV, il runner (i pgTAP nuovi e cambiati), la doc auto-generata, il commit | §5.15.15 | — |
+| 8 | sessione DB | Il ritiro di `activate-shop` (BE) e la chiusura dell'`INSERT` dell'app; con Q-L9-2, la firma vecchia di `fn_invita_veste`, il ponte del JSON del token, l'`EXECUTE` dell'app su `fn_accendi_veste` | archivio §5.3.6, §5.15.15 | 7, il passaggio del BE e il via di Tid |
+| 8-bis | sessione DB | Il calcolo del codice fiscale (richiesta del BE, D15): il carattere di controllo in una funzione sua e il calcolo intero, coi pgTAP; poi il BE ritira `genera_cf_it` | §5.15.17 | — |
 | 9 | ~~Tid~~ | ~~S-T5-a: in quale giro~~: in L7, con Q-CR-2, 2026-12-06 | §5.7, §5.15.12 | — |
 | 10 | sessione DB | Archiviazione in `work-done/` | — | 8 |
 
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** questa testata e il piano allineati al commit di L9. L9 è committato (`6201410a9`, PR #380, 2026-12-07); L8 e il link a `fn_login_freno_passo` anche (`6fc788e62`, `d81b72100`, 2026-12-07).
+**Da committare:** L9 (§5.15.15): `20261207-07`, i tre pgTAP nuovi o cambiati e l'intestazione di `test-iscrizione-v1`, le tre pagine degli indirizzi di F-18, la dichiarazione del test dello shop, la nota di `E_TOKEN`, il «Vedi anche» di `architettura-multi-face-auth`, questa testata. L8 e il link a `fn_login_freno_passo` sono committati (`6fc788e62`, `d81b72100`, 2026-12-07).
 
 ---
 
@@ -588,7 +588,7 @@ nessuno si ritira.
   `script.fn_get_credenziale_per_email`) ed `E_CREDENZIALE_ALTRA_PERSONA`.
 - Vale per il cliente **e per il fornitore**: censire chi conta su «la credenziale di una veste invitata la crea il
   BE» e sullo username che il BE sceglie oggi.
-- Per Q-CR-7: il login delle porte usa lo username o l'email?
+- ~~Per Q-CR-7: il login delle porte usa lo username o l'email?~~ L'email, com'è oggi (Tid, 2026-12-07; §5.15.16 punto 14).
 
 **L7 costruito** (2026-12-06, range `20261206-37` … `47`, l'altra sessione ferma)
 
@@ -1348,6 +1348,25 @@ voci «censite» chiedono di cercare tutti i lettori, non solo i file nominati.
     (`soggetti_service.py`); poi `cf_validator_it.valida_cf_congruenza_it`, se non ha altri chiamanti.
     `cf_validator_it.genera_cf_it` (il calcolo proposto nel modulo) è una seconda copia della regola delle quattro
     parti: da decidere col BE se legge le funzioni del DB.
+    ✅ **BE 2026-12-07, la congruenza**: `_valida_cf_congruenza` ritirata (la creazione non giudica più il
+    codice, lo rifiuta il guard col campo: `tests/db/test_soggetti_cf_coerente_db`); il referto del blur
+    (`valida-cf-piva/`) legge i motivi da `script.fn_check_codice_fiscale_coerente`, con cognome e nome, e la
+    frase senza valori del registro (Tid: «chiedere al DB»); `valida_cf_congruenza_it` e il suo test ritirati.
+    ⏳ **Il calcolo** (`genera_cf_it`): resta, in attesa della decisione di Tid. Il DB ha le quattro parti e
+    l'algoritmo del carattere di controllo, ma chiuso dentro `script.fn_valida_codice_fiscale` (lo ricalcola
+    per confrontarlo); il builder `dbops.fn_pgtap_cf_libero` compone già un codice intero provando le 26
+    lettere. Manca una funzione che renda il codice intero dai dati della persona: **richiesta al team DB
+    scritta al §5.15.17** (2026-12-07).
+    ⚠️ **Il referto e il guard non giudicano gli stessi soggetti** (`/verifica` del 2026-12-07, da decidere con
+    Tid e il team DB). Il guard confronta solo il codice italiano di persona: stato con ISO2 `IT` e natura con
+    `formato_cf = ALFANUM_16`, e tace per il SUPER_ADMIN. La condizione sta scritta dentro
+    `anagrafiche.trgfn_soggetti_guard_cf_coerente`, e `fn_check_codice_fiscale_coerente` non riceve né stato né
+    natura: il referto (`valida-cf-piva/`) giudica ogni codice di 16 caratteri, quindi un soggetto con stato
+    estero e un codice di quella forma riceve in rosso motivi che il salvataggio non solleva. Il BE non può
+    ricopiare la condizione (sarebbe una seconda sede della regola). Proposta: la condizione «il codice si
+    confronta?» in una funzione del DB, usata dal guard e dal referto (che allora riceve anche `stato_id` e
+    `tipo_soggetto_dettaglio_id`, e il FE li manda). Il SUPER_ADMIN resta informato dal referto: per lui il
+    motivo è un avviso, non un rifiuto.
 16. `create_auth_user_portale` (11) ed `extract_identita_id_from_token_meta` (13).
 
 **E. I codici e le chiavi**
@@ -1387,6 +1406,61 @@ la firma vecchia di `anagrafiche.fn_invita_veste` (quattro argomenti, la credenz
 del token, cioè il trigger `a01`, la funzione e `chk_token_monouso_veste_come_meta`, con la chiave che esce dalle
 righe (dopo 13); l'`EXECUTE` dell'app su `anagrafiche.fn_accendi_veste` (dopo 12). Poi `activate-shop`, lo stub
 `shop/register/check-email/` e la chiusura dell'`INSERT` dell'app sulle vesti.
+
+#### 5.15.17 Richiesta del BE: il calcolo del codice fiscale (D15, 2026-12-07)
+
+**Chi va per primo:** il DB. Il BE oggi resta com'è (il pulsante «Genera CF» chiama `genera_cf_it`): niente si
+rompe se il giro DB arriva dopo. Nasce dal punto 15 (D15) del §5.15.16, dopo la decisione di Tid del 2026-12-07
+(«bisogna capire se il DB possa fare tutto l'algoritmo»): sì, può.
+
+**Il problema.** Il modulo del soggetto propone il codice fiscale dai dati della persona
+(`POST /anagrafiche/soggetti/genera-cf/`). Il calcolo lo fa `cf_validator_it.genera_cf_it`, una **seconda copia**
+della regola che il DB ha già: le quattro parti (`script.fn_codice_fiscale_cognome`, `_nome`, `_data`, `_luogo`) e
+il carattere di controllo. Le due copie sono già divergenti: quella Python prende il luogo dal solo codice
+catastale del comune, quindi **per chi è nato all'estero calcola un codice sbagliato** (il DB usa il codice Z…
+dello stato, `fn_codice_fiscale_luogo`). La congruenza è già passata al DB il 2026-12-07 (punto 15); resta il
+calcolo.
+
+**Che cosa c'è già nel DB** (letto sulla doc auto-generata il 2026-12-07):
+- le quattro parti, ciascuna con NULL quando il dato manca;
+- l'algoritmo del carattere di controllo, ma **chiuso dentro** `script.fn_valida_codice_fiscale`, che lo ricalcola
+  per confrontarlo col sedicesimo carattere;
+- la fixture `dbops.fn_pgtap_cf_libero`, che compone un codice intero e trova il carattere di controllo
+  **provando le 26 lettere** contro `fn_valida_codice_fiscale`.
+
+**Che cosa chiede il BE** (la forma la decide la sessione DB; questa è la proposta):
+
+1. **Il carattere di controllo in una funzione sua**, per esempio `script.fn_codice_fiscale_controllo(p_corpo
+   text)`: dai primi quindici caratteri, il sedicesimo. La usano `fn_valida_codice_fiscale` (al posto del ciclo
+   interno) e la fixture (al posto dei 26 tentativi): regola del 2, una sede sola dell'algoritmo.
+2. **Il calcolo intero**, per esempio `script.fn_codice_fiscale_calcolato(p_cognome, p_nome, p_data_nascita,
+   p_sesso, p_comune_id) RETURNS text`: le quattro parti più il controllo. `STABLE`, `EXECUTE` a `zeroerp_app`.
+   - **Il sesso solo `M` o `F`.** `fn_codice_fiscale_data` legge `X` e NULL come `M`, che va bene per il confronto
+     ma nel calcolo sarebbe un sesso inventato. Oggi lo rifiuta il BE (`E_ANAG_VALIDAZIONE`, campo `sesso`): con la
+     funzione la regola scende nel DB e il BE toglie il suo controllo.
+   - **Un dato mancante** (cognome o nome senza lettere, data, comune, o un comune di cui `fn_codice_fiscale_luogo`
+     non sa il codice) è un rifiuto col **campo** (`cognome`, `nome`, `data_nascita`, `sesso`,
+     `comune_nascita_id`), non un codice con `XXX` o un luogo di ripiego. I codici li sceglie la sessione DB, a
+     catalogo coi messaggi; il BE rigenera le policy e scrive i ripieghi.
+   - **Nessuna omocodia**: rende il codice base. La variante omocodica la assegna l'Agenzia delle entrate e si
+     scrive a mano. Il calcolo non guarda se il codice è già di un altro soggetto: lo dice il referto del blur
+     (il duplicato), e al salvataggio il vincolo.
+3. **I pgTAP**: un codice vero noto; una donna (giorno + 40); una persona nata all'estero (codice Z…); il giro
+   completo (il codice calcolato è valido per `fn_valida_codice_fiscale` e coerente per
+   `fn_check_codice_fiscale_coerente` coi dati da cui nasce); un rifiuto per ogni dato mancante, col campo; `X`
+   rifiutato.
+
+**Dopo il DB, il BE** (stesso giro BE, non prima): `SoggettiService.genera_cf` chiama la funzione e ne traduce i
+rifiuti; si ritirano `genera_cf_it` (e con lei il modulo `cf_validator_it.py`), il controllo del sesso nel service
+e `SoggettiRepository.get_codice_catastale`, che resta senza chiamanti. Il FE non cambia (il pulsante si accende
+già solo con cognome, nome, sesso M/F, data e comune). Si aggiornano `api_soggetti.md` §11 e la riga di
+`cf_validator_it` in `frontend-standards.md` (dal 2026-12-07 la descrive come «solo il calcolo, in attesa del DB»: col
+ritiro del modulo la riga si toglie).
+
+**Guide:** `soggetti-e-ruoli-anagrafici` (§«Il codice fiscale corrisponde alla persona») — **guida indietro**
+dopo il giro: va aggiunta la funzione del calcolo nel «Vedi anche» e una riga «il calcolo proposto ha la stessa
+sede delle parti». **Garanzie ritirate:** nessuna (funzioni nuove, `fn_valida_codice_fiscale` cambia solo
+dentro, stesso esito).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

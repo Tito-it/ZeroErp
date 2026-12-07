@@ -9,6 +9,7 @@
 
 import { defaultFiltroDataDaString } from '../../../core/utils/date'
 import { defineStore } from 'pinia'
+import { storeDellaScheda } from '../../../core/stores/storeDellaScheda'
 import {
   listPreventivi, getPreventivo, createPreventivo, updatePreventivo, deletePreventivo,
   cambiaStatoPreventivo, emettiPreventivo, creaRevisione,
@@ -21,7 +22,13 @@ import { useListaStoreCore } from '../../../core/composables/useListaStoreCore'
 import { TAB_ENTITIES } from '../../../core/constants'
 import { avvisaDopoAzione } from '../../_shared/annullo/avvisoDocumentiCollegati'
 
-export const usePreventiviStore = defineStore('vendite-preventivi', () => {
+// ⭐ UNO STORE PER SCHEDA (2026-12-07, pilota del giro 3 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede Preventivi
+//    hanno due liste coi loro filtri. Il nome `usePreventiviStore` resta: lo
+//    store e' quello della scheda di chi chiama, drawer compresi. La vista lo
+//    chiama `{ diCasa: true }` (gli ultimi filtri della pagina, D8).
+//    ⛔ Fuori da un setup da' errore: v. `storeDellaScheda`.
+export const usePreventiviStore = storeDellaScheda('vendite-preventivi', (id) => defineStore(id, () => {
   const { emitDataChanged } = useTabEvents()
 
   // Floor temporale di default delle liste: vedi `defaultFiltroDataDaString`
@@ -227,4 +234,4 @@ export const usePreventiviStore = defineStore('vendite-preventivi', () => {
   // Reset automatico al logout (autoResetPlugin): items + filters dell'utente
   // non devono persistere per l'eventuale utente successivo sullo stesso browser.
   userScoped: true,
-})
+}))

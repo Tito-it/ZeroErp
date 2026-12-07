@@ -11,6 +11,7 @@ import { useTabsStore } from '../../stores/tabs'
 import { READONLY_KEY, BLOCKED_KEY } from '../composables/useReadonlyMode'
 import { resolveTabDisplayLabel } from '../navigation'
 import { MANAGE_ICONS } from '../constants'
+import { contenitoreScheda } from '../scheda'
 
 const { t, te } = useI18n()
 const router = useRouter()
@@ -29,6 +30,12 @@ const pinnedComponent = computed(() => {
   const match = resolved.matched[resolved.matched.length - 1]
   return match?.components?.default || null
 })
+
+// ⭐ La vista dello split sta nel contenitore della scheda PINNATA (giro 1 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, 2026-12-07): i suoi
+//    figli sanno di essere di quella scheda, non dell'attiva. Il componente si
+//    risolve ancora dal percorso, che e' un attributo della scheda.
+const contenitore = computed(() => (tabs.pinnedTab ? contenitoreScheda(tabs.pinnedTab.id) : null))
 
 // Etichetta ricalcolata come nella barra delle tab: la `label` salvata puo'
 // essere la chiave i18n grezza (tab aperta prima del caricamento dei messaggi).
@@ -67,7 +74,7 @@ function handleSwap() {
 
     <!-- Contenuto: pagina navigabile, scrittura bloccata via provide readonly -->
     <div class="split-panel-content">
-      <component :is="pinnedComponent" :key="tabs.pinnedTab?.path" />
+      <component :is="contenitore" :key="tabs.pinnedTab?.id" :vista="pinnedComponent" />
     </div>
   </div>
 </template>

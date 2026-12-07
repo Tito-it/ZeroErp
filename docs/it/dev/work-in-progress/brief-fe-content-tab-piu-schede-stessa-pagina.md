@@ -2,23 +2,23 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: FE**, dall'elenco delle pagine col flag (D2) e poi dal giro 1. Le decisioni D1…D10 sono prese (§7).
-Il censimento del giro 0 è fatto (§11, sola lettura): resta da scrivere l'elenco delle pagine
-col flag, che aspetta il criterio di D2.
+**Riparte: FE** dal giro 4, i drawer che restano alla loro scheda (D4). Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
+ed elenco delle pagine col flag (§11.5), con D11 presa.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | Tid | ✅ D1…D10 prese il 2026-12-07 | §7 | — |
-| 2 | FE | ✅ Censimento fatto il 2026-12-07 (§11). Resta l'elenco delle pagine col flag di D2 | §11, §6 giro 0 | 1 (solo l'elenco) |
-| 3 | FE | Identità della scheda = `id`, contenitore per scheda, potatura della cache, evento «cambio scheda» (nessun cambio visibile) | §6 giro 1 | 2 |
-| 4 | FE | Building block «store della scheda», dichiarato a Tid prima di scriverlo (regola del 2) | §6 giro 2 | 3 |
-| 5 | FE | Pagina pilota Preventivi: flag di rotta, intenzione dal menu, dialog, nuova scheda | §6 giro 3 | 4 |
-| 6 | FE | I drawer appartengono alla loro scheda (se D4 = sì) | §6 giro 4 | 5 |
+| 2 | FE | ✅ Giro 0 chiuso il 2026-12-07: censimento (§11.1…11.4) ed elenco delle pagine col flag (§11.5) | §11, §6 giro 0 | — |
+| 2-bis | Tid | ✅ D11 presa il 2026-12-07 (come da proposta) | §11.5 | — |
+| 3 | FE | ✅ Giro 1 fatto il 2026-12-07 (§12): identità = `id`, contenitore per scheda, potatura, «cambio scheda». Spec verdi; verificato (`/verifica`, due difetti di `AppLayout` corretti, §12.4); collaudo in-app di Tid superato il 2026-12-07 (§12.3, §12.4) | §6 giro 1, §12 | — |
+| 4 | FE | ✅ Giro 2 fatto il 2026-12-07 (§13): building block `storeDellaScheda`, nella forma approvata da Tid (§13.1). Spec verde, voce nel catalogo, indice rigenerato | §6 giro 2, §13 | — |
+| 5 | FE | ✅ Giro 3 fatto il 2026-12-07 (§14): pilota Preventivi, con D12…D15 prese all'apertura. Spec verdi; collaudo in-app di Tid superato il 2026-12-07 (§14.4); verificato (`/verifica`, due difetti corretti, §14.5) | §6 giro 3, §14 | — |
+| 6 | FE | I drawer appartengono alla loro scheda (D4 = sì) | §6 giro 4 | — |
 | 7 | FE | Estensione area per area | §6 giro 5 | 6 |
 | 8 | FE | Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view | §8 | ogni giro |
 
-**Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D10; D6, D8 e D10 in forma diversa dalla proposta in tabella (§7). Resta da dichiarare a Tid il building block del giro 2, prima di scriverlo.
-**Da committare**: questo brief.
+**Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D15; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
+**Da committare**: giri 0…3 (codice, spec, traduzioni, catalogo e indice BB, frontend-standards, questo brief).
 
 ⚠️ **Analisi critica del 2026-12-07** (stessa data della stesura, verifica sul codice): ha
 corretto §5.1, §5.2, §5.3, §5.4, l'ordine dei giri e ha aggiunto §5.5 e D7…D10. L'elenco di
@@ -316,6 +316,16 @@ D9 (dopo F5 filtri iniziali).
 | D9 | Dopo un ricaricamento della pagina (F5) le schede tornano coi filtri iniziali: va bene? | Sì, come oggi: i filtri non sono salvati nemmeno adesso. Salvarli per scheda è uno sviluppo a parte |
 | D10 | «Apri nuova scheda» senza posto libero: due dialog di seguito (scelta, poi cosa chiudere)? | Sì: sono due domande diverse, e la seconda compare solo al limite. L'alternativa è spegnere «Apri nuova scheda» al limite, con la spiegazione |
 
+✅ **Prese da Tid il 2026-12-07 all'apertura del giro 3, come da proposta** (domande poste in
+chat dopo la lettura del codice):
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D12 | Il riassunto dei filtri della scheda (due dialog e tooltip, §5.2, D5): generico o dichiarato pagina per pagina? | **Generico**: il testo cercato e il numero dei filtri attivi («“rossi” · 2 filtri»), contato con `segnoFiltri` sullo store di casa della scheda, lo stesso numero del segno dei filtri. Vale per ogni pagina senza codice suo. L'alternativa (etichette dei filtri dichiarate dalla pagina, «Cliente: Rossi · Stato: Bozza») chiedeva una dichiarazione per pagina e le etichette dei lookup |
+| D13 | Che cos'è un «link diretto» per D6, visto che il guard non distingue un link dall'«indietro» del browser o da un widget? | **Una navigazione con query** (`?search=`, `?open=`, `ddt_id`…): è quella che sostituirebbe i filtri, cioè il motivo di D6, e apre una scheda nuova. Senza query (indietro, widget) atterra sulla scheda della pagina già aperta, come oggi. L'alternativa (ogni navigazione senza intenzione) apriva una scheda in più a ogni «indietro» |
+| D14 | D7 vale per tutte le liste o solo per le pagine col flag? | **Tutte le liste**: una regola sola. Le liste in secondo piano non copiano più il termine della ricerca universale: lo riceve, con `?search=`, solo quella in cui si atterra. ⚠️ Effetto accettato: togliere il contesto in topbar non svuota più la ricerca delle liste aperte |
+| D15 | La protezione dei link diretti («sono la scheda attiva», §5.5) e le sei viste che copiano a mano `useIngressoDaQuery` (Movimenti, Resi, Pratiche, Giornale, Error log, `FattureSearchTable`, §11.3) | **La protezione ora**, nel composable, anche se Preventivi non lo usa: è un punto solo. **Le sei copie al giro 5**, area per area, quando quelle pagine ricevono il flag: leggono la query solo in `onActivated`, che con due schede è già giusto |
+
 ## 8. Documenti da aggiornare a lavoro fatto
 
 * [frontend-standards.md](../frontend/frontend-standards.md) §Content Tabs: identità della
@@ -435,3 +445,300 @@ voce di menu per evidenziarla: non è identità della scheda, resta com'è.
     È una voce della spec del giro 2.
 * La protezione dei link diretti (§5.5) è una modifica in **un** composable per 13 viste, più
   sei viste scritte a mano che non ne hanno bisogno.
+
+### 11.5 Le pagine col flag (D2, 2026-12-07)
+
+Il criterio è quello di D2, letto sul **modello** della pagina e non sull'uso che se ne fa
+oggi. Una pagina ammette più schede quando presenta un **elenco di fatti o di soggetti del
+dominio** su cui una persona lavora filtrandolo: documenti, anagrafiche, code, registri.
+Non ne ammette quando **definisce come lavora il sistema** (configurazione, amministrazione
+del software) o quando **non è un elenco filtrabile** (home, launcher, pagine d'errore,
+segnaposto, portale e shop, pagine dell'account).
+
+Il flag si chiama `meta.piuSchede: true` e sta sulla **rotta**, non sulla vista: due rotte
+che condividono una vista (le due code degli incassi, inventari e rettifiche) sono due pagine,
+ognuna col suo flag e, per D8, coi suoi «ultimi filtri». La chiave dei ricordi di D8 è quindi
+il **nome della rotta**: è una voce della spec del giro 2.
+
+**Col flag** (37 rotte):
+
+| Area | Rotte | Natura |
+| --- | --- | --- |
+| Anagrafiche | `anagrafiche-soggetti`, `-clienti`, `-fornitori`, `-vettori` | anagrafiche |
+| Anagrafiche | `anagrafiche-titoli-iva-sfondati` | coda di presidio |
+| Catalogo | `catalogo-articoli` | anagrafica |
+| Vendite | `vendite-preventivi`, `-offerte`, `-ordini`, `-ddt`, `-resi`, `-fatture`, `-contratti` | documenti |
+| Vendite | `vendite-listini`, `vendite-promo-articoli` | anagrafiche commerciali |
+| Vendite | `vendite-approvazioni-prezzo`, `vendite-tool-fatturazione` | code |
+| Vendite | `vendite-lotti` | registro dei giri di fatturazione |
+| Pagamenti | `pagamenti-distinte` | documenti |
+| Pagamenti | `pagamenti-coda-abbinare`, `-coda-sospese`, `-rate-fuori-capienza`, `-eccedenze` | code |
+| Pagamenti | `pagamenti-psp` | anagrafica (specializzazione del soggetto, come i vettori) |
+| Magazzino | `magazzino-magazzini` | anagrafica |
+| Magazzino | `magazzino-inventari`, `magazzino-rettifiche` | documenti |
+| Magazzino | `magazzino-disponibilita`, `magazzino-movimenti` | registro interrogabile |
+| Pratiche | `pratiche-gestione` | elenco delle pratiche |
+| Strumenti | `strumenti-code-lavoro` | code |
+| Strumenti | `strumenti-giornale`, `strumenti-email` | registri |
+| Strumenti | `strumenti-diagnostica-processi-automatici`, `-audit-log`, `-error-log`, `-email-log` | registri (vedi D11) |
+
+**Senza flag**:
+
+| Rotte | Perché |
+| --- | --- |
+| tutte le `amm-software-*` (accessi, profili reparto, emittenti fiscali, famiglie documento, matrici, categorie clienti, definizioni workflow e il loro editor, email account e template, personalizzazioni tecniche) | amministrazione del software |
+| `config-tabelle`, `-impostazioni`, `-documenti`, `-personalizzazioni-liste` | configurazione |
+| `catalogo-unita-misura`, `anagrafiche-indirizzi` (tabelle geografiche), `pagamenti-canali-incasso` | configurazione dell'impianto: definiscono i valori con cui si lavora, non il lavoro |
+| `vendite-situazione-aperta`, `vendite-dashboard-competenza`, `vendite-dashboard-backlog` | cruscotti, non elenchi (vedi D11) |
+| `pratiche-home` | launcher: rimanda alla dashboard, che ha il flag |
+| `home`, `forbidden`, `not-found`, segnaposto dei domini senza pagine, `portale-*`, `shop-*`, `sicurezza`, `change-password` e le rotte pubbliche | non sono elenchi, o stanno fuori dalle content tab |
+| le rotte di solo `redirect` (`amm-software-operatori`, `-permessi`, `catalogo-conversioni-uom`, `-uom-tipi`) | non montano una vista: il flag lo porta la rotta d'arrivo |
+
+⚠️ Una rotta nuova nasce **senza** flag: chi la aggiunge decide col criterio qui sopra. Va
+scritto in frontend-standards §Content Tabs (§8).
+
+✅ **D11 — presa da Tid il 2026-12-07, come da proposta**: diagnostica col flag, cruscotti
+senza. Due gruppi che il criterio di D2 non decideva da solo:
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D11a | I registri della diagnostica (processi automatici, audit log, error log, log email dell'amministratore) stanno sotto Strumenti ma sono pagine da amministratore. Col flag? | **Sì.** L'esclusione di D2 nasce dal rischio di due copie dello stesso editor; qui non c'è editor, solo consultazione, e confrontare due filtri dello stesso registro è il caso d'uso della seconda scheda |
+| D11b | I tre cruscotti delle vendite (situazione aperta, competenza, backlog). Col flag? | **No.** Non sono elenchi su cui si lavora ma fotografie con un telaio anno/mesi. Se servirà confrontare due mesi, è uno sviluppo del cruscotto, non una seconda scheda |
+
+## 12. Giro 1 — identità della scheda (2026-12-07)
+
+### 12.1 Cosa è cambiato
+
+| Dove | Che cosa |
+| --- | --- |
+| [tabs.js](../../../../frontend/src/stores/tabs.js) | `segnalaModifiche`, `updateLabel`, `setContextAware` prendono l'id. `schedaDellaRotta(path)` è la scheda di un percorso: l'attiva se è su quel percorso, se no la prima in fila. `schedeDelPercorso(path)` le elenca (sostituisce `findByPath`, che non aveva chiamanti). `rottaApreScheda(rotta)`, regola unica per guard e layout. Segnale `cambioScheda` a ogni cambio dell'attiva. Persistenza per posizione (`activeIndex`, `pinnedIndex`), doppioni conservati; anche l'attivazione si salva |
+| [scheda.js](../../../../frontend/src/core/scheda.js) (nuovo) | Il contenitore per scheda: fornisce l'id ai figli (`useSchedaId`), un componente per scheda di nome `scheda:<id>` |
+| [AppLayout.vue](../../../../frontend/src/core/components/AppLayout.vue) | Chiave del `KeepAlive` = id della scheda della rotta, `include` = le schede aperte (la potatura), `max` = `TABS.MAX_OPEN` (⚠️ tolto dalla verifica, §12.4) |
+| [SplitReadonlyPanel.vue](../../../../frontend/src/core/components/SplitReadonlyPanel.vue) | La vista pinnata nel contenitore della sua scheda |
+| [useDrawerFormPreserve.js](../../../../frontend/src/core/composables/useDrawerFormPreserve.js) | Le modifiche si segnalano alla scheda del contenitore |
+| [router/index.js](../../../../frontend/src/router/index.js) | Il guard usa `rottaApreScheda`; i drawer si chiudono anche a `cambioScheda` |
+
+Presìdi: `tabs.spec.js` (due schede dello stesso percorso, salvataggio e ripristino con
+doppioni), `scheda.spec.js` (id fino al drawer teleportato, due istanze per due schede,
+istanza smontata alla chiusura). Suite frontend intera verde (1519 test), lint e build verdi.
+
+### 12.2 Cosa ha trovato il giro
+
+* ⚠️ **Difetto di oggi, corretto: dopo un ricaricamento (F5) restava solo la scheda a
+  video.** Il ripristino lo faceva `AppLayout` al montaggio, cioè dopo la prima navigazione;
+  l'`openTab` del guard aveva già salvato una fila con la sola scheda della rotta, e il
+  ripristino leggeva quella. Dedotto dal codice (ordine di avvio in `main.js`: `app.use(router)`
+  avvia la navigazione, `AppLayout` si monta quando è risolta), non visto in-app. Ora lo store
+  si ripristina alla nascita, prima del guard, e il guard trova la sua scheda fra le
+  ripristinate. È l'unico cambio visibile del giro: le schede tornano tutte dopo F5.
+* Un drawer nato **fuori da una scheda** (l'ospite del bersaglio in `App.vue`, i drawer della
+  topbar) segnalava le modifiche alla scheda della rotta a video. Resta così, come ripiego di
+  `useSchedaId`: chiudere quella scheda lo chiuderebbe.
+* Una rotta che apre schede ma non ne ha (scheda appena chiusa, navigazione verso la prossima
+  ancora in corso) non rende niente, per un istante: renderla fuori dalla sua scheda ne
+  monterebbe una copia nuova, con le sue chiamate.
+
+### 12.3 Collaudo in-app (✅ superato da Tid il 2026-12-07)
+
+Con una scheda per pagina non deve cambiare niente a video, a parte F5. Da guardare:
+
+1. Apri tre schede, ricarica la pagina (F5): tornano tutte e tre, nell'ordine, sulla stessa
+   scheda attiva. Con lo split aperto, torna anche lo split.
+2. Passa fra le schede: ogni lista conserva filtri, pagina e scorrimento (KeepAlive).
+3. Chiudi una scheda e riaprila dal menu: riparte come una pagina appena aperta (prima
+   ritrovava l'istanza in cache, ora la chiusura la smonta). I filtri sono quelli dello store
+   di pagina, che oggi sopravvive alla chiusura: la lista li mostra ancora (cambierà con D8).
+4. Apri un drawer, modifica un campo senza salvare: pallino sulla scheda giusta; la X della
+   scheda chiede conferma. Cambia scheda: il drawer si chiude, come oggi.
+5. Split: affianca una scheda, scambia i pannelli, chiudi lo split.
+
+### 12.4 Verifica del giro 1 (`/verifica`, 2026-12-07)
+
+Due difetti di `AppLayout`, corretti:
+
+* ⚠️ **Il `max` del KeepAlive scartava la vista di una scheda aperta.** Con dieci schede
+  (`TABS.MAX_OPEN`) e una visita alla home, la cache aveva undici voci e KeepAlive buttava la
+  scheda usata meno di recente: la sua vista smontata, e con lei un drawer con modifiche non
+  salvate, senza conferma (lo smontaggio abbassa anche il pallino). Il difetto c'era già col
+  `max: 10` per percorso. Ora il KeepAlive non ha `max`: la cache è limitata dalle schede aperte
+  (le pota `include`) più le pagine senza scheda, che hanno la chiave del **nome** della rotta e
+  non del percorso (`not-found` risponde a qualunque indirizzo, e con la chiave per percorso la
+  cache cresceva a ogni indirizzo sbagliato). Nessuno spec: lo spec di `scheda.js` riproduce il
+  KeepAlive, non monta `AppLayout`. Da guardare nel collaudo (§12.3, punto 6).
+* ⚠️ **Lasciando la seconda di due schede della stessa pagina, per un istante si attivava la
+  prima.** Il clic su un'altra scheda cambia subito l'attiva, la rotta arriva dopo: in mezzo
+  `schedaDellaRotta(percorso)` dava la prima in fila, e la sua vista passava davanti (coi suoi
+  `onActivated`). Ora `schedaDellaRotta(path, preferitaId)` tiene la scheda già a video se è su
+  quel percorso, e `AppLayout` la passa (`computed` col valore precedente). Spec in `tabs.spec.js`,
+  provato rosso togliendo la preferita.
+
+Collaudo, in aggiunta al §12.3 (✅ superato da Tid il 2026-12-07, nella forma corretta del punto 6):
+
+6. Apri dieci schede; nella prima, una lista lunga, scorri in basso; passa per le altre
+   (la prima diventa la meno recente), vai alla home e torna sulla prima: la lista è ancora
+   scorsa dov'era (la vista non è stata scartata).
+   ⚠️ Corretto il 2026-12-07 dopo il collaudo di Tid: la prima stesura chiedeva di ritrovare
+   un drawer aperto, ma andare alla home è un cambio di pagina e chiude tutti i drawer (regola
+   del 2026-08-19, che resta). I filtri non sono il segno giusto: stanno nello store e
+   sopravvivevano anche allo scarto.
+
+Resta per il giro 3 (non è del giro 1): con due schede della stessa pagina, il «Indietro» del
+browser verso quel percorso torna sulla **prima** in fila, non su quella da cui si veniva.
+
+## 13. Giro 2 — lo store della scheda (2026-12-07)
+
+### 13.1 La forma approvata da Tid
+
+Proposta in chat e approvata da Tid il 2026-12-07, con le due scelte su cui aveva un parere
+esplicito: lo store unico per chi è fuori dalle schede, e «di casa» dichiarato dalla vista.
+
+* **Un building block nuovo**, `storeDellaScheda` ([storeDellaScheda.js](../../../../frontend/src/core/stores/storeDellaScheda.js)),
+  accanto a `storePerIstanza` e con la stessa forma: il file dello store dichiara come si
+  costruisce lo store dato un id. Cambia la durata: la scheda, non il componente. La
+  distruzione dello store (`$dispose` più lo stato tolto da Pinia) era in `storePerIstanza`:
+  è diventata la funzione comune `distruggiStore` (regola del 2).
+* **Quale store riceve chi chiama**: dentro una scheda `<id>@<id scheda>`, lo stesso per tutti i
+  componenti della scheda, drawer compresi, e nello split quello della scheda pinnata. Senza
+  scheda (drawer del bersaglio in `App.vue`, topbar, spec che montano un componente) lo store
+  unico `<id>`, come oggi: quei componenti non sono di una scheda, e dargli quella a video li
+  farebbe scrivere nella sua lista. Fuori da un setup: errore. Gli spec che chiamano lo store
+  direttamente passano da `nellaScheda(id, fn)`.
+* **Muore con la scheda**: il building block segue le schede aperte, quindi coglie ogni modo
+  di chiuderle, e distrugge lo store dopo lo smontaggio della vista.
+* **Ultimi filtri (D8)**: li salva solo lo store di casa, sotto il nome della rotta (D11);
+  «di casa» lo dichiara la vista, `useXxxStore({ diCasa: true })`. Si ricordano i `filters`
+  della lista dalla prima pagina; uno store senza `filters` dichiara cosa ricordare
+  (`ricorda: { leggi, scrivi }`) o non ricorda niente. Solo in memoria, cancellati al logout.
+* **La scheda porta il nome della rotta** (`tab.rotta`, dal guard): la chiave dei ricordi. Si
+  salva con la fila delle schede.
+
+### 13.2 Cosa è cambiato
+
+| File | Che cosa |
+| --- | --- |
+| `core/stores/storeDellaScheda.js` (nuovo) e `.spec.js` | Il building block e lo spec: due schede due store; stessa scheda lo stesso, anche al drawer teleportato e al rimontaggio; senza scheda lo store unico; errore fuori da un setup; store distrutto alla chiusura e **dopo** lo smontaggio della vista; chiusa e aperta un'altra nello stesso giro; le altre schede intatte; ultimi filtri ricordati, ripresi solo con la pagina non aperta, solo dallo store di casa, per rotta; logout |
+| `core/stores/storePerIstanza.js` | Esporta `distruggiStore` |
+| `stores/tabs.js`, `router/index.js` | `openTab({ rotta })`; la scheda la salva e la ripristina; una scheda ripristinata senza nome lo riceve dal guard. Test in `tabs.spec.js` |
+
+Le due voci delicate dello spec sono provate rosse togliendo ciò che fissano: la distruzione
+immediata alla chiusura (la vista smontata leggerebbe uno store distrutto) e il controllo
+«pagina aperta in un'altra scheda».
+
+Nessuna pagina è convertita: a video non cambia niente. La conversione di Preventivi, con
+`preventivi.spec.js` che passa da `nellaScheda`, è del giro 3.
+
+### 13.3 Cosa ha trovato il giro
+
+* ⚠️ **Lo store si distrugge solo dopo la potatura del `KeepAlive`.** La potatura è un effetto
+  `post` di Vue: distrutto nello stesso istante della chiusura, la vista ancora montata
+  leggerebbe per un giro di render uno store senza effetti. Il building block salva i ricordi
+  subito (al logout devono finire prima che si cancellino) e distrugge a render finito.
+* Una scheda ripristinata da una sessione salvata prima di questo giro non ha il nome della
+  rotta finché il guard non ci naviga. Lo store nasce al montaggio della vista, che segue la
+  navigazione, quindi il caso resta solo per la scheda affiancata nello split, resa senza
+  navigazione: chiusa così, non salva i suoi filtri. Riguarda una sola sessione aperta a
+  cavallo dell'aggiornamento.
+
+## 14. Giro 3 — il pilota Preventivi (2026-12-07)
+
+### 14.1 Le decisioni dell'apertura
+
+Prima di scrivere, quattro domande a Tid, prese come da proposta: D12 (riassunto dei filtri
+generico), D13 (link diretto = navigazione con query), D14 (D7 per tutte le liste), D15
+(protezione dei link nel composable ora, le sei copie al giro 5). Stanno nel §7.
+
+### 14.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| Rotta `vendite-preventivi` | `meta.piuSchede: true` (D2) |
+| Store Preventivi | `storeDellaScheda`: uno per scheda; la vista lo chiama `{ diCasa: true }` (D8). `preventivi.spec.js` passa da `nellaScheda` |
+| `stores/tabs.js` | `INTENZIONE` (`MENU`, `NUOVA`), `dichiaraIntenzione`/`prendiIntenzione`; `chiediSceltaScheda` (`richiestaScelta`); `chiediSchedeDaChiudere({ pagina })` risponde anche `{ vai }`; `openTab({ nuova })`; `serveFarePosto(path, { nuova })`; `tab.numero`, il primo libero fra le schede del percorso, salvato con la fila (D5); `closeAll` risponde «annulla» alle domande in attesa |
+| `router/aperturaScheda.js` (nuovo) | La parte del guard che apre la scheda, in un modulo suo con lo spec: D3, D6/D13, D10. Il guard la chiama ed è sempre l'unico che apre le schede |
+| `core/navigaDalMenu.js` (nuovo) | Il menu dichiara l'intenzione e naviga con `force: true` (§5.2). Lo usano `SidebarDomain` (voci, gruppo a comparsa) e `useNavigationFavorites` (preferiti di sidebar, home, topbar). `SidebarItem` e `FavoriteItem` passano anche il tasto centrale |
+| `SceltaSchedaDialog` (nuovo) | La dialog di scelta (§5.2), montata da `ContentTabs` |
+| `ChiudiSchedeDialog` | Con la pagina già aperta: riassunto e «vai a questa scheda» sulle sue righe (D10) |
+| `SchedaDescritta` (nuovo) | Una scheda in un elenco: icona, nome col numero, riassunto, «modifiche non salvate». Lo usano le due dialog (regola del 2) |
+| `useRiassuntoScheda` (nuovo), `storeDiCasa` | Il riassunto dei filtri (D12), anche nel tooltip della linguetta quando la pagina è aperta più volte |
+| `resolveTabDisplayLabel` | «Preventivi (2)» (D5) |
+| `useSonoSchedaAttiva` (in `core/scheda.js`) | La scheda di chi chiama è quella attiva? La leggono `useIngressoDaQuery` (D15) e `useSearchTable` |
+| `useSearchTable` | D7/D14: niente più `watch` su `ctx.searchTerm`; `?search=` lo consuma la lista della scheda attiva sulla sua pagina (`watch` sulla query e `onActivated`) |
+| Traduzioni | `tabs.scelta_scheda.*`, `tabs.riassunto.*`, `tabs.chiudi_schede.vai` (it, en) |
+
+Spec nuovi o estesi: `aperturaScheda.spec.js` (15 test, due regole provate rosse togliendole),
+`SceltaSchedaDialog.spec.js`, `ChiudiSchedeDialog.spec.js`, `useRiassuntoScheda.spec.js`,
+`useSearchTable.ricercaUniversale.spec.js` (provato rosso), `useIngressoDaQuery.spec.js`
+(provato rosso), `SidebarDomain.spec.js`, `navigation.spec.js`, `tabs.spec.js`,
+`storeDellaScheda.spec.js`, `preventivi.spec.js`. Suite completa verde (247 file, 1573 test),
+eslint, oxlint, controllo delle chiavi i18n e build verdi.
+
+### 14.3 Cosa ha trovato il giro
+
+* ⚠️ **Il primo spec della protezione dei link non mordeva.** Senza la protezione il link lo
+  riceveva comunque una vista sola: la prima che reagisce ripulisce la query prima che l'altra
+  la veda. Il difetto quindi non è «due volte» ma **la scheda sbagliata** (la prima montata,
+  non quella a video). Lo spec ora controlla quale scheda lo riceve.
+* **La regola del limite è una sola.** Il link con la query al limite di schede passa dalla
+  stessa `ChiudiSchedeDialog` del menu, con «vai a questa scheda» (D10 vale anche per D6).
+* Il guard era una funzione del router senza spec: la parte delle schede è in
+  `router/aperturaScheda.js` e ha il suo.
+
+* ⛔ **La casella di ricerca nasceva vuota con una ricerca nello store** (trovato rileggendo il
+  collaudo, 2026-12-07; difetto nato col giro 1). `useSearchTable` riempiva la casella solo dal
+  link o dal contesto. Dal giro 1 una pagina chiusa e riaperta ha una vista nuova (la chiusa
+  esce dalla cache), e lo store unico di una pagina non convertita conserva la ricerca; dal giro
+  3 lo stesso succede con gli ultimi filtri di Preventivi (D8). La lista era filtrata per
+  «rossi» con la casella vuota, e al primo cambio di un altro filtro (`applyFilters`) la ricerca
+  spariva. Ora la casella parte dalla ricerca dello store; test 5 di
+  `useSearchTable.ricercaUniversale.spec.js`, provato rosso.
+
+### 14.4 Collaudo in-app (✅ superato da Tid il 2026-12-07, tutti gli 11 punti)
+
+Il link diretto con parametri verso Preventivi (D6) non si prova a mano: nessun punto
+dell'applicazione oggi apre Preventivi con una query. Lo coprono gli spec di
+`aperturaScheda.spec.js`.
+
+1. Da Preventivi, clic su «Preventivi» nel menu: compare la dialog con la scheda aperta e il
+   suo riassunto. «Apri nuova scheda»: si apre «Preventivi (2)» coi filtri iniziali.
+2. Filtri diversi nelle due schede (un cliente per scheda, una ricerca): passando dall'una
+   all'altra ognuna conserva i suoi. Il tooltip della linguetta mostra il riassunto.
+3. Da un'altra pagina, clic su «Preventivi»: la dialog; una riga porta su quella scheda,
+   «Annulla» lascia dove si era.
+4. Ctrl+clic (e clic centrale) su «Preventivi», nel menu e nei preferiti: una scheda nuova,
+   senza dialog.
+5. Salvataggio da un drawer nella prima scheda: la seconda conserva i suoi filtri (si
+   ricarica, `useTabFreshness`).
+6. Drawer aperto in una scheda Preventivi e passaggio all'altra: il drawer si chiude (fino al
+   giro 4), nessun drawer davanti.
+7. Una sola scheda Preventivi, con una ricerca e un filtro: chiusa e riaperta dal menu, riparte
+   da quei filtri, **ricerca visibile nella casella**. Cambiando un altro filtro la ricerca resta.
+8. Con una scheda Preventivi aperta, «Apri nuova scheda» parte dai filtri iniziali (senza
+   contesto attivo in topbar: il contesto dà la sua ricerca alle liste che nascono).
+9. Al limite di schede, clic su «Preventivi» con Preventivi aperta: solo la dialog di
+   chiusura, con «vai a questa scheda» sulle righe Preventivi.
+10. Ricerca universale con due liste aperte: si muove solo quella in cui si atterra.
+11. F5 con due schede Preventivi: tornano tutte e due, «(2)» compreso, coi filtri iniziali (D9).
+
+### 14.5 Verifica dei giri 2 e 3 (`/verifica`, 2026-12-07)
+
+Due difetti, corretti, ciascuno con lo spec provato rosso togliendo la correzione:
+
+* ⚠️ **Ogni clic sulla voce della pagina a video aggiungeva una voce alla cronologia**, su
+  tutte le pagine e non solo su quelle col flag. `navigaDalMenu` naviga con `force: true` (§5.2),
+  e una navigazione forzata verso la stessa posizione vue-router la scrive comunque come `push`:
+  l'«Indietro» del browser restava sulla stessa pagina. Ora verso la posizione a video si naviga
+  con `replace`; il guard gira lo stesso. Spec nuovo `navigaDalMenu.spec.js`.
+* ⚠️ **Il clic centrale su un gruppo della sidebar lo apriva o chiudeva**, mentre il commento di
+  `SidebarDomain.handleMenuClick` (e il §14.2: «`SidebarItem` passa anche il tasto centrale»)
+  dicono che apre solo le pagine. Test 6 di `SidebarDomain.spec.js`.
+
+Allineati alla chiave per scheda i commenti che descrivevano ancora il `KeepAlive` con
+`:key="$route.path"` (`useSearchTable`, `useTabDaQuery`, Movimenti, Resi, Documenti interni):
+il comportamento che descrivevano resta vero, la ragione no. Nel catalogo BB la voce
+`storeDellaScheda` diceva insieme «Adottanti: nessuno ancora» e «Adottanti: Preventivi»: tolta
+la prima.
+
+Guide (`scripts/guide_coinvolte.py` sui file dei giri 1-3): `emittenti-fiscali` e
+`architettura-multi-face-auth`, trovate per `/api/v1/core/me/` letto dal guard: **coerenti**,
+come all'apertura del brief; nessuna delle due descrive le schede.
+
