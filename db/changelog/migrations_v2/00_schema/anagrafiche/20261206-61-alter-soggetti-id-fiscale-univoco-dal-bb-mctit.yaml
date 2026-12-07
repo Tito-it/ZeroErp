@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CHIAVE FISCALE DEL SOGGETTO DAL BUILDING BLOCK
+#   anagrafiche.soggetti.id_fiscale_univoco_cf_piva: SET EXPRESSION
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), F-7, Q-L8-9 (Tid, 2026-12-06:
+#   la colonna adotta il BB gia' in L8).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   L'espressione della colonna generata passa da un CASE scritto qui a
+#   script.fn_id_fiscale_univoco_cf_piva (20261206-60), che la conferma
+#   dell'iscrizione usa per cercare il soggetto: una regola, due lettori.
+#   Il valore non cambia per nessuna riga: la funzione e' lo stesso CASE.
+#
+# ── ⚠️ COSTO ─────────────────────────────────────────────────────
+#   SET EXPRESSION riscrive la tabella dei soggetti e ricostruisce i suoi
+#   indici (uq_soggetto_idstato_id_fiscale_univoco, l'indice trigram): un
+#   lucchetto esclusivo per la durata. Le viste che leggono la colonna
+#   (diciannove, in anagrafiche e vendite) non si ricreano: il tipo resta
+#   text. I trigger della tabella non scattano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-61-alter-soggetti-id-fiscale-univoco-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261206-61-alter-soggetti-id-fiscale-univoco-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti.id_fiscale_univoco_cf_piva: l'espressione della colonna generata e'
+        script.fn_id_fiscale_univoco_cf_piva(codice_fiscale, partita_iva), lo stesso CASE in una sede sola.
+        Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), Q-L8-9.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'script'
+                     AND p.proname = 'fn_id_fiscale_univoco_cf_piva';
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_attribute a
+                    JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+                   WHERE a.attrelid = 'anagrafiche.soggetti'::regclass
+                     AND a.attname = 'id_fiscale_univoco_cf_piva'
+                     AND a.attgenerated = 's'
+                     AND pg_catalog.pg_get_expr(d.adbin, d.adrelid) NOT LIKE '%fn_id_fiscale_univoco_cf_piva%';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti
+                  ALTER COLUMN id_fiscale_univoco_cf_piva
+                  SET EXPRESSION AS (script.fn_id_fiscale_univoco_cf_piva(codice_fiscale, partita_iva));
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti
+                  ALTER COLUMN id_fiscale_univoco_cf_piva
+                  SET EXPRESSION AS (
+                      CASE
+                          WHEN codice_fiscale IS NOT NULL AND partita_iva IS NOT NULL
+                           AND codice_fiscale <> partita_iva
+                          THEN codice_fiscale || ' ' || partita_iva
+                          ELSE COALESCE(codice_fiscale, partita_iva)
+                      END);

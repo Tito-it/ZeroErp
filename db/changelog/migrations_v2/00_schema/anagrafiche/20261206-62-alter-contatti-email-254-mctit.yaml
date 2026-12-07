@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EMAIL DI UN CONTATTO ARRIVA A 254 CARATTERI
+#   anagrafiche.contatti.email: varchar(100) -> varchar(254)
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), F-8, Q-L8-7 (Tid, 2026-12-06).
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   L'email della credenziale (django.auth_user.email) e quella della domanda
+#   d'iscrizione (anagrafiche.iscrizioni.email) arrivano a 254 caratteri, il
+#   limite di un indirizzo. La conferma dell'iscrizione scrive quell'email fra
+#   i contatti del soggetto: con 100 caratteri un'email di 101 … 254 passava
+#   la domanda e faceva morire ogni conferma. Il limite giusto e' uno.
+#
+# ── GARANZIA RITIRATA: GR-L8-1, «un'email di contatto sta in 100 caratteri» ──
+#   Lettori lato DB censiti il 2026-12-06 sul catalogo di dbdev:
+#   - nessuna vista legge la colonna (pg_depend): l'ALTER non ne ricrea;
+#   - nessun'altra colonna email piu' stretta di 254 la riceve (le colonne
+#     email/mail di tipo carattere: contatti 100, iscrizioni 254,
+#     email_account 255, auth_user 254);
+#   - nessuna funzione la copia in un varchar(100) scritto a mano; i %TYPE
+#     delle funzioni non portano la lunghezza (una firma non tiene il
+#     typmod, un DECLARE si risolve alla compilazione): non si ricreano.
+#   Lato BE il censimento lo fa il team (richiesta in L9).
+#   Allargare non perde dati: nessuna riga da toccare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261206-62-alter-contatti-email-254-mctit.yaml
+
+  - changeSet:
+      id: 20261206-62-alter-contatti-email-254
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.contatti.email a varchar(254), come la credenziale e la domanda d'iscrizione (Q-L8-7).
+        Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.contatti'::regclass
+                 AND a.attname = 'email'
+                 AND NOT a.attisdropped
+                 AND pg_catalog.format_type(a.atttypid, a.atttypmod) = 'character varying(100)';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.contatti
+                  ALTER COLUMN email TYPE varchar(254);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Fallisce se nel frattempo e' entrata un'email oltre i 100 caratteri: voluto.
+              ALTER TABLE anagrafiche.contatti
+                  ALTER COLUMN email TYPE varchar(100);

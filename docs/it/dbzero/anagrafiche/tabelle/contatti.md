@@ -13,7 +13,7 @@
 | soggetto_id | uuid | NO |  |
 | soggetto_ruolo_id | bigint | YES |  |
 | nominativo | character varying(100) | NO |  |
-| email | character varying(100) | YES |  |
+| email | character varying(254) | YES |  |
 | telefono | character varying(20) | YES |  |
 | cellulare | character varying(20) | YES |  |
 | pec | character varying(100) | YES |  |

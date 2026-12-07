@@ -68,7 +68,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_credenziale_di_altra_persona(p_auth_user_id integer, p_soggetto_id uuid, p_codice_fiscale text)
-IS 'La credenziale ha una veste su una persona fisica diversa dalla persona indicata? La persona e'' il soggetto, se c''e'', altrimenti il codice fiscale (il soggetto non c''e'' ancora). Sullo stesso soggetto e'' la stessa persona; su un altro soggetto decide il codice fiscale quando ce l''hanno tutti e due (il privato e la sua ditta individuale sono la stessa persona), e quando un codice manca due soggetti diversi sono due persone. Se il soggetto indicato non e'' una persona fisica (il referente di una societa'') risponde false: non si sa dire, e decide il consenso. La usa il guard anagrafiche.fn_guard_credenziale_stessa_persona.';
+IS 'La credenziale ha una veste su una persona fisica diversa dalla persona indicata? La persona e'' il soggetto, se c''e'', altrimenti il codice fiscale (il soggetto non c''e'' ancora). Sullo stesso soggetto e'' la stessa persona; su un altro soggetto decide il codice fiscale quando ce l''hanno tutti e due (il privato e la sua ditta individuale sono la stessa persona), e quando un codice manca due soggetti diversi sono due persone. Se il soggetto indicato non e'' una persona fisica (il referente di una societa'') risponde false: non si sa dire, e decide il consenso. La usano il guard anagrafiche.fn_guard_credenziale_stessa_persona e la decisione della conferma di una domanda d''iscrizione (anagrafiche.fn_esito_conferma_iscrizione), che senza soggetto le passa il codice fiscale della domanda.';
 ```
 
 </div>

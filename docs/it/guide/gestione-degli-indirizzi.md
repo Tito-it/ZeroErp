@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -474,6 +474,19 @@ Per dati non normalizzabili (migrazioni, indirizzi esteri):
 3. Il trigger di normalizzazione porta a NULL i testi vuoti e propone lo stato; il guard della forma rifiuta, col campo, ciò che manca o non torna
 
 La modalità libera è pensata come **eccezione**: la normalizzazione successiva è sempre auspicabile.
+
+### Gli indirizzi di chi si iscrive da sé
+
+Una domanda d'iscrizione porta gli indirizzi che la natura del soggetto e il ruolo cliente pretendono (R9),
+nella stessa forma che ricevono le madri. Si controllano già quando la domanda arriva, con le regole vere: un
+indirizzo sbagliato risponde subito, non al link. Quando il soggetto nasce dalla domanda, li scrive la madre del
+soggetto, con la copia degli obbligatori, e il ruolo cliente riceve gli stessi.
+
+Quando il soggetto c'era già, una domanda anonima non scrive sui suoi dati. Se il ruolo cliente è nuovo e senza
+indirizzi, riceve come Fatturazione l'indirizzo del soggetto: Fatturazione, altrimenti Domicilio fiscale,
+altrimenti Sede legale, con
+[`fn_copia_indirizzo_soggetto_su_ruolo`](/dbzero/anagrafiche/funzioni/fn_copia_indirizzo_soggetto_su_ruolo). Un
+ruolo che ha già indirizzi li tiene.
 
 ### Cambio residenza
 

@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -24,9 +24,10 @@
 > **Vedi anche** — funzioni DB:
 >
 > * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — fa di un soggetto un cliente: ruolo, billing account, cliente
-> * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account e, se serve, l'istanza fittizia
+> * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — il billing account (col canale da cui nasce) e, se serve, l'istanza fittizia
 > * [anagrafiche.fn_update_cliente](/dbzero/anagrafiche/funzioni/fn_update_cliente) — la modifica del cliente
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto alla nascita
+> * [anagrafiche.fn_iscrizione_cliente_proposto](/dbzero/anagrafiche/funzioni/fn_iscrizione_cliente_proposto) — le condizioni di partenza del cliente che si iscrive da sé, dai parametri dell'azienda
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — tipo di garanzia, termine e modalità di pagamento, stato che non esistono (l'automazione della chiave inesistente)
 > * [anagrafiche.fn_check_pdp_occupato](/dbzero/anagrafiche/funzioni/fn_check_pdp_occupato) — un cliente occupa il PDP in un giorno?
 > * [script.fn_cliente_dal_billing_account](/dbzero/script/funzioni/fn_cliente_dal_billing_account) — ruolo e utility del cliente vengono dal billing account
@@ -235,6 +236,25 @@ L'operatore crea il cliente direttamente dall'interfaccia, che nella scelta dell
 
 Per utility con ciclo tecnico complesso (contatore, allaccio, verifica fisica), la creazione del cliente passa dal motore pratiche. L'istanza e reale, collegata a un indirizzo e a un PDP, e il flusso include step di verifica e approvazione. Il database lo pretende dal lato del cliente: per una utility con `richiede_pdp = true` un cliente senza PDP viene rifiutato (`E_PDP_OBBLIGATORIO`). L'istanza reale non la crea un verbo del database: `fn_crea_billing_account` crea solo istanze fittizie, e a `fn_crea_cliente` l'istanza reale si passa gia scritta.
 
+**Creazione dall'iscrizione da sé**:
+
+Il cliente può nascere anche senza un operatore, quando una persona si iscrive dalla porta di un'azienda e
+conferma col link della mail ([Architettura Multi-Face Auth §8.2](/guide/architettura-multi-face-auth)). La
+strada è la stessa, `fn_crea_cliente`, sull'utility che la persona ha scelto fra quelle che l'azienda tiene
+aperte all'iscrizione: sono solo utility senza PDP, quindi l'istanza è fittizia. Nessuno compila il modulo,
+e le condizioni di partenza vengono da cinque parametri dell'iscrizione, che ogni azienda può
+personalizzare:
+
+* `iscrizione_categoria_cliente` e `iscrizione_fatturazione_ordini`: obbligatori; senza un valore la
+  conferma si ferma (`E_CONFIG_MANCANTE`);
+* `iscrizione_valuta`, `iscrizione_modalita_pagamento`, `iscrizione_termine_pagamento`: facoltativi;
+  vuoti, il conto prende la valuta come sempre, e il cliente nasce senza modalità e senza termine.
+
+Poi l'operatore le cambia sul cliente, secondo il rapporto commerciale. Il conto nasce col canale `PORTALE`.
+Gli indirizzi del ruolo cliente sono quelli della domanda quando il soggetto nasce con lei; per un soggetto
+che c'era già, il ruolo nuovo riceve come Fatturazione l'indirizzo del soggetto
+([Gestione degli indirizzi](/guide/gestione-degli-indirizzi)).
+
 ---
 
 ## Flusso operativo step-by-step
@@ -301,6 +321,9 @@ Due conseguenze pratiche:
   **quante fatture** riceverà. Il perché sta in
   [Termini di pagamento §4](/guide/termini-di-pagamento).
 
+Il cliente che si iscrive da sé li riceve dai parametri dell'azienda (vedi
+[Creazione dall'iscrizione da sé](#creazione-manuale-vs-creazione-da-pratica)).
+
 ### 4. Dati catastali
 
 I dati catastali (foglio, particella, subalterno, categoria, rendita) sono legati all'istanza tramite `catasto_unita_immobiliare_id`. Il collegamento tra catasto e indirizzo civico avviene tramite la tabella ponte `catasto_unita_immobiliari_indirizzi`, mantenuta in automatico dal trigger `trgfn_iu_sync_catasto_unita_indirizzo`.
@@ -358,7 +381,8 @@ guida [Gli Emittenti Fiscali](/guide/emittenti-fiscali)) non nasce né un billin
 né un cliente nuovo su un billing account che c'è già (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`); i
 clienti che ci sono vanno avanti. Chi crea il cliente con
 `fn_crea_cliente` puo indicare l'emittente esplicitamente; se un operatore e in
-sessione, l'emittente indicato deve essere il suo.
+sessione, l'emittente indicato deve essere il suo. La conferma di un'iscrizione da sé, che è anonima,
+indica l'azienda della porta da cui la persona si è iscritta.
 
 ⚠️ **Conseguenza pratica da conoscere**: se l'operatore sta lavorando
 sull'emittente sbagliato, il cliente **nasce sbagliato**. È un errore di

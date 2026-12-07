@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -498,6 +498,8 @@ gira. Una letta e non dichiarata è peggio — non si scopre affatto.
 ⭐ **Un registro che scade nasce con quattro pezzi, nello stesso giro**: la colonna `cleanup_at` (nullable: vuota vuol dire «non scade»), la regola `CLEANUP_AT` col suo termine e, dove serve, `base_ts_column`, il trigger alla nascita [`dbops.trgfn_cleanup_at_alla_nascita`](/dbzero/dbops/funzioni/trgfn_cleanup_at_alla_nascita) in fase `m50`, e nel guard sul `DELETE` il ramo che lascia passare la riga scaduta. ⛔ Un guard che rifiuta **una** riga ferma la pulizia dell'**intera** tabella: il giro la salta e prosegue (§8), e senza quel ramo la tabella non cala mai.
 
 ⭐ **Una tabella di lavoro che scade secondo lo stato** non monta il trigger alla nascita. È il caso delle domande d'iscrizione ([anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni)): la domanda in attesa scade col suo token, che non è una colonna della riga, quella confermata o rifiutata N giorni dopo l'esito, quella in richiesta all'operatore mai. La regola `CLEANUP_AT` della tabella ha per base la data dell'esito, vuota finché la domanda non è decisa, così il giro non dà una scadenza a chi aspetta. La scadenza della domanda in attesa la scrivono i verbi, e il trigger alla nascita la sovrascriverebbe (calcola sempre dalla base). Un `CHECK` della tabella lega la scadenza allo stato: c'è sempre sulla domanda in attesa e manca su quella in richiesta.
+
+⭐ **Un registro di freno scade quando smette di contare, non prima.** Una riga che ricorda i tentativi di una provenienza serve finché la sua finestra è aperta o il suo freno dura; se la regola `CLEANUP_AT` le desse solo il termine (ultimo evento + `ttl_days`) e finestra o blocco sono parametri senza tetto, il giro la toglierebbe mentre conta ancora, e la provenienza ripartirebbe da zero. Il verbo che scrive il passo del freno porta quindi la scadenza alla **più lontana** fra ultimo evento + termine, fine della finestra e fine del freno; il trigger alla nascita resta, e dà la base a chi scrive la riga altrimenti. Lo fa la domanda d'iscrizione (`config.iscrizioni_provenienze`); ⚠️ i registri del login (`credenziali_provenienze`, `nomi_tentati_provenienze`) hanno ancora il solo termine di un giorno contro `login_blocco_minuti`.
 
 **Esclusioni:** `dbops.automation_cleanup_exclusions`. Una tabella esclusa non riceve scadenze —
 né dal giro né dal trigger alla nascita — e non perde righe. Il dettaglio sta nella pagina della

@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -22,6 +22,8 @@
 > * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili di un utente, in ordine di priorità
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
+> * [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) · [anagrafiche.fn_iscrizione_del_token](/dbzero/anagrafiche/funzioni/fn_iscrizione_del_token) · [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione) — la domanda d'iscrizione da sé, la pagina del link, la conferma
+> * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) · [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) — l'operatore decide una domanda che passa da lui
 >
 > **Vedi anche** — API e service backend:
 >
@@ -162,11 +164,14 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
   gli argomenti e non chiede permessi: l'applicazione non la esegue. L'operatore ci arriva dal **verbo
   dell'invito**, `anagrafiche.fn_invita_veste`, che crea la veste spenta e chiede il permesso sul tipo di
   veste e sull'azienda: l'operatore di un'azienda invita solo sulla sua (`E_SCOPE_EMITTENTE`). La madre
-  la chiamano anche i dati di sviluppo, e la chiamerà l'iscrizione del cliente. L'utente tecnico di un processo automatico nasce con la veste
+  la chiamano anche i dati di sviluppo e la conferma di una domanda d'iscrizione (§8.2). L'utente tecnico di un processo automatico nasce con la veste
   accesa. Anche il **primo amministratore** di un'installazione nuova entra con la veste accesa:
   `anagrafiche.fn_crea_primo_amministratore` la crea spenta con le regole di `fn_crea_operatore` e la
   accende subito, perché non c'è nessuno che possa invitarlo. Creare un operatore è riservato al
   SUPER_ADMIN, e il primo amministratore è l'unica strada che non lo chiede.
+* ⭐ **La veste di chi si iscrive da sé nasce accesa.** Il link della mail ha già provato l'email, e la
+  conferma accende la veste `CLIENTE` sull'azienda della porta. Fa eccezione la domanda che l'operatore
+  approva per un'email senza credenziale: lì la veste nasce spenta, e parte l'invito di sempre (§8.2).
 * ⭐ **Porta e profili sono due domande.** La veste accesa dice se la porta è aperta; il binding in
   `config.profili_accesso_bindings` dice cosa si può fare dentro: lo scrivono solo i verbi del
   SUPER_ADMIN, e per l'applicazione la tabella è in sola lettura. Un profilo (anche SUPER_ADMIN) si
@@ -228,6 +233,16 @@ prima di leggere il codice.
   profilo può pretenderlo (`config.profili_accesso.richiede_secondo_fattore`). Ogni porta ha il suo passo
   `…/token/secondo-fattore/`. Regole e flusso:
   [Risorse umane — Secondo fattore di autenticazione](/guide/risorse-umane-e-accessi#secondo-fattore-di-autenticazione).
+* **L'iscrizione da sé ha un freno suo**, sulla provenienza (`config.iscrizioni_provenienze`): dopo un
+  certo numero di domande da un indirizzo IP dentro una finestra di tempo, le domande da lì rispondono
+  `E_ISCRIZIONE_FRENATA` per un po' (parametri `iscrizione_freno_max_domande`,
+  `iscrizione_freno_finestra_minuti`, `iscrizione_freno_blocco_minuti`). Il passo è quello del login; la
+  finestra serve perché una domanda non è un fallimento, e senza un successo che azzeri il conteggio
+  questo crescerebbe per sempre. ⚠️ Il database conta solo le domande **accettate**: una domanda
+  rifiutata annulla anche il suo conteggio. Chi prova e sbaglia lo ferma il throttle del backend, per IP
+  ed email. La riga di una provenienza non scade mentre conta: la sua scadenza è la più lontana fra un
+  giorno dopo l'ultima domanda, la fine della finestra e la fine del freno, così una finestra o un freno
+  lunghi non si perdono al giro di pulizia.
 
 ### 3.3 Il vincolo "persona fisica pura" vale per l'operatore
 
@@ -406,6 +421,10 @@ Il **canale di origine** racconta da dove è nato un dato; non decide chi lo ved
 * `vendite.ordini`: da dove è nato l'ordine;
 * `vendite.fatture`: da dove è nata la fattura B2B.
 
+Il canale si dice quando la riga nasce, perché dopo non cambia: il billing account lo riceve fra i campi
+di `anagrafiche.fn_crea_billing_account`, e senza vale `ADMIN`. Il conto del cliente che si iscrive da sé
+nasce `PORTALE`.
+
 Le figlie (righe, scadenze, indirizzi) non la ripetono: la leggono dal padre. Gli acquisti non hanno
 canale, perché nascono tutti all'interno.
 
@@ -551,21 +570,51 @@ La disattivazione passa da `…/disattiva-portale/` e spegne la veste di **un** 
 `identita_id`; con la veste si invalidano gli inviti ancora in giro, anche quelli dello shop. Il cambio password obbligato lo
 gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
-### 8.2 Self-service dello shop: non ancora costruito
+### 8.2 L'iscrizione da sé del cliente
 
-La registrazione autonoma sul negozio non esiste ancora. Ci sono due **stub** che rispondono `501`:
-`POST /api/v1/shop/register/check-email/` e `POST /api/v1/portale/profile/activate-shop/` (questo dice
-che la registrazione è chiusa: l'accesso del cliente lo attiva l'amministratore dell'azienda).
+Un cliente può chiedere l'accesso da solo, dalla porta di un'azienda. Nel database la strada è costruita;
+le API non ancora: i due stub del negozio (`POST /api/v1/shop/register/check-email/`,
+`POST /api/v1/portale/profile/activate-shop/`) rispondono `501`.
 
-⏸️ Il disegno qui sotto nasceva con la veste `SHOP_CUSTOMER`, ritirata il 2026-12-03 e confluita in
-`CLIENTE` per azienda: va rivisto quando si deciderà che cosa diventa lo shop. Il disegno di allora:
+1. **La domanda** (`anagrafiche.fn_registra_iscrizione`, anonima). Chi la compila dà email, natura, dati
+   fiscali, indirizzi e, per una società, il referente. L'azienda la dice la porta accesa da cui arriva la
+   richiesta (`E_PORTA_NON_TROVATA`). L'utility si sceglie fra quelle che l'azienda tiene aperte
+   ([Emittenti fiscali](/guide/emittenti-fiscali)). I dati si controllano con le regole della creazione
+   vera del soggetto: un dato sbagliato risponde subito, col suo codice. La domanda non dice mai se il
+   soggetto o l'email esistono già. Una domanda nuova con la stessa email e lo stesso identificativo dalla
+   stessa porta prende il posto di quella in attesa, e il link vecchio non vale più. Sopra c'è il freno
+   per provenienza (§3.2).
+2. **Il link.** La domanda porta un token monouso (`ISCRIZIONE`) che scade dopo `iscrizione_token_ore`
+   ore; con lui scade la domanda in attesa. La pagina del link chiede al database se serve la password
+   (`anagrafiche.fn_iscrizione_del_token`, senza consumare il token): serve solo se la conferma creerà la
+   credenziale dell'email.
+3. **La conferma** (`anagrafiche.fn_conferma_iscrizione`, anonima) consuma il token e decide. Un token che
+   non vale risponde `E_TOKEN`; se la conferma si ferma, anche il consumo si annulla e il link resta buono.
+   * **il soggetto non c'è**: nasce dai dati e dagli indirizzi della domanda, **da verificare**
+     ([Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)), cliente
+     dell'azienda della porta, con la credenziale e la veste `CLIENTE` accesa;
+   * **il soggetto c'è**: si aggancia da solo soltanto un privato già verificato che ha l'email della
+     domanda fra i suoi contatti. Riceve la veste sull'azienda, e ne diventa cliente se non lo era;
+   * **altrimenti la domanda passa all'operatore** (`RICHIESTA`), col motivo: l'email è di un'altra
+     persona (`ALTRA_PERSONA`), il soggetto è da verificare (`DA_VERIFICARE`), l'email non è fra i suoi
+     contatti (`EMAIL_NON_TRA_I_CONTATTI`), è una partita IVA, una società o un ente (`PARTITA_IVA`: un
+     contatto non prova il potere di rappresentarla). Non nasce niente, e la password non si usa;
+   * **la veste su quel soggetto e quell'azienda è revocata**: la domanda si chiude (`RIFIUTATA`,
+     `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
+4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente, approva
+   (`anagrafiche.fn_approva_iscrizione`) o rifiuta col motivo (`anagrafiche.fn_rifiuta_iscrizione`) solo
+   una domanda in `RICHIESTA` della sua azienda (`E_ISCRIZIONE_ALTRA_AZIENDA`). L'approvazione crea come
+   la conferma. Se l'email non aveva una credenziale, questa nasce senza password, la veste nasce
+   **spenta** e il backend manda l'invito del §8.1: l'approvazione è un invito dell'operatore. Approvare
+   non verifica il soggetto: è un gesto a parte.
 
-* **email nuova**: la registrazione crea in una transazione soggetto persona fisica, ruolo cliente,
-  billing account con `canale_origine = 'SHOP'`, credenziale e veste `SHOP_CUSTOMER` spenta; l'email di
-  verifica la accende;
-* **email già registrata**: la registrazione si **rifiuta** con un messaggio esplicito, e chi ha già una
-  credenziale entra dalla sua porta e attiva lo shop dal profilo, con conferma via email. Chi conosce
-  l'email di un altro non deve poter creare per lui una veste in più.
+Conferma e approvazione passano da una funzione sola (`anagrafiche.fn_applica_conferma_iscrizione`), sotto
+un lucchetto sulla chiave del soggetto: due conferme dello stesso codice fiscale non creano due soggetti.
+Il cliente nuovo nasce con le condizioni di partenza dell'azienda
+([Generazione cliente](/guide/generazione-cliente)), e il suo conto nasce `PORTALE` (§6.4).
+
+⏸️ Che cosa diventa il negozio online è ancora da decidere: oggi il portale e il negozio passano dalla
+stessa porta e dalla stessa veste `CLIENTE`.
 
 ### 8.3 Recupero password
 
@@ -760,7 +809,7 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
   `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
 * la **RLS del fornitore**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
-* il **self-service dello shop** (§8.2).
+* le **API dell'iscrizione da sé** (§8.2): il database c'è, gli endpoint sono ancora stub.
 
 **Evoluzioni possibili:**
 

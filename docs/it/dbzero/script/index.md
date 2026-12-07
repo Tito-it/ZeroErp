@@ -234,6 +234,7 @@ search:
 - [fn_guard_utente_stesso](funzioni/fn_guard_utente_stesso.md) — (scritta il 29-09-2026)
 - [fn_guard_utility_tipo_ruolo](funzioni/fn_guard_utility_tipo_ruolo.md) — (latest review 27-11-2026) `script.fn_guard_utility_tipo_ruolo` valida la coerenza tra `utility_id` e `tipo_ruolo_id`: passa solo se `config.utilities_tipi_ruolo` ha la coppia con una riga accesa e valida oggi. Un'utility **senza righe** non è ammessa per **nessun** tipo di ruolo: la matrice è chiusa, come nella tendina `anagrafiche.fn_lookup_utilities_per_ba`.
 - [fn_has_identita_attiva](funzioni/fn_has_identita_attiva.md) — (latest review 19-04-2026)
+- [fn_id_fiscale_univoco_cf_piva](funzioni/fn_id_fiscale_univoco_cf_piva.md)
 - [fn_identificativo_fiscale_forma](funzioni/fn_identificativo_fiscale_forma.md)
 - [fn_identita_super_admin_senza_scadenza](funzioni/fn_identita_super_admin_senza_scadenza.md)
 - [fn_imponibile_riga](funzioni/fn_imponibile_riga.md) — (funzione nata il 2026-09-28, `20260928-16`)
@@ -246,6 +247,7 @@ search:
 - [fn_is_proprietario_tabella](funzioni/fn_is_proprietario_tabella.md) — (scritta il 25-09-2026)
 - [fn_is_super_admin](funzioni/fn_is_super_admin.md) — (latest review 20-04-2026 — filtro OPERATORE)
 - [fn_is_super_admin_account](funzioni/fn_is_super_admin_account.md) — (scritta il 29-09-2026)
+- [fn_iscrizione_parametri](funzioni/fn_iscrizione_parametri.md)
 - [fn_job_run_end](funzioni/fn_job_run_end.md) — (latest review 18-06-2026 — registrazione run job headless)
 - [fn_job_run_start](funzioni/fn_job_run_start.md) — (latest review 18-06-2026 — registrazione run job headless)
 - [fn_list_parameters_for_user](funzioni/fn_list_parameters_for_user.md)
@@ -363,6 +365,7 @@ search:
 - [fn_stato_cessazione_id](funzioni/fn_stato_cessazione_id.md)
 - [fn_stato_emissione_id](funzioni/fn_stato_emissione_id.md)
 - [fn_stato_id_da_iso2](funzioni/fn_stato_id_da_iso2.md) — (18-10-2026 — decisione D-1 di Tid)
+- [fn_stato_id_dichiarato](funzioni/fn_stato_id_dichiarato.md)
 - [fn_stato_iniziale_id](funzioni/fn_stato_iniziale_id.md)
 - [fn_stato_per_colonna_id](funzioni/fn_stato_per_colonna_id.md)
 - [fn_stato_proposto_id](funzioni/fn_stato_proposto_id.md) — (18-10-2026 — decisione D-1 di Tid, richiesta del backend in `brief-db-processi-accensione-per-ambiente` §6.11)

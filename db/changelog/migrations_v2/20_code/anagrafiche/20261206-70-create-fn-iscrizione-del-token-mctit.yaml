@@ -1,0 +1,147 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_iscrizione_del_token — la pagina di conferma chiede la password?
+#   Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8), F-5, Q-L8-5, Q-L8-8 (Tid, 2026-12-06).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Una lettura anonima del token della domanda che non lo consuma: lo stesso
+#   gesto del «…-validate/» del reset. Risponde solo se serve la password:
+#   la conferma creera' una credenziale (esito NUOVO o AGGANCIA, l'email senza
+#   credenziale). Con una credenziale gia' sua, o con la domanda che passera'
+#   all'operatore (Q-L8-8), la password non si chiede. Chi ha il token ha
+#   provato l'email: «hai gia' un accesso» non svela niente a un estraneo.
+#   La decisione e' quella della conferma (anagrafiche.fn_esito_conferma_iscrizione),
+#   letta senza lucchetti: e' un suggerimento alla pagina, la conferma la
+#   rilegge sotto il suo lucchetto.
+#
+#   Il token che non vale (scaduto, usato, inesistente, di un altro tipo, di
+#   una domanda non piu' in attesa) risponde E_TOKEN, come gli altri rifiuti.
+#
+# ── POSTURA ──────────────────────────────────────────────────────
+#   SECURITY DEFINER, STABLE, search_path fissato, REVOKE da PUBLIC qui;
+#   EXECUTE all'app per nome (90_end/20261206-75 e le altre due sedi).
+#   Anonima come la domanda e la conferma: con un utente in sessione,
+#   E_SCRIPT_CHIAMATA_NON_VALIDA (Q-L8-1).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261206-70-create-fn-iscrizione-del-token-mctit.yaml
+
+  - changeSet:
+      id: 20261206-70-create-fn-iscrizione-del-token
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_iscrizione_del_token: la lettura anonima del token di una domanda, senza consumarlo;
+        risponde se la conferma chiedera' la password. Brief: brief-db-accessi-area-clienti §5.15.14 (lotto L8).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_esito_conferma_iscrizione';
+            - sqlCheck:
+                expectedResult: "0"
+                sql: |
+                  SELECT count(*)
+                    FROM pg_catalog.pg_proc p
+                    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'anagrafiche'
+                     AND p.proname = 'fn_iscrizione_del_token';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_iscrizione_del_token(
+                  p_token_hash config.token_monouso.token_hash%TYPE)
+              RETURNS boolean  -- serve la password: un esito calcolato, nessuna colonna
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi text := 'anagrafiche.fn_iscrizione_del_token';  -- un nome: nessuna colonna
+                  v_id  anagrafiche.iscrizioni.id%TYPE;
+                  -- la decisione della conferma: una riga di una funzione, nessuna colonna
+                  v_esito record;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire alla pagina di conferma se chiedere la password,
+                  --   senza consumare il token p_token_hash.
+                  --
+                  -- Regole:
+                  --   - utente in sessione: E_SCRIPT_CHIAMATA_NON_VALIDA;
+                  --   - token che non vale, o domanda non in attesa: E_TOKEN,
+                  --     la stessa risposta;
+                  --   - la password serve quando la conferma creera' la
+                  --     credenziale: esito NUOVO o AGGANCIA, nessuna
+                  --     credenziale per l'email.
+                  -- =========================================================
+                  IF script.fn_utente_di_sessione(v_chi) IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('utente_in_sessione', true),
+                          NULL::uuid,
+                          v_chi, 'verbo anonimo chiamato con un utente in sessione');
+                  END IF;
+
+                  SELECT i.id
+                    INTO v_id
+                    FROM config.token_monouso t
+                    JOIN anagrafiche.iscrizioni i ON i.id = t.iscrizione_id
+                   WHERE t.token_hash = p_token_hash
+                     AND t.tipo = 'ISCRIZIONE'
+                     AND NOT t.utilizzato
+                     AND t.scadenza > now()
+                     AND i.stato = 'IN_ATTESA';
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_TOKEN',
+                          jsonb_build_object('tipi', ARRAY['ISCRIZIONE']),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT e.* INTO v_esito
+                    FROM anagrafiche.fn_esito_conferma_iscrizione(v_id) e;
+
+                  RETURN v_esito.esito IN ('NUOVO', 'AGGANCIA') AND v_esito.auth_user_id IS NULL;
+              END;
+              $function$;
+
+              -- Una SECURITY DEFINER non si esegue per default: l'app la riceve per nome
+              -- (provisioning e loop 20260205-41), PUBLIC no.
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_iscrizione_del_token(config.token_monouso.token_hash%TYPE) FROM PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.fn_iscrizione_del_token(config.token_monouso.token_hash%TYPE) IS
+                  'Lettura anonima del token di una domanda d''iscrizione, senza consumarlo: risponde se la pagina '
+                  'di conferma deve chiedere la password, cioe'' se la conferma creera'' la credenziale (esito NUOVO '
+                  'o AGGANCIA di anagrafiche.fn_esito_conferma_iscrizione, l''email senza credenziale). Una domanda '
+                  'che passera'' all''operatore non la chiede. Il token che non vale (scaduto, usato, inesistente, di '
+                  'un altro tipo, di una domanda non piu'' in attesa) risponde E_TOKEN, come gli altri rifiuti; con '
+                  'un utente in sessione E_SCRIPT_CHIAMATA_NON_VALIDA. Un suggerimento alla pagina: la conferma '
+                  'rilegge la decisione sotto il suo lucchetto. SECURITY DEFINER, search_path fissato; riceve '
+                  'l''hash, mai il token in chiaro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_iscrizione_del_token(character varying);

@@ -40,6 +40,7 @@ search:
 - [forme_giuridiche](tabelle/forme_giuridiche.md) — (latest review 21-12-25)
 - [forme_giuridiche_tipi_soggetto_dettaglio](tabelle/forme_giuridiche_tipi_soggetto_dettaglio.md) — (latest review 21-12-25) La tabella **`config.forme_giuridiche_tipi_soggetto_dettaglio`** è una **matrice di configurazione** (Strada **B**) che definisce:
 - [identita_scope_bindings](tabelle/identita_scope_bindings.md) — (latest revision 18-04-2026)
+- [iscrizioni_provenienze](tabelle/iscrizioni_provenienze.md)
 - [iva](tabelle/iva.md) — * Centralizzare i **codici IVA** disponibili in un unico repository configurabile. * Gestire:
 - [iva_assoggettamenti](tabelle/iva_assoggettamenti.md) — `config.iva_assoggettamenti` è il **dominio** degli assoggettamenti IVA (causali/fattispecie: esente, non imponibile, reverse charge, fuori campo, ecc.). Viene referenziato da `config.iva.assoggettamento_id` e, opzionalmente, da `config.iva_stati.assoggettamento_id_override`, consentendo di separare la **motivazione fiscale** dall’aliquota e dalla natura.
 - [iva_natura](tabelle/iva_natura.md) — * Fornire il **catalogo ufficiale** dei codici natura IVA previsti dalla normativa per le fatture elettroniche. * Consentire il **mapping automatico** tra i record di `config.iva` e il codice natura da inviare al SDI.
