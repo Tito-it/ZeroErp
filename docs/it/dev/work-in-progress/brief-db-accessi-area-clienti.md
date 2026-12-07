@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid, col commit di L8; poi L9** (punto 9). L8 è applicato su dbdev, verde col runner e con la doc auto-generata rifatta il 2026-12-07 (§5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
+**Riparte: L9** (punto 9). L8 è applicato su dbdev, verde col runner, con la doc auto-generata rifatta, e committato il 2026-12-07 (`6fc788e62`, §5.15.14, «L'apply»). Q-L8-15 decisa (a) da Tid il 2026-12-07 e costruita lo stesso giorno in `20261207-04`. `/verifica-db` fatta il 2026-12-07: due
 difetti corretti nei file non applicati (il `BEGIN ATOMIC` di `-60` divideva il suo `sql:` col `COMMENT`; undici
 `COMMENT` vivi dei BB chiamati dal lotto restavano coi chiamanti di prima), un presidio adeguato
 (`dbops/test-character-n-v1`), una domanda di modello (Q-L8-15, il freno e la scadenza del registro), decisa (a). La costruzione di L8 è scritta:
@@ -17,7 +17,7 @@ della credenziale (`20261206-37` … `48`), è applicato, verde col runner e com
 #375). Analisi, verifica, Q-CR-1 … Q-CR-8 e la costruzione restano al §5.15.12.
 
 L'iscrizione si costruisce a lotti (§5.15.1): L1 … L6 sono applicati, verdi col runner, documentati e committati
-(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner e documentato il 2026-12-07, da committare; resta L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
+(L7, L6 e L5 il 2026-12-06); L8 è applicato, verde col runner, documentato e committato il 2026-12-07; resta L9. Ciò che i lotti chiusi lasciano a L8 e L9 (le richieste al team BE/FE,
 le note per L8, i debiti aperti) è raccolto al §5.15.13.
 
 Il 2026-12-06 il lavoro chiuso è passato nell'archivio
@@ -47,7 +47,7 @@ a quei paragrafi vanno all'archivio.
 **Decisioni aperte di Tid:** se coprire i clienti della veste per azienda in «Altri accessi» (un progressivo in più,
 `dbops.fn_pgtap_crea_cliente` col quarto parametro: archivio §5.13, «Il G6», in fondo); D-M6, che aspetta il cantiere
 del negozio ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7).
-**Da committare:** l'analisi e la costruzione di L8 (§5.15.14), applicata e verde col runner, la doc auto-generata rifatta, le guide e questa testata; nulla di L7 (committato il 2026-12-06, PR #375).
+**Da committare:** il link a `fn_login_freno_passo` nel «Vedi anche» di `architettura-multi-face-auth` e questa testata; L8 è committato (`6fc788e62`, 2026-12-07), L7 anche (2026-12-06, PR #375).
 
 ---
 
@@ -71,7 +71,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
   - [x] L8: Q-L8-1 … Q-L8-6, Q-L8-8, Q-L8-9 come proposto, Q-L8-9 già in L8 (Tid) — 2026-12-06
   - [x] L8: Q-L8-7 confermata, `contatti.email` a 254 (Tid) — 2026-12-06
   - [x] L8: il via e il range (Tid): `20261206-60` … `77` — 2026-12-06
-  - [ ] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8)
+  - [x] L8, i verbi dell'iscrizione e il freno per provenienza (punto 8) — 2026-12-07
     - [x] I changeSet `20261206-60` … `77` e `20261207-03`, i CSV; provati sullo scratch in `ROLLBACK` — 2026-12-06
     - [x] La sonda della nascita: F-13 (gli indirizzi), F-14 (il motivo) — 2026-12-06
     - [x] Q-L8-10, Q-L8-11 (Tid): come proposto — 2026-12-07
@@ -96,7 +96,7 @@ Il piano dei giri e dei lotti chiusi, tutto spuntato, è nell'archivio (com'era 
       `anagrafiche/test-iscrizione-v1` 38 e 39 costruiscono finestra e blocco oltre i 1440 minuti (42/42 sullo
       scratch). Il login si allinea nel suo giro (debito) — 2026-12-07
     - [x] L8: apply su dbdev (Tid), pgTAP verdi col runner, doc auto-generata rifatta — 2026-12-07
-    - [ ] L8: commit (Tid)
+    - [x] L8: commit — 2026-12-07
   - [ ] L9, i codici, i pgTAP trasversali, le guide (punto 9)
   - [ ] Apply di ogni lotto (Tid), pgTAP col runner, doc auto-generata
   - [ ] La richiesta al team BE/FE, consolidata con quelle del §5.15.13
@@ -884,7 +884,7 @@ e il «Vedi anche» di `architettura-multi-face-auth` è il posto naturale; deci
 | [_contatto-predefinito](../../dbzero/anagrafiche/_contatto-predefinito.md), [_indirizzi-obbligatori](../../dbzero/anagrafiche/_indirizzi-obbligatori.md), [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) | **coerenti**: la nota del contatto non nomina la ragione sociale; il soggetto da verificare non ha eccezioni sugli obbligatori, e la prova della domanda anticipa i differiti come la nota ammette; la conferma passa dal ramo senza sessione, l'approvazione da quello con l'operatore |
 
 I link alle pagine delle funzioni nuove (`/dbzero/anagrafiche/funzioni/fn_*iscrizione*`) si risolvono: la doc
-auto-generata è rifatta dopo l'apply (2026-12-07). `fn_login_freno_passo` non è entrata nel «Vedi anche»: resta a Tid.
+auto-generata è rifatta dopo l'apply (2026-12-07). `fn_login_freno_passo` è entrata nel «Vedi anche» di `architettura-multi-face-auth` (Tid, 2026-12-07).
 
 **La costruzione** (via e range `20261206-60` … `77` di Tid, 2026-12-06; `20261207-03`, `-04` da
 `prossimo_changeset`; Q-L8-10 e Q-L8-11 il 2026-12-07)
@@ -1089,7 +1089,7 @@ due registri del login) e [architettura-multi-face-auth](../../guide/architettur
 `login_blocco_minuti`); si allineano nel giro del login, e la seconda copia della scadenza estrae il BB (regola del 2).
 
 **L'apply** (Tid, 2026-12-07): il lotto intero (`20261206-60` … `77`, `20261207-03` … `-06`, i CSV) è applicato su
-dbdev, i pgTAP sono verdi col runner e la doc auto-generata è rifatta. Resta il commit.
+dbdev, i pgTAP sono verdi col runner e la doc auto-generata è rifatta. Committato lo stesso giorno (`6fc788e62`).
 
 ### Giri successivi — l'ordine (riscritto il 2026-12-03, dopo D-P3)
 

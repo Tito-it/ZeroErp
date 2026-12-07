@@ -24,6 +24,7 @@
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
 > * [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) · [anagrafiche.fn_iscrizione_del_token](/dbzero/anagrafiche/funzioni/fn_iscrizione_del_token) · [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione) — la domanda d'iscrizione da sé, la pagina del link, la conferma
 > * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) · [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) — l'operatore decide una domanda che passa da lui
+> * [script.fn_login_freno_passo](/dbzero/script/funzioni/fn_login_freno_passo) — il passo del freno, una regola sola per il login e per l'iscrizione da sé
 >
 > **Vedi anche** — API e service backend:
 >
