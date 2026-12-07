@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-07
 
-**Riparte: Tid, col via al giro 1 e il range dei changeSet (§6). Tutte le decisioni sono prese** (D-RD-1 … D-RD-12, 2026-12-07); lo sviluppo non parte senza il via. **Gli acquisti sono fuori perimetro dal 2026-12-07**: passati ad [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater (Tid: «lo faremo dopo»). Verifiche V-1 … V-4 fatte il 2026-12-07 (§3.6). D-RD-2 … D-RD-9 decise da Tid il 2026-12-07 come proposto (§5); lo sviluppo non parte senza il suo via. Il brief nasce il 2026-12-07 da una
+**Riparte: Tid, con le decisioni dell'analisi critica (§8, D-RD-13 … D-RD-21) (§8). Il censimento DB delle garanzie ritirate è fatto (§9, 2026-12-07) e cambia l'ordine dei giri (§9.5).** Verifiche V-5, V-6 fatte il 2026-12-07 (§8.2): la V-5 smentisce l'A5, la V-6 conferma il B4. L'analisi critica del 2026-12-07 riapre la D-RD-6 (contraddice la guida dei contratti) e mette in discussione D-RD-4, D-RD-9, D-RD-10/11: il via al giro 1 aspetta le sue decisioni. ⚠️ La frase che seguiva, «Tutte le decisioni sono prese (D-RD-1 … D-RD-12)», è superata dal §8. **Gli acquisti sono fuori perimetro dal 2026-12-07**: passati ad [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) §9-quater (Tid: «lo faremo dopo»). Verifiche V-1 … V-4 fatte il 2026-12-07 (§3.6). D-RD-2 … D-RD-9 decise da Tid il 2026-12-07 come proposto (§5); lo sviluppo non parte senza il suo via. Il brief nasce il 2026-12-07 da una
 richiesta di Tid (§1), che ha dato il via al tema trasversale sui documenti lo stesso giorno. Il
 censimento sul catalogo è fatto (§3). Nessuno sviluppo, nessun changeSet, nessun range.
 
@@ -12,13 +12,17 @@ censimento sul catalogo è fatto (§3). Nessuno sviluppo, nessun changeSet, ness
 | 1 | Tid | ✅ 2026-12-07 Decisioni D-RD-2 … D-RD-9, come proposto | §5 | 0 |
 | 1-bis | sessione DB | ✅ 2026-12-07 Verifiche V-1 … V-4 | §3.6 | 1 |
 | 1-ter | Tid | ✅ 2026-12-07 D-RD-10 … D-RD-12, come proposto; gli acquisti passano all'analisi degli acquisti | §5, §3.6 | 1-bis |
-| 3 | Tid | Il via al giro 1 e il range dei changeSet | §6 | 1-ter |
+| 1-quater | sessione DB | ✅ 2026-12-07 Analisi critica | §8 | 1-ter |
+| 2 | Tid | Decisioni D-RD-13 … D-RD-21 | §8 | 1-quater |
+| 2-bis | sessione DB | ✅ 2026-12-07 Verifiche V-5, V-6 sul catalogo | §8.2 | 1-quater |
+| 2-ter | sessione DB | ✅ 2026-12-07 La sezione «Garanzie ritirate» completata col censimento DB | §9 | 1-quater |
+| 3 | Tid | Il via al giro 1 e il range dei changeSet | §6 | 2, 2-ter |
 | 4 | sessione DB | Giro 1: la struttura | §6, fase 2 | 3 |
 | 5 | sessione DB | Giro 2: i verbi e la catena | §6, fase 3 | 4 |
 | 6 | team BE/FE | Il passo applicativo, in un passaggio solo | §7 | 5 |
 | 7 | sessione DB | Guide nello stesso giro, poi l'archiviazione | §4, §6 fase 5 | 6 |
 
-Decisioni aperte di Tid: il via al giro 1 e il range; la guida delle righe del documento (§4, fase 5). Lavoro da committare: questo brief.
+Decisioni aperte di Tid: D-RD-13 … D-RD-21 (§8); il via al giro 1 e il range; la guida delle righe del documento (§4, fase 5). Lavoro da committare: l'analisi critica (§8, §9) in questo brief.
 
 **Brief vicini verificati** (2026-12-07):
 
@@ -52,15 +56,21 @@ Decisioni aperte di Tid: il via al giro 1 e il range; la guida delle righe del d
 - [x] 2026-12-07 Le verifiche V-1 … V-4 (§3.6)
 - [x] 2026-12-07 D-RD-10 … D-RD-12, come proposto (Tid) (§5)
 - [x] 2026-12-07 Acquisti fuori perimetro: passati ad analisi-simmetria-acquisti-vendite §9-quater
+- [x] 2026-12-07 Analisi critica (§8)
+- [ ] D-RD-13 … D-RD-21 (Tid) (§8)
+- [x] 2026-12-07 Verifiche V-5, V-6 (§8.2): A5 smentita, B4 confermato
+- [x] 2026-12-07 «Garanzie ritirate»: censimento dei lettori DB (§9); il default della descrizione e l'assegnazione di `riga_nr` passano al giro 1 (§9.5)
 
 **Fase 2 — Giro DB 1: la struttura** (dopo il via e il range)
 - [ ] `riga_nr` su preventivi, contratti e (secondo D-RD-6) eccezioni d'offerta, al posto di `ordine`
 - [ ] `descrizione` alla lunghezza di D-RD-2, `NOT NULL`, su tutte le righe di vendita (gli acquisti: §9-quater dell'analisi)
 - [ ] `descrizione` sulle tratte che non la hanno (D-RD-3, D-RD-6)
 - [ ] I flag di stampa delle note (D-RD-5); la partizione delle note del reso (D-RD-8)
+- [ ] ⚠️ Dal censimento (§9.5), da confermare: il building block che assegna `riga_nr` e il default della descrizione dall'articolo, come trigger `BEFORE INSERT`, entrano qui e non nel giro 2: senza, il `NOT NULL` rompe ogni `INSERT` che non li scrive
+- [ ] Le viste e le funzioni che bloccano `DROP COLUMN` e cambio di tipo, ricreate nello stesso changeSet (§9.2, §9.3)
 
 **Fase 3 — Giro DB 2: i verbi e la catena**
-- [ ] Building block: `riga_nr` assegnato dal DB quando la riga nasce senza (ritira le quattro copie BE, §3.5)
+- [ ] Building block: `riga_nr` assegnato dal DB quando la riga nasce senza (ritira le quattro copie BE, §3.5). ⚠️ Proposto per il giro 1 (§9.5)
 - [ ] Building block: spostare una riga (rinumera il documento sotto il lucchetto della testata)
 - [ ] Building block: la nota di riga appartiene alla testata (chiude anche S-A10 del magazzino)
 - [ ] Le funzioni che generano un documento dall'altro copiano descrizione e note di riga (§3.3)
@@ -238,8 +248,8 @@ Nessun lettore usa `riga_nr` come **chiave** di un legame fra documenti: i legam
 | [gestione-ordini](../../../guide/gestione-ordini.md) §3.2, §3.4 | **guida indietro**: nomina `descrizione` e le note partizionate, ma non la posizione né che cosa passa al DDT |
 | [gestione-ddt](../../../guide/gestione-ddt.md) §3.5 | **guida indietro**: stessa cosa |
 | [fatturazione](../../../guide/fatturazione.md) | **guida indietro**: da dove nasce la descrizione della riga di fattura non è scritto. Non c'è una decisione da revocare: l'anagrafica è un default implicito della pipeline |
-| [gestione-contratti](../../../guide/gestione-contratti.md) | **guida indietro** se D-RD-6 aggiunge descrizione e posizione al contratto; altrimenti coerente |
-| [gestione-listini](../../../guide/gestione-listini.md) | **coerente**: cita `contratti_righe` per i prezzi, che il brief non tocca |
+| [gestione-contratti](../../../guide/gestione-contratti.md) | **guida indietro** se D-RD-6 aggiunge descrizione e posizione al contratto; altrimenti coerente. ⚠️ Corretto dal §8 (A1): con la D-RD-6 com'è scritta, **lo sviluppo la contraddice** (§2.2: la riga è un modificatore del listino) |
+| [gestione-listini](../../../guide/gestione-listini.md) | **coerente**: cita `contratti_righe` per i prezzi, che il brief non tocca. ⚠️ Corretto dal §8 (A1): il brief tocca `contratti_righe` (posizione e descrizione); l'esito dipende dalla D-RD-13 |
 | [statistiche-del-planner](../../../guide/statistiche-del-planner.md) | **coerente**: legge le quantità del DDT |
 | [acquisti/_dominio-acquisti](../../../dbzero/acquisti/_dominio-acquisti.md) | **fuori perimetro** dal 2026-12-07: si aggiorna col cantiere degli acquisti (§9-quater dell'analisi) |
 
@@ -257,15 +267,15 @@ nella fase 5).
 | D-RD-1 | Che cos'è `riga_nr` | La posizione nel documento, spostabile; l'identità è l'`id` | ✅ Tid 2026-12-07 |
 | D-RD-2 | Lunghezza unica della descrizione: 150 o 200 | **200**, `NOT NULL` ovunque. Con 150 il preventivo perderebbe 50 caratteri che oggi ammette, e la descrizione di riga deve poter essere **più lunga** di quella dell'articolo (150): è il motivo per cui la si modifica. Il reso scende da 255 a 200: la riceve dal DDT, quindi non gli serve di più. Il preventivo diventa `NOT NULL`: una riga senza descrizione prende quella dell'articolo quando nasce, come fa già lo smistamento | ✅ Tid 2026-12-07, come proposto |
 | D-RD-3 | Come arriva la descrizione in fattura | **(a) si copia**: colonna `descrizione` su `commesse_attivita` e `attivita_fatturabili`, scritta da `fn_upsert_commessa_attivita` con la descrizione della riga sorgente (dell'articolo per consumi e oneri), e letta dalla pipeline al posto di `art.descrizione`. È lo stesso schema del prezzo (`prezzo_snapshot`): la fattura dice ciò che il documento ha venduto. (b) si rilegge dalla provenienza in fattura: niente colonne nuove, ma la pipeline deve conoscere ogni tipo di sorgente, e consumi e oneri non hanno una riga sorgente con la descrizione | ✅ Tid 2026-12-07, come proposto |
-| D-RD-4 | Quali note di riga viaggiano, e come | **Tutte le note di riga** della riga sorgente si copiano sulla riga nuova, col loro flag di stampa: la scelta di stamparle l'ha già fatta l'operatore. Fra documenti (preventivo → ordine → DDT, offerta → ordine/contratto, reso → DDT) le copiano le funzioni DB del §3.3. Verso la fattura le legge la pipeline dalla **provenienza** dell'attività e le scrive in `note_fatture`: le note non passano dalla commessa. Le note di **testata** non viaggiano: sono del documento | ✅ Tid 2026-12-07, come proposto |
+| D-RD-4 | Quali note di riga viaggiano, e come | **Tutte le note di riga** della riga sorgente si copiano sulla riga nuova, col loro flag di stampa: la scelta di stamparle l'ha già fatta l'operatore. Fra documenti (preventivo → ordine → DDT, offerta → ordine/contratto, reso → DDT) le copiano le funzioni DB del §3.3. Verso la fattura le legge la pipeline dalla **provenienza** dell'attività e le scrive in `note_fatture`: le note non passano dalla commessa. Le note di **testata** non viaggiano: sono del documento | ✅ Tid 2026-12-07, come proposto. ⚠️ Messa in discussione dal §8 (A2, D-RD-14; B2: manca la revisione del preventivo) |
 | D-RD-5 | Il flag «si stampa» | **Un solo significato**: `visibile` = la nota si stampa (a video si vede sempre, con un'icona se non si stampa). `solo_stampa` si ritira, dopo aver censito i lettori (V-3). In alternativa, si scrive il `COMMENT` delle due colonne e restano tutte e due | ✅ Tid 2026-12-07, come proposto |
-| D-RD-6 | Contratti ed eccezioni d'offerta | **Sì a posizione e descrizione** anche lì: un'offerta e un contratto si stampano come gli altri documenti, e l'offerta passa la descrizione all'ordine e al contratto | ✅ Tid 2026-12-07, come proposto |
+| D-RD-6 | Contratti ed eccezioni d'offerta | **Sì a posizione e descrizione** anche lì: un'offerta e un contratto si stampano come gli altri documenti, e l'offerta passa la descrizione all'ordine e al contratto | ⚠️ **Riaperta** dal §8 (A1, D-RD-13): la premessa contraddice gestione-contratti §2.2 |
 | D-RD-7 | Quando si può spostare una riga | **Solo quando le righe sono modificabili**, cioè sotto il lucchetto `a05` di oggi (bozza). Un documento emesso ha la sua stampa, e non si rinumera | ✅ Tid 2026-12-07, come proposto |
 | D-RD-8 | Le note del reso | Una partizione `note_resi`, come gli altri documenti (un tipo di nota è una riga di `tipi_entita.csv` più la sua partizione) | ✅ Tid 2026-12-07, come proposto |
-| D-RD-9 | Note di un documento emesso | Seguono il lucchetto delle righe: fuori bozza non si scrivono e non si cancellano. Chiude l'aperto di `manual/note.md` | ✅ Tid 2026-12-07, come proposto |
+| D-RD-9 | Note di un documento emesso | Seguono il lucchetto delle righe: fuori bozza non si scrivono e non si cancellano. Chiude l'aperto di `manual/note.md` | ✅ Tid 2026-12-07, come proposto. ⚠️ Messa in discussione dal §8 (A4, D-RD-16) |
 
 | D-RD-10 | Due attività dello stesso gruppo con descrizioni **diverse** | **La descrizione entra nella chiave di raggruppamento**: con descrizioni uguali le attività si fondono come oggi, con descrizioni diverse diventano due righe. L'alternativa, una descrizione scelta fra le altre, ne perde una senza dirlo | ✅ Tid 2026-12-07, come proposto |
-| D-RD-11 | Le note di riga su una riga di fattura che raggruppa più attività | **Tutte le note delle righe sorgente** vanno sulla riga di fattura, nell'ordine delle attività e poi del loro `seq`; due note con lo stesso testo e la stessa posizione si scrivono una volta sola | ✅ Tid 2026-12-07, come proposto |
+| D-RD-11 | Le note di riga su una riga di fattura che raggruppa più attività | **Tutte le note delle righe sorgente** vanno sulla riga di fattura, nell'ordine delle attività e poi del loro `seq`; due note con lo stesso testo e la stessa posizione si scrivono una volta sola | ✅ Tid 2026-12-07, come proposto. ⚠️ Con la D-RD-10, messa in discussione dal §8 (A3, D-RD-15) |
 | D-RD-12 | L'ordine delle righe in fattura | **Resta quello del 2026-08-31 (codice articolo)**: una fattura raccoglie più documenti, e ordinarla per sorgente spezzerebbe lo stesso articolo in punti diversi. Sulla fattura generata lo spostamento a mano **non c'è**: la rigenerazione di un lotto in bozza ricalcola `riga_nr` e cancellerebbe l'ordine scelto. La posizione scelta dall'operatore vale sui documenti che compone lui (preventivo, offerta, contratto, ordine, DDT, reso) | ✅ Tid 2026-12-07, come proposto |
 
 Fuori perimetro, da dire in chiaro: nella **fattura elettronica** la nota di riga non ha un campo
@@ -304,3 +314,296 @@ Nessun range ancora: il via e i numeri li dà Tid (fase 1).
 6. **Stampe**: righe per `riga_nr`, note di riga sopra e sotto secondo `posizione` e `seq`, solo
    quelle da stampare.
 7. **Guide**: le sezioni applicative indicate al §4.
+
+8. **Garanzie ritirate** (§9): censisci i lettori di `riga_nr` che contano sulla sua **stabilità**
+   (ristampa fedele, storico, selezione a video, export), quelli della colonna `ordine` di
+   preventivi, contratti ed eccezioni d'offerta, e chi scrive `preventivi_righe.descrizione` a
+   NULL. Si fa all'arrivo del giro (`/arrivi-db`), prima di cominciare.
+
+## 8. Analisi critica (2026-12-07)
+
+Fatta sulla doc auto-generata e sulle guide; i due punti che chiedevano il catalogo (V-5, V-6)
+sono verificati su dbdev e sullo scratch, stesso giorno (§8.2). Le decisioni le prende Tid: le proposte sono
+scritte accanto, nessuna è presa.
+
+### 8.1 Errori di modello
+
+**A1 — La D-RD-6 parte da una premessa che la guida dei contratti smentisce.**
+[gestione-contratti](../../../guide/gestione-contratti.md) §2.2: una riga di `contratti_righe`
+«non è un "articolo da ordinare" come in un preventivo, ma un **modificatore** che sovrascrive o
+integra il listino» (OVERRIDE, ESCLUSIONE, ADESIONE, AGGIUNTA). Vale lo stesso per
+`offerte_commerciali_eccezioni`. Quindi «posizione e descrizione come gli altri documenti» non
+regge sulla struttura:
+
+* le righe dell'offerta che vengono dal listino **senza eccezione** non hanno una riga propria:
+  niente posizione, niente descrizione, niente nota (la FK `fk_offnote_riga` punta
+  all'eccezione);
+* una ESCLUSIONE con `riga_nr` e `descrizione NOT NULL` è un articolo che in stampa non compare;
+* `vendite.fn_offerta_righe_espanse` non ordina per `ordine`: una posizione sulle eccezioni
+  non decide l'ordine dell'offerta espansa.
+
+L'esito del §4 su gestione-contratti era «guida indietro»: con la D-RD-6 com'è scritta è
+**lo sviluppo la contraddice**, cioè un cambio di modello. Anche gestione-listini «coerente perché
+il brief non tocca `contratti_righe`» non era vero (§4, corretto).
+
+**D-RD-13** — Dove sta la posizione (e la descrizione) di una riga dell'offerta espansa e del
+contratto, se l'operatore la deve scegliere. Strade: (a) fuori perimetro, contratto e offerta
+restano come oggi e la descrizione all'ordine viene dall'articolo o dall'eccezione; (b) la
+posizione e la descrizione solo sulle eccezioni che diventano righe stampate (OVERRIDE,
+ADESIONE, AGGIUNTA), non sulla ESCLUSIONE, e l'ordine dell'espansione le usa; (c) una struttura
+di righe dell'offerta distinta dalle eccezioni. Proposta della sessione: nessuna finché non è
+chiaro se l'offerta si stampa come elenco scelto dall'operatore o come listino filtrato.
+
+**A2 — Le note verso la fattura usano la strada che la D-RD-3 ha scartato per la descrizione.**
+La D-RD-3 rifiuta la (b) perché «la pipeline deve conoscere ogni tipo di sorgente»; la D-RD-4 fa
+esattamente questo per le note (la pipeline BE le rilegge dalla provenienza). La stessa regola
+(«arriva fino alla fattura») ha due meccanismi, uno nel DB e uno nel BE. La partizione
+`note_attivita_fatturabili` (solo ancoraggio RIGA) esiste già ed è il ponte simmetrico al
+prezzo e alla descrizione: scartata senza un argomento.
+
+**D-RD-14** — Le note verso la fattura: (a) come la D-RD-4, la pipeline le legge dalla
+provenienza; (b) si copiano sull'attività quando nasce (`note_attivita_fatturabili`) e la pipeline
+le porta dall'attività alla riga di fattura. Proposta: (b), per coerenza con la D-RD-3.
+
+**A3 — D-RD-10 e D-RD-11 non sono coerenti fra loro.** Due attività con descrizioni diverse
+diventano due righe; due attività con la stessa descrizione e note **diverse** («lotto A»,
+«lotto B») si fondono, e le note si accodano sulla riga unica: il legame fra nota e quantità
+si perde.
+
+**D-RD-15** — (a) le note di riga entrano nella chiave di raggruppamento, come la descrizione;
+(b) la fusione resta e la perdita del legame è accettata, scritta nella guida. Proposta: (a).
+
+**A4 — La D-RD-9 blocca anche le note che non si stampano.** Il motivo dichiarato è «la stampa di
+un documento emesso non cambia»; con la D-RD-5 una nota non stampata non cambia la stampa.
+Bloccarla vieta le annotazioni interne su un documento emesso. La D-RD-9 non dice nemmeno se il
+lucchetto vale per le note di **testata**.
+
+**D-RD-16** — Fuori bozza: (a) tutte le note bloccate (D-RD-9 com'è); (b) bloccate solo le note da
+stampare, e il passaggio del flag verso «si stampa»; le interne restano libere. E le note di
+testata: stesso trattamento delle note di riga, sì o no. Proposta: (b), testata compresa.
+
+**A5 — Lo spostamento può fallire per un articolo spento.** ⚠️ **Smentita dalla V-5** (§8.2): i
+trigger sono `UPDATE OF attivo, articolo_id`, e la doc auto-generata non mostra la lista delle
+colonne. Il testo originale resta come vicolo cieco: la doc auto-generata non basta per dire su
+quali UPDATE scatta un trigger. Testo originale: i trigger
+`trg_*_righe_a10_articoli_require_attivo_ins_upd` scattano su **ogni** UPDATE (nella doc
+auto-generata non hanno `WHEN`), e il corpo di `dbops.trgfn_child_requires_active_parent` non
+salta quando la FK non cambia. Controesempio di struttura: ordine in bozza con una riga di un
+articolo spento dopo l'inserimento; spostare una riga sopra di essa la rinumera, e la
+rinumerazione risponde `E_ATTIVO_PADRE_NON_ATTIVO`. La rinumerazione in due passate raddoppia
+anche gli UPDATE che attraversano audit, storico e gli altri trigger di riga.
+
+**A5-bis — Lo stesso rischio, su un altro trigger: l'erogazione di contratti e offerte** (dalla
+V-5). Su `contratti_righe` e `offerte_commerciali_eccezioni`,
+`trgfn_righe_guard_erogazione_perimetro` scatta su **ogni** UPDATE e non guarda `OLD`: richiama
+`script.fn_check_riga_erogazione`, che rilegge lo stato **di oggi** (l'utility del documento,
+`config.listini_tipologie_utilities`, `vendite.fn_articolo_erogazioni` dell'articolo).
+Controesempio di struttura: contratto in bozza, poi cambia la configurazione delle erogazioni
+dell'articolo o le tipologie ammesse per l'utility; una riga scritta prima, mai toccata, non
+supera più il controllo, e spostare una riga sopra di essa la rinumera e fallisce con
+`E_RIGA_EROGAZIONE_FUORI_PERIMETRO`. Conta solo se la D-RD-13 dà la posizione a contratti e
+offerte. Sulle altre righe (preventivi, ordini, DDT, resi) i trigger che scattano senza lista di
+colonne o confrontano `OLD` (lucchetto, provenienza, pending, componenti, data di consegna con
+`OLD`, padri esistenti con `OLD`) o controllano solo la riga stessa
+(`trgfn_righe_guard_quantita_per_fonte`, `trgfn_ordini_righe_guard_onere_senza_data_consegna`).
+Da sapere anche: su ordini e DDT `trgfn_storico_generic` scrive una riga di storico per ogni
+UPDATE, quindi la rinumerazione in due passate ne scrive due per riga spostata.
+
+**D-RD-17** — (riscritta dopo la V-5) Se la D-RD-13 dà la posizione a contratti e offerte:
+(a) `trgfn_righe_guard_erogazione_perimetro` scatta solo sulle colonne che controlla
+(`UPDATE OF articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa`), come i
+trigger `a10` degli articoli; (b) resta com'è e lo spostamento fallisce finché la riga non viene
+corretta. Proposta: (a), è il significato della regola («non si **scrive** una riga fuori
+perimetro»). Indipendente dalla D-RD-13: lo storico della rinumerazione, (a) due righe per
+spostamento accettate, (b) una passata sola con l'indice differibile. Proposta: (a).
+
+### 8.2 Pezzi che mancano
+
+**B1 — Manca la sezione «Garanzie ritirate»** (AGENTS.md §«Una garanzia ritirata si censisce»).
+Aperta al §9, col censimento DB fatto il 2026-12-07 (passo 2-ter) e la richiesta al BE/FE al §7, riga 8.
+
+**B2 — La D-RD-4 non nomina la revisione del preventivo.** `fn_crea_revisione_preventivo` copia
+la descrizione (§3.3), ma non è nell'elenco delle tratte che copiano le note. Va nella decisione
+insieme alla D-RD-14.
+
+**B3 — Il ciclo di vita della posizione è scritto a metà.**
+
+* La cancellazione di una riga lascia un buco (1, 2, 4): si compatta o no? Il messaggio
+  «la riga N» lo rende visibile all'operatore.
+* L'inserimento **in mezzo** non c'è: solo in coda più lo spostamento. Va detto.
+* Il building block dell'assegnazione non dice il meccanismo (trigger `BEFORE INSERT`, verbo)
+  né il lucchetto sulla testata: senza `FOR UPDATE` della testata ripete la collisione sull'indice
+  univoco del §3.5.
+
+**D-RD-18** — Buchi alla cancellazione: (a) restano; (b) il DB compatta sotto il lucchetto della
+testata. Inserimento in mezzo: (a) no, coda + spostamento; (b) sì, con la posizione nel verbo.
+Proposta: compattare (b) e inserimento in coda (a).
+
+**B4 — Le note scritte a mano su una fattura in bozza.** ✅ Confermato dalla V-6: tutte le FK
+`target_riga_id` delle partizioni di `vendite.note` sono `ON DELETE CASCADE`, anche
+`fk_fatture_note_riga`. La rigenerazione di un lotto in bozza cancella in silenzio le note aggiunte a mano alla
+fattura: la pipeline ricopia solo quelle delle sorgenti. La D-RD-12 tratta solo l'ordine.
+
+**D-RD-19** — Sulla fattura generata le note di riga a mano: (a) non si scrivono, come lo
+spostamento; (b) si scrivono e la rigenerazione le perde, dichiarato; (c) si scrivono sulle
+sorgenti o sull'attività, non sulla fattura. Proposta: (a) o (c), da scegliere con la D-RD-14.
+
+**B5 — S-A10 del magazzino: chi scrive il building block.** I due brief dicono «una volta sola»
+ma nessuno dice chi lo costruisce: il magazzino lo rimanda a «quando nasce il verbo delle
+note». **D-RD-20** — Lo costruisce questo brief (giro 2) e il magazzino lo aggancia, oppure il
+contrario. Proposta: questo brief, che il verbo delle note lo usa per primo.
+
+**Verifiche sul catalogo** (passo 2-bis):
+
+* **V-5** ✅ 2026-12-07, dbdev e scratch uguali. I trigger `a10` degli articoli non hanno
+  `WHEN`, ma sono tutti `UPDATE OF`: `attivo, articolo_id` su preventivi, contratti, ordini,
+  DDT e resi; `articolo_id` e `kit_articolo_padre_id` sulle fatture. Un UPDATE del solo
+  `riga_nr` non li fa scattare: **A5 smentita**. Il corpo vivo di
+  `trgfn_child_requires_active_parent` non confronta `OLD`, ma con la lista delle colonne non
+  serve. Allargata ai trigger di riga che scattano su ogni UPDATE: ne nasce l'A5-bis.
+* **V-6** ✅ 2026-12-07, dbdev e scratch uguali. Le sette FK `target_riga_id` (preventivo,
+  contratto, offerta → eccezioni, ordini, DDT, fatture, attività fatturabili) sono tutte
+  `ON DELETE CASCADE` (`confdeltype = 'c'`): **B4 confermato**, e cancellare una riga cancella
+  le sue note anche sugli altri documenti.
+
+### 8.3 Punti minori
+
+**D-RD-21** — raccoglie le scelte piccole, una riga ciascuna:
+
+* **Il nome `visibile`.** Con la D-RD-5 vuol dire «si stampa»: il nome inganna chi legge.
+  Proposta: rinominarlo (per esempio `in_stampa`); le rotture BE sono ammesse.
+* **I lettori di `solo_stampa`.** La D-RD-5 dice «dopo aver censito i lettori (V-3)», ma la V-3 ha
+  censito le rotte delle note, non i lettori della colonna: il censimento è da fare (DB nel
+  giro 1, BE come richiesta al §7). Nella riga decisa è rimasta l'«alternativa»: da togliere
+  quando Tid conferma.
+* **D-RD-12, ordinamento.** Con la D-RD-10 due righe dello stesso articolo con descrizioni diverse
+  hanno lo stesso codice: serve un secondo criterio deterministico (proposta: la descrizione, poi
+  la prima attività del gruppo).
+* **D-RD-2, `fatture_righe.kit_descrizione_padre`** è `varchar(150)`: si allinea a 200 o resta
+  fuori, con il motivo.
+
+Difetti di forma del brief (si correggono senza decisione, al prossimo giro sul brief):
+
+* al §5 una riga vuota prima di D-RD-10 spezza la tabella: D-RD-10 … D-RD-12 non sono resi come
+  tabella;
+* la «D-RD-9-bis» del §4 non esiste al §5 (la guida delle righe del documento);
+* il §6 dice «il via e i numeri li dà Tid (fase 1)»: è il passo 3;
+* la riga «Riparte» ripete due volte «lo sviluppo non parte senza il via»;
+* «Lavoro da committare: questo brief» era stantio (il brief era nel commit `1fc53f804`);
+  aggiornato con questa analisi.
+
+## 9. Garanzie ritirate (censimento DB fatto il 2026-12-07)
+
+Censimento in tre sedi, su dbdev in sola lettura: `pg_depend` (viste, funzioni `BEGIN ATOMIC`),
+i corpi PL/pgSQL (`pg_proc.prosrc`, che `pg_depend` non vede) e le liste di `INSERT` dei pgTAP.
+Le funzioni `dbops.fn_pgtap_*` sono fixture: contano coi pgTAP. I numeri di file sono **fatti
+datati** (2026-12-07), servono a dire dove lavorare, non a decidere.
+
+| Oggetto | La proprietà che i lettori davano per scontata | Esito DB | Lettori BE/FE |
+| --- | --- | --- | --- |
+| `riga_nr` (ordini, DDT, fatture, resi) | assegnato all'inserimento, **non cambia più** | nessun lettore ne dipende (§9.1) | richiesta al §7, riga 8 |
+| `ordine` (preventivi, contratti, eccezioni d'offerta) | la colonna esiste, ed è la chiave di ordinamento | **da adeguare nel giro 1**: 4 viste, 1 funzione `BEGIN ATOMIC`, 9 funzioni PL/pgSQL, 2 funzioni che la espongono nel `RETURNS`, 14 pgTAP (§9.2) | richiesta al §7, riga 8 |
+| `resi_righe.descrizione` | ammette fino a 255 caratteri | **un lettore la tronca già oggi**; 2 viste e 1 funzione `BEGIN ATOMIC` bloccano il cambio di tipo (§9.3) | richiesta al §7, riga 8 |
+| `preventivi_righe.descrizione` | ammette NULL (e allora vale quella dell'articolo) | 2 lettori leggono il NULL; 48 pgTAP scrivono righe senza descrizione (§9.4) | richiesta al §7, riga 8 |
+
+### 9.1 `riga_nr` non è più stabile
+
+Lettori: le 7 viste di `pg_depend` (`vw_{ordini,ddt}_righe_{dettaglio,iva_base}`,
+`vw_fattura_righe_{esposte,lista}`, `vw_resi_righe_dettaglio`), `vendite.fn_situazione_merce_ordine`
+e 29 funzioni PL/pgSQL (altre tre la nominano solo nei commenti: `fn_check_preventivo_emettibile`,
+`trgfn_preventivi_guard_transizione`, `trgfn_ordini_guard_transizione`). Letti uno per uno, fanno quattro cose:
+
+* **ordinano** (`ORDER BY riga_nr, id`): i `fn_check_*`, `fn_posta_ddt`, `fn_posta_reso`,
+  `fn_genera_ddt_*`, `fn_chiudi/riapri_riconsegna_reso`, il plafond
+  (`anagrafiche.fn_consuma_plafond_titolo_iva_righe`, `fn_restituisci_plafond_nota_credito`, sulle
+  fatture, che non si spostano: D-RD-12). Vogliono la posizione di adesso: **non ne dipendono**;
+* **dicono «la riga N»** in un messaggio (`fn_check_ddt_emittibile`, `fn_check_ddt_merce`,
+  `fn_check_reso_merce`, `fn_check_fattura_emettibile`, `fn_check_ordine_confermabile`,
+  `fn_check_ordine_riga_data_consegna_confermata`, `fn_check_ddt_riga_correggi_qta_evasa`, `fn_ddt_merce_da_movimentare`,
+  `fn_reso_merce_da_rientrare` e sette trigger di guardia): leggono il numero nel momento del messaggio. **Non ne dipendono**;
+* **numerano** un documento nuovo (`fn_genera_ddt_da_ordine`, `fn_genera_ddt_riconsegna`,
+  `fn_genera_ordine_da_offerta`, `fn_push_preventivo_a_ordine`): scrivono, non leggono. Sono le
+  copie che il building block di assegnazione assorbe (fase 3);
+* **mostrano il numero di una riga di un altro documento**: `vendite.fn_documento_legami` (la
+  riga dell'ordine, del preventivo, del reso da cui viene la riga). È l'unico lettore che
+  incrocia due documenti. **Non ne dipende** per la D-RD-7: si sposta solo una riga in bozza, e
+  il numero mostrato è quello di adesso anche se cambia.
+
+Nessuna tabella conserva il `riga_nr` di un'altra (colonne `*riga_nr*` solo sulle righe stesse),
+e i parametri `jsonb` dei verbi di generazione indicano le righe per `id`, non per numero.
+
+### 9.2 La colonna `ordine` sparisce
+
+Solo sulle tre tabelle del perimetro (`*_righe_componenti` restano fuori, §3.1).
+
+* **Viste** (`pg_depend`, bloccano il `DROP COLUMN`): `vw_preventivi_righe_dettaglio`,
+  `vw_preventivi_righe_smistabili_commessa`, `vw_preventivi_righe_smistabili_ordine`,
+  `vw_preventivi_smistamento_righe`. Si ricreano nello stesso changeSet, con `riga_nr`.
+* **Funzione `BEGIN ATOMIC`** (`pg_depend`, blocca il `DROP COLUMN`):
+  `script.fn_check_offerta_kit_con_componenti` (`ORDER BY e.ordine, e.id`). Esito con la D-RD-13.
+* **Funzioni PL/pgSQL**:
+  * ordinano: `script.fn_check_preventivo_emettibile` (`ORDER BY pr.ordine NULLS LAST, pr.id`),
+    `vendite.fn_crea_revisione_preventivo` (`ORDER BY pr.ordine, pr.id`),
+    `vendite.fn_push_preventivo_a_ordine` (`row_number() OVER (ORDER BY v.ordine NULLS LAST, v.id)`):
+    passano a `riga_nr`;
+  * **usano `ordine` come numero di riga nei messaggi**: `script.fn_check_prezzi_autorizzati`
+    (`r.ordine::integer AS k_riga`, e `e.ordine` sulle eccezioni). Con righe allo stesso `ordine`
+    (il `DEFAULT` è 0, e la colonna ammette NULL) il messaggio dice lo stesso numero per righe diverse: è un difetto del modello di
+    oggi, e `riga_nr` lo chiude;
+  * copiano: `vendite.fn_crea_revisione_preventivo` (scrive `ordine` sulla revisione),
+    `vendite.fn_crea_revisione_offerta` e `vendite.fn_push_offerta_a_contratto` (eccezione →
+    eccezione, eccezione → riga di contratto). Esito con la D-RD-13;
+  * **espongono** `ordine smallint` nel `RETURNS TABLE`: `vendite.fn_documento_righe_eccezione` e
+    `vendite.fn_documento_righe_preview`. Cambia la firma del risultato: `DROP` + `CREATE`, e il BE
+    che legge il campo è nella richiesta del §7, riga 8;
+  * falsi positivi della ricerca, controllati: `fn_available_actions_*` e
+    `trgfn_righe_default_erogazione_da_articolo` leggono l'`ordine` di altre tabelle (azioni,
+    erogazioni); `fn_resolve_emittente_*` hanno un modo `'ordine'`; i `.ordine` di
+    `fn_documento_righe_preview` e `fn_crea_revisione_preventivo` su `crc`, `occ`, `prc` sono dei
+    componenti.
+* **pgTAP**: 13 file scrivono `ordine` su `preventivi_righe`, uno su `contratti_righe`
+  (`test-contratto-righe-lista-uom-riga-v1`), nessuno sulle eccezioni. Due lo usano anche per
+  riconoscere le righe nelle asserzioni (`test-data-consegna-vs-data-documento-v1`,
+  `test-fn-crea-revisione-preventivo-riga-completa-v1`): passano a `riga_nr`.
+
+### 9.3 `resi_righe.descrizione` scende da 255 a 200
+
+* ⚠️ **Controesempio di struttura, già oggi**: `vendite.fn_genera_ddt_riconsegna` copia la
+  descrizione del reso (fino a 255) sulla riga del DDT di riconsegna (fino a 150). Una
+  descrizione di reso oltre i 150 caratteri fa fallire la riconsegna con un errore di lunghezza,
+  come il preventivo → ordine del §3.2. La D-RD-2 (tutte a 200) chiude anche questo.
+* Bloccano il cambio di tipo (`pg_depend`): le viste `vw_resi_righe_dettaglio`,
+  `vw_resi_da_riconsegnare` e la funzione `BEGIN ATOMIC` `vendite.fn_resi_da_accreditare`. Si
+  ricreano nel changeSet; il comportamento di PG sulla funzione si prova con
+  `scripts/prova_changeset.py`.
+* La conversione deve dire che cosa fa di un valore oltre i 200 caratteri, che il modello oggi
+  ammette (decisione del giro 1: troncare con un segno, o rifiutare la migrazione).
+* Altri lettori: `vendite.fn_annulla_accredito_riga_reso` (non scrive descrizioni di riga),
+  `dbops.fn_pgtap_crea_reso` (fixture). Nessun pgTAP scrive `resi_righe` direttamente.
+* Lo stesso cambio di tipo (150 → 200) su ordini, DDT e fatture trova una vista ciascuno:
+  `vw_ordini_righe_dettaglio`, `vw_ddt_righe_dettaglio`, `vw_fattura_righe_esposte`.
+
+### 9.4 `preventivi_righe.descrizione` diventa `NOT NULL`
+
+* Leggono il NULL: `vendite.fn_push_preventivo_a_ordine` (`COALESCE(v_riga.descrizione,
+  articolo)`), che con la colonna `NOT NULL` perde il ramo e si semplifica, e
+  `script.fn_check_preventivo_emettibile` (`COALESCE(v_riga_des, 'senza descrizione')` nel
+  messaggio). `vendite.fn_crea_revisione_preventivo` copia il valore, NULL compreso.
+* Le 4 viste di `pg_depend` la espongono: `NOT NULL` non le blocca.
+* **Scrivono righe senza descrizione**: 48 pgTAP su 49 che inseriscono in `preventivi_righe`
+  (fatto datato). Con `NOT NULL` e basta si rompono tutti.
+
+### 9.5 Che cosa cambia per i giri (dal censimento)
+
+* **Ordine dei giri.** La fase 2 mette `NOT NULL` su `riga_nr` (preventivi, contratti) e su
+  `descrizione` (preventivi) nel giro 1, e il building block che li riempie quando la riga nasce
+  senza nel giro 2. Fra i due giri ogni `INSERT` che non li scrive fallisce: pgTAP (§9.2, §9.4) e
+  BE. Il default della descrizione (dall'articolo, come dice la D-RD-2) e l'assegnazione di
+  `riga_nr` vanno **nello stesso giro** del `NOT NULL`, cioè nel giro 1, e come trigger `BEFORE
+  INSERT` nel DB, non nel BE.
+* **I changeSet del giro 1 ricreano viste e funzioni**: 4 viste e una funzione `BEGIN ATOMIC` per
+  `ordine`, 2 viste e una funzione per la descrizione del reso, 3 viste per ordini, DDT e fatture.
+  Il DDL si prende dalla doc auto-generata o dal catalogo.
+* **Regressione**: i pgTAP che nominano `preventivi_righe`, `contratti_righe`,
+  `offerte_commerciali_eccezioni`, `resi_righe` e le funzioni del §9.2, con
+  `scripts/prova_changeset.py --pgtap`.
