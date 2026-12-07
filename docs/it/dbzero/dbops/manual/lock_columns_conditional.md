@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.lock_columns_conditional`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 7 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — valuta le regole su una riga: la sede che leggono il form e le capability dei documenti
+> * [dbops.fn_lucchetto_colonne_origine](/dbzero/dbops/funzioni/fn_lucchetto_colonne_origine) — valuta le regole su una riga: la sede del lucchetto, con l'origine di ogni colonna
+> * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — lo stesso lucchetto come elenco: lo leggono il form e le capability dei documenti
 > * [dbops.fn_non_editable_fields](/dbzero/dbops/funzioni/fn_non_editable_fields) — la stessa risposta per il form, per schema e nome di tabella
 > * [catalogo.fn_articolo_colonne_struttura](/dbzero/catalogo/funzioni/fn_articolo_colonne_struttura) — legge da qui le colonne strutturali di un articolo
 > * [catalogo.fn_articolo_usato](/dbzero/catalogo/funzioni/fn_articolo_usato) — il predicato condiviso dalla regola del form e dal guard
@@ -38,9 +39,10 @@ Le regole stanno su due tabelle: `catalogo.articoli` e, dal 2026-11-09,
 `anagrafiche.soggetti`.
 
 È il complemento dei lock statici di `dbops.automation_lock_columns`, che valgono sempre. Le due
-fonti le unisce `dbops.fn_lucchetto_colonne`, che il form legge attraverso
-`dbops.fn_non_editable_fields` e le capability dei documenti attraverso `script.fn_doc_testata_in_stato`
-e `script.fn_doc_colonna_modificabile`. Senza una riga, una regola accesa conta come bloccata.
+fonti le unisce `dbops.fn_lucchetto_colonne_origine`, che dice di ogni colonna da quale delle due
+viene; il suo elenco, `dbops.fn_lucchetto_colonne`, il form lo legge attraverso
+`dbops.fn_non_editable_fields` e le capability dei documenti attraverso
+`script.fn_doc_testata_in_stato`. Senza una riga, una regola accesa conta come bloccata.
 
 ---
 
@@ -149,6 +151,8 @@ che la condizione chiama.
 * 2026-12-06 — il lettore diventa `dbops.fn_lucchetto_colonne`, e le regole arrivano anche alle
   capability dei documenti di vendita (`20261206-49`, brief-db-immutabilita-parla-per-prima
   §10.12).
+* 2026-12-07 — il lettore diventa `dbops.fn_lucchetto_colonne_origine`, che distingue la regola dal
+  lock vivo; `dbops.fn_lucchetto_colonne` ne dà l'elenco (`20261207-08`, stesso brief §10.17).
 
 ---
 

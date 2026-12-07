@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_doc_colonna_ferma_dal_montaggio: IL MONTAGGIO DA SOLO, SENZA IL LUCCHETTO
+#   Brief: brief-db-immutabilita-parla-per-prima §10.17 (Q-IM-DC-2 (a), Tid
+#   2026-12-07).
+#
+#   script.fn_doc_colonna_modificabile risponde a due domande insieme: il
+#   lucchetto di colonna (dbops.fn_lucchetto_colonne) e il montaggio «si tocca
+#   solo in bozza» (script.fn_doc_lock_montaggi + fn_doc_lock_colonna_bloccata).
+#   La check della promessa di consegna, sull'ordine intero, deve chiedere il
+#   solo montaggio (Q-IM-DC-2 (a): una regola di riga non spegne l'azione in
+#   blocco), e il lucchetto lo chiede da se' per origine
+#   (dbops.fn_lucchetto_colonne_origine, 20261207-08). Ricopiare l'espressione del
+#   montaggio nella check sarebbe la seconda copia: si estrae (regola del 2).
+#   * nasce script.fn_doc_colonna_ferma_dal_montaggio(regclass, name, text):
+#     true se un montaggio ferma la colonna nello stato. Il corpo e' la seconda
+#     meta' di fn_doc_colonna_modificabile, viva su dbdev (2026-12-07, uguale al
+#     20261206-51);
+#   * fn_doc_colonna_modificabile SI RITIRA (Tid, 2026-12-07, §10.17.7): dal
+#     20261207-10 la check della promessa di consegna non la chiama piu', ed era
+#     il suo solo consumatore (nessun dipendente in pg_depend, nessun corpo, nessuna
+#     vista, nessuna chiamata del BE/FE). Chi chiede una colonna compone i due
+#     building block che restano: il lucchetto (dbops.fn_lucchetto_colonne) e il
+#     montaggio (questa). DROP senza CASCADE: un dipendente lo fermerebbe.
+#     ⚠️ Fra questo changeSet e il -10 la check della promessa (plpgsql, nessuna
+#     dipendenza) chiama ancora la funzione ritirata: la finestra e' interna alla
+#     stessa migrazione. I COMMENT vivi che la nominano si riscrivono nel
+#     20261207-11.
+#
+#   LANGUAGE sql BEGIN ATOMIC, STABLE, INVOKER, nessun SET, come
+#   fn_doc_colonna_modificabile (attributi vivi, dbdev, 2026-12-07). GRANT all'app.
+#   Tipi: p_colonna attname%TYPE come la sorella; p_stato text nudo
+#   (codice_interno di sei vocabolari di stato, polimorfo).
+#
+# Ritorno indietro: fn_doc_colonna_modificabile ricreata col corpo, il COMMENT e
+#   il GRANT del 20261206-51 (uguali al vivo), DROP della funzione nuova.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261207-09-create-fn-doc-colonna-ferma-dal-montaggio-mctit.yaml
+
+  - changeSet:
+      id: 20261207-09-create-fn-doc-colonna-ferma-dal-montaggio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_doc_colonna_ferma_dal_montaggio(regclass, name, text): un montaggio «si tocca solo in bozza» ferma
+        la colonna nello stato? script.fn_doc_colonna_modificabile si ritira. brief-db-immutabilita-parla-per-prima
+        §10.17, §10.17.7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_colonna_ferma_dal_montaggio(
+                  p_tabella regclass,
+                  p_colonna pg_catalog.pg_attribute.attname%TYPE,
+                  p_stato   text)   -- codice_interno di sei vocabolari di stato (polimorfo)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_colonna_ferma_dal_montaggio(regclass, pg_catalog.pg_attribute.attname%TYPE, text)
+                IS 'Building block: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un montaggio «si tocca solo in bozza» di p_tabella ferma p_colonna? true se uno dei montaggi (script.fn_doc_lock_montaggi) la ferma in quello stato, con la decisione del trigger (script.fn_doc_lock_colonna_bloccata); false altrimenti, e una tabella senza montaggi risponde false. Non guarda il lucchetto di colonna (dbops.fn_lucchetto_colonne): risponde per lo stato, uguale per ogni riga; chi chiede se una colonna si cambia su una riga chiede anche quello. La chiama script.fn_check_ordine_data_consegna_confermata (il lucchetto lo chiede da se'', per origine).';
+
+              GRANT EXECUTE ON FUNCTION script.fn_doc_colonna_ferma_dal_montaggio(regclass, pg_catalog.pg_attribute.attname%TYPE, text) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_colonna_modificabile(
+                  p_tabella regclass,
+                  p_colonna pg_catalog.pg_attribute.attname%TYPE,
+                  p_stato   text,   -- codice_interno di sei vocabolari di stato (polimorfo)
+                  p_id      text)   -- chiave polimorfa: l'id della riga come testo; NULL = senza riga
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT NOT (p_colonna::text = ANY (dbops.fn_lucchetto_colonne(p_tabella, p_id)))
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM script.fn_doc_lock_montaggi(p_tabella) AS m
+                            WHERE script.fn_doc_lock_colonna_bloccata(
+                                    m.regola, p_stato, ARRAY[p_colonna::text]) IS NOT NULL);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text)
+                IS 'Check generica: con il documento in p_stato (codice_interno; per un nipote a livello RIGA lo stato della testata), un UPDATE che cambia SOLO p_colonna sulla riga p_id passa i blocchi di p_tabella? false se la colonna e'' nel lucchetto di colonna della riga (dbops.fn_lucchetto_colonne: il lucchetto vivo della tabella, codice_interno compreso, e le regole condizionali attive che valgono per la riga) o se un montaggio «si tocca solo in bozza» la ferma in p_stato (script.fn_doc_lock_montaggi, decisione di script.fn_doc_lock_colonna_bloccata); true altrimenti, e una tabella senza blocchi risponde true, come il database. p_id NULL e'' la domanda sullo stato, senza una riga: una regola condizionale attiva sulla colonna la conta come bloccata. Nessuna regola scritta qui: la capability specchia i trigger. La usa script.fn_check_ordine_data_consegna_confermata (la promessa di consegna dopo la conferma).';
+
+              GRANT EXECUTE ON FUNCTION script.fn_doc_colonna_modificabile(regclass, pg_catalog.pg_attribute.attname%TYPE, text, text) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_doc_colonna_ferma_dal_montaggio(regclass, pg_catalog.pg_attribute.attname%TYPE, text);

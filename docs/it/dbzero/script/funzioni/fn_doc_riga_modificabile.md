@@ -34,7 +34,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_riga_modificabile(p_tabella regclass, p_stato text)
-IS 'Check generica (2026-10-11, brief-db-testata-dopo-emissione §11, R-DB-3): con il documento in p_stato (codice_interno), una riga intera di p_tabella si aggiunge, si modifica e si toglie, o i lock «si tocca solo in bozza» la fermano? Legge il montaggio (script.fn_doc_lock_montaggi) e decide con la funzione del trigger (script.fn_doc_lock_colonna_bloccata, colonne NULL = la riga intera, come INSERT e DELETE): nessuna regola scritta qui, la capability specchia il lock. true se nessun lock ferma la riga; una tabella senza lock risponde true, come il database. Sorella di script.fn_doc_colonna_modificabile (la sola colonna). La usano le capability per i satelliti del documento: can_edit_indirizzi di ordine, DDT, preventivo, offerta e contratto, can_edit_utility dell''offerta.';
+IS 'Check generica: con il documento in p_stato (codice_interno), una riga intera di p_tabella si aggiunge, si modifica e si toglie, o i lock «si tocca solo in bozza» la fermano? Legge il montaggio (script.fn_doc_lock_montaggi) e decide con la funzione del trigger (script.fn_doc_lock_colonna_bloccata, colonne NULL = la riga intera, come INSERT e DELETE): nessuna regola scritta qui, la capability specchia il lock. true se nessun lock ferma la riga; una tabella senza lock risponde true, come il database. Per una colonna sola il montaggio lo dice script.fn_doc_colonna_ferma_dal_montaggio. La usano le capability dei documenti (script.fn_available_actions_* di ordine, DDT, preventivo, offerta, contratto e reso: can_edit_indirizzi, can_edit_utility e le righe) e script.fn_check_ddt_riga_correggi_qta_evasa.';
 ```
 
 </div>

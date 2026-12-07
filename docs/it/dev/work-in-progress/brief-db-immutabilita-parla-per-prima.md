@@ -67,8 +67,10 @@ Tid 2026-12-03: «il cantiere generale si apre come brief nuovo»), archiviato i
 | 4-septdecies-bis | Tid | ✅ 2026-12-07 Il commit di Q-IM-3B-1 (a) (`63d8d0ac7`, #380) e del passo BE/FE del §10.16 (`e0a82aebb`, #381) | §10.16 | 4-septdecies, 4-duodevicies |
 | 4-undevicesimo-bis | sessione DB | ✅ 2026-12-07 Analisi del giro di Q-IM-DC-1 (b): la forma, Q-IM-DC-2, le guide, il piano | §10.17 | 4-septdecies-bis |
 | 4-undevicesimo-ter | Tid | ✅ 2026-12-07 Q-IM-DC-2 (a); il via e il range `20261207-08` … `-12` | §10.17.1, §10.17.3 | 4-undevicesimo-bis |
-| 4-undevicesimo | sessione DB | Q-IM-DC-1 (b): l'origine del lucchetto, `COLONNA_FERMA` e `RIGA_FERMA`; `COMMENT` della check di riga allineato; pgTAP dei due casi | §10.16.1, §10.17.3 | 4-undevicesimo-ter |
-| 4-vicies | team BE/FE | Dopo l'apply: l'utility salta la sola regola di riga, il lock vivo è il 409 del gesto; test, dialog, pagine | §10.16.1 | 4-undevicesimo |
+| 4-undevicesimo | sessione DB | ✅ 2026-12-07 Q-IM-DC-1 (b) scritta e provata sullo scratch (`-08` … `-10`): l'origine del lucchetto, il montaggio da solo, `COLONNA_FERMA` col codice del trigger e `RIGA_FERMA`; pgTAP; guide e pagine | §10.17.3, §10.17.4 | 4-undevicesimo-ter |
+| 4-undevicesimo-quater | sessione DB | ✅ 2026-12-07 `/verifica-db` sul giro; il ritiro di `script.fn_doc_colonna_modificabile` (`-09`, `-11`) | §10.17.4, §10.17.7 | 4-undevicesimo |
+| 4-undevicesimo-quinquies | Tid | ✅ 2026-12-07 Apply di `-08` … `-11`, pgTAP verdi sul runner, doc rigenerata, commit del lato DB (la chiave FE non c'era ancora) | §10.17.6 | 4-undevicesimo-quater |
+| 4-vicies | team BE/FE | La chiave `riga_ferma` (e quella del gruppo saltato del dialog); l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, il lock vivo è il 409 del gesto; il codice nuovo di `COLONNA_FERMA`; i censimenti; test, dialog, pagine | §10.16.1, §10.17.5 | 4-undevicesimo-quinquies |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 5, 6, 4-vicies |
 
 **Decisioni aperte di Tid:** nessuna. Q-IM-DC-2 decisa (a) il 2026-12-07, col via e il range `20261207-08` … `-12` (§10.17.1). Q-IM-DC-1 decisa (b) il 2026-12-07 (§10.16). Q-IM-3B-1 decisa (a) il 2026-12-06 (§10.14.3). Il via e il range del giro 3-bis dati il 2026-12-06 (`20261206-49` … `-62`). D-IM-11-a (a), D-IM-11-b STABLE, D-IM-11-c (a) decise il 2026-12-06 (§10.12.4). D-IM-10 confermata il 2026-12-06 (§10.5). D-IM-9 decisa (a) il 2026-12-06 (§9.9); l'orfano `script.trgfn_righe_guard_esclusione_immutabile` è chiuso il 2026-12-06
@@ -1927,23 +1929,232 @@ l'utility già conta, e tratterebbe la regola diversamente dalla riga spedita.
 «ferma» per una regola di riga: il lettore è l'azione in blocco, che salta quella riga, e la riga singola resta
 rifiutata dal guard.
 
-#### 10.17.3 Il piano (parte col via e il range di Tid)
+#### 10.17.3 Il piano (via e range `20261207-08` … `-12` di Tid, 2026-12-07)
 
 Numeri liberi alla scrittura di questa sezione: da `20261207-08` (si rilancia `scripts/prossimo_changeset.py` prima
 di ogni file). Servono tre changeSet, più quelli di riserva per le correzioni.
 
-- [ ] `20_code/dbops/…` nasce `dbops.fn_lucchetto_colonne_origine`; `fn_lucchetto_colonne` riscritta come sua
-  proiezione, firma invariata; `COMMENT`, `GRANT`
-- [ ] `20_code/script/…` `script.fn_check_ordine_data_consegna_confermata`: `COLONNA_FERMA` dal solo `LOCK`,
-  `RIGA_FERMA` dalla `REGOLA` sulla riga; senza riga la sola origine `LOCK` (Q-IM-DC-2); firma invariata, `COMMENT`
-- [ ] `20_code/script/…` `COMMENT` della check di riga e del guard: l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`
-  (§10.16.1, punto 2)
-- [ ] pgTAP `vendite/test-data-consegna-confermata-riga-spedita-v1`: il lock vivo sulla data costruito nella
-  transazione (il trigger di lock delle righe rimontato con la data: test da runner owner, come
-  `test-lucchetto-colonne-v1`) dà `COLONNA_FERMA` su ogni riga e sull'ordine intero; la regola dà `RIGA_FERMA` sulla
-  sua riga sola; l'ordine intero con la sola regola risponde secondo Q-IM-DC-2. `dbops/test-lucchetto-colonne-v1`:
-  l'origine, e la proiezione uguale a prima
-- [ ] pagine manual (`fn_lucchetto_colonne`, la nuova, `fn_check_ordine_data_consegna_confermata`,
-  `vw_ordini_righe_dettaglio`); `automazione-db` §4.1
-- [ ] richiesta al team BE/FE: la chiave `riga_ferma` **prima dell'apply** (`check_i18n_keys`); il salto
-  `{RIGA_SPEDITA, RIGA_FERMA}`; il resto come al §10.16.1. DB e BE/FE si committano insieme
+- [x] 2026-12-07 `20_code/dbops/20261207-08` nasce `dbops.fn_lucchetto_colonne_origine`; `fn_lucchetto_colonne`
+  riscritta come sua proiezione, firma invariata; `COMMENT`, `GRANT`
+- [x] 2026-12-07 `20_code/script/20261207-09` (non era nel piano: §10.17.4) nasce
+  `script.fn_doc_colonna_ferma_dal_montaggio`; `fn_doc_colonna_modificabile` la chiama
+- [x] 2026-12-07 `20_code/script/20261207-10` `script.fn_check_ordine_data_consegna_confermata`: `COLONNA_FERMA`
+  dal solo `LOCK`, col codice del trigger (§10.17.4), `RIGA_FERMA` dalla `REGOLA` sulla riga; senza riga la sola
+  origine `LOCK` (Q-IM-DC-2 (a)); firma invariata, `COMMENT`
+- [x] 2026-12-07 nello stesso `-10`, il `COMMENT` della check di riga: l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`
+  (§10.16.1, punto 2). Quello del guard resta vero e non si tocca
+- [x] 2026-12-07 pgTAP: il lock vivo in un file suo, da runner owner
+  (`vendite/test-data-consegna-confermata-lock-vivo-v1`); la regola nella sezione E di
+  `vendite/test-data-consegna-confermata-riga-spedita-v1`, che resta da applicazione; `dbops/test-lucchetto-colonne-v1`:
+  l'origine, e la proiezione uguale a prima; `script/test-doc-lock-montaggio-v1`, test 30, la funzione nuova
+- [x] 2026-12-07 pagine manual (`fn_lucchetto_colonne`, le due nuove, `fn_check_ordine_data_consegna_confermata`,
+  `fn_doc_colonna_modificabile`, `lock_columns_conditional`, `vw_ordini_righe_dettaglio`); `automazione-db` §4.1,
+  `modello-documento-di-vendita`
+- [x] 2026-12-07 richiesta al team BE/FE (§10.17.5)
+- [x] 2026-12-07 `/verifica-db` in una sessione nuova: nessun difetto nei changeSet né nei pgTAP (prova rifatta,
+  verde); corretta la richiesta BE/FE del §10.17.5, punti 1 e 2 (la seconda chiave del dialog, l'elenco chiuso dei file)
+- [x] 2026-12-07 il ritiro di `script.fn_doc_colonna_modificabile` (Tid, 2026-12-07, §10.17.7): nel `-09`, i
+  `COMMENT` vivi nel `-11`, cinque pgTAP, le pagine; provato sullo scratch (fatto nella sessione di verifica, su
+  richiesta di Tid)
+- [x] 2026-12-07 apply di `-08` … `-11`, pgTAP verdi sul runner, doc rigenerata (Tid); commit del lato DB, prima del
+  passo BE/FE (§10.17.6)
+- [ ] il passo BE/FE del §10.17.5, la chiave `riga_ferma` per prima
+
+#### 10.17.4 Fatto (sessione DB, 2026-12-07, scritto e provato sullo scratch)
+
+Usati **`20261207-08`**, **`-09`**, **`-10`**, e **`-11`** per il ritiro (§10.17.7); `-12` resta per le correzioni.
+
+| changeSet | Che cosa |
+| --- | --- |
+| `20_code/dbops/20261207-08` | Nasce `dbops.fn_lucchetto_colonne_origine(regclass, text)` `RETURNS TABLE (colonna, origine, codice_errore, trigger_nome)`: il corpo di `fn_lucchetto_colonne` (vivo uguale al `-49`) con le righe al posto dell'array. `LOCK` porta il codice e il nome del trigger, in ordine di trigger; `REGOLA` li lascia vuoti. `fn_lucchetto_colonne` diventa la proiezione, `LANGUAGE sql` `BEGIN ATOMIC` (la dipendenza sta in `pg_depend`), firma e risposta invariate. `COMMENT` del registro e di `condition_expr` riscritti: il lettore è la funzione nuova |
+| `20_code/script/20261207-09` | Nasce `script.fn_doc_colonna_ferma_dal_montaggio(regclass, name, text)`: la metà del montaggio di `fn_doc_colonna_modificabile`, che ora la chiama (`CREATE OR REPLACE`, stessa risposta) |
+| `20_code/script/20261207-10` | `script.fn_check_ordine_data_consegna_confermata`, `CREATE OR REPLACE`: il lucchetto per origine, `COLONNA_FERMA` → `RIGA_FERMA` → lo stato dal solo montaggio; `COMMENT` suo e della check di riga |
+
+**Due cose che l'analisi non vedeva, trovate costruendo.**
+
+* **Il montaggio va chiesto da solo.** Il passo dello stato chiamava `fn_doc_colonna_modificabile`, che chiede di
+  nuovo il lucchetto: sull'ordine intero, con Q-IM-DC-2 (a), una regola accesa l'avrebbe fatta rispondere «no» e la
+  check avrebbe detto `STATO_NON_AMMETTE`, falso. Ricopiare nella check l'espressione del montaggio era una seconda
+  copia: si estrae (`-09`, regola del 2). ⚠️ Da qui `fn_doc_colonna_modificabile` non ha più consumatori fra le
+  funzioni del database (la usava solo questa check): la interrogano i pgTAP. Se la chiama il BE lo dice il suo
+  censimento (§10.17.5, punto 4); se nessuno la chiama, il ritiro è da decidere (Tid), non in questo giro.
+* **Il lock vivo ha un codice suo.** Ogni trigger di lock solleva il codice del suo montaggio, con la colonna come
+  valore (`script.trgfn_lock_columns`): sulle righe d'ordine, oggi, `natura_vendita_id` →
+  `E_RIGA_NATURA_VENDITA_IMMUTABILE` (fatto datato, dbdev 2026-12-07). Il motivo `COLONNA_FERMA` scriveva a mano
+  `E_COLONNA_NON_MODIFICABILE`, quindi la maschera e il rifiuto avrebbero dato due codici. Ora porta il codice del
+  primo trigger che scatta, letto dall'origine; i valori restano la colonna, come quelli del trigger. Il §10.17
+  diceva «il codice resta `E_COLONNA_NON_MODIFICABILE` per 1 e 2»: ⚠️ vale solo per `RIGA_FERMA`.
+
+**Tipi** (`%TYPE`): `colonna`, `codice_errore`, `trigger_nome` ancorati al registro e alla vista; nudi con la ragione
+`p_id text` (chiave polimorfa), `origine text` (discriminante), `p_stato text` (polimorfo), i booleani calcolati,
+`RETURNS text[]` (`%TYPE[]` non si scrive in `RETURNS`).
+
+**pgTAP**:
+
+* `vendite/test-data-consegna-confermata-riga-spedita-v1`, sezione E, plan 28 → 29: 24 e 25 dicono `RIGA_FERMA`; 27 ⭐
+  l'ordine intero con la sola regola risponde `[]` e la capability `true` (Q-IM-DC-2 (a)); 29 ⭐ l'utility nella forma
+  del BE salta la riga ferma e scrive l'altra. L'helper dell'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, come il BE
+  dopo il suo passo.
+* `vendite/test-data-consegna-confermata-lock-vivo-v1`, nuovo, plan 7, runner owner (monta un trigger di lock sulla
+  data, DDL): `COLONNA_FERMA` col codice del trigger (`E_CODICE_NON_MODIFICABILE`, un codice di lock vero diverso da
+  quello della regola) su ogni riga e sull'ordine, la capability spenta, l'`UPDATE` rifiutato con lo stesso codice,
+  l'utility rifiutata per intero senza scrivere, il lock vivo che parla prima della regola e dello stato.
+* `dbops/test-lucchetto-colonne-v1`, plan 17 → 21: l'origine, la colonna ferma due volte, la proiezione uguale,
+  `pg_depend` (l'elenco legge l'origine e non il registro; la capability per colonna legge il montaggio dal suo
+  building block).
+* `script/test-doc-lock-montaggio-v1`, test 30: la funzione nuova nel presidio degli stati scritti nel codice.
+
+**Prova** (`scripts/prova_changeset.py` `-08`, `-09`, `-10`, scratch, 2026-12-07): estratto per intero, catalogo
+identico dopo il `ROLLBACK`. Con l'estratto: `test-data-consegna-confermata-riga-spedita-v1` 29/29 (senza: rossi 24,
+27, 29, i casi nuovi), `test-data-consegna-confermata-lock-vivo-v1` 7/7 (senza: rossi 1, 6, 7, il codice scritto a
+mano; il 5 è verde anche senza, perché la mutazione che prova sta nel salto del BE), `test-lucchetto-colonne-v1` 21/21
+(senza: il 2 rosso e il file interrotto al 18, la funzione non c'è). Verdi con l'estratto e senza:
+`test-doc-lock-montaggio-v1` 30, `test-doc-emittente-utility-fermi-v1` 21, `test-testata-dopo-emissione-v1` 26,
+`test-contratti-step23-v1` 13, `test-fn-available-actions-ordine-v1` 10 e `-v2` 9, `test-rubinetto-primo-motivo-v1` 7,
+`test-ordine-onere-evasione-v1` 30, `test-vw-righe-dettaglio-sorgente-lista-v1` 9, `test-comment-al-presente-v1` 8,
+`test-corpo-funzione-senza-commenti-v1` 15, `test-riferimenti-morti-v1` 12, `test-immutabilita-parla-per-prima-v1` 9.
+Guardrail delle forme, dei `COMMENT` al presente, di `runOnChange`, del preambolo e del testo di catalogo dei pgTAP:
+puliti.
+
+**Guide** (`scripts/guide_coinvolte.py` sui tre changeSet): `automazione-db` §4.1 **indietro**, aggiornata (l'origine,
+e la check dell'ordine intero che chiede il solo lock vivo); `modello-documento-di-vendita` **indietro**, aggiornata
+(il montaggio da solo, nel «Vedi anche» e nel testo). `gestione-ordini` §3.5 indietro dopo l'apply: la aggiorna il
+team BE/FE (§10.17.5). Le altre (`fatturazione`, `presidi-e-registri-del-debito`,
+`Messaggi-di-Errore-e-Generazione-Log`, `generazione-cliente`, `gestione-degli-indirizzi`, …) nominano oggetti che il
+giro non cambia: coerenti. Nota `_identificativo-fiscale`: coerente, il form legge l'elenco come prima. Orfani: le
+check della data, il guard e la vista, dettagli interni della capability, come al §10.17.2.
+
+**Garanzie ritirate**: una, voluta da Q-IM-DC-2 (a). `can_edit_data_consegna_confermata` non dice più «ferma» quando
+una regola condizionale è accesa sulla data per qualche riga. Lettori lato DB: nessuna funzione legge quel flag; lato
+BE/FE il lettore noto è l'azione «Aggiorna date di consegna», che con la regola resta accesa e salta la riga
+(censimento al §10.17.5, punto 4).
+
+#### 10.17.5 La richiesta al team BE/FE
+
+**Chi cambia per primo: il FE**, con la chiave, prima dell'apply (`check_i18n_keys` legge la doc auto-generata). Il
+resto dopo l'apply, e **DB e BE/FE si committano insieme**: finché il BE salta `COLONNA_FERMA`, la riga ferma da una
+regola (ora `RIGA_FERMA`) andrebbe all'`UPDATE` e il guard rifiuterebbe il gesto col 409 (un rifiuto in più, nessuna
+scrittura sbagliata).
+
+1. **FE, la chiave nuova** in `frontend/src/locales/it.json` e `en.json`, sotto
+   `vendite.ordini.data_consegna_confermata_reason`: `riga_ferma`. Testo proposto: it «La data di consegna confermata
+   di questa riga è bloccata: non si cambia.», en «The confirmed delivery date of this line is locked: it cannot be
+   changed.». Nessun segnaposto. La chiave `colonna_ferma` resta, e ora vuol dire il lock di tutta la colonna:
+   valutare se il testo lo dice («La data di consegna confermata è bloccata su tutte le righe: non si cambia.»).
+   ⚠️ (verifica 2026-12-07) **Una seconda chiave**, quella del gruppo saltato nel dialog: in
+   `frontend/src/locales/it.json` e `en.json` (L2382) `vendite.date_consegna.saltate_motivo.colonna_ferma` («{n} con la
+   data bloccata») diventa `riga_ferma` (it «{n} con la data bloccata su quella riga», en «{n} with the date locked on
+   that line»): `COLONNA_FERMA` non è più un motivo di salto. Questa la legge solo il FE, e va col passo dopo l'apply.
+2. **BE/FE, l'utility delle date in blocco**: i motivi da saltare diventano `RIGA_SPEDITA` e `RIGA_FERMA`;
+   `COLONNA_FERMA` esce dall'insieme, e il lock vivo va all'`UPDATE`, dove lo rifiuta il trigger col 409 del gesto
+   intero. Elenco chiuso dei file (cercati per `COLONNA_FERMA`, `colonna_ferma` e `_righe_date_consegna`, verifica
+   2026-12-07):
+   * `backend/apps/vendite/db/ordini_repository.py` L132-140: il commento e la tupla `("RIGA_SPEDITA", "COLONNA_FERMA")`
+     → `("RIGA_SPEDITA", "RIGA_FERMA")`;
+   * `backend/apps/vendite/api/_date_consegna_schema.py` L55: la descrizione OpenAPI di `saltate_per_motivo`
+     (`COLONNA_FERMA` → `RIGA_FERMA`, la regola di riga; il lock vivo è il 409);
+   * `backend/apps/vendite/tests/db/test_date_consegna_righe_db.py` (L16, L33, L317-359: il test della riga ferma si
+     aspetta `{"COLONNA_FERMA": 1}`, dopo l'apply è `{"RIGA_FERMA": 1}`; più il test nuovo col lock vivo del §10.16.1);
+   * `backend/apps/vendite/tests/services/test_date_consegna_righe.py` L49, L73 (`saltate_per_motivo` simulato);
+   * `frontend/src/vendite/_shared/dateConsegna/DateConsegnaRigheDialog.vue` L75-76 (la mappa motivo → chiave:
+     `RIGA_FERMA` → `…saltate_motivo.riga_ferma`, `COLONNA_FERMA` esce) e `DateConsegnaRigheDialog.spec.js`;
+   * le pagine: `docs/it/backend/vendite/manual/api_ordini.md`, la voce `scrivi_data_consegna` di
+     `docs/it/dev/backend/catalogo-building-block-backend.md` (e l'indice rigenerato), `docs/it/guide/gestione-ordini.md`
+     §3.5.
+3. ⚠️ **Il codice di `COLONNA_FERMA` cambia**: non è più `E_COLONNA_NON_MODIFICABILE`, è quello del trigger di lock della
+   colonna (oggi nessun lock vivo sta sulla data, fatto datato). Censire i lettori che leggono il `codice` del motivo
+   della data e contano su quel valore. `RIGA_FERMA` porta `E_COLONNA_NON_MODIFICABILE`, già nelle policy.
+4. **Censimento**: (a) i lettori di `can_edit_data_consegna_confermata` che contano su «false quando una regola è
+   accesa» (garanzia ritirata, §10.17.4); (b) ~~le chiamate del BE a `script.fn_doc_colonna_modificabile`~~: cercate in
+   `backend/` e `frontend/src/` (verifica 2026-12-07), nessuna; la funzione si ritira nel `-09` (§10.17.7).
+5. **Nessuna firma che il BE chiama cambia**: le check, la capability e la vista hanno la stessa firma e le stesse
+   colonne.
+
+#### 10.17.6 Per Tid: l'ordine
+
+la chiave `riga_ferma` del FE (§10.17.5, punto 1) → migrazione di `20261207-08`, `-09`, `-10`, `-11` → pgTAP sul
+runner (`test-data-consegna-confermata-lock-vivo-v1` è da owner) → doc rigenerata → il passo
+BE/FE → commit insieme.
+
+✅ **2026-12-07, com'è andata**: Tid ha applicato `-08` … `-11`, i pgTAP sono verdi sul runner, la doc è rigenerata,
+e il lato DB si committa **da solo**, prima della chiave FE e del passo BE. Fino al passo BE/FE valgono le due
+conseguenze dette al §10.17.5, senza scritture sbagliate:
+
+* `check_i18n_keys` è rosso: la `reason_key` `vendite.ordini.data_consegna_confermata_reason.riga_ferma` è nella doc
+  rigenerata e non in `frontend/src/locales/it.json` né `en.json`;
+* l'utility delle date in blocco salta ancora `COLONNA_FERMA`: una riga ferma da una regola condizionale (ora
+  `RIGA_FERMA`) va all'`UPDATE`, e il guard rifiuta il gesto intero col 409; il test BE
+  `test_ordine_la_riga_ferma_dal_lucchetto_si_salta_a_parte` è rosso finché l'insieme non diventa `RIGA_SPEDITA`,
+  `RIGA_FERMA`. Oggi nessuna regola condizionale sta sulla data (fatto datato), quindi nell'uso il rifiuto non si vede.
+
+#### 10.17.7 Il ritiro di `script.fn_doc_colonna_modificabile` (Tid, 2026-12-07)
+
+✅ **Tid, 2026-12-07**: dopo il `-10`, se non la usa più nessuno, `script.fn_doc_colonna_modificabile` si ritira.
+Tid ha chiesto di farlo subito, nella sessione di verifica, nel `-09` come proposto.
+
+**Censimento** (verifica 2026-12-07, cercato e non ricordato):
+
+* **Funzioni e viste del database**: nessuna la chiama dopo il `-10` (corpi in `prosrc`, `pg_depend` per i `BEGIN
+  ATOMIC`, viste: nessun dipendente su dbdev; l'unico chiamante, `fn_check_ordine_data_consegna_confermata`, la lascia
+  col `-10`).
+* **BE/FE**: nessuna chiamata in `backend/` né in `frontend/src/`. Nessuna richiesta al team.
+* **`COMMENT` vivi che la nominano** (dbdev): `script.fn_doc_lock_montaggi`, `script.fn_doc_riga_modificabile`,
+  `vendite.trgfn_doc_righe_lock_fuori_bozza`, `script.fn_doc_lock_colonna_bloccata`; più quelli che questo giro
+  riscrive e la nominano ancora: `dbops.fn_lucchetto_colonne` e la tabella `dbops.lock_columns_conditional` (`-08`),
+  `script.fn_doc_colonna_ferma_dal_montaggio` (`-09`).
+* **pgTAP** (la usano come oracolo «la capability specchia il trigger»): `script/test-doc-lock-montaggio-v1` (L38,
+  L276-286, L454), `vendite/test-contratti-step23-v1` (L215), `vendite/test-doc-emittente-utility-fermi-v1`
+  (L327-330), `vendite/test-testata-dopo-emissione-v1` (L172, L338-339, L359), `dbops/test-lucchetto-colonne-v1`
+  (L10, L69-93, L158-160, L280-286). ⚠️ Ogni chiamata va riletta: alcune chiedono il solo montaggio (lo stato),
+  altre anche il lucchetto (`utility_id`, `emittente_fiscale_id` in DRAFT, `codice_cig` per riga). Le prime passano a
+  `script.fn_doc_colonna_ferma_dal_montaggio`, le altre a `dbops.fn_lucchetto_colonne`; nessun test ricompone le
+  due insieme, che sarebbe la copia del corpo ritirato.
+* **Pagine**: `dbzero/script/manual/fn_doc_colonna_modificabile.md` (si ritira), e i rimandi in
+  `fn_doc_colonna_ferma_dal_montaggio.md`, `fn_doc_riga_modificabile.md`, `fn_doc_lock_montaggi.md`,
+  `dbops/manual/fn_lucchetto_colonne.md`, `dbops/manual/lock_columns_conditional.md`; la guida
+  `modello-documento-di-vendita`.
+
+**La forma** (fatta il 2026-12-07, sotto): il `-09` non è applicato, quindi il ritiro entra lì: invece di riscrivere
+`fn_doc_colonna_modificabile` la si `DROP`pa (il rollback la ricrea col corpo del `20261206-51`), e i `COMMENT` del
+`-08` e del `-09` non la nominano. I `COMMENT` delle quattro funzioni vive si riscrivono in un changeSet della riserva
+(`-11`). Il nome del `-09` resta vero (nasce la funzione del montaggio). Da rifare dopo: la prova dei tre (quattro)
+changeSet coi cinque pgTAP, e `/verifica-db`.
+
+**Fatto** (sessione di verifica, 2026-12-07, scritto e provato sullo scratch):
+
+| File | Che cosa |
+| --- | --- |
+| `20_code/script/20261207-09` | `DROP FUNCTION script.fn_doc_colonna_modificabile` al posto della riscrittura, senza `CASCADE`; il rollback la ricrea col corpo, il `COMMENT` e il `GRANT` del `20261206-51`. Il `COMMENT` di `fn_doc_colonna_ferma_dal_montaggio` non la nomina |
+| `20_code/dbops/20261207-08` | i `COMMENT` di `fn_lucchetto_colonne` e di `lock_columns_conditional` senza la funzione ritirata |
+| `20_code/script/20261207-11` (nuovo) | i `COMMENT` di `fn_doc_lock_montaggi`, `fn_doc_riga_modificabile`, `vendite.trgfn_doc_righe_lock_fuori_bozza` (riscritti al presente, §5d: portavano brief, date e «rev») e `fn_doc_lock_colonna_bloccata` (la sola frase dei chiamanti) |
+
+⚠️ Fra il `-09` e il `-10` la check della promessa (plpgsql, nessuna dipendenza) chiama ancora la funzione
+ritirata: la finestra è interna alla stessa migrazione, e un `-10` fallito la lascerebbe aperta fino alla
+correzione.
+
+**pgTAP**, ogni chiamata riletta per ciò che chiedeva:
+
+* `script/test-doc-lock-montaggio-v1` 16, 17: domande di stato → `fn_doc_colonna_ferma_dal_montaggio` (attese
+  invertite); 30 senza la funzione ritirata nell'elenco.
+* `vendite/test-contratti-step23-v1` 2 e `vendite/test-testata-dopo-emissione-v1` 3, 20: la matrice del montaggio →
+  `fn_doc_colonna_ferma_dal_montaggio`.
+* `vendite/test-testata-dopo-emissione-v1` 21 ⭐ (capability e lock rispondono uguale): ora legge la capability vera
+  della testata, `non_modificabili` di `script.fn_doc_testata_in_stato` col documento, cioè ciò che le
+  `fn_available_actions_*` passano al form.
+* `vendite/test-doc-emittente-utility-fermi-v1` 19 e `dbops/test-lucchetto-colonne-v1` 14: domande del lucchetto (in
+  bozza il montaggio non ferma niente) → `dbops.fn_lucchetto_colonne`.
+* `dbops/test-lucchetto-colonne-v1` 3, 4, 5, 21: i lettori del lucchetto sono due; 21 asserisce che la funzione non
+  c'è più (`to_regprocedure`).
+
+**Prova** (`-08` … `-11`, scratch, 2026-12-07): estratto per intero, catalogo identico dopo il `ROLLBACK`. Con
+l'estratto: `test-lucchetto-colonne-v1` 21/21, `test-doc-lock-montaggio-v1` 30/30, `test-contratti-step23-v1` 13/13,
+`test-doc-emittente-utility-fermi-v1` 21/21, `test-testata-dopo-emissione-v1` 26/26,
+`test-data-consegna-confermata-riga-spedita-v1` 29/29, `test-data-consegna-confermata-lock-vivo-v1` 7/7; verdi con e
+senza: `test-riferimenti-morti-v1` 12, `test-comment-al-presente-v1` 8, `test-corpo-funzione-senza-commenti-v1` 15,
+`test-fn-available-actions-ordine-v1` 10 e `-v2` 9, `test-rubinetto-primo-motivo-v1` 7,
+`test-ordine-onere-evasione-v1` 30. Cancello dei `COMMENT` al presente pulito.
+
+**Pagine**: cancellata `dbzero/script/manual/fn_doc_colonna_modificabile.md` (la pagina auto-generata in `funzioni/`
+e le voci degli indici le toglie la rigenerazione); rimandi tolti o girati a `fn_doc_colonna_ferma_dal_montaggio` in
+`fn_doc_colonna_ferma_dal_montaggio`, `fn_doc_lock_montaggi`, `fn_doc_riga_modificabile`, `fn_lucchetto_colonne`,
+`lock_columns_conditional` e nella guida `modello-documento-di-vendita`, con la data.

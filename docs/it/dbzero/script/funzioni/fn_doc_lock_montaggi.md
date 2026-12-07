@@ -41,7 +41,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_lock_montaggi(p_tabella regclass)
-IS 'Building block (2026-10-10, brief-db-testata-dopo-emissione fase 1, R-1; D-F2 di Tid: si legge il montaggio, nessuna tabella nuova): il LETTORE DEL MONTAGGIO. I trigger montati su p_tabella che eseguono vendite.trgfn_doc_righe_lock_fuori_bozza o vendite.trgfn_doc_testata_lock_fuori_bozza e che scattano (tgenabled O o A), una riga per trigger in ordine di nome, con la regola che i loro argomenti dicono (pg_trigger.tgargs -> dbops.fn_trigger_argomenti -> script.fn_doc_lock_regola, la stessa grammatica del trigger). Lock e capability leggono cosi'' lo stesso dato e lo capiscono allo stesso modo. Lo usa script.fn_doc_colonna_modificabile.';
+IS 'Building block: il lettore del montaggio. I trigger montati su p_tabella che eseguono vendite.trgfn_doc_righe_lock_fuori_bozza o vendite.trgfn_doc_testata_lock_fuori_bozza e che scattano (tgenabled O o A), una riga per trigger in ordine di nome, con la regola che i loro argomenti dicono (pg_trigger.tgargs -> dbops.fn_trigger_argomenti -> script.fn_doc_lock_regola, la stessa grammatica del trigger). Lock e capability leggono così lo stesso dato e lo capiscono allo stesso modo. Lo usano le capability dei documenti: script.fn_doc_colonna_ferma_dal_montaggio (una colonna), script.fn_doc_riga_modificabile (la riga intera) e script.fn_doc_testata_in_stato (la testata).';
 ```
 
 </div>
