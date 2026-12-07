@@ -168,10 +168,10 @@ BEGIN
               AND e.emittente_soggetto_ruolo_id = v_isc.emittente_soggetto_ruolo_id) THEN
         SELECT pc.* INTO v_cond
           FROM anagrafiche.fn_iscrizione_cliente_proposto(v_isc.emittente_soggetto_ruolo_id) pc;
-        -- Il ruolo cliente nuovo di un soggetto che c'era: l'indirizzo
-        -- di fatturazione e' quello del soggetto, gia' verificato
-        -- (Q-L8-14). Un ruolo che ha gia' indirizzi li tiene.
-        IF NOT v_nuovo AND NOT EXISTS (
+        -- Il ruolo cliente senza indirizzi: l'indirizzo di fatturazione
+        -- e' quello del soggetto, appena nato dalla domanda o gia'
+        -- verificato. Un ruolo che ha gia' indirizzi li tiene.
+        IF NOT EXISTS (
                SELECT 1 FROM anagrafiche.indirizzi ir WHERE ir.soggetto_ruolo_id = v_sr) THEN
             SELECT x.id
               INTO v_ind_sog
@@ -199,12 +199,10 @@ BEGIN
                        'categoria_cliente_id', v_cond.categoria_cliente_id,
                        'fatturazione_ordini',  v_cond.fatturazione_ordini,
                        'valuta_id',            v_cond.valuta_id)),
-                   -- Il soggetto appena nato: il ruolo cliente prende gli
-                   -- indirizzi della domanda (Q-L8-10). Un soggetto che c'era
-                   -- no: una domanda anonima non scrive sui suoi dati (il ruolo
-                   -- ha la copia di sopra).
-                   p_indirizzi                   := CASE WHEN v_nuovo THEN v_isc.indirizzi
-                                                         ELSE '[]'::jsonb END,
+                   -- Gli indirizzi della domanda sono del soggetto, e la natura
+                   -- li vuole di tipi che il ruolo cliente puo' non ammettere
+                   -- (la Sede legale): il ruolo ha la copia di sopra.
+                   p_indirizzi                   := '[]'::jsonb,
                    p_emittente_soggetto_ruolo_id := v_isc.emittente_soggetto_ruolo_id) cc;
     END IF;
 
@@ -263,7 +261,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_applica_conferma_iscrizione(p_iscrizione_id bigint, p_password_hash text)
-IS 'Madre della conferma di una domanda d''iscrizione: la conferma col token (nessuno in sessione, domanda IN_ATTESA) e l''approvazione dell''operatore (l''operatore in sessione, domanda in RICHIESTA). Blocca la domanda, prende il lucchetto sulla chiave del soggetto (stato, script.fn_id_fiscale_univoco_cf_piva) e decide con anagrafiche.fn_esito_conferma_iscrizione. Alla conferma una RICHIESTA passa all''operatore col suo motivo e una RIFIUTATA chiude; all''approvazione chiude solo la revoca. Poi: il soggetto, se non c''e'', dalle porte di creazione con gli indirizzi della domanda e da verificare; il cliente sotto l''azienda della domanda con l''utility scelta, se non lo e'' gia'' (il ruolo cliente di un soggetto nuovo prende gli indirizzi della domanda, quello di un soggetto che c''era l''indirizzo del soggetto come Fatturazione), con le condizioni di partenza dei parametri dell''azienda (anagrafiche.fn_iscrizione_cliente_proposto) e il conto PORTALE; la credenziale dell''email (anagrafiche.fn_applica_credenziale_dell_email), che alla conferma vuole la password se e'' nuova (E_ISCRIZIONE_PASSWORD_MANCANTE) e all''approvazione nasce con la password inutilizzabile; la veste CLIENTE sull''azienda, accesa, oppure spenta all''approvazione di una credenziale nuova (serve_invito: il backend manda l''invito); la domanda CONFERMATA con la scadenza della regola CLEANUP_AT. Rende esito, motivo, credenziale, veste e serve_invito. Interna: l''app non la esegue.';
+IS 'Madre della conferma di una domanda d''iscrizione: la conferma col token (nessuno in sessione, domanda IN_ATTESA) e l''approvazione dell''operatore (l''operatore in sessione, domanda in RICHIESTA). Blocca la domanda, prende il lucchetto sulla chiave del soggetto (stato, script.fn_id_fiscale_univoco_cf_piva) e decide con anagrafiche.fn_esito_conferma_iscrizione. Alla conferma una RICHIESTA passa all''operatore col suo motivo e una RIFIUTATA chiude; all''approvazione chiude solo la revoca. Poi: il soggetto, se non c''e'', dalle porte di creazione con gli indirizzi della domanda e da verificare; il cliente sotto l''azienda della domanda con l''utility scelta, se non lo e'' gia'' (il ruolo cliente senza indirizzi riceve come Fatturazione l''indirizzo del soggetto: Fatturazione, Domicilio fiscale o Sede legale), con le condizioni di partenza dei parametri dell''azienda (anagrafiche.fn_iscrizione_cliente_proposto) e il conto PORTALE; la credenziale dell''email (anagrafiche.fn_applica_credenziale_dell_email), che alla conferma vuole la password se e'' nuova (E_ISCRIZIONE_PASSWORD_MANCANTE) e all''approvazione nasce con la password inutilizzabile; la veste CLIENTE sull''azienda, accesa, oppure spenta all''approvazione di una credenziale nuova (serve_invito: il backend manda l''invito); la domanda CONFERMATA con la scadenza della regola CLEANUP_AT. Rende esito, motivo, credenziale, veste e serve_invito. Interna: l''app non la esegue.';
 ```
 
 </div>

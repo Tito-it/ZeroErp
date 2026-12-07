@@ -23,6 +23,7 @@
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili di un utente, in ordine di priorità
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
 > * [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) · [anagrafiche.fn_iscrizione_del_token](/dbzero/anagrafiche/funzioni/fn_iscrizione_del_token) · [anagrafiche.fn_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_conferma_iscrizione) — la domanda d'iscrizione da sé, la pagina del link, la conferma
+> * [anagrafiche.fn_esito_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_esito_conferma_iscrizione) — la decisione della conferma: quale dei quattro esiti, e con quale motivo, senza scrivere niente
 > * [anagrafiche.fn_approva_iscrizione](/dbzero/anagrafiche/funzioni/fn_approva_iscrizione) · [anagrafiche.fn_rifiuta_iscrizione](/dbzero/anagrafiche/funzioni/fn_rifiuta_iscrizione) — l'operatore decide una domanda che passa da lui
 > * [script.fn_login_freno_passo](/dbzero/script/funzioni/fn_login_freno_passo) — il passo del freno, una regola sola per il login e per l'iscrizione da sé
 >
@@ -611,6 +612,8 @@ le API non ancora: i due stub del negozio (`POST /api/v1/shop/register/check-ema
 
 Conferma e approvazione passano da una funzione sola (`anagrafiche.fn_applica_conferma_iscrizione`), sotto
 un lucchetto sulla chiave del soggetto: due conferme dello stesso codice fiscale non creano due soggetti.
+La decisione del punto 3 la prende `anagrafiche.fn_esito_conferma_iscrizione`, sotto quel lucchetto e senza
+scrivere niente.
 Il cliente nuovo nasce con le condizioni di partenza dell'azienda
 ([Generazione cliente](/guide/generazione-cliente)), e il suo conto nasce `PORTALE` (§6.4).
 

@@ -32,11 +32,14 @@
 --   estratto del changeSet (scripts/prova_changeset.py) sono rossi, e diventano
 --   verdi con l'apply.
 -- ⛔ NON PROVATO, e dichiarato: il percorso con una ricevuta vera (INSERT,
---   UPDATE, riga di storico con ricevute_id = id). La ricevuta vuole un billing
---   account del canale SHOP (trgfn_ricevute_guard_ba_canale), canale_origine e'
---   immutabile dopo la nascita, e nessuna fixture dbops.fn_pgtap_* sa creare un
---   BA di quel canale. La ricevuta oggi non ha scrittori: il percorso si prova
---   quando il cantiere dello shop le dara' un verbo.
+--   UPDATE, riga di storico con ricevute_id = id). Il conto del canale SHOP che
+--   la ricevuta vuole (trgfn_ricevute_guard_ba_canale) si crea dal lotto L8
+--   dell'iscrizione: anagrafiche.fn_crea_billing_account ammette canale_origine
+--   (lo fa anagrafiche/test-soggetto-da-verificare-v1, 10-bis). Ma la ricevuta
+--   non ha una strada di scrittura per l'app: shop.ricevute ha una sola policy,
+--   in lettura per il cliente, e nessun verbo. Questo test gira come l'app, e
+--   l'INSERT lo ferma la RLS. Il percorso si prova quando il cantiere dello
+--   shop dara' alla ricevuta un verbo.
 -- ⚠️ 8 e 11: la tabella si legge da pg_class/pg_namespace o per OID, mai con
 --   target_table::text (dipende dal search_path di chi legge).
 -- ------------------------------------------------------------

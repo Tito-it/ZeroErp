@@ -40,7 +40,7 @@
 --   chiamano ogni verbo fra DEFERRED e IMMEDIATE, come un COMMIT: i guard
 --   differiti dei soggetti parlano a creazione finita.
 --
--- Elenco test (plan 40):
+-- Elenco test (plan 42):
 --   La postura
 --    1) i cinque verbi sono SECURITY DEFINER, l'app li esegue, PUBLIC no
 --    2) le tre interne: l'app non le esegue

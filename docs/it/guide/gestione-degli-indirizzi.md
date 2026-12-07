@@ -477,14 +477,15 @@ La modalità libera è pensata come **eccezione**: la normalizzazione successiva
 
 ### Gli indirizzi di chi si iscrive da sé
 
-Una domanda d'iscrizione porta gli indirizzi che la natura del soggetto e il ruolo cliente pretendono (R9),
-nella stessa forma che ricevono le madri. Si controllano già quando la domanda arriva, con le regole vere: un
-indirizzo sbagliato risponde subito, non al link. Quando il soggetto nasce dalla domanda, li scrive la madre del
-soggetto, con la copia degli obbligatori, e il ruolo cliente riceve gli stessi.
+Una domanda d'iscrizione porta gli indirizzi che la natura del soggetto pretende (R9), nella stessa forma che
+ricevono le madri. Si controllano già quando la domanda arriva, con le regole vere: un indirizzo sbagliato
+risponde subito, non al link. Sono indirizzi **del soggetto**: quando il soggetto nasce dalla domanda, li scrive
+la madre del soggetto, con la copia degli obbligatori. Quando il soggetto c'era già, una domanda anonima non
+scrive sui suoi dati.
 
-Quando il soggetto c'era già, una domanda anonima non scrive sui suoi dati. Se il ruolo cliente è nuovo e senza
-indirizzi, riceve come Fatturazione l'indirizzo del soggetto: Fatturazione, altrimenti Domicilio fiscale,
-altrimenti Sede legale, con
+Il ruolo cliente non riceve gli indirizzi della domanda: la natura può volerne di tipi che il ruolo non ammette,
+come la Sede legale di una società. Se il ruolo cliente è senza indirizzi, riceve come Fatturazione l'indirizzo
+del soggetto, appena nato o che c'era: Fatturazione, altrimenti Domicilio fiscale, altrimenti Sede legale, con
 [`fn_copia_indirizzo_soggetto_su_ruolo`](/dbzero/anagrafiche/funzioni/fn_copia_indirizzo_soggetto_su_ruolo). Un
 ruolo che ha già indirizzi li tiene.
 
