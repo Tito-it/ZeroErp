@@ -417,6 +417,12 @@ si scrive modificando la riga). Risposta: `{ordine_id, riga_id, data_consegna_co
 ⛔ Dal 2026-10-12 una riga **già spedita** (un DDT uscito dalla bozza, anche per
 una parte) tiene la sua data: 409 `E_ORDINE_RIGA_DATA_CONSEGNA_SPEDITA` del guard
 di riga ([brief-db-date-consegna-righe-in-blocco](/dev/work-done/2026/brief-db-date-consegna-righe-in-blocco) D-7).
+⛔ Dal 2026-12-07 una data ferma dal **lucchetto** del DB sulla riga (il lock vivo
+della colonna, o una regola condizionale di `dbops.lock_columns_conditional` che
+vale per la riga) è il 409 `E_COLONNA_NON_MODIFICABILE`, motivo `COLONNA_FERMA`,
+e viene **prima** dello stato: la capability e la lista righe dicono
+`COLONNA_FERMA`, non `STATO_NON_AMMETTE`
+([brief-db-immutabilita-parla-per-prima](/dev/work-in-progress/brief-db-immutabilita-parla-per-prima) §10.15).
 Lo si sa prima dalla lista righe: `data_consegna_confermata_blocco` (il `reason`
 del primo motivo, `NULL` = si cambia; chiave i18n
 `vendite.ordini.data_consegna_confermata_reason.<reason minuscolo>`).
@@ -425,13 +431,24 @@ del primo motivo, `NULL` = si cambia; chiave i18n
 `POST /<id>/righe/date-consegna/`, corpo
 `{"colonna": "data_consegna_richiesta_cliente" | "data_consegna_confermata",
 "data": "AAAA-MM-GG", "modalita": "TUTTE" | "SOLO_VUOTE", "anteprima": false}`.
-Un solo UPDATE sulle righe attive (`SOLO_VUOTE`: le sole senza data). Le righe
-già spedite si **saltano e si contano** (solo per la confermata); ogni altro
-rifiuto del DB — lo stato che non ammette la colonna (`E_RIGA_DOC_NON_BOZZA`) —
-fa fallire il gesto per intero. Nessun pre-check di stato nel backend.
+Un solo UPDATE sulle righe attive (`SOLO_VUOTE`: le sole senza data). Solo per
+la confermata, le righe con un motivo **della riga** si **saltano e si contano
+per motivo**: `RIGA_SPEDITA` (già partita con un DDT) e `COLONNA_FERMA` (la data
+ferma dal lucchetto del DB su quella riga; dal 2026-12-07,
+brief-db-immutabilita-parla-per-prima §10.15). ⚠️ Oggi `COLONNA_FERMA` copre sia
+una regola condizionale che vale per la riga sia il **lock vivo** della colonna:
+col lock vivo si saltano tutte le righe e la risposta è 200 con `aggiornate: 0`.
+⏳ Deciso il 2026-12-07 (Q-IM-DC-1 b, §10.16.1 dello stesso brief): dopo il giro
+DB che distingue le due origini, il lock vivo fa fallire il gesto col 409
+`E_COLONNA_NON_MODIFICABILE`, come lo stato, e si salta la sola regola di riga.
+Ogni altro rifiuto
+del DB — lo stato che non ammette la colonna (`E_RIGA_DOC_NON_BOZZA`) — fa
+fallire il gesto per intero. Nessun pre-check di stato nel backend.
 `anteprima: true` esegue lo stesso UPDATE e lo annulla: i numeri sono quelli
 della scrittura, un rifiuto del DB arriva già qui, e niente resta scritto. Risposta: `{documento_id, colonna, data,
-modalita, anteprima, aggiornate, saltate_spedite}`. Errori: `E_ORD_NOT_FOUND`
+modalita, anteprima, aggiornate, saltate_per_motivo}`, con
+`saltate_per_motivo` = `{reason: righe}` dei soli motivi con righe (`{}` se
+nessuna è saltata). Errori: `E_ORD_NOT_FOUND`
 (404), `E_ORD_VALIDAZIONE` (400, col campo), `E_RIGA_DOC_NON_BOZZA` (409). La
 scrittura è il BB `RigheDocumentoRepositoryMixin.scrivi_data_consegna`, la stessa
 del verbo per riga.

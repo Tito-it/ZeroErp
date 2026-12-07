@@ -21,7 +21,8 @@ export const MODALITA_DATE_CONSEGNA = Object.freeze({
 export function makeDateConsegnaApi(base) {
   return {
     // (documentoId, { colonna, data, modalita, anteprima }) →
-    // `{ aggiornate, saltate_spedite, anteprima, ... }` nell'envelope standard.
+    // `{ aggiornate, saltate_per_motivo, anteprima, ... }` nell'envelope
+    // standard (`saltate_per_motivo`: `{ reason: righe }`, i soli motivi con righe).
     // `anteprima: true` esegue lo stesso UPDATE e lo annulla: i numeri della
     // scrittura, e un rifiuto del DB arriva gia' qui.
     aggiornaDateConsegna: (documentoId, payload) =>

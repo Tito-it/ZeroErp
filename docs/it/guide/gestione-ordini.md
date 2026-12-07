@@ -345,8 +345,14 @@ L'azione **«Aggiorna date di consegna»**, nella barra del drawer, chiede:
   verranno toccate, e si conferma.
 
 Le righe già spedite si **saltano**: la data confermata resta quella con cui
-sono partite, e il messaggio finale dice quante sono. Ogni altro rifiuto ferma
-il gesto per intero, e nessuna riga cambia.
+sono partite. Si saltano anche le righe in cui il **lucchetto** ferma la data
+confermata (una regola condizionale di [automazione-db](/guide/automazione-db)
+§4.1 che vale per quella riga; oggi anche il lucchetto dell'intera colonna, e
+allora restano come sono tutte). Il messaggio finale,
+e prima la conferma di «tutte», dice quante righe restano come sono **per
+ciascun motivo** («2 già partite con un DDT; 1 con la data bloccata»). Ogni
+altro rifiuto, come lo stato dell'ordine, ferma il gesto per intero, e nessuna
+riga cambia.
 
 > **Esempio.** Ordine di dodici righe, confermato. Si scrive «tutto il 20
 > novembre»: *Aggiorna date di consegna* → data confermata → 20/11 → *tutte*.

@@ -93,7 +93,7 @@ describe('store ordini — date di consegna', () => {
   it('date in blocco: scrivere avvisa l\'ORDINE e ritorna la response intera', async () => {
     // L'esito porta una chiave `data`: lo store ritorna la response, non
     // l'esito, o `useApiHandler.execute` darebbe la sola data.
-    const response = { data: { data: { aggiornate: 2, saltate_spedite: 0, data: '2026-11-20' } } }
+    const response = { data: { data: { aggiornate: 2, saltate_per_motivo: {}, data: '2026-11-20' } } }
     aggiornaDateConsegna.mockResolvedValue(response)
     const { eventi, stop } = ascolta()
     const payload = { colonna: 'data_consegna_confermata', data: '2026-11-20', modalita: 'TUTTE', anteprima: false }
