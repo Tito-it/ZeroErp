@@ -15,7 +15,6 @@
 //    chiamato senza `onNew`, e dal 2026-07-31 il BB in quel caso il pulsante
 //    non lo mette affatto.
 import { computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
@@ -112,8 +111,6 @@ function onRowClick(data) { emit('row-click', data) }
 //    (D9), come ogni altro filtro.
 // ⭐ Il collegamento sta nello STORE (`collegamento`, `collegamentoAttivo`):
 //    torna con gli ultimi filtri della pagina (D8), e il banner con lui.
-const route = useRoute()
-
 // Scopo: il collegamento portato dai parametri d'arrivo, o `null`. Una sede
 //        sola per il gestore del link e per il primo caricamento: se i due
 //        decidessero a parte, `?ba=abc` farebbe saltare il caricamento senza
@@ -144,7 +141,7 @@ function collega(arrivati) {
 // ⚠️ UN'applicazione per link: la fa `id_fiscale` quando c'e', altrimenti `ba`
 //    (gli arrivati contengono solo i parametri presenti). `eti` serve solo a
 //    `ba`: dichiarata col gestore vuoto perche' esca dalla query con gli altri.
-useIngressoDaQuery({
+const { arrivatiAlMontaggio } = useIngressoDaQuery({
   nomeRotta: 'vendite-fatture',
   gestori: {
     id_fiscale: (_, arrivati) => collega(arrivati),
@@ -170,10 +167,12 @@ const etichettaCollegamento = computed(() => {
 })
 
 useTabFreshness(store, TAB_ENTITIES.FATTURA)
-// Il primo caricamento, se non lo fa il collegamento in arrivo: la `replace`
-// che toglie la query arriva dopo il montaggio, quindi qui il link c'e' ancora.
+// Il primo caricamento, se non lo fa il collegamento in arrivo. Il link lo dice
+// il building block (`arrivatiAlMontaggio`, 2026-12-08), non `route.query`:
+// e' lo stesso link che ricevono i gestori, col guard sulla rotta e sulla
+// scheda attiva.
 onMounted(() => {
-  if (collegamentoArrivato(route.query)) return
+  if (collegamentoArrivato(arrivatiAlMontaggio)) return
   store.fetchList()
 })
 </script>

@@ -29,7 +29,7 @@ import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBin
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
 const { t } = useI18n()
-const store = useAuditLogStore()
+const store = useAuditLogStore({ diCasa: true })
 
 const {
   onPage, onSort, applyFilters, paginatorProps, tablePage,

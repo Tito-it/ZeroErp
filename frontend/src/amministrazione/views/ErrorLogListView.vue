@@ -23,8 +23,8 @@
 // ⚠️ Niente `useReadonlyMode` (tolto il 2026-10-06, Tid): dietro `adminOnly`
 //    di Strumenti → Diagnostica non c'e' un livello d'area da risolvere — o
 //    sei super admin, o non arrivi alla pagina. Come ProcessiAutomaticiListView.
-import { ref, computed, onActivated } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
@@ -35,6 +35,7 @@ import ExportDialog from '../../core/components/ExportDialog.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import ErrorLogDettaglioDrawer from '../components/ErrorLogDettaglioDrawer.vue'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useDebouncedAction } from '../../core/composables/useDebouncedAction'
 import { useNotify } from '../../core/composables/useNotify'
@@ -47,10 +48,9 @@ import FiltroPeriodo from '../../core/components/FiltroPeriodo.vue'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
 const { t } = useI18n()
-const store = useErrorLogStore()
+const store = useErrorLogStore({ diCasa: true })
 const notify = useNotify()
 const auth = useAuthStore()
-const route = useRoute()
 const router = useRouter()
 
 const {
@@ -136,30 +136,31 @@ function buildRowActions(data) {
 }
 
 // Scopo: il deep-link `?tx_id=` (dal giornale trasversale, o incollato):
-//        scrive il filtro e ricarica. Idempotente e in `onActivated`, non in
-//        `onMounted`: sotto KeepAlive il secondo arrivo non rimonta
-//        (`feedback_keepalive_onactivated`). Senza query e' un semplice
-//        rinfresco della lista.
-// ⚠️ La query si PULISCE dopo l'uso (`router.replace`, come `?open=` dei
-//    lotti): lasciata li', ri-forzerebbe il filtro a ogni ritorno sulla
-//    scheda anche dopo che l'operatore l'ha tolto a mano — `?tx_id=` e' un
-//    ingresso, non lo specchio dello stato (stessa regola di `useTabDaQuery`).
-function applicaDeepLink() {
-  const txId = typeof route.query.tx_id === 'string' ? route.query.tx_id.trim() : ''
+//        scrive il filtro, toglie il floor delle date e ricarica.
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina, giro 5 gruppo 3): guard sulla rotta, `watch` e
+//    `onActivated`, la query tolta dopo l'uso, e il link lo consuma solo la
+//    scheda attiva. Prima era una copia a mano col solo `onActivated`: il link
+//    verso un registro gia' a video non arrivava.
+// ⭐ Il registro si rilegge a ogni rientro (`alRientro`): nessuno avvisa
+//    quando cambia. Un link che arriva vale come rinfresco, e ricarica lui.
+function filtraSullaTransazione(grezzo) {
+  const txId = typeof grezzo === 'string' ? grezzo.trim() : ''
   if (!txId) {
     store.fetchList()
     return
   }
-  const query = { ...route.query }
-  delete query.tx_id
-  router.replace({ query })
   store.filters.tx_id = txId
   // Un filo attraversa qualunque data: il floor temporale lo nasconderebbe.
   store.filters.data_da = null
   applyFilters()
 }
 
-onActivated(applicaDeepLink)
+useIngressoDaQuery({
+  nomeRotta: 'strumenti-diagnostica-error-log',
+  gestori: { tx_id: filtraSullaTransazione },
+  alRientro: () => store.fetchList(),
+})
 </script>
 
 <template>

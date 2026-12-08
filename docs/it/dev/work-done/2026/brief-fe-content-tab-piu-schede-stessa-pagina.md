@@ -2,8 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: FE** col gruppo 3 del giro 5 (Pratiche + Strumenti, §17). I gruppi 1 (Anagrafiche + Catalogo + PSP, §18) e 2 (Pagamenti + Magazzino, §19, con D17 in §19.3) sono fatti il 2026-12-08 in parallelo, collaudati in-app da Tid lo stesso giorno senza rilievi (§18.5, §19.5) e committati insieme. Il giro sulle Vendite è committato (2026-12-08). Le aree che restano sono divise in tre gruppi, un giro ciascuno (§17). Il giro 5 sulle Vendite è fatto e collaudato in-app da Tid il 2026-12-08 (§16): le dodici liste di lavoro dell'area ammettono più schede, e due delle sei copie a mano dei link diretti passano a `useIngressoDaQuery` (D15). Il giro 4 è fatto e collaudato in-app da Tid il 2026-12-08 (§15.6, §15.7): i drawer restano alla loro scheda, il velo lascia scoperta la barra delle schede (D16), e prima di perdere modifiche non salvate si chiede. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
-ed elenco delle pagine col flag (§11.5), con D11 presa.
+**✅ BRIEF CHIUSO il 2026-12-08, archiviato in `work-done/2026/`. Non riparte nessuno.** Tutte le 37 pagine del §11.5 ammettono più schede, coi loro store per scheda e gli ultimi filtri (D8); i giri 0…5 sono fatti e collaudati in-app da Tid, l'ultimo (gruppi 3 e 4, §20.5, §21.5) il 2026-12-08 senza rilievi. Nessuna copia a mano della query resta (D15). Decisioni prese: D1…D20. Debito: nessuno.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -24,12 +23,16 @@ ed elenco delle pagine col flag (§11.5), con D11 presa.
 | 7-quinquies-bis | Tid | ✅ D17 decisa il 2026-12-08: la vista legge la rotta della SUA scheda, non quella a video (difetto di oggi di Code righe e Documenti interni) | §19.3 | — |
 | 7-quinquies-ter | FE | ✅ D17 fatta il 2026-12-08: `useRottaDellaScheda()` in `core/scheda.js`, Code righe e Documenti interni la usano. Spec, lint e build verdi | §19.3 | 7-quinquies-bis |
 | 7-sexies | Tid | ✅ Collaudo in-app del gruppo 2 superato il 2026-12-08, senza rilievi (D17 compresa, punto 9) | §19.5 | 7-quinquies |
-| 7-septies | FE | Giro 5, gruppo 3: Pratiche + Strumenti (8 rotte), con le copie a mano di Pratiche, Giornale, Error log. Divisibile in due giri | §17 | 7-sexies |
-| 7-octies | Tid | Collaudo in-app del gruppo 3; poi la chiusura del brief (§8, suite intera) | §17 | 7-septies |
-| 8 | FE | Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view | §8 | ogni giro |
+| 7-septies | FE | ✅ Giro 5, gruppo 3, fatto il 2026-12-08 (§20): flag sulle 7 rotte di Strumenti, 8 store per scheda, Giornale ed Error log su `useIngressoDaQuery` con `alRientro` (D18), `?tab=` non è un link diretto (D19). Spec, lint e build verdi | §20 | 7-sexies |
+| 7-septies-ter | Tid | ✅ D18 e D19 prese il 2026-12-08, come da proposta | §20.3 | — |
+| 7-septies-bis | FE | ✅ Giro 5, gruppo 4, fatto il 2026-12-08 (§21): flag sulla gestione delle pratiche, store per scheda, i tre link della dashboard su `useIngressoDaQuery` con `arrivatiAlMontaggio` (D20, anche Fatture) e `alRientro`. Spec, lint e build verdi | §21 | 7-sexies |
+| 7-septies-quater | Tid | ✅ D20 presa il 2026-12-08, come da proposta | §21.3 | — |
+| 7-octies | Tid | ✅ Collaudi in-app dei gruppi 3 (§20.5) e 4 (§21.5) superati il 2026-12-08, senza rilievi | §20.5, §21.5 | 7-septies, 7-septies-bis |
+| 7-nonies | FE | ✅ Chiusura il 2026-12-08: suite vitest intera verde (§22), brief archiviato in `work-done/2026/` | §22 | 7-octies |
+| 8 | FE | ✅ Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view, giro per giro | §8 | — |
 
-**Decisioni aperte di Tid**: nessuna. D17 presa il 2026-12-08 (§19.3). Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
-**Da committare**: niente di questo brief. I gruppi 1 e 2 del giro 5 sono committati insieme il 2026-12-08, dopo i collaudi: `router/index.js`, questo brief, il catalogo BB e frontend-standards portavano le modifiche di tutti e due. Il giro 5 sulle Vendite è committato il 2026-12-08, con la verifica (`/verifica`, §16.3) e i gesti nella guida rapida (§16.5); le correzioni del collaudo del giro 4 in `de6e834f5`, il giro 4 in `918ae5cfe`; i giri 0…3 li ha committati Tid il 2026-12-07.
+**Decisioni aperte di Tid**: nessuna. D20 presa il 2026-12-08 (§21.3), D18 e D19 lo stesso giorno (§20.3), D17 lo stesso giorno (§19.3). Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
+**Da committare**: niente. I gruppi 3 e 4 e la chiusura sono committati insieme il 2026-12-08; i gruppi 1 e 2 il 2026-12-08, il giro sulle Vendite il 2026-12-08, il giro 4 in `918ae5cfe` (correzioni del collaudo in `de6e834f5`), i giri 0…3 da Tid il 2026-12-07.
 
 ⚠️ **Analisi critica del 2026-12-07** (stessa data della stesura, verifica sul codice): ha
 corretto §5.1, §5.2, §5.3, §5.4, l'ordine dei giri e ha aggiunto §5.5 e D7…D10. L'elenco di
@@ -42,10 +45,10 @@ schede le condividono di proposito.
 
 **Brief vicini verificati** (2026-12-07):
 
-* [frontend/split-view-tab-affiancate.md](frontend/split-view-tab-affiancate.md): progetto
+* [frontend/split-view-tab-affiancate.md](../../work-in-progress/frontend/split-view-tab-affiancate.md): progetto
   dello split, già costruito nello store (`pinTab`, `closeSplit`, `swapPanels`). Non copre il
   tema, ma ne è toccato: §5.3.
-* [frontend/layout-menu-navigazione.md](frontend/layout-menu-navigazione.md): progetto di
+* [frontend/layout-menu-navigazione.md](../../work-in-progress/frontend/layout-menu-navigazione.md): progetto di
   marzo 2026, in parte superato. Descrive sidebar e menu, non l'identità delle schede.
 * Nessun brief aperto sulle content tab o sullo stato delle liste.
 
@@ -53,11 +56,11 @@ schede le condividono di proposito.
 `ContentTabs.vue`, `router/index.js`, `useDrawerFormPreserve.js`, `useListaStoreCore.js`,
 `useDrawerChiusuraGlobale.js`):
 
-* [emittenti-fiscali.md](../../guide/emittenti-fiscali.md) §«Il super admin: sceglie dove
+* [emittenti-fiscali.md](../../../guide/emittenti-fiscali.md) §«Il super admin: sceglie dove
   lavorare»: **coerente**. Il cambio di emittente chiude tutte le schede e ricarica, e vale anche
   per le schede doppie. La conferma conta le schede con modifiche non salvate: il conteggio
   resta giusto solo se le modifiche si segnano per scheda (giro 1).
-* [architettura-multi-face-auth.md](../../guide/architettura-multi-face-auth.md): **coerente**.
+* [architettura-multi-face-auth.md](../../../guide/architettura-multi-face-auth.md): **coerente**.
   Lo script la trova per `/api/v1/core/me/`, letto dal guard del router. La guida non descrive
   le schede.
 * Documentazione FE che resta indietro a lavoro fatto (non sono guide di dominio, ma si
@@ -82,9 +85,9 @@ Oggi la scheda si identifica con il **percorso** della pagina, a tre livelli.
 
 | Livello | Dove | Cosa fa col percorso |
 | --- | --- | --- |
-| Store delle schede | [tabs.js](../../../../frontend/src/stores/tabs.js) | `openTab` cerca la scheda per `path` e la riattiva. Lo stesso fanno `serveFarePosto`, `segnalaModifiche`, `updateLabel`, `setContextAware`, `findByPath`, e la persistenza in sessionStorage (`restoreTabs` scarta i doppioni per percorso) |
-| Cache delle viste | [AppLayout.vue:183](../../../../frontend/src/core/components/AppLayout.vue#L183) | `<KeepAlive :max="10">` con `:key="$route.path"`: un percorso, un'istanza della vista |
-| Stato della lista | gli store di pagina, per esempio [preventivi.js:24](../../../../frontend/src/vendite/preventivi/stores/preventivi.js#L24) | `defineStore('vendite-preventivi', …)` è un singleton: filtri, righe e pagina sono uno per tutta l'applicazione |
+| Store delle schede | [tabs.js](../../../../../frontend/src/stores/tabs.js) | `openTab` cerca la scheda per `path` e la riattiva. Lo stesso fanno `serveFarePosto`, `segnalaModifiche`, `updateLabel`, `setContextAware`, `findByPath`, e la persistenza in sessionStorage (`restoreTabs` scarta i doppioni per percorso) |
+| Cache delle viste | [AppLayout.vue:183](../../../../../frontend/src/core/components/AppLayout.vue#L183) | `<KeepAlive :max="10">` con `:key="$route.path"`: un percorso, un'istanza della vista |
+| Stato della lista | gli store di pagina, per esempio [preventivi.js:24](../../../../../frontend/src/vendite/preventivi/stores/preventivi.js#L24) | `defineStore('vendite-preventivi', …)` è un singleton: filtri, righe e pagina sono uno per tutta l'applicazione |
 
 Cambiare scheda è una navigazione: `ContentTabs` fa `router.push(tab.path)`.
 
@@ -105,7 +108,7 @@ sbagliata.
 
 ## 4. Cosa esiste già
 
-* **`storePerIstanza`** ([catalogo BB](../frontend/catalogo-building-block-frontend.md), riga
+* **`storePerIstanza`** ([catalogo BB](../../frontend/catalogo-building-block-frontend.md), riga
   dell'indice L238; ok Tid 2026-09-27) risolve lo stesso difetto un livello più sotto: due drawer
   dello stesso tipo vivi insieme si scrivevano a vicenda nella lista. Crea uno store con un id
   proprio per ogni istanza del componente, e lo distrugge con lo scope del componente. Lo usano le
@@ -115,7 +118,7 @@ sbagliata.
   1. il `KeepAlive` ha `max=10` e può scartare un'istanza e rimontarla: con lo store legato al
      componente, la scheda perderebbe i suoi filtri;
   2. il pannello dello split rende **una nuova istanza** della vista pinnata, fuori dal
-     `KeepAlive` ([split-view](frontend/split-view-tab-affiancate.md) §KeepAlive). Con lo store
+     `KeepAlive` ([split-view](../../work-in-progress/frontend/split-view-tab-affiancate.md) §KeepAlive). Con lo store
      legato al componente mostrerebbe una lista vuota, invece dello stato della scheda pinnata.
      Oggi funziona proprio perché lo store è un singleton.
 * **`segnoFiltri`** (indice L300): conta i filtri attivi e distingue i default da quelli scelti
@@ -136,7 +139,7 @@ cambiamenti:
 * la chiave del `KeepAlive` diventa l'id della scheda attiva;
 * modifiche non salvate, etichetta, `contextAware` e split si legano all'id. Oggi
   `useDrawerFormPreserve` segnala le modifiche col percorso
-  ([useDrawerFormPreserve.js:286](../../../../frontend/src/core/composables/useDrawerFormPreserve.js#L286)):
+  ([useDrawerFormPreserve.js:286](../../../../../frontend/src/core/composables/useDrawerFormPreserve.js#L286)):
   con due schede Preventivi il pallino e la conferma di chiusura finirebbero sulla scheda
   sbagliata;
 * persistenza e ripristino conservano le schede doppie, in ordine. Anche la scheda attiva e
@@ -151,7 +154,7 @@ Tre cose che ne discendono, e che fanno parte del giro 1:
   dalla scheda attiva: nel pannello dello split la sua scheda è quella pinnata. Serve un
   componente contenitore, uno per scheda, che fornisce l'id con provide e rende la vista. Lo
   usano sia `AppLayout` sia `SplitReadonlyPanel`, che oggi usa il percorso come chiave
-  ([SplitReadonlyPanel.vue](../../../../frontend/src/core/components/SplitReadonlyPanel.vue)).
+  ([SplitReadonlyPanel.vue](../../../../../frontend/src/core/components/SplitReadonlyPanel.vue)).
 * **La potatura della cache.** `KeepAlive` non toglie un'istanza per chiave, e oggi nessuno lo
   fa: una scheda chiusa resta in cache finché non la scarta il limite. Con la chiave per
   percorso l'istanza viene riusata alla riapertura. Con la chiave per id non verrà riusata mai:
@@ -240,7 +243,7 @@ store leggere. Se esistono, quel consumatore va separato dallo store di pagina p
 ### 5.4 I drawer al cambio scheda
 
 Oggi un cambio di percorso chiude **tutti** i drawer
-(`chiudiDrawerAlCambioPagina` in [router/index.js](../../../../frontend/src/router/index.js),
+(`chiudiDrawerAlCambioPagina` in [router/index.js](../../../../../frontend/src/router/index.js),
 decisione del 2026-08-19). Fra due pagine diverse cambiare scheda è un cambio di percorso: chi
 passa da un preventivo aperto a un'altra scheda e poi torna trova il drawer chiuso.
 
@@ -265,13 +268,13 @@ L'URL è uno solo, e due schede della stessa pagina lo vedono tutte e due.
 * **I link diretti** (`?tab=`, `?search=`, `ddt_id`…) si leggono alla riattivazione della vista
   e con un `watch` sulla rotta. Sotto `KeepAlive` i watcher restano vivi anche quando la vista
   non è a video, e oggi ogni vista si protegge chiedendosi «è la mia rotta?» dal **nome** della
-  rotta ([useTabDaQuery.js](../../../../frontend/src/core/composables/useTabDaQuery.js),
-  [MovimentiView.vue:51](../../../../frontend/src/magazzino/views/MovimentiView.vue#L51)). Con
+  rotta ([useTabDaQuery.js](../../../../../frontend/src/core/composables/useTabDaQuery.js),
+  [MovimentiView.vue:51](../../../../../frontend/src/magazzino/views/MovimentiView.vue#L51)). Con
   due schede sullo stesso percorso la risposta è sì per entrambe: il link lo consumerebbero
   tutte e due. La protezione diventa «è la mia rotta **e** sono la scheda attiva».
 * **La ricerca universale** scrive un termine unico per tutta l'applicazione
   (`ctx.searchTerm`), e ogni lista lo segue
-  ([useSearchTable.js](../../../../frontend/src/core/composables/useSearchTable.js)). Cercare
+  ([useSearchTable.js](../../../../../frontend/src/core/composables/useSearchTable.js)). Cercare
   «Bianchi» sposta anche la scheda che lavorava su Rossi, cioè proprio il caso del §1. Lo
   decide D7.
 
@@ -343,12 +346,12 @@ chat dopo la lettura del codice):
 
 ## 8. Documenti da aggiornare a lavoro fatto
 
-* [frontend-standards.md](../frontend/frontend-standards.md) §Content Tabs: identità della
+* [frontend-standards.md](../../frontend/frontend-standards.md) §Content Tabs: identità della
   scheda, pagine con più schede, la dialog, Ctrl+clic.
-* [Catalogo BB frontend](../frontend/catalogo-building-block-frontend.md): voci `useTabsStore`,
+* [Catalogo BB frontend](../../frontend/catalogo-building-block-frontend.md): voci `useTabsStore`,
   `ContentTabs`, `storePerIstanza` e la voce nuova del giro 2. Poi
   `python3 scripts/gen_indice_bb.py`.
-* [split-view-tab-affiancate.md](frontend/split-view-tab-affiancate.md) §KeepAlive: il pannello
+* [split-view-tab-affiancate.md](../../work-in-progress/frontend/split-view-tab-affiancate.md) §KeepAlive: il pannello
   dello split legge lo store della scheda pinnata. ✅ Fatto il 2026-12-08, con la cache per
   scheda e i drawer del pannello.
 
@@ -399,8 +402,8 @@ diventare store della scheda.
 
 | Domanda del giro 0 | Esito |
 | --- | --- |
-| Store di dominio importati da fuori dell'albero di una pagina (`core/`, `stores/`, `router/`, `App.vue`) | **Uno**: `useRicercaSoggettiStore`, della ricerca universale ([SearchDrawer.vue](../../../../frontend/src/core/components/SearchDrawer.vue), in topbar). Non ha una scheda: resta singleton, non si converte. Nessun widget della home e nessun contatore legge uno store di pagina |
-| Store di dominio chiamati fuori da un setup | **Nessuno trovato**. Nessuno store di dominio ne importa un altro. L'unico file `.js` che ne chiama uno è il composable [usePrendiInCarico.js](../../../../frontend/src/pratiche/composables/usePrendiInCarico.js), nel corpo (quindi nel setup di chi lo usa). ⚠️ La ricerca guarda l'indentazione delle chiamate nei `.vue`: è un indizio, non una prova. La prova è l'errore del §5.3, che scatta al primo uso |
+| Store di dominio importati da fuori dell'albero di una pagina (`core/`, `stores/`, `router/`, `App.vue`) | **Uno**: `useRicercaSoggettiStore`, della ricerca universale ([SearchDrawer.vue](../../../../../frontend/src/core/components/SearchDrawer.vue), in topbar). Non ha una scheda: resta singleton, non si converte. Nessun widget della home e nessun contatore legge uno store di pagina |
+| Store di dominio chiamati fuori da un setup | **Nessuno trovato**. Nessuno store di dominio ne importa un altro. L'unico file `.js` che ne chiama uno è il composable [usePrendiInCarico.js](../../../../../frontend/src/pratiche/composables/usePrendiInCarico.js), nel corpo (quindi nel setup di chi lo usa). ⚠️ La ricerca guarda l'indentazione delle chiamate nei `.vue`: è un indizio, non una prova. La prova è l'errore del §5.3, che scatta al primo uso |
 | Store che tengono stato oltre la lista | 63 degli 86 sono costruiti su `useListaStoreCore`, `createCrudStore` o `createListaStore`; gli altri 23 sono scritti a mano (code dei pagamenti, dashboard, admin delle liste, lotti di fatturazione). Gli store dei documenti (preventivi, offerte, ordini, DDT, resi, contratti) aggiungono alla lista solo **azioni**, senza stato proprio: verificato su `preventivi.js`, gli altri si verificano alla conversione |
 
 ⚠️ **Una pagina non è l'unica a usare il suo store.** I drawer autonomi portano lo store di
@@ -411,7 +414,7 @@ una pagina dentro le altre:
 | `useSoggettiStore` | 16 viste (il drawer del soggetto si apre da clienti, fornitori, documenti di vendita, pratiche…) |
 | `usePraticheStore` | 12 viste (drawer della pratica dai documenti di vendita) |
 | `useDocumentiPerSorgenteStore` | 9 viste. Non è uno store di lista: tiene la sorgente corrente (`setSorgente`) |
-| `useResiStore` | DDT ([DdtResoDialog.vue](../../../../frontend/src/vendite/ddt/components/DdtResoDialog.vue)) |
+| `useResiStore` | DDT ([DdtResoDialog.vue](../../../../../frontend/src/vendite/ddt/components/DdtResoDialog.vue)) |
 | `useContrattiStore` | Offerte |
 | `useUiAdminStore` | le due viste delle personalizzazioni delle liste |
 
@@ -429,12 +432,12 @@ perché invecchia al primo commit.
 
 | Dove | Che cosa |
 | --- | --- |
-| [tabs.js](../../../../frontend/src/stores/tabs.js) | `openTab`, `serveFarePosto`, `segnalaModifiche` (e la mappa `sorgentiSporche`, con chiave il percorso), `updateLabel`, `setContextAware`, `findByPath`; in persistenza `activeTabPath`, `splitPinnedPath` e lo scarto dei doppioni in `restoreTabs` |
-| [AppLayout.vue:184](../../../../frontend/src/core/components/AppLayout.vue#L184) | chiave del `KeepAlive` = `$route.path` |
-| [SplitReadonlyPanel.vue:70](../../../../frontend/src/core/components/SplitReadonlyPanel.vue#L70) | chiave della vista pinnata = `pinnedTab.path`; il componente si risolve dal percorso (questo resta) |
-| [useDrawerFormPreserve.js:286](../../../../frontend/src/core/composables/useDrawerFormPreserve.js#L286) | `segnalaAllaTab` legge `useRoute().path` al montaggio: unico chiamante di `segnalaModifiche` |
-| [router/index.js](../../../../frontend/src/router/index.js) | il guard chiama `serveFarePosto(to.path)` e `openTab`; `chiudiDrawerAlCambioPagina` confronta `to.path` e `from.path` |
-| [ContentTabs.vue](../../../../frontend/src/core/components/ContentTabs.vue), `SplitReadonlyPanel`, `useConfirmCloseTab` | attivano per `id` e poi navigano con `router.push(tab.path)`: fra due schede dello stesso percorso la navigazione è duplicata e non succede nulla (§5.1) |
+| [tabs.js](../../../../../frontend/src/stores/tabs.js) | `openTab`, `serveFarePosto`, `segnalaModifiche` (e la mappa `sorgentiSporche`, con chiave il percorso), `updateLabel`, `setContextAware`, `findByPath`; in persistenza `activeTabPath`, `splitPinnedPath` e lo scarto dei doppioni in `restoreTabs` |
+| [AppLayout.vue:184](../../../../../frontend/src/core/components/AppLayout.vue#L184) | chiave del `KeepAlive` = `$route.path` |
+| [SplitReadonlyPanel.vue:70](../../../../../frontend/src/core/components/SplitReadonlyPanel.vue#L70) | chiave della vista pinnata = `pinnedTab.path`; il componente si risolve dal percorso (questo resta) |
+| [useDrawerFormPreserve.js:286](../../../../../frontend/src/core/composables/useDrawerFormPreserve.js#L286) | `segnalaAllaTab` legge `useRoute().path` al montaggio: unico chiamante di `segnalaModifiche` |
+| [router/index.js](../../../../../frontend/src/router/index.js) | il guard chiama `serveFarePosto(to.path)` e `openTab`; `chiudiDrawerAlCambioPagina` confronta `to.path` e `from.path` |
+| [ContentTabs.vue](../../../../../frontend/src/core/components/ContentTabs.vue), `SplitReadonlyPanel`, `useConfirmCloseTab` | attivano per `id` e poi navigano con `router.push(tab.path)`: fra due schede dello stesso percorso la navigazione è duplicata e non succede nulla (§5.1) |
 
 `updateLabel`, `setContextAware` e `findByPath` non hanno chiamanti fuori dallo store e dai
 suoi spec: si convertono senza toccare altro. `SidebarDomain` confronta `route.path` con la
@@ -534,12 +537,12 @@ senza. Due gruppi che il criterio di D2 non decideva da solo:
 
 | Dove | Che cosa |
 | --- | --- |
-| [tabs.js](../../../../frontend/src/stores/tabs.js) | `segnalaModifiche`, `updateLabel`, `setContextAware` prendono l'id. `schedaDellaRotta(path)` è la scheda di un percorso: l'attiva se è su quel percorso, se no la prima in fila. `schedeDelPercorso(path)` le elenca (sostituisce `findByPath`, che non aveva chiamanti). `rottaApreScheda(rotta)`, regola unica per guard e layout. Segnale `cambioScheda` a ogni cambio dell'attiva. Persistenza per posizione (`activeIndex`, `pinnedIndex`), doppioni conservati; anche l'attivazione si salva |
-| [scheda.js](../../../../frontend/src/core/scheda.js) (nuovo) | Il contenitore per scheda: fornisce l'id ai figli (`useSchedaId`), un componente per scheda di nome `scheda:<id>` |
-| [AppLayout.vue](../../../../frontend/src/core/components/AppLayout.vue) | Chiave del `KeepAlive` = id della scheda della rotta, `include` = le schede aperte (la potatura), `max` = `TABS.MAX_OPEN` (⚠️ tolto dalla verifica, §12.4) |
-| [SplitReadonlyPanel.vue](../../../../frontend/src/core/components/SplitReadonlyPanel.vue) | La vista pinnata nel contenitore della sua scheda |
-| [useDrawerFormPreserve.js](../../../../frontend/src/core/composables/useDrawerFormPreserve.js) | Le modifiche si segnalano alla scheda del contenitore |
-| [router/index.js](../../../../frontend/src/router/index.js) | Il guard usa `rottaApreScheda`; i drawer si chiudono anche a `cambioScheda` |
+| [tabs.js](../../../../../frontend/src/stores/tabs.js) | `segnalaModifiche`, `updateLabel`, `setContextAware` prendono l'id. `schedaDellaRotta(path)` è la scheda di un percorso: l'attiva se è su quel percorso, se no la prima in fila. `schedeDelPercorso(path)` le elenca (sostituisce `findByPath`, che non aveva chiamanti). `rottaApreScheda(rotta)`, regola unica per guard e layout. Segnale `cambioScheda` a ogni cambio dell'attiva. Persistenza per posizione (`activeIndex`, `pinnedIndex`), doppioni conservati; anche l'attivazione si salva |
+| [scheda.js](../../../../../frontend/src/core/scheda.js) (nuovo) | Il contenitore per scheda: fornisce l'id ai figli (`useSchedaId`), un componente per scheda di nome `scheda:<id>` |
+| [AppLayout.vue](../../../../../frontend/src/core/components/AppLayout.vue) | Chiave del `KeepAlive` = id della scheda della rotta, `include` = le schede aperte (la potatura), `max` = `TABS.MAX_OPEN` (⚠️ tolto dalla verifica, §12.4) |
+| [SplitReadonlyPanel.vue](../../../../../frontend/src/core/components/SplitReadonlyPanel.vue) | La vista pinnata nel contenitore della sua scheda |
+| [useDrawerFormPreserve.js](../../../../../frontend/src/core/composables/useDrawerFormPreserve.js) | Le modifiche si segnalano alla scheda del contenitore |
+| [router/index.js](../../../../../frontend/src/router/index.js) | Il guard usa `rottaApreScheda`; i drawer si chiudono anche a `cambioScheda` |
 
 Presìdi: `tabs.spec.js` (due schede dello stesso percorso, salvataggio e ripristino con
 doppioni), `scheda.spec.js` (id fino al drawer teleportato, due istanze per due schede,
@@ -615,7 +618,7 @@ browser verso quel percorso torna sulla **prima** in fila, non su quella da cui 
 Proposta in chat e approvata da Tid il 2026-12-07, con le due scelte su cui aveva un parere
 esplicito: lo store unico per chi è fuori dalle schede, e «di casa» dichiarato dalla vista.
 
-* **Un building block nuovo**, `storeDellaScheda` ([storeDellaScheda.js](../../../../frontend/src/core/stores/storeDellaScheda.js)),
+* **Un building block nuovo**, `storeDellaScheda` ([storeDellaScheda.js](../../../../../frontend/src/core/stores/storeDellaScheda.js)),
   accanto a `storePerIstanza` e con la stessa forma: il file dello store dichiara come si
   costruisce lo store dato un id. Cambia la durata: la scheda, non il componente. La
   distruzione dello store (`$dispose` più lo stato tolto da Pinia) era in `storePerIstanza`:
@@ -1081,14 +1084,14 @@ azzerati, F5), E (Lotti e Tool fatturazione), F (limite di schede). Nessun rilie
 
 **Dopo il collaudo, rilievo di Tid (2026-12-08): Ctrl+clic e clic centrale non erano nella guida
 rapida.** Sono gesti che nessuno scopre da solo. Ora stanno nel gruppo «Schede» del pannello e
-della pagina [Usare ZeroErp - UI](../../uso/interfaccia.md): `TASTO.CTRL_CLIC` (⌘+clic su Mac) e
+della pagina [Usare ZeroErp - UI](../../../uso/interfaccia.md): `TASTO.CTRL_CLIC` (⌘+clic su Mac) e
 `TASTO.CLIC_CENTRALE` in `core/utils/scorciatoie.js`, nominati da `guidaRapida.js` (la guida non
 scrive tasti a mano), frasi `common.guida_rapida.scorciatoie.scheda_nuova*` e
 `common.tasti.CTRL_CLIC*` / `CLIC_CENTRALE` in it ed en. La frase dice anche che cosa fa il clic
 normale con la pagina già aperta (la dialog di scelta) e che le pagine senza flag portano alla
 scheda già aperta. Pagina rigenerata (`gen-doc-interfaccia.mjs`), guard e spec della guida verdi.
 
-## 17. Giro 5 — le aree che restano, in tre gruppi (2026-12-08)
+## 17. Giro 5 — le aree che restano, in quattro gruppi (2026-12-08)
 
 Proposta in chat dopo il giro delle Vendite e accolta da Tid, che esegue i gruppi da un'altra
 sessione. Le rotte sono quelle del §11.5. I conteggi qui sotto vengono da un censimento veloce
@@ -1101,7 +1104,13 @@ guardare, non sostituiscono il censimento dell'apertura**, che ogni gruppo rifà
 | --- | --- | --- |
 | **1 — Anagrafiche + Catalogo + PSP** | `anagrafiche-soggetti`, `-clienti`, `-fornitori`, `-vettori`, `anagrafiche-titoli-iva-sfondati`, `catalogo-articoli`, `pagamenti-psp` | Stesso stampo: store su `createCrudStore` (titoli IVA su `createListaStore`), link diretti già su `useIngressoDaQuery` (Clienti, Fornitori, Soggetti, Articoli, `SpecializzazionePagina`). ⚠️ PSP sta nel menu Pagamenti ma usa la stessa pagina dei vettori (`SpecializzazionePagina`): si converte con loro. Sono le liste d'arrivo della ricerca universale e delle vesti: un collaudo solo copre D7 su tutte |
 | **2 — Pagamenti + Magazzino** | `pagamenti-distinte`, `-coda-abbinare`, `-coda-sospese`, `-rate-fuori-capienza`, `-eccedenze`, `magazzino-magazzini`, `-inventari`, `-rettifiche`, `-disponibilita`, `-movimenti` | Liste di lavoro con store piccoli, scritti a mano o su `createListaStore`/`createCrudStore`. ⚠️ Due coppie di rotte con **una vista** (le due code degli incassi, `CodaRigheView`; inventari e rettifiche, `DocumentiInterniListView`): sono due pagine (§11.5), ognuna ricorda i suoi filtri sotto il suo nome di rotta; il collaudo lo prova per ogni coppia. Movimenti legge la query a mano: passa a `useIngressoDaQuery` (D15) |
-| **3 — Pratiche + Strumenti** | `pratiche-gestione`, `strumenti-code-lavoro`, `-giornale`, `-email`, `strumenti-diagnostica-processi-automatici`, `-audit-log`, `-error-log`, `-email-log` | Qui stanno tre delle quattro copie a mano che restano (Pratiche, Giornale, Error log): il lavoro D15 si chiude in un giro. ⚠️ `usePraticheStore` lo prendono in prestito i drawer della pratica aperti dai documenti di vendita (§11.1): si verifica che usino solo azioni, come per le Vendite (§16.1). Divisibile senza costi in due giri, Strumenti e Pratiche |
+| **3 — Strumenti** | `strumenti-code-lavoro`, `-giornale`, `-email`, `strumenti-diagnostica-processi-automatici`, `-audit-log`, `-error-log`, `-email-log` | Pagine piccole. Code di lavoro e Processi automatici leggono già la query con `useTabDaQuery`. Giornale ed Error log la leggono **a mano**, con lo stesso stampo (`?tx_id=`): passano tutte e due a `useIngressoDaQuery` (D15). ⚠️ `CodeLavoroView` non chiama store nella vista: lo store di casa si cerca nei figli (§17.2) |
+| **4 — Pratiche** | `pratiche-gestione` | Una rotta sola, ma la vista più pesante (`PraticheDashboard`): legge la query **a mano** (D15). ⚠️ `usePraticheStore` lo prendono in prestito i drawer della pratica aperti dai documenti di vendita (§11.1): si verifica che usino solo azioni, come per le Vendite (§16.1) |
+
+Il gruppo 3 del 2026-12-08 («Pratiche + Strumenti», con la nota «divisibile in due giri») è diviso
+in 3 e 4 lo stesso giorno, d'accordo con Tid. I due gruppi hanno in comune solo `router/index.js`
+e la documentazione: si possono fare in parallelo, come i gruppi 1 e 2. Con loro si chiudono le
+copie a mano della query che restano (D15).
 
 ### 17.2 Cosa vale per ogni gruppo (dal giro delle Vendite, §16)
 
@@ -1348,3 +1357,258 @@ inventari, rettifiche, disponibilità, movimenti):
    pagina. Split con Inventari pinnato e a video Distinte: il pannello mostra gli inventari, senza
    errore; con a video Rettifiche, il pannello mostra ancora gli inventari. Lo stesso con la coda
    «sospese» pinnata e a video «da abbinare».
+
+## 20. Giro 5, gruppo 3 — Strumenti (2026-12-08)
+
+Sette rotte del §11.5: `strumenti-code-lavoro`, `-giornale`, `-email`,
+`strumenti-diagnostica-processi-automatici`, `-audit-log`, `-error-log`, `-email-log`. Pratiche è
+il gruppo 4 (§17.1).
+
+### 20.1 Censimento dell'area
+
+Sola lettura sul codice, prima di scrivere, come il §16.1. Conti datati: dicono dove guardare.
+
+| Domanda | Esito |
+| --- | --- |
+| Lo store di ogni pagina, e chi lo chiama per primo | Sette pagine, otto store: Code di lavoro ne ha due (coda lavori e coda stampa, dalla factory `createCodaJobsStore`), gli altri uno. In **Code di lavoro** gli store li chiamano solo le schede interne (`CodaLavoriTab`, `CodaStampaTab`, `lazy`), non la vista; in **Processi automatici** la vista e la scheda interna `ProcessiAutomaticiTab` |
+| Componenti di lista usati fuori dalla loro pagina | `EmailLogLista` serve le due pagine delle email (operatore e amministratore), con lo store per prop: nessun import di store dentro |
+| Store presi in prestito da altre pagine (§11.1) | Nessuno. Il badge delle code in topbar e il pallino dei presidi non usano questi store |
+| Store chiamati fuori da un setup | Nessuno |
+| Store scritti a mano | Giornale (`defineStore` su `useListaStoreCore`) e le due code (`defineStore` su `useListaEmptyStateFetch`): hanno tutti `filters`, il ricorda di default basta |
+| Spec che chiamano uno store fuori da un componente | Nessuno: nessuno spec tocca questi store o queste viste |
+| Chi legge la query (§11.3) | `useTabDaQuery` in Code di lavoro (`?tab=lavori|stampa`, dal drawer del badge) e Processi automatici (`?tab=presidi`, dal pallino); **a mano** in Giornale ed Error log (`?tx_id=`, solo `onActivated`, insieme al rinfresco della lista) |
+| Stato oltre i filtri (§17.2) | Nessuno nuovo. La riga del dettaglio degli errori (`rigaCorrente`) e il conteggio delle segnalazioni ritirate del giornale stanno già nello store; le schede interne di Code e Processi restano della vista |
+| Viste che leggono la rotta (D17) | Nessuna, oltre alla query |
+
+### 20.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `router/index.js` | `meta.piuSchede: true` sulle sette rotte, un commento in testa al blocco Strumenti |
+| Otto store | `storeDellaScheda`: le due code (`createCodaJobsStore` riceve l'id), giornale, email dell'operatore, processi automatici, audit log, errori tecnici, log email dell'amministratore |
+| Viste | Chiamano lo store di casa con `{ diCasa: true }`. `CodeLavoroView` dichiara di casa tutti e due gli store delle code, anche se li usano le schede interne (§17.2) |
+| `GiornaleListView`, `ErrorLogListView` | Il link `?tx_id=` passa a `useIngressoDaQuery` (D15), il rinfresco a ogni rientro ad `alRientro` (D18) |
+| `useIngressoDaQuery` | Opzione `alRientro` (D18, §20.3) |
+| `router/aperturaScheda.js` | `PARAMETRI_DI_PRESENTAZIONE` (oggi `tab`): un link fatto solo di questi atterra sulla scheda già aperta (D19, §20.3) |
+| `EmailLogLista` | Il commento d'uso: lo store lo chiama la vista, di casa |
+| Doc | Catalogo BB (`storeDellaScheda`, `useIngressoDaQuery`), frontend-standards §Content Tabs. Indice BB rigenerato, invariato. La guida dei messaggi d'errore (§20.4) |
+
+Spec: `useIngressoDaQuery.spec.js` (test 9 e 9-bis nuovi; il 9 provato rosso togliendo il segno «in
+arrivo»), `aperturaScheda.spec.js` (due test nuovi; quello di `?tab=` da solo provato rosso con la
+regola di prima). `src/strumenti`, `src/amministrazione`, `src/vendite`, `src/core`, `src/router`,
+`src/stores`: 204 file, 1345 test verdi (§20.6); eslint e oxlint verdi sui file del gruppo; build verde.
+
+### 20.3 Cosa ha trovato il giro
+
+* **D18 — ✅ presa da Tid il 2026-12-08: il rinfresco al rientro sta in `useIngressoDaQuery`.**
+  Giornale ed Error log rileggono la lista a ogni rientro nella scheda: sono registri, e nessuno
+  avvisa quando cambiano. Lo stesso `onActivated` leggeva a mano il link `?tx_id=`. Passando a
+  `useIngressoDaQuery` le due cose si separano, e al primo arrivo col link partivano due richieste:
+  il rinfresco senza filo, poi quella col filo (la prima scartata dal guard di versione, ma è una
+  lettura inutile del registro). Alternative scartate: accettare la richiesta in più; un segno
+  locale in ogni vista (la stessa logica due volte, regola del 2). Ora `alRientro` gira a ogni
+  attivazione, primo montaggio compreso, **solo se non arriva un link**: il link vale come
+  rinfresco, e il suo gestore ricarica coi filtri del link.
+* **D19 — ✅ presa da Tid il 2026-12-08: `?tab=` non è un link diretto.** Completa D13, non la
+  revoca. D13 (2026-12-07) chiama link diretto ogni navigazione con query, e la manda in una
+  scheda nuova perché sostituirebbe i filtri della scheda d'arrivo (D6). Col flag su Code di
+  lavoro e Processi automatici, i due accessi dalla topbar (il titolo di una coda nel drawer del
+  badge, `?tab=lavori|stampa`; il pallino, `?tab=presidi`) aprivano una scheda nuova **a ogni
+  clic**. Ma `?tab=` sceglie la scheda interna, non tocca i filtri: il motivo di D6 non c'è. Ora
+  una query fatta di soli parametri di presentazione (`PARAMETRI_DI_PRESENTAZIONE`, oggi `tab`)
+  atterra sulla scheda della pagina già aperta, come senza query, e la vista sceglie la scheda
+  interna. `?tab=` insieme a un filtro (i Resi con `ddt_id`) resta un link diretto. Vale per tutte
+  le pagine col flag: i Resi con `?tab=` da solo (che nessun punto manda oggi, §16.3) ora
+  atterrano sulla scheda Resi aperta.
+* **Cambio visibile, voluto: Giornale ed Error log ricevono il link anche già a video.** Prima il
+  link era letto nel solo `onActivated`. Con la pagina col flag un link con filtri apre comunque una
+  scheda nuova (D6, D13); `useIngressoDaQuery` copre anche l'arrivo sulla scheda esistente.
+* **Cambio visibile, voluto (D8)**: chiusa una pagina del gruppo e riaperta, si ritrovano i
+  filtri. Prima del giro lo store unico sopravviveva alla chiusura, coi filtri e le righe.
+
+### 20.4 Guide verificate
+
+`scripts/guide_coinvolte.py` sugli store, le viste, il router e i building block toccati: 22 guide
+e una nota di dominio (`automazione-db`, `emittenti-fiscali`, `gestione-mail`,
+`Messaggi-di-Errore-e-Generazione-Log`, `analisi-tracciamento-processi-e-job`,
+`configurazione-liste`, `fatturazione`, `processi-automatici-classe-e-identita`,
+`processi-pgagent-funzionali`, `sorgente-polimorfa`, `architettura-multi-face-auth`,
+`architettura-permessi-e-autorizzazioni`, `audit-e-tracciabilita`, `documenti-e-stampe`,
+`gestione-code-di-lavoro`, `gestione-commesse`, `gestione-pratiche`, `messaggi-audit`,
+`presidi-e-registri-del-debito`, `statistiche-del-planner`, `tx_id_implementation_guide`,
+`uso-di-obsoleto`; nota `catalogo/_note-partizioni`). **Coerenti**: descrivono gli oggetti
+(registri, code, processi, mail) e nessuna descrive le schede, i filtri delle liste o i link.
+Una **guida indietro**, di prima del giro e corretta nello stesso giro:
+`Messaggi-di-Errore-e-Generazione-Log` metteva il Giornale eventi in «Vendite →», ma la voce sta
+in Strumenti dal 2026-10 (`navigation.js`). Orfani: `config.registri_giornale`,
+`script.fn_audit_summary`, `script.vw_audit_sources`, nomi interni che il giro legge e non tocca.
+
+### 20.5 Collaudo in-app (Tid)
+
+✅ **Superato da Tid il 2026-12-08, senza rilievi.** Committato insieme al gruppo 4.
+
+Su ogni pagina del gruppo (code di lavoro, giornale, email, processi automatici, audit log, errori
+tecnici, log email dell'amministratore; le ultime quattro da super admin):
+
+1. Dal menu, con la pagina aperta: la dialog di scelta; «Apri nuova scheda» → «Giornale eventi
+   (2)» coi filtri iniziali. Ctrl+clic e clic centrale: scheda nuova senza dialog.
+2. Filtri diversi nelle due schede: passando dall'una all'altra ognuna tiene i suoi; il tooltip
+   della linguetta mostra il riassunto.
+3. Chiusa l'unica scheda di una pagina con dei filtri e riaperta dal menu: riparte da quei filtri.
+4. **Code di lavoro**: filtri diversi in coda lavori e coda stampa, chiusa e riaperta la pagina:
+   tutte e due riprendono i loro (la coda stampa anche se si apre la sua scheda interna dopo).
+5. **D19, il badge delle code**: con una scheda Code di lavoro aperta su un'altra pagina, il
+   titolo di una coda nel drawer del badge porta alla scheda **già aperta**, sulla coda cliccata,
+   senza aprirne un'altra; rifatto due volte, le schede restano quelle. Senza la pagina aperta, la
+   apre.
+6. **D19, il pallino dei presidi**: lo stesso con Processi automatici: si atterra sulla scheda
+   aperta, sulla scheda interna «Presidi». Dal menu, invece, si riparte da «Processi».
+7. **Errori tecnici → Giornale** (D15, D18): dal kebab di un errore, «Giornale di questa
+   transazione» → scheda Giornale nuova, filtrata sul filo, data «dal» vuota, avvisi compresi.
+   Chiusa e riaperta dal menu: il filo è ancora nei filtri. Lo stesso con un `?tx_id=` incollato
+   sull'URL degli errori tecnici.
+8. **Rinfresco al rientro** (D18): con una scheda Giornale aperta, passare a un'altra pagina e
+   tornare: la lista si rilegge (nel pannello di rete, **una** richiesta per rientro; all'arrivo
+   dal link del punto 7, una sola richiesta, già col filo).
+9. **Email**: due schede delle email dell'operatore con stati diversi; lo stesso per il log
+   dell'amministratore. Ognuna tiene il suo.
+10. **Errori tecnici**: il dettaglio di una riga aperto in una scheda; nell'altra scheda nessun
+    dettaglio.
+
+### 20.6 Esiti dei test
+
+`src/strumenti`, `src/amministrazione`, `src/vendite`, `src/core`, `src/router`, `src/stores`,
+rilanciati dopo D19: 204 file, 1345 test verdi (2026-12-08). eslint e oxlint verdi sui file del
+gruppo; build verde. ⚠️ Il tree aveva in corso il lavoro di un'altra sessione sulle date di
+consegna delle vendite (`DateConsegnaRigheDialog`): i verdi di `src/vendite` valgono con quello.
+
+## 21. Giro 5, gruppo 4 — Pratiche (2026-12-08)
+
+Una rotta del §11.5: `pratiche-gestione`. La home delle pratiche (`pratiche-home`) resta senza
+flag: è un launcher che rimanda qui (§11.5).
+
+### 21.1 Censimento dell'area
+
+Sola lettura sul codice, prima di scrivere, come il §16.1. Conti datati: dicono dove guardare.
+
+| Domanda | Esito |
+| --- | --- |
+| Lo store della pagina, e chi lo chiama per primo | `usePraticheStore`: lo chiama per prima la vista (`PraticheDashboard`), poi la lista figlia `PraticheSearchTable` (un solo importatore, la dashboard) |
+| Store presi in prestito da altre pagine (§11.1, §17.1) | `PraticaDrawer` (aperto anche dai documenti di vendita), `SospensionePraticaDialog`, `usePrendiInCarico` e la home (`PraticheHome`, la coda di lavoro). Usano **solo azioni** (`fetchDetail`, `create`, `update`, `cambiaStato`, `sospendi`, `riattiva`, `prendiInCarico`) e la home la sua coda (`codaLavoro`, `loadCodaLavoro`), che la dashboard non legge. Le azioni avvisano le altre schede con `emitDataChanged` (`PRATICA`), e la lista ricarica con `useTabFreshness` |
+| Store chiamati fuori da un setup | Nessuno |
+| Store scritti a mano | Sì (`defineStore` su `useListaStoreCore`), con `filters`: il ricorda di default basta |
+| Spec che chiamano lo store fuori da un componente | Nessuno: nessuno spec toccava la dashboard o lo store |
+| Chi legge la query (§11.3) | **A mano** in `PraticheDashboard`, in `onActivated`: `tipo_prestazione_id` (le tessere della home), `pratica_id` + `flusso_id` (la coda della home), il solo `flusso_id` (il bersaglio di un errore, `core/bersagli.js`). Il tipo era applicato **anche nel setup**, perché la lista figlia caricasse già filtrata. `tipo_prestazione_id` e `pratica_id` restavano nell'URL: un rientro riapplicava il tipo e ricaricava il percorso |
+| Stato oltre i filtri (§17.2) | La pratica selezionata (`selectedPraticaId`) sta nello store; percorso e flusso evidenziato nella vista. Non descrivono i filtri: non si ricordano alla chiusura (D8 ricorda i filtri, non le righe) |
+| Viste che leggono la rotta (D17) | Nessuna, oltre alla query |
+
+### 21.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `router/index.js` | `meta.piuSchede: true` su `pratiche-gestione`, con un commento |
+| `pratiche/stores/pratiche.js` | `storeDellaScheda` |
+| `PraticheDashboard` | Lo store di casa (`{ diCasa: true }`). I tre link su `useIngressoDaQuery` (D15), ognuno col suo gestore; il tipo applicato prima del primo caricamento da `arrivatiAlMontaggio` (D20); il percorso della pratica selezionata riletto a ogni rientro con `alRientro` (D18), al posto dell'`onMounted` che lo ricaricava al rimontaggio. I valori passano da `idNellaForma` |
+| `useIngressoDaQuery` | Ritorna `arrivatiAlMontaggio` (D20, §21.3) |
+| `FattureSearchTable` | Il primo caricamento legge `arrivatiAlMontaggio` invece di `route.query` (D20) |
+| Doc | Catalogo BB (`storeDellaScheda`, `useIngressoDaQuery`), frontend-standards §Content Tabs. Indice BB rigenerato, invariato |
+
+Spec: `useIngressoDaQuery.spec.js` (test 10 e 10-bis nuovi; il 10 provato rosso togliendo la
+cattura), `PraticheDashboard.spec.js` (nuovo, sei test; il 1 provato rosso togliendo la
+pre-applicazione del tipo). 183 file, 1222 test verdi (§21.6).
+
+### 21.3 Cosa ha trovato il giro
+
+* **D20 — ✅ presa da Tid il 2026-12-08: il primo caricamento sa del link dal building block.** I
+  gestori di `useIngressoDaQuery` girano dopo il montaggio (`nextTick`), e la lista figlia carica
+  nel suo `onMounted`, cioè prima: col tipo applicato dal solo gestore, la lista della dashboard
+  caricava senza lente e poi ricaricava. Fatture aveva già lo stesso problema (§16.3) e lo
+  risolveva a mano, rileggendo `route.query` nell'`onMounted`: Pratiche era la seconda copia del
+  gesto (regola del 2). Ora `useIngressoDaQuery` ritorna `arrivatiAlMontaggio`, i parametri del
+  link al primo ingresso, gli stessi dei gestori e col loro guard sulla rotta e sulla scheda
+  attiva; chi lo legge decide con la funzione del gestore. Alternative scartate: la seconda copia
+  a mano; la richiesta in più.
+* **Cambio visibile, voluto: il percorso si rilegge a ogni rientro**, comunque sia stata scelta la
+  pratica. Prima succedeva solo se la pratica era arrivata dal link (il `pratica_id` restava
+  nell'URL e si riapplicava): la stessa pratica scelta col clic mostrava, tornando, il percorso
+  di quando la si era lasciata.
+* **Cambio visibile, voluto: la query si toglie dall'URL appena applicata** (D9). Prima
+  `tipo_prestazione_id` restava: tolta la lente a mano e cambiata scheda, al rientro la lente
+  tornava.
+* **Cambio visibile, voluto: il link arriva anche con la dashboard già a video** (`watch` di
+  `useIngressoDaQuery`): prima solo in `onActivated`. Con la pagina col flag un link con query
+  apre comunque una scheda nuova (D6, D13).
+* **Cambio visibile, voluto (D8)**: chiusa la dashboard e riaperta, si ritrovano i filtri, non la
+  pratica selezionata: prima lo store unico sopravviveva con la selezione, e il percorso si
+  ricaricava al rimontaggio.
+* Un parametro ripetuto (`?pratica_id=1&pratica_id=2`) prima valeva per il primo, ora non vale
+  (`idNellaForma`: un array non è un id). Nessun punto dell'applicazione lo manda.
+
+### 21.4 Guide verificate
+
+`scripts/guide_coinvolte.py` sulla vista, lo store, la lista, la home e il router:
+`gestione-pratiche`, `uso-di-obsoleto`, `architettura-multi-face-auth`, `audit-e-tracciabilita`,
+`configurazione-liste`, `emittenti-fiscali`, `gestione-pratiche-configurazione`,
+`risorse-umane-e-accessi`. Tutte **coerenti**: descrivono pratiche, flussi e tipi di prestazione,
+e nessuna descrive la dashboard, i suoi link o le schede. Nessun orfano.
+
+### 21.5 Collaudo in-app (Tid)
+
+✅ **Superato da Tid il 2026-12-08, senza rilievi**, dopo la verifica (§21.7). Committato insieme al gruppo 3.
+
+1. Dal menu, con la gestione delle pratiche aperta: la dialog di scelta; «Apri nuova scheda» →
+   la seconda scheda, col numero «(2)», coi filtri iniziali. Ctrl+clic e clic centrale: scheda nuova senza dialog.
+2. Filtri diversi nelle due schede, e una pratica diversa selezionata in ognuna: passando
+   dall'una all'altra ognuna tiene filtri, pratica e percorso.
+3. Chiusa l'unica scheda con dei filtri e riaperta dal menu: riparte da quei filtri, senza
+   pratica selezionata.
+4. **Dalla home, una tessera «Comincia»** (D20): si apre una scheda nuova con la lente sul tipo,
+   e nel pannello di rete **una** richiesta della lista, già col tipo. «Tutte le pratiche»: la
+   lente azzerata. Nell'URL la query non resta.
+5. **Dalla coda della home**: una riga → scheda nuova con la pratica selezionata, il percorso e lo
+   step d'origine evidenziato.
+6. **Il bersaglio di un errore sul flusso** (`E_FLUSSI_GIA_ASSEGNATO` o
+   `E_FLUSSI_PRESA_CARICO_STATO_ERRATO`): «Apri» dal toast → la pratica del flusso selezionata.
+7. **Percorso al rientro** (D18): una pratica selezionata col clic; in un'altra sessione (o da un
+   documento di vendita) si fa avanzare un suo flusso; tornando sulla scheda, il percorso è
+   aggiornato. Anche tornando dalla home con una tessera (la lente sul tipo): il percorso della
+   pratica a video si rilegge (§21.7).
+8. **Prestiti**: da un documento di vendita collegato a una pratica, il drawer della pratica:
+   salvato, la scheda della gestione (se aperta) si aggiorna; nessun effetto sui filtri. Dalla
+   home, «prendi in carico» un flusso: la coda si aggiorna, la gestione pure.
+9. **La correzione della verifica** (§21.7). Il caso nasce solo quando il link arriva sulla
+   dashboard **già a video**: dalla home la tessera apre sempre una scheda nuova (D13), che non ha
+   una pratica selezionata. Con la gestione a video e una pratica selezionata, «Apri» dal toast di
+   un errore su un flusso (punto 6): si resta sulla stessa scheda e si seleziona la pratica del
+   flusso. Se il flusso non si trova più (annullato nel frattempo), nel pannello di rete parte la
+   rilettura del percorso della pratica a video. Lo presidia lo spec (5-bis): in-app è un
+   controllo a campione, non un obbligo.
+
+### 21.6 Esiti dei test
+
+`src/pratiche`, `src/vendite`, `src/core`, `src/router`, `src/stores`: 183 file, 1222 test verdi
+(2026-12-08); eslint e oxlint verdi sui file del gruppo; build verde. ⚠️ Il tree aveva in corso il
+gruppo 3 (§20) e il lavoro di un'altra sessione sulle date di consegna delle vendite: i verdi
+valgono con quelli.
+
+### 21.7 Verifica (`/verifica`, 2026-12-08)
+
+* **Corretto: il percorso non si rileggeva al rientro con un link che non apre una pratica** (D18).
+  Un link che arriva salta `alRientro` (vale come rinfresco), ma il gestore della lente
+  (`?tipo_prestazione_id=`, la tessera della home) ricaricava la lista e non il percorso; lo
+  stesso il solo `?flusso_id=` che il backend non trova. Tornando dalla home il percorso a video
+  restava quello di prima. Ora lo rileggono quei due gestori (`rileggiPercorso`, la stessa
+  funzione di `alRientro`). Presidio: `PraticheDashboard.spec.js` 5-bis, rosso col codice di
+  prima.
+
+## 22. Chiusura (2026-12-08)
+
+* Collaudi in-app dei gruppi 3 e 4 superati da Tid il 2026-12-08, senza rilievi (§20.5, §21.5).
+* Suite vitest **intera**, una volta alla chiusura (AGENTS §Workflow Safety): 262 file, 1677 test
+  verdi.
+* §8 fatto giro per giro: frontend-standards §Content Tabs, catalogo BB (con la voce di
+  `apriSchedaDellaRotta`, che alla chiusura nomina anche `PARAMETRI_DI_PRESENTAZIONE`, D19),
+  indice rigenerato, il brief dello split.
+* **Residui**: nessuno. Tutte le pagine del §11.5 hanno il flag, nessuna vista legge la query a
+  mano. Una rotta nuova nasce senza flag e la decide chi la aggiunge (frontend-standards §Content
+  Tabs, criterio di D2).

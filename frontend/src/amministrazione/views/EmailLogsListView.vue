@@ -13,7 +13,7 @@
 import EmailLogLista from '../../core/components/EmailLogLista.vue'
 import { useEmailLogsStore } from '../stores/emailLogs'
 
-const store = useEmailLogsStore()
+const store = useEmailLogsStore({ diCasa: true })
 </script>
 
 <template>

@@ -4,8 +4,9 @@
 // Doc: JavaScript
 // Scopo: I PARAMETRI D'INGRESSO di una vista (`?open=<id>`, `?tab=`,
 //        `?competenza=`…): letti quando arrivano, applicati UNA volta, tolti
-//        dalla query. `useIngressoDaQuery({ nomeRotta, gestori })`, con
-//        `gestori = { parametro: (valoreGrezzo, arrivati) => … }`.
+//        dalla query. `useIngressoDaQuery({ nomeRotta, gestori, alRientro })`,
+//        con `gestori = { parametro: (valoreGrezzo, arrivati) => … }`.
+//        Ritorna `{ arrivatiAlMontaggio }`.
 // Note: estratto il 2026-11-11 (regola del 2, ok Tid). Il deep-link `?open=`
 //       era scritto a mano in `LottiListView` e `ContrattiListView`, ognuno
 //       sbagliato in un punto diverso (vedi sotto); il terzo lo chiedevano
@@ -52,16 +53,45 @@ import { useSonoSchedaAttiva } from '../scheda'
 //    solo a un altro si dichiara col gestore vuoto: cosi' si toglie anche
 //    lui dalla query.
 //
+// ⭐ `alRientro` (facoltativo, 2026-12-08, giro 5 gruppo 3 di brief-fe-content-
+//    tab-piu-schede-stessa-pagina, ok Tid): cio' che la vista fa a OGNI
+//    attivazione (primo montaggio compreso), quando con l'attivazione NON
+//    arriva un link. I registri (giornale, errori tecnici) rileggono la lista
+//    a ogni rientro, perche' nessuno avvisa quando cambiano; un link che
+//    arriva vale come rinfresco: il suo gestore ricarica coi filtri del link.
+//    Scritti a parte, `onActivated` e il gestore facevano due richieste al
+//    primo arrivo, la prima senza i filtri del link. ⚠️ Un link applicato dal
+//    `watch` immediato del setup e' «in arrivo» fino ai gestori (`nextTick`):
+//    l'attivazione del primo montaggio cade li' in mezzo, e lo vede.
+//
+// ⭐ `arrivatiAlMontaggio` (ritornato, 2026-12-08, giro 5 gruppo 4 di brief-fe-
+//    content-tab-piu-schede-stessa-pagina, regola del 2, ok Tid): i parametri
+//    che il link porta al PRIMO ingresso, gli stessi che riceveranno i
+//    gestori (grezzi, solo i presenti; `{}` senza link, o se il link non e'
+//    di questa scheda). Serve al primo caricamento della lista: i gestori
+//    girano dopo il montaggio (`nextTick`), e la lista figlia carica nel suo
+//    `onMounted`, cioe' prima. Chi lo legge decide con la STESSA funzione del
+//    gestore: Fatture salta il primo caricamento (lo fa il collegamento),
+//    Pratiche applica il tipo prima che la lista carichi. ⛔ Non e' la query:
+//    leggere `route.query` a mano rifarebbe il guard sulla rotta e sulla
+//    scheda attiva. Un oggetto fisso, non reattivo: vale per il montaggio.
+//
 // ⛔ La conversione del valore NON sta qui: `?open=` porta un intero o un uuid
 //    secondo la destinazione, e lo dice chi la dichiara (`idNellaForma`).
 //    Il gestore riceve il valore grezzo della query.
 
-export function useIngressoDaQuery({ nomeRotta, gestori }) {
+export function useIngressoDaQuery({ nomeRotta, gestori, alRientro = null }) {
   const route = useRoute()
   const router = useRouter()
   const sonoAttiva = useSonoSchedaAttiva()
   const nomi = Object.keys(gestori)
   let applicato = null
+  // Un link applicato i cui gestori non sono ancora partiti (`alRientro`).
+  let inArrivo = false
+  // Il link del primo ingresso: lo scrive la prima `applica`, quella del
+  // `watch` immediato, nel setup.
+  let alMontaggio = true
+  let arrivatiAlMontaggio = Object.freeze({})
 
   function presente(valore) {
     return valore != null && valore !== ''
@@ -81,12 +111,20 @@ export function useIngressoDaQuery({ nomeRotta, gestori }) {
     const resto = { ...route.query }
     for (const n of presenti) delete resto[n]
     router.replace({ query: resto })
+    if (alMontaggio) arrivatiAlMontaggio = Object.freeze({ ...valori })
+    inArrivo = true
     // Nell'ordine in cui i gestori sono dichiarati (il mese prima del lotto).
     nextTick(() => {
+      inArrivo = false
       for (const n of presenti) gestori[n](valori[n], valori)
     })
   }
 
   watch(() => nomi.map((n) => route.query[n]).join('\u0000'), applica, { immediate: true })
-  onActivated(applica)
+  alMontaggio = false
+  onActivated(() => {
+    applica()
+    if (alRientro && !inArrivo) alRientro()
+  })
+  return { arrivatiAlMontaggio }
 }

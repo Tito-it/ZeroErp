@@ -29,6 +29,7 @@ import { useContrattoFiltriLista } from '../../core/composables/useContrattoFilt
 import { defaultFiltroDataDaString } from '../../core/utils/date'
 import { paramsOrdinamento } from '../../core/utils/listParams'
 import { USO_MISURA, misuraDefault } from '../../core/misurePagina'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 
 // Scopo: mappa filtri store → query param degli endpoint coda (limit/offset +
 //        filtri opzionali + order_by/order_dir).
@@ -154,9 +155,15 @@ function createCodaJobsStore(id, fetchPage) {
   })
 }
 
-export const useCodaLavoriStore = createCodaJobsStore(
-  'strumenti-coda-lavori', listCodaLavori,
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina, gruppo 3): due schede
+//    della pagina hanno due code coi loro filtri. La vista li chiama tutti e
+//    due `{ diCasa: true }` (gli ultimi filtri della pagina, D8), anche se li
+//    usano le schede interne. ⛔ Fuori da un setup da' errore: v.
+//    `storeDellaScheda`.
+export const useCodaLavoriStore = storeDellaScheda(
+  'strumenti-coda-lavori', (id) => createCodaJobsStore(id, listCodaLavori),
 )
-export const useCodaStampaStore = createCodaJobsStore(
-  'strumenti-coda-stampa', listCodaStampa,
+export const useCodaStampaStore = storeDellaScheda(
+  'strumenti-coda-stampa', (id) => createCodaJobsStore(id, listCodaStampa),
 )

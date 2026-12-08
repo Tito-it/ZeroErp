@@ -24,9 +24,19 @@ import { CODE_TABS, MANAGE_ICONS, READONLY_DOMAINS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import CodaLavoriTab from '../components/CodaLavoriTab.vue'
 import CodaStampaTab from '../components/CodaStampaTab.vue'
+import { useCodaLavoriStore, useCodaStampaStore } from '../stores/codeJobs'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.STRUMENTI)
+
+// ⭐ Gli store delle due code li usano le schede interne, ma li dichiara di
+//    casa la vista (giro 5, gruppo 3 di brief-fe-content-tab-piu-schede-stessa-
+//    pagina, 2026-12-08): lo store di casa riprende gli ultimi filtri della
+//    pagina (D8) solo se la PRIMA chiamata e' questa, e la vista fa il setup
+//    prima dei figli. La coda stampa la monta solo chi apre la sua scheda
+//    interna (`lazy`): dichiarata qui, ricorda i filtri anche lei.
+useCodaLavoriStore({ diCasa: true })
+useCodaStampaStore({ diCasa: true })
 
 // La scheda attiva, pilotabile da fuori con `?tab=` (il drawer del badge in
 // topbar apre la coda su cui si e' cliccato). Guard sulla rotta, pulizia della

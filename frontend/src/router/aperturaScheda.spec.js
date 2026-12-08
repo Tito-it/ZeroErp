@@ -13,7 +13,8 @@
 //  3. dal menu con la pagina aperta: la dialog di scelta (nuova, vai, annulla)
 //  4. Ctrl+clic: una scheda nuova senza dialog, col suo numero
 //  5. link: con query una scheda nuova, senza query la scheda della pagina;
-//     la scheda attiva che naviga su se stessa resta li'
+//     la scheda attiva che naviga su se stessa resta li'; ⭐ i soli parametri
+//     di presentazione (`?tab=`) non sono un link diretto (2026-12-08)
 //  6. al limite: solo la dialog di chiusura, con «vai» per le schede della pagina
 //  7. un'intenzione dichiarata per un altro percorso non vale
 //  8. ⭐ l'ultima domanda (`primaDiLasciare`, 2026-12-08) riceve la scheda
@@ -140,6 +141,21 @@ describe('apriSchedaDellaRotta', () => {
       await apri(rotta(PREVENTIVI))
       expect(tabs.tabs).toHaveLength(2)
       expect(tabs.activeTab).toBe(tabs.tabs[0])
+    })
+
+    // Giro 5, gruppo 3 (2026-12-08): il badge delle code e il pallino dei
+    // presidi portano `?tab=`, che sceglie la scheda interna e non tocca i
+    // filtri. Prima aprivano una scheda nuova a ogni clic.
+    it('con i soli parametri di presentazione (`?tab=`): la scheda gia\' aperta', async () => {
+      await apri(rotta(PREVENTIVI, { query: { tab: 'presidi' } }))
+      expect(tabs.tabs).toHaveLength(2)
+      expect(tabs.activeTab).toBe(tabs.tabs[0])
+    })
+
+    it('`?tab=` insieme a un filtro: e\' un link diretto, scheda nuova', async () => {
+      await apri(rotta(PREVENTIVI, { query: { tab: 'accrediti', ddt_id: '4' } }))
+      expect(percorsi()).toEqual([PREVENTIVI, '/vendite/altro', PREVENTIVI])
+      expect(tabs.activeTab).toBe(tabs.tabs[2])
     })
 
     it('la scheda attiva che naviga su se stessa con la query resta li\'', async () => {
