@@ -32,7 +32,7 @@ Decisioni aperte di Tid: il via al giro 1 e il range; la guida delle righe del d
 
 **Brief vicini verificati** (2026-12-07):
 
-* [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md): **vicino, non
+* [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md) (chiuso e archiviato il 2026-12-08): **vicino, non
   sovrapposto**. Lavora sui lucchetti `a05` delle righe (`trgfn_doc_righe_lock_fuori_bozza`), e lo
   spostamento di una riga ci passa sotto (D-RD-7). Il suo giro 4 è ancora da fare: il verbo di
   spostamento si scrive dopo e rilegge quel lucchetto dal catalogo, non dal brief.

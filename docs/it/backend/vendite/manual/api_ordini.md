@@ -419,7 +419,7 @@ una parte) tiene la sua data: 409 `E_ORDINE_RIGA_DATA_CONSEGNA_SPEDITA` del guar
 di riga ([brief-db-date-consegna-righe-in-blocco](/dev/work-done/2026/brief-db-date-consegna-righe-in-blocco) D-7).
 ⛔ Una data ferma dal **lucchetto** del DB è un 409 e viene **prima** dello stato,
 con due motivi secondo l'origine (dal 2026-12-07,
-[brief-db-immutabilita-parla-per-prima](/dev/work-in-progress/brief-db-immutabilita-parla-per-prima) §10.17):
+[brief-db-immutabilita-parla-per-prima](/dev/work-done/2026/brief-db-immutabilita-parla-per-prima-storia) §10.17):
 `COLONNA_FERMA` è il lock vivo della colonna, ferma su tutte le righe, e lo dicono
 la capability (fuori da `DRAFT`: in bozza resta `ORDINE_IN_BOZZA`) e la lista
 righe, col codice del trigger che lo solleva;

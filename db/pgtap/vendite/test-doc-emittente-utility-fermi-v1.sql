@@ -9,7 +9,7 @@
 --   Dal 2026-12-06 la regola sta nel lucchetto di colonna (D-IM-2-bis), non piu'
 --   nella terna '-' del montaggio dei documenti; il '-' e' un montaggio sbagliato
 --   (D-IM-10); le capability leggono il lucchetto. Brief:
---   docs/it/dev/work-in-progress/brief-db-immutabilita-parla-per-prima.md (§10),
+--   docs/it/dev/work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md (§10),
 --   changeSet 20261206-27 … -35. Riscritti 1-4 e 14-18; aggiunti 19-21.
 --
 -- Elenco test (plan 21):

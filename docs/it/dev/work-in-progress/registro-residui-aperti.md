@@ -9,7 +9,7 @@
 > Quando un residuo si chiude, la voce si **toglie** da tutti e due i posti (non si marca ✅). I percorsi
 > `work-done/…` e `work-in-progress/…` sono relativi a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
+> Ultima revisione: 2026-12-08 (l'immutabilità parla per prima: il brief chiuso e archiviato, i quattro debiti del §12 qui); il 2026-12-06 (l'analisi dei contratti: il documento v1 archiviato senza essere avviato, l'idea entra qui); il 2026-12-04 (le colonne «predefinito»: la parte DB fatta, resta il FE; anagrafiche: la revisione chiusa e archiviata, i residui qui; il `tx_id` dei guard:
 > la bonifica chiusa e archiviata in `work-done/2026/brief-db-tx-id-dei-guard.md`, la voce esce); il 2026-12-03 (il `tx_id` dei guard: 137 funzioni, riletto il conteggio); il 2026-12-02: i titoli IVA: il brief della restituzione del plafond chiuso, D-T10-3-bis e
 > D-T10-12 restano qui; il 2026-12-01: lo storico, il brief chiuso, i residui restano qui; l'unità catastale
 > lasciata da un'istanza cancellata, da D-SP-4).
@@ -521,6 +521,23 @@
   dashboard hanno già i loro building block (`dash_export_helpers`, le viste dashboard di vendite).
   Da decidere (Tid), quando si riprende: l'orizzonte dei «non rinnovati» (solo cessati, o anche in scadenza
   entro N giorni, e dove si configura N); chi vede l'analisi, con quale azione o area.
+
+- **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`** [DB] (ereditati il 2026-12-08 dalla
+  chiusura, §12; verificati aperti lo stesso giorno sul catalogo di dbdev). Nessuno bloccante: ognuno si chiude
+  quando un cantiere riapre gli oggetti, non con un giro suo. Il dettaglio dei giri d'origine è nell'archivio
+  `work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md`:
+  - **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
+    `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+    `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
+    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+  - **D-IM-7, DELETE_BLOCK resta in `a10`** (§9.3): eccezione dichiarata alla norma della fase
+    (`linee-guida-trigger`). Si sposta quando un cantiere riapre l'automazione;
+  - **due commenti `--` con un nome di trigger vecchio** (§9.6): in `anagrafiche.trgfn_efba_guard_storia_emittente`
+    (`trg_emittenti_fiscali_ba_a05_block_sposta_upd`) e in `vendite.fn_imposta_data_documento_lotto`
+    (`trg_fatture_a10_guard_data_numerata_upd`). Si riscrivono quando un lavoro riapre le funzioni;
+  - **il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente`** (§10.9) dice ancora «la coppia si cambia solo in
+    bozza (lock di testata)»: vero per `istanza_utility_id`, mentre la utility non si cambia mai e la ferma il
+    lucchetto. Si corregge al prossimo giro che ricrea la funzione.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

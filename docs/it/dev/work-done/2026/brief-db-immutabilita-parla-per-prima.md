@@ -2,51 +2,51 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: Tid**, col commit del lavoro BE/FE (le righe 4-vicies e 4-vicies-octies, fatte il 2026-12-08 su
-`dev/backend-tid`, `genera_error_policies` compreso), col runner sui pgTAP del giro 4b e con l'apply del `-50` sullo
-scratch; poi la sessione DB con l'archiviazione (riga 7). Il giro 4a è chiuso il 2026-12-08: `20261207-12` … `-31` applicati, pgTAP verdi sul runner, doc
-rigenerata, V3 e V5 fatti, committato. Il giro 4b (`-32` … `-50`, §11.11) è applicato su dbdev il 2026-12-08 (sullo
-scratch fino al `-49`), con la doc rigenerata, e committato lo stesso giorno.
+**Riparte: nessuno. Il brief è chiuso e archiviato il 2026-12-08** (Tid). I debiti dichiarati (§12) sono nel
+[registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md), alla voce «Residui di
+`work-done/2026/brief-db-immutabilita-parla-per-prima.md`».
 
-* **Il giro 4 (D-IM-4)**: il §7.4 è scritto il 2026-12-08 al §11. Il §11 legge le 17 funzioni sul catalogo e dà la
-  forma di ciascuna; le decisioni sono al §11.7, il piano al §11.8.
-* **Il passo BE/FE del §10.17.5**: la chiave `riga_ferma` e quella del gruppo saltato del dialog; l'utility che
-  salta `RIGA_SPEDITA` e `RIGA_FERMA`; il codice nuovo di `COLONNA_FERMA`; i censimenti. Fino ad allora sono rossi
-  `check_i18n_keys` e `test_ordine_la_riga_ferma_dal_lucchetto_si_salta_a_parte` (§10.17.6). Verificato il
-  2026-12-08 su `origin/dev/backend-tid` e `origin/Tito-dev`: il passo non c'è ancora.
-* **Il lato DB dei giri 1, 2, 3, 3-bis, di Q-IM-3B-1 e di Q-IM-DC-1 (b) è chiuso**: applicato, pgTAP verdi sul
-  runner, doc rigenerata, committato. L'ultimo è Q-IM-DC-1 (b): `20261207-08` … `-11`, il 2026-12-07
-  (`a05f2f384`); `-12` resta libero.
+* **Il giro 4 (D-IM-4)** è chiuso: il §7.4 scritto al §11 (le 17 funzioni lette sul catalogo, la forma di ciascuna,
+  le decisioni al §11.7, il piano al §11.8). Giro 4a (`20261207-12` … `-31`, V3 e V5 compresi) e giro 4b (`-32` …
+  `-50`) applicati su dbdev e sullo scratch, pgTAP verdi sul runner, `db-ci-apply` fatto, doc rigenerata, committati
+  il 2026-12-08.
+* **La chiusura** (Tid, 2026-12-08): la nota della riga `documenti,template_documenti,standard` di
+  `automation_lock_columns.csv` corretta dal CSV e applicata; la **suite intera** dei test lanciata su uno scratch
+  **rifatto da zero**, verde. ⚠️ La CI di GitHub non ha costruito il giro da zero: al 2026-12-08 CI-Validate si
+  fermava al pre-commit (`check-i18n-keys`, le 13 intestazioni dell'area clienti, lavoro FE di un altro brief). La
+  costruzione da zero l'ha fatta lo scratch.
+* **Il passo BE/FE** del §10.17.5 e la richiesta del §11.6 sono committati il 2026-12-08 (`1d49198ea`),
+  `genera_error_policies` compreso. I due rossi del §10.17.6 sono chiusi.
+* **I giri 1, 2, 3, 3-bis, Q-IM-3B-1 e Q-IM-DC-1 (b)** sono nell'archivio (sotto).
 
-Il 2026-12-08 il lavoro chiuso è passato nell'archivio
-[brief-db-immutabilita-parla-per-prima-storia](../work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md),
+Il 2026-12-08 il lavoro chiuso dei primi giri è passato nell'archivio
+[brief-db-immutabilita-parla-per-prima-storia](brief-db-immutabilita-parla-per-prima-storia.md),
 con la numerazione originale: §2-§6, il §7 senza il §7.4, §8, §9, il §10 senza il §10.17.5 e il §10.17.6. C'è anche
 la tabella di questa testata com'era quel giorno, con le righe chiuse e la cronologia. **I rimandi a quei paragrafi,
 qui e fuori (changeSet, pgTAP, doc auto-generata, codice), vanno all'archivio.** Le decisioni che valgono
-(D-IM-1-bis, D-IM-2-bis, D-IM-3 … D-IM-11) sono scritte nella norma,
-[linee-guida-trigger](../../linee-guida-trigger.md), §«La fase: l'ordine di esecuzione», e in `automazione-db` §4.1.
+(D-IM-1-bis, D-IM-2-bis, D-IM-3 … D-IM-11, Q-G4-1 … Q-G4-13) sono scritte nella norma,
+[linee-guida-trigger](../../../linee-guida-trigger.md), §«La fase: l'ordine di esecuzione», e in `automazione-db` §4.1.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 4-vicies | team BE/FE | ✅ 2026-12-08, da committare: la chiave `riga_ferma` (e quella del gruppo saltato del dialog); l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, il lock vivo è il 409 del gesto; il codice nuovo di `COLONNA_FERMA`; i censimenti; test, dialog, pagine | §10.17.5 | il lato DB di Q-IM-DC-1 (b), ✅ 2026-12-07 |
+| 4-vicies | team BE/FE | ✅ 2026-12-08, committato (`1d49198ea`): la chiave `riga_ferma` (e quella del gruppo saltato del dialog); l'utility salta `RIGA_SPEDITA` e `RIGA_FERMA`, il lock vivo è il 409 del gesto; il codice nuovo di `COLONNA_FERMA`; i censimenti; test, dialog, pagine | §10.17.5 | il lato DB di Q-IM-DC-1 (b), ✅ 2026-12-07 |
 | 4-vicies-bis | sessione DB | ✅ 2026-12-08 Il §7.4 del giro 4 scritto: le 17 funzioni, la forma, Q-G4-1 … Q-G4-8 | §11 | — |
 | 4-vicies-bis-bis | sessione DB | ✅ 2026-12-08 L'analisi critica del §11: C1 … C7, Q-G4-9 … Q-G4-13, Q-G4-1, Q-G4-6 e Q-G4-8 riviste | §11.9 | — |
 | 4-vicies-ter | Tid | ✅ 2026-12-08 Q-G4-1 … Q-G4-13 come proposte; il via e il range del giro 4a | §11.10 | — |
 | 4-vicies-quater | sessione DB | ✅ 2026-12-08 Giro 4a scritto e provato sullo scratch: `20261207-12` … `-27`, il seed, i pgTAP, guide e pagine | §11.10 | — |
 | 4-vicies-quinquies | Tid | ✅ 2026-12-08 `/verifica-db` del giro 4a (§11.10, «La verifica»); apply di `-12` … `-27`, runner verde, doc auto-generata | §11.8, §11.10 | 4-vicies-quater |
 | 4-vicies-quinquies-bis | sessione DB | ✅ 2026-12-08 V3 (le pagine `manual/` delle funzioni nuove) e V5 (`-28` … `-31`, la regola del tempo della promo), provati sullo scratch | §11.10 | 4-vicies-quinquies |
-| 4-vicies-quinquies-ter | Tid | ✅ 2026-12-08 Apply di `-28` … `-31`, runner verde, doc auto-generata, commit del giro 4a. Resta `manage.py genera_error_policies` (scrive in `backend/`) | §11.8, §11.10 | 4-vicies-quinquies-bis |
+| 4-vicies-quinquies-ter | Tid | ✅ 2026-12-08 Apply di `-28` … `-31`, runner verde, doc auto-generata, commit del giro 4a | §11.8, §11.10 | 4-vicies-quinquies-bis |
 | 4-vicies-sexies | sessione DB | ✅ 2026-12-08 Giro 4b scritto e provato sullo scratch: `20261207-32` … `-48`, il seed, i pgTAP, guide e pagine | §11.11 | — |
-| 4-vicies-septies | Tid | ✅ 2026-12-08 `/verifica-db` (prima dell'apply, col `-49`); apply di `-32` … `-49` su dbdev e scratch; doc auto-generata. Restano `db-ci-apply`, il runner sui pgTAP del giro, `genera_error_policies` | §11.11 | 4-vicies-sexies |
-| 4-vicies-septies-bis | Tid | ✅ 2026-12-08 Apply del `-50` su dbdev (i quattro `COMMENT` vivi che nominavano la funzione ritirata dal `-37`), doc auto-generata, commit del giro 4b. Resta l'apply del `-50` sullo scratch | §11.11 | 4-vicies-septies |
-| 4-vicies-octies | team BE/FE | ✅ 2026-12-08, da committare: la richiesta del §11.6, consolidata dopo il giro 4b; `genera_error_policies` e i 4 ripieghi | §11.6 | 4-vicies-septies |
-| 7 | sessione DB | Archiviazione in `work-done/`, coi debiti del §12 nel registro dei residui | — | 4-vicies, 4-vicies-septies |
+| 4-vicies-septies | Tid | ✅ 2026-12-08 `/verifica-db` (prima dell'apply, col `-49`); apply di `-32` … `-49` su dbdev e scratch; doc auto-generata | §11.11 | 4-vicies-sexies |
+| 4-vicies-septies-bis | Tid | ✅ 2026-12-08 Apply del `-50` su dbdev e scratch (i quattro `COMMENT` vivi che nominavano la funzione ritirata dal `-37`), doc auto-generata, commit del giro 4b | §11.11 | 4-vicies-septies |
+| 4-vicies-octies | team BE/FE | ✅ 2026-12-08, committato (`1d49198ea`): la richiesta del §11.6, consolidata dopo il giro 4b; `genera_error_policies` e i 4 ripieghi | §11.6 | 4-vicies-septies |
+| 4-vicies-nonies | Tid | ✅ 2026-12-08 `db-ci-apply` su dbdev; runner verde sui pgTAP del giro 4b; la nota del registro su `template_documenti.standard` applicata; la suite intera su uno scratch rifatto da zero | §11.11 | — |
+| 7 | sessione DB | ✅ 2026-12-08 Archiviazione in `work-done/2026/`, coi debiti del §12 nel registro dei residui | — | 4-vicies-nonies |
 
-**Decisioni aperte di Tid:** nessuna: il `-50` è deciso e scritto il 2026-12-08 (§11.11). Per il giro 4a nessuna: Q-G4-1 … Q-G4-13 prese il
-2026-12-08 (§11.10).
-**Da committare:** il lavoro BE/FE di 4-vicies (§10.17.5) e 4-vicies-octies (§11.6) su `dev/backend-tid`. Il giro 4b
-(`-32` … `-50`, il seed, i pgTAP, le guide, le pagine `manual/`, la doc rigenerata, i commenti BE/FE del §11.11) è
-committato il 2026-12-08.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** la nota del CSV, l'archiviazione (questo file, l'archivio, il registro, PROJECT_CONTEXT e i
+rimandi ricalcolati), 2026-12-08.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), dal 2026-12-04. **A chi:** Tid e team DB; il §10.17.5 al team BE/FE.
 
@@ -183,10 +183,10 @@ le 5 del §9.1 (quattro miste più `vendite.trgfn_ddt_righe_prelievi_guard`) e l
 la `a09`» (§9.1): 17.
 
 **Brief vicini verificati** (2026-12-08, ricerca dei 17 nomi in `work-in-progress/`):
-[brief-db-revisione-magazzino](brief-db-revisione-magazzino.md) lascia esplicitamente a questo brief la divisione di
+[brief-db-revisione-magazzino](../../work-in-progress/brief-db-revisione-magazzino.md) lascia esplicitamente a questo brief la divisione di
 `magazzino.trgfn_documento_interno_guard_transizione` («fuori da qui»); la sua riga M11 (le pagine della matrice dei
 documenti interni) si allinea nel giro che divide la funzione, e la revisione non la rifà.
-[gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md) nomina `pratiche.trgfn_workflow_definizioni_guard`
+[gestione-pratiche-come-procedere](../../work-in-progress/gestione-pratiche-come-procedere.md) nomina `pratiche.trgfn_workflow_definizioni_guard`
 in un elenco di guard, senza proporne niente: nessun conflitto.
 
 ### 11.1 La risposta generale al §7.4: la catena dei trigger fa da precondizione
@@ -582,8 +582,11 @@ punto di partenza, non un confine.
 - [x] 2026-12-08 Giro 4b: il registro (Q-G4-4) e il censimento della garanzia ritirata, la capability condivisa
       (Q-G4-2), le divisioni del catalogo, il debito sotto la `a09`; prova sullo scratch (§11.11)
 - [x] 2026-12-08 Giro 4b: Tid applica `-32` … `-49` (dbdev e scratch) e il `-50` (dbdev); doc auto-generata; commit
-- [ ] Giro 4b: il `-50` sullo scratch
-- [ ] Giro 4b: `db-ci-apply`; pgTAP verdi sul runner (`genera_error_policies` ✅ 2026-12-08, sessione BE/FE)
+- [x] 2026-12-08 Giro 4b: il `-50` sullo scratch (letto da `databasechangelog`)
+- [x] 2026-12-08 Giro 4b: `db-ci-apply`; pgTAP verdi sul runner (`genera_error_policies` committato `1d49198ea`)
+- [x] 2026-12-08 Giro 4b: la costruzione da zero, sullo scratch rifatto da zero con la suite intera (Tid). La CI di
+      GitHub si fermava al pre-commit, `check-i18n-keys` dell'area clienti
+- [x] 2026-12-08 Archiviazione in `work-done/2026/`, i debiti del §12 nel registro dei residui
 - [x] 2026-12-08 Giro 4b: `/verifica-db` in una sessione nuova, prima dell'apply (§11.11, «La verifica»)
 - [x] 2026-12-08 La richiesta al team BE/FE (§11.6), consolidata dopo ciascun giro (esito al §11.6; da committare)
 
@@ -1012,6 +1015,10 @@ funzione e la check, non il codice né la fase. Nessuna riga da allineare.
   ⚠️ Resta la nota della riga `documenti,template_documenti,standard` di `automation_lock_columns.csv`, che dice
   ancora «dall'applicazione su una riga standard parla prima il guard a05»: per la colonna `standard` non è più
   vero. È un seed di `80_data`, si corregge con un apply (Tid decide).
+  ✅ **Corretta nel CSV il 2026-12-08** (decisione di Tid: «correggi la nota dal CSV»): il lucchetto vale per
+  chiunque scriva e, girando in `a03`, sulla colonna parla prima del guard `a05`; il guard ferma
+  dall'applicazione ogni altra scrittura di un modello standard (le altre colonne, la nascita, la cancellazione:
+  letto dal corpo vivo su dbdev). Il loader `20260110-15` è `runOnChange`: la applica Tid col migrate.
 * ✅ **Finestra fino alla doc rigenerata**, chiusa il 2026-12-08: la pagina auto-generata della funzione ritirata,
   che includeva la `manual/` rinominata, è sparita con la rigenerazione.
 * ⚠️ **Censimento saltato, trovato dopo l'apply** (doc rigenerata, 2026-12-08): il `-37` ritira
@@ -1032,9 +1039,9 @@ funzione e la check, non il codice né la fase. Nessuna riga da allineare.
 ## 12. I debiti dichiarati dei giri chiusi (raccolti il 2026-12-08)
 
 Sono rimasti nei paragrafi dei giri chiusi, ora nell'archivio
-([brief-db-immutabilita-parla-per-prima-storia](../work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md)).
-Si raccolgono qui perché restino in vista. Alla chiusura del brief passano nel
-[registro dei residui aperti](registro-residui-aperti.md). Lo stato è verificato il 2026-12-08 sulla doc
+([brief-db-immutabilita-parla-per-prima-storia](brief-db-immutabilita-parla-per-prima-storia.md)).
+Si raccolgono qui perché restino in vista. ✅ Alla chiusura del brief (2026-12-08) i quattro aperti sono passati nel
+[registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md). Lo stato è verificato il 2026-12-08 sulla doc
 auto-generata, rigenerata il 2026-12-07.
 
 * **Il prefisso accorciato su nove tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
