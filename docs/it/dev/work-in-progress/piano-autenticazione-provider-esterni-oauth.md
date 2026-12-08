@@ -1,9 +1,42 @@
 # Piano — Autenticazione tramite provider esterni (OAuth/OIDC)
 
+> **⏭️ Chi riparte — aggiornato al 2026-12-08**
+>
+> Riparte: **Tid**, con le domande aperte di §F (Q-4, Q-5, Q-7, Q-8-bis, Q-11). Nessuno sviluppa prima.
+>
+> | # | Chi | Che cosa | Dove | Aspetta |
+> | --- | --- | --- | --- | --- |
+> | 1 | Tid | Decide Q-4, Q-5, Q-7, Q-8-bis, Q-11; conferma Q-10 | §F | — |
+> | 2 | Tid | Ok esplicito alla dipendenza `django-allauth` al momento di aggiungerla | §B.3.1 | 1 |
+> | 3 | sessione DB | Brief DB: la tabella del collegamento, i metodi di accesso, il guard, i codici errore | §D | 1 |
+> | 4 | BE/FE | Fasi di §C, in ordine | §B.3, §B.4 | 3 |
+>
+> Decisioni aperte di Tid: Q-4, Q-5, Q-7, Q-8-bis, Q-11 (Q-10 da confermare). Lavoro da committare:
+> il riallineamento del 2026-12-08 di questo documento.
+>
+> **Brief vicini verificati** (2026-12-08):
+> [analisi-modello-area-clienti](analisi-modello-area-clienti.md): decide D-M5 e D-M9, che chiudono
+> Q-9 e metà di Q-8 (§B.0); resta il documento del modello dell'area clienti, questo resta quello
+> dell'accesso col provider. [integrazione-server-mcp](integrazione-server-mcp.md): nomina OAuth solo
+> come futuro trasporto del server MCP, tema diverso.
+>
+> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sulle tabelle e funzioni di §B.0, 2026-12-08):
+> [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md): **lo sviluppo la
+> contraddiceva**, nel testo dell'aprile/settembre (tre porte fisse, vesti `CLIENTE_PORTALE` e
+> `SHOP_CUSTOMER`): il piano è stato riallineato alla guida in §B.0, ora **coerente**;
+> [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md): coerente (credenziale,
+> secondo fattore, token monouso); [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md),
+> [contratto-guc-app](../../guide/contratto-guc-app.md), [emittenti-fiscali](../../guide/emittenti-fiscali.md):
+> coerenti (il provider non tocca profili, GUC né porte); [storicizzazione-tabelle](../../guide/storicizzazione-tabelle.md):
+> da applicare alla tabella nuova (§B.2.1, D.2.d); le altre (pgTAP, processi pgAgent, soggetti e
+> ruoli, note `_ultimo-super-admin` e `_sincronizzazione-accesso`) nominano `identita_digitali` per
+> altro e non sono toccate. Quando la sede del collegamento è decisa (Q-4) lo script si rilancia
+> sugli oggetti nuovi.
+>
 > **Tipo documento**: piano di lavoro (DB + backend + frontend).
 >
-> **Data**: 2026-10-02 · **Stato**: 📋 **PIANIFICATO — non in sviluppo.** Prima di partire si
-> decidono le domande aperte di §F.
+> **Data**: 2026-10-02, riallineato al modello delle porte d'azienda il 2026-12-08 (§B.0) ·
+> **Stato**: 📋 **PIANIFICATO — non in sviluppo.** Prima di partire si decidono le domande aperte di §F.
 >
 > **Da dove viene**: è la Parte B di
 > [autenticazione-due-fattori-e-provider.md](../work-done/2026/autenticazione-due-fattori-e-provider.md),
@@ -31,12 +64,84 @@
 >
 > ⚠️ Il testo di §B è quello del 2026-09-25: i riferimenti al «2FA» e al «passo 2» che lì sono
 > futuri oggi sono costruiti (sopra). Dove dissente dal codice, vale il codice.
+>
+> ⚠️ **Riallineamento del 2026-12-08.** Il §B era scritto su tre porte fisse (admin, portale, shop)
+> e sulle vesti `CLIENTE_PORTALE` e `SHOP_CUSTOMER`. L'area clienti
+> ([analisi-modello-area-clienti](analisi-modello-area-clienti.md), dal 2026-11-25) le ha
+> sostituite con le porte d'azienda e la veste `CLIENTE`, ha costruito l'iscrizione da sé e ha
+> deciso D-M5 e D-M9. Il modello di oggi, e ciò che cambia nel piano, sta in **§B.0**; le sezioni
+> superate portano un ⚠️ che rimanda lì.
 
 ---
 
 # Parte B — Autenticazione tramite provider esterni (OAuth/OIDC)
 
+## B.0 Il modello di oggi, su cui il piano si appoggia (2026-12-08)
+
+Fonte: [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §3.2, §7.3, §8.2;
+il manuale `backend/core/manual/api_multi_veste_token.md`.
+
+### B.0.1 Porte e vesti
+
+* **La porta dell'operatore** apre la veste `OPERATORE` (`/api/v1/admin/token/`).
+* **La porta di un'azienda** è un indirizzo, host o host più percorso
+  (`anagrafiche.emittenti_fiscali_porte`), riconosciuto dall'host della richiesta più l'header
+  `X-Pagina-Percorso`. Le vesti che apre le dice il DB, `script.fn_vesti_della_porta(credenziale,
+  indirizzo)`: le `CLIENTE` sull'azienda della porta e le `FORNITORE_PORTALE`. Le rotte restano
+  `/api/v1/portale/token/…`.
+* **`SHOP_CUSTOMER` è ritirata**: `/api/v1/shop/token/` non apre nessuna veste, e che cosa diventa lo
+  shop è da decidere (guida §7.3). Il piano non ha più una porta shop da servire.
+* La veste porta l'azienda; la visibilità la decide il soggetto, non il canale.
+
+**Cosa cambia nel piano.** La porta del callback OAuth non si ricava dal path dell'API, ma come al
+login: host più percorso della pagina, e poi `fn_vesti_della_porta`. Il provider però accetta solo
+redirect URI registrati uno per uno nella sua console, e le porte d'azienda sono **dati** (si aprono
+e si spengono a programma acceso). Da qui **Q-11** (§F): un callback unico, con la porta
+d'origine portata nello `state` firmato, oppure un redirect URI per porta.
+
+### B.0.2 Il login a passi
+
+L'ordine di oggi, con la password: freno e blocco della credenziale → password → **secondo fattore**
+se la credenziale lo ha (sfida firmata, `…/token/secondo-fattore/`) → **scelta della veste** se la
+porta ne apre più d'una (`…/token/veste/`; col secondo fattore attivo l'elenco dei soggetti arriva
+solo dopo il codice) → JWT. Il cancello degli obblighi ferma poi ogni richiesta finché cambio password
+o configurazione del secondo fattore non si chiudono.
+
+Il provider sostituisce **solo** il passo della password; il resto del percorso è lo stesso, con gli
+stessi punti di emissione (sfida, scelta, JWT). Il §E e il §B.3.5 vanno letti così.
+
+### B.0.3 Le decisioni dell'area clienti che chiudono domande di questo piano
+
+* **D-M5** (Tid, 2026-11-25): il secondo fattore è obbligatorio per chi entra per un'azienda; è della
+  credenziale, quindi chi ha anche una veste aziendale lo usa sempre.
+* **D-M9** (Tid, 2026-11-28): il **privato** sceglie fra (a) un provider, e allora la sicurezza
+  dell'accesso è del provider e l'email è già verificata, **senza** la nostra email di conferma;
+  (b) email e password, col secondo fattore proposto con forza ma non imposto. Per le **aziende** il
+  nostro secondo fattore resta obbligatorio anche dopo il provider. → **Q-9 decisa**; Q-8 decisa per
+  il privato nuovo (§F, Q-8-bis per ciò che resta).
+* **M-1** (2026-11-25): l'email resta la chiave d'ingresso. Il rischio di §B.5.2 resta intero.
+* **R-2**: il cliente già in anagrafica si aggancia da solo solo se l'email è già fra i suoi contatti,
+  altrimenti diventa una richiesta che l'operatore approva.
+
+### B.0.4 Pezzi costruiti che il piano riusa
+
+* L'**iscrizione da sé** (guida §8.2): `POST /api/v1/auth/iscrizione/`, il link
+  `/api/v1/auth/iscrizione/<token>/`, `anagrafiche.fn_registra_iscrizione`,
+  `fn_conferma_iscrizione`, il suo freno sulla provenienza. L'iscrizione via provider del privato
+  (D-M9 a) è una variante di questa, non un percorso nuovo: cambia la prova dell'email.
+* I **token monouso** in una sede sola (`config.token_monouso`): l'OTP via email del collegamento
+  (§B.5.2) ci va dentro, come un tipo nuovo.
+* Il **reset della password** oggi non tocca il dispositivo del secondo fattore
+  (`password_reset_views.py`: azzera i freni, non il blocco né il TOTP): è la proposta di Q-10.
+* Il **frontend**: la base del router viene dalla porta (`GET /api/v1/core/porta/`). ⚠️ Il cliente oggi
+  non entra dal form di login (forzato sul canale amministrazione, §6 di
+  `collaudo-in-app-accessi-clienti-invito-e-porta`): il bottone del provider sulla porta d'azienda
+  presuppone che quel lavoro FE sia fatto.
+
 ## B.1 Obiettivo e scope
+
+> ⚠️ Le porte non sono più «admin, portale, shop»: sono la porta dell'operatore e le porte
+> d'azienda; lo shop non apre vesti (§B.0.1).
 
 Entrare da una o più porte (admin, portale, shop) con un provider OAuth/OIDC
 esterno: **Google**, **Microsoft**, **Apple**, estendibile (GitHub, LinkedIn,
@@ -141,6 +246,14 @@ nostra risoluzione di credenziale e veste, e supporta OIDC discovery.
 
 ### B.3.3 Adapter: dal provider alla credenziale, poi alla veste
 
+> ⚠️ **Superato in parte (2026-12-08), vedi §B.0.** La porta non si ricava dal path ma come al
+> login (host più percorso della pagina, poi `script.fn_vesti_della_porta`; il trasporto della porta
+> fino al callback è Q-11). Dopo la credenziale e il blocco vengono il secondo fattore e la scelta
+> della veste (§B.0.2), non la veste diretta. Nella tabella sotto le vesti `CLIENTE_PORTALE` e
+> `SHOP_CUSTOMER` non esistono più: la porta d'azienda apre `CLIENTE` e `FORNITORE_PORTALE`, la
+> porta shop nessuna. La registrazione via provider del privato è decisa (D-M9 a, §B.0.3); resta
+> Q-8-bis.
+
 * [ ] **B.3.3** — `apps/core/api/oauth_adapter.py`, `pre_social_login`:
   1. ricava la porta dal path;
   2. cerca `(provider, sub)` in `credenziali_provider`;
@@ -166,6 +279,11 @@ nostra risoluzione di credenziale e veste, e supporta OIDC discovery.
 
 ### B.3.4 Endpoint OAuth per porta
 
+> ⚠️ **Da rivedere dopo Q-11 (2026-12-08).** Le rotte `/{porta}/oauth/…` presuppongono una porta
+> per prefisso; con le porte d'azienda la porta è un dato (§B.0.1). Il callback, dopo la
+> credenziale, risponde come il login a password: sfida del secondo fattore (obbligatoria per le
+> vesti aziendali, D-M5/D-M9), poi la scelta della veste se la porta ne apre più d'una, poi il JWT.
+
 * [ ] **B.3.4**:
   * `GET /api/v1/{porta}/oauth/<provider>/authorize/`: redirect al provider;
     `state` e PKCE generati lato server e salvati in Redis (TTL 10 minuti,
@@ -182,6 +300,10 @@ nostra risoluzione di credenziale e veste, e supporta OIDC discovery.
 
 ### B.3.5 Emissione del JWT dopo OAuth
 
+> ⚠️ (2026-12-08) Il punto in cui il provider entra non è l'emissione del JWT ma il **primo passo**:
+> la prova della credenziale. Da lì il percorso è quello di oggi (sfida, scelta, JWT, §B.0.2),
+> senza un secondo punto di emissione.
+
 * [ ] **B.3.5** — Un metodo di `MultiVesteTokenSerializer` (o un helper
   condiviso con il login a password) che emetta la coppia di token per una
   credenziale e una porta **senza** verificare la password. Resta **una sola**
@@ -197,6 +319,9 @@ nostra risoluzione di credenziale e veste, e supporta OIDC discovery.
   `E_OAUTH_PROVIDER_DISABILITATO`, `E_CREDENZIALE_SENZA_METODO_LOGIN`.
 
 ## B.4 Frontend
+
+> ⚠️ (2026-12-08) Sulla porta d'azienda il bottone del provider presuppone che il cliente entri dal
+> form di login, oggi forzato sul canale amministrazione (§B.0.4). La rotta dei provider segue Q-11.
 
 * [ ] **B.4.1** — `LoginView.vue`: la sezione «Oppure accedi con» mostra i
   provider configurati **per quella porta** (`/api/v1/{porta}/oauth/providers/`).
@@ -223,7 +348,8 @@ sessione. PKCE su tutti i provider che lo supportano; con Apple è obbligatorio.
 **Lo scenario**: Mario ha la password su `mario@example.com`; qualcuno crea
 `mario@example.com` presso un provider e prova a collegarlo. Collegare **per
 email** significa consegnargli l'account. Con portale e shop che entrano per
-email (D-9), l'email è una chiave: il rischio è maggiore, non minore.
+email (D-9), l'email è una chiave: il rischio è maggiore, non minore. (2026-12-08: D-9 vale oggi come
+M-1 dell'area clienti, «l'email resta la chiave d'ingresso», §B.0.3.)
 
 **Decisione di aprile, confermata**: **mai** collegare automaticamente per
 email. Il collegamento richiede sempre una di queste due cose:
@@ -263,6 +389,12 @@ Se il provider non dichiara `email_verified`, il login è rifiutato con
   collegamento creato.
 * [ ] **B.T.6** — Scollegamento dell'ultimo metodo → `E_CREDENZIALE_SENZA_METODO_LOGIN`.
 * [ ] **B.T.7** — 2FA dopo OAuth (Q-9): il callback emette il `two_factor_token`, non il JWT.
+  ⚠️ (2026-12-08) Oggi è la **sfida** (`two_factor_required` + `sfida`), e Q-9 è decisa (D-M9):
+  la si prova sulla veste aziendale, e si prova che il privato entrato col provider non la riceve.
+* [ ] **B.T.11** — Porta d'azienda con più vesti utilizzabili: dopo il provider (e il secondo
+  fattore) arriva la scelta della veste, non il JWT (§B.0.2).
+* [ ] **B.T.12** — Porta spenta o indirizzo che non è una porta → `E_PORTA_NON_TROVATA`, come
+  con la password.
 * [ ] **B.T.8** — Lo stesso `provider_sub` non si collega a due credenziali (UNIQUE).
 * [ ] **B.T.9** — Credenziale bloccata dall'admin → il login OAuth è rifiutato.
 * [ ] **B.T.10** — Credenziale collegata senza la veste della porta →
@@ -273,7 +405,8 @@ Se il provider non dichiara `email_verified`, il login è rifiutato con
 * **Variabili d'ambiente**: `OAUTH_GOOGLE_CLIENT_ID/SECRET`,
   `OAUTH_MICROSOFT_CLIENT_ID/SECRET/TENANT`,
   `OAUTH_APPLE_TEAM_ID/KEY_ID/PRIVATE_KEY_PATH`,
-  `OAUTH_REDIRECT_URI_{ADMIN,PORTALE,SHOP}`.
+  `OAUTH_REDIRECT_URI_{ADMIN,PORTALE,SHOP}`. ⚠️ (2026-12-08) Superato: le porte d'azienda sono
+  dati, il numero e la forma dei redirect URI li decide Q-11.
 * **Console dei provider**: redirect URI in whitelist per ogni ambiente.
 * **Redis**: quello che c'è (`django_redis`, `REDIS_URL`); in CI si usa
   `LocMemCache`, e per lo `state` basta.
@@ -282,6 +415,9 @@ Se il provider non dichiara `email_verified`, il login è rifiutato con
 
 
 # C. Stima e ordine consigliato
+
+> ⚠️ (2026-12-08) Le fasi B.2 e B.4 nominano portale e shop: si leggono «porte d'azienda» (clienti
+> e fornitori) e «iscrizione via provider del privato» (D-M9 a, §B.0.3). La porta shop non c'è più.
 
 | Fase                                                          | Sprint | Complessità |
 | ------------------------------------------------------------- | :----: | ----------- |
@@ -316,7 +452,9 @@ I changeSet seguono le convenzioni di
 * **Tutti e due sono della credenziale**: il 2FA protegge la persona, OAuth è
   un altro modo per dimostrare di essere lei. Il flusso composto è: OAuth →
   credenziale trovata → controllo del blocco → veste della porta → TOTP (se
-  richiesto) → JWT.
+  richiesto) → JWT. ⚠️ (2026-12-08) L'ordine di oggi è: OAuth → credenziale →
+  blocco → TOTP (obbligatorio per le vesti aziendali, D-M5; non per il privato
+  entrato col provider, D-M9) → scelta della veste se più d'una → JWT (§B.0.2).
 * Chi ha password e Google collegato continua a entrare con l'una se l'altra
   viene tolta; il guard di §B.2.3 impedisce di toglierle tutte.
 * I codici di recupero valgono qualunque sia il metodo di accesso.
@@ -329,13 +467,16 @@ I changeSet seguono le convenzioni di
 
 Le domande del secondo fattore (Q-1, Q-2, Q-3, Q-6) sono chiuse e stanno nel documento
 d'origine. Restano queste; la Q-10 è di fatto decisa (il reset della password non tocca il
-dispositivo) e va solo confermata.
+dispositivo) e va solo confermata. Il 2026-12-08: Q-9 e metà di Q-8 risultano decise dall'area
+clienti (D-M9), nascono Q-8-bis e Q-11.
 
 | # | Domanda | Possibili risposte | Dove pesa |
 | --- | --- | --- | --- |
 | **Q-4** | **Il collegamento col provider sta sulla credenziale o sulla veste?** | credenziale (un collegamento per persona, coerente con D-6 e D-10), oppure veste (un collegamento per porta) | B.2.1, B.3.3, D.2.a |
 | **Q-5** | **I metodi di accesso sono un campo o una lettura?** | un campo derivato mantenuto da trigger, oppure una funzione che li calcola | B.2.2, D.2.b |
 | **Q-7** | **Blocco dell'admin e OAuth**: la credenziale bloccata resta chiusa anche via provider? (Proposta: sì.) E il cambio password obbligatorio vale per chi entra solo via provider? | sì / no; per il cambio password: si ignora, oppure si chiede lo stesso | B.3.3, B.T.9 |
-| **Q-8** | **Registrazione autonoma via provider su portale e shop**: si ammette? Se l'email esiste già come credenziale, cosa succede? | nessuna registrazione autonoma; oppure registrazione solo con email nuova; mai il collegamento automatico per email (§B.5.2) | B.3.3, B.4, §C fase B.4 |
-| **Q-9** | **Il 2FA dopo OAuth**: richiesto sempre, oppure ci si fida dell'MFA dichiarato dal provider (claim `amr`)? | sempre (proposta di aprile, la più sicura); oppure fiducia verso una whitelist di provider | B.3.4, B.T.7 |
-| **Q-10** | **Il reset della password tocca il 2FA?** Il reset dimostra solo il possesso dell'email; come il blocco dell'admin, il 2FA dovrebbe restare. | il dispositivo resta (proposta); oppure il reset lo disattiva | A.2.1, `password-reset-confirm` |
+| ~~**Q-8**~~ | ~~**Registrazione autonoma via provider su portale e shop**: si ammette? Se l'email esiste già come credenziale, cosa succede?~~ ✅ **Decisa per il privato nuovo** da D-M9 (a) (Tid, 2026-11-28, §B.0.3): si iscrive col provider, senza la nostra email di conferma. Il resto è Q-8-bis | nessuna registrazione autonoma; oppure registrazione solo con email nuova; mai il collegamento automatico per email (§B.5.2) | B.3.3, B.4, §C fase B.4 |
+| **Q-8-bis** | **Ciò che D-M9 non dice** (2026-12-08): (1) l'email del provider è già di una credenziale, o è fra i contatti di un cliente in anagrafica (R-2): il provider crea una domanda, o rifiuta e chiede di entrare con la password e collegare (§B.5.2)? (2) una partita IVA si può iscrivere via provider, sapendo che il secondo fattore lo deve configurare comunque (D-M5)? | (1) rifiuto e collegamento da utente entrato, oppure domanda all'operatore come R-2; (2) sì / no | B.3.3, §B.0.4 |
+| ~~**Q-9**~~ | ~~**Il 2FA dopo OAuth**: richiesto sempre, oppure ci si fida dell'MFA dichiarato dal provider (claim `amr`)?~~ ✅ **Decisa** da D-M9 (Tid, 2026-11-28): per le vesti aziendali il nostro secondo fattore resta obbligatorio anche dopo il provider; il privato entrato col provider si affida alla sicurezza del provider | sempre (proposta di aprile, la più sicura); oppure fiducia verso una whitelist di provider | B.3.4, B.T.7 |
+| **Q-10** | **Il reset della password tocca il 2FA?** Il reset dimostra solo il possesso dell'email; come il blocco dell'admin, il 2FA dovrebbe restare. Il codice di oggi fa già così (§B.0.4): resta da confermare come regola | il dispositivo resta (proposta); oppure il reset lo disattiva | A.2.1, `password-reset-confirm` |
+| **Q-11** | **Come arriva la porta al callback** (2026-12-08, §B.0.1): le porte d'azienda sono dati, i redirect URI del provider si registrano a mano nella sua console | un callback unico per ambiente, con la porta d'origine (host più percorso) nello `state` firmato e ricontrollata con `fn_vesti_della_porta`; oppure un redirect URI per porta, registrato all'apertura della porta | B.3.4, B.4.1, B.7 |
