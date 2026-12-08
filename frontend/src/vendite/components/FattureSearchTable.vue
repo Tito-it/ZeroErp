@@ -14,8 +14,8 @@
 //    fatturazione, non da un form — per questo `useListaConfigurabilePage` è
 //    chiamato senza `onNew`, e dal 2026-07-31 il BB in quel caso il pulsante
 //    non lo mette affatto.
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
@@ -37,6 +37,8 @@ import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import { useListaConfigurabilePage } from '../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useTabFreshness } from '../../core/composables/useTabFreshness'
+import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
+import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { TAB_ENTITIES, TIPO_RUOLO, MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
 import { statoDocFiscaleSeverity } from '../../core/utils/severity'
 import { exportFatture } from '../api/fatture'
@@ -102,48 +104,76 @@ function onRowClick(data) { emit('row-click', data) }
 //    banner: una lista che mostra 8 righe su 18 senza dire perché è la stessa
 //    trappola che questo dominio ha già pagato più volte — un elenco filtrato e
 //    uno completo si leggono uguali.
+// ⭐ `useIngressoDaQuery` (2026-12-08, D15 di brief-fe-content-tab-piu-schede-
+//    stessa-pagina): guard sulla rotta, `watch` e `onActivated`, query tolta in
+//    una `replace`, link consumato solo dalla scheda attiva. Prima era letto a
+//    mano nel solo `onMounted`: con la pagina gia' aperta il collegamento non
+//    arrivava. Tolto dall'URL, un ricaricamento riparte dai filtri iniziali
+//    (D9), come ogni altro filtro.
+// ⭐ Il collegamento sta nello STORE (`collegamento`, `collegamentoAttivo`):
+//    torna con gli ultimi filtri della pagina (D8), e il banner con lui.
 const route = useRoute()
-const router = useRouter()
-const collegamento = ref(null)
 
-const etichettaCollegamento = computed(() => {
-  if (!collegamento.value) return ''
-  return collegamento.value.idFiscale
-    ? t('vendite.fatture.collegamento_soggetto', { valore: collegamento.value.idFiscale })
-    : t('vendite.fatture.collegamento_cliente', { valore: collegamento.value.etichetta })
-})
-
-// Scopo: torna alla lista di sempre — toglie il criterio, rimette il pavimento
-//        temporale standard e ripulisce l'URL, così un refresh non lo riapplica.
-function rimuoviCollegamento() {
-  collegamento.value = null
-  router.replace({ query: {} })
-  store.rimuoviCollegamento()
+// Scopo: il collegamento portato dai parametri d'arrivo, o `null`. Una sede
+//        sola per il gestore del link e per il primo caricamento: se i due
+//        decidessero a parte, `?ba=abc` farebbe saltare il caricamento senza
+//        applicare niente (lista vuota).
+// ⚠️ L'identificativo fiscale VINCE sul conto: e' l'insieme piu' largo.
+function collegamentoArrivato(arrivati) {
+  const idFiscale = testoArrivato(arrivati.id_fiscale)
+  if (idFiscale) return { idFiscale }
+  // ⛔ `idNellaForma`, non un cast nudo: `?ba=abc` diventerebbe `NaN` e
+  //    finirebbe nella query come filtro illeggibile invece di essere ignorato.
+  const billingAccountId = idNellaForma(arrivati.ba, FORME_ID.INTERO)
+  if (billingAccountId == null) return null
+  // L'etichetta viaggia nell'URL perché chi manda la conosce già: farla
+  // risolvere qui costerebbe una chiamata per mostrare un nome che il
+  // chiamante aveva in mano.
+  return { billingAccountId, etichetta: testoArrivato(arrivati.eti) }
 }
 
+function testoArrivato(grezzo) {
+  return typeof grezzo === 'string' ? grezzo.trim() : ''
+}
+
+function collega(arrivati) {
+  const c = collegamentoArrivato(arrivati)
+  if (c) store.applicaCollegamento(c)
+}
+
+// ⚠️ UN'applicazione per link: la fa `id_fiscale` quando c'e', altrimenti `ba`
+//    (gli arrivati contengono solo i parametri presenti). `eti` serve solo a
+//    `ba`: dichiarata col gestore vuoto perche' esca dalla query con gli altri.
+useIngressoDaQuery({
+  nomeRotta: 'vendite-fatture',
+  gestori: {
+    id_fiscale: (_, arrivati) => collega(arrivati),
+    ba: (_, arrivati) => { if (!('id_fiscale' in arrivati)) collega(arrivati) },
+    eti: () => {},
+  },
+})
+
+const etichettaCollegamento = computed(() => {
+  const c = store.collegamentoAttivo
+  if (!c) return ''
+  // Con un filtro data rimesso dall'operatore la frase sulle date si toglie
+  // (`collegamentoSenzaLimiteData`): direbbe il falso.
+  const senzaData = store.collegamentoSenzaLimiteData
+  if (c.idFiscale) {
+    return senzaData
+      ? t('vendite.fatture.collegamento_soggetto', { valore: c.idFiscale })
+      : t('vendite.fatture.collegamento_soggetto_con_data', { valore: c.idFiscale })
+  }
+  return senzaData
+    ? t('vendite.fatture.collegamento_cliente', { valore: c.etichetta })
+    : t('vendite.fatture.collegamento_cliente_con_data', { valore: c.etichetta })
+})
+
 useTabFreshness(store, TAB_ENTITIES.FATTURA)
+// Il primo caricamento, se non lo fa il collegamento in arrivo: la `replace`
+// che toglie la query arriva dopo il montaggio, quindi qui il link c'e' ancora.
 onMounted(() => {
-  const q = route.query
-  const idFiscale = typeof q.id_fiscale === 'string' ? q.id_fiscale.trim() : ''
-  // ⚠️ `Number.isFinite` e non un cast nudo: `?ba=abc` diventerebbe `NaN` e
-  //    finirebbe nella query come filtro illeggibile invece di essere ignorato.
-  const ba = Number(q.ba)
-  if (idFiscale) {
-    collegamento.value = { idFiscale }
-    store.applicaCollegamento({ idFiscale })
-    return
-  }
-  if (Number.isFinite(ba) && ba > 0) {
-    collegamento.value = {
-      billingAccountId: ba,
-      // L'etichetta viaggia nell'URL perché chi manda la conosce già: farla
-      // risolvere qui costerebbe una chiamata per mostrare un nome che il
-      // chiamante aveva in mano.
-      etichetta: (typeof q.eti === 'string' && q.eti) || String(ba),
-    }
-    store.applicaCollegamento({ billingAccountId: ba })
-    return
-  }
+  if (collegamentoArrivato(route.query)) return
   store.fetchList()
 })
 </script>
@@ -163,7 +193,7 @@ onMounted(() => {
            temporale, senza il quale un soggetto con documenti vecchi
            riceverebbe «Nessuna fattura». -->
       <Message
-        v-if="collegamento"
+        v-if="store.collegamentoAttivo"
         severity="info"
         class="app-mb-1"
         :closable="false"
@@ -175,7 +205,7 @@ onMounted(() => {
             size="small"
             :label="t('vendite.fatture.collegamento_rimuovi')"
             :icon="MANAGE_ICONS.FILTRI_PULISCI"
-            @click="rimuoviCollegamento"
+            @click="store.rimuoviCollegamento()"
           />
         </div>
       </Message>

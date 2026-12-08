@@ -327,6 +327,8 @@ i tasti <kbd>F2</kbd>, <kbd>F5</kbd>… si premono insieme a <kbd>fn</kbd>.
 | <kbd>Alt+W</kbd> | <kbd>⌥W</kbd> | Chiude la scheda che stai guardando, con i suoi pannelli. Se ci sono modifiche non salvate, prima te lo chiede. Con una finestra di conferma aperta non fa niente. |
 | <kbd>Ctrl+Maiusc+→</kbd> | <kbd>⌘⇧→</kbd> | Con due schede affiancate, scambia quella di sinistra con quella di destra. |
 | <kbd>Alt+Maiusc+W</kbd> | <kbd>⌥⇧W</kbd> | Chiude la scheda affiancata a destra. |
+| <kbd>Ctrl+clic</kbd> | <kbd>⌘+clic</kbd> | Su una voce del menu o su un preferito: apre la pagina in una scheda nuova, senza chiedere. Vale per le pagine che si possono aprire più volte (documenti, anagrafiche, code, registri), così confronti due elenchi con filtri diversi; le altre portano alla scheda già aperta. Il clic normale, con la pagina già aperta, chiede se andare su una sua scheda o aprirne una nuova. |
+| <kbd>Clic centrale</kbd> | <kbd>Clic centrale</kbd> | Premendo la rotellina del mouse su una voce del menu o su un preferito: fa lo stesso della riga sopra, apre la pagina in una scheda nuova. Sul touchpad di solito è un tocco a tre dita. |
 
 ### Sezioni
 

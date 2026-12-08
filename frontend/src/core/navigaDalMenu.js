@@ -21,6 +21,9 @@ import { INTENZIONE, useTabsStore } from '../stores/tabs'
 
 // Scopo: il gesto chiede una scheda nuova? Ctrl (Cmd su Mac) o il tasto
 //        centrale del mouse, come per «apri in una nuova scheda» del browser.
+// ⚠️ La guida rapida li dice all'operatore (`TASTO.CTRL_CLIC`,
+//    `TASTO.CLIC_CENTRALE` in `guidaRapida.js`): un gesto cambiato qui si
+//    cambia anche li'.
 export function chiedeNuovaScheda(event) {
   return Boolean(event && (event.ctrlKey || event.metaKey || event.button === 1))
 }

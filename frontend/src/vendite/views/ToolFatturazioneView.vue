@@ -35,9 +35,15 @@ import ReadonlyBadge from '../../core/components/ReadonlyBadge.vue'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, MANAGE_ICONS } from '../../core/constants'
 import FondiFatturaDaDecidereTab from '../components/FondiFatturaDaDecidereTab.vue'
+import { useFondiFatturaDaDecidereStore } from '../stores/fondiFatturaDaDecidere'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.VENDITE)
+
+// Gli store di casa della scheda (`storeDellaScheda`, D8), uno per lista: li
+// dichiara la vista, prima dei figli. Il pannello della lista lo chiama senza
+// opzioni e riceve lo stesso. Una lista nuova aggiunge qui il suo.
+useFondiFatturaDaDecidereStore({ diCasa: true })
 </script>
 
 <template>

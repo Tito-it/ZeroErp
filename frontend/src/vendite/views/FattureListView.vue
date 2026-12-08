@@ -11,10 +11,16 @@ import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, READONLY_MODELS } from '../../core/constants'
 import FattureSearchTable from '../components/FattureSearchTable.vue'
 import FatturaDrawer from '../components/FatturaDrawer.vue'
+import { useFattureStore } from '../stores/fatture'
 
 // Permessi: livello area `vendite` + livello oggetto `fattura` — lo stesso
 // `model_permission` che il BE dichiara su lista, dettaglio e giornale.
 useReadonlyMode(READONLY_DOMAINS.VENDITE, READONLY_MODELS.FATTURA)
+
+// Lo store di casa della scheda (`storeDellaScheda`, D8): lo dichiara la
+// vista, prima dei figli. `FattureSearchTable` lo chiama senza opzioni e
+// riceve lo stesso.
+useFattureStore({ diCasa: true })
 
 const drawerVisible = ref(false)
 const fatturaId = ref(null)

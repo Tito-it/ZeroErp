@@ -374,6 +374,9 @@ const routes = [
       },
 
       // --- Vendite ---
+      // `piuSchede` (D2, §11.5 di brief-fe-content-tab-piu-schede-stessa-pagina):
+      // le liste di lavoro delle vendite ammettono piu' schede (Preventivi dal
+      // giro 3, le altre dal giro 5, 2026-12-08); i cruscotti no (D11b).
       {
         path: 'vendite/situazione-aperta',
         name: 'vendite-situazione-aperta',
@@ -396,7 +399,7 @@ const routes = [
         path: 'vendite/lotti',
         name: 'vendite-lotti',
         component: () => import('../vendite/views/LottiListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'lotti' }
+        meta: { domain: 'vendite', menuKey: 'lotti', piuSchede: true }
       },
       {
         // Tool della fatturazione: contenitore a tab degli elenchi che il
@@ -407,7 +410,7 @@ const routes = [
         path: 'vendite/tool-fatturazione',
         name: 'vendite-tool-fatturazione',
         component: () => import('../vendite/views/ToolFatturazioneView.vue'),
-        meta: { domain: 'vendite', menuKey: 'tool-fatturazione' }
+        meta: { domain: 'vendite', menuKey: 'tool-fatturazione', piuSchede: true }
       },
       {
         // Strumenti → Code di lavoro: vista completa a due tab (coda lavori
@@ -466,27 +469,25 @@ const routes = [
         path: 'vendite/preventivi',
         name: 'vendite-preventivi',
         component: () => import('../vendite/preventivi/views/PreventiviView.vue'),
-        // `piuSchede`: la pagina ammette piu' schede (D2, §11.5 di
-        // brief-fe-content-tab-piu-schede-stessa-pagina). Pilota del giro 3.
         meta: { domain: 'vendite', menuKey: 'preventivi', piuSchede: true }
       },
       {
         path: 'vendite/offerte',
         name: 'vendite-offerte',
         component: () => import('../vendite/offerte/views/OfferteView.vue'),
-        meta: { domain: 'vendite', menuKey: 'offerte' }
+        meta: { domain: 'vendite', menuKey: 'offerte', piuSchede: true }
       },
       {
         path: 'vendite/ordini',
         name: 'vendite-ordini',
         component: () => import('../vendite/ordini/views/OrdiniView.vue'),
-        meta: { domain: 'vendite', menuKey: 'ordini' }
+        meta: { domain: 'vendite', menuKey: 'ordini', piuSchede: true }
       },
       {
         path: 'vendite/fatture',
         name: 'vendite-fatture',
         component: () => import('../vendite/views/FattureListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'fatture' }
+        meta: { domain: 'vendite', menuKey: 'fatture', piuSchede: true }
       },
       // ── Incassi ───────────────────────────────────────────────
       {
@@ -580,37 +581,37 @@ const routes = [
         path: 'vendite/ddt',
         name: 'vendite-ddt',
         component: () => import('../vendite/ddt/views/DdtView.vue'),
-        meta: { domain: 'vendite', menuKey: 'ddt' }
+        meta: { domain: 'vendite', menuKey: 'ddt', piuSchede: true }
       },
       {
         path: 'vendite/resi',
         name: 'vendite-resi',
         component: () => import('../vendite/resi/views/ResiView.vue'),
-        meta: { domain: 'vendite', menuKey: 'resi' }
+        meta: { domain: 'vendite', menuKey: 'resi', piuSchede: true }
       },
       {
         path: 'vendite/listini',
         name: 'vendite-listini',
         component: () => import('../vendite/views/ListiniView.vue'),
-        meta: { domain: 'vendite', menuKey: 'listini' }
+        meta: { domain: 'vendite', menuKey: 'listini', piuSchede: true }
       },
       {
         path: 'vendite/contratti',
         name: 'vendite-contratti',
         component: () => import('../vendite/views/ContrattiListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'contratti' }
+        meta: { domain: 'vendite', menuKey: 'contratti', piuSchede: true }
       },
       {
         path: 'vendite/promo-articoli',
         name: 'vendite-promo-articoli',
         component: () => import('../vendite/views/PromoArticoliListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'promo-articoli' }
+        meta: { domain: 'vendite', menuKey: 'promo-articoli', piuSchede: true }
       },
       {
         path: 'vendite/approvazioni-prezzo',
         name: 'vendite-approvazioni-prezzo',
         component: () => import('../vendite/views/ApprovazioniPrezzoListView.vue'),
-        meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo' }
+        meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo', piuSchede: true }
       },
 
       // --- Pratiche ---

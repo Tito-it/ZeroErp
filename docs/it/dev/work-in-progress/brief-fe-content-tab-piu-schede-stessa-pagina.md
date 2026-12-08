@@ -1,8 +1,8 @@
 # Brief FE — Più content tab sulla stessa pagina
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-07
+## ⏭️ Chi riparte — aggiornato al 2026-12-08
 
-**Riparte: FE** col giro 5 (estensione area per area, §6), dopo il commit di Tid delle correzioni del collaudo. Il giro 4 è fatto e collaudato in-app da Tid il 2026-12-08 (§15.6, §15.7): i drawer restano alla loro scheda, il velo lascia scoperta la barra delle schede (D16), e prima di perdere modifiche non salvate si chiede. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
+**Riparte: FE** col giro 5, gruppo 1 (Anagrafiche + Catalogo + PSP, §17). Il giro sulle Vendite è committato (2026-12-08). Le aree che restano sono divise in tre gruppi, un giro ciascuno (§17). Il giro 5 sulle Vendite è fatto e collaudato in-app da Tid il 2026-12-08 (§16): le dodici liste di lavoro dell'area ammettono più schede, e due delle sei copie a mano dei link diretti passano a `useIngressoDaQuery` (D15). Il giro 4 è fatto e collaudato in-app da Tid il 2026-12-08 (§15.6, §15.7): i drawer restano alla loro scheda, il velo lascia scoperta la barra delle schede (D16), e prima di perdere modifiche non salvate si chiede. Il giro 3 è fatto e collaudato in-app da Tid (§14): Preventivi ammette più schede. Collaudati anche i giri 1 (§12.3, §12.4). Il giro 2 è fatto (§13), il giro 1 anche (§12). Il giro 0 è chiuso: censimento (§11.1…11.4)
 ed elenco delle pagine col flag (§11.5), con D11 presa.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -16,11 +16,18 @@ ed elenco delle pagine col flag (§11.5), con D11 presa.
 | 5-bis | Tid | ✅ D16 presa il 2026-12-07, come da proposta | §15.3 | — |
 | 6 | FE | ✅ Giro 4 fatto il 2026-12-08 (§15): i drawer restano alla loro scheda (D4), velo sotto la barra delle schede (D16). Spec verdi | §6 giro 4, §15 | — |
 | 6-bis | Tid | ✅ Collaudo in-app del giro 4 superato il 2026-12-08: quattro rilievi, corretti nello stesso giro (§15.7) | §15.6, §15.7 | 6 |
-| 7 | FE | Estensione area per area | §6 giro 5 | 6-bis |
+| 7 | FE | ✅ Giro 5, Vendite, fatto il 2026-12-08 (§16): flag sulle 11 rotte che mancavano, 13 store per scheda, Resi e Fatture su `useIngressoDaQuery`, il collegamento delle fatture nello store. Spec, lint e build verdi | §16 | — |
+| 7-bis | Tid | ✅ Collaudo in-app del giro 5 sulle Vendite superato il 2026-12-08, senza rilievi | §16.5 | — |
+| 7-ter | FE | Giro 5, gruppo 1: Anagrafiche + Catalogo + PSP (7 rotte) | §17 | — |
+| 7-quater | Tid | Collaudo in-app del gruppo 1 | §17 | 7-ter |
+| 7-quinquies | FE | Giro 5, gruppo 2: Pagamenti (senza PSP) + Magazzino (10 rotte), con la copia a mano di Movimenti | §17 | 7-quater |
+| 7-sexies | Tid | Collaudo in-app del gruppo 2 | §17 | 7-quinquies |
+| 7-septies | FE | Giro 5, gruppo 3: Pratiche + Strumenti (8 rotte), con le copie a mano di Pratiche, Giornale, Error log. Divisibile in due giri | §17 | 7-sexies |
+| 7-octies | Tid | Collaudo in-app del gruppo 3; poi la chiusura del brief (§8, suite intera) | §17 | 7-septies |
 | 8 | FE | Aggiornamento di frontend-standards §Content Tabs, catalogo BB, split view | §8 | ogni giro |
 
 **Decisioni aperte di Tid**: nessuna. Prese il 2026-12-07: D1…D16; D6, D8 e D10 in forma diversa dalla proposta in tabella, D12…D15 all'apertura del giro 3 (§7). La forma del building block del giro 2 l'ha approvata Tid il 2026-12-07 (§13.1).
-**Da committare**: le correzioni del collaudo del giro 4 (§15.7: codice, spec, traduzioni, catalogo e indice BB, frontend-standards, `docs/it/uso/interfaccia.md` rigenerata, la guida dello split view, i commenti dei registranti della chiusura dei drawer, questo brief). Il giro 4 è committato (`918ae5cfe`, 2026-12-08); i giri 0…3 li ha committati Tid il 2026-12-07.
+**Da committare**: niente. Il giro 5 sulle Vendite è committato il 2026-12-08, con la verifica (`/verifica`, §16.3) e i gesti nella guida rapida (§16.5); le correzioni del collaudo del giro 4 in `de6e834f5`, il giro 4 in `918ae5cfe`; i giri 0…3 li ha committati Tid il 2026-12-07.
 
 ⚠️ **Analisi critica del 2026-12-07** (stessa data della stesura, verifica sul codice): ha
 corretto §5.1, §5.2, §5.3, §5.4, l'ordine dei giri e ha aggiunto §5.5 e D7…D10. L'elenco di
@@ -955,3 +962,162 @@ in corso da riprendere dopo il cambio di scheda; il pannello dei filtri è una s
 una tendina. Coi tasti il cambio di scheda resta possibile (il pannello non è un dialog): il
 pannello si chiude, e al ritorno è chiuso.
 
+## 16. Giro 5 — Vendite (2026-12-08)
+
+Tid apre il giro 5 dalle Vendite. Le rotte sono quelle del §11.5: dodici liste di lavoro, di cui
+Preventivi già convertita (giro 3); i tre cruscotti restano senza flag (D11b).
+
+### 16.1 Censimento dell'area
+
+Sola lettura sul codice, prima di scrivere. Conti datati: dicono dove guardare.
+
+| Domanda | Esito |
+| --- | --- |
+| Lo store di ogni pagina, e chi lo chiama per primo | Undici pagine, tredici store: Resi ne ha tre (lista e due code), Tool fatturazione uno per lista (oggi i fondi da decidere). In Fatture, Tool fatturazione e la coda riconsegne dei Resi lo store lo chiama **solo il componente figlio**, non la vista |
+| Componenti di lista usati fuori dalla loro pagina | Nessuno: ogni `*SearchTable`, `LottiLista`, `ResiCodaTable`, `FondiFatturaDaDecidereTab` ha un solo importatore, la sua vista |
+| Store presi in prestito da altre pagine (§11.1) | I drawer e i dialog dei documenti (offerta dall'ordine, reso dal DDT con `DdtResoDialog`, contratto dal cliente con `ContrattiBillingAccountDrawer`…) usano dello store **solo azioni** (`fetchDetail`, `create`, `update`, `emetti`…), nessuno stato della lista. Le azioni dei documenti avvisano le altre schede con `emitDataChanged`; listini e promo passano da `createCrudStore`, che fa lo stesso. Il prestito con uno store suo, vuoto, non cambia niente a video |
+| Store chiamati fuori da un setup | Nessuno. `offertaRevisioni.js` e `contrattiCliente.js` nominano gli store di pagina solo nei commenti. In `ResiCodaTable` la chiamata è un ternario nel setup |
+| Store scritti a mano (§11.1) | Approvazioni prezzo, fondi fattura, lotti, le due code dei resi: hanno tutti `filters`, quindi il ricorda di default basta |
+| Spec che chiamano uno store fuori da un componente | Solo `ordini.spec.js`: passa da `nellaScheda`, come `preventivi.spec.js` |
+| Chi legge la query (§11.3) | `useIngressoDaQuery` già in Contratti, Lotti, Promo articoli; **a mano** in `ResiView` (solo `onActivated`) e `FattureSearchTable` (solo `onMounted`) |
+
+### 16.2 Cosa è cambiato
+
+| Pezzo | Che cosa |
+| --- | --- |
+| `router/index.js` | `meta.piuSchede: true` su lotti, tool fatturazione, offerte, ordini, fatture, DDT, resi, listini, contratti, promo articoli, approvazioni prezzo. Il commento di Preventivi diventa uno solo, in testa al blocco Vendite |
+| Tredici store | `storeDellaScheda`: offerte, ordini, DDT, resi, le due code dei resi, fatture, contratti, listini e promo (su `createCrudStore`), approvazioni prezzo, fondi fattura, lotti |
+| Viste | Chiamano lo store di casa con `{ diCasa: true }`. Fatture, Tool fatturazione e Resi (coda riconsegne) lo dichiarano anche se lo usa solo il figlio: lo store di casa riprende i ricordi solo se la **prima** chiamata è `{ diCasa: true }`, e la vista fa il setup prima dei figli |
+| `ResiView` | Il link della situazione merce (`?tab=…&ddt_id=…` o `ordine_id`) passa a `useIngressoDaQuery` (D15). `ordine_id` prima di `ddt_id` (vince il DDT), `tab` per ultimo |
+| `FattureSearchTable` + store fatture | Il collegamento da soggetti e clienti (`?id_fiscale=`, `?ba=&eti=`) passa a `useIngressoDaQuery`. Il collegamento sta nello **store** (`collegamento`, `collegamentoAttivo`) e si ricorda coi filtri (§16.3) |
+| `useIngressoDaQuery` | Il gestore riceve come secondo argomento tutti i parametri arrivati (§16.3). Gli altri consumatori hanno gestori a un parametro: verificato, nessun effetto |
+| `storeDellaScheda` | Esporta `RICORDA_FILTRI`, per comporlo |
+| Doc | Catalogo BB (`useIngressoDaQuery`, `storeDellaScheda`), frontend-standards §Content Tabs |
+
+Spec: `ordini.spec.js` (da `nellaScheda`), `useIngressoDaQuery.spec.js` (test 8 nuovo, provato rosso
+togliendo il secondo argomento; tre asserzioni allineate), `fatture.spec.js` (nuovo, quattro test; il 2
+provato rosso togliendo il ricorda col collegamento, il 4 aggiunto da `/verifica`, §16.3). `src/vendite`,
+`src/core`, `src/router`, `src/stores`: 181 file, 1205 test verdi; eslint, oxlint e build verdi.
+
+### 16.3 Cosa ha trovato il giro
+
+* ⛔ **Fatture: il banner del collegamento non tornava con il suo filtro.** Il banner («stai vedendo
+  le fatture del soggetto X») era uno stato del componente, il filtro stava nello store. Dal giro
+  1 la vista di una pagina chiusa esce dalla cache mentre lo store unico restava: riaperta la
+  pagina, la lista ripartiva ristretta al soggetto **col banner spento**, cioè l'elenco filtrato
+  che si legge come completo, la trappola contro cui il banner è nato. Con D8 lo stesso sarebbe
+  successo coi ricordi. Ora il collegamento sta nello store, lo store delle fatture ricorda filtri
+  **e** collegamento (`RICORDA_CON_COLLEGAMENTO`, composto con `RICORDA_FILTRI`), e il banner si
+  mostra solo finché il criterio è nei filtri (`collegamentoAttivo`): azzerati i filtri, o scelto
+  un altro cliente dalla toolbar, il banner si spegne invece di descrivere una lista che non c'è
+  più.
+* ⚠️ **Fatture: il banner diceva «senza limite di data» anche col filtro data rimesso** (trovato
+  da `/verifica`, 2026-12-08; c'era già prima del giro, col banner nello stato del componente). Il
+  collegamento toglie le date, ma il filtro data resta a video: rimesso dall'operatore, la lista
+  era limitata e il banner diceva il contrario. Ora la frase sulle date c'è solo se è vera
+  (`collegamentoSenzaLimiteData` nello store); col criterio ancora nei filtri il banner resta, con
+  le frasi `vendite.fatture.collegamento_*_con_data` (it, en). `fatture.spec.js` test 4, provato
+  rosso togliendo il controllo delle date.
+* ⚠️ **Fatture: con la pagina già aperta il collegamento non arrivava.** Era letto nel solo
+  `onMounted`. Ora, con la pagina col flag, un link con query apre comunque una scheda nuova (D6,
+  D13); `useIngressoDaQuery` copre anche l'arrivo sulla scheda esistente.
+* **Il gestore riceve gli altri parametri arrivati.** Il collegamento delle fatture ha tre
+  parametri che dipendono l'uno dall'altro (`ba` con la sua etichetta `eti`, `id_fiscale` che
+  vince su `ba`): con un gestore per parametro e un valore solo, o si applicava due volte (due
+  richieste), o `eti` restava nella query. Estensione compatibile del building block, nel
+  catalogo. Una funzione sola (`collegamentoArrivato`) decide il collegamento per il gestore e per
+  il primo caricamento: decidendo a parte, `?ba=abc` saltava il caricamento senza applicare niente.
+* **Cambi visibili, voluti:**
+  * Fatture: la query del collegamento si toglie dall'URL appena applicata. Prima restava, e un
+    ricaricamento (F5) riapplicava il collegamento; ora riparte dai filtri iniziali, come ogni
+    altro filtro (D9).
+  * Resi: `?tab=` da solo ora sceglie la scheda interna. Prima contava solo insieme a `ddt_id` o
+    `ordine_id`. Nessun punto dell'applicazione lo manda oggi da solo.
+* **Lotti**: oltre ai filtri lo stato della pagina (mese, scheda interna «Lotti del mese» /
+  «Recuperi») sta nella vista, che `onActivated` riallinea allo store (`syncFiltri`). Gli ultimi
+  filtri (D8) riprendono quindi i filtri dello store, non il mese a video: è lo stesso
+  comportamento di prima del giro, quando lo store unico sopravviveva alla vista.
+
+### 16.4 Guide verificate
+
+`scripts/guide_coinvolte.py` sugli store, le viste e il router toccati: `architettura-multi-face-auth`,
+`fatturazione`, `gestione-listini`, `architettura-permessi-e-autorizzazioni`, `configurazione-liste`,
+`emittenti-fiscali`, `gestione-commesse`, `gestione-ddt`, `gestione-dei-pagamenti`,
+`integrazione-ai`, `storicizzazione-tabelle`, `uso-di-obsoleto`. Tutte **coerenti**: descrivono gli
+oggetti del dominio (fatture, listini, resi…), e nessuna descrive le schede, i filtri delle liste o
+i link diretti. Nessun orfano.
+
+### 16.5 Collaudo in-app (✅ superato da Tid il 2026-12-08, senza rilievi)
+
+Su ogni pagina delle Vendite col flag (offerte, ordini, DDT, resi, fatture, contratti, listini,
+promo articoli, approvazioni prezzo, tool fatturazione, lotti), a campione più largo su quelle che
+si usano di più:
+
+1. Dal menu, con la pagina aperta: la dialog di scelta; «Apri nuova scheda» → «Ordini (2)» coi
+   filtri iniziali. Ctrl+clic: scheda nuova senza dialog.
+2. Filtri diversi nelle due schede: passando dall'una all'altra ognuna tiene i suoi; il tooltip
+   della linguetta mostra il riassunto.
+3. Chiusa l'unica scheda di una pagina con dei filtri e riaperta dal menu: riparte da quei filtri,
+   ricerca nella casella compresa.
+4. Drawer di un documento aperto da un'altra pagina (offerta dalla barra dei passaggi di un
+   ordine, reso dal DDT): salva, la pagina del documento si aggiorna (`useTabFreshness`).
+5. **Resi**: dal pannello situazione merce di un DDT, «da accreditare» → si apre una scheda Resi
+   nuova sulla coda accrediti filtrata sul DDT. Lo stesso con un ordine.
+6. **Fatture**: dalla lista Soggetti «Vedi fatture», e da Clienti: scheda Fatture nuova, col
+   banner. Chiusa la scheda e riaperta Fatture dal menu: lista ristretta **e** banner. «Rimuovi»:
+   lista di sempre, banner via. Col banner, azzerare i filtri: il banner si spegne.
+7. **Resi** con tre code: filtri diversi nella lista e nelle due code, chiusa e riaperta la
+   pagina: ognuna riprende i suoi.
+8. **Lotti**: due schede su due mesi diversi; «Apri lotto» dal toast di un errore apre il lotto
+   nella scheda in cui si atterra.
+9. **Tool fatturazione**: due schede, filtri diversi sui fondi da decidere.
+
+✅ **Superato da Tid il 2026-12-08**, nella forma estesa data in chat: sezioni A (più schede, su
+ogni pagina; Ctrl+clic e clic centrale, anche dai preferiti), B (drawer e schede), C (Resi dalla
+situazione merce, tre liste), D (Fatture: collegamento, banner alla riapertura, «Rimuovi», filtri
+azzerati, F5), E (Lotti e Tool fatturazione), F (limite di schede). Nessun rilievo.
+
+**Dopo il collaudo, rilievo di Tid (2026-12-08): Ctrl+clic e clic centrale non erano nella guida
+rapida.** Sono gesti che nessuno scopre da solo. Ora stanno nel gruppo «Schede» del pannello e
+della pagina [Usare ZeroErp - UI](../../uso/interfaccia.md): `TASTO.CTRL_CLIC` (⌘+clic su Mac) e
+`TASTO.CLIC_CENTRALE` in `core/utils/scorciatoie.js`, nominati da `guidaRapida.js` (la guida non
+scrive tasti a mano), frasi `common.guida_rapida.scorciatoie.scheda_nuova*` e
+`common.tasti.CTRL_CLIC*` / `CLIC_CENTRALE` in it ed en. La frase dice anche che cosa fa il clic
+normale con la pagina già aperta (la dialog di scelta) e che le pagine senza flag portano alla
+scheda già aperta. Pagina rigenerata (`gen-doc-interfaccia.mjs`), guard e spec della guida verdi.
+
+## 17. Giro 5 — le aree che restano, in tre gruppi (2026-12-08)
+
+Proposta in chat dopo il giro delle Vendite e accolta da Tid, che esegue i gruppi da un'altra
+sessione. Le rotte sono quelle del §11.5. I conteggi qui sotto vengono da un censimento veloce
+(store chiamati dalla vista e dai suoi figli diretti, numero di importatori): **dicono dove
+guardare, non sostituiscono il censimento dell'apertura**, che ogni gruppo rifà come il §16.1.
+
+### 17.1 I gruppi
+
+| Gruppo | Rotte | Perché insieme |
+| --- | --- | --- |
+| **1 — Anagrafiche + Catalogo + PSP** | `anagrafiche-soggetti`, `-clienti`, `-fornitori`, `-vettori`, `anagrafiche-titoli-iva-sfondati`, `catalogo-articoli`, `pagamenti-psp` | Stesso stampo: store su `createCrudStore` (titoli IVA su `createListaStore`), link diretti già su `useIngressoDaQuery` (Clienti, Fornitori, Soggetti, Articoli, `SpecializzazionePagina`). ⚠️ PSP sta nel menu Pagamenti ma usa la stessa pagina dei vettori (`SpecializzazionePagina`): si converte con loro. Sono le liste d'arrivo della ricerca universale e delle vesti: un collaudo solo copre D7 su tutte |
+| **2 — Pagamenti + Magazzino** | `pagamenti-distinte`, `-coda-abbinare`, `-coda-sospese`, `-rate-fuori-capienza`, `-eccedenze`, `magazzino-magazzini`, `-inventari`, `-rettifiche`, `-disponibilita`, `-movimenti` | Liste di lavoro con store piccoli, scritti a mano o su `createListaStore`/`createCrudStore`. ⚠️ Due coppie di rotte con **una vista** (le due code degli incassi, `CodaRigheView`; inventari e rettifiche, `DocumentiInterniListView`): sono due pagine (§11.5), ognuna ricorda i suoi filtri sotto il suo nome di rotta; il collaudo lo prova per ogni coppia. Movimenti legge la query a mano: passa a `useIngressoDaQuery` (D15) |
+| **3 — Pratiche + Strumenti** | `pratiche-gestione`, `strumenti-code-lavoro`, `-giornale`, `-email`, `strumenti-diagnostica-processi-automatici`, `-audit-log`, `-error-log`, `-email-log` | Qui stanno tre delle quattro copie a mano che restano (Pratiche, Giornale, Error log): il lavoro D15 si chiude in un giro. ⚠️ `usePraticheStore` lo prendono in prestito i drawer della pratica aperti dai documenti di vendita (§11.1): si verifica che usino solo azioni, come per le Vendite (§16.1). Divisibile senza costi in due giri, Strumenti e Pratiche |
+
+### 17.2 Cosa vale per ogni gruppo (dal giro delle Vendite, §16)
+
+* **Prima di scrivere**: `scripts/guide_coinvolte.py` sui file toccati, esito per guida; il
+  censimento del §16.1 (chi chiama lo store per primo, componenti usati fuori pagina, prestiti,
+  chiamate fuori da un setup, spec che chiamano lo store fuori da un componente, chi legge la
+  query).
+* **Conversione**: `meta.piuSchede: true` sulla rotta; lo store su `storeDellaScheda` (una riga,
+  anche sopra `createCrudStore`/`createListaStore`/una factory locale); la **vista** lo chiama
+  `{ diCasa: true }`, anche quando lo usa solo il figlio: lo store di casa riprende i ricordi solo
+  se la prima chiamata è quella. Gli spec che chiamano lo store direttamente passano da
+  `nellaScheda`.
+* **Stato oltre i filtri** (come il collegamento delle fatture, §16.3): se la pagina tiene in un
+  componente uno stato che descrive i filtri dello store (un banner, un'etichetta), con D8 i due si
+  separano alla riapertura. Si porta nello store e lo si ricorda componendo `RICORDA_FILTRI`.
+* **Copie a mano della query** (D15): su `useIngressoDaQuery`; parametri che dipendono l'uno
+  dall'altro col secondo argomento del gestore (gli arrivati), una sola applicazione per link.
+* **A fine gruppo**: spec dell'area più `src/core`, `src/router`, `src/stores`; eslint, oxlint,
+  build; catalogo BB (adottanti di `storeDellaScheda`, consumatori di `useIngressoDaQuery`),
+  frontend-standards §Content Tabs; una sezione di questo brief col collaudo per Tid, sullo stampo
+  del §16.5.

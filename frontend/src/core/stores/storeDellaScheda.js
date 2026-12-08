@@ -66,7 +66,9 @@ import { clonaFiltri } from '../utils/clonaFiltri'
 import { distruggiStore } from './storePerIstanza'
 
 // Cosa si ricorda di default: i filtri della lista, dalla prima pagina.
-const RICORDA_FILTRI = {
+// Esportato per chi ricorda QUALCOSA IN PIU' dei filtri e li compone con
+// questo (le fatture: il collegamento d'arrivo, che il banner dichiara).
+export const RICORDA_FILTRI = {
   leggi(store) {
     return store.filters ? { ...clonaFiltri(store.filters), offset: 0 } : undefined
   },

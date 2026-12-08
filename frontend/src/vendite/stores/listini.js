@@ -7,10 +7,16 @@
 //    espansa, e le versioni sono ora la lista del tab «Versioni» del drawer
 //    (`listinoVersioni`, brief-db-liste-datatable-grezze-secondo-giro riga 5).
 import { createCrudStore } from '../../core/stores/createCrudStore'
+import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { listListini, getListino, createListino, updateListino } from '../api/listini'
 import { TAB_ENTITIES } from '../../core/constants'
 
-export const useListiniStore = createCrudStore('vendite-listini', {
+// ⭐ UNO STORE PER SCHEDA (2026-12-08, giro 5 di
+//    brief-fe-content-tab-piu-schede-stessa-pagina): due schede della pagina
+//    hanno due liste coi loro filtri. La vista lo chiama `{ diCasa: true }`
+//    (gli ultimi filtri della pagina, D8). ⛔ Fuori da un setup da' errore:
+//    v. `storeDellaScheda`.
+export const useListiniStore = storeDellaScheda('vendite-listini', (id) => createCrudStore(id, {
   api: { list: listListini, detail: getListino, create: createListino, update: updateListino },
   tabEntity: TAB_ENTITIES.LISTINO,
   // Parte piena, ma una ricerca sotto i 3 caratteri SVUOTA invece di lasciare
@@ -24,4 +30,4 @@ export const useListiniStore = createCrudStore('vendite-listini', {
   // `codice`: e' il preset default del seed della lista `vendite.listini`
   // (identificatore, colonna fissata). Il `defaultSortField` del componente
   // e' dormiente finche' questo preset esiste: la verita' e' qui.
-})
+}))

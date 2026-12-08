@@ -11,7 +11,7 @@ import DdtSearchTable from '../components/DdtSearchTable.vue'
 import DdtDrawer from '../components/DdtDrawer.vue'
 
 const drawer = useDrawerState()
-const store = useDdtStore()
+const store = useDdtStore({ diCasa: true })
 
 // Permessi: livello area `vendite` + livello oggetto `ddt` (model_permission BE
 // ("vendite","ddt"); fallback ad area se non catalogato, vedi frontend-standards

@@ -52,7 +52,10 @@
       "PAGINA_SU_MAC": "fn↑",
       "INIZIO": "Home",
       "INIZIO_MAC": "fn←",
-      "FRECCIA_DESTRA": "→"
+      "FRECCIA_DESTRA": "→",
+      "CTRL_CLIC": "Ctrl+click",
+      "CTRL_CLIC_MAC": "⌘+click",
+      "CLIC_CENTRALE": "Middle click"
     },
     "new": "New",
     "create": "Create",
@@ -217,6 +220,8 @@
         "chiudi_scheda": "Closes the tab you are looking at, with its panels. If there are unsaved changes, it asks first. Does nothing while a confirmation window is open.",
         "scambia_affiancate": "With two tabs side by side, swaps the left one with the right one.",
         "chiudi_affiancata": "Closes the tab shown on the right.",
+        "scheda_nuova": "On a menu item or a favourite: opens the page in a new tab, without asking. It works for pages that can be opened more than once (documents, registries, queues, logs), so you can compare two lists with different filters; the others take you to the tab already open. A normal click, with the page already open, asks whether to go to one of its tabs or open a new one.",
+        "scheda_nuova_centrale": "Pressing the mouse wheel on a menu item or a favourite: same as the row above, opens the page in a new tab. On a touchpad it is usually a three-finger tap.",
         "pulisci_filtri": "Removes all the list filters.",
         "scarica_lista": "Downloads the list to a file.",
         "ricarica": "Reloads the list with the latest data.",
@@ -3404,6 +3409,8 @@
       "vedi_fatture": "View invoices",
       "collegamento_soggetto": "Invoices for entity {valore} — no date limit.",
       "collegamento_cliente": "Invoices for {valore} — no date limit.",
+      "collegamento_soggetto_con_data": "Invoices for entity {valore}.",
+      "collegamento_cliente_con_data": "Invoices for {valore}.",
       "collegamento_rimuovi": "Clear filter"
     },
     "cliente": {
