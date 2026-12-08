@@ -187,10 +187,16 @@ def spoglia_commenti(testo):
 
 
 def walk_src():
-    """File sorgente FE, esclusi i locales stessi e i test."""
+    """File sorgente FE, esclusi i locales stessi e i test.
+
+    ⚠️ In ordine di percorso: `os.walk` restituisce cartelle e file nell'ordine
+    del filesystem, che cambia fra una macchina e l'altra e fra un run e il
+    successivo. Da qui escono i punti stampati (chiavi rotte, chiavi
+    dinamiche): senza ordinare, due run sullo stesso albero non si confrontano.
+    """
     for dirpath, dirnames, filenames in os.walk(SRC):
-        dirnames[:] = [d for d in dirnames if d not in ("locales", "node_modules")]
-        for f in filenames:
+        dirnames[:] = sorted(d for d in dirnames if d not in ("locales", "node_modules"))
+        for f in sorted(filenames):
             # ⚠️ Gli spec non vanno nel bundle, e le loro chiavi sono FIXTURE:
             #    un test del ripiego fail-visible cita apposta una chiave che
             #    non esiste (`useDrawerActions.spec.js`). Leggerli qui farebbe

@@ -14,6 +14,7 @@ import uuid
 from typing import Any
 
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.locale_formatters import format_bool
 from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.anagrafiche.db.conti_bancari_repository import ContiBancariRepository
@@ -223,6 +224,7 @@ class SoggettiService:
         self,
         *,
         tipo_soggetto_dettaglio_id: int | None = None,
+        da_verificare: bool | None = None,
     ) -> dict[str, Any]:
         out: dict[str, Any] = {}
         if tipo_soggetto_dettaglio_id is not None:
@@ -230,6 +232,8 @@ class SoggettiService:
                 tipo_soggetto_dettaglio_id,
             )
             out["Tipo"] = desc or f"id={tipo_soggetto_dettaglio_id}"
+        if da_verificare is not None:
+            out["Da verificare"] = format_bool(da_verificare)
         return out
 
     # Scopo: Dettaglio soggetto con contatti, indirizzi, ruoli e dati societari.

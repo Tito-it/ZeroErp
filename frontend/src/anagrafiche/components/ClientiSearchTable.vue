@@ -27,6 +27,7 @@ import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import FiltriLista from '../../core/components/FiltriLista.vue'
+import FiltroToggle from '../../core/components/FiltroToggle.vue'
 import EstensioneDrawerHost from '../../core/components/EstensioneDrawerHost.vue'
 import { useAzioniEstese } from '../../core/composables/useAzioniEstese'
 import { PUNTI_ESTENSIONE } from '../../core/estensioni'
@@ -67,9 +68,11 @@ const {
 //    «Pulisci filtri» del drawer, un deep-link, un reset. Scritti a mano (un
 //    `ref` che spinge nello store e basta) il filtro si pulisce e la combo
 //    continua a mostrare il valore di prima, senza nessun errore.
-const { bindSelect } = useStoreFilterBindings(store, applyFilters)
+const { bindSelect, bindToggle } = useStoreFilterBindings(store, applyFilters)
 const { value: utilityFilter, onChange: onUtilityChange } = bindSelect('utility_id')
 const { value: statoFilter, onChange: onStatoChange } = bindSelect('stato_cliente_id')
+// «Solo da verificare» (R-B7-1): restringe, quindi senza conteggio.
+const { value: soloDaVerificare, onChange: onSoloDaVerificareChange } = bindToggle('da_verificare')
 
 // Params export: la lista che stai guardando, dalla sede unica dello store
 // (`paramsFiltro`: ricerca, filtri di dominio, ORDINAMENTO). ⚠️ Fino al
@@ -165,6 +168,11 @@ onMounted(() => {
             :placeholder="t('anagrafiche.clienti.filtro_stato')"
             show-clear
             @change="onStatoChange"
+          />
+          <FiltroToggle
+            v-model="soloDaVerificare"
+            :label="t('anagrafiche.soggetti.filtro_da_verificare')"
+            @change="onSoloDaVerificareChange"
           />
         </FiltriLista>
         <PageActionsBar :actions="pageActions">

@@ -14,6 +14,8 @@ import { TAB_ENTITIES } from '../../core/constants'
 export const useClientiStore = storeDellaScheda('anagrafiche-clienti', (id) => createCrudStore(id, {
   api: { list: listClienti, detail: getCliente, create: createCliente, update: updateCliente },
   tabEntity: TAB_ENTITIES.CLIENTE,
-  filterDefaults: { utility_id: null, stato_cliente_id: null },
-  gateKeys: ['utility_id', 'stato_cliente_id'],
+  // `da_verificare`: l'interruttore «solo da verificare» (R-B7-1): i clienti il
+  // cui soggetto, nato da un'iscrizione, e' ancora da verificare.
+  filterDefaults: { utility_id: null, stato_cliente_id: null, da_verificare: null },
+  gateKeys: ['utility_id', 'stato_cliente_id', 'da_verificare'],
 }))

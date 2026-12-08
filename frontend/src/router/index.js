@@ -318,6 +318,12 @@ const routes = [
         component: () => import('../anagrafiche/views/TitoliIvaSfondatiView.vue'),
         meta: { domain: 'anagrafiche', menuKey: 'titoli-iva-sfondati', piuSchede: true }
       },
+      {
+        path: 'anagrafiche/iscrizioni',
+        name: 'anagrafiche-iscrizioni',
+        component: () => import('../anagrafiche/views/IscrizioniView.vue'),
+        meta: { domain: 'anagrafiche', menuKey: 'iscrizioni', piuSchede: true }
+      },
 
       // --- Config ---
       {

@@ -171,6 +171,9 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("config.email_log", _da_costante("apps.core.db.email_repository", "_RICERCA_EMAIL_LOG")),
     ("anagrafiche.clienti", _da_costante("apps.anagrafiche.db.clienti_repository", "_RICERCA_CLIENTI")),
     ("anagrafiche.soggetti", _da_costante("apps.anagrafiche.db.soggetti_repository", "_RICERCA_SOGGETTI")),
+    # La coda delle domande d'iscrizione (2026-12-08, R-B6-1 di
+    # brief-db-accessi-area-clienti §5.15.18): lista 117 sulla vista.
+    ("anagrafiche.iscrizioni", _da_costante("apps.anagrafiche.db.iscrizioni_operatore_repository", "_RICERCA_ISCRIZIONI")),
     ("anagrafiche.categorie_clienti_listini", _da_costante("apps.anagrafiche.db.categorie_clienti_listini_repository", "_RICERCA_MATRICE")),
     ("anagrafiche.operatori", _da_costante("apps.amm_software.db.amm_software_repository", "_RICERCA_OPERATORI")),
     ("anagrafiche.accessi_altri", _da_costante("apps.amm_software.db.accessi_repository", "_RICERCA_ACCESSI_ALTRI")),

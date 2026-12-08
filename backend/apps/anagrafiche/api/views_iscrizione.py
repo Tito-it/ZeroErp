@@ -53,6 +53,7 @@ from apps.core.api.throttling import (
 from apps.core.services.list_helpers import pagina_con_totale
 from apps.core.services.request_context import (
     get_client_ip,
+    provenienza_obbligatoria,
     indirizzo_della_richiesta,
     richiesta_django,
 )
@@ -109,7 +110,7 @@ class IscrizioneDomandaView(APIView):
             return IscrizioneService().registra(
                 payload,
                 indirizzo=indirizzo_della_richiesta(request),
-                provenienza=get_client_ip(richiesta_django(request)),
+                provenienza=provenienza_obbligatoria(request),
             )
 
         return handle_post_json(request, handler=_handler)

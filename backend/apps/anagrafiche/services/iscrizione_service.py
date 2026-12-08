@@ -87,6 +87,8 @@ class IscrizioneService:
     #        della pagina), passato com'e'; `provenienza`: l'IP del client,
     #        la chiave del freno del DB. Manda l'email col link e rende la
     #        risposta di sempre.
+    #        La view la legge col BB `provenienza_obbligatoria`: senza IP la
+    #        domanda e' rifiutata prima (fail-closed, come il login).
     def registra(self, payload: dict[str, Any], *, indirizzo: str, provenienza: str) -> dict[str, Any]:
         ErrorManager.require(isinstance(payload, dict), code=E_ISCRIZIONE_VALIDAZIONE,
                              message="Corpo non valido: atteso un oggetto.")

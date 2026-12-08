@@ -57,6 +57,8 @@ _SOGGETTI_ORDER_COLS: dict[str, str] = {
     "id_fiscale_univoco_cf_piva": "s.id_fiscale_univoco_cf_piva",
     "tipo_descrizione": "tipo_descrizione",
     "data_insert": "s.data_insert",
+    # R-B7-1 del brief-db-accessi-area-clienti (2026-12-08).
+    "da_verificare": "s.da_verificare",
 }
 
 # Cosa si PUO' cercare; cosa si cerca lo dice il catalogo (`add_ricerca_full_condition`).
@@ -246,6 +248,7 @@ class SoggettiRepository:
     def list_soggetti(
         self, *, search: str | None = None,
         tipo_soggetto_dettaglio_id: int | None = None,
+        da_verificare: bool | None = None,
         emittente_ids: list[int] | None = None,
         limit: int = DEFAULT_LIMIT, offset: int = 0,
         order_by: str = "ragione_sociale_completa", order_dir: str = "asc",
@@ -259,8 +262,14 @@ class SoggettiRepository:
         # ⚠️ I due parametri dello scope dei ruoli stanno nella SELECT (la
         #    subquery dei badge), quindi PRIMA di quelli del WHERE.
         params: list[Any] = [emittente_ids, emittente_ids]
-        conditions: list[str] = ["(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)"]
-        params.extend([tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id])
+        conditions: list[str] = [
+            "(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)",
+            "(%s::boolean IS NULL OR s.da_verificare = %s)",
+        ]
+        params.extend([
+            tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id,
+            da_verificare, da_verificare,
+        ])
         # ⚠️ Sotto la soglia della lista (catalogo) il termine non filtra: fino al
         #    2026-09-24 la ricerca scritta a mano filtrava da un carattere.
         add_ricerca_full_condition(conditions, params, search, _RICERCA_SOGGETTI, alias="s")

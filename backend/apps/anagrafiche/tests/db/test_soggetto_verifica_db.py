@@ -25,6 +25,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    rifiuta con lo stesso codice; il segno resta acceso
 3) SoggettoVerificaDbTests.test_lookup_del_conto_porta_il_segno — la scelta del cliente
    (lookup del conto) mostra il segno
+4) SoggettoVerificaDbTests.test_le_due_liste_filtrano_e_ordinano_il_segno — R-B7-1: la lista dei
+   soggetti e quella dei clienti filtrano `da_verificare` (vero e falso) e lo ordinano (la
+   colonna della whitelist esiste davvero: un nome sbagliato sarebbe un 500)
 """
 from __future__ import annotations
 
@@ -107,3 +110,32 @@ class SoggettoVerificaDbTests(unittest.TestCase):
 
         riga = IstanzeUtilityRepository().get_lookup_by_id(self.istanza, emittente_ids=None)
         self.assertTrue(riga["da_verificare"])
+
+    def test_le_due_liste_filtrano_e_ordinano_il_segno(self) -> None:
+        from apps.anagrafiche.services.clienti_service import ClientiService
+
+        # Un cliente fino alla riga di `anagrafiche.clienti` (il mondo si ferma
+        # al conto), dell'azienda di chi agisce, col segno acceso.
+        with connection.cursor() as cur:
+            cur.execute("SELECT soggetto_id::text FROM dbops.fn_pgtap_crea_cliente('BEVERIFCL')")
+            soggetto = cur.fetchone()[0]
+            cur.execute("SELECT dbops.fn_pgtap_segna_da_verificare(%s::uuid)", [soggetto])
+        nome = self.svc.get_soggetto(soggetto)["ragione_sociale_completa"]
+        for filtro, atteso in ((True, True), (False, False)):
+            righe, _ = self.svc.list_soggetti(
+                search=nome, da_verificare=filtro, order_by="da_verificare", order_dir="desc",
+            )
+            self.assertEqual(atteso, any(str(r["id"]) == soggetto for r in righe), filtro)
+            self.assertTrue(all(r["da_verificare"] is filtro for r in righe))
+
+            clienti, _ = ClientiService().list_clienti(
+                search=nome, da_verificare=filtro, order_by="da_verificare", order_dir="asc",
+            )
+            self.assertEqual(atteso, any(str(r["soggetto_id"]) == soggetto for r in clienti), filtro)
+            self.assertTrue(all(r["da_verificare"] is filtro for r in clienti))
+        # Lo spegne la verifica: le liste «da verificare» non lo portano piu'.
+        self.svc.verifica_soggetto(soggetto)
+        righe, _ = self.svc.list_soggetti(search=nome, da_verificare=True)
+        self.assertFalse(any(str(r["id"]) == soggetto for r in righe))
+        clienti, _ = ClientiService().list_clienti(search=nome, da_verificare=False)
+        self.assertTrue(any(str(r["soggetto_id"]) == soggetto for r in clienti))

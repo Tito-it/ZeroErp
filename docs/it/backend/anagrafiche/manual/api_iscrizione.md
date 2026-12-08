@@ -118,6 +118,9 @@ POST /api/v1/auth/iscrizione/
   `capitale_sociale`, `socio_unico`, `liquidazione`, `destinatario_fe`, `pec_fatturazione`, `codice_sdi`,
   `data_costituzione`, `indirizzi` (elenco di oggetti indirizzo). Assente = il default del verbo; `null` o
   vuoto = «non detto».
+- Un'eccezione al nome: la provincia REA si manda come `id_prov_iscri_rea`, il nome dei dati societari (il
+  form è lo stesso), e il repository la passa al verbo come `p_provincia_rea_id`, il nome della domanda
+  (`anagrafiche.iscrizioni.provincia_rea_id`, brief-db-accessi-area-clienti §5.15.19).
 - Una chiave fuori da questo elenco è un 400 `E_ANAG_VALIDAZIONE` che la nomina, prima del DB.
 
 **Risposta (sempre 200, salvo gli errori dei dati):**

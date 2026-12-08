@@ -29,8 +29,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, overload
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -157,6 +158,25 @@ def _token_tipi_delle_vesti(porta: PortaInvito) -> tuple[str, ...]:
 class EmissioneInvito:
     token: str
     is_cross: bool
+
+
+# Scopo: La veste da invitare, come la rende il passo della veste di
+# `InvitoVeste.invita`: di chi e' e quale.
+@dataclass(frozen=True)
+class VesteDaInvitare:
+    auth_user_id: int
+    identita_id: int
+
+
+# Scopo: L'esito di `InvitoVeste.invita`. `inviato` e' l'esito della MAIL,
+# non della chiamata: il token c'e' comunque, e con `False` il client dice di
+# reinviare.
+@dataclass(frozen=True)
+class InvitoSpedito:
+    auth_user_id: int
+    identita_id: int
+    is_cross: bool
+    inviato: bool
 
 
 # Scopo: Maschera un'email per le risposte API (es. "m***@azienda.it").
@@ -367,6 +387,95 @@ class InvitoVeste:
         #    partita, ma la lista direbbe «invito non spedito».
         self._auth_repo.segna_invito_inviato(identita_id)
         return True
+
+    # Scopo: «Invita la veste che c'e'», in un gesto: il passo della veste
+    #        (`veste`, che la crea, la trova o la riapre e rende di chi e' e
+    #        quale) e l'emissione del token nella STESSA transazione, poi
+    #        l'email FUORI. Rende `None` se `veste` rende `None` (non c'e'
+    #        niente da invitare: nessun token, nessuna email).
+    # ⭐ Regola del 2 (Q-BE-B6-1, ok Tid 2026-12-08, brief-db-accessi-area-
+    #    clienti §5.15.16 punto 6): la sequenza era scritta due volte,
+    #    nell'invito del portale e in quello dell'operatore, e l'approvazione
+    #    di una domanda d'iscrizione era la terza. Le copie sono ritirate nello
+    #    stesso giro. Il log e la risposta restano a chi chiama: dicono cose
+    #    diverse per ogni veste.
+    # ⛔ `veste` gira DENTRO la transazione del token: se l'emissione fallisce,
+    #    anche la veste nuova si annulla (e viceversa).
+    # ⭐ Due firme: chi passa una `veste` che rende SEMPRE la veste (l'invito
+    #    del portale e quello dell'operatore) riceve sempre l'esito, e non
+    #    deve escludere il `None` con un `assert` (che `python -O` toglie).
+    @overload
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito: ...
+
+    @overload
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare | None],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito | None: ...
+
+    def invita(
+        self,
+        porta: PortaInvito,
+        *,
+        veste: Callable[[], VesteDaInvitare | None],
+        ruolo_applicativo: str,
+        invitato_da_user_id: int,
+        destinatario: str,
+        variabili: dict[str, str],
+        meta: dict[str, Any] | None = None,
+        unita_organizzativa_id: int | None = None,
+        emittente_soggetto_ruolo_id: int | None = None,
+    ) -> InvitoSpedito | None:
+        with transaction.atomic():
+            invitata = veste()
+            if invitata is None:
+                return None
+            emissione = self.emetti(
+                porta,
+                auth_user_id=invitata.auth_user_id,
+                identita_id=invitata.identita_id,
+                ruolo_applicativo=ruolo_applicativo,
+                invitato_da_user_id=invitato_da_user_id,
+                meta=meta,
+            )
+        inviato = self.spedisci(
+            porta,
+            emissione,
+            auth_user_id=invitata.auth_user_id,
+            identita_id=invitata.identita_id,
+            destinatario=destinatario,
+            invitato_da_user_id=invitato_da_user_id,
+            variabili=variabili,
+            unita_organizzativa_id=unita_organizzativa_id,
+            emittente_soggetto_ruolo_id=emittente_soggetto_ruolo_id,
+        )
+        return InvitoSpedito(
+            auth_user_id=invitata.auth_user_id,
+            identita_id=invitata.identita_id,
+            is_cross=emissione.is_cross,
+            inviato=inviato,
+        )
 
 
 # Scopo: Un token della porta risolto senza consumarlo: credenziale, veste

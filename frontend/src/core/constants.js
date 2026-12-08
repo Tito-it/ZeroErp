@@ -296,6 +296,15 @@ export const STATO_VESTE = Object.freeze({
   NESSUNO: 'NESSUNO',
 })
 
+// Lo stato di una domanda d'iscrizione (`anagrafiche.iscrizioni.stato`, CHECK
+// del DB): in attesa del link, all'operatore, confermata, rifiutata.
+export const STATO_ISCRIZIONE = Object.freeze({
+  IN_ATTESA: 'IN_ATTESA',
+  RICHIESTA: 'RICHIESTA',
+  CONFERMATA: 'CONFERMATA',
+  RIFIUTATA: 'RIFIUTATA',
+})
+
 // Da dove viene l'obbligo del secondo fattore (`motivo` dello stato).
 export const MOTIVO_OBBLIGO_SECONDO_FATTORE = {
   CREDENZIALE: 'CREDENZIALE',

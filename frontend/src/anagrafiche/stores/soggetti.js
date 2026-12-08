@@ -14,6 +14,8 @@ import { TAB_ENTITIES } from '../../core/constants'
 export const useSoggettiStore = storeDellaScheda('anagrafiche-soggetti', (id) => createCrudStore(id, {
   api: { list: listSoggetti, detail: getSoggetto, create: createSoggetto, update: updateSoggetto },
   tabEntity: TAB_ENTITIES.SOGGETTO,
-  filterDefaults: { tipo_soggetto_dettaglio_id: null },
-  gateKeys: ['tipo_soggetto_dettaglio_id'],
+  // `da_verificare`: l'interruttore «solo da verificare» (R-B7-1): acceso =
+  // `true`, spento = nessun filtro. E' una ricerca come le altre: apre la lista.
+  filterDefaults: { tipo_soggetto_dettaglio_id: null, da_verificare: null },
+  gateKeys: ['tipo_soggetto_dettaglio_id', 'da_verificare'],
 }))

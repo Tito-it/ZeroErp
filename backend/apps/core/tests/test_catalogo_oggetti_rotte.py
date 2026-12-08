@@ -116,6 +116,9 @@ _PERIMETRI: tuple[Perimetro, ...] = (
         # `fn_verifica_soggetto` chiede `TUTTO` sul cliente
         # (brief-db-accessi-area-clienti punto 7, 2026-12-08).
         r"^api/v1/anagrafiche/soggetti/<str:soggetto_id>/verifica/",
+        # Le domande d'iscrizione: approvarle crea il cliente, i due verbi
+        # chiedono `TUTTO` sul cliente (R-B6-1, 2026-12-08).
+        r"^api/v1/anagrafiche/iscrizioni/",
     )),
     Perimetro(("anagrafiche", "fornitore"), (r"^api/v1/anagrafiche/fornitori/",)),
     # T13 (D-T13-10, 2026-11-30): vettore in Anagrafiche, PSP in Pagamenti.

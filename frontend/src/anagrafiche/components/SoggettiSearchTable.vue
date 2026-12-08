@@ -26,6 +26,7 @@ import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ExportDialog from '../../core/components/ExportDialog.vue'
 import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import FiltriLista from '../../core/components/FiltriLista.vue'
+import FiltroToggle from '../../core/components/FiltroToggle.vue'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 import { useAzioniSottoDrawerRuolo } from '../composables/useAzioniSottoDrawerRuolo'
 
@@ -58,8 +59,10 @@ const tipiSoggetto = useLookup(lookupTipiSoggettoDettaglio, { immediate: true })
 //    «Pulisci filtri» del drawer, un deep-link, un reset. Scritti a mano (un
 //    `ref` che spinge nello store e basta) il filtro si pulisce e la combo
 //    continua a mostrare il valore di prima, senza nessun errore.
-const { bindSelect } = useStoreFilterBindings(store, applyFilters)
+const { bindSelect, bindToggle } = useStoreFilterBindings(store, applyFilters)
 const { value: tipoFilter, onChange: onTipoChange } = bindSelect('tipo_soggetto_dettaglio_id')
+// «Solo da verificare» (R-B7-1): restringe, quindi senza conteggio.
+const { value: soloDaVerificare, onChange: onSoloDaVerificareChange } = bindToggle('da_verificare')
 
 // Params export: la lista che stai guardando, dalla sede unica dello store
 // (`paramsFiltro`: ricerca, filtri di dominio, ORDINAMENTO). ⚠️ Fino al
@@ -135,6 +138,11 @@ onMounted(() => {
             :placeholder="t('anagrafiche.soggetti.filtro_tipo')"
             show-clear
             @change="onTipoChange"
+          />
+          <FiltroToggle
+            v-model="soloDaVerificare"
+            :label="t('anagrafiche.soggetti.filtro_da_verificare')"
+            @change="onSoloDaVerificareChange"
           />
         </FiltriLista>
         <PageActionsBar :actions="pageActions">

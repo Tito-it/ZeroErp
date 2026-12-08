@@ -13,6 +13,7 @@ import Select from 'primevue/select'
 import DatePicker from 'primevue/datepicker'
 import { DATE_FORMAT } from '../../core/constants'
 import { toDateString, parseIsoDate } from '../../core/utils/date'
+import * as vocabolari from '../utils/vocabolariAnagrafici'
 
 const { t } = useI18n()
 
@@ -40,20 +41,11 @@ defineProps({
   disabled: { type: Boolean, default: false }
 })
 
-const socioUnicoOptions = computed(() => [
-  { label: t('dati_societari.su_unico'), value: 'SU' },
-  { label: t('dati_societari.su_piu_soci'), value: 'SM' }
-])
-
-const liquidazioneOptions = computed(() => [
-  { label: t('dati_societari.liq_no'), value: 'LN' },
-  { label: t('dati_societari.liq_si'), value: 'LS' }
-])
-
-const destinatarioFeOptions = computed(() => [
-  { label: t('dati_societari.fe_pec'), value: 'P' },
-  { label: t('dati_societari.fe_sdi'), value: 'C' }
-])
+// Le terne dal BB dei vocabolari (`vocabolariAnagrafici`): le legge anche il
+// dettaglio di una domanda d'iscrizione, e il codice e la parola non divergono.
+const socioUnicoOptions = computed(() => vocabolari.socioUnicoOptions(t))
+const liquidazioneOptions = computed(() => vocabolari.liquidazioneOptions(t))
+const destinatarioFeOptions = computed(() => vocabolari.destinatarioFeOptions(t))
 </script>
 
 <template>

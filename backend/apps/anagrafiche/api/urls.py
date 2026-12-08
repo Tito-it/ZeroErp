@@ -21,6 +21,12 @@ from apps.anagrafiche.api.views_clienti import (
     ClientiView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
+from apps.anagrafiche.api.views_iscrizioni import (
+    IscrizioneApprovaView,
+    IscrizioneDetailView,
+    IscrizioneRifiutaView,
+    IscrizioniView,
+)
 from apps.anagrafiche.api.views_invito_portale import (
     ClientiCredenzialeInvitoView,
     ClientiDisattivaPortaleView,
@@ -221,6 +227,11 @@ urlpatterns = [
     # <str:soggetto_id> per evitare il match del path parametrico.
     path("soggetti-ruoli/lookup/", SoggettiRuoliLookupView.as_view(), name="anagrafiche-soggetti-ruoli-lookup"),
     path("soggetti-ruoli/lookup-by-id/", SoggettiRuoliLookupByIdView.as_view(), name="anagrafiche-soggetti-ruoli-lookup-by-id"),
+    # Le domande d'iscrizione per l'operatore (R-B6-1, brief-db-accessi-area-clienti).
+    path("iscrizioni/", IscrizioniView.as_view(), name="anagrafiche-iscrizioni-list"),
+    path("iscrizioni/<int:iscrizione_id>/", IscrizioneDetailView.as_view(), name="anagrafiche-iscrizioni-detail"),
+    path("iscrizioni/<int:iscrizione_id>/approva/", IscrizioneApprovaView.as_view(), name="anagrafiche-iscrizioni-approva"),
+    path("iscrizioni/<int:iscrizione_id>/rifiuta/", IscrizioneRifiutaView.as_view(), name="anagrafiche-iscrizioni-rifiuta"),
     path("soggetti/", SoggettiView.as_view(), name="anagrafiche-soggetti-list"),
     path("soggetti/<str:soggetto_id>/", SoggettiDetailView.as_view(), name="anagrafiche-soggetti-detail"),
     path("soggetti/<str:soggetto_id>/cambio-natura/motivi/", SoggettoCambioNaturaMotiviView.as_view(), name="anagrafiche-soggetti-cambio-natura-motivi"),

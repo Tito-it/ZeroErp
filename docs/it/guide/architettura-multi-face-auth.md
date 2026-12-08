@@ -586,7 +586,9 @@ Le API della domanda, del link e della conferma ci sono (`POST /api/v1/auth/iscr
 `GET`/`POST /api/v1/auth/iscrizione/<token>/`, anonime come il reset), e c'è il modulo della porta
 (`GET /api/v1/auth/iscrizione/modulo/`: utility aperte, nature del ruolo cliente, stati, province, tipi di
 indirizzo e forme giuridiche per natura; più le ricerche di comuni, CAP e vie, sempre da una porta accesa).
-Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md). Le pagine ci sono:
+Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md); la coda dell'operatore
+(lista, dettaglio, approva, rifiuta, punto 4) sta in
+[api_iscrizioni_operatore](../backend/anagrafiche/manual/api_iscrizioni_operatore.md). Le pagine ci sono:
 `/iscrizione` (la domanda, coi form del soggetto, dei dati societari e dell'indirizzo dell'operatore, che
 leggono dal modulo invece che dalle API autenticate) e `/iscrizione/:token` (il link: la stessa pagina delle
 attivazioni, che dopo la conferma va al login solo se l'iscrizione è completata). La pagina pubblica non

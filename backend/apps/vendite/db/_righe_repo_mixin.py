@@ -34,6 +34,7 @@ from apps.core.db._helpers import (
     row_to_dict,
 )
 from apps.core.db.righe_lista_mixin import RigheListaCompletaMixin
+from apps.vendite.types import EsitoDateConsegna
 
 # ⭐ Le colonne ordinabili GEMELLE delle righe commerciali (preventivo, ordine,
 #    DDT: liste 97-99, «stessi codici, etichette e priorita'», §3.2 del brief).
@@ -148,7 +149,7 @@ class RigheDocumentoRepositoryMixin(RigheListaCompletaMixin):
         riga_id: int | None = None,
         solo_vuote: bool = False,
         anteprima: bool = False,
-    ) -> dict[str, int]:
+    ) -> EsitoDateConsegna:
         if colonna not in self._righe_date_consegna:
             raise ValueError(f"{self._righe_tabella}: colonna non ammessa {colonna!r}")
         regola_salto = self._righe_date_consegna[colonna]
